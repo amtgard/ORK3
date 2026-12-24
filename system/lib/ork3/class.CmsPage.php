@@ -2622,7 +2622,7 @@ class CmsPage extends CmsBase
 
         // Include parent_id so the admin list can resolve nested live URLs
         // via an in-memory path map instead of a per-row PagePath() DB walk (N+1).
-        $sql = 'SELECT page_id, parent_id, slug, type, title, status, updated_at'
+        $sql = 'SELECT page_id, parent_id, slug, type, title, status, noindex, updated_at'
             . ' FROM ' . DB_PREFIX . 'cms_page'
             . ' WHERE ' . implode(' AND ', $where)
             . ' ORDER BY updated_at DESC, page_id DESC'

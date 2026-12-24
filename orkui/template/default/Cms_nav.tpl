@@ -88,26 +88,20 @@ $renderItem = function ($item, $isChild) use ($h, $canManage) {
                 <i class="fas <?= $h($lti) ?> cms-nav-typeicon" aria-hidden="true" data-tip="<?= $h($ltl) ?>"></i>
                 <span class="cms-nav-label"><?= $h($label !== '' ? $label : '(untitled)') ?></span>
             </div>
-            <?php if ($showTarget): ?>
-                <span class="cms-block-summary cms-nav-target" data-tip="Labelled “<?= $h($named) ?>” in the menu; points at “<?= $h($tlabel) ?>”">
-                    <i class="fas fa-arrow-right cms-nav-target-arrow" aria-hidden="true"></i><span class="cms-nav-target-text"><?= $h($tlabel) ?></span>
-                </span>
-            <?php endif; ?>
-            <?php if (!$enabled): ?>
-                <span class="ork-badge cms-badge cms-badge-draft" style="margin-left:6px;">Hidden</span>
-            <?php endif; ?>
+            <span class="cms-block-summary cms-nav-target"<?= $showTarget ? '' : ' hidden' ?>>
+                <i class="fas fa-arrow-right cms-nav-target-arrow" aria-hidden="true"></i><span class="cms-nav-target-text"><?= $h($tlabel) ?></span>
+            </span>
+            <span class="ork-badge cms-badge cms-badge-draft cms-nav-hidden"<?= $enabled ? ' hidden' : '' ?>>Hidden</span>
             <?php if ($canManage): ?>
             <div class="cms-block-tools">
                 <button type="button" class="cms-icon-btn" data-act="up" data-tip="Move “<?= $h($named) ?>” up" aria-label="Move “<?= $h($named) ?>” up"><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
                 <button type="button" class="cms-icon-btn" data-act="down" data-tip="Move “<?= $h($named) ?>” down" aria-label="Move “<?= $h($named) ?>” down"><i class="fas fa-arrow-down" aria-hidden="true"></i></button>
-                <?php if (!$isChild): ?>
                     <?php /* The third glyph was fa-level-down-alt — a corner arrow that
                             reads as "indent", "reply", or "move into", and is the one
                             tool on this row nobody could name. It adds a drop-down entry
                             underneath this one; fa-sitemap says hierarchy, and the tip
                             says the rest. */ ?>
-                    <button type="button" class="cms-icon-btn" data-act="addchild" data-tip="Add a drop-down sub-item under “<?= $h($named) ?>”" aria-label="Add a drop-down sub-item under “<?= $h($named) ?>”"><i class="fas fa-sitemap" aria-hidden="true"></i></button>
-                <?php endif; ?>
+                    <button type="button" class="cms-icon-btn" data-act="addchild"<?= $isChild ? ' hidden' : '' ?> data-tip="Add a drop-down sub-item under “<?= $h($named) ?>”" aria-label="Add a drop-down sub-item under “<?= $h($named) ?>”"><i class="fas fa-sitemap" aria-hidden="true"></i></button>
                 <button type="button" class="cms-icon-btn" data-act="edit" data-tip="Edit “<?= $h($named) ?>”" aria-label="Edit “<?= $h($named) ?>”"><i class="fas fa-pen" aria-hidden="true"></i></button>
                 <button type="button" class="cms-icon-btn cms-icon-danger" data-act="delete" data-tip="Delete “<?= $h($named) ?>”" aria-label="Delete “<?= $h($named) ?>”"><i class="fas fa-trash" aria-hidden="true"></i></button>
             </div>
@@ -125,10 +119,13 @@ $renderItem = function ($item, $isChild) use ($h, $canManage) {
 <?php
 /* ---- CMS shell setup (persistent rail + masthead) ---- */
 $cmsActive  = 'nav';
-$cmsTitle   = 'Navigation';
-$cmsSub     = 'Public site menu';
+$cmsTitle   = 'Menu';
+$cmsSub     = 'The menu at the top of your site';
 $cmsActions = $canManage
-    ? '<button type="button" class="cms-btn cms-btn-primary" id="cmsNavAddBtn"><i class="fas fa-plus"></i> Add Item</button>'
+    ? '<span class="cms-muted" id="cmsNavPending" role="status"></span>'
+        . '<button type="button" class="cms-btn cms-btn-ghost" id="cmsNavDiscard" hidden>Discard changes</button>'
+        . '<button type="button" class="cms-btn" id="cmsNavAddBtn"><i class="fas fa-plus" aria-hidden="true"></i> Add item</button>'
+        . '<button type="button" class="cms-btn cms-btn-primary" id="cmsNavApply" disabled>Save menu</button>'
     : '';
 include __DIR__ . '/cms/_shell_top.tpl';
 ?>
@@ -137,23 +134,9 @@ include __DIR__ . '/cms/_shell_top.tpl';
         <div class="cms-notice"><?= $h($message) ?></div>
     <?php endif; ?>
 
-    <p class="cms-muted" style="font-size:13px;margin-top:0;">
-        Manage the front-door (<strong><?= $h($menu) ?></strong>) navigation menu. Reorder with the
-        arrows; top-level items can hold one level of drop-down sub-items.
-    </p>
+    <p class="cms-muted cms-nav-intro">Add, move and rename as much as you like. Visitors see the new menu when you choose Save menu.</p>
 
     <div id="cmsNavTree">
-        <?php if (empty($top)): ?>
-            <div class="cms-empty">
-                <div class="cms-empty-icon"><i class="fas fa-bars"></i></div>
-                <div class="cms-empty-copy">No navigation items yet.</div>
-                <?php if ($canManage): ?>
-                    <button type="button" class="cms-btn cms-btn-primary cms-empty-cta" id="cmsNavAddBtnEmpty">
-                        <i class="fas fa-plus"></i> Add Item
-                    </button>
-                <?php endif; ?>
-            </div>
-        <?php else: ?>
             <?php foreach ($top as $item):
                 $tid = (int)($item['nav_id'] ?? 0);
                 $kids = isset($childrenByParent[$tid]) ? $childrenByParent[$tid] : array();
@@ -167,35 +150,35 @@ include __DIR__ . '/cms/_shell_top.tpl';
                     </div>
                 </div>
             <?php endforeach; ?>
-        <?php endif; ?>
     </div>
+    <p class="cms-empty-line" id="cmsNavEmpty"<?= $top ? ' hidden' : '' ?>>Nothing is in the menu yet.</p>
+    <?php if ($canManage): ?>
+    <template id="cmsNavItemTpl"><?php $renderItem(array('label' => 'New'), false); ?></template>
+    <?php endif; ?>
 
 <?php include __DIR__ . '/cms/_shell_bottom.tpl'; ?>
 
 <?php /* ---- Edit / Add item modal ---- */ ?>
 <?php if ($canManage): ?>
 <div class="cms-modal-overlay" id="cmsNavModal">
-    <div class="cms-modal cms-modal-sm" role="dialog" aria-modal="true" aria-label="Navigation item">
+    <div class="cms-modal cms-modal-sm" role="dialog" aria-modal="true" aria-label="Menu item">
         <div class="cms-modal-head">
-            <h3 id="cmsNavModalTitle">Add navigation item</h3>
+            <h3 id="cmsNavModalTitle">Add menu item</h3>
             <button type="button" class="cms-modal-close" data-close-modal>&times;</button>
         </div>
         <div class="cms-modal-body">
-            <input type="hidden" id="cmsNavFieldId" value="0">
-            <input type="hidden" id="cmsNavFieldParentId" value="0">
-
             <div class="cms-field">
                 <label class="cms-label" for="cmsNavFieldLabel">Label</label>
                 <input type="text" class="cms-input" id="cmsNavFieldLabel" maxlength="160" placeholder="e.g. About">
             </div>
 
             <div class="cms-field">
-                <label class="cms-label" for="cmsNavFieldType">Link type</label>
+                <label class="cms-label" for="cmsNavFieldType">What it opens</label>
                 <select class="cms-select" id="cmsNavFieldType">
-                    <option value="page">Site Page</option>
-                    <option value="post">Blog Post</option>
-                    <option value="url">External URL</option>
-                    <option value="dynamic">Link to an ORK app page (advanced)</option>
+                    <option value="page">A page on this site</option>
+                    <option value="post">A news post</option>
+                    <option value="url">Another website</option>
+                    <option value="dynamic">A page of the ORK (advanced)</option>
                 </select>
             </div>
 
@@ -230,29 +213,23 @@ include __DIR__ . '/cms/_shell_top.tpl';
             </div>
 
             <div class="cms-field cms-nav-picker" data-picker="url">
-                <label class="cms-label" for="cmsNavFieldUrl">URL</label>
+                <label class="cms-label" for="cmsNavFieldUrl">Address</label>
                 <input type="text" class="cms-input" id="cmsNavFieldUrl" maxlength="512" placeholder="https://example.com">
-                <div class="cms-help">A full external link. Off-site links open in a new tab.</div>
+                <div class="cms-help">Links to other websites open in a new tab.</div>
             </div>
 
             <div class="cms-field cms-nav-picker" data-picker="dynamic">
                 <label class="cms-label" for="cmsNavFieldRoute">ORK app page</label>
                 <input type="text" class="cms-input" id="cmsNavFieldRoute" maxlength="512" placeholder="e.g. Directory/index">
-                <div class="cms-help">Links to a built-in ORK application page (not a CMS page). Enter the page's internal address, for example <code>Directory/index</code>. Most menus should use a <strong>CMS Page</strong> or <strong>External URL</strong> instead.</div>
+                <div class="cms-help">For example <code>Directory/index</code>.</div>
             </div>
 
             <div class="cms-field">
-                <label class="cms-label" for="cmsNavFieldParentSel">Parent (drop-down)</label>
+                <label class="cms-label" for="cmsNavFieldParentSel">Under</label>
                 <select class="cms-select" id="cmsNavFieldParentSel">
                     <option value="0">— Top level —</option>
-                    <?php foreach ($top as $item):
-                        $tid = (int)($item['nav_id'] ?? 0);
-                        $tlb = (string)($item['label'] ?? '');
-                    ?>
-                        <option value="<?= $tid ?>"><?= $h($tlb !== '' ? $tlb : '(untitled)') ?></option>
-                    <?php endforeach; ?>
                 </select>
-                <div class="cms-help">Sub-items appear in a drop-down under the chosen top-level item.</div>
+                <div class="cms-help">Items under another item appear in its drop-down.</div>
             </div>
 
             <div class="cms-field" style="display:flex;align-items:center;gap:10px;">
@@ -265,12 +242,11 @@ include __DIR__ . '/cms/_shell_top.tpl';
         </div>
         <div class="cms-modal-foot">
             <button type="button" class="cms-btn cms-btn-ghost" data-close-modal>Cancel</button>
-            <button type="button" class="cms-btn cms-btn-primary" id="cmsNavSave">Save</button>
+            <button type="button" class="cms-btn cms-btn-primary" id="cmsNavSave">Done</button>
         </div>
     </div>
 </div>
 
-<?php include __DIR__ . '/cms/_confirm_modal.tpl'; ?>
 <?php endif; ?>
 
 <div class="cms-toast" id="cmsToast" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -279,325 +255,203 @@ include __DIR__ . '/cms/_shell_top.tpl';
 <script>
 (function () {
     'use strict';
-    var UIR  = window.CMS_UIR;
-    var AJAX = UIR + 'CmsAjax/';
-    var MENU = <?= json_encode($menu) ?>;
-
-    /* ---- toast (shared: CmsAdmin.toast) ---- */
+    /* Nothing here is sent until "Save menu": the rows on screen ARE the menu
+       being drafted, each carrying its own data-* values, and are posted whole. */
     var toast = CmsAdmin.toast;
+    var tree  = document.getElementById('cmsNavTree');
+    var modal = document.getElementById('cmsNavModal');
+    var apply = document.getElementById('cmsNavApply');
+    var ICONS = { url: 'fa-globe', page: 'fa-file', post: 'fa-newspaper', dynamic: 'fa-route' };
+    var deleted = [];
+    var newRefs = 0;
+    var editing = null;      // the row being edited; null while adding
+    var dirty = false, saving = false;
 
-    /* ---- modal helpers (shared: CmsAdmin.modal; backdrop/Esc handled there) ---- */
-    var openModal = CmsAdmin.modal.open;
-    var closeModal = CmsAdmin.modal.close;
+    function byId(id) { return document.getElementById('cmsNavField' + id); }
+    var fLabel = byId('Label'), fType = byId('Type'), fPage = byId('Page'), fPost = byId('Post'),
+        fUrl = byId('Url'), fRoute = byId('Route'), fUnder = byId('ParentSel'), fEnabled = byId('Enabled');
 
-    /* ---- POST helper (shared: CmsAdmin.post — CSRF header + scope) ---- */
-    var post = CmsAdmin.post;
+    function get(card, key) { return card.getAttribute('data-' + key) || ''; }
+    function childrenOf(card) { return card.closest('.cms-nav-group').querySelector('.cms-nav-children'); }
+    function isChild(card) { return get(card, 'child') === '1'; }
+    function topCards() {
+        return Array.prototype.map.call(tree.querySelectorAll(':scope > .cms-nav-group'), function (g) { return g.querySelector('.cms-nav-item'); });
+    }
 
-    /* ---- Edit/Add modal wiring ---- */
-    var modal   = document.getElementById('cmsNavModal');
-    var fId     = document.getElementById('cmsNavFieldId');
-    var fParent = document.getElementById('cmsNavFieldParentId');
-    var fLabel  = document.getElementById('cmsNavFieldLabel');
-    var fType   = document.getElementById('cmsNavFieldType');
-    var fPage   = document.getElementById('cmsNavFieldPage');
-    var fPost   = document.getElementById('cmsNavFieldPost');
-    var fUrl    = document.getElementById('cmsNavFieldUrl');
-    var fRoute  = document.getElementById('cmsNavFieldRoute');
-    var fParentSel = document.getElementById('cmsNavFieldParentSel');
-    var fEnabled = document.getElementById('cmsNavFieldEnabled');
-    var modalTitle = document.getElementById('cmsNavModalTitle');
+    function changed() {
+        dirty = true;
+        apply.disabled = false;
+        document.getElementById('cmsNavDiscard').hidden = false;
+        document.getElementById('cmsNavPending').textContent = 'Not saved yet';
+        refresh();
+    }
 
-    // Show only the picker that matches the selected link type.
+    /* The first item cannot go up nor the last down, and each button names its row. */
+    function refresh() {
+        document.getElementById('cmsNavEmpty').hidden = !!topCards().length;
+        [topCards()].concat(Array.prototype.map.call(tree.querySelectorAll('.cms-nav-children'), function (box) {
+            return Array.prototype.slice.call(box.children);
+        })).forEach(function (cards) {
+            cards.forEach(function (card, i) {
+                card.querySelector('[data-act="up"]').disabled = i === 0;
+                card.querySelector('[data-act="down"]').disabled = i === cards.length - 1;
+            });
+        });
+    }
+
+    function paint(card, opensText) {
+        var label = get(card, 'label');
+        var on = get(card, 'enabled') === '1';
+        card.classList.toggle('cms-block-disabled', !on);
+        card.querySelector('.cms-nav-label').textContent = label;
+        card.querySelector('.cms-nav-hidden').hidden = on;
+        card.querySelector('.cms-nav-typeicon').className = 'fas ' + ICONS[get(card, 'link-type')] + ' cms-nav-typeicon';
+        card.querySelector('.cms-nav-target-text').textContent = opensText;
+        card.querySelector('.cms-nav-target').hidden = !opensText || opensText.toLowerCase() === label.toLowerCase();
+        card.querySelector('[data-act="addchild"]').hidden = isChild(card);
+        var says = { up: 'Move “' + label + '” up', down: 'Move “' + label + '” down', addchild: 'Add an item under “' + label + '”',
+            edit: 'Edit “' + label + '”', 'delete': 'Remove “' + label + '”' };
+        card.querySelectorAll('[data-act]').forEach(function (b) {
+            b.setAttribute('aria-label', says[b.getAttribute('data-act')]);
+            b.setAttribute('data-tip', says[b.getAttribute('data-act')]);
+        });
+    }
+
+    /* Put a row where it belongs, at the end of that level. */
+    function place(card, under) {
+        var old = card.closest('.cms-nav-group');
+        if (under) {
+            card.setAttribute('data-child', '1');
+            childrenOf(under).appendChild(card);
+            if (old && !old.querySelector('.cms-nav-item')) { old.remove(); }
+            return;
+        }
+        card.setAttribute('data-child', '0');
+        var group = document.createElement('div');
+        group.className = 'cms-nav-group';
+        var kids = document.createElement('div');
+        kids.className = 'cms-nav-children';
+        group.appendChild(card);
+        group.appendChild(kids);
+        tree.appendChild(group);
+    }
+
     function syncPickers() {
-        var t = fType.value;
         document.querySelectorAll('.cms-nav-picker').forEach(function (el) {
-            el.style.display = (el.getAttribute('data-picker') === t) ? '' : 'none';
+            el.style.display = el.getAttribute('data-picker') === fType.value ? '' : 'none';
         });
     }
     fType.addEventListener('change', syncPickers);
-
-    function resetForm() {
-        fId.value = '0';
-        fParent.value = '0';
-        fLabel.value = '';
-        fType.value = 'page';
-        fPage.value = '0';
-        fPost.value = '0';
-        fUrl.value = '';
-        fRoute.value = '';
-        fParentSel.value = '0';
-        fEnabled.checked = true;
-        // Re-enable every parent option that a prior edit may have hidden.
-        Array.prototype.forEach.call(fParentSel.options, function (opt) {
-            opt.disabled = false;
-            opt.hidden = false;
+    // Most items are called what the page is called.
+    [fPage, fPost].forEach(function (sel) {
+        sel.addEventListener('change', function () {
+            if (!fLabel.value.trim() && sel.value !== '0') { fLabel.value = opens(sel); }
         });
-        syncPickers();
+    });
+    function opens(sel) {
+        return sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].text.replace(/ — draft$/, '').replace(/ \(\/[^()]*\)$/, '') : '';
     }
 
-    function openAdd(parentId) {
-        resetForm();
-        if (parentId && parentId > 0) {
-            fParentSel.value = String(parentId);
-        }
-        modalTitle.textContent = 'Add navigation item';
-        openModal(modal);
+    function openForm(card, under) {
+        editing = card;
+        var tops = topCards();
+        var hasKids = card && !isChild(card) && childrenOf(card).children.length > 0;
+        fUnder.length = 1;
+        tops.forEach(function (top, i) {
+            if (top !== card) { fUnder.add(new Option(get(top, 'label'), String(i + 1))); }
+        });
+        // One level of drop-down is all there is.
+        fUnder.disabled = !!hasKids;
+        var parent = under || (card && isChild(card) ? card.closest('.cms-nav-group').querySelector('.cms-nav-item') : null);
+        fUnder.value = parent ? String(tops.indexOf(parent) + 1) : '0';
+        fLabel.value = card ? get(card, 'label') : '';
+        fType.value = card ? get(card, 'link-type') : 'page';
+        fPage.value = card ? get(card, 'page-id') : '0';
+        fPost.value = card ? get(card, 'post-id') : '0';
+        fUrl.value = card && fType.value === 'url' ? get(card, 'url') : '';
+        fRoute.value = card && fType.value === 'dynamic' ? get(card, 'url') : '';
+        fEnabled.checked = !card || get(card, 'enabled') === '1';
+        syncPickers();
+        document.getElementById('cmsNavModalTitle').textContent = card ? 'Edit menu item' : 'Add menu item';
+        CmsAdmin.modal.open(modal);
         fLabel.focus();
     }
+    document.getElementById('cmsNavAddBtn').addEventListener('click', function () { openForm(null, null); });
 
-    function openEditFromCard(card) {
-        resetForm();
-        fId.value     = card.getAttribute('data-nav-id') || '0';
-        // An item can't be its own parent — exclude its own option.
-        var ownId = card.getAttribute('data-nav-id') || '0';
-        // The menu is exactly one level deep. A top-level item that already has
-        // sub-items therefore can't be nested under another item: its own
-        // children would land at depth 3, where nothing renders them.
-        var ownGroup = card.closest('.cms-nav-group');
-        var hasChildren = card.getAttribute('data-child') === '0' && !!ownGroup
-            && !!ownGroup.querySelector(':scope > .cms-nav-children > .cms-nav-item');
-        Array.prototype.forEach.call(fParentSel.options, function (opt) {
-            if (opt.value === ownId && ownId !== '0') {
-                opt.disabled = true;
-                opt.hidden = true;
-            } else if (hasChildren && opt.value !== '0') {
-                opt.disabled = true;
-            }
-        });
-        fLabel.value  = card.getAttribute('data-label') || '';
-        fType.value   = card.getAttribute('data-link-type') || 'page';
-        fPage.value   = card.getAttribute('data-page-id') || '0';
-        fPost.value   = card.getAttribute('data-post-id') || '0';
-        var rawUrl    = card.getAttribute('data-url') || '';
-        if (fType.value === 'dynamic') { fRoute.value = rawUrl; } else { fUrl.value = rawUrl; }
-        fParentSel.value = card.getAttribute('data-parent-id') || '0';
-        fEnabled.checked = card.getAttribute('data-enabled') === '1';
-        syncPickers();
-        modalTitle.textContent = 'Edit navigation item';
-        openModal(modal);
-        fLabel.focus();
-    }
-
-    var addBtn = document.getElementById('cmsNavAddBtn');
-    if (addBtn) { addBtn.addEventListener('click', function () { openAdd(0); }); }
-    var addBtnEmpty = document.getElementById('cmsNavAddBtnEmpty');
-    if (addBtnEmpty) { addBtnEmpty.addEventListener('click', function () { openAdd(0); }); }
-
-    /* ---- Save ---- */
-    var saveBtn = document.getElementById('cmsNavSave');
-    if (saveBtn) { saveBtn.addEventListener('click', function () {
+    document.getElementById('cmsNavSave').addEventListener('click', function () {
         var type = fType.value;
-        var params = {
-            nav_id:    fId.value,
-            label:     fLabel.value.trim(),
-            link_type: type,
-            parent_id: fParentSel.value || '0',
-            enabled:   fEnabled.checked ? 1 : 0
-        };
-        if (type === 'page') {
-            params.page_id = fPage.value || '0';
-        } else if (type === 'post') {
-            params.post_id = fPost.value || '0';
-        } else if (type === 'url') {
-            params.url = fUrl.value.trim();
-        } else if (type === 'dynamic') {
-            params.url = fRoute.value.trim();
+        var picker = { page: fPage, post: fPost, url: fUrl, dynamic: fRoute }[type];
+        var target = picker.value.trim();
+        if (!fLabel.value.trim()) { toast('Give this item a label.', 'error'); fLabel.focus(); return; }
+        if (!target || target === '0') { toast('Choose where it goes.', 'error'); picker.focus(); return; }
+        var under = fUnder.value === '0' ? null : topCards()[parseInt(fUnder.value, 10) - 1];
+        var card = editing;
+        if (!card) {
+            card = document.getElementById('cmsNavItemTpl').content.querySelector('.cms-nav-item').cloneNode(true);
+            card.setAttribute('data-ref', 'new' + (++newRefs));
         }
-
-        if (params.label === '') { toast('A label is required.', 'error'); fLabel.focus(); return; }
-
-        saveBtn.disabled = true;
-        post('savenavitem', params).then(function (res) {
-            saveBtn.disabled = false;
-            if (!res || !res.ok) { toast((res && res.error) || 'Save failed.', 'error'); return; }
-            closeModal(modal);
-            toast('Navigation saved.', 'ok');
-            // Reload to re-render the tree with resolved labels/targets.
-            reloadAfterOrderFlush();
-        }).catch(function () { saveBtn.disabled = false; toast('Network error.', 'error'); });
-    }); }
-
-    /* ---- Card actions (edit / delete / add child / move) ---- */
-
-    document.getElementById('cmsNavTree').addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-act]');
-        if (!btn) { return; }
-        var card = btn.closest('.cms-nav-item');
-        if (!card) { return; }
-        var act = btn.getAttribute('data-act');
-        var navId = card.getAttribute('data-nav-id');
-
-        if (act === 'edit') {
-            openEditFromCard(card);
-        } else if (act === 'addchild') {
-            openAdd(parseInt(navId, 10) || 0);
-        } else if (act === 'delete') {
-            askDeleteNavItem(navId, card);
-        } else if (act === 'up' || act === 'down') {
-            moveCard(card, act);
-        }
+        var was = editing && isChild(card) ? card.closest('.cms-nav-group').querySelector('.cms-nav-item') : null;
+        card.setAttribute('data-label', fLabel.value.trim());
+        card.setAttribute('data-link-type', type);
+        card.setAttribute('data-page-id', type === 'page' ? target : '0');
+        card.setAttribute('data-post-id', type === 'post' ? target : '0');
+        card.setAttribute('data-url', type === 'url' || type === 'dynamic' ? target : '');
+        card.setAttribute('data-enabled', fEnabled.checked ? '1' : '0');
+        if (!editing || was !== under) { place(card, under); }
+        paint(card, type === 'page' || type === 'post' ? opens(picker) : target);
+        CmsAdmin.modal.close(modal);
+        changed();
     });
 
-    /* Deleting a nav item is irreversible, so it goes through the shared confirm
-       dialog (CmsAdmin.confirm / cms/_confirm_modal.tpl). */
-    function askDeleteNavItem(navId, card) {
-        var label = card.getAttribute('data-label') || 'this item';
-        var isParent = card.getAttribute('data-child') === '0';
-        CmsAdmin.confirm(
-            'Please confirm',
-            'Delete "' + label + '"?'
-                + (isParent ? ' This also removes any sub-items under it.' : '')
-                + ' This cannot be undone.',
-            'Delete',
-            function () {
-                CmsAdmin.confirmBusy(true);
-                post('deletenavitem', { nav_id: navId }).then(function (res) {
-                    CmsAdmin.confirmBusy(false);
-                    CmsAdmin.confirmClose();
-                    if (!res || !res.ok) { toast((res && res.error) || 'Delete failed.', 'error'); return; }
-                    toast('Item deleted.', 'ok');
-                    reloadAfterOrderFlush();
-                }).catch(function () { CmsAdmin.confirmClose(); toast('Network error.', 'error'); });
-            }
-        );
-    }
-
-    /* ---- Reorder rollback ----
-     * The click handler is delegated on #cmsNavTree itself, so snapshotting and
-     * restoring the tree's innerHTML is safe (no per-card listeners are lost).
-     * preMoveOrderHtml holds the last KNOWN-GOOD (persisted) order; it is captured
-     * before the first move of a not-yet-saved burst and used to revert if the
-     * debounced reordernav POST fails. */
-    var navTreeEl = document.getElementById('cmsNavTree');
-    var preMoveOrderHtml = null;
-
-    /* ---- Move up/down within the item's sibling group, then persist order ---- */
-    function moveCard(card, dir) {
-        // Snapshot the pre-move order before the FIRST move of a pending batch, so a
-        // failed save can roll the whole burst back to the last persisted state.
-        if (preMoveOrderHtml === null && navTreeEl) { preMoveOrderHtml = navTreeEl.innerHTML; }
-        // The reorderable unit at top level is the .cms-nav-group wrapper;
-        // children move within their .cms-nav-children container.
-        var isChild = card.getAttribute('data-child') === '1';
-        var movable = isChild ? card : card.closest('.cms-nav-group');
-        if (!movable) { return; }
-        var container = movable.parentNode;
-        if (dir === 'up') {
-            var prev = movable.previousElementSibling;
-            while (prev && !matchesMovable(prev, isChild)) { prev = prev.previousElementSibling; }
-            if (prev) { container.insertBefore(movable, prev); }
-        } else {
-            var next = movable.nextElementSibling;
-            while (next && !matchesMovable(next, isChild)) { next = next.nextElementSibling; }
-            if (next) { container.insertBefore(next, movable); }
+    tree.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-act]');
+        if (!btn) { return; }
+        var act = btn.getAttribute('data-act');
+        var card = btn.closest('.cms-nav-item');
+        if (act === 'edit') { openForm(card, null); return; }
+        if (act === 'addchild') { openForm(null, card); return; }
+        var unit = isChild(card) ? card : card.closest('.cms-nav-group');
+        if (act === 'delete') {
+            var gone = isChild(card) ? [card] : Array.prototype.slice.call(unit.querySelectorAll('.cms-nav-item'));
+            gone.forEach(function (c) { if (get(c, 'nav-id') !== '0') { deleted.push(parseInt(get(c, 'nav-id'), 10)); } });
+            unit.remove();
+            changed();
+            document.getElementById('cmsNavAddBtn').focus();
+            return;
         }
-        refreshMoveArrows();
-        persistOrder();
-    }
-    function matchesMovable(el, isChild) {
-        return isChild ? el.classList.contains('cms-nav-item') : el.classList.contains('cms-nav-group');
-    }
+        var other = act === 'up' ? unit.previousElementSibling : unit.nextElementSibling;
+        if (!other) { return; }
+        unit.parentNode.insertBefore(act === 'up' ? unit : other, act === 'up' ? other : unit);
+        changed();
+        (btn.disabled ? card.querySelector('[data-act="' + (act === 'up' ? 'down' : 'up') + '"]') : btn).focus();
+    });
 
-    // Disable the first item's "up" arrow and the last item's "down" arrow in
-    // every sibling group, so end-of-list clicks aren't dead.
-    function refreshMoveArrows() {
-        // Top-level groups are the reorderable units at the root.
-        var topGroups = document.querySelectorAll('#cmsNavTree > .cms-nav-group');
-        setEndArrows(Array.prototype.map.call(topGroups, function (g) {
-            return g.querySelector(':scope > .cms-nav-item');
-        }));
-        // Each top-level group's children form their own sibling list.
-        document.querySelectorAll('#cmsNavTree .cms-nav-children').forEach(function (box) {
-            var kids = box.querySelectorAll(':scope > .cms-nav-item');
-            setEndArrows(Array.prototype.slice.call(kids));
-        });
-    }
-    function setEndArrows(cards) {
-        cards = cards.filter(function (c) { return !!c; });
-        cards.forEach(function (card, i) {
-            var up = card.querySelector('[data-act="up"]');
-            var down = card.querySelector('[data-act="down"]');
-            if (up) { up.disabled = (i === 0); }
-            if (down) { down.disabled = (i === cards.length - 1); }
-        });
-    }
-
-    // Walk the rendered tree → ordered [{nav_id,parent_id,ordering}].
-    function collectOrder() {
-        var items = [];
-        var groups = document.querySelectorAll('#cmsNavTree .cms-nav-group');
-        var topOrder = 0;
-        groups.forEach(function (group) {
-            var topCard = group.querySelector(':scope > .cms-nav-item');
-            if (!topCard) { return; }
-            var topId = parseInt(topCard.getAttribute('data-nav-id'), 10) || 0;
-            items.push({ nav_id: topId, parent_id: 0, ordering: topOrder });
-            topOrder += 10;
-            var childOrder = 0;
-            group.querySelectorAll(':scope > .cms-nav-children > .cms-nav-item').forEach(function (childCard) {
-                var cid = parseInt(childCard.getAttribute('data-nav-id'), 10) || 0;
-                items.push({ nav_id: cid, parent_id: topId, ordering: childOrder });
-                childOrder += 10;
+    function ref(card) { return get(card, 'ref') || get(card, 'nav-id'); }
+    function collect() {
+        var out = [];
+        topCards().forEach(function (top) {
+            [top].concat(Array.prototype.slice.call(childrenOf(top).children)).forEach(function (card) {
+                out.push({
+                    nav_id: parseInt(get(card, 'nav-id'), 10) || 0, ref: ref(card), parent_ref: card === top ? '' : ref(top),
+                    label: get(card, 'label'), link_type: get(card, 'link-type'), page_id: get(card, 'page-id'),
+                    post_id: get(card, 'post-id'), url: get(card, 'url'), enabled: get(card, 'enabled') === '1' ? 1 : 0
+                });
             });
         });
-        return items;
+        return out;
     }
+    apply.addEventListener('click', function () {
+        apply.disabled = true;
+        CmsAdmin.post('savenav', { items: JSON.stringify(collect()), deleted: JSON.stringify(deleted) }).then(function (res) {
+            if (!res || !res.ok) { apply.disabled = false; toast((res && res.error) || 'The menu was not saved.', 'error'); return; }
+            saving = true;
+            window.location.reload();
+        }).catch(function () { apply.disabled = false; toast('The menu was not saved. Check your connection and try again.', 'error'); });
+    });
+    document.getElementById('cmsNavDiscard').addEventListener('click', function () { saving = true; window.location.reload(); });
+    window.addEventListener('beforeunload', function (e) { if (dirty && !saving) { e.preventDefault(); e.returnValue = ''; } });
 
-    // Debounce the save so a burst of arrow clicks → one POST + one toast.
-    var reorderTimer = null;
-    var reorderSeq = 0;
-    function sendOrder() {
-        reorderTimer = null;
-        var token = ++reorderSeq;
-        var sentHtml = navTreeEl ? navTreeEl.innerHTML : null; // the order THIS request carries
-        var items = collectOrder();
-        return post('reordernav', { menu: MENU, items: JSON.stringify(items) }).then(function (res) {
-            if (!res || !res.ok) { revertOrder((res && res.error) || 'Order not saved — retry.'); return; }
-            // Only the newest request may touch the rollback snapshot; clearing it
-            // from a stale response would disarm the rollback for a request that is
-            // still outstanding. And if a later reorder is still pending — scheduled
-            // in the debounce timer OR in flight — the order this request just
-            // persisted becomes the rollback baseline instead of being cleared.
-            if (token === reorderSeq) {
-                preMoveOrderHtml = (reorderTimer === null) ? null : sentHtml;
-            }
-            toast('Order saved.', 'ok');
-            refreshMoveArrows();
-        }).catch(function () { revertOrder('Order not saved — check your connection and retry.'); });
-    }
-    function persistOrder() {
-        clearTimeout(reorderTimer);
-        reorderTimer = setTimeout(sendOrder, 500);
-    }
-
-    // A full page reload tears down the pending debounce timer, silently dropping
-    // the reorder. Anything that reloads must flush first.
-    function flushOrder() {
-        if (reorderTimer !== null) {
-            clearTimeout(reorderTimer);
-            return sendOrder();
-        }
-        return Promise.resolve();
-    }
-    function reloadAfterOrderFlush() {
-        var go = function () { window.location.reload(); };
-        flushOrder().then(go, go);
-    }
-
-    // The save failed — roll the tree back to the last persisted order so the
-    // on-screen order never diverges from what's stored, and surface a persistent
-    // error toast prompting a retry (rather than a silent success illusion).
-    function revertOrder(msg) {
-        if (preMoveOrderHtml !== null && navTreeEl) {
-            navTreeEl.innerHTML = preMoveOrderHtml;
-            preMoveOrderHtml = null;
-        }
-        refreshMoveArrows();
-        toast(msg, 'error');
-    }
-
-    syncPickers();
-    refreshMoveArrows();
+    refresh();
 })();
 </script>
 <?php endif; ?>

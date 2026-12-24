@@ -67,17 +67,17 @@ class CmsBlockRegistry
         self::$_blockDefs = array(
             // ---- Shipped front-door blocks -------------------------------
             'marketing_nav' => array(
-                'label'          => 'Marketing Nav',
+                'label'          => 'Site header',
                 'group'          => 'Layout',
                 'dynamic'        => false,
                 'icon'           => 'fa-bars',
-                'description'    => 'Top navigation bar with logo, menu links, and login / call-to-action buttons. Rendered automatically as site chrome — not added per page.',
+                'description'    => 'The bar at the top with the logo, menu and buttons. Shown on every page by itself.',
                 'addable'        => false,
                 'scopes'         => null,
                 'starter_fields' => array('logo' => array(), 'cta' => array('label' => '', 'href' => ''), 'login' => array('label' => '', 'href' => '')),
             ),
             'member_bar' => array(
-                'label'          => 'Member Bar',
+                'label'          => 'Welcome strip for members',
                 'group'          => 'Dynamic',
                 'dynamic'        => true,
                 'icon'           => 'fa-user-shield',
@@ -87,21 +87,21 @@ class CmsBlockRegistry
                 'starter_fields' => array(),
             ),
             'hero_carousel' => array(
-                'label'          => 'Hero Carousel',
+                'label'          => 'Large photo banner',
                 'group'          => 'Hero',
                 'dynamic'        => false,
                 'icon'           => 'fa-images',
-                'description'    => 'Full-width rotating hero with slides, logo, and call-to-action buttons.',
+                'description'    => 'A wide photo, or several in turn, with a headline and buttons over it.',
                 'addable'        => true,
                 'scopes'         => null,
                 'starter_fields' => array('autoplay_ms' => '', 'logo' => array(), 'slides' => array(), 'ctas' => array()),
             ),
             'richtext' => array(
-                'label'          => 'Rich Text (legacy)',
+                'label'          => 'Text (older kind)',
                 'group'          => 'Content',
                 'dynamic'        => false,
                 'icon'           => 'fa-align-left',
-                'description'    => 'Legacy rich-text block. Prefer the newer Rich Text block for new pages.',
+                'description'    => 'The older kind of text block. Use Text for new pages.',
                 'addable'        => false,
                 'scopes'         => null,
                 // Deliberately NO starter defaults: this type is not addable, so
@@ -109,7 +109,7 @@ class CmsBlockRegistry
                 'starter_fields' => array(),
             ),
             'card_grid' => array(
-                'label'          => 'Card Grid',
+                'label'          => 'Cards',
                 'group'          => 'Content',
                 'dynamic'        => false,
                 'icon'           => 'fa-th-large',
@@ -119,7 +119,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('kicker' => '', 'heading' => '', 'subheading' => '', 'cards' => array()),
             ),
             'steps' => array(
-                'label'          => 'Steps / How-To',
+                'label'          => 'Numbered steps',
                 'group'          => 'Content',
                 'dynamic'        => false,
                 'icon'           => 'fa-list-ol',
@@ -129,7 +129,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('kicker' => '', 'heading' => '', 'band' => 'light', 'cta' => array('label' => '', 'href' => ''), 'steps' => array()),
             ),
             'events_feed' => array(
-                'label'          => 'Events Feed',
+                'label'          => 'Events',
                 'group'          => 'Dynamic',
                 'dynamic'        => true,
                 'icon'           => 'fa-calendar-day',
@@ -139,7 +139,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('kicker' => '', 'heading' => '', 'limit' => 3, 'more_href' => ''),
             ),
             'photo_mosaic' => array(
-                'label'          => 'Photo Mosaic',
+                'label'          => 'Photo collage',
                 'group'          => 'Media',
                 'dynamic'        => false,
                 'icon'           => 'fa-icons',
@@ -149,7 +149,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('caption' => '', 'images' => array()),
             ),
             'kingdoms_teaser' => array(
-                'label'          => 'Kingdoms Teaser',
+                'label'          => 'Kingdoms',
                 'group'          => 'Dynamic',
                 'dynamic'        => true,
                 'icon'           => 'fa-crown',
@@ -159,7 +159,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('kicker' => '', 'heading' => '', 'limit' => 12, 'more_href' => '', 'show_provinces' => 0, 'show_park_count' => 0, 'order' => 'alpha'),
             ),
             'park_finder' => array(
-                'label'          => 'Park Finder',
+                'label'          => 'Park finder',
                 'group'          => 'Dynamic',
                 'dynamic'        => true,
                 'icon'           => 'fa-location-arrow',
@@ -170,11 +170,11 @@ class CmsBlockRegistry
                 'starter_fields' => array('kicker' => '', 'heading' => 'Find Amtgard near you', 'intro' => 'Amtgard parks meet every week all over North America and beyond. See who plays closest to you.', 'miles' => 100, 'limit' => 12),
             ),
             'cta_band' => array(
-                'label'          => 'Call-to-Action Band',
+                'label'          => 'Message with buttons',
                 'group'          => 'Content',
                 'dynamic'        => false,
                 'icon'           => 'fa-bullhorn',
-                'description'    => 'Banner with a heading, subcopy, optional logo, and call-to-action buttons.',
+                'description'    => 'A coloured band with a heading, a line of text and buttons.',
                 'addable'        => true,
                 'scopes'         => null,
                 // The heading ships FILLED so a freshly-created Landing page is
@@ -185,7 +185,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('heading' => 'Come play with us', 'subcopy' => '', 'logo' => array(), 'ctas' => array(), 'links' => ''),
             ),
             'staff_roster' => array(
-                'label'          => 'Staff Roster',
+                'label'          => 'People',
                 'group'          => 'Content',
                 'dynamic'        => false,
                 'icon'           => 'fa-users',
@@ -203,7 +203,7 @@ class CmsBlockRegistry
             // body_slugs empty = every body. Field coercion on save:
             // CmsPage::_normalizeOrgFields.
             'org_roster' => array(
-                'label'          => 'Org Roster (live)',
+                'label'          => 'Officers and staff (live)',
                 'group'          => 'Content',
                 'dynamic'        => true,
                 'icon'           => 'fa-id-badge',
@@ -216,7 +216,7 @@ class CmsBlockRegistry
                 ),
             ),
             'org_chart' => array(
-                'label'          => 'Org Chart (live)',
+                'label'          => 'Organization chart (live)',
                 'group'          => 'Content',
                 'dynamic'        => true,
                 'icon'           => 'fa-sitemap',
@@ -231,7 +231,7 @@ class CmsBlockRegistry
 
             // ---- New CMS block types from the spec (Phase 4 partials) -----
             'rich_text' => array(
-                'label'          => 'Rich Text',
+                'label'          => 'Text',
                 'group'          => 'Content',
                 'dynamic'        => false,
                 'icon'           => 'fa-paragraph',
@@ -251,7 +251,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('text' => '', 'level' => 2, 'align' => 'left'),
             ),
             'divider' => array(
-                'label'          => 'Divider',
+                'label'          => 'Line between sections',
                 'group'          => 'Layout',
                 'dynamic'        => false,
                 'icon'           => 'fa-grip-lines',
@@ -261,7 +261,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('style' => 'line'),
             ),
             'spacer' => array(
-                'label'          => 'Spacer',
+                'label'          => 'Empty space',
                 'group'          => 'Layout',
                 'dynamic'        => false,
                 'icon'           => 'fa-arrows-alt-v',
@@ -271,7 +271,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('size' => 'md'),
             ),
             'accordion' => array(
-                'label'          => 'Accordion',
+                'label'          => 'Questions and answers',
                 'group'          => 'Content',
                 'dynamic'        => false,
                 'icon'           => 'fa-chevron-circle-down',
@@ -301,7 +301,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('caption' => '', 'header_first_row' => 1, 'rows' => array()),
             ),
             'image' => array(
-                'label'          => 'Image',
+                'label'          => 'Photo',
                 'group'          => 'Media',
                 'dynamic'        => false,
                 'icon'           => 'fa-image',
@@ -311,7 +311,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('image' => array(), 'caption' => '', 'href' => '', 'align' => 'center', 'max_width' => ''),
             ),
             'gallery' => array(
-                'label'          => 'Gallery',
+                'label'          => 'Photo gallery',
                 'group'          => 'Media',
                 'dynamic'        => false,
                 'icon'           => 'fa-images',
@@ -321,7 +321,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('images' => array(), 'columns' => 3, 'caption' => ''),
             ),
             'video_embed' => array(
-                'label'          => 'Video Embed',
+                'label'          => 'Video',
                 'group'          => 'Media',
                 'dynamic'        => false,
                 'icon'           => 'fa-play-circle',
@@ -331,7 +331,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('provider' => 'youtube', 'video_id' => '', 'url' => '', 'caption' => ''),
             ),
             'file_download' => array(
-                'label'          => 'File Download',
+                'label'          => 'Files to download',
                 'group'          => 'Content',
                 'dynamic'        => false,
                 'icon'           => 'fa-file-download',
@@ -341,7 +341,7 @@ class CmsBlockRegistry
                 'starter_fields' => array('files' => array()),
             ),
             'columns' => array(
-                'label'          => 'Columns',
+                'label'          => 'Side by side',
                 'group'          => 'Layout',
                 'dynamic'        => false,
                 'icon'           => 'fa-columns',
@@ -350,18 +350,58 @@ class CmsBlockRegistry
                 'scopes'         => null,
                 'starter_fields' => array('columns' => array()),
             ),
+            'button' => array(
+                'label'          => 'Button',
+                'group'          => 'Content',
+                'dynamic'        => false,
+                'icon'           => 'fa-hand-pointer',
+                'description'    => 'One or more buttons that go to a page or another website.',
+                'addable'        => true,
+                'scopes'         => null,
+                'starter_fields' => array('ctas' => array(array('label' => '', 'href' => '', 'style' => 'gold')), 'align' => 'center'),
+            ),
+            'contact_form' => array(
+                'label'          => 'Contact form',
+                'group'          => 'Content',
+                'dynamic'        => false,
+                'icon'           => 'fa-envelope',
+                'description'    => 'Lets a visitor write to your current Monarch, Prime Minister and Regent. Nobody’s email address is shown.',
+                'addable'        => true,
+                'scopes'         => array('kingdom', 'park'),
+                'starter_fields' => array('heading' => 'Get in touch', 'intro' => ''),
+            ),
+            'map_embed' => array(
+                'label'          => 'Map',
+                'group'          => 'Media',
+                'dynamic'        => false,
+                'icon'           => 'fa-map-marked-alt',
+                'description'    => 'A map of one address, with a link for directions.',
+                'addable'        => true,
+                'scopes'         => null,
+                'starter_fields' => array('address' => '', 'caption' => ''),
+            ),
+            'social_links' => array(
+                'label'          => 'Social links',
+                'group'          => 'Content',
+                'dynamic'        => false,
+                'icon'           => 'fa-share-alt',
+                'description'    => 'Links to your Facebook page, Discord, Instagram and so on, with their icons.',
+                'addable'        => true,
+                'scopes'         => null,
+                'starter_fields' => array('heading' => 'Find us online', 'links' => array()),
+            ),
             'raw_html' => array(
                 'label'          => 'Custom HTML (limited)',
                 'group'          => 'Advanced',
                 'dynamic'        => false,
                 'icon'           => 'fa-code',
-                'description'    => 'Custom HTML — script/style/iframe/form are stripped on save; use Video Embed for embeds.',
+                'description'    => 'Custom HTML — script/style/iframe/form are stripped on save; use Video for a video.',
                 'addable'        => true,
                 'scopes'         => null,
                 'starter_fields' => array('html' => ''),
             ),
             'blog_feed' => array(
-                'label'          => 'Blog Feed',
+                'label'          => 'Latest news',
                 'group'          => 'Dynamic',
                 'dynamic'        => true,
                 'icon'           => 'fa-rss',
@@ -374,7 +414,7 @@ class CmsBlockRegistry
             // ---- Phase 4 org-scoped dynamic blocks (kingdom sites) -------
             // Pull live ORK data for the page's owning kingdom.
             'kingdom_hero' => array(
-                'label'          => 'Kingdom hero (live)',
+                'label'          => 'Kingdom banner (live)',
                 'group'          => 'Hero',
                 'dynamic'        => true,
                 'icon'           => 'fa-crown',
@@ -384,7 +424,7 @@ class CmsBlockRegistry
                 // FRAME is the design decision, so the block looks finished with
                 // no image at all — and with no device either, where it degrades
                 // to a monogram rather than a broken <img>.
-                'description'    => 'Crest-led hero built from the kingdom’s own heraldry and colour, with a call to action. Designed to look finished with no photo.',
+                'description'    => 'A banner built from the kingdom’s own heraldry and colour, with a button. Designed to look finished with no photo.',
                 'addable'        => true,
                 'scopes'         => array('kingdom'),
                 // The partial's whole field contract. 'tagline' is the one line
@@ -482,11 +522,11 @@ class CmsBlockRegistry
                 'starter_fields' => array('kicker' => '', 'heading' => '', 'limit' => 3, 'more_href' => ''),
             ),
             'park_hero' => array(
-                'label'          => 'Park hero (live)',
+                'label'          => 'Park banner (live)',
                 'group'          => 'Hero',
                 'dynamic'        => true,
                 'icon'           => 'fa-shield-alt',
-                'description'    => 'Crest-led hero built from the park’s own heraldry and colour, with its next game day. Designed to look finished with no photo — only 5 of 342 parks have one.',
+                'description'    => 'A banner built from the park’s own heraldry and colour, with its next game day. Designed to look finished with no photo.',
                 'addable'        => true,
                 'scopes'         => array('park'),
                 // No 'subcopy'. It was declared here and in the partial's docblock
@@ -509,7 +549,7 @@ class CmsBlockRegistry
             // catalog.tpl (fdCatalogStoreName). `badge` is a preset key, or
             // 'custom' with the author's own `badge_text`.
             'catalog' => array(
-                'label'          => 'Store Catalog',
+                'label'          => 'Store catalog',
                 'group'          => 'Media',
                 'dynamic'        => false,
                 'icon'           => 'fa-store',
@@ -618,7 +658,7 @@ class CmsBlockRegistry
         self::$_pageTypeDefs = array(
             'composed' => array(
                 'label'        => 'Landing page',
-                'description'  => 'You get a rotating hero at the top, a block of writing under it and a call-to-action banner at the foot — then add rows of cards, photos or anything else.',
+                'description'  => 'You get a large photo banner at the top, a block of writing under it and a message with buttons at the foot — then add rows of cards, photos or anything else.',
                 'starters'     => array('hero_carousel', 'rich_text', 'cta_band'),
                 // The landing-page kitchen sink: every addable block, computed
                 // from the catalog rather than enumerated (see _blockAllow).
@@ -632,7 +672,7 @@ class CmsBlockRegistry
                 'description' => 'You get one block of formatted writing — its own heading, paragraphs and links — ready to type into. Add tables, downloads or images beneath it.',
                 'starters' => array('rich_text'),
                 // Long-form content + inline media + supporting layout.
-                'extra_blocks' => array('accordion', 'table', 'file_download', 'video_embed', 'gallery', 'columns'),
+                'extra_blocks' => array('button', 'map_embed', 'social_links', 'contact_form', 'accordion', 'table', 'file_download', 'video_embed', 'gallery', 'columns'),
             ),
             'media' => array(
                 'label'    => 'Photo gallery',
@@ -646,14 +686,14 @@ class CmsBlockRegistry
                 'description' => 'You get a block of writing for your story and a people roster under it, each person with a photo, a role and a link to their persona.',
                 'starters' => array('rich_text', 'staff_roster'),
                 // A people roster plus supporting content blocks.
-                'extra_blocks' => array('staff_roster', 'org_roster', 'org_chart', 'kingdom_officers', 'kingdom_parks', 'kingdom_parks_map', 'park_officers', 'park_meeting', 'card_grid', 'cta_band', 'gallery'),
+                'extra_blocks' => array('button', 'contact_form', 'map_embed', 'social_links', 'staff_roster', 'org_roster', 'org_chart', 'kingdom_officers', 'kingdom_parks', 'kingdom_parks_map', 'park_officers', 'park_meeting', 'card_grid', 'cta_band', 'gallery'),
             ),
             'resource' => array(
                 'label'    => 'Documents & downloads',
                 'description' => 'You get a download list ready for your rules PDFs, forms and waivers. Add tables or a questions list around it.',
                 'starters' => array('file_download'),
                 // Downloads + tabular/structured reference.
-                'extra_blocks' => array('file_download', 'table', 'accordion', 'columns'),
+                'extra_blocks' => array('button', 'file_download', 'table', 'accordion', 'columns'),
             ),
             'blog_index' => array(
                 'label'    => 'News index',
@@ -707,7 +747,7 @@ class CmsBlockRegistry
                 'label'        => null,
                 'description'  => null,
                 'starters'     => null,
-                'extra_blocks' => array('accordion', 'table', 'file_download', 'video_embed', 'gallery', 'columns'),
+                'extra_blocks' => array('button', 'map_embed', 'social_links', 'contact_form', 'accordion', 'table', 'file_download', 'video_embed', 'gallery', 'columns'),
             ),
         );
 

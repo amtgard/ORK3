@@ -147,7 +147,7 @@ if (empty($shown)) {
             $provinces   = $showProvinces ? (string) ($row['provinces'] ?? '') : '';
             $parkCount   = $showParkCount ? (int) ($row['parks'] ?? 0) : 0;
             ?>
-            <a class="fd-card" href="<?= UIR ?>Kingdom/profile/<?= $kingdomId ?>"
+            <a class="fd-card" href="<?= htmlspecialchars(fdOrgHref('kingdom', $kingdomId)['href'], ENT_QUOTES) ?>"
                style="padding:12px;text-align:center;text-decoration:none;color:inherit;display:block;">
                 <div style="height:48px;display:flex;align-items:center;justify-content:center;">
                     <img src="<?= $heraldryUrl ?>"

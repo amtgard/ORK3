@@ -837,7 +837,7 @@ class Controller_CmsAjax extends Controller
             $total = is_array($usage) ? (int)($usage['total'] ?? 0) : 0;
             if ($total > 0) {
                 $this->_fail(
-                    'This image is still used in ' . $total . ' place' . ($total === 1 ? '' : 's')
+                    'This file is still used in ' . $total . ' place' . ($total === 1 ? '' : 's')
                     . '. Remove those references before deleting it.',
                     self::ERR_IN_USE,
                     array('usage' => $usage)
@@ -851,604 +851,132 @@ class Controller_CmsAjax extends Controller
     }
 
     /**
-     * Bulk soft-delete media. POST: media_ids (JSON array or comma-separated).
-     * Gated media.manage in scope. Each id is scope-checked (IDOR) and passed
-     * through the same where-used guard as mediadelete: in-use or foreign ids are
-     * SKIPPED (never silently deleted), and the response reports what happened.
+     * Save the whole menu at once: items added, changed, moved and removed since
+     * the manager was opened go live together.
+     *
+     * POST items = JSON list in menu order. Each: nav_id (0 when new), ref (this
+     * item's name within the request), parent_ref ('' for the top level), label,
+     * link_type, page_id | post_id | url, enabled. Items of the menu that are not
+     * in the list are left alone unless named in `deleted` (JSON list of ids), so
+     * something a second person added meanwhile is not lost.
      */
-    public function mediabulkdelete($action = null)
-    {
-        $uid   = $this->_begin();
-        $scope = $this->_scope($uid);
-        $this->_require($uid, 'media.upload', $scope);
-
-        $ids = $this->_parseIdList($_POST['media_ids'] ?? $_POST['ids'] ?? null);
-        if (empty($ids)) {
-            $this->_fail('No media were selected.', self::ERR_NOT_FOUND);
-        }
-
-        $this->load_model('CmsMedia');
-
-        // Ownership tier. A manager deletes anything in scope; an uploader is
-        // constrained to their OWN rows, which the filter below enforces in SQL
-        // rather than by trusting the posted list. Ids that fall outside the
-        // caller's tier are simply skipped, the same as a foreign-scope id.
-        $restrictTo = $this->CmsAuth->cms_can($uid, 'media.manage', $scope) ? 0 : (int)$uid;
-
-        // Batch the per-id IDOR/scope check into ONE query instead of a
-        // GetMedia round-trip per id. The query itself is the lib's job — this is
-        // the IDOR guard, so it lives with the code that defines what "in scope"
-        // and "trashed" mean (CmsMedia::FilterOwnedIds).
-        $ownedSet = array();
-        $ownedIds = array();
-        $owned = $this->CmsMedia->filter_owned_ids($ids, (string)$scope['type'], (int)$scope['id'], $restrictTo);
-        foreach ((is_array($owned) ? $owned : array()) as $ownedId) {
-            $ownedSet[(int)$ownedId] = true;
-        }
-        foreach ($ids as $mediaId) {
-            // A row not owned by this scope (foreign / absent / already trashed) is
-            // skipped, not fatal — one forged id can't abort the whole batch.
-            if (!empty($ownedSet[$mediaId])) {
-                $ownedIds[] = $mediaId;
-            }
-        }
-
-        // One lib call for the whole set: the where-used scan runs once instead of
-        // per id. Scope is passed through as well (see mediadelete/purgemedia):
-        // the batched filter above is the enforced IDOR guard, but the lib re-checks
-        // ownership per row — a delete is the last place to rely on a single guard.
-        $batch = $this->CmsMedia->delete_media_batch(
-            $ownedIds,
-            $uid,
-            (string)$scope['type'],
-            (int)$scope['id']
-        );
-        $batch      = is_array($batch) ? $batch : array();
-        $deletedSet = array_flip(array_map('intval', (array)($batch['deleted'] ?? array())));
-        $inUseSet   = array_flip(array_map('intval', (array)($batch['in_use'] ?? array())));
-
-        $deleted = array();
-        $inUse   = array();
-        $failed  = array();
-        foreach ($ids as $mediaId) {
-            if (isset($deletedSet[$mediaId])) {
-                $deleted[] = $mediaId;
-            } elseif (isset($inUseSet[$mediaId])) {
-                $inUse[] = $mediaId;
-            } else {
-                $failed[] = $mediaId;
-            }
-        }
-
-        $this->_ok(array(
-            'deleted'       => $deleted,
-            'deleted_count' => count($deleted),
-            'in_use'        => $inUse,
-            'in_use_count'  => count($inUse),
-            'failed'        => $failed,
-            'failed_count'  => count($failed),
-        ));
-    }
-
-    /* ================================================================== *
-     * NAVIGATION — edit the 'marketing' (and future) menus. All gated
-     * 'nav.manage'. Mirrors the page/post envelope (_begin/_require/_ok/_fail).
-     * ================================================================== */
-
-    /* ------------------------------------------------------------------ *
-     * savenavitem — create (nav_id<=0) or update one nav item
-     * ------------------------------------------------------------------ */
-
-    public function savenavitem($action = null)
+    public function savenav($action = null)
     {
         $uid = $this->_begin();
         $scope = $this->_scope($uid);
         $this->_require($uid, 'nav.manage', $scope);
-
-        $navId = (int)($_POST['nav_id'] ?? 0);
-        $isNew = ($navId <= 0);
-
-        $label = trim((string)($_POST['label'] ?? ''));
-        if ($label === '') {
-            $this->_fail('A label is required.');
-        }
-
-        $linkType = $this->_normalizeNavLinkType((string)($_POST['link_type'] ?? 'page'));
-
-        // Resolve the link target for the chosen link_type. Clearing the OTHER
-        // columns on a type-switch is the lib's job now: passing a null through
-        // yapo is a no-op (yapo drops nulls from the UPDATE), so CmsNav::UpdateItem
-        // authoritatively NULLs the unused link columns based on $data['link_type'].
-        $pageId = null;
-        $postId = null;
-        $url    = null;
-        switch ($linkType) {
-            case 'page':
-                $pageId = (int)($_POST['page_id'] ?? 0);
-                if ($pageId <= 0) {
-                    $this->_fail('Pick a page for this link.');
-                }
-                // IDOR: the linked page must belong to THIS scope. Otherwise its
-                // title/slug would leak into this org's nav admin via the
-                // page/post JOIN (cross-org, incl. draft, metadata disclosure).
-                $this->_requireOwned($this->CmsPage->get_page($pageId), $scope);
-                break;
-            case 'post':
-                $postId = (int)($_POST['post_id'] ?? 0);
-                if ($postId <= 0) {
-                    $this->_fail('Pick a post for this link.');
-                }
-                // IDOR: the linked post must belong to THIS scope (see above).
-                $this->_requireOwned($this->CmsPost->get_post($postId), $scope);
-                break;
-            case 'url':
-                $url = trim((string)($_POST['url'] ?? ''));
-                if ($url === '') {
-                    $this->_fail('Enter a URL for this link.');
-                }
-                // Prevent persistent XSS: reject javascript:, data:, protocol-
-                // relative, and any other unsafe scheme before storing.
-                if (!CmsSanitizer::IsSafeUrl($url)) {
-                    $this->_fail('Invalid or unsafe URL.');
-                }
-                break;
-            case 'dynamic':
-                $url = trim((string)($_POST['url'] ?? ''));
-                if ($url === '') {
-                    $this->_fail('Enter an internal route (e.g. Directory/index).');
-                }
-                // Dynamic values are internal route keys (e.g. "Directory/index").
-                // A bare route has no scheme and is always safe. Only reject if it
-                // carries an explicit scheme that is not http/https (a bare path
-                // containing no colon has no scheme at all, so it passes IsSafeUrl).
-                if (!CmsSanitizer::IsSafeUrl($url)) {
-                    $this->_fail('Invalid or unsafe URL.');
-                }
-                break;
-        }
-
-        // parent_id: 0/'' => top level. A child of a child is not allowed
-        // (one dropdown level), enforced below for the create/update case.
-        $parentRaw = $_POST['parent_id'] ?? '';
-        $parentId  = ((string)$parentRaw !== '' && (int)$parentRaw > 0) ? (int)$parentRaw : null;
-
-        $enabled = (array_key_exists('enabled', $_POST) && ((int)$_POST['enabled'] === 0 || $_POST['enabled'] === 'false'))
-            ? 0 : 1;
-
-        // Validate the proposed parent: must be an existing top-level item of
-        // this menu (so we never create a 3rd nesting level), and not self.
-        if ($parentId !== null) {
-            $parentOk = false;
-            foreach ($this->CmsNav->list_items('marketing', (string)$scope['type'], (int)$scope['id']) as $row) {
-                if ((int)($row['nav_id'] ?? 0) === $parentId) {
-                    // Parent must itself be top-level (parent_id null/0).
-                    $pp = $row['parent_id'] ?? null;
-                    $parentOk = ($pp === null || (int)$pp === 0) && ($parentId !== $navId);
-                    break;
-                }
-            }
-            if (!$parentOk) {
-                $parentId = null;
-            }
-        }
-
-        // Only the ACTIVE target column is passed; link_type tells the lib which
-        // columns are unused so UpdateItem can clear them (yapo can't clear via a
-        // null, so the controller no longer tries to). On create the omitted
-        // columns simply default to NULL.
-        $data = array(
-            'menu'      => 'marketing',
-            'label'     => $label,
-            'link_type' => $linkType,
-            'parent_id' => $parentId,
-            'enabled'   => $enabled,
-            'scope_type' => (string)$scope['type'],
-            'scope_id'  => (int)$scope['id'],
-        );
-        if ($linkType === 'page') {
-            $data['page_id'] = $pageId;
-        } elseif ($linkType === 'post') {
-            $data['post_id'] = $postId;
-        } else {
-            // 'url' and 'dynamic' both store their target in the url column.
-            $data['url'] = $url;
-        }
-
-        if ($isNew) {
-            $navId = (int)$this->CmsNav->create_item($data);
-            if ($navId <= 0) {
-                $this->_fail('Could not create the navigation item.');
-            }
-        } else {
-            // Pass explicit scope so UpdateItem's IDOR ownership guard fires —
-            // a cross-scope nav_id is rejected before any write.
-            $ok = (bool)$this->CmsNav->update_item($navId, $data, (string)$scope['type'], (int)$scope['id']);
-            if (!$ok) {
-                $this->_fail('Could not update the navigation item.', self::ERR_NOT_FOUND);
-            }
-        }
-
-        $this->_ok(array(
-            'nav_id'   => $navId,
-            'is_new'   => $isNew,
-            'saved_at' => date('c'),
-        ));
-    }
-
-    /**
-     * The "Show in the menu" switch in a page's settings. POST: page_id, show.
-     * Adds the page at the end of the top level, or takes it out again.
-     */
-    public function pagemenu($action = null)
-    {
-        $uid = $this->_begin();
-        $scope = $this->_scope($uid);
-        $this->_require($uid, 'nav.manage', $scope);
-        $page = $this->_loadOwnedEntity('page', $_POST['page_id'] ?? 0, $scope);
         $type = (string)$scope['type'];
         $id   = (int)$scope['id'];
 
-        $rows  = $this->CmsNav->list_items('marketing', $type, $id);
-        $mine  = array_filter($rows, static function ($r) use ($page) {
-            return (string)$r['link_type'] === 'page' && (int)$r['page_id'] === (int)$page['page_id'];
-        });
-        if (!empty($_POST['show'])) {
-            if (!$mine) {
-                $last = array_reduce($rows, static function ($max, $r) {
-                    return max($max, (int)($r['ordering'] ?? 0));
-                }, 0);
-                $made = (int)$this->CmsNav->create_item(array(
-                    'menu' => 'marketing', 'label' => (string)$page['title'], 'link_type' => 'page',
-                    'page_id' => (int)$page['page_id'], 'parent_id' => null, 'ordering' => $last + 10,
-                    'enabled' => 1, 'scope_type' => $type, 'scope_id' => $id,
-                ));
-                if ($made <= 0) {
-                    $this->_fail('Could not add this page to the menu.');
-                }
+        $items   = json_decode((string)($_POST['items'] ?? ''), true);
+        $deleted = json_decode((string)($_POST['deleted'] ?? '[]'), true);
+        if (!is_array($items) || !is_array($deleted) || count($items) > 100) {
+            $this->_fail('The menu could not be read. Please reload and try again.');
+        }
+        $known = array();
+        foreach ($this->CmsNav->list_items('marketing', $type, $id) as $row) {
+            $known[(int)$row['nav_id']] = true;
+        }
+
+        // Check everything first: a menu is saved whole or not at all.
+        $rows = array();
+        $tops = array();
+        foreach ($items as $item) {
+            $row = $this->_navItem(is_array($item) ? $item : array(), $scope);
+            $row['nav_id'] = (int)($item['nav_id'] ?? 0);
+            if ($row['nav_id'] > 0 && !isset($known[$row['nav_id']])) {
+                $this->_fail('“' . $row['data']['label'] . '” was removed from the menu by someone else. Please reload.', self::ERR_NOT_FOUND);
             }
-            $this->_ok(array('shown' => true));
-        }
-        foreach ($mine as $row) {
-            foreach ($rows as $r) {
-                if ((int)($r['parent_id'] ?? 0) === (int)$row['nav_id']) {
-                    $this->_fail('Other menu items sit under this page. Move them first, on the Menu screen.');
-                }
+            $row['ref']    = (string)($item['ref'] ?? '');
+            $row['parent'] = (string)($item['parent_ref'] ?? '');
+            // The menu is one level deep, so a parent must itself be at the top.
+            if ($row['parent'] !== '' && !isset($tops[$row['parent']])) {
+                $this->_fail('“' . $row['data']['label'] . '” cannot go under that item.');
             }
-        }
-        foreach ($mine as $row) {
-            $this->CmsNav->delete_item((int)$row['nav_id'], $type, $id);
-        }
-        $this->_ok(array('shown' => false));
-    }
-
-    /* ------------------------------------------------------------------ *
-     * deletenavitem — delete an item (and its direct children)
-     * ------------------------------------------------------------------ */
-
-    public function deletenavitem($action = null)
-    {
-        $uid = $this->_begin();
-        $scope = $this->_scope($uid);
-        $this->_require($uid, 'nav.manage', $scope);
-
-        $navId = (int)($_POST['nav_id'] ?? 0);
-        if ($navId <= 0) {
-            $this->_fail('Navigation item not found.', self::ERR_NOT_FOUND);
+            if ($row['parent'] === '') {
+                $tops[$row['ref']] = true;
+            }
+            $rows[] = $row;
         }
 
-        // Pass the resolved scope so DeleteItem's scope-ownership (IDOR) guard
-        // actually fires — a cross-scope nav_id is rejected before any delete.
-        $deleted = (bool)$this->CmsNav->delete_item($navId, (string)$scope['type'], (int)$scope['id']);
-        if (!$deleted) {
-            $this->_fail('Navigation item not found.', self::ERR_NOT_FOUND);
-        }
-
-        $this->_ok(array('nav_id' => $navId, 'deleted' => true));
-    }
-
-    /* ------------------------------------------------------------------ *
-     * setrole / removerole — OGRE access control (Settings > Manage Users)
-     *
-     * Both gate on roles.manage in the RESOLVED scope, so a kingdom officer can
-     * only ever hand out rights on their own site. CmsAuth::GrantRole and
-     * ::RevokeRole independently re-run that same actor check, so these
-     * endpoints are the friendly rejection, not the security boundary.
-     * ------------------------------------------------------------------ */
-
-    /**
-     * POST mundane_id + role: set that person's role in this scope to exactly
-     * that role (SetUserRole grants it and drops the rungs it supersedes).
-     * Doubles as "add a user" — there is no separate create path, because a
-     * first grant and a role change are the same write.
-     *
-     * Self-demotion is refused when it would strip the scope's LAST role
-     * manager, which would otherwise leave nobody able to hand the rights back.
-     */
-    public function setrole($action = null)
-    {
-        $uid = $this->_begin();
-        $scope = $this->_scope($uid);
-        $this->_require($uid, 'roles.manage', $scope);
-
-        $targetId = (int)($_POST['mundane_id'] ?? 0);
-        $role     = trim((string)($_POST['role'] ?? ''));
-
-        if ($targetId <= 0) {
-            $this->_fail('Choose a person to give access to.', self::ERR_VALIDATION);
-        }
-        if (!$this->CmsAuth->is_valid_role($role)) {
-            $this->_fail('Choose a role.', self::ERR_VALIDATION);
-        }
-        // The grant table has no FK: without this an arbitrary posted id writes a
-        // grant for an account that does not exist (and a phantom role-manager
-        // can then satisfy the lockout guard). Suspended/banned members are
-        // refused here too — not retroactively revoked, which belongs elsewhere.
-        if (!$this->CmsAuth->is_grantable_person($targetId)) {
-            $this->_fail(
-                'That person could not be found, or their account is suspended.',
-                self::ERR_NOT_FOUND
+        $ids   = array();
+        $order = array();
+        foreach ($rows as $n => $row) {
+            $parentId = $row['parent'] === '' ? null : $ids[$row['parent']];
+            $navId    = $row['nav_id'];
+            $data     = $row['data'] + array(
+                'menu' => 'marketing', 'parent_id' => $parentId, 'scope_type' => $type, 'scope_id' => $id,
             );
-        }
-
-        // Lockout guard — only relevant when demoting YOURSELF out of
-        // roles.manage. Losing the last manager of a scope is unrecoverable
-        // without an ORK Administrator, so refuse rather than warn.
-        $keepsManaging = in_array(
-            'roles.manage',
-            (array)$this->CmsAuth->capabilities_for_role($role),
-            true
-        );
-        if ($targetId === $uid
-            && !$keepsManaging
-            && $this->CmsAuth->is_last_role_manager($uid, (string)$scope['type'], (int)$scope['id'])
-        ) {
-            $this->_fail(
-                'You are the only person who can manage access here. Give someone else the '
-                . 'Administrator role first, then change your own.',
-                self::ERR_RESERVED
-            );
-        }
-
-        $endsOn = trim((string)($_POST['ends_on'] ?? ''));
-        if ($endsOn !== '') {
-            $date = DateTime::createFromFormat('!Y-m-d', $endsOn);
-            if ($date === false || $date->format('Y-m-d') !== $endsOn || $endsOn < date('Y-m-d')) {
-                $this->_fail('Choose an end date that is today or later.', self::ERR_VALIDATION);
-            }
-            if ($targetId === $uid && $this->CmsAuth->is_last_role_manager($uid, (string)$scope['type'], (int)$scope['id'])) {
-                $this->_fail('You are the only person who can manage access here, so yours cannot end.', self::ERR_RESERVED);
-            }
-        }
-
-        $ok = (bool)$this->CmsAuth->set_user_role(
-            $targetId,
-            $role,
-            (string)$scope['type'],
-            (int)$scope['id'],
-            $uid,
-            $endsOn
-        );
-        if (!$ok) {
-            $this->_fail('That role could not be saved.', self::ERR_SAVE_FAILED);
-        }
-
-        $this->_ok(array(
-            'mundane_id' => $targetId,
-            'role'       => $role,
-            'role_label' => (string)$this->CmsAuth->role_label($role),
-        ));
-    }
-
-    /** POST: a new officer has looked over who can work on the site. */
-    public function accesschecked($action = null)
-    {
-        $uid = $this->_begin();
-        $scope = $this->_scope($uid);
-        $this->_require($uid, 'roles.manage', $scope);
-        $this->CmsAuth->mark_access_checked($uid, (string)$scope['type'], (int)$scope['id']);
-        $this->_ok(array());
-    }
-
-    /**
-     * POST from + (to_page_id | to_url): send visitors of an old address on.
-     * Gated page.publish, like every other change to what the public sees.
-     */
-    public function saveredirect($action = null)
-    {
-        $uid = $this->_begin();
-        $scope = $this->_scope($uid);
-        $this->_require($uid, 'page.publish', $scope);
-        $error = $this->CmsPage->SaveRedirect(
-            (string)$scope['type'],
-            (int)$scope['id'],
-            (string)($_POST['from'] ?? ''),
-            (int)($_POST['to_page_id'] ?? 0),
-            (string)($_POST['to_url'] ?? ''),
-            $uid
-        );
-        if ($error !== '') {
-            $this->_fail($error, self::ERR_VALIDATION);
-        }
-        $this->_ok(array());
-    }
-
-    /** POST redirect_id: forget an old address. */
-    public function deleteredirect($action = null)
-    {
-        $uid = $this->_begin();
-        $scope = $this->_scope($uid);
-        $this->_require($uid, 'page.publish', $scope);
-        $this->CmsPage->DeleteRedirect((int)($_POST['redirect_id'] ?? 0), (string)$scope['type'], (int)$scope['id']);
-        $this->_ok(array());
-    }
-
-    /**
-     * POST mundane_id: revoke every OGRE grant that person holds in this scope.
-     *
-     * RevokeAllRoles runs CmsAuth's orphaned-authorship guard per revoke, so a
-     * member who still edits here via a global grant or the officer bridge
-     * keeps their post bylines; only someone who truly loses all access here is
-     * de-credited.
-     */
-    public function removerole($action = null)
-    {
-        $uid = $this->_begin();
-        $scope = $this->_scope($uid);
-        $this->_require($uid, 'roles.manage', $scope);
-
-        $targetId = (int)($_POST['mundane_id'] ?? 0);
-        if ($targetId <= 0) {
-            $this->_fail('Choose a person to remove.', self::ERR_VALIDATION);
-        }
-
-        // Same lockout guard as setrole, for the remove-yourself path.
-        if ($targetId === $uid
-            && $this->CmsAuth->is_last_role_manager($uid, (string)$scope['type'], (int)$scope['id'])
-        ) {
-            $this->_fail(
-                'You are the only person who can manage access here. Give someone else the '
-                . 'Administrator role before removing yourself.',
-                self::ERR_RESERVED
-            );
-        }
-
-        $ok = (bool)$this->CmsAuth->revoke_all_roles(
-            $targetId,
-            (string)$scope['type'],
-            (int)$scope['id'],
-            $uid
-        );
-        if (!$ok) {
-            $this->_fail('That person could not be removed.', self::ERR_SAVE_FAILED);
-        }
-
-        $this->_ok(array('mundane_id' => $targetId, 'removed' => true));
-    }
-
-    /* ------------------------------------------------------------------ *
-     * sitepolicy — the three site-creation rollout toggles
-     * ------------------------------------------------------------------ */
-
-    /**
-     * POST key + on: flip one site-creation switch.
-     *
-     * Two DIFFERENT authorities, deliberately:
-     *   CmsKingdomSitesEnabled / CmsParkSitesEnabled  → ORK ADMIN ONLY. These say
-     *     whether a whole tier of the ORK may build sites, so they are not an
-     *     OGRE privilege at all: an OGRE Administrator of the front door, who
-     *     holds roles.manage and every other CMS capability, still cannot flip
-     *     them. The test is CmsAuth::IsSuperAdmin, not cms_can.
-     *   CmsAllowParkSites → the KINGDOM's own decision, so it takes the ordinary
-     *     scoped roles.manage gate on a kingdom scope (which its officers hold).
-     *     It is refused outright while the global park switch is off, so a
-     *     kingdom cannot pre-arm a permission the ORK has not enabled.
-     */
-    public function sitepolicy($action = null)
-    {
-        $uid = $this->_begin();
-        $scope = $this->_scope($uid);
-
-        $key = trim((string)($_POST['key'] ?? ''));
-        // Checkbox semantics: absent/0/false = off, anything else = on.
-        $on  = !empty($_POST['on']) && (string)$_POST['on'] !== '0';
-
-        $this->load_model('CmsSite');
-
-        if ($key === CmsSite::CFG_KINGDOM_SITES || $key === CmsSite::CFG_PARK_SITES) {
-            if (!$this->CmsAuth->is_super_admin($uid)) {
-                $this->_fail(
-                    'Only an ORK Administrator can change this setting.',
-                    self::ERR_FORBIDDEN
-                );
-            }
-            if (!$this->_scopeIsGlobal($scope)) {
-                $this->_fail(
-                    'This setting belongs to the global front door.',
-                    self::ERR_RESERVED
-                );
-            }
-            if ($key === CmsSite::CFG_KINGDOM_SITES) {
-                $this->CmsSite->set_kingdom_sites_enabled($on);
+            if ($navId > 0) {
+                $ok = (bool)$this->CmsNav->update_item($navId, $data, $type, $id);
             } else {
-                $this->CmsSite->set_park_sites_enabled($on);
+                $navId = (int)$this->CmsNav->create_item($data + array('ordering' => $n * 10));
+                $ok    = $navId > 0;
             }
-            $this->_ok(array('key' => $key, 'on' => $on));
+            if (!$ok) {
+                $this->_fail('“' . $row['data']['label'] . '” could not be saved. Please reload to see what was.');
+            }
+            $ids[$row['ref']] = $navId;
+            $order[] = array('nav_id' => $navId, 'parent_id' => $parentId, 'ordering' => $n * 10);
         }
-
-        if ($key === CmsSite::CFG_ALLOW_PARKS) {
-            if ((string)$scope['type'] !== 'kingdom') {
-                $this->_fail(
-                    'This setting belongs to a kingdom site.',
-                    self::ERR_RESERVED
-                );
-            }
-            $this->_require($uid, 'roles.manage', $scope);
-            // Cannot be armed while the ORK has parks switched off service-wide:
-            // the chain is AND-ed, so allowing it would store a permission that
-            // silently grants nothing and reads as broken when it does not work.
-            if ($on && !$this->CmsSite->park_sites_enabled()) {
-                $this->_fail(
-                    'Park sites are switched off for the whole ORK, so this cannot be enabled yet.',
-                    self::ERR_RESERVED
-                );
-            }
-            $this->CmsSite->set_kingdom_allows_park_sites((int)$scope['id'], $on);
-            $this->_ok(array('key' => $key, 'on' => $on));
+        if ($order && !$this->CmsNav->reorder('marketing', $order, $type, $id)) {
+            $this->_fail('The order could not be saved. Please reload to see what was.');
         }
-
-        $this->_fail('Unknown setting.', self::ERR_VALIDATION);
+        // Last, so an item moved out from under a removed one is not removed too.
+        foreach ($deleted as $gone) {
+            if (isset($known[(int)$gone]) && !in_array((int)$gone, $ids, true)) {
+                $this->CmsNav->delete_item((int)$gone, $type, $id);
+            }
+        }
+        $this->_ok(array('count' => count($order)));
     }
 
-    /* ------------------------------------------------------------------ *
-     * reordernav — apply a new ordering/parent layout for a menu
-     * ------------------------------------------------------------------ */
+    /**
+     * One posted menu item, checked: a label, and a link that is safe and belongs
+     * to this site (another site's page would leak its title through the menu).
+     */
+    private function _navItem(array $item, $scope)
+    {
+        $label = trim((string)($item['label'] ?? ''));
+        if ($label === '') {
+            $this->_fail('Every menu item needs a label.');
+        }
+        $type = $this->_normalizeNavLinkType((string)($item['link_type'] ?? 'page'));
+        $data = array('label' => $label, 'link_type' => $type, 'enabled' => empty($item['enabled']) ? 0 : 1);
+        if ($type === 'page' || $type === 'post') {
+            $target = (int)($item[$type . '_id'] ?? 0);
+            if ($target <= 0) {
+                $this->_fail('Choose where “' . $label . '” goes.');
+            }
+            $this->_requireOwned($type === 'page' ? $this->CmsPage->get_page($target) : $this->CmsPost->get_post($target), $scope);
+            $data[$type . '_id'] = $target;
+            return array('data' => $data);
+        }
+        $url = trim((string)($item['url'] ?? ''));
+        if ($url === '') {
+            $this->_fail('Enter an address for “' . $label . '”.');
+        }
+        if (!CmsSanitizer::IsSafeUrl($url)) {
+            $this->_fail('The address for “' . $label . '” is not one a menu can use.');
+        }
+        $data['url'] = $url;
+        return array('data' => $data);
+    }
 
-    public function reordernav($action = null)
+    /** Put the one-line notice up, or take it down with an empty text. */
+    public function savenotice($action = null)
     {
         $uid = $this->_begin();
         $scope = $this->_scope($uid);
-        $this->_require($uid, 'nav.manage', $scope);
-
-        $menu = trim((string)($_POST['menu'] ?? 'marketing'));
-        if ($menu === '') {
-            $menu = 'marketing';
+        $this->_require($uid, 'page.publish', $scope);
+        $this->load_model('CmsNotice');
+        $text = trim((string)($_POST['body'] ?? ''));
+        if (!$this->CmsNotice->save((string)$scope['type'], (int)$scope['id'], $text, (int)($_POST['days'] ?? 0), $uid)) {
+            $this->_fail('The notice could not be saved.');
         }
-
-        $raw = $_POST['items'] ?? $_POST['order'] ?? null;
-        $decoded = is_array($raw) ? $raw : json_decode((string)$raw, true);
-        if (!is_array($decoded)) {
-            $this->_fail('No ordering was supplied.');
-        }
-
-        $ordered = array();
-        $idx = 0;
-        foreach ($decoded as $entry) {
-            if (!is_array($entry) || !isset($entry['nav_id'])) {
-                $idx++;
-                continue;
-            }
-            $navId = (int)$entry['nav_id'];
-            if ($navId <= 0) {
-                $idx++;
-                continue;
-            }
-            $parentRaw = $entry['parent_id'] ?? null;
-            $parentId  = ($parentRaw !== null && $parentRaw !== '' && (int)$parentRaw > 0) ? (int)$parentRaw : null;
-            $ordered[] = array(
-                'nav_id'    => $navId,
-                'parent_id' => $parentId,
-                'ordering'  => isset($entry['ordering']) ? (int)$entry['ordering'] : $idx,
-            );
-            $idx++;
-        }
-
-        $ok = (bool)$this->CmsNav->reorder($menu, $ordered, (string)$scope['type'], (int)$scope['id']);
-        if (!$ok) {
-            $this->_fail('Could not save the new order.');
-        }
-
-        $this->_ok(array('menu' => $menu, 'count' => count($ordered)));
+        $this->_ok(array('showing' => $text !== ''));
     }
+
 
     /* ------------------------------------------------------------------ *
      * mediaupload
@@ -1464,7 +992,7 @@ class Controller_CmsAjax extends Controller
 
         $data = (string)($_POST['data'] ?? $_POST['image'] ?? '');
         if ($data === '') {
-            $this->_fail('No image data was supplied.');
+            $this->_fail('No file was received. It may be larger than 5 MB.');
         }
         $filename = trim((string)($_POST['filename'] ?? ''));
         $alt      = trim((string)($_POST['alt'] ?? ''));
@@ -1485,7 +1013,10 @@ class Controller_CmsAjax extends Controller
                     . 'Delete some images and empty the trash to free up space.'
                 );
             }
-            $this->_fail('The image could not be processed (unsupported type or too large).');
+            if ($this->CmsMedia->last_error() === 'invalid_pdf') {
+                $this->_fail('That PDF could not be accepted. It is damaged, or has other files or programs inside it. Try printing it to a new PDF and uploading that.');
+            }
+            $this->_fail('That file could not be used. Upload a JPG, PNG, GIF, WebP or PDF of up to 5 MB.');
         }
 
         $ref = $this->CmsMedia->to_media_ref($row);
@@ -1528,6 +1059,11 @@ class Controller_CmsAjax extends Controller
         $sort = trim((string)($_GET['sort'] ?? $_POST['sort'] ?? ''));
         $dir  = trim((string)($_GET['dir'] ?? $_POST['dir'] ?? ''));
         $noAltOnly = !empty($_GET['no_alt'] ?? $_POST['no_alt'] ?? null);
+
+        $kind = (string)($_GET['kind'] ?? '');
+        if ($kind === 'image' || $kind === 'pdf') {
+            $scope['kind'] = $kind;
+        }
 
         $this->load_model('CmsMedia');
         // SQL-level windowed paging: fetch limit+1 rows AT the offset (not a giant

@@ -37,6 +37,11 @@ foreach ((array)($Parks['Parks'] ?? []) as $details) {
 			: '',
 		'dir'      => $dirText,
 		'desc'     => $descText,
+		// Its own website when it has one, otherwise its ORK profile.
+		'site'     => isset($ParkSites[(int)$details['ParkId']]),
+		'href'     => UIR . (isset($ParkSites[(int)$details['ParkId']])
+			? 'Site/view/' . rawurlencode($ParkSites[(int)$details['ParkId']])
+			: 'Park/profile/' . (int)$details['ParkId']),
 	];
 	$atKingdomIds[(int)$details['KingdomId']] = true;
 }
@@ -386,8 +391,8 @@ function atRenderSidebar(loc) {
 			+ '<div class="at-park-section-text">' + loc.desc + '</div>'
 			+ '</div>';
 	}
-	bodyHtml += '<a href="?Route=Park/profile/' + loc.id + '" class="at-park-profile-btn">'
-		+ '<i class="fas fa-external-link-alt"></i>View Park Profile</a>';
+	bodyHtml += '<a href="' + loc.href + '" class="at-park-profile-btn">'
+		+ '<i class="fas fa-external-link-alt"></i>' + (loc.site ? 'Visit the park’s website' : 'View park profile') + '</a>';
 
 	var heroEl = document.getElementById('at-park-hero');
 	heroEl.innerHTML = heroHtml;
@@ -449,7 +454,7 @@ window.atInitMap = async function() {
 
 		google.maps.event.addListener(marker, 'click', function() {
 			// Tooltip: name + city/state only
-			var tipHtml = '<b><a href="?Route=Park/profile/' + loc.id + '" style="color:#2b6cb0">' + loc.name + '</a></b>'
+			var tipHtml = '<b><a href="' + loc.href + '" style="color:#2b6cb0">' + loc.name + '</a></b>'
 				+ (locLine ? '<div style="font-size:12px;color:#718096;margin-top:3px">'
 					+ '<i class="fas fa-map-marker-alt" style="font-size:10px;margin-right:3px"></i>' + locLine + '</div>' : '');
 			infowindow.setContent(tipHtml);

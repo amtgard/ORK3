@@ -93,7 +93,7 @@ class Sitemap extends Ork3
             $pages = $cms->ListPages(array('status' => 'published', 'scope_type' => 'global', 'scope_id' => 0, 'limit' => 1000));
             foreach ((array)$pages as $pg) {
                 $slug = trim((string)($pg['slug'] ?? ''));
-                if ($slug === '' || $slug === 'home') {
+                if ($slug === '' || $slug === 'home' || !empty($pg['noindex'])) {
                     continue;
                 }
                 $urls[] = array(

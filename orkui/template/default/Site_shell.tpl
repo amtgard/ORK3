@@ -55,6 +55,7 @@ $fdHasBlockH1 = fdBlocksHaveH1($fdBlocks, $SiteNavScopeType ?? '', $SiteNavScope
 </div>
 <?php endif; ?>
 <?php include $fdDir . 'org_header.tpl'; ?>
+<?php include $fdDir . '_notice.tpl'; ?>
 <main id="fd-main" class="fd-main" tabindex="-1">
 <?php // A 404 stub pays two uncached Park queries for chrome nobody asked for. ?>
 <?php if ($siteMode !== 'notfound') {

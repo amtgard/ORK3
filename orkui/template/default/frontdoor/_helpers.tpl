@@ -333,6 +333,36 @@ if (!function_exists('fdSiteInternalHref')) {
     }
 }
 
+if (!function_exists('fdOrgHref')) {
+    /**
+     * Where a visitor who clicks a kingdom or park should land. One rule for
+     * every list, map and card: its own public website when it has a published
+     * one, otherwise its ORK profile. Call it outside any block cache, so a site
+     * that goes live is linked at once.
+     *
+     * @param string $type 'kingdom' | 'park'
+     * @param int    $id
+     * @return array{href:string,site:bool}
+     */
+    function fdOrgHref($type, $id)
+    {
+        static $sites = [];
+        $type = $type === 'park' ? 'park' : 'kingdom';
+        if (!isset($sites[$type])) {
+            try {
+                $sites[$type] = class_exists('APIModel') ? (new APIModel('CmsSite'))->PublishedSlugMapByScope($type) : [];
+            } catch (\Throwable $e) {
+                $sites[$type] = [];
+            }
+        }
+        $slug = (string) ($sites[$type][(int) $id] ?? '');
+        return [
+            'href' => UIR . ($slug !== '' ? 'Site/view/' . rawurlencode($slug) : ($type === 'park' ? 'Park' : 'Kingdom') . '/profile/' . (int) $id),
+            'site' => $slug !== '',
+        ];
+    }
+}
+
 if (!function_exists('fdSiteLocalizeFields')) {
     /**
      * fdSiteInternalHref() over every link in a block's fields: whole-string

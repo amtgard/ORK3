@@ -139,7 +139,7 @@ $kpAtlasLink = ($kpMoreHref === '') && (count($kpResolved) >= $kpLimit);
                 $kpNameOut  = htmlspecialchars(stripslashes((string) ($kpRow['name'] ?? '')), ENT_QUOTES);
                 $kpLocOut   = htmlspecialchars(stripslashes((string) ($kpRow['loc'] ?? '')), ENT_QUOTES);
                 $kpTitleOut = htmlspecialchars(stripslashes((string) ($kpRow['title'] ?? '')), ENT_QUOTES);
-                $kpHref     = UIR . 'Park/profile/' . $kpParkId;
+                $kpHref     = fdOrgHref('park', $kpParkId)['href'];
                 $kpCrest    = (string) ($kpRow['crest'] ?? '');
                 ?>
                 <a class="kp-card" href="<?= htmlspecialchars($kpHref, ENT_QUOTES) ?>">

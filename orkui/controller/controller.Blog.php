@@ -154,6 +154,11 @@ class Controller_Blog extends Controller
         $ogImage = (is_array($hero) && !empty($hero['url']))
             ? CmsMeta::Absolutize((string) $hero['url'], CmsMeta::Origin())
             : '';
+        $this->load_model('CmsSeo');
+        if ($ogImage === '') {
+            $ogImage = CmsMeta::Absolutize($this->CmsSeo->first_photo($this->data['post_blocks'] ?? array()), CmsMeta::Origin());
+        }
+        $this->data['jsonld'] = $this->CmsSeo->post_facts($post, $canon, $ogImage, 'Amtgard International');
 
         $title = trim((string) ($post['title'] ?? ''));
         $this->data['PageMeta'] = CmsMeta::Build(array(
@@ -210,7 +215,7 @@ class Controller_Blog extends Controller
             $editUrl,
             $editTip,
             array(
-                'url' => UIR . 'Cms/editpost/new',
+                'url' => UIR . 'Cms/quickpost',
                 'tip' => 'New post',
                 'cap' => 'page.create',
             )

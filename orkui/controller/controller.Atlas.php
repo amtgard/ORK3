@@ -12,6 +12,8 @@ class Controller_Atlas extends Controller
     {
         $this->data[ 'page_title' ] = "Amtgard Atlas";
         $this->data['Parks'] = $this->Map->GetParkLocations(array('KingdomId' => null));
+        $this->load_model('CmsSite');
+        $this->data['ParkSites'] = $this->CmsSite->PublishedSlugMapByScope('park');
         // A visitor on the map is usually looking for one park near them.
         $this->load_model('CmsPage');
         $finder = $this->CmsPage->finder_page_route();

@@ -145,6 +145,15 @@ class Controller_Page extends Controller
             }
         }
 
+        $blocks = $this->data['FrontDoor'] ?? array();
+        $this->load_model('CmsSeo');
+        if ($ogImage === '') {
+            $ogImage = CmsMeta::Absolutize($this->CmsSeo->first_photo($blocks), CmsMeta::Origin());
+        }
+        if (!empty($page['noindex'])) {
+            $this->data['no_index'] = true;
+        }
+
         // NOTE: a GLOBAL CMS page falls back to the application brand, where an
         // org-site page falls back to that site's NAME (Controller_Site). Keep both
         // fallbacks at their call sites — CmsMeta must not homogenize them.

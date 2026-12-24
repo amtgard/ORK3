@@ -763,6 +763,7 @@ html[data-theme="dark"] .fdb-file-card:hover .fdb-file-dl { color: #7ea2ff; }
     border-left: 3px solid var(--fd-accent-on-primary, var(--fd-primary-contrast));
     background: rgba(255,255,255,.09); border-radius: 0 var(--fd-radius, 6px) var(--fd-radius, 6px) 0; }
 .pk-wx { margin-left: 10px; opacity: .85; }
+.fdb-buttons,
 .pk-actions,
 .kh-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 /* The matting disc is a PLATE, and it is light in BOTH themes on purpose. It
@@ -1923,4 +1924,86 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
     .fdb-finder-form { align-items: stretch; flex-direction: column; }
     .fdb-finder-or { text-align: center; }
     .fdb-finder-input { flex-basis: auto; max-width: none; }
+}
+
+/* ---- button, contact_form, map_embed, social_links ---- */
+/* Lined up with the page title above them. */
+.fdb-buttons,
+.fdb-contact,
+.fdb-map,
+.fdb-social {
+    box-sizing: border-box;
+    max-width: 1168px;
+    margin-inline: auto;
+}
+.fdb-map a { color: inherit; }
+.fdb-buttons-center { justify-content: center; }
+.fdb-buttons-right { justify-content: end; }
+.fdb-btn-outline {
+    display: inline-block;
+    padding: 12px 26px;
+    border: 2px solid currentcolor;
+    border-radius: 8px;
+    color: var(--fd-text);
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.fdb-contact form {
+    display: grid;
+    gap: 6px;
+    max-width: 560px;
+}
+.fdb-contact label {
+    margin-top: 10px;
+    font-weight: 700;
+}
+.fdb-contact input,
+.fdb-contact textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #75809a;
+    border-radius: 8px;
+    background: #fff;
+    color: #1a202c;
+    font: inherit;
+}
+.fdb-contact button {
+    justify-self: start;
+    margin-top: 14px;
+    border: 0;
+    cursor: pointer;
+}
+.fdb-contact button:disabled { opacity: .6; }
+.fdb-contact-trap {
+    position: absolute;
+    left: -10000px;
+}
+.fdb-contact-note.fdb-is-error { font-weight: 700; }
+.fdb-map iframe {
+    display: block;
+    width: 100%;
+    height: 360px;
+    border: 0;
+    border-radius: 10px;
+}
+.fdb-social ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.fdb-social a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid currentcolor;
+    border-radius: 8px;
+    color: var(--fd-text);
+    text-decoration: none;
 }

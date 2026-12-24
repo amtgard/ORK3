@@ -45,3 +45,4 @@ if (class_exists('APIModel')) {
     }
 }
 include DIR_TEMPLATE . 'default/frontdoor/blocks/marketing_nav.tpl';
+include __DIR__ . '/_notice.tpl';

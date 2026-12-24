@@ -222,81 +222,21 @@ class Controller_Cms extends Controller
         $this->data['TypeLabels'] = self::_pageTypeLabelMap();
         $this->data['Greet']      = $this->_greeting();
 
-        // ---- "Finish your site": the starter pages the seeder wrote that nobody
-        //      has touched yet. Org scope only — the global front door has no
-        //      seeded site. An empty list renders no panel at all, so the nudge
-        //      retires itself the moment the last row clears. ----
-        if (!$this->_scopeIsGlobal($scope)) {
-            $this->data['SeedReadiness'] = $this->_seedReadiness($scope, $sf);
+        // ---- The to-do list. Never allowed to take the dashboard down with it. ----
+        $this->load_model('CmsHealth');
+        $this->data['Health'] = array();
+        try {
+            foreach ($this->CmsHealth->report($sf['scope_type'], $sf['scope_id']) as $item) {
+                $item['href'] = UIR . $item['route'] . (strpos($item['route'], 'Cms/') === 0 ? $this->_scopeQuery($scope) : '');
+                $this->data['Health'][] = $item;
+            }
+        } catch (\Throwable $e) {
+            error_log('OGRE to-do list failed: ' . $e->getMessage());
         }
 
         // A new officer is asked once to look over who was let in before them.
         $this->data['ToReview'] = (!$this->_scopeIsGlobal($scope) && !empty($this->data['Caps']['roles']))
             ? (int)$this->CmsAuth->access_to_review($uid, $scope['type'], $scope['id']) : 0;
-    }
-
-    /**
-     * Rows for the dashboard's "Finish your site" panel: starter pages that are
-     * still exactly as the seeder left them, or that still render nothing.
-     *
-     * Contract C-READINESS — CmsSite::SeedContentStatus($scopeType, $scopeId),
-     * read-only (no writes, no cache mutation). model.CmsSite.php declares no
-     * snake_case wrapper for it, so this uses the PascalCase reach-around that
-     * that file's own docblock names as the sanctioned form for a lib method
-     * without one. Model::__call forwards the name verbatim.
-     *
-     * DEFENSIVE BY CONTRACT: the readiness call lands on its own branch, so a
-     * missing method, a thrown error or a malformed return all mean the same
-     * thing — "no readiness information" — and yield an empty list, i.e. no
-     * panel. There is deliberately no second, weaker heuristic (a string match,
-     * a length check): guessing here would let the panel tell an officer their
-     * edited page is untouched, which is worse than saying nothing.
-     *
-     * @param array $scope resolved, authorized non-global scope
-     * @param array $sf    scope filters ['scope_type','scope_id']
-     * @return array list of ['page_id','title','slug','reason','edit_href']
-     */
-    private function _seedReadiness($scope, $sf)
-    {
-        $this->load_model('CmsSite');
-        $status = null;
-        try {
-            if (method_exists('CmsSite', 'SeedContentStatus')) {
-                $status = $this->CmsSite->SeedContentStatus((string)$sf['scope_type'], (int)$sf['scope_id']);
-            }
-        } catch (\Throwable $e) {
-            $status = null;
-        }
-        if (!is_array($status) || !isset($status['pages']) || !is_array($status['pages'])) {
-            return array();
-        }
-
-        $rows = array();
-        foreach ($status['pages'] as $p) {
-            if (!is_array($p)) {
-                continue;
-            }
-            $pageId = (int)($p['page_id'] ?? 0);
-            if ($pageId <= 0) {
-                continue;
-            }
-            $rendersNothing = !empty($p['renders_nothing']);
-            $isUntouched    = !empty($p['is_untouched']);
-            // An officer has been here — the panel has nothing to say about it.
-            if (!$rendersNothing && !$isUntouched) {
-                continue;
-            }
-            $rows[] = array(
-                'page_id'   => $pageId,
-                'title'     => (string)($p['title'] ?? '(untitled)'),
-                'slug'      => (string)($p['slug'] ?? ''),
-                // Two truthful states, and "nothing shows up yet" is the more
-                // concrete of the two when a page is both.
-                'reason'    => $rendersNothing ? 'empty' : 'starter',
-                'edit_href' => UIR . 'Cms/edit/' . $pageId . $this->_scopeQuery($scope),
-            );
-        }
-        return $rows;
     }
 
     /**
@@ -1064,6 +1004,30 @@ class Controller_Cms extends Controller
      * Settings — who can work on this site (OGRE access control)
      * ------------------------------------------------------------------ */
 
+    /** A short post or a one-line notice, from a phone, without the full editor. */
+    public function quickpost($action = null)
+    {
+        $uid = $this->_uid();
+        $scope = $this->_scopeOrDenyWithCap($uid, 'page.create');
+        if ($scope === false) {
+            return;
+        }
+        $this->template = 'Cms_quickpost.tpl';
+        $this->data['page_title'] = 'Quick update';
+        $this->load_model('CmsNotice');
+        $this->data['Notice'] = $this->CmsNotice->get((string)$scope['type'], (int)$scope['id']);
+    }
+
+    /** Six short guides to the things people come here to do. */
+    public function help($action = null)
+    {
+        if ($this->_scopeOrDenyWithCap($this->_uid(), $this->_anyCapabilityGate()) === false) {
+            return;
+        }
+        $this->template = 'Cms_help.tpl';
+        $this->data['page_title'] = 'Help';
+    }
+
     /**
      * Site details: name, address and home page, taking the site offline, old
      * addresses, the download, and which org levels may have sites at all. Open
@@ -1244,9 +1208,8 @@ class Controller_Cms extends Controller
         $body  = ob_get_clean();
         $title = htmlspecialchars((string)$title, ENT_QUOTES, 'UTF-8');
         return '<!doctype html><html lang="en"><meta charset="utf-8"><title>' . $title . '</title>'
-            . '<style>body{max-width:760px;margin:2rem auto;padding:0 1rem;font:16px/1.6 sans-serif}'
-            . 'img{max-width:100%;height:auto}</style>'
-            . '<h1>' . $title . '</h1>' . $body . '</html>';
+            . '<body style="max-width:760px;margin:2rem auto;padding:0 1rem;font:16px/1.6 sans-serif">'
+            . '<h1>' . $title . '</h1>' . str_replace('<img ', '<img style="max-width:100%;height:auto" ', $body) . '</body></html>';
     }
 
     /* ------------------------------------------------------------------ *

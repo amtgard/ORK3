@@ -38,3 +38,10 @@ npx playwright test tests/e2e/ --grep-invert heraldry
 | Staff RSVP list | TBD | Requires staff test account |
 
 Extend this spec during R-01 when controllers call service APIs and stable routes exist.
+
+**OGRE editing** (`tests/e2e/ogre-editing.spec.ts`): a page created, reordered, published and changed, and the menu. Point it at one published kingdom or park site that the login may edit:
+
+```bash
+export ORK3_E2E_OGRE_SCOPE=k:100003 ORK3_E2E_OGRE_SITE=sultanate-of-zanzibarr
+npx playwright test tests/e2e/ogre-editing.spec.ts
+```

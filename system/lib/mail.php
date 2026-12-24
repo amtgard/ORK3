@@ -5,6 +5,7 @@ final class Mail
     protected $to;
     protected $from;
     protected $sender;
+    protected $replyTo;
     protected $subject;
     protected $text;
     protected $html;
@@ -44,6 +45,12 @@ final class Mail
     public function setSender($sender)
     {
         $this->sender = $sender;
+    }
+
+    /** Where a reply goes, when that is not the sender. Ignored unless it is an address. */
+    public function setReplyTo($replyTo)
+    {
+        $this->replyTo = filter_var($replyTo, FILTER_VALIDATE_EMAIL) ? $replyTo : null;
     }
 
     public function setSubject($subject)
@@ -118,7 +125,7 @@ final class Mail
         }
 
         $header .= 'From: ' . $this->sender . '<' . $this->from . '>' . $eol;
-        $header .= 'Reply-To: ' . $this->sender . '<' . $this->from . '>' . $eol;
+        $header .= 'Reply-To: ' . ($this->replyTo ?: $this->sender . '<' . $this->from . '>') . $eol;
         $header .= 'Return-Path: ' . $this->from . $eol;
         //$header .= 'X-Mailer: PHP/' . phpversion() . $eol;
         if (!$this->html) {
@@ -372,7 +379,12 @@ final class Mail
                     echo_error('Error: DATA not accepted from server! ' . $reply . ' ' . __LINE__);
                 }
 
-                fputs($handle, $header . $eol . $message . $eol);
+                // A line holding only a dot ends the message, so any line that
+                // starts with one is sent with a second (RFC 5321 4.5.2).
+                // Without this, text a visitor typed could end the message
+                // early and have the rest read as commands.
+                $message = preg_replace('/\r\n|\r|\n/', $eol, $message);
+                fputs($handle, $header . $eol . preg_replace('/^\./m', '..', $message) . $eol);
                 fputs($handle, '.' . $eol);
 
                 $reply = '';

@@ -418,7 +418,7 @@ class CmsNav extends CmsBase
         // instead we append raw `col = NULL` clauses (constant literal, no bind, no
         // injection) for every link column the new type does not use, in the SAME
         // UPDATE. A stale value in an unused column is overwritten, and a caller no
-        // longer has to clear them manually (Agent C: savenavitem can stop hacking
+        // longer has to clear them manually (Agent C: savenav can stop hacking
         // nulls). Columns CLEARED per link_type (the used column is kept):
         //   page    -> clears post_id, url      (uses page_id)
         //   post    -> clears page_id, url      (uses post_id)
@@ -650,10 +650,10 @@ class CmsNav extends CmsBase
             return false;
         }
 
-        // Depth policy (matches CmsAjax::savenavitem's "parent must itself be
+        // Depth policy (matches CmsAjax::savenav's "parent must itself be
         // top-level" rule and the two-level nav editor): pre-compute each entry's
         // requested parent so a parent that is itself becoming/remaining a child can
-        // be flattened below. A grandchild is unreachable through savenavitem and
+        // be flattened below. A grandchild is unreachable through savenav and
         // DeleteItem's one-level cascade, so drag-and-drop must not create one.
         $requestedParent = array();
         foreach ($orderedItems as $entry) {

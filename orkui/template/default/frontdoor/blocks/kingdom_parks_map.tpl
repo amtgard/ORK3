@@ -64,6 +64,10 @@ if (empty($kpmParks)) {
     return;
 }
 
+foreach ($kpmParks as $kpmIndex => $kpmPark) {
+    $kpmParks[$kpmIndex] += fdOrgHref('park', $kpmPark['id']);
+}
+
 $kpmId  = 'kpm-' . substr(md5(uniqid('', true)), 0, 10);
 // Per-env Maps key when configured; otherwise the ORK's shared browser key — the
 // same one Kingdom_map.tpl, Atlas_index.tpl and revised.js (knInitMap) already
@@ -138,7 +142,6 @@ $kpmKey = (defined('GOOGLE_MAPS_API_KEY') && GOOGLE_MAPS_API_KEY !== '')
     var ROOT = document.getElementById('<?= $kpmId ?>');
     if (!ROOT) { return; }
     var LOCS = <?= json_encode(array_values($kpmParks), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
-    var UIR  = <?= json_encode(UIR, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 
     function isLight(hex) {
         var r = parseInt(hex.substring(0, 2), 16), g = parseInt(hex.substring(2, 4), 16), b = parseInt(hex.substring(4, 6), 16);
@@ -159,7 +162,7 @@ $kpmKey = (defined('GOOGLE_MAPS_API_KEY') && GOOGLE_MAPS_API_KEY !== '')
         var body = '';
         if (loc.dir) { body += '<div class="kpm-section-label">Directions</div><div class="kpm-section-text">' + loc.dir + '</div>'; }
         if (loc.desc) { body += '<div class="kpm-section-label">About</div><div class="kpm-section-text">' + loc.desc + '</div>'; }
-        body += '<a class="kpm-profile-btn" href="' + UIR + 'Park/profile/' + loc.id + '"><i class="fas fa-external-link-alt"></i> View Park Profile</a>';
+        body += '<a class="kpm-profile-btn" href="' + loc.href + '"><i class="fas fa-external-link-alt"></i> ' + (loc.site ? 'Visit the park’s website' : 'View park profile') + '</a>';
         var heroEl = ROOT.querySelector('[data-kpm-hero]');
         heroEl.innerHTML = hero;
         heroEl.style.background = 'linear-gradient(135deg, #' + hex + 'dd, #' + hex + '99)';
@@ -207,7 +210,7 @@ $kpmKey = (defined('GOOGLE_MAPS_API_KEY') && GOOGLE_MAPS_API_KEY !== '')
             bounds.extend(pos);
             google.maps.event.addListener(marker, 'click', function () {
                 var locLine = [loc.city, loc.province].filter(Boolean).join(', ');
-                info.setContent('<b><a href="' + UIR + 'Park/profile/' + loc.id + '" style="color:#2b6cb0">' + loc.name + '</a></b>'
+                info.setContent('<b><a href="' + loc.href + '" style="color:#2b6cb0">' + loc.name + '</a></b>'
                     + (locLine ? '<div style="font-size:12px;color:#718096;margin-top:3px">' + locLine + '</div>' : ''));
                 info.open(map, marker);
                 renderSidebar(loc);

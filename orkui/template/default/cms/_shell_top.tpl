@@ -78,6 +78,7 @@ $shRail = array(
     array('theme',     'Look',       UIR . 'Cms/theme' . $shScopeQuery,     'fa-palette',    !empty($shCaps['theme'])),
     array('settings',  'Site details', UIR . 'Cms/settings' . $shScopeQuery, 'fa-sliders-h', !empty($shCaps['edit'])),
     array('people',    'People',     UIR . 'Cms/people' . $shScopeQuery,    'fa-users',      !empty($shCaps['roles'])),
+    array('help',      'Help',       UIR . 'Cms/help' . $shScopeQuery,      'fa-question-circle', true),
     // GLOBAL cross-org overview — super-admins only (scopeless href on purpose;
     // it lists every scope at once). Hidden for org-scoped officers.
     array('sites',     'All sites',  UIR . 'Cms/sites',                     'fa-sitemap',    !empty($shCaps['super'])),

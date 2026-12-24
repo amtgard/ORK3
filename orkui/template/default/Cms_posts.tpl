@@ -267,7 +267,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
     var undoableToast = CmsAdmin.undoableToast;
 
     /* ---- New Post (navigate to the post editor) ---- */
-    function goNewPost() { window.location.href = UIR + 'Cms/editpost/new' + (window.CMS_SCOPE ? '&scope=' + encodeURIComponent(window.CMS_SCOPE) : ''); }
+    function goNewPost() { window.location.href = UIR + 'Cms/quickpost' + (window.CMS_SCOPE ? '&scope=' + encodeURIComponent(window.CMS_SCOPE) : ''); }
     var newPostBtn = document.getElementById('cmsNewPostBtn');
     if (newPostBtn) { newPostBtn.addEventListener('click', goNewPost); }
     var newPostBtnEmpty = document.getElementById('cmsNewPostBtnEmpty');

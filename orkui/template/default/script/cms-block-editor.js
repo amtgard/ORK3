@@ -197,13 +197,13 @@ window.CmsBlockEditor = (function () {
             case 'image':
                 return (f.image && f.image.alt) || (f.image && f.image.src ? 'image set' : 'no image');
             case 'hero_carousel':
-                return ((f.slides || []).length) + ' slide(s)';
+                return ((f.slides || []).length) + ' photo(s)';
             case 'card_grid':
                 return (f.heading ? f.heading + ' — ' : '') + ((f.cards || []).length) + ' card(s)';
             case 'staff_roster':
                 return 'Staff Roster — ' + ((f.people || []).length) + ' people';
             case 'cta_band':
-                return strip(f.heading || '') || ((f.ctas || []).length + ' CTA(s)');
+                return strip(f.heading || '') || ((f.ctas || []).length + ' button(s)');
             case 'heading':
                 return strip(f.text || f.heading || '');
             case 'quote':
@@ -237,6 +237,12 @@ window.CmsBlockEditor = (function () {
                 return 'a ' + (sz === 'sm' ? 'small' : (sz === 'lg' ? 'large' : 'medium'))
                     + ' gap between blocks';
             }
+            case 'button':
+                return (f.ctas || []).map(function (b) { return strip(b.label || ''); }).filter(Boolean).join(', ') || 'no words yet';
+            case 'map_embed':
+                return strip(f.address || '') || 'no address yet';
+            case 'social_links':
+                return ((f.links || []).length) + ' link(s)';
             case 'raw_html':
                 return f.html ? 'HTML set' : 'no HTML';
             case 'marketing_nav':
@@ -380,9 +386,17 @@ window.CmsBlockEditor = (function () {
             // WYSIWYG truth: the sanitizer drops all inline styles, so forbid them
             // in the editor too (no orphaned colour/size/alignment that won't save).
             valid_styles: { '*': '' },
+            // The same for tags and attributes: exactly CmsSanitizer's list, so
+            // what is pasted in shows at once as what will be kept.
+            valid_elements: 'p,br,h2,h3,h4,ul,ol,li,a[href|title|target|rel],strong/b,em/i,u,s/strike,sub,sup,blockquote,hr,'
+                + 'img[src|alt|width|height],figure,figcaption,span[class],table,caption,colgroup[span],col[span],thead,tbody,tr,'
+                + 'th[colspan|rowspan|scope],td[colspan|rowspan]',
             // Size is a class, not a style, so it survives the sanitizer and lets
             // authors keep H2–H4 for structure. Sizes mirror frontdoor/css/blocks.css.
             formats: {
+                // TinyMCE underlines with a style by default, which is not kept.
+                underline: { inline: 'u' },
+                strikethrough: { inline: 's' },
                 textsm: { inline: 'span', classes: 'fdb-text-sm' },
                 textlg: { inline: 'span', classes: 'fdb-text-lg' },
                 textxl: { inline: 'span', classes: 'fdb-text-xl' }
@@ -396,10 +410,15 @@ window.CmsBlockEditor = (function () {
             // Quick selection toolbar; suppress the empty-line insert toolbar.
             quickbars_selection_toolbar: 'bold italic underline | quicklink blockquote',
             quickbars_insert_toolbar: false,
+            quickbars_image_toolbar: false,     // it only offers alignment, which is not kept
             // Tables author clean (the sanitizer strips border/style; CSS skins them).
-            table_toolbar: 'tableprops tabledelete | tableinsertrowbefore tableinsertrowafter tabledeleterow | '
+            table_toolbar: 'tabledelete | tableinsertrowbefore tableinsertrowafter tabledeleterow | '
                 + 'tableinsertcolbefore tableinsertcolafter tabledeletecol',
             table_appearance_options: false,
+            table_advtab: false,
+            table_cell_advtab: false,
+            table_row_advtab: false,
+            table_resize_bars: false,
             // Inline images come from the CMS media library, not pasted data URIs.
             paste_data_images: false,
             file_picker_types: 'image',
@@ -618,8 +637,42 @@ window.CmsBlockEditor = (function () {
             nameEl.removeAttribute('data-tip');
             nameEl.innerHTML = newHasImage ? esc(newRef.alt || 'Selected image') : '<span class="cms-muted">No image selected</span>';
             clearBtn.style.display = newHasImage ? '' : 'none';
+            paintAlt();
             markDirty();
         }
+
+        // The description belongs to the photo in the library; here it can be
+        // written for this one use, or waived as decoration. Empty means "use
+        // the library's".
+        var altBox = el('div', 'cms-field');
+        function paintAlt() {
+            altBox.innerHTML = '';
+            var r = container[key];
+            if (!r || !(r.thumb || r.src)) { return; }
+            var own = String(r.alt_here || '');
+            var library = own || r.decorative ? '' : String(r.alt || '');
+            var field = textBound({ v: own }, 'v', 'Describe this photo', library || 'A fighter in a blue tabard blocking a sword blow');
+            var input = field.querySelector('input');
+            input.disabled = !!r.decorative;
+            var need = el('div', 'cms-help cms-media-needs', '<span class="cms-dot-warn" aria-hidden="true"></span> Say what it shows, for people who cannot see it — or tick the box below.');
+            function check() { need.hidden = !!(r.decorative || input.value.trim() || library); }
+            input.addEventListener('input', function () {
+                r.alt_here = input.value.trim();
+                if (r.alt_here) { r.alt = r.alt_here; } else { r.alt = library; delete r.alt_here; }
+                check();
+            });
+            var deco = checkBound({ v: !!r.decorative }, 'v', 'Decoration only — nothing to describe');
+            deco.querySelector('input').addEventListener('change', function (e) {
+                if (e.target.checked) { r.decorative = 1; } else { delete r.decorative; }
+                input.disabled = e.target.checked;
+                check();
+            });
+            altBox.appendChild(field);
+            altBox.appendChild(need);
+            altBox.appendChild(deco);
+            check();
+        }
+        paintAlt();
 
         chooseBtn.addEventListener('click', function () {
             openMediaPicker(function (mref) { render(mref); });
@@ -633,6 +686,35 @@ window.CmsBlockEditor = (function () {
         row.appendChild(thumb);
         row.appendChild(meta);
         wrap.appendChild(row);
+        wrap.appendChild(altBox);
+        return wrap;
+    }
+
+    // A list of photos: choose many at once, then describe or reorder each.
+    function photoList(block, key) {
+        if (!Array.isArray(block.fields[key])) { block.fields[key] = []; }
+        var wrap = el('div', null);
+        var host = el('div', null);
+        var add = el('button', 'cms-btn cms-btn-sm cms-btn-primary', '<i class="fas fa-images" aria-hidden="true"></i> Add photos');
+        add.type = 'button';
+        function paint() {
+            host.innerHTML = '';
+            var list = repeater(block, key, 'Photo', {}, function (img, i) {
+                return imageBound(block.fields[key], i, 'Photo');
+            });
+            list.removeChild(list.lastChild);   // one "Add" button, the one below
+            host.appendChild(list);
+        }
+        add.addEventListener('click', function () {
+            openMediaPicker(function (rows) {
+                block.fields[key] = block.fields[key].concat(rows);
+                paint();
+                markDirty();
+            }, { multi: true });
+        });
+        paint();
+        wrap.appendChild(host);
+        wrap.appendChild(add);
         return wrap;
     }
 
@@ -795,7 +877,7 @@ window.CmsBlockEditor = (function () {
     }
 
     function ctaRepeater(block, styleOpts) {
-        return repeater(block, 'ctas', 'CTA', { label: '', href: '#', style: styleOpts[0].value }, function (cta) {
+        return repeater(block, 'ctas', 'Button', { label: '', href: '#', style: styleOpts[0].value }, function (cta) {
             var box = el('div', null);
             // Not a .cms-grid2 row any more: the link control is a full-width
             // chooser, so the label and the link stack instead of sharing a row.
@@ -1448,7 +1530,7 @@ window.CmsBlockEditor = (function () {
     var BLOCK_SCHEMA = {
         marketing_nav: [
             { key: 'logo', type: 'image', label: 'Logo' },
-            { key: 'cta', type: 'group', label: 'Call-to-action button', of: [
+            { key: 'cta', type: 'group', label: 'Button', of: [
                 { key: 'label', type: 'text', label: 'Label', placeholder: 'e.g. Find a Park' },
                 { key: 'href', type: 'url', label: 'Where the button goes', placeholder: 'https://…' }
             ] },
@@ -1459,13 +1541,13 @@ window.CmsBlockEditor = (function () {
             { type: 'note', html: 'Menu links are managed in the <a href="' + esc(UIR) + 'Cms/nav">Navigation tab</a>. This block only controls the logo and the buttons above.' }
         ],
         steps: [
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'heading', type: 'text', label: 'Heading' },
             { key: 'band', type: 'select', label: 'Background band', options: [
                 { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark (navy)' }
             ] },
-            { key: 'cta', type: 'group', label: 'Optional call-to-action', of: [
-                { key: 'label', type: 'text', label: 'CTA label' },
+            { key: 'cta', type: 'group', label: 'Button (optional)', of: [
+                { key: 'label', type: 'text', label: 'Words on the button' },
                 { key: 'href', type: 'url', label: 'Where the button goes', placeholder: 'https://…' }
             ] },
             { key: 'steps', type: 'repeater', label: 'Steps', singular: 'Step', of: [
@@ -1476,7 +1558,7 @@ window.CmsBlockEditor = (function () {
         ],
         photo_mosaic: [
             { key: 'caption', type: 'text', label: 'Caption', help: 'Shown on the navy caption tile (first 4 images are laid out as a mosaic).' },
-            { key: 'images', type: 'repeater', label: 'Images', singular: 'Image', of: '__image__' }
+            { key: 'images', type: 'repeater', label: 'Photos', singular: 'Photo', of: '__image__' }
         ],
         divider: [
             { key: 'style', type: 'select', label: 'Style', options: [
@@ -1493,14 +1575,42 @@ window.CmsBlockEditor = (function () {
             { key: 'header_first_row', type: 'bool', label: 'First row is a header',
               help: 'On by default. When “Yes”, the first row you enter becomes bold column headers so screen-reader users hear which column each value belongs to. Turn it off only for a table that has no header row.' },
             { key: 'rows', type: 'table_rows', label: 'Rows',
-              help: 'One row per line. Separate cells with a vertical bar  |  — e.g.  Column A | Column B | Column C' }
+              help: 'Copying from Excel or Google Sheets? Click a cell and paste: the rows and columns fill in.' }
+        ],
+        button: [
+            { key: 'ctas', type: 'repeater', label: 'Buttons', singular: 'Button', of: [
+                { key: 'label', type: 'text', label: 'Words on the button', placeholder: 'e.g. Find your nearest park' },
+                { key: 'href', type: 'url', label: 'Where the button goes', placeholder: 'https://…' },
+                { key: 'style', type: 'select', label: 'Look', options: [
+                    { value: 'gold', label: 'Filled' }, { value: 'outline', label: 'Outline' }
+                ] }
+            ] },
+            { key: 'align', type: 'select', label: 'Position', options: [
+                { value: 'center', label: 'Centre' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }
+            ] }
+        ],
+        contact_form: [
+            { key: 'heading', type: 'text', label: 'Heading' },
+            { key: 'intro', type: 'textarea', label: 'Words above the form (optional)' },
+            { type: 'note', html: 'Messages go by email to whoever the ORK lists as your Monarch, Prime Minister and Regent, so there is nothing to change after an election. Their addresses are never shown.' }
+        ],
+        map_embed: [
+            { key: 'address', type: 'text', label: 'Address', placeholder: 'e.g. Zilker Park, Austin, TX' },
+            { key: 'caption', type: 'text', label: 'Name of the place (optional)' }
+        ],
+        social_links: [
+            { key: 'heading', type: 'text', label: 'Heading (optional)' },
+            { key: 'links', type: 'repeater', label: 'Links', singular: 'Link', of: [
+                { key: 'href', type: 'text', label: 'Address', placeholder: 'https://www.facebook.com/…' },
+                { key: 'label', type: 'text', label: 'Words to show (optional)', placeholder: 'e.g. Our Discord' }
+            ] }
         ],
         raw_html: [
             { key: 'html', type: 'mono', label: 'HTML', help: 'Sanitized on save — unsafe tags/attributes are stripped.' }
         ],
         park_finder: [
             { key: 'heading', type: 'text', label: 'Heading' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'intro', type: 'textarea', label: 'Introduction',
               help: 'A sentence or two above the search. Leave blank for none.' },
             { key: 'miles', type: 'number', label: 'Search distance (miles)', placeholder: '100',
@@ -1510,7 +1620,7 @@ window.CmsBlockEditor = (function () {
         ],
         kingdoms_teaser: [
             { key: 'heading', type: 'text', label: 'Heading' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'limit', type: 'number', label: 'Max kingdoms shown', placeholder: '12',
               help: 'Up to 24. Set it to the number of kingdoms to show them all.' },
             { key: 'order', type: 'select', label: 'Order', options: [
@@ -1524,7 +1634,7 @@ window.CmsBlockEditor = (function () {
         ],
         events_feed: [
             { key: 'heading', type: 'text', label: 'Heading' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'limit', type: 'number', label: 'Max events shown', placeholder: '3' },
             { key: 'more_href', type: 'url', label: 'Where “All events” goes', placeholder: 'https://…' }
         ],
@@ -1553,7 +1663,7 @@ window.CmsBlockEditor = (function () {
         ],
         kingdom_officers: [
             { key: 'heading', type: 'text', label: 'Heading', placeholder: 'Our Officers' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'limit', type: 'number', label: 'Max officers shown', placeholder: '12' }
         ],
         // park_hero is the FIRST block on every park home page. Without a schema
@@ -1577,12 +1687,12 @@ window.CmsBlockEditor = (function () {
         ],
         park_officers: [
             { key: 'heading', type: 'text', label: 'Heading', placeholder: 'Our Officers' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'limit', type: 'number', label: 'Max officers shown', placeholder: '12' }
         ],
         park_meeting: [
             { key: 'heading', type: 'text', label: 'Heading', placeholder: 'When & Where We Meet' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'show_map', type: 'bool', label: 'Show a “Get directions” link',
               help: 'Uses the map link on the park day, or builds one from the address.' },
             { key: 'show_directions', type: 'bool', label: 'Include the park’s written directions',
@@ -1591,13 +1701,13 @@ window.CmsBlockEditor = (function () {
         ],
         park_events: [
             { key: 'heading', type: 'text', label: 'Heading', placeholder: 'Upcoming Events' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'limit', type: 'number', label: 'Max events shown', placeholder: '3' },
             { key: 'more_href', type: 'url', label: 'Where “All events” goes', placeholder: 'https://…' }
         ],
         kingdom_parks: [
             { key: 'heading', type: 'text', label: 'Heading', placeholder: 'Our Parks' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'sort', type: 'select', label: 'Sort order', options: [
                 { value: 'name', label: 'Park name (A–Z)' },
                 { value: 'city', label: 'City, then park name' },
@@ -1609,11 +1719,11 @@ window.CmsBlockEditor = (function () {
         ],
         kingdom_parks_map: [
             { key: 'heading', type: 'text', label: 'Heading', placeholder: 'Park Map' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' }
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' }
         ],
         kingdom_events: [
             { key: 'heading', type: 'text', label: 'Heading', placeholder: 'Upcoming Events' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'limit', type: 'number', label: 'Max events shown', placeholder: '3' },
             { key: 'more_href', type: 'url', label: 'Where “All events” goes', placeholder: 'https://…' }
         ],
@@ -1622,7 +1732,7 @@ window.CmsBlockEditor = (function () {
         // live from ORK Admin > Org structure and are not editable here.
         org_roster: [
             { key: 'heading', type: 'text', label: 'Heading', placeholder: 'Our Staff' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'subheading', type: 'text', label: 'Subheading' },
             { key: 'body_slugs', type: 'orgbodies', label: 'Bodies to list',
               help: 'Tick the groups to show, in their usual order. Leave every box empty to list all of them.' },
@@ -1633,7 +1743,7 @@ window.CmsBlockEditor = (function () {
         ],
         org_chart: [
             { key: 'heading', type: 'text', label: 'Heading', placeholder: 'Organization Chart' },
-            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'kicker', type: 'text', label: 'Small line above the heading' },
             { key: 'subheading', type: 'text', label: 'Subheading' },
             { key: 'body_slugs', type: 'orgbodies', label: 'Bodies to chart',
               help: 'Tick the groups to draw. A seat whose parent is left out starts its own tree. Leave every box empty to chart all of them.' },
@@ -1675,31 +1785,97 @@ window.CmsBlockEditor = (function () {
         return card;
     }
 
-    /* ---- table rows editor: textarea, one row/line, cells split on " | " ---- */
+    /* ---- table editor: a grid of boxes. Pasting a range copied from a
+     * spreadsheet fills cells from the one it is pasted into, growing the table
+     * as needed. */
     function tableRowsField(block, spec) {
         var wrap = el('div', 'cms-field');
-        wrap.appendChild(el('label', 'cms-label', esc(spec.label || 'Rows')));
-        var ta = el('textarea', 'cms-textarea');
-        ta.style.minHeight = '140px';
-        ta.style.fontFamily = 'ui-monospace, Menlo, Consolas, monospace';
-        ta.placeholder = 'Column A | Column B | Column C\nRow 1 cell | Row 1 cell | Row 1 cell';
-        // model rows (array of arrays) → text
-        var rows = Array.isArray(block.fields[spec.key]) ? block.fields[spec.key] : [];
-        ta.value = rows.map(function (r) {
-            return (Array.isArray(r) ? r : []).map(function (c) { return String(c == null ? '' : c); }).join(' | ');
-        }).join('\n');
-        ta.addEventListener('input', function () {
-            var lines = ta.value.split('\n');
-            var out = [];
-            lines.forEach(function (line) {
-                if (line.trim() === '') { return; }
-                out.push(line.split('|').map(function (c) { return c.trim(); }));
-            });
-            block.fields[spec.key] = out;
+        wrap.appendChild(el('div', 'cms-label', esc(spec.label || 'Rows')));
+        var host = el('div', 'cms-tablegrid');
+        wrap.appendChild(host);
+
+        // A new block shows an empty 3 x 3 to type into; nothing is stored until
+        // something is typed.
+        var rows = Array.isArray(block.fields[spec.key]) ? block.fields[spec.key].map(function (r) {
+            return (Array.isArray(r) ? r : []).map(function (c) { return String(c == null ? '' : c); });
+        }) : [];
+        if (!rows.length) { rows = [['', '', ''], ['', '', ''], ['', '', '']]; }
+
+        function width() { return rows.reduce(function (n, r) { return Math.max(n, r.length); }, 1); }
+        function square(w) { rows.forEach(function (r) { while (r.length < w) { r.push(''); } }); }
+        function store() {
+            var full = rows.filter(function (r) { return r.some(function (c) { return c.trim() !== ''; }); });
+            block.fields[spec.key] = full.map(function (r) { return r.slice(); });
             markDirty();
+        }
+        function paint(focusRow, focusCol) {
+            square(width());
+            host.innerHTML = '';
+            var table = el('table');
+            var top = el('tr');
+            top.appendChild(el('td'));
+            rows[0].forEach(function (c, x) {
+                var th = el('td');
+                var del = iconBtn('fa-times', 'Remove column ' + (x + 1), rows[0].length === 1, true);
+                del.addEventListener('click', function () {
+                    rows.forEach(function (r) { r.splice(x, 1); });
+                    store(); paint(0, Math.min(x, rows[0].length - 1));
+                });
+                th.appendChild(del);
+                top.appendChild(th);
+            });
+            table.appendChild(top);
+            rows.forEach(function (r, y) {
+                var tr = el('tr', y === 0 && block.fields.header_first_row && block.fields.header_first_row !== '0' ? 'cms-is-head' : '');
+                var lead = el('td');
+                var del = iconBtn('fa-times', 'Remove row ' + (y + 1), rows.length === 1, true);
+                del.addEventListener('click', function () {
+                    rows.splice(y, 1);
+                    store(); paint(Math.min(y, rows.length - 1), 0);
+                });
+                lead.appendChild(del);
+                tr.appendChild(lead);
+                r.forEach(function (cell, x) {
+                    var td = el('td');
+                    var input = el('input', 'cms-input');
+                    input.type = 'text';
+                    input.value = cell;
+                    input.setAttribute('aria-label', 'Row ' + (y + 1) + ', column ' + (x + 1));
+                    input.addEventListener('input', function () { rows[y][x] = input.value; store(); });
+                    input.addEventListener('paste', function (e) {
+                        var text = (e.clipboardData || window.clipboardData).getData('text');
+                        if (!/[\t\n]/.test(text.replace(/\r?\n$/, ''))) { return; }   // one value: paste as usual
+                        e.preventDefault();
+                        var pasted = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map(function (l) { return l.split('\t'); });
+                        pasted.forEach(function (cells, dy) {
+                            while (rows.length <= y + dy) { rows.push([]); }
+                            while (rows[y + dy].length < x + cells.length) { rows[y + dy].push(''); }
+                            cells.forEach(function (v, dx) { rows[y + dy][x + dx] = v.trim(); });
+                        });
+                        store(); paint(y, x);
+                    });
+                    td.appendChild(input);
+                    tr.appendChild(td);
+                });
+                table.appendChild(tr);
+            });
+            host.appendChild(table);
+            if (focusRow !== undefined) {
+                var target = table.rows[focusRow + 1].cells[focusCol + 1].querySelector('input');
+                if (target) { target.focus(); }
+            }
+        }
+        var btns = el('div', 'cms-tablegrid-btns');
+        [['Add row', function () { rows.push(rows[0].map(function () { return ''; })); paint(rows.length - 1, 0); }],
+            ['Add column', function () { rows.forEach(function (r) { r.push(''); }); paint(0, rows[0].length - 1); }]].forEach(function (b) {
+            var btn = el('button', 'cms-btn cms-btn-sm', '<i class="fas fa-plus" aria-hidden="true"></i> ' + b[0]);
+            btn.type = 'button';
+            btn.addEventListener('click', b[1]);
+            btns.appendChild(btn);
         });
-        wrap.appendChild(ta);
+        wrap.appendChild(btns);
         if (spec.help) { wrap.appendChild(el('div', 'cms-help', spec.help)); }
+        paint();
         return wrap;
     }
 
@@ -1801,10 +1977,7 @@ window.CmsBlockEditor = (function () {
                 var groupWrap = el('div', null);
                 groupWrap.appendChild(el('div', 'cms-label', esc(spec.label)));
                 if (spec.of === '__image__') {
-                    // repeater of images: each item is a media-ref object
-                    groupWrap.appendChild(repeater(block, spec.key, spec.singular || 'Image', {}, function (item, i) {
-                        return imageBound(block.fields[spec.key], i, spec.singular || 'Image');
-                    }));
+                    groupWrap.appendChild(photoList(block, spec.key));
                 } else {
                     var blank = {};
                     (spec.of || []).forEach(function (sub) { blank[sub.key] = ''; });
@@ -1857,7 +2030,7 @@ window.CmsBlockEditor = (function () {
         }
 
         if (t === 'rich_text' || t === 'richtext') {
-            body.appendChild(fieldText(block, 'kicker', 'Kicker', { placeholder: 'Small label above heading' }));
+            body.appendChild(fieldText(block, 'kicker', 'Small line above the heading', { placeholder: 'Small label above heading' }));
             body.appendChild(fieldText(block, 'heading', 'Heading'));
             body.appendChild(fieldRich(block, 'body', 'Body'));
             body.appendChild(fieldSelect(block, 'align', 'Alignment',
@@ -1880,7 +2053,7 @@ window.CmsBlockEditor = (function () {
         }
 
         if (t === 'hero_carousel') {
-            body.appendChild(fieldText(block, 'autoplay_ms', 'Autoplay (ms)', { placeholder: '4500' }));
+            body.appendChild(fieldText(block, 'autoplay_ms', 'Time each photo shows, in thousandths of a second', { placeholder: '4500' }));
             if (!block.fields.logo || typeof block.fields.logo !== 'object') { block.fields.logo = {}; }
             body.appendChild(imageBound(block.fields, 'logo', 'Logo (optional)'));
             body.appendChild(el('div', 'cms-label', 'Slides'));
@@ -1888,20 +2061,20 @@ window.CmsBlockEditor = (function () {
                 { image: {}, kicker: '', headline: '', subcopy: '' },
                 function (slide) {
                     var box = el('div', null);
-                    box.appendChild(imageBound(slide, 'image', 'Slide image'));
-                    box.appendChild(textBound(slide, 'kicker', 'Kicker'));
+                    box.appendChild(imageBound(slide, 'image', 'Photo'));
+                    box.appendChild(textBound(slide, 'kicker', 'Small line above the heading'));
                     box.appendChild(textBound(slide, 'headline', 'Headline'));
-                    box.appendChild(textBound(slide, 'subcopy', 'Subcopy'));
+                    box.appendChild(textBound(slide, 'subcopy', 'Text under the heading'));
                     return box;
                 }));
-            body.appendChild(el('div', 'cms-label', 'Call-to-action buttons'));
+            body.appendChild(el('div', 'cms-label', 'Buttons'));
             body.appendChild(ctaRepeater(block,
-                [{ value: 'gold', label: 'Gold (primary)' }, { value: 'ghost', label: 'Ghost' }]));
+                [{ value: 'gold', label: 'Filled' }, { value: 'ghost', label: 'Outline' }]));
             return body;
         }
 
         if (t === 'card_grid') {
-            body.appendChild(fieldText(block, 'kicker', 'Kicker'));
+            body.appendChild(fieldText(block, 'kicker', 'Small line above the heading'));
             body.appendChild(fieldText(block, 'heading', 'Heading'));
             body.appendChild(fieldText(block, 'subheading', 'Subheading'));
             body.appendChild(el('div', 'cms-label', 'Cards'));
@@ -1909,23 +2082,23 @@ window.CmsBlockEditor = (function () {
                 { image: {}, icon: '', title: '', blurb: '', href: '#' },
                 function (card) {
                     var box = el('div', null);
-                    box.appendChild(imageBound(card, 'image', 'Card image'));
+                    box.appendChild(imageBound(card, 'image', 'Photo'));
                     // The icon picker is a full-width swatch grid, so the card's
                     // icon + link no longer share a .cms-grid2 row.
                     box.appendChild(iconBound(card, 'icon', 'Icon'));
                     box.appendChild(linkBound(card, 'href', 'Where the card goes'));
                     box.appendChild(textBound(card, 'title', 'Title'));
-                    box.appendChild(textBound(card, 'blurb', 'Blurb'));
+                    box.appendChild(textBound(card, 'blurb', 'Short text'));
                     return box;
                 }));
             return body;
         }
 
         if (t === 'staff_roster') {
-            body.appendChild(fieldText(block, 'kicker', 'Kicker'));
+            body.appendChild(fieldText(block, 'kicker', 'Small line above the heading'));
             body.appendChild(fieldText(block, 'heading', 'Heading'));
             body.appendChild(fieldText(block, 'subheading', 'Subheading'));
-            body.appendChild(fieldSelect(block, 'presentation', 'Presentation style',
+            body.appendChild(fieldSelect(block, 'presentation', 'Which name comes first',
                 [{ value: 'amtgard', label: 'Amtgard name leads' },
                  { value: 'mundane', label: 'Real name leads' }], 'amtgard'));
             body.appendChild(el('div', 'cms-help', 'Choose which name leads on every card. Link a persona to auto-fill names; you can still edit them.'));
@@ -1964,22 +2137,22 @@ window.CmsBlockEditor = (function () {
 
         if (t === 'cta_band') {
             body.appendChild(fieldText(block, 'heading', 'Heading'));
-            body.appendChild(fieldText(block, 'subcopy', 'Subcopy', { textarea: true }));
+            body.appendChild(fieldText(block, 'subcopy', 'Text under the heading', { textarea: true }));
             if (!block.fields.logo || typeof block.fields.logo !== 'object') { block.fields.logo = {}; }
             body.appendChild(imageBound(block.fields, 'logo', 'Logo (optional)'));
-            body.appendChild(el('div', 'cms-label', 'Call-to-action buttons'));
+            body.appendChild(el('div', 'cms-label', 'Buttons'));
             body.appendChild(ctaRepeater(block,
-                [{ value: 'gold', label: 'Gold (primary)' }, { value: 'ghost', label: 'Ghost' }]));
+                [{ value: 'gold', label: 'Filled' }, { value: 'ghost', label: 'Outline' }]));
             body.appendChild(fieldText(block, 'links', 'Footnote links (optional)'));
             return body;
         }
 
         if (t === 'heading') {
             body.appendChild(fieldText(block, 'text', 'Heading text'));
-            body.appendChild(fieldNumSelect(block, 'level', 'Heading level (page outline, read by search engines)',
-                [{ value: 2, label: 'H2' }, { value: 3, label: 'H3' }, { value: 4, label: 'H4' }], 2));
+            body.appendChild(fieldNumSelect(block, 'level', 'What this heads',
+                [{ value: 2, label: 'Section' }, { value: 3, label: 'Part of a section' }, { value: 4, label: 'Smaller part' }], 2));
             body.appendChild(fieldSelect(block, 'size', 'Text size',
-                [{ value: '', label: 'Match heading level' }, { value: 'sm', label: 'Small' }, { value: 'md', label: 'Medium' },
+                [{ value: '', label: 'Automatic' }, { value: 'sm', label: 'Small' }, { value: 'md', label: 'Medium' },
                     { value: 'lg', label: 'Large' }, { value: 'xl', label: 'Extra large' }], ''));
             body.appendChild(fieldSelect(block, 'align', 'Alignment',
                 [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }], 'left'));
@@ -1993,10 +2166,8 @@ window.CmsBlockEditor = (function () {
         }
 
         if (t === 'gallery') {
-            body.appendChild(el('div', 'cms-label', 'Images'));
-            body.appendChild(repeater(block, 'images', 'Image', {}, function (img, i) {
-                return imageBound(block.fields.images, i, 'Image');
-            }));
+            body.appendChild(el('div', 'cms-label', 'Photos'));
+            body.appendChild(photoList(block, 'images'));
             body.appendChild(fieldNumSelect(block, 'columns', 'Columns',
                 [{ value: 2, label: '2' }, { value: 3, label: '3' }, { value: 4, label: '4' }], 3));
             body.appendChild(fieldText(block, 'caption', 'Caption', { placeholder: 'Optional gallery caption' }));
@@ -2004,7 +2175,7 @@ window.CmsBlockEditor = (function () {
         }
 
         if (t === 'catalog') {
-            body.appendChild(fieldText(block, 'kicker', 'Kicker'));
+            body.appendChild(fieldText(block, 'kicker', 'Small line above the heading'));
             body.appendChild(fieldText(block, 'heading', 'Heading', { placeholder: 'e.g. Kingdom Merch' }));
             body.appendChild(fieldText(block, 'subheading', 'Subheading'));
             body.appendChild(fieldNumSelect(block, 'columns', 'Items per row',
@@ -2017,10 +2188,10 @@ window.CmsBlockEditor = (function () {
         }
 
         if (t === 'video_embed') {
-            body.appendChild(fieldSelect(block, 'provider', 'Provider',
+            body.appendChild(fieldSelect(block, 'provider', 'Where the video is',
                 [{ value: 'youtube', label: 'YouTube' }, { value: 'vimeo', label: 'Vimeo' }], 'youtube'));
-            body.appendChild(fieldText(block, 'url', 'Video URL', { placeholder: 'Paste the watch/share URL' }));
-            body.appendChild(fieldText(block, 'video_id', 'Video ID (optional)', { placeholder: 'Used if no URL given' }));
+            body.appendChild(fieldText(block, 'url', 'Address of the video', { placeholder: 'Paste the watch/share URL' }));
+            body.appendChild(fieldText(block, 'video_id', 'Video ID (only if you have no address)', { placeholder: 'Used if no URL given' }));
             body.appendChild(fieldText(block, 'title', 'Video title', { placeholder: 'What is this video? e.g. Kingdom Coronation 2026' }));
             body.appendChild(el('div', 'cms-help', 'Names the player for screen-reader users and browser tabs. A clear title (“Kingdom Coronation 2026”) is far more useful than the generic “YouTube video player”.'));
             body.appendChild(fieldText(block, 'caption', 'Caption', { placeholder: 'Optional caption' }));
@@ -2033,8 +2204,30 @@ window.CmsBlockEditor = (function () {
                 { title: '', description: '', url: '', filetype: '', size_label: '' },
                 function (file) {
                     var box = el('div', null);
-                    box.appendChild(textBound(file, 'title', 'Title'));
-                    box.appendChild(textBound(file, 'url', 'Link (URL)', 'https://…'));
+                    var title = textBound(file, 'title', 'Title');
+                    var url = textBound(file, 'url', 'Or a link to a file somewhere else', 'https://…');
+                    var pick = el('button', 'cms-btn cms-btn-sm', '<i class="fas fa-file-pdf" aria-hidden="true"></i> Upload or choose a PDF');
+                    pick.type = 'button';
+                    function put(field, key, value) {
+                        file[key] = value;
+                        field.querySelector('input').value = value;
+                    }
+                    pick.addEventListener('click', function () {
+                        openMediaPicker(function (m) {
+                            // The path alone: the same file is served on every
+                            // address the site answers to.
+                            put(url, 'url', new URL(m.src, window.location.href).pathname);
+                            if (!String(file.title || '').trim()) {
+                                put(title, 'title', String(m.title || m.filename || '').replace(/\.pdf$/i, '').replace(/[_-]+/g, ' '));
+                            }
+                            put(g.firstChild, 'filetype', 'PDF');
+                            put(g.lastChild, 'size_label', m.bytes ? fmtBytes(m.bytes) : '');
+                            markDirty();
+                        }, { kind: 'pdf' });
+                    });
+                    box.appendChild(pick);
+                    box.appendChild(title);
+                    box.appendChild(url);
                     box.appendChild(textBound(file, 'description', 'Description (optional)'));
                     var g = el('div', 'cms-grid2');
                     g.appendChild(textBound(file, 'filetype', 'File type (e.g. PDF)'));
@@ -2963,7 +3156,8 @@ window.CmsBlockEditor = (function () {
     var addExcludeColumns = false;
 
     // Stable group order for the chooser sections.
-    var GROUP_ORDER = ['Layout', 'Content', 'Media', 'Dynamic', 'Advanced'];
+    var GROUP_ORDER = ['Content', 'Media', 'Hero', 'Dynamic', 'Layout', 'Advanced'];
+    var GROUP_NAMES = { Content: 'Words', Media: 'Photos, video and files', Hero: 'Banners', Dynamic: 'Live from the ORK', Layout: 'Spacing and columns' };
 
     function insertNewBlock(c) {
         var nb = {
@@ -3082,7 +3276,7 @@ window.CmsBlockEditor = (function () {
             titleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
             titleBtn.innerHTML =
                 '<i class="fas fa-chevron-down cms-typegroup-caret"></i>' +
-                '<span>' + esc(g) + '</span>' +
+                '<span>' + esc(GROUP_NAMES[g] || g) + '</span>' +
                 '<span class="cms-typegroup-count">' + items.length + '</span>';
             var grid = el('div', 'cms-typegrid');
             items.forEach(function (c) { grid.appendChild(typeCard(c)); });
@@ -3220,10 +3414,59 @@ window.CmsBlockEditor = (function () {
         created: 'desc'
     };
 
-    function openMediaPicker(cb) {
+    // What this opening of the picker is for: kind 'image' (default) or 'pdf',
+    // and whether several may be chosen at once.
+    var mediaKind = 'image', mediaMulti = false, mediaPicked = [];
+
+    /**
+     * cb receives the chosen row — or, with opts.multi, an array of them in the
+     * order they were chosen.
+     */
+    function openMediaPicker(cb, opts) {
+        opts = opts || {};
         mediaCallback = cb;
+        mediaKind = opts.kind === 'pdf' ? 'pdf' : 'image';
+        mediaMulti = !!opts.multi;
+        mediaPicked = [];
+        var pdf = mediaKind === 'pdf';
+        document.getElementById('cmsMediaTitle').textContent = pdf ? 'PDF files' : 'Photos';
+        document.getElementById('cmsUploadPrompt').textContent = pdf
+            ? 'Click or drop a PDF here, up to 5 MB'
+            : 'Click or drop ' + (mediaMulti ? 'photos' : 'a photo') + ' here — JPG, PNG, GIF or WebP, up to 5 MB' + (mediaMulti ? ' each' : '');
+        document.getElementById('cmsUploadMeta').hidden = pdf;
+        uploadInput.accept = pdf ? 'application/pdf' : 'image/jpeg,image/png,image/gif,image/webp';
+        uploadInput.multiple = mediaMulti;
+        syncPicked();
         openModal(mediaModal);
         loadMedia('');
+    }
+
+    function chooseMedia(m) {
+        if (!mediaMulti) {
+            if (mediaCallback) { mediaCallback(m); }
+            closeModal(mediaModal);
+            return;
+        }
+        var had = mediaPicked.filter(function (p) { return p.media_id !== m.media_id; });
+        if (had.length === mediaPicked.length) { had.push(m); }
+        mediaPicked = had;
+        syncPicked();
+    }
+    function syncPicked() {
+        var bar = document.getElementById('cmsMediaPickBar');
+        var add = document.getElementById('cmsMediaPickAdd');
+        var n = mediaPicked.length;
+        bar.hidden = !mediaMulti;
+        document.getElementById('cmsMediaPickCount').textContent = n ? n + ' chosen' : 'Choose as many as you like.';
+        add.disabled = !n;
+        add.textContent = n === 1 ? 'Add 1 photo' : 'Add ' + (n || '') + ' photos';
+        mediaModal.querySelectorAll('[data-media-id]').forEach(function (node) {
+            var on = mediaPicked.some(function (p) { return String(p.media_id) === node.getAttribute('data-media-id'); });
+            node.classList.toggle('cms-is-picked', on);
+            var btn = node.querySelector('[data-media-pick]');
+            if (!btn) { return; }
+            if (mediaMulti) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); } else { btn.removeAttribute('aria-pressed'); }
+        });
     }
 
     /* ---- formatting ---- */
@@ -3267,6 +3510,11 @@ window.CmsBlockEditor = (function () {
     // which reads identically to "still loading".
     function buildThumbBox(m) {
         var box = el('div', 'cms-media-thumbbox');
+        if (m.mime === 'application/pdf') {
+            box.classList.add('cms-empty-thumb');
+            box.innerHTML = '<i class="fas fa-file-pdf" aria-hidden="true"></i>';
+            return box;
+        }
         var img = el('img');
         img.alt = '';
         img.loading = 'lazy';
@@ -3323,15 +3571,18 @@ window.CmsBlockEditor = (function () {
         // accessible name, which made the old inline editor unreachable.
         var pick = el('button', 'cms-media-pick');
         pick.type = 'button';
-        pick.setAttribute('aria-label', 'Use image: ' + mediaName(m));
+        pick.setAttribute('data-media-pick', '');
+        pick.setAttribute('aria-label', (mediaKind === 'pdf' ? 'Use file: ' : 'Use photo: ') + mediaName(m));
         pick.appendChild(buildThumbBox(m));
 
         var body = el('div', 'cms-media-tile-body');
         body.appendChild(el('div', 'cms-media-fn', esc(mediaName(m))));
-        body.appendChild(el('div', 'cms-media-dim', esc(fmtDims(m) + ' · ' + fmtBytes(m.bytes))));
+        body.appendChild(el('div', 'cms-media-dim', esc((mediaKind === 'pdf' ? '' : fmtDims(m) + ' · ') + fmtBytes(m.bytes))));
 
         var desc = el('div', 'cms-media-desc');
-        if (hasNoAlt(m)) {
+        if (mediaKind === 'pdf') {
+            desc.textContent = m.title || '';
+        } else if (hasNoAlt(m)) {
             desc.innerHTML = '<span class="cms-media-needs">'
                 + '<span class="cms-dot-warn" aria-hidden="true"></span> No description</span>';
         } else {
@@ -3339,13 +3590,10 @@ window.CmsBlockEditor = (function () {
         }
         body.appendChild(desc);
         pick.appendChild(body);
-        pick.addEventListener('click', function () {
-            if (mediaCallback) { mediaCallback(m); }
-            closeModal(mediaModal);
-        });
+        pick.addEventListener('click', function () { chooseMedia(m); });
         tile.appendChild(pick);
 
-        if (m.media_id) {
+        if (m.media_id && mediaKind === 'image') {
             var editBtn = el('button', 'cms-media-editbtn', '<i class="fas fa-pen" aria-hidden="true"></i>');
             editBtn.type = 'button';
             editBtn.setAttribute('data-tip', 'Edit this description');
@@ -3492,11 +3740,9 @@ window.CmsBlockEditor = (function () {
         var tdAct = el('td', 'cms-ta-r');
         var useBtn = el('button', 'cms-btn cms-btn-primary cms-btn-sm cms-media-list-use', 'Use');
         useBtn.type = 'button';
-        useBtn.setAttribute('aria-label', 'Use image: ' + mediaName(m));
-        useBtn.addEventListener('click', function () {
-            if (mediaCallback) { mediaCallback(m); }
-            closeModal(mediaModal);
-        });
+        useBtn.setAttribute('data-media-pick', '');
+        useBtn.setAttribute('aria-label', (mediaKind === 'pdf' ? 'Use file: ' : 'Use photo: ') + mediaName(m));
+        useBtn.addEventListener('click', function () { chooseMedia(m); });
         tdAct.appendChild(useBtn);
         tr.appendChild(tdAct);
         return tr;
@@ -3518,7 +3764,7 @@ window.CmsBlockEditor = (function () {
                 + 'Nothing matches “' + esc(mediaQuery) + '”. Try a shorter word, or upload a new image.';
         }
         return '<i class="fas fa-image" aria-hidden="true"></i>'
-            + 'No images yet. Use Upload to add the first one.';
+            + (mediaKind === 'pdf' ? 'No PDFs yet. Use Upload to add the first one.' : 'No photos yet. Use Upload to add the first one.');
     }
 
     function renderMediaResults() {
@@ -3550,6 +3796,7 @@ window.CmsBlockEditor = (function () {
             mediaList.innerHTML = '';
             mediaItems.forEach(function (m) { mediaList.appendChild(buildMediaRow(m)); });
         }
+        syncPicked();
     }
 
     function syncMediaCounts() {
@@ -3557,7 +3804,7 @@ window.CmsBlockEditor = (function () {
             var shown = mediaItems.length;
             mediaCountEl.textContent = (shown < mediaTotal)
                 ? (shown.toLocaleString() + ' of ' + mediaTotal.toLocaleString())
-                : (mediaTotal.toLocaleString() + (mediaTotal === 1 ? ' image' : ' images'));
+                : (mediaTotal.toLocaleString() + (mediaKind === 'pdf' ? (mediaTotal === 1 ? ' file' : ' files') : (mediaTotal === 1 ? ' photo' : ' photos')));
         }
         if (mediaNoAltLabel) {
             mediaNoAltLabel.textContent = mediaNoAltTotal.toLocaleString()
@@ -3590,7 +3837,7 @@ window.CmsBlockEditor = (function () {
     function syncMediaMore() {
         var host = mediaGrid && mediaGrid.parentNode;
         if (!mediaMoreBtn && host) {
-            mediaMoreBtn = el('button', 'cms-btn cms-btn-sm cms-btn-ghost cms-media-more', 'Load more images');
+            mediaMoreBtn = el('button', 'cms-btn cms-btn-sm cms-btn-ghost cms-media-more', 'Load more');
             mediaMoreBtn.type = 'button';
             mediaMoreBtn.style.display = 'none';
             mediaMoreBtn.addEventListener('click', function () { loadMediaPage(false); });
@@ -3607,7 +3854,7 @@ window.CmsBlockEditor = (function () {
         if (!mediaMoreBtn) { return; }
         mediaMoreBtn.style.display = mediaHasMore ? '' : 'none';
         mediaMoreBtn.disabled = mediaLoading;
-        mediaMoreBtn.textContent = mediaLoading ? 'Loading…' : 'Load more images';
+        mediaMoreBtn.textContent = mediaLoading ? 'Loading…' : 'Load more';
     }
 
     // Fetch one page. `reset` starts over (offset 0, new search/sort/filter).
@@ -3628,7 +3875,7 @@ window.CmsBlockEditor = (function () {
 
         // AJAX already ends in '...?Route=CmsAjax/', so params must be joined with
         // '&' — a second '?' would corrupt the Route param (empties $_GET).
-        var params = { limit: String(MEDIA_PAGE), offset: String(mediaOffset) };
+        var params = { limit: String(MEDIA_PAGE), offset: String(mediaOffset), kind: mediaKind };
         if (mediaQuery) { params.q = mediaQuery; }
         if (mediaSort) { params.sort = mediaSort; params.dir = mediaDir; }
         if (mediaNoAltOnly) { params.no_alt = '1'; }
@@ -3714,35 +3961,53 @@ window.CmsBlockEditor = (function () {
         if (uploadDecorative) { uploadDecorative.checked = false; }
     }
 
-    function doUpload(file) {
-        if (!file) { return; }
-        // The upload is base64'd into an x-www-form-urlencoded `data=` field, so
-        // the POST body is ~1.4x the file. Anything above ~5MB blows past PHP's
-        // 8M post_max_size, which drops $_POST entirely and surfaces as the
-        // misleading "No image data was supplied." Gate on the REAL ceiling —
-        // and the drop zone's copy states this same 5MB, not post_max_size.
-        if (file.size > 5 * 1024 * 1024) { toast('Image is larger than 5MB.', 'error'); return; }
-        var alt = uploadAltValue();
-        var reader = new FileReader();
-        reader.onerror = function () { toast('Could not read file.', 'error'); loadMedia(''); };
-        reader.onload = function () {
-            mediaGrid.innerHTML = '<div class="cms-media-empty"><span class="cms-spin"></span> Uploading…</div>';
-            post('mediaupload', { data: reader.result, filename: file.name, alt: alt }).then(function (res) {
-                if (!res || !res.ok) { toast((res && res.error) || 'Upload failed.', 'error'); loadMedia(''); return; }
-                toast('Image uploaded.', 'ok');
-                resetUploadMeta();
-                // A new upload is the newest row, so drop any sort/filter that
-                // would hide it — otherwise the author uploads and sees nothing.
-                mediaSort = null;
-                mediaDir = 'desc';
-                mediaNoAltOnly = false;
-                if (mediaNoAltBtn) { mediaNoAltBtn.setAttribute('aria-pressed', 'false'); }
-                if (mediaSearch) { mediaSearch.value = ''; }
-                syncMediaSortHeaders();
-                loadMedia('');
-            }).catch(function () { toast('Network error.', 'error'); loadMedia(''); });
-        };
-        reader.readAsDataURL(file);
+    // One after another, so a phone sending ten photos does not open ten
+    // uploads at once. What was just uploaded is what the author wants, so a
+    // single photo or PDF is used straight away and several come back chosen.
+    function doUploads(files) {
+        var queue = Array.prototype.slice.call(files || []);
+        if (!mediaMulti) { queue = queue.slice(0, 1); }
+        if (!queue.length) { return; }
+        var alt = queue.length === 1 && mediaKind === 'image' ? uploadAltValue() : '';
+        var done = [];
+        function next() {
+            var file = queue.shift();
+            if (!file) { finish(); return; }
+            // The upload is base64'd into a form field, about 1.4x the file, and
+            // PHP drops the whole form past its 8M post_max_size. 5 MB is the
+            // real ceiling.
+            if (file.size > 5 * 1024 * 1024) { toast(file.name + ' is larger than 5 MB.', 'error'); next(); return; }
+            mediaGrid.innerHTML = '<div class="cms-media-empty"><span class="cms-spin"></span> Uploading ' + esc(file.name) + '…</div>';
+            var reader = new FileReader();
+            reader.onerror = function () { toast('Could not read ' + file.name + '.', 'error'); next(); };
+            reader.onload = function () {
+                post('mediaupload', { data: reader.result, filename: file.name, alt: alt }).then(function (res) {
+                    if (res && res.ok) {
+                        res.media.filename = file.name;
+                        res.media.bytes = file.size;
+                        done.push(res.media);
+                    } else {
+                        toast((res && res.error) || 'Upload failed.', 'error');
+                    }
+                    next();
+                }).catch(function () { toast('Network error.', 'error'); next(); });
+            };
+            reader.readAsDataURL(file);
+        }
+        function finish() {
+            if (done.length) { resetUploadMeta(); }
+            if (done.length && !mediaMulti) { chooseMedia(done[0]); return; }
+            mediaPicked = mediaPicked.concat(done);
+            // The newest rows come first only without a sort or filter.
+            mediaSort = null;
+            mediaDir = 'desc';
+            mediaNoAltOnly = false;
+            if (mediaNoAltBtn) { mediaNoAltBtn.setAttribute('aria-pressed', 'false'); }
+            if (mediaSearch) { mediaSearch.value = ''; }
+            syncMediaSortHeaders();
+            loadMedia('');
+        }
+        next();
     }
 
     function wireMediaPicker() {
@@ -3761,6 +4026,12 @@ window.CmsBlockEditor = (function () {
         uploadPanel = document.getElementById('cmsUploadPanel');
         uploadToggle = document.getElementById('cmsMediaUploadToggle');
         if (!mediaModal) { return; }
+
+        document.getElementById('cmsMediaPickAdd').addEventListener('click', function () {
+            var chosen = mediaPicked;
+            closeModal(mediaModal);
+            if (mediaCallback) { mediaCallback(chosen); }
+        });
 
         mediaViewBtns = mediaModal.querySelectorAll('.cms-viewtoggle-btn');
         Array.prototype.forEach.call(mediaViewBtns, function (btn) {
@@ -3835,7 +4106,7 @@ window.CmsBlockEditor = (function () {
         }
 
         if (uploadInput) {
-            uploadInput.addEventListener('change', function () { doUpload(uploadInput.files[0]); uploadInput.value = ''; });
+            uploadInput.addEventListener('change', function () { doUploads(uploadInput.files); uploadInput.value = ''; });
         }
         if (uploadDrop) {
             ['dragenter', 'dragover'].forEach(function (ev) {
@@ -3845,7 +4116,7 @@ window.CmsBlockEditor = (function () {
                 uploadDrop.addEventListener(ev, function (e) { e.preventDefault(); uploadDrop.classList.remove('cms-drag-active'); });
             });
             uploadDrop.addEventListener('drop', function (e) {
-                if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) { doUpload(e.dataTransfer.files[0]); }
+                if (e.dataTransfer) { doUploads(e.dataTransfer.files); }
             });
         }
     }

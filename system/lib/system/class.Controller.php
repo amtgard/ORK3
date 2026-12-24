@@ -554,6 +554,17 @@ class Controller
             'og_image'    => $_ogImage,
             'og_sitename' => self::APP_BRAND,
         ));
+        if ($_origin !== '') {
+            $this->load_model('CmsSeo');
+            $this->data['jsonld'] = $this->CmsSeo->site_facts(array(
+                'scope_type'  => 'global',
+                'scope_id'    => 0,
+                'name'        => 'Amtgard International',
+                'url'         => $_origin . '/',
+                'logo'        => CmsMeta::Absolutize(HTTP_ASSETS . 'images/favicon-180x180.png', $_origin),
+                'description' => $_homeDesc,
+            ));
+        }
     }
 
     /**

@@ -46,6 +46,13 @@
 class CmsStarterContent
 {
     /**
+     * The description every park home page starts with. While it is untouched the
+     * site describes the park from the ORK instead (town, day and time), and this
+     * stands in only when the ORK holds neither.
+     */
+    public const PARK_HOME_DESCRIPTION = 'A local Amtgard chapter — foam combat and medieval hobby, all ages, no experience or equipment needed. See when and where we meet, and what to expect on your first day.';
+
+    /**
      * The newest starter-content version this file can build. Must stay in
      * lockstep with CmsSite::CURRENT_SEED_VERSION — that constant is what gets
      * stamped on a seeded site, and this one is what Registry() builds when no
@@ -724,7 +731,7 @@ class CmsStarterContent
                 'nav_label' => 'Home',
                 'attrs' => array(
                     'slug' => 'home', 'type' => 'composed', 'title' => 'Home', 'is_system' => 1,
-                    'meta_description' => 'A local Amtgard chapter — foam combat and medieval hobby, all ages, no experience or equipment needed. See when and where we meet, and what to expect on your first day.',
+                    'meta_description' => self::PARK_HOME_DESCRIPTION,
                 ),
                 'blocks' => array(
                     array('type' => 'park_hero', 'source' => 'dynamic', 'enabled' => 1, 'order' => 10,

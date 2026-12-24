@@ -95,7 +95,7 @@ $beHeading = isset($beHeading) ? (string)$beHeading : 'Blocks';
 <div class="cms-modal-overlay" id="cmsMediaModal">
     <div class="cms-modal cms-media-modal" role="dialog" aria-modal="true" aria-label="Media library">
         <div class="cms-modal-head">
-            <h3>Media library</h3>
+            <h3 id="cmsMediaTitle">Photos</h3>
             <?php /* The view toggle sits in the head, next to the title, so it
                     reads as a property of the whole modal rather than a filter
                     on the results. */ ?>
@@ -138,12 +138,12 @@ $beHeading = isset($beHeading) ? (string)$beHeading : 'Blocks';
             <h4 class="cms-upload-panel-title"><i class="fas fa-cloud-upload-alt" aria-hidden="true"></i> New upload</h4>
             <label class="cms-upload-drop" id="cmsUploadDrop">
                 <i class="fas fa-cloud-upload-alt" aria-hidden="true"></i>
-                <div>Click or drop an image &mdash; JPG, PNG, GIF or WebP, up to 5&nbsp;MB</div>
-                <input type="file" id="cmsUploadInput" accept="image/jpeg,image/png,image/gif,image/webp">
+                <div id="cmsUploadPrompt"></div>
+                <input type="file" id="cmsUploadInput">
             </label>
             <?php /* Alt text is authored at upload time (kept OUT of the drop
                     <label> so clicking the field never re-triggers the file picker). */ ?>
-            <div class="cms-upload-meta">
+            <div class="cms-upload-meta" id="cmsUploadMeta">
                 <div class="cms-field">
                     <label class="cms-label" for="cmsUploadAlt">Describe the image you&rsquo;re uploading</label>
                     <input type="text" class="cms-input" id="cmsUploadAlt"
@@ -188,6 +188,11 @@ $beHeading = isset($beHeading) ? (string)$beHeading : 'Blocks';
                     <tbody id="cmsMediaList"></tbody>
                 </table>
             </div>
+        </div>
+        <?php // Only while several photos can be chosen at once. ?>
+        <div class="cms-media-pickbar" id="cmsMediaPickBar" hidden>
+            <span id="cmsMediaPickCount" aria-live="polite"></span>
+            <button type="button" class="cms-btn cms-btn-primary cms-btn-sm" id="cmsMediaPickAdd" disabled>Add photos</button>
         </div>
     </div>
 </div>

@@ -84,25 +84,8 @@ $dashSiteAdminTerm = 'a site administrator';
 $dashOrgNoun      = trim((string)($CmsScopeNoun ?? ''));
 $dashOrgNounLower = ($dashOrgNoun !== '') ? strtolower($dashOrgNoun) : 'site';
 
-// --- "Finish your site" (contract C-READINESS) ---
-// The controller has already filtered these to starter pages that are still
-// untouched or still render nothing. An empty list — which is also what an
-// unavailable readiness call produces — renders no panel whatsoever: a nag that
-// never goes away is worse than no nudge at all. This copy is admin chrome and
-// never reaches the public site.
-$dashSeedRows  = isset($SeedReadiness) && is_array($SeedReadiness) ? $SeedReadiness : array();
-$dashSeedCount = count($dashSeedRows);
-// The two reasons a row is here are NOT interchangeable: 'empty' means the
-// officer edited the page down to nothing, so any copy asserting the seeder's
-// text is still on it states something false. Count them apart and let the
-// aggregate copy below say only what is true of every row it covers.
-$dashSeedEmpty = 0;
-foreach ($dashSeedRows as $sr) {
-    if ((string)($sr['reason'] ?? '') === 'empty') {
-        $dashSeedEmpty++;
-    }
-}
-$dashSeedStarter = $dashSeedCount - $dashSeedEmpty;
+// --- The to-do list (CmsHealth) ---
+$health = isset($Health) && is_array($Health) ? $Health : array();
 // This org's own public home URL, built from the POST-ensure slug.
 //
 // Deliberately NOT $SiteLiveUrl. That is computed by _applyScopeData() BEFORE
@@ -213,60 +196,38 @@ include __DIR__ . '/cms/_shell_top.tpl';
     </div>
     <?php endif; ?>
 
-    <?php // "Finish your site" — the starter pages nobody has made their own yet,
-          // each one click from the editor that fixes it. Reuses the recent-list
-          // chrome wholesale (row layout, hover, phone label collapse) rather than
-          // growing a parallel set of rules. Omitted entirely when the list is
-          // empty, so it retires itself once the last row clears. ?>
-    <?php if ($dashIsOrgSite && !$dashSiteBlocked && $dashSeedCount > 0): ?>
+    <?php // Things a visitor would notice, each with the screen that fixes it. Nothing
+          // to do, no panel. ?>
+    <?php if ($health && !$dashSiteBlocked): ?>
     <div class="cms-dash-block">
-        <h3 class="cms-dash-section-title"><i class="fas fa-clipboard-list"></i> Finish your site</h3>
-        <p class="cms-finish-lede">
-            <?php if ($dashSeedEmpty === 0): ?>
-                <?= $dashSeedCount === 1
-                    ? 'One page still holds the example text OGRE wrote when your site was created.'
-                    : $h($dashSeedCount) . ' pages still hold the example text OGRE wrote when your site was created.' ?>
-            <?php elseif ($dashSeedStarter === 0): ?>
-                <?= $dashSeedCount === 1
-                    ? 'One page has nothing on it that shows up on your site yet.'
-                    : $h($dashSeedCount) . ' pages have nothing on them that shows up on your site yet.' ?>
-            <?php else: ?>
-                <?= $h($dashSeedCount) ?> pages aren't finished yet.
-            <?php endif; ?>
-            Swap in your own words whenever you like — your site works either way.
-        </p>
+        <h3 class="cms-dash-section-title"><i class="fas fa-clipboard-list"></i> To do on this site</h3>
         <div class="cms-recent-list cms-finish-list">
-            <?php foreach ($dashSeedRows as $sr):
-                $srTitle  = (string)($sr['title'] ?? '(untitled)');
-                $srHref   = (string)($sr['edit_href'] ?? '#');
-                $srEmpty  = ((string)($sr['reason'] ?? '') === 'empty');
-            ?>
+            <?php foreach ($health as $i => $item): ?>
+                <?php if ($i === 6): ?></div><details class="cms-finish-more"><summary><?= count($health) - 6 ?> more</summary><div class="cms-recent-list"><?php endif; ?>
                 <div class="cms-recent-item">
-                    <span class="cms-recent-kind" data-tip="<?= $srEmpty ? 'Empty page' : 'Starter page' ?>">
-                        <i class="fas fa-file-alt"></i>
-                    </span>
                     <div class="cms-recent-main">
-                        <div class="cms-recent-title"><?= $h($srTitle) ?></div>
-                        <div class="cms-recent-meta">
-                            <?= $srEmpty
-                                ? 'Nothing on this page shows up on your site yet.'
-                                : 'Still the starter text from when your site was created.' ?>
-                        </div>
+                        <div class="cms-recent-title"><?= $h($item['title']) ?></div>
+                        <div class="cms-recent-meta"><?= $h($item['detail']) ?></div>
                     </div>
                     <div class="cms-recent-actions">
-                        <a class="cms-btn cms-btn-sm" href="<?= $h($srHref) ?>"><i class="fas fa-pen"></i> <span class="cms-btn-label">Edit</span></a>
+                        <a class="cms-btn cms-btn-sm" href="<?= $h($item['href']) ?>" aria-label="<?= $h($item['fix'] . ': ' . $item['title']) ?>"><?= $h($item['fix']) ?></a>
                     </div>
                 </div>
             <?php endforeach; ?>
         </div>
+        <?php if (count($health) > 6): ?></details><?php endif; ?>
     </div>
     <?php endif; ?>
 
-    <?php // Unfinished work FIRST: picking a half-written page back up is the one
+    <div class="cms-dash-block">
+        <h3 class="cms-dash-section-title">What do you want to do?</h3>
+        <?php include __DIR__ . '/cms/_todo_links.tpl'; ?>
+    </div>
+
+    <?php // Unfinished work next: picking a half-written page back up is the one
           // thing an author comes to this page to do, so it outranks the stat tiles
           // and the analytics panels below. When there is nothing in progress the
-          // block is omitted entirely rather than spending the best slot on an empty
-          // state — Quick create below offers the same "New Page" action. ?>
+          // block is omitted entirely rather than spending the slot on an empty state. ?>
     <?php if (!empty($recent)): ?>
     <div class="cms-dash-block">
         <h3 class="cms-dash-section-title">Continue editing</h3>
@@ -297,28 +258,6 @@ include __DIR__ . '/cms/_shell_top.tpl';
                     </div>
                 </div>
             <?php endforeach; ?>
-        </div>
-    </div>
-    <?php endif; ?>
-
-    <?php if ($canCreate): ?>
-    <div class="cms-dash-block">
-        <h3 class="cms-dash-section-title">Quick create</h3>
-        <div class="cms-quick-row">
-            <a class="cms-quick-card" id="cmsDashNewPage" href="<?= UIR ?>Cms/edit/new<?= $scopeQ ?>" role="button">
-                <span class="cms-quick-ico"><i class="fas fa-file-alt"></i></span>
-                <span class="cms-quick-text">
-                    <strong>New Page</strong>
-                    <span>Create a landing or content page</span>
-                </span>
-            </a>
-            <a class="cms-quick-card" href="<?= UIR ?>Cms/editpost/new<?= $scopeQ ?>" role="button">
-                <span class="cms-quick-ico"><i class="fas fa-plus"></i></span>
-                <span class="cms-quick-text">
-                    <strong>New Post</strong>
-                    <span>Write a blog post or announcement</span>
-                </span>
-            </a>
         </div>
     </div>
     <?php endif; ?>
@@ -555,35 +494,18 @@ include __DIR__ . '/cms/_shell_top.tpl';
             });
         }
 
-        /* Publishing with starter pages still unfinished is a NUDGE, not a gate:
-           a kingdom mid-build has perfectly good reasons to go live, so the
-           dialog states the count, offers a preview first, and publishes on the
-           officer's word. With nothing outstanding it never appears at all. */
-        var seedPending  = <?= (int)$dashSeedCount ?>;
-        /* Says only what is true of every outstanding page: mixed reasons fall
-           back to neutral phrasing rather than claiming starter text is still
-           on a page the officer emptied out. */
-        var seedNote     = <?= json_encode(
-            $dashSeedEmpty === 0
-                ? ($dashSeedCount === 1
-                    ? 'One page still has its starter text on it.'
-                    : $dashSeedCount . ' pages still have their starter text on them.')
-                : ($dashSeedStarter === 0
-                    ? ($dashSeedCount === 1
-                        ? 'One page has nothing on it that shows up on your site yet.'
-                        : $dashSeedCount . ' pages have nothing on them that shows up on your site yet.')
-                    : $dashSeedCount . " pages aren't finished yet."),
-            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
-        ) ?>;
+        /* Things still to do are a nudge, not a gate: the dialog says how many,
+           offers a look first, and publishes on the officer's word. */
+        var todo = <?= count($health) ?>;
         /* Empty string when this org has no slug yet — the dialog then carries no
            link at all rather than one pointing at the global front door. */
         var previewExtra = <?= json_encode($dashPreviewHtml, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         if (pubBtn) {
             pubBtn.addEventListener('click', function () {
-                if (seedPending < 1) { siteAction('publishsite', pubBtn); return; }
+                if (todo < 1) { siteAction('publishsite', pubBtn); return; }
                 CmsAdmin.confirm({
                     title: 'Publish your site?',
-                    message: seedNote + ' That is fine — you can keep editing after the site goes live.',
+                    message: (todo === 1 ? 'One thing is' : todo + ' things are') + ' still on the to-do list. You can also fix them after the site goes live.',
                     extraHtml: previewExtra,
                     okLabel: 'Publish site',
                     okKind: 'cms-btn-primary',

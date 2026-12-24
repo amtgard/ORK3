@@ -6,7 +6,7 @@
  *
  * Nav source: the editable 'marketing' menu from the CMS nav store for THIS
  * org's scope (CmsNav::GetMenu('marketing', $SiteNavScopeType, $SiteNavScopeId)) —
- * the SAME menu key the scope-aware nav admin (CmsAjax::savenavitem) writes,
+ * the SAME menu key the scope-aware nav admin (CmsAjax::savenav) writes,
  * differentiated by scope. Empty
  * scope / empty menu → no links (graceful). CmsNav resolves page/post link
  * types to the GLOBAL Page/Blog routes; $orgHref() re-points those onto this

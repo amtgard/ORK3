@@ -698,3 +698,31 @@
         }
     });
 })();
+
+// Contact form: send without leaving the page, so a refusal never loses what
+// the visitor typed. Without this script the form posts normally.
+document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form.matches || !form.matches('[data-fd-contact]') || !window.fetch) { return; }
+    e.preventDefault();
+    var note = form.querySelector('[role="status"]');
+    var button = form.querySelector('button');
+    function say(text, bad) {
+        note.textContent = text;
+        note.classList.toggle('fdb-is-error', !!bad);
+    }
+    button.disabled = true;
+    say('Sending…');
+    fetch(form.getAttribute('action'), {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: new URLSearchParams(new FormData(form))
+    }).then(function (r) { return r.json(); }).then(function (res) {
+        button.disabled = false;
+        if (res.ok) { form.reset(); }
+        say(res.ok ? 'Sent. The officers will reply by email.' : res.error, !res.ok);
+    }).catch(function () {
+        button.disabled = false;
+        say('Your message could not be sent. Check your connection and try again.', true);
+    });
+});

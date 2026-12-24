@@ -1258,3 +1258,14 @@ html[data-theme="dark"] .fd-btn-ghost {
        an unmarked 2-col rule here would lose the specificity/importance tie. */
     .fd-kingdoms-grid { grid-template-columns: repeat(2, 1fr) !important; }
 }
+
+/* ---- one-line site notice (_notice.tpl) ---- */
+.fd-notice {
+    padding: 10px 16px;
+    background: #ffe9a8;
+    color: #1a1205;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: center;
+}

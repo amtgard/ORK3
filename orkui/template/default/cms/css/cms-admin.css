@@ -51,6 +51,8 @@ html[data-theme="dark"] .cms-wrap {
     --cms-card-shadow: 0 1px 2px rgba(15, 26, 51, .07), 0 3px 10px rgba(15, 26, 51, .05);
     /* The media library's thumbnail ground; see "Media library" below. */
     --cms-field: #dfe6f0;
+    /* Secondary text. The ORK's own muted grey is about 4:1 on white; this is 7:1. */
+    --cms-muted: #4a5568;
 }
 
 html[data-theme="dark"] {
@@ -59,6 +61,7 @@ html[data-theme="dark"] {
        #1a202c reads as smudge. */
     --cms-card-shadow: none;
     --cms-field: #20262f;
+    --cms-muted: #cbd5e0;
 }
 
 /* The OGRE admin workspace ground. In dark mode default.theme's
@@ -157,7 +160,7 @@ body {
     text-shadow: none;
 }
 .cms-masthead-sub {
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     font-size: 13px;
     line-height: 1.3;
     flex: 1 1 100%;
@@ -717,7 +720,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
    override this from its later position. */
 .cms-badge-scope,
 
-.cms-muted { color: var(--ork-text-muted); }
+.cms-muted { color: var(--cms-muted); }
 
 .cms-notice {
     background: var(--ork-alert-warning-bg);
@@ -768,7 +771,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     color: var(--ork-text-secondary);
     margin-bottom: 3px;
 }
-.cms-help { font-size: 11.5px; color: var(--ork-text-muted); margin-top: 3px; }
+.cms-help { font-size: 11.5px; color: var(--cms-muted); margin-top: 3px; }
 
 /* Meta-description hint + live character readout on one line. Every colour is a
    badge token, and those invert under html[data-theme="dark"] in orkui.css
@@ -810,7 +813,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     font-size: 14px;
     font-weight: 600;
     padding: 9px 16px;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     text-decoration: none;
     border: 1px solid transparent;
     border-bottom: none;
@@ -850,14 +853,14 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     font-size: 11.5px;
     text-transform: uppercase;
     letter-spacing: .04em;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     font-weight: 700;
 }
 .cms-table tbody tr:last-child td { border-bottom: none; }
 .cms-table tbody tr:hover { background: var(--ork-bg-secondary); }
 .cms-table .cms-pg-title { font-weight: 600; color: var(--ork-text); }
-.cms-table .cms-pg-slug { font-size: 12px; color: var(--ork-text-muted); }
-.cms-table a.cms-pg-slug-link { color: var(--ork-text-muted); text-decoration: none; cursor: pointer; }
+.cms-table .cms-pg-slug { font-size: 12px; color: var(--cms-muted); }
+.cms-table a.cms-pg-slug-link { color: var(--cms-muted); text-decoration: none; cursor: pointer; }
 .cms-table a.cms-pg-slug-link:hover { text-decoration: underline; }
 .cms-table a.cms-pg-slug-link .fa-external-link-alt { font-size: .78em; opacity: .55; margin-left: 3px; }
 .cms-row-actions {
@@ -873,7 +876,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     gap: 12px;
     padding: 48px 20px;
     text-align: center;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
 }
 .cms-empty-icon {
     color: var(--cms-gold, #f0b429);
@@ -937,7 +940,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
 }
 .cms-typecard:hover { border-color: var(--cms-gold, #f0b429); background: var(--ork-bg-tertiary); }
 .cms-typecard strong { display: block; font-size: 14px; margin-bottom: 3px; }
-.cms-typecard span { font-size: 12px; color: var(--ork-text-muted); }
+.cms-typecard span { font-size: 12px; color: var(--cms-muted); }
 
 /* "Blank page" is the escape hatch, not the recommendation: it sits LAST in the
    grid and is drawn as a placeholder (dashed, transparent, full width) so it
@@ -960,7 +963,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     left: 11px;
     top: 50%;
     transform: translateY(-50%);
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     font-size: 13px;
     pointer-events: none;
 }
@@ -977,7 +980,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     margin: 0 0 8px;
     padding: 4px 2px;
     background: none;
@@ -992,7 +995,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
 }
 .cms-typegroup-count {
     font-weight: 600;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     background: var(--ork-bg-tertiary);
     border-radius: 999px;
     padding: 0 7px;
@@ -1004,7 +1007,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
 .cms-typegrid-empty {
     padding: 20px;
     text-align: center;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     font-size: 13px;
 }
 
@@ -1061,14 +1064,14 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     line-height: 1.5;
 }
 .cms-badge-dynamic { background: var(--ork-badge-blue-bg, #e0ecff); color: var(--ork-badge-blue-text, #1d4ed8); }
-.cms-badge-soon    { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); border: 1px dashed var(--ork-border-dark); }
+.cms-badge-soon    { background: var(--ork-bg-tertiary); color: var(--cms-muted); border: 1px dashed var(--ork-border-dark); }
 
 .cms-typecard-disabled {
     cursor: not-allowed;
     opacity: .6;
 }
 .cms-typecard-disabled:hover { border-color: var(--ork-border-dark); background: var(--ork-bg-secondary); }
-.cms-typecard-disabled .cms-typecard-icon { color: var(--ork-text-muted); }
+.cms-typecard-disabled .cms-typecard-icon { color: var(--cms-muted); }
 
 /* Add-block chooser: wide modal → three responsive columns (less vertical
  * scroll), each card carrying a one-line description of what the block is. */
@@ -1092,7 +1095,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
 .cms-typecard-desc {
     display: block;
     font-size: 12px;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     line-height: 1.4;
     margin-top: 4px;
 }
@@ -1131,14 +1134,14 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
 }
 .cms-settings > summary::before {
     content: "\25B8";
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
 }
 .cms-settings[open] > summary::before { content: "\25BE"; }
 .cms-settings-title { font-weight: 700; }
 .cms-settings-sum {
     min-width: 0;
     overflow: hidden;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     font-size: 13px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1177,7 +1180,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
 }
 .cms-history-what small {
     display: block;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     font-size: 13px;
 }
 
@@ -1310,7 +1313,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     border-radius: 50%;
     border: 1px solid var(--ork-border);
     background: var(--ork-card-bg);
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     font-size: 11px;
     cursor: pointer;
     display: inline-flex;
@@ -1351,7 +1354,7 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
 }
 .cms-block-summary {
     font-size: 12px;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     margin-left: 4px;
     white-space: nowrap;
     overflow: hidden;
@@ -1619,7 +1622,7 @@ html[data-theme="dark"] .cms-dyninfo-icon { color: #1a1205; }
 .cms-modal-close {
     margin-left: auto;
     border: none; background: transparent;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px;
 }
 .cms-modal-close:hover { color: var(--ork-text); }
@@ -1712,7 +1715,7 @@ html[data-theme="dark"] .cms-dyninfo-icon { color: #1a1205; }
 .cms-media-search .cms-input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .cms-media-count {
     font-size: 12.5px;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
@@ -1792,7 +1795,7 @@ html[data-theme="dark"] .cms-dyninfo-icon { color: #1a1205; }
     border-radius: 9px;
     padding: 16px;
     text-align: center;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     background: var(--ork-card-bg);
     margin-bottom: 12px;
     font-size: 13px;
@@ -1900,7 +1903,7 @@ html[data-theme="dark"] .cms-dyninfo-icon { color: #1a1205; }
 }
 .cms-media-dim {
     font-size: 11.5px;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     margin-top: 2px;
     font-variant-numeric: tabular-nums;
 }
@@ -2031,7 +2034,7 @@ html[data-theme="dark"] .cms-dyninfo-icon { color: #1a1205; }
     align-items: center;
     gap: 7px;
 }
-.cms-media-list-sub { font-size: 11.5px; color: var(--ork-text-muted); font-weight: 400; }
+.cms-media-list-sub { font-size: 11.5px; color: var(--cms-muted); font-weight: 400; }
 /* Every description is editable in place — the audit is the reason List exists,
    so it must not take a click to open each one. */
 .cms-media-list-alt {
@@ -2087,7 +2090,7 @@ html[data-theme="dark"] .cms-dyninfo-icon { color: #1a1205; }
 .cms-media-empty {
     padding: 44px 20px;
     text-align: center;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     grid-column: 1 / -1;
 }
 .cms-media-empty > i { font-size: 26px; display: block; margin-bottom: 10px; color: var(--ork-text-lighter, #9aa2ad); }
@@ -2235,7 +2238,7 @@ html[data-theme="dark"] .cms-modal { box-shadow: 0 20px 60px rgba(0, 0, 0, .6); 
 }
 /* Info text + pager. */
 .cms-table-wrap .dataTables_info {
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     padding-top: 10px;
     font-size: 12.5px;
 }
@@ -2269,7 +2272,7 @@ html[data-theme="dark"] .cms-modal { box-shadow: 0 20px 60px rgba(0, 0, 0, .6); 
     opacity: .4;
     cursor: not-allowed;
     background: var(--ork-card-bg) !important;
-    color: var(--ork-text-muted) !important;
+    color: var(--cms-muted) !important;
 }
 
 /* ---- Dark mode (html[data-theme="dark"]) ---- */
@@ -2460,7 +2463,7 @@ html[data-theme="dark"] .cms-table-wrap .dataTables_paginate .paginate_button.cu
     background: var(--ork-bg-secondary);
     outline: none;
 }
-.cms-overflow-item i { width: 15px; text-align: center; color: var(--ork-text-muted); }
+.cms-overflow-item i { width: 15px; text-align: center; color: var(--cms-muted); }
 .cms-overflow-item.cms-overflow-danger { color: var(--ork-badge-red-text); }
 .cms-overflow-item.cms-overflow-danger i { color: var(--ork-badge-red-text); }
 .cms-overflow-item.cms-overflow-danger:hover,
@@ -2585,7 +2588,7 @@ html[data-theme="dark"] a.cms-sites-slug:hover {
 }
 .cms-frontdoor-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cms-frontdoor-text strong { color: var(--ork-text); font-size: 14px; }
-.cms-frontdoor-text span { color: var(--ork-text-muted); font-size: 12.5px; }
+.cms-frontdoor-text span { color: var(--cms-muted); font-size: 12.5px; }
 /* dark .cms-frontdoor-text strong is gold — see "Gold accent text" above. */
 
 /* ============================================================================
@@ -2641,7 +2644,7 @@ html[data-theme="dark"] a.cms-sites-slug:hover {
 .cms-devbtn {
     border: none;
     background: var(--ork-bg);
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
     padding: 5px 9px;
     font-size: 12.5px;
     cursor: pointer;
@@ -2660,7 +2663,7 @@ html[data-theme="dark"] a.cms-sites-slug:hover {
     padding: 6px 12px;
     border-bottom: 1px solid var(--ork-border);
     background: var(--ork-bg);
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
 }
 .cms-preview-note-error {
     color: var(--ork-badge-red-text, #c0392b);
@@ -3389,7 +3392,7 @@ html[data-theme="dark"] .te-btn-primary:hover { background: #1e3d72; }
     background: linear-gradient(180deg, var(--cms-gold, #f0b429), #e0a420); color: #1a1205;
 }
 .cms-quick-text strong { display: block; font-size: 15px; }
-.cms-quick-text span { font-size: 12.5px; color: var(--ork-text-muted); }
+.cms-quick-text span { font-size: 12.5px; color: var(--cms-muted); }
 
 /* Stat tiles */
 .cms-stat-row {
@@ -3403,7 +3406,7 @@ html[data-theme="dark"] .te-btn-primary:hover { background: #1e3d72; }
 }
 a.cms-stat-tile:hover { border-color: var(--cms-gold-deep, #caa23a); }
 .cms-stat-num { font-size: 28px; font-weight: 800; line-height: 1; color: var(--ork-text); }
-.cms-stat-lbl { font-size: 12.5px; color: var(--ork-text-muted); margin-top: 6px; }
+.cms-stat-lbl { font-size: 12.5px; color: var(--cms-muted); margin-top: 6px; }
 .cms-stat-tile-drafts .cms-stat-num { color: var(--cms-gold-deep, #caa23a); }
 
 /* Continue-editing list */
@@ -3422,11 +3425,11 @@ a.cms-stat-tile:hover { border-color: var(--cms-gold-deep, #caa23a); }
    the rows took the card surface. */
 .cms-recent-kind {
     flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
-    background: var(--ork-bg-tertiary); color: var(--ork-text-muted); font-size: 13px;
+    background: var(--ork-bg-tertiary); color: var(--cms-muted); font-size: 13px;
 }
 .cms-recent-main { flex: 1 1 auto; min-width: 0; }
 .cms-recent-title { font-weight: 600; color: var(--ork-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cms-recent-meta { font-size: 12px; color: var(--ork-text-muted); }
+.cms-recent-meta { font-size: 12px; color: var(--cms-muted); }
 .cms-recent-actions { flex: 0 0 auto; }
 
 /* "Finish your site" readiness panel. The rows ARE .cms-recent-item rows —
@@ -3464,20 +3467,20 @@ a.cms-stat-tile:hover { border-color: var(--cms-gold-deep, #caa23a); }
 .cms-sitecard-main { flex: 1 1 260px; min-width: 0; }
 .cms-sitecard-title { font-size: 15.5px; font-weight: 700; color: var(--ork-text); display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
 .cms-sitecard-title .fa-globe-americas { color: var(--cms-gold-deep, #caa23a); }
-.cms-sitecard-sub { font-size: 13px; color: var(--ork-text-muted); margin-top: 5px; }
+.cms-sitecard-sub { font-size: 13px; color: var(--cms-muted); margin-top: 5px; }
 .cms-sitecard-sub code { background: var(--ork-bg-tertiary); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
 .cms-sitecard-badge { font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
 .cms-sitecard-badge-pub { background: #1f7a3d; color: #fff; }
-.cms-sitecard-badge-draft { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); border: 1px solid var(--ork-border); }
+.cms-sitecard-badge-draft { background: var(--ork-bg-tertiary); color: var(--cms-muted); border: 1px solid var(--ork-border); }
 .cms-sitecard-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
-.cms-sitecard-note { font-size: 13px; color: var(--ork-text-muted); display: inline-flex; align-items: center; gap: 7px; }
+.cms-sitecard-note { font-size: 13px; color: var(--cms-muted); display: inline-flex; align-items: center; gap: 7px; }
 .cms-sitecard-note .fa-lock { color: var(--cms-gold-deep, #caa23a); }
 html[data-theme="dark"] .cms-sitecard-badge-pub { background: #2e9d55; }
 /* Rollout gate: no site row and none creatable. Drops the gold action rail for a
    neutral one so the card reads as informational, not as a site one click from
    going live. Tokens only, so dark mode follows. */
 .cms-sitecard-blocked { border-left-color: var(--ork-border-dark); }
-.cms-sitecard-blocked .cms-sitecard-title .fa-lock { color: var(--ork-text-muted); }
+.cms-sitecard-blocked .cms-sitecard-title .fa-lock { color: var(--cms-muted); }
 
 .cms-dash-livelink { display: inline-flex; align-items: center; gap: 7px; color: var(--ork-text-secondary); text-decoration: none; font-size: 13.5px; }
 .cms-dash-livelink:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: underline; }
@@ -3536,11 +3539,11 @@ html[data-theme="dark"] .cms-fd-card {
 }
 .cms-fd-text { flex: 1 1 220px; min-width: 0; }
 .cms-fd-name { font-size: 18px; font-weight: 700; color: var(--ork-text); }
-.cms-fd-sub  { font-size: 12.5px; color: var(--ork-text-muted); margin-top: 2px; }
+.cms-fd-sub  { font-size: 12.5px; color: var(--cms-muted); margin-top: 2px; }
 .cms-fd-stats { display: flex; gap: 22px; flex: 0 0 auto; flex-wrap: wrap; }
 .cms-fd-stat { text-align: center; }
 .cms-fd-stat-num { font-size: 19px; font-weight: 700; color: var(--ork-text); line-height: 1.1; }
-.cms-fd-stat-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); }
+.cms-fd-stat-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--cms-muted); }
 .cms-fd-actions { display: flex; gap: 8px; flex: 0 0 auto; flex-wrap: wrap; }
 
 /* Section blocks */
@@ -3554,7 +3557,7 @@ html[data-theme="dark"] .cms-fd-card {
 .cms-sites-org { font-weight: 600; color: var(--ork-text); }
 .cms-sites-slug {
     display: inline-flex; align-items: center; gap: 5px;
-    font-size: 12px; color: var(--ork-text-muted); text-decoration: none;
+    font-size: 12px; color: var(--cms-muted); text-decoration: none;
 }
 a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: underline; }
 /* dark a.cms-sites-slug:hover is gold — see "Gold accent text" above. */
@@ -3603,7 +3606,7 @@ a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: 
 }
 .cms-provision-row { display: flex; gap: 8px; }
 .cms-provision-row .cms-select { flex: 1 1 auto; }
-.cms-provision-hint { font-size: 12px; color: var(--ork-text-muted); margin-top: 8px; }
+.cms-provision-hint { font-size: 12px; color: var(--cms-muted); margin-top: 8px; }
 .cms-optnosite { font-weight: 700; }
 
 @media (max-width: 640px) {
@@ -3650,7 +3653,7 @@ a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: 
 }
 .cms-media-card-title { font-size: 12px; color: var(--ork-text); margin-top: 2px; font-weight: 500;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cms-media-card-alt { font-size: 12px; color: var(--ork-text-muted); margin-top: 3px; min-height: 1em; }
+.cms-media-card-alt { font-size: 12px; color: var(--cms-muted); margin-top: 3px; min-height: 1em; }
 .cms-media-card-alt.cms-media-noalt { font-style: italic; }
 .cms-media-card-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 /* Edit + the (⋯) that holds Delete are revealed on hover and on keyboard
@@ -3684,7 +3687,7 @@ a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: 
         pointer-events: auto;
     }
 }
-.cms-media-card-usage { font-size: 11px; color: var(--ork-text-muted); margin-top: 6px; min-height: 1em; }
+.cms-media-card-usage { font-size: 11px; color: var(--cms-muted); margin-top: 6px; min-height: 1em; }
 .cms-media-card-usage.cms-media-inuse { color: var(--cms-warn, #b8860b); font-weight: 600; }
 /* Per-card bulk-select checkbox (top-left overlay on the thumb) */
 .cms-media-card-sel {
@@ -3703,7 +3706,7 @@ a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: 
 }
 .cms-media-bulkbar.cms-show { display: flex; }
 .cms-media-bulkbar-count { font-weight: 600; font-size: 13px; color: var(--ork-text); }
-.cms-usage-list { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--ork-text-muted); }
+.cms-usage-list { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--cms-muted); }
 /* Upload drop-zone sits below the library; slimmer than the primary surface */
 .cms-upload-drop-slim { margin-top: 16px; padding: 14px; }
 
@@ -3734,13 +3737,13 @@ a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: 
 .cms-nav-label { font-weight: 600; color: var(--ork-text); }
 /* Shown only on the rows where the target differs from the label, so it now
    reads as a fact about THIS row rather than as a column of repeats. */
-.cms-nav-target { color: var(--ork-text-muted); font-size: 12.5px; margin-left: auto; padding: 0 10px; max-width: 40%; min-width: 0; display: flex; align-items: center; }
+.cms-nav-target { color: var(--cms-muted); font-size: 12.5px; margin-left: auto; padding: 0 10px; max-width: 40%; min-width: 0; display: flex; align-items: center; }
 /* The ellipsis lives on the inner text, not on .cms-nav-target itself: an
    element that clips also clips its own ::after, and the tip is what carries the
    full target when it is too long to show. */
 .cms-nav-target-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cms-nav-target-arrow { font-size: 10px; opacity: .6; margin-right: 5px; flex: 0 0 auto; }
-.cms-nav-empty-children { font-size: 12px; color: var(--ork-text-muted); padding: 2px 0 6px 28px; }
+.cms-nav-empty-children { font-size: 12px; color: var(--cms-muted); padding: 2px 0 6px 28px; }
 .cms-nav-addchild-row { margin: 0 0 16px 28px; }
 
 /* ---- Block-editor columns visual splitter — theme-aware via ORK
@@ -3770,7 +3773,7 @@ a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: 
 .cms-cols-childlist { display: flex; flex-direction: column; gap: 8px; }
 .cms-cols-childcard { margin: 0; background: var(--ork-bg); }
 .cms-cols-childcard .cms-block-body { padding: 8px 10px; }
-.cms-cols-empty { font-size: 12.5px; font-style: italic; color: var(--ork-text-muted); padding: 4px 2px; }
+.cms-cols-empty { font-size: 12.5px; font-style: italic; color: var(--cms-muted); padding: 4px 2px; }
 .cms-cols-add { align-self: flex-start; }
 
 /* ---- Icon picker: swatches showing the real glyph + a plain-English
@@ -3819,7 +3822,7 @@ a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: 
     background: var(--ork-bg-tertiary);
     color: var(--ork-text);
 }
-.cms-iconswatch-none i { color: var(--ork-text-muted); }
+.cms-iconswatch-none i { color: var(--cms-muted); }
 /* .cms-iconpick-custom's own flex body is grouped up with
    .cms-nav-item .cms-block-type (see the navigation-manager section). */
 .cms-iconpick-custom .cms-input { flex: 1 1 auto; min-width: 0; }
@@ -3898,13 +3901,13 @@ a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: 
     margin-left: auto;
     flex: 0 0 auto;
     font-size: 11px;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
 }
 .cms-linkpick-empty {
     padding: 9px 10px;
     font-size: 12.5px;
     font-style: italic;
-    color: var(--ork-text-muted);
+    color: var(--cms-muted);
 }
 
 /* ============================================================================
@@ -4200,3 +4203,56 @@ html[data-theme="dark"] .cms-locked-person,
 }
 .cms-policy-locked .fas { margin-right: 6px; }
 
+/* ---- choosing several photos at once ---- */
+.cms-media-pickbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--ork-border);
+}
+.cms-media-tile.cms-is-picked { outline: 3px solid var(--cms-gold-deep, #caa23a); }
+
+/* ---- table block grid ---- */
+.cms-tablegrid { overflow-x: auto; }
+.cms-tablegrid table { border-collapse: collapse; }
+.cms-tablegrid th { font-weight: 400; }
+.cms-tablegrid td { padding: 2px; }
+.cms-tablegrid td .cms-input { min-width: 120px; }
+.cms-tablegrid tr.cms-is-head .cms-input { font-weight: 700; }
+.cms-tablegrid-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+/* ---- quick update ---- */
+.cms-quickpost {
+    max-width: 640px;
+}
+.cms-quickpost textarea { min-height: 160px; }
+.cms-quickpost-photo {
+    display: block;
+    max-width: 100%;
+    max-height: 260px;
+    margin: 10px 0;
+    border-radius: 8px;
+}
+.cms-help-list summary {
+    padding: 12px 0;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 700;
+}
+.cms-help-list details + details { border-top: 1px solid var(--ork-border); }
+.cms-help-list ol { max-width: 640px; line-height: 1.6; }
+
+.cms-media-pickbar[hidden],
+.cms-nav-target[hidden],
+.cms-nav-hidden[hidden],
+.cms-nav-item .cms-icon-btn[hidden] { display: none; }
+
+/* The ORK shades every heading in dark mode; OGRE's headings are plain text. */
+html[data-theme="dark"] .cms-shell :is(h1, h2, h3, h4) { background: none; }

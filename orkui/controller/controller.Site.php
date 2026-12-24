@@ -394,7 +394,7 @@ class Controller_Site extends Controller
         $pathMap = $this->_buildScopePathMap($pages);
         foreach ($pages as $pg) {
             $pid = (int) ($pg['page_id'] ?? 0);
-            if ($pid <= 0 || $pid === $homeId) {
+            if ($pid <= 0 || $pid === $homeId || !empty($pg['noindex'])) {
                 continue;
             }
             $path = isset($pathMap[$pid]) ? trim((string) $pathMap[$pid], '/') : '';
@@ -846,7 +846,7 @@ class Controller_Site extends Controller
             $editTip,
             $withNewPost
                 ? array(
-                    'url' => UIR . 'Cms/editpost/new' . $this->_scopeQ($site),
+                    'url' => UIR . 'Cms/quickpost' . $this->_scopeQ($site),
                     'tip' => 'New post',
                     'cap' => 'page.edit',
                 )
@@ -1002,7 +1002,7 @@ class Controller_Site extends Controller
 
     /**
      * The og:image for a site surface: the entity's own hero when it has one,
-     * otherwise the site logo (absolutized the same way). '' when neither is set,
+     * then the first photo on the page, otherwise the site logo (absolutized the same way). '' when neither is set,
      * which lets default.theme fall back to the ORK default image.
      *
      * @param int $heroMediaId 0 for surfaces with no hero of their own (blog index)
@@ -1011,6 +1011,10 @@ class Controller_Site extends Controller
     private function _ogImage($heroMediaId = 0)
     {
         $url = $this->_absMediaUrl((int) $heroMediaId);
+        if ($url === '' && !empty($this->data['SiteBlocks'])) {
+            $this->load_model('CmsSeo');
+            $url = CmsMeta::Absolutize($this->CmsSeo->first_photo($this->data['SiteBlocks']), $this->_origin());
+        }
         if ($url === '' && !empty($this->data['SiteLogoUrl'])) {
             $url = CmsMeta::Absolutize((string) $this->data['SiteLogoUrl'], $this->_origin());
         }
@@ -1051,8 +1055,25 @@ class Controller_Site extends Controller
             }
         }
 
+        if (!empty($page['noindex'])) {
+            $this->data['no_index'] = true;
+        }
+
         $siteName = trim((string) ($this->data['SiteName'] ?? ''));
         $title    = trim((string) ($page['title'] ?? ''));
+        // A park's front page says what and where it is: "larp near me" is a
+        // search for a town, and "Home" answers nothing.
+        $this->load_model('CmsSeo');
+        $park = $isHome && (string) $site['scope_type'] === 'park'
+            ? $this->CmsSeo->park_summary((int) $site['scope_id'], $siteName)
+            : array('town' => '', 'summary' => '');
+        if ($isHome && (string) $site['scope_type'] === 'kingdom') {
+            $title = $this->data['page_title'] = 'Amtgard LARP';
+        }
+        if ($park['town'] !== '') {
+            $title                    = 'Amtgard LARP in ' . $park['town'];
+            $this->data['page_title'] = $title;
+        }
         $ogTitle  = $title . ($siteName !== '' && $title !== $siteName ? ' — ' . $siteName : '');
 
         // Resolve the page description ONCE, here, and publish it to BOTH tags:
@@ -1060,7 +1081,10 @@ class Controller_Site extends Controller
         // og:description from $PageMeta['og_desc'], so anything assembled in two
         // places drifts. (This deliberately overwrites the raw value the action
         // stashed before calling us.)
-        $desc                           = $this->_orgPageDescription($page, $siteName);
+        $written = trim((string) ($page['meta_description'] ?? ''));
+        $desc    = $park['summary'] !== '' && ($written === '' || $written === CmsStarterContent::PARK_HOME_DESCRIPTION)
+            ? $park['summary']
+            : $this->_orgPageDescription($page, $siteName);
         $this->data['meta_description'] = $desc;
 
         // NOTE: an org-site page falls back to the SITE name, not the ORK brand
@@ -1074,6 +1098,16 @@ class Controller_Site extends Controller
             'og_image'    => $this->_ogImage((int) ($page['hero_media_id'] ?? 0)),
             'og_sitename' => $siteName,
         ));
+        if ($isHome && !$this->_isPreview) {
+            $this->data['jsonld'] = $this->CmsSeo->site_facts(array(
+                'scope_type'  => (string) $site['scope_type'],
+                'scope_id'    => (int) $site['scope_id'],
+                'name'        => $siteName,
+                'url'         => $canon,
+                'logo'        => CmsMeta::Absolutize((string) $this->data['SiteLogoUrl'], $this->_origin()),
+                'description' => $desc,
+            ));
+        }
     }
 
     /**
@@ -1213,6 +1247,10 @@ class Controller_Site extends Controller
             'og_image'    => $this->_ogImage((int) ($post['hero_media_id'] ?? 0)),
             'og_sitename' => $siteName,
         ));
+        if (!$this->_isPreview) {
+            $this->load_model('CmsSeo');
+            $this->data['jsonld'] = $this->CmsSeo->post_facts($post, $canon, $this->data['PageMeta']['og_image'] ?? '', $siteName);
+        }
     }
 
     /**

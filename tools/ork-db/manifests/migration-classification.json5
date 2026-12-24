@@ -171,6 +171,7 @@
     "2026-12-23b-cms-redirects.php": { "class": "ES", "render": "skip", "notes": "CMS content seed: loads site-wide 301 redirects from amtgard-specs/redirects.json; re-runnable" },
     "2026-12-23c-cms-page-addresses.php": { "class": "ES", "render": "skip", "notes": "CMS content: renames five site-wide page slugs to their final addresses; re-runnable, records 301s" },
     "2026-12-24-cms-working-copies.sql": { "class": "S", "render": "full", "notes": "CMS working copies for published pages (ork_cms_draft), ork_cms_revision.kind, ork_cms_page.noindex; CREATE TABLE / ADD COLUMN IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-24-cms-access-end-dates.sql": { "class": "S", "render": "full", "notes": "ork_cms_grant.ends_on: last day of hand-given OGRE access; ADD COLUMN IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-24-cms-access-end-dates.sql": { "class": "S", "render": "full", "notes": "ork_cms_grant.ends_on: last day of hand-given OGRE access; ADD COLUMN IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-24-cms-contact-and-notices.sql": { "class": "S", "render": "full", "notes": "ork_cms_contact_log (contact form rate limit, no message content) and ork_cms_notice (one-line site notice); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }

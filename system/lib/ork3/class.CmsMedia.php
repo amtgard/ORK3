@@ -33,6 +33,9 @@ class CmsMedia extends CmsBase
      */
     public const MAX_FILTER_IDS = 1000;
 
+    /** The one kind of file the library holds that is not a picture. */
+    public const MIME_PDF = 'application/pdf';
+
     /**
      * Per-org storage quota, in bytes (512 MB).
      *
@@ -229,6 +232,10 @@ class CmsMedia extends CmsBase
                 $this->LastError = 'quota_exceeded';
                 return null;
             }
+        }
+
+        if (strncmp($binary, '%PDF-', 5) === 0) {
+            return $this->_storePdf($binary, $filename, $alt, $uploadedBy, $scope);
         }
 
         // Validate it's a real image and capture intrinsic dimensions/mime.
@@ -436,6 +443,57 @@ class CmsMedia extends CmsBase
         });
         $rows = $this->_liveRefs(array_keys($ids));
         return $this->_hydrateNode($blocks, $rows);
+    }
+
+    /**
+     * Store a PDF in the library as it was sent. Refused when it is not a whole
+     * PDF, or when it can start a program or carries other files inside it:
+     * nothing an officer hands out (waiver, rules, map) needs either.
+     *
+     * @return array|null media-row+refs on success; null on any failure
+     */
+    private function _storePdf($binary, $filename, $alt, $uploadedBy, $scope)
+    {
+        $kind = class_exists('finfo') ? (string)(new \finfo(FILEINFO_MIME_TYPE))->buffer($binary) : 'application/pdf';
+        if ($kind !== 'application/pdf' || strpos(substr($binary, -2048), '%%EOF') === false
+            || preg_match('~/(Launch|EmbeddedFiles?)\b~', $binary)) {
+            $this->LastError = 'invalid_pdf';
+            return null;
+        }
+        $relDir  = self::$REL_ROOT . '/' . date('Ym');
+        $diskDir = rtrim(DIR_ASSETS, '/') . '/' . $relDir;
+        if (!is_dir($diskDir)) {
+            @mkdir($diskDir, 0775, true);
+        }
+        $relPath = $relDir . '/' . $this->_uniqueBase() . '.pdf';
+        if (@file_put_contents(rtrim(DIR_ASSETS, '/') . '/' . $relPath, $binary) !== strlen($binary)) {
+            $this->_safeUnlink($relPath);
+            $this->LastError = 'write_failed';
+            return null;
+        }
+        $row = array(
+            'filename'    => $this->_safeFilename($filename, 'pdf'),
+            'path'        => $relPath,
+            'mime'        => self::MIME_PDF,
+            'width'       => null,
+            'height'      => null,
+            'bytes'       => strlen($binary),
+            'alt'         => (string)$alt,
+            'thumb_path'  => null,
+            'focal'       => '50% 50%',
+            'scope_type'  => $this->_normalizeScopeType($scope['type'] ?? 'global'),
+            'scope_id'    => (int)($scope['id'] ?? 0),
+            'uploaded_by' => (int)$uploadedBy > 0 ? (int)$uploadedBy : null,
+            'created_at'  => date('Y-m-d H:i:s'),
+        );
+        $row['media_id'] = $this->_insertRow($row);
+        if ($row['media_id'] <= 0) {
+            $this->_safeUnlink($relPath);
+            $this->LastError = 'write_failed';
+            return null;
+        }
+        $this->_auditUpload($row['media_id'], $row['bytes'], $row['mime'], $uploadedBy, $scope);
+        return $this->_decorateWithRef($row, $relPath, null);
     }
 
     /** Overlay live refs on one value of HydrateBlocks' tree. */
@@ -682,12 +740,17 @@ class CmsMedia extends CmsBase
             $DB->search_alt = $like;
             $DB->search_ti  = $like;
         }
+        // A picture picker must not offer a PDF, nor a file picker a photo.
+        $kind = is_array($scope) ? (string)($scope['kind'] ?? '') : '';
+        if ($kind !== '') {
+            $where[] = "COALESCE(mime, '') " . ($kind === 'pdf' ? '=' : '<>') . " '" . self::MIME_PDF . "'";
+        }
         // The accessibility audit: rows the public site will render with no
         // description. A row deliberately marked decorative is stored as '' and
         // is indistinguishable from one never described, so both are listed —
         // the author is the one who can tell them apart.
         if ($noAltOnly) {
-            $where[] = "(alt IS NULL OR alt = '')";
+            $where[] = "(alt IS NULL OR alt = '') AND COALESCE(mime, '') <> '" . self::MIME_PDF . "'";
         }
 
         return $where;
@@ -716,7 +779,7 @@ class CmsMedia extends CmsBase
 
         $row = $this->_firstRow($DB->DataSet(
             'SELECT COUNT(*) AS total,'
-            . " COALESCE(SUM(CASE WHEN alt IS NULL OR alt = '' THEN 1 ELSE 0 END), 0) AS no_alt"
+            . " COALESCE(SUM(CASE WHEN (alt IS NULL OR alt = '') AND COALESCE(mime, '') <> '" . self::MIME_PDF . "' THEN 1 ELSE 0 END), 0) AS no_alt"
             . ' FROM ' . DB_PREFIX . 'cms_media'
             . ' WHERE ' . implode(' AND ', $where)
         ));

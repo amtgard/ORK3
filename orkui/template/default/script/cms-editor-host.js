@@ -96,6 +96,7 @@ window.CmsEditorHost = (function () {
             var open = $('cmsPreviewOpen');
             open.href = S.previewUrl + S.id + S.scopeQuery;
             open.hidden = S.id <= 0;
+            if ($('cmsDeleteBtn')) { show($('cmsDeleteBtn'), S.id > 0); }
         }
 
         /* ---------------- field errors ---------------- */

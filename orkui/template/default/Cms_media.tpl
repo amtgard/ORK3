@@ -73,8 +73,8 @@ window.cmsMediaThumbFallback = function (img) {
 <?php
 /* ---- CMS shell setup (persistent rail + masthead) ---- */
 $cmsActive  = 'media';
-$cmsTitle   = 'Media';
-$cmsSub     = 'Images used across your pages';
+$cmsTitle   = 'Photos and files';
+$cmsSub     = 'Pictures and PDFs used across your pages';
 $cmsActions = !empty($caps['media'])
     ? '<button type="button" class="cms-btn cms-btn-primary" id="cmsMediaUploadBtn"><i class="fas fa-cloud-upload-alt"></i> Upload</button>'
     : '';
@@ -99,7 +99,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
             <div class="cms-empty">
                 <div class="cms-empty-icon"><i class="fas fa-images"></i></div>
                 <div class="cms-empty-copy">
-                    <?= $search !== '' ? 'No media matched your search.' : 'The library is empty. Upload your first image below.' ?>
+                    <?= $search !== '' ? 'Nothing matched your search.' : 'Nothing here yet. Upload your first photo or PDF below.' ?>
                 </div>
             </div>
         <?php else: ?>
@@ -117,7 +117,12 @@ include __DIR__ . '/cms/_shell_top.tpl';
                         <?php if ($mine): ?>
                             <label class="cms-media-card-sel"><input type="checkbox" class="cms-media-check" data-media-id="<?= $mid ?>" aria-label="Select <?= $h($fn) ?>"></label>
                         <?php endif; ?>
-                        <img class="cms-media-card-thumb" src="<?= $h($thumb) ?>" alt="<?= $h($alt) ?>" loading="lazy" onerror="cmsMediaThumbFallback(this)">
+                        <?php $isPdf = ($m['mime'] ?? '') === 'application/pdf'; ?>
+                        <?php if ($isPdf): ?>
+                            <div class="cms-media-card-thumb cms-empty-thumb"><i class="fas fa-file-pdf" aria-hidden="true"></i></div>
+                        <?php else: ?>
+                            <img class="cms-media-card-thumb" src="<?= $h($thumb) ?>" alt="<?= $h($alt) ?>" loading="lazy" onerror="cmsMediaThumbFallback(this)">
+                        <?php endif; ?>
                         <div class="cms-media-card-body" data-media-id="<?= $mid ?>">
                             <div class="cms-media-card-name" data-tip="<?= $h($fn) ?>"><?= $h($fn) ?></div>
                             <?php if ($title !== ''): ?>
@@ -125,8 +130,8 @@ include __DIR__ . '/cms/_shell_top.tpl';
                             <?php endif; ?>
                             <?php if ($alt !== ''): ?>
                                 <div class="cms-media-card-alt"><?= $h($alt) ?></div>
-                            <?php else: ?>
-                                <div class="cms-media-card-alt cms-media-noalt">No alt text</div>
+                            <?php elseif (!$isPdf): ?>
+                                <div class="cms-media-card-alt cms-media-noalt">No description</div>
                             <?php endif; ?>
                             <div class="cms-media-card-usage" data-media-id="<?= $mid ?>"></div>
                             <?php if ($mine): ?>
@@ -142,7 +147,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
                                               // still gates on media.manage); an uploader gets removal of their
                                               // own file, not library curation. ?>
                                         <?php if ($canManageMedia): ?>
-                                            <button type="button" class="cms-btn cms-btn-sm cms-media-edit" data-tip="Rename, edit alt &amp; title"><i class="fas fa-pen"></i> Edit</button>
+                                            <button type="button" class="cms-btn cms-btn-sm cms-media-edit" data-tip="Rename, describe"><i class="fas fa-pen"></i> Edit</button>
                                         <?php endif; ?>
                                         <div class="cms-overflow">
                                             <button type="button" class="cms-overflow-btn" data-overflow-toggle
@@ -169,18 +174,18 @@ include __DIR__ . '/cms/_shell_top.tpl';
     <?php if (!empty($caps['media'])): ?>
         <label class="cms-upload-drop cms-upload-drop-slim" id="cmsUploadDrop">
             <i class="fas fa-cloud-upload-alt" style="font-size:18px;"></i>
-            <div style="margin-top:4px;">Click or drop an image to upload (JPG, PNG, GIF, WebP — max 8MB)</div>
-            <input type="file" id="cmsUploadInput" accept="image/jpeg,image/png,image/gif,image/webp">
+            <div style="margin-top:4px;">Click or drop photos or PDFs here (JPG, PNG, GIF, WebP or PDF, up to 5 MB each)</div>
+            <input type="file" id="cmsUploadInput" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" multiple>
         </label>
         <?php /* Alt text is authored at upload time (kept OUT of the drop <label> so a
                 click on the field never re-opens the file picker). */ ?>
         <div class="cms-upload-meta" style="margin-top:10px;max-width:520px;">
             <div class="cms-field" style="margin-bottom:6px;">
-                <label class="cms-label" for="cmsUploadAlt">Alt text (image description)</label>
-                <input type="text" class="cms-input" id="cmsUploadAlt" placeholder="Describe this image for screen-reader users">
+                <label class="cms-label" for="cmsUploadAlt">Describe the photo</label>
+                <input type="text" class="cms-input" id="cmsUploadAlt" placeholder="A fighter in a blue tabard blocking a sword blow">
             </div>
-            <label class="cms-check-inline"><input type="checkbox" id="cmsUploadDecorative"> This image is decorative (no alt text)</label>
-            <div class="cms-help">Alt text lets screen-reader users and search engines understand the image. Mark it “decorative” only when it carries no information (a texture, border, or ornament) — that intentionally saves an empty alt so assistive tech skips it.</div>
+            <label class="cms-check-inline"><input type="checkbox" id="cmsUploadDecorative"> Decoration only (no description needed)</label>
+            <div class="cms-help">Read aloud to people who cannot see the photo. Uploading several at once? Leave this empty and describe each one afterwards.</div>
         </div>
     <?php endif; ?>
 
@@ -248,6 +253,8 @@ include __DIR__ . '/cms/_shell_top.tpl';
         return owner > 0 && VIEWER_ID > 0 && owner === VIEWER_ID;
     }
 
+    function isPdf(m) { return (m && m.mime) === 'application/pdf'; }
+
     // Shared card body markup — name + optional title + alt line + a where-used
     // line + (when permitted) the always-visible "Where used" plus the
     // hover/focus-revealed Edit + (⋯) cluster that holds Delete. Used by the
@@ -264,13 +271,13 @@ include __DIR__ . '/cms/_shell_top.tpl';
             (title ? '<div class="cms-media-card-title">' + esc(title) + '</div>' : '') +
             (alt
                 ? '<div class="cms-media-card-alt">' + esc(alt) + '</div>'
-                : '<div class="cms-media-card-alt cms-media-noalt">No alt text</div>') +
+                : (isPdf(m) ? '' : '<div class="cms-media-card-alt cms-media-noalt">No description</div>')) +
             '<div class="cms-media-card-usage" data-media-id="' + esc(mid) + '"></div>' +
             (mayControl(m)
                 ? '<div class="cms-media-card-actions">' +
                     '<button type="button" class="cms-btn cms-btn-sm cms-btn-ghost cms-media-usage" data-tip="See where this image is used"><i class="fas fa-link"></i> Where used</button>' +
                     '<div class="cms-media-card-reveal">' +
-                      (canManageMedia ? '<button type="button" class="cms-btn cms-btn-sm cms-media-edit" data-tip="Rename, edit alt &amp; title"><i class="fas fa-pen"></i> Edit</button>' : '') +
+                      (canManageMedia ? '<button type="button" class="cms-btn cms-btn-sm cms-media-edit" data-tip="Rename, describe"><i class="fas fa-pen"></i> Edit</button>' : '') +
                       '<div class="cms-overflow">' +
                         '<button type="button" class="cms-overflow-btn" data-overflow-toggle aria-haspopup="true" aria-expanded="false" data-tip="More actions" aria-label="More actions for ' + esc(fn) + '">' +
                           '<i class="fas fa-ellipsis-h" aria-hidden="true"></i>' +
@@ -294,7 +301,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
             var q = (searchEl && searchEl.value.trim()) || '';
             area.innerHTML = '<div class="cms-empty"><div class="cms-empty-icon"><i class="fas fa-images"></i></div>' +
                 '<div class="cms-empty-copy">' +
-                (q ? 'No media matched your search.' : 'The library is empty. Upload your first image below.') +
+                (q ? 'Nothing matched your search.' : 'Nothing here yet. Upload your first photo or PDF below.') +
                 '</div></div>';
             return;
         }
@@ -310,7 +317,9 @@ include __DIR__ . '/cms/_shell_top.tpl';
                 (mayControl(m)
                     ? '<label class="cms-media-card-sel"><input type="checkbox" class="cms-media-check" data-media-id="' + esc(mid) + '" aria-label="Select ' + esc(m.filename || ('#' + mid)) + '"></label>'
                     : '') +
-                '<img class="cms-media-card-thumb" src="' + esc(m.thumb || m.src) + '" alt="' + esc(alt) + '" loading="lazy" onerror="cmsMediaThumbFallback(this)">' +
+                (isPdf(m)
+                    ? '<div class="cms-media-card-thumb cms-empty-thumb"><i class="fas fa-file-pdf" aria-hidden="true"></i></div>'
+                    : '<img class="cms-media-card-thumb" src="' + esc(m.thumb || m.src) + '" alt="' + esc(alt) + '" loading="lazy" onerror="cmsMediaThumbFallback(this)">') +
                 cardBodyHtml(m);
             grid.appendChild(card);
         });
@@ -351,7 +360,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
             var q = (searchEl && searchEl.value.trim()) || '';
             area.innerHTML = '<div class="cms-empty"><div class="cms-empty-icon"><i class="fas fa-images"></i></div>' +
                 '<div class="cms-empty-copy">' +
-                (q ? 'No media matched your search.' : 'The library is empty. Upload your first image below.') +
+                (q ? 'Nothing matched your search.' : 'Nothing here yet. Upload your first photo or PDF below.') +
                 '</div></div>';
         }
         updateBulkBar();
@@ -459,7 +468,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
         }
         var nameInp  = field('Filename', curName, 'image-name');
         var titleInp = field('Title (optional)', curTitle, 'A short caption / title');
-        var altInp   = field('Alt text', curAlt, 'Describe this image (leave blank if decorative)');
+        var altInp   = field('Description', curAlt, 'Describe this image (leave blank if decorative)');
 
         var row = document.createElement('div');
         row.style.cssText = 'display:flex;gap:6px;margin-top:2px;';
@@ -496,7 +505,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
                 var newAlt = (res.alt != null) ? res.alt : altInp.value.trim();
                 if (nameLine && newName) { nameLine.textContent = newName; nameLine.setAttribute('data-tip', newName); }
                 if (altLine) {
-                    altLine.textContent = newAlt || 'No alt text';
+                    altLine.textContent = newAlt || 'No description';
                     altLine.className = newAlt ? 'cms-media-card-alt' : 'cms-media-card-alt cms-media-noalt';
                 }
                 // Title line: create/update/remove to match the saved value.
@@ -642,7 +651,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
     /* ---- Upload (mirrors the block-editor picker) ---- */
     function doUpload(file) {
         if (!file) { return; }
-        if (file.size > 8 * 1024 * 1024) { toast('Image is larger than 8MB.', 'error'); return; }
+        if (file.size > 5 * 1024 * 1024) { toast(file.name + ' is larger than 5 MB.', 'error'); return; }
         var alt = uploadAltValue();
         var reader = new FileReader();
         reader.onerror = function () { toast('Could not read file.', 'error'); };
@@ -650,7 +659,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
             toast('Uploading…');
             post('mediaupload', { data: reader.result, filename: file.name, alt: alt }).then(function (res) {
                 if (!res || !res.ok) { toast((res && res.error) || 'Upload failed.', 'error'); return; }
-                toast('Image uploaded.', 'ok');
+                toast(file.name + ' uploaded.', 'ok');
                 resetUploadMeta();
                 loadMedia((searchEl && searchEl.value.trim()) || '');
             }).catch(function () { toast('Network error.', 'error'); });
@@ -671,7 +680,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
     }
 
     if (uploadInput) {
-        uploadInput.addEventListener('change', function () { doUpload(uploadInput.files[0]); uploadInput.value = ''; });
+        uploadInput.addEventListener('change', function () { Array.prototype.forEach.call(uploadInput.files, doUpload); uploadInput.value = ''; });
     }
     if (uploadBtn && uploadInput) {
         uploadBtn.addEventListener('click', function () { uploadInput.click(); });
@@ -684,7 +693,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
             uploadDrop.addEventListener(ev, function (e) { e.preventDefault(); uploadDrop.classList.remove('cms-drag-active'); });
         });
         uploadDrop.addEventListener('drop', function (e) {
-            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) { doUpload(e.dataTransfer.files[0]); }
+            if (e.dataTransfer) { Array.prototype.forEach.call(e.dataTransfer.files, doUpload); }
         });
     }
 
@@ -729,7 +738,9 @@ include __DIR__ . '/cms/_shell_top.tpl';
                 card.className = 'cms-media-card';
                 card.setAttribute('data-trash-media-id', m.media_id || '');
                 card.innerHTML =
-                    '<img class="cms-media-card-thumb" src="' + esc(m.thumb || m.src) + '" alt="' + esc(alt) + '" loading="lazy" onerror="cmsMediaThumbFallback(this)">' +
+                    (isPdf(m)
+                    ? '<div class="cms-media-card-thumb cms-empty-thumb"><i class="fas fa-file-pdf" aria-hidden="true"></i></div>'
+                    : '<img class="cms-media-card-thumb" src="' + esc(m.thumb || m.src) + '" alt="' + esc(alt) + '" loading="lazy" onerror="cmsMediaThumbFallback(this)">') +
                     '<div class="cms-media-card-body">' +
                         '<div class="cms-media-card-name" data-tip="' + esc(fn) + '">' + esc(fn) + '</div>' +
                         '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">' +
