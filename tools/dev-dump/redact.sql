@@ -86,3 +86,11 @@ SET @email_unsubscribe = IF(@email_preferences, 'DELETE FROM ork_email_unsubscri
 EXECUTE IMMEDIATE @email_unsubscribe;
 SET @email_optout = IF(@email_preferences, 'DELETE FROM ork_email_optout', 'DO 0');
 EXECUTE IMMEDIATE @email_optout;
+
+-- Which addresses bounced or complained: hashes, but anyone who knows an address
+-- could look it up. Skipped when the dump predates 2026-12-24-email-suppression.sql.
+SET @email_suppression = IF(
+    (SELECT COUNT(*) FROM information_schema.tables
+      WHERE table_schema = DATABASE() AND table_name = 'ork_email_suppression') > 0,
+    'DELETE FROM ork_email_suppression', 'DO 0');
+EXECUTE IMMEDIATE @email_suppression;

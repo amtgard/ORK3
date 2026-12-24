@@ -366,6 +366,8 @@ class Controller_Player extends Controller
             $this->Notification->mark_all_read($uid);
             $this->load_model('EmailPreference');
             $this->data['EmailPreferences'] = $this->EmailPreference->get($uid);
+            $this->load_model('EmailFeedback');
+            $this->data['EmailProblem'] = $this->EmailFeedback->problem($uid);
             $this->data['EmailTypes'] = [
                 'essential' => $this->EmailPreference->listed(true),
                 'optional'  => $this->EmailPreference->listed(false),
@@ -489,6 +491,10 @@ class Controller_Player extends Controller
         // In-person account recovery (QR). The domain refuses own profile, Legends and unauthorised viewers.
         $this->load_model('AccountRecovery');
         $this->data['canIssueRecovery'] = $uid > 0 && $canEdit && $this->AccountRecovery->may_issue($uid, (int)$id);
+        if ($this->data['canIssueRecovery']) {
+            $this->load_model('EmailFeedback');
+            $this->data['EmailProblem'] = $this->EmailFeedback->problem((int)$id);
+        }
         $this->data['canEditAwards']   = $legendView['CanEditAwards'];
         $this->data['IsLegend']        = $legendView['IsLegend'];
         $this->data['LegendYear']      = (int)($this->data['Player']['LegendYear'] ?? 0);

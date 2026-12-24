@@ -24,6 +24,9 @@
 .ed-field textarea { min-height: 76px; line-height: 1.5; resize: vertical; }
 .ed-hint { font-size: 12px; color: var(--ork-text-secondary); font-weight: 400; margin-top: 6px; }
 .ed-field .ed-hint { font-weight: 400; margin-top: 4px; }
+.ed-delivery dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0 0; }
+.ed-delivery dt { font-size: 12px; font-weight: 400; color: var(--ork-text-secondary); }
+.ed-delivery dd { margin: 0; font-size: 22px; font-weight: 700; color: var(--ork-text); }
 .ed-error { color: #c53030 !important; }
 html[data-theme="dark"] .ed-error { color: #fc8181 !important; }
 

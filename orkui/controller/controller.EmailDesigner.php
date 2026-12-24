@@ -26,6 +26,8 @@ class Controller_EmailDesigner extends Controller
             $emails[$type]['about'] = $this->EmailDesign->preference($email['published'] ?? $email['draft'])['detail'];
         }
         $this->data['Emails'] = $emails;
+        $this->load_model('EmailFeedback');
+        $this->data['Delivery'] = $this->EmailFeedback->summary();
         $this->data['Starters'] = $this->EmailDesign->starters();
         $this->template = '../revised-frontend/EmailDesigner_index.tpl';
     }

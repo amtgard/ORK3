@@ -1050,9 +1050,9 @@ class Controller_PlayerAjax extends Controller
         exit;
     }
 
-    // The signed-in player's own email choices. Nobody can change another player's.
-    // POST All=0|1 and On[]=<type> for each optional email left on.
-    public function save_email_preferences()
+    // The signed-in player, for the email settings only they can change. Answers and
+    // stops when the request did not come from their own page.
+    private function ownEmailRequest(): int
     {
         header('Content-Type: application/json');
         // Cross-site forms cannot set this header.
@@ -1066,10 +1066,27 @@ class Controller_PlayerAjax extends Controller
             echo json_encode(['status' => 5, 'error' => 'Please sign in again.']);
             exit;
         }
+
+        return $uid;
+    }
+
+    // POST All=0|1 and On[]=<type> for each optional email left on.
+    public function save_email_preferences()
+    {
+        $uid = $this->ownEmailRequest();
         $this->load_model('EmailPreference');
         $on = array_map('strval', array_filter((array)($_POST['On'] ?? []), 'is_scalar'));
         $ok = $this->EmailPreference->save($uid, !empty($_POST['All']), array_values($on));
         echo json_encode($ok ? ['status' => 0] : ['status' => 1, 'error' => 'Your choices could not be saved. Please try again.']);
+        exit;
+    }
+
+    // Mail their address again after it bounced or a message was marked as spam.
+    public function retry_email()
+    {
+        $uid = $this->ownEmailRequest();
+        $this->load_model('EmailFeedback');
+        echo json_encode($this->EmailFeedback->lift($uid) ? ['status' => 0] : ['status' => 1, 'error' => 'That could not be saved. Please try again.']);
         exit;
     }
 

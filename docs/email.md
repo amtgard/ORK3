@@ -52,11 +52,37 @@ Ork3::$Lib->mailqueue->Add($mundaneId, 'rec_granted', 'Subject', '<p>HTML body</
 
 `bin/send-mail-queue.php` sends the queue, about 5 messages a second and up to 250 a run. A message that is turned away for now is tried 4 times over about 2.5 hours. If the mail server is unreachable, refuses our login or says we are over our limit, the run stops and nobody's attempts are used up.
 
+## Bounces and complaints
+
+Amazon SES tells us when an address does not exist or someone marks a message as spam, and we stop mailing it (`EmailFeedback`). SES publishes to an SNS topic, and SNS posts to `Route=MailFeedback/ses`. A report counts only if AWS signed it and it came from our own topic.
+
+| Reported | Queued optional mail | Queued essential mail (the welcome) | Password resets, sign-in codes |
+|---|---|---|---|
+| Permanent bounce | stops | stops | still tried |
+| Marked as spam | stops | sent | sent |
+| Temporary bounce, e.g. a full mailbox | sent | sent | sent |
+
+- It is about the address, not the player: people who share one share the result, and changing the address starts clean. `ork_email_suppression` keeps a hash of it.
+- Resets and codes are still tried because someone asked for them, and they are the way back in if the report was wrong.
+- A player whose address bounces gets a notice on their profile. In Email Preferences they can ask us to try again; another bounce stops it again. Officers who can reset the account see that the address bounces.
+- **Admin > Email Designer** shows the last 30 days, and says when reports are not set up.
+- If the table cannot be read, optional mail is not sent.
+
+### Setting it up
+In the AWS region the ORK sends from:
+
+1. Create a standard SNS topic, and put its ARN in `AMAZON_SES_FEEDBACK_TOPIC` in `config.php`. Do this before step 2.
+2. Add a subscription to the topic: HTTPS, `https://<ork address>/orkui/index.php?Route=MailFeedback/ses`, with raw message delivery **off** (raw messages are not signed). The ORK confirms it by itself; the console should say "Confirmed" within a minute. If not, look for "Email feedback" in the PHP log, and check that Cloudflare lets the `POST` through.
+3. In SES, open the identity the ORK sends from, and under Notifications set the topic for both bounces and complaints. If one is already set there, something else uses it: add the subscription to that topic instead, and use its ARN in step 1.
+4. Test: `php bin/send-test-mail.php bounce@simulator.amazonses.com`, and the same with `complaint@`. These addresses are Amazon's and do not count against us. Both should show in the Email Designer within a minute or two.
+
+The web server needs to reach `sns.<region>.amazonaws.com` over HTTPS. If other sites send from the same SES identity, such as Amtgard Sign-In, their bounces and complaints count here too.
+
+SES can also keep a list of its own (Suppression list, in its console). Leave it on. If a player's address works again but still bounces, remove it from there as well.
+
 ## Before sending announcements
 
-Bounce and complaint handling from SES does not exist yet, and larger mailings need it, so we stop mailing dead addresses. Too many bounces can get the account paused, which would also stop password resets.
-
-Also needed: a way to choose who gets a mailing, and Amtgard's postal address in the footer, which US law (CAN-SPAM) requires in promotional email. Once mailings can be sent, take `held` off `newsletter` and `announcement` in `EmailMoment`.
+Still needed: a way to choose who gets a mailing, and Amtgard's postal address in the footer, which US law (CAN-SPAM) requires in promotional email. Bounce reports have to be working first: too many bounces can get the SES account paused, which would also stop password resets. Start small, since the oldest addresses will bounce the most. Once mailings can be sent, take `held` off `newsletter` and `announcement` in `EmailMoment`.
 
 ## Registering
 
@@ -131,6 +157,7 @@ Constants in `config.php`, or environment variables of the same name in dev:
 | `AMAZON_SES_FROM_EMAIL` | `ork3@amtgard.com` |
 | `AMAZON_SES_PORT` | `587` |
 | `AMAZON_SES_ENCRYPTION` | TLS is required. `none` is for Mailpit only |
+| `AMAZON_SES_FEEDBACK_TOPIC` | bounces and complaints are not received |
 
 ## Local development
 
@@ -145,12 +172,13 @@ docker exec ork3-php8-app env ENVIRONMENT=DEV php /var/www/ork.amtgard.com/bin/s
 
 ## Deploying
 
-1. Apply `db-migrations/2026-12-24-mail-queue.sql`, `2026-12-24-email-preferences.sql`, `2026-12-24-new-player-email.sql` and `2026-12-24-email-design.sql`, then restart PHP.
+1. Apply `db-migrations/2026-12-24-mail-queue.sql`, `2026-12-24-email-preferences.sql`, `2026-12-24-new-player-email.sql`, `2026-12-24-email-design.sql` and `2026-12-24-email-suppression.sql`, then restart PHP.
 2. Run `php bin/send-test-mail.php` to an address you can read.
 3. Add the cron line from the top of `bin/send-mail-queue.php`. Without it neither the welcome nor any optional email goes out.
 4. Add the daily cron line from the top of `bin/queue-player-emails.php`. It needs `HTTP_HOST`, because the links in the email are built from it.
 5. Make sure PHP can write to `assets/email/`, for images uploaded in the Email Designer.
 6. Let `POST` requests to `Route=Unsubscribe/` through Cloudflare's bot checks, or the Unsubscribe button in Gmail and other mail apps fails. The link in the message works without this.
+7. Set up bounce reports: see "Bounces and complaints". `Route=MailFeedback/` needs the same Cloudflare exception.
 
 ## PHPMailer
 

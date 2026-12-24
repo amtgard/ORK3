@@ -1,6 +1,7 @@
 <?php
 	// Email Preferences window, own profile only. Included by Playernew_index.tpl.
-	// Needs $EmailPreferences (EmailPreference::Get), $EmailTypes and $Player.
+	// Needs $EmailPreferences (EmailPreference::Get), $EmailTypes, $EmailProblem
+	// (EmailFeedback::Problem) and $Player.
 ?>
 <style>
 .ep-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid var(--ork-divider)}
@@ -15,6 +16,8 @@
 .ep-row input[type=checkbox]:focus-visible{outline:2px solid #4299e1;outline-offset:2px}
 .ep-row input[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}
 .ep-note{text-align:left;font-size:12px;line-height:1.5;color:var(--ork-text-secondary);margin:0 0 10px}
+.ep-problem{text-align:left;font-size:13px;line-height:1.5;color:var(--ork-text);margin:0 0 14px;padding:10px 12px;background:var(--ork-alert-warning-bg,#fffbeb);border-left:3px solid #dd6b20}
+.ep-problem button{margin-top:8px}
 .ep-error{color:#c53030;font-size:13px;margin-top:10px}
 html[data-theme="dark"] .ep-row input[type=checkbox]:not(:checked){background:#4a5568}
 html[data-theme="dark"] .ep-error{color:#fc8181}
@@ -29,6 +32,16 @@ html[data-theme="dark"] .ep-error{color:#fc8181}
 			<div class="pn-modal-body">
 				<?php if (trim((string)($Player['Email'] ?? '')) === ''): ?>
 				<p class="ep-note"><strong>There is no email address on your account</strong>, so we can't send you any of these. Add one with Update Account.</p>
+				<?php endif; ?>
+				<?php if (!empty($EmailProblem)): ?>
+				<div class="ep-problem" id="pn-ep-blocked" role="status">
+					<?php if ($EmailProblem === 'bounce'): ?>
+					<strong>Email to <?= htmlspecialchars($Player['Email'] ?? '') ?> bounces</strong>, so we've stopped sending to it, and a password reset might not reach you. If the address is wrong or closed, change it with Update Account. If it works now, tell us:
+					<?php else: ?>
+					<strong>An email we sent to <?= htmlspecialchars($Player['Email'] ?? '') ?> was marked as spam</strong>, so we've stopped sending optional email to it. If that was a mistake, tell us:
+					<?php endif; ?>
+					<br><button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" id="pn-ep-retry">Email this address again</button>
+				</div>
 				<?php endif; ?>
 				<div class="dp-section-hdr">Optional</div>
 				<label class="ep-row">
@@ -110,6 +123,24 @@ html[data-theme="dark"] .ep-error{color:#fc8181}
 			})
 			.catch(function(err) { showError(err instanceof SyntaxError || !err.message ? 'Your choices could not be saved. Please try again.' : err.message); })
 			.then(function() { saveBtn.disabled = false; });
+	});
+
+	var retry = document.getElementById('pn-ep-retry');
+	if (retry) retry.addEventListener('click', function() {
+		showError('');
+		retry.disabled = true;
+		fetch(<?= json_encode(UIR . 'PlayerAjax/retry_email') ?>, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+			.then(function(r) { return r.json(); })
+			.then(function(r) {
+				if (r.status !== 0) throw new Error(r.error);
+				document.getElementById('pn-ep-blocked').textContent = 'Thanks. We\'ll email this address again.';
+				var card = document.getElementById('pn-ep-problem');
+				if (card) card.remove();
+			})
+			.catch(function(err) {
+				retry.disabled = false;
+				showError(err instanceof SyntaxError || !err.message ? 'That could not be saved. Please try again.' : err.message);
+			});
 	});
 
 	// The Email preferences link in an email.

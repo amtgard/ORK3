@@ -8,7 +8,8 @@
  * until they are pruned; send those directly with Mail.
  *
  * EmailPreference decides what a player receives. It is asked when a message is
- * queued and again when it goes out, and it supplies the footer.
+ * queued and again when it goes out, and it supplies the footer. EmailFeedback is
+ * asked at the same two moments whether the address still takes our mail.
  */
 class MailQueue
 {
@@ -46,13 +47,15 @@ class MailQueue
      * @param string|null $dedupeKey queue at most one message with this key, while it is kept (90 days after it finishes)
      *
      * @return bool false when the type is not listed, the player cannot receive mail or has turned
-     *              this type off, or the row could not be written;
+     *              this type off, their address bounces, or the row could not be written;
      *              true when it is queued, or already was under the same key
      */
     public function Add(int $mundaneId, string $type, string $subject, string $html, string $text = '', ?string $dedupeKey = null): bool
     {
-        if (trim($subject) === '' || ($html === '' && $text === '') || $this->addressFor($mundaneId) === null
-            || !Ork3::$Lib->emailpreference->Allows($mundaneId, $type)) {
+        $to = $this->addressFor($mundaneId);
+        if (trim($subject) === '' || ($html === '' && $text === '') || $to === null
+            || !Ork3::$Lib->emailpreference->Allows($mundaneId, $type)
+            || Ork3::$Lib->emailfeedback->Blocks($to, EmailPreference::Essential($type)) !== '') {
             return false;
         }
         $footer = Ork3::$Lib->emailpreference->Footer($mundaneId, $type);
@@ -152,6 +155,13 @@ class MailQueue
         }
         if (!Ork3::$Lib->emailpreference->Allows((int) $row->mundane_id, (string) $row->type)) {
             $this->finish($mailId, 'skipped', 'the player has turned this email off');
+
+            return 'skipped';
+        }
+
+        $blocked = Ork3::$Lib->emailfeedback->Blocks($to, EmailPreference::Essential((string) $row->type));
+        if ($blocked !== '') {
+            $this->finish($mailId, 'skipped', $blocked);
 
             return 'skipped';
         }

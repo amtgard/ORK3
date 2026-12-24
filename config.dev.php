@@ -159,6 +159,8 @@ define('AMAZON_SES_PORT', ($amazonSesPort !== false && trim((string) $amazonSesP
     : 587);
 // 'none' only for Mailpit; anything else requires TLS.
 define('AMAZON_SES_ENCRYPTION', getenv('AMAZON_SES_ENCRYPTION') ?: '');
+// SNS topic for bounces and complaints; not needed with Mailpit.
+define('AMAZON_SES_FEEDBACK_TOPIC', getenv('AMAZON_SES_FEEDBACK_TOPIC') ?: '');
 
 // CARTO basemap tile key (Live Attendance + Weather maps). Never committed:
 // set CARTO_API_KEY in the environment (staging: .stage.env) for real tiles.

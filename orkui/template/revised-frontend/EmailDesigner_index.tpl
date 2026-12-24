@@ -1,5 +1,5 @@
 <?php
-/* Email Designer list (controller.EmailDesigner::index). $Emails: EmailDesign::All() plus 'about'. $Starters: key => name. */
+/* Email Designer list (controller.EmailDesigner::index). $Emails: EmailDesign::All() plus 'about'. $Starters: key => name. $Delivery: EmailFeedback::Summary(). */
 $edDate = static fn (string $d): string => $d === '' ? '' : date('M j, Y', (int) strtotime($d));
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
@@ -37,6 +37,19 @@ $edDate = static fn (string $d): string => $d === '' ? '' : date('M j, Y', (int)
 	</a>
 <?php endforeach; ?>
 </div>
+
+<?php if ($Delivery !== null): ?>
+<section class="ed-card ed-delivery">
+	<h2>Delivery, last 30 days</h2>
+	<dl>
+		<div><dt>Sent from the queue</dt><dd><?= number_format($Delivery['sent']) ?></dd></div>
+		<div><dt>Addresses that bounced</dt><dd><?= number_format($Delivery['bounce']) ?></dd></div>
+		<div><dt>Marked as spam</dt><dd><?= number_format($Delivery['complaint']) ?></dd></div>
+		<div><dt>Held back now</dt><dd><?= number_format($Delivery['held']) ?></dd></div>
+	</dl>
+	<p class="ed-note"><?php if (!$Delivery['connected']): ?><strong>Bounce reports are not set up on this server,</strong> so dead addresses go on being mailed. See "Bounces and complaints" in docs/email.md.<?php elseif ($Delivery['last'] === ''): ?>No bounce or complaint has ever been reported. To check that reports arrive, send a test to bounce@simulator.amazonses.com: see docs/email.md.<?php else: ?>The latest report was for <?= $edDate($Delivery['last']) ?>. Mail to a held-back address stops until the player changes it or asks us to try again.<?php endif; ?></p>
+</section>
+<?php endif; ?>
 
 <form class="ed-new" id="ed-new">
 	<h2>New email</h2>

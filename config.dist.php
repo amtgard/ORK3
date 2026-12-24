@@ -111,6 +111,9 @@ define('AMAZON_SES_PASSWORD', '');
 // Optional. Empty means ork3@amtgard.com, port 587.
 define('AMAZON_SES_FROM_EMAIL', '');
 define('AMAZON_SES_PORT', '');
+// The SNS topic SES reports bounces and complaints to, arn:aws:sns:... (docs/email.md).
+// Empty means dead addresses go on being mailed.
+define('AMAZON_SES_FEEDBACK_TOPIC', '');
 define('BEHOLD_KEY', '');
 // Cloudflare analytics — read-only token + zone tag for the weekly recap's
 // ORK Data section. Leave empty in dev/dist; fill in the real values in prod

@@ -1461,9 +1461,10 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<?php if ($canIssueRecovery):
 				// Account Helper lives in the Update Account footer, where nobody
 				// looks for it. Surface it here, where an officer already sees the
-				// username, an empty email or an expired password.
+				// username, an empty or bouncing email or an expired password.
 				$pnRecoveryWhy = empty($Player['Email']) ? 'No email on file, so the forgot-password email cannot reach them.'
-					: ($passwordExpired ? 'Their password has expired.' : '');
+					: (($EmailProblem ?? null) === 'bounce' ? 'Email to their address bounces, so the forgot-password email may not reach them.'
+					: ($passwordExpired ? 'Their password has expired.' : ''));
 			?>
 			<div class="pn-detail-row pn-recovery-row"<?= $pnRecoveryWhy !== '' ? ' style="background:var(--ork-alert-info-bg,#ebf8ff);border-left:3px solid var(--ork-alert-info-border,#63b3ed);padding-left:6px;margin-left:-6px;"' : '' ?>>
 				<span class="pn-detail-label">Can't log in?</span>
@@ -2074,6 +2075,9 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 							<div class="pna-card">
 								<div class="pna-card-title"><i class="fas fa-envelope"></i> Email Preferences</div>
 								<div style="font-size:12px;color:#718096;margin:0 0 10px">Choose which emails the ORK sends you.</div>
+								<?php if (!empty($EmailProblem)): ?>
+								<div id="pn-ep-problem" style="font-size:12px;color:var(--ork-text);margin:0 0 10px;padding:8px 10px;background:var(--ork-alert-warning-bg,#fffbeb);border-left:3px solid #dd6b20">We've stopped emailing <?= htmlspecialchars($Player['Email'] ?? '') ?>. Open your preferences to fix it.</div>
+								<?php endif; ?>
 								<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" id="pn-ep-open">
 									<i class="fas fa-pencil-alt"></i> Edit Preferences
 								</button>
