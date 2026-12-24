@@ -164,7 +164,7 @@ class Authorization extends Ork3
 				. '<p>We have generated a temporary password that will <b>expire in 24 hours</b>. You will need to log in immediately and reset your password.</p>'
 				. '<p>You can log in with the following link:</p>'
 				. '<p><a rel="nofollow" href="' . htmlspecialchars($login) . '">Click here to be logged in temporarily</a> OR login with this temporary password: ' . $password . '</p>'
-				. '<p>Regards,</p><p>-ORK Team</p>'
+				. '<p>Regards,</p><p>-ORK Team</p>' . EmailPreference::EssentialHtml()
 			);
 			$m->close();
 			if (!$sent) {
