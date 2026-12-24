@@ -502,7 +502,7 @@ class Event extends Ork3
         }
         $this->db->Clear();
         $r = $this->db->DataSet(
-            "SELECT m.mundane_id, m.persona, m.is_legend, er.status, m.waivered, p.park_id, p.abbreviation AS park_abbr,
+            "SELECT m.mundane_id, m.persona, m.is_legend, er.status, m.waivered, m.suspended, p.park_id, p.abbreviation AS park_abbr,
 			        k.kingdom_id, k.abbreviation AS kingdom_abbr, la.class_id AS last_class_id, c.name AS last_class_name
 			 FROM " . DB_PREFIX . "event_rsvp er
 			 JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = er.mundane_id
@@ -525,6 +525,7 @@ class Event extends Ork3
                     'IsLegend' => (bool)(int)$r->is_legend,
                     'Status' => $r->status,
                     'Waivered' => (bool)$r->waivered,
+                    'Suspended' => (bool)(int)$r->suspended,
                     'KingdomId' => $r->kingdom_id,
                     'KingdomAbbr' => $r->kingdom_abbr,
                     'ParkId' => $r->park_id,
@@ -1155,6 +1156,9 @@ class Event extends Ork3
             // The RSVPs would go with the row, and the people behind them would not be told.
             if ($this->_getRsvpCountsInternal((int)$request['EventCalendarDetailId'])['Total'] > 0) {
                 return InvalidParameter('This event occurrence cannot be deleted because people have RSVP\'d to it. Cancel it instead, and they will be told.');
+            }
+            if ((new EventGate())->HasPayments((int)$request['EventCalendarDetailId'])) {
+                return InvalidParameter('This event occurrence cannot be deleted because payments have been recorded for it. Cancel it instead.');
             }
             // B5: Expire any scoped attendance links before the detail row goes away.
             // Once the B3 FK CASCADE migration is deployed, link rows will be hard-deleted

@@ -416,6 +416,8 @@ class EventPlanning extends Ork3
         while ($rsvps && $rsvps->Next()) {
             $players[] = (int) $rsvps->mundane_id;
         }
+        // Someone who has paid needs to know even more than someone who has only RSVP'd.
+        $players = array_merge($players, array_diff((new EventGate())->PaidWithoutRsvp($detailId), [$actorId]));
         $link = (defined('UIR') ? UIR : '') . 'Event/detail/' . $eventId . '/' . $detailId;
         $sent = 0;
         foreach ($players as $playerId) {
@@ -1000,6 +1002,7 @@ class EventPlanning extends Ork3
             'Status' => Success(),
             'AttendanceCount' => $attCnt,
             'RsvpCount' => $rsvpCnt,
+            'HasPayments' => (new EventGate())->HasPayments($detailId),
         ];
     }
 
@@ -1406,6 +1409,9 @@ class EventPlanning extends Ork3
                  UNION
                  SELECT mundane_id FROM " . DB_PREFIX . "attendance
                  WHERE event_calendardetail_id = {$detailId}
+                 UNION
+                 SELECT mundane_id FROM " . DB_PREFIX . "event_payment
+                 WHERE event_calendardetail_id = {$detailId} AND voided_at IS NULL
              ) src
              JOIN " . DB_PREFIX . 'mundane m ON m.mundane_id = src.mundane_id
              LEFT JOIN ' . DB_PREFIX . 'mundane_dietary d ON d.mundane_id = src.mundane_id

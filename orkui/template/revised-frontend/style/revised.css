@@ -12118,3 +12118,30 @@ html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { background: #fff;
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-error { background: #3b1f1f; color: #feb2b2; border-color: #742a2a; }
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-timer.pn-recovery-timer-low strong { color: #fc8181; }
 /* ===== end Account Helper officer dialog (pn-recovery-) ===== */
+
+/* Event tickets: the owner's own (_event_ticket_prompt.tpl) and the staff list on the RSVP tab. */
+.ev-paid-pill {
+    display: inline-block; background: #c6f6d5; color: #22543d;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.06em;
+    padding: 2px 6px; border-radius: 3px; vertical-align: middle;
+}
+html[data-theme="dark"] .ev-paid-pill { background: #22543d; color: #c6f6d5; }
+.ev-ticket { font-size: 13px; margin: 0 0 10px; }
+.ev-ticket-for { color: var(--ork-text-muted); }
+.ev-ticket-ask {
+    margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--ork-alert-info-border); border-radius: 8px;
+    background: var(--ork-alert-info-bg); color: var(--ork-alert-info-text);
+}
+.ev-ticket-ask p { margin: 0 0 8px; line-height: 1.4; text-align: left; }
+.ev-ticket-ask button {
+    background: #276749; color: #fff; border: 0; border-radius: 6px; padding: 8px 14px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.ev-ticket-ask button:hover { background: #22543d; }
+.ev-my-ticket {
+    max-width: 900px; margin: 16px auto; padding: 12px 16px; border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-card-bg);
+}
+.ev-my-ticket .ev-ticket { margin: 0; font-size: 14px; }
+.ev-paid-hdr { margin: 22px 0 2px; font-size: 14px; background: none; border: 0; padding: 0; color: var(--ork-text); text-shadow: none; }
+.ev-paid-note { margin: 0 0 8px; font-size: 12px; color: var(--ork-text-muted); }

@@ -2244,7 +2244,7 @@ class Player extends Ork3
         global $DB;
         $DB->Clear();
         $park_id = (int)$request['ParkId'];
-        $existing = $DB->DataSet("SELECT token, expires_at FROM " . DB_PREFIX . "selfreg_link WHERE park_id = {$park_id} AND used_by IS NULL AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1");
+        $existing = $DB->DataSet("SELECT token, expires_at FROM " . DB_PREFIX . "selfreg_link WHERE park_id = {$park_id} AND event_calendardetail_id IS NULL AND used_by IS NULL AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1");
         if ($existing && $existing->Next()) {
             $seconds_remaining = max(0, strtotime($existing->expires_at) - time());
             return Success([
@@ -2366,7 +2366,7 @@ class Player extends Ork3
 
         $DB->Clear();
         $DB->token = $token;
-        $row = $DB->DataSet("SELECT selfreg_id, park_id, used_by, expires_at FROM " . DB_PREFIX . "selfreg_link WHERE token = :token FOR UPDATE");
+        $row = $DB->DataSet("SELECT selfreg_id, park_id, used_by, expires_at, event_calendardetail_id FROM " . DB_PREFIX . "selfreg_link WHERE token = :token FOR UPDATE");
         if (!$row || !$row->Next()) {
             $DB->Clear();
             $DB->Execute('ROLLBACK');
@@ -2375,6 +2375,7 @@ class Player extends Ork3
 
         $selfreg_id = (int)$row->selfreg_id;
         $park_id    = (int)$row->park_id;
+        $at_event   = (int)$row->event_calendardetail_id > 0;
 
         // A11: Loose NULL check
         if (!empty($row->used_by) && (int)$row->used_by > 0) {
@@ -2460,13 +2461,17 @@ class Player extends Ork3
         $DB->Execute("UPDATE " . DB_PREFIX . "selfreg_link SET used_by = {$new_mundane_id}, used_at = '{$now}' WHERE selfreg_id = {$selfreg_id} AND used_by IS NULL");
 
         // Add Color attendance credit for date of registration
+        // -- unless they registered at an event's gate, where checking in to the event
+        // gives them that first credit; both would credit one day twice.
         $today = date('Y-m-d');
         $DB->Clear();
         // Self-registration on first-ever signup: the new player gets one
         // attendance credit (Peasant class) as a welcome. entry_method tags
         // the row so reports don't confusingly render "Augustus entered
         // Augustus's first credit" — instead they show "Self-registration".
-        $DB->Execute("INSERT INTO " . DB_PREFIX . "attendance (mundane_id, class_id, date, date_year, date_month, date_week3, date_week6, park_id, kingdom_id, event_id, event_calendardetail_id, credits, persona, flavor, note, by_whom_id, entered_at, entry_method) VALUES (" . $new_mundane_id . ", 6, '" . $today . "', YEAR('" . $today . "'), MONTH('" . $today . "'), WEEK('" . $today . "', 3), WEEK('" . $today . "', 6), " . $park_id . ", " . $kingdom_id . ", 0, 0, 1.00, '" . addslashes(trim($request['Persona'])) . "', '', 'Self-registration', " . $new_mundane_id . ", '" . $now . "', 'self_reg')");
+        if (!$at_event) {
+            $DB->Execute("INSERT INTO " . DB_PREFIX . "attendance (mundane_id, class_id, date, date_year, date_month, date_week3, date_week6, park_id, kingdom_id, event_id, event_calendardetail_id, credits, persona, flavor, note, by_whom_id, entered_at, entry_method) VALUES (" . $new_mundane_id . ", 6, '" . $today . "', YEAR('" . $today . "'), MONTH('" . $today . "'), WEEK('" . $today . "', 3), WEEK('" . $today . "', 6), " . $park_id . ", " . $kingdom_id . ", 0, 0, 1.00, '" . addslashes(trim($request['Persona'])) . "', '', 'Self-registration', " . $new_mundane_id . ", '" . $now . "', 'self_reg')");
+        }
 
         // COMMIT transaction
         $DB->Clear();
@@ -2764,6 +2769,9 @@ class Player extends Ork3
 						) AS existing
 					)";
             $this->db->query($sql);
+            foreach (['mundane_id', 'recorded_by', 'voided_by'] as $_pay_col) {
+                $this->db->query('UPDATE ' . DB_PREFIX . "event_payment SET {$_pay_col} = " . (int)$toMundane['id'] . " WHERE {$_pay_col} = " . (int)$fromMundane['id']);
+            }
             $sql = "UPDATE " . DB_PREFIX . "event_rsvp SET mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
             // class_reconciliation: unique key on (class_id, mundane_id). Where both players

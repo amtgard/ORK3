@@ -578,6 +578,9 @@ class Controller_Player extends Controller
         $this->data['PreloadOfficers'] = $preloadOfficers;
 
         $this->data['UpcomingRsvps']   = $this->Event->get_upcoming_rsvps((int)$id);
+        // The player's own tickets. Nobody else is told that they have paid but not RSVP'd.
+        $this->load_model('EventGate');
+        $this->data['MyTickets']       = $uid > 0 && $uid === (int)$id ? $this->EventGate->my_tickets($uid) : [];
         // Staff roles and schedule items, for signed-in viewers only (as the RSVP card is).
         $this->data['UpcomingDuties']  = $uid > 0 ? $this->Event->get_upcoming_duties((int)$id, $uid) : [];
         $this->data['KingdomEvents']   = ($uid === (int)$id) ? $this->Event->get_kingdom_upcoming_events((int)$this->session->kingdom_id, (int)$id) : [];

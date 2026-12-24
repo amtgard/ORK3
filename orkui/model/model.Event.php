@@ -453,11 +453,12 @@ class Model_Event extends Model
             'EventCalendarDetailId' => (int) $detail_id,
         ]);
         if (!$this->_eventApiOk($r)) {
-            return ['attendance' => 0, 'rsvp' => 0];
+            return ['attendance' => 0, 'rsvp' => 0, 'payments' => false];
         }
         return [
             'attendance' => (int) ($r['AttendanceCount'] ?? 0),
             'rsvp' => (int) ($r['RsvpCount'] ?? 0),
+            'payments' => (bool) ($r['HasPayments'] ?? false),
         ];
     }
 

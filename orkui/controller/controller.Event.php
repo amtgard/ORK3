@@ -413,7 +413,7 @@ class Controller_Event extends Controller
                     exit;
                 }
                 $depCounts = $this->Event->get_detail_dependency_counts($detail_id);
-                if ($depCounts['attendance'] === 0 && $depCounts['rsvp'] === 0) {
+                if ($depCounts['attendance'] === 0 && $depCounts['rsvp'] === 0 && !$depCounts['payments']) {
                     $this->Event->delete_calendar_detail($this->session->token, $detail_id);
                 }
             }
@@ -660,6 +660,12 @@ class Controller_Event extends Controller
         $this->data['UserAttending'] = $uid > 0 ? $this->Event->get_rsvp($detail_id, $uid) : false;
         $this->data['RsvpList']      = $this->data['CanManageAttendance'] ? $this->Event->get_rsvp_list($detail_id) : [];
 
+        // Tickets: this viewer's own, and for whoever may take attendance everyone's.
+        $this->load_model('EventGate');
+        $this->data['MyTicket'] = $uid > 0 && $detail_id > 0 ? ($this->EventGate->my_tickets($uid, $detail_id)[0] ?? null) : null;
+        $this->data['GateTickets'] = $this->data['CanManageAttendance'] && $detail_id > 0
+            ? $this->EventGate->tickets_by_player((string)($this->session->token ?? ''), $event_id, $detail_id) : [];
+
         $this->data['CalendarDetailCount'] = (int)($occurrencePage['CalendarDetailCount'] ?? 1);
         $this->data['StaffList'] = $occurrencePage['StaffList'] ?? [];
         $this->data['ScheduleList'] = $occurrencePage['ScheduleList'] ?? [];
@@ -677,6 +683,29 @@ class Controller_Event extends Controller
         if ($this->data['CanManageFeast'] && $detail_id > 0) {
             $this->data['DietarySummary'] = $occurrencePage['DietarySummary'] ?? [];
         }
+    }
+
+    // Gate Mode: the full-screen page for whoever is checking people in.
+    public function gate($p = null)
+    {
+        $parts     = explode('/', $p ?? '');
+        $event_id  = (int)($parts[0] ?? 0);
+        $detail_id = (int)($parts[1] ?? 0);
+        if (!isset($this->session->user_id)) {
+            header('Location: ' . UIR . "Login/login/Event/gate/$event_id/$detail_id");
+            exit;
+        }
+        $this->load_model('EventGate');
+        $gate = $this->EventGate->gate((string)($this->session->token ?? ''), $event_id, $detail_id);
+        if (isset($gate['error'])) {
+            header('Location: ' . UIR . "Event/detail/$event_id/$detail_id");
+            exit;
+        }
+        $this->load_model('Attendance');
+        $this->data['Gate'] = $gate;
+        $this->data['GateClasses'] = $this->Attendance->get_classes()['Classes'] ?? [];
+        $this->data['page_title'] = 'Gate: ' . $gate['Event']['Name'];
+        $this->template = '../revised-frontend/Event_gate.tpl';
     }
 
     // There is no events-listing page; Event/list is only used as a "not found"

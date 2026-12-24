@@ -192,6 +192,15 @@ class Attendance extends Ork3
                 );
                 $this->attendance->event_id = $detail['CalendarEventDetails'][0]['EventId'];
                 $this->attendance->event_calendardetail_id = $request['EventCalendarDetailId'];
+                if ($this->eventIsCancelled((int)$request['EventCalendarDetailId'])) {
+                    return InvalidParameter('This event has been cancelled.');
+                }
+                // One credit row per player and occurrence. The unique key does not see
+                // that a player who signed in themselves is the one staff now check in:
+                // the two rows differ in persona, and often in date.
+                if (!$this->claimEventSignin((int)$request['EventCalendarDetailId'], (int)$request['MundaneId'])) {
+                    return InvalidParameter('This player is already checked in to this event.');
+                }
                 break;
             default:
                 return InvalidParameter();
@@ -206,6 +215,9 @@ class Attendance extends Ork3
         logtrace("AddAttendance: pre-save", array('date' => $this->attendance->date, 'parts' => $_parts));
 
         $attendance_id = $this->attendance->save();
+        if ($type === AUTH_EVENT) {
+            $this->releaseEventSignin((int)$request['EventCalendarDetailId'], (int)$request['MundaneId']);
+        }
 
         logtrace("Attendance->AddAttendance() post-save", array(
             'save_return'  => $attendance_id,
@@ -228,6 +240,45 @@ class Attendance extends Ork3
         }
         logtrace("AddAttendance: falling through to InvalidParameter", array('att_id' => $this->attendance->attendance_id));
         return InvalidParameter();
+    }
+
+    /**
+     * True when this player has no sign-in on the occurrence yet. Holds a lock until
+     * releaseEventSignin() (or the end of the request), so two stations, or a station
+     * and the player's own phone, cannot both be told so.
+     */
+    private function claimEventSignin(int $detailId, int $mundaneId): bool
+    {
+        $this->db->Clear();
+        $lock = $this->db->DataSet("SELECT GET_LOCK('ork_signin_{$detailId}_{$mundaneId}', 5) AS got");
+        $got = $lock && $lock->Next() && (int)$lock->got === 1;
+        $this->db->Clear();
+        $row = $this->db->DataSet(
+            'SELECT attendance_id FROM ' . DB_PREFIX . 'attendance WHERE mundane_id = ' . $mundaneId
+            . ' AND event_calendardetail_id = ' . $detailId . ' LIMIT 1'
+        );
+        if ($got && !($row && $row->Next())) {
+            return true;
+        }
+        $this->releaseEventSignin($detailId, $mundaneId);
+        return false;
+    }
+
+    private function releaseEventSignin(int $detailId, int $mundaneId): void
+    {
+        $this->db->Clear();
+        $this->db->DataSet("SELECT RELEASE_LOCK('ork_signin_{$detailId}_{$mundaneId}')");
+    }
+
+    /** A cancelled occurrence takes no sign-ins. */
+    private function eventIsCancelled(int $detailId): bool
+    {
+        $this->db->Clear();
+        $row = $this->db->DataSet(
+            'SELECT 1 FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = ' . $detailId
+            . " AND occurrence_status = 'cancelled' LIMIT 1"
+        );
+        return (bool)($row && $row->Next());
     }
 
     public function SetAttendance($request)
@@ -650,6 +701,9 @@ class Attendance extends Ork3
             }
             // Resolve event end -> expires 24h after event end
             if (valid_id($event_calendardetail_id)) {
+                if ($this->eventIsCancelled($event_calendardetail_id)) {
+                    return InvalidParameter('This event has been cancelled.');
+                }
                 $detail = Ork3::$Lib->event->GetEventDetail(['EventCalendarDetailId' => $event_calendardetail_id]);
                 if (($detail['Status']['Status'] ?? 1) != 0) {
                     return InvalidParameter('Could not load event detail.');
@@ -864,11 +918,10 @@ class Attendance extends Ork3
         // returned "no row", letting players grant themselves unlimited credits.
         $this->db->Clear();
         if (valid_id($event_calendardetail_id)) {
-            $check = $this->db->query(
-                'SELECT attendance_id FROM ' . DB_PREFIX . 'attendance WHERE mundane_id = ' . $mundane_id .
-                ' AND event_calendardetail_id = ' . $event_calendardetail_id . ' LIMIT 1'
-            );
-            if ($check && $check->Next() && (int)$check->attendance_id > 0) {
+            if ($this->eventIsCancelled($event_calendardetail_id)) {
+                return InvalidParameter('This event has been cancelled.');
+            }
+            if (!$this->claimEventSignin($event_calendardetail_id, (int)$mundane_id)) {
                 return InvalidParameter('You have already signed in to this event.');
             }
         } else {
@@ -906,6 +959,9 @@ class Attendance extends Ork3
         $this->attendance->date_week3               = 0;
         $this->attendance->date_week6               = 0;
         $this->attendance->save();
+        if (valid_id($event_calendardetail_id)) {
+            $this->releaseEventSignin($event_calendardetail_id, (int)$mundane_id);
+        }
 
         if ($this->attendance->attendance_id) {
             $this->db->query(

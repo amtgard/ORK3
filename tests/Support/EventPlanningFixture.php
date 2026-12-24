@@ -664,6 +664,11 @@ final class EventPlanningFixture
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'attendance WHERE event_calendardetail_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_fees WHERE event_calendardetail_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_links WHERE event_calendardetail_id = ' . (int) $id);
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_payment WHERE event_calendardetail_id = ' . (int) $id);
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'attendance_link WHERE event_calendardetail_id = ' . (int) $id);
+            $newcomers = $this->pdo->query('SELECT used_by FROM ' . DB_PREFIX . 'selfreg_link WHERE used_by > 0 AND event_calendardetail_id = ' . (int) $id)->fetchAll(\PDO::FETCH_COLUMN);
+            $this->mundaneIds = array_merge($this->mundaneIds, array_map('intval', $newcomers));
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'selfreg_link WHERE event_calendardetail_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_rsvp WHERE event_calendardetail_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_staff WHERE event_calendardetail_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_schedule WHERE event_calendardetail_id = ' . (int) $id);

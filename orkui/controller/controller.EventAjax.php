@@ -248,7 +248,7 @@ class Controller_EventAjax extends Controller
                 echo json_encode(['status' => 0, 'attendance' => null]);
             }
         } else {
-            echo json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+            echo json_encode(['status' => $r['Status'], 'error' => ($r['Detail'] ?? '') ?: ($r['Error'] ?? 'Error')]);
         }
         exit;
     }

@@ -290,7 +290,23 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 }
 </style>
 
-<?php if (!empty($already_logged_in)): ?>
+<?php if (!empty($welcome)): ?>
+<div class="sr-wrap">
+	<div class="sr-header">
+		<h2>Welcome, <?= htmlspecialchars($welcome['Persona']) ?>!</h2>
+	</div>
+	<div class="sr-body">
+		<div class="sr-expired-wrap" style="color:inherit">
+			<i class="fas fa-check-circle" style="color:#38a169"></i>
+			<h3>You're registered. Show this to the gate staff.</h3>
+			<p style="margin-top:14px;text-align:center">They will find you as <strong><?= htmlspecialchars($welcome['Persona']) ?></strong><?php if ($welcome['ParkName'] !== ''): ?> of <?= htmlspecialchars($welcome['ParkName']) ?><?php endif; ?> and check you in to <?= htmlspecialchars($welcome['EventName']) ?>.</p>
+			<p style="margin-top:18px;text-align:center">
+				<a href="<?= UIR ?>Event/detail/<?= (int)$welcome['EventId'] ?>/<?= (int)$welcome['EventCalendarDetailId'] ?>" class="sr-btn-primary" style="display:inline-block;width:auto;padding:12px 20px;text-decoration:none">See the event</a>
+			</p>
+		</div>
+	</div>
+</div>
+<?php elseif (!empty($already_logged_in)): ?>
 <!-- Logged-in user scanned a self-reg link: they already have an account. -->
 <div class="sr-wrap">
 	<div class="sr-header">

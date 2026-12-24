@@ -252,6 +252,11 @@
 	$evOccStatus     = $OccurrenceStatus     ?? 'scheduled';
 	$evOccNote       = $OccurrenceStatusNote ?? '';
 	$evIsCancelled   = ($evOccStatus === 'cancelled');
+	$checkinOpen     = $checkinOpen && !$evIsCancelled;
+	// Officers and staff only: everyone's tickets, and those who have one but no RSVP.
+	$gateTickets     = $GateTickets ?? [];
+	$paidNoRsvp      = array_filter($gateTickets, fn ($t) => $t['Rsvp'] === '');
+	$myTicket        = $MyTicket ?? null;
 ?>
 
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
@@ -833,6 +838,9 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 			<button class="ev-btn ev-btn-white" type="button" id="ev-share-btn" onclick="evShareUrl(this)" data-tip="Copy link to this event">
 				<i class="fas fa-share-alt"></i> Share
 			</button>
+			<?php if ($canManageAttendance && $checkinOpen && !$isPastEvent): ?>
+			<a class="ev-btn ev-btn-white" href="<?= UIR ?>Event/gate/<?= $eventId ?>/<?= $detailId ?>" style="text-decoration:none"><i class="fas fa-door-open"></i> Gate Mode</a>
+			<?php endif; ?>
 			<?php if ($CanManageEvent ?? false): ?>
 			<button class="ev-btn ev-btn-outline ev-edit-details-btn" type="button" onclick="evOpenEditModal()" aria-label="Edit Details">
 				<i class="fas fa-pencil-alt"></i><span class="ev-edit-details-label"> Edit Details</span>
@@ -883,6 +891,11 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 	</button>
 	<?php endif; ?>
 </div>
+<?php endif; ?>
+
+<?php // ---- THIS VIEWER'S OWN TICKET (nobody else is shown it) ---- ?>
+<?php if ($myTicket): ?>
+<div class="ev-my-ticket"><?php $_ticket = $myTicket; include __DIR__ . '/_event_ticket_prompt.tpl'; ?></div>
 <?php endif; ?>
 
 <?php // ---- CANCELLED / POSTPONED BANNER (visible to everyone) ---- ?>
@@ -1595,6 +1608,9 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 						<i class="fas fa-list-alt"></i> Attendance Report
 					</a>
 					<?php endif; ?>
+					<?php if ($canManageAttendance): ?>
+					<a class="ev-icon-btn" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none" href="<?= UIR ?>Event/gate/<?= $eventId ?>/<?= $detailId ?>"><i class="fas fa-door-open"></i> Gate Mode</a>
+					<?php endif; ?>
 					<?php if ($canManageAttendance && $checkinOpen): ?>
 					<button type="button" class="ev-icon-btn" id="ev-signin-link-open-btn"
 						<?php if ($isPastEvent): ?>disabled data-tip="This event has ended — sign-in links can no longer be generated."<?php else: ?>data-tip="Sign-in Link" onclick="evOpenSigninLinkModal()"<?php endif; ?>
@@ -1605,7 +1621,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				</div>
 				<?php if ($canManageAttendance): ?>
 				<?php if (!$checkinOpen): ?>
-				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
+				<div class="ev-checkin-locked"><?php if ($evIsCancelled): ?><i class="fas fa-ban"></i> This event has been cancelled, so sign-ins are closed.<?php else: ?><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.<?php endif; ?></div>
 				<?php else: ?>
 				<div class="ev-att-form">
 					<h4><i class="fas fa-plus-circle" style="margin-right:6px;color:#276749"></i>Add Attendance</h4>
@@ -1703,7 +1719,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 			<?php // ---- RSVPs Tab ---- ?>
 			<div class="ev-tab-panel" id="ev-tab-rsvp">
 				<?php if (!$checkinOpen): ?>
-				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
+				<div class="ev-checkin-locked"><?php if ($evIsCancelled): ?><i class="fas fa-ban"></i> This event has been cancelled, so sign-ins are closed.<?php else: ?><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.<?php endif; ?></div>
 				<?php endif; ?>
 				<div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 12px">
 					<p class="ev-rsvp-summary" style="font-size:.95em;color:#4a5568;margin:0">
@@ -1714,6 +1730,9 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 						<strong><?= $rsvpCounts['interested'] ?></strong> Interested
 					</p>
 					<div style="display:flex;gap:6px">
+						<?php if ($canManageAttendance): ?>
+						<a class="ev-icon-btn" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none" href="<?= UIR ?>Event/gate/<?= $eventId ?>/<?= $detailId ?>"><i class="fas fa-door-open"></i> Gate Mode</a>
+						<?php endif; ?>
 						<button class="ev-icon-btn" data-tip="Export CSV" onclick="evExportRsvpCsv()"><i class="fas fa-download"></i></button>
 						<button class="ev-icon-btn" data-tip="Print" onclick="evPrintRsvp()"><i class="fas fa-print"></i></button>
 					</div>
@@ -1737,6 +1756,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 									<span class="ev-rsvp-th-tooltip" style="font-size:11px;color:#a0aec0;margin-left:2px">(?)<span class="ev-rsvp-th-tip">This column indicates that the player's profile is marked as having a waiver. Please follow your kingdom, park, and/or event policy for confirming or completing waivers at check-in if necessary.</span></span>
 								</th>
 									<?php if ($canManageAttendance): ?>
+									<th>Paid for</th>
 									<th style="text-align:right;white-space:nowrap">
 										<label style="display:block;font-size:10px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px">Sign-in Credits</label>
 										<input type="number" id="ev-rsvp-credits" value="1" min="0.25" step="0.25"
@@ -1749,7 +1769,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 						<tbody>
 							<?php foreach ($rsvpList as $attendee): ?>
 							<tr>
-								<td><a href="<?= UIR ?>Player/profile/<?= $attendee['MundaneId'] ?>"><?= htmlspecialchars($attendee['Persona']) ?></a><?php if (!empty($attendee['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?></td>
+								<td><a href="<?= UIR ?>Player/profile/<?= $attendee['MundaneId'] ?>"><?= htmlspecialchars($attendee['Persona']) ?></a><?php if (!empty($attendee['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if (!empty($attendee['Suspended'])): ?> <span class="ev-off-pill">SUSPENDED</span><?php endif; ?></td>
 								<td style="white-space:nowrap"><?php if (!empty($attendee['KingdomId']) && !empty($attendee['KingdomAbbr'])): ?><a href="<?= UIR ?>Kingdom/profile/<?= (int)$attendee['KingdomId'] ?>" target="_blank" rel="noopener"><?= htmlspecialchars($attendee['KingdomAbbr']) ?></a><?php else: ?><?= htmlspecialchars($attendee['KingdomAbbr'] ?? '') ?><?php endif; ?></td>
 								<td style="white-space:nowrap"><?php if (!empty($attendee['ParkId']) && !empty($attendee['ParkAbbr'])): ?><a href="<?= UIR ?>Park/profile/<?= (int)$attendee['ParkId'] ?>" target="_blank" rel="noopener"><?= htmlspecialchars($attendee['ParkAbbr']) ?></a><?php else: ?><?= htmlspecialchars($attendee['ParkAbbr'] ?? '') ?><?php endif; ?></td>
 								<td style="white-space:nowrap">
@@ -1767,6 +1787,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 									<?php endif; ?>
 								</td>
 								<?php if ($canManageAttendance): ?>
+								<td><?= htmlspecialchars(implode(', ', $gateTickets[$attendee['MundaneId']]['Tickets'] ?? [])) ?></td>
 								<td style="text-align:right;white-space:nowrap">
 									<?php if (empty($attendee['IsLegend'])): ?>
 									<?php if (!isset($checkedInIds[$attendee['MundaneId']]) && $checkinOpen && !empty($attendee['LastClassId'])): ?>
@@ -1795,7 +1816,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 							<?php endforeach; ?>
 						</tbody>
 					</table>
-				<?php elseif ($rsvpCount === 0): ?>
+				<?php elseif ($rsvpCount === 0 && !$paidNoRsvp): ?>
 				<?php // Keyed on the COUNT, not the list: the roster list is only
 				      // populated for attendance managers, so a plain player on an
 				      // event with RSVPs used to see the counts contradicted by a
@@ -1803,6 +1824,23 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<div class="ev-empty">
 					<i class="fas fa-calendar-check" style="margin-right:6px"></i><?php echo $isPastEvent ? 'No RSVPs' : 'No RSVPs yet' ?>
 				</div>
+				<?php endif; ?>
+				<?php if ($paidNoRsvp): ?>
+				<h4 class="ev-paid-hdr">Paid, no RSVP (<?= count($paidNoRsvp) ?>)</h4>
+				<p class="ev-paid-note">Only officers and event staff see this. Each of them has been asked to join the RSVP list.</p>
+				<table class="ev-table" id="ev-paid-table">
+					<thead><tr><th>Player</th><th>Park</th><th>Paid for</th><th></th></tr></thead>
+					<tbody>
+						<?php foreach ($paidNoRsvp as $_pid => $_paid): ?>
+						<tr>
+							<td><a href="<?= UIR ?>Player/profile/<?= (int)$_pid ?>"><?= htmlspecialchars($_paid['Persona']) ?></a><?php if ($_paid['Suspended']): ?> <span class="ev-off-pill">SUSPENDED</span><?php endif; ?></td>
+							<td><?= htmlspecialchars($_paid['Abbr']) ?></td>
+							<td><?= htmlspecialchars(implode(', ', $_paid['Tickets'])) ?></td>
+							<td style="text-align:right"><?= $_paid['AttendanceId'] > 0 ? 'Checked in' : '' ?></td>
+						</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
 				<?php endif; ?>
 			</div><!-- /.ev-tab-panel -->
 
@@ -1919,7 +1957,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 			<?php if ($canManage): ?>
 			<div class="ev-tab-panel" id="ev-tab-admin">
 				<?php if (!$checkinOpen): ?>
-				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
+				<div class="ev-checkin-locked"><?php if ($evIsCancelled): ?><i class="fas fa-ban"></i> This event has been cancelled, so sign-ins are closed.<?php else: ?><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.<?php endif; ?></div>
 				<?php endif; ?>
 				<ul style="margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px">
 					<li>
@@ -3232,9 +3270,14 @@ function evExportRsvpCsv() {
 	document.querySelectorAll('#ev-rsvp-table tbody tr').forEach(function(tr) {
 		if (tr.style.display === 'none') return;
 		var c = tr.querySelectorAll('td');
-		rows.push([c[0]?c[0].textContent.trim():'', c[1]?c[1].textContent.trim():'']);
+		var text = function(i) { return c[i] ? c[i].textContent.trim() : ''; };
+		rows.push([text(0), text(1), text(2), text(3)].concat(EvConfig.canManageAttendance ? [text(5)] : []));
 	});
-	evExportCsv(evCsvSlug() + '-rsvps.csv', ['Player','Status'], rows);
+	document.querySelectorAll('#ev-paid-table tbody tr').forEach(function(tr) {
+		var c = tr.querySelectorAll('td'), abbr = c[1].textContent.trim().split(':');
+		rows.push([c[0].textContent.trim(), abbr[0] || '', abbr[1] || '', 'Paid, no RSVP', c[2].textContent.trim()]);
+	});
+	evExportCsv(evCsvSlug() + '-rsvps.csv', ['Player','Kingdom','Park','Status'].concat(EvConfig.canManageAttendance ? ['Paid for'] : []), rows);
 }
 function evPrintDietary() {
 	var card = document.querySelector('.ev-ds-card');

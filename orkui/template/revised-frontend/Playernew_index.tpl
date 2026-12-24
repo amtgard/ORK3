@@ -1593,9 +1593,16 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 		     upcoming plans aren't exposed to search engines / anonymous
 		     scrapers. Any logged-in user (including the profile owner
 		     and officers) still sees the list. -->
-		<?php if (!empty($UpcomingRsvps) && isset($this->__session->user_id)): ?>
+		<?php
+		// Tickets are the profile owner's own ($MyTickets is empty for everyone else).
+		$pnTicketsFor = array_column($MyTickets ?? [], 'Tickets', 'EventCalendarDetailId');
+		$pnTicketOnly = array_values(array_filter($MyTickets ?? [], fn ($t) => $t['Rsvp'] === ''));
+		?>
+		<?php if ((!empty($UpcomingRsvps) || $pnTicketOnly) && isset($this->__session->user_id)): ?>
 		<div class="pn-card">
-			<h4><i class="fas fa-calendar-check"></i> Event RSVPs</h4>
+			<h4><i class="fas fa-calendar-check"></i> <?= $pnTicketOnly ? 'My Events' : 'Event RSVPs' ?></h4>
+			<?php foreach ($pnTicketOnly as $_ticket) { include __DIR__ . '/_event_ticket_prompt.tpl'; } ?>
+			<?php if (!empty($UpcomingRsvps)): ?>
 			<table class="pn-mini-table">
 				<thead>
 					<tr>
@@ -1607,7 +1614,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<tbody>
 					<?php foreach ($UpcomingRsvps as $rsvp): ?>
 					<tr>
-						<td><?php if (($rsvp['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $rsvp['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?><a href="<?= UIR ?>Event/detail/<?= $rsvp['EventId'] ?>/<?= $rsvp['EventCalendarDetailId'] ?>"><?= htmlspecialchars($rsvp['EventName']) ?></a></td>
+						<td><?php if (($rsvp['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $rsvp['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?><a href="<?= UIR ?>Event/detail/<?= $rsvp['EventId'] ?>/<?= $rsvp['EventCalendarDetailId'] ?>"><?= htmlspecialchars($rsvp['EventName']) ?></a><?php if (!empty($pnTicketsFor[$rsvp['EventCalendarDetailId']])): ?> <span class="ev-paid-pill" title="<?= htmlspecialchars(implode(', ', $pnTicketsFor[$rsvp['EventCalendarDetailId']]), ENT_QUOTES) ?>">PAID</span><?php endif; ?></td>
 						<td><?= date('Y-m-d', strtotime($rsvp['EventStart'])) ?></td>
 						<?php if (!empty($IsOwnProfile)): ?>
 						<td>
@@ -1621,6 +1628,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					<?php endforeach; ?>
 				</tbody>
 			</table>
+			<?php endif; ?>
 		</div>
 		<?php endif; ?>
 
@@ -2044,20 +2052,21 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 						<?php endif; ?>
 
 						<!-- Upcoming Events: two-column -->
-						<?php if (!empty($UpcomingRsvps) || !empty($KingdomEvents)): ?>
+						<?php if (!empty($UpcomingRsvps) || !empty($KingdomEvents) || $pnTicketOnly): ?>
 						<div class="pna-card">
 							<div class="pna-card-title"><i class="fas fa-ticket-alt"></i> Upcoming Events</div>
 							<div class="pna-ev-cols">
 								<div class="pna-ev-col">
-									<div class="pna-ev-col-hdr">My RSVPs</div>
+									<div class="pna-ev-col-hdr">My Events</div>
+									<?php foreach ($pnTicketOnly as $_ticket) { include __DIR__ . '/_event_ticket_prompt.tpl'; } ?>
 									<?php if (!empty($UpcomingRsvps)): ?>
 									<?php foreach (array_slice($UpcomingRsvps, 0, 4) as $_rv): ?>
 									<div class="pna-feed-row">
 										<span class="pna-feed-date"><?= date('M j', strtotime($_rv['EventStart'])) ?></span>
-										<span class="pna-feed-label"><?php if (($_rv['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $_rv['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?><a href="<?= UIR ?>Event/detail/<?= $_rv['EventId'] ?>/<?= $_rv['EventCalendarDetailId'] ?>"><?= htmlspecialchars($_rv['EventName']) ?></a></span>
+										<span class="pna-feed-label"><?php if (($_rv['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $_rv['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?><a href="<?= UIR ?>Event/detail/<?= $_rv['EventId'] ?>/<?= $_rv['EventCalendarDetailId'] ?>"><?= htmlspecialchars($_rv['EventName']) ?></a><?php if (!empty($pnTicketsFor[$_rv['EventCalendarDetailId']])): ?> <span class="ev-paid-pill" title="<?= htmlspecialchars(implode(', ', $pnTicketsFor[$_rv['EventCalendarDetailId']]), ENT_QUOTES) ?>">PAID</span><?php endif; ?></span>
 									</div>
 									<?php endforeach; ?>
-									<?php else: ?>
+									<?php elseif (!$pnTicketOnly): ?>
 									<div style="font-size:11px;color:#a0aec0;">No upcoming RSVPs.</div>
 									<?php endif; ?>
 								</div>
