@@ -2,7 +2,8 @@
 
 /**
  * The email a new player gets once, when they register or an officer registers
- * them: where and when their park meets, what to expect, and how to sign in.
+ * them. Most have just had their first day, so it is about coming back: when
+ * the park next meets, what to try, who to ask, and how to sign in.
  *
  * Sent for registrations made on the site (Model_Player), not for players
  * created through the public API or an import.
@@ -73,7 +74,7 @@ class WelcomeEmail
             $html = (string) ob_get_clean();
         }
 
-        return ['subject' => 'Welcome to Amtgard, ' . $w['persona'] . '!', 'html' => $html, 'text' => self::text($w)];
+        return ['subject' => 'Welcome to Amtgard, ' . $w['persona'] . '! Here\'s what\'s next', 'html' => $html, 'text' => self::text($w)];
     }
 
     /**
@@ -159,8 +160,10 @@ class WelcomeEmail
         $address = self::address($park);
         $map = self::mapUrl($park, $address);
         $days = [];
+        // From tomorrow: today's park day is probably the one they registered at.
+        $tomorrow = date('Y-m-d', strtotime('+1 day'));
         foreach (Ork3::$Lib->park->GetParkDays(['ParkId' => $parkId])['ParkDays'] as $day) {
-            $days[] = self::Day($day, ['address' => $address, 'map' => $map]);
+            $days[] = self::Day($day, ['address' => $address, 'map' => $map], $tomorrow);
         }
         // Soonest first; a day with no date coming up goes last.
         usort($days, static fn (array $a, array $b): int => ($a['next'][0] ?? '9999') <=> ($b['next'][0] ?? '9999'));
@@ -205,9 +208,9 @@ class WelcomeEmail
     {
         $park = $w['park'];
         $out = ['Welcome to Amtgard, ' . $w['persona'] . '!', ''];
-        $out[] = 'You are now on the rolls of ' . $park['name'] . ' in ' . $w['kingdom']['in'] . '.';
+        $out[] = 'We\'re glad you found ' . $park['name'] . ' in ' . $w['kingdom']['in'] . '. You\'re one of us now. Here\'s when we play next, and a few ways to make the game your own.';
         $out[] = '';
-        $out[] = 'WHEN AND WHERE';
+        $out[] = 'NEXT AT ' . mb_strtoupper($park['name']);
         foreach ($w['days'] as $day) {
             $out[] = '* ' . $day['what'] . ($day['note'] === '' ? '' : ' (' . $day['note'] . ')') . ': ' . $day['when'];
             if ($day['next'] !== []) {
@@ -227,19 +230,19 @@ class WelcomeEmail
             $out[] = 'Park website: ' . $park['website'];
         }
         $out[] = '';
-        $out[] = 'YOUR FIRST DAY';
+        $out[] = 'WHERE TO GO FROM HERE';
         foreach (self::Steps($w) as $i => [$title, $detail]) {
             $out[] = ($i + 1) . '. ' . $title . ' ' . $detail;
         }
         if ($w['officers'] !== []) {
             $out[] = '';
-            $out[] = 'WHO TO LOOK FOR';
+            $out[] = 'PEOPLE TO KNOW (ask them anything)';
             foreach ($w['officers'] as $o) {
                 $out[] = '* ' . $o['persona'] . ', ' . $o['role'] . ': ' . $o['does'];
             }
         }
         $out[] = '';
-        $out[] = 'COMBAT IN 30 SECONDS';
+        $out[] = 'THE BASICS, ONE MORE TIME';
         foreach (self::Rules() as [$title, $detail]) {
             $out[] = '* ' . $title . ' ' . $detail;
         }
@@ -262,7 +265,7 @@ class WelcomeEmail
     }
 
     /**
-     * First-day advice, from amtgard.com's "Learn the Basics".
+     * Reasons to come back, for someone who has probably just had their first day.
      *
      * @param array<string, mixed> $w
      *
@@ -271,14 +274,15 @@ class WelcomeEmail
     public static function Steps(array $w): array
     {
         $steps = [
-            ['Come as you are.', 'Wear clothes and shoes you can run in, and bring water. The park has loaner gear for your first couple of visits.'],
-            ['Say you\'re new.', 'Talk to anyone there. They\'ll get you geared up and into a game.'],
+            ['Come back soon.', 'The second visit is easier than the first. You\'ll know some faces, and the rules start to click.'],
+            ['Try another class.', 'A Warrior, a Healer and a Scout all play very differently. Each time you sign in, you earn credit toward leveling up the class you played.'
+                . ($w['self'] ? ' You already have your first credit.' : '')],
+            ['Keep borrowing gear.', 'Nobody expects you to have your own yet. When you want some, ask people how they made theirs.'],
+            ['Find your thing.', 'There\'s more here than fighting: quests, crafts, costumes, campouts. Ask what\'s coming up.'],
         ];
         if (!$w['waivered']) {
-            $steps[] = ['Sign a waiver.', 'The park has them on hand. If you\'re under 18, bring a parent or guardian to sign.'];
+            $steps[] = ['Check your waiver.', 'If you haven\'t signed one yet, do it before you next play. If you\'re under 18, a parent or guardian needs to sign.'];
         }
-        $steps[] = ['Sign in, every time.', 'Each sign-in earns credit toward leveling up the class you played.'
-            . ($w['self'] ? ' Registering already earned you your first.' : '')];
 
         return $steps;
     }

@@ -64,6 +64,8 @@ Self-registration copies the email into the username. Usernames were visible to 
 
 Sent once to a new player with an email address, whether they registered themselves or an officer added them on the site. Players created through the public API or an import do not get it. It counts as essential because it confirms the account and is only ever sent once.
 
+Most new players register at the park on their first visit, so it is written to bring them back, not to recruit them. Dates start from the day after they register.
+
 The park's schedule, address, directions, website, heraldry and officers are read when the player registers, and anything the park has not filled in is left out. The wording is in `orkui/template/revised-frontend/email/welcome.tpl` and `WelcomeEmail` (`Steps`, `Rules`, and `text` for the plain-text version). The rules come from amtgard.com's Learn the Basics, so check them when a new rulebook comes out.
 
 A full HTML page like this one puts `MailQueue::FOOTER` where the footer goes.

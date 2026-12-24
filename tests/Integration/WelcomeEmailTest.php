@@ -63,7 +63,7 @@ final class WelcomeEmailTest extends TestCase
             ->execute(['javascript:alert(1)', "Meet by the **big oak**, see [map](http://x.test)\n<script>x</script>", $this->park]);
         $pdo->prepare('INSERT INTO ' . DB_PREFIX . 'parkday (park_id, recurrence, week_of_month, week_day, month_day, time, purpose, description,'
             . ' address, city, province, postal_code, google_geocode, location, map_url, location_url)'
-            . " VALUES (?, 'weekly', 0, 'Saturday', 0, '13:00:00', 'park-day', 'welcome-test', '1 Elm St', 'Springfield', 'IL', '', '', '', '', '')")
+            . " VALUES (?, 'weekly', 0, '" . date('l') . "', 0, '13:00:00', 'park-day', 'welcome-test', '1 Elm St', 'Springfield', 'IL', '', '', '', '', '')")
             ->execute([$this->park]);
         $id = $this->player('welcome@example.test');
 
@@ -73,12 +73,14 @@ final class WelcomeEmailTest extends TestCase
 
         $mail = $this->queued();
         $this->assertSame('welcome', $mail['type']);
+        $today = WelcomeEmail::shortDate(date('Y-m-d'));
         foreach (['html', 'body_text'] as $part) {
-            $this->assertStringContainsString('Every Saturday at 1:00 PM', $mail[$part]);
+            $this->assertStringNotContainsString($today, $mail[$part], 'they are probably at that one');
+            $this->assertStringContainsString('Every ' . date('l') . ' at 1:00 PM', $mail[$part]);
             $this->assertStringContainsString('1 Elm St, Springfield, IL', $mail[$part]);
             $this->assertStringContainsString('Meet by the big oak, see map', $mail[$part]);
             $this->assertStringContainsString('one-time essential message', $mail[$part]);
-            $this->assertStringContainsString('first couple of visits', $mail[$part]);
+            $this->assertStringContainsString('Keep borrowing gear.', $mail[$part]);
             $this->assertStringNotContainsString('javascript:', $mail[$part]);
         }
         $this->assertStringContainsString('Sir &lt;b&gt;Bold&lt;/b&gt; &amp; Co', $mail['html']);
@@ -93,7 +95,7 @@ final class WelcomeEmailTest extends TestCase
     {
         $this->assertTrue((new WelcomeEmail())->Queue($this->player('welcome@example.test'), false));
         $this->assertStringContainsString('Login/forgotpassword', $this->queued()['html']);
-        $this->assertStringNotContainsString('already earned', $this->queued()['html']);
+        $this->assertStringNotContainsString('already have your first credit', $this->queued()['html']);
     }
 
     public function test_no_address_means_no_email(): void

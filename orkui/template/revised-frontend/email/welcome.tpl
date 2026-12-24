@@ -19,8 +19,8 @@ $button = static fn ($url, $label, $solid = true) => '<table role="presentation"
 	. ($solid ? '#ffffff' : '#a8320b') . '">' . $h($label) . '</a></td></tr></table>';
 $first = $w['days'][0] ?? null;
 $preheader = $first !== null
-	? $park['name'] . ' meets ' . lcfirst($first['when']) . '. Here\'s what to expect on your first day.'
-	: 'Here\'s what to expect on your first day at ' . $park['name'] . '.';
+	? $park['name'] . ' meets ' . lcfirst($first['when']) . '. Come back and play!'
+	: 'Come back and play with ' . $park['name'] . '!';
 $map = $park['map'];
 foreach ($w['days'] as $day) {
 	$map = $map ?: $day['map'];
@@ -46,7 +46,7 @@ foreach ($w['days'] as $day) {
 <tr><td class="pad" align="center" bgcolor="#2b1a12" style="padding:32px 36px 34px;border-bottom:5px solid #e2571e">
 	<img src="<?= $h($w['links']['logo']) ?>" width="84" height="84" alt="Amtgard" style="display:block;margin:0 auto 18px;border:6px solid #ffffff;border-radius:12px;background:#ffffff">
 	<h1 class="hero" style="margin:0 0 10px;font-family:Georgia,'Times New Roman',serif;font-size:34px;line-height:40px;color:#ffffff">Well met, <?= $h($w['persona']) ?>!</h1>
-	<p style="margin:0;<?= $font ?>font-size:17px;line-height:26px;color:#f3dfcf">You're now on the rolls of <strong style="color:#ffffff"><?= $h($park['name']) ?></strong> in <?= $h($w['kingdom']['in']) ?>. Grab a sword. Here's everything you need for your first day on the field.</p>
+	<p style="margin:0;<?= $font ?>font-size:17px;line-height:26px;color:#f3dfcf">We're glad you found <strong style="color:#ffffff"><?= $h($park['name']) ?></strong> in <?= $h($w['kingdom']['in']) ?>. You're one of us now. Here's when we play next, and a few ways to make the game your own.</p>
 </td></tr>
 
 <tr><td class="pad" style="padding:32px 36px 24px">
@@ -55,7 +55,7 @@ foreach ($w['days'] as $day) {
 		<td width="84" valign="top" style="padding-right:16px"><img src="<?= $h($park['heraldry']) ?>" width="68" alt="<?= $h($park['name']) ?> heraldry" style="display:block;border:0;width:68px;height:auto"></td>
 <?php endif; ?>
 		<td valign="middle">
-			<h2 style="<?= $title ?>margin-bottom:2px">Your park: <?= $h($park['name']) ?></h2>
+			<h2 style="<?= $title ?>margin-bottom:2px">Next at <?= $h($park['name']) ?></h2>
 			<p style="margin:0;<?= $small ?>"><?= $h(implode(' | ', array_filter([$park['place'], $w['kingdom']['name']]))) ?></p>
 		</td>
 	</tr></table>
@@ -85,7 +85,7 @@ foreach ($w['days'] as $day) {
 </td></tr>
 
 <tr><td class="pad" style="padding:24px 36px;border-top:1px solid #eadfd3">
-	<h2 style="<?= $title ?>">Your first day</h2>
+	<h2 style="<?= $title ?>">Where to go from here</h2>
 	<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 <?php foreach (WelcomeEmail::Steps($w) as $i => [$stepTitle, $stepDetail]): ?>
 		<tr>
@@ -95,7 +95,7 @@ foreach ($w['days'] as $day) {
 <?php endforeach; ?>
 	</table>
 <?php if ($w['officers'] !== []): ?>
-	<p style="margin:6px 0 6px;<?= $body ?>"><strong>Who to look for</strong></p>
+	<p style="margin:6px 0 6px;<?= $body ?>"><strong>People to know.</strong> Ask them anything.</p>
 <?php foreach ($w['officers'] as $o): ?>
 	<p style="margin:0 0 4px;<?= $body ?>"><?= $h($o['persona']) ?>, <?= $h($o['role']) ?> <span style="color:#6b5f57">(<?= $h($o['does']) ?>)</span></p>
 <?php endforeach; ?>
@@ -103,22 +103,23 @@ foreach ($w['days'] as $day) {
 </td></tr>
 
 <tr><td class="pad" bgcolor="#fbf5ee" style="padding:24px 36px">
-	<h2 style="<?= $title ?>">Combat in 30 seconds</h2>
+	<h2 style="<?= $title ?>">The basics, one more time</h2>
+	<p style="margin:0 0 12px;<?= $body ?>">First days go by fast, so here's a refresher.</p>
 <?php foreach (WelcomeEmail::Rules() as [$ruleTitle, $ruleDetail]): ?>
 	<p style="margin:0 0 8px;<?= $body ?>"><strong><?= $h($ruleTitle) ?></strong> <?= $h($ruleDetail) ?></p>
 <?php endforeach; ?>
-	<p style="margin:12px 0 0;<?= $body ?>">You'll pick up the rest by playing. To read ahead, try <a href="<?= $h($w['links']['basics']) ?>" style="<?= $link ?>">Learn the Basics</a> or the <a href="<?= $h($w['links']['rules']) ?>" style="<?= $link ?>">Rules of Play</a>.</p>
+	<p style="margin:12px 0 0;<?= $body ?>">The rest comes with playing. If you like to read ahead, there's <a href="<?= $h($w['links']['basics']) ?>" style="<?= $link ?>">Learn the Basics</a> and the <a href="<?= $h($w['links']['rules']) ?>" style="<?= $link ?>">Rules of Play</a>.</p>
 </td></tr>
 
 <tr><td class="pad" style="padding:24px 36px 28px">
 	<h2 style="<?= $title ?>">Your ORK account</h2>
-	<p style="margin:0 0 12px;<?= $body ?>">The Online Record Keeper (ORK) tracks your sign-ins, class levels and awards.</p>
+	<p style="margin:0 0 12px;<?= $body ?>">The Online Record Keeper (ORK) keeps your story from here on: every sign-in, class level and award.</p>
 	<p style="margin:0 0 12px;<?= $body ?>">Your username is <strong><?= $h($w['username']) ?></strong>.<?php if (!$w['self']): ?> An officer set up your account, so start by <a href="<?= $h($w['links']['password']) ?>" style="<?= $link ?>">getting your password</a> with that username and this email address.<?php endif; ?></p>
-	<p style="margin:0 0 16px;<?= $body ?>">Sign in to add a photo and a coat of arms, follow your progress, and choose <a href="<?= $h($w['links']['prefs']) ?>" style="<?= $link ?>">which emails you get</a>.</p>
+	<p style="margin:0 0 16px;<?= $body ?>">Sign in to add a photo and a coat of arms, watch your progress, and choose <a href="<?= $h($w['links']['prefs']) ?>" style="<?= $link ?>">which emails you get</a>.</p>
 	<?= $button($w['links']['profile'], 'See your profile') ?>
 
 	<p style="margin:16px 0 0;<?= $body ?>"><strong>Explore:</strong> <a href="<?= $h($w['kingdom']['url']) ?>" style="<?= $link ?>"><?= $h($w['kingdom']['name']) ?> and its events</a> | <a href="<?= $h($w['links']['wiki']) ?>" style="<?= $link ?>">AmtWiki</a></p>
-	<p style="margin:20px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:26px;color:#2b1a12">See you on the field!</p>
+	<p style="margin:20px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:26px;color:#2b1a12"><?= empty($first['next']) ? 'See you on the field!' : 'Hope to see you ' . $h(WelcomeEmail::shortDate($first['next'][0])) . '!' ?></p>
 	<?= MailQueue::FOOTER ?>
 
 </td></tr>
