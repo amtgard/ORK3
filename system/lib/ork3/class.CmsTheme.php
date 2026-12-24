@@ -266,6 +266,74 @@ class CmsTheme extends CmsBase
         return $this->_themeIdByName($scopeType, $scopeId, $name);
     }
 
+    /**
+     * The row a private draft is kept in. Never active, so nothing public reads
+     * it. The live theme is the scope's active row, whatever that is called.
+     */
+    private const DRAFT_NAME = '__draft';
+
+    /** The unpublished draft's tokens, or null when there is no draft. */
+    public function GetDraft($scopeType, $scopeId)
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->scope_type = $this->_normalizeScopeType($scopeType);
+        $DB->scope_id   = (int)$scopeId;
+        $DB->name       = self::DRAFT_NAME;
+        $row = $this->_firstRow($DB->DataSet(
+            'SELECT tokens_json, updated_at FROM ' . DB_PREFIX . 'cms_theme'
+            . ' WHERE scope_type = :scope_type AND scope_id = :scope_id AND name = :name AND is_active = 0 LIMIT 1'
+        ));
+        if ($row === null) {
+            return null;
+        }
+        $tokens = json_decode((string)$row['tokens_json'], true);
+        return array('tokens' => is_array($tokens) ? $tokens : array(), 'updated_at' => (string)$row['updated_at']);
+    }
+
+    /** Store a private draft. The public site does not change. */
+    public function SaveDraft($scopeType, $scopeId, $tokens, $uid)
+    {
+        return $this->SaveTheme($scopeType, $scopeId, self::DRAFT_NAME, $tokens, $uid);
+    }
+
+    public function DiscardDraft($scopeType, $scopeId)
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->scope_type = $this->_normalizeScopeType($scopeType);
+        $DB->scope_id   = (int)$scopeId;
+        $DB->name       = self::DRAFT_NAME;
+        $DB->Execute(
+            'DELETE FROM ' . DB_PREFIX . 'cms_theme'
+            . ' WHERE scope_type = :scope_type AND scope_id = :scope_id AND name = :name AND is_active = 0'
+        );
+        return true;
+    }
+
+    /** Put these tokens on the public site and drop the draft. Returns the theme id, 0 on failure. */
+    public function PublishTheme($scopeType, $scopeId, $tokens, $uid)
+    {
+        $live = $this->GetActiveTheme($scopeType, $scopeId);
+        $name = (is_array($live) && !empty($live['name'])) ? (string)$live['name'] : 'Default';
+        $id   = (int)$this->SaveTheme($scopeType, $scopeId, $name, $tokens, $uid);
+        if ($id <= 0 || !$this->SetActive($scopeType, $scopeId, $id)) {
+            return 0;
+        }
+        $this->DiscardDraft($scopeType, $scopeId);
+        return $id;
+    }
+
+    public function Presets()
+    {
+        return CmsThemeTokens::Presets();
+    }
+
+    public function ContrastIssues($tokens)
+    {
+        return CmsThemeTokens::ContrastIssues(is_array($tokens) ? $tokens : array());
+    }
+
     /** Make one theme active for its scope (deactivating siblings). */
     public function SetActive($scopeType, $scopeId, $id)
     {

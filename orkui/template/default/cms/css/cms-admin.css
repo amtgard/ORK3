@@ -2802,6 +2802,19 @@ html[data-theme="dark"] .cms-persona-ac .kn-ac-item:hover { background: rgba(240
     cursor: pointer;
     transition: background .15s, border-color .15s;
 }
+.te-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 2px;
+    border: 1px solid rgba(0, 0, 0, .25);
+    border-radius: 50%;
+    vertical-align: -1px;
+}
+.te-controls-title {
+    margin: 0 0 10px;
+    font-size: 14px;
+}
 .te-preset:hover {
     background: rgba(240, 180, 41, .14);
     border-color: rgba(240, 180, 41, .5);

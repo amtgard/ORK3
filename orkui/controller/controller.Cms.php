@@ -1020,7 +1020,12 @@ class Controller_Cms extends Controller
         $this->data['ThemeFontCatalog']  = $this->CmsTheme->font_catalog();
         $this->data['ThemeFontsHeading'] = $this->CmsTheme->fonts_for_role('heading');
         $this->data['ThemeFontsBody']    = $this->CmsTheme->fonts_for_role('body');
-        $this->data['ThemeValues']   = array_merge($this->CmsTheme->base_values(), $activeTokens);
+        // An unpublished draft is what the author was last working on, so it is what
+        // the controls open with. The preview frame shows it over the live site.
+        $draft = $this->CmsTheme->get_draft((string)$scope['type'], (int)$scope['id']);
+        $this->data['ThemeHasDraft'] = is_array($draft);
+        $this->data['ThemePresets']  = $this->CmsTheme->presets();
+        $this->data['ThemeValues']   = array_merge($this->CmsTheme->base_values(), is_array($draft) ? $draft['tokens'] : $activeTokens);
         $this->data['ThemeActiveId'] = (is_array($active) && isset($active['id'])) ? (int)$active['id'] : 0;
     }
 

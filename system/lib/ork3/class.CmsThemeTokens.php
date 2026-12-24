@@ -457,6 +457,14 @@ class CmsThemeTokens
         list($ah, $as, $al) = self::HexToHsl($light['--fd-accent']);
         $dark['--fd-accent']  = self::HslToHex($ah, $as, max($al, 0.55));
         $dark['--fd-primary-contrast'] = self::_bestText($dark['--fd-primary']);
+        // A mid-tone primary can leave black and white text both just short of
+        // 4.5:1. Nudge the lifted primary away from its own ink until it clears.
+        $dark['--fd-primary'] = self::_ensureContrast(
+            $dark['--fd-primary'],
+            $dark['--fd-primary-contrast'],
+            4.5,
+            $dark['--fd-primary-contrast'] !== '#ffffff'
+        );
 
         // Fix round 1 (Task 10 review): --fd-accent-on-primary was inherited from
         // $light via the `$dark = $light;` copy above and never recomputed, so it
@@ -476,9 +484,85 @@ class CmsThemeTokens
 
         // Contrast safety on derived pairs (nudge derived values, not stored ones).
         $dark['--fd-text']       = self::_ensureContrast($dark['--fd-text'], $dark['--fd-bg'], 4.5, true);
-        $dark['--fd-text-muted'] = self::_ensureContrast($dark['--fd-text-muted'], $dark['--fd-bg'], 3.0, true);
+        $dark['--fd-text-muted'] = self::_ensureContrast($dark['--fd-text-muted'], $dark['--fd-card-bg'], 4.5, true);
 
         return array('light' => $light, 'dark' => $dark);
+    }
+
+    /** Ink printed on accent-coloured buttons (.fd-btn-gold), in both modes. */
+    private const BUTTON_INK = '#1a1205';
+
+    /**
+     * Ready-made looks, offered before the individual controls. Every one passes
+     * ContrastIssues() in light and dark; tests/cms-theme/presets_test.php keeps
+     * it that way.
+     *
+     * @return array<int,array{name:string,tokens:array}>
+     */
+    public static function Presets()
+    {
+        $look = function ($name, $primary, $accent, $bg, $surface, $text, $muted, $border, $heading, $body, $radius) {
+            return array('name' => $name, 'tokens' => array(
+                '--fd-primary' => $primary, '--fd-accent' => $accent, '--fd-bg' => $bg, '--fd-surface' => $surface,
+                '--fd-text' => $text, '--fd-text-muted' => $muted, '--fd-border' => $border,
+                '--fd-font-heading' => $heading, '--fd-font-body' => $body, '--fd-radius' => $radius,
+            ));
+        };
+        return array(
+            $look('Amtgard', '#0b1120', '#f0b429', '#ffffff', '#f7f8fa', '#1a2236', '#5b6472', '#e2e6ec', 'Archivo', 'Open Sans', '12px'),
+            $look('Forest', '#1b4d3e', '#d9b13b', '#fafaf8', '#f1f5f0', '#1a2a22', '#52655a', '#d4ddd1', 'Alegreya', 'Alegreya Sans', '6px'),
+            $look('Royal', '#2a2060', '#e8b13c', '#ffffff', '#f4f3ff', '#1a1840', '#5a5784', '#ddd9f5', 'Marcellus', 'Source Sans 3', '4px'),
+            $look('Ember', '#7c2d12', '#f0a53a', '#fffbf5', '#fef3e2', '#3a1a08', '#7d4a0a', '#f5dbb0', 'Vollkorn', 'Open Sans', '6px'),
+            $look('Harbor', '#12456b', '#f2b84b', '#ffffff', '#f0f6fa', '#13283a', '#4c6272', '#d3e0e9', 'Work Sans', 'Work Sans', '10px'),
+            $look('Banner red', '#7d1a1a', '#f1c453', '#fffdfa', '#f8f2ec', '#2b1a17', '#69544d', '#e6d9cf', 'Oswald', 'Public Sans', '2px'),
+        );
+    }
+
+    /**
+     * Every pairing of text and background the public pages print, in light and
+     * dark, that falls under 4.5:1.
+     *
+     * @return array<int,array{token:string,mode:string,label:string,ratio:float}>
+     */
+    public static function ContrastIssues($userTokens)
+    {
+        $modes  = self::Derive($userTokens);
+        $issues = array();
+        foreach ($modes as $mode => $t) {
+            $isDark = ($mode === 'dark');
+            $link   = $isDark ? '--fd-accent' : '--fd-primary';
+            $gold   = $isDark ? $t['--fd-accent'] : self::_mixWithBlack($t['--fd-accent'], 0.58);
+            $pairs  = array(
+                array('--fd-text', $t['--fd-text'], $t['--fd-bg'], 'Body text on the page'),
+                array('--fd-text', $t['--fd-text'], $t['--fd-surface'], 'Body text on panels'),
+                array('--fd-text', $t['--fd-text'], $t['--fd-card-bg'], 'Body text on cards'),
+                array('--fd-text-muted', $t['--fd-text-muted'], $t['--fd-bg'], 'Small grey text on the page'),
+                array('--fd-text-muted', $t['--fd-text-muted'], $t['--fd-surface'], 'Small grey text on panels'),
+                array('--fd-text-muted', $t['--fd-text-muted'], $t['--fd-card-bg'], 'Small grey text on cards'),
+                array($link, $t[$link], $t['--fd-bg'], 'Links on the page'),
+                array($link, $t[$link], $t['--fd-surface'], 'Links on panels'),
+                array('--fd-accent', $gold, $t['--fd-bg'], 'Small headings in the accent color'),
+                array('--fd-accent', self::BUTTON_INK, $t['--fd-accent'], 'Button text on the accent color'),
+                array('--fd-primary', $t['--fd-primary-contrast'], $t['--fd-primary'], 'Text on the primary color'),
+            );
+            foreach ($pairs as $p) {
+                $ratio = self::Contrast($p[1], $p[2]);
+                if ($ratio < 4.5) {
+                    $issues[] = array('token' => $p[0], 'mode' => $mode, 'label' => $p[3], 'ratio' => round($ratio, 1));
+                }
+            }
+        }
+        return $issues;
+    }
+
+    /** CSS color-mix(in srgb, $hex $share, #000). */
+    private static function _mixWithBlack($hex, $share)
+    {
+        $out = '#';
+        foreach (str_split(substr($hex, 1), 2) as $pair) {
+            $out .= str_pad(dechex((int) round(hexdec($pair) * $share)), 2, '0', STR_PAD_LEFT);
+        }
+        return $out;
     }
 
     /**

@@ -30,14 +30,34 @@ class Model_CmsTheme extends Model
         return $this->CmsTheme->GetActiveRootCss($scopeType, $scopeId);
     }
 
-    public function save_theme($scopeType, $scopeId, $name, $tokens, $uid)
+    public function get_draft($scopeType, $scopeId)
     {
-        return $this->CmsTheme->SaveTheme($scopeType, $scopeId, $name, $tokens, $uid);
+        return $this->CmsTheme->GetDraft($scopeType, $scopeId);
     }
 
-    public function set_active($scopeType, $scopeId, $id)
+    public function save_draft($scopeType, $scopeId, $tokens, $uid)
     {
-        return $this->CmsTheme->SetActive($scopeType, $scopeId, $id);
+        return $this->CmsTheme->SaveDraft($scopeType, $scopeId, $tokens, $uid);
+    }
+
+    public function discard_draft($scopeType, $scopeId)
+    {
+        return $this->CmsTheme->DiscardDraft($scopeType, $scopeId);
+    }
+
+    public function publish_theme($scopeType, $scopeId, $tokens, $uid)
+    {
+        return $this->CmsTheme->PublishTheme($scopeType, $scopeId, $tokens, $uid);
+    }
+
+    public function presets()
+    {
+        return $this->CmsTheme->Presets();
+    }
+
+    public function contrast_issues($tokens)
+    {
+        return $this->CmsTheme->ContrastIssues($tokens);
     }
 
     public function reset_active($scopeType, $scopeId)

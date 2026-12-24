@@ -1430,37 +1430,42 @@ class Controller_CmsAjax extends Controller
      * theme engine
      * ------------------------------------------------------------------ */
 
-    /** POST: validate+persist tokens (draft) under the global scope. */
+    /** POST: keep the posted tokens as a private draft. The public site is untouched. */
     public function savetheme($action = null)
     {
         $uid = $this->_begin();
         $scope = $this->_scope($uid);
         $this->_require($uid, 'theme.manage', $scope);
-        $tokens = $this->_themeTokensFromPost();
-        $name   = trim((string)($_POST['name'] ?? 'Default'));
-        $id = (int)$this->CmsTheme->save_theme((string)$scope['type'], (int)$scope['id'], $name, $tokens, $uid);
+        $id = (int)$this->CmsTheme->save_draft((string)$scope['type'], (int)$scope['id'], $this->_themeTokensFromPost(), $uid);
         if ($id <= 0) {
-            $this->_fail('Could not save the theme.');
+            $this->_fail('Could not save the draft.');
         }
-        $this->_ok(array('theme_id' => $id, 'saved_at' => date('c')));
+        $this->_ok(array('saved_at' => date('c')));
     }
 
-    /** POST: activate a theme id for the global scope. */
+    /** POST: throw the private draft away; the public look stays as it is. */
+    public function discardtheme($action = null)
+    {
+        $uid = $this->_begin();
+        $scope = $this->_scope($uid);
+        $this->_require($uid, 'theme.manage', $scope);
+        $this->CmsTheme->discard_draft((string)$scope['type'], (int)$scope['id']);
+        $this->_ok();
+    }
+
+    /** POST: put the posted tokens on the public site. */
     public function activatetheme($action = null)
     {
         $uid = $this->_begin();
         $scope = $this->_scope($uid);
         $this->_require($uid, 'theme.manage', $scope);
-        $id = (int)($_POST['theme_id'] ?? 0);
-        if ($id <= 0) {
-            $this->_fail('Missing theme id.', self::ERR_NOT_FOUND);
+        $tokens = $this->_themeTokensFromPost();
+        if (empty($tokens)) {
+            $this->_fail('There are no colors to apply.');
         }
-        // SetActive's WHERE keys on (scope_type, scope_id), so a foreign theme_id
-        // cannot be activated cross-scope — the IDOR guard is inherent here.
-        // SetActive returns false when it refuses (stale/forged id): report the
-        // refusal instead of echoing a success the DB never performed.
-        if (!$this->CmsTheme->set_active((string)$scope['type'], (int)$scope['id'], $id)) {
-            $this->_fail('Could not activate that theme.', self::ERR_NOT_FOUND);
+        $id = (int)$this->CmsTheme->publish_theme((string)$scope['type'], (int)$scope['id'], $tokens, $uid);
+        if ($id <= 0) {
+            $this->_fail('Could not apply the theme.');
         }
         $this->_ok(array('active' => $id));
     }
@@ -1472,6 +1477,7 @@ class Controller_CmsAjax extends Controller
         $scope = $this->_scope($uid);
         $this->_require($uid, 'theme.manage', $scope);
         $this->CmsTheme->reset_active((string)$scope['type'], (int)$scope['id']);
+        $this->CmsTheme->discard_draft((string)$scope['type'], (int)$scope['id']);
         $this->_ok();
     }
 
@@ -1483,7 +1489,7 @@ class Controller_CmsAjax extends Controller
         $this->_require($uid, 'theme.manage', $scope);
         $tokens = $this->_themeTokensFromPost();
         $css = (string)$this->CmsTheme->preview_css($tokens);
-        $this->_ok(array('css' => $css));
+        $this->_ok(array('css' => $css, 'contrast' => $this->CmsTheme->contrast_issues($tokens)));
     }
 
     /* ------------------------------------------------------------------ *

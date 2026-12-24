@@ -166,27 +166,24 @@ include __DIR__ . '/cms/_shell_top.tpl';
 
 <div class="theme-editor">
 
-    <!-- ---- Preset row ---- -->
-    <div class="te-presets">
-        <span class="te-presets-label">Presets:</span>
-        <button type="button" class="te-preset" data-tokens='{"--fd-primary":"#0b1120","--fd-accent":"#f0b429","--fd-bg":"#ffffff","--fd-surface":"#f7f8fa","--fd-text":"#1a2236","--fd-text-muted":"#5b6472","--fd-border":"#e2e6ec"}'>
-            Default
-        </button>
-        <button type="button" class="te-preset" data-tokens='{"--fd-primary":"#1b4d3e","--fd-accent":"#c9a227","--fd-bg":"#fafaf8","--fd-surface":"#f1f5f0","--fd-text":"#1a2a22","--fd-text-muted":"#5a6e60","--fd-border":"#d4ddd1"}'>
-            Forest
-        </button>
-        <button type="button" class="te-preset" data-tokens='{"--fd-primary":"#2a2060","--fd-accent":"#e8453c","--fd-bg":"#ffffff","--fd-surface":"#f4f3ff","--fd-text":"#1a1840","--fd-text-muted":"#5e5b8a","--fd-border":"#ddd9f5"}'>
-            Royal
-        </button>
-        <button type="button" class="te-preset" data-tokens='{"--fd-primary":"#7c2d12","--fd-accent":"#d97706","--fd-bg":"#fffbf5","--fd-surface":"#fef3e2","--fd-text":"#3a1a08","--fd-text-muted":"#92570a","--fd-border":"#f5dbb0"}'>
-            Ember
-        </button>
+    <!-- ---- Ready-made looks ---- -->
+    <div class="te-presets" role="group" aria-label="Ready-made looks">
+        <span class="te-presets-label">Start with a ready-made look</span>
+        <?php foreach ((isset($ThemePresets) && is_array($ThemePresets) ? $ThemePresets : array()) as $preset): ?>
+            <button type="button" class="te-preset" data-tokens="<?= $h(json_encode($preset['tokens'])) ?>">
+                <?php foreach (array('--fd-primary', '--fd-accent', '--fd-surface') as $swatch): ?>
+                    <span class="te-swatch" style="background:<?= $h($preset['tokens'][$swatch]) ?>" aria-hidden="true"></span>
+                <?php endforeach; ?>
+                <?= $h($preset['name']) ?>
+            </button>
+        <?php endforeach; ?>
     </div>
 
     <div class="te-layout">
 
         <!-- ---- Controls column ---- -->
         <div class="te-controls">
+            <h2 class="te-controls-title">Or change one thing at a time</h2>
 
             <!-- Colors group -->
             <section class="te-group">
@@ -250,7 +247,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
                     src="<?= $h(isset($SiteLiveUrl) ? $SiteLiveUrl : UIR) ?>"
                     title="Theme preview"
                     sandbox="allow-same-origin allow-scripts"></iframe>
-            <div class="te-preview-note">Live preview &mdash; changes are <strong>not applied to your public site</strong> until you click <strong>Apply to site</strong>. Saving only stores a draft theme.</div>
+            <div class="te-preview-note">Only you can see this preview. Your public site changes when you click <strong>Apply to site</strong>, and not before.</div>
         </div><!-- /.te-preview -->
 
     </div><!-- /.te-layout -->
@@ -261,7 +258,9 @@ include __DIR__ . '/cms/_shell_top.tpl';
             <i class="fas fa-undo" aria-hidden="true"></i> Reset to defaults
         </button>
         <div class="te-active-status" id="cmsThemeActiveStatus" data-active="<?= $activeId > 0 ? '1' : '0' ?>">
-            <?php if ($activeId > 0): ?>
+            <?php if (!empty($ThemeHasDraft)): ?>
+                <i class="fas fa-pencil-alt" aria-hidden="true"></i> You are looking at a saved draft. Your public site has not changed.
+            <?php elseif ($activeId > 0): ?>
                 <i class="fas fa-circle" aria-hidden="true"></i> A saved theme is currently applied to your public site.
             <?php else: ?>
                 <i class="fas fa-circle-notch" aria-hidden="true"></i> No theme applied yet &mdash; your public site uses default styling.
@@ -269,8 +268,9 @@ include __DIR__ . '/cms/_shell_top.tpl';
         </div>
         <div class="te-actions-right">
             <span class="cms-editbar-hint" id="cmsThemeDirtyHint"></span>
-            <button type="button" id="cmsThemeSave" class="te-btn" data-tip="Store your changes as a draft theme without changing your public site.">
-                <i class="fas fa-save" aria-hidden="true"></i> Save draft theme
+            <button type="button" id="cmsThemeDiscard" class="te-btn te-btn-ghost"<?= empty($ThemeHasDraft) ? ' hidden' : '' ?>>Discard draft</button>
+            <button type="button" id="cmsThemeSave" class="te-btn" data-tip="Keep these changes for later. Your public site stays as it is.">
+                <i class="fas fa-save" aria-hidden="true"></i> Save draft
             </button>
             <button type="button" id="cmsThemeActivate" class="te-btn te-btn-primary" data-tip="Save and make this the live theme on your public site.">
                 <i class="fas fa-check" aria-hidden="true"></i> Apply to site
@@ -279,10 +279,6 @@ include __DIR__ . '/cms/_shell_top.tpl';
     </div>
 
 </div><!-- /.theme-editor -->
-
-<script>
-window.THEME_ACTIVE_ID = <?= (int)$activeId ?>;
-</script>
 
 <?php include __DIR__ . '/cms/_shell_bottom.tpl'; ?>
 
@@ -293,8 +289,6 @@ window.THEME_ACTIVE_ID = <?= (int)$activeId ?>;
 <script>
 (function () {
     'use strict';
-
-    var savedThemeId = window.THEME_ACTIVE_ID || 0;
 
     /* ---- Unsaved-work guard (mirrors the page/post editors) ---- */
     var dirty = false;
@@ -354,6 +348,7 @@ window.THEME_ACTIVE_ID = <?= (int)$activeId ?>;
         var tokens = collectTokens();
         post('previewtheme', { tokens: JSON.stringify(tokens) }).then(function (res) {
             if (res && res.ok && res.css) { applyPreview(res.css); }
+            if (res && res.ok) { showContrast(res.contrast || []); }
         }).catch(function () { /* silent — preview errors are non-blocking */ });
     }
 
@@ -383,7 +378,6 @@ window.THEME_ACTIVE_ID = <?= (int)$activeId ?>;
                 if (h.value !== el.value) { h.value = el.value; }
             });
             schedulePreview();
-            runContrastCheck();
             markDirty();
         } else if (hexFor) {
             var hex = el.value;
@@ -395,8 +389,7 @@ window.THEME_ACTIVE_ID = <?= (int)$activeId ?>;
                     if (h !== el && h.value !== hex) { h.value = hex; }
                 });
                 schedulePreview();
-                runContrastCheck();
-                markDirty();
+                    markDirty();
             }
         }
     }
@@ -433,29 +426,14 @@ window.THEME_ACTIVE_ID = <?= (int)$activeId ?>;
                 });
             });
             schedulePreview();
-            runContrastCheck();
             markDirty();
         });
     });
 
-    /* ---- WCAG contrast helpers (mirrors CmsThemeTokens server formula) ---- */
-    function wcagLuminance(hex) {
-        hex = hex.replace('#', '');
-        if (hex.length === 3) { hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2]; }
-        var r = parseInt(hex.substr(0, 2), 16) / 255;
-        var g = parseInt(hex.substr(2, 2), 16) / 255;
-        var b = parseInt(hex.substr(4, 2), 16) / 255;
-        function lin(c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
-        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-    }
-    function wcagContrast(hex1, hex2) {
-        var l1 = wcagLuminance(hex1), l2 = wcagLuminance(hex2);
-        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-    }
-    function getTokenHex(token) {
-        var el = document.querySelector('[data-token="' + CSS.escape(token) + '"]');
-        return (el && /^#[0-9a-fA-F]{6}$/.test(el.value)) ? el.value : null;
-    }
+    /* ---- Readability. The server checks every text pairing the public pages
+       print, in light and dark (CmsThemeTokens::ContrastIssues), and sends the
+       result back with each preview. ---- */
+    var contrastIssues = [];
     function setInlineWarn(token, msg) {
         var el = document.querySelector('.te-group [data-token="' + CSS.escape(token) + '"]');
         if (!el) { return; }
@@ -474,40 +452,22 @@ window.THEME_ACTIVE_ID = <?= (int)$activeId ?>;
         }
     }
 
-    var CONTRAST_PAIRS = [
-        { text: '--fd-text',       bg: '--fd-bg',      label: 'Text – Background' },
-        { text: '--fd-text',       bg: '--fd-surface',  label: 'Text – Surface'    },
-        { text: '--fd-text-muted', bg: '--fd-bg',      label: 'Muted – Background' },
-    ];
-
-    function runContrastCheck() {
-        var barWarns = [];
-        var warnedTokens = {};
-        CONTRAST_PAIRS.forEach(function (pair) {
-            var textHex = getTokenHex(pair.text);
-            var bgHex   = getTokenHex(pair.bg);
-            if (!textHex || !bgHex) { return; }
-            var ratio = wcagContrast(textHex, bgHex);
-            if (ratio < 4.5) {
-                barWarns.push(pair.label + ' (' + ratio.toFixed(1) + ':1)');
-                if (!warnedTokens[pair.text]) {
-                    warnedTokens[pair.text] = ratio.toFixed(1) + ':1';
-                }
-            }
-        });
-        ['--fd-text', '--fd-text-muted'].forEach(function (tok) {
-            setInlineWarn(tok, warnedTokens[tok] ? warnedTokens[tok] + ' — low contrast' : '');
+    function showContrast(issues) {
+        contrastIssues = issues;
+        var byToken = {};
+        issues.forEach(function (i) { byToken[i.token] = byToken[i.token] || i; });
+        ['--fd-text', '--fd-text-muted', '--fd-primary', '--fd-accent'].forEach(function (tok) {
+            var i = byToken[tok];
+            setInlineWarn(tok, i ? i.label + ' is hard to read' + (i.mode === 'dark' ? ' in dark mode' : '') : '');
         });
         var warnBar = document.getElementById('cmsThemeContrastWarn');
         var warnMsg = document.getElementById('cmsThemeContrastMsg');
-        if (warnBar && warnMsg) {
-            if (barWarns.length) {
-                warnMsg.textContent = 'Low contrast: ' + barWarns.join(', ');
-                warnBar.style.display = '';
-            } else {
-                warnBar.style.display = 'none';
-            }
-        }
+        if (!warnBar || !warnMsg) { return; }
+        warnBar.style.display = issues.length ? '' : 'none';
+        warnMsg.textContent = issues.map(contrastLine).join('; ');
+    }
+    function contrastLine(i) {
+        return i.label + (i.mode === 'dark' ? ', dark mode' : '') + ' (' + i.ratio + ':1, needs 4.5:1)';
     }
 
     /* ---- Save ---- */
@@ -521,43 +481,64 @@ window.THEME_ACTIVE_ID = <?= (int)$activeId ?>;
         });
     }
 
-    function doSave(cb) {
-        setBusy(true);
-        var tokens = collectTokens();
-        post('savetheme', { name: 'Default', tokens: JSON.stringify(tokens) }).then(function (res) {
-            setBusy(false);
-            if (!res || !res.ok) { toast((res && res.error) || 'Save failed.', 'error'); return; }
-            if (res.theme_id) { savedThemeId = parseInt(res.theme_id, 10) || savedThemeId; }
-            clearDirty();
-            toast('Draft theme saved.', 'ok');
-            if (cb) { cb(); }
-        }).catch(function () {
-            setBusy(false);
-            toast('Network error.', 'error');
-        });
+    var teDiscardBtn = document.getElementById('cmsThemeDiscard');
+    function setStatus(icon, text) {
+        var el = document.getElementById('cmsThemeActiveStatus');
+        if (!el) { return; }
+        el.innerHTML = '<i class="fas ' + icon + '" aria-hidden="true"></i> ';
+        el.appendChild(document.createTextNode(text));
     }
 
     if (teSaveBtn) {
-        teSaveBtn.addEventListener('click', function () { doSave(null); });
+        teSaveBtn.addEventListener('click', function () {
+            setBusy(true);
+            post('savetheme', { tokens: JSON.stringify(collectTokens()) }).then(function (res) {
+                setBusy(false);
+                if (!res || !res.ok) { toast((res && res.error) || 'Save failed.', 'error'); return; }
+                clearDirty();
+                if (teDiscardBtn) { teDiscardBtn.hidden = false; }
+                setStatus('fa-pencil-alt', 'Draft saved. Your public site has not changed.');
+                toast('Draft saved. Your public site has not changed.', 'ok');
+            }).catch(function () { setBusy(false); toast('Network error.', 'error'); });
+        });
     }
 
-    /* ---- Apply to site (save then activate) ---- */
+    function doApply() {
+        setBusy(true);
+        post('activatetheme', { tokens: JSON.stringify(collectTokens()) }).then(function (res) {
+            setBusy(false);
+            if (!res || !res.ok) { toast((res && res.error) || 'Could not apply the theme.', 'error'); return; }
+            clearDirty();
+            if (teDiscardBtn) { teDiscardBtn.hidden = true; }
+            setStatus('fa-circle', 'This look is now on your public site.');
+            toast('This look is now on your public site.', 'ok');
+        }).catch(function () { setBusy(false); toast('Network error.', 'error'); });
+    }
     if (teActivateBtn) {
         teActivateBtn.addEventListener('click', function () {
-            doSave(function () {
-                if (!savedThemeId) { toast('No theme to activate — save first.', 'error'); return; }
-                setBusy(true);
-                post('activatetheme', { theme_id: savedThemeId }).then(function (res) {
-                    setBusy(false);
-                    if (!res || !res.ok) { toast((res && res.error) || 'Activate failed.', 'error'); return; }
-                    clearDirty();
-                    var statusEl = document.getElementById('cmsThemeActiveStatus');
-                    if (statusEl) {
-                        statusEl.setAttribute('data-active', '1');
-                        statusEl.innerHTML = '<i class="fas fa-circle" aria-hidden="true"></i> A saved theme is currently applied to your public site.';
-                    }
-                    toast('Theme applied to your public site.', 'ok');
-                }).catch(function () { setBusy(false); toast('Network error.', 'error'); });
+            if (!contrastIssues.length) { doApply(); return; }
+            CmsAdmin.confirm({
+                title: 'Some text will be hard to read',
+                message: contrastIssues.map(contrastLine).join('; ') + '. Apply it anyway?',
+                okLabel: 'Apply anyway',
+                onOk: function () { CmsAdmin.confirmClose(); doApply(); }
+            });
+        });
+    }
+    if (teDiscardBtn) {
+        teDiscardBtn.addEventListener('click', function () {
+            CmsAdmin.confirm({
+                title: 'Discard this draft?',
+                message: 'The controls go back to what is on your public site now.',
+                okLabel: 'Discard draft',
+                onOk: function () {
+                    CmsAdmin.confirmClose();
+                    post('discardtheme', {}).then(function (res) {
+                        if (!res || !res.ok) { toast((res && res.error) || 'Could not discard the draft.', 'error'); return; }
+                        clearDirty();
+                        window.location.reload();
+                    }).catch(function () { toast('Network error.', 'error'); });
+                }
             });
         });
     }
@@ -569,7 +550,7 @@ window.THEME_ACTIVE_ID = <?= (int)$activeId ?>;
                (cms/_confirm_modal.tpl) like every other CMS delete. */
             CmsAdmin.confirm({
                 title: 'Reset to defaults?',
-                message: 'All theme tokens will return to their default values and any active theme will be deactivated. This cannot be undone.',
+                message: 'Your public site goes back to the standard Amtgard colors and fonts, and any draft is deleted. This cannot be undone.',
                 okLabel: 'Reset',
                 onOk: function () {
                     CmsAdmin.confirmClose();
@@ -588,8 +569,8 @@ window.THEME_ACTIVE_ID = <?= (int)$activeId ?>;
         });
     }
 
-    /* ---- Initial contrast check ---- */
-    runContrastCheck();
+    /* ---- First check, before the preview frame has loaded ---- */
+    doPreview();
 
 })();
 
