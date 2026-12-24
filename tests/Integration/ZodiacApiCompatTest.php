@@ -170,6 +170,7 @@ final class ZodiacApiCompatTest extends TestCase
         $request = array_merge([
             'Token' => $this->token,
             'RecipientId' => $this->recipientId,
+            'KingdomId' => self::KINGDOM_ID,
             'KingdomAwardId' => $kaId,
             'Date' => '2026-01-01',
             'ApiClient' => true,

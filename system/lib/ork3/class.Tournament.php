@@ -214,6 +214,16 @@ class Tournament extends Ork3
 
     public function AddParticipant($request)
     {
+        // A Legend cannot be entered, alone or as a team member.
+        $entrants = [(int) ($request['MundaneId'] ?? 0)];
+        foreach ((array) ($request['Members'] ?? []) as $member) {
+            $entrants[] = (int) ($member['MundaneId'] ?? 0);
+        }
+        foreach ($entrants as $entrant) {
+            if (Legend::isLegend($entrant)) {
+                return NoAuthorization(Legend::REFUSED);
+            }
+        }
 
         if (!$this->check_auth($request)) {
             return NoAuthorization();

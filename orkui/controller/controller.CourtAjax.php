@@ -40,6 +40,29 @@ class Controller_CourtAjax extends Controller
         return [$uid, $court];
     }
 
+    // Refusal copy for a viewer who manages the court but cannot issue from it.
+    private function notIssuerMessage(array $court, $action)
+    {
+        return !empty($court['IsKingdomCourt'])
+            ? 'This is a Kingdom Court: only kingdom officers can ' . $action . '.'
+            : 'Not authorized.';
+    }
+
+    // Scrollery's issuing rule over the court's issuing scope (print preflight and
+    // print completion). Managing the court is not enough for a Kingdom Court.
+    private function requireScrolleryIssuer($uid, array $court)
+    {
+        $this->load_model('Scrollery');
+        if (!$this->Scrollery->may_issue_for_court($uid, $court)) {
+            $this->jsonOut([
+                'status' => 3,
+                'error'  => !empty($court['IsKingdomCourt'])
+                    ? 'Kingdom Court scrolls are printed by kingdom officers.'
+                    : 'Not authorized.',
+            ]);
+        }
+    }
+
     /**
      * A court date is either empty ("undated") or a real calendar date.
      *
@@ -107,6 +130,39 @@ class Controller_CourtAjax extends Controller
     }
 
     // -----------------------------------------------------------------------
+    // smart_grid_state
+    // POST: KingdomId, ParkId, CourtId, Fresh (optional, 1 reads past the rec cache)
+    // Recommendation and court-line data for Smart Court on the ladder grid. A
+    // court's own scope wins over anything posted. A park's kingdom always comes
+    // from the park: canManage passes on either kingdom or park authority alone, and
+    // neither a post nor a stored court pairs the two reliably, so a mismatched pair
+    // would open another kingdom's lines. The resolved scope is what gets authorized.
+    // -----------------------------------------------------------------------
+    public function smart_grid_state($p = null)
+    {
+        $court_id = (int)($_POST['CourtId'] ?? 0);
+        if ($court_id > 0) {
+            [$uid, $court] = $this->requireCourtAuth($court_id);
+            $kingdom_id = (int)$court['KingdomId'];
+            $park_id    = (int)$court['ParkId'];
+        } else {
+            $uid        = $this->requireLogin();
+            $kingdom_id = (int)($_POST['KingdomId'] ?? 0);
+            $park_id    = (int)($_POST['ParkId'] ?? 0);
+        }
+        if ($park_id > 0) {
+            $kingdom_id = (int)$this->Court->get_park_kingdom_id($park_id);
+        }
+        if (!$this->Court->can_manage($uid, $kingdom_id, $park_id)) {
+            $this->jsonOut(['status' => 3, 'error' => 'Not authorized.']);
+        }
+
+        $fresh = (int)($_POST['Fresh'] ?? 0) === 1;
+        $state = $this->Court->get_smart_grid_state($kingdom_id, $park_id, $court_id, $uid, $this->session->token ?? '', $fresh);
+        $this->jsonOut(['status' => 0, 'state' => $state]);
+    }
+
+    // -----------------------------------------------------------------------
     // update_court_status
     // POST: CourtId, Status
     // -----------------------------------------------------------------------
@@ -143,7 +199,11 @@ class Controller_CourtAjax extends Controller
             // published; a court returned to draft and republished, or one whose
             // recorder was set manually, is left alone by the empty() guard.
             if (empty($court['RecorderMundaneId'])) {
-                $recorder = $this->Court->get_default_recorder($court['KingdomId'], $court['ParkId']);
+                [$scopeType, $scopeId] = $this->Court->issuing_scope($court);
+                $recorder = $this->Court->get_default_recorder(
+                    $court['KingdomId'],
+                    $scopeType === 'park' ? $scopeId : 0
+                );
                 if ($recorder <= 0) {
                     $recorder = $uid;
                 }
@@ -193,11 +253,11 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'Invalid court.']);
         }
 
-        [, $court] = $this->requireCourtAuth($court_id);
+        [$uid, $court] = $this->requireCourtAuth($court_id);
 
         // Partial: only the keys the client actually sent are written.
         $fields = [];
-        foreach (['Name', 'CourtDate', 'EventCalendarDetailId', 'RecorderMundaneId'] as $key) {
+        foreach (['Name', 'CourtDate', 'EventCalendarDetailId', 'RecorderMundaneId', 'IssuedBy'] as $key) {
             if (array_key_exists($key, $_POST)) {
                 $fields[$key] = $_POST[$key];
             }
@@ -205,6 +265,17 @@ class Controller_CourtAjax extends Controller
 
         if (!$fields) {
             $this->jsonOut(['status' => 1, 'error' => 'Nothing to update.']);
+        }
+
+        // Only the kingdom may put awards in the kingdom's name, so managing the park
+        // is not enough. A kingdom's own court has no park to issue from.
+        if (array_key_exists('IssuedBy', $fields)) {
+            if (!in_array($fields['IssuedBy'], ['local', 'kingdom'], true) || (int)$court['ParkId'] === 0) {
+                $this->jsonOut(['status' => 1, 'error' => 'That court type cannot be set on this court.']);
+            }
+            if (!$this->Court->can_set_issued_by($uid, $court)) {
+                $this->jsonOut(['status' => 1, 'error' => 'Only kingdom officers can change whether this is a Kingdom Court.']);
+            }
         }
 
         if (array_key_exists('CourtDate', $fields) && !$this->validCourtDate($fields['CourtDate'])) {
@@ -218,11 +289,15 @@ class Controller_CourtAjax extends Controller
         // they have no access to open. A zero clears the recorder, which the
         // publish-time default re-fills, so only a non-zero id is checked.
         $recorder = (int)($fields['RecorderMundaneId'] ?? 0);
-        if ($recorder > 0 && !$this->Court->can_manage($recorder, $court['KingdomId'], $court['ParkId'])) {
+        // Over the issuing scope: recording is granting, which a Kingdom Court's
+        // host-park officers cannot do (grant_award / finalize_court).
+        if ($recorder > 0 && !$this->Court->can_issue_for_court($recorder, $court)) {
             $this->jsonOut([
                 'status' => 1,
                 'error'  => 'That player cannot be the recorder for this court. The recorder has to be an officer '
-                    . 'who can manage courts here — usually the Prime Minister, or a Monarch or Regent. '
+                    . (!empty($court['IsKingdomCourt'])
+                        ? 'of the kingdom, since this is a Kingdom Court — usually the kingdom Prime Minister, or the Monarch or Regent. '
+                        : 'who can manage courts here — usually the Prime Minister, or a Monarch or Regent. ')
                     . 'Pick one of those officers, or ask your Prime Minister to record this court.',
             ]);
         }
@@ -231,7 +306,7 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'This court could not be updated. A completed court cannot be edited.']);
         }
 
-        $this->jsonOut(['status' => 0]);
+        $this->jsonOut(['status' => 0, 'heldBeforeToday' => !empty($this->Court->get_court_detail($court_id)['HeldBeforeToday'])]);
     }
 
     // -----------------------------------------------------------------------
@@ -309,6 +384,11 @@ class Controller_CourtAjax extends Controller
                           . 'This usually means the player was recommended in another kingdom before transferring here.',
             ]);
         }
+
+        // The planner builds the new row from this payload, so it carries the same
+        // ScrolleryPrintable flag as the page render and the heartbeat.
+        $this->load_model('Scrollery');
+        $award = $this->Scrollery->flag_printable_court_lines([$award], (int)$court['KingdomId'])[0];
 
         $this->jsonOut(['status' => 0, 'award' => $award]);
     }
@@ -525,7 +605,12 @@ class Controller_CourtAjax extends Controller
         $expectedRowVersion = (isset($_POST['RowVersion']) && $_POST['RowVersion'] !== '')
             ? (int)$_POST['RowVersion'] : null;
 
-        $ok = $this->Court->update_award($court_award_id, $fields, $expectedRowVersion);
+        // The write and the maker rule (a maker assigned to a Pending item makes it
+        // Assigned; cleared from an Assigned item, Pending) are one domain call. When
+        // the rule moves a status, the answer carries both statuses and the line's
+        // new RowVersion.
+        $res = $this->Court->update_award_tracked($court_award_id, $fields, $expectedRowVersion);
+        $ok = $res['ok'];
         if (!$ok && $expectedRowVersion !== null) {
             // status 9 = optimistic-lock conflict: the client's row_version was stale.
             // Non-destructive "this row changed — reload" toast.
@@ -536,8 +621,9 @@ class Controller_CourtAjax extends Controller
             // is gone or otherwise unwritable. Never report a no-op as success.
             $this->jsonOut(['status' => 1, 'error' => 'This award could not be updated — it may have changed. Reload.']);
         }
+        $tracking = $res['tracking'];
 
-        $this->jsonOut(array_merge(['status' => 0], $fields));
+        $this->jsonOut(array_merge(['status' => 0], $fields, $tracking ?? []));
     }
 
     // -----------------------------------------------------------------------
@@ -568,9 +654,30 @@ class Controller_CourtAjax extends Controller
         }
     }
 
+    /**
+     * A note's associated people from POST People: a comma-separated list of mundane
+     * ids. null when the field was not sent at all (an older page), so an edit from
+     * it leaves the people alone; [] when it was sent empty, which clears them.
+     */
+    private function postedNotePeople(): ?array
+    {
+        if (!isset($_POST['People'])) {
+            return null;
+        }
+        $ids = [];
+        foreach (explode(',', (string)$_POST['People']) as $id) {
+            $id = (int)trim($id);
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+        return $ids;
+    }
+
     // -----------------------------------------------------------------------
     // add_note
-    // POST: CourtId, Title, Details (opt), Position ('top' | 'bottom')
+    // POST: CourtId, Title, Details (opt), Position ('top' | 'bottom'),
+    //       People (opt, comma-separated mundane ids)
     // -----------------------------------------------------------------------
     public function add_note($p = null)
     {
@@ -583,7 +690,8 @@ class Controller_CourtAjax extends Controller
             $_POST['Title'] ?? '',
             $_POST['Details'] ?? '',
             ($_POST['Position'] ?? '') === 'top' ? 'top' : 'bottom',
-            $uid
+            $uid,
+            $this->postedNotePeople() ?? []
         );
         if ($note === false) {
             $this->jsonOut(['status' => 1, 'error' => 'A note needs a title.']);
@@ -594,13 +702,13 @@ class Controller_CourtAjax extends Controller
 
     // -----------------------------------------------------------------------
     // update_note
-    // POST: CourtNoteId, Title, Details
+    // POST: CourtNoteId, Title, Details, People (opt, comma-separated mundane ids)
     // -----------------------------------------------------------------------
     public function update_note($p = null)
     {
         $court_note_id = $this->requireNoteAuth();
 
-        if (!$this->Court->update_note($court_note_id, $_POST['Title'] ?? '', $_POST['Details'] ?? '')) {
+        if (!$this->Court->update_note($court_note_id, $_POST['Title'] ?? '', $_POST['Details'] ?? '', $this->postedNotePeople())) {
             $this->jsonOut(['status' => 1, 'error' => 'A note needs a title.']);
         }
 
@@ -720,8 +828,10 @@ class Controller_CourtAjax extends Controller
         }
 
         $uid = $this->requireLogin();
-        if (!$this->Court->can_manage($uid, $ca['KingdomId'], $ca['ParkId'])) {
-            $this->jsonOut(['status' => 3, 'error' => 'Not authorized.']);
+        // Over the ISSUING scope: a Kingdom Court held at a park grants in the
+        // kingdom's name, so its host-park officers may not grant there.
+        if (!$this->Court->can_issue_for_court($uid, $ca)) {
+            $this->jsonOut(['status' => 3, 'error' => $this->notIssuerMessage($ca, 'grant its awards')]);
         }
 
         if ($ca['CourtStatus'] !== 'published') {
@@ -817,6 +927,10 @@ class Controller_CourtAjax extends Controller
     {
         $court_id = (int)($_POST['CourtId'] ?? 0);
         [$uid, $court] = $this->requireCourtAuth($court_id);
+        // Finalize writes the permanent record in the issuing body's name.
+        if (!$this->Court->can_issue_for_court($uid, $court)) {
+            $this->jsonOut(['status' => 3, 'error' => $this->notIssuerMessage($court, 'finalize it')]);
+        }
 
         if ($court['Status'] !== 'published') {
             $this->jsonOut(['status' => 1, 'error' => 'Court must be published to finalize.']);
@@ -965,6 +1079,10 @@ class Controller_CourtAjax extends Controller
     {
         $court_id = (int)($_POST['CourtId'] ?? 0);
         [$uid, $court] = $this->requireCourtAuth($court_id);
+        // Batch staging is granting, so it takes grant_award's issuing rule.
+        if (!$this->Court->can_issue_for_court($uid, $court)) {
+            $this->jsonOut(['status' => 3, 'error' => $this->notIssuerMessage($court, 'record its grants')]);
+        }
 
         if ($court['Status'] !== 'published') {
             $this->jsonOut(['status' => 1, 'error' => 'Court must be published to record grants.']);
@@ -1073,7 +1191,11 @@ class Controller_CourtAjax extends Controller
         // client has confirmed it is already holding this exact version; a client
         // that sends no SinceVersion still gets the complete payload every poll.
         if (!$unchanged) {
-            $state['awards_full'] = $this->Court->get_court_awards($court_id, $uid);
+            $this->load_model('Scrollery');
+            $state['awards_full'] = $this->Scrollery->flag_printable_court_lines(
+                $this->Court->get_court_awards($court_id, $uid),
+                (int)$court['KingdomId']
+            );
             $state['notes_full']  = $this->Court->get_court_notes($court_id);
         }
         $state['unchanged'] = $unchanged;
@@ -1180,10 +1302,10 @@ class Controller_CourtAjax extends Controller
     }
 
     // -----------------------------------------------------------------------
-    // update_award_tracking_status
-    // POST: CourtAwardId, Type
+    // set_award_tracking_status
+    // POST: CourtAwardId, Type, Status, RowVersion
     // -----------------------------------------------------------------------
-    public function update_award_tracking_status($p = null)
+    public function set_award_tracking_status($p = null)
     {
         $court_award_id = (int)($_POST['CourtAwardId'] ?? 0);
         if (!valid_id($court_award_id)) {
@@ -1197,10 +1319,101 @@ class Controller_CourtAjax extends Controller
 
         $this->requireCourtAuth($court_id);
 
-        $type = $_POST['Type'] ?? '';
-
-        $result = $this->Court->update_award_tracking_status($court_award_id, $type);
+        $result = $this->Court->set_award_tracking_status(
+            $court_award_id,
+            (string)($_POST['Type'] ?? ''),
+            (int)($_POST['Status'] ?? -1),
+            (int)($_POST['RowVersion'] ?? 0)
+        );
         $this->jsonOut($result);
+    }
+
+    // -----------------------------------------------------------------------
+    // complete_printed_scrolls
+    // POST: CourtId, Lines (JSON: [{CourtAwardId, RowVersion}, ...]),
+    //       RunStart (scrollery_print_plan's stamp), DryRun (optional: count only)
+    // -----------------------------------------------------------------------
+    public function complete_printed_scrolls($p = null)
+    {
+        $court_id = (int)($_POST['CourtId'] ?? 0);
+        if (!valid_id($court_id)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Invalid court.']);
+        }
+
+        [$uid, $court] = $this->requireCourtAuth($court_id);
+        $this->requireScrolleryIssuer($uid, $court);
+
+        $lines = json_decode((string)($_POST['Lines'] ?? ''), true);
+        if (!is_array($lines)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Invalid lines.']);
+        }
+
+        // The domain refuses lines the print log does not show printed since the
+        // run's preflight, and answers a DryRun (the bar's "K of N printed" poll)
+        // with the same filter, nothing written.
+        $result = $this->Court->complete_printed_scrolls(
+            $court_id,
+            $lines,
+            (string)($_POST['RunStart'] ?? ''),
+            !empty($_POST['DryRun'])
+        );
+        $this->jsonOut($result);
+    }
+
+    // -----------------------------------------------------------------------
+    // scrollery_print_plan
+    // POST: CourtId
+    //
+    // The planner's preflight for "Print Scrollery scrolls": which Scrollery Print
+    // lines will print, which will not and why, and how many fall past the run
+    // cap. Resolved by the SAME call the print route makes
+    // (Model_Scrollery::scrolls_for_court_awards), so the two can never disagree
+    // about what is printable. Read-only: nothing is written, and no print is
+    // logged — the route logs when it actually renders.
+    //
+    // RowVersion travels with each printable line so complete_printed_scrolls can
+    // refuse a line a peer changed while the print tab was open.
+    // -----------------------------------------------------------------------
+    public function scrollery_print_plan($p = null)
+    {
+        $court_id = (int)($_POST['CourtId'] ?? 0);
+        if (!valid_id($court_id)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Invalid court.']);
+        }
+
+        [$uid, $court] = $this->requireCourtAuth($court_id);
+        // The same gate as the Scrollery/court print route this preflight feeds.
+        $this->requireScrolleryIssuer($uid, $court);
+
+        $run = $this->Scrollery->scrolls_for_court_awards($court_id, [], $uid);
+
+        $printable = [];
+        foreach (array_keys($run['Scrolls']) as $caId) {
+            $printable[] = [
+                'CourtAwardId' => (int)$caId,
+                'RowVersion'   => (int)($run['Lines'][$caId]['RowVersion'] ?? 0),
+            ];
+        }
+
+        $skipped = [];
+        foreach ($run['Skipped'] as $caId => $reason) {
+            $skipped[] = [
+                'CourtAwardId' => (int)$caId,
+                'Persona'      => (string)($run['Lines'][$caId]['Persona'] ?? ''),
+                'AwardName'    => (string)($run['Lines'][$caId]['AwardName'] ?? ''),
+                'Reason'       => $reason,
+            ];
+        }
+
+        $this->jsonOut([
+            'status'    => 0,
+            'Printable' => $printable,
+            'Skipped'   => $skipped,
+            'Dropped'   => (int)$run['Dropped'],
+            // Captured here, before the print tab exists, and handed back to
+            // complete_printed_scrolls: only lines printed since then complete.
+            'RunStart'  => $this->Scrollery->print_run_stamp(),
+        ]);
     }
 
 }

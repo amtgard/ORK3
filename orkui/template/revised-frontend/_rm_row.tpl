@@ -16,6 +16,9 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
         // A cluster is dismissed only when every member recommendation is; live
         // clusters never carry this even with the Show-dismissed filter on.
         $dismissed = !empty($group['IsDismissed']) ? 1 : 0;
+        // A closed cluster is either granted (the award was given) or dismissed.
+        // Granted rows are history, not a mistake to undo: no Restore, no selection.
+        $granted   = $dismissed && !empty($group['IsGranted']) ? 1 : 0;
         $pid     = (int)$group['ParkId'];
         $abbrev  = $Parks[$pid]['Abbrev'] ?? '';
         $memberIds = $group['MemberRecIds'];
@@ -30,6 +33,9 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
         $membersFull = array_map(function ($m) {
             return [
                 'By'      => $m['RecommendedByName'] ?? (!empty($m['IsAnonymous']) ? 'Anonymous' : ''),
+                // Giver id: the bulk bar lets an Edit-only officer dismiss a
+                // cluster only when every filing in it is their own.
+                'ById'    => (int)($m['RecommendedById'] ?? 0),
                 'Date'    => rmNiceDate($m['DateRecommended'] ?? ''),
                 'Reason'  => $m['Reason'] ?? '',
                 'MonarchyOnlyLevel' => (int)($m['MonarchyOnlyLevel'] ?? 0),
@@ -39,6 +45,20 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
             ];
         }, $group['Members']);
         $membersFullJson = htmlspecialchars(json_encode($membersFull), ENT_QUOTES);
+        // Closing a rec (grant, dismiss, restore) needs CREATE on the recipient's
+        // park; the screen itself opens at EDIT. Lock those buttons for a viewer
+        // without it, with the reason as the tip, instead of letting the lib
+        // refuse each click. Dismiss stays open on a cluster the viewer filed
+        // entirely themselves (the lib's giver exception).
+        $rmViewer  = (int)($Uid ?? 0);
+        $rmOwn     = $rmViewer > 0 && $membersFull !== [] && count(array_filter($membersFull, function ($m) use ($rmViewer) {
+            return (int)$m['ById'] !== $rmViewer;
+        })) === 0;
+        $rmCanClose    = !empty($CanCloseRecs);
+        $rmLockTip     = 'Needs Monarch, Regent or Prime Minister rights';
+        $rmLockClose   = !$rmCanClose;             // grant, restore
+        $rmLockDismiss = !$rmCanClose && !$rmOwn;  // dismiss keeps the giver exception
+        $rmLockAttrs   = ' rm-act-locked" aria-disabled="true';
         // Group action payload (grant keys on recipient/award/rank; RepRecId for Add-to-Court).
         $gpayload = htmlspecialchars(json_encode([
             'MundaneId'      => $gMid,
@@ -51,6 +71,8 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
             // Retirement is a property of the recipient; the Grant and Add-to-Court
             // modals read this payload, so the flag has to reach them too.
             'IsRetired'      => !empty($group['IsRetired']),
+            // A Legend is also inactive, but the modals word it differently (a posthumous honor).
+            'IsLegend'       => !empty($group['IsLegend']),
             // The Grant modal gates its rank pills on this. It must be the real
             // ladder flag, not Rank > 0 -- see $isLad above.
             'IsLadder'       => $isLad,
@@ -82,19 +104,20 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
         // hiding, or when the viewer's level reaches it.
         $canMo     = !empty($rmCan['MonarchyOnly']) && (!$moAll
             || (int)($rmCan['MonarchyOnlyViewerLevel'] ?? 0) >= max(1, (int)($group['MonarchyOnlyUnhideLevel'] ?? 0)));
-        $canDis    = !empty($rmCan['Dismiss']);
+        // A giver may always dismiss a cluster that is entirely their own filing.
+        $canDis    = !empty($rmCan['Dismiss']) || $rmOwn;
         $canRest   = !empty($rmCan['Restore']);
         // The mobile overflow ("More") only folds Snooze / Pass down / Dismiss.
         $hasMore   = $canSnooze || $canPass || $canDis;
     ?>
-      <tr class="rm-row" data-rec-cluster="<?= (int)$group['MundaneId'] ?>:<?= (int)$group['KingdomAwardId'] ?>:<?= (int)$group['Rank'] ?>" data-snoozed="<?= $snoozed ?>" data-dismissed="<?= $dismissed ?>"
+      <tr class="rm-row" data-rec-cluster="<?= (int)$group['MundaneId'] ?>:<?= (int)$group['KingdomAwardId'] ?>:<?= (int)$group['Rank'] ?>" data-snoozed="<?= $snoozed ?>" data-dismissed="<?= $dismissed ?>" data-granted="<?= $granted ?>"
           data-passlocal="<?= !empty($group['PassedToLocal']) ? 1 : 0 ?>"
           data-monarchy="<?= (int)($group['MonarchyOnlyLevel'] ?? 0) ?>" data-monarchyall="<?= !empty($group['MonarchyOnlyAll']) ? 1 : 0 ?>"
           data-courts='<?= $courtJson ?>'
           data-rec='<?= $gpayload ?>'
           data-members='<?= $membersJson ?>'
           data-membersfull='<?= $membersFullJson ?>'>
-        <td class="rm-col-sel"><label><input type="checkbox" class="rm-rowsel" aria-label="Select <?= $rowLabelEsc ?>"></label></td>
+        <td class="rm-col-sel"><?php if ($granted) { ?><label data-tip="Granted &mdash; nothing to act on"><input type="checkbox" class="rm-rowsel" disabled aria-label="<?= $rowLabelEsc ?> was granted"></label><?php } else { ?><label><input type="checkbox" class="rm-rowsel" aria-label="Select <?= $rowLabelEsc ?>"></label><?php } ?></td>
         <td class="rm-col-recip">
           <a href="<?= UIR ?>Player/profile/<?= $gMid ?>"><?= htmlspecialchars($group['Persona'] ?? '') ?></a>
         </td>
@@ -115,19 +138,21 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
           <?php if (!empty($group['PassedToLocal'])) { ?><span class="rm-badge rm-badge-passlocal" data-tip="Passed to the local park to award."><i class="fas fa-arrow-down"></i> passed to local</span><?php } ?>
           <?= ork_monarchy_only_badge((int)($group['MonarchyOnlyLevel'] ?? 0)) ?>
           <?php if ($elig === 'below') { ?><span class="rm-badge rm-badge-below">below rec.</span><?php } ?>
-          <?php if (!empty($group['IsRetired'])) { ?><span class="rm-badge rm-badge-retired" data-tip="This recipient is retired or deceased in the ORK. Memorial honors are legitimate &mdash; just confirm before granting or staging this on a live court.">retired</span><?php } ?>
+          <?php if (!empty($group['IsLegend'])) { ?><span class="legend-pill" data-tip="This recipient is a Legend of Amtgard. An honor granted now would be posthumous &mdash; just confirm before granting or staging it on a live court.">Legend</span><?php } elseif (!empty($group['IsRetired'])) { ?><span class="rm-badge rm-badge-retired" data-tip="This recipient is retired or deceased in the ORK. Memorial honors are legitimate &mdash; just confirm before granting or staging this on a live court.">retired</span><?php } ?>
           <?php if ($dismissed) {
               // Keep the badge the size of its siblings and put the provenance in the
-              // tooltip — who retired it and when is detail, not a label.
+              // tooltip — who closed it and when is detail, not a label.
               $dBy  = trim((string)($group['DismissedByPersona'] ?? ''));
               $dAt  = rmNiceDate($group['DismissedAt'] ?? '');
               $dWho = $dBy !== '' ? ' by ' . $dBy : '';
               $dWhen = $dAt !== '' ? ' on ' . $dAt : '';
-              $dTip = 'Dismissed' . $dWho . $dWhen . '. Dismissed recommendations are kept, not deleted — Restore returns this to the pending list.';
-          ?><span class="rm-badge rm-badge-dismissed" data-tip="<?= htmlspecialchars($dTip) ?>">dismissed</span><?php } ?>
+              $dTip = $granted
+                  ? 'Granted' . $dWho . $dWhen . '. The award was given, so this recommendation is closed. To undo a grant, revoke or delete the award on the player\'s profile.'
+                  : 'Dismissed' . $dWho . $dWhen . '. Dismissed recommendations are kept, not deleted — Restore returns this to the pending list.';
+          ?><span class="rm-badge <?= $granted ? 'rm-badge-granted' : 'rm-badge-dismissed' ?>" data-tip="<?= htmlspecialchars($dTip) ?>"><?= $granted ? 'Granted' : 'Dismissed' ?></span><?php } ?>
         </td>
         <td class="rm-col-rank">
-          <?php if ($isLad) { ?><span class="ladder-rank" data-lvl="<?= min($gRank, 10) ?>"><?= $gRank ?></span><?php } else { ?><span class="rm-rank rm-nonladder">non-ladder</span><?php } ?>
+          <?php if (!empty($group['IsMaster'])) { ?><span class="ladder-rank ladder-rank-master" data-tip="Master award">M</span><?php } elseif ($isLad) { ?><span class="ladder-rank" data-lvl="<?= min($gRank, 10) ?>"><?= $gRank ?></span><?php } else { ?><span class="rm-rank rm-nonladder">non-ladder</span><?php } ?>
         </td>
         <td class="rm-col-rec">
           <span class="rm-date"><?= htmlspecialchars(rmNiceDate($group['OldestDate'] ?? '')) ?></span>
@@ -148,12 +173,27 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
           <?php } else { ?><span class="rm-empty">0</span><?php } ?>
         </td>
         <td class="rm-col-court">
-          <?php if (count($gcourts)) { $c0 = $gcourts[0]; ?>
-            <a class="rm-courtbadge" href="<?= UIR ?>Court/detail/<?= (int)$c0['CourtId'] ?>"><?= htmlspecialchars($c0['Name']) ?><?php if (count($gcourts) > 1) { ?> <span class="rm-courtmore">+<?= count($gcourts) - 1 ?></span><?php } ?></a>
+          <?php if (count($gcourts)) { $c0 = $gcourts[0];
+                // Scroll/regalia progress of the first court's line (not on a finalized
+                // court, and not when the line needs neither).
+                $trk = rmCourtTracking($c0, $TrackingDefs ?? []); ?>
+            <a class="rm-courtbadge" href="<?= UIR ?>Court/detail/<?= (int)$c0['CourtId'] ?>"<?php if ($trk) { ?> data-tip="<?= htmlspecialchars($trk['tip']) ?>"<?php } ?>><?php if ($trk) { ?><span class="rm-trk-dot rm-trk-<?= $trk['state'] ?>" role="img" aria-label="<?= htmlspecialchars(str_replace(' · ', ', ', $trk['tip'])) ?>"></span><?php } ?><?= htmlspecialchars($c0['Name']) ?><?php if (count($gcourts) > 1) { ?> <span class="rm-courtmore">+<?= count($gcourts) - 1 ?></span><?php } ?></a>
           <?php } else { ?><span class="rm-empty">&mdash;</span><?php } ?>
         </td>
         <td class="rm-col-act">
-          <?php if ($dismissed) { ?>
+          <?php if ($granted) {
+              // Granted is history, but not a dead end: the recipient's profile, the
+              // award it was granted as (Award Info modal) and, where this viewer may
+              // print it (Model_Scrollery::printable_awards_ids), its scroll.
+              $gAwId = (int)($group['GrantedAwardsId'] ?? 0); ?>
+          <a class="rm-act rm-act-link" href="<?= UIR ?>Player/profile/<?= $gMid ?>" data-tip="Open the recipient's profile &mdash; to undo a grant, revoke or delete the award there" aria-label="Open the profile of <?= $rowLabelEsc ?>"><i class="fas fa-user" aria-hidden="true"></i></a>
+          <?php if ($gAwId > 0) { ?>
+          <button type="button" class="rm-act pn-award-info-btn" data-awards-id="<?= $gAwId ?>" data-award-name="<?= htmlspecialchars($group['AwardName'] ?? '', ENT_QUOTES) ?>" data-tip="Award details" aria-label="Award details for <?= $rowLabelEsc ?>"><i class="fas fa-info-circle" aria-hidden="true"></i></button>
+          <?php if (!empty($GrantedPrintable[$gAwId])) { ?>
+          <a class="rm-act rm-act-link" href="<?= UIR ?>Scrollery/render&amp;awards=<?= $gAwId ?>" target="_blank" rel="noopener" data-tip="View scroll" aria-label="View scroll for <?= $rowLabelEsc ?>"><i class="fas fa-eye" aria-hidden="true"></i></a>
+          <a class="rm-act rm-act-link" href="<?= UIR ?>Scrollery/render&amp;awards=<?= $gAwId ?>&amp;print=1" target="_blank" rel="noopener" data-tip="Print scroll" aria-label="Print scroll for <?= $rowLabelEsc ?>"><i class="fas fa-print" aria-hidden="true"></i></a>
+          <?php } } ?>
+          <?php } elseif ($dismissed) { ?>
           <?php if ($canRest) { ?><button type="button" class="rm-act rm-act-undelete" data-tip="Restore &mdash; return this recommendation to the pending list" aria-label="Restore recommendation"><i class="fas fa-undo"></i></button><?php } else { ?><span class="rm-empty">&mdash;</span><?php } ?>
           <?php } elseif (!($canGrant || $canCourt || $canSnooze || $canPass || $canMo || $canDis)) { ?>
           <span class="rm-empty">&mdash;</span>

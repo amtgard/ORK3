@@ -655,6 +655,10 @@ class RBACService extends Ork3
         if (!valid_id($granter_id) || !valid_id($target_id) || !valid_id($role_id)) {
             return InvalidParameter(null, 'Invalid IDs provided.');
         }
+        // Same refusal as Authorization::AddAuthorization.
+        if (Legend::isLegend($target_id)) {
+            return NoAuthorization(Legend::REFUSED);
+        }
 
         // Load the role
         $role = new yapo($DB, DB_PREFIX . 'role');

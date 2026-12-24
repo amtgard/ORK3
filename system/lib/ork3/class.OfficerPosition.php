@@ -2431,6 +2431,11 @@ class OfficerPosition extends Ork3
         if (!valid_id($incoming_id)) {
             return InvalidParameter(null, 'A valid member is required.');
         }
+        // Refused here, before the outgoing term is closed: Common::set_officer()
+        // refuses a Legend too, but silently.
+        if (Legend::isLegend($incoming_id)) {
+            return NoAuthorization(Legend::REFUSED);
+        }
 
         $position = $this->GetPosition($position_id, $kingdom_id);
         if ($position === false) {
@@ -2461,8 +2466,13 @@ class OfficerPosition extends Ork3
 
         // The incoming officer must belong to the org, matching the rule the legacy
         // path has always applied (Kingdom::SetOfficer, class.Kingdom.php:1348).
+        // At kingdom scope that includes the kingdom's principalities (downward
+        // only), exactly as Kingdom::SetOfficer decides it.
+        $member_of = $park_id > 0
+            ? [$kingdom_id]
+            : array_map('intval', Ork3::$Lib->kingdom->GetFamilyKingdomIds($kingdom_id));
         $incoming = Ork3::$Lib->player->player_info($incoming_id);
-        if (!is_array($incoming) || (int) ($incoming['KingdomId'] ?? 0) !== $kingdom_id) {
+        if (!is_array($incoming) || !in_array((int) ($incoming['KingdomId'] ?? 0), $member_of, true)) {
             return InvalidParameter(null, 'The new officer must be a member of this kingdom.');
         }
 
@@ -2835,6 +2845,20 @@ class OfficerPosition extends Ork3
         }
 
         return $r;
+    }
+
+    /**
+     * Vacate one holder's seat for a caller that has already authorized the act
+     * itself (Legend::convert). Same path as VacateOfficer, so the term is closed,
+     * the synced RBAC role goes and a fellow holder of a supporting office stays.
+     * Not a service method: lowercase, and it trusts $changed_by.
+     */
+    public function vacate_seat_of(int $kingdom_id, int $park_id, int $position_id, int $mundane_id, int $changed_by): array
+    {
+        if ($mundane_id <= 0) {
+            return InvalidParameter(null, 'A valid member is required to remove an officer.');
+        }
+        return $this->vacateOfficerByPosition($kingdom_id, $park_id, $position_id, $changed_by, $mundane_id);
     }
 
     /**
@@ -3583,6 +3607,9 @@ class OfficerPosition extends Ork3
         }
         if ($mundane_id <= 0) {
             return InvalidParameter(null, 'A valid member is required.');
+        }
+        if (Legend::isLegend($mundane_id)) {
+            return NoAuthorization(Legend::REFUSED);
         }
         $canonical_key = $position['CanonicalKey'];
         $classification = $position['Classification'];

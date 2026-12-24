@@ -15,6 +15,54 @@ class Event extends Ork3
         return in_array($status, ['going', 'interested'], true);
     }
 
+    /**
+     * The date an event sign-in should be credited to: today while the event is
+     * running, otherwise the event's first day. Before this, the RSVP tab's two
+     * check-in paths credited "today" (one in UTC, one in server time), so a
+     * late sign-in two weeks after a tournament was dated two weeks late.
+     *
+     * @param string|null $start event_start, 'Y-m-d H:i:s' (or any strtotime form)
+     * @param string|null $end   event_end, same form; empty / zero-date means single day
+     * @param string|null $today 'Y-m-d' override for tests; defaults to the server's date
+     */
+    public static function DefaultAttendanceDate(?string $start, ?string $end, ?string $today = null): string
+    {
+        $today = $today ?: date('Y-m-d');
+        $startTs = ($start && $start !== '0000-00-00 00:00:00') ? strtotime($start) : false;
+        if ($startTs === false) {
+            return $today;
+        }
+        $first = date('Y-m-d', $startTs);
+        $endTs = ($end && $end !== '0000-00-00 00:00:00') ? strtotime($end) : false;
+        $last = ($endTs !== false && $endTs >= $startTs) ? date('Y-m-d', $endTs) : $first;
+        if ($today >= $first && $today <= $last) {
+            return $today;
+        }
+        return $first;
+    }
+
+    /**
+     * Keep a submitted sign-in date only when it is a real date inside the
+     * event's days; otherwise fall back to DefaultAttendanceDate(). The client
+     * supplies the date, so the server does not take its word for it.
+     */
+    public static function ClampAttendanceDate(?string $posted, ?string $start, ?string $end, ?string $today = null): string
+    {
+        $fallback = self::DefaultAttendanceDate($start, $end, $today);
+        $posted = trim((string) $posted);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $posted) || !checkdate((int) substr($posted, 5, 2), (int) substr($posted, 8, 2), (int) substr($posted, 0, 4))) {
+            return $fallback;
+        }
+        $startTs = ($start && $start !== '0000-00-00 00:00:00') ? strtotime($start) : false;
+        if ($startTs === false) {
+            return $posted;
+        }
+        $first = date('Y-m-d', $startTs);
+        $endTs = ($end && $end !== '0000-00-00 00:00:00') ? strtotime($end) : false;
+        $last = ($endTs !== false && $endTs >= $startTs) ? date('Y-m-d', $endTs) : $first;
+        return ($posted >= $first && $posted <= $last) ? $posted : $fallback;
+    }
+
     private function _normalizeRsvpStatus($status, $coerceInvalid = false)
     {
         $status = (string)$status;
@@ -106,6 +154,10 @@ class Event extends Ork3
         }
         if (!valid_id($detailId) || !valid_id($mundaneId)) {
             return InvalidParameter('EventCalendarDetailId and MundaneId are required.');
+        }
+        // On-behalf RSVPs too: the target, not the caller, is who the guard checks.
+        if (Legend::isLegend($mundaneId)) {
+            return NoAuthorization(Legend::REFUSED);
         }
 
         $auth = $this->_authorizeRsvpActor($request, $detailId, $mundaneId);
@@ -426,7 +478,7 @@ class Event extends Ork3
         }
         $this->db->Clear();
         $r = $this->db->DataSet(
-            "SELECT m.mundane_id, m.persona, er.status, m.waivered, p.park_id, p.abbreviation AS park_abbr,
+            "SELECT m.mundane_id, m.persona, m.is_legend, er.status, m.waivered, p.park_id, p.abbreviation AS park_abbr,
 			        k.kingdom_id, k.abbreviation AS kingdom_abbr, la.class_id AS last_class_id, c.name AS last_class_name
 			 FROM " . DB_PREFIX . "event_rsvp er
 			 JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = er.mundane_id
@@ -446,6 +498,7 @@ class Event extends Ork3
                 $list[] = [
                     'MundaneId' => (int)$r->mundane_id,
                     'Persona' => $r->persona,
+                    'IsLegend' => (bool)(int)$r->is_legend,
                     'Status' => $r->status,
                     'Waivered' => (bool)$r->waivered,
                     'KingdomId' => $r->kingdom_id,

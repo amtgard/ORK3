@@ -186,7 +186,7 @@ final class ZodiacReconcileTest extends TestCase
             'GivenById' => 0,
             'Note' => '',
             'ParkId' => 0,
-            'KingdomId' => 0,
+            'KingdomId' => self::KINGDOM_ID,
             'EventId' => 0,
         ]);
         $this->assertSame(0, (int) $result['Status'], 'grantViaAddAward() setup call failed: ' . json_encode($result));
@@ -251,7 +251,7 @@ final class ZodiacReconcileTest extends TestCase
             'GivenById' => 0,
             'Note' => '',
             'ParkId' => 0,
-            'KingdomId' => 0,
+            'KingdomId' => self::KINGDOM_ID,
             'EventId' => 0,
         ];
     }

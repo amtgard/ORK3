@@ -167,7 +167,7 @@ final class LadderGrantRuleTest extends TestCase
             'GivenById' => 0,
             'Note' => $note,
             'ParkId' => 0,
-            'KingdomId' => 0,
+            'KingdomId' => self::KINGDOM_ID,
             'EventId' => 0,
         ];
     }
@@ -186,7 +186,7 @@ final class LadderGrantRuleTest extends TestCase
             'GivenById' => 0,
             'Note' => $note,
             'ParkId' => 0,
-            'KingdomId' => 0,
+            'KingdomId' => self::KINGDOM_ID,
             'EventId' => 0,
         ];
     }
@@ -214,7 +214,7 @@ final class LadderGrantRuleTest extends TestCase
         // kingdomaward row -- the shared sandbox catalog is not this test's to trust.
         $kaId = $this->seedKingdomAward(21);
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
         ]);
 
         $this->assertNotSame(0, (int) $result['Status']);
@@ -226,7 +226,7 @@ final class LadderGrantRuleTest extends TestCase
     {
         $kaId = $this->seedKingdomAward(21);
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
         ]);
 
         $this->assertStringContainsString('10', (string) $result['Detail']);
@@ -237,7 +237,7 @@ final class LadderGrantRuleTest extends TestCase
     {
         $kaId = $this->seedKingdomAward(21);
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomAwardId' => $kaId, 'Rank' => 3, 'Date' => '2026-01-01',
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID, 'KingdomAwardId' => $kaId, 'Rank' => 3, 'Date' => '2026-01-01',
         ]);
 
         $this->assertSame(0, (int) $result['Status']);
@@ -248,7 +248,7 @@ final class LadderGrantRuleTest extends TestCase
         // award_id 1 = Master Rose, a peerage, not a ladder.
         $kaId = $this->seedKingdomAward(1);
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
         ]);
 
         $this->assertSame(0, (int) $result['Status']);
@@ -262,7 +262,7 @@ final class LadderGrantRuleTest extends TestCase
         $this->grantExistingRank($kaId, 21, 10);
 
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
         ]);
 
         $this->assertSame(0, (int) $result['Status']);
@@ -296,7 +296,7 @@ final class LadderGrantRuleTest extends TestCase
         $homeKaId = $this->seedKingdomAward(21);
 
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId,
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID,
             'KingdomAwardId' => $homeKaId, 'Rank' => 0, 'Date' => '2026-01-01',
         ]);
 
@@ -316,7 +316,7 @@ final class LadderGrantRuleTest extends TestCase
         $homeKaId = $this->seedKingdomAward(21);
 
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId,
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID,
             'KingdomAwardId' => $homeKaId, 'Rank' => 0, 'Date' => '2026-01-01',
         ]);
 
@@ -332,7 +332,7 @@ final class LadderGrantRuleTest extends TestCase
         $homeKaId = $this->seedKingdomAward(21);
 
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId,
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID,
             'KingdomAwardId' => $homeKaId, 'Rank' => 0, 'Date' => '2026-01-01',
         ]);
 
@@ -356,7 +356,7 @@ final class LadderGrantRuleTest extends TestCase
         $homeKaId = $this->seedKingdomAward(94, 1, 10);
 
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId,
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID,
             'KingdomAwardId' => $homeKaId, 'Rank' => 0, 'Date' => '2026-01-01',
         ]);
 
@@ -375,7 +375,7 @@ final class LadderGrantRuleTest extends TestCase
         // exist and reconciling officers must still be able to record them.
         $kaId = $this->seedKingdomAward(30);
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
         ]);
 
         $this->assertSame(0, (int) $result['Status']);
@@ -389,7 +389,7 @@ final class LadderGrantRuleTest extends TestCase
         $kaId = $this->seedKingdomAward(0, 1, 5);
 
         $result = $this->player->AddAward([
-            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
+            'Token' => $this->token, 'RecipientId' => $this->recipientId, 'KingdomId' => self::KINGDOM_ID, 'KingdomAwardId' => $kaId, 'Rank' => 0, 'Date' => '2026-01-01',
         ]);
 
         $this->assertNotSame(0, (int) $result['Status']);

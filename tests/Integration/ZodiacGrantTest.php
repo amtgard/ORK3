@@ -154,6 +154,7 @@ final class ZodiacGrantTest extends TestCase
         $request = array_merge([
             'Token' => $this->token,
             'RecipientId' => $this->recipientId,
+            'KingdomId' => self::KINGDOM_ID,
             'KingdomAwardId' => $kaId,
             'Rank' => 0,
             'Date' => '2026-01-01',
@@ -332,6 +333,7 @@ final class ZodiacGrantTest extends TestCase
             $result = $this->player->AddAward([
                 'Token' => $this->token,
                 'RecipientId' => $this->recipientId,
+                'KingdomId' => self::KINGDOM_ID,
                 'KingdomAwardId' => $kaId,
                 'ZodiacMonth' => $month,
                 'Date' => '2026-01-01',
@@ -344,7 +346,7 @@ final class ZodiacGrantTest extends TestCase
     public function testALegacyRankIsUntouchedByEditingAZodiac(): void
     {
         $id = $this->grantRaw(['award_id' => self::ZODIAC_AWARD_ID, 'rank' => 5, 'zodiac_month' => 0]);
-        $result = $this->player->UpdateAward(['Token' => $this->token, 'AwardsId' => $id, 'ZodiacMonth' => 7]);
+        $result = $this->player->UpdateAward(['Token' => $this->token, 'AwardsId' => $id, 'KingdomId' => self::KINGDOM_ID, 'ZodiacMonth' => 7]);
 
         $this->assertSame(0, (int) $result['Status'], 'UpdateAward call failed: ' . json_encode($result));
         $this->assertSame(7, $this->columnOf($id, 'zodiac_month'));

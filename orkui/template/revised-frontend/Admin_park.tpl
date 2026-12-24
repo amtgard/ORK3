@@ -199,7 +199,7 @@ _ka_queue(
 
 			<!-- Players & Awards. Same name, same hue and the same court / bonus tiles
 			     as the kingdom console's section. -->
-			<?php if ($_kaOfficer || $_kaCourt || $_kaBonus): ?>
+			<?php if ($_kaOfficer || $_kaCourt || $_kaBonus || !empty($CanPrintScrolls)): ?>
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-user"></i> Players &amp; Awards</div>
 				<div class="ka-action-tiles">
@@ -231,6 +231,19 @@ _ka_queue(
 						<div class="ka-action-desc">Plan courts and the awards given at them</div>
 					</a>
 					<?php endif; ?>
+					<?php /* Scrollery. Its own issuing gate (Scroll::MayIssueFor), not $_kaOfficer. */ ?>
+					<?php if (!empty($CanPrintScrolls)): ?>
+					<a class="ka-action-card" href="<?= $uir ?>Scrollery/create/park/<?= $parkId ?>">
+						<div class="ka-action-icon ka-action-icon-gold"><i class="fas fa-scroll"></i></div>
+						<div class="ka-action-label">Print a Scroll</div>
+						<div class="ka-action-desc">Compose and print one award scroll</div>
+					</a>
+					<a class="ka-action-card" href="<?= $uir ?>Scrollery/bulk/park/<?= $parkId ?>">
+						<div class="ka-action-icon ka-action-icon-gold"><i class="fas fa-copy"></i></div>
+						<div class="ka-action-label">Print Scrolls in Bulk</div>
+						<div class="ka-action-desc">Print scrolls for many awards at once</div>
+					</a>
+					<?php endif; ?>
 					<?php /* The park profile's Bonus Credits modal, hosted at park scope at the
 					   foot of this page: the park hands out what its kingdom defines. */ ?>
 					<?php if ($_kaBonus): ?>
@@ -246,6 +259,11 @@ _ka_queue(
 						<div class="ka-action-label">Merge Players</div>
 						<div class="ka-action-desc">Combine two duplicate records &mdash; permanent</div>
 					</button>
+					<a class="ka-action-card" href="<?= $uir ?>Survey/index/Park/<?= $parkId ?>">
+						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-poll"></i></div>
+						<div class="ka-action-label">Surveys</div>
+						<div class="ka-action-desc">Build and analyse player surveys</div>
+					</a>
 					<?php endif; ?>
 				</div>
 			</div>

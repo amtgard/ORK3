@@ -1,0 +1,46 @@
+/* Rank-range filter on the Kingdom/Park recs panels (_recs_rank_filter.tpl; revised.js).
+   Same scale as the Recs Manager's .rm-rankf-* popover, on the --ork-* tokens.
+   --rkf-accent is the pill fill, --rkf-on the numbers drawn on it (dark flips both). */
+.rkf-root { display:inline-flex; position:relative; --rkf-accent:var(--ork-link); --rkf-on:#fff; }
+html[data-theme="dark"] .rkf-root { --rkf-accent:var(--ork-link-bright); --rkf-on:#10161d; }
+.rkf-btn { padding:4px 12px; border-radius:20px; border:1.5px solid var(--ork-input-border); background:#fff; color:#4a5568; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; transition:background 0.15s,color 0.15s,border-color 0.15s; }
+.rkf-btn:hover { border-color:#90cdf4; color:#2b6cb0; }
+.rkf-btn.is-active { background:var(--rkf-accent); border-color:var(--rkf-accent); color:var(--rkf-on); }
+.rkf-btn:focus-visible { outline:2px solid var(--rkf-accent); outline-offset:2px; }
+html[data-theme="dark"] .rkf-btn { background:var(--ork-bg-secondary); border-color:var(--ork-border); color:var(--ork-text-secondary); }
+html[data-theme="dark"] .rkf-btn:hover { border-color:var(--ork-link-bright); color:var(--ork-link-bright); }
+html[data-theme="dark"] .rkf-btn.is-active { background:var(--rkf-accent); border-color:var(--rkf-accent); color:var(--rkf-on); }
+.rkf-pop { position:fixed; z-index:1000; width:340px; max-width:calc(100vw - 16px); box-sizing:border-box; padding:12px; border:1px solid var(--ork-input-border); border-radius:8px; background:var(--ork-card-bg); color:var(--ork-text); box-shadow:var(--ork-shadow-dropdown); font-size:13px; font-weight:400; }
+.rkf-pop[hidden] { display:none; }
+.rkf-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.rkf-title { font-weight:700; }
+.rkf-status { color:var(--ork-text-muted); font-size:12px; text-align:right; }
+.rkf-stops { position:relative; display:flex; border-radius:999px; background:var(--ork-bg-secondary); box-shadow:inset 0 0 0 1px var(--ork-border); }
+.rkf-div { position:absolute; top:9px; bottom:9px; left:calc(100% * 10 / 11); width:1px; background:var(--ork-text-muted); opacity:.6; }
+.rkf-pill { position:absolute; top:50%; height:30px; margin-top:-15px; border-radius:999px; background:var(--rkf-accent); transition:left .12s ease, width .12s ease; }
+.rkf-pill[hidden] { display:none; }
+.rkf-stop { position:relative; z-index:1; flex:1 1 0; min-width:0; min-height:34px; padding:0; display:flex; align-items:center; justify-content:center; cursor:pointer; border:0; border-radius:999px; background:transparent; color:var(--ork-text); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }
+.rkf-num { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:999px; }
+.rkf-stop:hover .rkf-num { box-shadow:inset 0 0 0 1px currentColor; }
+.rkf-stop.is-in .rkf-num { color:var(--rkf-on); }
+.rkf-stop.is-end .rkf-num,
+.rkf-stop.is-anchor .rkf-num { box-shadow:inset 0 0 0 1.5px rgba(255,255,255,0.55); }
+html[data-theme="dark"] .rkf-stop.is-end .rkf-num,
+html[data-theme="dark"] .rkf-stop.is-anchor .rkf-num { box-shadow:inset 0 0 0 1.5px rgba(16,22,29,0.45); }
+.rkf-stop:focus-visible { outline:none; }
+.rkf-stop:focus-visible .rkf-num { box-shadow:0 0 0 2px var(--ork-card-bg), 0 0 0 4px var(--rkf-accent); }
+.rkf-hint { margin:8px 0 10px; font-size:12px; color:var(--ork-text-muted); }
+.rkf-nl { display:flex; flex-wrap:wrap; align-items:center; gap:4px; cursor:pointer; }
+.rkf-sub { color:var(--ork-text-muted); font-size:12px; }
+.rkf-foot { display:flex; justify-content:space-between; gap:8px; margin-top:12px; }
+.rkf-fbtn { padding:6px 14px; border-radius:6px; border:1.5px solid var(--ork-input-border); background:transparent; color:var(--ork-text); font-size:12px; font-weight:600; cursor:pointer; }
+.rkf-fbtn:hover { border-color:var(--rkf-accent); }
+.rkf-fbtn-primary { background:var(--rkf-accent); border-color:var(--rkf-accent); color:var(--rkf-on); }
+/* Phones: pin the popover to the viewport (same as the filter-help popover below) so
+   the 11-stop scale always fits a 390px screen; grow the hit targets. */
+@media (max-width: 600px) {
+    .rkf-pop { left:8px !important; right:8px; top:auto !important; bottom:8px; width:auto; max-height:80vh; overflow:auto; }
+    .rkf-stop { min-height:44px; }
+    .rkf-fbtn { min-height:44px; padding:6px 18px; }
+    .rkf-btn { min-height:32px; }
+}
