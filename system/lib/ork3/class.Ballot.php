@@ -1183,14 +1183,18 @@ class Ballot extends BallotStore
     }
 
     /**
-     * Counts so far while voting is open, for the Prime Minister of the group that is
-     * voting: the kingdom's on a kingdom vote, the park's on a park vote. Not while
-     * they are on the ballot themselves. Null for anyone else.
+     * Counts so far while voting is open, for the officer running it, so they can help
+     * when something goes wrong. That is the Prime Minister of the group that is voting,
+     * or the next officer in line when they are on the ballot. Null for anyone else.
      */
     public function progress(int $uid, array $b): ?array
     {
-        $c = $b['status'] === 'open' && $uid > 0 ? $this->standing($uid, $b)['conductor'] : null;
-        return $c !== null && $c['role'] === 'Prime Minister' && $c['mundane_id'] === $uid ? $this->tally($b) : null;
+        if ($b['status'] !== 'open' || $uid <= 0) {
+            return null;
+        }
+        $s    = $this->standing($uid, $b);
+        $runs = $s['conductor'] !== null ? $s['conductor']['mundane_id'] === $uid : $s['manage']; // no officer in line: whoever has authority
+        return $runs ? $this->tally($b) : null;
     }
 
     private function tally(array $b): array

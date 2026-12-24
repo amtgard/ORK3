@@ -187,7 +187,7 @@ final class BallotTest extends TestCase
         $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "officer WHERE mundane_id = $parkPm");
     }
 
-    public function testAPrimeMinisterOnTheBallotDoesNotSeeItInProgress(): void
+    public function testWhoeverStandsInForAPrimeMinisterOnTheBallotSeesItInProgress(): void
     {
         $monarch = $this->seated('Monarch');
         [$id, $item] = $this->election();
@@ -198,7 +198,8 @@ final class BallotTest extends TestCase
         $row = $this->b->load($id);
         $this->assertSame('open', $row['status']);
         $this->assertNull($this->b->progress($this->pm, $row));
-        $this->assertNull($this->b->progress($monarch, $row), 'running it in their place does not open the count');
+        $this->b->cast($this->pm, $id, [$item => 'yes']);
+        $this->assertSame(1, $this->b->progress($monarch, $row)[$item]['counts']['yes'] ?? null);
     }
 
     public function testOneCandidateGetsAVoteOfConfidence(): void

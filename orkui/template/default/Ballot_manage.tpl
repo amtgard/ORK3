@@ -32,7 +32,7 @@ $_tabs     = ['setup' => $_election ? 'Setup' : 'Agenda'];
 if ($_election) { $_tabs['candidates'] = 'Candidates' . ($_pending ? ' (' . $_pending . ')' : ''); }
 if ($_votes) { $_tabs['voters'] = 'Voters'; }
 if ($_votes && in_array($_status, ['closed', 'certified', 'cancelled'], true)) { $_tabs['results'] = 'Results'; }
-$_live     = $_status === 'open' && $Results !== null; // the Prime Minister's running counts
+$_live     = $_status === 'open' && $Results !== null; // running counts, for the officer running it
 if ($_live) { $_tabs['results'] = 'Votes so far'; }
 $_tabs['history'] = 'History';
 $_player = function ($name, $label) { ?>
@@ -61,7 +61,7 @@ $_threshold = function ($v, $office = false) { ?>
 	<?php elseif ($_status === 'posted'): ?>
 		<p><strong>Nothing to do for now.</strong> Members can discuss it until <?=bl_time($Ballot['vote_close_at'] ?? $Ballot['meeting_at'])?>.</p>
 	<?php elseif ($_status === 'open'): ?>
-		<p><strong><?=$Turnout['voted']?> of <?=$Turnout['voters']?> have voted.</strong> Voting closes by itself <?=bl_time($Ballot['vote_close_at'])?>. <?=$_live ? 'As Prime Minister you can see the votes so far below. Members and other officers cannot.' : 'Until then only the Prime Minister can see the count, and not while they are on the ballot.'?></p>
+		<p><strong><?=$Turnout['voted']?> of <?=$Turnout['voters']?> have voted.</strong> Voting closes by itself <?=bl_time($Ballot['vote_close_at'])?>. <?=$_live ? 'You are running this, so you can see the votes so far below. Members and other officers cannot.' : 'Until then only ' . ($Standing['conductor'] ? bl_h($Standing['conductor']['persona']) . ', who is running it,' : 'the officer running it') . ' can see the count.'?></p>
 	<?php elseif ($_status === 'closed'): ?>
 		<p><strong><?=!$_votes ? 'Discussion has ended. Carry items to a vote under Agenda, then close it.' : ($CertifyBlocks ? 'Settle these, then certify and publish.' : 'Check the results below, then certify and publish them.')?></strong><?=$_votes ? ' Members cannot see them until you do.' : ''?></p>
 	<?php elseif ($_status === 'certified'): ?>
