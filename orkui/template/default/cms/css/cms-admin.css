@@ -704,6 +704,13 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
    markup carries both classes: `class="ork-badge cms-badge cms-badge-draft"`. */
 .cms-badge-published { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
 .cms-badge-draft { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.cms-badge-scheduled { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+
+/* My websites, and the short forms in Site details. */
+.cms-mysites { max-width: 640px; margin: 0 auto; padding: 20px; }
+.cms-mysites ul { padding: 0; list-style: none; }
+.cms-form-narrow { max-width: 480px; }
+.cms-table-wrap + .cms-form-narrow { margin-top: 18px; }
 .cms-badge-system { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
 /* Grouped: .cms-site-badge-seeding is the same purple pair. The
    .cms-site-badge base (further down) sets no background/color, so it cannot
@@ -1149,7 +1156,8 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     font-size: 13px;
 }
 
-/* ---- Version history --------------------------------------------------- */
+/* ---- Version history, and the Trash under the page and post lists ------- */
+.cms-trash-section { margin-top: 22px; }
 .cms-history {
     margin: 0;
     padding: 0;

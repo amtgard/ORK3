@@ -18,6 +18,7 @@ $tagF    = isset($TagFilter) ? (string)$TagFilter : '';
 $allTags = isset($AllTags) && is_array($AllTags) ? $AllTags : array();
 $message = isset($Message) ? (string)$Message : '';
 
+$pendingIds = isset($PendingIds) && is_array($PendingIds) ? $PendingIds : array();
 $canCreate  = !empty($caps['create']);
 $canEdit    = !empty($caps['edit']);
 $canPublish = !empty($caps['publish']);
@@ -72,6 +73,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
             <option value="">All statuses</option>
             <option value="Published">Published</option>
             <option value="Draft">Draft</option>
+            <option value="Scheduled">Scheduled</option>
         </select>
     </div>
 
@@ -150,9 +152,8 @@ include __DIR__ . '/cms/_shell_top.tpl';
                             <?php endif; ?>
                         </td>
                         <td data-label="Status">
-                            <span class="ork-badge cms-badge cms-badge-<?= $isPub ? 'published' : 'draft' ?>" data-status-badge>
-                                <?= $isPub ? 'Published' : 'Draft' ?>
-                            </span>
+                            <span class="ork-badge cms-badge cms-badge-<?= $h($status) ?>" data-status-badge><?= $h(ucfirst($status)) ?></span>
+                            <?php if (isset($pendingIds[$pid])): ?><span class="ork-badge cms-badge cms-badge-draft">Changes not live yet</span><?php endif; ?>
                         </td>
                         <td data-label="Author" class="cms-muted"><?= $author !== '' ? $h($author) : '—' ?></td>
                         <td data-label="Date" class="cms-muted" data-order="<?= $dateTs ?>"><?= $h($dateFmt) ?></td>
@@ -206,30 +207,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
     </div>
 
     <?php if ($canDelete): ?>
-    <?php /* ---- Trash: soft-deleted posts, restorable (C2). Lazy-loaded on open
-            via CmsAjax/listtrashedposts; each row offers Restore (restorepost). ---- */ ?>
-    <div class="cms-trash-section" style="margin-top:22px;">
-        <button type="button" class="cms-btn cms-btn-sm cms-btn-ghost" id="cmsTrashToggle" aria-expanded="false" aria-controls="cmsTrashPanel">
-            <i class="fas fa-trash-alt"></i> Trash <span class="cms-muted" id="cmsTrashCount"></span>
-        </button>
-        <div class="cms-trash-panel" id="cmsTrashPanel" hidden style="margin-top:12px;">
-            <div class="cms-table-wrap">
-                <table class="cms-table" id="cms-trash-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Title</th>
-                            <th scope="col">Author</th>
-                            <th scope="col">Tags</th>
-                            <th scope="col" style="text-align:right;">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="cmsTrashBody">
-                        <tr><td colspan="4"><div class="cms-empty"><div class="cms-empty-copy"><span class="cms-spin"></span> Loading…</div></div></td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+    <?php $trashKind = 'post'; include __DIR__ . '/cms/_trash.tpl'; ?>
     <?php endif; ?>
 
 <?php include __DIR__ . '/cms/_shell_bottom.tpl'; ?>
@@ -337,7 +315,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
         btn.addEventListener('click', function () {
             var pid = btn.getAttribute('data-post-id');
             var title = btn.getAttribute('data-title') || 'this post';
-            askConfirm('Delete "' + title + '"? This moves the post to the Trash, where it can be restored.', function () {
+            askConfirm('Move “' + title + '” to the Trash? You can restore it from there.', function () {
                 CmsAdmin.confirmBusy(true);
                 post('deletepost', { post_id: pid }).then(function (res) {
                     CmsAdmin.confirmBusy(false);
@@ -442,88 +420,6 @@ include __DIR__ . '/cms/_shell_top.tpl';
         });
     });
 
-    /* ====================================================================
-     * Trash panel — lazy-load soft-deleted posts; Restore brings them back.
-     * Reads via CmsAjax/listtrashedposts (GET); Restore via restorepost (POST).
-     * ==================================================================== */
-    <?php if ($canDelete): ?>
-    (function () {
-        var toggle  = document.getElementById('cmsTrashToggle');
-        var panel   = document.getElementById('cmsTrashPanel');
-        var trBody  = document.getElementById('cmsTrashBody');
-        var countEl = document.getElementById('cmsTrashCount');
-        if (!toggle || !panel || !trBody) { return; }
-
-        function renderRows(posts) {
-            if (countEl) { countEl.textContent = posts.length ? '(' + posts.length + ')' : ''; }
-            if (!posts.length) {
-                trBody.innerHTML = '<tr><td colspan="4"><div class="cms-empty"><div class="cms-empty-copy">The Trash is empty.</div></div></td></tr>';
-                return;
-            }
-            trBody.innerHTML = '';
-            posts.forEach(function (p) {
-                var tr = document.createElement('tr');
-                tr.setAttribute('data-trash-post-id', p.post_id);
-                var tags = (p.tags || []).map(function (t) {
-                    return '<span class="ork-badge cms-badge cms-badge-scope">' + esc(t.name || '') + '</span>';
-                }).join(' ') || '<span class="cms-muted">—</span>';
-                tr.innerHTML =
-                    '<td data-label="Title"><div class="cms-pg-title">' + esc(p.title || '(untitled)') + '</div>' +
-                    (p.slug ? '<div class="cms-pg-slug">/' + esc(p.slug) + '</div>' : '') + '</td>' +
-                    '<td data-label="Author" class="cms-muted">' + (p.author_name ? esc(p.author_name) : '—') + '</td>' +
-                    '<td data-label="Tags">' + tags + '</td>' +
-                    '<td data-label="Actions" style="text-align:right;">' +
-                        '<button type="button" class="cms-btn cms-btn-sm cms-btn-primary cms-trash-restore" data-post-id="' + esc(p.post_id) + '"><i class="fas fa-trash-restore"></i> Restore</button>' +
-                    '</td>';
-                trBody.appendChild(tr);
-            });
-        }
-
-        function load() {
-            trBody.innerHTML = '<tr><td colspan="4"><div class="cms-empty"><div class="cms-empty-copy"><span class="cms-spin"></span> Loading…</div></div></td></tr>';
-            var url = AJAX + 'listtrashedposts' + (window.CMS_SCOPE ? '&scope=' + encodeURIComponent(window.CMS_SCOPE) : '');
-            fetch(url, { credentials: 'same-origin' })
-                .then(function (r) { return r.json(); })
-                .then(function (res) {
-                    if (!res || !res.ok) {
-                        trBody.innerHTML = '<tr><td colspan="4"><div class="cms-empty"><div class="cms-empty-copy">' +
-                            esc((res && res.error) || 'Could not load the Trash.') + '</div></div></td></tr>';
-                        return;
-                    }
-                    renderRows(res.posts || []);
-                })
-                .catch(function () {
-                    trBody.innerHTML = '<tr><td colspan="4"><div class="cms-empty"><div class="cms-empty-copy">Network error.</div></div></td></tr>';
-                });
-        }
-
-        toggle.addEventListener('click', function () {
-            if (panel.hasAttribute('hidden')) {
-                panel.removeAttribute('hidden');
-                toggle.setAttribute('aria-expanded', 'true');
-                // Always refetch on expand: a post deleted since the last open must
-                // show up here, and the payload is small and lazily fetched anyway.
-                load();
-            } else {
-                panel.setAttribute('hidden', '');
-                toggle.setAttribute('aria-expanded', 'false');
-            }
-        });
-
-        trBody.addEventListener('click', function (e) {
-            var btn = e.target.closest('.cms-trash-restore');
-            if (!btn) { return; }
-            var pid = btn.getAttribute('data-post-id');
-            btn.disabled = true;
-            post('restorepost', { post_id: pid }).then(function (res) {
-                if (!res || !res.ok) { btn.disabled = false; toast((res && res.error) || 'Restore failed.', 'error'); return; }
-                toast('Post restored.', 'ok');
-                // Reload so the restored row rejoins the main list (and its
-                // DataTables state) cleanly — mirrors the Undo path.
-                window.location.reload();
-            }).catch(function () { btn.disabled = false; toast('Network error.', 'error'); });
-        });
-    })();
-    <?php endif; ?>
+    CmsAdmin.trash();
 })();
 </script>

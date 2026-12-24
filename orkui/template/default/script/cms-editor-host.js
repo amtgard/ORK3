@@ -418,7 +418,7 @@ window.CmsEditorHost = (function () {
             CmsAdmin.confirm({
                 title: 'Move this ' + S.kind + ' to the Trash?',
                 message: (S.status === 'published' ? 'It disappears from the website. ' : '')
-                    + 'You can restore it from the Trash for 30 days.',
+                    + 'You can restore it from the Trash.',
                 okLabel: 'Move to Trash',
                 onOk: function () {
                     CmsAdmin.confirmBusy(true);

@@ -1418,6 +1418,92 @@ class CmsPage extends CmsBase
         return array('url' => $toUrl, 'code' => $code, 'to_page_id' => 0);
     }
 
+    /**
+     * A site's old addresses and where each one leads.
+     *
+     * @return array list of ['redirect_id','from_path','to_page_id','to_url',
+     *               'title' (target page),'works' bool]
+     */
+    public function ListRedirects($scopeType, $scopeId)
+    {
+        global $DB;
+        if (!$this->_redirectTableAvailable()) {
+            return array();
+        }
+        $DB->Clear();
+        $DB->scope_type = $this->_normalizeScopeType($scopeType);
+        $DB->scope_id   = (int)$scopeId;
+        $out = array();
+        foreach ($this->_eachRow($DB->DataSet(
+            'SELECT r.redirect_id, r.from_path, r.to_page_id, r.to_url, p.title, p.status, p.deleted_at'
+            . ' FROM ' . DB_PREFIX . 'cms_redirect r'
+            . ' LEFT JOIN ' . DB_PREFIX . 'cms_page p ON p.page_id = r.to_page_id'
+            . ' WHERE r.scope_type = :scope_type AND r.scope_id = :scope_id ORDER BY r.from_path'
+        )) as $row) {
+            $toPage = (int)$row['to_page_id'];
+            $out[] = array(
+                'redirect_id' => (int)$row['redirect_id'],
+                'from_path'   => (string)$row['from_path'],
+                'to_page_id'  => $toPage,
+                'to_url'      => (string)$row['to_url'],
+                'title'       => (string)$row['title'],
+                'works'       => $toPage > 0
+                    ? ($row['status'] === 'published' && $row['deleted_at'] === null)
+                    : (string)$row['to_url'] !== '',
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * Send an old address somewhere. Accepts the whole address as copied from a
+     * browser; only its path is kept.
+     *
+     * @return string '' on success, else a message for the author
+     */
+    public function SaveRedirect($scopeType, $scopeId, $from, $toPageId, $toUrl, $actorId)
+    {
+        $scopeType = $this->_normalizeScopeType($scopeType);
+        $path = parse_url(trim((string)$from), PHP_URL_PATH);
+        $path = strtolower(trim(rawurldecode((string)$path), "/ \t"));
+        if (preg_match('#^[kp]/[^/]+/(.+)$#', $path, $m) && $scopeType !== 'global') {
+            $path = $m[1];
+        }
+        if ($path === '' || strlen($path) > 400) {
+            return 'Enter the old address, for example /about-us. The front page itself cannot be sent elsewhere.';
+        }
+        if ($this->GetPageBySlug($path, $scopeType, (int)$scopeId) !== null) {
+            return 'One of your pages already uses /' . $path . ', so visitors get that page.';
+        }
+        $toPageId = (int)$toPageId;
+        $toUrl    = trim((string)$toUrl);
+        if ($toPageId > 0) {
+            $target = $this->GetPage($toPageId);
+            if ($target === null || $target['scope_type'] !== $scopeType || (int)$target['scope_id'] !== (int)$scopeId) {
+                return 'Choose one of this site’s pages.';
+            }
+            $toUrl = null;
+        } elseif (!preg_match('#^(https?://[^\s/]|/[^/\\\\])#i', $toUrl) || !CmsSanitizer::IsSafeUrl($toUrl)) {
+            return 'Enter the new address in full, starting with https://';
+        }
+        return $this->RecordRedirect($scopeType, $scopeId, $path, $toPageId, $toUrl, $actorId)
+            ? '' : 'The old address could not be saved.';
+    }
+
+    public function DeleteRedirect($redirectId, $scopeType, $scopeId)
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->redirect_id = (int)$redirectId;
+        $DB->scope_type  = $this->_normalizeScopeType($scopeType);
+        $DB->scope_id    = (int)$scopeId;
+        $DB->Execute(
+            'DELETE FROM ' . DB_PREFIX . 'cms_redirect'
+            . ' WHERE redirect_id = :redirect_id AND scope_type = :scope_type AND scope_id = :scope_id'
+        );
+        return true;
+    }
+
     /** Per-request probe: does ork_cms_redirect exist yet? (Migration gate.) */
     private function _redirectTableAvailable()
     {
@@ -1568,6 +1654,28 @@ class CmsPage extends CmsBase
         }
 
         return $ok;
+    }
+
+    /**
+     * Pages in a site's Trash, most recently deleted first.
+     *
+     * @return array list of ['page_id','title','slug','deleted_at']
+     */
+    public function ListTrashed($scopeType = 'global', $scopeId = 0)
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->scope_type = $this->_normalizeScopeType($scopeType);
+        $DB->scope_id   = (int)$scopeId;
+        $out = array();
+        foreach ($this->_eachRow($DB->DataSet(
+            'SELECT page_id, title, slug, deleted_at FROM ' . DB_PREFIX . 'cms_page'
+            . ' WHERE scope_type = :scope_type AND scope_id = :scope_id AND deleted_at IS NOT NULL'
+            . ' ORDER BY deleted_at DESC, page_id DESC'
+        )) as $row) {
+            $out[] = $row;
+        }
+        return $out;
     }
 
     /**

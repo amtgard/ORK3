@@ -14,6 +14,7 @@
  *   CmsAdmin.confirmClose()          dismiss it; CmsAdmin.confirmBusy(bool) disables its OK
  *   CmsAdmin.post(endpoint, params)  urlencoded POST → JSON, appends window.CMS_SCOPE
  *                                    and the X-CSRF-Token (window.CMS_CSRF) header
+ *   CmsAdmin.trash()                 the Trash under the page and post lists
  *   CmsAdmin.installOverflowMenus()  arm the row-action (⋯) dropdown controller
  *   CmsAdmin.bulkSelect(tableSel)    bulk-select plumbing for a DataTables list
  *   CmsAdmin.autosave(opts)          debounced autosave timer (editor hosts)
@@ -347,6 +348,56 @@
         // (It closes; it does NOT re-anchor.)
         window.addEventListener('scroll', function () { closeAllOverflow(null); }, true);
         window.addEventListener('resize', function () { closeAllOverflow(null); });
+    }
+
+    /* ---- The Trash under the page and post lists (cms/_trash.tpl) ----
+     * Read again on every open, so something just deleted is there. */
+    function trash() {
+        var box = document.getElementById('cmsTrash');
+        if (!box) { return; }
+        var kind = box.getAttribute('data-kind');
+        var toggle = box.querySelector('[data-trash-toggle]');
+        var list = document.getElementById('cmsTrashList');
+
+        function row(item) {
+            var li = document.createElement('li');
+            var what = document.createElement('div');
+            var small = document.createElement('small');
+            var back = document.createElement('button');
+            what.className = 'cms-history-what';
+            what.textContent = item.title || '(untitled)';
+            small.textContent = '/' + item.slug;
+            what.appendChild(small);
+            back.type = 'button';
+            back.className = 'cms-btn cms-btn-sm';
+            back.textContent = 'Restore';
+            back.setAttribute('aria-label', 'Restore ' + (item.title || 'this ' + kind));
+            back.addEventListener('click', function () {
+                var data = {};
+                data[kind + '_id'] = item[kind + '_id'];
+                back.disabled = true;
+                post('restore' + kind, data).then(function (res) {
+                    if (res && res.ok) { window.location.reload(); return; }
+                    back.disabled = false;
+                    toast((res && res.error) || 'Could not restore it.', 'error');
+                }).catch(function () { back.disabled = false; toast('Could not reach the server.', 'error'); });
+            });
+            li.append(what, back);
+            return li;
+        }
+
+        toggle.addEventListener('click', function () {
+            list.hidden = !list.hidden;
+            toggle.setAttribute('aria-expanded', String(!list.hidden));
+            if (list.hidden) { return; }
+            list.textContent = 'Loading…';
+            post('listtrashed' + kind + 's', {}).then(function (res) {
+                if (!res || !res.ok) { list.textContent = (res && res.error) || 'Could not load the Trash.'; return; }
+                var items = res[kind + 's'];
+                list.replaceChildren.apply(list, items.map(row));
+                if (!items.length) { list.textContent = 'The Trash is empty.'; }
+            }).catch(function () { list.textContent = 'Could not reach the server.'; });
+        });
     }
 
     /* ==================================================================
@@ -879,6 +930,7 @@
         confirmClose: confirmClose,
         confirmBusy: confirmBusy,
         installOverflowMenus: installOverflowMenus,
+        trash: trash,
         bulkSelect: bulkSelect,
         autosave: autosave,
         guardUnsaved: guardUnsaved,

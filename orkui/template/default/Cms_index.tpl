@@ -36,6 +36,7 @@ foreach ($pageTypes as $pt) {
     }
 }
 
+$pendingIds = isset($PendingIds) && is_array($PendingIds) ? $PendingIds : array();
 $canCreate  = !empty($caps['create']);
 $canEdit    = !empty($caps['edit']);
 $canPublish = !empty($caps['publish']);
@@ -130,6 +131,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
                 <option value="">All statuses</option>
                 <option value="Published"<?= $statusF === 'published' ? ' selected' : '' ?>>Published</option>
                 <option value="Draft"<?= $statusF === 'draft' ? ' selected' : '' ?>>Draft</option>
+                <option value="Scheduled"<?= $statusF === 'scheduled' ? ' selected' : '' ?>>Scheduled</option>
             </select>
             <div class="cms-listbar-len" id="cmsListbarLen"></div>
         </div>
@@ -187,7 +189,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
                         // is what DataTables sorts on (data-order), never the words.
                         $updatedAbs = $updatedTs > 0 ? $cmsFmtDate($updated) : '';
                         $updatedRel = $updatedTs > 0 ? $relTime($updatedTs) : '';
-                        $statusWord = $isPub ? 'Published' : 'Draft';
+                        $statusWord = ucfirst($status);
                     ?>
                     <tr data-page-id="<?= $pid ?>" data-system="<?= $isSystem ? 1 : 0 ?>">
                         <td class="cms-check-col" data-label="">
@@ -224,8 +226,9 @@ include __DIR__ . '/cms/_shell_top.tpl';
                             <?php if ($isPub): ?>
                                 <span class="cms-sr-only">Published</span>
                             <?php else: ?>
-                                <span class="ork-badge cms-badge cms-badge-draft" data-status-badge>Draft</span>
+                                <span class="ork-badge cms-badge cms-badge-<?= $h($status) ?>" data-status-badge><?= $h($statusWord) ?></span>
                             <?php endif; ?>
+                            <?php if (isset($pendingIds[$pid])): ?><span class="ork-badge cms-badge cms-badge-draft">Changes not live yet</span><?php endif; ?>
                         </td>
                         <td data-label="Updated" class="cms-muted" data-order="<?= $updatedTs ?>"
                             <?= $updatedAbs !== '' ? 'data-tip="' . $h($updatedAbs) . '"' : '' ?>><?= $updatedRel !== '' ? $h($updatedRel) : '—' ?></td>
@@ -268,6 +271,10 @@ include __DIR__ . '/cms/_shell_top.tpl';
             </tbody>
         </table>
     </div>
+
+    <?php if ($canDelete): ?>
+    <?php $trashKind = 'page'; include __DIR__ . '/cms/_trash.tpl'; ?>
+    <?php endif; ?>
 
 <?php include __DIR__ . '/cms/_shell_bottom.tpl'; ?>
 
@@ -427,7 +434,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
         btn.addEventListener('click', function () {
             var pid = btn.getAttribute('data-page-id');
             var title = btn.getAttribute('data-title') || 'this page';
-            askConfirm('Delete "' + title + '"? This removes the page and all of its blocks. You can undo this right afterward from the toast that appears.', function () {
+            askConfirm('Move “' + title + '” to the Trash? You can restore it from there.', function () {
                 CmsAdmin.confirmBusy(true);
                 post('deletepage', { page_id: pid }).then(function (res) {
                     CmsAdmin.confirmBusy(false);
@@ -451,6 +458,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
     /* ---- Row-action overflow menu (⋯) — shared: CmsAdmin.installOverflowMenus.
        The menu CLOSES on scroll/resize (it does not re-anchor). ---- */
     CmsAdmin.installOverflowMenus();
+    CmsAdmin.trash();
 
     /* ====================================================================
      * Bulk select + bulk actions
@@ -534,7 +542,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
                 runBulk('unpublish', ids, 'Unpublished', false);
             } else if (act === 'delete') {
                 var n = ids.length;
-                askConfirm('Delete ' + n + ' page' + (n === 1 ? '' : 's') + '? This removes the pages and all of their blocks. You can undo this right afterward from the toast that appears.', function () {
+                askConfirm('Delete ' + n + ' page' + (n === 1 ? '' : 's') + '? They move to the Trash, and you can restore them from there.', function () {
                     CmsAdmin.confirmClose();
                     runBulk('deletepage', ids, 'Deleted', true, function (undoIds) {
                         // CmsAdmin.post resolves with the parsed JSON even when

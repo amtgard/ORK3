@@ -84,9 +84,9 @@ class Model_CmsAuth extends Model
     }
 
     /** Set a person's role in a scope to exactly $role (drops other rungs). */
-    public function set_user_role($uid, $role, $scopeType, $scopeId, $actorUid)
+    public function set_user_role($uid, $role, $scopeType, $scopeId, $actorUid, $endsOn = '')
     {
-        return $this->CmsAuth->SetUserRole($uid, $role, $scopeType, $scopeId, $actorUid);
+        return $this->CmsAuth->SetUserRole($uid, $role, $scopeType, $scopeId, $actorUid, $endsOn);
     }
 
     /** Remove a person from a scope entirely. */
@@ -99,5 +99,28 @@ class Model_CmsAuth extends Model
     public function is_last_role_manager($uid, $scopeType, $scopeId)
     {
         return $this->CmsAuth->IsLastRoleManager($uid, $scopeType, $scopeId);
+    }
+
+    /** People who can edit a kingdom/park site through an ORK office. */
+    public function list_office_holders($scopeType, $scopeId)
+    {
+        return $this->CmsAuth->ListOfficeHolders($scopeType, $scopeId);
+    }
+
+    /** Grants a new officer has not looked over yet. */
+    public function access_to_review($uid, $scopeType, $scopeId)
+    {
+        return $this->CmsAuth->AccessToReview($uid, $scopeType, $scopeId);
+    }
+
+    public function mark_access_checked($uid, $scopeType, $scopeId)
+    {
+        return $this->CmsAuth->MarkAccessChecked($uid, $scopeType, $scopeId);
+    }
+
+    /** Every site this person can work on. */
+    public function editable_sites($uid)
+    {
+        return $this->CmsAuth->EditableSites($uid);
     }
 }

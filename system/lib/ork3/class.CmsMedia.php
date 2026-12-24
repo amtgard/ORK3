@@ -1344,7 +1344,45 @@ class CmsMedia extends CmsBase
         foreach (array_chunk($ids, self::REF_SCAN_CHUNK) as $chunk) {
             $this->_blockReferencedIdsChunk($chunk, $bases, $scopeType, $scopeId, $hit);
         }
+        foreach ($ids as $id) {
+            if (!isset($hit[$id]) && $this->_draftReferenceCount($id, $bases[$id] ?? '') > 0) {
+                $hit[$id] = true;
+            }
+        }
         return $hit;
+    }
+
+    /** @var array|null the unpublished working copies, as raw text (per request) */
+    private $_draftTexts = null;
+
+    /**
+     * How many unpublished working copies (CmsDraft) use a photo, as a block
+     * image, a share image or inside formatted text. There are only ever as many
+     * rows as pages being changed right now, so they are read once and matched
+     * here. Copies of pages in the Trash count too: a restore brings them back.
+     */
+    private function _draftReferenceCount($mediaId, $base)
+    {
+        global $DB;
+        if ($this->_draftTexts === null) {
+            $this->_draftTexts = array();
+            if ($this->_tableExists(DB_PREFIX . 'cms_draft')) {
+                $DB->Clear();
+                foreach ($this->_eachRow($DB->DataSet(
+                    'SELECT meta_json, blocks_json FROM ' . DB_PREFIX . 'cms_draft'
+                )) as $row) {
+                    $this->_draftTexts[] = $row['meta_json'] . $row['blocks_json'];
+                }
+            }
+        }
+        $count = 0;
+        foreach ($this->_draftTexts as $text) {
+            if (preg_match('/media_id"\s*:\s*"?' . (int)$mediaId . '([^0-9]|$)/', $text)
+                || ($base !== '' && strpos($text, $base) !== false)) {
+                $count++;
+            }
+        }
+        return $count;
     }
 
     /**
@@ -1946,7 +1984,8 @@ class CmsMedia extends CmsBase
         }
 
         $row = $this->_firstRow($DB->DataSet($sql));
-        return ($row !== null && isset($row['c'])) ? (int)$row['c'] : 0;
+        return (($row !== null && isset($row['c'])) ? (int)$row['c'] : 0)
+            + $this->_draftReferenceCount($mediaId, $base);
     }
 
     /**

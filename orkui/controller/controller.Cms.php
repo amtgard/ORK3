@@ -146,6 +146,15 @@ class Controller_Cms extends Controller
             return strcmp((string)$b['updated_at'], (string)$a['updated_at']);
         });
         $recent = array_slice($recent, 0, 6);
+        $this->load_model('CmsDraft');
+        foreach (array('page', 'post') as $kind) {
+            $pending = $this->CmsDraft->pending_ids($kind, $sf['scope_type'], $sf['scope_id']);
+            foreach ($recent as $i => $row) {
+                if ($row['kind'] === $kind) {
+                    $recent[$i]['pending'] = isset($pending[$row['id']]);
+                }
+            }
+        }
 
         // ---- Usage analytics: scope rollup + most-viewed content. Reads are
         //      best-effort in the lib (pre-migration → zeros/empty), so this never
@@ -221,39 +230,9 @@ class Controller_Cms extends Controller
             $this->data['SeedReadiness'] = $this->_seedReadiness($scope, $sf);
         }
 
-        // Home-page chooser source for the site-settings form on the site card
-        // (org scope only — the global front door has no /k/{slug} site row).
-        // Only loaded for users who can actually see the form — otherwise this is
-        // a 500-row read on every org dashboard render for nothing.
-        if (!$this->_scopeIsGlobal($scope) && !empty($this->data['CanEditSite'])) {
-            $sitePages = $this->CmsPage->list_pages($sf);
-            $sitePages = is_array($sitePages) ? $sitePages : array();
-            // list_pages() is capped (LIMIT 500, updated_at DESC), so a rarely
-            // edited home page can fall off the list — the picker would then show
-            // nothing selected, i.e. "no home page chosen", which is untrue. Pull
-            // that one row by key and inject it so the select states ground truth.
-            $homeId = (int)($this->data['CmsSite']['home_page_id'] ?? 0);
-            if ($homeId > 0) {
-                $found = false;
-                foreach ($sitePages as $sp) {
-                    if ((int)($sp['page_id'] ?? 0) === $homeId) {
-                        $found = true;
-                        break;
-                    }
-                }
-                if (!$found) {
-                    $homeRow = $this->CmsPage->get_page($homeId);
-                    if (
-                        is_array($homeRow)
-                        && (string)($homeRow['scope_type'] ?? '') === (string)$sf['scope_type']
-                        && (int)($homeRow['scope_id'] ?? 0) === (int)$sf['scope_id']
-                    ) {
-                        array_unshift($sitePages, $homeRow);
-                    }
-                }
-            }
-            $this->data['PickerPages'] = $sitePages;
-        }
+        // A new officer is asked once to look over who was let in before them.
+        $this->data['ToReview'] = (!$this->_scopeIsGlobal($scope) && !empty($this->data['Caps']['roles']))
+            ? (int)$this->CmsAuth->access_to_review($uid, $scope['type'], $scope['id']) : 0;
     }
 
     /**
@@ -623,7 +602,7 @@ class Controller_Cms extends Controller
             $filters['search'] = $search;
         }
         $status = trim((string)($_GET['status'] ?? ''));
-        if ($status === 'draft' || $status === 'published') {
+        if (in_array($status, array('draft', 'scheduled', 'published'), true)) {
             $filters['status'] = $status;
         }
 
@@ -660,6 +639,8 @@ class Controller_Cms extends Controller
         }
         unset($pRow);
         $this->data['Pages']      = $pages;
+        $this->load_model('CmsDraft');
+        $this->data['PendingIds'] = $this->CmsDraft->pending_ids('page', (string)$scope['type'], (int)$scope['id']);
         $this->data['Search']     = $search;
         $this->data['StatusFilter'] = $status;
 
@@ -991,6 +972,8 @@ class Controller_Cms extends Controller
         $rows   = (is_array($result) && isset($result['rows']) && is_array($result['rows'])) ? $result['rows'] : array();
 
         $this->data['Posts']     = $rows;
+        $this->load_model('CmsDraft');
+        $this->data['PendingIds'] = $this->CmsDraft->pending_ids('post', (string)$scope['type'], (int)$scope['id']);
         $this->data['TagFilter'] = $tag;
         $this->data['AllTags']   = $this->CmsPost->list_all_tags();
 
@@ -1082,55 +1065,108 @@ class Controller_Cms extends Controller
      * ------------------------------------------------------------------ */
 
     /**
-     * OGRE Settings: the access-control surface for the resolved scope.
-     *
-     * Gated on roles.manage, the capability only the top rung (and an ORK
-     * super-admin) holds — see CmsAuth::$ROLE_INCREMENTS. The matching rail
-     * entry is shown off $Caps['roles'], which _capFlags() already computes, so
-     * the rail and this gate cannot disagree.
-     *
-     * Three data sets:
-     *   - Members     people holding OGRE grants IN THIS SCOPE, one row each.
-     *   - RoleCatalog the grantable roles with their real capability lists, so
-     *                 the page documents what it is actually handing out.
-     *   - OrkAdmins   GLOBAL ONLY. ORK Administrators pass every OGRE gate via
-     *                 CmsAuth::IsSuperAdmin()'s short-circuit without holding a
-     *                 grant row, so a roster that listed only grants would be
-     *                 quietly wrong about who can edit this site. Read-only:
-     *                 ORK-level authority is granted in Admin -> Permissions,
-     *                 which stays the one place that role is managed.
+     * Site details: name, address and home page, taking the site offline, old
+     * addresses, the download, and which org levels may have sites at all. Open
+     * to anyone who can edit the site; the parts that need more are gated in the
+     * template and again in the save endpoints.
      */
     public function settings($action = null)
+    {
+        $uid = $this->_uid();
+        $scope = $this->_scopeOrDenyWithCap($uid, 'page.edit');
+        if ($scope === false) {
+            return;
+        }
+        $isGlobal = $this->_scopeIsGlobal($scope);
+        $sf       = $this->_scopeFilters($scope);
+
+        $this->template = 'Cms_settings.tpl';
+        $this->data['page_title'] = 'Site details';
+        $this->load_model('CmsSite');
+        if (!$isGlobal) {
+            $this->_loadSiteContext($uid, $scope, true);
+        } else {
+            $this->data['CanPublishSite'] = $this->CmsAuth->cms_can($uid, 'page.publish', $scope);
+        }
+        $this->data['PickerPages'] = $this->_pagesWithHome($sf, (int)($this->data['CmsSite']['home_page_id'] ?? 0));
+        $this->data['Redirects']   = $this->CmsPage->ListRedirects($sf['scope_type'], $sf['scope_id']);
+
+        // Which org levels may have sites at all. The two service-wide switches
+        // belong to whoever runs the ORK, not to an OGRE Administrator.
+        $this->data['IsOrkAdmin'] = (bool)$this->CmsAuth->is_super_admin($uid);
+        $canManage = $this->CmsAuth->cms_can($uid, 'roles.manage', $scope);
+        if ($isGlobal) {
+            $this->data['ShowOrkPolicy']       = $canManage;
+            $this->data['KingdomSitesEnabled'] = (bool)$this->CmsSite->kingdom_sites_enabled();
+            $this->data['ParkSitesEnabled']    = (bool)$this->CmsSite->park_sites_enabled();
+        } else {
+            // A kingdom's own switch appears only once park sites are on at all:
+            // a control that grants nothing reads as broken.
+            $isKingdomScope = ((string)$scope['type'] === 'kingdom');
+            $this->data['ShowAllowParkSites'] = $isKingdomScope && $canManage
+                && (bool)$this->CmsSite->park_sites_enabled();
+            $this->data['AllowParkSites'] = $isKingdomScope
+                && (bool)$this->CmsSite->kingdom_allows_park_sites((int)$scope['id']);
+        }
+    }
+
+    /**
+     * Every page of a site for a chooser. list_pages() is capped, so the current
+     * home page is added when it fell off the end: without it the chooser would
+     * show "no home page", which is untrue.
+     */
+    private function _pagesWithHome($sf, $homeId)
+    {
+        $pages = $this->CmsPage->list_pages($sf);
+        $pages = is_array($pages) ? $pages : array();
+        if ($homeId > 0 && !in_array($homeId, array_map('intval', array_column($pages, 'page_id')), true)) {
+            $home = $this->CmsPage->get_page($homeId);
+            if (is_array($home) && (string)$home['scope_type'] === (string)$sf['scope_type']
+                && (int)$home['scope_id'] === (int)$sf['scope_id']) {
+                array_unshift($pages, $home);
+            }
+        }
+        return $pages;
+    }
+
+    /**
+     * People: who can work on this site, why they can, and until when.
+     *
+     *   - Members       people given access by hand, IN THIS SCOPE, one row each.
+     *   - OfficeHolders org sites: people whose ORK office lets them in. They hold
+     *                   no grant, so a list of grants alone would be wrong.
+     *   - OrkAdmins     front door only: the same, for ORK Administrators.
+     */
+    public function people($action = null)
     {
         $uid = $this->_uid();
         $scope = $this->_scopeOrDenyWithCap($uid, 'roles.manage');
         if ($scope === false) {
             return;
         }
-
         $isGlobal = $this->_scopeIsGlobal($scope);
 
-        $this->template = 'Cms_settings.tpl';
-        $this->data['page_title']  = 'Settings';
+        $this->template = 'Cms_people.tpl';
+        $this->data['page_title']  = 'People';
         $this->data['Members']     = $this->CmsAuth->list_scope_members($scope['type'], $scope['id']);
         $this->data['RoleCatalog'] = $this->CmsAuth->role_catalog();
         $this->data['SettingsUid'] = $uid;
+        $this->data['OfficeHolders'] = $this->CmsAuth->list_office_holders($scope['type'], $scope['id']);
+        $this->data['ToReview']      = (int)$this->CmsAuth->access_to_review($uid, $scope['type'], $scope['id']);
 
-        // ORK Administrators are a GLOBAL fact, and they are the ONE class of
-        // user holding OGRE rights without a grant row (CmsAuth::IsSuperAdmin).
-        // On a kingdom/park site nobody has implicit access at all, so the list
-        // would be a non-sequitur there.
         $orkAdmins = array();
         if ($isGlobal) {
             $this->load_model('AdminDashboard');
             $orkAdmins = $this->AdminDashboard->global_admin_grants((string)($this->session->token ?? ''));
         }
-        // Which kingdom's roster the Add-a-user persona search is scoped to.
-        // Project rule: a player search is scoped to its page's context, with
-        // only two documented global exceptions — so an ORG site searches that
-        // org's kingdom (a park searches its PARENT kingdom, which is why this
-        // is not just $scope['id']), and only the global front door, whose
-        // authors legitimately come from anywhere, searches site-wide.
+        $this->data['OrkAdmins']     = $orkAdmins;
+        $this->data['ShowOrkAdmins'] = $isGlobal;
+        $this->data['OrkAdminUrl']   = UIR . 'Admin/permissions';
+
+        // Which kingdom's roster the Add-a-person search covers. Project rule: a
+        // player search is scoped to its page's context, so a kingdom site
+        // searches that kingdom, a park site its PARENT kingdom, and only the
+        // front door, whose authors come from anywhere, searches everyone.
         $searchKingdomId = 0;
         if ((string)$scope['type'] === 'kingdom') {
             $searchKingdomId = (int)$scope['id'];
@@ -1139,36 +1175,78 @@ class Controller_Cms extends Controller
             $searchKingdomId = (int)$this->Park->GetParkKingdomId((int)$scope['id']);
         }
         $this->data['SearchKingdomId'] = $searchKingdomId;
+    }
 
-        // --- Site-creation policy toggles -------------------------------------
-        // ORK ADMIN, not OGRE Admin. These two decide whether kingdoms and parks
-        // may build sites at all, so they belong to whoever runs the ORK — an OGRE
-        // Administrator of the front door does NOT get to switch them. The same
-        // test gates the save endpoint; this flag only decides whether the control
-        // renders at all.
-        $this->load_model('CmsSite');
-        $isOrkAdmin = (bool)$this->CmsAuth->is_super_admin($uid);
-        $this->data['IsOrkAdmin'] = $isOrkAdmin;
+    /** My websites: every site this person can edit, for those with several. */
+    public function mysites($action = null)
+    {
+        $uid = $this->_uid();
+        $sites = $uid > 0 ? $this->CmsAuth->editable_sites($uid) : array();
+        if (empty($sites)) {
+            $this->_denyRedirect();
+            return;
+        }
+        $this->template = 'Cms_mysites.tpl';
+        $this->data['page_title'] = 'My websites';
+        $this->data['Sites']      = $sites;
+    }
 
-        if ($isGlobal) {
-            $this->data['KingdomSitesEnabled'] = (bool)$this->CmsSite->kingdom_sites_enabled();
-            $this->data['ParkSitesEnabled']    = (bool)$this->CmsSite->park_sites_enabled();
-        } else {
-            // The kingdom-level control appears only once the GLOBAL park switch
-            // is on — there is nothing for a kingdom to permit while parks are
-            // switched off service-wide, and showing a toggle that grants nothing
-            // reads as broken. Parks themselves have nothing to set: their level
-            // is decided above them.
-            $isKingdomScope = ((string)$scope['type'] === 'kingdom');
-            $this->data['ShowAllowParkSites'] = $isKingdomScope
-                && (bool)$this->CmsSite->park_sites_enabled();
-            $this->data['AllowParkSites'] = $isKingdomScope
-                && (bool)$this->CmsSite->kingdom_allows_park_sites((int)$scope['id']);
+    /**
+     * Download this site: a zip of every page and post, readable on its own, the
+     * original photos and files, and site.json with the full stored content.
+     */
+    public function download($action = null)
+    {
+        $uid = $this->_uid();
+        $scope = $this->_scopeOrDenyWithCap($uid, 'page.edit');
+        if ($scope === false) {
+            return;
+        }
+        $this->load_model('CmsExport');
+        $bundle = $this->CmsExport->collect((string)$scope['type'], (int)$scope['id']);
+
+        $links = array();
+        foreach ($bundle['data']['files'] as $file) {
+            $links[HTTP_ASSETS . $file['path']] = '../' . $file['file'];
+        }
+        $texts = array(
+            'README.txt' => "A copy of your website.\r\n\r\n"
+                . "pages/ and posts/  the text of each page and news post. Open them in any browser.\r\n"
+                . "files/             the photos and files you uploaded.\r\n"
+                . "site.json          everything above plus menus, colours and settings, for a developer.\r\n",
+            'site.json'  => json_encode($bundle['data'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        );
+        foreach (array('page', 'post') as $kind) {
+            foreach ($bundle['data'][$kind . 's'] as $row) {
+                $texts[$kind . 's/' . $row['slug'] . '-' . $row[$kind . '_id'] . '.html']
+                    = strtr($this->_plainPage($row['title'], $row['blocks']), $links);
+            }
         }
 
-        $this->data['OrkAdmins']      = $orkAdmins;
-        $this->data['ShowOrkAdmins']  = $isGlobal;
-        $this->data['OrkAdminUrl']    = UIR . 'Admin/permissions';
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        set_time_limit(0);
+        $name = preg_replace('/[^a-z0-9-]+/', '-', strtolower((string)($bundle['data']['site']['slug'] ?? 'amtgard')));
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="' . $name . '-' . date('Y-m-d') . '.zip"');
+        header('Cache-Control: no-store');
+        $this->CmsExport->send_zip($texts, $bundle['files']);
+        exit;
+    }
+
+    /** One page or post as a small HTML file that needs nothing else to be read. */
+    private function _plainPage($title, $fdBlocks)
+    {
+        $data = array();
+        ob_start();
+        include DIR_TEMPLATE . 'default/frontdoor/render_blocks.tpl';
+        $body  = ob_get_clean();
+        $title = htmlspecialchars((string)$title, ENT_QUOTES, 'UTF-8');
+        return '<!doctype html><html lang="en"><meta charset="utf-8"><title>' . $title . '</title>'
+            . '<style>body{max-width:760px;margin:2rem auto;padding:0 1rem;font:16px/1.6 sans-serif}'
+            . 'img{max-width:100%;height:auto}</style>'
+            . '<h1>' . $title . '</h1>' . $body . '</html>';
     }
 
     /* ------------------------------------------------------------------ *

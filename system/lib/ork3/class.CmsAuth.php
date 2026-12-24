@@ -312,7 +312,9 @@ class CmsAuth extends CmsBase
      * ------------------------------------------------------------------ */
 
     /**
-     * Raw ork_cms_grant rows for a user, optionally filtered by scope.
+     * Raw ork_cms_grant rows for a user, optionally filtered by scope. Includes
+     * grants whose end date has passed, so they can still be changed or removed;
+     * GetUserCapabilities() is where an ended grant stops counting.
      *
      * @param int         $uid       mundane_id
      * @param string|null $scopeType when set, filter to this scope_type
@@ -335,7 +337,7 @@ class CmsAuth extends CmsBase
             return self::$_grantCache[$cacheKey];
         }
 
-        $sql = 'SELECT grant_id, mundane_id, role, scope_type, scope_id, granted_by, created_at'
+        $sql = 'SELECT *'
             . ' FROM ' . DB_PREFIX . 'cms_grant'
             . ' WHERE mundane_id = :mundane_id';
 
@@ -366,6 +368,12 @@ class CmsAuth extends CmsBase
         return $out;
     }
 
+    /** Has access that runs until $endsOn (Y-m-d, or null for no end) run out? */
+    private function _hasEnded($endsOn)
+    {
+        return $endsOn !== null && $endsOn !== '' && (string)$endsOn < date('Y-m-d');
+    }
+
     /**
      * Union of capabilities the user holds *for a given target scope*.
      *
@@ -383,6 +391,9 @@ class CmsAuth extends CmsBase
 
         $caps = array();
         foreach ($this->GetUserGrants($uid) as $grant) {
+            if ($this->_hasEnded($grant['ends_on'] ?? null)) {
+                continue;
+            }
             $gType = isset($grant['scope_type']) ? (string)$grant['scope_type'] : '';
             $gId   = isset($grant['scope_id']) ? (int)$grant['scope_id'] : 0;
 
@@ -854,7 +865,8 @@ class CmsAuth extends CmsBase
      * @param int    $scopeId   0 for global
      * @return array list of ['mundane_id','persona','given_name','surname',
      *                        'roles'=>[…],'role','role_label','granted_at',
-     *                        'granted_by','granted_by_persona']
+     *                        'granted_by','granted_by_persona',
+     *                        'ends_on' ('' = no end date),'ended' bool]
      */
     public function ListScopeMembers($scopeType, $scopeId)
     {
@@ -870,9 +882,7 @@ class CmsAuth extends CmsBase
         $DB->scope_type = $scopeType;
         $DB->scope_id   = $scopeId;
         $r = $DB->DataSet(
-            'SELECT g.grant_id, g.mundane_id, g.role, g.granted_by, g.created_at,'
-            . ' m.persona, m.given_name, m.surname,'
-            . ' gb.persona AS granted_by_persona'
+            'SELECT g.*, m.persona, m.given_name, m.surname, gb.persona AS granted_by_persona'
             . ' FROM ' . DB_PREFIX . 'cms_grant g'
             . ' LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = g.mundane_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'mundane gb ON gb.mundane_id = g.granted_by'
@@ -901,6 +911,8 @@ class CmsAuth extends CmsBase
                     'granted_at'         => (string)$row['created_at'],
                     'granted_by'         => (int)$row['granted_by'],
                     'granted_by_persona' => (string)$row['granted_by_persona'],
+                    'ends_on'            => (string)($row['ends_on'] ?? ''),
+                    'ended'              => $this->_hasEnded($row['ends_on'] ?? null),
                 );
             }
             $members[$uid]['roles'][] = $role;
@@ -916,6 +928,8 @@ class CmsAuth extends CmsBase
                 $members[$uid]['granted_at']         = (string)$row['created_at'];
                 $members[$uid]['granted_by']         = (int)$row['granted_by'];
                 $members[$uid]['granted_by_persona'] = (string)$row['granted_by_persona'];
+                $members[$uid]['ends_on']            = (string)($row['ends_on'] ?? '');
+                $members[$uid]['ended']              = $this->_hasEnded($row['ends_on'] ?? null);
             }
         }
 
@@ -959,10 +973,12 @@ class CmsAuth extends CmsBase
      * @param string $scopeType 'global'|'kingdom'|'park'
      * @param int    $scopeId   0 for global
      * @param int    $actorUid  acting mundane_id
+     * @param string $endsOn    last day of access (Y-m-d), '' for no end date
      * @return bool true when the target grant is in place
      */
-    public function SetUserRole($uid, $role, $scopeType, $scopeId, $actorUid)
+    public function SetUserRole($uid, $role, $scopeType, $scopeId, $actorUid, $endsOn = '')
     {
+        global $DB;
         $uid  = (int)$uid;
         $role = (string)$role;
         if ($uid <= 0 || !in_array($role, self::$ROLES, true)) {
@@ -1005,7 +1021,25 @@ class CmsAuth extends CmsBase
         // revoke surface as "Saved — OGRE Contributor" while a higher rung, and
         // every capability it carries, quietly survived.
         $remaining = $this->GetUserGrants($uid, $scopeTypeNorm, $scopeIdNorm);
-        return count($remaining) === 1 && (string)$remaining[0]['role'] === $role;
+        if (count($remaining) !== 1 || (string)$remaining[0]['role'] !== $role) {
+            return false;
+        }
+
+        $endsOn = (string)$endsOn;
+        if ((string)($remaining[0]['ends_on'] ?? '') === $endsOn) {
+            return true;
+        }
+        $DB->Clear();
+        $DB->grant_id = (int)$remaining[0]['grant_id'];
+        $DB->ends_on  = $endsOn;
+        $DB->Execute(
+            'UPDATE ' . DB_PREFIX . "cms_grant SET ends_on = NULLIF(:ends_on, '') WHERE grant_id = :grant_id"
+        );
+        self::$_grantCache = array();
+        self::$_bridgeCache = array();
+        $this->_cmsAudit((int)$actorUid, 'grant.ends_on', 'grant', $uid, $scopeTypeNorm, $scopeIdNorm);
+        $stored = $this->GetUserGrants($uid, $scopeTypeNorm, $scopeIdNorm);
+        return (string)($stored[0]['ends_on'] ?? '') === $endsOn;
     }
 
     /**
@@ -1100,7 +1134,9 @@ class CmsAuth extends CmsBase
         $selfManages = false;
         $othersManage = false;
         foreach ($reaching as $member) {
-            $manages = in_array('roles.manage', $this->CapabilitiesForRole($member['role']), true);
+            // Somebody whose access runs out is no cover for the last manager leaving.
+            $manages = in_array('roles.manage', $this->CapabilitiesForRole($member['role']), true)
+                && ((int)$member['mundane_id'] === $uid || $member['ends_on'] === '');
             if (!$manages) {
                 continue;
             }
@@ -1114,4 +1150,156 @@ class CmsAuth extends CmsBase
         return $selfManages && !$othersManage;
     }
 
+    /**
+     * People who can work on a kingdom or park site because of an ORK office, so
+     * without a grant of their own. Mirrors IsScopeOfficer(): create- or
+     * admin-level authority on the org itself, or on the kingdom a park is in.
+     *
+     * @return array list of ['mundane_id','persona','why','since'], one per person
+     */
+    public function ListOfficeHolders($scopeType, $scopeId)
+    {
+        global $DB;
+        $scopeType = $this->_strictScopeType($scopeType);
+        $scopeId   = (int)$scopeId;
+        if (($scopeType !== 'kingdom' && $scopeType !== 'park') || $scopeId <= 0) {
+            return array();
+        }
+        $DB->Clear();
+        $DB->scope_id = $scopeId;
+        $where = $scopeType === 'kingdom'
+            ? 'a.kingdom_id = :scope_id'
+            : '(a.park_id = :scope_id OR a.kingdom_id = (SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = :scope_id))';
+        $out = array();
+        foreach ($this->_eachRow($DB->DataSet(
+            'SELECT a.mundane_id, a.park_id, TIMESTAMPDIFF(SECOND, a.modified, NOW()) AS age, m.persona, o.role AS office,'
+            . ' k.name AS kingdom_name, p.name AS park_name'
+            . ' FROM ' . DB_PREFIX . 'authorization a'
+            . ' JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = a.mundane_id AND m.penalty_box = 0'
+            . ' LEFT JOIN ' . DB_PREFIX . 'officer o ON o.authorization_id = a.authorization_id AND o.mundane_id = a.mundane_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = a.kingdom_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = a.park_id'
+            . ' WHERE ' . $where . " AND a.role IN ('create', 'admin')"
+            . ' ORDER BY (a.park_id > 0) DESC, (o.role IS NULL), o.role, m.persona'
+        )) as $row) {
+            $uid = (int)$row['mundane_id'];
+            if ($uid <= 0 || isset($out[$uid])) {
+                continue;
+            }
+            $org = (int)$row['park_id'] > 0 ? (string)$row['park_name'] : (string)$row['kingdom_name'];
+            $out[$uid] = array(
+                'mundane_id' => $uid,
+                'persona'    => (string)$row['persona'],
+                'why'        => ((string)$row['office'] !== '' ? (string)$row['office'] : 'ORK access') . ', ' . $org,
+                // `modified` is on the database's clock; everything it is compared
+                // with was written on PHP's, and the two may be in different zones.
+                'since'      => date('Y-m-d H:i:s', time() - (int)$row['age']),
+            );
+        }
+        return array_values($out);
+    }
+
+    /**
+     * How many hand-given grants a newly arrived officer has not looked at yet:
+     * those older than their office, until someone marks the list as checked.
+     * 0 for anyone who does not hold the office themselves.
+     */
+    public function AccessToReview($uid, $scopeType, $scopeId)
+    {
+        global $DB;
+        $since = '';
+        foreach ($this->ListOfficeHolders($scopeType, $scopeId) as $holder) {
+            if ($holder['mundane_id'] === (int)$uid) {
+                $since = $holder['since'];
+            }
+        }
+        if ($since === '') {
+            return 0;
+        }
+        $DB->Clear();
+        $DB->scope_type = $this->_strictScopeType($scopeType);
+        $DB->scope_id   = (int)$scopeId;
+        $row = $this->_firstRow($DB->DataSet(
+            'SELECT MAX(at) AS checked FROM ' . DB_PREFIX . "cms_audit WHERE action = 'access.checked'"
+            . ' AND scope_type = :scope_type AND scope_id = :scope_id'
+        ));
+        if ($row !== null && (string)$row['checked'] >= $since) {
+            return 0;
+        }
+        $count = 0;
+        foreach ($this->ListScopeMembers($scopeType, $scopeId) as $member) {
+            if (!$member['ended'] && $member['mundane_id'] !== (int)$uid && $member['granted_at'] < $since) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /** Record that the access list was looked over (see AccessToReview). */
+    public function MarkAccessChecked($uid, $scopeType, $scopeId)
+    {
+        $this->_cmsAudit((int)$uid, 'access.checked', 'grant', 0, $this->_strictScopeType($scopeType), (int)$scopeId);
+        return true;
+    }
+
+    /**
+     * Every site this person can work on, for the "My websites" menu: their live
+     * grants plus the kingdoms and parks whose office they hold. A site that does
+     * not exist yet is included only where that org may create one.
+     *
+     * @return array list of ['type','id','name','scope' (the ?scope= selector)],
+     *               the front door first
+     */
+    public function EditableSites($uid)
+    {
+        global $DB;
+        $uid = (int)$uid;
+        if ($uid <= 0) {
+            return array();
+        }
+        $found = array();
+        if ($this->IsSuperAdmin($uid)) {
+            $found['global:0'] = true;
+        }
+        foreach ($this->GetUserGrants($uid) as $grant) {
+            if (!$this->_hasEnded($grant['ends_on'] ?? null)) {
+                $found[$grant['scope_type'] . ':' . (int)$grant['scope_id']] = true;
+            }
+        }
+        $DB->Clear();
+        $DB->mundane_id = $uid;
+        foreach ($this->_eachRow($DB->DataSet(
+            'SELECT kingdom_id, park_id FROM ' . DB_PREFIX . 'authorization'
+            . " WHERE mundane_id = :mundane_id AND role IN ('create', 'admin') AND (kingdom_id > 0 OR park_id > 0)"
+        )) as $row) {
+            if ((int)$row['park_id'] > 0) {
+                $found['park:' . (int)$row['park_id']] = true;
+            } else {
+                $found['kingdom:' . (int)$row['kingdom_id']] = true;
+            }
+        }
+
+        $sites = new CmsSite();
+        $out   = array();
+        foreach (array_keys($found) as $key) {
+            list($type, $id) = explode(':', $key);
+            $id = (int)$id;
+            if ($type === 'global') {
+                array_unshift($out, array('type' => $type, 'id' => 0, 'name' => 'Amtgard front door', 'scope' => ''));
+                continue;
+            }
+            $site = $sites->GetSiteForScope($type, $id);
+            if (empty($site) && !$sites->CanCreateSite($type, $id)) {
+                continue;
+            }
+            $name = trim((string)($site['site_name'] ?? ''));
+            $out[] = array(
+                'type' => $type,
+                'id'   => $id,
+                'name' => $name !== '' ? $name : $sites->OrgDisplayName($type, $id),
+                'scope' => CmsSite::UrlPrefixFor($type) . ':' . $id,
+            );
+        }
+        return $out;
+    }
 }

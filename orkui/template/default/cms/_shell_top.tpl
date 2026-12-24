@@ -73,10 +73,11 @@ $shRail = array(
     array('dashboard', 'Dashboard',  UIR . 'Cms/dashboard' . $shScopeQuery, 'fa-tachometer-alt', true),
     array('pages',     'Pages',      UIR . 'Cms/index' . $shScopeQuery,     'fa-file-alt',   true),
     array('posts',     'Posts',      UIR . 'Cms/posts' . $shScopeQuery,     'fa-newspaper',  true),
-    array('media',     'Media',      UIR . 'Cms/media' . $shScopeQuery,     'fa-images',     !empty($shCaps['media'])),
-    array('nav',       'Navigation', UIR . 'Cms/nav' . $shScopeQuery,       'fa-bars',       !empty($shCaps['nav'])),
-    array('theme',     'Theme',      UIR . 'Cms/theme' . $shScopeQuery,     'fa-palette',    !empty($shCaps['theme'])),
-    array('settings',  'Settings',   UIR . 'Cms/settings' . $shScopeQuery,  'fa-sliders-h',  !empty($shCaps['roles'])),
+    array('media',     'Photos and files', UIR . 'Cms/media' . $shScopeQuery, 'fa-images', !empty($shCaps['media'])),
+    array('nav',       'Menu',       UIR . 'Cms/nav' . $shScopeQuery,       'fa-bars',       !empty($shCaps['nav'])),
+    array('theme',     'Look',       UIR . 'Cms/theme' . $shScopeQuery,     'fa-palette',    !empty($shCaps['theme'])),
+    array('settings',  'Site details', UIR . 'Cms/settings' . $shScopeQuery, 'fa-sliders-h', !empty($shCaps['edit'])),
+    array('people',    'People',     UIR . 'Cms/people' . $shScopeQuery,    'fa-users',      !empty($shCaps['roles'])),
     // GLOBAL cross-org overview — super-admins only (scopeless href on purpose;
     // it lists every scope at once). Hidden for org-scoped officers.
     array('sites',     'All sites',  UIR . 'Cms/sites',                     'fa-sitemap',    !empty($shCaps['super'])),

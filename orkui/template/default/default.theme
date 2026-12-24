@@ -834,8 +834,13 @@ document.addEventListener('keydown', function (e) {
 				</button>
 				<div class='nav-dropdown-menu'>
 					<a href='<?=UIR?>Player/profile/<?=$__navUid?>'><i class='fas fa-user'></i> View Profile</a>
-<?php if (!empty($CanManageCms)): ?>
-					<a href='<?=UIR?>Cms/dashboard'><i class='fas fa-file-alt'></i> OGRE Site Manager</a>
+<?php if (!empty($MyWebsites)): ?>
+					<div class='nav-dropdown-divider'></div>
+<?php if (count($MyWebsites) > 3): ?>
+					<a href='<?=UIR?>Cms/mysites'><i class='fas fa-globe'></i> My websites</a>
+<?php else: foreach ($MyWebsites as $__site): ?>
+					<a href='<?=UIR?>Cms/dashboard<?=$__site['scope'] === '' ? '' : '&amp;scope=' . htmlspecialchars($__site['scope'])?>'><i class='fas fa-globe'></i> Edit website: <?=htmlspecialchars($__site['name'])?></a>
+<?php endforeach; endif; ?>
 <?php endif; ?>
 <?php if ($NavIsOrkAdmin): ?>
 					<div class='nav-dropdown-divider'></div>

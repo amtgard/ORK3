@@ -664,6 +664,17 @@ class Controller_CmsAjax extends Controller
     }
 
     /**
+     * List trashed pages for the Trash view. Gated page.delete, like restorepage.
+     */
+    public function listtrashedpages($action = null)
+    {
+        $uid   = $this->_begin(false);
+        $scope = $this->_scope($uid);
+        $this->_require($uid, 'page.delete', $scope);
+        $this->_ok(array('pages' => $this->CmsPage->ListTrashed((string)$scope['type'], (int)$scope['id'])));
+    }
+
+    /**
      * List trashed posts for the Trash view. GET/POST: none (scope-derived).
      * Gated page.delete in scope (posts share the page.delete capability —
      * mirrors deletepost/restorepost). Returns the same row shape the Posts
@@ -1198,12 +1209,24 @@ class Controller_CmsAjax extends Controller
             );
         }
 
+        $endsOn = trim((string)($_POST['ends_on'] ?? ''));
+        if ($endsOn !== '') {
+            $date = DateTime::createFromFormat('!Y-m-d', $endsOn);
+            if ($date === false || $date->format('Y-m-d') !== $endsOn || $endsOn < date('Y-m-d')) {
+                $this->_fail('Choose an end date that is today or later.', self::ERR_VALIDATION);
+            }
+            if ($targetId === $uid && $this->CmsAuth->is_last_role_manager($uid, (string)$scope['type'], (int)$scope['id'])) {
+                $this->_fail('You are the only person who can manage access here, so yours cannot end.', self::ERR_RESERVED);
+            }
+        }
+
         $ok = (bool)$this->CmsAuth->set_user_role(
             $targetId,
             $role,
             (string)$scope['type'],
             (int)$scope['id'],
-            $uid
+            $uid,
+            $endsOn
         );
         if (!$ok) {
             $this->_fail('That role could not be saved.', self::ERR_SAVE_FAILED);
@@ -1214,6 +1237,49 @@ class Controller_CmsAjax extends Controller
             'role'       => $role,
             'role_label' => (string)$this->CmsAuth->role_label($role),
         ));
+    }
+
+    /** POST: a new officer has looked over who can work on the site. */
+    public function accesschecked($action = null)
+    {
+        $uid = $this->_begin();
+        $scope = $this->_scope($uid);
+        $this->_require($uid, 'roles.manage', $scope);
+        $this->CmsAuth->mark_access_checked($uid, (string)$scope['type'], (int)$scope['id']);
+        $this->_ok(array());
+    }
+
+    /**
+     * POST from + (to_page_id | to_url): send visitors of an old address on.
+     * Gated page.publish, like every other change to what the public sees.
+     */
+    public function saveredirect($action = null)
+    {
+        $uid = $this->_begin();
+        $scope = $this->_scope($uid);
+        $this->_require($uid, 'page.publish', $scope);
+        $error = $this->CmsPage->SaveRedirect(
+            (string)$scope['type'],
+            (int)$scope['id'],
+            (string)($_POST['from'] ?? ''),
+            (int)($_POST['to_page_id'] ?? 0),
+            (string)($_POST['to_url'] ?? ''),
+            $uid
+        );
+        if ($error !== '') {
+            $this->_fail($error, self::ERR_VALIDATION);
+        }
+        $this->_ok(array());
+    }
+
+    /** POST redirect_id: forget an old address. */
+    public function deleteredirect($action = null)
+    {
+        $uid = $this->_begin();
+        $scope = $this->_scope($uid);
+        $this->_require($uid, 'page.publish', $scope);
+        $this->CmsPage->DeleteRedirect((int)($_POST['redirect_id'] ?? 0), (string)$scope['type'], (int)$scope['id']);
+        $this->_ok(array());
     }
 
     /**

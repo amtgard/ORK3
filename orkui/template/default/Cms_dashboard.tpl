@@ -65,14 +65,7 @@ $dashSiteBlocked = !empty($SiteBlocked);
 $dashSiteBlockedWhy = (string)($SiteBlockedReason ?? '');
 $dashSiteSlug   = (string)($dashSite['slug'] ?? '');
 $dashCanPublish = !empty($CanPublishSite);
-// Site settings (name / URL slug / home page). Naming is edit-tier; the public
-// URL is admin-tier (page.publish), so the slug field is read-only without it.
-$dashSiteName   = (string)($dashSite['site_name'] ?? '');
-$dashSiteHomeId = (int)($dashSite['home_page_id'] ?? 0);
-// Bridge-aware, like $CanPublishSite above — $caps['edit'] is grant-row-only and
-// would hide this from an officer whose CMS rights come from office.
 $dashCanEditSite = !empty($CanEditSite);
-$dashSitePages  = isset($PickerPages) && is_array($PickerPages) ? $PickerPages : array();
 // Public URL namespace for this scope — parks are served at /p/{slug}, everyone
 // else at /k/{slug}. Supplied by the controller from CmsSite::UrlPrefixFor(), the
 // single owner of the rule (Controller_Site::_prefixFor reads the same method), so
@@ -195,17 +188,13 @@ include __DIR__ . '/cms/_shell_top.tpl';
             </div>
             <div class="cms-sitecard-actions">
                 <?php if ($dashCanEditSite): ?>
-                    <button type="button" class="cms-btn cms-btn-ghost" id="cmsSiteSettingsBtn"
-                            data-tip="Name your public site, set its web address and choose its home page.">
-                        <i class="fas fa-cog"></i> Site settings
-                    </button>
+                    <a class="cms-btn cms-btn-ghost" href="<?= UIR ?>Cms/settings<?= $h($CmsScopeQuery ?? '') ?>">
+                        <i class="fas fa-cog"></i> Site details
+                    </a>
                 <?php endif; ?>
                 <?php if ($dashCanPublish): ?>
                     <button type="button" class="cms-btn cms-btn-primary" id="cmsSitePublishBtn"<?= $siteIsPublished ? ' style="display:none;"' : '' ?>>
                         <i class="fas fa-globe"></i> Publish site
-                    </button>
-                    <button type="button" class="cms-btn cms-btn-ghost" id="cmsSiteUnpublishBtn"<?= $siteIsPublished ? '' : ' style="display:none;"' ?>>
-                        <i class="fas fa-eye-slash"></i> Unpublish
                     </button>
                 <?php else: ?>
                     <span class="cms-sitecard-note" data-tip="Only <?= $h($dashSiteAdminTerm) ?> can publish this <?= $h($dashOrgNounLower) ?>&#39;s public site.">
@@ -214,6 +203,13 @@ include __DIR__ . '/cms/_shell_top.tpl';
                 <?php endif; ?>
             </div>
         </div>
+    </div>
+    <?php endif; ?>
+
+    <?php if (!empty($ToReview)): ?>
+    <div class="cms-notice">
+        <?= (int)$ToReview === 1 ? 'One person was' : (int)$ToReview . ' people were' ?> given access to this site before you took office.
+        <a href="<?= UIR ?>Cms/people<?= $h($CmsScopeQuery ?? '') ?>">Check who can work on it</a>
     </div>
     <?php endif; ?>
 
@@ -279,7 +275,6 @@ include __DIR__ . '/cms/_shell_top.tpl';
                 $isPage  = (($r['kind'] ?? 'page') === 'page');
                 $title   = (string)($r['title'] ?? '(untitled)');
                 $status  = (string)($r['status'] ?? 'draft');
-                $isPub   = ($status === 'published');
                 $href    = (string)($r['edit_href'] ?? '#');
                 $updated = (string)($r['updated_at'] ?? '');
                 // Shared CMS timestamp format (see cms/_shell_top.tpl).
@@ -292,7 +287,8 @@ include __DIR__ . '/cms/_shell_top.tpl';
                     <div class="cms-recent-main">
                         <div class="cms-recent-title"><?= $h($title) ?></div>
                         <div class="cms-recent-meta">
-                            <span class="ork-badge cms-badge cms-badge-<?= $isPub ? 'published' : 'draft' ?>"><?= $isPub ? 'Published' : 'Draft' ?></span>
+                            <span class="ork-badge cms-badge cms-badge-<?= $h($status) ?>"><?= $h(ucfirst($status)) ?></span>
+                            <?php if (!empty($r['pending'])): ?><span class="ork-badge cms-badge cms-badge-draft">Changes not live yet</span><?php endif; ?>
                             &nbsp;Updated <?= $h($when) ?>
                         </div>
                     </div>
@@ -487,61 +483,6 @@ include __DIR__ . '/cms/_shell_top.tpl';
 
 <?php include __DIR__ . '/cms/_new_page_modal.tpl'; ?>
 
-<?php /* ---- Site settings (name / public URL / home page) ---- */ ?>
-<?php /* Suppressed when the rollout gate blocks this scope: there is no site row
-         to name and no web address to hand out, so the modal would edit nothing.
-         The handlers below all resolve their elements with getElementById and
-         no-op when absent. */ ?>
-<?php if ($dashIsOrgSite && $dashCanEditSite && !$dashSiteBlocked): ?>
-<div class="cms-modal-overlay" id="cmsSiteModal">
-    <div class="cms-modal cms-modal-sm" role="dialog" aria-modal="true" aria-label="Site settings">
-        <div class="cms-modal-head">
-            <h3>Site settings</h3>
-            <button type="button" class="cms-modal-close" data-close-modal>&times;</button>
-        </div>
-        <div class="cms-modal-body">
-            <div class="cms-field">
-                <label class="cms-label" for="cmsSiteNameInput">Site name</label>
-                <input type="text" class="cms-input" id="cmsSiteNameInput" maxlength="160"
-                       value="<?= $h($dashSiteName) ?>" placeholder="e.g. Kingdom of the Burning Lands">
-            </div>
-
-            <div class="cms-field">
-                <label class="cms-label" for="cmsSiteSlugInput">Web address</label>
-                <input type="text" class="cms-input" id="cmsSiteSlugInput" maxlength="<?= PublicUrl::MAX_LABEL ?>"
-                       value="<?= $h($dashSiteSlug) ?>"
-                       <?= $dashCanPublish ? '' : 'readonly disabled data-tip="Only ' . $h($dashSiteAdminTerm) . ' can change the site&#39;s web address."' ?>>
-                <div class="cms-muted" style="font-size:12px;margin-top:4px;">
-<?php $dashBase = PublicUrl::config()['base']; ?>
-                    Your site lives at <code><?php if ($dashBase === ''): ?>/<?= $h($dashSitePrefix) ?>/<?php endif; ?><span id="cmsSiteSlugPreview"><?= $h($dashSiteSlug) ?></span><?= $dashBase !== '' ? '.' . $h($dashBase) : '' ?></code>.
-                    Pick something short, like <code>crystalgroves</code>.
-                    <?php if (!$dashCanPublish): ?>Only <?= $h($dashSiteAdminTerm) ?> can change this.<?php endif; ?>
-                </div>
-            </div>
-
-            <div class="cms-field">
-                <label class="cms-label" for="cmsSiteHomeSelect">Home page</label>
-                <select class="cms-select" id="cmsSiteHomeSelect">
-                    <option value="">— No home page chosen —</option>
-                    <?php foreach ($dashSitePages as $sp):
-                        $spId = (int)($sp['page_id'] ?? 0);
-                        $spT  = (string)($sp['title'] ?? '(untitled)');
-                        $spS  = (string)($sp['slug'] ?? '');
-                        $spSt = (string)($sp['status'] ?? '');
-                    ?>
-                        <option value="<?= $spId ?>"<?= $spId === $dashSiteHomeId ? ' selected' : '' ?>><?= $h($spT) ?><?= $spS !== '' ? ' (/' . $h($spS) . ')' : '' ?><?= $spSt === 'draft' ? ' — draft' : '' ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-        </div>
-        <div class="cms-modal-foot">
-            <button type="button" class="cms-btn cms-btn-ghost" data-close-modal>Cancel</button>
-            <button type="button" class="cms-btn cms-btn-primary" id="cmsSiteSaveBtn">Save settings</button>
-        </div>
-    </div>
-</div>
-<?php endif; ?>
-
 <?php include __DIR__ . '/cms/_confirm_modal.tpl'; ?>
 
 <?php /* Toast host. Unconditional and OUTSIDE the modal overlay (which is
@@ -570,11 +511,11 @@ include __DIR__ . '/cms/_shell_top.tpl';
     }
     <?php endif; ?>
 
-    /* ---- Public-site publish / unpublish (org scope only) ---- */
+    /* ---- Publish the public site (org scope only). Taking it offline is in
+       Site details, behind a confirmation. ---- */
     var siteCard = document.getElementById('cmsSiteCard');
     if (siteCard) {
         var pubBtn   = document.getElementById('cmsSitePublishBtn');
-        var unpubBtn = document.getElementById('cmsSiteUnpublishBtn');
         var badge    = document.getElementById('cmsSiteBadge');
         var subEl    = document.getElementById('cmsSiteSub');
 
@@ -597,9 +538,6 @@ include __DIR__ . '/cms/_shell_top.tpl';
                     return;
                 }
                 var published = (d.status === 'published');
-                /* Keep the attribute in step with the badge — the Site settings
-                   save handler reads it to word its confirmation copy. */
-                siteCard.setAttribute('data-status', published ? 'published' : 'draft');
                 if (badge) {
                     badge.textContent = published ? 'Published' : 'Draft';
                     badge.className = 'cms-sitecard-badge ' + (published ? 'cms-sitecard-badge-pub' : 'cms-sitecard-badge-draft');
@@ -610,7 +548,6 @@ include __DIR__ . '/cms/_shell_top.tpl';
                         : 'Your public site is not visible to the public yet.';
                 }
                 if (pubBtn) { pubBtn.style.display = published ? 'none' : ''; }
-                if (unpubBtn) { unpubBtn.style.display = published ? '' : 'none'; }
             }).catch(function () {
                 btn.disabled = false;
                 btn.innerHTML = original;
@@ -654,66 +591,6 @@ include __DIR__ . '/cms/_shell_top.tpl';
                         CmsAdmin.confirmClose();
                         siteAction('publishsite', pubBtn);
                     }
-                });
-            });
-        }
-        if (unpubBtn) { unpubBtn.addEventListener('click', function () { siteAction('unpublishsite', unpubBtn); }); }
-
-        /* ---- Site settings (name / public URL / home page) ---- */
-        var setBtn    = document.getElementById('cmsSiteSettingsBtn');
-        var setModal  = document.getElementById('cmsSiteModal');
-        var setSave   = document.getElementById('cmsSiteSaveBtn');
-        var setName   = document.getElementById('cmsSiteNameInput');
-        var setSlug   = document.getElementById('cmsSiteSlugInput');
-        var setHome   = document.getElementById('cmsSiteHomeSelect');
-        var slugPrev  = document.getElementById('cmsSiteSlugPreview');
-        /* The home-page <select> is built from a capped page list, so the current
-           home page may not appear as an option. Sending the browser-defaulted
-           first option would silently NULL home_page_id on a rename-only save —
-           so only send it when the user actually changed it. */
-        var homeOrig  = setHome ? setHome.value : '';
-        /* The public URL is admin-tier: an edit-only officer may rename the site
-           but never move it, so the slug is not sent at all in that case. */
-        var canEditSlug = <?= $dashCanPublish ? 'true' : 'false' ?>;
-        /* /k/ for kingdoms, /p/ for parks — must match the server's prefix. */
-        var sitePrefix = '<?= $h($dashSitePrefix) ?>';
-
-        if (setBtn && setModal) {
-            setBtn.addEventListener('click', function () {
-                CmsAdmin.modal.open(setModal);
-            });
-        }
-        if (setSlug && slugPrev && canEditSlug) {
-            setSlug.addEventListener('input', function () { slugPrev.textContent = setSlug.value; });
-        }
-        if (setSave) {
-            setSave.addEventListener('click', function () {
-                var params = { site_name: setName ? setName.value : '' };
-                if (setHome && setHome.value !== homeOrig) { params.home_page_id = setHome.value; }
-                if (canEditSlug && setSlug) { params.slug = setSlug.value; }
-                var original = setSave.innerHTML;
-                setSave.disabled = true;
-                setSave.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
-                CmsAdmin.post('savesite', params).then(function (res) {
-                    setSave.disabled = false;
-                    setSave.innerHTML = original;
-                    if (!res || res.ok !== true) {
-                        CmsAdmin.toast((res && res.error) ? res.error : 'Could not save the site settings.', 'error');
-                        return;
-                    }
-                    if (setHome) { homeOrig = setHome.value; }
-                    /* Echo back the stored (normalized) values. */
-                    if (setSlug) { setSlug.value = res.slug || ''; }
-                    if (slugPrev) { slugPrev.textContent = res.slug || ''; }
-                    if (subEl && siteCard.getAttribute('data-status') === 'published') {
-                        subEl.textContent = 'Your public site is live at /' + sitePrefix + '/' + (res.slug || '') + '.';
-                    }
-                    CmsAdmin.modal.close(setModal);
-                    CmsAdmin.toast('Site settings saved.', 'ok');
-                }).catch(function () {
-                    setSave.disabled = false;
-                    setSave.innerHTML = original;
-                    CmsAdmin.toast('Network error — please try again.', 'error');
                 });
             });
         }

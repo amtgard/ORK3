@@ -295,7 +295,7 @@ class Controller
         // The viewer's live device sessions, for the nav's "Log Out Everywhere"
         // dialog. Computed here rather than in the theme because a template's
         // $this is the View, which holds no models. Lazy for the same reason
-        // CanManageCms is: the *Ajax controllers never render the nav, so they
+        // MyWebsites is: the *Ajax controllers never render the nav, so they
         // would pay this query for markup they do not emit.
         $this->data['NavSessions'] = array();
         if ($_uid > 0 && !$_skipTokenCheck && isset($this->session->token)) {
@@ -304,32 +304,13 @@ class Controller
             );
         }
 
-        // CMS admin access flag for the user drop-down ("Manage Site Pages").
-        // True for any holder of a CMS capability at global scope (and super-admins).
-        // Computed LAZILY: only the non-AJAX (nav-rendering) request path shows the
-        // user drop-down, so skip the capability probe entirely for the *Ajax
-        // controllers (reuse the $_skipTokenCheck detection) — they never render the
-        // nav and so would pay a needless CmsAuth query on every XHR. ORK admins are
-        // super-admins to CmsAuth, so NavIsOrkAdmin (already resolved above, same
-        // HasAuthority(AUTH_ADMIN, 0, AUTH_ADMIN) probe cms_can would repeat)
-        // short-circuits the capability probe entirely for them.
-        $this->data['CanManageCms'] = false;
+        // The websites this person can edit, for "My websites" in the account
+        // menu. Pages only: the *Ajax controllers never render the menu.
+        $this->data['MyWebsites'] = [];
         if ($_uid > 0 && !$_skipTokenCheck) {
-            if ($this->data['NavIsOrkAdmin']) {
-                $this->data['CanManageCms'] = true;
-            } else {
-                $this->load_model('CmsAuth');
-                if (isset($this->CmsAuth)) {
-                    // One capability probe (not a loop): every CMS role from
-                    // contributor up holds page.create — so a single check answers
-                    // "can this user reach the CMS admin?" without N grant/auth
-                    // queries on every request.
-                    $this->data['CanManageCms'] = (bool) $this->CmsAuth->cms_can(
-                        $_uid,
-                        'page.create',
-                        ['type' => 'global', 'id' => 0]
-                    );
-                }
+            $this->load_model('CmsAuth');
+            if (isset($this->CmsAuth)) {
+                $this->data['MyWebsites'] = (array) $this->CmsAuth->editable_sites($_uid);
             }
         }
 
