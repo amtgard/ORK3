@@ -125,6 +125,10 @@ class Authorization extends Ork3
 	public function ResetPassword($request)
 	{
 		$response = array();
+		// Before looking anyone up, so the answer is the same for everyone.
+		if (!Ork3::$Lib->emailswitch->On('password_reset')) {
+			return ProcessingError(null, 'Password resets by email are turned off right now. An officer at your park can help you get back in.');
+		}
 		$this->mundane->clear();
 		// Exact match, not like(): see the note in Authorize_h below. Same
 		// two failure modes here, and this is the flow a locked-out player
@@ -164,6 +168,7 @@ class Authorization extends Ork3
 			$m = new Mail();
 			$sent = $m->send($this->mundane->email, $message['subject'], $message['html'], $message['text']);
 			$m->close();
+			Ork3::$Lib->emailstatus->Note('password_reset', $sent ? '' : $m->error());
 			if (!$sent) {
 				error_log('ResetPassword: mail not sent, account left unchanged: ' . $m->error());
 				return ProcessingError(null, 'We could not send the reset email, so your password has not been changed. Please try again later, or ask an officer at your park to help.');
