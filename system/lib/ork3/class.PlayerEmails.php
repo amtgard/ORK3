@@ -1,13 +1,16 @@
 <?php
 
 /**
- * Sends the emails written in the Email Designer: when a player registers, and
- * when a new player has gone some days without signing in at a park. A player
- * gets each of them once ever, however often they come and go.
+ * Sends the emails written in the Email Designer:
  *
- * Only players who registered on the site since this was released are watched
- * (ork_new_player_email), so long-time players are never sent one, and neither
- * are players created through the public API or an import.
+ *  - Registered() and Run(), to new players: when they register, and some days
+ *    after that or after their last park sign-in. A player gets each of them once
+ *    ever, however often they come and go. Only players who registered on the
+ *    site since this was released are watched (ork_new_player_email), so
+ *    long-time players are never sent one, and neither are players created
+ *    through the public API or an import.
+ *  - Notify(), when something happens that concerns one player.
+ *  - Account(), for mail someone is waiting for, which the caller sends at once.
  */
 class PlayerEmails
 {
@@ -47,17 +50,90 @@ class PlayerEmails
         }
     }
 
-    /** Queue what is due to players who have stopped signing in. Returns how many. Run daily by bin/queue-player-emails.php. */
+    /** Queue what is due to new players today. Returns how many. Run daily by bin/queue-player-emails.php. */
     public function Run(): int
     {
         $queued = 0;
-        foreach (Ork3::$Lib->emaildesign->Live('lapsed') as $type => $design) {
-            foreach ($this->due($type, $design['days']) as $mundaneId => $self) {
-                $queued += (int) $this->queue($mundaneId, $self, $type, $design);
+        foreach (['after', 'lapsed'] as $moment) {
+            foreach (Ork3::$Lib->emaildesign->Live($moment) as $type => $design) {
+                foreach ($this->due($type, $moment, $design['days']) as $mundaneId => $self) {
+                    $queued += (int) $this->queue($mundaneId, $self, $type, $design);
+                }
             }
         }
 
         return $queued;
+    }
+
+    /**
+     * Something happened that a player should hear about. Never throws, since it
+     * already happened whether or not the email can be sent.
+     *
+     * @param string                                            $moment an entry of EmailMoment::ALL
+     * @param array<string, string>                             $tags   the entry's tags and links
+     * @param string                                            $key    names what happened, so it is told once
+     * @param array<string, list<array<string, string>>>        $lists  the entry's lists
+     */
+    public function Notify(string $moment, int $mundaneId, array $tags, string $key, array $lists = []): bool
+    {
+        $queued = false;
+        try {
+            foreach (Ork3::$Lib->emaildesign->Live($moment) as $type => $design) {
+                // Asked first, to save the work: MailQueue asks again.
+                $w = Ork3::$Lib->emailpreference->Allows($mundaneId, $type) ? $this->details($mundaneId, $design) : null;
+                if ($w === null) {
+                    continue;
+                }
+                $message = EmailRender::Compose($design, ['tags' => $tags, 'lists' => $lists] + $w);
+                $queued = Ork3::$Lib->mailqueue->Add($mundaneId, $type, $message['subject'], $message['html'], $message['text'], $type . ':' . $key . ':' . $mundaneId)
+                    || $queued;
+            }
+        } catch (\Throwable $e) {
+            error_log('Email ' . $moment . ' for player ' . $mundaneId . ' not queued: ' . $e->getMessage());
+        }
+
+        return $queued;
+    }
+
+    /**
+     * A password reset or sign-in code, ready to send, footer included. Whatever has
+     * been done to its design, the message carries what the player needs.
+     *
+     * @param string                $type      a built-in essential type; also its moment
+     * @param int                   $mundaneId 0 when it is not known who it is for
+     * @param array<string, string> $tags      the moment's tags and links
+     *
+     * @return array{subject: string, html: string, text: string}
+     */
+    public function Account(string $type, int $mundaneId, array $tags): array
+    {
+        $moment = EmailMoment::Get($type);
+        $message = null;
+        foreach (['published', 'original'] as $version) {
+            try {
+                $design = Ork3::$Lib->emaildesign->Load($type)[$version];
+                $w = ($mundaneId > 0 ? $this->details($mundaneId, $design) : null) ?? ParkEmail::Blank();
+                $try = EmailRender::Compose($design, ['tags' => $tags] + $w);
+                if ($try['subject'] !== '' && EmailDesign::Carries($try, $moment, $tags)) {
+                    $message = $try;
+                    break;
+                }
+                error_log('Email ' . $type . ': the ' . $version . ' design leaves out what the player needs');
+            } catch (\Throwable $e) {
+                error_log('Email ' . $type . ': the ' . $version . ' design failed: ' . $e->getMessage());
+            }
+        }
+        if ($message === null) {
+            $lines = [];
+            foreach ($tags as $tag => $value) {
+                $lines[] = ($moment['tags'][$tag] ?? $moment['links'][$tag])[0] . ': ' . $value;
+            }
+            $message = ['subject' => 'Your ORK account', 'text' => implode("\n", $lines), 'html' => '<p>' . nl2br(htmlspecialchars(implode("\n", $lines))) . '</p>' . MailQueue::FOOTER];
+        }
+        $message['html'] = str_replace(MailQueue::FOOTER, EmailPreference::EssentialHtml(), $message['html']);
+        $message['text'] .= EmailPreference::EssentialText();
+
+        return $message;
     }
 
     /**
@@ -79,9 +155,8 @@ class PlayerEmails
     /** @param array<string, mixed> $design */
     private function queue(int $mundaneId, bool $self, string $type, array $design): bool
     {
-        // From tomorrow: today's park day may be the one they registered at, or over by the time they read it.
-        $data = ParkEmail::Data($mundaneId, date('Y-m-d', strtotime('+1 day')));
-        if ($data === null) {
+        $data = $this->details($mundaneId, $design);
+        if ($data === null || $data['park']['name'] === '') {
             return false;
         }
         $message = EmailRender::Compose($design, $data + ['self' => $self]);
@@ -98,29 +173,39 @@ class PlayerEmails
         return true;
     }
 
+    /** @return array<string, mixed>|null */
+    private function details(int $mundaneId, array $design): ?array
+    {
+        // From tomorrow: today's park day may be the one they registered at, or over by the time they read it.
+        return ParkEmail::Data($mundaneId, date('Y-m-d', strtotime('+1 day')), EmailRender::UsesPark($design));
+    }
+
     /**
-     * Players whose last sign-in, or registration if they never signed in, was
-     * $days ago or up to GRACE_DAYS more. Skipped while nobody has signed in at
-     * their park for a while.
+     * Players for whom it is $days, or up to GRACE_DAYS more, since they registered
+     * ('after') or since their last sign-in, or registration if they never signed in
+     * ('lapsed'). A lapsed player is skipped while nobody has signed in at their
+     * park for a while.
      *
      * @return array<int, bool> mundane_id => whether they registered themselves
      */
-    private function due(string $type, int $days): array
+    private function due(string $type, string $moment, int $days): array
     {
+        $lapsed = $moment === 'lapsed';
         $this->db->Clear();
         $this->db->type = $type;
         $rows = $this->db->DataSet(
-            'SELECT n.mundane_id, n.self_registered, GREATEST(DATE(n.registered_at), COALESCE(MAX(a.date), DATE(n.registered_at))) AS last_seen'
+            'SELECT n.mundane_id, n.self_registered, '
+            . ($lapsed ? 'GREATEST(DATE(n.registered_at), COALESCE(MAX(a.date), DATE(n.registered_at)))' : 'DATE(n.registered_at)') . ' AS since'
             . ' FROM ' . DB_PREFIX . 'new_player_email n'
             . ' JOIN ' . DB_PREFIX . "mundane m ON m.mundane_id = n.mundane_id AND m.active = 1 AND m.email <> ''"
             . ' JOIN ' . DB_PREFIX . "park p ON p.park_id = m.park_id AND p.active = 'Active'"
-            . ' LEFT JOIN ' . DB_PREFIX . 'attendance a ON a.mundane_id = n.mundane_id'
+            . ($lapsed ? ' LEFT JOIN ' . DB_PREFIX . 'attendance a ON a.mundane_id = n.mundane_id' : '')
             . ' WHERE n.registered_at < CURDATE() - INTERVAL ' . ($days - 1) . ' DAY'
             . ' AND NOT EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'email_once o WHERE o.mundane_id = n.mundane_id AND o.type = :type)'
-            . ' AND EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'attendance pa WHERE pa.park_id = m.park_id'
-            . ' AND pa.date > CURDATE() - INTERVAL ' . self::PARK_QUIET_DAYS . ' DAY AND pa.date <= CURDATE())'
+            . ($lapsed ? ' AND EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'attendance pa WHERE pa.park_id = m.park_id'
+            . ' AND pa.date > CURDATE() - INTERVAL ' . self::PARK_QUIET_DAYS . ' DAY AND pa.date <= CURDATE())' : '')
             . ' GROUP BY n.mundane_id, n.registered_at, n.self_registered'
-            . ' HAVING last_seen BETWEEN CURDATE() - INTERVAL ' . ($days + self::GRACE_DAYS) . ' DAY AND CURDATE() - INTERVAL ' . $days . ' DAY'
+            . ' HAVING since BETWEEN CURDATE() - INTERVAL ' . ($days + self::GRACE_DAYS) . ' DAY AND CURDATE() - INTERVAL ' . $days . ' DAY'
         );
         $due = [];
         while ($rows && $rows->Next()) {

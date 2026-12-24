@@ -144,7 +144,7 @@ final class PlayerEmailsTest extends TestCase
     public function test_a_custom_email_goes_out_once_published_and_stops_when_stopped(): void
     {
         $designs = new EmailDesign();
-        $type = (string) $designs->Create('Ten weeks in', '', $this->regular);
+        $type = (string) $designs->Create('Ten weeks in', 'simple', $this->regular);
         $design = ['days' => 70, 'subject' => 'Still here, {{persona}}?', 'blocks' => [['type' => 'text', 'text' => 'Hello from {{park}}.']]]
             + $designs->Load($type)['draft'];
         $this->assertSame(2, $designs->Save($type, 1, $design, $this->regular));
@@ -167,5 +167,41 @@ final class PlayerEmailsTest extends TestCase
         $this->assertArrayNotHasKey($type, $prefs->Get($id)['Types']);
         $this->assertTrue($prefs->Unsubscribe($token[count($token) - 2], $type), 'a link already sent still works');
         $this->assertSame(1, $this->fixture->count('email_optout', "type = '" . $type . "'"));
+    }
+
+    public function test_some_days_after_registering_whether_or_not_they_still_play(): void
+    {
+        $designs = Ork3::$Lib->emaildesign;
+        $type = (string) $designs->Create('Two weeks in', 'simple', 1);
+        $designs->Save($type, 1, ['trigger' => 'after', 'days' => 14, 'subject' => 'Two weeks!', 'blocks' => [['type' => 'text', 'text' => 'Hi']]]
+            + $designs->Load($type)['draft'], 1);
+        $this->assertSame([], $designs->Publish($type, 2, 1)['problems']);
+
+        $this->newPlayer(13);
+        $this->newPlayer(21 + 7);
+        $id = $this->newPlayer(15);
+        $this->signIn($id, 1);
+        $this->assertSame(1, $this->email->Run());
+        $this->assertSame(1, $this->fixture->count('mail_queue', "type = '" . $type . "' AND mundane_id = " . $id));
+        $this->assertSame(0, $this->email->Run());
+    }
+
+    public function test_news_about_an_award_is_told_once_to_those_who_want_it(): void
+    {
+        $id = $this->newPlayer(1);
+        $tags = ['recipient' => 'Mira <3', 'award' => 'Order of the Rose', 'recipient_link' => 'https://ork.test/p'];
+        $this->assertTrue($this->email->Notify('rec_granted', $id, $tags, '77'));
+        $this->email->Notify('rec_granted', $id, $tags, '77');
+        $this->assertSame(1, $this->fixture->count('mail_queue', "type = 'rec_granted'"));
+        $this->email->Notify('rec_granted', $id, $tags, '78');
+        $this->assertSame(2, $this->fixture->count('mail_queue', "type = 'rec_granted'"));
+        $html = (string) $this->fixture->pdo()->query('SELECT html FROM ' . DB_PREFIX . "mail_queue WHERE type = 'rec_granted' LIMIT 1")->fetchColumn();
+        $this->assertStringContainsString('Mira &lt;3', $html);
+        $this->assertStringContainsString('https://ork.test/p', $html);
+
+        (new EmailPreference())->Save($id, true, ['second_granted']);
+        $this->assertFalse($this->email->Notify('rec_granted', $id, $tags, '79'));
+        $this->assertTrue($this->email->Notify('second_granted', $id, $tags, '79'));
+        $this->assertFalse($this->email->Notify('nothing', $id, $tags, '79'));
     }
 }

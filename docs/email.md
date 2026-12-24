@@ -8,7 +8,7 @@
 | Sign-in link code | `sign_in_code`, essential | `IdpIntegration::sendClaimMail` | directly |
 | Welcome, for a new player | `welcome`, essential | `PlayerEmails::Registered`, from `Model_Player` | queue |
 | We missed you, for a new player | `missed_you`, optional | `PlayerEmails::Run`, from `bin/queue-player-emails.php` | queue |
-| Custom emails from the Email Designer | `custom_...`, optional | either of those two | queue |
+| Custom emails from the Email Designer | `custom_...`, optional | one of those two | queue |
 | Your recommendation was granted | `rec_granted`, optional | `Notification::notifyRecommendationGranted` | queue |
 | A recommendation you seconded was granted | `second_granted`, optional | the same | queue |
 
@@ -19,7 +19,7 @@ Every type is listed in `EmailPreference::TYPES` or comes from the Email Designe
 - **Essential** mail (password resets, sign-in codes, the welcome) is always sent. It ignores preferences, has no unsubscribe link, and says so at the foot of the message.
 - **Optional** mail starts on. Players can turn off each type, or all of it, in Email Preferences on their own profile or from the unsubscribe link. "All" also covers types added later. Only the player can change this.
 
-To add an optional email in code, add its type to `TYPES` and call `MailQueue::Add`. The switch in Email Preferences, the footer and the unsubscribe link follow from that. Never mark a type essential to get around preferences.
+To add an email, see "Adding a kind of email". Never mark a type essential to get around preferences.
 
 `ork_email_optout` holds only what was turned off, so no row means on. If the table cannot be read, optional mail is not sent.
 
@@ -56,6 +56,8 @@ Ork3::$Lib->mailqueue->Add($mundaneId, 'rec_granted', 'Subject', '<p>HTML body</
 
 Bounce and complaint handling from SES does not exist yet, and larger mailings need it, so we stop mailing dead addresses. Too many bounces can get the account paused, which would also stop password resets.
 
+Also needed: a way to choose who gets a mailing, and Amtgard's postal address in the footer, which US law (CAN-SPAM) requires in promotional email. Once mailings can be sent, take `held` off `newsletter` and `announcement` in `EmailMoment`.
+
 ## Registering
 
 Every page that creates a player presents the email address as required. Leaving it blank shows a warning, and only declining a second time goes ahead (`EmailDeclined`, checked by `Player::RegistrationEmailError`). `Player.CreatePlayer` in the public API does not check this, so older apps keep working.
@@ -64,29 +66,46 @@ Self-registration copies the email into the username. Usernames were visible to 
 
 ## The Email Designer
 
-ORK admins write the emails for new players at **Admin > Email Designer** (`EmailDesigner`), including the two that come with the ORK. A design is a subject, a preview line and a list of blocks: banner, text, park schedule, numbered steps, park officers, button, image and closing line.
+ORK admins write the ORK's emails at **Admin > Email Designer** (`EmailDesigner`): every one in the table at the top, and their own. A design is a subject, a preview line, colors and a list of blocks. New ones start from a layout (simple, newsletter, announcement) or a copy.
 
-- **Tags** such as `{{persona}}` are filled in for each player. The editor's Add tag menu lists them all, with an example of each. When the ORK has nothing for a tag it uses a stand-in ("your Monarch"). To add a tag, add it to `EmailRender::TAGS` or `LINKS`, and to `values()`.
-- **Show this** limits a block or a step to some players: registered by themselves or by an officer, waiver on file or not, park day coming up or not.
-- **Text** takes `**bold**` and `[a link](https://...)`. HTML is shown as typed, never run.
+- **Blocks:** banner, text, big text, button (one or two), image, columns, numbered steps, list from the ORK, park schedule, park officers, divider, closing line. Any block can start a new section with its own background.
+- **Tags** such as `{{persona}}` are filled in for each player. The Add tag menu lists what the email can use. When the ORK has nothing for a tag it uses a stand-in ("your Monarch"), or your own: `{{monarch|the Monarch}}`.
+- **List from the ORK** repeats its text for each park day, officer or upcoming kingdom event, with `{{item.name}}` and the like for the entry's details. A line whose details are missing is left out.
+- **Show this** limits a block, step or column to some players: by how they registered, their waiver, or any tag having a value, being empty, or being (or not being) something. All of a block's conditions must hold.
+- **Text** takes `**bold**`, `*italic*`, `[a link](https://...)`, `## ` headings, and `- ` or `1. ` lists. HTML is shown as typed, never run, because there is nothing in the ORK that could make it safe.
+- **Images** are uploaded (shrunk to 1200 pixels wide and stored in `assets/email/`) or linked from an `https://` address. Uploads are kept, since sent emails go on showing them.
 - **Drafts** are not sent. Publishing replaces what is sent from then on, and is refused while there is an unknown tag, a bad link or an empty block. Publishing and stopping are in the audit log, with both versions.
 - **The footer** is added by the ORK and cannot be edited.
 
-A custom email is sent either when a player registers or after a number of days without a park sign-in, and always to new players only. It cannot be sent to a list or on demand; see "Before sending announcements". It is always optional: once published, players see its name in Email Preferences and can turn it off. When it has been sent is fixed once published, so the reason in the footer stays true. After that it can be stopped but not deleted, so old unsubscribe links go on working.
+Password resets and sign-in codes can be edited but not stopped, and can't be published without the password or code. If a design fails anyway, `PlayerEmails::Account` sends the original, and failing that the bare details.
+
+A custom email goes to new players: when they register, a number of days after that, or a number of days after their last park sign-in. It is always optional: once published, players see its name in Email Preferences and can turn it off. When it is sent is fixed once published, so the reason in the footer stays true. After that it can be stopped but not deleted, so old unsubscribe links go on working.
+
+**Newsletters and announcements** can be designed, previewed and test-sent, but not published: nothing sends to a list yet. See "Before sending announcements".
 
 | Part | Where |
 |---|---|
+| What an email can be about, and its own tags and lists | `EmailMoment` |
 | Storing, checking and publishing | `EmailDesign`, table `ork_email_design` |
-| The welcome and "we missed you" as they come | `EmailDesignDefaults`. They have a row only once edited |
+| The ORK's own emails as they come, and the layouts | `EmailDesignDefaults`. An email has a row only once edited |
 | Filling in a design | `EmailRender`, `orkui/template/revised-frontend/email/design.tpl` |
-| The player's park, schedule and officers, and the sample player | `ParkEmail` |
+| The player's park, schedule, officers and events, and the sample player | `ParkEmail` |
 | Who gets what, and when | `PlayerEmails` |
 
-If a stored design cannot be read, a built-in email goes out as it came, and a custom one is not sent.
+If a stored design cannot be read, one of the ORK's own goes out as it came, and a custom one is not sent.
 
-## Who gets them
+### Adding a kind of email
+For example "your dues run out soon". The designer itself does not change.
 
-Only players who registered on the site, by themselves or through an officer, since this was released (`ork_new_player_email`). Players from the public API or an import do not. Each player gets each email once ever, recorded in `ork_email_once`, which is never cleared.
+1. Add an entry to `EmailMoment::ALL`: when it is sent, who gets it, and its tags, links and lists, each with a sample for previews.
+2. Add the ORK's version to `EmailDesignDefaults::All`, and its name, detail and reason to `EmailPreference::TYPES` under the same key.
+3. Where it happens, call `Ork3::$Lib->playeremails->Notify('dues_soon', $mundaneId, ['paid_until' => 'March 1'], $key)`. `$key` names the event, so it is told once.
+
+Set `custom` in the entry to let admins write their own emails for it, too; these need no step 2. To add a tag for every email, add it to `EmailRender::TAGS` or `LINKS`, and to `values()`.
+
+## Who gets the new-player emails
+
+The welcome, "we missed you" and custom emails go only to players who registered on the site, by themselves or through an officer, since this was released (`ork_new_player_email`). Players from the public API or an import do not. Each player gets each email once ever, recorded in `ork_email_once`, which is never cleared.
 
 **The welcome** counts as essential because it confirms the account and is only ever sent once, so keep it to getting started. Most new players register at the park on their first visit, so it is written to bring them back, not to recruit them. Its rules come from amtgard.com's Learn the Basics; check them when a new rulebook comes out.
 
@@ -130,7 +149,8 @@ docker exec ork3-php8-app env ENVIRONMENT=DEV php /var/www/ork.amtgard.com/bin/s
 2. Run `php bin/send-test-mail.php` to an address you can read.
 3. Add the cron line from the top of `bin/send-mail-queue.php`. Without it neither the welcome nor any optional email goes out.
 4. Add the daily cron line from the top of `bin/queue-player-emails.php`. It needs `HTTP_HOST`, because the links in the email are built from it.
-5. Let `POST` requests to `Route=Unsubscribe/` through Cloudflare's bot checks, or the Unsubscribe button in Gmail and other mail apps fails. The link in the message works without this.
+5. Make sure PHP can write to `assets/email/`, for images uploaded in the Email Designer.
+6. Let `POST` requests to `Route=Unsubscribe/` through Cloudflare's bot checks, or the Unsubscribe button in Gmail and other mail apps fails. The link in the message works without this.
 
 ## PHPMailer
 

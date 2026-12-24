@@ -9,6 +9,7 @@
 class ParkEmail
 {
     private const MAX_DAYS = 4;
+    private const MAX_EVENTS = 20;
 
     private const PURPOSES = [
         'park-day'         => 'Park Day',
@@ -27,43 +28,81 @@ class ParkEmail
     ];
 
     /**
-     * A player and their park, for a template.
+     * A player and their park, for a design. What the ORK does not have is left blank.
      *
-     * @param string $from first date to list park days from, Y-m-d
+     * @param string $from first date to list park days and events from, Y-m-d
+     * @param bool   $park whether to read the park's days, officers and events (EmailRender::UsesPark)
      *
-     * @return array<string, mixed>|null null when either cannot be read
+     * @return array<string, mixed>|null null when the player cannot be read
      */
-    public static function Data(int $mundaneId, string $from): ?array
+    public static function Data(int $mundaneId, string $from, bool $park = true): ?array
     {
         global $DB;
         $DB->Clear();
         $row = $DB->DataSet(
-            'SELECT m.persona, m.username, m.waivered, m.park_id, k.kingdom_id, k.name AS kingdom_name'
-            . ' FROM ' . DB_PREFIX . 'mundane m JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = m.kingdom_id'
+            'SELECT m.persona, m.username, m.waivered, m.park_id, k.kingdom_id, k.name AS kingdom_name, k.has_heraldry'
+            . ' FROM ' . DB_PREFIX . 'mundane m LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = m.kingdom_id'
             . ' WHERE m.mundane_id = ' . $mundaneId
         );
         if (!defined('UIR') || !$row || !$row->Next()) {
             return null;
         }
         $parkId = (int) $row->park_id;
+        $kingdomId = (int) $row->kingdom_id;
         $name = (string) $row->kingdom_name;
         $data = [
             'persona'  => trim((string) $row->persona),
             'username' => (string) $row->username,
             'waivered' => (int) $row->waivered === 1,
-            'kingdom'  => [
-                'name' => $name,
-                'in'   => preg_match('/^(Kingdom|Principality|Empire) of /', $name) === 1 ? 'the ' . $name : $name,
-                'url'  => UIR . 'Kingdom/profile/' . (int) $row->kingdom_id,
-            ],
             'links'    => self::links($mundaneId),
         ];
-        $DB->Clear();
-
-        $park = self::Park($parkId);
-        if ($park === null) {
-            return null;
+        if ($kingdomId > 0) {
+            $data['kingdom'] = [
+                'name'     => $name,
+                'in'       => preg_match('/^(Kingdom|Principality|Empire) of /', $name) === 1 ? 'the ' . $name : $name,
+                'url'      => UIR . 'Kingdom/profile/' . $kingdomId,
+                'heraldry' => (int) $row->has_heraldry === 1 ? Ork3::$Lib->heraldry->GetHeraldryUrl(['Type' => 'Kingdom', 'Id' => $kingdomId])['Url'] : '',
+            ];
         }
+        $DB->Clear();
+        $where = $parkId > 0 ? self::Park($parkId) : null;
+        if ($where !== null) {
+            $data['park'] = $where;
+            if ($park) {
+                $data['days'] = self::days($parkId, $where, $from);
+                $data['officers'] = self::officers($parkId, $mundaneId);
+            }
+        }
+        if ($park && $kingdomId > 0) {
+            $data['events'] = self::events($kingdomId, $from);
+        }
+
+        return $data + self::Blank();
+    }
+
+    /**
+     * Nobody in particular: every detail is there, and empty.
+     *
+     * @return array<string, mixed>
+     */
+    public static function Blank(): array
+    {
+        return [
+            'persona'  => '',
+            'username' => '',
+            'waivered' => false,
+            'kingdom'  => ['name' => '', 'in' => '', 'url' => '', 'heraldry' => ''],
+            'links'    => self::links(0),
+            'park'     => ['name' => '', 'url' => '', 'place' => '', 'address' => '', 'map' => '', 'website' => '', 'directions' => '', 'heraldry' => ''],
+            'days'     => [],
+            'officers' => [],
+            'events'   => [],
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function days(int $parkId, array $park, string $from): array
+    {
         $days = [];
         foreach (Ork3::$Lib->park->GetParkDays(['ParkId' => $parkId])['ParkDays'] as $day) {
             $days[] = self::Day($day, $park, $from);
@@ -71,6 +110,12 @@ class ParkEmail
         // Soonest first; a day with no date coming up goes last.
         usort($days, static fn (array $a, array $b): int => ($a['next'][0] ?? '9999') <=> ($b['next'][0] ?? '9999'));
 
+        return array_slice($days, 0, self::MAX_DAYS);
+    }
+
+    /** @return list<array{role: string, persona: string, does: string}> without the player themselves */
+    private static function officers(int $parkId, int $mundaneId): array
+    {
         $officers = [];
         foreach (Ork3::$Lib->park->GetOfficers(['ParkId' => $parkId, 'Token' => ''])['Officers'] as $o) {
             $persona = trim((string) $o['Persona']);
@@ -79,7 +124,37 @@ class ParkEmail
             }
         }
 
-        return $data + ['park' => $park, 'days' => array_slice($days, 0, self::MAX_DAYS), 'officers' => $officers];
+        return $officers;
+    }
+
+    /** @return list<array{name: string, date: string, host: string, link: string}> published events only */
+    private static function events(int $kingdomId, string $from): array
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->from_date = $from;
+        $rows = $DB->DataSet(
+            'SELECT e.event_id, e.name, p.name AS park_name, cd.event_calendardetail_id, cd.event_start, cd.event_end'
+            . ' FROM ' . DB_PREFIX . 'event e'
+            . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id'
+            . ' WHERE e.kingdom_id = ' . $kingdomId . " AND e.status = 'published' AND cd.event_start >= :from_date"
+            . ' AND cd.event_start < CURDATE() + INTERVAL 6 MONTH ORDER BY cd.event_start, e.name LIMIT ' . self::MAX_EVENTS
+        );
+        $events = [];
+        while ($rows && $rows->Next()) {
+            $start = substr((string) $rows->event_start, 0, 10);
+            $end = substr((string) $rows->event_end, 0, 10);
+            $events[] = [
+                'name' => (string) $rows->name,
+                'date' => self::shortDate($start) . ($end > $start ? ' to ' . self::shortDate($end) : ''),
+                'host' => (string) $rows->park_name,
+                'link' => UIR . 'Event/detail/' . (int) $rows->event_id . '/' . (int) $rows->event_calendardetail_id,
+            ];
+        }
+        $DB->Clear();
+
+        return $events;
     }
 
     /**
@@ -91,7 +166,7 @@ class ParkEmail
     {
         $park = [
             'name' => 'Ravenmoor', 'url' => UIR . 'Atlas', 'place' => 'Springfield, IL', 'address' => '1200 Lakeview Dr, Springfield, IL, 62704',
-            'map' => 'https://maps.google.com/maps?q=Springfield%2C%20IL', 'website' => 'https://www.amtgard.com/', 'heraldry' => '',
+            'map' => 'https://maps.google.com/maps?q=Springfield%2C%20IL', 'website' => 'https://www.amtgard.com/', 'heraldry' => HTTP_ASSETS . 'images/favicon-192x192.png',
             'directions' => 'Park in the north lot and walk past the playground. We set up under the big oaks, look for the banners.',
         ];
         $day = ['ParkDayId' => 0, 'Recurrence' => 'weekly', 'WeekDay' => 'Saturday', 'WeekOfMonth' => 0, 'MonthDay' => 0, 'StartDate' => '', 'WeekInterval' => 0,
@@ -111,11 +186,15 @@ class ParkEmail
             'persona'  => 'Rowan Ashfall',
             'username' => 'rowan@example.com',
             'waivered' => false,
-            'kingdom'  => ['name' => 'Kingdom of the Silver Vale', 'in' => 'the Kingdom of the Silver Vale', 'url' => UIR . 'Atlas'],
+            'kingdom'  => ['name' => 'Kingdom of the Silver Vale', 'in' => 'the Kingdom of the Silver Vale', 'url' => UIR . 'Atlas',
+                'heraldry' => HTTP_ASSETS . 'images/favicon-192x192.png'],
             'links'    => self::links(0),
             'park'     => $park,
             'days'     => $days,
             'officers' => $officers,
+            'events'   => array_map(static fn (array $e): array => [
+                'name' => $e[0], 'date' => self::shortDate(date('Y-m-d', strtotime($e[1]))), 'host' => $e[2], 'link' => UIR . 'Atlas',
+            ], [['Winter Feast', '+3 weeks', 'Ravenmoor'], ['Kingdom Coronation', '+6 weeks', ''], ['Banner Wars', '+10 weeks', 'Oakhold']]),
         ];
     }
 

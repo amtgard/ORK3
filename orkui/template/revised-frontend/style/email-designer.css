@@ -20,8 +20,9 @@
 .ed-new h2, .ed-bar h1, .ed-card h2, html[data-theme="dark"] .ed-new h2, html[data-theme="dark"] .ed-bar h1, html[data-theme="dark"] .ed-card h2 { background: none; border: 0; border-radius: 0; padding: 0; margin: 0; box-shadow: none; text-shadow: none; color: var(--ork-text); font-size: 15px; }
 .ed-new label, .ed-field { display: block; font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
 .ed-field { margin-top: 12px; position: relative; }
-.ed-new input, .ed-new select, .ed-field input:not([type=checkbox]), .ed-field textarea, .ed-field select, .ed-preview-bar select, .ed-pick input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; font-size: 14px; font-weight: 400; color: var(--ork-text); background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: 6px; }
+.ed-new input, .ed-new select, .ed-field input:not([type=file]), .ed-field textarea, .ed-field select, .ed-preview-bar select, .ed-pick input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; font-size: 14px; font-weight: 400; color: var(--ork-text); background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: 6px; }
 .ed-field textarea { min-height: 76px; line-height: 1.5; resize: vertical; }
+.ed-hint { font-size: 12px; color: var(--ork-text-secondary); font-weight: 400; margin-top: 6px; }
 .ed-field .ed-hint { font-weight: 400; margin-top: 4px; }
 .ed-error { color: #c53030 !important; }
 html[data-theme="dark"] .ed-error { color: #fc8181 !important; }
@@ -59,7 +60,13 @@ html[data-theme="dark"] .ed-error { color: #fc8181 !important; }
 .ed-step { padding: 2px 12px 12px; margin-top: 10px; border-left: 3px solid var(--ork-border-dark); }
 .ed-step-head { display: flex; align-items: center; font-size: 13px; font-weight: 700; color: var(--ork-text); padding-top: 4px; }
 .ed-step-head span { flex: 1; }
-.ed-check { display: flex; align-items: center; gap: 8px; font-weight: 400; font-size: 13px; }
+.ed-rule { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.ed-rule > .ed-field { flex: 1 1 120px; min-width: 0; }
+.ed-style { margin-top: 14px; font-size: 13px; color: var(--ork-text); }
+.ed-style summary { cursor: pointer; font-weight: 600; }
+.ed-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 14px; margin-top: 10px; }
+.ed-colors > div { display: flex; align-items: center; gap: 8px; }
+.ed-colors input { width: 40px; height: 32px; padding: 2px; border: 1px solid var(--ork-input-border); border-radius: 6px; background: var(--ork-input-bg); cursor: pointer; }
 .ed-note, .ed-foot, .ed-new p { text-align: left; }
 .ed-note { margin: 8px 0 0; font-size: 13px; color: var(--ork-text-secondary); }
 .ed-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 18px; border: 1px dashed var(--ork-border-dark); border-radius: 10px; font-size: 13px; color: var(--ork-text-secondary); }

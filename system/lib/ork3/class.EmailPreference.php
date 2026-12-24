@@ -68,13 +68,22 @@ class EmailPreference
 
     public static function Essential(string $type): bool
     {
-        return self::type($type)['essential'] ?? false;
+        return (self::BuiltIn($type) ?? self::type($type))['essential'] ?? false;
     }
 
-    /** @return array<string, mixed>|null one entry of TYPES, or an email from the designer */
+    /** @return array<string, mixed>|null one entry of TYPES */
+    public static function BuiltIn(string $type): ?array
+    {
+        return self::TYPES[$type] ?? null;
+    }
+
+    /** @return array<string, mixed>|null one entry of TYPES, or an email from the designer, plus 'live' */
     private static function type(string $type): ?array
     {
-        return self::TYPES[$type] ?? Ork3::$Lib->emaildesign->Types()[$type] ?? null;
+        $own = self::BuiltIn($type);
+        $designed = Ork3::$Lib->emaildesign->Types()[$type] ?? null;
+
+        return $own === null ? $designed : $own + ($designed ?? []);
     }
 
     /**
@@ -237,12 +246,6 @@ class EmailPreference
             'text' => "\n\n--\n" . $reason . "\nUnsubscribe: " . $url . "\nEmail preferences: " . $prefs . "\n",
             'url'  => $url,
         ];
-    }
-
-    /** The foot of an essential message. */
-    public static function Notice(string $type): string
-    {
-        return self::TYPES[$type]['notice'] ?? self::ESSENTIAL_NOTICE;
     }
 
     public static function EssentialHtml(string $notice = self::ESSENTIAL_NOTICE): string

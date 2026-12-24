@@ -29,7 +29,7 @@ $edJson = static fn ($v): string => (string) json_encode($v, JSON_HEX_TAG | JSON
 		<section class="ed-card" id="ed-settings"></section>
 		<div id="ed-blocks"></div>
 		<div class="ed-add" id="ed-add"></div>
-		<p class="ed-foot"><i class="fas fa-lock" aria-hidden="true"></i> The ORK adds the last lines itself: why the player got this, and <?= $Email['essential'] ? 'that it is a one-time essential message' : 'the unsubscribe link' ?>.</p>
+		<p class="ed-foot"><i class="fas fa-lock" aria-hidden="true"></i> The ORK adds the last lines itself: why the player got this, and <?= $Email['essential'] ? 'that it is an essential message' : 'the unsubscribe link' ?>.</p>
 	</div>
 	<div class="ed-preview">
 		<div class="ed-preview-bar">

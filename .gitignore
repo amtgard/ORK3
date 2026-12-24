@@ -27,6 +27,8 @@ assets/players/*
 !assets/players/.gitkeep
 assets/tmp/*
 !assets/tmp/.gitkeep
+assets/email/*
+!assets/email/.gitkeep
 assets/waivers/*
 !assets/waivers/.gitkeep
 assets/backups/*

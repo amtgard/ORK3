@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Where ORK admins write the emails the ORK sends to players. The buttons call
+ * Where ORK admins write the emails the ORK sends. The buttons call
  * Controller_EmailDesignerAjax.
  */
 class Controller_EmailDesigner extends Controller
@@ -26,6 +26,7 @@ class Controller_EmailDesigner extends Controller
             $emails[$type]['about'] = $this->EmailDesign->preference($email['published'] ?? $email['draft'])['detail'];
         }
         $this->data['Emails'] = $emails;
+        $this->data['Starters'] = $this->EmailDesign->starters();
         $this->template = '../revised-frontend/EmailDesigner_index.tpl';
     }
 

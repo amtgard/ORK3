@@ -7,19 +7,32 @@
 	const copy = (v) => JSON.parse(JSON.stringify(v));
 
 	const BLOCKS = {
-		banner: ['Banner', 'fa-flag', 'The dark top of the email, with the Amtgard logo.'],
+		banner: ['Banner', 'fa-flag', ''],
 		text: ['Text', 'fa-align-left', ''],
-		schedule: ['Park schedule', 'fa-calendar-alt', 'Filled in from the player\'s park: when it plays, where, add to calendar, directions and its links.'],
-		steps: ['Numbered steps', 'fa-list-ol', ''],
-		officers: ['Park officers', 'fa-users', 'Followed by the park\'s officers and what each one does. Left out if the park has none.'],
+		big: ['Big text', 'fa-heading', 'For a headline or a code.'],
 		button: ['Button', 'fa-square', ''],
-		image: ['Image', 'fa-image', ''],
+		image: ['Image', 'fa-image', 'Left out for players it has no picture for, such as a park without heraldry.'],
+		columns: ['Columns', 'fa-columns', 'On a phone they stack.'],
+		steps: ['Numbered steps', 'fa-list-ol', ''],
+		list: ['List from the ORK', 'fa-database', 'One entry for each thing on the list. A line is left out when the ORK has none of its {{item...}} details.'],
+		schedule: ['Park schedule', 'fa-calendar-alt', 'Filled in from the player\'s park: when it plays, where, add to calendar, directions and its links.'],
+		officers: ['Park officers', 'fa-users', 'Followed by the park\'s officers and what each one does. Left out if the park has none.'],
+		divider: ['Divider', 'fa-minus', ''],
 		signoff: ['Closing line', 'fa-feather', ''],
 	};
 	const FIELDS = {
-		heading: ['Heading', 'line'], text: ['Text', 'rich'], label: ['Button says', 'line'],
-		url: ['Goes to', 'link'], alt: ['Description, for people who can\'t see it', 'line'],
+		heading: ['Heading', 'line'], title: ['Title', 'line'], text: ['Text', 'rich'], label: ['Button says', 'line'], url: ['Goes to', 'link'],
+		label2: ['Second button says (optional)', 'line'], url2: ['Second button goes to', 'link'],
+		alt: ['Description, for people who can\'t see it', 'line'], link: ['Clicking it goes to (optional)', 'link'],
+		image: ['Image (optional)', 'image'], empty: ['When there is nothing to list (blank leaves the block out)', 'rich'],
 	};
+	const ITEM = {
+		steps: ['Step', 'step', { title: ['Bold start', 'line'] }],
+		columns: ['Column', 'column', { label: ['Link says (optional)', 'line'], url: ['Link goes to', 'link'] }],
+	};
+	const CHOICES = { logo: 'Picture at the top', back: 'Background', align: 'Alignment', size: 'Size', across: 'On a computer', look: 'Look' };
+	const COLORS = { banner: 'Banner', accent: 'Accent lines', button: 'Buttons and links', shade: 'Shaded sections', page: 'Around the email' };
+	const moment = () => opt.moments[design.trigger];
 
 	let design = copy(email.draft);
 	let saved = JSON.stringify(design);
@@ -82,14 +95,15 @@
 		for (const [title, list] of groups) {
 			menu.append(el('span', { className: 'ed-menu-title' }, title));
 			for (const [tag, label] of Object.entries(list)) {
-				menu.append(el('button', { type: 'button', onclick: () => { closeMenus(); pick(tag, label); } }, label, el('small', {}, tags[tag] ? '{{' + tag + '}}: ' + tags[tag] : '{{' + tag + '}}')));
+				menu.append(el('button', { type: 'button', onclick: () => { closeMenus(); pick(tag, label); } }, label, tag ? el('small', {}, tags[tag] ? '{{' + tag + '}}: ' + tags[tag] : '{{' + tag + '}}') : null));
 			}
 		}
 		field.append(menu);
 		menu.querySelector('button').focus();
 	}
 
-	function field(obj, key, label, kind, max) {
+	/** item: the fields of the list this text is written for, or nothing. */
+	function field(obj, key, label, kind, max, item) {
 		const id = 'ed-f' + (field.n = (field.n || 0) + 1);
 		const input = kind === 'rich'
 			? el('textarea', { id, maxLength: max, rows: Math.min(12, Math.max(3, Math.ceil((obj[key] || '').length / 60) + 1)) })
@@ -101,7 +115,8 @@
 		if (kind === 'rich') {
 			tools.append(
 				el('button', { type: 'button', onclick: () => insert(input, '**', '**') }, 'Bold'),
-				el('button', { type: 'button', onclick: () => tagMenu(wrap, [['Link the selected words to', Object.assign({ '': 'A web address' }, opt.links)]], (tag, name) => {
+				el('button', { type: 'button', onclick: () => insert(input, '*', '*') }, 'Italic'),
+				el('button', { type: 'button', onclick: () => tagMenu(wrap, [['Link the selected words to', Object.assign({ '': 'A web address' }, itemTags(item), moment().links)]], (tag, name) => {
 					if (input.selectionStart === input.selectionEnd) {
 						insert(input, '[' + (tag ? name : 'your words') + '](' + (tag ? '{{' + tag + '}}' : 'https://') + ')', '');
 					} else {
@@ -111,21 +126,88 @@
 		}
 		tools.append(el('button', { type: 'button', onclick: () => {
 			if (kind === 'link') {
-				tagMenu(wrap, [['Links', opt.links]], (tag) => { input.value = '{{' + tag + '}}'; input.oninput(); input.focus(); });
+				tagMenu(wrap, [['Links', moment().links]], (tag) => { input.value = '{{' + tag + '}}'; input.oninput(); input.focus(); });
+			} else if (kind === 'image') {
+				tagMenu(wrap, [['Pictures the ORK has', moment().images]], (tag) => { input.value = '{{' + tag + '}}'; input.oninput(); input.focus(); });
 			} else {
-				tagMenu(wrap, [['Player and park', opt.tags]], (tag) => insert(input, '{{' + tag + '}}', ''));
+				tagMenu(wrap, (item ? [['This entry', itemTags(item)]] : []).concat([['For this email', moment().tags]]), (tag) => insert(input, '{{' + tag + '}}', ''));
 			}
-		} }, kind === 'link' ? 'Pick a link' : 'Add tag'));
+		} }, { link: 'Pick a link', image: 'Use a tag' }[kind] || 'Add tag'));
+		if (kind === 'image') {
+			input.placeholder = 'https://';
+			const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif', hidden: true, 'aria-label': 'Image file' });
+			file.onchange = () => run('Uploading...', async () => {
+				const r = await post('image', { Image: file.files[0] });
+				file.value = '';
+				if (r.status !== 0) { say(r.error, true); return; }
+				input.value = r.url;
+				input.oninput();
+				say('Image added.');
+			});
+			tools.prepend(el('button', { type: 'button', onclick: () => file.click() }, 'Upload'), file);
+		}
 		wrap.append(tools, el('label', { htmlFor: id }, label), input);
 		return wrap;
 	}
 
-	function choice(obj, key, label, options) {
+	function itemTags(item) {
+		return Object.fromEntries(Object.entries(item || {}).map(([k, label]) => ['item.' + k, label]));
+	}
+
+	/** options: value => label, or [group title, those] pairs. */
+	function select(label, options, value, onpick) {
 		const id = 'ed-f' + (field.n = (field.n || 0) + 1);
-		const select = el('select', { id, onchange: () => { if (select.value) { obj[key] = select.value; } else { delete obj[key]; } changed(); } });
-		for (const [v, text] of Object.entries(options)) { select.append(el('option', { value: v }, text)); }
-		select.value = obj[key] || '';
-		return el('div', { className: 'ed-field' }, el('label', { htmlFor: id }, label), select);
+		const list = (o) => Object.entries(o).map(([v, text]) => el('option', { value: v }, text));
+		const input = el('select', { id });
+		for (const o of Array.isArray(options) ? options : [['', options]]) {
+			if (o[0]) { input.append(el('optgroup', { label: o[0] }, ...list(o[1]))); } else { input.append(...list(o[1])); }
+		}
+		input.value = value;
+		input.onchange = () => { onpick(input.value); };
+		return el('div', { className: 'ed-field' }, el('label', { htmlFor: id }, label), input);
+	}
+	const choice = (obj, key, label, options) => select(label, options, String(obj[key] ?? ''), (v) => { obj[key] = v; changed(); });
+
+	/** When a block or step is shown: always, or when every rule holds. */
+	function conditions(obj, label) {
+		const box = el('div', { className: 'ed-when' });
+		const draw = () => {
+			const rules = obj.when || [];
+			const set = (list) => {
+				if (list.length) { obj.when = list; } else { delete obj.when; }
+				draw();
+				changed();
+			};
+			const m = moment();
+			const known = Object.assign({}, opt.when, m.tags, m.links, m.images);
+			const groups = (none) => [['', { '': none }], ['The player', opt.when], ['What the ORK has', Object.assign({}, m.tags, m.links, m.images)]];
+			box.replaceChildren();
+			for (let n = 0; n <= Math.min(rules.length, 4); n++) {
+				const rule = rules[n];
+				const options = groups(n === 0 ? 'Always' : (rule ? 'Remove this condition' : 'No other condition'));
+				if (rule && !known[rule.if]) { options.push(['Not in this email', { [rule.if]: rule.if }]); }
+				const row = el('div', { className: 'ed-rule' }, select(n === 0 ? label : 'And when', options, rule ? rule.if : '', (v) => {
+					const list = rules.slice();
+					if (v) { list[n] = opt.when[v] ? { if: v } : { if: v, op: 'set' }; } else { list.splice(n, 1); }
+					set(list);
+				}));
+				if (rule && !opt.when[rule.if]) {
+					row.append(select('Compare', opt.compare, rule.op || 'set', (v) => {
+						rule.op = v;
+						if (v === 'is' || v === 'not') { rule.value = rule.value || ''; } else { delete rule.value; }
+						set(rules);
+					}));
+					if ('value' in rule) {
+						const f = field(rule, 'value', 'This', 'line', 150);
+						f.querySelector('.ed-tools').remove();
+						row.append(f);
+					}
+				}
+				box.append(row);
+			}
+		};
+		draw();
+		return box;
 	}
 
 	// ---- Drawing the editor ----
@@ -139,28 +221,49 @@
 			parts.push(name);
 		}
 		parts.push(field(design, 'subject', 'Subject', 'line', 200), field(design, 'preview', 'Preview line, shown after the subject in an inbox', 'line', 200));
-		if (email.type !== 'welcome') {
-			const two = el('div', { className: 'ed-two' });
-			if (!email.builtin && email.published === null) {
-				const t = choice(design, 'trigger', 'Sent', opt.triggers);
-				t.querySelector('select').addEventListener('change', drawSettings);
-				two.append(t);
-			}
-			if (design.trigger === 'lapsed') {
-				const days = el('input', { type: 'number', id: 'ed-days', min: opt.days[0], max: opt.days[1], value: design.days });
-				days.oninput = () => { design.days = parseInt(days.value, 10) || opt.days[0]; changed(); };
-				days.onchange = () => { design.days = days.value = Math.min(opt.days[1], Math.max(opt.days[0], design.days)); changed(); };
-				two.append(el('div', { className: 'ed-field' }, el('label', { htmlFor: 'ed-days' }, 'Days without a park sign-in'), days));
-			}
-			parts.push(two);
+		const two = el('div', { className: 'ed-two' });
+		if (!email.builtin && email.published === null) {
+			two.append(select('Sent', Object.fromEntries(Object.entries(opt.moments).filter(([, m]) => m.custom).map(([k, m]) => [k, m.label])), design.trigger, (v) => {
+				design.trigger = v;
+				drawSettings();
+				drawBlocks();
+				changed();
+			}));
 		}
-		parts.push(el('p', { className: 'ed-note' }, email.essential
-			? 'Sent once, when a player registers. Players can\'t turn this one off, so keep it to getting started: no announcements or fundraising.'
-			: (design.trigger === 'registered' ? 'Sent once, when a player registers.' : 'Each new player gets it once ever. Players who registered before this was released never get it.')
-				+ ' Players can turn it off.'));
+		if (moment().days) {
+			const days = el('input', { type: 'number', id: 'ed-days', min: opt.days[0], max: opt.days[1], value: design.days });
+			days.oninput = () => { design.days = parseInt(days.value, 10) || opt.days[0]; changed(); };
+			days.onchange = () => { design.days = days.value = Math.min(opt.days[1], Math.max(opt.days[0], design.days)); changed(); };
+			two.append(el('div', { className: 'ed-field' }, el('label', { htmlFor: 'ed-days' }, moment().days), days));
+		}
+		if (two.children.length) { parts.push(two); }
+		const need = moment().requires.map((set) => set.map((t) => '{{' + t + '}}').join(' or ')).join(' and ');
+		parts.push(el('p', { className: 'ed-note' }, moment().held || (moment().who + ' ' + (email.locked
+			? 'It has to show ' + need + '. Nobody can turn it off, and it can\'t be stopped.'
+			: (email.essential ? 'They can\'t turn it off, so keep it to getting started: no announcements or fundraising.' : 'They can turn it off.')))));
+		if (Object.keys(moment().own).length) {
+			parts.push(el('p', { className: 'ed-note' }, 'In previews and tests these are made up: ' + Object.values(moment().own).join(', ') + '.'));
+		}
+		parts.push(drawStyle());
 		parts.push(el('ul', { className: 'ed-problems ed-error', 'data-block': -1 }));
 		box.replaceChildren(...parts);
 		markProblems();
+	}
+
+	/** Colors and font, folded away until wanted. */
+	function drawStyle() {
+		const grid = el('div', { className: 'ed-colors' });
+		for (const [key, label] of Object.entries(COLORS)) {
+			const input = el('input', { type: 'color', id: 'ed-c-' + key, value: design.style[key] });
+			input.oninput = () => { design.style[key] = input.value; changed(); };
+			grid.append(el('div', {}, input, el('label', { htmlFor: 'ed-c-' + key }, label)));
+		}
+		const box = el('details', { className: 'ed-style', open: drawStyle.open || false }, el('summary', {}, 'Colors and font'), grid,
+			choice(design.style, 'font', 'Headings', { classic: 'Serif (Georgia)', plain: 'Same as the text' }),
+			el('button', { type: 'button', className: 'ed-add-step', onclick: () => { design.style = copy(opt.style); drawSettings(); changed(); } }, 'Use the ORK\'s colors'),
+			el('div', { className: 'ed-hint' }, 'Text on a color turns light or dark by itself, so it can be read.'));
+		box.ontoggle = () => { drawStyle.open = box.open; };
+		return box;
 	}
 
 	function drawBlocks() {
@@ -217,42 +320,74 @@
 			drag = null;
 			restructure();
 		};
+		const source = block.type === 'list' ? moment().lists[block.source] : null;
+		if (block.type === 'list') {
+			const lists = Object.fromEntries(Object.entries(moment().lists).map(([k, l]) => [k, l[0]]));
+			const max = el('input', { type: 'number', id: 'ed-max' + i, min: 1, max: opt.rows, value: block.max });
+			max.oninput = () => { block.max = Math.min(opt.rows, Math.max(1, parseInt(max.value, 10) || 1)); changed(); };
+			max.onchange = () => { max.value = block.max; };
+			card.append(el('div', { className: 'ed-two' },
+				select('What to list', lists, block.source, (v) => {
+					// Text written for one list means nothing for another.
+					if (block.text === '' || block.text === entryText(block.source)) { block.text = entryText(v); }
+					block.source = v;
+					restructure(i, 'select');
+				}),
+				el('div', { className: 'ed-field' }, el('label', { htmlFor: 'ed-max' + i }, 'At most'), max)));
+		}
 		for (const key of Object.keys(limits)) {
 			let [label, kind] = FIELDS[key];
-			if (block.type === 'image' && key === 'url') { label = 'Image address, starting with https://'; }
-			const f = field(block, key, label, kind, limits[key]);
-			if (block.type === 'image' && key === 'url') { f.querySelector('.ed-tools').remove(); }
-			if (key === 'text' && (block.type === 'text' || block.type === 'banner')) {
-				f.append(el('div', { className: 'ed-hint' }, 'Leave a blank line to start a new paragraph.'));
+			if (block.type === 'image' && key === 'url') { [label, kind] = ['Image', 'image']; }
+			if (block.type === 'list' && key === 'text') { label = 'Each entry says'; }
+			const f = field(block, key, label, kind, limits[key], key === 'text' && source ? source[1] : undefined);
+			if (key === 'text' && block.type === 'text') {
+				f.append(el('div', { className: 'ed-hint' }, 'A blank line starts a paragraph. Start a line with "## " for a heading, "- " for a bullet, "1. " for a number.'));
 			}
 			card.append(f);
 		}
-		if (block.type === 'steps') { drawSteps(card, block, i); }
-		if (block.type === 'text') {
-			const box = el('input', { type: 'checkbox', checked: !!block.shade });
-			box.onchange = () => { block.shade = box.checked; changed(); };
-			card.append(el('label', { className: 'ed-field ed-check' }, box, 'Shaded background'));
-		}
+		if (block.items) { drawItems(card, block, i); }
+		const looks = el('div', { className: 'ed-two' });
+		for (const [key, options] of Object.entries(opt.choices[block.type])) { looks.append(choice(block, key, CHOICES[key], options)); }
+		card.append(looks);
 		if (note) { card.append(el('p', { className: 'ed-note' }, note)); }
-		card.append(choice(block, 'when', 'Show this', opt.when), el('ul', { className: 'ed-problems ed-error', 'data-block': i }));
+		card.append(conditions(block, 'Show this'), el('ul', { className: 'ed-problems ed-error', 'data-block': i }));
 		return card;
 	}
 	let drag = null;
 
-	function drawSteps(card, block, i) {
-		block.items = block.items || [];
+	function drawItems(card, block, i) {
+		const [name, small, labels] = ITEM[block.type];
+		const limits = opt.items[block.type];
 		block.items.forEach((item, s) => {
-			card.append(el('div', { className: 'ed-step' },
-				el('div', { className: 'ed-step-head' }, el('span', {}, 'Step ' + (s + 1)),
-					icon('fa-arrow-up', 'Move step up', () => { move(block.items, s, s - 1); restructure(); }, s === 0),
-					icon('fa-arrow-down', 'Move step down', () => { move(block.items, s, s + 1); restructure(); }, s === block.items.length - 1),
-					icon('fa-trash', 'Delete step', () => { block.items.splice(s, 1); restructure(); undo(s, item, block); })),
-				field(item, 'title', 'Bold start', 'line', 150), field(item, 'text', 'Text', 'rich', 1000), choice(item, 'when', 'Show this step', opt.when)));
+			const box = el('div', { className: 'ed-step' },
+				el('div', { className: 'ed-step-head' }, el('span', {}, name + ' ' + (s + 1)),
+					icon('fa-arrow-up', 'Move ' + small + ' up', () => { move(block.items, s, s - 1); restructure(); }, s === 0),
+					icon('fa-arrow-down', 'Move ' + small + ' down', () => { move(block.items, s, s + 1); restructure(); }, s === block.items.length - 1),
+					icon('fa-trash', 'Delete ' + small, () => { block.items.splice(s, 1); restructure(); undo(s, item, block); })));
+			for (const key of Object.keys(limits)) {
+				const [label, kind] = labels[key] || FIELDS[key];
+				box.append(field(item, key, label, kind, limits[key]));
+			}
+			box.append(conditions(item, 'Show this ' + small));
+			card.append(box);
 		});
 		card.append(el('button', { type: 'button', className: 'ed-add-step', disabled: block.items.length >= 12, onclick: () => {
-			block.items.push({ title: '', text: '' });
+			block.items.push(blank(limits));
 			restructure(i, '.ed-step:last-of-type input');
-		} }, 'Add a step'));
+		} }, 'Add a ' + small));
+	}
+
+	const blank = (limits) => Object.fromEntries(Object.keys(limits).map((k) => [k, '']));
+
+	/** A first version of a list entry: every detail, the first in bold and linked if there is a page. */
+	function entryText(source) {
+		const list = moment().lists[source];
+		if (!list) { return ''; }
+		const isLink = (label) => label.endsWith('(link)');
+		const fields = Object.entries(list[1]);
+		const first = fields[0][0];
+		return ['**' + (list[1].link ? '[{{item.' + first + '}}]({{item.link}})' : '{{item.' + first + '}}') + '**']
+			.concat(fields.slice(1).filter(([k]) => k !== 'link').map(([k, label]) => (isLink(label) ? '[' + label.replace(' (link)', '') + ']({{item.' + k + '}})' : '{{item.' + k + '}}'))).join('\n');
 	}
 
 	/** Offer to put back what was just deleted. */
@@ -317,7 +452,8 @@
 		s.classList.toggle('ed-state-on', email.live);
 		$('ed-title').textContent = design.name || 'Untitled';
 		$('ed-save').disabled = busy || !dirty();
-		$('ed-publish').disabled = busy || (email.live && !dirty() && !unpublished);
+		$('ed-publish').title = moment().held;
+		$('ed-publish').disabled = busy || moment().held !== '' || (email.live && !dirty() && !unpublished);
 		$('ed-publish').textContent = email.live || email.published === null ? 'Publish' : 'Start sending';
 	}
 
@@ -346,10 +482,7 @@
 	$('ed-save').onclick = () => run('Saving...', async () => { if (await save()) { say('Draft saved.'); } });
 
 	$('ed-publish').onclick = () => {
-		const who = design.trigger === 'registered'
-			? 'Every player who registers from now on will get this.'
-			: 'From the next daily run, new players who have gone ' + design.days + ' days without a park sign-in will get this, once each.';
-		window.orkConfirm(who + ' Email already sent does not change.', () => run('Publishing...', async () => {
+		window.orkConfirm(moment().who + ' Email already sent does not change.', () => run('Publishing...', async () => {
 			if ((dirty() || email.revision === 0) && !(await save())) { return; }
 			const r = await post('publish', { Type: email.type, Revision: email.revision });
 			if (r.status !== 0) {
@@ -389,7 +522,7 @@
 		if (email.original !== null) {
 			items.push(item('Restore the original', 'The one that came with the ORK', () => load(email.original, 'This is the original. Publish to send it again.')));
 		}
-		if (email.live) {
+		if (email.live && !email.locked) {
 			items.push(item('Stop sending', 'You can start again later', () => window.orkConfirm(
 				email.essential ? 'New players will get no welcome email until you start it again.' : 'Nobody will get this email until you start it again.',
 				() => run('Stopping...', async () => {
@@ -408,10 +541,11 @@
 				location.href = cfg.uir + 'EmailDesigner';
 			}), { title: 'Delete this draft?', okLabel: 'Delete' })));
 		}
+		if (!items.length) { items.push(el('span', { className: 'ed-menu-title' }, 'Nothing here yet')); }
 		menu.replaceChildren(...items);
 		menu.hidden = false;
 		$('ed-more').setAttribute('aria-expanded', 'true');
-		menu.querySelector('button').focus();
+		(menu.querySelector('button') || $('ed-more')).focus();
 	};
 
 	$('ed-test').onclick = () => run('Sending the test...', async () => {
@@ -462,12 +596,19 @@
 	window.addEventListener('beforeunload', (e) => { if (dirty()) { e.preventDefault(); } });
 
 	$('ed-add').append('Add', ...Object.entries(BLOCKS).map(([type, [name]]) => el('button', { type: 'button', onclick: () => {
-		const block = { type };
-		Object.keys(opt.limits[type]).forEach((k) => { block[k] = ''; });
-		if (type === 'steps') { block.items = [{ title: '', text: '' }]; }
-		if (type === 'text') { block.shade = false; }
+		const block = Object.assign({ type }, blank(opt.limits[type]));
+		Object.assign(block, opt.first[type]);
+		if (opt.items[type]) { block.items = [blank(opt.items[type])]; }
+		if (type === 'columns') { block.items.push(blank(opt.items[type])); }
+		if (type === 'list') {
+			block.source = Object.keys(moment().lists)[0] || '';
+			block.max = 5;
+			block.text = entryText(block.source);
+		}
 		if (type === 'schedule') { block.heading = 'Next at {{park}}'; }
 		if (type === 'officers') { block.text = '**People to know.** Ask them anything.'; }
+		// Something with its own heading reads as a new section.
+		if ('heading' in block && type !== 'banner') { block.back = 'white'; }
 		design.blocks.push(block);
 		restructure(design.blocks.length - 1);
 	} }, name)));

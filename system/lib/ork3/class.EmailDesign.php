@@ -9,31 +9,63 @@
  */
 class EmailDesign
 {
-    /** When an email is sent. */
-    public const TRIGGERS = [
-        'registered' => 'When a player registers',
-        'lapsed'     => 'When a new player stops signing in',
-    ];
-
     /**
      * What each block holds: field => longest text allowed. 'when' is on every
-     * block; 'items' and 'shade' are handled apart.
+     * block; choices are in CHOICES and what 'items' hold is in ITEMS.
      */
     public const BLOCKS = [
         'banner'   => ['heading' => 150, 'text' => 2000],
-        'text'     => ['heading' => 150, 'text' => 5000],
-        'schedule' => ['heading' => 150],
+        'text'     => ['heading' => 150, 'text' => 10000],
+        'big'      => ['text' => 300],
+        'button'   => ['label' => 60, 'url' => 500, 'label2' => 60, 'url2' => 500],
+        'image'    => ['url' => 500, 'alt' => 200, 'link' => 500],
+        'columns'  => ['heading' => 150],
         'steps'    => ['heading' => 150],
+        'list'     => ['heading' => 150, 'text' => 1000, 'empty' => 300],
+        'schedule' => ['heading' => 150],
         'officers' => ['text' => 1000],
-        'button'   => ['label' => 60, 'url' => 500],
-        'image'    => ['url' => 500, 'alt' => 200],
+        'divider'  => [],
         'signoff'  => ['text' => 300],
     ];
+
+    /** What the items of a block hold, as in BLOCKS. */
+    public const ITEMS = [
+        'steps'   => ['title' => 150, 'text' => 1000],
+        'columns' => ['image' => 500, 'title' => 150, 'text' => 2000, 'label' => 60, 'url' => 500],
+    ];
+
+    private const BACK = ['' => 'Same as the block above', 'white' => 'New section, white', 'shade' => 'New section, shaded', 'dark' => 'New section, banner color'];
+    private const ALIGN = ['' => 'Left', 'center' => 'Center'];
+
+    /** Fields with a fixed set of answers: value => label. The first is what a new block gets. */
+    public const CHOICES = [
+        'banner'   => ['logo' => ['amtgard' => 'The Amtgard phoenix', 'park' => 'Their park\'s heraldry', 'kingdom' => 'Their kingdom\'s heraldry', 'none' => 'None']],
+        'text'     => ['back' => self::BACK, 'align' => self::ALIGN],
+        'big'      => ['back' => self::BACK, 'align' => self::ALIGN],
+        'button'   => ['back' => self::BACK, 'align' => self::ALIGN],
+        'image'    => ['size' => ['full' => 'Width of the text', 'small' => 'Small', 'edge' => 'Edge to edge'], 'back' => self::BACK, 'align' => self::ALIGN],
+        'columns'  => ['across' => ['2' => 'Two across', '3' => 'Three across'], 'back' => self::BACK, 'align' => self::ALIGN],
+        'steps'    => ['back' => self::BACK],
+        'list'     => ['look' => ['cards' => 'Cards', 'plain' => 'Plain', 'bullets' => 'Bullets', 'numbers' => 'Numbers'], 'back' => self::BACK],
+        'schedule' => ['back' => self::BACK],
+        'officers' => ['back' => self::BACK],
+        'divider'  => ['look' => ['line' => 'A line', 'space' => 'Empty space'], 'back' => self::BACK],
+        'signoff'  => ['back' => self::BACK, 'align' => self::ALIGN],
+    ];
+
+    /** Emails people can't get into their account without. They can be edited but not stopped. */
+    private const LOCKED = ['password_reset', 'sign_in_code'];
+
+    private const MAX_WHEN = 5;
+    public const MAX_ROWS = 20;
+
+    /** Widest an uploaded picture is kept: twice the email's width, for sharp screens. */
+    private const IMAGE_WIDTH = 1200;
 
     public const MIN_DAYS = 7;
     public const MAX_DAYS = 180;
 
-    private const MAX_BLOCKS = 40;
+    private const MAX_BLOCKS = 60;
     private const MAX_ITEMS = 12;
 
     /** Gmail cuts off a message of about 102 KB. Leaves room for a park with more to say than the sample. */
@@ -77,7 +109,8 @@ class EmailDesign
             $all[$type] = [
                 'type'      => $type,
                 'builtin'   => true,
-                'essential' => $type === 'welcome',
+                'essential' => EmailPreference::BuiltIn($type)['essential'] ?? false,
+                'locked'    => in_array($type, self::LOCKED, true),
                 'live'      => $row['live'] ?? true,
                 'draft'     => self::decode($row['draft'] ?? '') ?? $published,
                 'published' => $published,
@@ -96,6 +129,7 @@ class EmailDesign
                 'type'      => $type,
                 'builtin'   => false,
                 'essential' => false,
+                'locked'    => false,
                 'live'      => $row['live'] && $published !== null,
                 'draft'     => $draft,
                 'published' => $published,
@@ -159,42 +193,40 @@ class EmailDesign
      */
     public static function Preference(array $design): array
     {
-        $after = $design['days'] % 7 === 0 ? $design['days'] / 7 . ' week' : $design['days'] . ' day';
-        $after .= $after === '1 week' ? '' : 's';
+        $time = $design['days'] % 7 === 0 ? $design['days'] / 7 . ' week' : $design['days'] . ' day';
+        $time .= $time === '1 week' ? '' : 's';
+        [$detail, $reason] = match ($design['trigger']) {
+            'registered'   => ['Sent once, when your account is created.', 'you registered on the ORK'],
+            'after'        => ['Sent to new players once, ' . $time . ' after registering.', 'you registered on the ORK ' . $time . ' ago'],
+            'lapsed'       => [
+                'Sent to new players, once ever, after ' . $time . ' without a park sign-in.',
+                'you registered on the ORK and haven\'t signed in at a park for ' . $time,
+            ],
+            'newsletter'   => ['News from Amtgard.', 'you have an account on the ORK'],
+            'announcement' => ['Announcements from Amtgard.', 'you have an account on the ORK'],
+            default        => [EmailMoment::Get($design['trigger'])['label'] . '.', 'you have an account on the ORK'],
+        };
 
-        return ['label' => $design['name']] + ($design['trigger'] === 'registered'
-            ? ['detail' => 'Sent once, when your account is created.', 'reason' => 'you registered on the ORK']
-            : [
-                'detail' => 'Sent to new players, once ever, after ' . $after . ' without a park sign-in.',
-                'reason' => 'you registered on the ORK and haven\'t signed in at a park for ' . $after,
-            ]);
+        return ['label' => $design['name'], 'detail' => $detail, 'reason' => $reason];
     }
 
     /**
      * Start a custom email, as a draft that is not sent.
      *
-     * @param string $copy an existing email to start from, or ''
+     * @param string $from a layout from EmailDesignDefaults::Starters, or an existing email to copy
      *
      * @return string|null its type, or null when it could not be made
      */
-    public function Create(string $name, string $copy, int $uid): ?string
+    public function Create(string $name, string $from, int $uid): ?string
     {
-        $from = $copy === '' ? null : $this->Load($copy);
-        if ($copy !== '' && $from === null) {
+        $start = EmailDesignDefaults::Starters()[$from][1] ?? $this->Load($from)['draft'] ?? null;
+        if ($start === null) {
             return null;
         }
-        $design = self::Clean(['name' => $name] + ($from['draft'] ?? [
-            'trigger' => 'lapsed',
-            'days'    => 21,
-            'subject' => '',
-            'preview' => '',
-            'blocks'  => [
-                ['type' => 'banner', 'heading' => 'Hail, {{persona}}!', 'text' => ''],
-                ['type' => 'text', 'heading' => '', 'text' => ''],
-                ['type' => 'schedule', 'heading' => 'Next at {{park}}'],
-                ['type' => 'signoff', 'text' => 'See you on the field!'],
-            ],
-        ]));
+        if (!EmailMoment::Get($start['trigger'])['custom']) {
+            $start['trigger'] = 'announcement';
+        }
+        $design = self::Clean(['name' => $name] + $start);
         if ($design['name'] === '') {
             return null;
         }
@@ -222,9 +254,9 @@ class EmailDesign
             // What these are for is fixed: only the days can change.
             $design['name'] = $email['published']['name'];
             $design['trigger'] = $email['published']['trigger'];
-        } elseif ($email['published'] !== null) {
+        } elseif ($email['published'] !== null || !EmailMoment::Get($design['trigger'])['custom']) {
             // Players have already received it for this reason.
-            $design['trigger'] = $email['published']['trigger'];
+            $design['trigger'] = ($email['published'] ?? $email['draft'])['trigger'];
         }
         if ($revision === 0) {
             return $this->insert($type, $email['live'], $design, $uid) ? 1 : null;
@@ -244,7 +276,8 @@ class EmailDesign
         if ($email === null || $email['revision'] !== $revision) {
             return ['revision' => null, 'problems' => []];
         }
-        $problems = self::Problems($email['draft']);
+        $held = EmailMoment::Get($email['draft']['trigger'])['held'];
+        $problems = $held === '' ? self::Problems($email['draft']) : [['block' => -1, 'text' => $held]];
         if ($problems !== []) {
             return ['revision' => null, 'problems' => $problems];
         }
@@ -265,7 +298,7 @@ class EmailDesign
     public function Stop(string $type, int $revision, int $uid): ?int
     {
         $email = $this->Load($type);
-        if ($email === null || $email['revision'] !== $revision || !$email['live']) {
+        if ($email === null || $email['revision'] !== $revision || !$email['live'] || $email['locked']) {
             return null;
         }
         if ($revision === 0) {
@@ -307,29 +340,38 @@ class EmailDesign
         $trigger = $input['trigger'] ?? '';
         $design = [
             'name'    => self::str($input, 'name', 80, true),
-            'trigger' => is_string($trigger) && isset(self::TRIGGERS[$trigger]) ? $trigger : 'lapsed',
+            'trigger' => is_string($trigger) && isset(EmailMoment::ALL[$trigger]) ? $trigger : 'lapsed',
             'days'    => max(self::MIN_DAYS, min(self::MAX_DAYS, is_numeric($input['days'] ?? null) ? (int) $input['days'] : 21)),
             'subject' => self::str($input, 'subject', 200, true),
             'preview' => self::str($input, 'preview', 200, true),
+            'style'   => [],
             'blocks'  => [],
         ];
+        $style = is_array($input['style'] ?? null) ? $input['style'] : [];
+        foreach (EmailRender::STYLE as $part => $original) {
+            $value = is_string($style[$part] ?? null) ? strtolower($style[$part]) : '';
+            $ok = $part === 'font' ? in_array($value, ['classic', 'plain'], true) : preg_match('/^#[0-9a-f]{6}$/D', $value) === 1;
+            $design['style'][$part] = $ok ? $value : $original;
+        }
         foreach (array_slice(self::rows($input['blocks'] ?? null), 0, self::MAX_BLOCKS) as $in) {
             $type = is_string($in['type'] ?? null) ? $in['type'] : '';
             if (!isset(self::BLOCKS[$type])) {
                 continue;
             }
-            $block = ['type' => $type];
-            foreach (self::BLOCKS[$type] as $field => $max) {
-                $block[$field] = self::str($in, $field, $max, $field !== 'text');
+            $block = ['type' => $type] + self::fields($in, self::BLOCKS[$type]);
+            foreach (self::CHOICES[$type] as $field => $answers) {
+                $value = is_scalar($in[$field] ?? null) ? (string) $in[$field] : '';
+                $block[$field] = isset($answers[$value]) ? $value : (string) array_key_first($answers);
             }
-            if ($type === 'steps') {
+            if (isset(self::ITEMS[$type])) {
                 $block['items'] = [];
                 foreach (array_slice(self::rows($in['items'] ?? null), 0, self::MAX_ITEMS) as $item) {
-                    $block['items'][] = ['title' => self::str($item, 'title', 150, true), 'text' => self::str($item, 'text', 1000, false)] + self::condition($item);
+                    $block['items'][] = self::fields($item, self::ITEMS[$type]) + self::condition($item);
                 }
             }
-            if ($type === 'text') {
-                $block['shade'] = !empty($in['shade']);
+            if ($type === 'list') {
+                $block['source'] = self::str($in, 'source', 40, true);
+                $block['max'] = max(1, min(self::MAX_ROWS, is_numeric($in['max'] ?? null) ? (int) $in['max'] : 5));
             }
             $design['blocks'][] = $block + self::condition($in);
         }
@@ -341,80 +383,228 @@ class EmailDesign
      * What has to be put right before a design can be sent. block is its position,
      * or -1 for the settings above the blocks.
      *
-     * @param array<string, mixed> $design Clean()
+     * @param array<string, mixed>      $design Clean()
+     * @param array<string, mixed>|null $moment EmailMoment::Get() of its trigger, unless given
      *
      * @return list<array{block: int, text: string}>
      */
-    public static function Problems(array $design): array
+    public static function Problems(array $design, ?array $moment = null): array
     {
+        $moment ??= EmailMoment::Get($design['trigger']);
+        $tags = EmailMoment::Tags($moment);
         $out = [];
         $add = static function (int $block, string ...$texts) use (&$out): void {
             foreach ($texts as $text) {
                 $out[] = ['block' => $block, 'text' => $text];
             }
         };
+        $check = static fn (string $text, array $item = []): array => self::textProblems($text, $tags, $item);
         if ($design['name'] === '') {
             $add(-1, 'Give the email a name.');
         }
         if ($design['subject'] === '') {
             $add(-1, 'Write a subject.');
         }
-        $add(-1, ...EmailRender::problems($design['subject']), ...EmailRender::problems($design['preview']));
+        $add(-1, ...$check($design['subject']), ...$check($design['preview']));
         $body = false;
         foreach ($design['blocks'] as $i => $block) {
-            $body = $body || ($block['type'] !== 'banner' && $block['type'] !== 'signoff');
-            foreach (['heading', 'text', 'label', 'alt'] as $field) {
-                $add($i, ...EmailRender::problems($block[$field] ?? ''));
+            $type = $block['type'];
+            $body = $body || !in_array($type, ['banner', 'signoff', 'divider'], true);
+            $fields = $type === 'list' ? $moment['lists'][$block['source']][1] ?? null : [];
+            if ($fields === null) {
+                $add($i, 'Choose what to list.');
+                $fields = [];
             }
-            switch ($block['type']) {
-                case 'banner':
-                case 'text':
-                    if ($block['heading'] === '' && $block['text'] === '') {
-                        $add($i, 'This block is empty.');
+            $add($i, ...$check($block['heading'] ?? ''), ...$check($block['text'] ?? '', $fields), ...$check($block['label'] ?? ''));
+            $add($i, ...$check($block['label2'] ?? ''), ...$check($block['alt'] ?? ''), ...$check($block['empty'] ?? ''));
+            $add($i, ...self::conditionProblems($block, $tags));
+            if (in_array($type, ['banner', 'text', 'big', 'signoff', 'list'], true) && ($block['heading'] ?? '') === '' && $block['text'] === '') {
+                $add($i, 'This block is empty.');
+            }
+            if ($type === 'button') {
+                if ($block['label'] === '') {
+                    $add($i, 'Write what the button says.');
+                }
+                $add($i, ...self::urlProblems('The button', $block['url'], $tags['links']));
+                if ($block['label2'] !== '' || $block['url2'] !== '') {
+                    $add($i, ...self::urlProblems('The second button', $block['url2'], $tags['links']));
+                }
+                if ($block['label2'] === '' && $block['url2'] !== '') {
+                    $add($i, 'Write what the second button says.');
+                }
+            }
+            if ($type === 'image') {
+                $add($i, ...self::imageProblems($block['url'], $tags['images']));
+                if ($block['alt'] === '') {
+                    $add($i, 'Describe the image, for people who can\'t see it.');
+                }
+                if ($block['link'] !== '') {
+                    $add($i, ...self::urlProblems('The image', $block['link'], $tags['links']));
+                }
+            }
+            if (isset($block['items'])) {
+                $one = $type === 'steps' ? 'Step ' : 'Column ';
+                if ($block['items'] === []) {
+                    $add($i, $type === 'steps' ? 'Add a step.' : 'Add a column.');
+                }
+                foreach ($block['items'] as $n => $item) {
+                    if (implode('', array_filter($item, 'is_string')) === '') {
+                        $add($i, $one . ($n + 1) . ' is empty.');
                     }
-                    break;
-                case 'signoff':
-                    if ($block['text'] === '') {
-                        $add($i, 'This block is empty.');
+                    $add($i, ...$check($item['title']), ...$check($item['text']), ...$check($item['label'] ?? ''));
+                    $add($i, ...self::conditionProblems($item, $tags));
+                    if (($item['image'] ?? '') !== '') {
+                        $add($i, ...self::imageProblems($item['image'], $tags['images']));
                     }
-                    break;
-                case 'steps':
-                    if ($block['items'] === []) {
-                        $add($i, 'Add a step.');
+                    if (($item['url'] ?? '') !== '' || ($item['label'] ?? '') !== '') {
+                        $add($i, ...self::urlProblems($one . ($n + 1) . '\'s link', $item['url'], $tags['links']));
                     }
-                    foreach ($block['items'] as $n => $item) {
-                        if ($item['title'] === '' && $item['text'] === '') {
-                            $add($i, 'Step ' . ($n + 1) . ' is empty.');
-                        }
-                        $add($i, ...EmailRender::problems($item['title']), ...EmailRender::problems($item['text']));
-                    }
-                    break;
-                case 'button':
-                    if ($block['label'] === '') {
-                        $add($i, 'Write what the button says.');
-                    }
-                    if (!EmailRender::isUrl($block['url'])) {
-                        $add($i, 'The button needs a link starting with https://, or a link tag.');
-                    }
-                    break;
-                case 'image':
-                    if (stripos($block['url'], 'https://') !== 0 || !EmailRender::isUrl($block['url'])) {
-                        $add($i, 'The image needs an address starting with https://.');
-                    }
-                    if ($block['alt'] === '') {
-                        $add($i, 'Describe the image, for people who can\'t see it.');
-                    }
-                    break;
+                }
             }
         }
         if (!$body) {
-            $add(-1, 'Add something between the banner and the closing line.');
+            $add(-1, 'Add something besides the banner and the closing line.');
         }
-        if ($out === [] && strlen(EmailRender::Compose($design, ParkEmail::Sample() + ['self' => true])['html']) > self::MAX_HTML) {
-            $add(-1, 'This is too long: Gmail would cut it off.');
+        if ($out !== []) {
+            return $out;
+        }
+        foreach (['self', 'officer', 'bare'] as $as) {
+            $w = self::sample($as, $moment);
+            $message = EmailRender::Compose($design, $w);
+            if (strlen($message['html']) > self::MAX_HTML) {
+                return [['block' => -1, 'text' => 'This is too long: Gmail would cut it off.']];
+            }
+            if (!self::Carries($message, $moment, $w['tags'])) {
+                $names = array_map(static fn (array $set): string => '{{' . implode('}} or {{', $set) . '}}', $moment['requires']);
+
+                return [['block' => -1, 'text' => 'This has to show ' . implode(' and ', $names) . ' to everyone, or it is no use to them.']];
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Whether a message shows what its moment requires, in both of its versions.
+     *
+     * @param array{html: string, text: string} $message
+     * @param array<string, mixed>              $moment EmailMoment::Get()
+     * @param array<string, string>             $tags   the moment's tags as filled in
+     */
+    public static function Carries(array $message, array $moment, array $tags): bool
+    {
+        foreach ($moment['requires'] as $set) {
+            $values = array_filter(array_map(static fn (string $t): string => $tags[$t] ?? '', $set), 'strlen');
+            foreach ([html_entity_decode($message['html'], ENT_QUOTES, 'UTF-8'), $message['text']] as $part) {
+                if (array_filter($values, static fn (string $v): bool => str_contains($part, $v)) === []) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Keep a picture for use in emails.
+     *
+     * @return array{url: string, error: string}
+     */
+    public static function Image(string $path): array
+    {
+        $info = is_file($path) && filesize($path) <= 8 * 1024 * 1024 ? @getimagesize($path) : false;
+        $read = [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng', IMAGETYPE_GIF => 'imagecreatefromgif'][$info[2] ?? 0] ?? null;
+        if ($read === null || $info[0] * $info[1] > 25000000) {
+            return ['url' => '', 'error' => 'Choose a JPG, PNG or GIF of up to 8 MB and 25 megapixels.'];
+        }
+        // Drawn again rather than copied: smaller, and without anything hidden in the file.
+        $image = @$read($path);
+        if ($image !== false && $info[0] > self::IMAGE_WIDTH) {
+            $image = imagescale($image, self::IMAGE_WIDTH);
+        }
+        $jpeg = $info[2] === IMAGETYPE_JPEG;
+        ob_start();
+        if ($image !== false) {
+            imagesavealpha($image, true);
+            $jpeg ? imagejpeg($image, null, 82) : imagepng($image);
+        }
+        $data = (string) ob_get_clean();
+        $name = substr(hash('sha256', $data), 0, 32) . ($jpeg ? '.jpg' : '.png');
+        $dir = DIR_ASSETS . 'email/';
+        if ($data === '' || (!is_dir($dir) && !@mkdir($dir, 0775, true)) || @file_put_contents($dir . $name, $data) !== strlen($data)) {
+            error_log('Email Designer image not stored in ' . $dir);
+
+            return ['url' => '', 'error' => 'The image could not be stored.'];
+        }
+
+        return ['url' => HTTP_ASSETS . 'email/' . $name, 'error' => ''];
+    }
+
+    /**
+     * @param array{tags: array<string, string>, links: array<string, string>, images: array<string, string>} $tags
+     * @param array<string, string>                                                                           $item fields of the list it is written for
+     *
+     * @return list<string>
+     */
+    private static function textProblems(string $text, array $tags, array $item): array
+    {
+        $out = [];
+        preg_match_all('/\{\{(.*?)\}\}/s', $text, $m);
+        foreach (array_unique($m[1]) as $tag) {
+            $name = preg_replace('/\|[^{}|]*$/', '', $tag);
+            $field = str_starts_with($name, 'item.') ? substr($name, 5) : null;
+            if ($field === null ? !isset($tags['tags'][$name]) && !isset($tags['links'][$name]) : !isset($item[$field])) {
+                $out[] = '{{' . $tag . '}} is not a tag you can use here.';
+            }
+        }
+        $left = (string) preg_replace('/\{\{.*?\}\}/s', '', $text);
+        if (str_contains($left, '{{') || str_contains($left, '}}')) {
+            $out[] = 'A tag is missing a {{ or }}.';
+        }
+        preg_match_all('/\[[^\]\n]+\]\(([^)\n]*)\)/', $text, $m);
+        $links = $tags['links'];
+        foreach (array_keys($item) as $field) {
+            $links['item.' . $field] = '';
+        }
+        foreach (array_unique($m[1]) as $url) {
+            if (!self::goesSomewhere($url, $links)) {
+                $out[] = '"' . $url . '" is not a link. Use an address starting with https://, or a link tag.';
+            }
         }
 
         return $out;
+    }
+
+    /** @return list<string> */
+    private static function urlProblems(string $what, string $url, array $links): array
+    {
+        return self::goesSomewhere($url, $links) ? [] : [$what . ' needs a link starting with https://, or a link tag.'];
+    }
+
+    /** @return list<string> */
+    private static function imageProblems(string $url, array $images): array
+    {
+        $ours = str_starts_with($url, HTTP_ASSETS) || stripos($url, 'https://') === 0 || str_starts_with($url, '{{');
+
+        return $ours && self::goesSomewhere($url, $images) ? [] : ['Upload an image, or use an address starting with https://.'];
+    }
+
+    /** @param array<string, string> $names tags that are addresses */
+    private static function goesSomewhere(string $url, array $names): bool
+    {
+        return preg_match('/^\{\{([\w.]+)\}\}$/', $url, $m) === 1 ? isset($names[$m[1]]) : EmailRender::isUrl($url);
+    }
+
+    /** @return list<string> */
+    private static function conditionProblems(array $item, array $tags): array
+    {
+        foreach ($item['when'] ?? [] as $rule) {
+            if (!isset(EmailRender::WHEN[$rule['if']]) && !isset($tags['tags'][$rule['if']]) && !isset($tags['links'][$rule['if']]) && !isset($tags['images'][$rule['if']])) {
+                return ['Its "Show this" depends on something this email does not have.'];
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -430,24 +620,27 @@ class EmailDesign
     public function Preview(string $type, array $input, string $as, int $uid): ?array
     {
         $email = $this->Load($type);
-        $w = ctype_digit($as) ? $this->player((int) $as) : self::sample($as);
+        $design = self::Clean($input);
+        $moment = EmailMoment::Get($design['trigger']);
+        // What the moment brings is made up, also for a real player: there is no award or code to show.
+        $w = ctype_digit($as) ? $this->player((int) $as, $moment) : self::sample($as, $moment);
         if ($email === null || $w === null) {
             return null;
         }
-        $design = self::Clean($input);
         $message = EmailRender::Compose($design, $w);
         $prefs = UIR . 'Player/profile/' . $uid . '&email_preferences=1';
         if ($email['essential']) {
-            $notice = EmailPreference::Notice($type);
+            $notice = EmailPreference::BuiltIn($type)['notice'] ?? EmailPreference::ESSENTIAL_NOTICE;
             $footer = ['html' => EmailPreference::EssentialHtml($notice), 'text' => EmailPreference::EssentialText($notice)];
         } else {
-            $footer = EmailPreference::OptionalFooter(self::Preference($design)['reason'], $prefs, $prefs);
+            $footer = EmailPreference::OptionalFooter(EmailPreference::BuiltIn($type)['reason'] ?? self::Preference($design)['reason'], $prefs, $prefs);
         }
         $tags = EmailRender::values($w);
 
         return [
             'subject'  => $message['subject'],
             'preview'  => EmailRender::line($design['preview'], $tags),
+            'held'     => $moment['held'],
             'html'     => str_replace(MailQueue::FOOTER, $footer['html'], $message['html']),
             'text'     => $message['text'] . $footer['text'],
             'tags'     => $tags,
@@ -485,8 +678,12 @@ class EmailDesign
         return $sent ? '' : 'The mail server did not accept it. The details are in the server log.';
     }
 
-    /** @return array<string, mixed>|null */
-    private function player(int $mundaneId): ?array
+    /**
+     * @param array<string, mixed> $moment
+     *
+     * @return array<string, mixed>|null
+     */
+    private function player(int $mundaneId, array $moment): ?array
     {
         $data = ParkEmail::Data($mundaneId, date('Y-m-d', strtotime('+1 day')));
         if ($data === null) {
@@ -497,22 +694,30 @@ class EmailDesign
         $self = $row && $row->Next() && (int) $row->self_registered === 1;
         $this->db->Clear();
 
-        return $data + ['self' => $self];
+        return $data + EmailMoment::Sample($moment) + ['self' => $self];
     }
 
-    /** @return array<string, mixed>|null */
-    private static function sample(string $as): ?array
+    /**
+     * A made-up player: 'self' and 'officer' for how they registered, or 'bare' when nothing is known of their park.
+     *
+     * @param array<string, mixed> $moment EmailMoment::Get()
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function sample(string $as, array $moment): ?array
     {
-        $w = ParkEmail::Sample();
-        if ($as === 'officer') {
-            return ['waivered' => true] + $w + ['self' => false];
+        if (!in_array($as, ['self', 'officer', 'bare'], true)) {
+            return null;
         }
+        $w = $moment['account'] ? ParkEmail::Blank() : ParkEmail::Sample();
+        $w['self'] = $as !== 'officer';
+        $w['waivered'] = $as === 'officer';
         if ($as === 'bare') {
-            $w['days'] = $w['officers'] = [];
-            $w['park'] = ['address' => '', 'map' => '', 'website' => '', 'directions' => ''] + $w['park'];
+            $w['days'] = $w['officers'] = $w['events'] = [];
+            $w['park'] = ['address' => '', 'map' => '', 'website' => '', 'directions' => '', 'heraldry' => ''] + $w['park'];
         }
 
-        return $as === 'self' || $as === 'bare' ? $w + ['self' => true] : null;
+        return $w + EmailMoment::Sample($moment);
     }
 
     /** @return array<string, array<string, mixed>> */
@@ -526,12 +731,41 @@ class EmailDesign
         return preg_match('/^custom_[a-f0-9]{12}$/', $type) === 1;
     }
 
-    /** @return array{when?: string} */
+    /** @return array{when?: list<array<string, string>>} */
     private static function condition(array $in): array
     {
-        $when = $in['when'] ?? '';
+        $when = [];
+        foreach (array_slice(self::rows($in['when'] ?? null), 0, self::MAX_WHEN) as $rule) {
+            $if = is_string($rule['if'] ?? null) && preg_match('/^\w{1,40}$/D', $rule['if']) === 1 ? $rule['if'] : '';
+            if ($if === '') {
+                continue;
+            }
+            $clean = ['if' => $if];
+            if (!isset(EmailRender::WHEN[$if])) {
+                $clean['op'] = is_string($rule['op'] ?? null) && isset(EmailRender::COMPARE[$rule['op']]) ? $rule['op'] : 'set';
+                if ($clean['op'] === 'is' || $clean['op'] === 'not') {
+                    $clean['value'] = self::str($rule, 'value', 150, true);
+                }
+            }
+            $when[] = $clean;
+        }
 
-        return is_string($when) && $when !== '' && isset(EmailRender::WHEN[$when]) ? ['when' => $when] : [];
+        return $when === [] ? [] : ['when' => $when];
+    }
+
+    /**
+     * @param array<string, int> $fields name => longest
+     *
+     * @return array<string, string>
+     */
+    private static function fields(array $in, array $fields): array
+    {
+        $out = [];
+        foreach ($fields as $field => $max) {
+            $out[$field] = self::str($in, $field, $max, $field !== 'text');
+        }
+
+        return $out;
     }
 
     /** @return list<array<string, mixed>> */

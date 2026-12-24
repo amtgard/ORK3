@@ -22,22 +22,51 @@ class Model_EmailDesign extends Model
         return EmailDesign::Preference($design);
     }
 
+    /** Layouts a new email can start from: key => name. */
+    public function starters(): array
+    {
+        return array_map(static fn (array $s): string => $s[0], EmailDesignDefaults::Starters());
+    }
+
     /** The choices the editor offers. */
     public function options(): array
     {
+        $moments = [];
+        foreach (array_keys(EmailMoment::ALL) as $key) {
+            $moment = EmailMoment::Get($key);
+            // Only what the editor shows: not the samples.
+            $moments[$key] = [
+                'lists' => (object) array_map(static fn (array $l): array => array_slice($l, 0, 2), $moment['lists']),
+                'own'   => (object) array_map(static fn (array $t): string => $t[0], $moment['tags']),
+            ] + array_map(static fn (array $group): object => (object) $group, EmailMoment::Tags($moment)) + $moment;
+        }
+
         return [
-            'tags'     => array_map(static fn (array $t): string => $t[0], EmailRender::TAGS),
-            'links'    => EmailRender::LINKS,
-            'when'     => EmailRender::WHEN,
-            'triggers' => EmailDesign::TRIGGERS,
-            'limits'   => EmailDesign::BLOCKS,
-            'days'     => [EmailDesign::MIN_DAYS, EmailDesign::MAX_DAYS],
+            'moments' => $moments,
+            'when'    => EmailRender::WHEN,
+            'compare' => EmailRender::COMPARE,
+            'limits'  => array_map(static fn (array $l): object => (object) $l, EmailDesign::BLOCKS),
+            'items'   => EmailDesign::ITEMS,
+            'choices' => array_map(static fn (array $fields): array => array_map(static fn (array $o): object => (object) $o, $fields), EmailDesign::CHOICES),
+            'first'   => array_map(static fn (array $fields): object => (object) array_map(
+                static fn (array $o): string => (string) array_key_first($o),
+                $fields
+            ), EmailDesign::CHOICES),
+            'style'   => EmailRender::STYLE,
+            'days'    => [EmailDesign::MIN_DAYS, EmailDesign::MAX_DAYS],
+            'rows'    => EmailDesign::MAX_ROWS,
         ];
     }
 
-    public function create(string $name, string $copy, int $uid): ?string
+    /** @return array{url: string, error: string} */
+    public function image(string $path): array
     {
-        return Ork3::$Lib->emaildesign->Create($name, $copy, $uid);
+        return EmailDesign::Image($path);
+    }
+
+    public function create(string $name, string $from, int $uid): ?string
+    {
+        return Ork3::$Lib->emaildesign->Create($name, $from, $uid);
     }
 
     public function save(string $type, int $revision, array $design, int $uid): ?int

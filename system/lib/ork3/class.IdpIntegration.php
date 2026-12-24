@@ -335,15 +335,9 @@ class IdpIntegration extends Ork3
             ? rtrim((string) IDP_BASE_URL, '/') . '/resources/profile'
             : 'https://idp.amtgard.com/resources/profile';
 
+        $message = Ork3::$Lib->playeremails->Account('sign_in_code', 0, ['code' => $code, 'sign_in_profile_link' => $profileUrl]);
         $m = new Mail();
-        $sent = $m->send(
-            $email,
-            'Your Amtgard verification code',
-            '',
-            "Your Amtgard verification code is {$code}. It expires in 10 minutes. Enter it in all caps.\n\n"
-            . "Open your Amtgard Sign-In profile and enter the code to link your ORK player record:\n"
-            . $profileUrl . EmailPreference::EssentialText()
-        );
+        $sent = $m->send($email, $message['subject'], $message['html'], $message['text']);
         $m->close();
         if (!$sent) {
             error_log('IdpIntegration sendClaimMail: not sent to mailbox hash '

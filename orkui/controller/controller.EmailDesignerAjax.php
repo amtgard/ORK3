@@ -38,7 +38,7 @@ class Controller_EmailDesignerAjax extends Controller
 
     public function create($p = null)
     {
-        $type = $this->EmailDesign->create($this->text('Name'), $this->text('Copy'), $this->uid);
+        $type = $this->EmailDesign->create($this->text('Name'), $this->text('From'), $this->uid);
         $this->reply($type === null ? ['status' => 1, 'error' => 'The email could not be created. It needs a name.'] : ['status' => 0, 'type' => $type]);
     }
 
@@ -65,6 +65,14 @@ class Controller_EmailDesignerAjax extends Controller
     {
         $ok = $this->EmailDesign->delete($this->text('Type'));
         $this->reply($ok ? ['status' => 0] : ['status' => 1, 'error' => 'Only an email that was never published can be deleted.']);
+    }
+
+    public function image($p = null)
+    {
+        $file = $_FILES['Image'] ?? null;
+        $ok = is_array($file) && ($file['error'] ?? null) === UPLOAD_ERR_OK && is_uploaded_file((string) $file['tmp_name']);
+        $result = $this->EmailDesign->image($ok ? (string) $file['tmp_name'] : '');
+        $this->reply($result['error'] === '' ? ['status' => 0, 'url' => $result['url']] : ['status' => 1, 'error' => $result['error']]);
     }
 
     private function changed(?int $revision): void
