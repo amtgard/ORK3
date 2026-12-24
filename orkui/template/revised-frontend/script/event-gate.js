@@ -54,7 +54,7 @@
 
     function sync(state, text) {
         var el = $('gt-sync');
-        el.className = 'gt-sync ' + state;
+        el.className = 'rp-scope-chip gt-sync ' + state;
         el.textContent = text;
     }
 
@@ -96,6 +96,8 @@
     function notice(text) {
         $('gt-notice').textContent = text;
         $('gt-notice').hidden = !text;
+        $('gt-hint').hidden = !!text;
+        $('gt-context').classList.toggle('is-notice', !!text);
     }
     function statusNotice(status) {
         notice(status === 'cancelled' ? 'This event has been cancelled. Check-in is closed; payments can still be recorded or voided.'
@@ -127,13 +129,14 @@
         var due = people.filter(function (p) { return !p.AttendanceId && (p.Rsvp === 'going' || p.Tickets.length || p.IsNew); });
         var live = payments.filter(function (p) { return !p.Voided; });
         var taken = live.reduce(function (n, p) { return n + p.Amount; }, 0);
-        $('gt-counts').innerHTML = '<span><b>' + here.length + '</b> here</span><span><b>' + due.length + '</b> still expected</span>'
-            + '<span><b>' + money(taken) + '</b> recorded</span>';
+        $('gt-n-here').textContent = here.length;
+        $('gt-n-due').textContent = due.length;
+        $('gt-n-paid').textContent = money(taken);
 
         $('gt-arrivals').hidden = tab !== 'arrivals';
         $('gt-payments').hidden = tab !== 'payments';
         document.querySelectorAll('.gt-tabs [role="tab"]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); });
-        document.querySelectorAll('#gt-filters button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.filter === filter)); });
+        document.querySelectorAll('#gt-filters button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.filter === filter)); b.classList.toggle('active', b.dataset.filter === filter); });
 
         var q = $('gt-q').value.trim().toLowerCase();
         $('gt-filters').hidden = q !== '';
@@ -229,7 +232,6 @@
     function drawCard() {
         var el = $('gt-card');
         el.hidden = !card;
-        document.querySelector('.gt-body').classList.toggle('no-card', !card);
         if (!card) { el.innerHTML = ''; return; }
         // Redrawing would take the keyboard away mid-word; it is redrawn when the field is left.
         if (el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) { card.stale = true; return; }
@@ -365,8 +367,8 @@
 
     function drawPayments(live) {
         $('gt-payments').innerHTML = !payments.length ? '<div class="gt-empty">No payments recorded yet. Open someone\'s card to record one.</div>'
-            : '<div class="gt-sub">By ticket</div><div class="gt-totals">' + totals(live, 'Type') + '</div>'
-            + '<div class="gt-sub">By method</div><div class="gt-totals">' + totals(live, 'Method') + '</div>'
+            : (!live.length ? '' : '<div class="gt-sub">By ticket</div><div class="gt-totals">' + totals(live, 'Type') + '</div>'
+            + '<div class="gt-sub">By method</div><div class="gt-totals">' + totals(live, 'Method') + '</div>')
             + '<button type="button" data-do="csv"><i class="fas fa-download"></i> Download the log (CSV)</button><div class="gt-sub">Log</div>'
             + payments.map(function (p) {
                 return '<div class="gt-pay-row"><div class="' + (p.Voided ? 'gt-void' : '') + '"><b>' + esc(p.Persona) + '</b> ' + esc(p.Type) + '<small>' + esc(p.Method) + ', ' + esc(p.AtLabel) + ', by ' + esc(p.By)
@@ -532,7 +534,6 @@
     });
 
     $('gt-card').hidden = true;
-    document.querySelector('.gt-body').classList.add('no-card');
     statusNotice('');
     poll(true);
 })();

@@ -1,10 +1,10 @@
-/* Gate Mode. Built for a phone or tablet held at a gate: 44px targets, 16px inputs (iOS
+/* Gate Mode, inside the shared .rp-* shell (default/style/reports.css). Built for a phone or tablet held at a gate: 44px targets, 16px inputs (iOS
    zooms into anything smaller), and never colour alone to say something. */
 .gt p, .gt li { text-align: left; }
-.gt { max-width: 1100px; margin: 0 auto; padding: 12px 12px 96px; font-size: 15px; color: var(--ork-text); }
+.gt { padding-bottom: 96px; font-size: 15px; color: var(--ork-text); }
 .gt [hidden] { display: none !important; }
-.gt button, .gt input, .gt select { font: inherit; color: inherit; box-sizing: border-box; }
-.gt button { cursor: pointer; min-height: 44px; border-radius: 8px; border: 1px solid var(--ork-border); background: var(--ork-card-bg); padding: 0 14px; }
+.gt button:where(:not(.rp-btn-ghost)), .gt input, .gt select { font: inherit; color: inherit; box-sizing: border-box; }
+.gt button:where(:not(.rp-btn-ghost)) { cursor: pointer; min-height: 44px; border-radius: 8px; border: 1px solid var(--ork-border); background: var(--ork-card-bg); padding: 0 14px; }
 .gt button:disabled { opacity: .55; cursor: default; }
 .gt button:focus-visible, .gt input:focus-visible, .gt select:focus-visible, .gt a:focus-visible { outline: 3px solid var(--ork-link); outline-offset: 1px; }
 .gt input, .gt select { min-height: 44px; font-size: 16px; border-radius: 8px; border: 1px solid var(--ork-input-border); background: var(--ork-input-bg); padding: 0 12px; width: 100%; }
@@ -13,31 +13,30 @@
 .gt .gt-link { border: 0; background: none; color: var(--ork-link); padding: 0 8px; }
 
 /* The site gives every heading a box, and in dark mode a background. */
-.gt h1, .gt h2, .gt h3, html[data-theme="dark"] .gt h1, html[data-theme="dark"] .gt h2, html[data-theme="dark"] .gt h3 { background: none !important; border: 0; padding: 0; text-shadow: none; color: var(--ork-text); }
+.gt h2, .gt h3, html[data-theme="dark"] .gt h2, html[data-theme="dark"] .gt h3 { background: none !important; border: 0; padding: 0; text-shadow: none; color: var(--ork-text); }
 .gt ::placeholder { color: var(--ork-text-muted); opacity: 1; }
 
-.gt-title { display: flex; align-items: center; gap: 12px; }
-.gt-title a { min-width: 44px; min-height: 44px; display: grid; place-items: center; font-size: 18px; color: var(--ork-text); }
-.gt-title h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
-.gt-sync { font-size: 12px; color: var(--ork-text-muted); white-space: nowrap; }
-.gt-sync::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #a0aec0; margin-right: 6px; }
-.gt-sync.is-live::before { background: #38a169; }
-.gt-sync.is-off { color: var(--ork-alert-danger-text); font-weight: 700; }
-.gt-sync.is-off::before { background: #e53e3e; }
-.gt-counts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 4px 0 8px 56px; color: var(--ork-text-muted); font-size: 14px; }
-.gt-counts b { color: var(--ork-text); font-size: 18px; font-variant-numeric: tabular-nums; }
-.gt-notice { background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); border: 1px solid var(--ork-alert-warning-border); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
+.gt .rp-header-scope { flex-wrap: wrap; }
+.gt .rp-scope-chip { overflow-wrap: anywhere; }
+.gt .rp-btn-ghost { box-sizing: border-box; min-height: 44px; font-family: inherit; font-size: 14px; white-space: nowrap; }
+.gt-sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #a0aec0; }
+.gt-sync.is-live::before { background: #68d391; }
+.gt .gt-sync.is-off { background: #9b2c2c; border-color: #feb2b2; }
+.gt-sync.is-off::before { background: #fff; }
+.gt .rp-context.is-notice, html[data-theme="dark"] .gt .rp-context.is-notice { background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); border-color: var(--ork-alert-warning-border); font-size: 15px; }
+.gt .is-notice .rp-context-icon, html[data-theme="dark"] .gt .is-notice .rp-context-icon { color: inherit; }
+/* One line each: the space below belongs to the list and the arrival card. */
+.gt .rp-stats-row { margin: 12px 0; flex-wrap: nowrap; }
+.gt .rp-stat-card { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 6px 10px; }
+.gt .rp-stat-number { font-variant-numeric: tabular-nums; }
 
 .gt-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-.gt-tabs [role="tab"][aria-selected="true"], .gt-filters [aria-pressed="true"], .gt-pick [aria-pressed="true"] { background: #2c5282; border-color: #2c5282; color: #fff; font-weight: 700; }
-.gt-new { margin-left: auto; }
-.gt-body { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
-.gt-body.no-card { grid-template-columns: minmax(0, 1fr); }
+.gt .gt-tabs [role="tab"][aria-selected="true"], .gt #gt-filters .active, .gt-pick [aria-pressed="true"] { background: #4338ca; border-color: #4338ca; color: #fff; font-weight: 700; }
 .gt-search { position: relative; }
 .gt-search i { position: absolute; left: 14px; top: 17px; color: var(--ork-text-muted); }
 .gt .gt-search input { min-height: 50px; padding-left: 40px; font-size: 18px; }
-.gt-filters { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
-.gt-filters button { min-height: 44px; border-radius: 22px; font-size: 14px; }
+.gt-filters { gap: 8px; margin: 10px 0; }
+.gt .gt-filters button { border-radius: 22px; font-size: 14px; }
 
 .gt .gt-row { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; padding: 8px 14px; margin-bottom: 6px; min-height: 56px; }
 .gt .gt-row.is-open { border-color: var(--ork-link); box-shadow: 0 0 0 1px var(--ork-link); }
@@ -53,7 +52,7 @@
 .gt-sub { margin: 16px 0 8px; font-size: 13px; font-weight: 700; color: var(--ork-text-muted); }
 .gt-empty { padding: 24px 8px; text-align: center; color: var(--ork-text-muted); }
 
-.gt-card { position: sticky; top: 60px; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 12px; max-height: max(420px, calc(100vh - 260px)); overflow: auto; }
+.gt-card { position: sticky; top: 60px; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 12px; max-height: max(420px, calc(100vh - 320px)); overflow: auto; }
 .gt-band { position: sticky; top: 0; z-index: 1; padding: 2px 4px 2px 16px; min-height: 48px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
 .gt-band.ok { background: #276749; color: #fff; }
 .gt-band.warn { background: #f6e05e; color: #3d2c00; }
@@ -108,9 +107,20 @@
 .gt-dialog .gt-qr { background: #fff; padding: 14px; border-radius: 8px; display: inline-block; margin-bottom: 10px; }
 .gt-dialog > button { width: 100%; margin-top: 8px; }
 
-@media (max-width: 860px) {
-    .gt-body { grid-template-columns: minmax(0, 1fr); }
-    .gt-card { position: fixed; inset: auto 0 0 0; top: auto; max-height: 92vh; max-height: 92dvh; overflow: auto; z-index: 10000; border-radius: 14px 14px 0 0; box-shadow: 0 -8px 40px rgba(0,0,0,.45); }
-    .gt-counts { margin-left: 0; }
-    .gt-tabs button { padding: 0 10px; font-size: 14px; }
+/* reports.css stacks .rp-body here, so the arrival card becomes a sheet over the list. */
+@media (max-width: 900px) {
+    .gt .gt-card { position: fixed; inset: auto 0 0 0; max-height: 92vh; max-height: 92dvh; z-index: 10000; border-radius: 14px 14px 0 0; box-shadow: 0 -8px 40px rgba(0,0,0,.45); box-sizing: border-box; }
+    .gt .rp-table-area { width: 100%; }
+}
+/* The shell's sidebar is see-through in dark mode; this one lies over the list. */
+html[data-theme="dark"] .gt .gt-card { background: var(--ork-card-bg); }
+@media (max-width: 600px) {
+    .gt .rp-context:not(.is-notice) { display: none; }
+    .gt .rp-header { padding: 12px; }
+    .gt .rp-stats-row { gap: 8px; margin: 8px 0; }
+    .gt .rp-stat-card { flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; gap: 0; padding: 6px 4px; }
+    .gt .rp-stat-icon { display: none; }
+    .gt .rp-stat-number { font-size: 19px; }
+    .gt .rp-stat-label { margin: 0; }
+    .gt .rp-table-area { padding: 10px; }
 }
