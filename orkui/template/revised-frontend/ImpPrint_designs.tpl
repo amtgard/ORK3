@@ -165,7 +165,7 @@ $pdConfig = [
                                 <td class="impp-col-scans" data-label="Scans" data-order="<?= $pdScans === null ? -1 : (int) $pdScans ?>"><?= $pdScans === null ? '<span class="rp-sr-only">Not counted</span>' : (int) $pdScans ?></td>
                                 <td class="imp-col-actions">
                                     <div class="imp-row-actions impp-dactions">
-                                        <a class="imp-btn imp-btn-secondary" data-act="open" href="<?= $pdH($pdMake . '&design=' . $pdId) ?>" data-imp-guard data-tip="Open it in Print Studio"><i class="fas fa-pen-to-square" aria-hidden="true"></i><span>Open</span></a>
+                                        <a class="imp-btn imp-btn-secondary" data-act="open" href="<?= $pdH($pdMake . '&design=' . $pdId) ?>" data-imp-guard data-tip="Open it to change or download"><i class="fas fa-pen-to-square" aria-hidden="true"></i><span>Open</span></a>
                                         <button type="button" class="imp-btn imp-btn-secondary" data-act="duplicate" aria-expanded="false" data-tip="Save a copy here and open it: reuse last year’s flyer"><i class="fas fa-clone" aria-hidden="true"></i><span>Duplicate</span></button>
                                         <?php if (!empty($pdCan['Rename'])) : ?>
                                             <button type="button" class="imp-btn imp-btn-secondary imp-btn-icon-desk" data-act="rename" aria-expanded="false" data-tip="Change the name"><i class="fas fa-i-cursor" aria-hidden="true"></i><span class="imp-btn-label">Rename</span></button>

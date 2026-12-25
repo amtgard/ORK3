@@ -427,7 +427,7 @@
 
     var notices = $('impp-notices');
     if (!SC || !PC || !Paint || !Core || !Api) {
-        if (notices) notices.innerHTML = '<div class="imp-msg imp-msg-error"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><p>Print Studio couldn\'t start. Reload the page to try again.</p></div>';
+        if (notices) notices.innerHTML = '<div class="imp-msg imp-msg-error"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><p>Flyers couldn\'t start. Reload the page to try again.</p></div>';
         return;
     }
     Api.configure({ uir: C.uir || '', csrf: C.csrf || '' });
@@ -2567,7 +2567,7 @@
             var doc = PC.fromHandoff(h, { level: LEVEL, scope: SCOPE, photo: S.startPhoto || null, photoGone: gone, brand: BRAND, event: S.event, family: remembered() });
             enterStudio(doc, null);
             offerNewDraft();
-            status('Started from your Image Studio post.');
+            status('Started from your post.');
             if (gone) notice('photo-gone', 'That photo is no longer available. Choose another from the strip.', 'warning');
         });
     }
@@ -2765,11 +2765,11 @@
      */
     function exportFile(out) {
         out = isObj(out) ? out : {};
-        if (!Ex) return Promise.reject(new Error("Print Studio couldn't make the file. Reload the page and try again."));
+        if (!Ex) return Promise.reject(new Error("The file couldn't be made. Reload the page and try again."));
         if (!S.doc) return Promise.reject(new Error('There is no design to export.'));
         closeEditor(true);
         var format = out.format === 'png' || out.format === 'screens' ? out.format : 'pdf';
-        if (format === 'screens' && typeof Ex.screens !== 'function') return Promise.reject(new Error("Print Studio couldn't make the file. Reload the page and try again."));
+        if (format === 'screens' && typeof Ex.screens !== 'function') return Promise.reject(new Error("The file couldn't be made. Reload the page and try again."));
         var job = null;
         return Ex.prepare(S.doc, exportCtx()).then(function (j) {
             job = j;

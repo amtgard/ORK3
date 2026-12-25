@@ -433,7 +433,7 @@ foreach ($ppTemplates as $ppT):
                     <p class="impp-save-status" id="impp-save-status" role="status" aria-live="polite"></p>
                     <div class="impp-next-list" id="impp-next">
                         <p class="impp-next-h">Next</p>
-                        <button type="button" class="imp-btn imp-btn-secondary impp-matching impp-next" id="impp-matching" hidden data-tip="Opens Image Studio on this photo with this flyer's title, colors and look"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the matching post</span></button>
+                        <button type="button" class="imp-btn imp-btn-secondary impp-matching impp-next" id="impp-matching" hidden data-tip="Makes a social post from this photo with this flyer's title, colors and look"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the matching post</span></button>
 <?php if ($ppPress !== ''): ?>
                         <div class="impp-plan impp-publish" id="impp-publish-row" role="group" aria-label="Publish to Downloads" hidden>
                             <button type="button" class="imp-btn imp-btn-secondary impp-next" id="impp-publish" disabled data-tip="Puts this design's PDF in your Press Kit, ready to download"><i class="fas fa-newspaper" aria-hidden="true"></i><span>Publish to Downloads</span></button>

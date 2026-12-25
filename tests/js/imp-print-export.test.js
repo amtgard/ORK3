@@ -178,7 +178,7 @@ test('pdfInfo: title, group, credit then the words; with no required credit the 
   const info = X.pdfInfo({ doc: docFor({}), L, title: 'Spring War', group: 'Barony of Rivermoor', credits: ['Photo: Jo Smith'] });
   assert.equal(info.title, 'Spring War');
   assert.equal(info.author, 'Barony of Rivermoor');
-  assert.equal(info.creator, 'ORK Print Studio');
+  assert.equal(info.creator, 'ORK Flyers');
   assert.equal(info.keywords, 'Amtgard; Event poster', 'no photo map: no placed credit-required photo is known');
   assert.ok(info.subject.startsWith('Photo: Jo Smith · '));
   assert.ok(info.subject.indexOf('Spring War') > 0);

@@ -68,6 +68,7 @@ mariadb -u<user> -p <database> < db-migrations/2026-12-08b-imp-brand.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-08c-imp-print.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-08d-imp-press.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-08e-imp-planner.sql
+mariadb -u<user> -p <database> < db-migrations/2026-12-26c-imp-link.sql
 ```
 
 **Reload php-fpm after each one** (step 2), or once after the last if you run them together
@@ -90,6 +91,7 @@ The order is a convention; they don't depend on one another.
 | `2026-12-08c-imp-print.sql` | Print Studio | `ork_imp_design`, `ork_imp_design_photo` |
 | `2026-12-08d-imp-press.sql` | Press Kit | `ork_imp_press_kit`, `ork_imp_press_item`, `ork_imp_press_version`, `ork_imp_press_version_photo`, `ork_imp_press_hide`, `ork_imp_press_download`, `ork_imp_photo_press` |
 | `2026-12-08e-imp-planner.sql` | Planner | 15 `ork_imp_plan_*` tables (settings, channels, campaigns, items, attachments, log, notices, series, feed tokens) |
+| `2026-12-26c-imp-link.sql` | Flyers | `ork_imp_link`, `ork_imp_link_day` (counted codes: `Route=Go/{code}`, answered in `orkui/index.php`) |
 
 ## 2. Reload php-fpm after each migration
 
