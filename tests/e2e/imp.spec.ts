@@ -6,7 +6,7 @@
  *   2. asks to share it up to the kingdom;
  *   3. a kingdom officer approves the share from the kingdom's Queues page;
  *   4. the photo is now found from a sibling park's library (it was not before);
- *   5. the uploader opens it in the studio and downloads it ("*-ig_square.jpg");
+ *   5. the uploader opens it in the studio and downloads it ("*-ig_portrait.jpg");
  *   6. the uploader reports it as showing a minor, and it drops out of library
  *      search at once, for both the park and the sibling park.
  * Then the ImpAjax gates (CSRF token, logged out, IMP off, a member on an
@@ -328,17 +328,18 @@ test('the photo is now visible from a sibling park', async () => {
   await expect(page.locator('#imp-grid .imp-tile', { hasText: TITLE })).toHaveCount(1, { timeout: 15_000 });
 });
 
-test('open the studio and download the Instagram square', async () => {
+test('open the studio and download the Instagram portrait', async () => {
   const page = officer.page;
   await page.goto(`./index.php?Route=Imp/studio/p${P}&photo=${run.photoId}`);
   await expect(page.locator('h1.rp-header-title')).toHaveText('Posts');
+  await page.locator('[data-purpose="photo"]').click();   // "What is your post for?": Just a photo
   const dl = page.locator('#imp-dl');
   await expect(dl).toBeEnabled({ timeout: 30_000 });
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 60_000 }),
     dl.click(),
   ]);
-  expect(download.suggestedFilename()).toMatch(/-ig_square\.jpg$/);
+  expect(download.suggestedFilename()).toMatch(/-ig_portrait\.jpg$/);
 });
 
 test('a minor report hides the photo from library search at once', async () => {
@@ -435,6 +436,7 @@ test('a credit-required photo: the studio locks its credit and captions it; a ma
   // Studio: the credit is locked on (no toggle), and the caption after download carries it.
   const page = officer.page;
   await page.goto(`./index.php?Route=Imp/studio/p${P}&photo=${id}`);
+  await page.locator('[data-purpose="photo"]').click();   // "What is your post for?": Just a photo
   const dl = page.locator('#imp-dl');
   await expect(dl).toBeEnabled({ timeout: 30_000 });
   await expect(page.locator('#imp-credit-ctl .imp-credit-lock')).toContainText(`Photo: ${credit}`);
@@ -442,7 +444,7 @@ test('a credit-required photo: the studio locks its credit and captions it; a ma
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), dl.click()]);
   expect(download.suggestedFilename()).toMatch(/\.jpg$/);
   await expect(page.locator('#imp-caption')).toBeVisible();
-  await expect(page.locator('#imp-caption-text')).toHaveValue(`Photo: ${credit}`);
+  await expect(page.locator('#imp-caption-text')).toHaveValue(new RegExp(`Photo: ${credit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
 
   // The kingdom officer manages the park through the kingdom: they see the photo's
   // bytes and take it down directly from the library.

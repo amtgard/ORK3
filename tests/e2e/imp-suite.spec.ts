@@ -46,6 +46,7 @@ import { execSync } from 'child_process';
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(120_000);
+test.use({ actionTimeout: 20_000 });
 
 const PASS = process.env.ORK3_E2E_PASSWORD || '';
 const PARK_OFFICER = process.env.ORK3_E2E_IMP_PARK_OFFICER || '';
@@ -313,10 +314,11 @@ test('due today and Ready: Post now opens the kit, and Mark posted closes the it
 test('the leave bar: a dirty studio asks before the nav or the switcher leaves it', async () => {
   const page = officer.page;
   await page.goto(`./index.php?Route=Imp/studio/p${P}&photo=${run.photoId}`);
-  const rank = page.locator('#imp-f-rank');
-  await rank.click();
-  await rank.fill('Squire');
-  await rank.press('Tab');
+  await page.locator('[data-purpose="news"]').click();   // "What is your post for?"
+  const headline = page.locator('#imp-f-title');
+  await headline.click();
+  await headline.fill('New park day');
+  await headline.press('Tab');
   await page.waitForTimeout(500);   // the studio records the edit on its next checkpoint
 
   // Through the suite nav.
@@ -327,7 +329,7 @@ test('the leave bar: a dirty studio asks before the nav or the switcher leaves i
   await page.click('#imp-leave-stay');
   await expect(bar).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`Route=Imp/studio/p${P}`));
-  await expect(rank).toHaveValue('Squire');
+  await expect(headline).toHaveValue('New park day');
 
   // Through the "Working for" switcher (only when the account works for more than one group).
   const select = page.locator('#imp-scope-select');

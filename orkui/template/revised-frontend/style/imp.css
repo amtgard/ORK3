@@ -445,7 +445,7 @@ html[data-theme] #theme_container a.imp-chip-back { color: var(--imp-accent-text
     top: 0;
     left: 0;
     right: 0;
-    z-index: 2001;   /* one above .imp-help */
+    z-index: var(--z-modal-top, 10200);   /* over the site bar, which would cover Stay and Leave; over .imp-help too */
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -3458,7 +3458,7 @@ html[data-theme] #theme_container .imp-doc-toc a:hover { color: var(--ork-text);
 .imp-help {
     position: fixed;
     inset: 0;
-    z-index: 2000;
+    z-index: var(--z-modal, 10100);   /* over the site bar */
     display: flex;
     align-items: flex-start;
     justify-content: center;
