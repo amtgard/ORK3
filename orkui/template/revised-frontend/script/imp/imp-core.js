@@ -289,6 +289,8 @@
     function graphemes(text) {
         var s = String(text == null ? '' : text);
         if (!s) return [];
+        // Plain ASCII never combines, so skip the (slow) segmenter for it.
+        if (/^[\x20-\x7e]*$/.test(s)) return s.split('');
         if (segmenter) {
             var out = [];
             var it = segmenter.segment(s)[Symbol.iterator]();
@@ -330,8 +332,13 @@
     }
 
     function ellipsize(measure, text, maxW, px) {
-        var g = graphemes(text);
-        while (g.length && measure(g.join('') + ELLIPSIS, px) > maxW) g.pop();
+        // The longest prefix that fits (a longer prefix is never narrower).
+        var g = graphemes(text), lo = 0, hi = g.length;
+        while (lo < hi) {
+            var mid = (lo + hi + 1) >> 1;
+            if (measure(g.slice(0, mid).join('') + ELLIPSIS, px) <= maxW) lo = mid; else hi = mid - 1;
+        }
+        g = g.slice(0, lo);
         return g.join('').replace(/\s+$/, '') + ELLIPSIS;
     }
 
