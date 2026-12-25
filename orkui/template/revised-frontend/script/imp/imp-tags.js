@@ -125,15 +125,17 @@
             onChange(tags.slice());
         }
 
-        function add(name) {
+        function add(name, keepFocus) {
             var n = norm(name);
             clearTimeout(timer);
             latest++;                // a suggestion still in flight is for the old text
             inputEl.value = '';
             close();
-            quiet = true;
-            inputEl.focus();
-            quiet = false;
+            if (!keepFocus) {
+                quiet = true;
+                inputEl.focus();
+                quiet = false;
+            }
             if (!n) return false;
             if (tags.indexOf(n) !== -1) {
                 live.textContent = n + ' is already added.';
@@ -254,6 +256,11 @@
             if (rows) pick(rows); else fetchFor(q).then(pick);
         }
 
+        /** A new tag still in the box when the person moves on is kept, not lost. */
+        function commitLeft() {
+            if (allowCreate && norm(inputEl.value)) add(inputEl.value, true);
+        }
+
         inputEl.addEventListener('input', schedule);
         inputEl.addEventListener('focus', function () {
             if (!quiet && !isOpen()) fetchFor(norm(inputEl.value));
@@ -300,7 +307,7 @@
         document.addEventListener('mousedown', onDocDown);
         box.addEventListener('focusout', function () {
             setTimeout(function () {
-                if (outside(document.activeElement)) close();
+                if (outside(document.activeElement)) { commitLeft(); close(); }
             }, 0);
         });
         results.addEventListener('focusout', function () {
@@ -313,7 +320,7 @@
         window.addEventListener('scroll', reposition, true);
 
         return {
-            get: function () { return tags.slice(); },
+            get: function () { commitLeft(); return tags.slice(); },
             set: function (list) {
                 tags = [];
                 (list || []).forEach(function (t) {

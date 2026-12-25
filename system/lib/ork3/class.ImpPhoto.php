@@ -29,14 +29,18 @@ class ImpPhoto
     public const MAX_TAGS = ImpTag::MAX_PER_PHOTO;
 
     /** Most photos one person may upload in UPLOAD_WINDOW_HOURS (removed ones count too). */
-    public const UPLOAD_CAP = 60;
+    public const UPLOAD_CAP = 200;
     public const UPLOAD_WINDOW_HOURS = 24;
+
+    /** Most words of a search that count. */
+    private const SEARCH_WORDS = 8;
 
     /** The file sweep leaves files with no row alone until they are this old (an upload may be mid-save). */
     public const ORPHAN_MIN_AGE_HOURS = 24;
 
     private const E_CREDIT = "Enter the photographer's name or handle.";
     private const E_DESCRIPTION = 'Keep the description under 2000 characters.';
+    private const E_ALBUM = 'A photo can only go in an album of the group that owns it.';
     private const E_TAGS = 'Use ' . self::MAX_TAGS . ' tags or fewer.';
 
     public function __construct()
@@ -46,7 +50,9 @@ class ImpPhoto
     }
 
     /**
-     * The four statements an uploader confirms. They cover the uploader's
+     * The four statements an uploader confirms, once for every photo in the
+     * upload (one or a whole batch); create() still needs and records them for
+     * each photo. They cover the uploader's
      * representations in section 7 of the Amtgard Media Release in plain
      * words; the rest of section 7 (non-infringement among them) is accepted
      * by granting the release itself, the fourth statement. The stored
@@ -57,10 +63,10 @@ class ImpPhoto
     public static function attestationText(): array
     {
         return [
-            'permission' => "I took this photo, or I have the photographer's permission to share it.",
-            'consent' => 'Every identifiable person in this photo agreed to its use.',
-            'no_minors' => 'No one in this photo is under 18.',
-            'release' => 'I grant the Amtgard Media Release for this photo, with the credit choice selected above.',
+            'permission' => "I took every photo shown here, or I have the photographer's permission to share it.",
+            'consent' => 'Every identifiable person in every photo shown here agreed to its use.',
+            'no_minors' => 'No one in any photo shown here is under 18.',
+            'release' => 'I grant the Amtgard Media Release for every photo shown here, with the credit choice selected above.',
         ];
     }
 
@@ -107,6 +113,10 @@ class ImpPhoto
         }
         if (self::tagCount($in['Tags'] ?? []) > self::MAX_TAGS) {
             return $this->fail(self::E_TAGS);
+        }
+        $albumId = (int) ($in['AlbumId'] ?? 0);
+        if ($albumId > 0 && !Ork3::$Lib->impalbum->belongsTo($albumId, $k, $p)) {
+            return $this->fail(self::E_ALBUM);
         }
         if ($this->recentUploads($this->actor) >= self::UPLOAD_CAP) {
             return $this->fail('You have uploaded ' . self::UPLOAD_CAP . ' photos in the last '
@@ -156,7 +166,9 @@ class ImpPhoto
             $media->delete($key);
             return $this->fail("The photo's tags couldn't be saved. Please try again.");
         }
-        return $this->ok(['PhotoId' => $id]);
+        // An album that fails never loses the photo: it is in the library, just not filed.
+        $placed = $albumId <= 0 || $this->toAlbum($id, $albumId);
+        return $this->ok(['PhotoId' => $id, 'AlbumId' => $placed ? $albumId : 0]);
     }
 
     // -----------------------------------------------------------------------
@@ -183,6 +195,7 @@ class ImpPhoto
         // canTakeDown()'s rule, from the placements already in hand.
         $canTakeDown = $this->actor > 0
             && (Ork3::$Lib->impaccess->isManager($this->actor, 0, 0) || $this->placementRole($this->actor, $placements, true));
+        $album = Ork3::$Lib->impalbum->ofPhoto($photoId);
         $placed = $this->placedIn($placements, $viewerK, $viewerP)
             // A manager of [t,0] reviewing a pending share to t sees the active photo from [t,0].
             || ($viewerP === 0 && $r['status'] === 'active' && $this->reviewsPendingShare($this->actor, $photoId, $viewerK));
@@ -229,6 +242,10 @@ class ImpPhoto
             // Officers who only see the photo from below get "Report" instead.
             'CanTakeDown' => $canTakeDown,
             'CanCorrectCredit' => $canTakeDown,
+            // canRemove()'s rule: take down, or the uploader's own photo that no other group was given.
+            'CanRemove' => $canTakeDown || $this->ownsUnshared($this->actor, $r, $placements),
+            'AlbumId' => $album['AlbumId'] ?? 0,
+            'Album' => $album['Name'] ?? '',
         ];
     }
 
@@ -247,6 +264,46 @@ class ImpPhoto
             return false;
         }
         return Ork3::$Lib->impaccess->isManager($uid, 0, 0) || $this->placementRole($uid, $this->placementsOf($r), true);
+    }
+
+    /**
+     * May $uid remove the photo? Whoever may take it down, and its uploader
+     * while they still hold a role in the group it belongs to and no other
+     * group has been given it (no approved share). Correcting the credit stays
+     * with canTakeDown().
+     */
+    public function canRemove(int $uid, int $photoId): bool
+    {
+        if ($this->canTakeDown($uid, $photoId)) {
+            return true;
+        }
+        $r = $this->photoRow($photoId);
+        return $r !== null && $r['status'] !== 'removed' && $this->ownsUnshared($uid, $r, $this->placementsOf($r));
+    }
+
+    /** @param list<array{0:int, 1:int}> $placements */
+    private function ownsUnshared(int $uid, array $r, array $placements): bool
+    {
+        return $uid > 0 && (int) $r['uploader_id'] === $uid && count($placements) === 1
+            && $this->placementRole($uid, $placements, false);
+    }
+
+    /**
+     * What a download needs: ['FileKey', 'Title', 'Credit', 'CreditRequired'],
+     * or null unless the photo is active. Callers gate access with canServe().
+     */
+    public function downloadInfo(int $photoId): ?array
+    {
+        $r = $this->photoRow($photoId);
+        if ($r === null || $r['status'] !== 'active') {
+            return null;
+        }
+        return [
+            'FileKey' => (string) $this->fileKey($photoId),
+            'Title' => (string) $r['title'],
+            'Credit' => (string) $r['photographer_credit'],
+            'CreditRequired' => (int) $r['credit_required'] === 1,
+        ];
     }
 
     /** @return list<array{0:int, 1:int}> the owner scope first, then each approved share as [target_kingdom_id, 0] */
@@ -380,12 +437,73 @@ class ImpPhoto
     }
 
     /**
-     * Active photos visible from [k,p], newest first.
+     * The visibility rule as SQL over imp_photo `ph`: owned by a rung of
+     * [k,p]'s ladder, or shared (approved) into one of its kingdoms.
      *
-     * $f: q (title, description, credit or tag text), tags (every one must
-     * match), credit ('required'|'optional'|''), level ('amtgard'|'kingdom'|
-     * 'park'|''), mine (bool: uploaded by the actor), press (bool: Press Use
-     * granted and not withdrawn).
+     * @return array{0:string, 1:array<string, int>} [condition, bind]
+     */
+    public function visibleSql(int $k, int $p): array
+    {
+        $px = DB_PREFIX;
+        $bind = [];
+        $owner = [];
+        $kingdoms = [];
+        foreach (Ork3::$Lib->impaccess->ancestors($k, $p) as $i => [$ak, $ap]) {
+            $owner[] = "(ph.owner_kingdom_id = :ak{$i} AND ph.owner_park_id = :ap{$i})";
+            $bind["ak{$i}"] = (int) $ak;
+            $bind["ap{$i}"] = (int) $ap;
+            if ((int) $ap === 0) {
+                $kingdoms[] = ":sk{$i}";
+                $bind["sk{$i}"] = (int) $ak;
+            }
+        }
+        $sql = implode(' OR ', $owner);
+        if ($kingdoms) {
+            $sql .= " OR EXISTS (SELECT 1 FROM {$px}imp_share s
+                                  WHERE s.imp_photo_id = ph.imp_photo_id AND s.status = 'approved'
+                                    AND s.target_kingdom_id IN (" . implode(',', $kingdoms) . '))';
+        }
+        return [$sql, $bind];
+    }
+
+    /**
+     * The words of a search, each with the forms to look for: a plain English
+     * plural also finds the singular ("shields" -> "shield"), and a word in y
+     * its plural ("party" -> "parties"). Matching is by substring, so a
+     * singular already finds its own plural. At most SEARCH_WORDS words.
+     *
+     * @return list<list<string>>
+     */
+    public static function searchWords(string $q): array
+    {
+        $out = [];
+        foreach (array_slice(preg_split('/[\s,]+/u', mb_strtolower(trim($q)), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, self::SEARCH_WORDS) as $w) {
+            $forms = [$w];
+            if (mb_strlen($w) > 4 && str_ends_with($w, 'ies')) {
+                $forms[] = mb_substr($w, 0, -3) . 'y';
+            } elseif (mb_strlen($w) > 4 && preg_match('/(?:s|x|z|ch|sh)es$/u', $w) === 1) {
+                // "matches" -> "match", but also "horses" -> "horse".
+                $forms = [mb_substr($w, 0, -2), mb_substr($w, 0, -1)];
+            } elseif (mb_strlen($w) > 3 && preg_match('/[^su]s$/u', $w) === 1) {
+                $forms = [mb_substr($w, 0, -1)];
+            } elseif (mb_strlen($w) > 3 && preg_match('/[^aeiou]y$/u', $w) === 1) {
+                $forms[] = mb_substr($w, 0, -1) . 'ies';
+            }
+            $out[] = $forms;
+        }
+        return $out;
+    }
+
+    /**
+     * Active photos visible from [k,p].
+     *
+     * $f: q (every word must appear in the title, description, credit, album
+     * name or a tag, in any order), tags (every one must match), credit
+     * ('required'|'optional'|''), level ('amtgard'|'kingdom'|'park'|''), mine
+     * (bool: uploaded by the actor), press (bool: Press Use granted and not
+     * withdrawn), album (an album id), event (an event id: every album of that
+     * event), shape ('portrait'|'landscape'|'square'|''), sort ('newest',
+     * the default, |'oldest'|'title').
      *
      * The actor must be able to use [k,p] (a role there, IMP on); otherwise
      * Status 3 with no photos.
@@ -401,41 +519,25 @@ class ImpPhoto
         $px = DB_PREFIX;
         $page = max(1, $page);
         $per = max(1, min(100, $per));
-        $bind = [];
-
-        // Visibility: owner pair on the ladder, or an approved share into a ladder kingdom.
-        $owner = [];
-        $kingdoms = [];
-        foreach (Ork3::$Lib->impaccess->ancestors($k, $p) as $i => [$ak, $ap]) {
-            $owner[] = "(ph.owner_kingdom_id = :ak{$i} AND ph.owner_park_id = :ap{$i})";
-            $bind["ak{$i}"] = (int) $ak;
-            $bind["ap{$i}"] = (int) $ap;
-            if ((int) $ap === 0) {
-                $kingdoms[] = ":sk{$i}";
-                $bind["sk{$i}"] = (int) $ak;
-            }
-        }
-        $visible = implode(' OR ', $owner);
-        if ($kingdoms) {
-            $visible .= " OR EXISTS (SELECT 1 FROM {$px}imp_share s
-                                      WHERE s.imp_photo_id = ph.imp_photo_id AND s.status = 'approved'
-                                        AND s.target_kingdom_id IN (" . implode(',', $kingdoms) . '))';
-        }
+        [$visible, $bind] = $this->visibleSql($k, $p);
         $where = ["ph.status = 'active'", "({$visible})"];
 
-        $q = trim((string) ($f['q'] ?? ''));
-        if ($q !== '') {
-            $bind['q'] = '%' . addcslashes($q, '\\%_') . '%';
-            $text = 'ph.title LIKE :q OR ph.description LIKE :q2 OR ph.photographer_credit LIKE :q3';
-            $bind['q2'] = $bind['q'];
-            $bind['q3'] = $bind['q'];
-            $tagQ = ImpTag::normalize($q);
-            if ($tagQ !== '') {
-                $bind['qt'] = '%' . $tagQ . '%';
-                $text .= " OR EXISTS (SELECT 1 FROM {$px}imp_photo_tag qpt JOIN {$px}imp_tag qt ON qt.imp_tag_id = qpt.imp_tag_id
-                                       WHERE qpt.imp_photo_id = ph.imp_photo_id AND qt.name LIKE :qt)";
+        foreach (self::searchWords((string) ($f['q'] ?? '')) as $i => $forms) {
+            $any = [];
+            foreach ($forms as $j => $form) {
+                $bind["q{$i}_{$j}"] = '%' . addcslashes($form, '\\%_') . '%';
+                $any[] = "CONCAT_WS(' ', ph.title, ph.description, ph.photographer_credit) LIKE :q{$i}_{$j}";
+                $bind["qa{$i}_{$j}"] = $bind["q{$i}_{$j}"];
+                $any[] = "EXISTS (SELECT 1 FROM {$px}imp_album_photo qap JOIN {$px}imp_album qa ON qa.imp_album_id = qap.imp_album_id
+                                   WHERE qap.imp_photo_id = ph.imp_photo_id AND qa.name LIKE :qa{$i}_{$j})";
+                $tagQ = ImpTag::normalize($form);
+                if ($tagQ !== '') {
+                    $bind["qt{$i}_{$j}"] = '%' . $tagQ . '%';
+                    $any[] = "EXISTS (SELECT 1 FROM {$px}imp_photo_tag qpt JOIN {$px}imp_tag qt ON qt.imp_tag_id = qpt.imp_tag_id
+                                       WHERE qpt.imp_photo_id = ph.imp_photo_id AND qt.name LIKE :qt{$i}_{$j})";
+                }
             }
-            $where[] = "({$text})";
+            $where[] = '(' . implode(' OR ', $any) . ')';
         }
 
         $tags = [];
@@ -469,6 +571,26 @@ class ImpPhoto
             $where[] = "EXISTS (SELECT 1 FROM {$px}imp_photo_press pp WHERE pp.imp_photo_id = ph.imp_photo_id AND pp.granted = 1)";
         }
 
+        $albumId = (int) ($f['album'] ?? 0);
+        $eventId = (int) ($f['event'] ?? 0);
+        if ($albumId > 0 || $eventId > 0) {
+            $which = $albumId > 0 ? "fa.imp_album_id = {$albumId}" : "fa.event_id = {$eventId}";
+            $where[] = "EXISTS (SELECT 1 FROM {$px}imp_album_photo fap JOIN {$px}imp_album fa ON fa.imp_album_id = fap.imp_album_id
+                                 WHERE fap.imp_photo_id = ph.imp_photo_id AND {$which})";
+        }
+        // Within 10% of even counts as square.
+        $where[] = match ((string) ($f['shape'] ?? '')) {
+            'portrait' => 'ph.height > ph.width * 1.1',
+            'landscape' => 'ph.width > ph.height * 1.1',
+            'square' => 'ph.height <= ph.width * 1.1 AND ph.width <= ph.height * 1.1',
+            default => '1 = 1',
+        };
+        $order = match ((string) ($f['sort'] ?? '')) {
+            'oldest' => 'ph.created_at ASC, ph.imp_photo_id ASC',
+            'title' => 'ph.title ASC, ph.imp_photo_id ASC',
+            default => 'ph.created_at DESC, ph.imp_photo_id DESC',
+        };
+
         $sqlWhere = implode(' AND ', $where);
         $offset = ($page - 1) * $per;
         $rows = $this->rows(
@@ -477,7 +599,7 @@ class ImpPhoto
                     ph.created_at, COUNT(*) OVER () AS total_rows
                FROM {$px}imp_photo ph
               WHERE {$sqlWhere}
-              ORDER BY ph.created_at DESC, ph.imp_photo_id DESC
+              ORDER BY {$order}
               LIMIT {$per} OFFSET {$offset}",
             $bind
         );
@@ -515,7 +637,8 @@ class ImpPhoto
     // -----------------------------------------------------------------------
 
     /**
-     * Change Title, Description, Tags and FocalX/FocalY; every other key
+     * Change Title, Description, Tags, FocalX/FocalY, AddTags (added to the
+     * tags it has) and AlbumId (0 = no album); every other key
      * (credit choice, release terms, photographer credit) is ignored. Allowed
      * for a manager of a placement where IMP is on, the uploader while they
      * still hold a role at such a placement, and ORK admins.
@@ -538,6 +661,16 @@ class ImpPhoto
         }
         if (array_key_exists('Tags', $in) && self::tagCount($in['Tags']) > self::MAX_TAGS) {
             return $this->fail(self::E_TAGS);
+        }
+        if (array_key_exists('AddTags', $in)) {
+            $in['Tags'] = array_merge(Ork3::$Lib->imptag->tagsFor([$photoId])[$photoId] ?? [], (array) $in['AddTags']);
+            if (self::tagCount($in['Tags']) > self::MAX_TAGS) {
+                return $this->fail('That would make more than ' . self::MAX_TAGS . ' tags.');
+            }
+        }
+        $albumId = (int) ($in['AlbumId'] ?? 0);
+        if ($albumId > 0 && !Ork3::$Lib->impalbum->belongsTo($albumId, (int) $r['owner_kingdom_id'], (int) $r['owner_park_id'])) {
+            return $this->fail(self::E_ALBUM);
         }
 
         $set = [];
@@ -586,11 +719,21 @@ class ImpPhoto
                     : "The tags couldn't be updated. Please try again.";
             }
         }
+        $albumError = '';
+        if (array_key_exists('AlbumId', $in)) {
+            $was = (int) (Ork3::$Lib->impalbum->ofPhoto($photoId)['AlbumId'] ?? 0);
+            if ($this->toAlbum($photoId, $albumId)) {
+                [$prior['album'], $post['album']] = [$was, $albumId];
+            } else {
+                $albumError = "The album couldn't be changed. Please try again.";
+            }
+        }
         // Audit whatever was written, even when the tag replace then failed.
         if ($post) {
             $this->audit('updatePhoto', ['imp_photo_id' => $photoId], 'imp_photo', $photoId, $prior, $post);
         }
-        return $tagError === '' ? $this->ok(['PhotoId' => $photoId]) : $this->fail($tagError);
+        $error = trim($tagError . ' ' . $albumError);
+        return $error === '' ? $this->ok(['PhotoId' => $photoId]) : $this->fail($error);
     }
 
     /**
@@ -815,6 +958,13 @@ class ImpPhoto
         $tags = Ork3::$Lib->imptag;
         $tags->setActor($this->actor);
         return $tags->setPhotoTags($photoId, array_values(array_filter((array) $names, 'is_scalar')));
+    }
+
+    private function toAlbum(int $photoId, int $albumId): bool
+    {
+        $albums = Ork3::$Lib->impalbum;
+        $albums->setActor($this->actor);
+        return $albums->place($photoId, $albumId);
     }
 
     private function personaOf(int $uid): string

@@ -28,17 +28,24 @@ require_once __DIR__ . '/imp_ajax.php';
  *
  * Actions (POST unless noted):
  *   upload           multipart photo + scope, Title, Description, Tags, CreditRequired,
- *                    PhotographerIsUploader, PhotographerCredit, Attest, FocalX, FocalY[, PressUse]
- *                    -> {photo_id[, press_error]} (a Press Use failure never fails the upload)
- *   search           scope, q, tags, credit, level, mine, press, page, per -> {photos, total, page, per}
+ *                    PhotographerIsUploader, PhotographerCredit, Attest, FocalX, FocalY[, AlbumId, PressUse]
+ *                    -> {photo_id, album_id[, press_error]} (a Press Use failure never fails the upload)
+ *   search           scope, q, tags, credit, level, mine, press, shape, sort, album, event, page, per -> {photos, total, page, per}
  *   tagsuggest       GET q[, limit]                         -> {tags:[{name,uses}]}
  *   photo            scope, photo_id                        -> {photo, history, press, urls, plan_uses}
  *                    (plan_uses: Model_ImpPlan::asset_uses_of_photo(), the plan items the viewer
  *                    may read that use the photo, [{ItemId, Token, ScopeName, Title, Date, Status}];
  *                    [] when the Planner is not shipped or fails)
- *   update           photo_id + any of Title, Description, Tags, FocalX, FocalY -> {photo_id}
+ *   update           photo_id + any of Title, Description, Tags, FocalX, FocalY, AlbumId -> {photo_id}
+ *   bulk             photo_ids (at most BULK_MAX), op 'tags' (Tags are added) | 'album' (AlbumId, 0 = none) |
+ *                    'share' | 'remove' (reason, note)      -> {done:[id], failed:[{id, error}]}
+ *   albums           scope[, event]                         -> {albums}
+ *   albumchoices     scope                                  -> {events, albums} (where an uploader here can file photos)
+ *   albumensure      scope, event_id + detail_id | name     -> {album_id, name} (found or created)
+ *   albumrename      album_id, name                         -> {album_id, name}
  *   sharerequest     photo_id                               -> {share_id, target}
  *   sharedecide      share_id, approve, reason              -> {share_status}
+ *   shareapprove     share_ids (at most BULK_MAX)           -> {done:[id], failed:[{id, error}]}
  *   takedownrequest  photo_id, reason, details              -> {takedown_id, hidden}
  *   takedowndirect   photo_id, reason, note[, requester_name, requester_contact,
  *                    received_at ('Y-m-d')]                 -> {takedown_id}
@@ -68,6 +75,9 @@ class Controller_ImpAjax extends Controller
 
     /** Read-only, GET, and called from a debounced typeahead: no token. */
     private const CSRF_EXEMPT = ['tagsuggest'];
+
+    /** Most photos or requests one bulk action takes. */
+    private const BULK_MAX = 100;
 
     public function __construct($call = null, $id = null)
     {
@@ -132,6 +142,7 @@ class Controller_ImpAjax extends Controller
             'Attest'                 => $this->jsonPost('Attest'),
             'FocalX'                 => $_POST['FocalX'] ?? null,
             'FocalY'                 => $_POST['FocalY'] ?? null,
+            'AlbumId'                => $this->intPost('AlbumId'),
         ];
         $r = $this->ok($this->Imp->photo_create(
             (int) $scope['kingdom_id'],
@@ -141,7 +152,7 @@ class Controller_ImpAjax extends Controller
             (string) ($file['type'] ?? '')
         ));
         $photoId = (int) $r['PhotoId'];
-        $out = ['status' => 0, 'photo_id' => $photoId];
+        $out = ['status' => 0, 'photo_id' => $photoId, 'album_id' => (int) ($r['AlbumId'] ?? 0)];
         // Optional Press Use: a consent failure never fails the upload; it rides beside photo_id.
         if ($this->boolPost('PressUse')) {
             $c = $this->ImpPress->consent_set($photoId, true);
@@ -169,6 +180,10 @@ class Controller_ImpAjax extends Controller
             'level'  => $this->strPost('level'),
             'mine'   => $this->boolPost('mine'),
             'press'  => $this->boolPost('press'),
+            'shape'  => $this->strPost('shape'),
+            'sort'   => $this->strPost('sort'),
+            'album'  => $this->intPost('album'),
+            'event'  => $this->intPost('event'),
         ], $page, $per));
         $photos = array_map(fn (array $ph): array => [
             'id'              => (int) $ph['PhotoId'],
@@ -261,8 +276,92 @@ class Controller_ImpAjax extends Controller
         if (array_key_exists('Tags', $_POST)) {
             $in['Tags'] = $this->postedTags();
         }
+        if (array_key_exists('AlbumId', $_POST)) {
+            $in['AlbumId'] = $this->intPost('AlbumId');
+        }
         $this->ok($this->Imp->photo_update($photoId, $in));
         $this->jsonOut(['status' => 0, 'photo_id' => $photoId]);
+    }
+
+    // -----------------------------------------------------------------------
+    // bulk — the library's Select mode. Each photo goes through the same lib
+    // call, with the same permission checks, as the one-photo action.
+    // -----------------------------------------------------------------------
+    public function bulk($p = null)
+    {
+        $this->requireLogin();
+        $op = $this->strPost('op');
+        if (!in_array($op, ['tags', 'album', 'share', 'remove'], true)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Unknown action.']);
+        }
+        $tags = $op === 'tags' ? $this->postedTags() : [];
+        if ($op === 'tags' && $tags === []) {
+            $this->jsonOut(['status' => 1, 'error' => 'Add at least one tag.']);
+        }
+        $this->each('photo_ids', fn (int $id): array => match ($op) {
+            'tags'   => $this->Imp->photo_update($id, ['AddTags' => $tags]),
+            'album'  => $this->Imp->photo_update($id, ['AlbumId' => $this->intPost('AlbumId')]),
+            'share'  => $this->Imp->share_request($id),
+            'remove' => $this->Imp->takedown_direct($id, $this->strPost('reason'), $this->strPost('note')),
+        });
+    }
+
+    /** Run $act on every id in $_POST[$key] (at most BULK_MAX) and answer {done, failed}. */
+    private function each(string $key, callable $act): void
+    {
+        $ids = array_values(array_unique($this->intList($key)));
+        if ($ids === [] || count($ids) > self::BULK_MAX) {
+            $this->jsonOut(['status' => 1, 'error' => $ids === [] ? 'Pick at least one.' : 'Pick ' . self::BULK_MAX . ' or fewer at a time.']);
+        }
+        $done = [];
+        $failed = [];
+        foreach ($ids as $id) {
+            $r = $act($id);
+            if ((int) ($r['Status'] ?? 1) === 0) {
+                $done[] = $id;
+            } else {
+                $error = (int) ($r['Status'] ?? 1) === 3 && in_array($r['Error'] ?? '', ['', 'Not permitted.'], true)
+                    ? "You can't change this one." : (string) ($r['Error'] ?? 'The request failed.');
+                $failed[] = ['id' => $id, 'error' => $error];
+            }
+        }
+        $this->jsonOut(['status' => 0, 'done' => $done, 'failed' => $failed]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Albums
+    // -----------------------------------------------------------------------
+    public function albums($p = null)
+    {
+        $scope = $this->requireScope($this->requireLogin());
+        $r = $this->ok($this->Imp->album_visible((int) $scope['kingdom_id'], (int) $scope['park_id'], $this->intPost('event')));
+        $this->jsonOut(['status' => 0, 'albums' => array_map(fn (array $a): array => $a
+            + ['Cover' => $this->fileUrl((int) $a['CoverId'], 'thumb')], $r['Albums'])]);
+    }
+
+    public function albumchoices($p = null)
+    {
+        $scope = $this->requireScope($this->requireLogin());
+        $r = $this->ok($this->Imp->album_choices((int) $scope['kingdom_id'], (int) $scope['park_id']));
+        $this->jsonOut(['status' => 0, 'events' => $r['Events'], 'albums' => $r['Albums']]);
+    }
+
+    public function albumensure($p = null)
+    {
+        $scope = $this->requireScope($this->requireLogin());
+        $r = $this->ok($this->Imp->album_ensure((int) $scope['kingdom_id'], (int) $scope['park_id'], [
+            'EventId'  => $this->intPost('event_id'),
+            'DetailId' => $this->intPost('detail_id'),
+            'Name'     => $this->strPost('name'),
+        ]));
+        $this->jsonOut(['status' => 0, 'album_id' => (int) $r['AlbumId'], 'name' => (string) $r['Name']]);
+    }
+
+    public function albumrename($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->album_rename($this->intPost('album_id'), $this->strPost('name')));
+        $this->jsonOut(['status' => 0, 'album_id' => (int) $r['AlbumId'], 'name' => (string) $r['Name']]);
     }
 
     // -----------------------------------------------------------------------
@@ -280,6 +379,13 @@ class Controller_ImpAjax extends Controller
         $this->requireLogin();
         $r = $this->ok($this->Imp->share_decide($this->intPost('share_id'), $this->boolPost('approve'), $this->strPost('reason')));
         $this->jsonOut(['status' => 0, 'share_status' => (string) $r['ShareStatus']]);
+    }
+
+    /** Approve several requests at once (rejecting stays one at a time: it needs a reason). */
+    public function shareapprove($p = null)
+    {
+        $this->requireLogin();
+        $this->each('share_ids', fn (int $id): array => $this->Imp->share_decide($id, true, ''));
     }
 
     // -----------------------------------------------------------------------

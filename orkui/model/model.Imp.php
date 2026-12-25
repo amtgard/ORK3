@@ -2,12 +2,12 @@
 
 /**
  * Model_Imp — thin snake_case facade over the IMP (Integrated Marketing
- * Platform) domain classes: ImpAccess, ImpTag, ImpMedia, ImpPhoto, ImpShare,
+ * Platform) domain classes: ImpAccess, ImpTag, ImpMedia, ImpPhoto, ImpAlbum, ImpShare,
  * ImpTakedown and ImpSuite (the suite shell). No domain logic: every method
  * delegates (a few unwrap an envelope) after setting the acting user from the
  * session. This is the ONLY place under orkui/ that touches those classes.
  *
- * Names carry the class as a prefix (access_, tag_, media_, photo_, share_,
+ * Names carry the class as a prefix (access_, tag_, media_, photo_, album_, share_,
  * takedown_, suite_) because several classes share method names (request, queue,
  * decide, delete).
  */
@@ -190,6 +190,12 @@ class Model_Imp extends Model
     }
 
     /** The upload size-limit message, for refusals made before the lib sees the file. */
+    /** The master with its credit drawn on it (JPEG bytes), or null when it can't be drawn. */
+    public function media_credited(string $fileKey, string $credit): ?string
+    {
+        return Ork3::$Lib->impmedia->credited($fileKey, $credit);
+    }
+
     public function media_size_error(): string
     {
         return ImpMedia::sizeError();
@@ -254,10 +260,46 @@ class Model_Imp extends Model
         return $this->photos()->correctCredit($photoId, $credit, $reason);
     }
 
+    /** ['FileKey', 'Title', 'Credit', 'CreditRequired'] of an active photo, or null. */
+    public function photo_download_info(int $photoId): ?array
+    {
+        return $this->photos()->downloadInfo($photoId);
+    }
+
+    /** Most photos one person may upload in a day. */
+    public function photo_upload_cap(): int
+    {
+        return ImpPhoto::UPLOAD_CAP;
+    }
+
     /** Most tags one photo may carry. */
     public function photo_max_tags(): int
     {
         return ImpPhoto::MAX_TAGS;
+    }
+
+    // -----------------------------------------------------------------------
+    // ImpAlbum — named sets of photos, usually one event's
+    // -----------------------------------------------------------------------
+
+    public function album_visible(int $k, int $p, int $eventId = 0): array
+    {
+        return $this->albums()->visible($k, $p, $eventId);
+    }
+
+    public function album_choices(int $k, int $p): array
+    {
+        return $this->albums()->choices($k, $p);
+    }
+
+    public function album_ensure(int $k, int $p, array $in): array
+    {
+        return $this->albums()->ensure($k, $p, $in);
+    }
+
+    public function album_rename(int $albumId, string $name): array
+    {
+        return $this->albums()->rename($albumId, $name);
     }
 
     // -----------------------------------------------------------------------
@@ -533,6 +575,13 @@ class Model_Imp extends Model
     private function photos(): ImpPhoto
     {
         $o = Ork3::$Lib->impphoto;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function albums(): ImpAlbum
+    {
+        $o = Ork3::$Lib->impalbum;
         $o->setActor($this->uid());
         return $o;
     }

@@ -1111,6 +1111,7 @@ html[data-theme="dark"] .imp-seg input:checked + span {
     background: var(--ork-bg-secondary);
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06);
     animation: imp-open 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    scroll-margin: var(--imp-sticky-top) 0 8px;   /* scrolled to, it clears the fixed site bar */
 }
 html[data-theme="dark"] .imp-panel { background: #1e2433; }
 @keyframes imp-open { from { opacity: 0; transform: translateY(-6px); } }
@@ -1389,6 +1390,63 @@ html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); 
 .imp-drop i { font-size: 28px; color: var(--ork-text-muted); }
 .imp-drop strong { font-size: 15px; color: var(--ork-text); }
 .imp-drop span { font-size: 12px; }
+/* Once photos are in, the zone is just the way to add more. */
+.imp-drop.is-small { flex-direction: row; min-height: 52px; margin-top: 12px; padding: 8px 16px; }
+.imp-drop.is-small i { font-size: 16px; }
+.imp-drop.is-small strong { font-size: 13px; }
+.imp-drop.is-small span { display: none; }
+
+/* The batch: one tile per photo. */
+.imp-shots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 12px 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.imp-shot { position: relative; min-width: 0; margin: 0; }
+.imp-shot-thumb {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    padding: 0;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--imp-tile-bg);
+    cursor: pointer;
+}
+.imp-shot-thumb:disabled { cursor: default; }
+.imp-shot-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.imp-shot-thumb:focus-visible { outline: 3px solid var(--imp-focus); outline-offset: 2px; }
+.imp-shot-thumb[aria-pressed="true"] { border-color: var(--imp-btn-bg); box-shadow: 0 0 0 2px var(--imp-btn-bg); }
+.imp-shot.is-done .imp-shot-thumb { opacity: 0.55; }
+.imp-shot.is-failed .imp-shot-thumb { border-color: var(--ork-alert-danger-border); }
+.imp-shot-x {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.62);
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+}
+.imp-shot-x:hover { background: rgba(0, 0, 0, 0.82); }
+.imp-shot-x:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.imp-shot .imp-shot-title { width: 100%; margin-top: 6px; font-size: 12px; }
+.imp-shot-state { margin: 4px 0 0; font-size: 12px; color: var(--ork-text-secondary); overflow-wrap: anywhere; }
+.imp-shot-state:empty { display: none; }
+.imp-shot.is-failed .imp-shot-state { color: var(--ork-alert-danger-text); }
+.imp-shots + .imp-preview-wrap { margin-top: 12px; }
+@media (max-width: 600px), (pointer: coarse) {
+    .imp-shot-x { width: 44px; height: 44px; top: 0; right: 0; border-radius: 0 8px 0 8px; }
+}
 
 .imp-preview-wrap { display: flex; flex-direction: column; gap: 8px; }
 .imp-preview {
@@ -1486,7 +1544,8 @@ html[data-theme="dark"] .imp-radio-card:has(input:checked) { background: rgba(99
 }
 
 .imp-attest .imp-check { border-top: 1px solid var(--ork-divider); padding: 10px 0; }
-.imp-attest .imp-check:first-child { border-top: 0; padding-top: 2px; }
+.imp-attest-covers { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.imp-attest-covers + .imp-check { border-top: 0; padding-top: 2px; }
 
 .imp-submit-bar {
     display: flex;
