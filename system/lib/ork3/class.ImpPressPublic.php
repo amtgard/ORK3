@@ -475,9 +475,13 @@ class ImpPressPublic
      * thumbnail as it is (inline, never counted); web and hires are JPEGs
      * carrying the IPTC credit fields, offered as downloads.
      *
+     * $unchanged(path, builtWith), when given, is asked once the photo may be
+     * served and before any bytes are built: true (the browser already has
+     * them) answers ['Unchanged' => true, 'ItemId' => id] instead.
+     *
      * @return array{Bytes:string, Mime:string, Name:string, Inline:bool, ItemId:int}|null
      */
-    public function photoFor(int $uid, int $itemId, string $variant): ?array
+    public function photoFor(int $uid, int $itemId, string $variant, ?callable $unchanged = null): ?array
     {
         if (!in_array($variant, self::PHOTO_VARIANTS, true)) {
             return null;
@@ -501,6 +505,9 @@ class ImpPressPublic
 
         if ($variant === 'thumb') {
             $path = $media->path($fileKey, 'thumb');
+            if ($path !== null && $unchanged !== null && $unchanged($path, 'thumb')) {
+                return ['Unchanged' => true, 'ItemId' => $itemId];
+            }
             $bytes = $path === null ? false : @file_get_contents($path);
             if (!is_string($bytes) || $bytes === '') {
                 return null;
@@ -525,11 +532,13 @@ class ImpPressPublic
             (string) $scope['name']
         );
         $pressMedia = new ImpPressMedia();
+        $path = $media->path($fileKey, $variant === 'web' ? 'display' : 'master');
+        if ($path !== null && $unchanged !== null && $unchanged($path, $variant . serialize($fields))) {
+            return ['Unchanged' => true, 'ItemId' => $itemId];
+        }
         if ($variant === 'web') {
-            $path = $media->path($fileKey, 'display');
             $bytes = $path === null ? null : $pressMedia->webJpegWithIptc($path, $fields);
         } else {
-            $path = $media->path($fileKey, 'master');
             $bytes = $path === null ? null : $pressMedia->jpegWithIptc($path, $fields);
         }
         if ($bytes === null) {

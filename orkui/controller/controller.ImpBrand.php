@@ -132,19 +132,18 @@ class Controller_ImpBrand extends Controller
             }
         }
 
-        // Release the session lock so a page of marks loads in parallel.
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
-        while (ob_get_level() > 0) {
-            ob_end_clean();
-        }
         if ($path === null || !is_file($path) || !is_readable($path)) {
+            $this->releaseOutput();
             http_response_code(404);
             header('Cache-Control: no-store');
             header('Content-Length: 0');
             exit;
         }
+        $etag = $this->fileEtag($path);
+        if ($this->browserHas($etag)) {
+            $this->sendNotModified($etag);
+        }
+        $this->releaseOutput();
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $type = match ($ext) {
             'png' => 'image/png',
@@ -155,6 +154,7 @@ class Controller_ImpBrand extends Controller
         header('Content-Length: ' . filesize($path));
         // Revalidate on every use, so a removed or internal-again mark stops showing at once.
         header('Cache-Control: private, no-cache');
+        header('ETag: ' . $etag);
         header('X-Content-Type-Options: nosniff');
         readfile($path);
         exit;

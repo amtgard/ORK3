@@ -146,7 +146,7 @@ final class ImpPressMediaPureTest extends TestCase
         $this->assertContains('Content-Type: application/pdf', $pdf);
         $this->assertContains('Content-Length: 1234', $pdf);
         $this->assertContains('X-Content-Type-Options: nosniff', $pdf);
-        $this->assertContains('Cache-Control: no-cache', $pdf);
+        $this->assertContains('Cache-Control: private, no-cache', $pdf);
         $this->assertContains('Content-Disposition: inline; filename="kit-release-v1.pdf"', $pdf);
         $this->assertContains("Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'", $pdf);
 

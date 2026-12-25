@@ -120,4 +120,52 @@ trait ImpPage
         $this->data['ImpContext'] = $ctx;
         return $ctx;
     }
+
+    /**
+     * An ETag for a stored file: its (random, never reused) name, size and
+     * time, plus $extra for bytes built from it. Call after the access check.
+     */
+    protected function fileEtag(string $path, string $extra = ''): string
+    {
+        return '"' . md5(basename($path) . '|' . (int) @filesize($path) . '|' . (int) @filemtime($path) . '|' . $extra) . '"';
+    }
+
+    /** True when the browser already holds the version $etag names (If-None-Match). */
+    protected function browserHas(string $etag): bool
+    {
+        $sent = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
+        if (!is_string($sent) || $sent === '') {
+            return false;
+        }
+        foreach (explode(',', $sent) as $tag) {
+            if (preg_replace('~^W/~', '', trim($tag)) === $etag) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 304: no body. Always sent after the access check, so a photo since hidden answers 404 instead. */
+    protected function sendNotModified(string $etag, string $cacheControl = 'private, no-cache'): void
+    {
+        $this->releaseOutput();
+        http_response_code(304);
+        header('ETag: ' . $etag);
+        header('Cache-Control: ' . $cacheControl);
+        exit;
+    }
+
+    /**
+     * Before streaming bytes: release the session lock, so a grid of images
+     * loads in parallel, and drop anything already buffered.
+     */
+    protected function releaseOutput(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+    }
 }

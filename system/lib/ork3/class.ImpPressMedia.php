@@ -611,7 +611,7 @@ class ImpPressMedia
             'Content-Type: ' . $mime,
             'Content-Length: ' . max(0, $bytes),
             'X-Content-Type-Options: nosniff',
-            'Cache-Control: no-cache',
+            'Cache-Control: private, no-cache',
             'Content-Disposition: ' . $disposition,
         ];
         if ($inline) {

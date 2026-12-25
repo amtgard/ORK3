@@ -290,10 +290,13 @@ class Controller_ImpPress extends Controller
             return;
         }
         $this->ImpPress->count_download((int) $f['ItemId'], (int) $f['VersionNo'], $this->userAgent());
-        $this->sendFile(
-            $this->ImpPress->media_headers((string) $f['Kind'], (string) $f['Name'], (int) filesize((string) $f['Path'])),
-            (string) $f['Path']
-        );
+        $etag = $this->fileEtag((string) $f['Path']);
+        if ($this->browserHas($etag)) {
+            $this->sendNotModified($etag);
+        }
+        $headers = $this->ImpPress->media_headers((string) $f['Kind'], (string) $f['Name'], (int) filesize((string) $f['Path']));
+        $headers[] = 'ETag: ' . $etag;
+        $this->sendFile($headers, (string) $f['Path']);
     }
 
     // -----------------------------------------------------------------------
@@ -303,9 +306,13 @@ class Controller_ImpPress extends Controller
     {
         $ph = null;
         $variant = '';
+        $etag = '';
         if (preg_match(self::PHOTO_ARG, trim((string) $arg, '/'), $m)) {
             $variant = $m[2];
-            $ph = $this->ImpPress->photo_for((int) $m[1], $variant);
+            $ph = $this->ImpPress->photo_for((int) $m[1], $variant, function (string $path, string $builtWith) use (&$etag): bool {
+                $etag = $this->fileEtag($path, $builtWith);
+                return $this->browserHas($etag);
+            });
         }
         if ($ph === null) {
             $this->notFound();
@@ -314,12 +321,16 @@ class Controller_ImpPress extends Controller
         if ($variant !== 'thumb') {
             $this->ImpPress->count_download((int) $ph['ItemId'], 0, $this->userAgent());
         }
+        if (!empty($ph['Unchanged'])) {
+            $this->sendNotModified($etag);
+        }
         $bytes = (string) $ph['Bytes'];
         $headers = [
             'Content-Type: ' . (string) $ph['Mime'],
             'Content-Length: ' . strlen($bytes),
             'X-Content-Type-Options: nosniff',
-            'Cache-Control: no-cache',
+            'Cache-Control: private, no-cache',
+            'ETag: ' . $etag,
         ];
         if (empty($ph['Inline'])) {
             $headers[] = 'Content-Disposition: attachment; filename="' . self::safeName((string) $ph['Name']) . '"';
@@ -343,11 +354,16 @@ class Controller_ImpPress extends Controller
             $this->notFound();
             return;
         }
+        $etag = $this->fileEtag((string) $l['Path']);
+        if ($this->browserHas($etag)) {
+            $this->sendNotModified($etag);
+        }
         $this->sendFile([
             'Content-Type: ' . (string) $l['Mime'],
             'Content-Length: ' . (int) filesize((string) $l['Path']),
             'X-Content-Type-Options: nosniff',
-            'Cache-Control: no-cache',
+            'Cache-Control: private, no-cache',
+            'ETag: ' . $etag,
             'Content-Disposition: attachment; filename="' . self::safeName((string) $l['Name']) . '"',
         ], (string) $l['Path']);
     }
@@ -392,16 +408,6 @@ class Controller_ImpPress extends Controller
     // -----------------------------------------------------------------------
     // Helpers (private: never a route)
     // -----------------------------------------------------------------------
-
-    private function releaseOutput(): void
-    {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
-        while (ob_get_level() > 0) {
-            ob_end_clean();
-        }
-    }
 
     private function userAgent(): string
     {

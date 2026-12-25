@@ -406,25 +406,26 @@ class Controller_Imp extends Controller
             }
         }
 
-        // Release the session lock so a grid of thumbnails loads in parallel.
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
-        while (ob_get_level() > 0) {
-            ob_end_clean();
-        }
         if ($path === null || !is_file($path) || !is_readable($path)) {
+            $this->releaseOutput();
             http_response_code(404);
             header('Cache-Control: no-store');
             header('Content-Length: 0');
             exit;
         }
+        // Revalidate the full-size images on every use, so a hidden or removed
+        // photo stops showing at once; a grid of thumbnails may cache briefly.
+        $cache = $m[2] === 'thumb' ? 'private, max-age=60' : 'private, no-cache';
+        $etag = $this->fileEtag($path);
+        if ($this->browserHas($etag)) {
+            $this->sendNotModified($etag, $cache);
+        }
+        $this->releaseOutput();
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         header('Content-Type: ' . ($ext === 'webp' ? 'image/webp' : 'image/jpeg'));
         header('Content-Length: ' . filesize($path));
-        // Revalidate the full-size images on every use, so a hidden or removed
-        // photo stops showing at once; a grid of thumbnails may cache briefly.
-        header('Cache-Control: ' . ($m[2] === 'thumb' ? 'private, max-age=60' : 'private, no-cache'));
+        header('Cache-Control: ' . $cache);
+        header('ETag: ' . $etag);
         header('X-Content-Type-Options: nosniff');
         readfile($path);
         exit;

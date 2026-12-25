@@ -411,10 +411,15 @@ class Controller_ImpPlan extends Controller
             $this->notFound();
             return;
         }
+        $etag = $this->fileEtag((string) $f['Path']);
+        if ($this->browserHas($etag)) {
+            $this->sendNotModified($etag);
+        }
         $headers = [
             'Content-Type: ' . (string) $f['Mime'],
             'Content-Length: ' . (int) filesize((string) $f['Path']),
             'Cache-Control: private, no-cache',
+            'ETag: ' . $etag,
             'X-Content-Type-Options: nosniff',
         ];
         if ($this->queryInt('dl') === 1 || (string) $f['Mime'] === 'application/pdf') {
@@ -479,16 +484,6 @@ class Controller_ImpPlan extends Controller
     // -----------------------------------------------------------------------
     // Helpers (private: never a route)
     // -----------------------------------------------------------------------
-
-    private function releaseOutput(): void
-    {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
-        while (ob_get_level() > 0) {
-            ob_end_clean();
-        }
-    }
 
     /** UIR . $route, or '' for an empty route (the module is not shipped). */
     private function url(string $route): string
