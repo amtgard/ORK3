@@ -2219,6 +2219,7 @@ html[data-theme="dark"] .imp-img-missing { background: var(--imp-tile-bg); color
     padding: 2px;
 }
 .imp-strip-item {
+    position: relative; /* holds its visually hidden label, which else widens the page on phones */
     display: block;
     width: 100%;
     aspect-ratio: 4 / 3;
