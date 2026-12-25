@@ -1276,23 +1276,43 @@ class Controller_PlayerAjax extends Controller
         );
     }
 
-    /** Replace a photo's artisan tags. POST PhotoId, Artisans (comma list). Replies {status, error, photo}. */
-    public function award_photo_tags($p = null)
-    {
-        $this->awardPhotoGate();
-        $this->load_model('Award');
-        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'Artisans' => $_POST['Artisans'] ?? null];
-        $this->awardPhotoReply(
-            $this->Award->award_photo_set_artisans($post, $this->session->token ?? '')
-        );
-    }
-
-    /** Remove the viewer's own artisan tag. POST PhotoId. Replies {status, error}. */
-    public function award_photo_untag_me($p = null)
+    /**
+     * Edit a photo. POST PhotoId and any of Artisans (comma list, the full set),
+     * Caption, MadeForId (0 clears); an absent field is left alone. Replies
+     * {status, error, photo}.
+     */
+    public function award_photo_edit($p = null)
     {
         $this->awardPhotoGate();
         $this->load_model('Award');
         $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0)];
+        foreach (['Artisans', 'Caption', 'MadeForId'] as $field) {
+            if (isset($_POST[$field])) {
+                $post[$field] = $_POST[$field];
+            }
+        }
+        $this->awardPhotoReply(
+            $this->Award->award_photo_edit($post, $this->session->token ?? '')
+        );
+    }
+
+    /** Approve an artisan tag. POST PhotoId, optional MundaneId (a Legend's). Replies {status, error}. */
+    public function award_photo_approve_tag($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'MundaneId' => (int)($_POST['MundaneId'] ?? 0)];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_approve_tag($post, $this->session->token ?? '')
+        );
+    }
+
+    /** Remove the viewer's (or a Legend's) artisan tag. POST PhotoId, optional MundaneId. Replies {status, error}. */
+    public function award_photo_untag_me($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'MundaneId' => (int)($_POST['MundaneId'] ?? 0)];
         $this->awardPhotoReply(
             $this->Award->award_photo_untag_me($post, $this->session->token ?? '')
         );

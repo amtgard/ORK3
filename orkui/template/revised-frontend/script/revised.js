@@ -1446,6 +1446,7 @@ if (PnConfig.recError) {
             }
         }
         // Title duplicates: warning is informational, submission proceeds.
+        if (window.ornAwardPhotos && !window.ornAwardPhotos.checkField('pn-rec')) return;
 
         var $btn = $('#pn-rec-submit');
         var finish = function() {
@@ -5176,6 +5177,7 @@ $(document).ready(function() {
     gid('kn-rec-overlay').addEventListener('click', function(e) { if (e.target === this) knCloseRecModal(); });
 
     gid('kn-rec-submit').addEventListener('click', function() {
+        if (window.ornAwardPhotos && !window.ornAwardPhotos.checkField('kn-rec')) return;
         var errEl = gid('kn-rec-error');
         var btn   = this;
         errEl.style.display = 'none';
@@ -9129,6 +9131,7 @@ $(document).ready(function() {
     gid('pk-rec-overlay').addEventListener('click', function(e) { if (e.target === this) pkCloseRecModal(); });
 
     gid('pk-rec-submit').addEventListener('click', function() {
+        if (window.ornAwardPhotos && !window.ornAwardPhotos.checkField('pk-rec')) return;
         var errEl   = gid('pk-rec-error');
         var warnEl  = gid('pk-rec-warn');
         var btn     = this;

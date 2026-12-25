@@ -8,7 +8,9 @@
  * Ork3::$Lib->artisantagstore. NOT in the orkservice/Json whitelist.
  *
  * A row with declined_at set is a tag its artisan removed. It stays, so nobody
- * else can tag them on that photo again; every read of "who made this" skips it.
+ * else can tag them on that photo again. A row with pending set waits for its
+ * artisan's approval. Every public read of "who made this" takes approvedSql(),
+ * which skips both.
  *
  * Transactions and locks are AwardPhotoStore's; both stores share one handle.
  */
@@ -18,13 +20,42 @@ class ArtisanTagStore extends Ork3
     // Reads
     // -----------------------------------------------------------------------
 
+    /** THE "this tag counts" rule over a tag row aliased $t: not declined, not pending. */
+    private function approvedSql(string $t = 't'): string
+    {
+        return $t . '.declined_at IS NULL AND ' . $t . '.pending = 0';
+    }
+
+    /** A tag still waiting for its artisan's approval. */
+    private function pendingSql(string $t = 't'): string
+    {
+        return $t . '.declined_at IS NULL AND ' . $t . '.pending = 1';
+    }
+
     /**
-     * Active tags of many photos, in one query.
+     * Approved tags of many photos, in one query.
      *
      * @param int[] $photoIds
      * @return array<int, list<array{MundaneId:int,Persona:string}>> photo id => artisans, in tagging order
      */
     public function tagsFor(array $photoIds): array
+    {
+        return $this->artisansWhere($photoIds, $this->approvedSql('t'));
+    }
+
+    /**
+     * The tags of many photos still waiting for approval, in one query. Only for
+     * the photo's managers: the caller decides who sees it.
+     *
+     * @param int[] $photoIds
+     * @return array<int, list<array{MundaneId:int,Persona:string}>>
+     */
+    public function pendingFor(array $photoIds): array
+    {
+        return $this->artisansWhere($photoIds, $this->pendingSql('t'));
+    }
+
+    private function artisansWhere(array $photoIds, string $rule): array
     {
         $ids = $this->idList($photoIds);
         if ($ids === '') {
@@ -35,7 +66,7 @@ class ArtisanTagStore extends Ork3
             'SELECT t.award_photo_id, t.mundane_id, m.persona
                FROM ' . DB_PREFIX . 'award_photo_artisan t
                JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = t.mundane_id
-              WHERE t.award_photo_id IN (' . $ids . ') AND t.declined_at IS NULL
+              WHERE t.award_photo_id IN (' . $ids . ') AND ' . $rule . '
               ORDER BY t.award_photo_id, t.tagged_at, t.mundane_id'
         ) as $row) {
             $out[(int) $row['award_photo_id']][] = [
@@ -48,18 +79,18 @@ class ArtisanTagStore extends Ork3
     }
 
     /**
-     * Every tag row of one photo, declined ones included.
+     * Every tag row of one photo, declined and pending ones included.
      *
-     * @return array<int, bool> mundane id => declined
+     * @return array<int, array{Declined:bool,Pending:bool}> by mundane id
      */
     public function rowsFor(int $photoId): array
     {
         $out = [];
         foreach ($this->fetchAll(
-            'SELECT mundane_id, declined_at FROM ' . DB_PREFIX . 'award_photo_artisan
+            'SELECT mundane_id, declined_at, pending FROM ' . DB_PREFIX . 'award_photo_artisan
               WHERE award_photo_id = ' . $photoId
         ) as $row) {
-            $out[(int) $row['mundane_id']] = !empty($row['declined_at']);
+            $out[(int) $row['mundane_id']] = ['Declined' => !empty($row['declined_at']), 'Pending' => (int) $row['pending'] === 1];
         }
 
         return $out;
@@ -111,19 +142,25 @@ class ArtisanTagStore extends Ork3
 
     /**
      * THE portfolio visibility predicate over a photo row aliased $p: a direct
-     * upload, a live award, or a recommendation that was granted. The list, the
-     * count and the single check all use it; "tag not declined" is the other
-     * half, applied where the tag is joined.
+     * upload, a live award, or a recommendation whose grant still stands
+     * (granted, closed, and the award it was granted as is still live; no award
+     * link means not visible). The list, the count and the single check all use
+     * it; approvedSql() is the other half, applied where the tag is joined.
      */
     private function visibleSql(string $p = 'p'): string
     {
+        $live = function (string $a, string $id): string {
+            return 'EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'awards ' . $a . '
+                             WHERE ' . $id . ' > 0 AND ' . $a . '.awards_id = ' . $id . '
+                               AND ' . $a . '.revoked = 0 AND ' . $a . '.mundane_id > 0)';
+        };
+
         return '(' . $p . '.portfolio_mundane_id > 0
-             OR EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'awards va
-                         WHERE ' . $p . '.awards_id > 0 AND va.awards_id = ' . $p . '.awards_id
-                           AND va.revoked = 0 AND va.mundane_id > 0)
+             OR ' . $live('va', $p . '.awards_id') . '
              OR EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'recommendations vr
                          WHERE ' . $p . '.recommendations_id > 0 AND vr.recommendations_id = ' . $p . '.recommendations_id
-                           AND vr.resolution = \'' . Player::REC_RESOLUTION_GRANTED . '\' AND vr.deleted_by > 0))';
+                           AND vr.resolution = \'' . Player::REC_RESOLUTION_GRANTED . '\' AND vr.deleted_by > 0
+                           AND ' . $live('vg', 'vr.granted_awards_id') . '))';
     }
 
     /** FROM of a portfolio query. */
@@ -136,7 +173,13 @@ class ArtisanTagStore extends Ork3
     /** WHERE of one artisan's portfolio. */
     private function portfolioWhere(int $mundaneId): string
     {
-        return ' WHERE t.mundane_id = ' . $mundaneId . ' AND t.declined_at IS NULL AND ' . $this->visibleSql('p');
+        return ' WHERE t.mundane_id = ' . $mundaneId . ' AND ' . $this->approvedSql('t') . ' AND ' . $this->visibleSql('p');
+    }
+
+    /** WHERE of the tags waiting for one artisan's approval (only direct uploads carry any). */
+    private function pendingWhere(int $mundaneId): string
+    {
+        return ' WHERE t.mundane_id = ' . $mundaneId . ' AND ' . $this->pendingSql('t') . ' AND p.portfolio_mundane_id > 0';
     }
 
     /** May $photoId appear in a portfolio at all? */
@@ -160,11 +203,23 @@ class ArtisanTagStore extends Ork3
         return (int) ($rows[0]['n'] ?? 0);
     }
 
+    public function pendingCount(int $mundaneId): int
+    {
+        if ($mundaneId <= 0) {
+            return 0;
+        }
+        $rows = $this->fetchAll(
+            'SELECT COUNT(*) AS n' . $this->portfolioFrom() . $this->pendingWhere($mundaneId)
+        );
+
+        return (int) ($rows[0]['n'] ?? 0);
+    }
+
     /**
      * One page of an artisan's portfolio, newest first: the photo's own columns
      * plus what the page needs about its target. award_* describe a photo on an
      * award, rec_* one on a recommendation (for permission checks only: never
-     * publish them), owner_park_id a direct upload.
+     * publish them), owner_* a direct upload.
      *
      * @return list<array>
      */
@@ -174,6 +229,21 @@ class ArtisanTagStore extends Ork3
             return [];
         }
 
+        return $this->itemRows($this->portfolioWhere($mundaneId), $limit, $offset);
+    }
+
+    /** The same rows for the photos waiting for $mundaneId's approval, newest first. @return list<array> */
+    public function pendingRows(int $mundaneId, int $limit): array
+    {
+        if ($mundaneId <= 0 || $limit <= 0) {
+            return [];
+        }
+
+        return $this->itemRows($this->pendingWhere($mundaneId), $limit, 0);
+    }
+
+    private function itemRows(string $where, int $limit, int $offset): array
+    {
         return $this->fetchAll(
             'SELECT p.*,
                     aw.mundane_id AS award_recipient_id, aw.date AS award_date,
@@ -182,7 +252,7 @@ class ArtisanTagStore extends Ork3
                     r.mundane_id AS rec_recipient_id, r.recommended_by_id AS rec_author_id,
                     r.monarchy_only AS rec_monarchy_only, r.passed_to_local AS rec_passed_to_local,
                     rm.kingdom_id AS rec_kingdom_id, rm.park_id AS rec_park_id,
-                    om.park_id AS owner_park_id, mf.persona AS made_for_persona'
+                    om.park_id AS owner_park_id, om.persona AS owner_persona, mf.persona AS made_for_persona'
             . $this->portfolioFrom() . '
                LEFT JOIN ' . DB_PREFIX . 'awards aw ON p.awards_id > 0 AND aw.awards_id = p.awards_id
                LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = aw.kingdomaward_id
@@ -192,7 +262,7 @@ class ArtisanTagStore extends Ork3
                LEFT JOIN ' . DB_PREFIX . 'mundane rm ON rm.mundane_id = r.mundane_id
                LEFT JOIN ' . DB_PREFIX . 'mundane om ON p.portfolio_mundane_id > 0 AND om.mundane_id = p.portfolio_mundane_id
                LEFT JOIN ' . DB_PREFIX . 'mundane mf ON p.made_for_id > 0 AND mf.mundane_id = p.made_for_id'
-            . $this->portfolioWhere($mundaneId) . '
+            . $where . '
               ORDER BY p.created_at DESC, p.award_photo_id DESC
               LIMIT ' . (int) $limit . ' OFFSET ' . max(0, $offset)
         );
@@ -202,11 +272,35 @@ class ArtisanTagStore extends Ork3
     // Writes
     // -----------------------------------------------------------------------
 
-    public function add(int $photoId, int $mundaneId, int $taggedBy): bool
+    public function add(int $photoId, int $mundaneId, int $taggedBy, bool $pending = false): bool
     {
         return $this->run(
-            'INSERT INTO ' . DB_PREFIX . 'award_photo_artisan (award_photo_id, mundane_id, tagged_by, tagged_at)
-             VALUES (' . $photoId . ', ' . $mundaneId . ', ' . $taggedBy . ', NOW())'
+            'INSERT INTO ' . DB_PREFIX . 'award_photo_artisan (award_photo_id, mundane_id, tagged_by, tagged_at, pending)
+             VALUES (' . $photoId . ', ' . $mundaneId . ', ' . $taggedBy . ', NOW(), ' . (int) $pending . ')'
+        );
+    }
+
+    /** The artisan (or whoever acts for them) accepting a tag. */
+    public function approve(int $photoId, int $mundaneId): bool
+    {
+        return $this->run(
+            'UPDATE ' . DB_PREFIX . 'award_photo_artisan SET pending = 0
+              WHERE award_photo_id = ' . $photoId . ' AND mundane_id = ' . $mundaneId . ' AND declined_at IS NULL'
+        );
+    }
+
+    /**
+     * Send approved tags back to pending. Declined rows are left declined.
+     *
+     * @param int[] $mundaneIds
+     */
+    public function unapprove(int $photoId, array $mundaneIds): bool
+    {
+        $ids = $this->idList($mundaneIds);
+
+        return $ids === '' || $this->run(
+            'UPDATE ' . DB_PREFIX . 'award_photo_artisan SET pending = 1
+              WHERE award_photo_id = ' . $photoId . ' AND mundane_id IN (' . $ids . ') AND declined_at IS NULL'
         );
     }
 
@@ -233,7 +327,7 @@ class ArtisanTagStore extends Ork3
     {
         return $this->run(
             'UPDATE ' . DB_PREFIX . 'award_photo_artisan
-                SET declined_at = NULL, tagged_by = ' . $taggedBy . ', tagged_at = NOW()
+                SET declined_at = NULL, pending = 0, tagged_by = ' . $taggedBy . ', tagged_at = NOW()
               WHERE award_photo_id = ' . $photoId . ' AND mundane_id = ' . $mundaneId
         );
     }
@@ -246,8 +340,9 @@ class ArtisanTagStore extends Ork3
 
     /**
      * Player merge. Run AFTER the photo columns were re-homed. Where both players
-     * are tagged on one photo, one row survives and a decline by either wins;
-     * an owner can never be declined on their own portfolio photo.
+     * are tagged on one photo, one row survives: a decline by either wins, else
+     * an approval by either survives. An owner is never pending or declined on
+     * their own portfolio photo.
      */
     public function mergePlayer(int $from, int $to): bool
     {
@@ -261,6 +356,11 @@ class ArtisanTagStore extends Ork3
               WHERE k.mundane_id = $to AND k.declined_at IS NULL AND f.declined_at IS NOT NULL"
         );
         $ok = $this->run(
+            "UPDATE $table k JOIN $table f ON f.award_photo_id = k.award_photo_id AND f.mundane_id = $from
+                SET k.pending = 0
+              WHERE k.mundane_id = $to AND f.pending = 0"
+        ) && $ok;
+        $ok = $this->run(
             "DELETE f FROM $table f JOIN $table k ON k.award_photo_id = f.award_photo_id AND k.mundane_id = $to
               WHERE f.mundane_id = $from"
         ) && $ok;
@@ -269,7 +369,7 @@ class ArtisanTagStore extends Ork3
 
         return $this->run(
             "UPDATE $table t JOIN " . DB_PREFIX . "award_photo p ON p.award_photo_id = t.award_photo_id
-                SET t.declined_at = NULL
+                SET t.declined_at = NULL, t.pending = 0
               WHERE p.portfolio_mundane_id = $to AND t.mundane_id = $to"
         ) && $ok;
     }

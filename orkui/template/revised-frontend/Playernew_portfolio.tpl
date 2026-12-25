@@ -2,21 +2,17 @@
 /* =============================================
    Artisan Portfolio (Player/portfolio/{id}): items an artisan made for others or
    themselves. Public. $Portfolio = {MundaneId, Persona, IsOwn, Items[], Total,
-   HasMore, NextOffset}. The cards are drawn by script/artisan-portfolio.js from the
-   JSON below, the same shape PlayerAjax/portfolio_items returns for "Show more".
+   HasMore, NextOffset, Pending[], CanApprove}. The cards are drawn by
+   script/artisan-portfolio.js from the JSON below; Items have the same shape
+   PlayerAjax/portfolio_items returns for "Show more". Pending (tags waiting for
+   approval) is filled only for the player, or a Legend's manager.
    ============================================= */
 $_apId      = (int) ($Portfolio['MundaneId'] ?? 0);
 $_apPersona = (string) ($Portfolio['Persona'] ?? '');
 $_apOwn     = !empty($Portfolio['IsOwn']);
 $_apTotal   = (int) ($Portfolio['Total'] ?? 0);
-// Kind only decides a manager's controls (is the owner's tag fixed?): it stays out
-// of the page for everyone else.
-$_apItems = array_map(function ($it) {
-	if (empty($it['ViewerCanDelete'])) {
-		unset($it['Kind']);
-	}
-	return $it;
-}, array_values($Portfolio['Items'] ?? []));
+$_apApprove = !empty($Portfolio['CanApprove']);
+$_apPending = $_apApprove ? array_values($Portfolio['Pending'] ?? []) : [];
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 
@@ -37,6 +33,21 @@ $_apItems = array_map(function ($it) {
 	</div>
 </div>
 
+<?php if ($_apPending): ?>
+<section class="pn-card pn-ai-pending" id="pn-ap-pending" aria-labelledby="pn-ap-pending-h">
+	<h4 id="pn-ap-pending-h" tabindex="-1"><i class="fas fa-clock" aria-hidden="true"></i> Waiting for <?= $_apOwn ? 'your ' : '' ?>approval</h4>
+	<p class="pn-ai-note">
+		<?php if ($_apOwn): ?>
+		Only you and the people who manage a photo can see it until you approve it.
+		<?php else: ?>
+		These stay out of <?= htmlspecialchars($_apPersona) ?>&rsquo;s portfolio until approved.
+		<?php endif; ?>
+	</p>
+	<ul class="pn-ai-portfolio" id="pn-ap-pending-grid"></ul>
+</section>
+<?php endif; ?>
+<p class="pn-ai-sr" role="status" id="pn-ap-status"></p>
+
 <div class="pn-card pn-ai-portfolio-empty" id="pn-ap-empty"<?= $_apTotal ? ' hidden' : '' ?>>
 	<p class="pn-empty">
 		<?php if ($_apOwn): ?>
@@ -55,7 +66,9 @@ $_apItems = array_map(function ($it) {
 <script type="application/json" id="pn-ap-data"><?= json_encode([
 	'MundaneId'  => $_apId,
 	'Persona'    => $_apPersona,
-	'Items'      => $_apItems,
+	'IsOwn'      => $_apOwn,
+	'Items'      => array_values($Portfolio['Items'] ?? []),
+	'Pending'    => $_apPending,
 	'Total'      => $_apTotal,
 	'HasMore'    => !empty($Portfolio['HasMore']),
 	'NextOffset' => (int) ($Portfolio['NextOffset'] ?? 0),

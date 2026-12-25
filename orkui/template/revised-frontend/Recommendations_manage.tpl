@@ -372,7 +372,7 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
     rmInsertDetail(tr, rmMembersHtml(rmMembers(tr)), 'rm-detail-members');
 });
 
-// A photo was deleted or re-tagged (the buttons are award-photos.js): write it back
+// A photo was deleted or edited (the buttons are award-photos.js): write it back
 // to every row's data-membersfull, its camera chip and an open member expand.
 document.addEventListener('orn:photos-changed', function (e) {
     var d = e.detail, viewer = window.ornAwardPhotos.viewer;
@@ -383,7 +383,7 @@ document.addEventListener('orn:photos-changed', function (e) {
             m.Photos = (m.Photos || []).filter(function (p) {
                 if (+p.PhotoId !== d.photoId) return true;
                 found = true;
-                if (d.type === 'tags' && d.photo) Object.assign(p, d.photo);
+                if (d.type === 'edit' && d.photo) Object.assign(p, d.photo);
                 if (d.type === 'untag') {
                     p.Artisans = (p.Artisans || []).filter(function (a) { return +a.MundaneId !== viewer; });
                     p.ViewerIsArtisan = false;

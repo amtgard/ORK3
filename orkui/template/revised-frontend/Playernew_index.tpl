@@ -1479,15 +1479,18 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			</div>
 		</div>
 
-		<?php $_apTotal = (int)($PortfolioSummary['Total'] ?? 0); ?>
-		<?php if ($_apTotal > 0 || $isOwnProfile): ?>
+		<?php $_apTotal = (int)($PortfolioSummary['Total'] ?? 0); $_apPending = (int)($PortfolioSummary['PendingCount'] ?? 0); ?>
+		<?php if ($_apTotal > 0 || $_apPending > 0 || $isOwnProfile): ?>
 		<!-- Artisan Portfolio -->
 		<div class="pn-card pn-ai-portfolio-card">
 			<h4><i class="fas fa-paint-brush"></i> Artisan Portfolio</h4>
+			<?php if ($_apPending > 0): ?>
+			<p class="pn-ai-pending-link"><a class="pn-ai-link" href="<?= UIR ?>Player/portfolio/<?= (int)$Player['MundaneId'] ?>"><i class="fas fa-clock" aria-hidden="true"></i> <?= $_apPending ?> <?= $_apPending === 1 ? 'photo' : 'photos' ?> waiting for <?= $isOwnProfile ? 'your ' : '' ?>approval</a></p>
+			<?php endif; ?>
 			<?php if ($_apTotal > 0): ?>
 			<?php $rpPhotos = $PortfolioSummary['Latest'] ?? []; $rpGroup = 'portfolio-card'; include __DIR__ . '/_rec_photos.tpl'; ?>
 			<a class="pn-ai-link" href="<?= UIR ?>Player/portfolio/<?= (int)$Player['MundaneId'] ?>">View all <?= $_apTotal ?> <?= $_apTotal === 1 ? 'item' : 'items' ?></a>
-			<?php else: ?>
+			<?php elseif (!$_apPending): ?>
 			<p class="pn-ai-empty">Nothing here yet. Add photos of things you have made.</p>
 			<a class="pn-ai-link" href="<?= UIR ?>Player/portfolio/<?= (int)$Player['MundaneId'] ?>">Open your portfolio</a>
 			<?php endif; ?>

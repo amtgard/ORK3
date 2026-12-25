@@ -266,6 +266,23 @@ class AwardPhotoStore extends Ork3
         return (int) $photo->award_photo_id;
     }
 
+    /**
+     * Change a photo's caption and/or "made for" (null = leave it). The caller
+     * cleans the caption. Checked, so a surrounding transaction can roll back.
+     */
+    public function updateDetails(int $photoId, ?string $caption, ?int $madeForId): bool
+    {
+        $set = [];
+        if ($caption !== null) {
+            $set[] = 'caption = \'' . mysql_real_escape_string($caption) . '\'';
+        }
+        if ($madeForId !== null) {
+            $set[] = 'made_for_id = ' . max(0, $madeForId);
+        }
+
+        return !$set || $this->run('UPDATE ' . DB_PREFIX . 'award_photo SET ' . implode(', ', $set) . ' WHERE award_photo_id = ' . $photoId);
+    }
+
     /** Delete one row. True when the statement ran and the row is gone. */
     public function delete(int $photoId): bool
     {

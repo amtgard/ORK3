@@ -202,21 +202,50 @@ class Model_Award extends Model
         return Ork3::$Lib->awardphoto->delete($viewer, (int) ($post['PhotoId'] ?? 0));
     }
 
-    /** Replace a photo's artisan tags ($post: PhotoId, Artisans comma list). */
-    public function award_photo_set_artisans(array $post, $token)
+    /**
+     * Edit a photo ($post: PhotoId and any of Artisans, Caption, MadeForId; an
+     * absent key is left alone). AwardPhoto::edit decides who may.
+     *
+     * @return array{Status:int,Error:string,Photo?:array}
+     */
+    public function award_photo_edit(array $post, $token)
     {
         $viewer   = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
-        $artisans = $post['Artisans'] ?? null;
+        $artisans = null;
+        $caption  = null;
+        $madeFor  = null;
+        if (array_key_exists('Artisans', $post)) {
+            $artisans = is_string($post['Artisans']) ? $post['Artisans'] : '-';
+        }
+        if (array_key_exists('Caption', $post)) {
+            if (!is_string($post['Caption'])) {
+                return ['Status' => AwardPhoto::STATUS_INVALID, 'Error' => 'That caption could not be read.'];
+            }
+            $caption = $post['Caption'];
+        }
+        if (array_key_exists('MadeForId', $post)) {
+            // -1 is refused as an unknown player; anything that is not digits reads as that.
+            $raw     = is_scalar($post['MadeForId']) ? (string) $post['MadeForId'] : '';
+            $madeFor = ctype_digit($raw) ? (int) $raw : -1;
+        }
 
-        return Ork3::$Lib->awardphoto->setArtisans($viewer, (int) ($post['PhotoId'] ?? 0), is_string($artisans) ? $artisans : '-');
+        return Ork3::$Lib->awardphoto->edit($viewer, (int) ($post['PhotoId'] ?? 0), $artisans, $caption, $madeFor);
     }
 
-    /** The viewer removes their own artisan tag ($post: PhotoId). */
+    /** Approve a tag ($post: PhotoId, MundaneId 0 = the viewer). */
+    public function award_photo_approve_tag(array $post, $token)
+    {
+        $viewer = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
+
+        return Ork3::$Lib->awardphoto->approveTag($viewer, (int) ($post['PhotoId'] ?? 0), (int) ($post['MundaneId'] ?? 0));
+    }
+
+    /** Remove a tag ($post: PhotoId, MundaneId 0 = the viewer's own). */
     public function award_photo_untag_me(array $post, $token)
     {
         $viewer = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
 
-        return Ork3::$Lib->awardphoto->untagMe($viewer, (int) ($post['PhotoId'] ?? 0));
+        return Ork3::$Lib->awardphoto->untagMe($viewer, (int) ($post['PhotoId'] ?? 0), (int) ($post['MundaneId'] ?? 0));
     }
 
     /** One page of an Artisan Portfolio; null when there is no such player. */
@@ -225,7 +254,7 @@ class Model_Award extends Model
         return Ork3::$Lib->artisanportfolio->page($mundane_id, $viewer, $offset);
     }
 
-    /** The profile's portfolio card: {Total, Latest}. */
+    /** The profile's portfolio card: {Total, Latest, PendingCount}. */
     public function artisan_portfolio_summary(int $mundane_id, int $viewer): array
     {
         return Ork3::$Lib->artisanportfolio->summary($mundane_id, $viewer);

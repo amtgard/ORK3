@@ -9,8 +9,9 @@
  *
  * What is visible is ArtisanTagStore's one predicate. What a viewer may do with
  * an item is AwardPhoto::markDeletable. A photo that came from a recommendation
- * is published WITHOUT any trace of it: empty Context, and the Kind of a direct
- * upload ('other' only for a viewer who can manage it or is tagged in it).
+ * is published WITHOUT any trace of it: empty Context, and the same keys as any
+ * other item. Tags waiting for approval are listed apart, only to the player (or
+ * a Legend's manager).
  *
  * Persona only, never given or surname; never an uploader or a rec's author.
  */
@@ -18,12 +19,13 @@ class ArtisanPortfolio extends Ork3
 {
     public const PAGE_SIZE      = 24;
     public const SUMMARY_LATEST = 4;
+    public const PENDING_MAX    = 50;
 
     /**
      * One page of $mundaneId's portfolio, newest first. Null when there is no
      * such player.
      *
-     * @return array{MundaneId:int,Persona:string,IsOwn:bool,Items:list<array>,Total:int,HasMore:bool,NextOffset:int}|null
+     * @return array{MundaneId:int,Persona:string,IsOwn:bool,Items:list<array>,Total:int,HasMore:bool,NextOffset:int,CanApprove:bool,Pending:list<array>}|null
      */
     public function page(int $mundaneId, int $viewer, int $offset = 0): ?array
     {
@@ -37,8 +39,9 @@ class ArtisanPortfolio extends Ork3
         }
         $offset = max(0, $offset);
         $total  = $tags->portfolioCount($mundaneId);
-        $items  = $this->items($mundaneId, $viewer, self::PAGE_SIZE, $offset);
+        $items  = $this->items($mundaneId, $viewer, $tags->portfolioRows($mundaneId, self::PAGE_SIZE, $offset));
         $next   = $offset + count($items);
+        $canApprove = Ork3::$Lib->awardphoto->mayActFor($viewer, $mundaneId);
 
         return [
             'MundaneId'  => $mundaneId,
@@ -48,42 +51,68 @@ class ArtisanPortfolio extends Ork3
             'Total'      => $total,
             'HasMore'    => $next < $total,
             'NextOffset' => $next,
+            'CanApprove' => $canApprove,
+            'Pending'    => $canApprove ? $this->pending($mundaneId, $viewer) : [],
         ];
     }
 
     /**
-     * The profile card: how many items, and the latest few as photo payloads.
+     * The profile card: how many items, the latest few as photo payloads, and how
+     * many wait for approval (0 for anyone who cannot approve them).
      *
-     * @return array{Total:int,Latest:list<array>}
+     * @return array{Total:int,Latest:list<array>,PendingCount:int}
      */
     public function summary(int $mundaneId, int $viewer): array
     {
-        $total  = Ork3::$Lib->artisantagstore->portfolioCount($mundaneId);
+        $tags   = Ork3::$Lib->artisantagstore;
+        $total  = $tags->portfolioCount($mundaneId);
         $latest = [];
         if ($total > 0) {
-            foreach ($this->items($mundaneId, $viewer, self::SUMMARY_LATEST, 0) as $item) {
-                unset($item['Kind'], $item['CreatedAt'], $item['Context']);
+            foreach ($this->items($mundaneId, $viewer, $tags->portfolioRows($mundaneId, self::SUMMARY_LATEST, 0)) as $item) {
+                unset($item['CreatedAt'], $item['Context'], $item['MadeFor'], $item['OwnerId'], $item['ViewerCanUntagLegend']);
                 $latest[] = $item;
             }
         }
 
-        return ['Total' => $total, 'Latest' => $latest];
+        return [
+            'Total'        => $total,
+            'Latest'       => $latest,
+            'PendingCount' => Ork3::$Lib->awardphoto->mayActFor($viewer, $mundaneId) ? $tags->pendingCount($mundaneId) : 0,
+        ];
     }
 
-    /** @return list<array> photo payload + viewer flags + Kind, CreatedAt, Context */
-    private function items(int $mundaneId, int $viewer, int $limit, int $offset): array
+    /** Items waiting for approval, each naming the portfolio owner who tagged. @return list<array> */
+    private function pending(int $mundaneId, int $viewer): array
     {
-        $rows = Ork3::$Lib->artisantagstore->portfolioRows($mundaneId, $limit, $offset);
+        $rows  = Ork3::$Lib->artisantagstore->pendingRows($mundaneId, self::PENDING_MAX);
+        $items = $this->items($mundaneId, $viewer, $rows);
+        foreach ($items as $i => &$item) {
+            $item['TaggedBy'] = [
+                'MundaneId' => (int) $rows[$i]['portfolio_mundane_id'],
+                'Persona'   => (string) ($rows[$i]['owner_persona'] ?? ''),
+            ];
+        }
+        unset($item);
+
+        return $items;
+    }
+
+    /** @return list<array> photo payload + viewer flags + CreatedAt, Context, MadeFor, OwnerId, ViewerCanUntagLegend */
+    private function items(int $mundaneId, int $viewer, array $rows): array
+    {
         if (!$rows) {
             return [];
         }
         $svc    = Ork3::$Lib->awardphoto;
-        $photos = $svc->withArtisans(array_map([AwardPhoto::class, 'payload'], $rows));
+        $photos = $svc->withPending($svc->withArtisans(array_map([AwardPhoto::class, 'payload'], $rows)));
         $svc->primeUploads($viewer, array_column($photos, 'PhotoId'));
+        // A Legend's manager may take their tag off anything but their own upload.
+        $actsForLegend = $viewer !== $mundaneId && $svc->mayActFor($viewer, $mundaneId);
 
         $items = [];
         foreach ($rows as $i => $row) {
-            $items[] = $this->item($mundaneId, $viewer, $row, $photos[$i]);
+            $items[] = $this->item($mundaneId, $viewer, $row, $photos[$i])
+                + ['ViewerCanUntagLegend' => $actsForLegend && (int) $row['portfolio_mundane_id'] !== $mundaneId];
         }
 
         return $items;
@@ -95,6 +124,8 @@ class ArtisanPortfolio extends Ork3
         $context = ['AwardName' => '', 'AwardsId' => 0, 'ForId' => 0, 'ForPersona' => '', 'Date' => ''];
         $forId   = 0;
         $forName = '';
+        $madeFor = null;
+        $isUpload = false;
 
         if ((int) $row['recommendations_id'] > 0) {
             // Managing a rec photo needs sight of the rec, as delete() does.
@@ -107,12 +138,9 @@ class ArtisanPortfolio extends Ork3
                 'PassedToLocal'   => (int) $row['rec_passed_to_local'],
             ]);
             $photo = $svc->markDeletable($viewer, AwardPhotoStore::KIND_REC, (int) $row['rec_recipient_id'], (int) $row['rec_park_id'], [$photo])[0];
-            $photo['ViewerCanDelete'] = $may && $photo['ViewerCanDelete'];
-            // A kind of its own would give the recommendation away, so it reads as a
-            // direct upload except to someone who has controls to draw on it.
-            $kind = ($photo['ViewerCanDelete'] || $photo['ViewerIsArtisan']) ? 'other' : 'portfolio';
+            $photo['ViewerCanDelete']      = $may && $photo['ViewerCanDelete'];
+            $photo['ViewerCanEditCaption'] = $may && $photo['ViewerCanEditCaption'];
         } elseif ((int) $row['awards_id'] > 0) {
-            $kind  = 'award';
             $photo = $svc->markDeletable($viewer, AwardPhotoStore::KIND_AWARD, (int) $row['award_recipient_id'], (int) $row['award_park_id'], [$photo])[0];
             $context['AwardName'] = (string) ($row['award_name'] ?? '');
             $context['AwardsId']  = (int) $row['awards_id'];
@@ -120,12 +148,15 @@ class ArtisanPortfolio extends Ork3
             $forId   = (int) $row['award_recipient_id'];
             $forName = (string) ($row['award_recipient_persona'] ?? '');
         } else {
-            $kind  = 'portfolio';
+            $isUpload = true;
             $photo = $svc->markDeletable($viewer, AwardPhotoStore::KIND_PORTFOLIO, (int) $row['portfolio_mundane_id'], (int) $row['owner_park_id'], [$photo])[0];
             // made_for_id may name a player who is gone; then there is no "For".
             if ($row['made_for_persona'] !== null) {
                 $forId   = (int) $row['made_for_id'];
                 $forName = (string) $row['made_for_persona'];
+                if ($forId > 0 && $photo['ViewerCanDelete']) {
+                    $madeFor = ['MundaneId' => $forId, 'Persona' => $forName];
+                }
             }
         }
         // "For X" says nothing on X's own page.
@@ -135,9 +166,11 @@ class ArtisanPortfolio extends Ork3
         }
 
         return $photo + [
-            'Kind'      => $kind,
-            'CreatedAt' => (string) ($row['created_at'] ?? ''),
-            'Context'   => $context,
+            'CreatedAt'     => (string) ($row['created_at'] ?? ''),
+            'Context'       => $context,
+            'MadeFor'       => $madeFor,
+            // Whose portfolio a direct upload is, for its managers' edit dialog; else 0.
+            'OwnerId'       => $isUpload && $photo['ViewerCanDelete'] ? (int) $row['portfolio_mundane_id'] : 0,
         ];
     }
 }

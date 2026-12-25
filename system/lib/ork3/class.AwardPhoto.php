@@ -32,12 +32,26 @@
  *   add to portfolio  the owner only; refused when Legend::blocksEdit
  *   delete from       the owner, park AUTH_CREATE over the owner's park or ORK
  *   portfolio         admin; Legend::blocksEdit refuses them all
- *   edit a photo's    whoever may delete the photo. A tag someone declined is
- *   artisan tags      skipped unless the actor IS that person. The portfolio
- *                     owner is always tagged on their own upload
- *   remove your own   the tagged artisan, if they can see the photo (it is
- *   tag               portfolio-visible, on an award, or on a rec they canSee);
- *                     not on their own portfolio upload (delete the photo)
+ *   edit a photo      whoever may delete the photo: its artisan tags; "made
+ *                     for" (portfolio uploads only); its caption only by the
+ *                     person who uploaded it, while they may still delete it
+ *   acting for a      the artisan themself or, for a Legend, whoever
+ *   tagged artisan    Legend::mayManage (mayActFor)
+ *   remove their tag  whoever may act for them, if they can see the photo (it
+ *                     is portfolio-visible, on an award, or on a rec they
+ *                     canSee), on any kind of photo; never the owner's on their
+ *                     own portfolio upload (delete the photo)
+ *   approve a tag     the same people
+ *
+ * A declined tag (removed by whoever may act for its artisan) is skipped when a
+ * manager tags them again, unless that manager may act for them.
+ *
+ * A tag is PENDING only on a direct portfolio upload, on someone other than the
+ * owner, put there by someone who may not act for them; it shows to nobody but
+ * the photo's managers and that artisan until approved. Removing it and adding
+ * it again makes it pending again. So does a real change of a direct upload's
+ * caption or "made for" (they approved those words): every approved tag but the
+ * owner's and those the editor may act for goes back to pending.
  *
  * A photo on a rec the viewer cannot see reads as "Photo not found.".
  *
@@ -49,8 +63,8 @@
  *
  * The payload deliberately carries NO uploader id (a rec may be anonymous, and
  * rec lists are cached viewer-agnostically). Callers compute the per-viewer
- * ViewerCanDelete (which also means "may edit tags") and ViewerIsArtisan flags
- * after any cache read via markDeletable().
+ * ViewerCanDelete (which also means "may edit"), ViewerCanEditCaption,
+ * ViewerIsArtisan and PendingArtisans after any cache read via markDeletable().
  *
  * Note: photo files stay URL-reachable (token-protected file names) after their
  * recommendation is soft-deleted or hidden; only the rows' visibility changes.
@@ -65,6 +79,8 @@ class AwardPhoto extends Ork3
     public const CAPTION_MAX    = 140;
     public const MAX_PER_PORTFOLIO = 200; // direct uploads per owner
     public const MAX_ARTISANS      = 6;   // tags per photo
+
+    private const NOT_TAGGED = 'You are not tagged in this photo.';
 
     public const STATUS_OK           = 0;
     public const STATUS_INVALID      = 4;
@@ -103,7 +119,8 @@ class AwardPhoto extends Ork3
      * PURE (no disk access: smallFileName is always written when the master is
      * larger than SMALL_EDGE, and the master URL is a valid thumbnail otherwise).
      *
-     * Artisans is empty here: withArtisans() fills it, for many photos at once.
+     * Artisans (approved tags only) is empty here: withArtisans() fills it, for
+     * many photos at once.
      *
      * @return array{PhotoId:int,Url:string,SmallUrl:string,Width:int,Height:int,Caption:string,Artisans:list<array>}
      */
@@ -310,7 +327,7 @@ class AwardPhoto extends Ork3
         if (is_string($tags)) {
             return $this->invalid($tags);
         }
-        if ($madeForId < 0 || ($madeForId > 0 && !$this->tags()->personas([$madeForId]))) {
+        if (!$this->knownMadeFor($madeForId)) {
             return $this->invalid('That "made for" player was not found.');
         }
 
@@ -338,11 +355,18 @@ class AwardPhoto extends Ork3
         return $this->ok(['Photo' => $gone]);
     }
 
-    /** Replace the set of artisans tagged on a photo with $artisans (comma list). */
-    public function setArtisans(int $viewer, int $photoId, string $artisans): array
+    /**
+     * Edit a photo. Null leaves that part alone; everything given is validated
+     * before anything is written, and written in one transaction.
+     *
+     * @param ?string $artisans  comma list: the full wanted set, pending people included
+     * @param ?string $caption   only the uploader may send one
+     * @param ?int    $madeForId portfolio uploads only; 0 clears
+     */
+    public function edit(int $viewer, int $photoId, ?string $artisans = null, ?string $caption = null, ?int $madeForId = null): array
     {
         if ($viewer <= 0) {
-            return $this->denied('You must be logged in to edit tags.');
+            return $this->denied('You must be logged in to edit a photo.');
         }
         $row    = $this->photos()->find($photoId);
         $target = $row === null ? null : $this->targetOf($viewer, $row);
@@ -350,37 +374,121 @@ class AwardPhoto extends Ork3
             return $this->invalid('Photo not found.');
         }
         if (!$this->mayDeleteRow($viewer, $row, $target)) {
-            return $this->denied(Legend::blocksEdit($viewer, $target['RecipientId']) ? Legend::REFUSED : 'You cannot edit the tags on this photo.');
+            return $this->denied(Legend::blocksEdit($viewer, $target['RecipientId']) ? Legend::REFUSED : 'You cannot edit this photo.');
         }
-        $owner = $target['Kind'] === AwardPhotoStore::KIND_PORTFOLIO ? $target['RecipientId'] : 0;
-        $ids   = $this->requestedArtisans($artisans, $owner);
-        if (is_string($ids)) {
-            return $this->invalid($ids);
+        $isPortfolio = $target['Kind'] === AwardPhotoStore::KIND_PORTFOLIO;
+        if ($caption !== null) {
+            if ((int) $row['created_by'] !== $viewer) {
+                return $this->denied('Only the person who uploaded this photo can change its caption.');
+            }
+            $caption = self::cleanCaption($caption);
+        }
+        if ($madeForId !== null) {
+            if (!$isPortfolio) {
+                return $this->invalid('Only a portfolio upload can name who it was made for.');
+            }
+            if (!$this->knownMadeFor($madeForId)) {
+                return $this->invalid('That "made for" player was not found.');
+            }
+        }
+        $ownerId = $isPortfolio ? $target['RecipientId'] : 0;
+        $ids     = null;
+        if ($artisans !== null) {
+            $ids = $this->requestedArtisans($artisans, $ownerId);
+            if (is_string($ids)) {
+                return $this->invalid($ids);
+            }
         }
 
         $store    = $this->photos();
         $targetId = (int) $row[AwardPhotoStore::column($target['Kind'])];
         if (!$store->lock($target['Kind'], $targetId)) {
-            return $this->invalid('Could not save the tags. Please try again.');
+            return $this->invalid('Could not save the changes. Please try again.');
         }
+        $asked = [];
+        $again = [];
         try {
-            if (!$store->begin() || !$this->writeTagSet($viewer, $photoId, $ids) || !$store->commit()) {
+            // Compared under the lock, so a concurrent edit cannot hide a change.
+            $now     = $store->find($photoId);
+            $changed = $isPortfolio && $now !== null
+                && (($caption !== null && $caption !== self::cleanCaption((string) $now['caption']))
+                    || ($madeForId !== null && $madeForId !== (int) $now['made_for_id']));
+            if ($now === null
+                || !$store->begin()
+                || !$store->updateDetails($photoId, $caption, $madeForId)
+                || ($ids !== null && ($asked = $this->writeTagSet($viewer, $photoId, $ids, $ownerId)) === null)
+                || ($changed && ($again = $this->askAgain($viewer, $photoId, $ownerId)) === null)
+                || !$store->commit()) {
                 $store->rollback();
-                return $this->invalid('Could not save the tags. Please try again.');
+                return $this->invalid('Could not save the changes. Please try again.');
             }
         } finally {
             $store->unlock($target['Kind'], $targetId);
         }
         $this->bustCaches($target['BustFor']);
+        $this->notifyPending($ownerId, array_merge($asked, $again));
 
-        return $this->ok(['Photo' => $this->replyPayload($viewer, $row, $target['Kind'], $target['RecipientId'], $target['ParkId'])]);
+        return $this->ok(['Photo' => $this->replyPayload($viewer, $store->find($photoId) ?? $row, $target['Kind'], $target['RecipientId'], $target['ParkId'])]);
     }
 
-    /** The viewer removes their own tag; it stays declined so nobody can put it back. */
-    public function untagMe(int $viewer, int $photoId): array
+    /**
+     * Accept a tag: the viewer's own, or ($mundaneId) a Legend's the viewer may
+     * manage. Approving an approved tag succeeds.
+     */
+    public function approveTag(int $viewer, int $photoId, int $mundaneId = 0): array
+    {
+        $found = $this->actOnTag($viewer, $photoId, $mundaneId, 'approve');
+        if (isset($found['Status'])) {
+            return $found;
+        }
+        if ($found['Tag']['Declined']) {
+            return $this->invalid(self::NOT_TAGGED);
+        }
+        if ($found['Tag']['Pending']) {
+            if (!$this->tags()->approve($photoId, $found['ArtisanId'])) {
+                return $this->invalid('Could not approve the tag. Please try again.');
+            }
+            $this->bustCaches($found['BustFor']);
+        }
+
+        return $this->ok();
+    }
+
+    /**
+     * Remove a tag, pending or approved: the viewer's own, or ($mundaneId) a
+     * Legend's the viewer may manage. It stays declined so nobody can put it back.
+     */
+    public function untagMe(int $viewer, int $photoId, int $mundaneId = 0): array
+    {
+        $found = $this->actOnTag($viewer, $photoId, $mundaneId, 'remove');
+        if (isset($found['Status'])) {
+            return $found;
+        }
+        if ($found['OwnerId'] === $found['ArtisanId']) {
+            return $this->invalid('This is your own portfolio photo. Delete it instead.');
+        }
+        if (!$this->tags()->decline($photoId, $found['ArtisanId'])) {
+            return $this->invalid('Could not remove the tag. Please try again.');
+        }
+        $this->bustCaches($found['BustFor']);
+
+        return $this->ok();
+    }
+
+    /**
+     * The checks approve and remove share: who is acting, whether they may see
+     * the photo, and the tag row.
+     *
+     * @return array an error envelope, or {ArtisanId, OwnerId, BustFor, Tag}
+     */
+    private function actOnTag(int $viewer, int $photoId, int $mundaneId, string $verb): array
     {
         if ($viewer <= 0) {
-            return $this->denied('You must be logged in to remove a tag.');
+            return $this->denied('You must be logged in to ' . $verb . ' a tag.');
+        }
+        $artisanId = $mundaneId === 0 ? $viewer : $mundaneId;
+        if (!$this->mayActFor($viewer, $artisanId)) {
+            return $this->denied('You cannot ' . $verb . ' that player\'s tag.');
         }
         $row = $this->photos()->find($photoId);
         if ($row === null) {
@@ -398,23 +506,24 @@ class AwardPhoto extends Ork3
             return $this->invalid('Photo not found.');
         }
         $tags = $this->tags()->rowsFor($photoId);
-        if (!isset($tags[$viewer])) {
-            return $this->invalid('You are not tagged in this photo.');
+        if (!isset($tags[$artisanId])) {
+            return $this->invalid(self::NOT_TAGGED);
         }
-        if ((int) $row['portfolio_mundane_id'] === $viewer) {
-            return $this->invalid('This is your own portfolio photo. Delete it instead.');
-        }
-        if (!$this->tags()->decline($photoId, $viewer)) {
-            return $this->invalid('Could not remove the tag. Please try again.');
-        }
-        $this->bustCaches($recipientId);
 
-        return $this->ok();
+        return ['ArtisanId' => $artisanId, 'OwnerId' => (int) $row['portfolio_mundane_id'],
+            'BustFor' => $recipientId, 'Tag' => $tags[$artisanId]];
     }
 
     // -----------------------------------------------------------------------
     // Authorization questions (for read paths; the writes above use the same rules)
     // -----------------------------------------------------------------------
+
+    /** May $viewer approve or remove $artisanId's tag: their own, or a Legend's they manage. */
+    public function mayActFor(int $viewer, int $artisanId): bool
+    {
+        return $viewer > 0 && $artisanId > 0
+            && ($viewer === $artisanId || (Legend::isLegend($artisanId) && Legend::mayManage($viewer, $artisanId)));
+    }
 
     /** May $viewer add a photo to a rec by $authorId that holds $count photos? No queries. */
     public function canAddToRecommendation(int $viewer, int $authorId, bool $dismissed, int $count): bool
@@ -431,12 +540,14 @@ class AwardPhoto extends Ork3
     }
 
     /**
-     * Set the per-viewer flags on the photo payloads of ONE target:
-     * ViewerCanDelete (the rule delete() and setArtisans() apply) and
-     * ViewerIsArtisan. The caller has already dropped recs $viewer cannot see,
-     * or passes $viewer 0 for them. No queries when $photos is empty; the
-     * uploader id never leaves this class. $recipientId is the portfolio owner
-     * for kind 'portfolio'.
+     * Set the per-viewer fields on the photo payloads of ONE target:
+     * ViewerCanDelete (the rule delete() and edit() apply), ViewerCanEditCaption,
+     * ViewerIsArtisan (an approved tag of theirs) and PendingArtisans (for those
+     * who may delete; [] otherwise). The caller has already dropped recs $viewer
+     * cannot see, or passes $viewer 0 for them. No queries when $photos is empty;
+     * the uploader id never leaves this class. $recipientId is the portfolio owner
+     * for kind 'portfolio', the only kind with pending tags. A list of portfolio
+     * photos should go through withPending() first, to stay at one query.
      *
      * @param string $kind 'rec' | 'award' | 'portfolio'
      * @param list<array> $photos
@@ -450,15 +561,41 @@ class AwardPhoto extends Ork3
         // Allowed whoever uploaded it? If not, would being the uploader be enough?
         $all  = $viewer > 0 && $this->mayDelete($viewer, $kind, $recipientId, $parkId, false);
         $mine = !$all && $viewer > 0 && $this->mayDelete($viewer, $kind, $recipientId, $parkId, true);
-        if ($mine) {
+        if ($all || $mine) {
             $this->primeUploads($viewer, array_column($photos, 'PhotoId'));
         }
+        if ($kind === AwardPhotoStore::KIND_PORTFOLIO && $all && !isset($photos[0]['PendingArtisans'])) {
+            $photos = $this->withPending($photos);
+        }
         foreach ($photos as &$photo) {
-            $photo['ViewerCanDelete'] = $all || ($mine && !empty($this->uploadMemo[$viewer][(int) $photo['PhotoId']]));
+            $uploaded = !empty($this->uploadMemo[$viewer][(int) $photo['PhotoId']]);
+            $photo['ViewerCanDelete']      = $all || ($mine && $uploaded);
+            $photo['ViewerCanEditCaption'] = $photo['ViewerCanDelete'] && $uploaded;
+            $photo['PendingArtisans']      = $kind === AwardPhotoStore::KIND_PORTFOLIO && $photo['ViewerCanDelete']
+                ? ($photo['PendingArtisans'] ?? []) : [];
             // A list cached before artisans rode along has no key.
             $photo['Artisans'] ??= [];
             $photo['ViewerIsArtisan'] = $viewer > 0
                 && in_array($viewer, array_map('intval', array_column($photo['Artisans'], 'MundaneId')), true);
+        }
+        unset($photo);
+
+        return $photos;
+    }
+
+    /**
+     * Attach PendingArtisans to portfolio payloads with one query, for
+     * markDeletable() to keep or blank. Never put the result in a reply or cache
+     * without it.
+     *
+     * @param list<array> $photos
+     * @return list<array>
+     */
+    public function withPending(array $photos): array
+    {
+        $byPhoto = $this->tags()->pendingFor(array_column($photos, 'PhotoId'));
+        foreach ($photos as &$photo) {
+            $photo['PendingArtisans'] = $byPhoto[(int) $photo['PhotoId']] ?? [];
         }
         unset($photo);
 
@@ -655,18 +792,23 @@ class AwardPhoto extends Ork3
             $result = $this->insertLocked($viewer, $kind, $targetId, $caption, $img, $ext, $width, $height, $artisans, $madeForId);
             if ($result['Status'] === self::STATUS_OK) {
                 $result['Photo'] = $this->replyPayload($viewer, $result['Row'], $kind, $recipientId, $parkId);
-                unset($result['Row']);
+                $asked = $result['Asked'];
+                unset($result['Row'], $result['Asked']);
             }
-
-            return $result;
         } finally {
             $this->photos()->unlock($kind, $targetId);
         }
+        if (!empty($asked)) {
+            $this->notifyPending($recipientId, $asked);
+        }
+
+        return $result;
     }
 
     /**
      * Count check + insert + tags + file writes + commit. Caller holds the target
-     * lock; consumes $img. Success carries the new row as 'Row'.
+     * lock; consumes $img. Success carries the new row as 'Row' and the newly
+     * pending artisans as 'Asked'.
      */
     private function insertLocked(int $viewer, string $kind, int $targetId, string $caption, $img, string $ext, int $width, int $height, array $artisans, int $madeForId): array
     {
@@ -681,7 +823,9 @@ class AwardPhoto extends Ork3
         $photoId = $store->begin()
             ? $store->insert($kind, $targetId, $ext, $token, $width, $height, self::cleanCaption($caption), $viewer, $madeForId)
             : 0;
-        if ($photoId <= 0 || !$this->writeTagSet($viewer, $photoId, $artisans)) {
+        $ownerId = $kind === AwardPhotoStore::KIND_PORTFOLIO ? $targetId : 0;
+        $asked   = $photoId > 0 ? $this->writeTagSet($viewer, $photoId, $artisans, $ownerId) : null;
+        if ($asked === null) {
             imagedestroy($img);
             $store->rollback();
             return $this->invalid('Could not save the photo.');
@@ -713,7 +857,7 @@ class AwardPhoto extends Ork3
 
         $saved = $store->find($photoId);
 
-        return $this->ok(['Row' => $saved ?? $row + [
+        return $this->ok(['Asked' => $asked, 'Row' => $saved ?? $row + [
             'width' => $width, 'height' => $height, 'caption' => self::cleanCaption($caption), 'created_by' => $viewer,
         ]]);
     }
@@ -747,6 +891,12 @@ class AwardPhoto extends Ork3
         return $ids;
     }
 
+    /** A "made for" value that may be stored: 0 (nobody) or a real player. */
+    private function knownMadeFor(int $madeForId): bool
+    {
+        return $madeForId === 0 || ($madeForId > 0 && (bool) $this->tags()->personas([$madeForId]));
+    }
+
     /**
      * Server-chosen defaults: unlike a request, unknown ids are dropped and the
      * list is cut at MAX_ARTISANS.
@@ -764,31 +914,73 @@ class AwardPhoto extends Ork3
     }
 
     /**
-     * Make $ids the photo's active tags, inside the caller's transaction. A
-     * viewer dropping their own tag declines it; a declined tag comes back only
-     * when that artisan is the one asking.
+     * Make $ids the photo's tags, inside the caller's transaction. Rows already
+     * there are left as they are. Dropping the tag of someone the viewer may act
+     * for declines it, and only such a viewer brings a declined tag back. On a
+     * portfolio photo ($ownerId > 0) a new tag on anyone else is pending unless
+     * the viewer may act for them.
      *
      * @param list<int> $ids
+     * @return list<int>|null the artisans newly asked to approve; null = write failed
      */
-    private function writeTagSet(int $viewer, int $photoId, array $ids): bool
+    private function writeTagSet(int $viewer, int $photoId, array $ids, int $ownerId): ?array
     {
-        $tags = $this->tags();
-        $rows = $tags->rowsFor($photoId);
-        $ok   = true;
-        foreach ($rows as $id => $declined) {
-            if (!$declined && !in_array($id, $ids, true)) {
-                $ok = ($id === $viewer ? $tags->decline($photoId, $id) : $tags->remove($photoId, $id)) && $ok;
+        $tags  = $this->tags();
+        $rows  = $tags->rowsFor($photoId);
+        $ok    = true;
+        $asked = [];
+        foreach ($rows as $id => $row) {
+            if (!$row['Declined'] && !in_array($id, $ids, true)) {
+                $ok = ($this->mayActFor($viewer, $id) ? $tags->decline($photoId, $id) : $tags->remove($photoId, $id)) && $ok;
             }
         }
         foreach ($ids as $id) {
             if (!isset($rows[$id])) {
-                $ok = $tags->add($photoId, $id, $viewer) && $ok;
-            } elseif ($rows[$id] && $id === $viewer) {
+                $pending = $ownerId > 0 && $id !== $ownerId && !$this->mayActFor($viewer, $id);
+                $ok = $tags->add($photoId, $id, $viewer, $pending) && $ok;
+                if ($pending) {
+                    $asked[] = $id;
+                }
+            } elseif ($rows[$id]['Declined'] && $this->mayActFor($viewer, $id)) {
                 $ok = $tags->revive($photoId, $id, $viewer) && $ok;
             }
         }
 
-        return $ok;
+        return $ok ? $asked : null;
+    }
+
+    /**
+     * The words on a portfolio upload changed: approved tags go back to pending,
+     * except the owner's and those the editor may act for. Inside the caller's
+     * transaction.
+     *
+     * @return list<int>|null the artisans to ask again; null = write failed
+     */
+    private function askAgain(int $viewer, int $photoId, int $ownerId): ?array
+    {
+        $tags = $this->tags();
+        $ids  = [];
+        foreach ($tags->tagsFor([$photoId])[$photoId] ?? [] as $artisan) {
+            $id = $artisan['MundaneId'];
+            if ($id !== $ownerId && !$this->mayActFor($viewer, $id)) {
+                $ids[] = $id;
+            }
+        }
+
+        return $tags->unapprove($photoId, $ids) ? $ids : null;
+    }
+
+    /** Tell newly pending artisans, after the commit. A failed notice never fails the save. */
+    private function notifyPending(int $ownerId, array $artisanIds): void
+    {
+        if (!$artisanIds) {
+            return;
+        }
+        try {
+            Ork3::$Lib->notification->notifyArtisanTagged($ownerId, $artisanIds);
+        } catch (\Throwable $e) {
+            error_log('AwardPhoto artisan notice failed: ' . $e->getMessage());
+        }
     }
 
     /** Rotate/flip a JPEG upright from its EXIF Orientation. Returns the (possibly new) image. */

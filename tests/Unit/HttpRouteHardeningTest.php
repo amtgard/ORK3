@@ -171,7 +171,7 @@ final class HttpRouteHardeningTest extends TestCase
 
         // Every endpoint the client posts to is a public action on PlayerAjax.
         require_once DIR_UI . 'controller/controller.PlayerAjax.php';
-        foreach (['award_photo_tags', 'award_photo_untag_me', 'portfolio_items'] as $action) {
+        foreach (['award_photo_edit', 'award_photo_approve_tag', 'award_photo_untag_me', 'portfolio_items'] as $action) {
             $this->assertStringContainsString($action, $photo . $grid);
             $this->assertTrue((new ReflectionMethod(Controller_PlayerAjax::class, $action))->isPublic(), $action);
         }
@@ -186,10 +186,23 @@ final class HttpRouteHardeningTest extends TestCase
             $this->assertStringContainsString($attr, $modal);
         }
 
-        // The portfolio page: shared modal + scripts first, and Kind only for a
-        // viewer with controls (it would otherwise hint where a photo came from).
+        // The replaced endpoint is gone from the client.
+        $this->assertStringNotContainsString('award_photo_tags', $photo . $grid);
+        // A name typed but not picked blocks the upload, the edit and all three
+        // recommend submits.
+        $this->assertStringContainsString("' from the list, or clear the box.'", $photo);
+        foreach (['pn-rec', 'kn-rec', 'pk-rec'] as $prefix) {
+            $this->assertStringContainsString("checkField('" . $prefix . "')", $js);
+        }
+        // Both places that publish a rec photo say who will see it.
+        foreach ([$photo, $field] as $source) {
+            $this->assertStringContainsString('even if the recommendation is Monarchy Only', $source);
+        }
+
+        // The portfolio page: shared modal + scripts first, no photo Kind (it would
+        // hint where a photo came from), and waiting tags only for who may approve.
         $this->assertLessThan(strpos($page, 'revised-frontend/script/artisan-portfolio.js'), strpos($page, '_award_info_modal.tpl'));
-        $this->assertStringContainsString("unset(\$it['Kind'])", $page);
-        $this->assertStringNotContainsString("\$it['Kind'] ?>", $page);
+        $this->assertStringNotContainsString("'Kind'", $page);
+        $this->assertStringContainsString("\$_apApprove ? array_values(\$Portfolio['Pending'] ?? []) : []", $page);
     }
 }

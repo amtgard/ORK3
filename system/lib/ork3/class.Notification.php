@@ -188,6 +188,42 @@ class Notification
         }
     }
 
+    // Domain helper: the owner of a portfolio photo tagged these players as
+    // artisans and each tag waits for their approval. At most one unread,
+    // undismissed notice per person; Add() skips Legends.
+    public function notifyArtisanTagged($ownerId, array $artisanIds)
+    {
+        $ownerId = (int)$ownerId;
+        if ($ownerId <= 0) {
+            return;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT persona FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $ownerId . ' LIMIT 1');
+        if (!$rs || !$rs->Next()) {
+            return;
+        }
+        // Stored raw: the renderer escapes it.
+        $message = mb_substr((string)$rs->persona, 0, 200)
+            . ' tagged you as an artisan on a photo. Approve it to show it in your Artisan Portfolio.';
+
+        foreach (array_unique(array_map('intval', $artisanIds)) as $artisanId) {
+            if ($artisanId <= 0 || $artisanId === $ownerId) {
+                continue;
+            }
+            $this->db->Clear();
+            $unread = $this->db->DataSet(
+                'SELECT 1 FROM ' . DB_PREFIX . 'notification
+                  WHERE mundane_id = ' . $artisanId . ' AND type = \'artisan_tag\'
+                    AND read_at IS NULL AND dismissed_at IS NULL
+                  LIMIT 1'
+            );
+            if ($unread && $unread->Next()) {
+                continue;
+            }
+            $this->Add($artisanId, 'artisan_tag', $message, (defined('UIR') ? UIR : '') . 'Player/portfolio/' . $artisanId);
+        }
+    }
+
     // Domain helper: a kingdom (or principality) officer has passed a recommendation
     // down, so tell the officers of the recipient's park that there is something on
     // their Recommendations tab to act on. Reads + inserts only.

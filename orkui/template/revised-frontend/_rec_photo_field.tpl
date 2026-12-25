@@ -21,7 +21,7 @@ $_rpfRec = isset($rpfRecipient) && is_array($rpfRecipient) ? $rpfRecipient : nul
 	<?php if ($_rpfRec) { // Only the profile posts a form; enabled once the selection changes. ?>
 	<input type="hidden" name="PhotoArtisans" disabled>
 	<?php } ?>
-	<p class="pn-ai-note pn-photo-shows" hidden>Shows in their Artisan Portfolio once the recommendation is granted.</p>
+	<p class="pn-ai-note pn-photo-shows" hidden>Once the recommendation is granted, anyone can see this photo and its caption in their Artisan Portfolio, even if the recommendation is Monarchy Only. If it isn&rsquo;t something they made, remove their name above.</p>
 	<p class="pn-ai-note">For example, a scroll or other work you are recommending them for. JPEG or PNG; large images are shrunk automatically.</p>
 	<p class="pn-ai-empty pn-ai-error pn-photo-field-error" role="alert" hidden></p>
 </div>
