@@ -798,7 +798,7 @@ class ImpPlanItem
      * on) that [k,p] has not adopted yet. Makes a Draft (To do for a task
      * type) at [k,p] that links back: title, type, caption, date, time and
      * zone, details, and the event link when the occurrence is an anchor
-     * visible from [k,p]; no channels, assignee, notes or campaign. Each
+     * visible from [k,p]; assigned to the actor; no channels, notes or campaign. Each
      * image the scope may use is copied (ImpPlanAsset::copyToItem); the rest
      * are counted in SkippedAssets. Logs adopt. → ItemId, SkippedAssets,
      * ItemStatus.
@@ -851,6 +851,7 @@ class ImpPlanItem
             'anchor_name' => $event !== null ? $this->clip((string) $event['Name'], self::ANCHOR_NAME_MAX) : '',
             'anchor_published' => $event !== null && empty($event['Draft']) ? 1 : 0,
             'source_item_id' => $sourceItemId,
+            'assignee_id' => $this->ownerHere($k, $p),
             'version' => 1,
             'created_by' => $this->actor,
             'created_at' => $now,
@@ -2143,6 +2144,34 @@ class ImpPlanItem
     }
 
     /**
+     * The one thing to do next with an item: '' (closed), 'do' (work that is
+     * not a post), 'ok' (an officer's turn), 'post' (Ready or Scheduled), else
+     * what a Draft still needs: 'caption', 'image' or, with nothing missing,
+     * 'ready'. Mirrored by ImpPlanCore.nextStep.
+     *
+     * @param list<string> $platforms platform keys of the selected channels
+     */
+    public static function nextStep(string $type, string $status, string $caption, array $platforms, int $usableImages, bool $imageElsewhere): string
+    {
+        if (in_array($status, self::CLOSED, true)) {
+            return '';
+        }
+        if ($type !== 'social') {
+            return 'do';
+        }
+        if ($status === 'awaiting_ok') {
+            return 'ok';
+        }
+        if ($status !== 'draft') {
+            return 'post';
+        }
+        if (trim($caption) === '') {
+            return 'caption';
+        }
+        return self::readyProblems($caption, $platforms, $usableImages, $imageElsewhere) === [] ? 'ready' : 'image';
+    }
+
+    /**
      * What stops a social item from being Ready: a blank caption (PHP trim
      * set), and — when any channel's platform needs an image — no usable
      * image and no "Image ready elsewhere". Caption first. Shared with
@@ -2455,6 +2484,36 @@ class ImpPlanItem
         }
         $persona = $this->personaOf($uid);
         return ($persona !== '' ? $persona : 'That person') . " doesn't have Marketing access for " . $this->scopeName($k, $p) . '.';
+    }
+
+    /**
+     * What a new post at [k,p] starts with: the channels of the actor's last
+     * social post here (else the group's last one, else every feed and
+     * Discord channel), the default post time, and the actor as its owner.
+     * Need view (empty without it).
+     *
+     * @return array{ChannelIds:list<int>, Time:string, AssigneeId:int}
+     */
+    public function newDefaults(int $k, int $p): array
+    {
+        if ((int) $this->need($k, $p)['Status'] !== 0) {
+            return ['ChannelIds' => [], 'Time' => '', 'AssigneeId' => 0];
+        }
+        $active = array_filter($this->scopeChannels($k, $p), static fn (array $c): bool => (bool) $c['Active']);
+        $px = DB_PREFIX;
+        $last = $this->row(
+            "SELECT i.imp_plan_item_id AS id FROM {$px}imp_plan_item i
+              WHERE i.kingdom_id = :k AND i.park_id = :p AND i.type = 'social'
+                AND EXISTS (SELECT 1 FROM {$px}imp_plan_item_channel ic
+                              JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id AND c.active = 1
+                             WHERE ic.imp_plan_item_id = i.imp_plan_item_id)
+              ORDER BY i.created_by = :me DESC, i.imp_plan_item_id DESC LIMIT 1",
+            ['k' => $k, 'p' => $p, 'me' => $this->actor]
+        );
+        $ids = $last !== null
+            ? array_values(array_intersect(array_keys($this->channelStates((int) $last['id'])), array_keys($active)))
+            : ImpPlanTemplate::resolveChannels('feed+discord', array_values($active));
+        return ['ChannelIds' => $ids, 'Time' => $this->defaultTime($k, $p), 'AssigneeId' => $this->ownerHere($k, $p)];
     }
 
     private function campaignIn(int $campaignId, int $k, int $p): bool
@@ -2975,6 +3034,7 @@ class ImpPlanItem
                 'Platforms' => array_values(array_unique(array_column($channels[$id] ?? [], 0))),
                 'ChannelNames' => array_column($channels[$id] ?? [], 1),
                 'HasImage' => isset($images[$id]),
+                'Next' => self::nextStep((string) $r['type'], $status, (string) $r['caption'], array_column($channels[$id] ?? [], 0), isset($images[$id]) ? 1 : 0, (int) $r['image_elsewhere'] === 1),
                 'Private' => $private,
                 'AskShare' => (int) $r['ask_share'] === 1,
                 'SourceItemId' => (int) $r['source_item_id'],

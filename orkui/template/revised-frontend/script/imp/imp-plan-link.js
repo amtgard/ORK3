@@ -51,6 +51,7 @@
     var E_KIND = 'Only an image or a PDF can be attached.';
     var E_KIT = 'Save the Press Kit item first.';
 
+    var RETURN_MS = 1200;    // long enough to read "Attached to …"
     var replaceSent = false;   // the replace id went out with an attach that is in flight or done
 
     function ctx() {
@@ -217,6 +218,14 @@
             el.appendChild(a);
         }
         el.hidden = false;
+        // The post has everything it needs: go back to it without another tap.
+        // Not when something here is unsaved, and the link stays for anyone faster.
+        if (readyOk === true && href !== '' && typeof window !== 'undefined' && window.setTimeout) {
+            text.textContent += 'Taking you back… ';
+            window.setTimeout(function () {
+                if (doc.body && doc.body.contains(a)) a.click();
+            }, RETURN_MS);
+        }
     }
 
     var link = {

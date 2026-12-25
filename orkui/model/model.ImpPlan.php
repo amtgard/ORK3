@@ -448,6 +448,24 @@ class Model_ImpPlan extends Model
         return $this->anchors()->eventFacts($detailId, $k, $p);
     }
 
+    /** Starter captions for a post dated $date. → Ideas [{Key, Group, GroupLabel, Label, Title, Caption, Tip}]. */
+    public function anchor_ideas(int $k, int $p, string $date, int $detailId = 0, int $parkdayId = 0): array
+    {
+        return $this->anchors()->ideas($k, $p, $date, $detailId, $parkdayId);
+    }
+
+    /** What a post about one park day starts with: Title, Caption, Date; null when there is no such park day. */
+    public function anchor_parkday_post(int $k, int $p, int $parkdayId, string $day, string $today): ?array
+    {
+        return $this->anchors()->parkdayPost($k, $p, $parkdayId, $day, $today);
+    }
+
+    /** What a new post starts with: ChannelIds, Time, AssigneeId. */
+    public function item_new_defaults(int $k, int $p): array
+    {
+        return $this->items()->newDefaults($k, $p);
+    }
+
     /** → Events [{DetailId, EventId, Name, Start, Place}]. */
     public function anchor_unplanned(int $k, int $p, int $days = 30, ?string $nowUtc = null): array
     {

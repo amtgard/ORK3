@@ -17,9 +17,15 @@
  * Delete (an in-page confirm row).
  *
  * The post-now kit comes first when the item is Ready or Scheduled or the
- * URL has &kit=1; otherwise it waits, hidden, behind **Post now**, which the
- * card offers whenever the item has a usable image or "Image ready
- * elsewhere" is ticked, whatever its status. imp-plan-item.js fills its rows.
+ * URL has &kit=1; otherwise it waits, hidden, behind the next step's **Post
+ * now** (or **Where it went** on a posted item). imp-plan-item.js fills its rows.
+ *
+ * The card leads with the one next step (#imp-plan-step, ImpPlanCore.nextStep):
+ * write the caption, make the image, mark it ready, post it. Every other status
+ * is under Change status. A post's caption can **Start from an idea**
+ * (#imp-plan-ideas, ImpPlanAjax/ideas): words filled in from the event, the
+ * next park day and the brand. What most posts never need (campaign, private,
+ * notes, repeat, history) is under **More options**.
  *
  * Access 'read' (a roll-up item) renders a read-only card with the group's
  * pill and no controls; access 'suggestion' (an ask to share from a parent
@@ -40,7 +46,7 @@
  * Data: the shell data of ImpPage::impGate() and $Item (ImpPlanItem::get, or
  * null with $NewDefaults for a new item), $ItemAccess, $CanDelete, $OpenKit,
  * $Channels, $People, $Campaigns, $Settings, $EventFacts, $KitPicker,
- * $StudioUrl, $PrintUrl, $PressUrl, $IsManager.
+ * $StudioUrl, $PrintUrl, $PressUrl, $IsManager, $EventChoices.
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, planner: {page: 'item',
  * item, access, canDelete, newDefaults, openKit, channels, people, campaigns,
@@ -112,10 +118,11 @@ $piDetails = $piArr($piItem['Details'] ?? null);
 $piDetail = static fn (string $k) => $piDetails[$k] ?? '';
 $piAssets = $piArr($piItem['Assets'] ?? null);
 $piItemChannels = $piArr($piItem['Channels'] ?? null);
-$piTitle = $piStr($piItem['Title'] ?? '');
+$piTitle = $piStr($piNew ? ($piDefaults['Title'] ?? '') : ($piItem['Title'] ?? ''));
+$piCaption = $piStr($piNew ? ($piDefaults['Caption'] ?? '') : ($piItem['Caption'] ?? ''));
 $piDate = $piNew ? $piStr($piDefaults['Date'] ?? '') : $piStr($piItem['Date'] ?? '');
-$piHasTime = !$piNew && !empty($piItem['HasTime']);
-$piTime = $piHasTime ? $piStr($piItem['Time'] ?? '') : '';
+$piHasTime = $piNew ? $piStr($piDefaults['Time'] ?? '') !== '' : !empty($piItem['HasTime']);
+$piTime = $piHasTime ? $piStr($piNew ? $piDefaults['Time'] : ($piItem['Time'] ?? '')) : '';
 $piCampaignId = $piNew ? (int) ($piDefaults['CampaignId'] ?? 0) : (int) ($piItem['CampaignId'] ?? 0);
 
 /** 'Thu, Mar 5 · 7:00 PM' from a Y-m-d date and an optional H:i time. */
@@ -132,7 +139,6 @@ $piWhenText = $piWhen($piDate, $piTime);
 
 $piUsable = static fn (array $a): bool => ($a['Kind'] ?? '') === 'image' && empty($a['Blocked']) && empty($a['Gone']);
 $piUsableCount = count(array_filter($piAssets, $piUsable));
-$piCanPostNow = !$piNew && !$piRead && $piType === 'social' && ($piUsableCount > 0 || !empty($piItem['ImageElsewhere']));
 $piKitFirst = !$piNew && $piType === 'social' && (in_array($piStatus, ['ready', 'scheduled'], true) || !empty($OpenKit));
 $piShowKit = !$piNew && !$piRead && $piType === 'social';
 
@@ -170,6 +176,11 @@ foreach ($piChannels as $c) {
     }
 }
 $piChosen = [];
+foreach ($piNew ? $piArr($piDefaults['ChannelIds'] ?? null) : [] as $cid) {
+    if (isset($piChoosable[(int) $cid])) {
+        $piChosen[(int) $cid] = $piChoosable[(int) $cid];
+    }
+}
 foreach ($piItemChannels as $c) {
     $piChosen[(int) $c['ChannelId']] = $c;
     if (!isset($piChoosable[(int) $c['ChannelId']])) {
@@ -200,6 +211,23 @@ $piWeeks = [1 => '1st', 2 => '2nd', 3 => '3rd', 4 => '4th', 5 => 'last'];
 $piEvent = $piArr($piItem['Event'] ?? null);
 $piFacts = is_array($EventFacts ?? null) ? $EventFacts : null;
 $piEventName = $piStr($piEvent['Name'] ?? ($piFacts['Name'] ?? ''));
+$piEventId = (int) ($piNew ? ($piDefaults['EventDetailId'] ?? 0) : ($piItem['EventDetailId'] ?? 0));
+$piEventChoices = $piArr($EventChoices ?? null);
+
+// Whoever adds an item is on it until they say otherwise.
+$piAssignee = (int) ($piNew ? ($piDefaults['AssigneeId'] ?? 0) : ($piItem['AssigneeId'] ?? 0));
+$piAssigneeName = $piStr($piItem['AssigneePersona'] ?? '');
+foreach ($piNew ? $piPeople : [] as $pp) {
+    if ((int) ($pp['MundaneId'] ?? 0) === $piAssignee) {
+        $piAssigneeName = $piStr($pp['Persona'] ?? '');
+    }
+}
+$piAssignee = $piAssigneeName !== '' ? $piAssignee : 0;
+
+// More options opens by itself when something in it is already in use.
+$piMoreOpen = $piCampaignId > 0 || !empty($piItem['Private']) || $piSeriesId > 0;
+$piNotes = $piStr($piItem['Notes'] ?? '');
+$piHasOwnWords = array_filter($piItemChannels, static fn (array $c): bool => trim((string) ($c['CaptionOverride'] ?? '')) !== '') !== [];
 
 $piConfig = [
     'uir' => UIR,
@@ -273,8 +301,10 @@ $piSelect = static function (string $key, string $label, string $value, array $o
 <?php if ($piShowKit) : ?>
         <section class="imp-card impl-kit" id="imp-plan-kit" aria-labelledby="imp-plan-kit-title"<?= $piKitFirst ? '' : ' hidden' ?>>
             <h2 id="imp-plan-kit-title"><i class="fas fa-paper-plane" aria-hidden="true"></i><span><?= $piH($piKitHead) ?></span></h2>
-            <p class="impl-kit-lede">Copy the caption, share or download the image, open the channel, post it there, then mark it posted here. The ORK never posts for you.</p>
+            <p class="impl-kit-lede">Get the caption and image, open the channel, post it there, then mark it posted here. The ORK never posts for you.</p>
+            <p class="impl-kit-tip" id="imp-plan-kit-tip" hidden></p>
             <ul class="impl-kit-rows" id="imp-plan-kit-rows"></ul>
+            <div class="impl-kit-all" id="imp-plan-kit-all" hidden></div>
         </section>
 <?php endif; ?>
 
@@ -349,11 +379,14 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                 <?php if (!$piNew) : ?>
                     <div class="impl-item-statusbox" id="imp-plan-status-control" role="group" aria-label="Status">
                         <?= $piStatusPill($piStatus, 'imp-plan-status') ?>
-                        <div class="impl-item-next-list" id="imp-plan-status-next"></div>
+                        <details class="impl-item-morestatus" id="imp-plan-status-more">
+                            <summary>Change status</summary>
+                            <div class="impl-item-next-list" id="imp-plan-status-next"></div>
+                        </details>
                     </div>
                 <?php endif; ?>
-                <?php if ($piShowKit) : ?>
-                    <button type="button" class="imp-btn imp-btn-primary impl-item-postnow" id="imp-plan-postnow" data-act="postnow"<?= $piCanPostNow ? '' : ' hidden' ?>><i class="fas fa-paper-plane" aria-hidden="true"></i><span>Post now</span></button>
+                <?php if ($piShowKit && $piLocked) : ?>
+                    <button type="button" class="imp-btn imp-btn-secondary impl-item-postnow" id="imp-plan-postnow" data-act="postnow"><i class="fas fa-paper-plane" aria-hidden="true"></i><span>Where it went</span></button>
                 <?php endif; ?>
             </div>
 
@@ -371,6 +404,10 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                 </div>
             <?php endif; ?>
 
+            <?php if (!$piNew && !$piLocked) : ?>
+                <div class="impl-item-step" id="imp-plan-step" role="group" aria-label="Next step" hidden></div>
+            <?php endif; ?>
+
             <label class="rp-sr-only" for="imp-plan-title" id="imp-plan-title-label">Title</label>
             <input class="impl-item-title" type="text" id="imp-plan-title" data-field="Title" data-lockable maxlength="160" required
                    placeholder="What is this? e.g. “Park day this Saturday”" value="<?= $piH($piTitle) ?>"<?= $piDis ?>>
@@ -380,7 +417,11 @@ $piSelect = static function (string $key, string $label, string $value, array $o
             <div class="impl-item-body impl-item-post" data-type-body="social"<?= $piType === 'social' ? '' : ' hidden' ?>>
                 <div class="impl-item-slot" id="imp-plan-images">
                     <?php if ($piNew) : ?>
-                        <p class="impl-item-slot-empty"><i class="fas fa-image" aria-hidden="true"></i><span>Save the post first to make its image.</span></p>
+                        <div class="impl-item-slot-empty">
+                            <i class="fas fa-image" aria-hidden="true"></i>
+                            <button type="button" class="imp-btn imp-btn-secondary" data-act="make-image"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the image</span></button>
+                            <span class="imp-hint">This adds the post to the plan first.</span>
+                        </div>
                     <?php else : ?>
                         <?php foreach ($piAssets as $a) : ?>
                             <?php if (($a['Kind'] ?? '') !== 'image') { continue; } ?>
@@ -431,13 +472,13 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                         <div class="impl-item-slot-empty" id="imp-plan-noimage"<?= $piUsableCount > 0 ? ' hidden' : '' ?>>
                             <i class="fas fa-image" aria-hidden="true"></i>
                             <?php if ($piStudio !== '') : ?>
-                                <a class="imp-btn imp-btn-primary" href="<?= $piH($piStudio) ?>" data-imp-guard><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the image</span></a>
+                                <a class="imp-btn imp-btn-primary" href="<?= $piH($piStudio) ?>" data-act="make-image"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the image</span></a>
                             <?php else : ?>
                                 <span>No image yet.</span>
                             <?php endif; ?>
                         </div>
                     <?php endif; ?>
-                    <label class="imp-check impl-item-elsewhere">
+                    <label class="imp-check impl-item-elsewhere"<?= $piNew ? ' hidden' : '' ?>>
                         <input type="checkbox" data-field="ImageElsewhere" data-lockable<?= !empty($piItem['ImageElsewhere']) ? ' checked' : '' ?><?= $piDis ?>>
                         <span>Image ready elsewhere</span>
                     </label>
@@ -485,8 +526,10 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                     </div>
                     <label class="rp-sr-only" for="imp-plan-caption">Caption</label>
                     <textarea class="impl-item-caption" id="imp-plan-caption" data-field="Caption" data-lockable maxlength="5000" rows="4"
-                              placeholder="Write the caption the way it will appear in the post…"<?= $piDis ?>><?= $piH($piItem['Caption'] ?? '') ?></textarea>
+                              placeholder="Write the caption, or start from an idea"<?= $piDis ?>><?= $piH($piCaption) ?></textarea>
+                    <p class="impl-item-tip" id="imp-plan-idea-tip" role="status" hidden></p>
                     <div class="impl-item-captools">
+                        <button type="button" class="imp-btn imp-btn-secondary impl-item-ideabtn" data-act="ideas" aria-expanded="false" aria-controls="imp-plan-ideas" data-lockable<?= $piDis ?>><i class="fas fa-lightbulb" aria-hidden="true"></i><span>Start from an idea</span></button>
                         <div class="impl-item-insert">
                             <button type="button" class="imp-btn imp-btn-secondary" id="imp-plan-insert" aria-haspopup="menu" aria-expanded="false" aria-controls="imp-plan-insert-menu" data-lockable<?= $piDis ?>><i class="fas fa-plus" aria-hidden="true"></i><span>Insert</span></button>
                             <div class="impl-item-menu" id="imp-plan-insert-menu" role="menu" aria-label="Insert into the caption" hidden></div>
@@ -494,6 +537,7 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                         <div class="impl-item-brandcap" id="imp-plan-brandcap"></div>
                         <ul class="impl-item-counters" id="imp-plan-counters" aria-live="polite" hidden></ul>
                     </div>
+                    <section class="impl-item-ideas" id="imp-plan-ideas" aria-label="Ideas" hidden></section>
                     <ul class="impl-item-warnings" id="imp-plan-warnings" hidden></ul>
                     <p class="impl-item-offer" id="imp-plan-tagoffer" data-offer-for="0" hidden></p>
                     <?php
@@ -509,6 +553,8 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                     <?php if ($piChoosable !== []) : ?>
                         <div class="impl-item-overrides" id="imp-plan-overrides">
                             <?= $piVoiceHtml ?>
+                            <details class="impl-item-ownwords" id="imp-plan-ownwords"<?= $piHasOwnWords ? ' open' : '' ?>>
+                            <summary>Different words for one channel</summary>
                             <?php foreach ($piChoosable as $cid => $c) : ?>
                                 <?php
                                 $piOwn = $piStr($piChosen[$cid]['CaptionOverride'] ?? '');
@@ -531,6 +577,7 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                                     </div>
                                 </div>
                             <?php endforeach; ?>
+                            </details>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -686,10 +733,11 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                 <p class="imp-hint">Use the notes below for what needs doing.</p>
             </div>
 
-            <div class="impl-item-field impl-item-notes">
-                <label class="imp-label" for="imp-plan-notes">Notes for the team</label>
-                <textarea class="imp-input" id="imp-plan-notes" data-field="Notes" data-lockable maxlength="2000" rows="3"<?= $piDis ?>><?= $piH($piItem['Notes'] ?? '') ?></textarea>
-            </div>
+            <details class="impl-item-notes" id="imp-plan-notesbox"<?= $piType !== 'social' || $piNotes !== '' ? ' open' : '' ?>>
+                <summary>Notes for the team</summary>
+                <label class="rp-sr-only" for="imp-plan-notes">Notes for the team</label>
+                <textarea class="imp-input" id="imp-plan-notes" data-field="Notes" data-lockable maxlength="2000" rows="<?= max(3, min(12, substr_count($piNotes, "\n") + 2)) ?>"<?= $piDis ?>><?= $piH($piNotes) ?></textarea>
+            </details>
             </div><?php /* .impl-item-main */ ?>
 
             <?php /* ---- Meta row ---- */ ?>
@@ -733,14 +781,42 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                     <div class="impl-item-ac">
                         <input class="imp-input" type="text" id="imp-plan-assignee" role="combobox" aria-autocomplete="list" aria-expanded="false"
                                aria-controls="imp-plan-assignee-results" autocomplete="off" placeholder="Nobody yet — type a name"
-                               data-assignee="<?= (int) ($piItem['AssigneeId'] ?? 0) ?>" value="<?= $piH($piItem['AssigneePersona'] ?? '') ?>"<?= $piDis ?>>
-                        <button type="button" class="imp-btn imp-btn-link" id="imp-plan-assignee-clear"<?= (int) ($piItem['AssigneeId'] ?? 0) > 0 && !$piLocked ? '' : ' hidden' ?>>Unassign</button>
+                               data-assignee="<?= $piAssignee ?>" value="<?= $piH($piAssigneeName) ?>"<?= $piDis ?>>
+                        <button type="button" class="imp-btn imp-btn-link" id="imp-plan-assignee-clear"<?= $piAssignee > 0 && !$piLocked ? '' : ' hidden' ?>>Unassign</button>
                     </div>
                     <?php if (!empty($piItem['AssigneeLost'])) : ?>
                         <p class="imp-hint">No longer on the Marketing team here. Pick someone else.</p>
                     <?php endif; ?>
                 </div>
 
+                <div class="impl-item-field impl-item-eventbox"<?= $piEventChoices === [] && $piEventName === '' ? ' hidden' : '' ?>>
+                    <label class="imp-label" for="imp-plan-event">About an event</label>
+                    <select class="imp-input" id="imp-plan-event" data-field="EventDetailId" data-lockable<?= $piDis ?>>
+                        <option value="0">No event</option>
+                        <?php foreach ($piEventChoices as $ec) : ?>
+                            <option value="<?= (int) $ec['DetailId'] ?>"<?= (int) $ec['DetailId'] === $piEventId ? ' selected' : '' ?>><?= $piH($ec['Label'] ?? '') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <?php if ($piEventName !== '') : ?>
+                        <?php $piEventUrl = $piStr($piEvent['Url'] ?? ($piFacts['Url'] ?? '')); ?>
+                        <div data-event-for="<?= $piEventId ?>">
+                        <?php if ($piEventUrl !== '') : ?>
+                            <p class="impl-item-event"><a href="<?= $piH($piEventUrl) ?>" target="_blank" rel="noopener">Open <?= $piH($piEventName) ?> in the ORK</a></p>
+                        <?php endif; ?>
+                        <?php if (!empty($piEvent['Draft'])) : ?><p class="imp-hint">Draft event: not public yet.</p><?php endif; ?>
+                        <?php if (is_array($piEvent['Moved'] ?? null)) : ?>
+                            <p class="imp-hint">The event moved from <?= $piH($piEvent['Moved']['Old'] ?? '') ?> to <?= $piH($piEvent['Moved']['New'] ?? '') ?>. Shift the plan from the calendar.</p>
+                        <?php endif; ?>
+                        <?php if (!empty($piEvent['Cancelled'])) : ?>
+                            <p class="imp-hint">The event was cancelled or unpublished.</p>
+                        <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <details class="impl-item-more" id="imp-plan-more"<?= $piMoreOpen ? ' open' : '' ?>>
+                <summary>More options</summary>
+                <div class="impl-item-more-body">
                 <div class="impl-item-field">
                     <label class="imp-label" for="imp-plan-campaign">Campaign</label>
                     <select class="imp-input" id="imp-plan-campaign" data-field="CampaignId" data-lockable<?= $piDis ?>>
@@ -750,28 +826,6 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                         <?php endforeach; ?>
                     </select>
                 </div>
-
-                <?php if ($piEventName !== '') : ?>
-                    <div class="impl-item-field impl-item-eventbox">
-                        <span class="imp-label">Event</span>
-                        <p class="impl-item-event">
-                            <i class="fas fa-calendar" aria-hidden="true"></i>
-                            <?php $piEventUrl = $piStr($piEvent['Url'] ?? ($piFacts['Url'] ?? '')); ?>
-                            <?php if ($piEventUrl !== '') : ?>
-                                <a href="<?= $piH($piEventUrl) ?>" target="_blank" rel="noopener"><?= $piH($piEventName) ?></a>
-                            <?php else : ?>
-                                <span><?= $piH($piEventName) ?></span>
-                            <?php endif; ?>
-                            <?php if (!empty($piEvent['Draft'])) : ?><span class="impl-item-note">Draft — not public yet</span><?php endif; ?>
-                        </p>
-                        <?php if (is_array($piEvent['Moved'] ?? null)) : ?>
-                            <p class="imp-hint">The event moved from <?= $piH($piEvent['Moved']['Old'] ?? '') ?> to <?= $piH($piEvent['Moved']['New'] ?? '') ?>. Shift the plan from the calendar.</p>
-                        <?php endif; ?>
-                        <?php if (!empty($piEvent['Cancelled'])) : ?>
-                            <p class="imp-hint">The event was cancelled or unpublished.</p>
-                        <?php endif; ?>
-                    </div>
-                <?php endif; ?>
 
                 <label class="impl-item-private impl-item-switch">
                     <input type="checkbox" role="switch" aria-describedby="imp-plan-private-hint" data-field="Private" data-lockable<?= !empty($piItem['Private']) ? ' checked' : '' ?><?= $piDis ?>>
@@ -846,6 +900,8 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>
+                </div>
+                </details>
             </div>
 
             <?php if (!$piNew) : ?>

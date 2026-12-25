@@ -127,6 +127,16 @@ $myConfig = [
             </div>
         <?php endif; ?>
 
+        <?php
+        // A post's button is its next step (ImpPlanItem::nextStep): icon, words, link suffix.
+        $mySteps = [
+            'caption' => ['fas fa-pen', 'Write the caption', ''],
+            'image' => ['fas fa-wand-magic-sparkles', 'Make the image', '&go=image'],
+            'ready' => ['fas fa-circle-check', 'Look it over', ''],
+            'ok' => ['fas fa-eye', 'Open', ''],
+            'post' => ['fas fa-paper-plane', 'Post now', '&kit=1'],
+        ];
+        ?>
         <?php foreach ($myGroups as $myGi => $myG) : ?>
             <section class="imp-section impla-mine-group" aria-labelledby="impla-mine-g<?= (int) $myGi ?>">
                 <div class="impla-mine-ghead">
@@ -172,7 +182,8 @@ $myConfig = [
                             </div>
                             <div class="impla-mine-actions">
                                 <?php if ($myIsOpen && $myIsPost) : ?>
-                                    <a class="imp-btn imp-btn-primary imp-btn-sm" href="<?= $myH($myUrl . '&kit=1') ?>"><i class="fas fa-paper-plane" aria-hidden="true"></i><span>Post now</span></a>
+                                    <?php $myStep = $mySteps[(string) ($myI['Next'] ?? '')] ?? $mySteps['post']; ?>
+                                    <a class="imp-btn imp-btn-primary imp-btn-sm" href="<?= $myH($myUrl . $myStep[2]) ?>"><i class="<?= $myH($myStep[0]) ?>" aria-hidden="true"></i><span><?= $myH($myStep[1]) ?></span></a>
                                     <?php if ($myChannels === []) : ?>
                                         <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="posted"><i class="fas fa-check-double" aria-hidden="true"></i><span>Mark posted</span></button>
                                     <?php endif; ?>

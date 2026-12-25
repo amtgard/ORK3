@@ -44,6 +44,30 @@ test('nextStatuses per type and status', () => {
 
 test('readyProblems: the shared fixture', () => { for (const c of ready) assert.deepEqual(P.readyProblems(c.input), c.expected, c.name); });
 
+test('nextStep: one step at a time (mirrors ImpPlanItem::nextStep)', () => {
+  const social = (status, input) => Object.assign({ Type: 'social', Status: status }, input);
+  for (const c of ready) {
+    const item = social('draft', { Caption: c.input.caption, ImageElsewhere: c.input.imageElsewhere, Channels: c.input.platforms.map(p => ({ Platform: p })),
+      Assets: Array.from({ length: c.input.usableImages }, () => ({ Kind: 'image' })) });
+    assert.equal(P.nextStep(item), c.expected.length === 0 ? 'ready' : (c.input.caption.trim() === '' ? 'caption' : 'image'), c.name);
+  }
+  assert.equal(P.nextStep(social('awaiting_ok')), 'ok');
+  assert.equal(P.nextStep(social('scheduled')), 'post');
+  assert.equal(P.nextStep({ Type: 'print', Status: 'todo' }), 'do');
+  assert.equal(P.nextStep(social('posted')), '');
+});
+
+test('isPast: a day is past once it is over, a time once it has gone by', () => {
+  const now = new Date(2026, 11, 25, 18, 30);
+  assert.equal(P.localDate(now), '2026-12-25');
+  assert.equal(P.isPast('2026-12-24', '', now), true);
+  assert.equal(P.isPast('2026-12-25', '', now), false);
+  assert.equal(P.isPast('2026-12-25', '18:00', now), true);
+  assert.equal(P.isPast('2026-12-25', '19:00', now), false);
+  assert.equal(P.isPast('2026-12-26', '01:00', now), false);
+  assert.equal(P.isPast('bad', '01:00', now), false);
+});
+
 test('readyProblems: the item shape from ImpPlanItem::get', () => {
   const item = { Caption: 'Hi', ImageElsewhere: 0, Channels: [{ Platform: 'instagram' }, { Platform: 'discord' }],
     Assets: [{ Kind: 'image', Blocked: true, Gone: false }, { Kind: 'pdf', Blocked: false, Gone: false }] };
@@ -103,7 +127,7 @@ test('zoneNote: same zone or same offset is \'\'; Chicago seen from New York is 
   assert.equal(P.zoneNote('America/Chicago', 'America/Chicago', '2026-12-10', '19:00'), '');
   assert.equal(P.zoneNote('America/Chicago', 'America/New_York', '2026-12-10', '19:00'), 'CST');
   assert.equal(P.zoneNote('America/Chicago', 'America/New_York', '2026-07-04', '19:00'), 'CDT');
-  assert.equal(P.zoneNote('America/Chicago', 'America/Winnipeg', '2026-12-10', '19:00'), '');
+  assert.equal(P.zoneNote('America/Chicago', 'US/Central', '2026-12-10', '19:00'), '');
   assert.equal(P.zoneNote('America/Chicago', 'America/New_York', '2026-12-10', ''), '');   // untimed: no zone to note
   assert.equal(P.zoneNote('', 'America/New_York', '2026-12-10', '19:00'), '');
   assert.equal(P.zoneNote('Not/AZone', 'America/New_York', '2026-12-10', '19:00'), '');

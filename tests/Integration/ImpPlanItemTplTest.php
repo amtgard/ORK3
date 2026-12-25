@@ -167,21 +167,36 @@ final class ImpPlanItemTplTest extends TestCase
         $this->assertTrue($this->config($html)['planner']['openKit']);
     }
 
-    public function testPostNowIsOfferedOnADraftItemThatHasAnImage(): void
+    public function testOneNextStepLeadsAndTheOtherStatusesWaitBehindChangeStatus(): void
     {
         $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Assets' => [$this->asset(61)]])));
-        $this->assertStringContainsString('id="imp-plan-postnow"', $html);
-        $this->assertStringNotContainsString(' hidden', $this->openTag($html, 'imp-plan-postnow'));
-        $this->assertStringContainsString('Post now', $html);
+        // imp-plan-item.js fills the step from ImpPlanCore.nextStep.
+        $this->assertStringContainsString(' hidden', $this->openTag($html, 'imp-plan-step'));
+        $more = $this->from($html, 'imp-plan-status-more');
+        $this->assertStringContainsString('<summary>Change status</summary>', $more);
+        $this->assertStringContainsString('id="imp-plan-status-next"', $more);
+        $this->assertStringNotContainsString('id="imp-plan-postnow"', $html);
 
-        $elsewhere = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['ImageElsewhere' => true])));
-        $this->assertStringNotContainsString(' hidden', $this->openTag($elsewhere, 'imp-plan-postnow'));
+        $posted = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Status' => 'posted', 'Assets' => [$this->asset(61)]])));
+        $this->assertStringNotContainsString('id="imp-plan-step"', $posted);
+        $this->assertStringContainsString('Where it went', $posted);
+    }
 
-        $none = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
-        $this->assertStringContainsString(' hidden', $this->openTag($none, 'imp-plan-postnow'));
-
-        $blocked = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Assets' => [$this->asset(61, ['Blocked' => true])]])));
-        $this->assertStringContainsString(' hidden', $this->openTag($blocked, 'imp-plan-postnow'));
+    public function testANewPostStartsWithItsDefaults(): void
+    {
+        $data = $this->itemData('member', null);
+        $data['NewDefaults'] = ['Date' => '2026-12-12', 'Type' => 'social', 'EventDetailId' => 9, 'CampaignId' => 0, 'ParkdayId' => 0,
+            'Title' => 'See you <Saturday>', 'Caption' => 'Park day is Saturday.', 'ChannelIds' => [7, 999], 'Time' => '18:00', 'AssigneeId' => 41];
+        $data['EventChoices'] = [['DetailId' => 9, 'Label' => 'Spring War · Sat, Mar 6']];
+        $html = $this->impRender('ImpPlan_item.tpl', $data);
+        $this->assertStringContainsString('See you &lt;Saturday&gt;', $html);
+        $this->assertStringContainsString('>Park day is Saturday.</textarea>', $html);
+        $this->assertMatchesRegularExpression('#data-channel value="7"[^>]* checked#', $html);
+        $this->assertDoesNotMatchRegularExpression('#data-channel value="8"[^>]* checked#', $html);
+        $this->assertStringContainsString('data-assignee="41" value="Lady Fen"', $html);
+        $this->assertStringContainsString('value="18:00"', $this->openTag($html, 'imp-plan-time'));
+        $this->assertStringContainsString('<option value="9" selected>Spring War · Sat, Mar 6</option>', $html);
+        $this->assertStringContainsString('data-act="ideas"', $html);
     }
 
     public function testANewItemHasNoKitAndNoPostNow(): void
@@ -190,7 +205,7 @@ final class ImpPlanItemTplTest extends TestCase
         $this->assertStringNotContainsString('id="imp-plan-kit"', $html);
         $this->assertStringNotContainsString('id="imp-plan-postnow"', $html);
         $this->assertStringContainsString('id="imp-plan-card"', $html);
-        $this->assertStringContainsString('Save the post first', $html);
+        $this->assertStringContainsString('data-act="make-image"', $html, 'making the image adds the post first');
         $c = $this->config($html)['planner'];
         $this->assertNull($c['item']);
         $this->assertSame('2026-12-12', $c['newDefaults']['Date']);

@@ -302,7 +302,10 @@ final class ImpPlanRouteTest extends TestCase
         $c->item('p' . $this->Y);
         $this->assertStringEndsWith('ImpPlan_item.tpl', $c->template);
         $this->assertNull($c->data['Item']);
-        $this->assertSame(['Date' => '2026-12-24', 'Type' => 'print', 'EventDetailId' => 0, 'CampaignId' => 0], $c->data['NewDefaults']);
+        $d = $c->data['NewDefaults'];
+        $this->assertSame(['2026-12-24', 'print', 0, 0, 0], [$d['Date'], $d['Type'], $d['EventDetailId'], $d['CampaignId'], $d['ParkdayId']]);
+        $this->assertSame(['18:00', $this->memberY], [$d['Time'], $d['AssigneeId']], 'the usual time, and whoever adds it is on it');
+        $this->assertArrayNotHasKey('Caption', $d);
         $this->assertSame('', $c->data['StudioUrl']);
     }
 

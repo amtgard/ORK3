@@ -124,6 +124,7 @@
 .impl-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .impl-filters .impl-field { flex: 0 1 160px; max-width: none; }
 .impl-filters .impl-f-search { flex: 1 1 220px; max-width: 320px; }
+.impl-f-toggle { display: none; }
 .impl-bulk { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; padding: 8px 12px; border-radius: 8px; background: var(--ork-alert-info-bg); color: var(--ork-alert-info-text); }
 .impl-bulk-n { font-weight: 700; font-size: 13px; align-self: center; }
 
@@ -303,6 +304,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+button.impl-parkday { background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
+button.impl-parkday:hover { background: var(--ork-surface-hover); }
+button.impl-parkday:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 1px; }
+.impl-agenda-body > .impl-parkday, .impl-sheet .impl-parkday { min-height: 44px; padding: 4px 10px; font-size: 14px; }
+
+.impl-results { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--ork-text); }
+.impl-results strong { font-size: 20px; }
+.impl-promo-cap { font-size: 13px; color: var(--ork-text); }
+.impl-promo-cap summary { display: inline-flex; align-items: center; min-height: var(--imp-ctl-sm, 32px); color: var(--ork-link); cursor: pointer; }
+.impl-promo-cap p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ── Chips ───────────────────────────────────────────────── */
 
@@ -511,13 +522,13 @@
 
 .impl-sheet {
     position: fixed;
-    top: 0;
+    top: 48px;   /* under the site's fixed top bar, which would cover the title and Close */
     right: 0;
     bottom: 0;
     z-index: 1000;
     display: flex;
     flex-direction: column;
-    width: min(440px, 100vw);
+    width: min(440px, 100%);
     background: var(--ork-card-bg);
     color: var(--ork-text);
     border-left: 1px solid var(--ork-border);
@@ -634,6 +645,9 @@
     .impl-label { font-size: 16px; }
     .impl-filters .impl-field { flex: 1 1 calc(50% - 4px); max-width: none; }
     .impl-filters .impl-f-search { flex-basis: 100%; }
+    .impl-f-toggle { display: inline-flex; }
+    .impl-filters .impl-f-search { flex-basis: 50%; }
+    .impl-filters:not(.is-open) > .impl-field:not(.impl-f-search) { display: none; }
     .impl-dayswitch { display: flex; }
     .impl-wcols { grid-template-columns: minmax(0, 1fr); }
     .impl-wday { display: none; border-right: 0; min-height: 160px; }
@@ -667,7 +681,7 @@
     .impl-day .impl-anchor span, .impl-day .impl-anchor i { display: none; }
     .impl-day .impl-anchors, .impl-day .impl-bands { align-self: stretch; }
     .impl-day .impl-anchor, .impl-day .impl-anchor-gap { height: 4px; min-height: 0; padding: 0; pointer-events: none; }
-    .impl-day .impl-parkday { padding: 0; border-width: 0 0 2px; height: 4px; }
+    .impl-day .impl-parkday { pointer-events: none; padding: 0; border-width: 0 0 2px; height: 4px; }
     .impl-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; font-size: 12px; line-height: 1; }
     .impl-dot { pointer-events: none; }
     .impl-dot-more { font-size: 12px; font-weight: 700; color: var(--ork-text-secondary); }
@@ -678,7 +692,7 @@
     .impl-dot.impl-status-posted, .impl-dot.impl-status-done { background: transparent; color: var(--ork-badge-green-text); }
     .impl-dot.impl-status-skipped { background: transparent; color: var(--ork-text-muted); }
     .impl-agenda { display: block; }
-    .impl-sheet { width: 100vw; border-left: 0; }
+    .impl-sheet { width: 100%; border-left: 0; }
 
     /* The list: each row a card */
     .impl-listwrap { overflow-x: visible; }

@@ -116,6 +116,19 @@ final class ImpPlanPureTest extends TestCase
         $this->assertSame([], ImpPlanItem::cleanDetails('press', ['outlet' => ['a'], 'contact' => null]));
     }
 
+    public function testNextStep(): void
+    {
+        foreach ($this->readyFixture() as $c) {
+            $want = $c['expected'] === [] ? 'ready' : (trim((string) $c['input']['caption']) === '' ? 'caption' : 'image');
+            $this->assertSame($want, ImpPlanItem::nextStep('social', 'draft', ...$this->args($c['input'])), $c['name']);
+        }
+        $this->assertSame('ok', ImpPlanItem::nextStep('social', 'awaiting_ok', '', [], 0, false));
+        $this->assertSame('post', ImpPlanItem::nextStep('social', 'scheduled', '', [], 0, false));
+        $this->assertSame('do', ImpPlanItem::nextStep('print', 'todo', '', [], 0, false));
+        $this->assertSame('', ImpPlanItem::nextStep('social', 'posted', 'x', [], 0, false));
+        $this->assertSame('', ImpPlanItem::nextStep('press', 'done', '', [], 0, false));
+    }
+
     /** @return list<array{name:string, input:array, expected:list<string>}> */
     private function readyFixture(): array
     {

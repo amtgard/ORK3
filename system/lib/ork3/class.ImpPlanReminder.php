@@ -166,7 +166,10 @@ class ImpPlanReminder
      * never stands in for the "Time to post" one.
      * Rules: closed items get nothing; nothing more than LOOKBACK_DAYS past
      * due; due_soon and due_now are never sent late; Scheduled gets no
-     * due_now; the creator hears only when they are not the assignee.
+     * due_now; a post still in Draft or Waiting gets one that says so (not
+     * when it was added after it was due: optional row key CreatedUtc); the
+     * creator hears separately only when somebody else is the assignee, and
+     * stands in for the assignee while nobody is.
      *
      * Sign-off (PL-S7): a due_soon for an item Waiting for OK says so
      * ("— waiting for an officer's OK"), and one for an item a manager sent
@@ -193,6 +196,9 @@ class ImpPlanReminder
             $token = (string) ($it['Token'] ?? '');
             $assignee = (int) ($it['AssigneeId'] ?? 0);
             $creator = (int) ($it['CreatedBy'] ?? 0);
+            if ($assignee === 0) {
+                $assignee = $creator;
+            }
             $toAssignee = $assignee === $uid;
             $toCreator = $creator === $uid && $creator !== $assignee;
             if (!$toAssignee && !$toCreator) {
@@ -209,6 +215,9 @@ class ImpPlanReminder
                         $soon = ['due_soon', mb_substr('Due tomorrow: ' . $title . ' — ' . self::notReadyWhy($status, (string) ($it['SendbackNote'] ?? '')), 0, 400), $link];
                     } elseif ($status === 'ready' && $due <= $now && $now < $due + $day) {
                         $soon = ['due_now', 'Time to post: ' . $title, $kit];
+                    } elseif (in_array($status, ['draft', 'awaiting_ok'], true) && $due <= $now && $now < $due + $day
+                        && (self::ts((string) ($it['CreatedUtc'] ?? '')) ?? 0) < $due) {
+                        $soon = ['due_now', mb_substr('Due now: ' . $title . ' — ' . self::notReadyWhy($status, (string) ($it['SendbackNote'] ?? '')), 0, 400), $link];
                     }
                     if ($soon !== null) {
                         $local = (string) ($it['LocalDate'] ?? '');
@@ -300,7 +309,7 @@ class ImpPlanReminder
         $hi = gmdate('Y-m-d H:i:s', $t + 86400);
         $rows = $this->rows(
             'SELECT imp_plan_item_id, kingdom_id, park_id, type, title, status, plan_date, due_utc, overdue_utc,
-                    followup_utc, followup_done, assignee_id, created_by, sendback_note
+                    followup_utc, followup_done, assignee_id, created_by, created_at, sendback_note
                FROM ' . DB_PREFIX . 'imp_plan_item
               WHERE (assignee_id = :a OR created_by = :c)
                 AND status IN (' . self::quoted(self::OPEN) . ')
@@ -335,6 +344,7 @@ class ImpPlanReminder
                 'FollowupDone' => (int) $r['followup_done'],
                 'AssigneeId' => (int) $r['assignee_id'],
                 'CreatedBy' => (int) $r['created_by'],
+                'CreatedUtc' => (string) $r['created_at'],
                 'Token' => ImpAccess::scopeToken($k, $p),
                 'ScopeName' => $this->scopeName($k, $p),
                 'LocalDate' => (string) $r['plan_date'],

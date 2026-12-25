@@ -211,6 +211,31 @@ class ImpPlanAnchor
         return $this->ok(['Ideas' => ImpPlanIdea::listing($facts, $this->brandTags($k, $p))]);
     }
 
+    /**
+     * What a post about one park day starts with: its title, a caption that
+     * changes from week to week, and the day it goes out (the park-day
+     * template's lead time ahead, never before $today). Need view; null when
+     * this park has no such park day on $day.
+     *
+     * @return array{Title:string, Caption:string, Date:string}|null
+     */
+    public function parkdayPost(int $k, int $p, int $parkdayId, string $day, string $today): ?array
+    {
+        if ($p <= 0 || $parkdayId <= 0 || !$this->validDate($day) || $this->need($k, $p)['Status'] !== 0) {
+            return null;
+        }
+        $facts = $this->ideaFacts(null, $k, $p, $day, $parkdayId);
+        if (($facts['meet_date'] ?? '') !== ImpPlanIdea::dayLabel($day)) {
+            return null;
+        }
+        $row = ImpPlanTemplate::TEMPLATES['parkday'][0];
+        return [
+            'Title' => ImpPlanTemplate::title($row['title'], ['park' => $facts['group'], 'weekday' => $facts['meet_day']]),
+            'Caption' => ImpPlanIdea::parkdayCaption(intdiv((int) strtotime($day . ' 00:00:00 UTC'), 7 * 86400), $facts, $this->brandTags($k, $p)),
+            'Date' => max($today, $this->addDays($day, (int) $row['offset'])),
+        ];
+    }
+
     /** The ImpPlanIdea facts for a post at [k,p] dated $date. A draft event's page is not public, so its link is left out. @return array<string, string> */
     private function ideaFacts(?array $event, int $k, int $p, string $date, int $parkdayId = 0): array
     {
@@ -338,6 +363,7 @@ class ImpPlanAnchor
         $moved = $ctx['Cancelled'] ? null : $this->movedOf($linked, $ctx['NewDate']);
         $open = array_filter($linked, static fn (array $r): bool => !in_array((string) $r['status'], self::CLOSED, true));
 
+        $attendance = $this->attendanceOf($detailId, $event, $now);
         return $this->ok(['Panel' => [
             'Event' => $event,
             'AnchorName' => $ctx['Name'],
@@ -348,7 +374,9 @@ class ImpPlanAnchor
             'Cancelled' => $ctx['Cancelled'],
             'OpenCount' => count($open),
             'Previous' => $this->previousOf($detailId, $k, $p, $ctx),
-            'Attendance' => $this->attendanceOf($detailId, $event, $now),
+            'Attendance' => $attendance,
+            'FirstTimers' => $attendance === null ? null : $this->firstTimersOf($detailId),
+            'LastTime' => $attendance === null ? null : $this->lastTimeOf((int) $ctx['EventId'], (string) $event['Start']),
             'Templates' => self::templateList(),
         ]]);
     }
@@ -1198,6 +1226,36 @@ class ImpPlanAnchor
             ['d' => $detailId]
         );
         return $r === null ? 0 : (int) $r['n'];
+    }
+
+    /** Players signed in at the occurrence who have no earlier sign-in anywhere. */
+    private function firstTimersOf(int $detailId): int
+    {
+        $px = DB_PREFIX;
+        $r = $this->row(
+            "SELECT COUNT(DISTINCT a.mundane_id) AS n
+               FROM {$px}attendance a
+              WHERE a.event_calendardetail_id = :d AND a.mundane_id > 0
+                AND NOT EXISTS (SELECT 1 FROM {$px}attendance b WHERE b.mundane_id = a.mundane_id AND b.date < a.date)",
+            ['d' => $detailId]
+        );
+        return $r === null ? 0 : (int) $r['n'];
+    }
+
+    /** The event's latest earlier occurrence anyone signed in at. @return array{Date:string, Attendance:int}|null */
+    private function lastTimeOf(int $eventId, string $before): ?array
+    {
+        $px = DB_PREFIX;
+        $r = $eventId <= 0 ? null : $this->row(
+            "SELECT d.event_start AS start, COUNT(DISTINCT a.mundane_id) AS n
+               FROM {$px}event_calendardetail d
+               JOIN {$px}attendance a ON a.event_calendardetail_id = d.event_calendardetail_id
+              WHERE d.event_id = :e AND d.event_start < :b
+              GROUP BY d.event_calendardetail_id, d.event_start
+              ORDER BY d.event_start DESC LIMIT 1",
+            ['e' => $eventId, 'b' => $before]
+        );
+        return $r === null ? null : ['Date' => substr((string) $r['start'], 0, 10), 'Attendance' => (int) $r['n']];
     }
 
     /** Timeline choices a user may pick: every template but the park-day one (ImpPlanSeries uses it). @return array<string, string> */

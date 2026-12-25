@@ -617,6 +617,33 @@ final class ImpPlanAnchorTest extends TestCase
         $this->assertSame(1, $this->anchorAs($this->memberY)->panel($dZ, $this->K, $this->Y)['Status'], 'not an anchor at Y, nothing linked');
     }
 
+    public function testPanelShowsHowTheEventWentWithoutACampaign(): void
+    {
+        [$event, $detail] = $this->planEvent($this->K, $this->Y, 'Y Revel', '2026-12-10', '2026-12-10');
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "event_calendardetail (event_id, event_start, event_end) VALUES (?, '2025-12-10 10:00:00', '2025-12-10 18:00:00')")->execute([$event]);
+        $last = (int) $this->pdo->lastInsertId();
+        $attend = $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . "attendance
+             (mundane_id, class_id, date, date_year, date_month, date_week3, date_week6, park_id, kingdom_id, event_id,
+              event_calendardetail_id, credits, persona, flavor, note, by_whom_id, entered_at)
+             VALUES (?, 1, ?, 0, 0, 0, 0, ?, ?, ?, ?, 1, '', '', '', 0, UTC_TIMESTAMP())"
+        );
+        try {
+            $attend->execute([$this->memberY, '2025-12-10', $this->Y, $this->K, $event, $last]);
+            $attend->execute([$this->memberY, '2026-12-10', $this->Y, $this->K, $event, $detail]);
+            $attend->execute([$this->outsider, '2026-12-10', $this->Y, $this->K, $event, $detail]);
+
+            $before = $this->anchorAs($this->memberY)->panel($detail, $this->K, $this->Y, '2026-12-01 12:00:00')['Panel'];
+            $this->assertSame([null, null, null], [$before['Attendance'], $before['FirstTimers'], $before['LastTime']]);
+            $p = $this->anchorAs($this->memberY)->panel($detail, $this->K, $this->Y, '2026-12-12 12:00:00')['Panel'];
+            $this->assertSame([2, 1], [$p['Attendance'], $p['FirstTimers']]);
+            $this->assertSame(['Date' => '2025-12-10', 'Attendance' => 1], $p['LastTime']);
+        } finally {
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'attendance WHERE event_id = ' . $event);
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = ' . $last);
+        }
+    }
+
     public function testShiftMovesOpenItemsNeverPostedOnes(): void
     {
         [$event, $detail] = $this->planEvent($this->K, $this->Y, 'Y Feast', '2026-12-10', '2026-12-10');

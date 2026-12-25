@@ -222,6 +222,7 @@ $plPrintHead = ($plScopeName !== '' ? $plScopeName . ' · ' : '') . 'Marketing p
 
         <div class="impl-filters" id="imp-plan-filters" hidden>
             <label class="impl-field impl-f-search"><span class="rp-sr-only">Filter this list</span><input type="search" class="imp-input" id="imp-plan-f-search" placeholder="Filter…"></label>
+            <button type="button" class="imp-btn imp-btn-secondary impl-btn impl-f-toggle" id="imp-plan-f-toggle" aria-expanded="false" aria-controls="imp-plan-filters"><i class="fas fa-filter" aria-hidden="true"></i><span>Filters</span></button>
             <label class="impl-field"><span class="rp-sr-only">Status</span><select class="imp-input" id="imp-plan-f-status"></select></label>
             <label class="impl-field"><span class="rp-sr-only">Type</span><select class="imp-input" id="imp-plan-f-type"></select></label>
             <label class="impl-field"><span class="rp-sr-only">Channel</span><select class="imp-input" id="imp-plan-f-channel"></select></label>

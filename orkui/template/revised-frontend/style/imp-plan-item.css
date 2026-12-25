@@ -32,9 +32,10 @@
 
 /* ── The post-now kit ────────────────────────────────────── */
 
-.impl-kit { padding: 16px; display: flex; flex-direction: column; gap: 10px; border-width: 1px; border-style: solid; border-color: var(--ork-link); }
+.impl-kit { scroll-margin-top: 64px; padding: 16px; display: flex; flex-direction: column; gap: 10px; border-width: 1px; border-style: solid; border-color: var(--ork-link); }
 .impl-kit h2 { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .impl-kit h2:focus { outline: none; }
+.impl-kit h2 { scroll-margin-top: 72px; }
 .impl-kit-lede { margin: 0; font-size: 13px; color: var(--ork-text-secondary); }
 /* The channels' rows sit side by side where there is room (min() keeps one column from overflowing a phone). */
 .impl-kit-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 12px; }
@@ -55,6 +56,13 @@
 .impl-kit-thumb { grid-area: thumb; width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--rp-border); background: var(--ork-card-bg); }
 .impl-kit-caption { grid-area: caption; margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9.5em; overflow-y: auto; color: var(--ork-text); }
 .impl-kit-row > .impl-kit-actions { grid-area: acts; }
+.impl-kit-tip { margin: 0; font-size: 13px; color: var(--ork-text-secondary); }
+.impl-kit-more { grid-column: 1 / -1; font-size: 14px; }
+.impl-kit-more[open] { display: flex; flex-direction: column; }
+.impl-kit-link { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.impl-kit-link .imp-label { margin: 0; }
+.impl-kit-all { display: flex; }
+.impl-kit-all[hidden] { display: none; }
 .impl-kit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .impl-kit-btn { min-height: var(--imp-ctl); min-width: var(--imp-ctl); font-size: 13px; }
 .impl-kit-btn[aria-busy="true"] .fa-spinner, .impl-kit-btn .fa-spinner { animation: imp-spin 0.9s linear infinite; }
@@ -119,6 +127,31 @@
 
 .impl-item-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .impl-item-sub { margin-top: 4px; }
+
+/* The next step: what this item needs now, and the one button for it */
+.impl-item-step { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; border: 1px solid var(--rp-border); border-left: 4px solid var(--ork-link); border-radius: 8px; background: var(--ork-bg-secondary); }
+.impl-item-step[hidden] { display: none; }
+.impl-item-step-text { margin: 0; flex: 1 1 220px; font-size: 15px; font-weight: 600; color: var(--ork-text); }
+.impl-item-card summary, .impl-kit-more summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--imp-ctl); color: var(--ork-link); font-size: 14px; font-weight: 600; cursor: pointer; }
+.impl-item-card summary::before, .impl-kit-more summary::before { content: '\25B8'; font-size: 11px; }
+.impl-item-card details[open] > summary::before, .impl-kit-more[open] > summary::before { content: '\25BE'; }
+.impl-item-more { grid-column: 1 / -1; }
+.impl-item-more-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 16px; padding-top: 6px; }
+
+/* Start from an idea */
+.impl-item-ideas { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--rp-border); border-radius: 8px; background: var(--ork-bg-secondary); }
+.impl-item-ideas[hidden] { display: none; }
+.impl-item-ideas-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.impl-item-ideas-head p { margin: 0; }
+.impl-item-ideagroup h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--ork-text-secondary); }
+.impl-item-idealist { display: flex; flex-wrap: wrap; gap: 8px; }
+.impl-item-idea { min-height: var(--imp-ctl); padding: 6px 12px; border: 1px solid var(--ork-input-border); border-radius: 999px; background: var(--ork-card-bg); color: var(--ork-text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.impl-item-idea:hover { background: var(--ork-surface-hover); }
+.impl-item-idea:focus-visible { outline: none; box-shadow: var(--ork-shadow-focus); }
+.impl-item-idea[aria-pressed="true"] { border-color: var(--ork-link); background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); font-weight: 600; }
+.impl-item-tip { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--ork-text-secondary); }
+.impl-item-tip > span { flex: 1 1 200px; }
+.impl-item-tip[hidden] { display: none; }
 
 /* The mock post: image slot over the caption */
 .impl-item-post {
@@ -319,6 +352,7 @@
 }
 @media (min-width: 768px) {
     .impl-item-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .impl-item-more-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .impl-item-card, .impl-kit { padding: 20px; }
     .impl-item-foot { margin: 0 -20px -20px; padding: 8px 20px; }
     /* The empty image slot is one row: icon, Make the image, Image ready elsewhere, Attach. */

@@ -267,6 +267,18 @@
         return '';
     }
 
+    /** The browser's own calendar date for a Date, 'Y-m-d'. */
+    function localDate(now) { return fmtDate({ y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() }); }
+
+    /** A wall-clock date and time ('' = the whole day) in the browser's zone has gone by at the Date `now`. */
+    function isPast(date, time, now) {
+        var today = localDate(now);
+        if (parseDate(date) === null || str(date) > today) return false;
+        if (str(date) < today) return true;
+        var t = hhmm(time);
+        return t !== '' && t <= pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    }
+
     /**
      * Open and past its overdue moment: a timed item at its time, an untimed
      * one at the end of its day, both in the item's zone. A stored
@@ -515,6 +527,21 @@
     var PHP_TRIM = /^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g;
 
     /**
+     * The one thing to do next with an Item (ImpPlanItem::nextStep): '' when
+     * closed, 'do' for work that is not a post, 'ok' while an officer decides,
+     * 'post' once Ready, else what a Draft needs: 'caption', 'image', 'ready'.
+     */
+    function nextStep(item) {
+        var it = item || {}, status = str(it.Status);
+        if (status === 'posted' || status === 'done' || status === 'skipped') return '';
+        if (str(it.Type) !== 'social') return 'do';
+        if (status === 'awaiting_ok') return 'ok';
+        if (status !== 'draft') return 'post';
+        if (str(it.Caption).replace(PHP_TRIM, '') === '') return 'caption';
+        return readyProblems(it).length ? 'image' : 'ready';
+    }
+
+    /**
      * Why a post can't be Ready yet (ImpPlanItem::readyProblems): a blank
      * caption, and no usable image (nor "Image ready elsewhere") while some
      * selected channel's platform needs one. Accepts the shared fixture shape
@@ -698,6 +725,8 @@
         chipLabel: chipLabel,
         fmtWhen: fmtWhen,
         zoneNote: zoneNote,
+        localDate: localDate,
+        isPast: isPast,
         isPastDue: isPastDue,
         captionCount: captionCount,
         captionWarnings: captionWarnings,
@@ -705,6 +734,7 @@
         insertChoices: insertChoices,
         hashtagLine: hashtagLine,
         readyProblems: readyProblems,
+        nextStep: nextStep,
         nextStatuses: nextStatuses,
         offsetLabel: offsetLabel,
         gaps: gaps,
