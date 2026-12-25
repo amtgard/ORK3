@@ -194,7 +194,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<?php if ($type === 'Kingdom'): ?>
 					<li>Edit kingdom name, heraldry &amp; settings</li>
 					<li>Set and vacate officer roles (Monarch, Regent, etc.)</li>
-					<li>Add and edit parks within the kingdom</li>
+					<li>Edit parks within the kingdom (only the ORK team can add one)</li>
 					<li>Manage kingdom-level awards and park titles</li>
 					<li>Track kingdom-wide attendance</li>
 					<li>Grant and revoke permissions for others</li>
@@ -222,7 +222,8 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<li>Track kingdom attendance (add and remove)</li>
 					<li>Track kingdom event attendance (add and remove)</li>
 					<li>Edit player records within the kingdom</li>
-					<li>Cannot manage kingdom settings, events, awards, or grant permissions</li>
+					<li>Edit kingdom details, settings, heraldry and park titles</li>
+					<li>Cannot create events, change the award list, reset waivers kingdom-wide, or grant permissions</li>
 					<?php elseif ($type === 'Event'): ?>
 					<li>Add and remove event attendance</li>
 					<li>Manage RSVPs</li>
@@ -231,7 +232,8 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<li>Track park attendance (add and remove)</li>
 					<li>Track park event attendance (add and remove)</li>
 					<li>Edit player records within the park</li>
-					<li>Cannot manage park settings, events, awards, or grant permissions</li>
+					<li>Edit park details, schedule and heraldry</li>
+					<li>Cannot create events, appoint officers or grant permissions</li>
 					<?php endif; ?>
 				</ul>
 			</div>
@@ -431,7 +433,8 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<li>Track park attendance (add and remove)</li>
 					<li>Track park event attendance (add and remove)</li>
 					<li>Edit player records within the park</li>
-					<li>Cannot manage park settings, events, awards, or grant permissions</li>
+					<li>Edit park details, schedule and heraldry</li>
+					<li>Cannot create events, appoint officers or grant permissions</li>
 				</ul>
 			</div>
 		</div>
@@ -692,6 +695,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 			$.post(AJAX_BASE + 'removeauth', { AuthorizationId: $btn.data('id') }, function (r) {
 				if (r && r.status === 0) {
 					$('#ap-row-' + $btn.data('id')).remove();
+					if (r.notice) { showFb('Removed. ' + r.notice, false); }
 				} else {
 					$btn.prop('disabled', false).removeClass('ap-del-confirm').text('Remove');
 					alert((r && r.error) ? r.error : 'Failed to remove permission.');

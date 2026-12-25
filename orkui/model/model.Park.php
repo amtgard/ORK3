@@ -80,6 +80,11 @@ class Model_Park extends Model
         return $this->Park->SetParkDetails($request);
     }
 
+    public function set_park_heraldry($request)
+    {
+        return $this->Heraldry->SetParkHeraldry($request);
+    }
+
     public function RemoveParkHeraldry($request)
     {
         return $this->Heraldry->RemoveParkHeraldry($request);

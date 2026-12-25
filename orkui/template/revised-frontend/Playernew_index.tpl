@@ -1549,7 +1549,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 
 		<!-- Dues -->
 		<div class="pn-card">
-			<h4><i class="fas fa-receipt"></i> Dues<?php if ($canEditAdmin): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesModal()" title="Add dues entry"><i class="fas fa-pencil-alt"></i></button><?php elseif (isset($this->__session->user_id)): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesHistoryModal()" title="View dues history"><i class="fas fa-history"></i></button><?php endif; ?></h4>
+			<h4><i class="fas fa-receipt"></i> Dues<?php if (!empty($CanManageDues)): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesModal()" title="Add dues entry"><i class="fas fa-pencil-alt"></i></button><?php elseif (isset($this->__session->user_id)): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesHistoryModal()" title="View dues history"><i class="fas fa-history"></i></button><?php endif; ?></h4>
 			<?php if (is_array($Dues) && count($Dues) > 0): ?>
 				<table class="pn-mini-table">
 					<thead>
@@ -3366,7 +3366,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 <!-- =============================================
      Add Dues Modal
      ============================================= -->
-<?php if ($canEditAdmin): ?>
+<?php if (!empty($CanManageDues)): ?>
 <div class="pn-overlay" id="pn-dues-overlay"<?= $isLegend ? ' inert' : '' ?>>
 	<div class="pn-modal-box" style="width:560px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
@@ -3419,7 +3419,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 <!-- =============================================
      Dues History Modal (read-only, logged-in users)
      ============================================= -->
-<?php if (isset($this->__session->user_id) && !$canEditAdmin && !$isLegend): ?>
+<?php if (isset($this->__session->user_id) && empty($CanManageDues) && !$isLegend): ?>
 <div class="pn-overlay" id="pn-dues-history-overlay">
 	<div class="pn-modal-box" style="width:560px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
@@ -4715,6 +4715,7 @@ var PnConfig = {
 	canEditImages:  <?= !empty($canEditImages)  ? 'true' : 'false' ?>,
 	canEditAccount: <?= !empty($canEditAccount) ? 'true' : 'false' ?>,
 	canEditAdmin:   <?= !empty($canEditAdmin)   ? 'true' : 'false' ?>,
+	canManageDues:  <?= !empty($CanManageDues)  ? 'true' : 'false' ?>,
 	canManageAwards:<?= !empty($canManageAwards) ? 'true' : 'false' ?>,
 	isLegend:       <?= $isLegend ? 'true' : 'false' ?>,
 	canManageLegend:<?= !empty($CanManageLegend) ? 'true' : 'false' ?>,

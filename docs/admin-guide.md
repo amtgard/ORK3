@@ -90,7 +90,8 @@ Every permission you grant is one more account that can change records. Grant th
 
 - Pick the narrowest scope: park before kingdom, kingdom before global.
 - Pick the lowest level that does the job.
-- Officer permissions come with the office. Set or vacate the officer; do not add or delete the permission by hand.
+- Officer permissions come with the office. Appoint or vacate from Officers, or assign or revoke the office's role in Roles & Assignments. Both do the same thing: the officer list, the term and the access change together.
+- After removing any access, read the message. It says if the person still has other access in the same place.
 
 **When granting global admin**
 

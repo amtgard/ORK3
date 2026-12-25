@@ -326,7 +326,7 @@ final class DomainGateParityTest extends TestCase
                 ],
             ],
 
-            'waivers (SetWaiver / ResetWaivers)' => [
+            'waiver (SetWaiver)' => [
                 'key' => 'player.waiver.manage',
                 'scope' => ['park_id' => self::PARK_ID],
                 'halves' => [
@@ -342,6 +342,15 @@ final class DomainGateParityTest extends TestCase
                             'SELECT waivered FROM ork_mundane WHERE mundane_id = ' . $this->subjectId
                         )->fetchColumn() === 1,
                     ],
+                ],
+            ],
+
+            // Clearing every waiver at once needs the people who run the park, a higher bar
+            // than marking one waiver.
+            'bulk waiver reset (ResetWaivers)' => [
+                'key' => 'park.details.edit',
+                'scope' => ['park_id' => self::PARK_ID],
+                'halves' => [
                     'ResetWaivers' => [
                         'call' => fn (string $t): array => (new Player())->ResetWaivers([
                             'Token' => $t,

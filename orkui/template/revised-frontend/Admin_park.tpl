@@ -304,10 +304,11 @@ _ka_queue(
 			<?php endif; ?>
 
 			<!-- Park Settings -->
-			<?php if ($_kaOfficer): ?>
+			<?php if ($_kaOfficer || !empty($CanManageHeraldry)): ?>
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-map-marker-alt"></i> Park Settings</div>
 				<div class="ka-action-tiles">
+					<?php if ($_kaOfficer): ?>
 					<button class="ka-action-card" onclick="kaOpenModal('ka-details-overlay')">
 						<div class="ka-action-icon ka-action-icon-gray"><i class="fas fa-edit"></i></div>
 						<div class="ka-action-label">Edit Park Details</div>
@@ -318,26 +319,31 @@ _ka_queue(
 						<div class="ka-action-label">Park Days</div>
 						<div class="ka-action-desc">When this park meets, and where<?= count($pkDays) > 0 ? ' &mdash; ' . count($pkDays) . ' scheduled' : '' ?></div>
 					</button>
+					<?php endif; ?>
+					<?php if (!empty($CanManageHeraldry)): ?>
 					<button class="ka-action-card" onclick="kaOpenModal('ka-heraldry-overlay')">
 						<div class="ka-action-icon ka-action-icon-gray"><i class="fas fa-image"></i></div>
 						<div class="ka-action-label">Heraldry</div>
 						<div class="ka-action-desc">Upload or change this park&rsquo;s device</div>
 					</button>
+					<?php endif; ?>
 				</div>
 			</div>
 			<?php endif; ?>
 
 			<!-- Operations -->
-			<?php if ($_kaOfficer || !empty($CanResetWaivers)) : ?>
+			<?php if (!empty($CanEnterAttendance) || !empty($CanCreateEvent) || !empty($CanManageDues) || !empty($CanResetWaivers)) : ?>
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-tools"></i> Operations</div>
 				<div class="ka-action-tiles">
-<?php if ($_kaOfficer) : ?>
+<?php if (!empty($CanEnterAttendance)) : ?>
 					<a class="ka-action-card" href="<?= $uir ?>Attendance/park/<?= $parkId ?>">
 						<div class="ka-action-icon ka-action-icon-green"><i class="fas fa-clipboard-list"></i></div>
 						<div class="ka-action-label">Enter Attendance</div>
 						<div class="ka-action-desc">Sign players in for a park day</div>
 					</a>
+<?php endif; ?>
+<?php if (!empty($CanCreateEvent)) : ?>
 <?php /* Opens the park profile's create-event modal, shared through
          partials/_event_create_modal.tpl (hosted from the modal partial at the
          foot of this page). This was the last tile on the console that left the
@@ -347,23 +353,13 @@ _ka_queue(
 						<div class="ka-action-label">Schedule an Event</div>
 						<div class="ka-action-desc">Add an event or a calendar item for this park</div>
 					</button>
-					<?php /* RETIRED. The legacy tournament builder is gone, so this must NOT be
-					   clickable -- an earlier revision left the href in place on the reasoning
-					   that "deprecated is not removed", which was simply wrong about this
-					   feature. A link here would send an officer to a dead builder.
-
-					   The tile is kept, inert, because a replacement is in development and a
-					   silently missing tile reads as "the ORK lost tournaments" rather than
-					   "this is coming". Rendered as a <div>, not a disabled <button>: there is
-					   no action to perform, so it should not be focusable or announce itself as
-					   an operable control. aria-disabled marks the state for assistive tech.
-					   Replace this whole block with a real tile when the new creator lands. */ ?>
-					<div class="ka-action-card ka-action-card-deprecated" aria-disabled="true"
-						data-tip="The legacy tournament builder has been retired. A new tournament creator is in development.">
-						<div class="ka-action-icon ka-action-icon-purple"><i class="fas fa-trophy"></i></div>
-						<div class="ka-action-label">Create Tournament<span class="ka-dep-chip">In development</span></div>
-						<div class="ka-action-desc">The legacy builder has been retired &mdash; a new one is on the way</div>
-					</div>
+<?php endif; ?>
+<?php if (!empty($CanManageDues)) : ?>
+					<a class="ka-action-card" href="<?= $uir ?>Reports/dues/Park&amp;id=<?= $parkId ?>">
+						<div class="ka-action-icon ka-action-icon-green"><i class="fas fa-receipt"></i></div>
+						<div class="ka-action-label">Dues</div>
+						<div class="ka-action-desc">See who is paid up. Open a player to add or revoke dues</div>
+					</a>
 <?php endif; ?>
 <?php if (!empty($CanResetWaivers)) : ?>
 					<button class="ka-action-card" onclick="kaOpenModal('ka-ops-overlay')">

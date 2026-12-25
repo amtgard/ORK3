@@ -349,31 +349,47 @@ final class KingdomAdminConsoleTest extends TestCase
         );
     }
 
-    /**
-     * The retired tournament builder. The park console carries a deliberately
-     * inert tile so its absence does not read as "the ORK lost tournaments"; the
-     * kingdom console offered nothing at all, which is the worse silence -- the
-     * legacy kingdom page DID list Create Tournament.
-     */
-    public function testTournamentTileIsPresentAndInert(): void
+    /** A tile nobody here can use is noise: the retired tournament builder and the two
+     *  park actions reserved to the ORK team are not shown to officers at all. */
+    public function testTilesNoOfficerCanUseAreNotShown(): void
     {
         $page = self::code(self::PAGE);
 
-        self::assertMatchesRegularExpression(
-            '/<div class="ka-action-card ka-action-card-deprecated" aria-disabled="true"/',
-            $page,
-            'the kingdom console has no tournament tile, or it is not an inert <div>'
-        );
-        self::assertStringNotContainsString(
-            'Tournament/create',
-            $page,
-            'the legacy tournament builder is GONE; the tile must not link to it'
-        );
-        self::assertStringContainsString(
-            '<span class="ka-dep-chip">In development</span>',
-            $page,
-            'a greyed tile with no label reads as a rendering bug; keep the status chip'
-        );
+        self::assertStringNotContainsString('Create Tournament', $page);
+        self::assertStringNotContainsString('Tournament/create', $page);
+        self::assertStringNotContainsString('aria-disabled="true"', $page);
+        foreach (['CanAddPark' => 'Create Park', 'CanClaimPark' => 'Claim Park'] as $flag => $label) {
+            self::assertMatchesRegularExpression(
+                '/if \(!empty\(\$' . $flag . '\)\): \?>.{0,400}?' . $label . '/s',
+                $page,
+                "$label must be gated on \$$flag"
+            );
+        }
+    }
+
+    /** Every form the console offers is filled: its tile and its data share one flag. */
+    public function testEachSettingsTileSharesItsGateWithItsData(): void
+    {
+        $page = self::code(self::PAGE);
+        $src  = self::code(self::CONTROLLER);
+
+        foreach (
+            [
+                'CanEditKingdom'      => ['ka-details-overlay', 'AdminInfo'],
+                'CanEditConfig'       => ['ka-config-overlay', 'AdminConfig'],
+                'CanManageParkTitles' => ['ka-parktitles-overlay', 'AdminParkTitles'],
+                'CanManageAwards'     => ['ka-awards-overlay', 'AdminAwards'],
+            ] as $flag => [$overlay, $data]
+        ) {
+            self::assertMatchesRegularExpression(
+                '/if \(!empty\(\$' . $flag . '\)\): \?>\s*<button class="ka-action-card" onclick="kaOpenModal\(\'' . $overlay . '\'\)/',
+                $page
+            );
+            self::assertMatchesRegularExpression(
+                '/if \(\$this->data\[\'' . $flag . '\'\][^{]*\{.*?\$this->data\[\'' . $data . '\'\]\s*=/s',
+                $src
+            );
+        }
     }
 
     /* ───────── Fix 4: an inert tile must not wear a clickable affordance ────── */

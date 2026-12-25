@@ -187,7 +187,8 @@ class Controller_ParkAjax extends Controller
                 exit;
             }
             $heraldryData = base64_encode(file_get_contents($_FILES['Heraldry']['tmp_name']));
-            $r = $this->Park->SetParkDetails([
+            // The heraldry permission alone is enough here, as it is for removing it.
+            $r = $this->Park->set_park_heraldry([
                 'Token'            => $this->session->token,
                 'ParkId'           => $park_id,
                 'Heraldry'         => $heraldryData,
@@ -438,7 +439,7 @@ class Controller_ParkAjax extends Controller
                 'AuthorizationId' => (int)($_POST['AuthorizationId'] ?? 0),
             ]);
             echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0])
+                ? json_encode(['status' => 0, 'notice' => (string)($r['Detail'] ?? '')])
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
         } elseif ($action === 'snoozerecommendation') {

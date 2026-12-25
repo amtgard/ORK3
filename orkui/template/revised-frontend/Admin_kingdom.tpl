@@ -23,8 +23,8 @@ $_q = is_array($AdminDashboard['Queue'] ?? null) ? $AdminDashboard['Queue'] : []
 // cannot drift away from the SQL that produced them.
 $_qw               = is_array($AdminDashboard['Windows'] ?? null) ? $AdminDashboard['Windows'] : [];
 $_quietParkDays    = (int)($_qw['QuietParkDays'] ?? 0);
-$_crownOffices     = is_array($_qw['CrownOffices'] ?? null) ? $_qw['CrownOffices'] : [];
-$_crownOfficeCount = (int)($_qw['CrownOfficeCount'] ?? count($_crownOffices));
+$_vacantCrown      = is_array($_qw['VacantCrownOffices'] ?? null) ? $_qw['VacantCrownOffices'] : [];
+$_crownOfficeCount = (int)($_qw['CrownOfficeCount'] ?? 0);
 
 // Parks count. Always set by Admin::load_kingdom_admin_data(); no
 // count($park_summary) fallback, because that summary is parent-only while
@@ -146,7 +146,7 @@ _ka_queue(
 	$_q['VacantCrownOffices'] ?? 0,
 	'fa-crown',
 	'Crown offices vacant',
-	implode(', ', $_crownOffices),
+	implode(', ', $_vacantCrown),
 	'All ' . $_crownOfficeCount . ' crown offices filled',
 	'#',
 	$mo_can_manage ? 'kaOpenManageOfficers()' : ''
@@ -166,8 +166,30 @@ _ka_queue(
 		     for the two actions that cannot be walked back. -->
 		<div class="ka-sections-grid">
 
+			<?php /* One closed line for someone who took office yesterday. Every link asks the
+			   same flag as its tile, so the list never names something they cannot do. */ ?>
+			<?php if ($_kaOfficer): ?>
+			<details class="ka-start">
+				<summary><i class="fas fa-compass"></i> New officer? Start here</summary>
+				<ol>
+					<?php if ($mo_can_manage): ?>
+					<li><a href="#" onclick="kaOpenManageOfficers();return false;">Check the officer list</a> &mdash; appointing someone also gives them the access their office needs.</li>
+					<?php endif; ?>
+					<?php if (!empty($CanEditKingdom)): ?>
+					<li><a href="#" onclick="kaOpenModal('ka-details-overlay');return false;">Check your <?= strtolower($entityLabel) ?>&rsquo;s details</a> &mdash; name, description and website.</li>
+					<?php endif; ?>
+					<?php if ($_kaCourt): ?>
+					<li><a href="<?= $uir ?>Recommendations/manage/kingdom/<?= $kid ?>">Look through award recommendations</a> &mdash; then plan them into your next court.</li>
+					<?php endif; ?>
+					<?php if (!empty($CanManageKingdomAuth)): ?>
+					<li><a href="<?= $uir ?>Admin/roles/Kingdom/<?= $kid ?>">Give your helpers a role</a> &mdash; an attendance clerk or event coordinator gets just the tools for that job.</li>
+					<?php endif; ?>
+				</ol>
+			</details>
+			<?php endif; ?>
+
 			<!-- Players & Awards -->
-			<?php if ($_kaOfficer || $_kaCourt || $_kaBonus || !empty($CanPrintScrolls) || !empty($CanViewSurveys)): ?>
+			<?php if ($_kaOfficer || $_kaCourt || $_kaBonus || !empty($CanPrintScrolls) || !empty($CanViewSurveys) || !empty($CanManageAwards)): ?>
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-user"></i> Players &amp; Awards</div>
 				<div class="ka-action-tiles">
@@ -177,6 +199,8 @@ _ka_queue(
 						<div class="ka-action-label">Create Player</div>
 						<div class="ka-action-desc">Register a new player account</div>
 					</button>
+					<?php endif; ?>
+					<?php if (!empty($CanManageAwards)): ?>
 					<button class="ka-action-card" onclick="kaOpenModal('ka-awards-overlay')">
 						<div class="ka-action-icon ka-action-icon-gold"><i class="fas fa-medal"></i></div>
 						<div class="ka-action-label">Manage Awards</div>
@@ -290,57 +314,37 @@ _ka_queue(
 			<?php endif; ?>
 
 			<!-- Parks & Titles -->
-			<?php if ($_kaOfficer): ?>
+			<?php if ($_kaOfficer || !empty($CanManageParkTitles)): ?>
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-map-marker-alt"></i> Parks &amp; Titles</div>
 				<div class="ka-action-tiles">
+					<?php if ($_kaOfficer): ?>
 					<button class="ka-action-card" onclick="kaOpenModal('ka-editparks-overlay')">
 						<div class="ka-action-icon ka-action-icon-green"><i class="fas fa-map-marker-alt"></i></div>
 						<div class="ka-action-label">Edit Parks</div>
 						<div class="ka-action-desc">Names, titles, abbreviations, active status</div>
 					</button>
+					<?php endif; ?>
+					<?php if (!empty($CanManageParkTitles)): ?>
 					<button class="ka-action-card" onclick="kaOpenModal('ka-parktitles-overlay')">
 						<div class="ka-action-icon ka-action-icon-green"><i class="fas fa-flag"></i></div>
 						<div class="ka-action-label">Park Titles</div>
 						<div class="ka-action-desc">Manage park type titles and requirements</div>
 					</button>
-					<?php
-                    // Create Park and Claim Park are reserved to the ORK team by policy:
-                    // Park::CreatePark / TransferPark / MergeParks authorize on a true
-                    // global admin row and nothing else. Create Park used to be hidden
-                    // outright and Claim Park was rendered live for everyone, so one
-                    // action vanished with no explanation and the other failed only after
-                    // a monarch filled in the form. Both now render for everyone: enabled
-                    // for an ORK admin, inert and explained for anyone else.
-                    $_kaOrkOnlyTip = 'This action must be completed by an ORK Administrator. Reach out to the ORK team for support.';
-                    ?>
+					<?php endif; ?>
+					<?php /* Create Park and Claim Park are the ORK team's by policy
+					   (Park::CreatePark / TransferPark), so only an ORK admin is shown them. */ ?>
 					<?php if (!empty($CanAddPark)): ?>
 					<a class="ka-action-card" href="<?= $uir ?>Admin/createpark/kingdom/<?= $kid ?>">
 						<div class="ka-action-icon ka-action-icon-green"><i class="fas fa-plus-circle"></i></div>
 						<div class="ka-action-label">Create Park</div>
 						<div class="ka-action-desc">Add a new park to this <?= strtolower($entityLabel) ?></div>
 					</a>
-					<?php else: ?>
-					<button type="button" class="ka-action-card ka-action-card-orkadmin" aria-disabled="true"
-						aria-label="Create Park &mdash; <?= htmlspecialchars($_kaOrkOnlyTip, ENT_QUOTES) ?>"
-						data-tip="<?= htmlspecialchars($_kaOrkOnlyTip, ENT_QUOTES) ?>">
-						<div class="ka-action-icon ka-action-icon-green"><i class="fas fa-plus-circle"></i></div>
-						<div class="ka-action-label">Create Park <span class="ka-admin-chip">ORK Admin only</span></div>
-						<div class="ka-action-desc">Add a new park to this <?= strtolower($entityLabel) ?></div>
-					</button>
 					<?php endif; ?>
 					<?php if (!empty($CanClaimPark)): ?>
 					<button class="ka-action-card" onclick="kaOpenModal('ka-claimpark-overlay')">
 						<div class="ka-action-icon ka-action-icon-green"><i class="fas fa-hand-holding"></i></div>
 						<div class="ka-action-label">Claim Park</div>
-						<div class="ka-action-desc">Request a park transfer to this <?= strtolower($entityLabel) ?></div>
-					</button>
-					<?php else: ?>
-					<button type="button" class="ka-action-card ka-action-card-orkadmin" aria-disabled="true"
-						aria-label="Claim Park &mdash; <?= htmlspecialchars($_kaOrkOnlyTip, ENT_QUOTES) ?>"
-						data-tip="<?= htmlspecialchars($_kaOrkOnlyTip, ENT_QUOTES) ?>">
-						<div class="ka-action-icon ka-action-icon-green"><i class="fas fa-hand-holding"></i></div>
-						<div class="ka-action-label">Claim Park <span class="ka-admin-chip">ORK Admin only</span></div>
 						<div class="ka-action-desc">Request a park transfer to this <?= strtolower($entityLabel) ?></div>
 					</button>
 					<?php endif; ?>
@@ -391,25 +395,31 @@ _ka_queue(
 			<?php endif; ?>
 
 			<!-- Kingdom Settings -->
-			<?php if ($_kaOfficer): ?>
+			<?php if (!empty($CanEditKingdom) || !empty($CanEditConfig) || !empty($CanManageHeraldry)): ?>
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-crown"></i> <?= $entityLabel ?> Settings</div>
 				<div class="ka-action-tiles">
+					<?php if (!empty($CanEditKingdom)): ?>
 					<button class="ka-action-card" onclick="kaOpenModal('ka-details-overlay')">
 						<div class="ka-action-icon ka-action-icon-gray"><i class="fas fa-edit"></i></div>
 						<div class="ka-action-label">Edit Details</div>
 						<div class="ka-action-desc">Name, abbreviation, description, URL</div>
 					</button>
+					<?php endif; ?>
+					<?php if (!empty($CanEditConfig)): ?>
 					<button class="ka-action-card" onclick="kaOpenModal('ka-config-overlay')">
 						<div class="ka-action-icon ka-action-icon-gray"><i class="fas fa-sliders-h"></i></div>
 						<div class="ka-action-label">Configuration</div>
 						<div class="ka-action-desc">Recommendation visibility &amp; settings</div>
 					</button>
+					<?php endif; ?>
+					<?php if (!empty($CanManageHeraldry)): ?>
 					<button class="ka-action-card" onclick="kaOpenModal('ka-heraldry-overlay')">
 						<div class="ka-action-icon ka-action-icon-gray"><i class="fas fa-image"></i></div>
 						<div class="ka-action-label">Heraldry</div>
 						<div class="ka-action-desc">Upload or change <?= strtolower($entityLabel) ?> heraldry</div>
 					</button>
+					<?php endif; ?>
 				</div>
 			</div>
 			<?php endif; ?>
@@ -418,10 +428,17 @@ _ka_queue(
 			     Operations section, so an officer who administers both surfaces
 			     finds the same things in the same place. -->
 			<?php $_kaPrinzTile = !empty($IsOrkAdmin) && !empty($AdminInfo['IsPrincipality']); ?>
-			<?php if ($_kaOfficer || !empty($CanCreateEvent) || !empty($CanResetWaivers) || $_kaPrinzTile): ?>
+			<?php if (!empty($CanEnterAttendance) || !empty($CanCreateEvent) || !empty($CanManageDues) || !empty($CanResetWaivers) || $_kaPrinzTile): ?>
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-tools"></i> Operations</div>
 				<div class="ka-action-tiles">
+					<?php if (!empty($CanEnterAttendance)): ?>
+					<a class="ka-action-card" href="<?= $uir ?>Attendance/kingdom/<?= $kid ?>">
+						<div class="ka-action-icon ka-action-icon-green"><i class="fas fa-clipboard-list"></i></div>
+						<div class="ka-action-label">Enter Attendance</div>
+						<div class="ka-action-desc">Sign players in at <?= strtolower($entityLabel) ?> level</div>
+					</a>
+					<?php endif; ?>
 					<?php if (!empty($CanCreateEvent)): ?>
 					<?php /* Opens the SAME create-event modal the park console and the park
 					   profile use, out of partials/_event_create_modal.tpl (hosted from
@@ -436,22 +453,12 @@ _ka_queue(
 						<div class="ka-action-desc">Add a <?= strtolower($entityLabel) ?>-level event or calendar item</div>
 					</button>
 					<?php endif; ?>
-					<?php /* RETIRED, and inert for the same reason as the Park console's copy
-					   (see Admin_park.tpl): the legacy tournament builder is gone, so a link
-					   would send an officer to a dead page. The tile is kept so its absence
-					   does not read as "the ORK lost tournaments" rather than "this is
-					   coming" -- the legacy kingdom console offered Create Tournament and
-					   this one offered nothing at all, which is the worse of the two
-					   silences. A <div>, not a disabled <button>: there is no action, so it
-					   should not be focusable or announce itself as an operable control.
-					   Replace this whole block with a real tile when the new creator lands. */ ?>
-					<?php if ($_kaOfficer): ?>
-					<div class="ka-action-card ka-action-card-deprecated" aria-disabled="true"
-						data-tip="The legacy tournament builder has been retired. A new tournament creator is in development.">
-						<div class="ka-action-icon ka-action-icon-purple"><i class="fas fa-trophy"></i></div>
-						<div class="ka-action-label">Create Tournament<span class="ka-dep-chip">In development</span></div>
-						<div class="ka-action-desc">The legacy builder has been retired &mdash; a new one is on the way</div>
-					</div>
+					<?php if (!empty($CanManageDues)): ?>
+					<a class="ka-action-card" href="<?= $uir ?>Reports/dues/Kingdom&amp;id=<?= $kid ?>">
+						<div class="ka-action-icon ka-action-icon-green"><i class="fas fa-receipt"></i></div>
+						<div class="ka-action-label">Dues</div>
+						<div class="ka-action-desc">See who is paid up. Open a player to add or revoke dues</div>
+					</a>
 					<?php endif; ?>
 					<?php /* The legacy console gated its Reset Waivers link on this same flag
 					   (default/Admin_kingdom.tpl); the rebuild dropped the gate and the tile
@@ -556,7 +563,6 @@ _ka_queue(
 			</div>
 			<ul class="ka-report-list">
 				<li><a href="<?= UIR ?>Kingdom/profile/<?= $kid ?>"><i class="fas fa-arrow-left"></i><span>Back to Kingdom Profile<span class="ka-report-list-desc"><?= $kingdomName ?></span></span></a></li>
-				<li><a href="<?= UIR ?>Attendance/kingdom/<?= $kid ?>"><i class="fas fa-clipboard-list"></i><span>Enter Attendance<span class="ka-report-list-desc">Record kingdom attendance</span></span></a></li>
 			</ul>
 		</div>
 

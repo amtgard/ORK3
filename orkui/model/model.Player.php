@@ -232,6 +232,11 @@ class Model_Player extends Model
         return $r;
     }
 
+    public function may_reset_waivers(int $uid, string $scope, int $scopeId): bool
+    {
+        return $this->_player()->may_reset_waivers($uid, $scope, $scopeId);
+    }
+
     public function reset_waivers($request)
     {
         return $this->Player->ResetWaivers($request);

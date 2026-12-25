@@ -81,6 +81,7 @@ class Kingdom extends Ork3
                 'QuietParkDays'     => $quietParkDays,
                 'CrownOffices'      => $coreOffices,
                 'CrownOfficeCount'  => count($coreOffices),
+                'VacantCrownOffices' => [],
             ],
         ];
         if ($kingdom_id <= 0) {
@@ -170,15 +171,24 @@ class Kingdom extends Ork3
         if (!empty($quoted)) {
             $DB->Clear();
             $r = $DB->DataSet(
-                "SELECT COUNT(DISTINCT LOWER(REPLACE(o.role, ' ', '_'))) AS filled
+                "SELECT DISTINCT LOWER(REPLACE(o.role, ' ', '_')) AS filled
                    FROM " . DB_PREFIX . "officer o
                   WHERE o.kingdom_id = " . $kingdom_id . "
                     AND o.park_id = 0
                     AND o.mundane_id > 0
                     AND o.role IN (" . implode(', ', $quoted) . ")"
             );
-            if ($r !== false && $r->Next()) {
-                $out['Queue']['VacantCrownOffices'] = max(0, count($coreOffices) - (int) $r->filled);
+            if ($r !== false) {
+                $filled = [];
+                while ($r->Next()) {
+                    $filled[] = (string) $r->filled;
+                }
+                $vacant = array_values(array_filter(
+                    $coreOffices,
+                    static fn ($office) => !in_array(PermissionRegistry::CanonicalOfficerRole($office), $filled, true)
+                ));
+                $out['Queue']['VacantCrownOffices'] = count($vacant);
+                $out['Windows']['VacantCrownOffices'] = $vacant;
             }
         }
 

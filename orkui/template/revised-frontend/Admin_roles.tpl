@@ -354,12 +354,15 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 						<span class="ar-role-badge <?= $a['IsSystem'] ? 'ar-role-system' : 'ar-role-custom' ?>">
 							<?= htmlspecialchars($a['RoleDisplayName']) ?>
 						</span>
+						<?php if (($a['OfficeTitles'] ?? '') !== ''): ?>
+						<div class="ar-card-note">Comes with the office: <?= htmlspecialchars($a['OfficeTitles']) ?></div>
+						<?php endif; ?>
 					</td>
 					<td><?= htmlspecialchars($a['GranterPersona'] ?? 'System') ?></td>
 					<td><?= $a['CreatedAt'] ? date('M j, Y', strtotime($a['CreatedAt'])) : '&mdash;' ?></td>
 					<td>
-						<button class="ar-btn ar-btn-danger ar-btn-sm" data-persona="<?= htmlspecialchars($a['Persona'] ?: $a['Username'], ENT_QUOTES) ?>" data-role="<?= htmlspecialchars($a['RoleDisplayName'], ENT_QUOTES) ?>" onclick="arRevokeRole(<?= (int)$a['UserRoleId'] ?>, this.dataset.persona, this.dataset.role)">
-							<i class="fas fa-times"></i> Revoke
+						<button class="ar-btn ar-btn-danger ar-btn-sm" data-persona="<?= htmlspecialchars($a['Persona'] ?: $a['Username'], ENT_QUOTES) ?>" data-role="<?= htmlspecialchars($a['RoleDisplayName'], ENT_QUOTES) ?>" data-office="<?= htmlspecialchars($a['OfficeTitles'] ?? '', ENT_QUOTES) ?>" onclick="arRevokeRole(<?= (int)$a['UserRoleId'] ?>, this.dataset.persona, this.dataset.role, this.dataset.office)">
+							<i class="fas fa-times"></i> <?= ($a['OfficeTitles'] ?? '') !== '' ? 'Vacate office' : 'Revoke' ?>
 						</button>
 					</td>
 				</tr>
@@ -412,13 +415,16 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 						<span class="ar-role-badge <?= $a['IsSystem'] ? 'ar-role-system' : 'ar-role-custom' ?>">
 							<?= htmlspecialchars($a['RoleDisplayName']) ?>
 						</span>
+						<?php if (($a['OfficeTitles'] ?? '') !== ''): ?>
+						<div class="ar-card-note">Comes with the office: <?= htmlspecialchars($a['OfficeTitles']) ?></div>
+						<?php endif; ?>
 					</td>
 					<td><?= htmlspecialchars($a['ParkName'] ?? '') ?></td>
 					<td><?= htmlspecialchars($a['GranterPersona'] ?? 'System') ?></td>
 					<td><?= $a['CreatedAt'] ? date('M j, Y', strtotime($a['CreatedAt'])) : '&mdash;' ?></td>
 					<td>
-						<button class="ar-btn ar-btn-danger ar-btn-sm" data-persona="<?= htmlspecialchars($a['Persona'] ?: $a['Username'], ENT_QUOTES) ?>" data-role="<?= htmlspecialchars($a['RoleDisplayName'], ENT_QUOTES) ?>" onclick="arRevokeRole(<?= (int)$a['UserRoleId'] ?>, this.dataset.persona, this.dataset.role)">
-							<i class="fas fa-times"></i> Revoke
+						<button class="ar-btn ar-btn-danger ar-btn-sm" data-persona="<?= htmlspecialchars($a['Persona'] ?: $a['Username'], ENT_QUOTES) ?>" data-role="<?= htmlspecialchars($a['RoleDisplayName'], ENT_QUOTES) ?>" data-office="<?= htmlspecialchars($a['OfficeTitles'] ?? '', ENT_QUOTES) ?>" onclick="arRevokeRole(<?= (int)$a['UserRoleId'] ?>, this.dataset.persona, this.dataset.role, this.dataset.office)">
+							<i class="fas fa-times"></i> <?= ($a['OfficeTitles'] ?? '') !== '' ? 'Vacate office' : 'Revoke' ?>
 						</button>
 					</td>
 				</tr>
@@ -520,15 +526,28 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 			</div>
 			<div class="ar-field">
 				<label>Role <span style="color:#e53e3e">*</span></label>
-				<select id="ar-assign-role-id">
+				<select id="ar-assign-role-id" onchange="arRolePicked()">
 					<option value="">Select a role...</option>
-					<?php foreach ($availableRoles as $r): ?>
-					<option value="<?= (int)$r['RoleId'] ?>"><?= htmlspecialchars($r['DisplayName']) ?> <?= $r['IsSystem'] ? '(System)' : '(Custom)' ?></option>
+					<?php
+					// Installation-wide roles cannot be assigned from a kingdom, so they are not offered.
+					$assignable = array_filter($availableRoles, static fn ($r) => ($r['ScopeType'] ?? '') !== 'global');
+					$roleGroups = [
+						'Offices'     => array_filter($assignable, static fn ($r) => !empty($r['IsOffice'])),
+						'Other roles' => array_filter($assignable, static fn ($r) => empty($r['IsOffice'])),
+					];
+					?>
+					<?php foreach ($roleGroups as $groupLabel => $groupRoles): if (!$groupRoles) { continue; } ?>
+					<optgroup label="<?= $groupLabel ?>">
+						<?php foreach ($groupRoles as $r): ?>
+						<option value="<?= (int)$r['RoleId'] ?>" data-office="<?= !empty($r['IsOffice']) ? 1 : 0 ?>" data-scope="<?= htmlspecialchars($r['ScopeType'] ?? 'kingdom', ENT_QUOTES) ?>" data-desc="<?= htmlspecialchars($r['Description'] ?? '', ENT_QUOTES) ?>"><?= htmlspecialchars($r['DisplayName']) ?></option>
+						<?php endforeach; ?>
+					</optgroup>
 					<?php endforeach; ?>
 				</select>
+				<div class="ar-card-note" id="ar-assign-role-note" style="margin-top:6px"></div>
 			</div>
 			<div class="ar-field">
-				<label>Scope</label>
+				<label>Where</label>
 				<select id="ar-assign-scope-type" onchange="arToggleScopeId()">
 					<option value="kingdom"><?= $entityLabel ?></option>
 					<option value="park">Specific Park</option>
@@ -672,6 +691,7 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 		document.getElementById('ar-assign-player-name').value = '';
 		document.getElementById('ar-assign-player-id').value = '';
 		document.getElementById('ar-assign-role-id').value = '';
+		document.getElementById('ar-assign-role-note').textContent = '';
 		document.getElementById('ar-assign-scope-type').value = 'kingdom';
 		document.getElementById('ar-assign-park-wrap').style.display = 'none';
 		arOpenModal('ar-assign-overlay');
@@ -682,7 +702,22 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 		document.getElementById('ar-assign-park-wrap').style.display = st === 'park' ? '' : 'none';
 	};
 
-	window.arSubmitAssign = function() {
+	// Say what the role is, and that an office role puts the person in office. Roles meant
+	// for a park start on a park; the officer can still change it.
+	window.arRolePicked = function() {
+		var opt = document.getElementById('ar-assign-role-id').selectedOptions[0];
+		var note = document.getElementById('ar-assign-role-note');
+		if (!opt || !opt.value) { note.textContent = ''; return; }
+		note.textContent = opt.dataset.office === '1'
+			? 'This is an office. Assigning it also puts them on the officer list and starts their term today.'
+			: (opt.dataset.desc || '');
+		var hasParks = document.getElementById('ar-assign-scope-id').options.length > 0;
+		document.getElementById('ar-assign-scope-type').value =
+			(opt.dataset.scope === 'park' && hasParks) ? 'park' : 'kingdom';
+		arToggleScopeId();
+	};
+
+	window.arSubmitAssign = function(replaceId) {
 		var playerId  = document.getElementById('ar-assign-player-id').value;
 		var roleId    = document.getElementById('ar-assign-role-id').value;
 		var scopeType = document.getElementById('ar-assign-scope-type').value;
@@ -698,11 +733,14 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 		fd.append('RoleId', roleId);
 		fd.append('ScopeType', scopeType);
 		fd.append('ScopeId', scopeId);
+		if (replaceId) fd.append('ReplaceMundaneId', replaceId);
 
 		fetch(ArConfig.uir + 'KingdomAjax/rbac/' + ArConfig.kid + '/grantrole', {
 			method: 'POST', body: fd
 		}).then(function(r) { return r.json(); }).then(function(d) {
-			if (d.status === 0) {
+			if (d.status === 0 && d.confirm) {
+				arAsk(d.confirm, 'Replace', function() { arSubmitAssign(d.replaceId); });
+			} else if (d.status === 0) {
 				arToast('Role assigned successfully.');
 				arCloseModal('ar-assign-overlay');
 				setTimeout(function() { location.reload(); }, 800);
@@ -714,31 +752,43 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 
 	// === REVOKE ROLE ===
 	var pendingAction = null;
-	window.arRevokeRole = function(userRoleId, persona, roleName) {
-		document.getElementById('ar-confirm-msg').textContent =
-			'Revoke "' + roleName + '" from ' + persona + '?';
-		pendingAction = function() {
+	function arAsk(message, buttonText, action) {
+		document.getElementById('ar-confirm-msg').textContent = message;
+		document.getElementById('ar-confirm-btn').textContent = buttonText;
+		pendingAction = function() { arCloseModal('ar-confirm-overlay'); action(); };
+		arOpenModal('ar-confirm-overlay');
+	}
+
+	window.arRevokeRole = function(userRoleId, persona, roleName, office) {
+		arAsk(office
+			? persona + ' is ' + office + '. Vacate the office? Their term ends today, and the access that came with it is removed.'
+			: 'Revoke "' + roleName + '" from ' + persona + '?',
+		office ? 'Vacate office' : 'Revoke', function() {
 			var fd = new FormData();
 			fd.append('UserRoleId', userRoleId);
 			fetch(ArConfig.uir + 'KingdomAjax/rbac/' + ArConfig.kid + '/revokerole', {
 				method: 'POST', body: fd
 			}).then(function(r) { return r.json(); }).then(function(d) {
 				if (d.status === 0) {
-					arToast('Role revoked.');
-					arCloseModal('ar-confirm-overlay');
 					var row = document.querySelector('tr[data-ur-id="' + userRoleId + '"]');
 					if (row) row.remove();
+					if (d.notice) {
+						// Access left behind must not pass in a toast: they can still act here.
+						arAsk('Removed. ' + d.notice, 'OK', function() { location.reload(); });
+					} else {
+						arToast(office ? 'Office vacated.' : 'Role revoked.');
+					}
 				} else {
 					arToast(d.error || 'Failed to revoke role.', 'error');
 				}
 			}).catch(function() { arToast('Network error.', 'error'); });
-		};
-		arOpenModal('ar-confirm-overlay');
+		});
 	};
 
 	window.arConfirmAction = function() {
-		if (pendingAction) pendingAction();
+		var action = pendingAction;
 		pendingAction = null;
+		if (action) action();
 	};
 
 	// === CREATE ROLE MODAL ===
@@ -860,6 +910,7 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 	window.arDeleteRole = function(roleId, displayName) {
 		document.getElementById('ar-confirm-msg').textContent =
 			'Delete role "' + displayName + '"? All assignments will be removed.';
+		document.getElementById('ar-confirm-btn').textContent = 'Delete';
 		pendingAction = function() {
 			var fd = new FormData();
 			fd.append('RoleId', roleId);

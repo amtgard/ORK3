@@ -489,6 +489,9 @@ class Controller_Player extends Controller
         }
         $this->data['canEditAdmin']    = $canEdit;
         $this->data['canViewAdmin']    = $canView;
+        // Dues have a permission of their own (Player::AddDues / RevokeDues).
+        $this->data['CanManageDues']   = (!$legendView['IsLegend'] || $canEdit)
+            && $this->daily_capabilities((int)$uid, 'park', $playerParkId)['CanManageDues'];
         // In-person account recovery (QR). The domain refuses own profile, Legends and unauthorised viewers.
         $this->load_model('AccountRecovery');
         $this->data['canIssueRecovery'] = $uid > 0 && $canEdit && $this->AccountRecovery->may_issue($uid, (int)$id);

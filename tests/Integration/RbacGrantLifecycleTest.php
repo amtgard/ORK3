@@ -56,7 +56,8 @@ final class RbacGrantLifecycleTest extends TestCase
     private function removeOrg(): void
     {
         $kids = self::KINGDOM_A . ',' . self::KINGDOM_B;
-        foreach (['officer', 'officer_history', 'tournament', 'park', 'kingdom'] as $t) {
+        $this->pdo->exec('DELETE FROM ork_authorization WHERE park_id = ' . self::PARK);
+        foreach (['authorization', 'officer', 'officer_history', 'tournament', 'park', 'kingdom'] as $t) {
             $this->pdo->exec("DELETE FROM ork_$t WHERE kingdom_id IN ($kids)");
         }
         $this->pdo->exec("DELETE FROM ork_officer_position WHERE canonical_key LIKE '" . self::MARKER . "%'");
@@ -93,10 +94,10 @@ final class RbacGrantLifecycleTest extends TestCase
     }
 
     /** @return array{0:int,1:string} */
-    private function legacyActor(array $scope): array
+    private function legacyActor(array $scope, string $role = 'create'): array
     {
         [$id, $token] = $this->rbac->seedPlayer('legacy' . count($scope), true);
-        $this->rbac->grantLegacyAuthorization($id, $scope, $scope === [] ? 'admin' : 'create');
+        $this->rbac->grantLegacyAuthorization($id, $scope, $scope === [] ? 'admin' : $role);
 
         return [$id, $token];
     }
@@ -321,5 +322,130 @@ final class RbacGrantLifecycleTest extends TestCase
         }
         $this->pdo->exec("DELETE FROM ork_configuration WHERE type = 'Kingdom' AND id = $kid");
         self::assertSame(1, (int) $pointers);
+    }
+
+    private function roleId(string $name): int
+    {
+        return (int) $this->pdo->query("SELECT role_id FROM ork_role WHERE name = '$name' AND kingdom_id = 0")->fetchColumn();
+    }
+
+    private function sitting(int $positionId, int $parkId = 0): int
+    {
+        return (int) $this->pdo->query(
+            'SELECT mundane_id FROM ork_officer WHERE kingdom_id = ' . self::KINGDOM_A . " AND park_id = $parkId AND position_id = $positionId"
+        )->fetchColumn();
+    }
+
+    private function legacyRows(int $mundaneId): int
+    {
+        return (int) $this->pdo->query("SELECT COUNT(*) FROM ork_authorization WHERE mundane_id = $mundaneId")->fetchColumn();
+    }
+
+    public function testAssigningAnOfficeRoleSeatsThePersonAndRevokingItVacates(): void
+    {
+        [, $token] = $this->legacyActor([]);
+        $role = $this->roleId('prime_minister');
+        $rbac = Ork3::$Lib->rbacservice;
+        $pm = $rbac->office_of_role($role)['PositionId'];
+
+        foreach ([['kingdom', self::KINGDOM_A, 0], ['park', self::PARK, self::PARK]] as [$type, $scopeId, $parkId]) {
+            $who = $this->rbac->seedUnprivilegedPlayer('pm' . $type, self::PARK);
+            // The empty seats every real kingdom and park is created with.
+            (new Common())->create_officers(self::KINGDOM_A, $parkId);
+            $base = ['Token' => $token, 'KingdomId' => self::KINGDOM_A];
+            $grant = $base + ['RoleId' => $role, 'MundaneId' => $who, 'ScopeType' => $type, 'ScopeId' => $scopeId];
+
+            $r = $rbac->GrantRole($grant);
+            self::assertSame(0, $this->code($r), json_encode($r));
+            self::assertSame($who, $this->sitting($pm, $parkId), 'on the officer list');
+            self::assertSame(['officer'], array_column($this->grants($who, $role), 'source'));
+            self::assertSame(1, $this->legacyRows($who), 'the direct access that comes with the office');
+            $terms = "SELECT COUNT(*) FROM ork_officer_history WHERE mundane_id = $who";
+            self::assertSame(1, (int) $this->pdo->query("$terms AND is_current = 1")->fetchColumn());
+
+            self::assertSame(0, $this->code($rbac->GrantRole($grant)), 'assigning it again is harmless');
+            self::assertSame(1, (int) $this->pdo->query($terms)->fetchColumn(), 'and opens no second term');
+
+            $row = (int) $this->pdo->query("SELECT user_role_id FROM ork_user_role WHERE mundane_id = $who AND role_id = $role")->fetchColumn();
+            $r = $rbac->RevokeRole($base + ['UserRoleId' => $row]);
+            self::assertSame(0, $this->code($r), json_encode($r));
+            self::assertSame('', (string) $r['Detail'], 'nothing is left behind');
+            self::assertSame(0, $this->sitting($pm, $parkId));
+            self::assertSame([], $this->grants($who, $role));
+            self::assertSame(0, $this->legacyRows($who));
+            self::assertSame(0, (int) $this->pdo->query("$terms AND is_current = 1")->fetchColumn());
+        }
+    }
+
+    public function testAnOccupiedOfficeChangesHandsOnlyWhenTheHolderIsNamed(): void
+    {
+        [, $token] = $this->legacyActor([]);
+        $role = $this->roleId('champion');
+        $rbac = Ork3::$Lib->rbacservice;
+        $champion = $rbac->office_of_role($role)['PositionId'];
+        $first = $this->rbac->seedUnprivilegedPlayer('first', self::PARK);
+        $second = $this->rbac->seedUnprivilegedPlayer('second', self::PARK);
+        $base = ['Token' => $token, 'KingdomId' => self::KINGDOM_A, 'RoleId' => $role];
+
+        self::assertSame(0, $this->code($rbac->GrantRole($base + ['MundaneId' => $first])));
+        self::assertNotSame(0, $this->code($rbac->GrantRole($base + ['MundaneId' => $second])));
+        self::assertNotSame(0, $this->code($rbac->GrantRole($base + ['MundaneId' => $second, 'ReplaceMundaneId' => $second])));
+        self::assertSame($first, $this->sitting($champion));
+
+        self::assertSame(0, $this->code($rbac->GrantRole($base + ['MundaneId' => $second, 'ReplaceMundaneId' => $first])));
+        self::assertSame($second, $this->sitting($champion));
+        self::assertSame([], $this->grants($first, $role));
+    }
+
+    public function testAnOfficeRoleIsRefusedOnATimer(): void
+    {
+        [, $token] = $this->legacyActor([]);
+        $who = $this->rbac->seedUnprivilegedPlayer('timed', self::PARK);
+        $r = Ork3::$Lib->rbacservice->GrantRole([
+            'Token' => $token, 'KingdomId' => self::KINGDOM_A, 'RoleId' => $this->roleId('gmr'), 'MundaneId' => $who, 'ExpiresAt' => '2099-01-01',
+        ]);
+        self::assertNotSame(0, $this->code($r));
+        self::assertSame([], $this->grants($who, $this->roleId('gmr')));
+    }
+
+    public function testABorrowedHelperRoleDoesNotSeatAnyoneAndARemovalNamesWhatIsLeft(): void
+    {
+        [, $token] = $this->legacyActor([]);
+        $clerk = $this->roleId('attendance_clerk');
+        $office = $this->office('_scribe', $clerk);
+        $who = $this->rbac->seedUnprivilegedPlayer('helper', self::PARK);
+        $rbac = Ork3::$Lib->rbacservice;
+        self::assertNull($rbac->office_of_role($clerk));
+
+        $base = ['Token' => $token, 'KingdomId' => self::KINGDOM_A];
+        self::assertSame(0, $this->code($rbac->GrantRole($base + ['RoleId' => $clerk, 'MundaneId' => $who])));
+        self::assertSame(0, $this->sitting($office));
+
+        $this->pdo->exec("INSERT INTO ork_authorization (mundane_id, park_id, kingdom_id, event_id, unit_id, role) VALUES ($who, 0, " . self::KINGDOM_A . ", 0, 0, 'edit')");
+        $authId = (int) $this->pdo->lastInsertId();
+        $r = Ork3::$Lib->authorization->remove_auth_h(['AuthorizationId' => $authId]);
+        self::assertStringContainsString('Attendance Clerk role', (string) $r['Detail']);
+
+        $this->pdo->exec("INSERT INTO ork_authorization (mundane_id, park_id, kingdom_id, event_id, unit_id, role) VALUES ($who, 0, " . self::KINGDOM_A . ", 0, 0, 'edit')");
+        $row = (int) $this->pdo->query("SELECT user_role_id FROM ork_user_role WHERE mundane_id = $who AND role_id = $clerk")->fetchColumn();
+        $r = $rbac->RevokeRole($base + ['UserRoleId' => $row]);
+        self::assertSame(0, $this->code($r));
+        self::assertStringContainsString('Edit access', (string) $r['Detail']);
+    }
+
+    public function testOnlyThePeopleWhoRunTheKingdomMayResetEveryWaiver(): void
+    {
+        $player = Ork3::$Lib->player;
+        $holders = [];
+        foreach (['monarch' => true, 'regent' => true, 'prime_minister' => true, 'gmr' => false] as $role => $may) {
+            $holders[$role] = $this->rbac->seedUnprivilegedPlayer($role, self::PARK);
+            $this->rbac->assignRole($holders[$role], $this->roleId($role), ['kingdom_id' => self::KINGDOM_A]);
+            self::assertSame($may, $player->may_reset_waivers($holders[$role], 'kingdom', self::KINGDOM_A), $role);
+        }
+        self::assertFalse($player->may_reset_waivers($holders['gmr'], 'park', self::PARK));
+        self::assertFalse($player->may_reset_waivers($holders['monarch'], 'kingdom', self::KINGDOM_B));
+
+        [$edit] = $this->legacyActor(['kingdom_id' => self::KINGDOM_A], 'edit');
+        self::assertFalse($player->may_reset_waivers($edit, 'kingdom', self::KINGDOM_A));
     }
 }

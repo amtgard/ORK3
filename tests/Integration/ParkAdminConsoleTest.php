@@ -747,65 +747,20 @@ final class ParkAdminConsoleTest extends TestCase
      *  `[data-tip]:not(...)` rule supplying both `position: relative` and the
      *  light/dark tooltip. Both hosts load that stylesheet, so the profile and
      *  the console pick up the change together and cannot drift. */
-    /**
-     * The legacy tournament builder is GONE, so this tile must NOT be clickable -- a
-     * link would send an officer to a dead builder. An earlier revision kept the href
-     * on the reasoning that "deprecated is not removed", which was wrong about this
-     * feature; this test exists so that reasoning cannot quietly come back.
-     *
-     * The tile is KEPT, inert, because a replacement is in development and a silently
-     * missing tile reads as "the ORK lost tournaments" rather than "this is coming".
-     *
-     * Asserts every half, because any one alone is a half-finished state: an inert
-     * non-focusable element, no link, the visible status chip (styling alone reads as
-     * a rendering bug rather than an intention), and a rule in EACH theme.
-     */
-    public function testTournamentTileIsInertAndNotLinked(): void
+    /** The retired tournament builder is not shown: an officer can do nothing with it. */
+    public function testNoRetiredTournamentTile(): void
     {
         $tpl = self::read('orkui/template/revised-frontend/Admin_park.tpl');
-
-        self::assertMatchesRegularExpression(
-            '/<div class="ka-action-card ka-action-card-deprecated" aria-disabled="true"/',
-            $tpl,
-            'the tournament tile must be an inert <div> with aria-disabled -- not a link or button'
-        );
-        self::assertStringNotContainsString(
-            'Tournament/create',
-            $tpl,
-            'the legacy tournament builder is GONE; the tile must not link to it'
-        );
-        self::assertStringContainsString(
-            '<span class="ka-dep-chip">In development</span>',
-            $tpl,
-            'a greyed tile with no label reads as a rendering bug; keep the status chip'
-        );
-
-        // Both themes, or the muted card reads as live in whichever one was missed --
-        // the exact failure this branch already shipped once with the alert banners.
-        // ANCHORED (/m + ^), not a substring: `.ka-action-card-deprecated,` is a substring of
-        // `html[data-theme="dark"] .ka-action-card-deprecated,` too, so deleting the light
-        // block left BOTH halves of this pairing guard green while the tile rendered live in
-        // light mode. A light rule opens its own line with the bare class. Indenting the
-        // rules (e.g. into an @media block) breaks the anchor -- loudly, never silently green.
-        $css = self::read('orkui/template/revised-frontend/style/admin-console.css');
-        self::assertMatchesRegularExpression(
-            '/^\.ka-action-card-deprecated\s*[,{]/m',
-            $css,
-            'ka-action-card-deprecated has no light-theme rule'
-        );
-        self::assertMatchesRegularExpression(
-            '/^html\[data-theme="dark"\] \.ka-action-card-deprecated\s*[,{]/m',
-            $css,
-            'ka-action-card-deprecated has no dark-theme rule; it would look live in dark mode'
-        );
+        self::assertStringNotContainsString('Create Tournament', $tpl);
+        self::assertStringNotContainsString('Tournament/create', $tpl);
     }
 
     /**
      * Reset Waivers must be offered to exactly the people its own endpoint accepts.
      *
      * The console's modal posts to ParkAjax .../resetwaivers -> Player::ResetWaivers,
-     * which accepts a bare park officer: HasAuthority($uid, AUTH_PARK, $id, AUTH_EDIT).
-     * admin_can_reset_waivers($uid,'park',$id) is that same check.
+     * which accepts a bare park officer (park.details.edit, or a legacy park EDIT row).
+     * admin_can_reset_waivers($uid,'park',$id) asks the domain that same question.
      *
      * It previously ALSO required admin_has_kingdom_standing(), left over from when the
      * tile linked to Admin::resetwaivers() (which does demand kingdom standing). After

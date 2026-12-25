@@ -4264,18 +4264,39 @@ class Player extends Ork3
         }
     }
 
+    /** May this person clear every waiver in this kingdom or park? */
+    public function may_reset_waivers($mundane_id, $scope, $scope_id)
+    {
+        if ((int)$mundane_id <= 0 || !in_array($scope, ['kingdom', 'park'], true)) {
+            return false;
+        }
+        if (Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            return true;
+        }
+        return valid_id($scope_id) && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
+            $mundane_id,
+            $scope . '.details.edit',
+            $scope,
+            (int)$scope_id,
+            $scope === 'kingdom' ? AUTH_CREATE : AUTH_EDIT
+        );
+    }
+
     public function ResetWaivers($request)
     {
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) == 0) {
             return NoAuthorization();
         }
 
-        // Same permission as SetWaiver/set_waiver. This clears every waiver in a park or
-        // kingdom at once, so gating the bulk form below the per-player form was backwards.
-        $isGlobalAdmin  = Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_ADMIN);
-        $isParkOfficer  = valid_id($request['ParkId']    ?? 0) && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'player.waiver.manage', 'park', (int)$request['ParkId'], AUTH_EDIT);
-        $isKingdomOfficer = valid_id($request['KingdomId'] ?? 0) && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'player.waiver.manage', 'kingdom', (int)$request['KingdomId'], AUTH_EDIT);
-        if (!$isGlobalAdmin && !$isParkOfficer && !$isKingdomOfficer) {
+        // Clearing every waiver at once belongs to the people who run the kingdom or park
+        // (Monarch, Regent, Prime Minister), not to everyone who may mark one waiver.
+        // KingdomId wins below when both are sent, so it decides the gate as well.
+        if (valid_id($request['KingdomId'] ?? 0)) {
+            $allowed = $this->may_reset_waivers($mundane_id, 'kingdom', (int)$request['KingdomId']);
+        } else {
+            $allowed = $this->may_reset_waivers($mundane_id, 'park', (int)($request['ParkId'] ?? 0));
+        }
+        if (!$allowed) {
             return NoAuthorization();
         }
 

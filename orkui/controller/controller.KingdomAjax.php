@@ -990,7 +990,7 @@ class Controller_KingdomAjax extends Controller
                 'AuthorizationId' => (int)($_POST['AuthorizationId'] ?? 0),
             ]);
             echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0])
+                ? json_encode(['status' => 0, 'notice' => (string)($r['Detail'] ?? '')])
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
         } elseif ($action === 'getparks') {
@@ -1154,6 +1154,21 @@ class Controller_KingdomAjax extends Controller
                 exit;
             }
 
+            // An office's role seats the person. Ask before unseating whoever is there now.
+            $replace_id = (int)($_POST['ReplaceMundaneId'] ?? 0);
+            $office = $this->RBACService->office_of_role($role_id);
+            if ($office !== null && in_array($scope_type, ['kingdom', 'park'], true)) {
+                $holder = $this->RBACService->office_holder($office['PositionId'], $scope_type, $scope_id);
+                if ($holder !== null && !in_array($holder['MundaneId'], [$target_id, $replace_id], true)) {
+                    echo json_encode([
+                        'status'    => 0,
+                        'confirm'   => $holder['Persona'] . ' is the current ' . $office['Title'] . '. Replace them? Their term ends today.',
+                        'replaceId' => $holder['MundaneId'],
+                    ]);
+                    exit;
+                }
+            }
+
             $r = $this->RBACService->GrantRole([
                 'Token'      => $this->session->token,
                 'KingdomId'  => $kingdom_id,
@@ -1161,6 +1176,7 @@ class Controller_KingdomAjax extends Controller
                 'RoleId'     => $role_id,
                 'ScopeType'  => $scope_type,
                 'ScopeId'    => $scope_id,
+                'ReplaceMundaneId' => $replace_id,
             ]);
             if (isset($r['Status']) && $r['Status'] == 0) {
                 echo json_encode(['status' => 0]);
@@ -1182,7 +1198,7 @@ class Controller_KingdomAjax extends Controller
                 'UserRoleId'  => $user_role_id,
             ]);
             if (isset($r['Status']) && $r['Status'] == 0) {
-                echo json_encode(['status' => 0]);
+                echo json_encode(['status' => 0, 'notice' => (string)($r['Detail'] ?? '')]);
             } else {
                 echo json_encode(['status' => $r['Status'] ?? 1, 'error' => ($r['Error'] ?? '') . ': ' . ($r['Detail'] ?? '')]);
             }

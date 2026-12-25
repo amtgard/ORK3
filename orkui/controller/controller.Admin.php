@@ -895,6 +895,14 @@ class Controller_Admin extends Controller
             && (string) $_POST['Ajax'] === '1';
     }
 
+    /** An AJAX dues post from someone who may manage dues at the player's park. */
+    private function is_dues_keeper_post(int $uid, string $action, int $parkId): bool
+    {
+        return in_array($action, ['adddues', 'revokedues'], true)
+            && $this->is_ajax_player_action()
+            && $this->daily_capabilities($uid, 'park', $parkId)['CanManageDues'];
+    }
+
     public function player($id)
     {
         logtrace("player call", $_REQUEST);
@@ -966,6 +974,10 @@ class Controller_Admin extends Controller
             header('Location: ' . UIR . 'Player/profile/' . $id);
             exit;
         }
+        // A Treasurer keeps dues without player.edit. Only the dues modal's own AJAX posts
+        // pass, which answer JSON and never render this page; add_dues / revoke_dues make
+        // the same check again.
+        $_is_dues_post = $this->is_dues_keeper_post($_uid, (string)($action ?? ''), $_target_park);
         // The capability is player.edit, gated the same way KingdomAjax::suspendplayer
         // gates it: the RBAC key first, the legacy authority row as the fallback. Without
         // the key an officer whose only standing is an RBAC grant of player.edit was
@@ -974,6 +986,7 @@ class Controller_Admin extends Controller
         // global-admin check in this file -- at AUTH_EDIT an EDIT-tier admin row opened
         // any player's admin console.
         if (!$_is_self_post
+            && !$_is_dues_post
             && !$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)
             && !(valid_id($_target_park) && $this->Authorization->has_permission_or_authority($_uid, 'player.edit', 'park', $_target_park, AUTH_EDIT))
             && !(valid_id($_target_kingdom) && $this->Authorization->has_permission_or_authority($_uid, 'player.edit', 'kingdom', $_target_kingdom, AUTH_EDIT))) {
@@ -2166,6 +2179,16 @@ class Controller_Admin extends Controller
         // happens to travel with this one on all three seeded kingdom roles.
         $this->data['CanCreateEvent']   = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'park.event.create', 'kingdom', (int)$id, AUTH_CREATE);
 
+        // Each remaining tile asks what its own save asks, so nobody is handed a form they
+        // cannot submit, and the data block below fills every form that is offered.
+        $daily = $this->daily_capabilities($uid, 'kingdom', (int)$id);
+        $this->data['CanEnterAttendance']  = $daily['CanEnterAttendance'];
+        $this->data['CanManageHeraldry']   = $daily['CanManageHeraldry'];
+        $this->data['CanManageDues']       = $daily['CanManageDues'];
+        $this->data['CanEditConfig']       = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.config.edit', 'kingdom', (int)$id, AUTH_EDIT);
+        $this->data['CanManageParkTitles'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.parktitle.manage', 'kingdom', (int)$id, AUTH_EDIT);
+        $this->data['CanManageAwards']     = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.award.edit', 'kingdom', (int)$id, AUTH_CREATE);
+
         // The front door now admits people whose only standing is the Court Planner or
         // Bonus Credits, so the tiles that used to ride on "you got in, so you are an
         // officer" need a flag of their own. This is the officer half of the front door,
@@ -2223,7 +2246,7 @@ class Controller_Admin extends Controller
         $this->data['AdminConfig']     = [];
         $this->data['AdminParkTitles'] = [];
         $this->data['AdminAwards']     = [];
-        if ($this->data['CanManageKingdom']) {
+        if ($this->data['CanEditKingdom'] || $this->data['IsOrkAdmin']) {
             $parentKingdomId   = (int)($kd['KingdomInfo']['ParentKingdomId'] ?? 0);
             $parentKingdomName = '';
             if ($parentKingdomId > 0) {
@@ -2239,6 +2262,8 @@ class Controller_Admin extends Controller
                 'ParentKingdomName' => $parentKingdomName,
                 'Active'           => $kd['KingdomInfo']['Active'] ?? 'Active',
             ];
+        }
+        if ($this->data['CanEditConfig']) {
             // The Configuration modal used to receive ork_configuration rows straight from
             // the database, filtered only on the user_setting flag. That flag is data, not
             // contract: it renders whatever key any part of the app has ever written for
@@ -2260,8 +2285,11 @@ class Controller_Admin extends Controller
             $this->data['AdminConfig']     = array_values(
                 $this->ConfigRegistry->filter_known($kd['KingdomConfiguration'] ?? [])
             );
+        }
+        if ($this->data['CanManageParkTitles']) {
             $this->data['AdminParkTitles'] = array_values($kd['ParkTitles'] ?? []);
-
+        }
+        if ($this->data['CanManageAwards']) {
             // Retired awards included: the modal shows them struck through, with the button
             // that brings them back. GetKingdomDetails lists only the active ones.
             $allAwards   = $this->Kingdom->GetAwardList(['IsLadder' => 'Both', 'IsTitle' => 'Both', 'KingdomId' => (int)$id, 'IncludeDisabled' => true]);
@@ -2428,6 +2456,9 @@ class Controller_Admin extends Controller
             || $this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)
         );
         $this->data['CurrentUserId'] = $_uid;
+        foreach ($this->daily_capabilities($_uid, 'park', (int)$id) as $_flag => $_can) {
+            $this->data[$_flag] = $_can;
+        }
 
         // Park standing + work queue, the park mirror of the kingdom console's
         // AdminDashboard. Loaded AFTER the front door above on purpose: these are
@@ -2448,9 +2479,9 @@ class Controller_Admin extends Controller
 
         // Gate the tile on exactly what the tile's OWN endpoint checks, and nothing
         // more. The console's Reset Waivers modal posts to ParkAjax .../resetwaivers,
-        // which calls Player::ResetWaivers -- and that accepts a park officer outright:
-        // HasAuthority($uid, AUTH_PARK, $park_id, AUTH_EDIT). admin_can_reset_waivers()
-        // on 'park' is that same check, so it is the correct and complete gate.
+        // which calls Player::ResetWaivers -- and that accepts a park officer outright
+        // (park.details.edit, or a legacy park EDIT row). admin_can_reset_waivers() asks
+        // the domain that same question, so it is the correct and complete gate.
         //
         // This previously also required admin_has_kingdom_standing(). That was right
         // when the tile was a LINK to Admin::resetwaivers(), which really does demand
@@ -3257,32 +3288,15 @@ class Controller_Admin extends Controller
     }
 
     /**
-     * Mirror of the authorization check inside Player::ResetWaivers (class.Player.php).
+     * Player::ResetWaivers' own check, asked through the model so tile and endpoint agree.
      *
-     * The domain accepts three callers: a global ORK admin, or a holder of
-     * player.waiver.manage (or legacy EDIT) on the target park or on the target kingdom.
-     * Gating the button on AUTH_ADMIN alone hid it from every officer in the second and
-     * third group -- the capability was theirs, but no UI ever offered it to them.
-     *
-     * $scope must be the scope the reset will actually be submitted under.
-     * Admin::resetwaivers() sends KingdomId for one and ParkId for the other, and the
-     * domain only tests the one it was handed: a park-scoped reset is authorized against
-     * the park, never against its kingdom. Passing the wrong scope here would show a
-     * button the domain then refuses.
+     * $scope must be the scope the reset will actually be submitted under: a park reset is
+     * authorized against the park, never against its kingdom.
      */
     private function admin_can_reset_waivers(int $uid, string $scope, int $scopeId): bool
     {
-        if ($uid <= 0) {
-            return false;
-        }
-        if ($this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
-            return true;
-        }
-        if (!valid_id($scopeId)) {
-            return false;
-        }
-        return in_array($scope, ['kingdom', 'park'], true)
-            && $this->Authorization->has_permission_or_authority($uid, 'player.waiver.manage', $scope, $scopeId, AUTH_EDIT);
+        $this->load_model('Player');
+        return $this->Player->may_reset_waivers($uid, $scope, $scopeId);
     }
 
     private function admin_can_edit_kingdom_reports(int $uid, int $kingdomId): bool

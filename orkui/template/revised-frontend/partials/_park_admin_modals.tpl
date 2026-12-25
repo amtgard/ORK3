@@ -778,7 +778,7 @@ include __DIR__ . '/_ka_modal_chrome.tpl';
 $evParkId    = $parkId;
 $evKingdomId = $kingdomId;
 $evParkName  = (string)($ParkInfo['ParkName'] ?? '');
-$evCanCreate = true;
+$evCanCreate = !empty($CanCreateEvent);
 include __DIR__ . '/_event_create_modal.tpl';
 ?>
 

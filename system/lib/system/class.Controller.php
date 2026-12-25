@@ -374,15 +374,16 @@ class Controller
      * every capability that has a console tile of its own counts: the qualification
      * tests (a non-officer test manager reaches the console for that section), the
      * Court Planner / Recommendations Manager (Court::can_manage), Bonus Credits
-     * (define or grant), Scrollery and Surveys. Each is the model method the tile's
-     * destination checks.
+     * (define or grant), Scrollery, Surveys, and the everyday jobs in
+     * daily_capabilities(). Each is the check the tile's destination makes.
      */
     protected function has_kingdom_admin_standing(int $uid, int $kingdomId): bool
     {
         if ($uid <= 0 || !valid_id($kingdomId)) {
             return false;
         }
-        if ($this->has_kingdom_officer_standing($uid, $kingdomId)) {
+        if ($this->has_kingdom_officer_standing($uid, $kingdomId)
+            || in_array(true, $this->daily_capabilities($uid, 'kingdom', $kingdomId), true)) {
             return true;
         }
         $this->load_model('QualTest');
@@ -395,6 +396,27 @@ class Controller
         }
         return $this->can_open_kingdom_bonus_credits($uid, $kingdomId)
             || $this->can_open_scrolls_or_surveys($uid, 'kingdom', $kingdomId);
+    }
+
+    /**
+     * The everyday jobs a delegated role can carry on its own -- attendance, events,
+     * heraldry and dues -- each asked exactly as the page behind its tile asks it. Any one
+     * opens the console at that scope, and the console shows that one's tile.
+     *
+     * @return array{CanEnterAttendance:bool,CanCreateEvent:bool,CanManageHeraldry:bool,CanManageDues:bool}
+     */
+    protected function daily_capabilities(int $uid, string $scopeType, int $scopeId): array
+    {
+        $this->load_model('Authorization');
+        $may = fn (string $key, string $legacyRole): bool => $uid > 0 && valid_id($scopeId)
+            && (bool)$this->Authorization->has_permission_or_authority($uid, $key, $scopeType, $scopeId, $legacyRole);
+
+        return [
+            'CanEnterAttendance' => $may('park.attendance.manage', AUTH_EDIT),
+            'CanCreateEvent'     => $may('park.event.create', AUTH_CREATE),
+            'CanManageHeraldry'  => $may($scopeType . '.heraldry.manage', AUTH_EDIT),
+            'CanManageDues'      => $may('park.dues.manage', AUTH_EDIT),
+        ];
     }
 
     /**
@@ -448,7 +470,7 @@ class Controller
      * at the park (RBAC cascades it from kingdom-scope assignments), or one of the
      * capabilities with a park-console tile of their own -- the park's Court Planner /
      * Recommendations Manager (Court::can_manage), Bonus Credits (BonusCredit::can_grant),
-     * Scrollery and Surveys.
+     * Scrollery, Surveys and the everyday jobs in daily_capabilities().
      * The console also admits kingdom officer standing over the park's kingdom; the nav
      * sends those officers to the kingdom console instead, so that arm is not repeated.
      */
@@ -458,7 +480,8 @@ class Controller
             return false;
         }
         $this->load_model('Authorization');
-        if ($this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'park', $parkId, AUTH_EDIT)) {
+        if ($this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'park', $parkId, AUTH_EDIT)
+            || in_array(true, $this->daily_capabilities($uid, 'park', $parkId), true)) {
             return true;
         }
         $this->load_model('BonusCredit');

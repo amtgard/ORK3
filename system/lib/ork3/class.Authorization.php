@@ -737,7 +737,11 @@ class Authorization extends Ork3
 			// — they should be discoverable from the player's profile audit.
 			Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::RemoveAuthorization', $_audit_req, 'Player', $_prior['mundane_id'], $_prior, null);
 			$this->auth->delete();
-			$response = Success();
+			// Name what the person can still do here, so a removal never looks complete
+			// when a role is holding the same door open.
+			$response = Success(($_prior['event_id'] === 0 && $_prior['unit_id'] === 0)
+				? Ork3::$Lib->rbacservice->remaining_access_note($_prior['mundane_id'], $_prior['kingdom_id'], $_prior['park_id'])
+				: null);
 		} else {
 			$response = ProcessingError();
 		}

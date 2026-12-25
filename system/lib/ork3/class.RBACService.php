@@ -615,6 +615,13 @@ class RBACService extends Ork3
             }
         }
 
+        // An office's own role is the office. Assigning it seats the person, through the
+        // same path the Officers screen uses, so the two can never disagree.
+        $office = $this->office_of_role((int) ($request['RoleId'] ?? 0));
+        if ($office !== null) {
+            return $this->grantOffice($actor_id, $request, $office, $scope_type, $scope_id);
+        }
+
         $r = $this->grantRoleInternal(
             $actor_id,
             (int) ($request['MundaneId'] ?? 0),
@@ -627,6 +634,133 @@ class RBACService extends Ork3
         $this->AuditIfSuccess($r, __FUNCTION__, $request, $kingdom_id);
 
         return $r;
+    }
+
+    /**
+     * SQL join condition: role `r` is the own role of position `p` -- a shared office's
+     * built-in role, or the role CreatePosition made for a kingdom's office. A helper role
+     * that an office merely borrows (Attendance Clerk, say) is not.
+     */
+    private const OFFICE_OWN_ROLE_SQL = "p.rbac_role_id = r.role_id AND p.retired_at IS NULL AND (
+        (p.kingdom_id = 0 AND r.kingdom_id = 0 AND r.is_system = 1)
+        OR (p.kingdom_id = r.kingdom_id AND r.`name` = CONCAT('officer:', p.canonical_key)))";
+
+    /** @return array{PositionId:int,Title:string}|null  the office this role belongs to */
+    public function office_of_role($role_id)
+    {
+        global $DB;
+        $DB->Clear();
+        $r = $DB->DataSet(
+            'SELECT p.position_id, p.title FROM ' . DB_PREFIX . 'role r
+               JOIN ' . DB_PREFIX . 'officer_position p ON ' . self::OFFICE_OWN_ROLE_SQL . '
+              WHERE r.role_id = ' . (int) $role_id . ' ORDER BY p.position_id LIMIT 1'
+        );
+        $office = ($r !== false && $r->Next())
+            ? ['PositionId' => (int) $r->position_id, 'Title' => (string) $r->title]
+            : null;
+        $DB->Clear();
+        return $office;
+    }
+
+    /** @return array{MundaneId:int,Persona:string}|null  who sits in this office at this scope */
+    public function office_holder($position_id, $scope_type, $scope_id)
+    {
+        global $DB;
+        $scope_sql = ($scope_type === 'park')
+            ? 'o.park_id = ' . (int) $scope_id
+            : 'o.park_id = 0 AND o.kingdom_id = ' . (int) $scope_id;
+        $DB->Clear();
+        $r = $DB->DataSet(
+            'SELECT o.mundane_id, m.persona FROM ' . DB_PREFIX . 'officer o
+               LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = o.mundane_id
+              WHERE o.position_id = ' . (int) $position_id . ' AND o.mundane_id > 0 AND ' . $scope_sql . '
+              ORDER BY o.officer_id LIMIT 1'
+        );
+        $holder = ($r !== false && $r->Next())
+            ? ['MundaneId' => (int) $r->mundane_id, 'Persona' => (string) $r->persona]
+            : null;
+        $DB->Clear();
+        return $holder;
+    }
+
+    /**
+     * Seat someone in the office a role belongs to. An occupied office changes hands only
+     * when the caller names the holder being replaced (ReplaceMundaneId), so nobody is
+     * unseated by an assignment that did not mean to.
+     */
+    private function grantOffice($actor_id, $request, $office, $scope_type, $scope_id)
+    {
+        if ($scope_type !== 'kingdom' && $scope_type !== 'park') {
+            return InvalidParameter(null, $office['Title'] . ' is an office. Assign it for a kingdom or a park.');
+        }
+        if (!empty($request['ExpiresAt'])) {
+            return InvalidParameter(null, $office['Title'] . ' is an office. It ends when the office is vacated, not on a set date.');
+        }
+
+        $target_id = (int) ($request['MundaneId'] ?? 0);
+        $kingdom_id = $this->ResolveOwningKingdomId($scope_type, $scope_id);
+        $park_id = ($scope_type === 'park') ? $scope_id : 0;
+        $holder = $this->office_holder($office['PositionId'], $scope_type, $scope_id);
+        if ($holder !== null && $holder['MundaneId'] === $target_id) {
+            // Already in the seat: put the role back if it is missing, without a new term.
+            $denial = Ork3::$Lib->officerposition->appointment_denial($actor_id, $target_id, $office['PositionId'], $kingdom_id, $park_id);
+            if ($denial !== null) {
+                return $denial;
+            }
+            $this->sync_officer_role_by_position_id(0, $target_id, $office['PositionId'], $kingdom_id, $park_id, $actor_id);
+            return Success();
+        }
+        if ($holder !== null && (int) ($request['ReplaceMundaneId'] ?? 0) !== $holder['MundaneId']) {
+            return InvalidParameter(null, $holder['Persona'] . ' currently holds this office. Confirm the replacement and try again.');
+        }
+
+        return Ork3::$Lib->officerposition->TransitionOfficer([
+            'Token'      => $request['Token'] ?? '',
+            'KingdomId'  => $kingdom_id,
+            'ParkId'     => $park_id,
+            'PositionId' => $office['PositionId'],
+            'MundaneId'  => $target_id,
+        ]);
+    }
+
+    /**
+     * One sentence naming the access this person still has at the same kingdom or park
+     * after a removal, or ''. Access comes from two places (roles and direct Create/Edit
+     * grants), and removing one says nothing about the other.
+     */
+    public function remaining_access_note($mundane_id, $kingdom_id, $park_id)
+    {
+        global $DB;
+        $mundane_id = (int) $mundane_id;
+        $kingdom_id = (int) $kingdom_id;
+        $park_id = (int) $park_id;
+        if ($mundane_id <= 0 || ($kingdom_id <= 0 && $park_id <= 0)) {
+            return '';
+        }
+        $scope = ($park_id > 0) ? 'park_id = ' . $park_id : 'kingdom_id = ' . $kingdom_id . ' AND park_id = 0';
+        $left = [];
+
+        $DB->Clear();
+        $r = $DB->DataSet(
+            'SELECT DISTINCT r.display_name FROM ' . DB_PREFIX . 'user_role ur
+               JOIN ' . DB_PREFIX . 'role r ON r.role_id = ur.role_id
+              WHERE ur.mundane_id = ' . $mundane_id . ' AND ur.' . $scope . ' AND ur.event_id = 0 AND ur.unit_id = 0
+                AND (ur.expires_at IS NULL OR ur.expires_at > NOW()) ORDER BY r.display_name'
+        );
+        while ($r !== false && $r->Next()) {
+            $left[] = 'the ' . $r->display_name . ' role (Roles & Assignments)';
+        }
+        $DB->Clear();
+        $r = $DB->DataSet(
+            'SELECT DISTINCT role FROM ' . DB_PREFIX . 'authorization
+              WHERE mundane_id = ' . $mundane_id . ' AND ' . $scope . ' AND event_id = 0 AND unit_id = 0 ORDER BY role'
+        );
+        while ($r !== false && $r->Next()) {
+            $left[] = ucfirst((string) $r->role) . ' access (Officer Permissions)';
+        }
+        $DB->Clear();
+
+        return $left ? 'They still have ' . implode(' and ', $left) . ' here.' : '';
     }
 
     /**
@@ -803,7 +937,7 @@ class RBACService extends Ork3
         $DB->Clear();
         $DB->rr_id = $user_role_id;
         $row = $DB->DataSet(
-            'SELECT kingdom_id, park_id, event_id, unit_id FROM ' . DB_PREFIX . 'user_role
+            'SELECT mundane_id, role_id, kingdom_id, park_id, event_id, unit_id FROM ' . DB_PREFIX . 'user_role
               WHERE user_role_id = :rr_id LIMIT 1'
         );
         if ($row === false || $row->size() === 0 || !$row->Next()) {
@@ -814,6 +948,8 @@ class RBACService extends Ork3
             return NoAuthorization();
         }
 
+        $row_mundane_id = (int) $row->mundane_id;
+        $row_role_id    = (int) $row->role_id;
         $row_kingdom_id = (int) $row->kingdom_id;
         $row_park_id    = (int) $row->park_id;
         $row_event_id   = (int) $row->event_id;
@@ -870,11 +1006,58 @@ class RBACService extends Ork3
             return NoAuthorization();
         }
 
-        $r = $this->revokeRoleInternal($actor_id, $user_role_id);
+        // A role that came with an office goes with it: vacate the seat, which ends the
+        // term and takes the role and the legacy grant together. Removing only the role
+        // would leave an officer with a title and half their access.
+        if ($row_event_id === 0 && $row_unit_id === 0) {
+            foreach ($this->seatsBoundToRole($row_mundane_id, $row_role_id, $row_kingdom_id, $row_park_id) as $position_id) {
+                $vacated = Ork3::$Lib->officerposition->VacateOfficer([
+                    'Token'      => $request['Token'],
+                    'KingdomId'  => $row_kingdom_id,
+                    'ParkId'     => $row_park_id,
+                    'PositionId' => $position_id,
+                    'MundaneId'  => $row_mundane_id,
+                ]);
+                if ((int) ($vacated['Status'] ?? 1) !== 0) {
+                    return $vacated;
+                }
+            }
+        }
+
+        // Vacating already took an officer-sourced row; a grant made by hand is still here.
+        $DB->Clear();
+        $still = $DB->DataSet('SELECT user_role_id FROM ' . DB_PREFIX . 'user_role WHERE user_role_id = ' . $user_role_id);
+        $r = ($still !== false && $still->size() > 0)
+            ? $this->revokeRoleInternal($actor_id, $user_role_id)
+            : Success();
 
         $this->AuditIfSuccess($r, __FUNCTION__, $request, $owning_kingdom_id);
 
+        if ((int) ($r['Status'] ?? 1) === 0 && $row_event_id === 0 && $row_unit_id === 0) {
+            return Success($this->remaining_access_note($row_mundane_id, $row_kingdom_id, $row_park_id));
+        }
         return $r;
+    }
+
+    /** @return list<int>  offices bound to this role that the person holds at this scope */
+    private function seatsBoundToRole($mundane_id, $role_id, $kingdom_id, $park_id)
+    {
+        global $DB;
+        $DB->Clear();
+        $r = $DB->DataSet(
+            'SELECT DISTINCT o.position_id FROM ' . DB_PREFIX . 'officer o
+               JOIN ' . DB_PREFIX . 'officer_position p ON p.position_id = o.position_id
+              WHERE o.mundane_id = ' . (int) $mundane_id . ' AND p.rbac_role_id = ' . (int) $role_id . '
+                AND p.retired_at IS NULL
+                AND o.park_id = ' . (int) $park_id
+            . ((int) $park_id > 0 ? '' : ' AND o.kingdom_id = ' . (int) $kingdom_id)
+        );
+        $seats = [];
+        while ($r !== false && $r->Next()) {
+            $seats[] = (int) $r->position_id;
+        }
+        $DB->Clear();
+        return $seats;
     }
 
     /**
@@ -1760,11 +1943,19 @@ class RBACService extends Ork3
 
         $DB->Clear();
         $DB->pid = $position_id;
-        $pr = $DB->DataSet("SELECT rbac_role_id FROM " . DB_PREFIX . "officer_position WHERE position_id = :pid LIMIT 1");
+        $pr = $DB->DataSet(
+            "SELECT p.rbac_role_id, r.role_id AS own_role_id
+               FROM " . DB_PREFIX . "officer_position p
+               LEFT JOIN " . DB_PREFIX . "role r ON " . self::OFFICE_OWN_ROLE_SQL . "
+              WHERE p.position_id = :pid LIMIT 1"
+        );
         if ($pr === false || $pr->size() == 0 || !$pr->Next()) {
             return;
         }
         $rbac_role_id = (int) $pr->rbac_role_id;
+        // An office's own role always belongs to the seat, even over a row once granted by
+        // hand; a borrowed helper role keeps its manual grant when the officer leaves.
+        $own_role_sql = ((int) $pr->own_role_id > 0) ? ", source = 'officer'" : '';
         if ($rbac_role_id <= 0) {
             return;
         }
@@ -1792,7 +1983,7 @@ class RBACService extends Ork3
                 "INSERT INTO " . DB_PREFIX . "user_role
 				 (mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, source, expires_at)
 				 VALUES (" . $new_officer_mundane_id . ", " . $rbac_role_id . ", " . $kingdom_id . ", " . $park_id . ", 0, 0, " . $granted_by_sql . ", 'officer', NULL)
-				 ON DUPLICATE KEY UPDATE expires_at = NULL, granted_by = VALUES(granted_by)"
+				 ON DUPLICATE KEY UPDATE expires_at = NULL, granted_by = VALUES(granted_by)" . $own_role_sql
             );
             if ($ok === false) {
                 logtrace('RBACService::sync_officer_role_by_position_id', 'ERROR: grant failed for mundane:' . $new_officer_mundane_id . ' role:' . $rbac_role_id . ' position:' . $position_id . ' -- ork_officer and ork_user_role are now out of sync');
@@ -2069,10 +2260,11 @@ class RBACService extends Ork3
         $roles = [];
 
         $DB->Clear();
-        $sql = "SELECT role_id, `name`, display_name, description, scope_type, is_system, kingdom_id
-			FROM " . DB_PREFIX . "role
-			WHERE kingdom_id = 0 OR kingdom_id = " . $kingdom_id . "
-			ORDER BY is_system DESC, display_name";
+        $sql = "SELECT r.role_id, r.`name`, r.display_name, r.description, r.scope_type, r.is_system, r.kingdom_id,
+				EXISTS (SELECT 1 FROM " . DB_PREFIX . "officer_position p WHERE " . self::OFFICE_OWN_ROLE_SQL . ") AS is_office
+			FROM " . DB_PREFIX . "role r
+			WHERE r.kingdom_id = 0 OR r.kingdom_id = " . $kingdom_id . "
+			ORDER BY r.is_system DESC, r.display_name";
 
         $result = $DB->DataSet($sql);
         if ($result !== false && $result->size() > 0) {
@@ -2085,6 +2277,7 @@ class RBACService extends Ork3
                     'ScopeType' => $result->scope_type,
                     'IsSystem' => $result->is_system,
                     'KingdomId' => $result->kingdom_id,
+                    'IsOffice' => (int) $result->is_office === 1,
                 ];
             }
         }
@@ -2300,7 +2493,13 @@ class RBACService extends Ork3
 				r.name AS role_name, r.display_name AS role_display_name, r.is_system,
 				m.persona, m.username,
 				g.persona AS granter_persona,
-				pk.name AS park_name
+				pk.name AS park_name,
+				(SELECT GROUP_CONCAT(DISTINCT op.title ORDER BY op.title SEPARATOR ', ')
+				   FROM " . DB_PREFIX . "officer o
+				   JOIN " . DB_PREFIX . "officer_position op ON op.position_id = o.position_id
+				  WHERE o.mundane_id = ur.mundane_id AND op.rbac_role_id = ur.role_id AND op.retired_at IS NULL
+				    AND o.park_id = ur.park_id AND (ur.park_id > 0 OR o.kingdom_id = ur.kingdom_id)
+				    AND ur.event_id = 0 AND ur.unit_id = 0) AS office_titles
 			FROM " . DB_PREFIX . "user_role ur
 			JOIN " . DB_PREFIX . "role r ON r.role_id = ur.role_id
 			JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = ur.mundane_id
@@ -2339,6 +2538,8 @@ class RBACService extends Ork3
                     'Persona' => $result->persona,
                     'Username' => $result->username,
                     'GranterPersona' => $result->granter_persona,
+                    // The office(s) this role comes with, '' for a grant made on its own.
+                    'OfficeTitles' => (string) ($result->office_titles ?? ''),
                 ];
 
                 // Park name comes from the LEFT JOIN above. It used to be a per-row

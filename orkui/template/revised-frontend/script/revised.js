@@ -2595,7 +2595,7 @@ if (PnConfig.recError) {
 
     // ---- Add Dues Modal ----
     (function() {
-        if (!PnConfig.canEditAdmin) return;
+        if (!PnConfig.canManageDues) return;
         var DUES_URL = PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/adddues';
 
         function gid(id) { return document.getElementById(id); }
@@ -14452,7 +14452,7 @@ function setupPronounPicker(cfg) {
 
 // ---- Playernew: Dues Revoke ----
 (function() {
-    if (typeof PnConfig === 'undefined' || !PnConfig.canEditAdmin) return;
+    if (typeof PnConfig === 'undefined' || !PnConfig.canManageDues) return;
 
     $(document).ready(function() {
         $(document).on('click', '.pn-dues-revoke-btn', function() {
