@@ -8,9 +8,11 @@
  * product and family switches, reconciling taken-down photos, and the
  * studio-to-studio handoff.
  *
- * Part 2: layouts as display lists (`layout()`; no text ever sits on the
- * photo, every text at or above its floor, the drop order, the cut
- * fallback), the enforced photo credit (`creditBlocked` instead of a
+ * Part 2: layouts as display lists (`layout()`; every text at or above its
+ * floor and grown to fill its room, the drop order, the cut fallback). Words
+ * go on a photo only in the poster layout, and only where the ground color is
+ * faded in under them (item kind 'fade'; the poster also draws 'pill', its
+ * date, and 'poly', its crossed swords). Then the enforced photo credit (`creditBlocked` instead of a
  * credit under 7 pt), photo crop and the resolution meter, QR sizing,
  * matrices and runs (the printed address whole or absent, never cut),
  * the "Ready to print?" preflight and the printing instructions.
@@ -790,6 +792,10 @@
         return /^[A-Za-z0-9_-]{1,40}$/.test(s) ? s : '';
     }
 
+    /** True when some layout of this job prints a photo (a sign's don't). */
+    function jobTakesPhoto(job) {
+        return LAYOUT_KEYS.some(function (k) { return LAYOUTS[k].photo && LAYOUTS[k].jobs.indexOf(job) >= 0; });
+    }
     function defaultLayout(job, hasPhoto, offered) {
         var want = JOBS[job].layouts[hasPhoto ? 0 : 1];
         if (offered.indexOf(want) >= 0) return want;
@@ -855,7 +861,7 @@
         d.product = prods.indexOf(r.product) >= 0 ? r.product : (prods.indexOf(J.product) >= 0 ? J.product : prods[0]);
         var os = jobOrients(job, d.product);
         d.orient = os.indexOf(r.orient) >= 0 ? r.orient : (os.indexOf(J.orient) >= 0 ? J.orient : os[0]);
-        d.photos = normPhotos(r.photos);
+        d.photos = jobTakesPhoto(job) ? normPhotos(r.photos) : [];
         var offered = layoutsFor(d.product, d.orient, job);
         d.layout = offered.indexOf(r.layout) >= 0 ? r.layout : defaultLayout(job, d.photos.length > 0, offered);
         d.credit = { show: bool(isObj(r.credit) && r.credit.show) };
@@ -1926,8 +1932,8 @@
             }
             if (!skip.date) add('date', withPlace ? dateText(d.when) : dateBesideTile(d.when), 'when', 1.15);
             add('time', timeText(d.when), 'when');
-            if (withPlace) placeLines(d.place).forEach(function (l) { add('place', l, 'place'); });
-            add('fee', feeText(d.text.fee), 'fee');
+            if (withPlace && !skip.place) placeLines(d.place).forEach(function (l) { add('place', l, 'place'); });
+            if (!skip.fee) add('fee', feeText(d.text.fee), 'fee');
             d.schedule.filter(function (s) { return s.on; }).slice(0, SCHEDULE_ON_MAX).forEach(function (s, i) { if (!(skip.schedule && i === 0)) add('schedule', scheduleLine(s, d.when.h24), 'schedule'); });
             return out;
         }
@@ -1935,12 +1941,13 @@
         // ---- stacking a column, with the drop order and the cut fallback ----
 
         // The space above a block: the details block's lines sit closer together.
-        function gapAfter(prev, b) { return !prev ? 0 : (prev.group && prev.group === b.group ? Math.round(gap * 0.3) : gap); }
+        // Grown text (k over 1) takes more air with it.
+        function gapAfter(prev, b, k) { return !prev ? 0 : Math.round((prev.group && prev.group === b.group ? 0.3 : 1) * gap * Math.min(Math.max(1, k || 1), 2.5)); }
         function measureStack(bl, W, k) {
             var res = bl.map(function (b) { return b.fit(k, W); });
             var tot = 0, prev = null;
-            res.forEach(function (r, i) { if (r.h > 0) { tot += r.h + gapAfter(prev, bl[i]); prev = bl[i]; } });
-            return { res: res, total: tot };
+            res.forEach(function (r, i) { if (r.h > 0) { tot += r.h + gapAfter(prev, bl[i], k); prev = bl[i]; } });
+            return { res: res, total: tot, k: k };
         }
         // Room to spare: every size grows together, up to `grow`, until the column is nearly full.
         function growStack(bl, W, H, best, grow) {
@@ -1964,12 +1971,12 @@
             }
             return best;
         }
-        function placeStack(R, bl, res) {
+        function placeStack(R, bl, res, k) {
             var y = R.y, prev = null;
             res.forEach(function (r, i) {
                 r.roles.forEach(cutRole);
                 if (!(r.h > 0)) return;
-                var g0 = gapAfter(prev, bl[i]);
+                var g0 = gapAfter(prev, bl[i], k);
                 var last = i === res.length - 1 && bl[i].roles[0] === 'footer';
                 r.place(R.x, last ? R.y + R.h - r.h : y + g0);
                 y += r.h + g0;
@@ -1992,7 +1999,7 @@
                 var p = fitStack(use, R.w, R.h, o.grow);
                 if (p) {
                     set.forEach(drop);
-                    placeStack(o.centre ? rect(R.x, R.y + (R.h - p.total) / 2, R.w, p.total) : R, use, p.res);
+                    placeStack(o.centre ? rect(R.x, R.y + (R.h - p.total) / 2, R.w, p.total) : R, use, p.res, p.k);
                     return;
                 }
             }
@@ -2181,8 +2188,17 @@
             L.items = L.items.concat(a.items);
             L.dropped = a.dropped; L.cut = a.cut; L.qr = a.qr; L.badge = a.badge;
         }
+        // A pocket card has room for the title, the days and the code (which
+        // carries the rest); without a code, the place too. The required
+        // footer still prints.
+        function cardBlocks(area) {
+            return [textBlock('title', d.text.title, 'title', sz.title, fl.titlePx, 2, { area: area, edit: 'text.title' })]
+                .concat(detailBlocks(area, true, { fee: true, place: d.qr.kind !== 'none' }))
+                .concat([textBlock('footer', d.text.footer, 'body', sz.body * 0.9, fl.bodyPx, 2, { area: area, edit: 'text.footer' })]);
+        }
         function flyerBlocks(o) {
             return function (area) {
+                if (cls === 'card') return cardBlocks(area);
                 var bl = [];
                 if (o.badgeRow) bl.push(badgeRowBlock(area));
                 var at = bl.length;
@@ -2714,6 +2730,7 @@
         mm: mm,
         inch: inch,
         layoutsFor: layoutsFor,
+        jobTakesPhoto: jobTakesPhoto,
         jobsFor: jobsFor,
         floorKey: floorKey,
         // geometry

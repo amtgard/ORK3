@@ -127,6 +127,13 @@ class ImpPrint
             return $gate;
         }
         $px = DB_PREFIX;
+        if ($eventId <= 0 && $detailId > 0) {
+            // A link that names only an occurrence.
+            $eventId = (int) ($this->row(
+                "SELECT event_id FROM {$px}event_calendardetail WHERE event_calendardetail_id = :id",
+                ['id' => $detailId]
+            )['event_id'] ?? 0);
+        }
         $e = $eventId > 0 ? $this->row(
             "SELECT e.event_id, e.kingdom_id, e.park_id, e.name, e.status, e.has_heraldry,
                     pk.name AS park_name, COALESCE(pk.kingdom_id, e.kingdom_id) AS host_kingdom_id, kd.name AS kingdom_name

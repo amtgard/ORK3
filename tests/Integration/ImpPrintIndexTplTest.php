@@ -127,7 +127,7 @@ final class ImpPrintIndexTplTest extends TestCase
         }
         $this->assertSame(1, preg_match('#<button[^>]*id="impp-download"[^>]*>#', $html, $m));
         $this->assertStringContainsString('disabled', $m[0]);
-        foreach (['Size', 'Layout', 'Details', 'Photo', 'Shield', 'Font', 'Color', 'Border', 'QR code'] as $tool) {
+        foreach (['Size', 'Layout', 'Details', 'Photo', 'Style', 'QR code'] as $tool) {
             $this->assertStringContainsString('>' . $tool . '<', $html, $tool);
         }
         $this->assertStringNotContainsString(' title="', $html, 'tooltips use data-tip');

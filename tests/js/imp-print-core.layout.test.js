@@ -466,3 +466,19 @@ test('beside a date tile the date line gives the weekdays only', () => {
   assert.equal(L.items.find(i => i.role === 'date').lines[0], 'Friday–Sunday');
   assert.ok(P.words(L).includes('11–13'), 'the alt text keeps the tile when the line has no date');
 });
+
+test('a pocket card prints the title, the days and the code only; without a code, the place too', () => {
+  const o = { product: 'card_us', orient: 'landscape', layout: 'type_only', title: 'Spring War', extras: true };
+  const roles = qr => new Set(P.layout(docFor(Object.assign({ qr }, o)), ctxFor(false, '', qr), measure).items.filter(i => i.kind === 'text').map(i => i.role));
+  const withCode = roles(true), without = roles(false);
+  for (const r of ['title', 'date']) assert.ok(withCode.has(r), r);
+  for (const r of ['place', 'fee', 'claim', 'tagline', 'host', 'extra']) assert.ok(!withCode.has(r), r);
+  assert.ok(without.has('place'));
+});
+
+test('a sign takes no photo, so it never carries one', () => {
+  assert.equal(P.jobTakesPhoto('table_sign'), false);
+  assert.equal(P.jobTakesPhoto('site_sign'), false);
+  assert.equal(P.jobTakesPhoto('recruit'), true);
+  assert.deepEqual(P.newDoc('table_sign', { level: 'park', photo: { PhotoId: 9 } }).photos, []);
+});

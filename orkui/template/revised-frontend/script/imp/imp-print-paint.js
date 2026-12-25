@@ -640,7 +640,7 @@
         c.beginPath();
         c.rect(-view.x * s, -view.y * s, L.trim.w * s, L.trim.h * s);
         c.clip();
-        paint(c, L, a, { scale: s, view: view, qr: 'plate', look: assets.looked ? false : true, style: d.style });
+        paint(c, L, a, { scale: s, view: view, qr: assets.qr === 'draw' ? 'draw' : 'plate', look: assets.looked ? false : true, style: d.style });
         c.restore();
         return L;
     }

@@ -106,7 +106,7 @@ final class ImpPrintFillTest extends TestCase
     {
         $this->assertSame(['recruit', 'event_poster', 'event_handbill', 'table_sign', 'site_sign', 'custom'], ImpPrint::JOBS);
         $this->assertSame(['letter', 'a4', 'tabloid', 'a3', 'half_letter', 'quarter_letter', 'a5', 'a6', 'card_us', 'card_iso'], ImpPrint::PRODUCTS);
-        $this->assertSame(['photo_hero', 'event_card', 'type_only', 'table_sign', 'site_sign'], ImpPrint::LAYOUTS);
+        $this->assertSame(['poster', 'photo_hero', 'event_card', 'type_only', 'table_sign', 'site_sign'], ImpPrint::LAYOUTS);
         $this->assertSame(25, ImpPrint::EVENT_LIST_LIMIT);
         $this->assertSame(12, ImpPrint::PARKDAY_LIMIT);
         $this->assertSame('print', ImpPrint::SUITE_MODULE);

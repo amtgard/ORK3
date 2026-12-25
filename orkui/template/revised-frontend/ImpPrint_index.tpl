@@ -18,8 +18,7 @@
  *                  the canvas with the inline text editor #impp-editor and
  *                  the in-place editor #impp-pop, the live ppi line, the size
  *                  thumbnails), and the tools (Size, Layout, Details, Photo,
- *                  Shield, Look, Font, Color, Border, QR code: one open at a
- *                  time, in place) with Save and Download pinned at the foot
+ *                  Style, QR code: one open at a time, in place) with Save and Download pinned at the foot
  *                  (Download is enabled by the script and opens the
  *                  download sheet #impp-dl). imp-print-studio.js fills every panel from the doc.
  *
@@ -114,14 +113,20 @@ $ppConfig = [
     'designsUrl' => $ppDesigns,
 ];
 
-// The chooser: [job key, label, icon, one line]. The labels are ImpPrintCore.JOBS's.
+// The chooser: [job key, label, one line]; the script draws each one's picture. The labels are ImpPrintCore.JOBS's.
 $ppJobs = [
-    ['recruit', 'Recruit for my park', 'fa-people-group', 'A flyer for the library board, the game store and the campus.'],
-    ['event_poster', 'Event poster', 'fa-calendar-day', 'Your event’s name, date and place, filled from the ORK.'],
-    ['event_handbill', 'Event handbill', 'fa-copy', 'Small flyers to hand out, four to a sheet.'],
-    ['table_sign', 'Demo table sign', 'fa-sign-hanging', 'A sign for your demo table, with a big QR code.'],
-    ['site_sign', 'Site sign', 'fa-signs-post', 'Registration, Troll, Parking or Feast, with an arrow.'],
-    ['custom', 'Flyer or poster', 'fa-file-lines', 'A flyer or poster for Amtgard as a whole.'],
+    ['recruit', 'Recruit for my park', 'A flyer for the library board, the game store and the campus.'],
+    ['event_poster', 'Event poster', 'Your event’s name, date and place, filled from the ORK.'],
+    ['event_handbill', 'Event handbill', 'Small flyers to hand out, four to a sheet.'],
+    ['table_sign', 'Demo table sign', 'A sign for your demo table, with a big QR code.'],
+    ['site_sign', 'Site sign', 'Registration, Troll, Parking or Feast, with an arrow.'],
+    ['custom', 'Flyer or poster', 'A flyer or poster for Amtgard as a whole.'],
+];
+
+// The recruiting claims, in ImpPrintCore.CLAIMS's keys and words.
+$ppClaims = [
+    'new_players' => 'New players welcome', 'no_experience' => 'No experience needed',
+    'loaner_gear' => 'Loaner gear available', 'free_to_try' => 'Free to try',
 ];
 
 // [key, long name, short name, icon]
@@ -130,16 +135,12 @@ $ppTools = [
     ['layout', 'Layout', 'Layout', 'fa-table-cells-large'],
     ['details', 'Details', 'Details', 'fa-pen-to-square'],
     ['photo', 'Photo', 'Photo', 'fa-image'],
-    ['shield', 'Shield', 'Shield', 'fa-shield-halved'],
-    ['look', 'Look', 'Look', 'fa-wand-magic-sparkles'],
-    ['font', 'Font', 'Font', 'fa-font'],
-    ['color', 'Color', 'Color', 'fa-palette'],
-    ['border', 'Border', 'Border', 'fa-border-all'],
+    ['style', 'Style', 'Style', 'fa-palette'],
     ['qr', 'QR code', 'QR', 'fa-qrcode'],
 ];
 // The first tool of each later group gets a divider (the order is unchanged):
-// the one after Layout, and the one that starts the Look / Font / Color / Border run.
-$ppToolGaps = ['details', 'look'];
+// the one after Layout, and Style.
+$ppToolGaps = ['details', 'style'];
 ?>
 <link rel="stylesheet" href="<?= $ppH($ppCss('revised-frontend/style/imp-print.css')) ?>">
 
@@ -165,14 +166,22 @@ $ppToolGaps = ['details', 'look'];
 <?php endif; ?>
             </div>
             <div class="impp-jobs" id="impp-jobs">
-<?php foreach ($ppJobs as [$ppKey, $ppLabel, $ppIcon, $ppLine]): ?>
+<?php foreach ($ppJobs as [$ppKey, $ppLabel, $ppLine]): ?>
                 <button type="button" class="impp-job" data-job="<?= $ppH($ppKey) ?>">
-                    <i class="fas <?= $ppH($ppIcon) ?> impp-job-icon" aria-hidden="true"></i>
+                    <canvas class="impp-job-thumb" width="360" height="264" aria-hidden="true"></canvas>
                     <span class="impp-job-name"><?= $ppH($ppLabel) ?></span>
                     <span class="impp-job-line"><?= $ppH($ppLine) ?></span>
                 </button>
 <?php endforeach; ?>
             </div>
+            <section class="impp-events" id="impp-events" aria-labelledby="impp-events-h" hidden>
+                <h2 class="impp-chooser-h" id="impp-events-h" tabindex="-1">Which event is it for?</h2>
+                <ul class="impp-events-list" id="impp-events-list"></ul>
+                <div class="impp-events-foot">
+                    <button type="button" class="imp-btn imp-btn-secondary" id="impp-events-back"><i class="fas fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary" id="impp-events-own">It isn’t in the ORK. I’ll type it in.</button>
+                </div>
+            </section>
 <?php if ($ppTemplates !== []): ?>
             <section class="impp-templates" id="impp-templates" aria-labelledby="impp-templates-h">
                 <div class="impp-templates-head">
@@ -259,6 +268,16 @@ foreach ($ppTemplates as $ppT):
                     <p class="impp-preflight-ok" id="impp-preflight-ok" hidden><i class="fas fa-circle-check" aria-hidden="true"></i>Everything checks out.</p>
                     <ul class="impp-preflight-list" id="impp-preflight-list"></ul>
                 </section>
+
+                <div class="impp-claims" id="impp-claims" role="group" aria-labelledby="impp-claims-h" hidden>
+                    <p class="impp-claims-h" id="impp-claims-h">What can you promise a newcomer? Tick what is true.</p>
+                    <div class="impp-claims-row">
+<?php foreach ($ppClaims as $ppKey => $ppLabel): ?>
+                        <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm impp-claim" data-claim="<?= $ppH($ppKey) ?>" aria-pressed="false"><i class="fas fa-check" aria-hidden="true"></i><span><?= $ppH($ppLabel) ?></span></button>
+<?php endforeach; ?>
+                        <button type="button" class="imp-btn imp-btn-primary imp-btn-sm" id="impp-claims-done">Done</button>
+                    </div>
+                </div>
 
                 <div class="impp-stage-body">
                 <div class="impp-canvas-area" id="impp-canvas-area">
