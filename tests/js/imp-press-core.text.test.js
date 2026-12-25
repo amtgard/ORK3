@@ -71,3 +71,13 @@ test('highlightRanges: bad input is no ranges', () => {
   assert.deepEqual(P.highlightRanges('text', [null, undefined, 42, '']), []);
   assert.deepEqual(P.highlightRanges('aaaa', ['aa']), [{start: 0, end: 2}, {start: 2, end: 4}]);
 });
+
+test('firstSentence: one line, real sentence ends, cut at a word', () => {
+  assert.equal(P.firstSentence('', 240), '');
+  assert.equal(P.firstSentence('Winter War comes to town on Saturday. Come and watch!', 240), 'Winter War comes to town on Saturday.');
+  assert.equal(P.firstSentence('Fighters gather in St. Louis at 7 p.m. Saturday. Bring water.', 240), 'Fighters gather in St. Louis at 7 p.m. Saturday.');
+  assert.equal(P.firstSentence('Oyez! The war comes to City Park this May. Join us.', 240), 'Oyez! The war comes to City Park this May.');
+  assert.equal(P.firstSentence('No stop here\nbut a new line\n\nSecond paragraph.', 240), 'No stop here but a new line');
+  const cut = P.firstSentence('word '.repeat(100), 50);
+  assert.ok(cut.length <= 50 && cut.endsWith('word…'), cut);
+});

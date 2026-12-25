@@ -53,6 +53,22 @@
         return t.split(/\s+/u).filter(Boolean).length;
     }
 
+    /** The first sentence of $text on one line, cut at a word when it runs past $max characters. */
+    function firstSentence(text, max) {
+        var t = String(text == null ? '' : text).trim().split(/\n[ \t]*\n/)[0].replace(/\s+/g, ' ').trim();
+        var ends = /[.!?]["'”’)]*(?=\s+["'“‘(]?[A-Z0-9]|$)/g, m, s = t;
+        while ((m = ends.exec(t))) {
+            var upTo = t.slice(0, m.index + m[0].length);
+            // Not the stop in "St. Louis" or "7 p.m. Saturday", and not a one-word cry.
+            if (upTo.length < 20 || /(^|[\s(])(St|Mt|Ft|Dr|Mr|Mrs|Ms|Jr|Sr|No|vs|[A-Z]|[ap]\.m)\.$/.test(upTo)) continue;
+            s = upTo;
+            break;
+        }
+        if (s.length <= max) return s;
+        s = s.slice(0, max - 1);
+        return s.slice(0, Math.max(s.lastIndexOf(' '), 1)).replace(/[\s,;:–—-]+$/, '') + '…';
+    }
+
     function limitState(count, soft) {
         count = count | 0; soft = soft | 0;
         var over = count > soft;
@@ -181,6 +197,7 @@
         PLATE_FILL: PLATE_FILL,
         TEXT_FILL: TEXT_FILL,
         wordCount: wordCount,
+        firstSentence: firstSentence,
         limitState: limitState,
         precheckFile: precheckFile,
         formatBytes: formatBytes,

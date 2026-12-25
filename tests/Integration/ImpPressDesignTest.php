@@ -203,7 +203,7 @@ final class ImpPressDesignTest extends TestCase
         $this->assertSame($first['ItemId'], $second['ItemId']);
         $this->assertSame(2, $second['Version']);
         $this->assertSame([$this->photo, $extra], $this->provenance($first['ItemId'], 2), 'The client\'s ids joined with the design\'s own.');
-        $this->assertSame('Updated from Print Studio', (string) $this->versionRow($first['ItemId'], 2)['note']);
+        $this->assertSame('Updated from Flyers', (string) $this->versionRow($first['ItemId'], 2)['note']);
 
         // Naming the item explicitly works too; another design's item is refused.
         $third = $this->publish([], ['ItemId' => $first['ItemId'], 'Note' => 'New date']);

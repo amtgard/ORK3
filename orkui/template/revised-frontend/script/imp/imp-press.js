@@ -99,12 +99,12 @@
     // Unsaved work
     // -------------------------------------------------------------------
 
-    var dirty = { upload: false, photo: false, contact: false };
-    function isDirty() { return dirty.upload || dirty.photo || dirty.contact; }
+    var dirty = { upload: false, photo: false, contact: false, setup: false };
+    function isDirty() { return dirty.upload || dirty.photo || dirty.contact || dirty.setup; }
     if (Shell && typeof Shell.registerDirty === 'function') Shell.registerDirty('press item', isDirty);
 
     function reloadWith(text) {
-        dirty.upload = dirty.photo = dirty.contact = false;
+        dirty.upload = dirty.photo = dirty.contact = dirty.setup = false;
         setFlash(text);
         root.location.reload();
     }
@@ -151,6 +151,43 @@
     // Media contact (managers)
     // -------------------------------------------------------------------
 
+    var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    // Setup (managers, before the page is live): the contact and the About in one save.
+    (function setup() {
+        var form = $('imppk-setup-form');
+        if (!form) return;
+        form.addEventListener('input', function () { dirty.setup = true; });
+        form.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var name = fld(form, 'name'), email = fld(form, 'email'), about = fld(form, 'about');
+            function refuse(text, el) { formError(form, text); el.focus(); }
+            if (name && !name.value.trim()) return refuse("Add a name or title for the contact, like 'Communications Officer'.", name);
+            if (email && !EMAIL.test(email.value.trim())) return refuse('Enter a valid email address.', email);
+            var words = about ? about.value.replace(/\s+/g, ' ').trim() : '';
+            if (about && !words) return refuse('Write a sentence or two about your group.', about);
+            var btn = form.querySelector('button[type="submit"]');
+            formError(form, '');
+            busy(btn, true);
+            // Another length Brand already holds for this group is kept.
+            var had = (((root.ImpBrand || {}).words || {}).about || []).filter(function (a) { return a && a.from === C.scope; })[0] || {};
+            var next = !about ? Promise.resolve() : Api.post('ImpBrandAjax/save', {
+                scope: C.scope, element: 'about',
+                value: { one: had.one || (Core ? Core.firstSentence(words, 200) : ''), short: words, long: had.long || '' }
+            });
+            next.then(function () {
+                return name ? Api.post('ImpPressAjax/savecontact', { scope: C.scope, name: name.value.trim(), email: email.value.trim(), phone: '', reply: '' }) : null;
+            }).then(function () {
+                return Api.post('ImpPressAjax/summary', { scope: C.scope });
+            }).then(function (r) {
+                reloadWith(r && r.checklist && r.checklist.Live ? 'Saved. Your press page is live.' : 'Saved.');
+            }, function (e) {
+                busy(btn, false);
+                formError(form, errText(e));
+            });
+        });
+    })();
+
     var contactForm = $('imppk-contact-form');
     var contactView = $('imppk-contact-view');
 
@@ -177,7 +214,7 @@
             var fName = fld(contactForm, 'name'), fEmail = fld(contactForm, 'email');
             var name = fName.value.trim(), email = fEmail.value.trim();
             if (!name) { formError(contactForm, "Add a name or title for the contact, like 'Kingdom Communications'."); fName.focus(); return; }
-            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { formError(contactForm, 'Enter a valid email address.'); fEmail.focus(); return; }
+            if (!email || !EMAIL.test(email)) { formError(contactForm, 'Enter a valid email address.'); fEmail.focus(); return; }
             var btn = contactForm.querySelector('button[type="submit"]');
             busy(btn, true);
             Api.post('ImpPressAjax/savecontact', {

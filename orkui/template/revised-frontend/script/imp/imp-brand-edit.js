@@ -31,8 +31,8 @@
  *    checks, over 5 MB re-encoded smaller in 0.85 steps for at most 8
  *    tries, "Remove the white background" through ImpBrandCore.keyWhite,
  *    the print-size warning), and removal behind an inline confirm row.
- *    The guided setup (#imp-brand-setup) shows while brand.own.any is
- *    false: Colors, Font, Hashtags & accounts; each step saves as the
+ *    The guided setup (#imp-brand-setup) shows until the group has
+ *    something setup would write (setupDone): Colors, Font, Hashtags & accounts; each step saves as the
  *    manager moves on and can be skipped; "Not now" hides it for the
  *    session. The Share switches post ImpBrandAjax/public.
  *    S4: a mark with a full-color picture and no one-color version offers
@@ -120,6 +120,25 @@
             });
         });
         return out;
+    }
+
+    /** Setup is over once the group has its own look or hashtags. An About alone (the Press page saves one) isn't it. */
+    function setupDone(brand) {
+        var own = (brand && brand.own) || {};
+        var token = scopeOf(brand).token;
+        return !!(own.palette || own.fonts || own.marks || own.voice)
+            || list(brand && brand.words && brand.words.hashtags).some(function (h) { return h && h.from === token; });
+    }
+
+    /** Heraldry colors for setup, most used first; black and gray (outlines, shading) after every real color. */
+    function setupOrder(swatches, palette) {
+        function at(s) { var i = list(palette).indexOf(s.raw); return i < 0 ? 99 : i; }
+        function neutral(s) {
+            var n = parseInt(s.hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+            return Math.max(r, g, b) - Math.min(r, g, b) < 24 || Math.max(r, g, b) < 48 ? 1 : 0;
+        }
+        return list(swatches).slice().sort(function (a, b) { return neutral(a) - neutral(b) || at(a) - at(b); })
+            .map(function (s) { return s.hex; });
     }
 
     /** JSON with object keys sorted, so two equal values always print the same. */
@@ -520,6 +539,8 @@
         VERSION_NAMES: VERSION_NAMES,
         E_SIZE: E_SIZE,
         paletteFromSwatches: paletteFromSwatches,
+        setupOrder: setupOrder,
+        setupDone: setupDone,
         setupDefaults: setupDefaults,
         dirty: dirty,
         setupHeadline: setupHeadline,
@@ -1450,7 +1471,7 @@
         if (S.own.hasOrkHeraldry || orkRow) {
             var v = (orkRow && orkRow.versions) || {};
             rows.push({
-                id: -1, ork: true, name: 'Heraldry (from the ORK)', kind: 'heraldry',
+                id: -1, ork: true, name: (orkView && str(orkView.name)) || 'Our heraldry', kind: 'heraldry',
                 clearSpace: orkRow ? orkRow.clearSpace : 'small', minPx: orkRow ? orkRow.minPx : 64, minIn: orkRow ? orkRow.minIn : 0.75,
                 blazon: orkRow ? str(orkRow.blazon) : '', internal: false,
                 versions: { full: orkView && orkView.versions ? orkView.versions.full : null, dark: v.dark || null, mono: v.mono || null }
@@ -2283,8 +2304,7 @@
             sec = $('imp-brand-setup');
             if (!sec) return;
             body = sec.querySelector('.imp-brand-setup-body');
-            var own = S.brand && S.brand.own;
-            if (!body || (own && own.any) || later()) { sec.hidden = true; return; }
+            if (!body || E.setupDone(S.brand) || later()) { sec.hidden = true; return; }
             intro();
             sec.hidden = false;
         }
@@ -2364,8 +2384,8 @@
                         var k = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight, 1));
                         var c = canvasOf(img, img.naturalWidth * k, img.naturalHeight * k);
                         var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-                        var sw = core.heraldrySwatches(core.extractPalette(d, 5));
-                        resolve(sw.map(function (s) { return s.hex; }).slice(0, 5));
+                        var pal = core.extractPalette(d, 5);
+                        resolve(E.setupOrder(core.heraldrySwatches(pal), pal));
                     } catch (e) { resolve([]); }
                 };
                 img.onerror = function () { resolve([]); };
@@ -2383,9 +2403,9 @@
                 var fromHeraldry = hexes.length > 0;
                 if (!fromHeraldry) hexes = core ? list(core.TINCTURES).map(function (t) { return t.hex; }) : ['#14285a'];
                 fr.content.appendChild(el('p', 'imp-brand-setup-q', fromHeraldry
-                    ? 'These colors come from your heraldry. Tap your main color first; tap more to add them.'
+                    ? 'These are the main colors in your heraldry. The first one picked is your Primary. Tap a color to remove or add it.'
                     : 'There is no heraldry on your ORK profile yet, so here are the heraldic colors. Tap your main color first; tap more to add them.'));
-                var chosen = [hexes[0]];
+                var chosen = fromHeraldry ? hexes.slice(0, 3) : [hexes[0]];
                 var grid = el('div', 'imp-brand-setup-sws');
                 grid.setAttribute('role', 'group');
                 grid.setAttribute('aria-label', 'Colors');
@@ -2651,6 +2671,13 @@
             shell.registerDirty('brand changes', function () {
                 return !!(S.open && S.open.isDirty()) || setup.isDirty();
             });
+        }
+        // A link that names an editor (the Press page's checklist: #edit-about) opens it.
+        var m = /^#edit-([a-z_]+)$/.exec(root.location.hash || '');
+        var opener = m && editBtn(m[1]);
+        if (opener) {
+            openEditor(m[1], opener);
+            opener.scrollIntoView({ block: 'start' });
         }
     }
 

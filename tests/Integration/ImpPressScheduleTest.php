@@ -268,7 +268,7 @@ final class ImpPressScheduleTest extends TestCase
     // A release started from an event keeps its link
     // -----------------------------------------------------------------------
 
-    public function testSaveTextWithAnEventDetailStoresTheLinkAndPublishDefaultsShowUntilToTheEventEnd(): void
+    public function testSaveTextWithAnEventDetailStoresTheLinkAndPublishSetsNoExpiry(): void
     {
         $end = date('Y-m-d', strtotime('+10 days'));
         [$eventId, $detail] = $this->event($this->K, 0, 'Spring War', date('Y-m-d', strtotime('+8 days')) . ' 09:00:00', $end . ' 17:00:00');
@@ -279,7 +279,7 @@ final class ImpPressScheduleTest extends TestCase
 
         $r = $this->pressAs($this->kOfficer)->publish($id, 'public');
         $this->assertSame(0, (int) $r['Status'], (string) $r['Error']);
-        $this->assertSame(date('Y-m-d', strtotime($end . ' +30 days')), $r['Item']['ShowUntil'], 'Show until = the event end + 30 days.');
+        $this->assertSame('', $r['Item']['ShowUntil'], 'It stays up until someone says otherwise.');
     }
 
     public function testAnEventTheScopeMayNotUseIsNotLinked(): void

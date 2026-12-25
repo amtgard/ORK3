@@ -14,7 +14,7 @@
  *   - the scope's own non-internal marks (its ORK heraldry and uploads);
  *   - each ancestor's uploaded primary mark, only while that ancestor's own
  *     press page is live or its brand page is on; otherwise its ORK heraldry
- *     (full colour only: its dark and one-colour files are uploads).
+ *     (full color only: its dark and one-color files are uploads).
  * Usage notes are the non-internal Do and Don't rules plus each shown mark's
  * clear space and minimum size.
  *
@@ -25,9 +25,9 @@
 class ImpPressBrand
 {
     public const VERSIONS = ['full', 'dark', 'mono'];
-    public const VERSION_LABELS = ['full' => 'Full colour', 'dark' => 'For dark grounds', 'mono' => 'One colour'];
+    public const VERSION_LABELS = ['full' => 'Full color', 'dark' => 'For dark grounds', 'mono' => 'One color'];
 
-    private const VERSION_WORDS = ['full' => 'full-colour', 'dark' => 'for-dark-grounds', 'mono' => 'one-colour'];
+    private const VERSION_WORDS = ['full' => 'full-color', 'dark' => 'for-dark-grounds', 'mono' => 'one-color'];
     private const KEY_RE = '/^[a-z0-9-]{1,40}$/';
     private const PHOENIX = 'images/clippy_large.png';
 
@@ -78,12 +78,13 @@ class ImpPressBrand
             }
             $usage[] = (($rule['kind'] ?? '') === 'dont' ? "Don't: " : 'Do: ') . $rule['text'];
         }
+        $notes = [];   // note => the logos it applies to, so a note they share prints once
         foreach ($sel['logos'] as $l) {
             $m = $l['mark'];
             $name = (string) $m['name'];
             $cs = (int) round((float) ($m['clearSpace'] ?? 0) * 100);
             if ($cs > 0) {
-                $usage[] = "{$name}: keep {$cs}% of the mark's height clear on every side.";
+                $notes["keep {$cs}% of the mark's height clear on every side."][$name] = $name;
             }
             $small = [];
             if ((float) ($m['minIn'] ?? 0) > 0) {
@@ -93,9 +94,14 @@ class ImpPressBrand
                 $small[] = (int) $m['minPx'] . ' px on screen';
             }
             if ($small !== []) {
-                $usage[] = "{$name}: smallest size " . implode(', ', $small) . '.';
+                $notes['smallest size ' . implode(', ', $small) . '.'][$name] = $name;
             }
         }
+        foreach ($notes as $note => $names) {
+            $all = count($names) > 1 && count($names) === count($sel['logos']);
+            $usage[] = ($all ? 'Every logo' : implode(', ', $names)) . ': ' . $note;
+        }
+        $usage = array_values(array_unique($usage));
 
         $accent = (string) ($brand['palette'][0]['hex'] ?? '');
         if (preg_match('/^#[0-9a-f]{6}$/i', $accent) !== 1) {

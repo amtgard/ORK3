@@ -385,6 +385,48 @@
     }
 
     /**
+     * The white box off an opaque mark that sits on a dark `groundHex`, in
+     * place. Conservative: only white joined to the border goes (keyWhite),
+     * and only when what is left is sure to be the whole mark and to read on
+     * the ground. -> true when cut; false, with data as it was, when in doubt:
+     *  - no white ground on all four corners, or next to nothing of it;
+     *  - too little left (a white or very thin mark);
+     *  - the cut ran inside the outline (a white field open to the border);
+     *  - what is left is mostly too dark for the ground (black lettering).
+     */
+    function cutForDark(data, w, h, groundHex) {
+        var n = w * h, before = new Uint8ClampedArray(data);
+        function keep() { data.set(before); return false; }
+        for (var a = 3; a < data.length; a += 4) if (data[a] < 250) return false;   // already has a cut-out of its own
+        if (!keyWhite(data, w, h)) return keep();
+        var x0 = new Int32Array(h).fill(w), x1 = new Int32Array(h).fill(-1);
+        var y0 = new Int32Array(w).fill(h), y1 = new Int32Array(w).fill(-1);
+        var left = 0, reads = 0, i, x, y, tones = {};
+        for (i = 0; i < n; i++) {
+            if (data[i * 4 + 3] < 128) continue;
+            x = i % w; y = (i - x) / w;
+            left++;
+            if (x < x0[y]) x0[y] = x;
+            if (x > x1[y]) x1[y] = x;
+            if (y < y0[x]) y0[x] = y;
+            if (y > y1[x]) y1[x] = y;
+            var r = data[i * 4] >> 4, g = data[i * 4 + 1] >> 4, b = data[i * 4 + 2] >> 4, t = (r << 8) | (g << 4) | b;
+            if (tones[t] === undefined) {
+                tones[t] = contrastRatio('#' + [r, g, b].map(function (v) { return v.toString(16) + v.toString(16); }).join(''), groundHex) >= 1.4;
+            }
+            if (tones[t]) reads++;
+        }
+        if (left < 0.1 * n || left > 0.98 * n || reads < 0.6 * left) return keep();
+        var inside = 0;
+        for (i = 0; i < n; i++) {
+            if (data[i * 4 + 3] >= 128) continue;
+            x = i % w; y = (i - x) / w;
+            if (x > x0[y] && x < x1[y] && y > y0[x] && y < y1[x]) inside++;
+        }
+        return inside > 0.12 * (left + inside) ? keep() : true;
+    }
+
+    /**
      * S4 one-colour version, in place: opaque pixels (alpha >= 128) whose luma
      * (0.299 R + 0.587 G + 0.114 B) is under `cut` become opaque black;
      * everything else becomes fully transparent. -> data
@@ -433,6 +475,7 @@
         clearSpaceIssue: clearSpaceIssue,
         squareBox: squareBox,
         keyWhite: keyWhite,
+        cutForDark: cutForDark,
         monoThreshold: monoThreshold,
         slug: slug
     };

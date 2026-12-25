@@ -44,7 +44,7 @@ final class ImpSuiteModuleDocsTest extends TestCase
         $want = [
             'planner' => ['in-app', 'The ORK never posts for you', 'Post now', 'Mark posted', 'Calendar feed', 'Private'],
             'print'   => ['At home or the office', 'At a print shop', 'Test this code', 'Ready to print?', 'Photos may never show anyone under 18.'],
-            'press'   => ['Public', 'Players', 'IMP team', 'With credit on the image', 'Withdraw press use'],
+            'press'   => ['Public', 'Players', 'Marketing team', 'Download with credit on it', 'Withdraw press use'],
             'brand'   => ['your own value wins; nothing is ever forced on you', 'Public brand page', 'This is not a photograph of people.'],
         ];
         foreach ($want as $k => $strings) {

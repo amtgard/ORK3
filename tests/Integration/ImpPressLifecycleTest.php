@@ -247,7 +247,7 @@ final class ImpPressLifecycleTest extends TestCase
         $rel = $press->saveText($this->K, 0, 0, 'release', $this->releaseIn())['ItemId'];
         $this->assertSame(0, $press->publish($rel, 'public')['Status']);
         $row = $this->itemRow($rel);
-        $this->assertSame($this->daysFromToday(ImpPress::RELEASE_SHOW_DAYS), $row['show_until']);
+        $this->assertNull($row['show_until'], 'A release stays up until someone says otherwise.');
         $this->assertNull($row['review_by']);
 
         // A date already set is kept.
@@ -269,6 +269,76 @@ final class ImpPressLifecycleTest extends TestCase
         $this->assertSame(0, $press->setMeta($id, ['ShowUntil' => ''])['Status']);
         $this->assertSame(1, (int) $this->scalar('SELECT show_until IS NULL FROM ' . DB_PREFIX . 'imp_press_item WHERE imp_press_item_id = ' . $id));
         $this->assertSame('live', $press->get($id, $this->K, 0)['State']);
+    }
+
+    public function testADraftKeepsTheAudienceItsRoleMayChoose(): void
+    {
+        $officer = $this->pressAs($this->kOfficer);
+        $id = $officer->saveText($this->K, 0, 0, 'release', $this->releaseIn() + ['Audience' => 'public'])['ItemId'];
+        $this->assertSame(['public', 'draft', null], [$this->itemRow($id)['audience'], $this->itemRow($id)['status'], $this->itemRow($id)['first_public_at']]);
+        $this->assertNull((new ImpPressPublic())->item(0, $id), 'A draft is private whatever its audience says.');
+        $this->assertNull((new ImpPressPublic())->withdrawn($id));
+
+        // A member edits the words but can't replace the officer's choice, nor set Public themselves.
+        $member = $this->pressAs($this->memberK);
+        $this->assertSame(0, $member->saveText($this->K, 0, $id, 'release', $this->releaseIn() + ['Audience' => 'team'])['Status']);
+        $this->assertSame('public', $this->itemRow($id)['audience']);
+        $theirs = $member->saveText($this->K, 0, 0, 'release', $this->releaseIn() + ['Audience' => 'public'])['ItemId'];
+        $this->assertSame('team', $this->itemRow($theirs)['audience']);
+        $member->saveText($this->K, 0, $theirs, 'release', $this->releaseIn() + ['Audience' => 'players']);
+        $this->assertSame('players', $this->itemRow($theirs)['audience']);
+        $statement = $member->saveText($this->K, 0, 0, 'statement', ['Title' => 'S', 'Summary' => 'x', 'Body' => ['body' => 'x'], 'Audience' => 'players'])['ItemId'];
+        $this->assertSame('team', $this->itemRow($statement)['audience']);
+
+        // Saving changes to a published item never moves it to another audience.
+        $this->assertSame(0, $officer->publish($id, 'public')['Status']);
+        $officer->saveText($this->K, 0, $id, 'release', $this->releaseIn() + ['Audience' => 'team']);
+        $this->assertSame('public', $this->itemRow($id)['audience']);
+    }
+
+    public function testAMemberArchivesAndDeletesOnlyTheirOwn(): void
+    {
+        $member = $this->pressAs($this->memberK);
+        $theirs = $this->pressAs($this->kOfficer)->saveText($this->K, 0, 0, 'release', $this->releaseIn())['ItemId'];
+        $this->assertFalse($member->get($theirs, $this->K, 0)['Can']['Remove']);
+        $this->assertSame(3, $member->delete($theirs)['Status']);
+        $this->assertSame(3, $member->archive($theirs)['Status']);
+        $this->assertSame('draft', $this->itemRow($theirs)['status']);
+
+        $own = $member->saveText($this->K, 0, 0, 'release', $this->releaseIn())['ItemId'];
+        $this->assertTrue($member->get($own, $this->K, 0)['Can']['Remove']);
+        $this->assertSame(0, $member->archive($own)['Status']);
+        $this->assertSame(0, $member->delete($own)['Status']);
+        $this->assertSame(0, $this->pressAs($this->kOfficer)->delete($theirs)['Status'], 'An officer may delete anything.');
+    }
+
+    public function testOnlySomethingOncePublicSaysItWasWithdrawn(): void
+    {
+        $press = $this->pressAs($this->kOfficer);
+        $pub = new ImpPressPublic();
+        $id = $press->saveText($this->K, 0, 0, 'release', $this->releaseIn())['ItemId'];
+        $press->publish($id, 'team');
+        $press->unpublish($id);
+        $this->assertNull($pub->withdrawn($id), 'Only the team ever saw it.');
+
+        // Scheduled, then taken down before its time: the public never saw it.
+        $press->publish($id, 'public', gmdate('Y-m-d H:i', time() + 86400), 'UTC');
+        $this->assertNotNull($this->itemRow($id)['first_public_at']);
+        $this->assertNull($pub->withdrawn($id));
+        $press->unpublish($id);
+        $this->assertNull($this->itemRow($id)['first_public_at']);
+
+        $press->publish($id, 'public');
+        $press->setMeta($id, ['ShowUntil' => $this->daysFromToday(3)]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_press_item SET show_until = ?, first_public_at = ? WHERE imp_press_item_id = ?')
+            ->execute([$this->daysFromToday(-1), $this->daysFromToday(-9) . ' 12:00:00', $id]);
+        $this->assertNull($pub->item(0, $id));
+        $gone = $pub->withdrawn($id);
+        $this->assertSame(['Type', 'Scope', 'KitUrl'], array_keys($gone), 'Nothing about the item itself.');
+        $this->assertSame('release', $gone['Type']);
+        $press->delete($id);
+        $this->assertNotNull($pub->withdrawn($id), 'Deleting it is withdrawing it.');
+        $this->assertNull($pub->withdrawn(999999999));
     }
 
     public function testRequestArchiveRestoreAndMarkReviewed(): void

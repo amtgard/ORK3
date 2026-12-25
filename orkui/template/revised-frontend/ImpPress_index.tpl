@@ -109,9 +109,10 @@ $pkAttest = [
     'document' => 'Any photos in this file follow the Photo Library rules: no one under 18, everyone pictured agreed, credits shown.',
 ];
 // A checklist line whose route is this page jumps to the card that finishes it.
+$pkEditors = ['about' => '#edit-about', 'mark' => '#edit-primary_mark'];   // the Brand editor that finishes a line
 $pkAnchors = ['contact' => '#imppk-contact', 'handout' => '#imppk-materials'];
 
-$pkAudiences = ['team' => 'IMP team', 'players' => 'Players', 'public' => 'Public'];
+$pkAudiences = ['team' => 'Marketing team', 'players' => 'Players', 'public' => 'Public'];
 $pkStates = ['draft' => 'Draft', 'live' => 'Live', 'scheduled' => 'Scheduled', 'expired' => 'Expired', 'archived' => 'Archived'];
 $pkSections = [
     'factsheet' => ['title' => 'Fact sheet', 'types' => ['factsheet'], 'icon' => 'fa-list-check',
@@ -123,7 +124,7 @@ $pkSections = [
     'file' => ['title' => 'Documents and graphics', 'types' => ['document', 'graphic'], 'icon' => 'fa-file-arrow-down',
         'empty' => 'No documents or graphics yet: flyers, handouts, permit letters.'],
     'photo' => ['title' => 'Press photos', 'types' => ['photo'], 'icon' => 'fa-camera',
-        'empty' => 'No press photos yet. They are linked from the Photo Library, never copied.'],
+        'empty' => 'No press photos yet. They are linked from Photos, never copied.'],
 ];
 // An empty group's own add action: [?new= type, words]. The file and photo groups open the page's panels instead.
 $pkAddLinks = [
@@ -185,7 +186,7 @@ $pkConfig = [
 ];
 
 /** One checklist line's markup. */
-$pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors): string {
+$pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors, $pkEditors): string {
     $label = (string) ($l['Label'] ?? '');
     $done = !empty($l['Done']);
     $tag = !empty($l['Required']) ? '<span class="imppk-tag">Required</span>' : '<span class="imppk-tag imppk-tag-opt">Recommended</span>';
@@ -204,7 +205,7 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
         if ($route === $pkHere && isset($pkAnchors[$key])) {
             $href = $pkAnchors[$key];
         } elseif ($route !== '') {
-            $href = UIR . $route;
+            $href = UIR . $route . ($pkEditors[$key] ?? '');
         }
         $out .= $href !== ''
             ? '<a class="imppk-check-label imppk-check-link" href="' . $pkH($href) . '" data-imp-guard>' . $pkH($label) . ' <i class="fas fa-arrow-right" aria-hidden="true"></i></a>'
@@ -213,13 +214,29 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
     return $out . $tag . '</li>';
 };
 
-/** The downloads address row (moved here from the storage line): label, read-only address, Copy. */
-$pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl): string {
-    if ($pkDownloadsUrl === '') {
+// The setup panel: an officer finishes the contact and the About in one form, on this page.
+$pkOpen = [];
+foreach ($pkLines as $pkL) {
+    $pkOpen[(string) ($pkL['Key'] ?? '')] = empty($pkL['Done']);
+}
+$pkSetContact = $pkManager && !$pkLive && empty($pkOpen['on']) && !empty($pkOpen['contact']);
+$pkSetAbout = $pkManager && !$pkLive && empty($pkOpen['on']) && !empty($pkOpen['about']);
+$pkSetup = $pkSetContact || $pkSetAbout;
+$pkSetupLast = $pkSetup && empty($pkOpen['mark']);   // saving opens the page
+
+$pkPlayerFile = static fn (array $i): bool => in_array((string) ($i['Type'] ?? ''), ['document', 'graphic'], true)
+    && (string) ($i['State'] ?? '') === 'live' && empty($i['Blocked'])
+    && in_array((string) ($i['Audience'] ?? ''), ['players', 'public'], true)
+    && (empty($i['Inherited']) || (!empty($i['ShowBelow']) && empty($i['HiddenHere'])));
+$pkHasPlayerFiles = array_filter(array_merge($pkItems, $pkInherited), $pkPlayerFile) !== [];
+
+/** The downloads address, once there is a file behind it: label, read-only address, Copy. */
+$pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl, $pkHasPlayerFiles): string {
+    if ($pkDownloadsUrl === '' || !$pkHasPlayerFiles) {
         return '';
     }
     return '<div class="imppk-url-row">'
-        . '<label class="imp-label" for="imppk-downloads-url">Players find your Players and Public files at</label>'
+        . '<label class="imp-label" for="imppk-downloads-url">Files for your players</label>'
         . '<input type="text" class="imp-input imppk-url" id="imppk-downloads-url" value="' . $pkH($pkDownloadsUrl) . '" readonly>'
         . '<button type="button" class="imp-btn imp-btn-secondary" data-act="copy" data-copy-from="imppk-downloads-url" aria-label="Copy the downloads address"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span></button>'
         . '</div>';
@@ -270,9 +287,34 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl): string {
                     <?php endif; ?>
                 <?php else : ?>
                     <h2 id="imppk-golive-title">Get your press page ready</h2>
-                    <p class="imp-hint">Your public press page opens once the required lines are done. Until then its address shows nothing.</p>
+                    <p class="imp-hint"><?= $pkSetupLast ? 'One step left. Check these words, save, and your public press page is live.' : 'Your public press page opens once the required lines are done. Until then its address shows nothing.' ?></p>
+                    <?php if ($pkSetup) : ?>
+                        <form class="imppk-contact-form imppk-setup" id="imppk-setup-form" novalidate data-contact="<?= $pkSetContact ? 1 : 0 ?>" data-about="<?= $pkSetAbout ? 1 : 0 ?>">
+                            <?php if ($pkSetContact) : ?>
+                                <label class="imp-label" for="imppk-setup-name">Who should reporters contact?</label>
+                                <input type="text" class="imp-input" id="imppk-setup-name" name="name" maxlength="120" value="<?= $pkH($pkContact['Name'] ?? '') ?>" placeholder="A name or title, like Communications Officer" required>
+                                <label class="imp-label" for="imppk-setup-email">Their email</label>
+                                <input type="email" class="imp-input" id="imppk-setup-email" name="email" maxlength="200" value="<?= $pkH($pkContact['Email'] ?? '') ?>" inputmode="email" autocomplete="off" aria-describedby="imppk-setup-email-hint" required>
+                                <p class="imp-hint" id="imppk-setup-email-hint">It is printed on the page. Use a shared address you would be happy to see in a newspaper.</p>
+                            <?php endif; ?>
+                            <?php if ($pkSetAbout) : ?>
+                                <label class="imp-label" for="imppk-setup-about">About your group</label>
+                                <textarea class="imp-textarea" id="imppk-setup-about" name="about" rows="5" maxlength="300" placeholder="Who you are, where you meet, and that newcomers are welcome." aria-describedby="imppk-setup-about-hint" required><?= $pkH(mb_substr((string) ($AboutDraft ?? ''), 0, 300, 'UTF-8')) ?></textarea>
+                                <p class="imp-hint" id="imppk-setup-about-hint"><?= (string) ($AboutDraft ?? '') !== '' ? 'Started from your ORK page. Change anything. ' : '' ?>Brand keeps it, and it goes at the end of every press release.</p>
+                            <?php endif; ?>
+                            <div class="imp-msg imp-msg-error" role="alert" hidden></div>
+                            <div class="imp-form-actions">
+                                <button type="submit" class="imp-btn imp-btn-primary"><?= $pkSetupLast ? 'Save and open our press page' : 'Save' ?></button>
+                            </div>
+                        </form>
+                    <?php endif; ?>
                     <ul class="imppk-checklist">
-                        <?php foreach ($pkLines as $pkL) : ?>
+                        <?php foreach ($pkLines as $pkL) :
+                            // The form above is the way to do these two; a line that repeats it only adds a second link.
+                            if (($pkSetContact && ($pkL['Key'] ?? '') === 'contact') || ($pkSetAbout && ($pkL['Key'] ?? '') === 'about')) {
+                                continue;
+                            }
+                            ?>
                             <?= $pkLine($pkL) ?>
                         <?php endforeach; ?>
                     </ul>
@@ -280,6 +322,7 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl): string {
                 <?php endif; ?>
             </section>
 
+            <?php if (!$pkSetContact) : ?>
             <section class="imp-card imppk-card imppk-contact" id="imppk-contact" aria-labelledby="imppk-contact-title">
                 <h2 id="imppk-contact-title"><i class="fas fa-address-card" aria-hidden="true"></i> Media contact</h2>
                 <?php
@@ -343,13 +386,14 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl): string {
                     </form>
                 <?php endif; ?>
             </section>
+            <?php endif; ?>
 
             <section class="imp-card imppk-card imppk-brand" id="imppk-brand" aria-labelledby="imppk-brand-title">
                 <div class="imppk-card-head">
                     <h2 id="imppk-brand-title"><i class="fas fa-palette" aria-hidden="true"></i> Brand</h2>
-                    <p class="imp-hint imppk-brand-updated"><?= $pkBrandUpdated !== '' ? 'Updated ' . $pkH($pkBrandUpdated) : 'Your logos, colours and fonts' ?></p>
+                    <p class="imp-hint imppk-brand-updated"><?= $pkBrandUpdated !== '' ? 'Updated ' . $pkH($pkBrandUpdated) : 'Your logos, colors and fonts' ?></p>
                 </div>
-                <p class="imp-hint">Your logos, colours and fonts as Brand has them, ready for a reporter. Nothing marked internal is included.</p>
+                <p class="imp-hint">Your logos, colors and fonts as Brand has them, ready for a reporter. Nothing marked internal is included.</p>
                 <?php if ($pkBrand === null) : ?>
                     <p class="imp-hint">The brand isn't available here yet, so the brand sheet and logos can't be made.</p>
                 <?php endif; ?>
@@ -428,7 +472,7 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl): string {
                 <input type="text" class="imp-input" id="imppk-u-summary" name="summary" maxlength="240" required>
                 <fieldset class="imp-fieldset imppk-audience">
                     <legend class="imp-label">Who can download it</legend>
-                    <label class="imp-check"><input type="radio" name="audience" value="team" checked><span>IMP team — only your Marketing team</span></label>
+                    <label class="imp-check"><input type="radio" name="audience" value="team" checked><span>Marketing team — nobody else sees it</span></label>
                     <label class="imp-check"><input type="radio" name="audience" value="players"><span>Players — anyone signed in to the ORK</span></label>
                     <?php if ($pkManager) : ?>
                         <label class="imp-check"><input type="radio" name="audience" value="public"><span>Public — on your press page, for anyone</span></label>
@@ -453,17 +497,17 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl): string {
 
             <form class="imp-card imppk-panel" id="imppk-photo-form" aria-labelledby="imppk-photo-title" novalidate hidden>
                 <h3 id="imppk-photo-title">Add a press photo</h3>
-                <p class="imp-hint">Press photos are linked from the Photo Library, never copied. A public press photo needs its uploader's press use consent (<?= $pkH($PressUseVersion ?? '') ?>).</p>
+                <p class="imp-hint">Press photos are linked from Photos, never copied. A public press photo needs its uploader's press use consent (<?= $pkH($PressUseVersion ?? '') ?>).</p>
                 <div class="imppk-photo-search">
-                    <label class="rp-sr-only" for="imppk-photo-q">Search the Photo Library</label>
-                    <input type="search" class="imp-input" id="imppk-photo-q" placeholder="Search the Photo Library" autocomplete="off">
+                    <label class="rp-sr-only" for="imppk-photo-q">Search photos</label>
+                    <input type="search" class="imp-input" id="imppk-photo-q" placeholder="Search photos" autocomplete="off">
                     <button type="button" class="imp-btn imp-btn-secondary" data-act="photo-search"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span>Search</span></button>
                 </div>
                 <div class="imppk-photo-grid" id="imppk-photo-grid" role="listbox" aria-label="Photos"></div>
                 <button type="button" class="imp-btn imp-btn-link" data-act="photo-more" hidden>Show more photos</button>
                 <fieldset class="imp-fieldset imppk-audience">
                     <legend class="imp-label">Who can see it</legend>
-                    <label class="imp-check"><input type="radio" name="audience" value="team" checked><span>IMP team — only your Marketing team</span></label>
+                    <label class="imp-check"><input type="radio" name="audience" value="team" checked><span>Marketing team — nobody else sees it</span></label>
                     <?php if ($pkManager) : ?>
                         <label class="imp-check"><input type="radio" name="audience" value="public"><span>Public — on your press page, for anyone</span></label>
                     <?php else : ?>
@@ -481,9 +525,13 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl): string {
             </form>
 
             <div class="imp-card imppk-kit" id="imppk-kit">
-            <div class="imppk-kit-cols" aria-hidden="true"><span>Title</span><span>Audience</span><span>State</span><span>Review</span><span data-tip="Counts are approximate (bots are not counted) and never say who downloaded anything.">Downloads</span><span></span></div>
+            <?php if ($pkItems !== []) : ?><div class="imppk-kit-cols" aria-hidden="true"><span>Title</span><span>Audience</span><span>State</span><span>Review</span><span data-tip="Counts are approximate (bots are not counted) and never say who downloaded anything.">Downloads</span><span></span></div><?php endif; ?>
+
             <?php foreach ($pkSections as $pkSec => $pkDef) :
                 $pkRows = array_values(array_filter($pkItems, static fn (array $i): bool => in_array((string) ($i['Type'] ?? ''), $pkDef['types'], true)));
+                if ($pkRows === [] && $pkSec === 'statement') {
+                    continue;   // rare, and always in the Add menu
+                }
                 ?>
                 <div class="imppk-sec<?= $pkRows === [] ? ' imppk-sec-none' : '' ?>" id="imppk-sec-<?= $pkH($pkSec) ?>">
                     <div class="imppk-sec-head">
@@ -646,6 +694,7 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl): string {
             <?php endforeach; ?>
         </section>
 
+        <?php if ($pkUsed > 0 || $pkAdmin) : /* nothing stored yet: nothing to measure */ ?>
         <section class="imp-section imppk-storage" id="imppk-storage" aria-labelledby="imppk-storage-title">
             <h2 id="imppk-storage-title" class="rp-sr-only">Storage and links</h2>
             <div class="imppk-meter-row">
@@ -667,6 +716,8 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl): string {
                 </form>
             <?php endif; ?>
         </section>
+
+        <?php endif; ?>
 
         <?php if ($pkManager) : /* The inline row "Make public" opens under its item ({title}); never shown as it is. */ ?>
         <template id="imppk-public-tpl">

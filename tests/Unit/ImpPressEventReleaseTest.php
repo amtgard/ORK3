@@ -41,7 +41,7 @@ final class ImpPressEventReleaseTest extends TestCase
     {
         $r = ImpPressPublic::eventRelease($this->event(), '2027-04-10');
         $this->assertSame(
-            ['EventId', 'DetailId', 'Name', 'FactStrings', 'Headline', 'Date', 'City', 'Body', 'ShowUntil'],
+            ['EventId', 'DetailId', 'Name', 'FactStrings', 'Headline', 'Date', 'City', 'Body'],
             array_keys($r)
         );
         $this->assertSame(12, $r['EventId']);
@@ -54,15 +54,10 @@ final class ImpPressEventReleaseTest extends TestCase
         $this->assertSame(['Spring War', 'Austin, TX', '1 Park Rd', 'May 1–3, 2027'], $r['FactStrings']);
     }
 
-    public function testShowUntilIsThirtyDaysAfterTheEventEnds(): void
+    public function testAReleaseGetsNoExpiryAndUnusableDatesLeaveNoWords(): void
     {
-        $this->assertSame(30, ImpPressPublic::EVENT_SHOW_DAYS);
-        $this->assertSame('2027-06-02', ImpPressPublic::eventRelease($this->event(), '2027-04-10')['ShowUntil']);
-        // No usable end: thirty days after the start.
-        $this->assertSame('2027-05-31', ImpPressPublic::eventRelease($this->event(['End' => '0000-00-00 00:00:00']), '2027-04-10')['ShowUntil']);
-        // No usable dates at all: no Show until, and no dates in the words.
+        $this->assertArrayNotHasKey('ShowUntil', ImpPressPublic::eventRelease($this->event(), '2027-04-10'));
         $none = ImpPressPublic::eventRelease($this->event(['Start' => '', 'End' => '']), '2027-04-10');
-        $this->assertSame('', $none['ShowUntil']);
         $this->assertSame('Spring War takes place at Austin, TX, 1 Park Rd.', $none['Body']);
     }
 

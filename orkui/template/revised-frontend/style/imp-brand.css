@@ -1058,7 +1058,8 @@ html[data-theme="dark"] .imp-root .imp-brand-confirm-text { color: var(--ork-ale
 .imp-brand-row-rm { flex: 0 0 var(--imp-ctl); width: var(--imp-ctl); min-height: var(--imp-ctl); padding: 0; }
 .imp-brand-add { align-self: flex-start; }
 
-.imp-brand-hash { display: flex; align-items: center; flex: 1 1 160px; min-width: 0; }
+.imp-brand-hash { display: flex; align-items: center; min-width: 0; }
+.imp-brand-row-fields > .imp-brand-hash { flex: 1 1 160px; }
 .imp-brand-hash .imp-input { flex: 1 1 auto; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .imp-brand-hash-sign {
     display: inline-flex;

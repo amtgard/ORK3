@@ -111,7 +111,7 @@
                 var got;
                 try {
                     if (e.kind === 'text') got = utf8(e.text);
-                    else if (e.kind === 'square') got = io.square(e);
+                    else if (e.kind === 'square' || e.kind === 'cut') got = io.square(e);
                     else got = io.fetch(e.url);
                 } catch (err) {
                     got = Promise.reject(err);
@@ -156,6 +156,26 @@
         });
     }
 
+    /**
+     * An opaque mark image without its white box, for a dark ground: a canvas,
+     * or null to use the image as it is (ImpBrandCore.cutForDark was in doubt,
+     * or the pixels can't be read).
+     */
+    function cutImage(img, groundHex) {
+        try {
+            var k = Math.min(1, CUT_EDGE / Math.max(img.naturalWidth, img.naturalHeight, 1));
+            var c = makeCanvas(Math.max(1, Math.round(img.naturalWidth * k)), Math.max(1, Math.round(img.naturalHeight * k)));
+            var ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            var d = ctx.getImageData(0, 0, c.width, c.height);
+            if (!lib('ImpBrandCore').cutForDark(d.data, c.width, c.height, groundHex)) return null;
+            ctx.putImageData(d, 0, 0);
+            return c;
+        } catch (e) {
+            return null;
+        }
+    }
+
     function browserDeflate() {
         if (typeof G.CompressionStream !== 'function' || typeof G.Response !== 'function' || typeof G.Blob !== 'function') return null;
         return function (bytes) {
@@ -170,6 +190,9 @@
         var w = nw * s, h = nh * s;
         return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w: w, h: h };
     }
+
+    var CUT_EDGE = 2000;   // the longest side a mark is cut at (the upload's own size limit)
+    var CUT_GROUND = '#111111';
 
     var SANS_STACK = '"Open Sans", Helvetica, Arial, sans-serif';
 
@@ -209,9 +232,9 @@
                 ctx.textAlign = 'left';
                 ctx.fillText(op.text, X, Y + H / 2);
             } else if (op.type === 'mark') {
-                var img = images[op.url];
+                var img = (op.cut && images['cut ' + op.url]) || images[op.url];
                 if (!img) return;
-                var b = containIn({ x: X, y: Y, w: W, h: H }, img.naturalWidth, img.naturalHeight);
+                var b = containIn({ x: X, y: Y, w: W, h: H }, img.naturalWidth || img.width, img.naturalHeight || img.height);
                 ctx.imageSmoothingEnabled = true;
                 ctx.imageSmoothingQuality = 'high';
                 ctx.drawImage(img, b.x, b.y, b.w, b.h);
@@ -242,6 +265,7 @@
             return Promise.all(urls.map(loadImage)).then(function (imgs) {
                 var images = {};
                 urls.forEach(function (u, i) { images[u] = imgs[i]; });
+                lay.ops.forEach(function (op) { if (op.cut) images['cut ' + op.url] = cutImage(images[op.url], op.ground); });
                 var n = Math.ceil(PX_W * PX_H / MAX_STRIP_PX);
                 var stripH = Math.ceil(PX_H / n);
                 var strips = [];
@@ -283,13 +307,15 @@
         }).then(function (b) { return new Uint8Array(b); });
     }
 
-    function renderSquare(entry) {
-        return loadImage(entry.url).then(function (img) {
+    function renderSquare(entry, cuts) {
+        var cut = entry.cut && cuts[entry.url];
+        if (entry.kind === 'cut') return cut ? blobBytes(cut, 'image/png') : Promise.reject(new Error('no cut'));
+        return (cut ? Promise.resolve(cut) : loadImage(entry.url)).then(function (img) {
             var side = entry.size || 1080;
             var canvas = makeCanvas(side, side);
             var ctx = canvas.getContext('2d');
             ctx.clearRect(0, 0, side, side);
-            var b = containIn(entry.box || { x: 0, y: 0, w: side, h: side }, img.naturalWidth, img.naturalHeight);
+            var b = containIn(entry.box || { x: 0, y: 0, w: side, h: side }, img.naturalWidth || img.width, img.naturalHeight || img.height);
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(img, b.x, b.y, b.w, b.h);
@@ -299,19 +325,32 @@
 
     function logoZip(brand, opts) {
         var o = opts || {};
-        var manifest;
+        var S, C, cuts = {};
         try {
-            manifest = lib('ImpBrandSheet').packManifest(brand, { includeInternal: !!o.includeInternal });
+            S = lib('ImpBrandSheet');
+            C = lib('ImpBrandCore');
         } catch (e) {
             return Promise.reject(e);
         }
-        return packFiles(manifest, { fetch: fetchBytes, square: renderSquare });
+        // An opaque mark also gets a copy without its white box, when that is safe to make.
+        return Promise.all(list(brand && brand.marks).map(function (mk) {
+            var f = mk && (!mk.internal || o.includeInternal) ? C.downloadFile(mk) : null;
+            if (!f || !f.master || f.transparent) return null;
+            return loadImage(f.master).then(function (img) {
+                var c = cutImage(img, CUT_GROUND);
+                if (c) cuts[f.master] = c;
+            }, function () {});   // the pack itself reports a file it can't get
+        })).then(function () {
+            var manifest = S.packManifest(brand, { includeInternal: !!o.includeInternal, cuts: cuts });
+            return packFiles(manifest, { fetch: fetchBytes, square: function (e) { return renderSquare(e, cuts); } });
+        });
     }
 
     return {
         fileNames: fileNames,
         sheetPdf: sheetPdf,
         logoZip: logoZip,
+        cutImage: cutImage,
         buildSheet: buildSheet,
         packFiles: packFiles
     };

@@ -280,10 +280,13 @@
 
     // What publishing will do, in one sentence.
     var noteEl = $('imppk-publish-note');
+    var live = !!(C.press && C.press.live);
+    var canRead = isText ? 'read' : 'download';
     var NOTES = {
         team: 'Your Marketing team will see it in the press kit.',
-        players: 'Players who are signed in will be able to download this.',
-        public: 'This will appear on the public press page now, for anyone.'
+        players: 'Players who are signed in will be able to ' + canRead + ' this.',
+        public: live ? 'It goes on your public press page now, for anyone.'
+            : 'Anyone with the link can ' + (isPhoto ? 'see' : canRead) + ' it. Your press page isn’t live yet, so nothing lists it until you finish setting that page up.'
     };
     function audience() {
         var r = rootEl.querySelector('input[name="audience"]:checked');
@@ -329,11 +332,15 @@
     var LATER = {
         team: 'Your Marketing team will see it in the press kit on {when}.',
         players: 'Players who are signed in will be able to read it from {when}.',
-        public: 'This will appear on the public press page on {when}.'
+        public: live ? 'It goes on your public press page on {when}.' : 'Anyone with the link can read it from {when}.'
     };
+    // The button names the place too, so nobody has to read the note to know.
+    var publishLabel = rootEl.querySelector('[data-publish-label]');
+    var WORDS = (C.press && C.press.publishWords) || {};
     function noteAudience() {
         if (!noteEl) return;
         var at = publishAt();
+        if (publishLabel) publishLabel.textContent = at ? 'Schedule it' : (WORDS[audience()] || 'Publish');
         noteEl.textContent = at ? (LATER[audience()] || '').replace('{when}', whenText(at)) : (NOTES[audience()] || '');
     }
     // The Flatpickr's visible input is read-only, so "Publish now instead" is the
@@ -366,17 +373,32 @@
     }
     scheduleChanged();
 
+    // A release or statement needs a one-line description. It follows the first sentence
+    // until someone writes their own.
+    var summaryEl = field('summary');
+    var summaryAuto = !!summaryEl && !summaryEl.readOnly && !summaryEl.value.trim()
+        && (type === 'release' || type === 'statement');
+    var summaryHint = $('imppk-summary-auto');
+    function autoSummary() {
+        if (summaryAuto && Core) summaryEl.value = Core.firstSentence(val('body') || '', 240);
+        if (summaryHint) summaryHint.hidden = !(summaryAuto && summaryEl.value);
+    }
+    autoSummary();
+    counts();
+
     rootEl.addEventListener('input', function (ev) {
         var t = ev.target;
         if (!t || !closest(t, '#imppk-doc, .imppk-settings')) return;
         dirty = true;
+        if (t === summaryEl) summaryAuto = false;
+        else if (t.getAttribute('data-field') === 'body') autoSummary();
         grow(t);
         counts();
         if (t === hlArea) paintHighlights();
     });
     rootEl.addEventListener('change', function (ev) {
         var t = ev.target;
-        if (t && t.name === 'audience') noteAudience();
+        if (t && t.name === 'audience') { noteAudience(); if (isText) dirty = true; }
         if (t && closest(t, '.imppk-settings')) dirty = true;
     });
 
@@ -430,7 +452,8 @@
         if (isText) {
             var wasNew = itemId === 0;
             var fields = dateFields({
-                scope: C.scope, item_id: itemId, type: type, title: titleNow(), summary: val('summary') || '', body: body()
+                scope: C.scope, item_id: itemId, type: type, title: titleNow(), summary: val('summary') || '', body: body(),
+                audience: audience()
             });
             // A release started from an event keeps its link to that event (first save only).
             if (wasNew && T.event && Number(T.event.id) > 0) {
@@ -529,9 +552,10 @@
                 saveIfNeeded().then(function (id) {
                     var at = publishAt();
                     return Api.post('ImpPressAjax/publish', { item_id: id, audience: audience(), publish_at: at, tz: at ? browserZone() : '' }).then(function (r) {
-                        var where = { team: 'for your team', players: 'for signed-in players', public: 'on the public press page' }[audience()] || '';
+                        var where = { team: 'for your team', players: 'for signed-in players', public: live ? 'on your public press page' : 'for anyone with the link' }[audience()] || '';
                         var later = at && r && r.item && r.item.State === 'scheduled';
-                        goWith(later ? 'Scheduled ' + where + ' for ' + whenText(at) + '.' : 'Published ' + where + '.', editUrl(id));
+                        goWith((later ? 'Scheduled ' + where + ' for ' + whenText(at) + '.' : 'Published ' + where + '.')
+                            + (audience() === 'public' && !live ? ' Finish setting up your press page to list it there.' : ''), editUrl(id));
                     });
                 }).then(null, function (e) { busy(btn, false); fail(errText(e)); });
                 return;

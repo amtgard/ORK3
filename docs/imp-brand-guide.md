@@ -4,7 +4,7 @@ Brand is your group's brand guide: its colors, fonts, logos and heraldry, the wo
 (names, taglines, hashtags, accounts, About text) and how you sound. Officers set it once; every
 member reads it on the same page.
 
-The rest of Marketing uses it. Image Studio and Print Studio start from your colors, fonts and
+The rest of Marketing uses it. Posts (Image Studio) and Flyers (Print Studio) start from your colors, fonts and
 logos; the Planner's caption **Insert** menu offers your hashtags and lines; the Press Kit takes
 your About text and logos from here.
 
@@ -51,9 +51,9 @@ and your heraldry, ending in the Amtgard phoenix.
 
 ## Making the brand your own (officers)
 
-1. When your group has nothing of its own yet, the page offers **Make this brand your own** in
-   three steps: **Colors**, **Font**, then **Hashtags & accounts**. Colors are suggested from your
-   heraldry. Skip any step; you can change everything later.
+1. Until your group has colors, fonts, logos or hashtags of its own, the page offers **Make this brand your own** in
+   three steps: **Colors**, **Font**, then **Hashtags & accounts**. The most used colors
+   in your heraldry are already picked, the biggest one as Primary. Skip any step; you can change everything later.
 2. After that, edit right on the page. Tap **Edit** on a section, or **Change for {your group}**
    on a borrowed value, change it, and save.
 3. Add logos under **Logos and heraldry** with **Add a mark** (PNG, JPEG or WebP; images over
@@ -71,6 +71,10 @@ Under **Share**, anyone on the team can **Download brand sheet (PDF)** and
 **Download logos (zip)** for a printer, a designer or a press contact. Both are made from the
 brand as it is right now. **Include internal notes** heads the sheet
 "Internal: not for distribution" and adds internal logos to the zip.
+
+A logo with a plain white box around it (ORK heraldry often has one) is shown without the box on
+dark backgrounds, and the zip adds a **no-background** copy. This happens only when the result is
+certain to look right; otherwise the logo is left as it is. The original is always in the zip.
 
 ## The public brand page
 

@@ -119,7 +119,9 @@ $peId = $peNew ? 0 : (int) ($peItem['ItemId'] ?? 0);
 $peCan = is_array($peItem['Can'] ?? null) ? $peItem['Can'] : [];
 $peInherited = !$peNew && !empty($peItem['Inherited']);
 $peCanEdit = $peNew || (!$peInherited && !empty($peCan['Edit']));
-$peAudience = $peNew ? 'team' : (string) ($peItem['Audience'] ?? 'team');
+// Publishing is always a click of its own, so an officer's new release or fact sheet starts at Public:
+// the draft stays with the team until then.
+$peAudience = $peNew ? ($peManager && in_array($peType, ['release', 'factsheet'], true) ? 'public' : 'team') : (string) ($peItem['Audience'] ?? 'team');
 $peStatus = $peNew ? 'draft' : (string) ($peItem['Status'] ?? 'draft');
 $peState = $peNew ? 'draft' : (string) ($peItem['State'] ?? $peStatus);
 $peBlocked = !$peNew && !empty($peItem['Blocked']);
@@ -162,7 +164,6 @@ if ($pePrefill !== null) {
     if ($peDateIn === '') {
         $peDateIn = $peStr($pePrefill['Date'] ?? '');
     }
-    $peShowUntil = $peStr($pePrefill['ShowUntil'] ?? '');
 }
 $peReleaseDate = $peStr($peBody['date'] ?? '');
 if ($peReleaseDate === '') {
@@ -204,7 +205,7 @@ $peSoft = ['summary' => 25, 'factsheet' => 400, 'release' => 500, 'statement' =>
 $peTypeNames = ['factsheet' => 'Fact sheet', 'release' => 'Press release', 'statement' => 'Statement', 'document' => 'Document', 'graphic' => 'Graphic', 'photo' => 'Press photo'];
 $peStates = ['draft' => 'Draft', 'live' => 'Live', 'scheduled' => 'Scheduled', 'expired' => 'Expired', 'archived' => 'Archived'];
 $peAudLabels = [
-    'team' => 'IMP team — only your Marketing team',
+    'team' => 'Marketing team — nobody else sees it',
     'players' => 'Players — anyone signed in to the ORK',
     'public' => 'Public — on your press page, for anyone',
 ];
@@ -225,6 +226,13 @@ if (!$peAudienceLocked && !in_array($peAudience, $peChoices, true)) {
     $peAudience = 'team';
 }
 $peCanPublish = !$peAudienceLocked;
+$pePressLive = !empty($PressLive);
+/** The publish button says where the item goes; imp-press-edit.js uses the same words as the choice changes. */
+$pePublishWords = $peStatus === 'live'
+    ? ['team' => 'Publish changes to the team', 'players' => 'Publish changes to players', 'public' => $pePressLive ? 'Publish changes to our public press page' : 'Publish changes for anyone']
+    : ['team' => 'Share with the Marketing team', 'players' => 'Publish to signed-in players', 'public' => $pePressLive ? 'Publish to our public press page' : 'Publish for anyone with the link'];
+$peContact = is_array($PressContact ?? null) && !empty($PressContact['Confirmed']) ? $PressContact : null;
+$peContactLine = $peContact === null ? '' : implode(', ', array_filter([$peStr($peContact['Name'] ?? ''), $peStr($peContact['Email'] ?? ''), $peStr($peContact['Phone'] ?? '')], 'strlen'));
 
 // Scheduling (S-SHOULD-1): a manager's release or statement; the lib honours nothing else.
 // publish_at is stored in UTC: PublishAtUtc is that value, shown here in the site's (PHP-local) zone;
@@ -260,6 +268,8 @@ $peConfig = [
         'isNew' => $peNew,
         'date' => $peDateIn,
         'isManager' => $peManager,
+        'live' => $pePressLive,
+        'publishWords' => $pePublishWords,
     ],
     'tools' => [
         'canSchedule' => $peCanSchedule,
@@ -299,7 +309,7 @@ $peRo = !$peCanEdit;
             <p class="imppk-edit-meta">
                 <span class="imppk-pill" data-state="<?= $peH($peBlocked ? 'blocked' : $peState) ?>"><?= $peH($peBlocked ? 'Withheld' : ($peStates[$peState] ?? ucfirst($peState))) ?></span>
                 <?php if (!$peNew) : ?>
-                    <span class="imppk-sub"><?= $peH(['team' => 'IMP team', 'players' => 'Players', 'public' => 'Public'][(string) ($peItem['Audience'] ?? 'team')] ?? '') ?></span>
+                    <span class="imppk-sub"><?= $peH(['team' => 'Marketing team', 'players' => 'Players', 'public' => 'Public'][(string) ($peItem['Audience'] ?? 'team')] ?? '') ?></span>
                 <?php endif; ?>
                 <?php if (!$peNew && !empty($peItem['ReviewDue'])) : ?>
                     <span class="imppk-due"><i class="fas fa-clock" aria-hidden="true"></i> Review due</span>
@@ -370,7 +380,11 @@ $peRo = !$peCanEdit;
                             <p class="imppk-appendix-h">About</p>
                             <p class="imppk-appendix-about" id="imppk-about">Your About text from Brand goes here.</p>
                             <p class="imppk-appendix-h">Media contact</p>
-                            <p class="imppk-appendix-contact">The media contact on your press kit page goes here.</p>
+                            <?php if ($peContactLine !== '') : ?>
+                                <p class="imppk-appendix-contact"><?= $peH($peContactLine) ?></p>
+                            <?php else : ?>
+                                <p class="imppk-appendix-contact">No media contact yet.<?php if ($peManager) : ?> <a href="<?= $peH($peKitUrl) ?>" data-imp-guard>Add one on the Press page</a><?php endif; ?></p>
+                            <?php endif; ?>
                             <p class="imppk-appendix-end">###</p>
                         </div>
                     <?php elseif ($peType === 'statement') : ?>
@@ -449,6 +463,7 @@ $peRo = !$peCanEdit;
                 <div class="imppk-settings imppk-summary">
                     <label class="imp-label" for="imppk-s-summary">One-line description<?= $peType === 'factsheet' ? ' <span class="imp-label-opt">(optional)</span>' : '' ?></label>
                     <input type="text" class="imp-input" id="imppk-s-summary" data-field="summary" maxlength="240" value="<?= $peH($peSummary) ?>"<?= $peRo ? ' readonly' : '' ?>>
+                    <p class="imp-hint" id="imppk-summary-auto" hidden>From your first sentence. Change anything.</p>
                     <p class="imppk-wc" data-wc-for="summary" data-soft="<?= (int) $peSoft['summary'] ?>"></p>
                 </div>
 
@@ -520,13 +535,54 @@ $peRo = !$peCanEdit;
                 <?php endif; ?>
             </div>
             <aside class="imppk-edit-rail" aria-label="Publishing">
-                <section class="imp-section imppk-settings" aria-labelledby="imppk-settings-title">
-                    <h3 id="imppk-settings-title">Settings</h3>
+                <?php if ($peCanEdit) : ?>
+                    <section class="imp-section imppk-publish" aria-labelledby="imppk-publish-title">
+                        <h3 id="imppk-publish-title">Who sees it</h3>
+                        <?php if ($peAudienceLocked) : ?>
+                            <p class="imppk-audience imppk-audience-fixed" id="imppk-audience" data-audience-fixed="<?= $peH($peAudience) ?>">
+                                <strong><?= $peH(['players' => 'Players', 'public' => 'Public'][$peAudience] ?? '') ?></strong> (set by an officer)
+                            </p>
+                            <p class="imp-hint imppk-audience-fixed-note">Save your changes as a draft. An officer publishes them.</p>
+                        <?php else : ?>
+                            <fieldset class="imp-fieldset imppk-audience" id="imppk-audience">
+                                <legend class="rp-sr-only">Who sees it</legend>
+                                <?php foreach ($peChoices as $peA) : ?>
+                                    <label class="imp-check"><input type="radio" name="audience" value="<?= $peH($peA) ?>"<?= $peA === $peAudience ? ' checked' : '' ?>><span><?= $peH($peAudLabels[$peA]) ?></span></label>
+                                <?php endforeach; ?>
+                            </fieldset>
+                        <?php endif; ?>
+                        <p class="imp-hint" id="imppk-publish-note" aria-live="polite"></p>
+                        <?php if (!$peManager && !$peIsPublic) : ?>
+                            <?php if ($peRequested) : ?>
+                                <p class="imp-hint imppk-requested"><i class="fas fa-hand" aria-hidden="true"></i> You asked an officer to make this public. It waits in Team &amp; approvals.</p>
+                            <?php else : ?>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-act="requestpublic"><i class="fas fa-hand" aria-hidden="true"></i><span>Ask an officer to make this public</span></button>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </section>
+
+                <?php endif; ?>
+
+                <?php $peMoreOpen = $peShowUntil !== '' || $pePublishAt !== '' || !empty($peItem['ReviewDue']) || !empty($peItem['ShowBelow']); ?>
+                <details class="imp-section imppk-settings imppk-more" id="imppk-more"<?= $peMoreOpen ? ' open' : '' ?>>
+                    <summary>More options</summary>
                     <div class="imppk-settings-grid">
+                    <?php if ($peCanSchedule) : ?>
+                        <div class="imppk-schedule imppk-setting-wide">
+                            <label class="imp-label" for="imppk-publish-at">Publish at <span class="imp-label-opt">(optional: leave empty to publish now)</span></label>
+                            <div class="imppk-schedule-row">
+                                <input type="text" class="imp-input" id="imppk-publish-at" data-datetime value="<?= $peH($pePublishAt) ?>" autocomplete="off">
+                                <button type="button" class="imp-btn imp-btn-secondary imppk-publish-now" data-act="publish-now"<?= $pePublishAt === '' ? ' hidden' : '' ?>><i class="fas fa-xmark" aria-hidden="true"></i><span>Publish now instead</span></button>
+                            </div>
+                            <?php if ($pePublishAt !== '') : ?>
+                                <p class="imp-hint imppk-scheduled-now">Scheduled to go live <?= $peH(date('F j, Y \a\t g:i A T', (int) $pePublishAtTs)) ?>. To publish now, choose Publish now instead, then Publish.</p>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
                         <div class="imppk-setting">
                             <label class="imp-label" for="imppk-s-until">Show until <span class="imp-label-opt">(optional)</span></label>
                             <input type="text" class="imp-input" id="imppk-s-until" data-field="show_until" data-date value="<?= $peH($peShowUntil) ?>" autocomplete="off"<?= $peRo ? ' readonly' : '' ?>>
-                            <p class="imp-hint">After this day it leaves the press page and downloads and moves to the archive.</p>
+                            <p class="imp-hint">Leave it empty and it stays up. After this day it comes down.</p>
                         </div>
                         <div class="imppk-setting">
                             <label class="imp-label" for="imppk-s-review">Review by <span class="imp-label-opt">(optional)</span></label>
@@ -544,52 +600,15 @@ $peRo = !$peCanEdit;
                             </label>
                         <?php endif; ?>
                     </div>
-                </section>
+                </details>
 
                 <?php if ($peCanEdit) : ?>
-                    <section class="imp-section imppk-publish" aria-labelledby="imppk-publish-title">
-                        <h3 id="imppk-publish-title">Who sees it</h3>
-                        <?php if ($peAudienceLocked) : ?>
-                            <p class="imppk-audience imppk-audience-fixed" id="imppk-audience" data-audience-fixed="<?= $peH($peAudience) ?>">
-                                <strong><?= $peH(['players' => 'Players', 'public' => 'Public'][$peAudience] ?? '') ?></strong> (set by an officer)
-                            </p>
-                            <p class="imp-hint imppk-audience-fixed-note">Save your changes as a draft. An officer publishes them.</p>
-                        <?php else : ?>
-                            <fieldset class="imp-fieldset imppk-audience" id="imppk-audience">
-                                <legend class="rp-sr-only">Who sees it</legend>
-                                <?php foreach ($peChoices as $peA) : ?>
-                                    <label class="imp-check"><input type="radio" name="audience" value="<?= $peH($peA) ?>"<?= $peA === $peAudience ? ' checked' : '' ?>><span><?= $peH($peAudLabels[$peA]) ?></span></label>
-                                <?php endforeach; ?>
-                            </fieldset>
-                        <?php endif; ?>
-                        <?php if ($peCanSchedule) : ?>
-                            <div class="imppk-schedule">
-                                <label class="imp-label" for="imppk-publish-at">Publish at <span class="imp-label-opt">(optional: leave empty to publish now)</span></label>
-                                <div class="imppk-schedule-row">
-                                    <input type="text" class="imp-input" id="imppk-publish-at" data-datetime value="<?= $peH($pePublishAt) ?>" autocomplete="off">
-                                    <button type="button" class="imp-btn imp-btn-secondary imppk-publish-now" data-act="publish-now"<?= $pePublishAt === '' ? ' hidden' : '' ?>><i class="fas fa-xmark" aria-hidden="true"></i><span>Publish now instead</span></button>
-                                </div>
-                                <?php if ($pePublishAt !== '') : ?>
-                                    <p class="imp-hint imppk-scheduled-now">Scheduled to go live <?= $peH(date('F j, Y \a\t g:i A T', (int) $pePublishAtTs)) ?>. To publish now, choose Publish now instead, then Publish.</p>
-                                <?php endif; ?>
-                            </div>
-                        <?php endif; ?>
-                        <p class="imp-hint" id="imppk-publish-note" aria-live="polite"></p>
-                        <?php if (!$peManager && !$peIsPublic) : ?>
-                            <?php if ($peRequested) : ?>
-                                <p class="imp-hint imppk-requested"><i class="fas fa-hand" aria-hidden="true"></i> You asked an officer to make this public. It waits in Team &amp; approvals.</p>
-                            <?php else : ?>
-                                <button type="button" class="imp-btn imp-btn-secondary" data-act="requestpublic"><i class="fas fa-hand" aria-hidden="true"></i><span>Ask an officer to make this public</span></button>
-                            <?php endif; ?>
-                        <?php endif; ?>
-                    </section>
-
                     <div class="imppk-actionbar" id="imppk-actionbar">
                         <?php if ($peIsText || !$peNew) : ?>
                             <button type="button" class="imp-btn imp-btn-secondary" data-act="save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span><?= $peIsText ? 'Save draft' : 'Save changes' ?></span></button>
                         <?php endif; ?>
                         <?php if ($peCanPublish) : ?>
-                            <button type="button" class="imp-btn imp-btn-primary" data-act="publish"><i class="fas fa-paper-plane" aria-hidden="true"></i><span><?= $peStatus === 'live' ? 'Publish changes' : 'Publish' ?></span></button>
+                            <button type="button" class="imp-btn imp-btn-primary" data-act="publish"><i class="fas fa-paper-plane" aria-hidden="true"></i><span data-publish-label><?= $peH($pePublishWords[$peAudience] ?? 'Publish') ?></span></button>
                         <?php endif; ?>
                         <?php if ($peIsText && !$peNew) : ?>
                             <a class="imp-btn imp-btn-secondary" href="<?= $peH(UIR . 'ImpPress/read/' . $peId . '&preview=1') ?>" target="_blank" rel="noopener"><i class="fas fa-eye" aria-hidden="true"></i><span>Preview</span></a>
@@ -604,10 +623,12 @@ $peRo = !$peCanEdit;
                             <?php endif; ?>
                             <?php if ($peStatus === 'archived') : ?>
                                 <button type="button" class="imp-btn imp-btn-secondary" data-act="restore">Restore</button>
-                            <?php else : ?>
+                            <?php elseif (!empty($peCan['Remove'])) : ?>
                                 <button type="button" class="imp-btn imp-btn-secondary" data-act="archive" aria-expanded="false" aria-controls="imppk-confirm-archive">Archive</button>
                             <?php endif; ?>
+                            <?php if (!empty($peCan['Remove'])) : ?>
                             <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="delete" aria-expanded="false" aria-controls="imppk-confirm-delete"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Delete</span></button>
+                            <?php endif; ?>
                         <?php endif; ?>
                     </div>
 

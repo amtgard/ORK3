@@ -227,6 +227,9 @@ class Controller_ImpPressAjax extends Controller
         if (array_key_exists('names_officers', $_POST)) {
             $in['NamesOfficers'] = $this->boolPost('names_officers');
         }
+        if (array_key_exists('audience', $_POST)) {
+            $in['Audience'] = $this->strPost('audience');
+        }
         foreach (['event_id' => 'EventId', 'event_detail_id' => 'EventDetailId'] as $field => $key) {
             if ($this->intPost($field) > 0) {
                 $in[$key] = $this->intPost($field);

@@ -122,6 +122,9 @@ $kpContact = is_array($kpKit['Contact'] ?? null) ? $kpKit['Contact'] : null;
 if ($kpContact !== null && $kpStr($kpContact['Name'] ?? '') === '' && $kpStr($kpContact['Email'] ?? '') === '' && $kpStr($kpContact['Phone'] ?? '') === '') {
     $kpContact = null;
 }
+$kpVisit = is_array($kpKit['Visit'] ?? null) ? $kpKit['Visit'] : [];
+$kpDays = $kpList($kpVisit['Days'] ?? []);
+$kpLinks = $kpList($kpVisit['Links'] ?? []);
 $kpNews = $kpList($kpKit['News'] ?? []);
 $kpFacts = is_array($kpSections['factsheet'] ?? null) ? $kpSections['factsheet'] : null;
 $kpPhotos = $kpList($kpSections['photos'] ?? []);
@@ -238,6 +241,34 @@ include __DIR__ . '/Imp_public_head.tpl';
             </section>
         <?php endif; ?>
 
+        <?php if ($kpDays !== [] || $kpLinks !== []): ?>
+            <section class="impp-sec impp-visit" id="press-visit" aria-labelledby="press-visit-h">
+                <h2 class="impp-h" id="press-visit-h"><i class="fas fa-location-dot" aria-hidden="true"></i><?= $kpDays !== [] ? 'Visit us' : 'Find us' ?></h2>
+                <div class="impp-card">
+                    <?php if ($kpDays !== []): ?>
+                        <ul class="impp-visit-days">
+                            <?php foreach ($kpDays as $kpDay): ?>
+                                <li>
+                                    <strong><?= $kpH($kpDay['When'] ?? '') ?></strong>
+                                    <span class="impp-visit-what"><?= $kpH($kpDay['What'] ?? '') ?><?= !empty($kpDay['Online']) ? ', online' : '' ?></span>
+                                    <?php if ($kpStr($kpDay['Place'] ?? '') !== ''): ?>
+                                        <span class="impp-visit-place"><?= $kpH($kpDay['Place']) ?> <a href="<?= $kpH($kpDay['MapUrl'] ?? '') ?>" target="_blank" rel="noopener" aria-label="<?= $kpH('Map of ' . $kpStr($kpDay['Place'])) ?>">Map</a></span>
+                                    <?php endif; ?>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                    <?php if ($kpLinks !== []): ?>
+                        <ul class="impp-contact-ways impp-visit-links">
+                            <?php foreach ($kpLinks as $kpLink): ?>
+                                <li><a class="impp-link-btn" href="<?= $kpH($kpLink['Url'] ?? '') ?>" rel="noopener"><?= $kpH(($kpStr($kpLink['Label'] ?? '') !== 'ORK' && $kpStr($kpLink['Label'] ?? '') !== $kpStr($kpLink['Text'] ?? '') ? $kpStr($kpLink['Label'] ?? '') . ': ' : '') . $kpStr($kpLink['Text'] ?? '')) ?></a></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
         <?php if ($kpNews !== []): ?>
             <section class="impp-sec impp-news" id="press-news" aria-labelledby="press-news-h">
                 <h2 class="impp-h" id="press-news-h"><i class="fas fa-newspaper" aria-hidden="true"></i>News</h2>
@@ -304,7 +335,7 @@ include __DIR__ . '/Imp_public_head.tpl';
                     <?php if ($kpFromTag($kpFacts) !== ''): ?>
                         <p class="impp-meta"><?= $kpFromTag($kpFacts) ?></p>
                     <?php endif; ?>
-                    <?php if ($kpStr($kpFacts['Summary'] ?? '') !== ''): ?>
+                    <?php if (!in_array($kpStr($kpFacts['Summary'] ?? ''), ['', $kpStr($kpFacts['Title'] ?? '')], true)): ?>
                         <p class="impp-summary"><?= $kpH($kpFacts['Summary']) ?></p>
                     <?php endif; ?>
                     <?php if ($kpFLines !== []): ?>
@@ -320,7 +351,9 @@ include __DIR__ . '/Imp_public_head.tpl';
                     <?php foreach (array_slice($kpFParas, 0, 2) as $kpP): ?>
                         <p class="impp-para"><?= nl2br($kpH($kpP)) ?></p>
                     <?php endforeach; ?>
-                    <p class="impp-more"><a href="<?= $kpH($kpUrl($kpStr($kpFacts['Url'] ?? ''))) ?>"><?= $kpH($kpStr($kpFacts['Title'] ?? '') !== '' ? 'Read the full ' . $kpStr($kpFacts['Title']) : 'Read the full fact sheet') ?> <i class="fas fa-arrow-right" aria-hidden="true"></i></a></p>
+                    <?php if (count($kpFParas) > 2): ?>
+                        <p class="impp-more"><a href="<?= $kpH($kpUrl($kpStr($kpFacts['Url'] ?? ''))) ?>">Read the full fact sheet <i class="fas fa-arrow-right" aria-hidden="true"></i></a></p>
+                    <?php endif; ?>
                 </div>
             </section>
         <?php endif; ?>
@@ -337,7 +370,6 @@ include __DIR__ . '/Imp_public_head.tpl';
                         $kpReq = !empty($kpPh['CreditRequired']) && $kpCredit !== '';
                         $kpCaption = $kpStr($kpPh['Caption'] ?? '');
                         $kpTitle = $kpStr($kpPh['Title'] ?? '') !== '' ? $kpStr($kpPh['Title']) : ($kpCaption !== '' ? $kpCaption : 'Press photo');
-                        $kpWeb = is_array($kpPh['Web'] ?? null) ? $kpPh['Web'] : [];
                         $kpHi = is_array($kpPh['Hires'] ?? null) ? $kpPh['Hires'] : [];
                         [$kpOutW, $kpOutH] = $kpCreditSize((int) ($kpHi['W'] ?? 0), (int) ($kpHi['H'] ?? 0));
                         ?>
@@ -357,18 +389,10 @@ include __DIR__ . '/Imp_public_head.tpl';
                                 <?php elseif ($kpCredit !== ''): ?>
                                     <p class="impp-credit-opt">Credit not required. If you credit: <?= $kpH($kpCredit) ?></p>
                                 <?php endif; ?>
-                                <a class="impp-btn impp-btn-primary" href="<?= $kpH($kpUrl($kpStr($kpWeb['Url'] ?? ''))) ?>" download aria-label="<?= $kpH('Download ' . $kpTitle . ', web size JPEG' . ($kpDim($kpWeb) !== '' ? ' ' . $kpDim($kpWeb) : '')) ?>"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span><?php if ($kpDim($kpWeb) !== ''): ?><span class="impp-dim"> · <?= $kpH($kpDim($kpWeb)) ?></span><?php endif; ?></a>
-                                <a class="impp-btn" href="<?= $kpH($kpUrl($kpStr($kpHi['Url'] ?? ''))) ?>" download aria-label="<?= $kpH('Download ' . $kpTitle . ', full size' . ($kpDim($kpHi) !== '' ? ' ' . $kpDim($kpHi) : '')) ?>"><i class="fas fa-expand" aria-hidden="true"></i><span>Full size</span><?php if ($kpDim($kpHi) !== ''): ?><span class="impp-dim"> · <?= $kpH($kpDim($kpHi)) ?></span><?php endif; ?></a>
                                 <?php if ($kpCredit !== '' && $kpStr($kpHi['Url'] ?? '') !== ''): ?>
-                                    <button type="button" class="impp-btn" data-impp-credit-src="<?= $kpH($kpRoot($kpStr($kpHi['Url']))) ?>" data-impp-credit="<?= $kpH($kpCredit) ?>" data-impp-name="<?= $kpH($kpTitle) ?>" data-impp-out-w="<?= $kpOutW ?>" data-impp-out-h="<?= $kpOutH ?>" data-impp-full-w="<?= (int) ($kpHi['W'] ?? 0) ?>" data-impp-full-h="<?= (int) ($kpHi['H'] ?? 0) ?>" aria-label="<?= $kpH('Download ' . $kpTitle . ' with the credit on the image') ?>"><i class="fas fa-stamp" aria-hidden="true"></i><span>With credit on the image<?= $kpOutW > 0 ? ' · ' . $kpOutW . '×' . $kpOutH : '' ?></span></button>
+                                    <button type="button" class="impp-btn<?= $kpReq ? ' impp-btn-primary' : '' ?>" data-impp-credit-src="<?= $kpH($kpRoot($kpStr($kpHi['Url']))) ?>" data-impp-credit="<?= $kpH($kpCredit) ?>" data-impp-name="<?= $kpH($kpTitle) ?>" data-impp-out-w="<?= $kpOutW ?>" data-impp-out-h="<?= $kpOutH ?>" data-impp-full-w="<?= (int) ($kpHi['W'] ?? 0) ?>" data-impp-full-h="<?= (int) ($kpHi['H'] ?? 0) ?>" aria-label="<?= $kpH('Download ' . $kpTitle . ' with the credit on the image') ?>"><i class="fas fa-download" aria-hidden="true"></i><span>Download with credit on it</span><?php if ($kpOutW > 0): ?><span class="impp-dim"> · <?= $kpOutW . '×' . $kpOutH ?></span><?php endif; ?></button>
                                 <?php endif; ?>
-                                <?php if ($kpCredit !== ''):
-                                    $kpCopyN++;
-                                    $kpCopyId = 'impp-copy-' . $kpCopyN;
-                                    ?>
-                                    <button type="button" class="impp-btn impp-btn-quiet" data-impp-copy="#<?= $kpH($kpCopyId) ?>" aria-label="<?= $kpH('Copy the credit for ' . $kpTitle) ?>"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy credit</span></button>
-                                    <textarea class="impp-copy-src" id="<?= $kpH($kpCopyId) ?>" hidden readonly tabindex="-1" aria-hidden="true"><?= $kpH($kpCredit) ?></textarea>
-                                <?php endif; ?>
+                                <a class="impp-btn<?= $kpReq ? '' : ' impp-btn-primary' ?>" href="<?= $kpH($kpUrl($kpStr($kpHi['Url'] ?? ''))) ?>" download aria-label="<?= $kpH('Download ' . $kpTitle . ', full size' . ($kpDim($kpHi) !== '' ? ' ' . $kpDim($kpHi) : '')) ?>"><i class="fas fa-download" aria-hidden="true"></i><span>Download full size</span><?php if ($kpDim($kpHi) !== ''): ?><span class="impp-dim"> · <?= $kpH($kpDim($kpHi)) ?></span><?php endif; ?></a>
                             </div>
                         </li>
                     <?php endforeach; ?>
@@ -461,7 +485,7 @@ include __DIR__ . '/Imp_public_head.tpl';
                                 <?php if ($kpFromTag($kpD) !== ''): ?><p class="impp-meta"><?= $kpFromTag($kpD) ?></p><?php endif; ?>
                                 <?php $kpCust = $kpStr($kpCustomize[(int) ($kpD['ItemId'] ?? 0)] ?? ''); ?>
                                 <?php if ($kpCust !== ''): ?>
-                                    <a class="impp-btn impp-btn-quiet" href="<?= $kpH($kpUrl($kpCust)) ?>" aria-label="<?= $kpH($kpCustomizeLabel . ': ' . $kpDTitle . ', in Print Studio') ?>"><i class="fas fa-pen-ruler" aria-hidden="true"></i><span><?= $kpH($kpCustomizeLabel) ?></span></a>
+                                    <a class="impp-btn impp-btn-quiet" href="<?= $kpH($kpUrl($kpCust)) ?>" aria-label="<?= $kpH($kpCustomizeLabel . ': ' . $kpDTitle . ', in Flyers') ?>"><i class="fas fa-pen-ruler" aria-hidden="true"></i><span><?= $kpH($kpCustomizeLabel) ?></span></a>
                                 <?php endif; ?>
                             </div>
                         </li>

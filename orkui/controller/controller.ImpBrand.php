@@ -116,6 +116,37 @@ class Controller_ImpBrand extends Controller
         $this->data['BrandQr'] = $this->ImpBrand->brand_sheet_qr($k, $p);
         $this->data['PressRoute'] = $press;
         $this->data['page_title'] = (string) ($brand['scope']['fullName'] ?? 'Brand') . ' — Brand';
+        $this->data['page_title_verbatim'] = true;
+        $this->data['og'] = $this->publicOg($brand, (string) $scope['token']);
+    }
+
+    /** The link card of the public brand page: the group's name, its one-line About and its primary mark. */
+    private function publicOg(array $brand, string $token): array
+    {
+        $about = '';
+        foreach ($brand['words']['about'] ?? [] as $a) {
+            if (($a['from'] ?? '') === $token) {
+                $about = (string) (($a['one'] ?? '') !== '' ? $a['one'] : ($a['short'] ?? ''));
+                break;
+            }
+        }
+        $file = $brand['marks'][0]['versions']['full'] ?? null;
+        $url = is_array($file) ? (string) ($file['url'] ?? '') : '';
+        // Mark URLs are root-relative or absolute; a card needs the whole address.
+        if ($url !== '' && $url[0] === '/') {
+            $at = parse_url($this->Imp->suite_public_url(''));
+            $url = ($at['scheme'] ?? 'https') . '://' . ($at['host'] ?? '') . (isset($at['port']) ? ':' . $at['port'] : '') . $url;
+        }
+        $og = [
+            'title' => (string) ($brand['scope']['fullName'] ?? 'Brand') . ' — Brand guide',
+            'description' => $about !== '' ? $about : 'Logos, colors, fonts and words to use.',
+            'url' => $this->Imp->suite_public_url('ImpBrand/public/' . $token),
+        ];
+        return $url === '' ? $og : $og + [
+            'image' => $url,
+            'image:width' => (int) ($file['w'] ?? 0) ?: '',
+            'image:height' => (int) ($file['h'] ?? 0) ?: '',
+        ];
     }
 
     // -----------------------------------------------------------------------

@@ -273,6 +273,12 @@ class Model_ImpPress extends Model
         return $this->publics()->item($this->uid(), $itemId, $preview);
     }
 
+    /** What the read page says of an item that was public and no longer is; null when it never was. */
+    public function public_withdrawn(int $itemId): ?array
+    {
+        return $this->publics()->withdrawn($itemId);
+    }
+
     /** ['Status', 'Error', 'Scope', 'Items'] for any signed-in viewer. */
     public function public_downloads(int $k, int $p): array
     {

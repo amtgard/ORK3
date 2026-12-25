@@ -871,7 +871,6 @@ final class ImpPressRouteTest extends TestCase
         $this->assertSame(date('Y-m-d'), $pre['Date']);
         $this->assertStringStartsWith('Spring War takes place ', $pre['Body']);
         $this->assertStringEndsWith(' at Austin, TX, 1 Park Rd.', $pre['Body']);
-        $this->assertSame(date('Y-m-d', strtotime($start . ' +2 days +30 days')), $pre['ShowUntil']);
         $this->assertSame('', $c->data['PrefillError']);
 
         $x = $this->pressPageAs($this->memberK, ['new' => 'release', 'event' => (string) $theirs]);
@@ -888,7 +887,7 @@ final class ImpPressRouteTest extends TestCase
         $html = $this->impRender('ImpPress_edit.tpl', $c->data);
         $this->assertStringContainsString('Started from the event “Spring War”', $html);
         $this->assertMatchesRegularExpression('#data-field="headline"[^>]*>Spring War comes to Austin, TX</textarea>#', $html);
-        $this->assertMatchesRegularExpression('#data-field="show_until"[^>]*value="' . preg_quote($pre['ShowUntil'], '#') . '"#', $html);
+        $this->assertMatchesRegularExpression('#data-field="show_until"[^>]*value=""#', $html, 'no expiry unless someone sets one');
         $this->assertStringContainsString('data-hl-legend', $html);
         $cfg = $this->pageConfig($html);
         $this->assertContains('Spring War', $cfg['tools']['factStrings']);

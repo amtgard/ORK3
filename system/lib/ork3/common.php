@@ -88,7 +88,8 @@ function decodeBase64UrlSafe($value)
  *
  * $og overrides the defaults per page: ['title' => ..., 'description' => ...,
  * 'image' => URL, 'image:width' => n, 'image:height' => n, 'url' => canonical].
- * Values are escaped here; pass raw text.
+ * Values are escaped here; pass raw text. ['card'] => 'summary_large_image'
+ * asks X and the apps that copy it for a wide picture; 'summary' otherwise.
  */
 function ork_og_meta_tags($og = array())
 {
@@ -102,6 +103,8 @@ function ork_og_meta_tags($og = array())
         'image:height' => '1075',
     );
     $og = array_merge($defaults, is_array($og) ? $og : array());
+    $card = ($og['card'] ?? '') === 'summary_large_image' ? 'summary_large_image' : 'summary';
+    unset($og['card']);
     $out = '';
     foreach ($og as $prop => $value) {
         $value = trim((string)$value);
@@ -114,6 +117,7 @@ function ork_og_meta_tags($og = array())
         $out .= "\t\t<meta property=\"og:" . htmlspecialchars($prop, ENT_QUOTES) . '" content="'
             . htmlspecialchars($value, ENT_QUOTES) . "\">\n";
     }
+    $out .= "\t\t<meta name=\"twitter:card\" content=\"" . $card . "\">\n";
     return $out;
 }
 
