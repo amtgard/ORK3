@@ -439,6 +439,43 @@ final class ImpPlanStatusTest extends TestCase
         $this->assertSame(['ready', false], [$plain['ItemStatus'], $plain['AwaitingOk']]);
     }
 
+    /** With sign-off on, nothing a member does takes a post out the door before the officer's OK. */
+    public function testAMemberCannotPostAroundTheSignOff(): void
+    {
+        $this->assertSame(0, $this->channelAs($this->yOfficer)->saveSettings($this->K, $this->Y, ['NeedsOk' => true])['Status']);
+        $m = $this->itemAs($this->memberY);
+        $refused = "This post needs an officer's OK before it goes out. Mark it Ready to ask for one.";
+
+        foreach (['draft', 'awaiting_ok'] as $from) {
+            $this->assertSame($from, $this->itemRow($this->post)['status']);
+            $r = $m->setStatus($this->post, 'posted');
+            $this->assertSame([1, $refused], [$r['Status'], $r['Error']], $from);
+            $r = $m->markChannel($this->post, $this->ig, 'posted');
+            $this->assertSame([1, $refused], [$r['Status'], $r['Error']], $from . ' by channel');
+            $this->assertSame($from, $this->itemRow($this->post)['status']);
+            $this->assertSame('pending', $this->channelRow($this->post, $this->ig)['state']);
+            $m->setStatus($this->post, 'ready');
+        }
+
+        // By way of Skipped: still refused, and undoing a skip lands on Draft, not Ready.
+        $two = $this->newPost('Second post', 'Another caption', [$this->ig]);
+        $this->assertSame('skipped', $m->setStatus($two, 'skipped')['ItemStatus']);
+        $this->assertSame(1, $m->setStatus($two, 'posted')['Status']);
+        $three = $this->newPost('Third post', 'One more caption', [$this->ig]);
+        $this->assertSame('skipped', $m->markChannel($three, $this->ig, 'skipped')['ItemStatus']);
+        $this->assertSame('draft', $m->markChannel($three, $this->ig, 'pending')['ItemStatus']);
+
+        // An officer needs nobody's OK; after the OK the member carries on, undo included.
+        $this->assertSame('posted', $this->itemAs($this->yOfficer)->setStatus($three, 'posted')['ItemStatus']);
+        $this->assertSame('ready', $this->itemAs($this->yOfficer)->approve($this->post)['ItemStatus']);
+        $this->assertSame(0, $m->markChannel($this->post, $this->ig, 'posted')['Status']);
+        $this->assertSame('posted', $m->markChannel($this->post, $this->fb, 'posted')['ItemStatus']);
+        $this->assertSame('ready', $m->markChannel($this->post, $this->fb, 'pending')['ItemStatus']);
+        // Work that is not a post has no sign-off.
+        $task = $this->planItem($this->K, $this->Y, $this->memberY, ['type' => 'print', 'status' => 'todo', 'title' => 'Flyer']);
+        $this->assertSame('done', $m->setStatus($task, 'done')['ItemStatus']);
+    }
+
     public function testSendBackReturnsToDraftWithTheNoteAndTellsTheRequester(): void
     {
         $this->channelAs($this->yOfficer)->saveSettings($this->K, $this->Y, ['NeedsOk' => true]);

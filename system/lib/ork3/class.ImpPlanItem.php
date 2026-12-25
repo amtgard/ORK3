@@ -68,6 +68,11 @@ class ImpPlanItem
     public const CLOSED = ['posted', 'done', 'skipped'];
     public const LOCKED = ['posted', 'done'];
 
+    /** Statuses a post only reaches with the officer's OK when the scope asks for one. */
+    private const OK_GIVEN = ['ready', 'scheduled', 'posted'];
+
+    private const NEEDS_OK_FIRST = "This post needs an officer's OK before it goes out. Mark it Ready to ask for one.";
+
     public const TITLE_MAX = 160;
     public const CAPTION_MAX = 5000;
     public const NOTES_MAX = 2000;
@@ -992,7 +997,8 @@ class ImpPlanItem
      * (rule 3's second half): when the scope needs an OK and the actor is not
      * a manager there, Ready is stored as Waiting for OK with ok_requested_by
      * = the actor (and any old send-back note cleared); asking again changes
-     * nothing, and Scheduled from Waiting for OK is refused. A manager's
+     * nothing, Scheduled from Waiting for OK is refused, and so is Posted
+     * from anything that never got the OK (Draft, Waiting, Skipped). A manager's
      * Ready on a waiting item is the OK (approved_by / approved_at).
      * → ItemId, Version, ItemStatus, AwaitingOk.
      */
@@ -1024,6 +1030,9 @@ class ImpPlanItem
             $gated = $family === 'post' && !$this->isManagerHere($k, $p) && $this->needsOk($k, $p);
             if ($gated && $from === 'awaiting_ok' && $status === 'scheduled') {
                 $error = 'Only an officer can skip the OK.';
+            }
+            if ($gated && $status === 'posted' && !in_array($from, self::OK_GIVEN, true)) {
+                $error = self::NEEDS_OK_FIRST;
             }
             if ($error !== null) {
                 $this->db->RollbackTrans();
@@ -1072,7 +1081,8 @@ class ImpPlanItem
     /**
      * Mark one channel of the item: $state posted (posted_by = the actor,
      * posted_at = now, post_url = an http(s) $url or ''), skipped, or pending
-     * (undo). Allowed from any open status, Draft included (Ruling C1), and
+     * (undo). Allowed from any open status, Draft included (Ruling C1) unless
+     * an officer's OK is needed and this post has not had it, and
      * on a Skipped item; a Posted / Done item takes only pending, which
      * reopens it. Then rule 7: when no channel is pending, one posted closes
      * the item as Posted (Done for other work), all skipped as Skipped; undoing
@@ -1122,6 +1132,11 @@ class ImpPlanItem
                 return $this->fail('That channel is not on this item.');
             }
             $was = (string) $ch['state'];
+            $gated = $family === 'post' && !$this->isManagerHere($k, $p) && $this->needsOk($k, $p);
+            if ($gated && $state === 'posted' && $was !== 'posted' && !in_array($from, self::OK_GIVEN, true)) {
+                $this->db->RollbackTrans();
+                return $this->fail(self::NEEDS_OK_FIRST);
+            }
             $link = $this->httpUrl($url, 500);
             $bind = ['id' => $itemId, 'c' => $channelId];
             if ($state === 'posted' && $was === 'posted') {
@@ -1163,7 +1178,9 @@ class ImpPlanItem
                     if ($family !== 'post') {
                         $to = 'in_progress';
                     } else {
-                        $to = $this->readyProblemsOf($row) === [] ? 'ready' : 'draft';
+                        // Undoing a skip is not an OK: with sign-off on, only a post that went out returns to Ready.
+                        $okd = !$gated || $from === 'posted';
+                        $to = $okd && $this->readyProblemsOf($row) === [] ? 'ready' : 'draft';
                     }
                 }
             }
