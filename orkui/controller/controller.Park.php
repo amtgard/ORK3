@@ -322,39 +322,10 @@ class Controller_Park extends Controller
         $this->data['CanMergePlayers'] = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
 
-        // IMP (photo library): a park follows its own kingdom's switch, and only
-        // kingdom managers can turn it on, so the park page links IMP only when it
-        // is on and the viewer has an IMP role at this park.
-        $this->data['ImpEnabled']      = false;
-        $this->data['ImpRole']         = null;
-        $this->data['ImpPending']      = null;
-        $this->data['ImpRecruitUrl']   = '';
-        $this->data['ImpProfileLinks'] = [];
+        // Marketing (IMP): the hero button, its badge, the profile links and the
+        // recruiting flyer link. Never fails: see Model_Imp::profile_page().
         $this->load_model('Imp');
-        $impScope = $this->Imp->access_resolve_scope('p' . (int)$park_id);
-        // Marketing's profile links ("Press", "Downloads", "Brand"): one shell
-        // call, for every viewer, signed in or not (rows Key, Label, Icon, Route).
-        if ($impScope !== null) {
-            $this->data['ImpProfileLinks'] = $this->Imp->suite_profile_links((int)$impScope['kingdom_id'], (int)$park_id, $uid);
-        }
-        if ($uid > 0) {
-            if ($impScope !== null) {
-                $this->data['ImpEnabled'] = $this->Imp->access_is_enabled((int)$impScope['kingdom_id'], (int)$park_id);
-                $this->data['ImpRole']    = $this->data['ImpEnabled']
-                    ? $this->Imp->access_role_for($uid, (int)$impScope['kingdom_id'], (int)$park_id)
-                    : null;
-                // Reports waiting in the park's IMP queue, for a badge on the Marketing button (managers only).
-                if ($this->data['ImpRole'] === 'manager') {
-                    $this->data['ImpPending'] = $this->Imp->queue_counts((int)$impScope['kingdom_id'], (int)$park_id);
-                }
-                // "Make a recruiting flyer" in the park-days block: members of an
-                // enabled scope, once Print Studio ships ('' until then).
-                if ($this->data['ImpRole'] !== null) {
-                    $_impRecruit = $this->Imp->suite_route('print', 'p' . (int)$park_id, ['job' => 'recruit']);
-                    $this->data['ImpRecruitUrl'] = $_impRecruit === '' ? '' : UIR . $_impRecruit;
-                }
-            }
-        }
+        $this->data = array_merge($this->data, $this->Imp->profile_page('p' . (int)$park_id, $uid));
 
         $knConfigs  = Common::get_configs($this->session->kingdom_id, CFG_KINGDOM);
         $recsPublic = isset($knConfigs['AwardRecsPublic'])

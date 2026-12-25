@@ -119,10 +119,8 @@ final class ImpEntryPointsTest extends TestCase
             $this->assertStringContainsString('$ImpProfileLinks', $blocks, $tpl);
             $this->assertStringContainsString("UIR . \$_impLink['Route']", $blocks, $tpl);
         }
-        foreach (['Kingdom', 'Park'] as $c) {
-            $src = $this->controller($c);
-            $this->assertStringContainsString("\$this->data['ImpProfileLinks']", $src, $c);
-            $this->assertStringContainsString('suite_profile_links(', $src, $c);
+        foreach (['Kingdom' => 'k', 'Park' => 'p'] as $c => $t) {
+            $this->assertStringContainsString("\$this->Imp->profile_page('{$t}'", $this->controller($c), $c);
         }
     }
 
@@ -135,10 +133,6 @@ final class ImpEntryPointsTest extends TestCase
         $this->assertNotFalse($flyer);
         $this->assertGreaterThan($schedule, $flyer);
         $this->assertStringContainsString("\$ImpRecruitUrl", $src);
-        $c = $this->controller('Park');
-        $this->assertStringContainsString("\$this->data['ImpRecruitUrl']", $c);
-        $this->assertStringContainsString("suite_route('print'", $c);
-        $this->assertStringContainsString("'job' => 'recruit'", $c);
     }
 
     // -----------------------------------------------------------------------
@@ -230,5 +224,60 @@ final class ImpEntryPointsTest extends TestCase
         }
         $this->assertSame([], $this->modelAs($this->stranger)->suite_event_actions($event));
         $this->assertSame([], $this->modelAs(0)->suite_event_actions($event));
+    }
+
+    public function testProfilePageGivesEachViewerTheirOwnEntryPoints(): void
+    {
+        ImpSuite::setProviders(['print' => new class () {}] + self::NOT_SHIPPED);
+        $officer = $this->player('impEpO', $this->Y, $this->K);
+        $this->officer($officer, AUTH_KINGDOM, $this->K, AUTH_CREATE);
+        $park = fn (int $uid): array => $this->modelAs($uid)->profile_page('p' . $this->Y, $uid);
+
+        $nothing = ['ImpEnabled' => false, 'ImpRole' => null, 'ImpPending' => null, 'ImpCanToggle' => false, 'ImpRecruitUrl' => '', 'ImpProfileLinks' => []];
+        $this->assertSame($nothing, $park(0), 'signed out');
+        $this->assertSame(['ImpEnabled' => true] + $nothing, $park($this->stranger), 'on, but no role');
+        $m = $park($this->memberY);
+        $this->assertSame('member', $m['ImpRole']);
+        $this->assertNull($m['ImpPending']);
+        $this->assertStringEndsWith('&job=recruit', $m['ImpRecruitUrl']);
+        $this->assertSame(0, $park($officer)['ImpPending']['Total']);
+        $this->assertSame($nothing, $this->modelAs($officer)->profile_page('p999999999', $officer), 'no such park');
+
+        $kingdom = fn (int $uid): array => $this->modelAs($uid)->profile_page('k' . $this->K, $uid);
+        $this->assertSame('', $kingdom($officer)['ImpRecruitUrl']);
+        $this->assertFalse($kingdom($officer)['ImpCanToggle'], 'already on');
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $this->K);
+        $this->assertTrue($kingdom($officer)['ImpCanToggle']);
+        $this->assertFalse($kingdom($this->memberY)['ImpCanToggle']);
+    }
+
+    /** A fault in Marketing leaves its links out; the Park, Kingdom, Event and Admin pages still render. */
+    public function testAFaultInMarketingNeverReachesThePage(): void
+    {
+        $realAccess = Ork3::$Lib->impaccess;
+        $realSuite = Ork3::$Lib->impsuite;
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            Ork3::$Lib->impsuite = new class () {
+                public function __call(string $n, array $a)
+                {
+                    throw new RuntimeException('forced by ImpEntryPointsTest');
+                }
+            };
+            $r = $this->modelAs($this->memberY)->profile_page('p' . $this->Y, $this->memberY);
+            $this->assertSame([], $r['ImpProfileLinks']);
+            Ork3::$Lib->impaccess = Ork3::$Lib->impsuite;
+            $r = $this->modelAs($this->memberY)->profile_page('k' . $this->K, $this->memberY);
+            $this->assertFalse($r['ImpEnabled']);
+            $m = $this->modelAs($this->memberY);
+            $this->assertSame([], $m->guarded(fn () => $m->suite_event_actions(5), []));
+        } finally {
+            Ork3::$Lib->impaccess = $realAccess;
+            Ork3::$Lib->impsuite = $realSuite;
+            ini_set('error_log', (string) $log);
+        }
+        foreach (['Event' => 'suite_event_actions', 'Admin' => 'access_is_enabled'] as $c => $call) {
+            $this->assertMatchesRegularExpression('/guarded\(fn \(\) => \$this->Imp->' . $call . '/', $this->controller($c), $c);
+        }
     }
 }

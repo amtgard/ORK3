@@ -451,6 +451,72 @@ class Model_Imp extends Model
     }
 
     // -----------------------------------------------------------------------
+    // Entry points on pages outside Marketing (Park, Kingdom, Event, Admin)
+    // -----------------------------------------------------------------------
+
+    /**
+     * $read()'s answer, or $fallback when it throws (the error is logged):
+     * a fault in Marketing must never take down the page that links to it.
+     */
+    public function guarded(callable $read, $fallback)
+    {
+        try {
+            return $read();
+        } catch (\Throwable $e) {
+            error_log('Marketing left out of a page: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return $fallback;
+        }
+    }
+
+    /**
+     * What the Park ('p34') and Kingdom ('k12') profiles show of Marketing.
+     * Never throws; whatever can't be read stays at its empty value.
+     *
+     * ImpEnabled, ImpRole (null while off or signed out), ImpPending (what waits
+     * on this scope's managers; null for everyone else), ImpCanToggle (off, and
+     * the viewer may switch it on: kingdom level only), ImpRecruitUrl (parks:
+     * the recruiting flyer in Print Studio, for the team) and ImpProfileLinks
+     * (Press, Downloads, Brand; for every viewer, signed in or not).
+     *
+     * @return array<string, mixed>
+     */
+    public function profile_page(string $token, int $uid): array
+    {
+        $out = [
+            'ImpEnabled' => false, 'ImpRole' => null, 'ImpPending' => null,
+            'ImpCanToggle' => false, 'ImpRecruitUrl' => '', 'ImpProfileLinks' => [],
+        ];
+        $scope = $this->guarded(fn () => $this->access()->resolveScope($token), null);
+        if ($scope === null) {
+            return $out;
+        }
+        $k = (int) $scope['kingdom_id'];
+        $p = (int) $scope['park_id'];
+        $out['ImpProfileLinks'] = $this->guarded(fn () => $this->suite_profile_links($k, $p, $uid), []);
+        if ($uid <= 0) {
+            return $out;
+        }
+        return $this->guarded(function () use ($out, $token, $uid, $k, $p): array {
+            $found = $out;
+            $found['ImpEnabled'] = $this->access_is_enabled($k, $p);
+            if (!$found['ImpEnabled']) {
+                $found['ImpCanToggle'] = $this->access_can_toggle($uid, $k, $p);
+                return $found;
+            }
+            $found['ImpRole'] = $this->access_role_for($uid, $k, $p);
+            if ($found['ImpRole'] === 'manager') {
+                $found['ImpPending'] = $this->queue_counts($k, $p);
+            }
+            if ($p > 0 && $found['ImpRole'] !== null) {
+                // '' until Print Studio ships.
+                $route = $this->suite_route('print', $token, ['job' => 'recruit']);
+                $found['ImpRecruitUrl'] = $route === '' ? '' : UIR . $route;
+            }
+            return $found;
+        }, $out);
+    }
+
+    // -----------------------------------------------------------------------
     // Studio context — heraldry and the calendar (non-IMP lib classes)
     // -----------------------------------------------------------------------
 
