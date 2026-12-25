@@ -5,7 +5,7 @@ const F = require('../../orkui/template/revised-frontend/script/imp/imp-fonts.js
 test('registry: unknown key falls back to Open Sans', () => { assert.equal(F.byKey('nope').key, 'open-sans'); });
 test('registry: brandable is exactly the locally hosted faces', () => {
   for (const f of F.FONTS) assert.equal(f.brandable, !f.google, f.key);
-  assert.equal(F.FONTS.filter(f => f.brandable).length, 34);
+  assert.equal(F.FONTS.filter(f => f.brandable).length, 35);
   assert.deepEqual(F.FONTS.filter(f => f.source === 'ork').map(f => f.key), ['black-chancery']);
   for (const f of F.FONTS) if (f.key !== 'black-chancery') assert.equal(f.source, 'google', f.key);
 });

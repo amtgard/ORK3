@@ -43,7 +43,7 @@ const floor = {
 
 // ---- start ----
 test('no brand anywhere: today\'s studio exactly', () => {
-  assert.deepEqual(SB.start(null, '/park.png'), { fill: { mode: 'solid', c1: '#14285a', c2: '#3a6db5', dir: 'across' }, fontKey: 'open-sans', markUrl: '/park.png', resetLabel: 'Back to navy', showBrandRow: false });   // today's badge chain, not the phoenix
+  assert.deepEqual(SB.start(null, '/park.png'), { fill: { mode: 'solid', c1: '#14285a', c2: '#3a6db5', dir: 'across' }, fontKey: 'grenze', markUrl: '/park.png', resetLabel: 'Back to navy', showBrandRow: false });   // today's badge chain, not the phoenix
 });
 test('a branded scope opens on its fill, font and primary mark', () => {
   const s = SB.start(brand, '/park.png');
@@ -53,7 +53,7 @@ test('a branded scope opens on its fill, font and primary mark', () => {
 test('the floor brand opens as today: navy, Open Sans, its heraldry, no brand row, "Back to navy"', () => {
   const s = SB.start(floor, '/park.png');
   assert.deepEqual(s.fill, { mode: 'solid', c1: '#14285a', c2: '#3a6db5', dir: 'across' });
-  assert.equal(s.fontKey, 'open-sans');
+  assert.equal(s.fontKey, 'grenze');
   assert.equal(s.markUrl, '/f/park7');
   assert.equal(s.resetLabel, 'Back to navy');
   assert.equal(s.showBrandRow, false);
@@ -104,6 +104,13 @@ test('fontGroup: the brand title and body faces, once each; none on the floor or
   assert.deepEqual(SB.fontGroup(same).map((f) => f.key), ['cinzel']);
   assert.deepEqual(SB.fontGroup(floor), []);
   assert.deepEqual(SB.fontGroup(null), []);
+});
+test('accent: the accent color, else the secondary, else none', () => {
+  const sw = SB.swatches(brand);
+  const want = (sw.find(s => s.role === 'accent') || sw.find(s => s.role === 'secondary') || { hex: '' }).hex;
+  assert.equal(SB.accent(brand), want);
+  assert.equal(SB.accent(null), '');
+  assert.equal(SB.accent(floor), '');
 });
 test('fontNote: says so when the brand font is not in the studio', () => {
   const odd = Object.assign({}, brand, { fonts: { title: { key: 'comic-papyrus', from: 'p123' }, body: { key: 'open-sans', from: 'default' } } });

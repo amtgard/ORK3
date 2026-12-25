@@ -41,9 +41,13 @@
         return isBrand(brand) && c ? c.brandFill(brand) : navyFill();
     }
 
+    // Posts open in the brand's title font. A brand that hasn't chosen one (or
+    // no brand) opens in a display face, not the page's own text font.
+    var POST_FONT = 'grenze';
     function fontKeyOf(brand) {
         var c = BC();
-        return isBrand(brand) && c ? c.brandFonts(brand).title.key : 'open-sans';
+        var t = isBrand(brand) && brand.fonts ? brand.fonts.title : null;
+        return c && t && t.key && t.from !== 'default' ? c.brandFonts(brand).title.key : POST_FONT;
     }
 
     /** The mark file for this ground: the brand's (picked or primary) mark, else the fallback badge chain. */
@@ -92,6 +96,15 @@
             return { mode: 'solid', c1: NAVY, c2: f.c2 || '#3a6db5', dir: f.dir || 'across' };
         }
         return fillOf(brand);
+    }
+
+    /** The brand's accent for the headline layouts: its accent color, else its secondary, or ''. */
+    function accent(brand) {
+        var sw = swatches(brand);
+        for (var r = 0; r < 2; r++) {
+            for (var i = 0; i < sw.length; i++) if (sw[i].role === ['accent', 'secondary'][r]) return sw[i].hex;
+        }
+        return '';
     }
 
     /** The Font panel's "Your brand" group: the title and body faces (FONTS entries), once each; [] when the brand sets none. */
@@ -182,6 +195,7 @@
         fontNote: fontNote,
         markOptions: markOptions,
         swatches: swatches,
+        accent: accent,
         heraldryHexes: heraldryHexes,
         clearSpaceNote: clearSpaceNote,
         hashtags: hashtags,
