@@ -285,6 +285,7 @@ class ImpPress
             $item = $this->markHides([$item], $viewerK, $viewerP)[0];
         }
         $item['Body'] = ImpPressText::decodeBody((string) $row['body']);
+        $item['Rev'] = self::textRev($row);
         $item['DraftBody'] = $inherited ? [] : ImpPressText::decodeBody((string) $row['draft_body']);
         $item['Versions'] = $this->versionsOut($row);
         if ((string) $row['type'] === 'photo') {
@@ -353,6 +354,10 @@ class ImpPress
         }
         if ($row !== null && self::isPublicItem($row) && $role !== 'manager') {
             return $this->denied(self::E_PUBLIC);
+        }
+        // Rev: the draft as the editor loaded it. Someone else's save since then is not written over.
+        if ($row !== null && array_key_exists('Rev', $in) && (string) $in['Rev'] !== self::textRev($row)) {
+            return $this->stale($row);
         }
 
         $norm = ImpPressText::normalizeBody($type, is_array($in['Body'] ?? null) ? $in['Body'] : []);
@@ -434,7 +439,7 @@ class ImpPress
                 null,
                 $detail > 0 ? ['status' => 'draft', 'event_calendardetail_id' => $detail] : ['status' => 'draft']
             );
-            return $this->ok(['ItemId' => $id, 'Warnings' => $warnings]);
+            return $this->ok(['ItemId' => $id, 'Rev' => $this->revOf($id), 'Warnings' => $warnings]);
         }
 
         $id = (int) $row['imp_press_item_id'];
@@ -459,11 +464,49 @@ class ImpPress
             $set[] = 'names_officers = :names';
             $bind['names'] = self::truthy($in['NamesOfficers']) ? 1 : 0;
         }
-        if (!$this->exec("UPDATE {$px}imp_press_item SET " . implode(', ', $set) . ' WHERE imp_press_item_id = :id', $bind)) {
+        // The row is held while it is compared again, so two saves at once can't both pass.
+        $this->db->BeginTrans();
+        try {
+            $this->row("SELECT imp_press_item_id FROM {$px}imp_press_item WHERE imp_press_item_id = :id FOR UPDATE", ['id' => $id]);
+            $now = $this->rawItem($id);
+            if (array_key_exists('Rev', $in) && $now !== null && (string) $in['Rev'] !== self::textRev($now)) {
+                $this->db->RollbackTrans();
+                return $this->stale($now);
+            }
+            if (!$this->exec("UPDATE {$px}imp_press_item SET " . implode(', ', $set) . ' WHERE imp_press_item_id = :id', $bind)
+                || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail(self::E_SAVE);
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPress::saveText: ' . $e->getMessage());
             return $this->fail(self::E_SAVE);
         }
         $this->audit('pressSave', ['kingdom_id' => $k, 'park_id' => $p, 'type' => $type], 'imp_press_item', $id, ['status' => (string) $row['status']], ['status' => (string) $row['status']]);
-        return $this->ok(['ItemId' => $id, 'Warnings' => array_values($norm['Warnings'] ?? [])]);
+        return $this->ok(['ItemId' => $id, 'Rev' => $this->revOf($id), 'Warnings' => array_values($norm['Warnings'] ?? [])]);
+    }
+
+    /** A fingerprint of what the text editor shows of an item, to tell whether someone else saved it since. */
+    private static function textRev(array $row): string
+    {
+        return md5((string) json_encode(array_map(
+            static fn (string $c): string => (string) ($row[$c] ?? ''),
+            ['title', 'summary', 'draft_body', 'show_until', 'review_by', 'names_officers']
+        ), JSON_INVALID_UTF8_SUBSTITUTE));
+    }
+
+    private function revOf(int $id): string
+    {
+        $row = $this->rawItem($id);
+        return $row === null ? '' : self::textRev($row);
+    }
+
+    /** The answer to a save made from an older draft: Conflict, and the Rev that a second, knowing save sends. */
+    private function stale(array $row): array
+    {
+        $r = $this->fail('Someone else saved this while you had it open. Save again to keep yours in place of theirs, or reload the page to see theirs.');
+        return $r + ['Conflict' => true, 'Rev' => self::textRev($row)];
     }
 
     /**

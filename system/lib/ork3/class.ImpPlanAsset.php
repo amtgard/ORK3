@@ -210,6 +210,7 @@ class ImpPlanAsset
             if ($ok) {
                 [$ok, $captionAdded] = $this->appendCredit($item, $credit);
             }
+            $ok = $ok && $this->itemChanged($itemId);
             if ($ok) {
                 $this->planLog('item', $itemId, 'attach', [
                     'title' => (string) $item['title'], 'asset_id' => $assetId, 'kind' => $kind, 'size_key' => $sizeKey,
@@ -412,6 +413,7 @@ class ImpPlanAsset
             if ($ok) {
                 [$ok] = $this->appendCredit($item, $credit);
             }
+            $ok = $ok && $this->itemChanged($itemId);
             if ($ok) {
                 $this->planLog('item', $itemId, 'attach', [
                     'title' => (string) $item['title'], 'asset_id' => $assetId, 'kind' => 'design', 'size_key' => $formatKey, 'design_id' => $designId,
@@ -449,7 +451,12 @@ class ImpPlanAsset
         }
         $this->db->BeginTrans();
         try {
-            $ok = $this->deleteRow($assetId);
+            $item = $this->row('SELECT * FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = :id FOR UPDATE', ['id' => $itemId]) ?? $item;
+            if (in_array((string) $item['status'], ImpPlanItem::LOCKED, true)) {
+                $this->db->RollbackTrans();
+                return $this->fail(self::E_LOCKED);
+            }
+            $ok = $this->deleteRow($assetId) && $this->itemChanged($itemId);
             if ($ok) {
                 $this->planLog('item', $itemId, 'asset_remove', [
                     'title' => (string) $item['title'], 'asset_id' => $assetId, 'kind' => (string) $asset['kind'],
@@ -468,6 +475,13 @@ class ImpPlanAsset
             (new ImpPlanFile())->delete((string) $asset['file_key']);
         }
         return $this->ok(['AssetId' => $assetId, 'Count' => $this->imageCount($itemId)]);
+    }
+
+    /** Tell the item its attachments changed, inside the caller's transaction (ImpPlanItem::assetsChanged). */
+    private function itemChanged(int $itemId): bool
+    {
+        $row = $this->row('SELECT * FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = :id', ['id' => $itemId]);
+        return $row !== null && $this->items()->assetsChanged($row);
     }
 
     // -----------------------------------------------------------------------

@@ -688,4 +688,31 @@ final class ImpPlanAssetTest extends TestCase
         $st->execute([$itemId, $action]);
         return (int) $st->fetchColumn();
     }
+
+    public function testAMembersNewPictureNeedsTheOfficersOkAgain(): void
+    {
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "imp_plan_setting (kingdom_id, park_id, default_post_time, needs_ok, onboarding_dismissed, updated_by, updated_at)
+                          VALUES ({$this->K}, {$this->Y}, '18:00:00', 1, 0, 0, NOW())");
+        $meta = ['Kind' => 'image', 'Origin' => 'studio', 'SizeKey' => 'ig_portrait'];
+        $first = $this->assetAs($this->memberY)->attachFile($this->post, $this->planJpeg(), 'image/jpeg', $meta);
+        $ok = function (): void {
+            $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_plan_item SET status = 'ready', approved_by = {$this->admin}, approved_at = NOW() WHERE imp_plan_item_id = {$this->post}");
+        };
+        $ok();
+        $swap = $this->assetAs($this->memberY)->attachFile($this->post, $this->planJpeg(), 'image/jpeg', $meta + ['ReplaceAssetId' => $first['AssetId']]);
+        $this->assertSame(0, $swap['Status'], (string) $swap['Error']);
+        $row = $this->itemRow($this->post);
+        $this->assertSame(['awaiting_ok', 0, null, $this->memberY], [$row['status'], (int) $row['approved_by'], $row['approved_at'], (int) $row['ok_requested_by']]);
+
+        // The person who gives the OK may change the picture and leave it approved.
+        $ok();
+        $this->assetAs($this->admin)->attachFile($this->post, $this->planJpeg(), 'image/jpeg', $meta);
+        $this->assertSame('ready', $this->itemRow($this->post)['status']);
+
+        // Instagram needs an image: without one the post is a draft again, whoever removed it.
+        foreach ($this->assetAs($this->admin)->forItem($this->post) as $a) {
+            $this->assertSame(0, $this->assetAs($this->admin)->remove((int) $a['AssetId'])['Status']);
+        }
+        $this->assertSame('draft', $this->itemRow($this->post)['status']);
+    }
 }

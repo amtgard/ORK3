@@ -189,7 +189,9 @@ class ImpPlanReminder
         foreach ($items as $it) {
             $id = (int) ($it['ItemId'] ?? 0);
             $status = (string) ($it['Status'] ?? '');
-            if ($id <= 0 || !in_array($status, self::OPEN, true)) {
+            // A pitch is Done once it is sent, but its follow-up is still to come until an outcome is chosen.
+            $awaitsReply = $status === 'done' && (string) ($it['Type'] ?? '') === 'press' && (string) ($it['Outcome'] ?? '') === '';
+            if ($id <= 0 || (!in_array($status, self::OPEN, true) && !$awaitsReply)) {
                 continue;
             }
             $title = (string) ($it['Title'] ?? '');
@@ -208,11 +210,11 @@ class ImpPlanReminder
             $kit = self::itemUrl($token, $id, true);
             $due = self::ts((string) ($it['DueUtc'] ?? ''));
             $over = self::ts((string) ($it['OverdueUtc'] ?? '')) ?? $due;
-            if ($due !== null && $over !== null && $now <= $over + $cap) {
+            if (!$awaitsReply && $due !== null && $over !== null && $now <= $over + $cap) {
                 $soon = null;
                 if ($toAssignee) {
                     if (in_array($status, self::NOT_READY, true) && $due - $day <= $now && $now < $due) {
-                        $soon = ['due_soon', mb_substr('Due tomorrow: ' . $title . ' — ' . self::notReadyWhy($status, (string) ($it['SendbackNote'] ?? '')), 0, 400), $link];
+                        $soon = ['due_soon', mb_substr('Due ' . self::dayWord($due, $now, (string) ($it['Tz'] ?? '')) . ': ' . $title . ' — ' . self::notReadyWhy($status, (string) ($it['SendbackNote'] ?? '')), 0, 400), $link];
                     } elseif ($status === 'ready' && $due <= $now && $now < $due + $day) {
                         $soon = ['due_now', 'Time to post: ' . $title, $kit];
                     } elseif (in_array($status, ['draft', 'awaiting_ok'], true) && $due <= $now && $now < $due + $day
@@ -225,7 +227,8 @@ class ImpPlanReminder
                             $local = gmdate('Y-m-d', $due);
                         }
                         $groups[$token . '|' . $local . '|' . $soon[0]][] = count($out);
-                        $out[] = self::decision($id, $soon[0], $soon[1], $soon[2]) + ['_g' => [$token, $local, (string) ($it['ScopeName'] ?? '')]];
+                        $out[] = self::decision($id, $soon[0], $soon[1], $soon[2]) + ['_g' => [$token, $local, (string) ($it['ScopeName'] ?? ''),
+                            $soon[0] === 'due_soon' ? self::dayWord($due, $now, (string) ($it['Tz'] ?? '')) : 'today']];
                     }
                     if ($now >= $over + $day) {
                         $out[] = self::decision($id, 'overdue', 'Did this go out? ' . $title, $kit);
@@ -237,9 +240,10 @@ class ImpPlanReminder
             }
             $fu = self::ts((string) ($it['FollowupUtc'] ?? ''));
             if ($toAssignee && (string) ($it['Type'] ?? '') === 'press' && (int) ($it['FollowupDone'] ?? 0) === 0
+                && (string) ($it['Outcome'] ?? '') === ''
                 && $fu !== null && (string) $it['FollowupUtc'] !== self::NO_DATETIME) {
                 if ($fu - $day <= $now && $now < $fu) {
-                    $out[] = self::decision($id, 'followup_soon', 'Follow up tomorrow: ' . $title, $link);
+                    $out[] = self::decision($id, 'followup_soon', 'Follow up ' . self::dayWord($fu, $now, (string) ($it['Tz'] ?? '')) . ': ' . $title, $link);
                 } elseif ($now >= $fu + $day && $now <= $fu + $cap) {
                     $out[] = self::decision($id, 'followup_overdue', 'Did you follow up? ' . $title, $link);
                 }
@@ -253,14 +257,14 @@ class ImpPlanReminder
             if (count($idx) <= self::BUNDLE_OVER) {
                 continue;
             }
-            [$token, $local, $scopeName] = $out[$idx[0]]['_g'];
+            [$token, $local, $scopeName, $dayWord] = $out[$idx[0]]['_g'];
             $of = (string) $out[$idx[0]]['Kind'];
             $bundleAt[$idx[0]] = [
                 'ItemId' => 0,
                 'Kind' => 'bundle',
                 'Of' => $of,
                 'Ref' => (int) str_replace('-', '', $local),
-                'Message' => 'You have ' . count($idx) . ' items due ' . ($of === 'due_soon' ? 'tomorrow' : 'today') . ' in ' . $scopeName,
+                'Message' => 'You have ' . count($idx) . ' items due ' . $dayWord . ' in ' . $scopeName,
                 'Link' => ImpSuite::publicUrl('ImpPlan/index/' . $token . '&view=list&mine=1'),
                 'Token' => $token,
                 'Covers' => array_map(static fn (int $i): array => ['ItemId' => $out[$i]['ItemId'], 'Kind' => $out[$i]['Kind']], $idx),
@@ -281,6 +285,25 @@ class ImpPlanReminder
             $final[] = $d;
         }
         return $final;
+    }
+
+    /** 'today' when $at falls on the current date in the item's own zone, else 'tomorrow'. */
+    private static function dayWord(int $at, int $now, string $tz): string
+    {
+        try {
+            $zone = new DateTimeZone($tz !== '' ? $tz : date_default_timezone_get());
+        } catch (Throwable $e) {
+            $zone = new DateTimeZone(date_default_timezone_get());
+        }
+        $day = static fn (int $t): string => (new DateTimeImmutable('@' . $t))->setTimezone($zone)->format('Y-m-d');
+        return $day($at) === $day($now) ? 'today' : 'tomorrow';
+    }
+
+    /** The outcome chosen for a press pitch, from the item's details JSON; '' = not yet. */
+    private static function outcomeOf(string $details): string
+    {
+        $d = json_decode($details, true);
+        return is_array($d) && is_scalar($d['outcome'] ?? null) ? (string) $d['outcome'] : '';
     }
 
     // -----------------------------------------------------------------------
@@ -309,13 +332,13 @@ class ImpPlanReminder
         $hi = gmdate('Y-m-d H:i:s', $t + 86400);
         $rows = $this->rows(
             'SELECT imp_plan_item_id, kingdom_id, park_id, type, title, status, plan_date, due_utc, overdue_utc,
-                    followup_utc, followup_done, assignee_id, created_by, created_at, sendback_note
+                    followup_utc, followup_done, assignee_id, created_by, created_at, sendback_note, tz, details
                FROM ' . DB_PREFIX . 'imp_plan_item
               WHERE (assignee_id = :a OR created_by = :c)
-                AND status IN (' . self::quoted(self::OPEN) . ')
-                AND (due_utc BETWEEN :lo1 AND :hi1
-                     OR overdue_utc BETWEEN :lo2 AND :hi2
-                     OR (type = \'press\' AND followup_done = 0 AND followup_utc BETWEEN :lo3 AND :hi3))
+                AND ((status IN (' . self::quoted(self::OPEN) . ')
+                      AND (due_utc BETWEEN :lo1 AND :hi1 OR overdue_utc BETWEEN :lo2 AND :hi2))
+                     OR (type = \'press\' AND status IN (' . self::quoted(array_merge(self::OPEN, ['done'])) . ')
+                      AND followup_done = 0 AND followup_utc BETWEEN :lo3 AND :hi3))
               ORDER BY due_utc, imp_plan_item_id
               LIMIT ' . self::SWEEP_MAX,
             ['a' => $uid, 'c' => $uid, 'lo1' => $lo, 'hi1' => $hi, 'lo2' => $lo, 'hi2' => $hi, 'lo3' => $lo, 'hi3' => $hi]
@@ -349,6 +372,8 @@ class ImpPlanReminder
                 'ScopeName' => $this->scopeName($k, $p),
                 'LocalDate' => (string) $r['plan_date'],
                 'SendbackNote' => (string) $r['sendback_note'],
+                'Tz' => (string) $r['tz'],
+                'Outcome' => self::outcomeOf((string) $r['details']),
             ];
         }
         $sent = 0;

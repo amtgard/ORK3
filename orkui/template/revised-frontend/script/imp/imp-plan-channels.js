@@ -647,6 +647,7 @@
                 enableTime: true, noCalendar: true, dateFormat: 'H:i', altInput: true, altFormat: 'h:i K',
                 time_24hr: false, minuteIncrement: 15, disableMobile: true
             });
+            root.ImpShell.labelPicker(timeInput);
         } else {
             timeInput.type = 'time';
         }

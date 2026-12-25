@@ -155,7 +155,7 @@ test('every "Save …" button in Marketing is the standard one', () => {
 
 test('Posts: everything a save stores counts as a change, the size too', () => {
   const src = fs.readFileSync(path.join(DIR, 'script/imp/imp-studio.js'), 'utf8');
-  const key = /function docKey\(\) \{ return ([^\n]*) \}/.exec(src)[1];
+  const key = /function docKey\(size\) \{ return ([^\n]*) \}/.exec(src)[1];
   for (const part of ['snapshot()', 'S.doc.size', 'idOf(S.photo)']) assert.ok(key.includes(part), part);
 });
 

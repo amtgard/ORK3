@@ -705,6 +705,14 @@ class ImpAccess
                 return false;
             }
         }
+        // "Never tag me" on either account holds for the merged player: the mark moved above, its photos follow.
+        $marks = DB_PREFIX . 'imp_user_mark';
+        if (in_array($tags, $this->impTables(), true) && in_array($marks, $this->impTables(), true) && !$this->exec(
+            "UPDATE {$tags} SET status = 'untagged' WHERE mundane_id = {$to}
+                AND EXISTS (SELECT 1 FROM {$marks} m WHERE m.mundane_id = {$to} AND m.mark = '" . ImpPhotoPlayer::OPT_OUT . "')"
+        )) {
+            return false;
+        }
         self::forget();
         return $this->mergeSeriesAssignee($from, $to);
     }

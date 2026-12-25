@@ -1265,6 +1265,43 @@ class ImpPlanItem
         return null;
     }
 
+    /**
+     * The item's attachments changed (ImpPlanAsset, inside its transaction,
+     * with $row the item as locked there). A post already Ready, Scheduled or
+     * Waiting for OK drops to Draft when it no longer has what it needs, and,
+     * as for a caption edit (ruling G04), a member's change to an OK'd post
+     * asks an officer for the OK again. False: the write failed, roll back.
+     */
+    public function assetsChanged(array $row): bool
+    {
+        $from = (string) $row['status'];
+        if ((string) $row['type'] !== 'social' || !in_array($from, self::READY_FAMILY, true)) {
+            return true;
+        }
+        $itemId = (int) $row['imp_plan_item_id'];
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        if ($this->readyProblemsOf($row) !== []) {
+            $to = 'draft';
+            $cols = ['status' => $to];
+        } elseif ($from !== 'awaiting_ok' && !$this->isManagerHere($k, $p) && $this->needsOk($k, $p)) {
+            $to = 'awaiting_ok';
+            $cols = ['status' => $to, 'ok_requested_by' => $this->actor, 'approved_by' => 0, 'sendback_note' => ''];
+        } else {
+            return true;
+        }
+        if (!$this->updateItem($itemId, $cols) || ($to === 'awaiting_ok' && !$this->exec(
+            'UPDATE ' . DB_PREFIX . 'imp_plan_item SET approved_at = NULL WHERE imp_plan_item_id = :id',
+            ['id' => $itemId]
+        ))) {
+            return false;
+        }
+        $this->planLog('item', $itemId, 'status', [
+            'title' => (string) $row['title'], 'from' => $from, 'to' => $to, 'via' => 'item', 'reason' => 'edited',
+        ], $k, $p);
+        return true;
+    }
+
     /** Rule 3's problems for an item row (readyProblems over its stored fields). */
     private function readyProblemsOf(array $row): array
     {

@@ -21,7 +21,7 @@ class ImpPhotoPlayer
     public const E_MAX = 'Tag ' . self::MAX_PER_PHOTO . ' people or fewer.';
 
     /** ork_imp_user_mark: this player turned tagging off. */
-    private const OPT_OUT = 'no_photo_tags';
+    public const OPT_OUT = 'no_photo_tags';
 
     public const NOTICE = 'imp_photo';
 

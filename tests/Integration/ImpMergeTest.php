@@ -289,4 +289,14 @@ final class ImpMergeTest extends TestCase
         $this->assertSame(0, (int) $this->merge()['Status']);
         $this->assertSame('member', $a->roleFor($this->keep, $this->K, 0), 'a player merge');
     }
+
+    public function testAnOptOutOfPhotoTagsCoversTheTagsThatArriveWithAMerge(): void
+    {
+        // The kept account opted out; the account merged into it had a live tag.
+        $photo = $this->photo($this->admin);
+        $this->put('imp_user_mark', ['mundane_id' => $this->keep, 'mark' => ImpPhotoPlayer::OPT_OUT, 'marked_at' => $this->now()]);
+        $this->put('imp_photo_player', ['imp_photo_id' => $photo, 'mundane_id' => $this->dup, 'status' => 'tagged', 'tagged_by' => $this->admin, 'tagged_at' => $this->now()]);
+        $this->assertSame(0, (int) $this->merge()['Status']);
+        $this->assertSame('untagged', $this->scalar('SELECT status FROM ' . DB_PREFIX . "imp_photo_player WHERE imp_photo_id = {$photo} AND mundane_id = {$this->keep}"));
+    }
 }

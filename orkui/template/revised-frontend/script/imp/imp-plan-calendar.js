@@ -1452,6 +1452,7 @@
     function datePicker(input) {
         if (!input || !root.flatpickr) return;
         root.flatpickr(input, { altInput: true, altFormat: 'D, M j, Y', dateFormat: 'Y-m-d', allowInput: false, disableMobile: true });
+        root.ImpShell.labelPicker(input);
     }
 
     // -------------------------------------------------------------------

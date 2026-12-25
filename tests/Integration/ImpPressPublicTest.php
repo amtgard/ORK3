@@ -738,4 +738,21 @@ final class ImpPressPublicTest extends TestCase
             ? (string) IMP_TAKEDOWN_CONTACT : '';
         $this->assertSame($expect, ImpPressPublic::takedownContact());
     }
+
+    public function testAStaleDraftSaveIsRefusedUntilItIsSentKnowingly(): void
+    {
+        $id = $this->draftRelease($this->K, 0, 'Spring War');
+        $press = $this->pressAs($this->kOfficer);
+        $save = fn (string $headline, string $rev): array => $press->saveText($this->K, 0, $id, 'release', [
+            'Body' => ['headline' => $headline, 'date' => $this->today(), 'body' => 'It happens in May.'], 'Summary' => 'A release.', 'Rev' => $rev,
+        ]);
+        $rev = (string) $press->get($id, $this->K, 0)['Rev'];
+        $theirs = $save('Theirs', $rev);
+        $this->assertSame(0, (int) $theirs['Status'], (string) $theirs['Error']);
+        $mine = $save('Mine', $rev);
+        $this->assertSame([1, true, $theirs['Rev']], [(int) $mine['Status'], $mine['Conflict'] ?? false, $mine['Rev'] ?? '']);
+        $this->assertSame('Theirs', $press->get($id, $this->K, 0)['DraftBody']['headline']);
+        $this->assertSame(0, (int) $save('Mine', (string) $mine['Rev'])['Status']);
+        $this->assertSame('Mine', $press->get($id, $this->K, 0)['DraftBody']['headline']);
+    }
 }

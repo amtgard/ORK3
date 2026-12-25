@@ -173,7 +173,9 @@ final class ImpPlanReminderTest extends TestCase
         $this->assertSame('bundle', $out[0]['Kind']);
         $this->assertSame(0, $out[0]['ItemId']);
         $this->assertSame(20261207, $out[0]['Ref']);
-        $this->assertSame('You have 4 items due tomorrow in PLREM Y', $out[0]['Message']);
+        $this->assertSame('You have 4 items due today in PLREM Y', $out[0]['Message']);        // due the same day
+        $eve = ImpPlanReminder::plan($this->itemsDue(array_fill(0, 4, '2026-12-07 19:00:00')), $this->memberY, '2026-12-06 20:00:00');
+        $this->assertSame('You have 4 items due tomorrow in PLREM Y', $eve[0]['Message']);
         $this->assertSame(ImpSuite::publicUrl('ImpPlan/index/p' . $this->Y . '&view=list&mine=1'), $out[0]['Link']);
         $this->assertCount(4, $out[0]['Covers']);
         $this->assertSame([], ImpPlanReminder::plan($this->itemsDue(['2026-11-20 19:00:00']), $this->memberY, '2026-12-07 12:00:00'));   // past the 14-day cap
@@ -595,5 +597,38 @@ final class ImpPlanReminderTest extends TestCase
             }
         }
         $this->fail('Item ' . $itemId . ' is not in the list.');
+    }
+
+    public function testADueNoticeSaysTodayOrTomorrowByTheItemsOwnZone(): void
+    {
+        $say = function (string $now, string $tz): string {
+            $it = ['Tz' => $tz] + $this->itemsDue(['2026-12-08 01:00:00'])[0];     // 7 pm on the 7th in Chicago
+            return (string) ImpPlanReminder::plan([$it], $this->memberY, $now)[0]['Message'];
+        };
+        $this->assertStringStartsWith('Due today: ', $say('2026-12-07 14:00:00', 'America/Chicago'));
+        $this->assertStringStartsWith('Due tomorrow: ', $say('2026-12-07 03:00:00', 'America/Chicago'));
+        $this->assertStringStartsWith('Due tomorrow: ', $say('2026-12-07 14:00:00', 'UTC'));
+    }
+
+    public function testAPressFollowUpOutlivesDoneUntilAnOutcomeIsChosen(): void
+    {
+        $it = ['Type' => 'press', 'Status' => 'done', 'FollowupUtc' => '2026-12-15 18:00:00'] + $this->itemsDue(['2026-12-07 19:00:00'])[0];
+        $kinds = fn (array $i, string $now): array => array_column(ImpPlanReminder::plan([$i], $this->memberY, $now), 'Kind');
+        $this->assertSame(['followup_soon'], $kinds($it, '2026-12-14 20:00:00'));          // and no "Did this go out?"
+        $this->assertSame(['followup_overdue'], $kinds($it, '2026-12-17 00:00:00'));
+        $this->assertSame([], $kinds(['Outcome' => 'covered'] + $it, '2026-12-14 20:00:00'));
+        $this->assertSame([], $kinds(['Type' => 'social'] + $it, '2026-12-14 20:00:00'));
+    }
+
+    public function testTheSweepFindsADonePitchsFollowUp(): void
+    {
+        $id = $this->planItem($this->K, $this->Y, $this->yOfficer, [
+            'type' => 'press', 'title' => 'Pitch', 'status' => 'done', 'assignee_id' => $this->memberY,
+            'due_utc' => '2026-12-01 18:00:00', 'overdue_utc' => '2026-12-01 18:00:00', 'followup_utc' => '2026-12-15 18:00:00',
+        ]);
+        $this->reminderAs($this->memberY)->sweepFor($this->memberY, '2026-12-14 20:00:00');
+        $said = array_column($this->notifications($this->memberY), 'message');
+        $this->assertContains('Follow up tomorrow: Pitch', $said);
+        $this->assertGreaterThan(0, $id);
     }
 }

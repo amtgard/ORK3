@@ -1977,15 +1977,15 @@
         var slot = stripSlot();
         var cur = photoRef() ? photoRef().id : 0;
         var rows = visibleRows();
-        var h = '<button type="button" class="imp-strip-item impp-tile impp-tile-none" role="listitem" data-photo="0" aria-pressed="' + (cur ? 'false' : 'true') + '">'
-            + '<i class="fas fa-ban" aria-hidden="true"></i><span>No photo</span></button>';
+        var h = '<div class="impp-tile-cell" role="listitem"><button type="button" class="imp-strip-item impp-tile impp-tile-none" data-photo="0" aria-pressed="' + (cur ? 'false' : 'true') + '">'
+            + '<i class="fas fa-ban" aria-hidden="true"></i><span>No photo</span></button></div>';
         h += rows.map(function (rec) {
             var band = PC.photoFitness(rec, slot, slot.cls);
             var label = (rec.Title || 'Photo') + ', ' + FIT_LABELS[band].toLowerCase() + ' at this size';
-            return '<button type="button" class="imp-strip-item impp-tile" role="listitem" data-photo="' + rec.PhotoId + '" aria-pressed="' + (cur === rec.PhotoId ? 'true' : 'false') + '"'
+            return '<div class="impp-tile-cell" role="listitem"><button type="button" class="imp-strip-item impp-tile" data-photo="' + rec.PhotoId + '" aria-pressed="' + (cur === rec.PhotoId ? 'true' : 'false') + '"'
                 + ' aria-label="' + esc(label) + '" data-tip="' + esc(label) + '">'
                 + '<img src="' + esc(rec.Thumb || (FILE + rec.PhotoId + '.thumb')) + '" alt="" loading="lazy">'
-                + '<span class="impp-fit" data-band="' + esc(band) + '">' + esc(FIT_LABELS[band]) + '</span></button>';
+                + '<span class="impp-fit" data-band="' + esc(band) + '">' + esc(FIT_LABELS[band]) + '</span></button></div>';
         }).join('');
         if (!strip.loading && strip.rows.length < strip.total) h += '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm impp-more" data-more="1">More photos</button>';
         els.stripList.innerHTML = h;

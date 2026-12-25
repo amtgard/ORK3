@@ -250,13 +250,16 @@
     // Unsaved, for the Save button: the post isn't what its saved design holds.
     // Compared, not flagged, so undoing back to the saved post is saved again.
     var savedKey = null;       // docKey() as last saved or loaded; null = no saved design
-    var adoptSaved = false;    // the post being opened is the saved one: openCanvas() takes its key
+    var adoptSaved = '';       // the post being opened is the saved one, saved at this size: openCanvas() takes its key
     // The size in view is no undo step, but it is saved with the post, so a new one is a change.
-    function docKey() { return snapshot() + '|' + S.doc.size + '|' + (S.photo ? idOf(S.photo) : 0); }
+    function docKey(size) { return snapshot() + '|' + (size || S.doc.size) + '|' + (S.photo ? idOf(S.photo) : 0); }
     function isUnsaved() { return !S.design || savedKey === null || docKey() !== savedKey; }
     function checkpoint() {
         saveState();             // typing on the picture is an edit already
-        if (S.editing) return;   // the title editor is one step, taken when it closes
+        if (S.editing) {         // the title editor is one step, taken when it closes; its words are kept as typed
+            if (snapshot() !== histJSON) { dirty = true; draftSoon(); }
+            return;
+        }
         var j = snapshot();
         if (histJSON !== null && j !== histJSON) {
             // A step folded into the previous one (record() false) is still an edit.
@@ -2534,8 +2537,8 @@
         syncControls();
         rebuildLooked();
         historyBaseline();
-        if (adoptSaved) savedKey = docKey();
-        adoptSaved = false;
+        if (adoptSaved) savedKey = docKey(adoptSaved);
+        adoptSaved = '';
         saveState(true);
         syncCaptionHelper();
         sheetHeight();
@@ -2649,7 +2652,7 @@
         S.design = d.design && +d.design.id > 0 ? { id: +d.design.id, rev: +d.design.rev || 0, name: String(d.design.name || '') } : null;
         S.brandTouched = { fill: true, font: true, mark: true };
         savedKey = S.design && typeof d.saved === 'string' ? d.saved : null;
-        adoptSaved = !!S.design && d.unsaved === false;
+        adoptSaved = S.design && d.unsaved === false ? S.doc.size : '';
         return photoFor(+d.photoId || 0).then(function (p) { return openWith(p); }).then(function () { putUrl(); });
     }
     function photoFor(id) {
@@ -2699,6 +2702,16 @@
         Api.post('postsave', { scope: C.scope, design_id: S.design ? S.design.id : 0, rev: S.design ? S.design.rev : 0, name: name, doc: doc }).then(function (d) {
             S.design = { id: +d.design_id, rev: +d.rev, name: name };
             savedKey = at;   // anything typed since then is unsaved
+            if (S.photo && (d.dropped || []).map(Number).indexOf(idOf(S.photo)) >= 0) {
+                // The photo was taken down or stopped being shared: the post was stored without it.
+                var asSent = !isUnsaved();
+                clearPhoto();
+                if (curLayout() === 'none') S.doc.lastLayout = 'poster_headline';
+                if (asSent) savedKey = docKey();
+                syncControls();
+                draw();
+                setError(LOST_PHOTO);
+            }
             if (!isUnsaved()) dirty = false;
             savedAsked = false;   // the start screen asks for the list again
             putUrl();
@@ -3911,7 +3924,7 @@
                 S.doc = adopt(C.saved.post);
                 S.design = { id: C.saved.id, rev: C.saved.rev, name: C.saved.name };
                 S.brandTouched = { fill: true, font: true, mark: true };
-                adoptSaved = true;
+                adoptSaved = S.doc.size;   // before &size= below: another size is a change
                 if (C.saved.photoGone) setError(LOST_PHOTO);
             } else {
                 if (plan && /^thank/i.test(String(plan.title || '')) && C.event) {

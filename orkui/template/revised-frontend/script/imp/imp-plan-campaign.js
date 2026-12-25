@@ -190,6 +190,7 @@
         if (!el) return;
         if (typeof root.flatpickr !== 'function') { el.type = 'date'; return; }
         root.flatpickr(el, { altInput: true, altFormat: 'D, M j, Y', dateFormat: 'Y-m-d', allowInput: false, disableMobile: true });
+        Shell.labelPicker(el);
     }
 
     // ---- Color swatches: the brand's palette first, then the defaults, then any color ----
@@ -491,12 +492,14 @@
         say(statusEl, '');
         root.ImpSave.saving(saveBtn, true);
         var sendVersion = force && conflictVersion ? conflictVersion : version;
-        Api.post('ImpPlanAjax/campaignsave', { scope: SCOPE, version: sendVersion, force: !!force, campaign: c }).then(function (r) {
+        var sent = JSON.stringify(readHead());
+        return Api.post('ImpPlanAjax/campaignsave', { scope: SCOPE, version: sendVersion, force: !!force, campaign: c }).then(function (r) {
             version = +r.version || version;
             conflictVersion = 0;
-            clean = JSON.stringify(readHead());
+            clean = sent;   // anything typed since the press is still unsaved
             root.ImpSave.done(saveBtn, 'Campaign saved');
             showDirty();
+            return true;
         }, function (e) {
             root.ImpSave.saving(saveBtn, false);
             showDirty();
@@ -511,6 +514,12 @@
             say(errorEl, e.message);
         });
     }
+    /** Before a form that leaves or reloads the page: the header's own changes are saved first. Resolves true when there are none left. */
+    function saveHeadFirst() {
+        if (!isDirty()) return Promise.resolve(true);
+        return Promise.resolve(save(false)).then(function (ok) { return ok === true && !isDirty(); });
+    }
+    var HEAD_FIRST = 'Your changes to the campaign above aren’t saved yet. Save them first, then try again.';
     if (head) {
         head.addEventListener('submit', function (ev) { ev.preventDefault(); save(false); });
     }
@@ -553,8 +562,10 @@
             formError(retroForm, '');
             var btn = retroForm.querySelector('[type="submit"]');
             root.ImpSave.saving(btn, true);
-            Api.post('ImpPlanAjax/campaignretro', { campaign_id: ID, note: note, result: result }).then(function () {
-                clean = JSON.stringify(readHead());
+            saveHeadFirst().then(function (ok) {
+                if (!ok) throw new Error(HEAD_FIRST);
+                return Api.post('ImpPlanAjax/campaignretro', { campaign_id: ID, note: note, result: result });
+            }).then(function () {
                 return root.ImpSave.done(btn).then(function () { root.location.reload(); });
             }, function (e) {
                 root.ImpSave.saving(btn, false);
@@ -589,12 +600,14 @@
             formError(copyForm, '');
             var btn = copyForm.querySelector('[type="submit"]');
             busy(btn, true, 'Copying…');
-            Api.post('ImpPlanAjax/campaigncopy', {
-                campaign_id: ID,
-                new_start: startVal,
-                new_name: String(($('impla-copy-name') || {}).value || '').trim()
+            saveHeadFirst().then(function (ok) {
+                if (!ok) throw new Error(HEAD_FIRST);
+                return Api.post('ImpPlanAjax/campaigncopy', {
+                    campaign_id: ID,
+                    new_start: startVal,
+                    new_name: String(($('impla-copy-name') || {}).value || '').trim()
+                });
             }).then(function (r) {
-                clean = JSON.stringify(readHead());
                 go(campaignUrl(TOKEN, +r.campaign_id));
             }, function (e) {
                 busy(btn, false);

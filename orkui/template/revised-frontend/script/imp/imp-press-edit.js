@@ -77,6 +77,7 @@
     var item = P.item || null;
     var type = String(P.type || '');
     var itemId = item ? Number(item.ItemId) || 0 : 0;
+    var rev = String((item && item.Rev) || '');   // the draft as this page knows it
     var isText = !!TEXT[type];
     var isFile = type === 'document' || type === 'graphic';
     var isPhoto = type === 'photo';
@@ -140,7 +141,8 @@
     // Unsaved work
     // -------------------------------------------------------------------
 
-    var dirty = false;
+    var dirty = false, edits = 0;   // edits counts them, so one made during a save is still unsaved after it
+    function touch() { dirty = true; edits++; }
     var replaceDirty = false;
     if (Shell && typeof Shell.registerDirty === 'function') {
         Shell.registerDirty('press item', function () { return dirty || replaceDirty; });
@@ -231,8 +233,9 @@
         root.flatpickr(el, {
             altInput: true, altFormat: 'F j, Y', dateFormat: 'Y-m-d', allowInput: false, disableMobile: true,
             clickOpens: !el.readOnly,
-            onChange: function () { dirty = true; }
+            onChange: function () { touch(); }
         });
+        Shell.labelPicker(el);
     });
 
     // The dateline hugs its words. CSS field-sizing does it where the browser has it; elsewhere
@@ -267,7 +270,7 @@
         quotesChanged();
         var ta = row.querySelector('textarea');
         if (ta) ta.focus();
-        dirty = true;
+        touch();
     }
 
     // Under a release, the About that publishing appends: Brand's short About, own rung first.
@@ -369,6 +372,7 @@
                 minDate: 'today', allowInput: false, disableMobile: true,
                 onChange: function () { scheduleChanged(); }
             });
+            Shell.labelPicker(publishAtEl);
         } else {
             publishAtEl.placeholder = 'YYYY-MM-DD HH:MM';
             publishAtEl.addEventListener('input', scheduleChanged);
@@ -392,7 +396,7 @@
     rootEl.addEventListener('input', function (ev) {
         var t = ev.target;
         if (!t || !closest(t, '#imppk-doc, .imppk-settings')) return;
-        dirty = true;
+        touch();
         if (t === summaryEl) summaryAuto = false;
         else if (t.getAttribute('data-field') === 'body') autoSummary();
         grow(t);
@@ -401,8 +405,8 @@
     });
     rootEl.addEventListener('change', function (ev) {
         var t = ev.target;
-        if (t && t.name === 'audience') { noteAudience(); if (isText) dirty = true; }
-        if (t && closest(t, '.imppk-settings')) dirty = true;
+        if (t && t.name === 'audience') { noteAudience(); if (isText) touch(); }
+        if (t && closest(t, '.imppk-settings')) touch();
     });
 
     // -------------------------------------------------------------------
@@ -452,10 +456,11 @@
 
     /** Save what is on the page; resolves with the item id. */
     function save() {
+        var at = edits;
         if (isText) {
             var wasNew = itemId === 0;
             var fields = dateFields({
-                scope: C.scope, item_id: itemId, type: type, title: titleNow(), summary: val('summary') || '', body: body(),
+                scope: C.scope, item_id: itemId, rev: rev, type: type, title: titleNow(), summary: val('summary') || '', body: body(),
                 audience: audience()
             });
             // A release started from an event keeps its link to that event (first save only).
@@ -465,16 +470,21 @@
             }
             return Api.post('ImpPressAjax/savetext', fields).then(function (r) {
                 itemId = Number(r.item_id) || itemId;
+                rev = String(r.rev || '');
                 if (wasNew && itemId) announce(itemId);
                 var sb = field('show_below');
                 var next = Promise.resolve();
                 if (sb && itemId) next = Api.post('ImpPressAjax/setmeta', { item_id: itemId, show_below: !!sb.checked });
                 return next.then(function () {
-                    dirty = false;
+                    dirty = edits !== at;
                     var w = Array.isArray(r.warnings) ? r.warnings.filter(Boolean) : [];
                     say(w.length ? 'Draft saved. ' + w.join(' ') : 'Draft saved.');
                     return itemId;
                 });
+            }, function (e) {
+                // Saving again after the message is the person's own choice to replace the other draft.
+                if (e && e.data && e.data.conflict) rev = String(e.data.rev || '');
+                throw e;
             });
         }
         var meta = dateFields({ item_id: itemId });
@@ -495,7 +505,7 @@
             var sf = field('summary');
             if (sf && isPhoto && sf.value !== saved) { sf.value = saved; counts(); }
             summaryLoaded = val('summary') || '';
-            dirty = false;
+            dirty = edits !== at;
             say('Changes saved.');
             return itemId;
         });
@@ -597,7 +607,7 @@
                 var row = closest(btn, '[data-quote-row]');
                 if (row && row.parentNode) row.parentNode.removeChild(row);
                 quotesChanged();
-                dirty = true;
+                touch();
                 if (quoteAdd && !quoteAdd.hidden) quoteAdd.focus();
                 return;
             }
@@ -724,7 +734,7 @@
         var cur = hlArea.value.replace(/\s+$/, '');
         hlArea.value = cur ? cur + '\n\n' + add : add;
         factsNow.lines.forEach(function (t) { if (factStrings.indexOf(t) === -1) factStrings.push(t); });
-        dirty = true;
+        touch();
         grow(hlArea);
         counts();
         paintHighlights();

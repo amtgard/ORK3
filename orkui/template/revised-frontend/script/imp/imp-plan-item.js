@@ -762,6 +762,7 @@
             altInput: true, altFormat: 'D, M j, Y', dateFormat: 'Y-m-d', allowInput: false, disableMobile: true,
             onChange: function () { refreshDirty(); zone(); }
         });
+        Shell.labelPicker(f);
     });
     var timeEl = field('Time'), anyEl = field('AnyTime');
     if (timeEl && typeof root.flatpickr === 'function') {
@@ -769,6 +770,7 @@
             enableTime: true, noCalendar: true, dateFormat: 'H:i', altInput: true, altFormat: 'h:i K', disableMobile: true,
             onChange: function () { refreshDirty(); zone(); }
         });
+        Shell.labelPicker(timeEl);
     }
     function syncAnyTime() {
         if (!timeEl || !anyEl) return;
@@ -1395,12 +1397,24 @@
         };
     }
 
+    function showConflict(version, text) {
+        conflictVersion = version;
+        if (conflictText) conflictText.textContent = text;
+        if (!conflictBar) return;
+        conflictBar.hidden = false;
+        var first = conflictBar.querySelector('button');
+        if (first) first.focus();
+    }
+
     /** Save the card; resolves true when stored. A new item then opens on its own page (`&go=` + then, when given). */
     function save(force, then) {
         if (!canEdit) return Promise.resolve(false);
         if (conflictBar) conflictBar.hidden = true;
         root.ImpSave.saving(saveBtn, true);
-        return Api.post('ImpPlanAjax/itemsave', payload(force)).then(function (r) {
+        var body = payload(force), sent = current();
+        // A new item leaves for its own page once it is stored: nothing more can be typed here.
+        if (isNew) rootEl.inert = true;
+        return Api.post('ImpPlanAjax/itemsave', body).then(function (r) {
             if (isNew) {
                 saved = current();
                 editing = false;
@@ -1409,22 +1423,17 @@
                 return true;
             }
             item.Version = Number(r.version) || item.Version;
-            saved = current();
-            editing = false;
+            saved = sent;            // anything typed since the press is still unsaved
             say('');
             root.ImpSave.done(saveBtn, 'Plan item saved');
-            return reloadQuiet().then(function () { return true; });
+            refreshDirty();
+            return reloadQuiet(item.Version).then(function () { return true; });
         }, function (e) {
+            rootEl.inert = false;
             root.ImpSave.saving(saveBtn, false);
             var d = e && e.data;
             if (d && d.conflict) {
-                conflictVersion = Number(d.version) || 0;
-                if (conflictText) conflictText.textContent = String(d.error || e.message);
-                if (conflictBar) {
-                    conflictBar.hidden = false;
-                    var first = conflictBar.querySelector('button');
-                    if (first) first.focus();
-                }
+                showConflict(Number(d.version) || 0, String(d.error || e.message));
                 return false;
             }
             fail(errText(e));
@@ -1617,19 +1626,43 @@
     // Quiet reload: version, status, channel states and attachments
     // -------------------------------------------------------------------
 
-    function reloadQuiet() {
+    /** What the page's fields hold of an item, as stored: a teammate's edit shows here. The caption is compared apart. */
+    function fieldsOf(it) {
+        var chans = (Array.isArray(it.Channels) ? it.Channels : []).map(function (c) { return [Number(c.ChannelId) || 0, String(c.CaptionOverride || '')]; });
+        chans.sort(function (a, b) { return a[0] - b[0]; });
+        return JSON.stringify([it.Type, it.Title, it.Date, it.Time, it.Notes, it.Details, it.CampaignId, it.EventDetailId, it.Private,
+            it.ImageElsewhere, it.FollowupDate, chans]);
+    }
+    var stored = item ? { fields: fieldsOf(item), caption: String(item.Caption || '') } : null;
+
+    /**
+     * Refresh what an action here changed. ownVersion = the version this page's
+     * own save just made. When someone else changed the fields, their version is
+     * not taken over (the next Save would write this page's old values over their
+     * work without a word): the conflict bar says so and offers both ways out.
+     */
+    function reloadQuiet(ownVersion) {
         if (isNew) return Promise.resolve();
         return Api.post('ImpPlanAjax/item', { item_id: itemId }).then(function (r) {
             if (!r.item) return;
             var fresh = r.item;
-            item.Version = fresh.Version;
+            var now = { fields: fieldsOf(fresh), caption: String(fresh.Caption || '') };
+            var mine = ownVersion !== undefined && Number(fresh.Version) === Number(ownVersion);
+            var theirs = !mine && (now.fields !== stored.fields || ownVersion !== undefined
+                || (now.caption !== stored.caption && isDirty()));
+            if (theirs) {
+                showConflict(Number(fresh.Version) || 0, 'Someone else changed this item while you had it open. Your page still shows the older version.');
+            } else {
+                item.Version = fresh.Version;
+                stored = now;
+            }
             item.Status = fresh.Status;
             item.Locked = fresh.Locked;
             item.Channels = fresh.Channels;
             item.Assets = fresh.Assets;
             item.Kit = fresh.Kit;
             item.Caption = fresh.Caption;
-            if (!isDirty() && captionEl && captionEl.value !== fresh.Caption) {
+            if (!theirs && !isDirty() && captionEl && captionEl.value !== fresh.Caption) {
                 // The server may have added a credit line, or someone posted from the kit.
                 captionEl.value = String(fresh.Caption || '');
                 saved = current();
@@ -2093,6 +2126,7 @@
                     minDate: repeatForm.getAttribute('data-start') || null, maxDate: repeatForm.getAttribute('data-until-max') || null,
                     onChange: repeatPaint
                 });
+                Shell.labelPicker(until);
             } else if (until) {
                 until.type = 'date';
             }

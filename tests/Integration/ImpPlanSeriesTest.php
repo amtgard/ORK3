@@ -360,6 +360,10 @@ final class ImpPlanSeriesTest extends TestCase
         }
 
         $this->assertSame(1, $this->seriesAs($this->memberY)->createForParkDay($this->K, $this->Y, $pd, [], '')['Status'], 'One active series per park day');
+        // A year on, the first one has run out: it no longer reads as active, and a new one can start.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_plan_series SET until_date = CURDATE() - INTERVAL 2 DAY WHERE parkday_id = {$pd}");
+        $this->assertNotContains(true, array_column($this->seriesAs($this->memberY)->listing($this->K, $this->Y)['Series'], 'Active'));
+        $this->assertSame(0, $this->seriesAs($this->memberY)->createForParkDay($this->K, $this->Y, $pd, [], '')['Status'], 'An ended series does not block a new one');
         $this->assertSame(0, $this->seriesAs($this->memberY)->materialize($this->K, $this->Y)['Created']);
     }
 

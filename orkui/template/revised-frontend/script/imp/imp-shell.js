@@ -428,7 +428,29 @@
     // Public interface
     // -----------------------------------------------------------------------
 
+    /**
+     * After flatpickr() with altInput: the box people see is a new input with no
+     * name. Give it the original's label and description.
+     */
+    function labelPicker(el) {
+        var alt = el && el._flatpickr && el._flatpickr.altInput;
+        if (!alt || alt.id) return;
+        if (el.id) {
+            alt.id = el.id + '-alt';
+            Array.prototype.forEach.call(doc.querySelectorAll('label'), function (l) {
+                if (l.htmlFor === el.id) l.htmlFor = alt.id;
+            });
+        }
+        ['aria-label', 'aria-labelledby', 'aria-describedby', 'aria-required'].forEach(function (a) {
+            if (el.hasAttribute(a)) alt.setAttribute(a, el.getAttribute(a));
+        });
+        if (!alt.hasAttribute('aria-label') && !alt.hasAttribute('aria-labelledby') && !(alt.labels && alt.labels.length)) {
+            alt.setAttribute('aria-label', 'Date');
+        }
+    }
+
     root.ImpShell = {
+        labelPicker: labelPicker,
         scope: scope,
         module: shellModule,
         page: String(D.page || ''),

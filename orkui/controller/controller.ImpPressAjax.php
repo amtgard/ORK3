@@ -21,10 +21,11 @@ require_once __DIR__ . '/imp_ajax.php';
  *   savecontact     scope, name, email, phone, reply       -> {contact, checklist}
  *   confirmcontact  scope                                  -> {contact}
  *   savetext        scope, item_id (0 = new), type, title, summary, body (JSON object),
- *                   show_until, review_by, names_officers,
+ *                   show_until, review_by, names_officers, rev (the draft as loaded; a
+ *                   stale one answers {status:1, conflict:true, rev}),
  *                   event_id, event_detail_id (a new release started from an event;
  *                   passed on as EventId/EventDetailId — the lib checks the scope)
- *                                                          -> {item_id, warnings}
+ *                                                          -> {item_id, rev, warnings}
  *   publish         item_id, audience, publish_at ('Y-m-d H:i' or '': a manager schedules a
  *                   release or statement), tz (the browser's IANA zone the time is
  *                   in; the lib stores UTC, an unknown zone = the server's)
@@ -235,8 +236,15 @@ class Controller_ImpPressAjax extends Controller
                 $in[$key] = $this->intPost($field);
             }
         }
-        $r = $this->ok($this->ImpPress->item_save_text($k, $pk, $this->intPost('item_id'), $this->strPost('type'), $in));
-        $this->jsonOut(['status' => 0, 'item_id' => (int) $r['ItemId'], 'warnings' => array_values($r['Warnings'] ?? [])]);
+        if (array_key_exists('rev', $_POST)) {
+            $in['Rev'] = $this->strPost('rev');
+        }
+        $r = $this->ImpPress->item_save_text($k, $pk, $this->intPost('item_id'), $this->strPost('type'), $in);
+        if (!empty($r['Conflict'])) {
+            $this->jsonOut(['status' => 1, 'conflict' => true, 'rev' => (string) $r['Rev'], 'error' => (string) $r['Error']]);
+        }
+        $r = $this->ok($r);
+        $this->jsonOut(['status' => 0, 'item_id' => (int) $r['ItemId'], 'rev' => (string) $r['Rev'], 'warnings' => array_values($r['Warnings'] ?? [])]);
     }
 
     // -----------------------------------------------------------------------

@@ -1685,8 +1685,8 @@ class ImpPlanAnchor
         $withSeries = [];
         foreach ($this->rows(
             'SELECT DISTINCT parkday_id FROM ' . DB_PREFIX . 'imp_plan_series
-              WHERE kingdom_id = :k AND park_id = :p AND parkday_id > 0 AND active = 1',
-            ['k' => $k, 'p' => $p]
+              WHERE kingdom_id = :k AND park_id = :p AND parkday_id > 0 AND active = 1 AND until_date >= :today',
+            ['k' => $k, 'p' => $p, 'today' => date('Y-m-d')]
         ) as $r) {
             $withSeries[(int) $r['parkday_id']] = true;
         }

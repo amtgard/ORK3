@@ -231,8 +231,8 @@ class ImpPlanSeries
         try {
             $existing = $this->row(
                 'SELECT imp_plan_series_id FROM ' . DB_PREFIX . 'imp_plan_series
-                  WHERE kingdom_id = :k AND park_id = :p AND parkday_id = :pd AND active = 1 LIMIT 1 FOR UPDATE',
-                ['k' => $k, 'p' => $p, 'pd' => $parkdayId]
+                  WHERE kingdom_id = :k AND park_id = :p AND parkday_id = :pd AND active = 1 AND until_date >= :today LIMIT 1 FOR UPDATE',
+                ['k' => $k, 'p' => $p, 'pd' => $parkdayId, 'today' => $today]
             );
             if ($existing !== null) {
                 $this->db->RollbackTrans();
@@ -405,7 +405,9 @@ class ImpPlanSeries
             }
             $rule = $this->ruleOf($s);
             $next = [];
-            if ((int) $s['active'] === 1 && $rule !== null) {
+            // A series past its end makes nothing more: it is over, not running.
+            $active = (int) $s['active'] === 1 && (string) $s['until_date'] >= $today;
+            if ($active && $rule !== null) {
                 $next = array_slice(self::occurrences($rule, $today, self::addDays($today, self::MAX_SPAN_DAYS)), 0, 3);
             }
             $out[] = [
@@ -422,10 +424,10 @@ class ImpPlanSeries
                 'Title' => $title,
                 'Type' => (string) ($tpl['Type'] ?? 'social'),
                 'Private' => $private,
-                'Active' => (int) $s['active'] === 1,
+                'Active' => $active,
                 'CreatedBy' => $creator,
                 'CreatedByPersona' => $this->personaOf($creator),
-                'CanStop' => (int) $s['active'] === 1 && ($creator === $this->actor || $isManager),
+                'CanStop' => $active && ($creator === $this->actor || $isManager),
                 'NextDates' => $next,
             ];
         }

@@ -335,6 +335,7 @@
     qa('[data-date]', rootEl).forEach(function (el) {
         if (typeof root.flatpickr !== 'function') { el.type = 'date'; return; }
         root.flatpickr(el, { altInput: true, altFormat: 'F j, Y', dateFormat: 'Y-m-d', allowInput: false, disableMobile: true });
+        root.ImpShell.labelPicker(el);
     });
 
     // ---- Upload a document or graphic ----
