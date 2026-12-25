@@ -153,6 +153,12 @@ test('every "Save …" button in Marketing is the standard one', () => {
   assert.ok(standard >= 12, 'found ' + standard);
 });
 
+test('Posts: everything a save stores counts as a change, the size too', () => {
+  const src = fs.readFileSync(path.join(DIR, 'script/imp/imp-studio.js'), 'utf8');
+  const key = /function docKey\(\) \{ return ([^\n]*) \}/.exec(src)[1];
+  for (const part of ['snapshot()', 'S.doc.size', 'idOf(S.photo)']) assert.ok(key.includes(part), part);
+});
+
 test('the check pops, and stands still under reduced motion', () => {
   const css = fs.readFileSync(path.join(DIR, 'style/imp.css'), 'utf8');
   assert.match(css, /\.kn-save-icon-pop \{[^}]*animation: kn-save-icon-pop 0\.45s cubic-bezier\(\.2, 1\.6, \.4, 1\)/);

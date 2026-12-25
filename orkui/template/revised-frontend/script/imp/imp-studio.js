@@ -251,7 +251,8 @@
     // Compared, not flagged, so undoing back to the saved post is saved again.
     var savedKey = null;       // docKey() as last saved or loaded; null = no saved design
     var adoptSaved = false;    // the post being opened is the saved one: openCanvas() takes its key
-    function docKey() { return snapshot() + '|' + (S.photo ? idOf(S.photo) : 0); }
+    // The size in view is no undo step, but it is saved with the post, so a new one is a change.
+    function docKey() { return snapshot() + '|' + S.doc.size + '|' + (S.photo ? idOf(S.photo) : 0); }
     function isUnsaved() { return !S.design || savedKey === null || docKey() !== savedKey; }
     function checkpoint() {
         saveState();             // typing on the picture is an edit already
@@ -2787,6 +2788,7 @@
         if (!Core.SIZES[key]) return;
         if (S.editing) closeEditor(true);
         if (key !== S.doc.size) invalidateShare();   // a rendered share file is for one size
+        if (key !== S.doc.size) draftSoon();
         S.doc.size = key;
         revealCurrent = true;   // renderSizes scrolls the rail to the new current thumbnail
         var r = $('imp-size-list').querySelector('input[name="imp-size"][value="' + key + '"]');

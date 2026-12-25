@@ -1,11 +1,11 @@
 /*
  * ImpSave: the ORK's standard save button, for Marketing's pages.
  *
- * The look and the timing are the ones .kn-admin-save-btn / knSaveDone() use on
- * the kingdom and park admin panels, and the state classes keep the same names:
+ * The states, the timing and the class names are the ones .kn-admin-save-btn /
+ * knSaveDone() use on the kingdom and park admin panels:
  *
- *   gray                    nothing to save
- *   green, .kn-save-dirty   unsaved changes
+ *   flat and faded          nothing to save
+ *   solid green, .kn-save-dirty   unsaved changes
  *   green, .kn-save-done    the icon springs into a check and the button reads
  *                           "Saved!" for 3 seconds, then it is itself again
  *

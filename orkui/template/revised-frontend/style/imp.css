@@ -592,19 +592,22 @@ html[data-theme="dark"] .imp-subbar > .imp-rule { background: transparent; borde
 .imp-btn-danger-quiet:hover:not(:disabled) { background: var(--ork-alert-danger-bg); }
 html[data-theme="dark"] .imp-btn-danger-quiet { color: #feb2b2; }
 
-/* Save: the ORK's standard save button (imp-save.js). The states, colors and
-   timing are .kn-admin-save-btn's in revised.css: gray with nothing to save,
-   green with unsaved changes, then the icon springs into a check. Fixed colors
-   in both themes: white on #4a5568 is 7.5:1, on #276749 6.7:1. */
-.imp-btn-save { background: #4a5568; color: #fff; transition: background-color 0.2s, box-shadow 0.2s; }
-.imp-btn-save:hover:not(:disabled) { background: #2d3748; color: #fff; }
+/* Save: the ORK's standard save button (imp-save.js), .kn-admin-save-btn's
+   states and timing. Nothing to save is flat and faded, never a solid button:
+   only unsaved changes make it one, so the two can't be mistaken. */
+.imp-btn-save { background: #e2e8f0; color: #56627a; transition: background-color 0.2s, box-shadow 0.2s, color 0.2s; }
+.imp-btn-save:hover:not(:disabled) { background: #d5dde8; color: #4a5568; }
+html[data-theme="dark"] .imp-btn-save:not(.kn-save-dirty):not(.kn-save-done) { background: rgba(255, 255, 255, 0.07); color: #a0aec0; }
+.imp-btn-save.kn-save-dirty,
+.imp-btn-save.kn-save-dirty:hover:not(:disabled),
+.imp-btn-save.kn-save-done { color: #fff; }
 .imp-btn-save.kn-save-dirty { background: #276749; box-shadow: 0 0 0 3px rgba(39, 103, 73, 0.28); }
 .imp-btn-save.kn-save-dirty:hover:not(:disabled) { background: #22543d; }
 .imp-btn-save.kn-save-done,
-.imp-btn-save.kn-save-done:hover:not(:disabled) { background: #276749; box-shadow: 0 0 0 3px rgba(39, 103, 73, 0.25); }
+.imp-btn-save.kn-save-done:hover:not(:disabled) { background: #276749; color: #fff; box-shadow: 0 0 0 3px rgba(39, 103, 73, 0.25); }
 .imp-btn.kn-save-done[aria-disabled="true"] { opacity: 1; cursor: default; }
 .imp-btn-save[aria-busy="true"]:disabled { opacity: 0.75; }
-html[data-theme="dark"] .imp-btn-save:hover:not(:disabled):not(.kn-save-dirty):not(.kn-save-done) { background: #5a6577; }
+html[data-theme="dark"] .imp-btn-save:hover:not(:disabled):not(.kn-save-dirty):not(.kn-save-done) { background: rgba(255, 255, 255, 0.13); color: #cbd5e0; }
 /* The words beside an editor's Save (ImpSave.track). */
 .imp-save-state { display: inline-flex; align-items: center; gap: 6px; margin: 0; font: 600 12px/1.3 "Open Sans", Helvetica, Arial, sans-serif; white-space: nowrap; color: var(--ork-text-secondary); }
 .imp-save-state:empty { display: none; }

@@ -44,7 +44,7 @@ manager-only page goes to the new group's Home when you're only a member there. 
 working for decides which photos you see, whose brand the studios start from, and whose plan and
 press kit you're editing.
 
-**Save** works the same in every tool: it is gray when there is nothing to save, green when you have
+**Save** works the same in every tool: it is flat and faded when there is nothing to save, solid green when you have
 unsaved changes, and shows a check and "Saved!" for a moment once your work is stored.
 
 If you have unsaved work and tap a link that would leave it, a bar asks
