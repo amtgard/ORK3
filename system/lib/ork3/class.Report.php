@@ -1121,19 +1121,13 @@ class Report extends Ork3
             }
             unset($rec);
 
-            // Photos ride in the cached rows (visibility filtering still drops hidden
-            // rows after the cache read). Only the single-player profile view carries
-            // them; kingdom/park lists leave the key off and the UI treats it as [].
-            if (valid_id($request['PlayerId'] ?? 0)
-                && isset(Ork3::$Lib->awardphoto)
-                && method_exists(Ork3::$Lib->awardphoto, 'forRecommendations')) {
-                $photos_by_rec = Ork3::$Lib->awardphoto->forRecommendations($rec_ids);
-                foreach ($response['AwardRecommendations'] as &$rec) {
-                    $rid = (int)$rec['RecommendationsId'];
-                    $rec['Photos'] = isset($photos_by_rec[$rid]) ? array_values($photos_by_rec[$rid]) : array();
-                }
-                unset($rec);
+            // Photos ride in the cached rows, for every scope, in one query
+            // (visibility filtering still drops hidden rows after the cache read).
+            $photos_by_rec = Ork3::$Lib->awardphoto->forRecommendations($rec_ids);
+            foreach ($response['AwardRecommendations'] as &$rec) {
+                $rec['Photos'] = $photos_by_rec[(int)$rec['RecommendationsId']] ?? array();
             }
+            unset($rec);
 
             $response['Status'] = Success();
         } else {
@@ -1572,12 +1566,13 @@ class Report extends Ork3
         // to happen — a signed-out visitor is emphatically not an admin.
         if ($viewer_id <= 0) {
             foreach ($response['AwardRecommendations'] as &$anonRec) {
-                if (isset($anonRec['Photos'])) {
-                    foreach ($anonRec['Photos'] as &$anonPhoto) {
-                        $anonPhoto['ViewerCanDelete'] = false;
-                    }
-                    unset($anonPhoto);
+                // `?? array()`: an entry cached before photos rode along has no key.
+                $anonRec['Photos'] = $anonRec['Photos'] ?? array();
+                foreach ($anonRec['Photos'] as &$anonPhoto) {
+                    $anonPhoto['ViewerCanDelete'] = false;
                 }
+                unset($anonPhoto);
+                $anonRec['ViewerCanAddPhoto'] = false;
                 $this->maskAnonymousRecommender($anonRec, $viewerIsAdmin);
             }
             unset($anonRec);
@@ -1622,7 +1617,16 @@ class Report extends Ork3
             }
         }
 
-        $parkAuth = array();
+        // One ownership lookup for the whole list, not one per row with photos.
+        $photoSvc = Ork3::$Lib->awardphoto;
+        $photoIds = array();
+        foreach ($response['AwardRecommendations'] as $row) {
+            foreach ($row['Photos'] ?? array() as $p) {
+                $photoIds[] = (int)$p['PhotoId'];
+            }
+        }
+        $photoSvc->primeUploads($viewer_id, $photoIds);
+
         foreach ($response['AwardRecommendations'] as &$rec) {
             $rid    = (int)$rec['RecommendationsId'];
             $ownKey = $rec['MundaneId'] . '|' . $rec['KingdomAwardId'] . '|' . (int)($rec['Rank'] ?? 0);
@@ -1630,26 +1634,21 @@ class Report extends Ork3
             // anonymous recommendation is still its author and may edit their own
             // reason. Masking below then removes the id from what the viewer sees.
             $rec['ViewerCanEditReason'] = ($viewer_id === (int)$rec['RecommendedById']);
-            if (isset($rec['Photos'])) {
-                $rec['ViewerCanAddPhoto'] = ($viewer_id === (int)$rec['RecommendedById'])
-                    && empty($rec['IsDismissed'])
-                    && count($rec['Photos']) < AwardPhoto::MAX_PER_TARGET;
-                // Same rule as AwardPhoto::delete for a rec photo: uploader, admin, or
-                // park authority over the recipient's park; Legend recipients are locked.
-                $parkId = (int)($rec['ParkId'] ?? 0);
-                if (!isset($parkAuth[$parkId])) {
-                    $parkAuth[$parkId] = $parkId > 0
-                        && (bool)Ork3::$Lib->authorization->HasAuthority($viewer_id, AUTH_PARK, $parkId, AUTH_CREATE);
-                }
-                $manager = ($viewerIsAdmin || $parkAuth[$parkId]) && !Legend::blocksEdit($viewer_id, (int)$rec['MundaneId']);
-                $mine = (!$manager && !Legend::blocksEdit($viewer_id, (int)$rec['MundaneId']) && !empty($rec['Photos']) && isset(Ork3::$Lib->awardphoto))
-                    ? Ork3::$Lib->awardphoto->viewerDeletable($viewer_id, array_column($rec['Photos'], 'PhotoId'), false)
-                    : array();
-                foreach ($rec['Photos'] as &$photo) {
-                    $photo['ViewerCanDelete'] = $manager || !empty($mine[(int)$photo['PhotoId']]);
-                }
-                unset($photo);
-            }
+            // Photo rules are AwardPhoto's (see its docblock); these rows are
+            // already visibility-filtered.
+            $rec['Photos'] = $photoSvc->markDeletable(
+                $viewer_id,
+                AwardPhotoStore::KIND_REC,
+                (int)$rec['MundaneId'],
+                (int)($rec['ParkId'] ?? 0),
+                $rec['Photos'] ?? array()
+            );
+            $rec['ViewerCanAddPhoto'] = $photoSvc->canAddToRecommendation(
+                $viewer_id,
+                (int)$rec['RecommendedById'],
+                !empty($rec['IsDismissed']),
+                count($rec['Photos'])
+            );
             $rec['ViewerCanSecond'] = (
                 $viewer_id !== (int)$rec['MundaneId']
                 && $viewer_id !== (int)$rec['RecommendedById']

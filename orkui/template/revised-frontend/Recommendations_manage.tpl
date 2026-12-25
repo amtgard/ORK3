@@ -350,6 +350,9 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
         var when = m.Date ? ' <span class="rm-age">' + rmEsc(m.Date) + '</span>' : '';
         html += '<li><strong>' + who + '</strong>' + when +
                 (m.Reason ? '<div class="rm-reason-full">' + rmEsc(m.Reason) + '</div>' : '');
+        if (m.Photos && m.Photos.length && window.ornAwardPhotos) {
+            html += window.ornAwardPhotos.thumbs(m.Photos, 'rm-' + (+m.Photos[0].PhotoId));
+        }
         if (m.Seconds && m.Seconds.length) {
             html += '<ul class="rm-seclist">';
             m.Seconds.forEach(function (s) {
@@ -361,6 +364,33 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
     });
     html += '</ul>';
     rmInsertDetail(tr, html, 'rm-detail-members');
+});
+
+// Delete a photo from the member expand (shown only where ViewerCanDelete), then
+// drop it from the row's data-membersfull and its camera chip.
+document.getElementById('rm-tbody').addEventListener('click', function (e) {
+    var del = e.target.closest('.pn-ai-photo-del'); if (!del || !window.ornAwardPhotos) return;
+    var detail = del.closest('.rm-detailrow'), tr = detail.previousElementSibling;
+    var photoId = +del.getAttribute('data-photo-id');
+    window.ornAwardPhotos.confirmDelete(del, function () {
+        var list = del.closest('.pn-ai-photos');
+        del.closest('.pn-ai-photo').remove();
+        if (!list.children.length) list.remove();
+        var members = []; try { members = JSON.parse(tr.getAttribute('data-membersfull') || '[]'); } catch (x) {}
+        var total = 0;
+        members.forEach(function (m) {
+            m.Photos = (m.Photos || []).filter(function (p) { return +p.PhotoId !== photoId; });
+            total += m.Photos.length;
+        });
+        tr.setAttribute('data-membersfull', JSON.stringify(members));
+        var chip = tr.querySelector('.rm-photo-chip');
+        if (!chip) return;
+        if (!total) { chip.remove(); return; }
+        var label = total + (total === 1 ? ' photo' : ' photos');
+        chip.querySelector('.rm-photo-n').textContent = total;
+        chip.setAttribute('data-tip', label);
+        chip.setAttribute('aria-label', chip.getAttribute('aria-label').replace(/\d+ photos?/, label));
+    });
 });
 
 /* ---------- Server-side filter/sort + infinite-scroll lazy batches ---------- */

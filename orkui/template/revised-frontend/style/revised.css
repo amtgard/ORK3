@@ -2991,6 +2991,8 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 #kn-award-overlay .kn-modal-close-btn:hover, #kn-rec-overlay .kn-modal-close-btn:hover { color:var(--ork-text); }
 #kn-award-overlay .kn-modal-body, #kn-rec-overlay .kn-modal-body { padding:20px; overflow-y:auto; flex:1; }
 #kn-rec-overlay .kn-modal-body { overflow: visible; }
+/* With the photo field the form outgrows a short screen: scroll rather than spill past the box. */
+@media (max-height: 860px) { #kn-rec-overlay .kn-modal-body { overflow-y: auto; } }
 #kn-award-overlay .kn-modal-footer, #kn-rec-overlay .kn-modal-footer,
 #kn-addpark-overlay .kn-modal-footer,
 #kn-editpark-overlay .kn-modal-footer { padding:14px 20px; border-top:1px solid var(--ork-divider); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; background:var(--ork-bg-secondary); }
@@ -4145,6 +4147,8 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended { background:rgba(197,48,48,
 #pk-award-overlay .pk-modal-close-btn:hover, #pk-rec-overlay .pk-modal-close-btn:hover { color:var(--ork-text, #4a5568); }
 #pk-award-overlay .pk-modal-body, #pk-rec-overlay .pk-modal-body { padding:20px; overflow-y:auto; flex:1; }
 #pk-rec-overlay .pk-modal-body { overflow: visible; }
+/* With the photo field the form outgrows a short screen: scroll rather than spill past the box. */
+@media (max-height: 860px) { #pk-rec-overlay .pk-modal-body { overflow-y: auto; } }
 #pk-award-overlay .pk-modal-footer, #pk-rec-overlay .pk-modal-footer,
 #pk-att-overlay .pk-modal-footer,
 #pk-addplayer-overlay .pk-modal-footer,
@@ -6250,6 +6254,9 @@ html[data-theme="dark"] .plr-merge-scope-note i { color:rgba(66,153,225,0.9); }
    ============================================== */
 .pn-award-action-btn { background:none; border:none; padding:3px 6px; border-radius:4px; cursor:pointer; color:#a0aec0; font-size:12px; transition:color 0.15s, background 0.15s; }
 .pn-award-action-btn:hover { color:#4a5568; background:#f7fafc; }
+.pn-award-action-btn.pn-award-photo-btn { white-space:nowrap; }
+.pn-award-action-btn.pn-award-photo-btn[hidden] { display:none; }
+.pn-award-photo-n::after { content:attr(data-n); margin-left:3px; }
 .pn-award-action-btn.pn-award-edit-btn:hover { color:#0891b2; }
 .pn-award-action-btn.pn-award-del-btn:hover  { color:#e53e3e; }
 /* Scrollery print and view are <a>, not <button> — normalise them into the row of icons. */

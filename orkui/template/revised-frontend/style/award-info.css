@@ -72,17 +72,14 @@ html[data-theme="dark"] .pn-ai-internal-note { background:rgba(250,204,21,.07); 
     background:var(--ork-bg-dark); color:var(--ork-text-light);
 }
 .pn-ai-photo-del:hover, .pn-ai-lb-close:hover, .pn-ai-lb-nav:hover { background:var(--ork-text-muted); }
-.pn-ai-photo-del { --pn-ai-circ-size:20px; --pn-ai-circ-font:14px; position:absolute; top:2px; right:2px; }
+.pn-ai-photo-del { --pn-ai-circ-size:24px; --pn-ai-circ-font:16px; position:absolute; top:2px; right:2px; }
+@media (pointer: coarse) { .pn-ai-photo-del { --pn-ai-circ-size:32px; --pn-ai-circ-font:20px; } }
 .pn-ai-photo-del:hover { background:var(--ork-red-danger); }
 .pn-ai-lb-close { position:absolute; top:12px; right:12px; }
 .pn-ai-photo-actions { margin-top:8px; }
-/* "Add photo" is a .pn-btn .pn-btn-secondary .pn-btn-sm (revised pages) or an
-   .rm-btn .rm-btn-ghost (Recommendations Manager): the script picks the shell's own
-   button, so only a disabled state is added here. */
-.pn-ai-photo-add:disabled, .pn-rec-photo-add:disabled { opacity:.5; cursor:default; }
 .pn-ai-lightbox {
     position:fixed; inset:0; z-index:var(--z-help-overlay, 100000); display:flex; align-items:center; justify-content:center; gap:12px;
-    background:var(--ork-overlay); padding:16px;
+    background:var(--ork-overlay); background:color-mix(in srgb, black 94%, transparent); padding:16px;
 }
 .pn-ai-lightbox[hidden] { display:none; }
 .pn-ai-lb-fig { margin:0; max-width:calc(100vw - 140px); max-height:100%; display:flex; flex-direction:column; align-items:center; gap:8px; }
@@ -93,3 +90,27 @@ html[data-theme="dark"] .pn-ai-internal-note { background:rgba(250,204,21,.07); 
 .pn-rec-photos .pn-ai-photos { margin-top:6px; }
 .pn-rec-photos .pn-ai-photo-cap { display:none; }
 @media (max-width: 600px) { .pn-ai-lb-fig { max-width:calc(100vw - 32px); } .pn-ai-lb-nav { position:absolute; bottom:12px; } .pn-ai-lb-prev { left:12px; } .pn-ai-lb-next { right:12px; } }
+/* Upload dialog (award-photos.js): the page's own modal shell, stacked above the
+   award modal. */
+.pn-overlay.pn-ai-upload, .rm-modal-overlay.pn-ai-upload { z-index:var(--z-modal-top, 10200); }
+.pn-ai-upload [hidden] { display:none; }
+.pn-ai-upload-preview { display:block; max-width:100%; max-height:220px; margin:0 0 12px; border-radius:var(--ork-radius-md); }
+.pn-ai-upload .pn-ai-note { margin:6px 0 12px; text-align:left; }
+.pn-ai-upload label { display:block; margin-bottom:4px; }
+.pn-ai-upload .pn-rec-field input[type="text"] { color:var(--ork-text); }
+.pn-ai-upload .rm-modal-title { margin-bottom:12px; }
+.pn-ai-upload .rm-modal-actions { margin-top:14px; }
+/* Optional photo on the recommend modals (_rec_photo_field.tpl). */
+.pn-photo-field input[type="file"] { max-width:100%; }
+.pn-photo-field input[type="text"] { margin-top:6px; }
+.pn-photo-field [hidden] { display:none; }
+.pn-photo-field .pn-ai-note { margin:4px 0 0; text-align:left; }
+.pn-photo-optional { font-weight:400; color:var(--ork-text-muted); }
+.pn-photo-preview { display:flex; align-items:center; gap:10px; margin-top:6px; }
+/* Profile page notice (a recommendation saved without its photo). */
+.pn-page-notice {
+    display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 14px; padding:8px 12px;
+    border:1px solid var(--ork-alert-warning-border); border-radius:var(--ork-radius-md); font-size:13px;
+    background:var(--ork-alert-warning-bg); color:var(--ork-alert-warning-text);
+}
+.pn-page-notice .pn-modal-close-btn { flex:0 0 auto; color:inherit; }

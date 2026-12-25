@@ -1211,6 +1211,28 @@ function pnActivateTab(tab) {
     if (pnLabel) $('#pn-active-tab-label').text(pnLabel);
 }
 
+// ---- Recommend-modal photo (Kingdom + Park) ----
+// The recommendation is already saved when this runs: attach the chosen photo to it.
+// A failure says so in the modal's error box and leaves the success message up (the
+// form is already cleared, so the recommendation is not submitted twice). cb(ok).
+function ornAttachRecPhoto(prefix, photo, recId, cb) {
+    var api = window.ornAwardPhotos;
+    var fail = function(m) {
+        var el = document.getElementById(prefix + '-error');
+        el.textContent = 'Your recommendation was saved, but the photo could not be added: ' + m
+            + ' You can add it from the player\u2019s Recommendations tab.';
+        el.style.display = 'block';
+        el.scrollIntoView({ block: 'nearest' });
+        cb(false);
+    };
+    if (!recId) { fail('The server did not return the new recommendation.'); return; }
+    api.prepare(photo.file, function(blob) {
+        api.upload('rec', recId, blob, photo.caption, function(err) {
+            if (err) fail(err); else cb(true);
+        });
+    }, fail);
+}
+
 // ---- Custom Recommendation Modal (global — called from inline onclick) ----
 function pnOpenModal() {
     $('#pn-rec-overlay').addClass('pn-open');
@@ -1430,8 +1452,8 @@ if (PnConfig.recError) {
             $btn.prop('disabled', true).text('Submitting…');
             $('#pn-recommend-form').submit();
         };
-        // nginx caps request bodies near 1 MB: shrink a chosen photo first and
-        // swap the result back into the file input before the plain POST.
+        // A chosen photo is prepared first (award-photos.js shrinks it under the
+        // proxy's body limit) and swapped back into the file input before the plain POST.
         var photoInput = document.getElementById('pn-rec-photo');
         var photo = photoInput && photoInput.files && photoInput.files[0];
         if (!photo) { finish(); return; }
@@ -1448,13 +1470,10 @@ if (PnConfig.recError) {
             finish();
         };
         $btn.prop('disabled', true).text('Preparing photo…');
-        if (typeof window.resizeImageToLimit === 'function') {
-            window.resizeImageToLimit(photo, 950000, attach, function(m) { fail(m || 'Could not resize image.'); });
-        } else if (photo.size > 950000) {
-            fail('That image is too large (limit about 1 MB).');
-        } else {
-            finish();
-        }
+        if (!window.ornAwardPhotos) { finish(); return; }
+        window.ornAwardPhotos.prepare(photo, function(blob) {
+            if (blob === photo) finish(); else attach(blob);
+        }, fail);
     });
 
     // Character counter
@@ -5005,12 +5024,14 @@ $(document).ready(function() {
     var UIR_JS     = KnConfig.uir;
     var KINGDOM_ID = KnConfig.kingdomId;
     var playerTimer;
+    var knPhotoBusy = false;
     var knRecRanks = {};
 
     function gid(id) { return document.getElementById(id); }
 
     function checkRequired() {
-        var ok = !!gid('kn-rec-player-id').value
+        var ok = !knPhotoBusy
+              && !!gid('kn-rec-player-id').value
               && !!gid('kn-rec-award-select').value
               && !!gid('kn-rec-reason').value.trim();
         gid('kn-rec-submit').disabled = !ok;
@@ -5133,6 +5154,7 @@ $(document).ready(function() {
         gid('kn-rec-rank-pills').innerHTML  = '';
         gid('kn-rec-reason').value          = '';
         gid('kn-rec-char-count').textContent = '400 characters remaining';
+        if (window.ornAwardPhotos) window.ornAwardPhotos.resetField('kn-rec');
         var knAnonEl = gid('kn-rec-anon'); if (knAnonEl) knAnonEl.checked = false;
         var knMoEl = gid('kn-rec-monarchy'); if (knMoEl) knMoEl.checked = false;
         knMoRecheck(0);
@@ -5164,6 +5186,7 @@ $(document).ready(function() {
         var anonEl = gid('kn-rec-anon');
         if (anonEl && anonEl.checked) fd.append('Anonymous', 1);
         var moEl = gid('kn-rec-monarchy'); if (moEl && moEl.checked) fd.append('MonarchyOnly', '1');
+        var photo = window.ornAwardPhotos ? window.ornAwardPhotos.field('kn-rec') : null;
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         fetch(UIR_JS + 'KingdomAjax/kingdom/' + KINGDOM_ID + '/addrecommendation', { method: 'POST', body: fd })
@@ -5183,7 +5206,19 @@ $(document).ready(function() {
                     var knMoElS = gid('kn-rec-monarchy'); if (knMoElS) knMoElS.checked = false;
                     knMoRecheck(0);
                     knRecRanks = {};
-                    setTimeout(function() { gid('kn-rec-success').style.display = 'none'; }, 3000);
+                    var done = function(ok) {
+                        knPhotoBusy = false;
+                        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
+                        checkRequired();
+                        if (ok) setTimeout(function() { gid('kn-rec-success').style.display = 'none'; }, 3000);
+                    };
+                    if (window.ornAwardPhotos) window.ornAwardPhotos.resetField('kn-rec');
+                    if (photo) {
+                        knPhotoBusy = true;
+                        ornAttachRecPhoto('kn-rec', photo, data.recId, done);
+                    } else {
+                        done(true);
+                    }
                 } else {
                     errEl.textContent = data.error || 'Save failed.';
                     errEl.style.display = 'block';
@@ -5194,6 +5229,10 @@ $(document).ready(function() {
                 errEl.style.display = 'block';
             })
             .finally(function() {
+                if (knPhotoBusy) {
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading photo…';
+                    return;
+                }
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
                 checkRequired();
@@ -8930,12 +8969,14 @@ $(document).ready(function() {
     var PARK_ID     = PkConfig.parkId;
     var SEARCH_URL  = PkConfig.httpService + 'Search/SearchService.php';
     var playerTimer;
+    var pkPhotoBusy = false;
     var pkRecRanks  = {};
 
     function gid(id) { return document.getElementById(id); }
 
     function checkRequired() {
-        var ok = !!gid('pk-rec-player-id').value
+        var ok = !pkPhotoBusy
+              && !!gid('pk-rec-player-id').value
               && !!gid('pk-rec-award-select').value
               && !!gid('pk-rec-reason').value.trim();
         gid('pk-rec-submit').disabled = !ok;
@@ -9060,6 +9101,7 @@ $(document).ready(function() {
         gid('pk-rec-rank-pills').innerHTML  = '';
         gid('pk-rec-reason').value          = '';
         gid('pk-rec-char-count').textContent = '400 characters remaining';
+        if (window.ornAwardPhotos) window.ornAwardPhotos.resetField('pk-rec');
         var pkAnonEl = gid('pk-rec-anon'); if (pkAnonEl) pkAnonEl.checked = false;
         var pkMoEl = gid('pk-rec-monarchy'); if (pkMoEl) pkMoEl.checked = false;
         pkMoRecheck(0);
@@ -9101,6 +9143,7 @@ $(document).ready(function() {
             var anonEl = gid('pk-rec-anon');
             if (anonEl && anonEl.checked) fd.append('Anonymous', 1);
             var moEl = gid('pk-rec-monarchy'); if (moEl && moEl.checked) fd.append('MonarchyOnly', '1');
+            var photo = window.ornAwardPhotos ? window.ornAwardPhotos.field('pk-rec') : null;
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
             if (warnEl) warnEl.style.display = 'none';
@@ -9122,7 +9165,19 @@ $(document).ready(function() {
                         var pkMoElS = gid('pk-rec-monarchy'); if (pkMoElS) pkMoElS.checked = false;
                         pkMoRecheck(0);
                         pkRecRanks = {};
-                        setTimeout(function() { gid('pk-rec-success').style.display = 'none'; }, 3000);
+                        var done = function(ok) {
+                            pkPhotoBusy = false;
+                            btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
+                            checkRequired();
+                            if (ok) setTimeout(function() { gid('pk-rec-success').style.display = 'none'; }, 3000);
+                        };
+                        if (window.ornAwardPhotos) window.ornAwardPhotos.resetField('pk-rec');
+                        if (photo) {
+                            pkPhotoBusy = true;
+                            ornAttachRecPhoto('pk-rec', photo, data.recId, done);
+                        } else {
+                            done(true);
+                        }
                     } else {
                         errEl.textContent = data.error || 'Save failed.';
                         errEl.style.display = '';
@@ -9133,6 +9188,10 @@ $(document).ready(function() {
                     errEl.style.display = '';
                 })
                 .finally(function() {
+                    if (pkPhotoBusy) {
+                        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading photo…';
+                        return;
+                    }
                     btn.disabled = false;
                     btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
                     checkRequired();
@@ -17728,7 +17787,7 @@ function recsCellText(td) {
     // the ellipsis "… […]" span — jQuery .text() still reads display:none text,
     // so the full pk-rec-notes-full content comes through automatically.
     var $c = $(td).clone();
-    $c.find('button, .pk-rec-notes-ellipsis').remove();
+    $c.find('button, .pk-rec-notes-ellipsis, .pn-rec-photos').remove();
     return $c.text().replace(/\s+/g, ' ').trim();
 }
 // ---- Shared DataTables helpers (ORK standard toolbar + CSV) ----

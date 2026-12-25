@@ -313,7 +313,7 @@ class Controller_ParkAjax extends Controller
                 'MonarchyOnly'   => !empty($_POST['MonarchyOnly']) ? 1 : 0,
             ]);
             echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0])
+                ? json_encode(['status' => 0, 'recId' => (int)($r['RecommendationsId'] ?? 0)])
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
         } elseif ($action === 'checkrecommendation') {

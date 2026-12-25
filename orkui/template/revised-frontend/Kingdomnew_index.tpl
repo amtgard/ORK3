@@ -1638,6 +1638,7 @@ var KnBannerConfig = {
 				<input type="text" id="kn-rec-reason" maxlength="400" placeholder="Why should this player receive this award?" />
 				<span class="pk-char-count" id="kn-rec-char-count">400 characters remaining</span>
 			</div>
+			<?php $rpfPrefix = 'kn-rec'; $rpfFieldClass = 'pk-acct-field'; include __DIR__ . '/_rec_photo_field.tpl'; ?>
 			<div class="pk-acct-field" style="margin-top:12px">
 				<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal">
 					<input type="checkbox" id="kn-rec-anon" value="1" style="width:16px;height:16px;cursor:pointer">

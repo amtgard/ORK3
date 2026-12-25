@@ -225,6 +225,8 @@ final class AwardPhotoPureTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\b(SELECT|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET|GET_LOCK|START\s+TRANSACTION)\b/', $service);
         $this->assertStringNotContainsString('award_photo ', str_replace("'award_photo_csrf'", '', $service));
         $this->assertStringNotContainsString('DataSet(', $service);
+        $this->assertStringNotContainsString('yapo', $service);
+        $this->assertStringNotContainsString('$this->db', $service);
 
         // Nothing else in the diff reaches the table directly.
         foreach (['class.AwardProvenance.php', 'class.Report.php'] as $file) {

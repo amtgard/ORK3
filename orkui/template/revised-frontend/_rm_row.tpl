@@ -36,11 +36,14 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
                 'Date'    => rmNiceDate($m['DateRecommended'] ?? ''),
                 'Reason'  => $m['Reason'] ?? '',
                 'MonarchyOnlyLevel' => (int)($m['MonarchyOnlyLevel'] ?? 0),
+                // Absent on a stale cached row.
+                'Photos'  => array_values($m['Photos'] ?? []),
                 'Seconds' => array_map(function ($s) {
                     return ['Name' => $s['SupporterName'] ?? '', 'Notes' => $s['Notes'] ?? ''];
                 }, $m['Seconds'] ?? []),
             ];
         }, $group['Members']);
+        $photoCount = array_sum(array_map(function ($m) { return count($m['Photos']); }, $membersFull));
         $membersFullJson = htmlspecialchars(json_encode($membersFull), ENT_QUOTES);
         // Group action payload (grant keys on recipient/award/rank; RepRecId for Add-to-Court).
         $gpayload = htmlspecialchars(json_encode([
@@ -129,6 +132,10 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
           <?php } else { ?>
             <span class="rm-reason-trunc"><?= htmlspecialchars($r0) ?></span>
             <button type="button" class="rm-expand-members" data-tip="Show all recommendations" aria-label="Show all recommendations for <?= $rowLabelEsc ?>">&#9656;</button>
+          <?php } ?>
+          <?php if ($photoCount) { $photoLabel = $photoCount . ($photoCount === 1 ? ' photo' : ' photos'); ?>
+            <?php /* After the arrow: rmSyncReasonExpanders() hides the first expander when nothing is truncated. */ ?>
+            <button type="button" class="rm-expand-members rm-photo-chip" data-tip="<?= $photoLabel ?>" aria-label="Show <?= $photoLabel ?> for <?= $rowLabelEsc ?>"><i class="fas fa-camera" aria-hidden="true"></i> <span class="rm-photo-n"><?= $photoCount ?></span></button>
           <?php } ?>
         </td>
         <td class="rm-col-supp">

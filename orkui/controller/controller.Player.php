@@ -419,8 +419,13 @@ class Controller_Player extends Controller
                                 }
                             }
                             if ($photoErr !== '') {
-                                header('Location: ' . UIR . "Player/profile/{$id}&rec_error=" . urlencode('Recommendation saved, but the photo could not be added: ' . $photoErr));
-                                exit;
+                                // Not rec_error: that reopens the Recommend form and
+                                // invites a duplicate. One-shot, shown on the next render.
+                                $this->session->rec_photo_notice = [
+                                    'PlayerId' => (int)$id,
+                                    'Text'     => 'Your recommendation was saved, but the photo could not be added: '
+                                        . rtrim($photoErr, '. ') . '. You can add it from the Recommendations tab.',
+                                ];
                             }
                             header('Location: ' . UIR . "Player/profile/{$id}");
                             exit;
@@ -470,6 +475,13 @@ class Controller_Player extends Controller
                     $this->data['Error'] = $r['Error'] . ': ' . $r['Detail'];
                 }
             }
+        }
+
+        $this->data['RecPhotoNotice'] = '';
+        $_notice = $this->session->rec_photo_notice;
+        if (is_array($_notice) && ($_notice['PlayerId'] ?? 0) === (int)$id) {
+            $this->data['RecPhotoNotice'] = (string)$_notice['Text'];
+            unset($this->session->rec_photo_notice);
         }
 
         $this->data['LoggedIn']      = isset($this->session->user_id);
@@ -537,6 +549,12 @@ class Controller_Player extends Controller
             // The Customize link (Scrollery's composer, prefilled from the award) needs
             // issuing rights as well, so it is stamped separately and only where both hold.
             $this->data['Details']['Awards'] = $this->Scrollery->flag_viewer_customizable_awards($this->data['Details']['Awards'], $uid);
+            // Photo count per award row, for the camera button beside the (i).
+            $photoCounts = $this->Award->award_photo_counts(array_column($this->data['Details']['Awards'], 'AwardsId'));
+            foreach ($this->data['Details']['Awards'] as &$awardRow) {
+                $awardRow['PhotoCount'] = (int)($photoCounts[(int)($awardRow['AwardsId'] ?? 0)] ?? 0);
+            }
+            unset($awardRow);
         }
         $this->data['CanMonarchyOnlyRec'] = $uid > 0 && $this->Player->monarchy_only_level($uid, $playerKingdomId, $playerParkId) > 0;
         $this->data['ShowRecsTab']          = $this->Player->profile_recs_visible($uid, $playerKingdomId, $playerParkId);

@@ -32,7 +32,7 @@
         var it = items[idx];
         img.src = it.getAttribute('data-full');
         var c = it.getAttribute('data-caption') || '';
-        img.alt = c;
+        img.alt = c || 'Photo ' + (idx + 1) + ' of ' + items.length;
         cap.textContent = c;
         cap.style.display = c ? '' : 'none';
         var multi = items.length > 1;
@@ -68,6 +68,7 @@
     document.addEventListener('keydown', function(e) {
         if (!isOpen()) return;
         if (e.key === 'Escape' || e.keyCode === 27) { e.stopPropagation(); e.preventDefault(); close(); }
+        else if (e.key === 'Tab' && window.ornAwardPhotos) { e.stopPropagation(); window.ornAwardPhotos.trapTab(e, box); }
         else if (e.key === 'ArrowLeft' && items.length > 1) { e.stopPropagation(); step(-1); }
         else if (e.key === 'ArrowRight' && items.length > 1) { e.stopPropagation(); step(1); }
     }, true);

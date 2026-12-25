@@ -25,11 +25,9 @@
     var cache = {};
     var lastTrigger = null;
     var currentId = 0;
-    function esc(s) {
-        return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
-    }
+    var currentName = '';   // without the " · Rank N" suffix render() adds
+    var photos = window.ornAwardPhotos;
+    var esc = photos.esc;
     function fmtDate(s) {
         if (!s || /^0000/.test(s)) return '';
         var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
@@ -49,97 +47,30 @@
     function empty(text) { return '<p class="pn-ai-empty">' + text + '</p>'; }
 
     // ---- Photos (scroll / award photos) -------------------------------------
-    // Every user string is esc()'d; URLs come from the server payload but are
-    // still attribute-escaped. Controls only render for a logged-in viewer
-    // (data-csrf is empty for anonymous).
-    var csrf = ov.getAttribute('data-csrf') || '';
-    var viewerId = parseInt(ov.getAttribute('data-uid'), 10) || 0;
-    var MAX_PHOTOS = 4, UPLOAD_LIMIT = 950 * 1024;
-    var fileInput = null;
-    function photoThumbs(photos, group, canDelete) {
-        if (!photos || !photos.length) return '';
-        var h = '<div class="pn-ai-photos">';
-        photos.forEach(function(p) {
-            var cap = p.Caption || '';
-            var del = (viewerId > 0 && p.ViewerCanDelete)
-                ? '<button type="button" class="pn-ai-photo-del" data-photo-id="' + (+p.PhotoId) + '" aria-label="Delete photo" title="Delete photo">&times;</button>' : '';
-            h += '<figure class="pn-ai-photo">'
-                + '<a class="pn-ai-photo-thumb" href="' + esc(p.Url) + '" data-full="' + esc(p.Url) + '" data-caption="' + esc(cap) + '" data-group="' + esc(group) + '" target="_blank" rel="noopener">'
-                + '<img src="' + esc(p.SmallUrl || p.Url) + '" alt="' + esc(cap) + '" loading="lazy"></a>'
-                + del
-                + (cap ? '<figcaption class="pn-ai-photo-cap">' + esc(cap) + '</figcaption>' : '')
-                + '</figure>';
-        });
-        return h + '</div>';
-    }
-    // The shell's own button look: .rm-btn on the Recommendations Manager (which does
-    // not load revised.css), .pn-btn everywhere else.
-    var addBtnClass = ov.classList.contains('rm-modal-overlay') ? 'rm-btn rm-btn-ghost' : 'pn-btn pn-btn-secondary pn-btn-sm';
+    // All photo behaviour is award-photos.js; this modal only places it.
+    var addBtnClass = toggleHidden ? 'rm-btn rm-btn-ghost' : 'pn-btn pn-btn-secondary pn-btn-sm';
     function addBtn(kind, id) {
         return '<button type="button" class="pn-ai-photo-add ' + addBtnClass + '" data-kind="' + kind + '" data-id="' + (+id) + '"><i class="fas fa-camera"></i> Add photo</button>';
     }
     function renderAwardPhotos(info) {
-        var photos = info.Photos || [];
-        var canAdd = !!info.CanAddPhoto && csrf && photos.length < MAX_PHOTOS;
-        if (!photos.length && !canAdd) return '';
+        var list = info.Photos || [];
+        var canAdd = !!info.CanAddPhoto && photos.canWrite && list.length < photos.max;
+        if (!list.length && !canAdd) return '';
         return section('fa-camera', 'Photos',
-            photoThumbs(photos, 'award-' + (+info.AwardsId), !!info.CanDeletePhotos)
+            photos.thumbs(list, 'award-' + (+info.AwardsId))
             + (canAdd ? '<div class="pn-ai-photo-actions">' + addBtn('award', info.AwardsId) + '</div>' : ''));
     }
-    function photoError(host, msg) {
-        var el = host.querySelector('.pn-ai-photo-error');
-        if (!el) { el = document.createElement('p'); el.className = 'pn-ai-empty pn-ai-error pn-ai-photo-error'; host.appendChild(el); }
-        el.textContent = msg;
-    }
-    function post(url, fd, cb) {
-        fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf } })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (!d || d.status !== 0) throw new Error((d && d.error) || 'Request failed');
-                cb(null, d);
-            })
-            .catch(function(err) { cb(err.message || 'Request failed'); });
-    }
-    function sendPhoto(kind, id, blob, name, caption, cb) {
-        var fd = new FormData();
-        fd.append('Kind', kind);
-        fd.append('Id', id);
-        fd.append('Caption', caption || '');
-        fd.append('Photo', blob, name || 'photo.jpg');
-        post(uir + 'PlayerAjax/award_photo_upload', fd, cb);
-    }
-    // Pick a file, shrink it under the proxy's 1MB body limit, upload it.
-    // cb(err, data) runs after the upload; err is a string.
-    function pickAndUpload(kind, id, cb) {
-        if (!fileInput) {
-            fileInput = document.createElement('input');
-            fileInput.type = 'file';
-            fileInput.accept = 'image/jpeg,image/png';
-            fileInput.style.display = 'none';
-            document.body.appendChild(fileInput);
-        }
-        fileInput.value = '';
-        fileInput.onchange = function() {
-            var f = fileInput.files && fileInput.files[0];
-            if (!f) return;
-            var caption = window.prompt('Caption (optional, up to 140 characters):', '');
-            if (caption === null) return;
-            caption = caption.substring(0, 140);
-            var go = function(blob) { sendPhoto(kind, id, blob, f.name, caption, cb); };
-            if (f.size > UPLOAD_LIMIT && typeof window.resizeImageToLimit === 'function') {
-                window.resizeImageToLimit(f, UPLOAD_LIMIT, go, function(m) { cb(m || 'Could not resize image.'); });
-            } else if (f.size > UPLOAD_LIMIT) {
-                cb('That image is too large (limit about 1 MB).');
-            } else {
-                go(f);
-            }
-        };
-        fileInput.click();
-    }
-    function deletePhoto(photoId, cb) {
-        var fd = new FormData();
-        fd.append('PhotoId', photoId);
-        post(uir + 'PlayerAjax/award_photo_delete', fd, cb);
+    // The camera buttons on the profile's award rows follow what was just loaded.
+    function syncRowButtons(info) {
+        if (!info.Photos) return;
+        var n = info.Photos.length, label = n + (n === 1 ? ' photo' : ' photos');
+        var btns = document.querySelectorAll('.pn-award-photo-btn[data-awards-id="' + (+info.AwardsId) + '"]');
+        Array.prototype.forEach.call(btns, function(b) {
+            b.hidden = !n;
+            b.setAttribute('aria-label', label);
+            b.setAttribute('data-tip', label);
+            b.querySelector('.pn-award-photo-n').setAttribute('data-n', n);
+        });
     }
 
     function renderRecs(info) {
@@ -160,8 +91,8 @@
                 + '<div class="pn-ai-rec-head"><span class="pn-ai-rec-who">' + who + '</span>'
                 + '<span class="pn-ai-rec-meta">' + fmtDate(r.DateRecommended) + seconds + '</span></div>'
                 + (r.Reason ? '<div class="pn-ai-rec-reason">' + esc(r.Reason) + '</div>' : '')
-                + photoThumbs(r.Photos, 'rec-' + (+r.RecommendationsId), false)
-                + (r.ViewerCanAddPhoto && csrf ? '<div class="pn-ai-photo-actions">' + addBtn('rec', r.RecommendationsId) + '</div>' : '')
+                + photos.thumbs(r.Photos, 'rec-' + (+r.RecommendationsId))
+                + (r.ViewerCanAddPhoto && photos.canWrite ? '<div class="pn-ai-photo-actions">' + addBtn('rec', r.RecommendationsId) + '</div>' : '')
                 + '</li>';
         });
         return section('fa-thumbs-up', 'Recommendations', html + '</ul>');
@@ -243,6 +174,7 @@
         }
         gid('pn-award-info-body').innerHTML = renderRecs(info) + renderAwardPhotos(info) + renderCourt(info) + renderInternalNote(info) + renderScroll(info);
         setScrollLinks(info);
+        syncRowButtons(info);
     }
     function isOpen() { return ov.classList.contains('pn-open'); }
     function open(awardsId, name, trigger) {
@@ -258,6 +190,7 @@
         document.body.style.overflow = 'hidden';
         gid('pn-award-info-close-btn').focus();
         currentId = id;
+        currentName = name;
         if (cache[id]) { render(cache[id], name); return; }
         setScrollLinks(null);
         body.innerHTML = '<p class="pn-ai-empty"><i class="fas fa-spinner fa-spin"></i> Loading…</p>';
@@ -294,29 +227,18 @@
     // Photo add / delete, delegated on the body (it is re-rendered). A success drops
     // the cached answer and refetches so every list reflects the server.
     function refresh() {
-        var id = currentId, nm = gid('pn-award-info-name').textContent;
+        var id = currentId;
         delete cache[id];
-        open(id, nm, lastTrigger);
+        if (isOpen()) open(id, currentName, lastTrigger);
     }
     gid('pn-award-info-body').addEventListener('click', function(e) {
         var add = e.target.closest ? e.target.closest('.pn-ai-photo-add') : null;
         var del = e.target.closest ? e.target.closest('.pn-ai-photo-del') : null;
         if (add) {
-            var host = add.parentNode;
-            add.disabled = true;
-            pickAndUpload(add.getAttribute('data-kind'), add.getAttribute('data-id'), function(err) {
-                if (err) { add.disabled = false; photoError(host, err); return; }
-                refresh();
-            });
-            // A cancelled file dialog fires no event; re-enable on focus return.
-            window.addEventListener('focus', function f() { window.removeEventListener('focus', f); setTimeout(function() { add.disabled = false; }, 600); });
+            add.focus();   // the dialog returns focus here (Safari does not focus on click)
+            photos.dialog(add.getAttribute('data-kind'), add.getAttribute('data-id'), refresh);
         } else if (del) {
-            if (!window.confirm('Delete this photo?')) return;
-            del.disabled = true;
-            deletePhoto(del.getAttribute('data-photo-id'), function(err) {
-                if (err) { del.disabled = false; photoError(del.closest('.pn-ai-section') || gid('pn-award-info-body'), err); return; }
-                refresh();
-            });
+            photos.confirmDelete(del, refresh);
         }
     });
     gid('pn-award-info-close-btn').addEventListener('click', close);
@@ -334,6 +256,4 @@
     });
 
     window.ornAwardInfo = { open: open, close: close };
-    // Shared with the player profile's Recommendations tab.
-    window.ornAwardPhotos = { thumbs: photoThumbs, addButton: addBtn, pickAndUpload: pickAndUpload, remove: deletePhoto, esc: esc };
 })();

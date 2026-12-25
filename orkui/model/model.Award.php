@@ -135,6 +135,17 @@ class Model_Award extends Model
     }
 
     /**
+     * Photo counts for the profile's award rows, in one query.
+     *
+     * @param int[] $awards_ids
+     * @return array<int, int> awards_id => count; awards with none are absent
+     */
+    public function award_photo_counts(array $awards_ids)
+    {
+        return Ork3::$Lib->awardphoto->countsForAwards($awards_ids);
+    }
+
+    /**
      * Attach a photo to a recommendation ($post['Kind'] = 'rec') or a granted
      * award ($post['Kind'] = 'award'). The viewer comes from the session Token,
      * never from the request. $file is the $_FILES entry for the upload.
@@ -167,8 +178,7 @@ class Model_Award extends Model
     }
 
     /**
-     * Remove a photo. Allowed for its uploader, park officers over the recipient
-     * (AUTH_CREATE) and ORK admins; AwardPhoto::delete decides.
+     * Remove a photo. AwardPhoto::delete decides who may.
      *
      * @return array{Status:int,Error:string,Photo?:array}
      */

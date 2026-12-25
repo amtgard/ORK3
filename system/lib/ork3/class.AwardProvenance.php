@@ -81,79 +81,45 @@ class AwardProvenance extends Ork3
     }
 
     /**
-     * Photos on the award itself, plus whether $viewer may add / delete them.
-     * Award photos are as public as the profile's award list. Same authority
-     * rule as AwardPhoto (recipient, or park AUTH_CREATE over the recipient's
-     * park; Legend blocks edits); the service re-checks on every write.
+     * Photos on the award itself, plus whether $viewer may add one. Award photos
+     * are as public as the profile's award list. The rules (and each photo's
+     * ViewerCanDelete) are AwardPhoto's; the service re-checks on every write.
      */
     private function awardPhotoPayload(array $award, int $viewer): array
     {
-        $out = ['Photos' => [], 'CanAddPhoto' => false, 'CanDeletePhotos' => false];
-        $svc = Ork3::$Lib->awardphoto ?? null;
-        if ($svc === null || !method_exists($svc, 'forAward')) {
-            return $out;
-        }
-        $out['Photos'] = array_values($svc->forAward($award['AwardsId']));
-        foreach ($out['Photos'] as &$photo) {
-            $photo['ViewerCanDelete'] = false;
-        }
-        unset($photo);
-        if ($viewer <= 0 || Legend::blocksEdit($viewer, $award['MundaneId'])) {
-            return $out;
-        }
-        $mayManage = $viewer === $award['MundaneId']
-            || Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $award['ParkOfRecipient'], AUTH_CREATE);
-        $out['CanAddPhoto']     = $mayManage && count($out['Photos']) < AwardPhoto::MAX_PER_TARGET;
-        $isAdmin                = (bool) Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_ADMIN, 0, AUTH_EDIT);
-        $out['CanDeletePhotos'] = $mayManage || $isAdmin;
-        // Per photo, the AwardPhoto::delete rule: uploader, admin, or park authority.
-        $parkAuth = (int) $award['ParkOfRecipient'] > 0
-            && Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $award['ParkOfRecipient'], AUTH_CREATE);
-        $can = $svc->viewerDeletable($viewer, array_column($out['Photos'], 'PhotoId'), $isAdmin || $parkAuth);
-        foreach ($out['Photos'] as &$photo) {
-            $photo['ViewerCanDelete'] = !empty($can[(int) $photo['PhotoId']]);
-        }
-        unset($photo);
+        $svc    = Ork3::$Lib->awardphoto;
+        $photos = $svc->forAward($award['AwardsId']);
 
-        return $out;
+        return [
+            'Photos'      => $svc->markDeletable($viewer, AwardPhotoStore::KIND_AWARD, $award['MundaneId'], $award['ParkOfRecipient'], $photos),
+            'CanAddPhoto' => $svc->canAddToAward($viewer, $award['MundaneId'], $award['ParkOfRecipient'], count($photos)),
+        ];
     }
 
     /**
      * Attach Photos to each already-shaped (and already visibility-filtered) rec.
      * shapeRec stays pure; this is a separate pass over its output.
      */
-    private function withRecPhotos(array $recs, array $award = [], int $viewer = 0): array
+    private function withRecPhotos(array $recs, array $award, int $viewer): array
     {
-        $svc = Ork3::$Lib->awardphoto ?? null;
-        if (!$recs || $svc === null || !method_exists($svc, 'forRecommendations')) {
+        if (!$recs) {
             return $recs;
         }
-        $ids = array_map(function ($r) {
+        $svc   = Ork3::$Lib->awardphoto;
+        $byRec = $svc->forRecommendations(array_map(function ($r) {
             return (int) $r['RecommendationsId'];
-        }, $recs);
-        $byRec = $svc->forRecommendations($ids);
-        // Per-viewer delete flag (AwardPhoto::delete rule); never an uploader id.
-        $manager = false;
-        if ($viewer > 0 && $award && !Legend::blocksEdit($viewer, $award['MundaneId'])) {
-            $manager = (bool) Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_ADMIN, 0, AUTH_EDIT)
-                || ((int) $award['ParkOfRecipient'] > 0
-                    && Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $award['ParkOfRecipient'], AUTH_CREATE));
+        }, $recs));
+        if ($byRec) {
+            $svc->primeUploads($viewer, array_column(array_merge(...array_values($byRec)), 'PhotoId'));
         }
-        $locked = $viewer <= 0 || ($award && Legend::blocksEdit($viewer, $award['MundaneId']));
-        $allIds = [];
-        foreach ($byRec as $list) {
-            foreach ($list as $p) {
-                $allIds[] = (int) $p['PhotoId'];
-            }
-        }
-        $can = $locked ? [] : $svc->viewerDeletable($viewer, $allIds, $manager);
         foreach ($recs as &$rec) {
-            $rid = (int) $rec['RecommendationsId'];
-            $rec['Photos'] = isset($byRec[$rid]) ? array_values($byRec[$rid]) : [];
-            foreach ($rec['Photos'] as &$photo) {
-                $photo['ViewerCanDelete'] = !empty($can[(int) $photo['PhotoId']]);
-            }
-            unset($photo);
+            $rec['Photos'] = $svc->markDeletable(
+                $viewer,
+                AwardPhotoStore::KIND_REC,
+                $award['MundaneId'],
+                $award['ParkOfRecipient'],
+                $byRec[(int) $rec['RecommendationsId']] ?? []
+            );
         }
         unset($rec);
 

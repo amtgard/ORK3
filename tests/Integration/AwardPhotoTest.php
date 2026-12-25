@@ -156,7 +156,7 @@ final class AwardPhotoTest extends TestCase
         return $this->tmp[] = $path;
     }
 
-    private function status(array $r): int
+    private function statusOf(array $r): int
     {
         return (int) $r['Status'];
     }
@@ -174,7 +174,7 @@ final class AwardPhotoTest extends TestCase
         $rec = $this->rec($c);
         $r   = $this->svc->addToRecommendation($this->id($c['author']), $rec, $this->image(1000, 500), "  Caption\n here ");
 
-        $this->assertSame(0, $this->status($r), $r['Error'] ?? '');
+        $this->assertSame(0, $this->statusOf($r), $r['Error'] ?? '');
         $photo = $r['Photo'];
         $this->assertSame('Caption here', $photo['Caption']);
         $this->assertSame(1000, $photo['Width']);
@@ -197,7 +197,7 @@ final class AwardPhotoTest extends TestCase
     {
         $c = $this->cast();
         $r = $this->svc->addToRecommendation($this->id($c['author']), $this->rec($c), $this->image(3200, 1600), '');
-        $this->assertSame(0, $this->status($r), $r['Error'] ?? '');
+        $this->assertSame(0, $this->statusOf($r), $r['Error'] ?? '');
         $this->assertSame(1600, $r['Photo']['Width']);
         $this->assertSame(800, $r['Photo']['Height']);
     }
@@ -208,8 +208,8 @@ final class AwardPhotoTest extends TestCase
         $rec = $this->rec($c);
         $a   = $this->svc->addToRecommendation($this->id($c['author']), $rec, $this->image(400, 400, 'png'), '');
         $b   = $this->svc->addToRecommendation($this->id($c['author']), $rec, $this->image(400, 400, 'png', true), '');
-        $this->assertSame(0, $this->status($a), $a['Error'] ?? '');
-        $this->assertSame(0, $this->status($b), $b['Error'] ?? '');
+        $this->assertSame(0, $this->statusOf($a), $a['Error'] ?? '');
+        $this->assertSame(0, $this->statusOf($b), $b['Error'] ?? '');
         $this->assertStringEndsWith('.jpg', $a['Photo']['Url']);
         $this->assertStringEndsWith('.png', $b['Photo']['Url']);
     }
@@ -219,7 +219,7 @@ final class AwardPhotoTest extends TestCase
         $c    = $this->cast();
         $big  = $this->file("\xFF\xD8\xFF" . str_repeat('x', AwardPhoto::MAX_BYTES), 'jpg');
         $r    = $this->svc->addToRecommendation($this->id($c['author']), $this->rec($c), $big, '');
-        $this->assertSame(4, $this->status($r));
+        $this->assertSame(4, $this->statusOf($r));
         $this->assertStringContainsString('too large', $r['Error']);
     }
 
@@ -233,10 +233,10 @@ final class AwardPhotoTest extends TestCase
             $this->file('<?php echo 1;', 'png'),
             $this->file("GIF89a\x01\x00\x01\x00\x00\x00\x00;", 'jpg'),
         ] as $path) {
-            $this->assertSame(4, $this->status($this->svc->addToRecommendation($me, $rec, $path, '')), $path);
+            $this->assertSame(4, $this->statusOf($this->svc->addToRecommendation($me, $rec, $path, '')), $path);
         }
-        $this->assertSame(4, $this->status($this->svc->addToRecommendation($me, $rec, '/nonexistent/file.jpg', '')));
-        $this->assertSame(4, $this->status($this->svc->addToRecommendation($me, $rec, '', '')));
+        $this->assertSame(4, $this->statusOf($this->svc->addToRecommendation($me, $rec, '/nonexistent/file.jpg', '')));
+        $this->assertSame(4, $this->statusOf($this->svc->addToRecommendation($me, $rec, '', '')));
         $this->assertCount(0, $this->photoRows('recommendations_id', $rec));
     }
 
@@ -248,7 +248,7 @@ final class AwardPhotoTest extends TestCase
         $png  = "\x89PNG\r\n\x1a\n" . pack('N', 13) . 'IHDR' . $ihdr . pack('N', crc32('IHDR' . $ihdr));
         $c    = $this->cast();
         $r    = $this->svc->addToRecommendation($this->id($c['author']), $this->rec($c), $this->file($png, 'png'), '');
-        $this->assertSame(4, $this->status($r));
+        $this->assertSame(4, $this->statusOf($r));
         $this->assertStringContainsString('too many pixels', $r['Error']);
     }
 
@@ -259,10 +259,10 @@ final class AwardPhotoTest extends TestCase
         $me  = $this->id($c['author']);
         for ($i = 0; $i < AwardPhoto::MAX_PER_TARGET; $i++) {
             $r = $this->svc->addToRecommendation($me, $rec, $this->image(200, 200), '');
-            $this->assertSame(0, $this->status($r), $r['Error'] ?? '');
+            $this->assertSame(0, $this->statusOf($r), $r['Error'] ?? '');
         }
         $r = $this->svc->addToRecommendation($me, $rec, $this->image(200, 200), '');
-        $this->assertSame(4, $this->status($r));
+        $this->assertSame(4, $this->statusOf($r));
         $this->assertCount(AwardPhoto::MAX_PER_TARGET, $this->photoRows('recommendations_id', $rec));
     }
 
@@ -270,7 +270,7 @@ final class AwardPhotoTest extends TestCase
     {
         $c = $this->cast();
         $r = $this->svc->addToRecommendation($this->id($c['author']), $this->rec($c), $this->image(100, 100), str_repeat('z', 400));
-        $this->assertSame(0, $this->status($r), $r['Error'] ?? '');
+        $this->assertSame(0, $this->statusOf($r), $r['Error'] ?? '');
         $this->assertSame(140, mb_strlen($r['Photo']['Caption']));
     }
 
@@ -284,9 +284,9 @@ final class AwardPhotoTest extends TestCase
         foreach (['recipient', 'officer', 'outsider', 'admin'] as $who) {
             $r = $this->svc->addToRecommendation($this->id($c[$who]), $rec, $this->image(100, 100), '');
             // Public rec: they can see it, so they get "no authorization", not "not found".
-            $this->assertSame(5, $this->status($r), $who);
+            $this->assertSame(5, $this->statusOf($r), $who);
         }
-        $this->assertSame(5, $this->status($this->svc->addToRecommendation(0, $rec, $this->image(100, 100), '')));
+        $this->assertSame(5, $this->statusOf($this->svc->addToRecommendation(0, $rec, $this->image(100, 100), '')));
         $this->assertCount(0, $this->photoRows('recommendations_id', $rec));
     }
 
@@ -295,14 +295,14 @@ final class AwardPhotoTest extends TestCase
         $c   = $this->cast();
         $rec = $this->rec($c, ['monarchy_only' => 1]);
         $r   = $this->svc->addToRecommendation($this->id($c['outsider']), $rec, $this->image(100, 100), '');
-        $this->assertSame(4, $this->status($r));
+        $this->assertSame(4, $this->statusOf($r));
         $this->assertSame('Recommendation not found.', $r['Error']);
         // The recipient of a hidden rec must not learn it exists either.
         $r = $this->svc->addToRecommendation($this->id($c['recipient']), $rec, $this->image(100, 100), '');
         $this->assertSame('Recommendation not found.', $r['Error']);
         // Its author still may.
         $ok = $this->svc->addToRecommendation($this->id($c['author']), $rec, $this->image(100, 100), '');
-        $this->assertSame(0, $this->status($ok), $ok['Error'] ?? '');
+        $this->assertSame(0, $this->statusOf($ok), $ok['Error'] ?? '');
     }
 
     public function testDeletedAndMissingRecommendationsAreNotFound(): void
@@ -312,7 +312,7 @@ final class AwardPhotoTest extends TestCase
         $me  = $this->id($c['author']);
         $this->assertSame('Recommendation not found.', $this->svc->addToRecommendation($me, $rec, $this->image(100, 100), '')['Error']);
         $this->assertSame('Recommendation not found.', $this->svc->addToRecommendation($me, 999999999, $this->image(100, 100), '')['Error']);
-        $this->assertSame(4, $this->status($this->svc->addToRecommendation($me, 0, $this->image(100, 100), '')));
+        $this->assertSame(4, $this->statusOf($this->svc->addToRecommendation($me, 0, $this->image(100, 100), '')));
     }
 
     // ---- award authorization --------------------------------------------------
@@ -326,9 +326,9 @@ final class AwardPhotoTest extends TestCase
         $expect = ['recipient' => 0, 'officer' => 0, 'admin' => 0, 'outsider' => 5, 'author' => 5];
         foreach ($expect as $who => $status) {
             $r = $this->svc->addToAward($this->id($c[$who]), $award, $this->image(100, 100), '');
-            $this->assertSame($status, $this->status($r), $who . ': ' . ($r['Error'] ?? ''));
+            $this->assertSame($status, $this->statusOf($r), $who . ': ' . ($r['Error'] ?? ''));
         }
-        $this->assertSame(5, $this->status($this->svc->addToAward(0, $award, $this->image(100, 100), '')));
+        $this->assertSame(5, $this->statusOf($this->svc->addToAward(0, $award, $this->image(100, 100), '')));
         $this->assertCount(3, $this->photoRows('awards_id', $award));
     }
 
@@ -337,9 +337,9 @@ final class AwardPhotoTest extends TestCase
         $c       = $this->cast();
         $revoked = $this->award($c, 1);
         $r       = $this->svc->addToAward($this->id($c['officer']), $revoked, $this->image(100, 100), '');
-        $this->assertSame(4, $this->status($r));
+        $this->assertSame(4, $this->statusOf($r));
         $this->assertSame('Award not found.', $r['Error']);
-        $this->assertSame(4, $this->status($this->svc->addToAward($this->id($c['officer']), 999999999, $this->image(100, 100), '')));
+        $this->assertSame(4, $this->statusOf($this->svc->addToAward($this->id($c['officer']), 999999999, $this->image(100, 100), '')));
     }
 
     // ---- delete -------------------------------------------------------------
@@ -350,7 +350,7 @@ final class AwardPhotoTest extends TestCase
         $award = $this->award($c);
         $up    = function (string $who) use ($c, $award): array {
             $r = $this->svc->addToAward($this->id($c[$who]), $award, $this->image(500, 500), '');
-            $this->assertSame(0, $this->status($r), $r['Error'] ?? '');
+            $this->assertSame(0, $this->statusOf($r), $r['Error'] ?? '');
 
             return $r['Photo'];
         };
@@ -359,20 +359,86 @@ final class AwardPhotoTest extends TestCase
         $mine = $up('recipient');
         $row  = $this->photoRows('awards_id', $award)[0];
         $this->assertFileExists(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
-        $this->assertSame(0, $this->status($this->svc->delete($this->id($c['recipient']), $mine['PhotoId'])));
+        $this->assertSame(0, $this->statusOf($this->svc->delete($this->id($c['recipient']), $mine['PhotoId'])));
         $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
         $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::smallFileName($row));
         $this->assertCount(0, $this->photoRows('awards_id', $award));
 
         // An outsider cannot; an officer over the park can; a global admin can.
         $theirs = $up('recipient');
-        $this->assertSame(5, $this->status($this->svc->delete($this->id($c['outsider']), $theirs['PhotoId'])));
-        $this->assertSame(5, $this->status($this->svc->delete(0, $theirs['PhotoId'])));
-        $this->assertSame(0, $this->status($this->svc->delete($this->id($c['officer']), $theirs['PhotoId'])));
+        $this->assertSame(5, $this->statusOf($this->svc->delete($this->id($c['outsider']), $theirs['PhotoId'])));
+        $this->assertSame(5, $this->statusOf($this->svc->delete(0, $theirs['PhotoId'])));
+        $this->assertSame(0, $this->statusOf($this->svc->delete($this->id($c['officer']), $theirs['PhotoId'])));
         $again = $up('recipient');
-        $this->assertSame(0, $this->status($this->svc->delete($this->id($c['admin']), $again['PhotoId'])));
+        $this->assertSame(0, $this->statusOf($this->svc->delete($this->id($c['admin']), $again['PhotoId'])));
 
-        $this->assertSame(4, $this->status($this->svc->delete($this->id($c['officer']), 999999999)));
+        // The recipient removes a photo on their award that someone else uploaded.
+        $byOfficer = $up('officer');
+        $this->assertSame(0, $this->statusOf($this->svc->delete($this->id($c['recipient']), $byOfficer['PhotoId'])));
+
+        $this->assertSame(4, $this->statusOf($this->svc->delete($this->id($c['officer']), 999999999)));
+    }
+
+    public function testLegendLocksOfficersButNotTheAuthorOfARecPhoto(): void
+    {
+        $c     = $this->cast();
+        $rec   = $this->rec($c);
+        $award = $this->award($c);
+        $onRec = $this->svc->addToRecommendation($this->id($c['author']), $rec, $this->image(200, 200), '')['Photo'];
+        $onAwd = $this->svc->addToAward($this->id($c['recipient']), $award, $this->image(200, 200), '')['Photo'];
+        $this->fx->pdo()->exec('UPDATE ' . DB_PREFIX . 'mundane SET is_legend = 1 WHERE mundane_id = ' . $this->id($c['recipient']));
+        Legend::clearMemo();
+
+        foreach ([['officer', $onRec], ['officer', $onAwd], ['recipient', $onAwd]] as [$who, $photo]) {
+            $r = $this->svc->delete($this->id($c[$who]), $photo['PhotoId']);
+            $this->assertSame(5, $this->statusOf($r), $who);
+            $this->assertSame(Legend::REFUSED, $r['Error']);
+        }
+        $park = (int) $this->p;
+        $flag = function (string $who, string $kind, array $photo) use ($c, $park): bool {
+            return $this->svc->markDeletable($this->id($c[$who]), $kind, $this->id($c['recipient']), $park, [$photo])[0]['ViewerCanDelete'];
+        };
+        $this->assertTrue($flag('author', 'rec', $onRec));
+        $this->assertFalse($flag('officer', 'rec', $onRec));
+        $this->assertFalse($flag('officer', 'award', $onAwd));
+        $this->assertFalse($flag('recipient', 'award', $onAwd));
+        $this->assertFalse($this->svc->canAddToAward($this->id($c['officer']), $this->id($c['recipient']), $park, 0));
+
+        $this->assertSame(0, $this->statusOf($this->svc->delete($this->id($c['author']), $onRec['PhotoId'])));
+        Legend::clearMemo();
+    }
+
+    public function testMergePlayerRehomesUploadsToTheSurvivor(): void
+    {
+        $c     = $this->cast();
+        $rec   = $this->rec($c);
+        $photo = $this->svc->addToRecommendation($this->id($c['author']), $rec, $this->image(200, 200), '')['Photo'];
+
+        unset($_SESSION['is_authorized_mundane_id']);
+        $res = Ork3::$Lib->player->MergePlayer([
+            'Token'         => $c['admin']['token'],
+            'FromMundaneId' => $this->id($c['author']),
+            'ToMundaneId'   => $this->id($c['outsider']),
+        ]);
+        $this->assertSame(0, $res['Status'] ?? -1, json_encode($res));
+
+        $this->assertSame($this->id($c['outsider']), (int) $this->photoRows('recommendations_id', $rec)[0]['created_by']);
+        $this->assertSame(0, $this->statusOf($this->svc->delete($this->id($c['outsider']), $photo['PhotoId'])));
+    }
+
+    public function testCountsForAwards(): void
+    {
+        $c     = $this->cast();
+        $two   = $this->award($c);
+        $one   = $this->award($c);
+        $none  = $this->award($c);
+        $me    = $this->id($c['recipient']);
+        $this->svc->addToAward($me, $two, $this->image(200, 200), '');
+        $this->svc->addToAward($me, $two, $this->image(200, 200), '');
+        $this->svc->addToAward($me, $one, $this->image(200, 200), '');
+
+        $this->assertEquals([$two => 2, $one => 1], $this->svc->countsForAwards([$two, $one, $none, 0, -1]));
+        $this->assertSame([], $this->svc->countsForAwards([]));
     }
 
     public function testDeleteRulesForRecommendationPhotos(): void
@@ -382,13 +448,13 @@ final class AwardPhotoTest extends TestCase
         $r   = $this->svc->addToRecommendation($this->id($c['author']), $rec, $this->image(500, 500), '');
         $pid = $r['Photo']['PhotoId'];
 
-        $this->assertSame(5, $this->status($this->svc->delete($this->id($c['outsider']), $pid)));
-        $this->assertSame(5, $this->status($this->svc->delete($this->id($c['recipient']), $pid)));
+        $this->assertSame(5, $this->statusOf($this->svc->delete($this->id($c['outsider']), $pid)));
+        $this->assertSame(5, $this->statusOf($this->svc->delete($this->id($c['recipient']), $pid)));
         $this->assertCount(1, $this->photoRows('recommendations_id', $rec));
-        $this->assertSame(0, $this->status($this->svc->delete($this->id($c['officer']), $pid)));
+        $this->assertSame(0, $this->statusOf($this->svc->delete($this->id($c['officer']), $pid)));
 
         $r2 = $this->svc->addToRecommendation($this->id($c['author']), $rec, $this->image(500, 500), '');
-        $this->assertSame(0, $this->status($this->svc->delete($this->id($c['author']), $r2['Photo']['PhotoId'])));
+        $this->assertSame(0, $this->statusOf($this->svc->delete($this->id($c['author']), $r2['Photo']['PhotoId'])));
         $this->assertCount(0, $this->photoRows('recommendations_id', $rec));
     }
 
@@ -398,7 +464,7 @@ final class AwardPhotoTest extends TestCase
         $rec = $this->rec($c, ['monarchy_only' => 1]);
         $r   = $this->svc->addToRecommendation($this->id($c['author']), $rec, $this->image(300, 300), '');
         $out = $this->svc->delete($this->id($c['outsider']), $r['Photo']['PhotoId']);
-        $this->assertSame(4, $this->status($out));
+        $this->assertSame(4, $this->statusOf($out));
         $this->assertSame('Photo not found.', $out['Error']);
         $this->assertCount(1, $this->photoRows('recommendations_id', $rec));
     }
@@ -409,7 +475,7 @@ final class AwardPhotoTest extends TestCase
     {
         $c     = $this->cast();
         $award = $this->award($c);
-        $this->assertSame(0, $this->status($this->svc->addToAward($this->id($c['recipient']), $award, $this->image(500, 500), '')));
+        $this->assertSame(0, $this->statusOf($this->svc->addToAward($this->id($c['recipient']), $award, $this->image(500, 500), '')));
         $row = $this->photoRows('awards_id', $award)[0];
         $this->assertFileExists(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
 
@@ -487,6 +553,49 @@ final class AwardPhotoTest extends TestCase
         $this->assertFalse($asOutsider['ViewerCanAddPhoto']);
     }
 
+    public function testKingdomScopeCarriesPhotosAndDropsHiddenRecs(): void
+    {
+        $c      = $this->cast();
+        $public = $this->rec($c);
+        $hidden = $this->rec($c, ['monarchy_only' => 1]);
+        $author = $this->id($c['author']);
+        $this->svc->addToRecommendation($author, $public, $this->image(200, 200), 'public one');
+        $this->svc->addToRecommendation($author, $hidden, $this->image(200, 200), 'hidden one');
+
+        $list = function (array $viewer): array {
+            unset($_SESSION['is_authorized_mundane_id']);
+            $r = Ork3::$Lib->report->PlayerAwardRecommendations([
+                'KingdomId'      => $this->k,
+                'Token'          => $viewer['token'] ?? '',
+                'RequestedBy'    => (int) ($viewer['mundane_id'] ?? 0),
+                'SkipCache'      => 1,
+                'IncludeKnights' => 1,
+                'IncludeMasters' => 1,
+                'IncludeLadder'  => 1,
+                'LadderMinimum'  => 0,
+            ]);
+
+            return array_column($r['AwardRecommendations'] ?? [], null, 'RecommendationsId');
+        };
+
+        $asOutsider = $list($c['outsider']);
+        $this->assertArrayHasKey($public, $asOutsider);
+        $this->assertArrayNotHasKey($hidden, $asOutsider);
+        $this->assertSame('public one', $asOutsider[$public]['Photos'][0]['Caption']);
+        $this->assertFalse($asOutsider[$public]['Photos'][0]['ViewerCanDelete']);
+        $this->assertFalse($asOutsider[$public]['ViewerCanAddPhoto']);
+
+        $anon = $list([]);
+        $this->assertArrayNotHasKey($hidden, $anon);
+        $this->assertFalse($anon[$public]['Photos'][0]['ViewerCanDelete']);
+        $this->assertFalse($anon[$public]['ViewerCanAddPhoto']);
+
+        $asAuthor = $list($c['author']);
+        $this->assertSame('hidden one', $asAuthor[$hidden]['Photos'][0]['Caption']);
+        $this->assertTrue($asAuthor[$hidden]['Photos'][0]['ViewerCanDelete']);
+        $this->assertTrue($asAuthor[$public]['ViewerCanAddPhoto']);
+    }
+
     public function testAnonymousRecPhotoNeverExposesTheAuthorIdToAPlainViewer(): void
     {
         $c      = $this->cast();
@@ -537,12 +646,13 @@ final class AwardPhotoTest extends TestCase
         $asRecipient = Ork3::$Lib->awardprovenance->award_provenance($award, $this->id($c['recipient']));
         $this->assertCount(1, $asRecipient['Photos']);
         $this->assertTrue($asRecipient['CanAddPhoto']);
-        $this->assertTrue($asRecipient['CanDeletePhotos']);
+        $this->assertArrayNotHasKey('CanDeletePhotos', $asRecipient);
+        $this->assertTrue($asRecipient['Photos'][0]['ViewerCanDelete']);
 
         $asOutsider = Ork3::$Lib->awardprovenance->award_provenance($award, $this->id($c['outsider']));
         $this->assertCount(1, $asOutsider['Photos']);
         $this->assertFalse($asOutsider['CanAddPhoto']);
-        $this->assertFalse($asOutsider['CanDeletePhotos']);
+        $this->assertFalse($asOutsider['Photos'][0]['ViewerCanDelete']);
 
         $anon = Ork3::$Lib->awardprovenance->award_provenance($award, 0);
         $this->assertFalse($anon['CanAddPhoto']);

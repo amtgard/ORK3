@@ -1,15 +1,16 @@
 <?php
 
 /**
- * Data access for ork_award_photo, and nothing else: no authorization, no files,
- * no GD. AwardPhoto (the service) owns the rules and the upload pipeline and calls
- * this for every row it reads or writes. startup.php instantiates every class
- * here, so it is reachable as Ork3::$Lib->awardphotostore. NOT in the
- * orkservice/Json whitelist.
+ * Data access for award photos, and nothing else: ork_award_photo, plus the one
+ * read of the awards / mundane rows that AwardPhoto needs to judge an award
+ * target (awardTarget). No authorization, no files, no GD. AwardPhoto (the
+ * service) owns the rules and the upload pipeline and calls this for every row
+ * it reads or writes. startup.php instantiates every class here, so it is
+ * reachable as Ork3::$Lib->awardphotostore. NOT in the orkservice/Json whitelist.
  *
  * Plain CRUD goes through yapo; raw SQL is kept only where yapo has no good
- * shape: IN-lists, COUNT(*), the named GET_LOCK, and the depth-counted
- * transaction calls (same handling as Survey::exec).
+ * shape: IN-lists, COUNT(*), the bulk uploader re-home, the named GET_LOCK, and
+ * the depth-counted transaction calls (same handling as Survey::exec).
  *
  * Rows are the table's own columns (award_photo_id, recommendations_id,
  * awards_id, ext, token, width, height, caption, created_by, created_at).
@@ -136,9 +137,77 @@ class AwardPhotoStore extends Ork3
         return $out;
     }
 
+    /**
+     * Photo counts for a set of awards, in one query.
+     *
+     * @param int[] $awardsIds
+     * @return array<int, int> awards_id => count; awards with none are absent
+     */
+    public function countsForAwards(array $awardsIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $awardsIds), function ($i) {
+            return $i > 0;
+        })));
+        if (empty($ids)) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->fetchAll(
+            'SELECT awards_id, COUNT(*) AS n FROM ' . DB_PREFIX . 'award_photo
+              WHERE awards_id IN (' . implode(',', $ids) . ') GROUP BY awards_id'
+        ) as $row) {
+            $out[(int) $row['awards_id']] = (int) $row['n'];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The facts AwardPhoto judges an award target by: the award, its recipient
+     * and the recipient's park.
+     *
+     * @return array{AwardsId:int,MundaneId:int,ParkId:int}|null
+     *         null when missing, or revoked (unless $allowRevoked, for cleanup deletes).
+     */
+    public function awardTarget(int $awardsId, bool $allowRevoked = false): ?array
+    {
+        if ($awardsId <= 0) {
+            return null;
+        }
+        $awards = new yapo($this->db, DB_PREFIX . 'awards');
+        $awards->clear();
+        $awards->awards_id = $awardsId;
+        if (!$awards->find()) {
+            return null;
+        }
+        $mundaneId = (int) $awards->mundane_id;
+        if ($mundaneId <= 0 || (!$allowRevoked && (int) $awards->revoked !== 0)) {
+            return null;
+        }
+        $mundane = new yapo($this->db, DB_PREFIX . 'mundane');
+        $mundane->clear();
+        $mundane->mundane_id = $mundaneId;
+
+        return [
+            'AwardsId'  => (int) $awards->awards_id,
+            'MundaneId' => $mundaneId,
+            'ParkId'    => $mundane->find() ? (int) $mundane->park_id : 0,
+        ];
+    }
+
     // -----------------------------------------------------------------------
     // Writes
     // -----------------------------------------------------------------------
+
+    /** Re-home every upload by $from to $to (player merge). */
+    public function reassignUploader(int $from, int $to): bool
+    {
+        if ($from <= 0 || $to <= 0) {
+            return false;
+        }
+
+        return $this->run('UPDATE ' . DB_PREFIX . 'award_photo SET created_by = ' . $to . ' WHERE created_by = ' . $from);
+    }
 
     /**
      * Insert one row against a target. Returns the new id, or 0 when the insert

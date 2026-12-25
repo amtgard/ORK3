@@ -16,12 +16,28 @@
  * Envelope: ['Status' => 0|4|5, 'Error' => string, ...payload], the codes of
  * ServiceErrorIds (0 success, 4 invalid parameter, 5 no authorization).
  *
- * Read paths (forRecommendations, forAward) do NO authorization: callers filter
- * rows by what the viewer may see before they ask.
+ * This class holds the ONLY copy of the photo authorization rules. Report and
+ * AwardProvenance ask it (canAddToRecommendation, canAddToAward, markDeletable)
+ * rather than re-deriving them:
+ *
+ *   add to a rec      its author, while the rec is live and visible to them
+ *   add to an award   the recipient, or park AUTH_CREATE over the recipient's
+ *                     park; refused when Legend::blocksEdit
+ *   delete from rec   the uploader always; park AUTH_CREATE / ORK admin unless
+ *                     Legend::blocksEdit
+ *   delete from award the uploader, the recipient, park AUTH_CREATE or ORK
+ *                     admin; Legend::blocksEdit refuses them all
+ *
+ * A photo on a rec the viewer cannot see reads as "Photo not found.".
+ *
+ * Data access lives in AwardPhotoStore; nothing here queries the database.
+ *
+ * Read paths (forRecommendations, forAward, countsForAwards) do NO
+ * authorization: callers filter rows by what the viewer may see before they ask.
  *
  * The payload deliberately carries NO uploader id (a rec may be anonymous, and
  * rec lists are cached viewer-agnostically). Callers compute a per-viewer
- * ViewerCanDelete flag after any cache read via viewerDeletable().
+ * ViewerCanDelete flag after any cache read via markDeletable().
  *
  * Note: photo files stay URL-reachable (token-protected file names) after their
  * recommendation is soft-deleted or hidden; only the rows' visibility changes.
@@ -40,6 +56,15 @@ class AwardPhoto extends Ork3
     public const STATUS_NO_AUTH      = 5;
 
     private const CSRF_KEY = 'award_photo_csrf';
+
+    /** @var array<int, bool> per-request memo of isAdmin() */
+    private array $adminMemo = [];
+
+    /** @var array<string, bool> per-request memo of hasParkAuthority(), "viewer:park" */
+    private array $parkMemo = [];
+
+    /** @var array<int, array<int, bool>> per-request memo: viewer => photo id => uploaded by them */
+    private array $uploadMemo = [];
 
     // -----------------------------------------------------------------------
     // Pure helpers
@@ -180,7 +205,7 @@ class AwardPhoto extends Ork3
         if ($rec['MundaneId'] <= 0) {
             return $this->invalid('Photos can only be added to a recommendation for a player.');
         }
-        if ($rec['RecommendedById'] !== $viewer) {
+        if (!$this->isRecAuthor($viewer, (int) $rec['RecommendedById'])) {
             return $this->denied('Only the author of a recommendation can add photos to it.');
         }
         $result = $this->store($viewer, 'rec', (int) $rec['RecommendationsId'], $tmp, $caption);
@@ -196,14 +221,14 @@ class AwardPhoto extends Ork3
         if ($viewer <= 0) {
             return $this->denied('You must be logged in to add a photo.');
         }
-        $award = $this->loadAward($awardsId);
+        $award = $this->photos()->awardTarget($awardsId);
         if ($award === null) {
             return $this->invalid('Award not found.');
         }
         if (Legend::blocksEdit($viewer, $award['MundaneId'])) {
             return $this->denied(Legend::REFUSED);
         }
-        if (!$this->mayManageAward($viewer, $award)) {
+        if (!$this->mayManageAward($viewer, $award['MundaneId'], $award['ParkId'])) {
             return $this->denied('You cannot add photos to this award.');
         }
 
@@ -223,32 +248,27 @@ class AwardPhoto extends Ork3
         $bustFor    = 0;
 
         if ((int) $row['recommendations_id'] > 0) {
-            $vis = Ork3::$Lib->recommendationvisibility;
-            $rec = $vis->loadRec((int) $row['recommendations_id']);
+            $kind = AwardPhotoStore::KIND_REC;
+            $vis  = Ork3::$Lib->recommendationvisibility;
+            $rec  = $vis->loadRec((int) $row['recommendations_id']);
             // A rec the viewer cannot see does not exist as far as they know.
             if ($rec === null || !$vis->canSee($viewer, $rec)) {
                 return $this->invalid('Photo not found.');
             }
-            if (Legend::blocksEdit($viewer, (int) $rec['MundaneId'])) {
-                return $this->denied(Legend::REFUSED);
-            }
-            if (!$isUploader && !$this->isAdmin($viewer)
-                && !$this->hasParkAuthority($viewer, (int) $rec['ParkId'])) {
-                return $this->denied('You cannot remove this photo.');
-            }
-            $bustFor = (int) $rec['MundaneId'];
+            $recipientId = (int) $rec['MundaneId'];
+            $parkId      = (int) $rec['ParkId'];
+            $bustFor     = $recipientId;
         } else {
-            $award = $this->loadAward((int) $row['awards_id'], true);
+            $kind  = AwardPhotoStore::KIND_AWARD;
+            $award = $this->photos()->awardTarget((int) $row['awards_id'], true);
             if ($award === null) {
                 return $this->invalid('Photo not found.');
             }
-            if (Legend::blocksEdit($viewer, $award['MundaneId'])) {
-                return $this->denied(Legend::REFUSED);
-            }
-            if (!$isUploader && !$this->isAdmin($viewer)
-                && !$this->hasParkAuthority($viewer, $award['ParkId'])) {
-                return $this->denied('You cannot remove this photo.');
-            }
+            $recipientId = $award['MundaneId'];
+            $parkId      = $award['ParkId'];
+        }
+        if (!$this->mayDelete($viewer, $kind, $recipientId, $parkId, $isUploader)) {
+            return $this->denied(Legend::blocksEdit($viewer, $recipientId) ? Legend::REFUSED : 'You cannot remove this photo.');
         }
 
         $this->removeRows([$row]);
@@ -259,32 +279,88 @@ class AwardPhoto extends Ork3
         return $this->ok(['Photo' => self::payload($row)]);
     }
 
+    // -----------------------------------------------------------------------
+    // Authorization questions (for read paths; the writes above use the same rules)
+    // -----------------------------------------------------------------------
+
+    /** May $viewer add a photo to a rec by $authorId that holds $count photos? No queries. */
+    public function canAddToRecommendation(int $viewer, int $authorId, bool $dismissed, int $count): bool
+    {
+        return !$dismissed && $count < self::MAX_PER_TARGET && $this->isRecAuthor($viewer, $authorId);
+    }
+
+    /** May $viewer add a photo to a live award of $recipientId that holds $count photos? */
+    public function canAddToAward(int $viewer, int $recipientId, int $parkId, int $count): bool
+    {
+        return $viewer > 0 && $count < self::MAX_PER_TARGET
+            && !Legend::blocksEdit($viewer, $recipientId)
+            && $this->mayManageAward($viewer, $recipientId, $parkId);
+    }
+
     /**
-     * Per-viewer delete flag for already-loaded photo payloads: PhotoId => bool.
-     * True for everything when $manager (the caller's admin / park-authority
-     * verdict), else only for photos $viewer uploaded. The uploader id never
-     * leaves this method.
+     * Set ViewerCanDelete on the photo payloads of ONE target, by the same rule
+     * delete() applies. The caller has already dropped recs $viewer cannot see.
+     * No queries when $photos is empty; the uploader id never leaves this class.
+     *
+     * @param string $kind 'rec' | 'award'
+     * @param list<array> $photos
+     * @return list<array>
+     */
+    public function markDeletable(int $viewer, string $kind, int $recipientId, int $parkId, array $photos): array
+    {
+        if (!$photos) {
+            return $photos;
+        }
+        // Allowed whoever uploaded it? If not, would being the uploader be enough?
+        $all  = $viewer > 0 && $this->mayDelete($viewer, $kind, $recipientId, $parkId, false);
+        $mine = !$all && $viewer > 0 && $this->mayDelete($viewer, $kind, $recipientId, $parkId, true);
+        if ($mine) {
+            $this->primeUploads($viewer, array_column($photos, 'PhotoId'));
+        }
+        foreach ($photos as &$photo) {
+            $photo['ViewerCanDelete'] = $all || ($mine && !empty($this->uploadMemo[$viewer][(int) $photo['PhotoId']]));
+        }
+        unset($photo);
+
+        return $photos;
+    }
+
+    /**
+     * Resolve "did $viewer upload these?" in one query ahead of many
+     * markDeletable() calls (a long recommendation list).
      *
      * @param int[] $photoIds
-     * @return array<int, bool>
      */
-    public function viewerDeletable(int $viewer, array $photoIds, bool $manager): array
+    public function primeUploads(int $viewer, array $photoIds): void
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $photoIds), function ($i) {
-            return $i > 0;
-        })));
-        $out = [];
-        foreach ($ids as $id) {
-            $out[$id] = $viewer > 0 && $manager;
+        if ($viewer <= 0) {
+            return;
         }
-        if ($viewer <= 0 || $manager || !$ids) {
-            return $out;
+        $unknown = [];
+        foreach ($photoIds as $id) {
+            $id = (int) $id;
+            if ($id > 0 && !isset($this->uploadMemo[$viewer][$id])) {
+                $unknown[$id] = $id;
+            }
         }
-        foreach ($this->photos()->idsUploadedBy($viewer, $ids) as $id) {
-            $out[$id] = true;
+        if (!$unknown) {
+            return;
         }
+        $theirs = array_flip($this->photos()->idsUploadedBy($viewer, array_values($unknown)));
+        foreach ($unknown as $id) {
+            $this->uploadMemo[$viewer][$id] = isset($theirs[$id]);
+        }
+    }
 
-        return $out;
+    /** Re-home uploads when one player is merged into another (Player::MergePlayer). */
+    public function reassignUploader(int $from, int $to): bool
+    {
+        if ($from <= 0 || $to <= 0 || $from === $to) {
+            return false;
+        }
+        $this->uploadMemo = [];
+
+        return $this->photos()->reassignUploader($from, $to);
     }
 
     /**
@@ -332,6 +408,15 @@ class AwardPhoto extends Ork3
         }
 
         return $out;
+    }
+
+    /**
+     * @param int[] $awardsIds
+     * @return array<int, int> awards_id => photo count; awards with none are absent
+     */
+    public function countsForAwards(array $awardsIds): array
+    {
+        return $this->photos()->countsForAwards($awardsIds);
     }
 
     // -----------------------------------------------------------------------
@@ -548,51 +633,48 @@ class AwardPhoto extends Ork3
     // Authorization helpers
     // -----------------------------------------------------------------------
 
-    /**
-     * @return array{AwardsId:int,MundaneId:int,ParkId:int}|null
-     *         null when missing, or revoked (unless $allowRevoked, for cleanup deletes).
-     */
-    private function loadAward(int $awardsId, bool $allowRevoked = false): ?array
+    private function isRecAuthor(int $viewer, int $authorId): bool
     {
-        if ($awardsId <= 0) {
-            return null;
-        }
-        $awards = new yapo($this->db, DB_PREFIX . 'awards');
-        $awards->clear();
-        $awards->awards_id = $awardsId;
-        if (!$awards->find()) {
-            return null;
-        }
-        $mundaneId = (int) $awards->mundane_id;
-        if ($mundaneId <= 0 || (!$allowRevoked && (int) $awards->revoked !== 0)) {
-            return null;
-        }
-        $mundane = new yapo($this->db, DB_PREFIX . 'mundane');
-        $mundane->clear();
-        $mundane->mundane_id = $mundaneId;
-
-        return [
-            'AwardsId'  => (int) $awards->awards_id,
-            'MundaneId' => $mundaneId,
-            'ParkId'    => $mundane->find() ? (int) $mundane->park_id : 0,
-        ];
+        return $viewer > 0 && $viewer === $authorId;
     }
 
     /** The UpdateAward rule: the recipient, or park AUTH_CREATE over the recipient's park. */
-    private function mayManageAward(int $viewer, array $award): bool
+    private function mayManageAward(int $viewer, int $recipientId, int $parkId): bool
     {
-        return $viewer === $award['MundaneId'] || $this->hasParkAuthority($viewer, $award['ParkId']);
+        return $viewer === $recipientId || $this->hasParkAuthority($viewer, $parkId);
+    }
+
+    /** The delete rule (see the class docblock). Visibility of a rec is the caller's check. */
+    private function mayDelete(int $viewer, string $kind, int $recipientId, int $parkId, bool $isUploader): bool
+    {
+        // An author's photo on their own rec is their content, Legend or not.
+        if ($isUploader && $kind === AwardPhotoStore::KIND_REC) {
+            return true;
+        }
+        if (Legend::blocksEdit($viewer, $recipientId)) {
+            return false;
+        }
+        if ($kind === AwardPhotoStore::KIND_AWARD && ($isUploader || $viewer === $recipientId)) {
+            return true;
+        }
+
+        return $this->hasParkAuthority($viewer, $parkId) || $this->isAdmin($viewer);
     }
 
     private function hasParkAuthority(int $viewer, int $parkId): bool
     {
-        return $parkId > 0
-            && (bool) Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $parkId, AUTH_CREATE);
+        if ($parkId <= 0) {
+            return false;
+        }
+
+        return $this->parkMemo[$viewer . ':' . $parkId]
+            ??= (bool) Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $parkId, AUTH_CREATE);
     }
 
     private function isAdmin(int $viewer): bool
     {
-        return (bool) Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_ADMIN, 0, AUTH_EDIT);
+        return $this->adminMemo[$viewer]
+            ??= (bool) Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_ADMIN, 0, AUTH_EDIT);
     }
 
     /** Recommendation lists are cached per recipient; drop them after a photo change. */
@@ -613,7 +695,8 @@ class AwardPhoto extends Ork3
     }
 
     /**
-     * Unlink the files of these rows and delete the rows.
+     * Delete the rows, then unlink the files of each row that is really gone (a
+     * failed delete must not leave a row pointing at missing files).
      *
      * @param list<array> $rows
      */
@@ -621,9 +704,9 @@ class AwardPhoto extends Ork3
     {
         $n = 0;
         foreach ($rows as $row) {
-            @unlink(DIR_AWARD_PHOTO . self::fileName($row));
-            @unlink(DIR_AWARD_PHOTO . self::smallFileName($row));
             if ($this->photos()->delete((int) $row['award_photo_id'])) {
+                @unlink(DIR_AWARD_PHOTO . self::fileName($row));
+                @unlink(DIR_AWARD_PHOTO . self::smallFileName($row));
                 $n++;
             }
         }

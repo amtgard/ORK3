@@ -114,27 +114,47 @@ final class HttpRouteHardeningTest extends TestCase
 
     public function testRecommendFormPhotoIsWiredEndToEnd(): void
     {
-        $ctl = file_get_contents(DIR_UI . 'controller/controller.Player.php');
-        $tpl = file_get_contents(DIR_UI . 'template/revised-frontend/Playernew_index.tpl');
-        $js  = file_get_contents(DIR_UI . 'template/revised-frontend/script/revised.js');
-        $svc = file_get_contents(ORK3_ROOT . '/system/lib/ork3/class.Player.php');
-        $this->assertNotFalse($ctl);
-        $this->assertNotFalse($tpl);
-        $this->assertNotFalse($js);
-        $this->assertNotFalse($svc);
+        $tplDir = DIR_UI . 'template/revised-frontend/';
+        $ctl   = file_get_contents(DIR_UI . 'controller/controller.Player.php');
+        $tpl   = file_get_contents($tplDir . 'Playernew_index.tpl');
+        $field = file_get_contents($tplDir . '_rec_photo_field.tpl');
+        $modal = file_get_contents($tplDir . '_award_info_modal.tpl');
+        $js    = file_get_contents($tplDir . 'script/revised.js');
+        $photo = file_get_contents($tplDir . 'script/award-photos.js');
+        $svc   = file_get_contents(ORK3_ROOT . '/system/lib/ork3/class.Player.php');
+        foreach ([$ctl, $tpl, $field, $modal, $js, $photo, $svc] as $source) {
+            $this->assertNotFalse($source);
+        }
 
+        // Profile: a plain multipart form that includes the shared field partial.
         $this->assertMatchesRegularExpression('/id="pn-recommend-form".{0,300}?enctype="multipart\/form-data"/', $tpl);
-        $this->assertMatchesRegularExpression('/type="file"\s+name="Photo"/', $tpl);
-        $this->assertMatchesRegularExpression('/name="PhotoCaption"\s+id="[^"]+"\s+maxlength="140"/', $tpl);
-        $this->assertMatchesRegularExpression('/resizeImageToLimit\s*\(\s*photo\s*,\s*950000/', $js);
+        $this->assertMatchesRegularExpression('/\$rpfPrefix = \'pn-rec\';.*include __DIR__ \. \'\/_rec_photo_field\.tpl\'/', $tpl);
+        $this->assertMatchesRegularExpression('/type="file"\s+name="Photo"/', $field);
+        $this->assertMatchesRegularExpression('/name="PhotoCaption"\s+id="[^"]*(<\?=.*?\?>)?[^"]*"\s+maxlength="140"/', $field);
+        $this->assertStringContainsString('htmlspecialchars($RecPhotoNotice)', $tpl);
+
+        // The chosen photo goes through the one client pipeline, loaded before its consumers.
+        $this->assertStringContainsString('ornAwardPhotos.prepare(photo', $js);
+        $this->assertMatchesRegularExpression('/resizeImageToLimit\s*\(\s*file\s*,\s*UPLOAD_LIMIT/', $photo);
+        $this->assertStringNotContainsString('resizeImageToLimit(photo', $js);
+        $this->assertLessThan(strpos($modal, 'src="<?= HTTP_TEMPLATE ?>revised-frontend/script/award-info-modal.js'), strpos($modal, 'src="<?= HTTP_TEMPLATE ?>revised-frontend/script/award-photos.js'));
+
+        // Kingdom + Park recommend modals share the field and attach after the save.
+        foreach (['Kingdomnew_index.tpl' => 'kn-rec', 'Parknew_index.tpl' => 'pk-rec'] as $file => $prefix) {
+            $this->assertStringContainsString("\$rpfPrefix = '" . $prefix . "';", (string) file_get_contents($tplDir . $file));
+            $this->assertStringContainsString("ornAttachRecPhoto('" . $prefix . "', photo, data.recId", $js);
+        }
 
         $start = strrpos($ctl, "case 'addrecommendation'");
         $this->assertNotFalse($start);
-        $body = substr($ctl, $start, 3500);
+        $end = strpos($ctl, "case 'deleterecommendation'", $start);
+        $body = substr($ctl, $start, $end === false ? 3500 : $end - $start);
         $this->assertMatchesRegularExpression("/Award\\s*->\\s*award_photo_upload/", $body);
-        $this->assertMatchesRegularExpression('/Recommendation saved, but the photo could not be added/', $body);
+        // A failed photo must not reopen the form (rec_error) or invite a second submit.
+        $this->assertMatchesRegularExpression('/recommendation was saved, but the photo could not be added/i', $body);
+        $this->assertStringContainsString('rec_photo_notice', $body);
         // Viewer comes from the session token, never from the request.
-        $this->assertDoesNotMatchRegularExpression('/RequestedBy/', substr($body, 0, (int) strpos($body, "case 'deleterecommendation'") ?: 3500));
+        $this->assertDoesNotMatchRegularExpression('/RequestedBy/', $body);
 
         $this->assertMatchesRegularExpression("/\\\$added\\[\\s*'RecommendationsId'\\s*\\]/", $svc);
     }

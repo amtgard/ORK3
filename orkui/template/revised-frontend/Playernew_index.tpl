@@ -1363,6 +1363,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 <?php if (strlen($Message) > 0): ?>
 	<div class='success-message' style="margin-bottom: 14px;"><?= $Message ?></div>
 <?php endif; ?>
+<?php if (!empty($RecPhotoNotice)): ?>
+	<div class="pn-page-notice" role="alert">
+		<span><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?= htmlspecialchars($RecPhotoNotice) ?></span>
+		<button type="button" class="pn-modal-close-btn" aria-label="Dismiss notice" onclick="this.parentNode.remove()">&times;</button>
+	</div>
+<?php endif; ?>
 
 <?php if ($isLegend) include __DIR__ . '/_legend_memorial.tpl'; ?>
 
@@ -2498,6 +2504,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 								<td class="pn-col-nowrap">
 									<?php $displayName = trimlen($detail['CustomAwardName']) > 0 ? $detail['CustomAwardName'] : $detail['KingdomAwardName']; ?>
 									<?= htmlspecialchars($displayName) ?>
+									<?php include __DIR__ . '/_award_photo_btn.tpl'; ?>
 									<?php if (trimlen($detail['Name'] ?? '') > 0 && $displayName != $detail['Name']): ?><span class="pn-award-base">[<?= htmlspecialchars($detail['Name']) ?>]</span><?php endif; ?>
 									<?php if (!empty($detail['AliasAwardId']) && trimlen($detail['AliasAwardName'] ?? '') > 0): ?><span class="pn-award-alias-sub">aka <?= htmlspecialchars($detail['AliasAwardName']) ?></span><?php endif; ?>
 								</td>
@@ -2664,6 +2671,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 									<td class="pn-col-nowrap">
 										<?php $displayName = trimlen($detail['CustomAwardName']) > 0 ? $detail['CustomAwardName'] : $detail['KingdomAwardName']; ?>
 										<?= htmlspecialchars($displayName) ?>
+										<?php include __DIR__ . '/_award_photo_btn.tpl'; ?>
 										<?php
 											if (trimlen($detail['Name'] ?? '') > 0 && $displayName != $detail['Name']): ?>
 												<span class="pn-award-base">[<?= htmlspecialchars($detail['Name']) ?>]</span>
@@ -4334,12 +4342,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					<input type="text" name="Reason" id="pn-rec-reason" maxlength="400" placeholder="Why should this player receive this award?" />
 					<span class="pn-char-count" id="pn-rec-char-count">400 characters remaining</span>
 				</div>
-				<div class="pn-rec-field">
-					<label for="pn-rec-photo">Photo <span style="color:#a0aec0;font-weight:400">(optional)</span></label>
-					<input type="file" name="Photo" id="pn-rec-photo" accept="image/jpeg,image/png" />
-					<input type="text" name="PhotoCaption" id="pn-rec-photo-caption" maxlength="140" placeholder="Photo caption (optional)" style="margin-top:6px" />
-					<div class="mo-check-hint" style="padding-left:0">For example, a scroll or other work you are recommending them for. JPEG or PNG; large images are shrunk automatically.</div>
-				</div>
+				<?php $rpfPrefix = 'pn-rec'; $rpfFieldClass = 'pn-rec-field'; include __DIR__ . '/_rec_photo_field.tpl'; ?>
 				<div style="margin-top:12px">
 					<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal">
 						<input type="checkbox" name="Anonymous" id="pn-rec-anon" value="1" style="width:16px;height:16px;cursor:pointer">
@@ -4629,7 +4632,6 @@ var PnConfig = {
 	showRecsTab:    <?= !empty($ShowRecsTab) ? 'true' : 'false' ?>,
 	plannedCourtLines: <?= json_encode(array_values($_pnPlannedForJs)) ?>,
 	recsHiddenNotice: <?= json_encode(htmlspecialchars(ork_recs_hidden_notice(isset($this->__session->user_id)))) ?>,
-	awardPhotoCsrf: <?= json_encode((!empty($this->__session->user_id) && class_exists('AwardPhoto')) ? (string) AwardPhoto::csrfToken($this->__session) : '') ?>,
 	loggedInUserId: <?= isset($this->__session->user_id) ? (int)$this->__session->user_id : 0 ?>,
 	aboutPersona:   <?= json_encode($Player['AboutPersona'] ?? '') ?>,
 	aboutStory:     <?= json_encode($Player['AboutStory'] ?? '') ?>,
@@ -8533,12 +8535,16 @@ $(function() {
 
 				// Award photos: thumbnails (SmallUrl) under the reason, "Add photo" for the
 				// author while under the cap. Missing Photos (older cached rows) means none.
-				var recPhotos = Array.isArray(rec.Photos) ? rec.Photos : [];
-				if (window.ornAwardPhotos && (recPhotos.length || (rec.ViewerCanAddPhoto && PnConfig.awardPhotoCsrf))) {
-					reasonCell += '<div class="pn-rec-photos">'
-						+ window.ornAwardPhotos.thumbs(recPhotos, 'prec-' + recId, false)
-						+ (rec.ViewerCanAddPhoto && PnConfig.awardPhotoCsrf ? '<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm pn-rec-photo-add" data-rec="' + recId + '"><i class="fas fa-camera"></i> Add photo</button>' : '')
-						+ '</div>';
+				var photoApi = window.ornAwardPhotos;
+				if (photoApi) {
+					var recPhotos = Array.isArray(rec.Photos) ? rec.Photos : [];
+					var canAdd = !!rec.ViewerCanAddPhoto && photoApi.canWrite && recPhotos.length < photoApi.max;
+					if (recPhotos.length || canAdd) {
+						reasonCell += '<div class="pn-rec-photos">'
+							+ photoApi.thumbs(recPhotos, 'prec-' + recId)
+							+ (canAdd ? '<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm pn-rec-photo-add" data-rec="' + recId + '"><i class="fas fa-camera"></i> Add photo</button>' : '')
+							+ '</div>';
+					}
 				}
 				html += '<tr data-rec-id="' + recId + '">'
 					+ '<td>' + esc(rec.AwardName) + plannedIcon(rec) + (window.orkMonarchyOnlyBadge ? orkMonarchyOnlyBadge(rec.MonarchyOnlyLevel) : '') + '</td>'
@@ -8569,31 +8575,17 @@ $(function() {
 		}).fail(function() { body.innerHTML = '<div class="pn-empty">Unable to load recommendations.</div>'; });
 	}
 
-	// Recs-tab "Add photo": same pipeline as the award modal (ornAwardPhotos reads the
-	// CSRF token from the modal overlay, which carries the same session token).
+	// Recs-tab photo add / delete (server decides via ViewerCanDelete; the service re-checks).
 	document.addEventListener('click', function(e) {
-		var b = e.target.closest ? e.target.closest('.pn-rec-photo-add') : null;
-		if (!b || !window.ornAwardPhotos) return;
-		b.disabled = true;
-		window.addEventListener('focus', function f() { window.removeEventListener('focus', f); setTimeout(function() { b.disabled = false; }, 600); });
-		window.ornAwardPhotos.pickAndUpload('rec', b.getAttribute('data-rec'), function(err) {
-			b.disabled = false;
-			if (err) { alert(err); return; }
-			window.pnReloadRecs();
-		});
-	});
-
-	// Recs-tab photo delete (server decides via ViewerCanDelete; the service re-checks).
-	document.addEventListener('click', function(e) {
-		var d = e.target.closest ? e.target.closest('.pn-rec-photos .pn-ai-photo-del') : null;
-		if (!d || !window.ornAwardPhotos) return;
-		e.preventDefault();
-		if (!window.confirm('Delete this photo?')) return;
-		d.disabled = true;
-		window.ornAwardPhotos.remove(d.getAttribute('data-photo-id'), function(err) {
-			if (err) { d.disabled = false; alert(err); return; }
-			window.pnReloadRecs();
-		});
+		if (!e.target.closest || !window.ornAwardPhotos) return;
+		var add = e.target.closest('.pn-rec-photo-add');
+		var del = e.target.closest('.pn-rec-photos .pn-ai-photo-del');
+		if (add) {
+			add.focus();
+			window.ornAwardPhotos.dialog('rec', add.getAttribute('data-rec'), function() { window.pnReloadRecs(); });
+		} else if (del) {
+			window.ornAwardPhotos.confirmDelete(del, function() { window.pnReloadRecs(); });
+		}
 	});
 
 	// Allow OrkRsCfg.reload (set above) to force a recs reload after seconds actions.
