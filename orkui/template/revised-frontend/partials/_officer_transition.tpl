@@ -37,7 +37,7 @@
 		</p>
 		<div class="ot-hint ot-self-warn" id="ot-self-out" style="display:none">
 			<i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
-			<span>This is your own office. When the transition is confirmed your term ends and the access this office gives you ends with it, which may include this console.</span>
+			<span>This is your own office. When you confirm the change your term ends and the access this office gives you ends with it, which may include this console.</span>
 		</div>
 		<div class="ot-hint" id="ot-unknown-start" style="display:none">
 			<i class="fas fa-info-circle" aria-hidden="true"></i>
@@ -57,7 +57,7 @@
 
 	<section class="ot-step" id="ot-step-2">
 		<div class="ka-field ka-field-ac">
-			<label for="ot-in-player">Incoming officer <span class="ka-req" aria-hidden="true">*</span></label>
+			<label for="ot-in-player">New officer <span class="ka-req" aria-hidden="true">*</span></label>
 			<input type="text" id="ot-in-player" placeholder="Search by persona..." autocomplete="off"
 			       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ot-in-results" />
 			<input type="hidden" id="ot-in-id" value="" />
@@ -81,7 +81,7 @@
 		<button type="button" class="kn-btn" id="ot-cancel" onclick="otClose()">Cancel</button>
 		<button type="button" class="kn-btn" id="ot-prev" onclick="otPrev()">&larr; Back</button>
 		<button type="button" class="kn-btn kn-btn-primary" id="ot-next" onclick="otNext()">Next &rarr;</button>
-		<button type="button" class="kn-btn kn-btn-primary" id="ot-commit" onclick="otCommit()">Confirm Transition</button>
+		<button type="button" class="kn-btn kn-btn-primary" id="ot-commit" onclick="otCommit()">Change officer</button>
 	</div>
 </div>
 
@@ -231,7 +231,7 @@
 		// silently open with the commit button permanently disabled.
 		var commitBtn = document.getElementById('ot-commit');
 		commitBtn.disabled = false;
-		commitBtn.innerHTML = 'Confirm Transition';
+		commitBtn.innerHTML = 'Change officer';
 
 		var occs = window.moOccupancyOf(otState.pos) || [];
 		var occ  = occs[0] || null;
@@ -282,9 +282,9 @@
 		var officeName = s.pos.DisplayTitle || s.pos.Title || 'this office';
 
 		document.getElementById('ot-title').textContent =
-			(s.mode === 'appoint' ? 'Appoint — ' : 'Transition — ') + officeName;
+			(s.mode === 'appoint' ? 'Appoint: ' : 'Change officer: ') + officeName;
 
-		var labels    = (s.mode === 'appoint') ? ['Incoming officer', 'Review'] : ['Outgoing term', 'Incoming officer', 'Review'];
+		var labels    = (s.mode === 'appoint') ? ['New officer', 'Check'] : ['Current officer', 'New officer', 'Check'];
 		var firstStep = (s.mode === 'appoint') ? 2 : 1;
 		var stepsHtml = '';
 		labels.forEach(function (label, i) {
@@ -307,7 +307,7 @@
 		// otRender() only ever runs between saves (a successful commit closes the
 		// wizard; a failed one is handled by otCommit's own onErr), so it is always
 		// safe to set the label here without clobbering an in-flight spinner.
-		commitBtn.textContent = (s.mode === 'appoint') ? 'Confirm Appointment' : 'Confirm Transition';
+		commitBtn.textContent = (s.mode === 'appoint') ? 'Appoint' : 'Change officer';
 
 		if (s.step === 3) otRenderReview();
 	}
@@ -338,6 +338,11 @@
 			window.moEsc(officeName) + '</strong>, effective ' + inStart + '.</li>');
 		var note = document.getElementById('ot-in-note').value.trim();
 		if (note) lines.push('<li>Note: ' + window.moEsc(note) + '</li>');
+		var also = s.pos.Classification === 'crown' && typeof window.moCrownOfficesOf === 'function'
+			? window.moCrownOfficesOf(document.getElementById('ot-in-id').value, s.pos.PositionId) : [];
+		if (also.length) {
+			lines.push('<li class="ot-self-warn">' + window.moEsc(inName) + ' is already ' + window.moEsc(also.join(' and ')) + ' here and would hold both offices.</li>');
+		}
 		if (otOutgoingIsViewer()) {
 			lines.push('<li class="ot-self-warn">You are handing over your own office. Your access through it ends as soon as you confirm, and this page will reload.</li>');
 		}
@@ -417,7 +422,7 @@
 		} catch (e) {
 			btn.disabled = false;
 			btn.innerHTML = original;
-			window.moShowNotice('Error', 'Could not submit the transition. Please try again.');
+			window.moShowNotice('Error', 'That did not go through. Please try again.');
 		}
 	};
 

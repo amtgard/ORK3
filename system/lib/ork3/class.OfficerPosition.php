@@ -546,10 +546,10 @@ class OfficerPosition extends Ork3
         $creator_id = (int) $creator_id;
 
         if ($kingdom_id <= 0) {
-            return InvalidParameter(null, 'A valid kingdom is required to create a position.');
+            return InvalidParameter(null, 'A valid kingdom is required to create an office.');
         }
         if ($title === '') {
-            return InvalidParameter(null, 'A position title is required.');
+            return InvalidParameter(null, 'An office title is required.');
         }
         if ($classification !== 'crown' && $classification !== 'supporting') {
             return InvalidParameter(null, 'Classification must be crown or supporting.');
@@ -557,7 +557,7 @@ class OfficerPosition extends Ork3
 
         $slug = (trim((string) $canonical_key) !== '') ? $this->Slugify($canonical_key) : $this->Slugify($title);
         if ($slug === '') {
-            return InvalidParameter(null, 'Could not derive a canonical key for this position.');
+            return InvalidParameter(null, 'Could not derive a canonical key for this office.');
         }
 
         // Uniqueness within (kingdom_id, canonical_key). The shared system rows
@@ -570,7 +570,7 @@ class OfficerPosition extends Ork3
     		 WHERE canonical_key = :u_key AND (kingdom_id = 0 OR kingdom_id = :u_kid) LIMIT 1"
         );
         if ($exists !== false && $exists->size() > 0) {
-            return InvalidParameter(null, 'A position with this key already exists for this kingdom.');
+            return InvalidParameter(null, 'An office with this key already exists for this kingdom.');
         }
 
         // Resolve the RBAC role binding.
@@ -669,7 +669,7 @@ class OfficerPosition extends Ork3
     				 WHERE role_id = :orphan_rid AND kingdom_id = :orphan_kid AND is_system = 0"
                 );
             }
-            return ProcessingError('The position could not be created. Please try again.');
+            return ProcessingError('The office could not be created. Please try again.');
         }
 
         return Success($position_id);
@@ -736,7 +736,7 @@ class OfficerPosition extends Ork3
         $acting_kingdom_id = (int) $acting_kingdom_id;
         $position = $this->GetPosition($position_id);
         if ($position === false) {
-            return InvalidParameter(null, 'Position not found.');
+            return InvalidParameter(null, 'Office not found.');
         }
         $is_pinned = (int) $position['IsPinned'];
         $is_system = (int) $position['IsSystem'];
@@ -748,18 +748,18 @@ class OfficerPosition extends Ork3
         // S1: kingdom-ownership guard. Allow shared system rows (kingdom_id=0) and
         // the acting kingdom's own rows; reject a different kingdom's custom row.
         if ($pos_kingdom_id !== 0 && $acting_kingdom_id > 0 && $pos_kingdom_id !== $acting_kingdom_id) {
-            return NoAuthorization('Position does not belong to this kingdom.');
+            return NoAuthorization('Office does not belong to this kingdom.');
         }
 
         // Reject pinned/system classification + RBAC edits server-side. Title alias
         // (via the alias table for system rows) and sort_order remain allowed.
         if ($is_pinned || $is_system) {
             if (isset($fields['classification']) && $fields['classification'] !== $position['Classification']) {
-                return NoAuthorization('Pinned/system positions cannot be reclassified.');
+                return NoAuthorization('Pinned/system offices cannot be reclassified.');
             }
             if ((isset($fields['rbac_role_id']) && (int) $fields['rbac_role_id'] !== (int) $position['RbacRoleId'])
                 || isset($fields['permission_keys'])) {
-                return NoAuthorization('Pinned/system positions cannot have their RBAC binding changed.');
+                return NoAuthorization('Pinned/system offices cannot have their RBAC binding changed.');
             }
             // S1b: the Core-Five system rows are SHARED (kingdom_id=0) across every
             // kingdom, so a reparent by one kingdom's admin would corrupt the
@@ -769,7 +769,7 @@ class OfficerPosition extends Ork3
                 $req_parent = ($raw_parent === null || $raw_parent === '' || (int) $raw_parent === 0) ? null : (int) $raw_parent;
                 $cur_parent = ($position['ParentPositionId'] === null) ? null : (int) $position['ParentPositionId'];
                 if ($req_parent !== $cur_parent) {
-                    return NoAuthorization('Pinned/system positions cannot be reparented.');
+                    return NoAuthorization('Pinned/system offices cannot be reparented.');
                 }
             }
         }
@@ -780,7 +780,7 @@ class OfficerPosition extends Ork3
         //   - CUSTOM row (kingdom_id>0): alias lives on the row's own title_alias column.
         if (array_key_exists('title_alias', $fields) && $pos_kingdom_id === 0) {
             if ($acting_kingdom_id <= 0) {
-                return InvalidParameter(null, 'A valid kingdom is required to alias a system position.');
+                return InvalidParameter(null, 'A valid kingdom is required to alias a system office.');
             }
             $alias = trim((string) $fields['title_alias']);
             if ($alias !== '') {
@@ -826,7 +826,7 @@ class OfficerPosition extends Ork3
         $apply_sort_on_row = array_key_exists('sort_order', $fields);
         if ($apply_sort_on_row && $pos_kingdom_id === 0) {
             if ($acting_kingdom_id <= 0) {
-                return InvalidParameter(null, 'A valid kingdom is required to reorder a system position.');
+                return InvalidParameter(null, 'A valid kingdom is required to reorder a system office.');
             }
             $DB->Clear();
             $DB->eps_kid = $acting_kingdom_id;
@@ -956,7 +956,7 @@ class OfficerPosition extends Ork3
             if (!$DB->ExecuteChecked(
                 "UPDATE " . DB_PREFIX . "officer_position SET " . implode(', ', $sets) . " WHERE position_id = :ep_pid"
             )) {
-                return ProcessingError(null, 'The position could not be updated. Please try again.');
+                return ProcessingError(null, 'The office could not be updated. Please try again.');
             }
         }
 
@@ -1073,7 +1073,7 @@ class OfficerPosition extends Ork3
         $kingdom_id = (int) $kingdom_id;
 
         if ($kingdom_id <= 0) {
-            return InvalidParameter(null, 'A valid kingdom is required to reorder positions.');
+            return InvalidParameter(null, 'A valid kingdom is required to reorder offices.');
         }
 
         // 0 / '' / null all mean "the top-level group" (parent_position_id IS NULL).
@@ -1091,15 +1091,15 @@ class OfficerPosition extends Ork3
             if (in_array($pid, $ids, true)) {
                 // A repeated id would give one row two positions in the order; the
                 // CASE below would silently pick one. Refuse instead.
-                return InvalidParameter(null, 'The same position was listed more than once.');
+                return InvalidParameter(null, 'The same office was listed more than once.');
             }
             $ids[] = $pid;
         }
         if (count($ids) === 0) {
-            return InvalidParameter(null, 'No positions were supplied to reorder.');
+            return InvalidParameter(null, 'No offices were supplied to reorder.');
         }
         if (count($ids) > self::REORDER_MAX_BATCH) {
-            return InvalidParameter(null, 'Too many positions were supplied to reorder at once.');
+            return InvalidParameter(null, 'Too many offices were supplied to reorder at once.');
         }
 
         $DB->BeginTrans();
@@ -1127,19 +1127,19 @@ class OfficerPosition extends Ork3
         $failure = null;
         foreach ($ids as $pid) {
             if (!isset($found[ $pid ])) {
-                $failure = InvalidParameter(null, 'One of the positions to reorder no longer exists.');
+                $failure = InvalidParameter(null, 'One of the offices to reorder no longer exists.');
                 break;
             }
             // Visibility, mirroring GetPositions(): shared system rows (kingdom_id 0)
             // plus this kingdom's own rows. Anything else is another kingdom's row.
             if ($found[ $pid ]['kingdom_id'] !== 0 && $found[ $pid ]['kingdom_id'] !== $kingdom_id) {
-                $failure = NoAuthorization('One of the positions does not belong to this kingdom.');
+                $failure = NoAuthorization('One of the offices does not belong to this kingdom.');
                 break;
             }
             // Group membership. Without this the endpoint is a reparent primitive:
             // listing a top-level position under a parent id would move it there.
             if ($found[ $pid ]['parent'] !== $parent_position_id) {
-                $failure = InvalidParameter(null, 'One of the positions is not in the group being reordered.');
+                $failure = InvalidParameter(null, 'One of the offices is not in the group being reordered.');
                 break;
             }
         }
@@ -1177,7 +1177,7 @@ class OfficerPosition extends Ork3
     			 WHERE position_id IN (" . implode(', ', $owned_ids) . ")"
             )) {
                 $DB->RollbackTrans();
-                return ProcessingError('The positions could not be reordered. Please try again.');
+                return ProcessingError('The offices could not be reordered. Please try again.');
             }
         }
 
@@ -1202,12 +1202,12 @@ class OfficerPosition extends Ork3
     			 ON DUPLICATE KEY UPDATE sort_order = VALUES(sort_order)"
             )) {
                 $DB->RollbackTrans();
-                return ProcessingError('The positions could not be reordered. Please try again.');
+                return ProcessingError('The offices could not be reordered. Please try again.');
             }
         }
 
         if (!$DB->CommitTrans()) {
-            return ProcessingError('The positions could not be reordered. Please try again.');
+            return ProcessingError('The offices could not be reordered. Please try again.');
         }
 
         return Success($ids);
@@ -1245,7 +1245,7 @@ class OfficerPosition extends Ork3
             }
         }
         if (count($rejected) > 0) {
-            return NoAuthorization(null, 'These permissions cannot be granted through an officer position: ' . implode(', ', $rejected));
+            return NoAuthorization(null, 'An office cannot include: ' . implode('; ', array_map([PermissionRegistry::class, 'PlainWords'], $rejected)) . '.');
         }
 
         return true;
@@ -1286,10 +1286,10 @@ class OfficerPosition extends Ork3
         // this guard exists precisely to hold for callers added later.
         // createPositionInternal() treats a missing rbacservice the same way.
         if ($acting_kingdom_id <= 0) {
-            return NoAuthorization(null, 'The kingdom for this position could not be determined; the role cannot be bound.');
+            return NoAuthorization(null, 'The kingdom for this office could not be determined; the role cannot be bound.');
         }
         if (!isset(Ork3::$Lib->rbacservice)) {
-            return ProcessingError(null, 'RBAC service unavailable; cannot bind a role to this position.');
+            return ProcessingError(null, 'RBAC service unavailable; cannot bind a role to this office.');
         }
 
         $role_kingdom_id = (int) $vr->kingdom_id;
@@ -1304,7 +1304,7 @@ class OfficerPosition extends Ork3
             $acting_kingdom_id
         );
         if (count($missing) > 0) {
-            return NoAuthorization(null, 'Escalation prevented: you lack permissions: ' . implode(', ', $missing));
+            return NoAuthorization(null, PermissionRegistry::Refusal('use this role for an office', $missing));
         }
 
         return true;
@@ -1330,7 +1330,7 @@ class OfficerPosition extends Ork3
         $proposed_parent_id = (int) $proposed_parent_id;
 
         if ($position_id > 0 && $proposed_parent_id === $position_id) {
-            return InvalidParameter(null, 'A position cannot report to itself.');
+            return InvalidParameter(null, 'An office cannot report to itself.');
         }
 
         $DB->Clear();
@@ -1340,15 +1340,15 @@ class OfficerPosition extends Ork3
     		 WHERE position_id = :vp_pid LIMIT 1"
         );
         if ($r === false || $r->size() == 0 || !$r->Next()) {
-            return InvalidParameter(null, 'The selected parent position does not exist.');
+            return InvalidParameter(null, 'The selected parent office does not exist.');
         }
         $parent_kingdom_id = (int) $r->kingdom_id;
         if ($parent_kingdom_id !== 0 && $parent_kingdom_id !== $pos_kingdom_id) {
-            return InvalidParameter(null, 'A position can only report to a system position or one in the same kingdom.');
+            return InvalidParameter(null, 'An office can only report to a system office or one in the same kingdom.');
         }
 
         if ($position_id > 0 && $this->WouldCreateCycle($position_id, $proposed_parent_id, $pos_kingdom_id)) {
-            return InvalidParameter(null, 'A position cannot report to its own descendant.');
+            return InvalidParameter(null, 'An office cannot report to its own descendant.');
         }
 
         return true;
@@ -1549,15 +1549,15 @@ class OfficerPosition extends Ork3
 
         $position = $this->GetPosition($position_id);
         if ($position === false) {
-            return InvalidParameter(null, 'Position not found.');
+            return InvalidParameter(null, 'Office not found.');
         }
         // S1: kingdom-ownership guard (system kingdom_id=0 rows are shared; the
         // is_pinned/is_system check below blocks retiring shared system rows anyway).
         if ((int) $position['KingdomId'] !== 0 && $acting_kingdom_id > 0 && (int) $position['KingdomId'] !== $acting_kingdom_id) {
-            return NoAuthorization('Position does not belong to this kingdom.');
+            return NoAuthorization('Office does not belong to this kingdom.');
         }
         if ((int) $position['IsPinned'] || (int) $position['IsSystem']) {
-            return NoAuthorization('System/pinned positions cannot be retired.');
+            return NoAuthorization('System/pinned offices cannot be retired.');
         }
 
         // Collect live occupants for the warning/audit.
@@ -1666,11 +1666,11 @@ class OfficerPosition extends Ork3
         $acting_kingdom_id = (int) $acting_kingdom_id;
         $position = $this->GetPosition($position_id);
         if ($position === false) {
-            return InvalidParameter(null, 'Position not found.');
+            return InvalidParameter(null, 'Office not found.');
         }
         // S1: kingdom-ownership guard (system kingdom_id=0 rows are shared).
         if ((int) $position['KingdomId'] !== 0 && $acting_kingdom_id > 0 && (int) $position['KingdomId'] !== $acting_kingdom_id) {
-            return NoAuthorization('Position does not belong to this kingdom.');
+            return NoAuthorization('Office does not belong to this kingdom.');
         }
 
         $owner_kingdom_id = (int) $position['KingdomId'];
@@ -1706,7 +1706,7 @@ class OfficerPosition extends Ork3
     				 ON DUPLICATE KEY UPDATE sort_order = VALUES(sort_order)"
                 )) {
                     $DB->RollbackTrans();
-                    return ProcessingError('The position could not be reinstated. Please try again.');
+                    return ProcessingError('The office could not be reinstated. Please try again.');
                 }
             }
         }
@@ -1719,11 +1719,11 @@ class OfficerPosition extends Ork3
     		 WHERE position_id = :ri_pid"
         )) {
             $DB->RollbackTrans();
-            return ProcessingError('The position could not be reinstated. Please try again.');
+            return ProcessingError('The office could not be reinstated. Please try again.');
         }
 
         if (!$DB->CommitTrans()) {
-            return ProcessingError('The position could not be reinstated. Please try again.');
+            return ProcessingError('The office could not be reinstated. Please try again.');
         }
         return Success($position_id);
     }
@@ -2427,7 +2427,7 @@ class OfficerPosition extends Ork3
         }
 
         if (!valid_id($position_id)) {
-            return InvalidParameter(null, 'A valid position is required.');
+            return InvalidParameter(null, 'A valid office is required.');
         }
         if (!valid_id($incoming_id)) {
             return InvalidParameter(null, 'A valid member is required.');
@@ -2440,14 +2440,14 @@ class OfficerPosition extends Ork3
 
         $position = $this->GetPosition($position_id, $kingdom_id);
         if ($position === false) {
-            return InvalidParameter(null, 'Position not found.');
+            return InvalidParameter(null, 'Office not found.');
         }
         if ((int) $position['KingdomId'] !== 0 && $kingdom_id > 0
             && (int) $position['KingdomId'] !== $kingdom_id) {
-            return NoAuthorization(null, 'Position does not belong to this kingdom.');
+            return NoAuthorization(null, 'Office does not belong to this kingdom.');
         }
         if ($position['RetiredAt'] !== null) {
-            return InvalidParameter(null, 'Cannot assign an occupant to a retired position.');
+            return InvalidParameter(null, 'Cannot assign an occupant to a retired office.');
         }
 
         $today   = date('Y-m-d');
@@ -2582,7 +2582,8 @@ class OfficerPosition extends Ork3
      * May this actor seat this person in this office? Seating hands over the office's
      * bound role, so holding only *.officer.set is not enough: the actor must hold every
      * permission in that role, and may not seat themselves. The same bar GrantRole sets.
-     * A holder of legacy authority over the scope appoints as they always have.
+     * A holder of full legacy authority (Create) over the scope appoints as they always
+     * have; Edit is less than an office gives, so it goes through the rules below.
      *
      * @return array|null  the refusal, or null when the appointment may go ahead
      */
@@ -2596,7 +2597,7 @@ class OfficerPosition extends Ork3
         }
         $legacy_type = ($park_id > 0) ? AUTH_PARK : AUTH_KINGDOM;
         $scope_id = ($park_id > 0) ? $park_id : (int) $kingdom_id;
-        if (Ork3::$Lib->authorization->HasAuthority($actor_id, $legacy_type, $scope_id, AUTH_EDIT)) {
+        if (Ork3::$Lib->authorization->HasAuthority($actor_id, $legacy_type, $scope_id, AUTH_CREATE)) {
             return null;
         }
 
@@ -2623,7 +2624,7 @@ class OfficerPosition extends Ork3
             $scope_id
         );
         if (count($missing) > 0) {
-            return NoAuthorization(null, 'Escalation prevented: you lack permissions: ' . implode(', ', $missing));
+            return NoAuthorization(null, PermissionRegistry::Refusal('fill this office', $missing));
         }
         return null;
     }
@@ -2928,6 +2929,34 @@ class OfficerPosition extends Ork3
     }
 
     /**
+     * A park is leaving for another kingdom: end the seats it holds in offices that only
+     * its old kingdom has. The shared offices go with the park. Not a service method: it
+     * trusts $changed_by, and runs while the rows are still filed under the old kingdom.
+     */
+    public function end_seats_left_behind(int $park_id, int $new_kingdom_id, int $changed_by): void
+    {
+        global $DB;
+        $DB->Clear();
+        $r = $DB->DataSet(
+            'SELECT o.kingdom_id, o.position_id, o.mundane_id FROM ' . DB_PREFIX . 'officer o
+               JOIN ' . DB_PREFIX . 'officer_position p ON p.position_id = o.position_id
+              WHERE o.park_id = ' . $park_id . ' AND o.park_id > 0 AND o.mundane_id > 0
+                AND p.kingdom_id NOT IN (0, ' . $new_kingdom_id . ')'
+        );
+        $seats = [];
+        while ($r !== false && $r->Next()) {
+            $seats[] = [(int) $r->kingdom_id, (int) $r->position_id, (int) $r->mundane_id];
+        }
+        $DB->Clear();
+        foreach ($seats as [$kingdom_id, $position_id, $mundane_id]) {
+            $done = $this->vacate_seat_of($kingdom_id, $park_id, $position_id, $mundane_id, $changed_by);
+            if ((int) ($done['Status'] ?? 1) !== 0) {
+                logtrace('Park move: a seat in the old kingdom\'s own office NOT ended', ['park_id' => $park_id, 'position_id' => $position_id, 'mundane_id' => $mundane_id]);
+            }
+        }
+    }
+
+    /**
      * Vacate whoever currently holds this office in THIS scope -- the
      * "Vacate" button rendered for every crown office in the console
      * (revised-frontend/partials/_manage_officers.tpl), which never carries a
@@ -3138,7 +3167,7 @@ class OfficerPosition extends Ork3
     }
 
     /** Refusal for any history write that would touch a current term's holder or end. */
-    private const ERR_CURRENT_MANAGED = 'The current term is managed from Manage Officers.';
+    private const ERR_CURRENT_MANAGED = 'The current term is managed from Crown Officers.';
 
     private static function nullIfBlank($v)
     {
@@ -3409,15 +3438,15 @@ class OfficerPosition extends Ork3
         }
 
         if (!valid_id($position_id)) {
-            return InvalidParameter(null, 'A valid position is required.');
+            return InvalidParameter(null, 'A valid office is required.');
         }
         $position = $this->GetPosition($position_id, $kingdom_id);
         if ($position === false) {
-            return InvalidParameter(null, 'Position not found.');
+            return InvalidParameter(null, 'Office not found.');
         }
         if ((int) $position['KingdomId'] !== 0 && $kingdom_id > 0
             && (int) $position['KingdomId'] !== $kingdom_id) {
-            return NoAuthorization(null, 'Position does not belong to this kingdom.');
+            return NoAuthorization(null, 'Office does not belong to this kingdom.');
         }
 
         // Holder, period and date rules: historyTermColumns(). Add never
@@ -3524,7 +3553,7 @@ class OfficerPosition extends Ork3
             return NoAuthorization();
         }
         if (!empty($request['ExpectCurrent']) && (int) $row['is_current'] !== 1) {
-            return InvalidParameter(null, 'This term has ended since the list loaded. Refresh Manage Officers and try again.');
+            return InvalidParameter(null, 'This term has ended since the list loaded. Refresh Crown Officers and try again.');
         }
 
         // No edit can make a row current: a current row may change only its
@@ -3661,15 +3690,15 @@ class OfficerPosition extends Ork3
 
         $position = $this->GetPosition($position_id, $kingdom_id);
         if ($position === false) {
-            return InvalidParameter(null, 'Position not found.');
+            return InvalidParameter(null, 'Office not found.');
         }
         // S1: kingdom-ownership guard (system kingdom_id=0 rows are shared; each
         // kingdom legitimately fills its own occupant). Reject a foreign kingdom row.
         if ((int) $position['KingdomId'] !== 0 && $kingdom_id > 0 && (int) $position['KingdomId'] !== $kingdom_id) {
-            return NoAuthorization('Position does not belong to this kingdom.');
+            return NoAuthorization('Office does not belong to this kingdom.');
         }
         if ($position['RetiredAt'] !== null) {
-            return InvalidParameter(null, 'Cannot assign an occupant to a retired position.');
+            return InvalidParameter(null, 'Cannot assign an occupant to a retired office.');
         }
         if ($mundane_id <= 0) {
             return InvalidParameter(null, 'A valid member is required.');
@@ -3797,11 +3826,14 @@ class OfficerPosition extends Ork3
 
         $position = $this->GetPosition($position_id, $kingdom_id);
         if ($position === false) {
-            return InvalidParameter(null, 'Position not found.');
+            return InvalidParameter(null, 'Office not found.');
         }
         // S1: kingdom-ownership guard (system kingdom_id=0 rows are shared).
-        if ((int) $position['KingdomId'] !== 0 && $kingdom_id > 0 && (int) $position['KingdomId'] !== $kingdom_id) {
-            return NoAuthorization('Position does not belong to this kingdom.');
+        // Another kingdom's office may still be emptied where this scope has a seat in it,
+        // left behind by a park that changed kingdom: nobody else could ever remove it.
+        if ((int) $position['KingdomId'] !== 0 && $kingdom_id > 0 && (int) $position['KingdomId'] !== $kingdom_id
+            && $this->currentHolder($kingdom_id, $park_id, $position_id) <= 0) {
+            return NoAuthorization('Office does not belong to this kingdom.');
         }
         $canonical_key = $position['CanonicalKey'];
         $classification = $position['Classification'];
@@ -3840,7 +3872,7 @@ class OfficerPosition extends Ork3
             }
             if (count($targets) === 0) {
                 if ($mundane_id > 0) {
-                    return InvalidParameter(null, 'That member does not currently hold this position.');
+                    return InvalidParameter(null, 'That member does not currently hold this office.');
                 }
                 return Success(); // Vacate All on an already-empty office: no-op.
             }
@@ -3914,7 +3946,7 @@ class OfficerPosition extends Ork3
     			   AND position_id = :vc_pos AND mundane_id = :vc_mid LIMIT 1"
             );
             if ($cur === false || $cur->size() == 0) {
-                return InvalidParameter(null, 'That member does not currently hold this position.');
+                return InvalidParameter(null, 'That member does not currently hold this office.');
             }
         }
 

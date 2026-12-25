@@ -735,10 +735,11 @@ class Controller_Admin extends Controller
      * What Admin::roles() and Admin::permissionsgrid() share: where the page is about, who
      * may see it, and the roles that can be used there. Sends everyone else away.
      *
-     * $viewTier is the legacy level that is enough to look. Reading what a role can do
-     * accepts AUTH_EDIT; the page that hands roles out demands AUTH_CREATE.
+     * The page that hands roles out opens for whoever may hand roles out here, so nobody
+     * gets a page of buttons that refuse them. Reading what a role can do ($readOnly) also
+     * accepts legacy AUTH_EDIT and whoever may make roles.
      */
-    private function load_access_page($path, $viewTier): void
+    private function load_access_page($path, $readOnly = false): void
     {
         if (empty($this->session->user_id)) {
             header('Location: ' . UIR . 'Login');
@@ -763,10 +764,13 @@ class Controller_Admin extends Controller
         }
         // Someone who manages the whole kingdom's access manages each park's too.
         $can = fn ($key, $scope, $scopeId, $tier): bool => $this->Authorization->has_permission_or_authority($uid, $key, $scope, $scopeId, $tier);
-        $may = fn ($tier): bool => $kingdomId > 0 && ($can('kingdom.auth.manage', 'kingdom', $kingdomId, $tier)
-            || ($type === 'park' && $can('park.auth.manage', 'park', $id, $tier))
-            || $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN));
-        if (!$may($viewTier)) {
+        $this->load_model('RBACService');
+        $canManage = $kingdomId > 0 && $this->RBACService->may_assign_roles($uid, $type, $id, $kingdomId);
+        $canManageRoles = $kingdomId > 0 && $this->RBACService->may_manage_roles($uid, $kingdomId);
+        $canRead = $readOnly && $kingdomId > 0 && ($canManageRoles
+            || $can('kingdom.auth.manage', 'kingdom', $kingdomId, AUTH_EDIT)
+            || ($type === 'park' && $can('park.auth.manage', 'park', $id, AUTH_EDIT)));
+        if (!$canManage && !$canRead) {
             header('Location: ' . UIR . 'Admin/' . $type . '/' . $id);
             exit;
         }
@@ -782,13 +786,12 @@ class Controller_Admin extends Controller
         }
         $kingdom = $this->Kingdom->get_kingdom_details($kingdomId);
 
-        $this->load_model('RBACService');
         $this->load_model('OfficerPosition');
         $matrix = $this->RBACService->GetPermissionMatrix($kingdomId);
         $positions = $this->OfficerPosition->GetPositions($kingdomId);
         $parkId = $type === 'park' ? $id : 0;
         $canSet = $can($this->OfficerPosition->permission_key_for('set', $parkId), $type, $id, AUTH_EDIT);
-        $legacyOfficer = $canSet && $this->Authorization->has_authority($uid, $type === 'park' ? AUTH_PARK : AUTH_KINGDOM, $id, AUTH_EDIT);
+        $legacyOfficer = $canSet && $this->Authorization->has_authority($uid, $type === 'park' ? AUTH_PARK : AUTH_KINGDOM, $id, AUTH_CREATE);
         $holds = array_flip($this->RBACService->grantable_keys($uid, $type, $id));
 
         // Crown offices in the officer list's order, then the rest by name.
@@ -821,17 +824,29 @@ class Controller_Admin extends Controller
         $this->data['AcRoles']          = $roles;
         $this->data['AcGranted']        = $matrix['Granted'];
         $this->data['AcPermissions']    = $this->RBACService->GetAllPermissions();
-        $this->data['AcCanManage']      = $may(AUTH_CREATE);
-        $this->data['AcCanManageRoles'] = $can('kingdom.role.manage', 'kingdom', $kingdomId, AUTH_CREATE) || $can('kingdom.auth.manage', 'kingdom', $kingdomId, AUTH_CREATE);
+        $this->data['AcPermWords']      = $this->RBACService->permission_words();
+        $this->data['AcViewerId']       = $uid;
+        $this->data['AcCanManage']      = $canManage;
+        // The form for making a role is on the page that hands them out.
+        $this->data['AcCanManageRoles'] = $canManageRoles && $canManage;
         $this->data['AcCanSetOfficers'] = $canSet;
-        $this->data['AcCanVacate']      = $can($this->OfficerPosition->permission_key_for('vacate', $parkId), $type, $id, AUTH_EDIT);
-        $this->data['AcRoster']         = $this->data['AcCanManage'] ? $this->RBACService->access_roster($type, $id) : null;
+        $this->data['AcCanVacate']      = $this->RBACService->removable_kinds($uid, $type, $id, $kingdomId)['office'];
+        $roster = $canManage ? $this->RBACService->access_roster($type, $id) : null;
+        // Remove takes away everything a person has at that place, so it is offered only to
+        // someone who may take away every part of it.
+        $kinds = [];
+        foreach ($roster['People'] ?? [] as $i => $person) {
+            $where = $person['ScopeType'] . $person['ScopeId'];
+            $kinds[$where] ??= $this->RBACService->removable_kinds($uid, $person['ScopeType'], $person['ScopeId'], $kingdomId);
+            $roster['People'][$i]['Removable'] = !array_filter($person['Items'], static fn ($item) => !$kinds[$where][$item['Kind']]);
+        }
+        $this->data['AcRoster']         = $roster;
     }
 
     /** What each role can do, one role at a time: Admin/permissionsgrid/{Kingdom|Park}/{id}/{role}. */
     public function permissionsgrid($path = null)
     {
-        $this->load_access_page($path, AUTH_EDIT);
+        $this->load_access_page($path, true);
         $this->data['page_title'] = 'What each role can do: ' . $this->data['AcName'];
 
         $roles = $this->data['AcRoles'];
@@ -2045,7 +2060,7 @@ class Controller_Admin extends Controller
     /** Deputies and Other Officers: who has access here, and the forms that change it. */
     public function roles($path = null)
     {
-        $this->load_access_page($path, AUTH_CREATE);
+        $this->load_access_page($path);
         $this->data['page_title'] = 'Deputies and Other Officers: ' . $this->data['AcName'];
         $parks = $this->data['AcScopeType'] === 'kingdom' ? ($this->Kingdom->get_park_info($this->data['AcScopeId'])['Parks'] ?? []) : [];
         $this->data['AcParks'] = array_filter($parks, static fn ($park) => $park['Active'] === 'Active');
@@ -2135,10 +2150,11 @@ class Controller_Admin extends Controller
         // unchanged; the tiles built on the kingdom-details modals keep it.
         $this->data['HasOfficerStanding'] = $this->admin_has_kingdom_officer_standing($uid, (int)$id);
         // The Officers & Access links land on pages with gates of their own:
-        // Admin::roles() demands kingdom.auth.manage @AUTH_CREATE and
+        // Admin::roles() opens for whoever may hand roles out here and
         // Admin::permissionsgrid() accepts @AUTH_EDIT or an ORK admin. Same checks here,
         // so a link is never a silent bounce home.
-        $this->data['CanManageKingdomAuth'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.auth.manage', 'kingdom', (int)$id, AUTH_CREATE);
+        $this->load_model('RBACService');
+        $this->data['CanManageKingdomAuth'] = $uid > 0 && $this->RBACService->may_assign_roles($uid, 'kingdom', (int)$id, (int)$id);
         $this->data['CanViewKingdomAuth']   = $uid > 0 && (
             $this->Authorization->has_permission_or_authority($uid, 'kingdom.auth.manage', 'kingdom', (int)$id, AUTH_EDIT)
             || $this->data['IsOrkAdmin']
@@ -2388,9 +2404,10 @@ class Controller_Admin extends Controller
         // The history-write gate itself, for Manage Officers' Correct the Rolls tab
         // and its "Start date unknown" nudge (see load_kingdom_admin_data()).
         $this->data['CanEditOfficerHistory'] = $this->OfficerPosition->can_edit_history_for($_uid, $_standingKingdomId, (int)$id);
-        // Admin::roles() demands park.auth.manage @AUTH_CREATE; permissionsgrid()
+        // Admin::roles() opens for whoever may hand roles out here; permissionsgrid()
         // accepts @AUTH_EDIT or an ORK admin.
-        $this->data['CanManageParkAuth'] = $_uid > 0 && $this->Authorization->has_permission_or_authority($_uid, 'park.auth.manage', 'park', (int)$id, AUTH_CREATE);
+        $this->load_model('RBACService');
+        $this->data['CanManageParkAuth'] = $_uid > 0 && $this->RBACService->may_assign_roles($_uid, 'park', (int)$id, $_standingKingdomId);
         $this->data['CanViewParkAuth']   = $_uid > 0 && (
             $this->Authorization->has_permission_or_authority($_uid, 'park.auth.manage', 'park', (int)$id, AUTH_EDIT)
             || $this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)

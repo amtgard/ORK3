@@ -937,9 +937,11 @@ class Legend
      *
      * Authority over a seat or role is legacy EDIT at its scope, or both keys that let
      * someone take it away by hand (*.officer.vacate and *.auth.manage).
-     * AccountRecovery::mayIssue() asks this too: a recovery code hands over the account.
+     *
+     * AccountRecovery::mayIssue() and Player::MergePlayer() ask this too, with AUTH_CREATE:
+     * both hand over what the player holds, so being able to edit there is not enough.
      */
-    public static function holdsRoleBeyond(int $uid, int $mundaneId): bool
+    public static function holdsRoleBeyond(int $uid, int $mundaneId, string $tier = AUTH_EDIT): bool
     {
         if (self::isOrkAdmin($mundaneId)) {
             return true;
@@ -962,8 +964,8 @@ class Legend
             }
             $type = (int) $held['park_id'] > 0 ? 'park' : 'kingdom';
             $id   = (int) $held[$type . '_id'];
-            if (!$gate->checkPermissionOrAuthority($uid, $type . '.officer.vacate', $type, $id, AUTH_EDIT)
-                || !$gate->checkPermissionOrAuthority($uid, $type . '.auth.manage', $type, $id, AUTH_EDIT)) {
+            if (!$gate->checkPermissionOrAuthority($uid, $type . '.officer.vacate', $type, $id, $tier)
+                || !$gate->checkPermissionOrAuthority($uid, $type . '.auth.manage', $type, $id, $tier)) {
                 return true;
             }
         }

@@ -811,7 +811,7 @@ include __DIR__ . '/_ka_modal_chrome.tpl';
 <div class="ka-mo-overlay" id="ka-mo-overlay">
 	<div class="ka-mo-box">
 		<div class="ka-mo-header">
-			<h3 class="ka-mo-title"><i class="fas fa-user-shield" style="color:#b7791f"></i> Manage Officers</h3>
+			<h3 class="ka-mo-title"><i class="fas fa-user-shield" style="color:#b7791f"></i> Crown Officers</h3>
 			<button class="ka-mo-close" type="button" onclick="kaCloseManageOfficers()" aria-label="Close">&times;</button>
 		</div>
 		<div class="ka-mo-body">

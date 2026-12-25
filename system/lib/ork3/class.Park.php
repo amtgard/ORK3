@@ -420,11 +420,13 @@ class Park extends Ork3
      * Take a park's officers with it to another kingdom: the seats, the roles those
      * seats granted, and the officer history, so its rolls and the close paths (which
      * file a park's rows under its kingdom) still find its terms, current ones included.
+     * Seats in the old kingdom's own offices end first: those do not exist where it goes.
      *
      * @return bool  whether the officer history moved
      */
-    private function move_officer_records($park_id, $new_kingdom_id)
+    private function move_officer_records($park_id, $new_kingdom_id, $moved_by)
     {
+        Ork3::$Lib->officerposition->end_seats_left_behind((int)$park_id, (int)$new_kingdom_id, (int)$moved_by);
         $this->db->Clear();
         $this->db->query("update " . DB_PREFIX . "officer set kingdom_id = " . (int)$new_kingdom_id . " where park_id = " . (int)$park_id . " and park_id > 0");
         if (!Ork3::$Lib->rbacservice->move_park_grants($park_id, $new_kingdom_id)) {
@@ -460,7 +462,7 @@ class Park extends Ork3
                 // Move all players in the park to the new kingdom
                 $sql = "update " . DB_PREFIX . "mundane set kingdom_id = '" . mysql_real_escape_string($request[ 'KingdomId' ]) . "' where park_id = '" . mysql_real_escape_string($request[ 'ParkId' ]) . "'";
                 $this->db->query($sql);
-                $history_moved = $this->move_officer_records((int)$request[ 'ParkId' ], $new_kingdom_id);
+                $history_moved = $this->move_officer_records((int)$request[ 'ParkId' ], $new_kingdom_id, (int)$mundane_id);
                 // Bust park averages cache for both old and new kingdoms
                 $report = Ork3::$Lib->report;
                 foreach ([ $old_kingdom_id, $new_kingdom_id ] as $_kid) {
@@ -1367,7 +1369,7 @@ class Park extends Ork3
 
                     $this->park->save();
                     if ((int)$this->park->kingdom_id !== (int)$_audit_prior[ 'kingdom_id' ]) {
-                        $this->move_officer_records((int)$this->park->park_id, (int)$this->park->kingdom_id);
+                        $this->move_officer_records((int)$this->park->park_id, (int)$this->park->kingdom_id, (int)$mundane_id);
                     }
                     $_audit_post = [
                         'name'         => $this->park->name,

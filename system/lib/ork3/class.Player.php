@@ -3116,6 +3116,12 @@ class Player extends Ork3
                 return InvalidParameter("One of the players could not be found.");
             }
 
+            // The survivor takes over every office, role and grant of the merged player,
+            // so that may not be more than this person could hand out themselves.
+            if (!Legend::isOrkAdmin((int)$mundane_id) && Legend::holdsRoleBeyond((int)$mundane_id, (int)$fromMundane['id'], AUTH_CREATE)) {
+                return NoAuthorization(null, 'The player being merged away holds an office or access that you cannot give out. Ask someone who can to do the merge, or have it removed first.');
+            }
+
             // Both snapshots are taken before the merge (the source row is about to
             // be deleted), but they are recorded as one prior_state -- filing the
             // destination's PRE-merge state under post_state, as this used to,

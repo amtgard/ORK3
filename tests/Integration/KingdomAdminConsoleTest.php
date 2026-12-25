@@ -550,7 +550,7 @@ final class KingdomAdminConsoleTest extends TestCase
     }
 
     /**
-     * The officer wizard says Vacate is immediate, points at Transition for handing an
+     * The officer wizard says Vacate is immediate, points at Change officer for handing an
      * office on, and treats the viewer's own office specially (master 334f5812f's
      * meaning, carried into the wizard), reloading afterwards because the viewer may
      * have lost the console itself.
@@ -559,12 +559,12 @@ final class KingdomAdminConsoleTest extends TestCase
     {
         $mo = self::code('orkui/template/revised-frontend/partials/_manage_officers.tpl');
         self::assertStringContainsString('viewerId: <?= (int)$mo_viewer_id ?>', $mo);
-        self::assertStringContainsString("'Vacate Your Own Position?'", $mo);
-        self::assertStringContainsString("'Vacate my position'", $mo);
+        self::assertStringContainsString("'Vacate your own office?'", $mo);
+        self::assertStringContainsString("'Vacate my office'", $mo);
         self::assertStringContainsString('Vacating takes effect immediately', $mo);
-        self::assertStringContainsString('use <strong>Transition</strong> instead', $mo);
+        self::assertStringContainsString('use <strong>Change officer</strong> instead', $mo);
         self::assertMatchesRegularExpression('/function moSelfEnded\(.*?location\.reload\(\)/s', $mo);
-        self::assertStringContainsString("'Retire Your Own Position?'", $mo);
+        self::assertStringContainsString("'Retire your own office?'", $mo);
 
         $ot = self::code('orkui/template/revised-frontend/partials/_officer_transition.tpl');
         self::assertStringContainsString('window.moSelfEnded(officeName)', $ot);

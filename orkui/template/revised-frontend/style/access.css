@@ -32,12 +32,16 @@ html[data-theme="dark"] .ac-muted { color: var(--ork-text-secondary); }
 }
 .ac-page a.ac-btn { color: var(--ork-text); }
 .ac-page a.ac-btn-main { color: #fff; }
+/* The site's dark link colour is more specific than the two above. */
+html[data-theme="dark"] #theme_container .ac-page a.ac-btn:not(.ac-btn-main) { color: var(--ork-text); }
+html[data-theme="dark"] #theme_container .ac-page a.ac-btn-main { color: #fff; }
 html[data-theme="dark"] .ac-btn:not(.ac-btn-main, .ac-btn-danger) { border-color: var(--ork-text-muted); }
 .ac-btn:hover { border-color: var(--ork-link); text-decoration: none; }
 .ac-btn-main, .ac-btn-main:hover { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
 .ac-btn-main:hover { background: #2a4365; }
 .ac-btn-danger, .ac-btn-danger:hover { background: #c53030; border-color: #c53030; color: #fff; }
 .ac-btn:disabled { opacity: .6; cursor: default; }
+.ac-page h1:focus { outline: none; }
 .ac-page :focus-visible { outline: 3px solid var(--ork-link-bright); outline-offset: 2px; }
 
 .ac-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 10px; overflow: hidden; margin: 0; }

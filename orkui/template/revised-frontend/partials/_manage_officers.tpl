@@ -30,29 +30,29 @@ $mo_rolls_url = UIR . 'Reports/officer_history&KingdomId=' . $mo_kingdom_id . ($
 
 <!-- ============ Manage Officers — UI ============ -->
 <div class="mo-root">
-	<div class="mo-tabs" role="tablist" aria-label="Manage officers">
+	<div class="mo-tabs" role="tablist" aria-label="Crown Officers">
 		<button type="button" class="mo-tab mo-tab-active" id="mo-tabbtn-positions" role="tab"
 			aria-selected="true" aria-controls="mo-tabpanel-positions" onclick="crShowTab('positions')">
-			<i class="fas fa-user-shield" aria-hidden="true"></i> Positions
+			<i class="fas fa-user-shield" aria-hidden="true"></i> Offices
 		</button>
 		<button type="button" class="mo-tab" id="mo-tabbtn-rolls" role="tab"
 			aria-selected="false" aria-controls="mo-tabpanel-rolls" onclick="crShowTab('rolls')">
-			<i class="fas fa-scroll" aria-hidden="true"></i> Correct the Rolls
+			<i class="fas fa-scroll" aria-hidden="true"></i> Past officers
 		</button>
 	</div>
 
 	<div class="mo-tabpanel" id="mo-tabpanel-positions" role="tabpanel" aria-labelledby="mo-tabbtn-positions">
 	<div class="mo-toolbar">
 		<button class="kn-btn kn-btn-primary" id="mo-create-btn" onclick="moOpenCreate()">
-			<i class="fas fa-plus"></i> Create Position
+			<i class="fas fa-plus"></i> Add an office
 		</button>
 		<button class="mo-retired-toggle" id="mo-retired-toggle" onclick="moToggleRetired()" style="display:none">
-			<i class="fas fa-archive"></i> Retired Positions (<span id="mo-retired-count">0</span>)
+			<i class="fas fa-archive"></i> Retired offices (<span id="mo-retired-count">0</span>)
 			<i class="fas fa-chevron-down mo-retired-caret" id="mo-retired-caret"></i>
 		</button>
 	</div>
 	<div id="mo-loading" style="text-align:center;padding:24px;color:var(--ork-text-secondary,#a0aec0)">
-		<i class="fas fa-spinner fa-spin"></i> Loading positions...
+		<i class="fas fa-spinner fa-spin"></i> Loading offices...
 	</div>
 	<!-- Load FAILURE. Deliberately separate from #mo-empty below: "we could not read
 	     the positions" and "no positions exist yet" need different words and
@@ -62,13 +62,13 @@ $mo_rolls_url = UIR . 'Reports/officer_history&KingdomId=' . $mo_kingdom_id . ($
 		<!-- Nothing configured at all (no crown AND no supporting offices). -->
 		<div class="mo-empty" id="mo-empty" style="display:none">
 			<div class="mo-empty-icon"><i class="fas fa-user-shield"></i></div>
-			<div class="mo-empty-title">This kingdom&rsquo;s officer positions aren&rsquo;t set up yet</div>
+			<div class="mo-empty-title">This kingdom&rsquo;s offices aren&rsquo;t set up yet</div>
 			<div class="mo-empty-text">
-				Officers listed elsewhere on this page aren&rsquo;t linked to a position until one exists here &mdash;
-				create the offices your kingdom actually uses, then attach the people who hold them.
+				Officers listed elsewhere on this page aren&rsquo;t linked to an office until one exists here &mdash;
+				add the offices your kingdom uses, then appoint the people who hold them.
 			</div>
 			<button type="button" class="kn-btn kn-btn-primary" id="mo-create-btn-empty" onclick="moOpenCreate()">
-				<i class="fas fa-plus" style="margin-right:6px"></i> Create your first position
+				<i class="fas fa-plus" style="margin-right:6px"></i> Add your first office
 			</button>
 		</div>
 		<!-- Re-ordering is drag-only and drag is a pointer gesture, so below the house
@@ -85,7 +85,7 @@ $mo_rolls_url = UIR . 'Reports/officer_history&KingdomId=' . $mo_kingdom_id . ($
 		     marked inline by the gold crown glyph on the title. -->
 		<div class="mo-list" id="mo-cards-list"></div>
 		<div class="mo-retired-panel" id="mo-retired-panel" style="display:none">
-			<h4 class="mo-group-title"><i class="fas fa-archive"></i> Retired Positions</h4>
+			<h4 class="mo-group-title"><i class="fas fa-archive"></i> Retired offices</h4>
 			<div class="mo-list" id="mo-cards-retired"></div>
 		</div>
 	</div>
@@ -108,7 +108,7 @@ $mo_rolls_url = UIR . 'Reports/officer_history&KingdomId=' . $mo_kingdom_id . ($
 <div id="mo-pos-overlay" class="ka-overlay ka-overlay-top" role="dialog" aria-modal="true" aria-labelledby="mo-pos-title">
 	<div class="ka-modal-box ka-modal-box-lg">
 		<div class="ka-modal-header">
-			<h3 class="ka-modal-title"><i class="fas fa-user-shield" style="margin-right:8px;color:var(--ork-badge-blue-text)"></i><span id="mo-pos-title">Create Position</span></h3>
+			<h3 class="ka-modal-title"><i class="fas fa-user-shield" style="margin-right:8px;color:var(--ork-badge-blue-text)"></i><span id="mo-pos-title">Add an office</span></h3>
 			<button type="button" class="ka-modal-close" onclick="moClosePos()" aria-label="Close">&times;</button>
 		</div>
 		<div class="ka-modal-body">
@@ -125,41 +125,41 @@ $mo_rolls_url = UIR . 'Reports/officer_history&KingdomId=' . $mo_kingdom_id . ($
 				</div>
 
 				<div class="ka-field">
-					<label for="mo-pos-alias">Display Alias <span class="ka-hint">(optional &mdash; what members see instead of the official title)</span></label>
+					<label for="mo-pos-alias">Local name <span class="ka-hint">(optional &mdash; what members see instead of the official title)</span></label>
 					<input type="text" id="mo-pos-alias" placeholder="Leave blank to use the official title" autocomplete="off" />
 				</div>
 
 				<div class="ka-field">
-					<label id="mo-pos-class-label">Classification</label>
+					<label id="mo-pos-class-label">Listed with</label>
 					<div class="mo-seg" id="mo-pos-class-seg" role="group" aria-labelledby="mo-pos-class-label">
-						<button type="button" class="mo-seg-btn mo-seg-active" data-class="crown" onclick="moSetClass('crown')">Crown</button>
-						<button type="button" class="mo-seg-btn" data-class="supporting" onclick="moSetClass('supporting')">Supporting</button>
+						<button type="button" class="mo-seg-btn mo-seg-active" data-class="crown" onclick="moSetClass('crown')">Crown Officers</button>
+						<button type="button" class="mo-seg-btn" data-class="supporting" onclick="moSetClass('supporting')">Deputies and Other Officers</button>
 					</div>
 					<div class="mo-pinned-note" id="mo-pos-class-lock" style="display:none">
-						<i class="fas fa-lock"></i> Core office &mdash; classification is locked to Crown.
+						<i class="fas fa-lock"></i> One of the five Crown Officers every kingdom has, so this cannot be changed.
 					</div>
 				</div>
 
 				<div class="ka-field" id="mo-pos-hidevac-wrap">
-					<label class="mo-check-label" for="mo-pos-hidevac"><input type="checkbox" id="mo-pos-hidevac" /> <span>Hide this office when vacant <span class="ka-hint">(non-Crown only &mdash; empty office is hidden from public displays)</span></span></label>
+					<label class="mo-check-label" for="mo-pos-hidevac"><input type="checkbox" id="mo-pos-hidevac" /> <span>Hide this office when vacant <span class="ka-hint">(not for Crown Officers &mdash; the empty office is left off public pages)</span></span></label>
 				</div>
 
 				<div class="ka-field">
-					<label for="mo-pos-parent">Reports To <span class="ka-hint">(optional &mdash; this office reports to / is a deputy of)</span></label>
+					<label for="mo-pos-parent">Reports to <span class="ka-hint">(optional &mdash; the office this one is a deputy of)</span></label>
 					<select id="mo-pos-parent"><option value="">&mdash; None (top-level) &mdash;</option></select>
 				</div>
 
 				<div class="ka-field">
-					<label id="mo-pos-rbac-label">Permissions</label>
+					<label id="mo-pos-rbac-label">What can this officer do?</label>
 					<div class="mo-seg" id="mo-pos-rbac-seg" role="group" aria-labelledby="mo-pos-rbac-label">
-						<button type="button" class="mo-seg-btn mo-seg-active" data-rbac="existing" onclick="moSetRbacMode('existing')">Use existing role</button>
-						<button type="button" class="mo-seg-btn" data-rbac="custom" onclick="moSetRbacMode('custom')">Build custom set</button>
-						<button type="button" class="mo-seg-btn" data-rbac="none" onclick="moSetRbacMode('none')">None &mdash; no extra access</button>
+						<button type="button" class="mo-seg-btn mo-seg-active" data-rbac="existing" onclick="moSetRbacMode('existing')">Same as an existing role</button>
+						<button type="button" class="mo-seg-btn" data-rbac="custom" onclick="moSetRbacMode('custom')">Choose each thing</button>
+						<button type="button" class="mo-seg-btn" data-rbac="none" onclick="moSetRbacMode('none')">Nothing extra</button>
 					</div>
 				</div>
 
 				<div class="ka-field" id="mo-pos-none-wrap" style="display:none">
-					<div class="mo-pinned-note">This office gets no special permissions &mdash; it is recorded and displayed only.</div>
+					<div class="mo-pinned-note">This office gives no extra access. It is only listed.</div>
 				</div>
 
 				<div class="ka-field" id="mo-pos-role-wrap">
@@ -169,9 +169,9 @@ $mo_rolls_url = UIR . 'Reports/officer_history&KingdomId=' . $mo_kingdom_id . ($
 				</div>
 
 				<div class="ka-field" id="mo-pos-perm-wrap" style="display:none">
-					<label id="mo-pos-perm-label">Permissions in custom set</label>
+					<label id="mo-pos-perm-label">This officer can</label>
 					<div class="mo-perm-toolbar">
-						<input type="search" id="mo-perm-search" class="mo-perm-search" placeholder="Filter permissions..." aria-label="Filter permissions">
+						<input type="search" id="mo-perm-search" class="mo-perm-search" placeholder="Search..." aria-label="Search what an officer can do">
 						<label class="mo-perm-selonly"><input type="checkbox" id="mo-perm-selonly"> Selected only</label>
 						<span class="mo-perm-count" id="mo-perm-count" aria-live="polite"></span>
 					</div>
@@ -185,7 +185,7 @@ $mo_rolls_url = UIR . 'Reports/officer_history&KingdomId=' . $mo_kingdom_id . ($
 		<div class="ka-modal-footer">
 			<button type="button" class="kn-btn kn-btn-secondary" onclick="moClosePos()">Cancel</button>
 			<button type="submit" form="mo-pos-form" class="kn-btn kn-btn-primary" id="mo-pos-save-btn">
-				<i class="fas fa-save" style="margin-right:4px"></i> Save Position
+				<i class="fas fa-save" style="margin-right:4px"></i> Save office
 			</button>
 		</div>
 	</div>
@@ -719,6 +719,13 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 		var me = parseInt(MoConfig.viewerId, 10) || 0;
 		return me > 0 && !!occ && (parseInt(occ.MundaneId, 10) || 0) === me;
 	}
+	// The other Crown offices this person holds here: holding two is allowed and usually a slip.
+	function crownOfficesOf(mundaneId, exceptPositionId) {
+		return (moData.crown || []).filter(function(p) {
+			return parseInt(p.PositionId, 10) !== parseInt(exceptPositionId, 10)
+				&& occupantsOf(p).some(function(o) { return parseInt(o.MundaneId, 10) === parseInt(mundaneId, 10); });
+		}).map(function(p) { return p.DisplayTitle || p.Title; });
+	}
 	// After the viewer ends their own office, this console may no longer be theirs to
 	// see (the front door re-checks on load), so reload rather than re-render a list
 	// whose controls may now all refuse.
@@ -783,7 +790,7 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 				// would wedge every later drag/arrow re-order until the page is reloaded.
 				moReorderBusy = false;
 				moFocusGripPid = 0;
-				errorEl.textContent = (resp && resp.error) ? resp.error : 'Failed to load positions.';
+				errorEl.textContent = (resp && resp.error) ? resp.error : 'The offices could not be loaded.';
 				errorEl.style.display = '';
 				moApplyCapability();
 				return;
@@ -798,7 +805,7 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 			// single failed refresh wedges every subsequent drag until the page is reloaded.
 			moReorderBusy = false;
 			loadingEl.style.display = 'none';
-			errorEl.textContent = 'Network error loading positions.';
+			errorEl.textContent = 'The offices could not be loaded. Check your connection and try again.';
 			errorEl.style.display = '';
 			moApplyCapability();
 		});
@@ -823,6 +830,7 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 	window.moBase          = base;
 	window.moSearchUrl     = searchUrl;
 	window.moIsViewer      = isViewer;
+	window.moCrownOfficesOf = crownOfficesOf;
 	window.moSelfEnded     = moSelfEnded;
 
 	// One office, one occupant. The card-level Vacate button (see rowHtml) already
@@ -845,16 +853,16 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 			var pid = parseInt(pos.PositionId, 10) || 0;
 			var act;
 			if (!MoConfig.canEditHistory) {
-				act = '<span class="mo-nudge-note">(setting it needs the Officer History permission)</span>';
+				act = '<span class="mo-nudge-note">(ask someone who can correct past officers)</span>';
 			} else if (parseInt(o.TermHistoryId, 10) > 0) {
 				act = '<button type="button" class="mo-linkbtn" onclick="moSetStart(' + pid + ')">Set it</button>';
 			} else {
 				// No open row to edit, and the ledger's synthetic seat row only points
 				// back here, so there is nothing to link: say so.
-				act = '<span class="mo-nudge-note">(no history row for this seat yet)</span>';
+				act = '';
 			}
 			html += '<div class="mo-nudge">'
-			     +  '<i class="fas fa-circle-question" aria-hidden="true"></i> Start date unknown ' + act
+			     +  '<i class="fas fa-circle-question" aria-hidden="true"></i> Start date not recorded ' + act
 			     +  '</div>';
 		}
 		return html;
@@ -877,15 +885,15 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 		var realPar  = parseInt(pos.ParentPositionId || 0, 10) || 0;
 		if (realPar !== (parseInt(effParentId || 0, 10) || 0)) {
 			return '<span class="mo-grip mo-grip-off"' +
-				' data-tip="This office reports to a retired position, so it has no sibling group to re-order within. Change its “Reports To” to re-order it.">' +
+				' data-tip="This office reports to a retired office, so it cannot be moved here. Change its “Reports to” first.">' +
 				'<i class="fas fa-grip-vertical" aria-hidden="true"></i>' +
-				'<span class="mo-sr-only">Re-ordering unavailable: this office reports to a retired position. Change its Reports To setting to re-order it.</span>' +
+				'<span class="mo-sr-only">This office reports to a retired office, so it cannot be moved here. Change its Reports to setting first.</span>' +
 				'</span>';
 		}
 		var label = 'Re-order ' + (pos.DisplayTitle || pos.Title || 'this office') +
 		            ' among the offices at its level: drag, or press the up and down arrow keys';
 		return '<span class="mo-grip" role="button" tabindex="0" draggable="true" data-pid="' + pid + '"' +
-			' data-tip="Drag to re-order among this office\'s siblings — or focus and press the up/down arrow keys"' +
+			' data-tip="Drag to change the order, or use the up and down arrow keys"' +
 			' aria-label="' + escAttr(label) + '"><i class="fas fa-grip-vertical" aria-hidden="true"></i></span>';
 	}
 
@@ -906,7 +914,7 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 		if (pos.TitleAlias && pos.Title && pos.TitleAlias !== pos.Title && (pos.DisplayTitle || '') !== (pos.Title || '')) {
 			titleHtml += ' <span class="mo-official">(' + esc(pos.Title) + ')</span>';
 		}
-		var lock = isPinned ? '<span class="mo-pinned" data-tip="Core office — classification and retirement are locked"><i class="fas fa-lock"></i></span>' : '';
+		var lock = isPinned ? '<span class="mo-pinned" data-tip="One of the five Crown Officers every kingdom has, so this cannot be changed"><i class="fas fa-lock"></i></span>' : '';
 
 		// actions
 		var acts = '';
@@ -914,10 +922,10 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 		// incoming one in a single wizard; Appoint is the same wizard starting at its
 		// second step, since a vacant office has no outgoing term to close.
 		if (filled) {
-			acts += '<button class="mo-act-btn" onclick="otOpen(' + pid + ',\'transition\')"><i class="fas fa-people-arrows"></i> Transition &rarr;</button>';
-			acts += '<button class="mo-act-btn" data-tip="Ends the current term immediately and removes this office\'s permissions. To hand the office on, use Transition." onclick="moVacate(' + pid + ')"><i class="fas fa-user-minus"></i> Vacate</button>';
+			acts += '<button class="mo-act-btn" onclick="otOpen(' + pid + ',\'transition\')"><i class="fas fa-people-arrows"></i> Change officer</button>';
+			acts += '<button class="mo-act-btn" data-tip="Ends the current term now and removes the access that came with the office. To hand the office on, use Change officer." onclick="moVacate(' + pid + ')"><i class="fas fa-user-minus"></i> Vacate</button>';
 		} else {
-			acts += '<button class="mo-act-btn" onclick="otOpen(' + pid + ',\'appoint\')"><i class="fas fa-user-plus"></i> Appoint &rarr;</button>';
+			acts += '<button class="mo-act-btn" onclick="otOpen(' + pid + ',\'appoint\')"><i class="fas fa-user-plus"></i> Appoint</button>';
 		}
 		// Edit/Reclassify/Retire all belong to the 'position' family, which the
 		// controller gates at KINGDOM scope regardless of ParkId (Blocker 2 fix) --
@@ -930,19 +938,19 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 
 			// reclassify dropdown
 			if (isPinned) {
-				acts += '<button class="mo-act-btn" disabled data-tip="Core office — classification and retirement are locked"><i class="fas fa-exchange-alt"></i> Reclassify</button>';
+				acts += '<button class="mo-act-btn" disabled data-tip="One of the five Crown Officers every kingdom has, so this cannot be changed"><i class="fas fa-exchange-alt"></i> Move</button>';
 			} else {
 				var target = isCrown ? 'supporting' : 'crown';
-				var targetLabel = isCrown ? 'Move to Supporting' : 'Move to Crown';
+				var targetLabel = isCrown ? 'Move to Deputies and Other Officers' : 'Move to Crown Officers';
 				acts += '<span class="mo-reclass" id="mo-reclass-' + pid + '">' +
-				        '<button class="mo-act-btn" onclick="moToggleReclass(' + pid + ')"><i class="fas fa-exchange-alt"></i> Reclassify</button>' +
+				        '<button class="mo-act-btn" onclick="moToggleReclass(' + pid + ')"><i class="fas fa-exchange-alt"></i> Move</button>' +
 				        '<div class="mo-reclass-menu"><button onclick="moReclassify(' + pid + ',\'' + target + '\')">' + targetLabel + '</button></div>' +
 				        '</span>';
 			}
 
 			// retire
 			if (isPinned) {
-				acts += '<button class="mo-act-btn mo-act-danger" disabled data-tip="Core office — classification and retirement are locked"><i class="fas fa-archive"></i> Retire</button>';
+				acts += '<button class="mo-act-btn mo-act-danger" disabled data-tip="One of the five Crown Officers every kingdom has, so this cannot be changed"><i class="fas fa-archive"></i> Retire</button>';
 			} else {
 				acts += '<button class="mo-act-btn mo-act-danger" onclick="moRetire(' + pid + ')"><i class="fas fa-archive"></i> Retire</button>';
 			}
@@ -1004,7 +1012,7 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 			// still LIST for them (the payload is legitimately theirs to read); only the action
 			// is withheld.
 			(moCanManagePositions
-				? '<div class="mo-actions mo-row-actions"><button class="mo-act-btn" onclick="moReinstate(' + pid + ')"><i class="fas fa-undo"></i> Reinstate</button></div>'
+				? '<div class="mo-actions mo-row-actions"><button class="mo-act-btn" onclick="moReinstate(' + pid + ')"><i class="fas fa-undo"></i> Bring back</button></div>'
 				: '') +
 			'</div>';
 	}
@@ -1173,7 +1181,7 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 	// vacated themselves out of the console that way; the copy says both things.
 	window.moVacate = function(pid) {
 		var pos  = findPos(pid);
-		var dt   = pos ? (pos.DisplayTitle || pos.Title) : 'this position';
+		var dt   = pos ? (pos.DisplayTitle || pos.Title) : 'this office';
 		var occs = occupantsOf(pos);
 
 		if (!occs.length) {
@@ -1183,13 +1191,13 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 
 		var self = isViewer(occs[0]);
 		var who  = occs[0].Persona || 'the current holder';
-		var handOn = '<p>To hand the office to someone else, use <strong>Transition</strong> instead: it ends this term and starts the next in one step, so there is no need to vacate first.</p>';
+		var handOn = '<p>To hand the office to someone else, use <strong>Change officer</strong> instead: it ends this term and starts the next in one step, so there is no need to vacate first.</p>';
 		var msg = self
 			? '<p class="mo-self-warn">You are the current ' + esc(dt) + '.</p>' +
 			  '<p>Vacating takes effect the moment you confirm: the office becomes empty and you lose the access it gives you right away, which may include this console.</p>' + handOn
 			: '<p>Vacating takes effect immediately: <strong>' + esc(who) + '</strong> stops being <strong>' + esc(dt) + '</strong> and the office is left empty. Any access they have through it ends right away.</p>' + handOn;
 
-		moShowConfirm(self ? 'Vacate Your Own Position?' : 'Vacate Position?', msg, self ? 'Vacate my position' : 'Vacate', function() {
+		moShowConfirm(self ? 'Vacate your own office?' : 'Vacate this office?', msg, self ? 'Vacate my office' : 'Vacate', function() {
 			moPost('vacateall', { PositionId: pid }, function() {
 				moCloseConfirm();
 				if (self) { moSelfEnded(dt); return; }
@@ -1205,15 +1213,15 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 		var occ = occupantsOf(pos)[0] || null;
 		var who = occ ? (occ.Persona || 'the current holder') : '';
 		var self = isViewer(occ);
-		var dt = pos ? (pos.DisplayTitle || pos.Title) : 'this position';
-		var hide = 'It will be hidden from pickers, the sidebar, the About panel, and reports.';
+		var dt = pos ? (pos.DisplayTitle || pos.Title) : 'this office';
+		var hide = 'The office will no longer be listed anywhere. You can bring it back later.';
 		var msg = self
 			? '<p class="mo-self-warn">You are the current ' + esc(dt) + '.</p>' +
 			  '<p>Retiring it ends your term immediately and you lose the access it gives you right away, which may include this console. ' + hide + '</p>'
 			: (who
-				? '<p>Retiring <strong>' + esc(dt) + '</strong> ends the current term for <strong>' + esc(who) + '</strong> immediately and removes their officer permissions. ' + hide + '</p>'
+				? '<p>Retiring <strong>' + esc(dt) + '</strong> ends the current term for <strong>' + esc(who) + '</strong> immediately and removes the access that came with it. ' + hide + '</p>'
 				: '<p>Retiring <strong>' + esc(dt) + '</strong>: ' + hide + '</p>');
-		moShowConfirm(self ? 'Retire Your Own Position?' : 'Retire Position?', msg, self ? 'Retire my position' : 'Retire', function() {
+		moShowConfirm(self ? 'Retire your own office?' : 'Retire this office?', msg, self ? 'Retire my office' : 'Retire', function() {
 			moPost('retire', { PositionId: pid }, function() {
 				moCloseConfirm();
 				if (self) { moSelfEnded(dt); return; }
@@ -1701,7 +1709,6 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 						? '<span class="mo-perm-scope" data-tip="' + escAttr(moScopeTip(p.ScopeType)) + '">' + esc(p.ScopeType) + '</span>'
 						: '') +
 					'</label>' +
-					(p.Description ? '<div class="mo-perm-desc">' + esc(p.Description) + '</div>' : '') +
 					'</div>';
 			});
 			html += '</div>';
@@ -1821,7 +1828,7 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 		moPosIsCustom = false;
 		moPermDirty = false;
 		moResetPermFilter();
-		document.getElementById('mo-pos-title').textContent = 'Create Position';
+		document.getElementById('mo-pos-title').textContent = 'Add an office';
 		document.getElementById('mo-pos-id').value = '';
 		document.getElementById('mo-pos-title-input').value = '';
 		document.getElementById('mo-pos-alias').value = '';
@@ -1846,7 +1853,7 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 		moPosIsCustom = (pos.RbacMode === 'custom');
 		moPermDirty = false;
 		moResetPermFilter();
-		document.getElementById('mo-pos-title').textContent = 'Edit Position';
+		document.getElementById('mo-pos-title').textContent = 'Edit office';
 		document.getElementById('mo-pos-id').value = pid;
 		document.getElementById('mo-pos-title-input').value = pos.Title || '';
 		document.getElementById('mo-pos-alias').value = pos.TitleAlias || '';
@@ -1926,11 +1933,11 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 		if (MoConfig.parkId) { data.ParkId = MoConfig.parkId; }
 
 		$.post(base() + action, data, function(resp) {
-			btn.disabled = false; btn.innerHTML = '<i class="fas fa-save" style="margin-right:4px"></i> Save Position';
+			btn.disabled = false; btn.innerHTML = '<i class="fas fa-save" style="margin-right:4px"></i> Save office';
 			if (resp && resp.status === 0) { moClosePos(); moRefresh(); }
-			else { moFormError('mo-pos-error', (resp && resp.error) ? resp.error : 'Failed to save position.'); }
+			else { moFormError('mo-pos-error', (resp && resp.error) ? resp.error : 'The office could not be saved.'); }
 		}, 'json').fail(function() {
-			btn.disabled = false; btn.innerHTML = '<i class="fas fa-save" style="margin-right:4px"></i> Save Position';
+			btn.disabled = false; btn.innerHTML = '<i class="fas fa-save" style="margin-right:4px"></i> Save office';
 			moFormError('mo-pos-error', 'Network error.');
 		});
 	};

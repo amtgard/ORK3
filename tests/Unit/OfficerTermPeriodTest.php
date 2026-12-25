@@ -134,7 +134,7 @@ final class OfficerTermPeriodTest extends TestCase
         self::assertIsString(OfficerTermPeriod::parse('Sprng 23', 2026));
         self::assertIsString(OfficerTermPeriod::parse('Spring 23 Fall', 2026));
         self::assertIsString(OfficerTermPeriod::parse('Fall 23 – Spring 23', 2026));
-        self::assertSame('Current terms are set from Manage Officers.', OfficerTermPeriod::parse('Fall 26 – present', 2026));
+        self::assertSame('Current terms are set from Crown Officers.', OfficerTermPeriod::parse('Fall 26 – present', 2026));
     }
 
     /** The four cases the user gave, plus both-Winter. */
@@ -186,7 +186,7 @@ final class OfficerTermPeriodTest extends TestCase
 
     public function testReadBackRejections(): void
     {
-        self::assertSame('Current terms are set from Manage Officers.', OfficerTermPeriod::readBack('Fall 26 - present', false, 2026 * 4 + 3));
+        self::assertSame('Current terms are set from Crown Officers.', OfficerTermPeriod::readBack('Fall 26 - present', false, 2026 * 4 + 3));
         self::assertSame('A term cannot end in the future.', OfficerTermPeriod::readBack('Spring 26 - Fall 27', false, 2026 * 4 + 3));
         self::assertIsString(OfficerTermPeriod::readBack('Blorp 23', false, 2026 * 4 + 3));
     }

@@ -37,7 +37,7 @@ class OfficerTermPeriod
     /** A winter named by both its years: "Winter 2022–23", "W 22/23". */
     private const TWO_YEAR_WINTER = '/\b(?:winter|win|wi|w)\s*(\d{4}|\d{2})\s*[-\/]\s*(\d{4}|\d{2})\b/i';
 
-    private const ERR_CURRENT = 'Current terms are set from Manage Officers.';
+    private const ERR_CURRENT = 'Current terms are set from Crown Officers.';
 
     /**
      * Read a typed period. Accepts season words and abbreviations ("Spr. 23"),
@@ -580,7 +580,7 @@ class OfficerTermPeriod
     public static function readBack(string $text, bool $isCurrent = false, ?int $nowOrdinal = null): array|string
     {
         if ($isCurrent && self::isSpan($text)) {
-            return 'Enter only the start of a current term, e.g. "Spring 24". Its end is set from Manage Officers.';
+            return 'Enter only the start of a current term, e.g. "Spring 24". Its end is set from Crown Officers.';
         }
         $p = self::parse($text);
         if (is_string($p)) {

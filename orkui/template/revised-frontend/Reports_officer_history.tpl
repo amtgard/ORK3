@@ -185,17 +185,17 @@ $orEditBody = function (array $o) use ($orH, $orHolder, $orHolderName, $orPeriod
             . ' data-current="' . ($current ? '1' : '0') . '">';
         $out .= '<td class="or-col-holder" data-label="Holder">' . $orHolder($t);
         if ($current) {
-            $out .= ' <span class="or-lock" data-tip="Set from Manage Officers"><i class="fas fa-lock" aria-hidden="true"></i><span class="or-sr">Set from Manage Officers</span></span>';
+            $out .= ' <span class="or-lock" data-tip="Set from Crown Officers"><i class="fas fa-lock" aria-hidden="true"></i><span class="or-sr">Set from Crown Officers</span></span>';
         }
         $out .= '</td>';
         $out .= '<td class="or-col-period" data-label="Period">' . $orPeriod($t) . '</td>';
         $out .= '<td class="or-col-note" data-label="Note">' . $orH($t['Note'] ?? '') . '</td>';
         $out .= '<td class="or-col-actions">';
         if ($synthetic) {
-            $out .= '<span class="or-tag or-tag-quiet" data-tip="Seated in Manage Officers, with no history row yet. Set from Manage Officers.">seated</span>';
+            $out .= '<span class="or-tag or-tag-quiet" data-tip="Seated in Crown Officers, with no history row yet. Set from Crown Officers.">seated</span>';
         } else {
             $out .= '<button type="button" class="or-icon-btn" data-or-act="edit" aria-label="Edit"'
-                . ' data-tip="' . ($current ? 'Edit the start and note. The holder and end are set from Manage Officers.' : 'Edit') . '">'
+                . ' data-tip="' . ($current ? 'Edit the start and note. The holder and end are set from Crown Officers.' : 'Edit') . '">'
                 . '<i class="fas fa-pen" aria-hidden="true"></i></button>';
             if (!$current && $plain) {
                 $out .= '<button type="button" class="or-icon-btn" data-or-act="link" aria-label="Link to player" data-tip="Link to player">'

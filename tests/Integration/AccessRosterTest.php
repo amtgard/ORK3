@@ -158,9 +158,9 @@ final class AccessRosterTest extends TestCase
 
         self::assertEqualsCanonicalizing([
             'kingdom:role:Attendance Clerk', 'kingdom:direct:Full access',
-            'park:role:Attendance Clerk', 'park:direct:Player records', 'park:role:Monarch',
+            'park:role:Attendance Clerk', 'park:direct:Almost full access', 'park:role:Monarch',
         ], $this->shown('kingdom', self::KINGDOM, $who));
-        self::assertEqualsCanonicalizing(['park:role:Attendance Clerk', 'park:direct:Player records'], $this->shown('park', self::PARK, $who));
+        self::assertEqualsCanonicalizing(['park:role:Attendance Clerk', 'park:direct:Almost full access'], $this->shown('park', self::PARK, $who));
         self::assertSame(['park:role:Monarch'], $this->shown('park', self::OTHER_PARK, $who), 'a Crown role without the office is not hidden');
     }
 
@@ -235,6 +235,122 @@ final class AccessRosterTest extends TestCase
         $r = Ork3::$Lib->rbacservice->RemoveAccess(['Token' => $token, 'MundaneId' => $who, 'ScopeType' => 'park', 'ScopeId' => self::PARK]);
         self::assertNotSame(0, $this->code($r));
         self::assertSame(['park:office:Scribe'], $this->shown('park', self::PARK, $who));
+    }
+
+    /** A person whose only standing is one direct grant. @return array{0:int,1:string} */
+    private function directActor(string $suffix, int $kingdom, int $park, string $level): array
+    {
+        [$id, $token] = $this->rbac->seedPlayer($suffix, true, self::PARK);
+        $this->direct($id, $kingdom, $park, $level);
+        return [$id, $token];
+    }
+
+    public function testDirectFullAccessCountsAsHoldingWhatItCanDo(): void
+    {
+        $rbac = Ork3::$Lib->rbacservice;
+        $friend = $this->rbac->seedUnprivilegedPlayer('friend', self::PARK);
+        $clerk = $this->roleId('attendance_clerk');
+        $grant = ['KingdomId' => self::KINGDOM, 'RoleId' => $clerk, 'MundaneId' => $friend, 'ScopeType' => 'park', 'ScopeId' => self::PARK];
+
+        [$edit, $token] = $this->directActor('edit', self::KINGDOM, 0, 'edit');
+        self::assertSame([], $rbac->grantable_keys($edit, 'kingdom', self::KINGDOM));
+        self::assertNotSame(0, $this->code($rbac->GrantRole(['Token' => $token] + $grant)));
+        unset($_SESSION['is_authorized_mundane_id']);
+
+        [$full, $token] = $this->directActor('full', self::KINGDOM, 0, 'create');
+        self::assertContains('park.attendance.manage', $rbac->grantable_keys($full, 'kingdom', self::KINGDOM));
+        self::assertNotContains('global.player.ban', $rbac->grantable_keys($full, 'kingdom', self::KINGDOM));
+        $r = $rbac->GrantRole(['Token' => $token] + $grant);
+        self::assertSame(0, $this->code($r), json_encode($r));
+        $r = $rbac->CreateRole(['Token' => $token, 'KingdomId' => self::KINGDOM, 'DisplayName' => 'Autocrat', 'Permissions' => ['event.edit']]);
+        self::assertSame(0, $this->code($r), json_encode($r));
+        self::assertNotSame(0, $this->code($rbac->CreateRole(['Token' => $token, 'KingdomId' => self::KINGDOM, 'DisplayName' => 'Too much', 'Permissions' => ['global.player.ban']])));
+    }
+
+    public function testManagingAccessIsEnoughToGiveAndRemoveRoles(): void
+    {
+        $rbac = Ork3::$Lib->rbacservice;
+        [$actor, $token] = $this->rbac->seedPlayer('keeper', true, self::PARK);
+        $this->rbac->assignRole($actor, $this->rbac->seedRoleWith(['kingdom.auth.manage'], 'kingdom'), ['kingdom_id' => self::KINGDOM]);
+        $who = $this->rbac->seedUnprivilegedPlayer('helper', self::PARK);
+        $this->rbac->assignRole($who, $this->roleId('attendance_clerk'), ['kingdom_id' => self::KINGDOM]);
+        $this->direct($who, self::KINGDOM, 0, 'edit');
+
+        self::assertTrue($rbac->may_assign_roles($actor, 'kingdom', self::KINGDOM, self::KINGDOM));
+        self::assertSame(['role' => true, 'office' => false, 'direct' => true], $rbac->removable_kinds($actor, 'kingdom', self::KINGDOM, self::KINGDOM));
+        $r = $rbac->RemoveAccess(['Token' => $token, 'MundaneId' => $who, 'ScopeType' => 'kingdom', 'ScopeId' => self::KINGDOM]);
+        self::assertSame(0, $this->code($r), json_encode($r));
+        self::assertSame([], $this->shown('kingdom', self::KINGDOM, $who));
+    }
+
+    public function testASeatInAnotherKingdomsOfficeIsListedAndCanBeRemoved(): void
+    {
+        [, $token] = $this->admin();
+        $rbac = Ork3::$Lib->rbacservice;
+        $clerk = $this->roleId('attendance_clerk');
+        $office = $this->supportingOffice($clerk);
+        $who = $this->rbac->seedUnprivilegedPlayer('left', self::PARK);
+        self::assertSame(0, $this->code((new OfficerPosition())->SetOccupant([
+            'Token' => $token, 'KingdomId' => self::KINGDOM, 'ParkId' => self::PARK, 'PositionId' => $office, 'MundaneId' => $who,
+        ])));
+        $this->pdo->exec('UPDATE ork_officer_position SET kingdom_id = 999983 WHERE position_id = ' . $office);
+        try {
+            foreach (['park' => self::PARK, 'kingdom' => self::KINGDOM] as $type => $id) {
+                self::assertSame(['park:office:Scribe'], $this->shown($type, $id, $who));
+            }
+            $r = $rbac->RemoveAccess(['Token' => $token, 'MundaneId' => $who, 'ScopeType' => 'park', 'ScopeId' => self::PARK]);
+            self::assertSame(0, $this->code($r), json_encode($r));
+            self::assertSame([], $this->shown('park', self::PARK, $who));
+            self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM ork_user_role WHERE mundane_id = $who")->fetchColumn());
+        } finally {
+            $this->pdo->exec('UPDATE ork_officer_position SET kingdom_id = ' . self::KINGDOM . ' WHERE position_id = ' . $office);
+        }
+    }
+
+    public function testEditAccessCannotTakeAnOfficeOrAnAccountThatGivesMore(): void
+    {
+        $rbac = Ork3::$Lib->rbacservice;
+        $seat = $rbac->office_of_role($this->roleId('prime_minister'))['PositionId'];
+        [$edit, $token] = $this->directActor('edit', self::KINGDOM, 0, 'edit');
+        $r = (new OfficerPosition())->TransitionOfficer(['Token' => $token, 'KingdomId' => self::KINGDOM, 'PositionId' => $seat, 'MundaneId' => $edit]);
+        self::assertNotSame(0, $this->code($r));
+        self::assertSame(0, $this->crownHolder('kingdom', self::KINGDOM, $seat));
+        unset($_SESSION['is_authorized_mundane_id']);
+
+        // A kingdom officer who plays at the park, and someone who only has that park.
+        $gmr = $this->rbac->seedUnprivilegedPlayer('gmr', self::PARK);
+        $this->rbac->assignRole($gmr, $this->roleId('gmr'), ['kingdom_id' => self::KINGDOM]);
+        $member = $this->rbac->seedUnprivilegedPlayer('member', self::PARK);
+        foreach (['edit', 'create'] as $level) {
+            unset($_SESSION['is_authorized_mundane_id']);
+            [$park, $token] = $this->directActor('park' . $level, 0, self::PARK, $level);
+            self::assertTrue(AccountRecovery::mayIssue($park, $member));
+            self::assertFalse(AccountRecovery::mayIssue($park, $gmr));
+            $r = (new Player())->MergePlayer(['Token' => $token, 'FromMundaneId' => $gmr, 'ToMundaneId' => $park]);
+            self::assertSame(5, $this->code($r), json_encode($r));
+        }
+        self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM ork_mundane WHERE mundane_id = $gmr")->fetchColumn());
+        self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM ork_user_role WHERE mundane_id = $gmr")->fetchColumn());
+        // Nor may someone who can only edit at the park take its own full-access holder's account.
+        $sheriff = $this->rbac->seedUnprivilegedPlayer('sheriff', self::PARK);
+        $this->direct($sheriff, 0, self::PARK, 'create');
+        self::assertFalse(AccountRecovery::mayIssue($this->directActor('low', 0, self::PARK, 'edit')[0], $sheriff));
+        // With nothing beyond them, the merge still works.
+        $r = (new Player())->MergePlayer(['Token' => $token, 'FromMundaneId' => $member, 'ToMundaneId' => $park]);
+        self::assertSame(0, $this->code($r), json_encode($r));
+    }
+
+    public function testASecondCrownOfficeIsNoticed(): void
+    {
+        [, $token] = $this->admin();
+        $rbac = Ork3::$Lib->rbacservice;
+        $who = $this->rbac->seedUnprivilegedPlayer('two', self::PARK);
+        self::assertSame(0, $this->code($rbac->GrantRole(['Token' => $token, 'KingdomId' => self::KINGDOM, 'RoleId' => $this->roleId('monarch'), 'MundaneId' => $who, 'ScopeType' => 'kingdom', 'ScopeId' => self::KINGDOM])));
+        $pm = $rbac->office_of_role($this->roleId('prime_minister'));
+        self::assertTrue($pm['Crown']);
+        self::assertSame(['Monarch'], $rbac->other_crown_offices($who, $pm['PositionId'], 'kingdom', self::KINGDOM));
+        self::assertSame([], $rbac->other_crown_offices($who, $pm['PositionId'], 'park', self::PARK));
+        self::assertSame([], $rbac->other_crown_offices($who, $rbac->office_of_role($this->roleId('monarch'))['PositionId'], 'kingdom', self::KINGDOM));
     }
 
     public function testARoleNeedsOnlyATitle(): void

@@ -632,20 +632,89 @@ class RBACService extends Ork3
 
     /**
      * May this person hand out and take back roles here? Kingdom-wide with
-     * kingdom.role.grant; at one park, whoever manages that park's access. What they can
-     * hand out is still capped by the escalation check: never more than they hold there.
+     * kingdom.role.grant or kingdom.auth.manage; at one park, whoever manages that park's
+     * access. What they can hand out is still capped by the escalation check: never more
+     * than they hold there.
      */
     public function may_assign_roles($actor_id, $scope_type, $scope_id, $kingdom_id): bool
     {
         $gate = Ork3::$Lib->authorizationgate;
         return $gate->checkPermissionOrAuthority((int) $actor_id, 'kingdom.role.grant', 'kingdom', (int) $kingdom_id, AUTH_CREATE)
+            || $gate->checkPermissionOrAuthority((int) $actor_id, 'kingdom.auth.manage', 'kingdom', (int) $kingdom_id, AUTH_CREATE)
             || ($scope_type === 'park'
                 && $gate->checkPermissionOrAuthority((int) $actor_id, 'park.auth.manage', 'park', (int) $scope_id, AUTH_CREATE));
     }
 
+    /** @return array<string, string>  permission key => what it lets a person do, in plain words */
+    public function permission_words(): array
+    {
+        $words = [];
+        foreach (array_keys(PermissionRegistry::GetAll()) as $key) {
+            $words[$key] = PermissionRegistry::PlainWords($key);
+        }
+        return $words;
+    }
+
+    /** May this person make, change and delete this kingdom's own roles? */
+    public function may_manage_roles($actor_id, $kingdom_id): bool
+    {
+        $gate = Ork3::$Lib->authorizationgate;
+        return $gate->checkPermissionOrAuthority((int) $actor_id, 'kingdom.role.manage', 'kingdom', (int) $kingdom_id, AUTH_CREATE)
+            || $gate->checkPermissionOrAuthority((int) $actor_id, 'kingdom.auth.manage', 'kingdom', (int) $kingdom_id, AUTH_CREATE);
+    }
+
+    /**
+     * Which kinds of access (access_roster()'s Kind) this person could take away here: the
+     * check each of RemoveAccess()'s parts applies.
+     *
+     * @return array{role: bool, office: bool, direct: bool}
+     */
+    public function removable_kinds($actor_id, $scope_type, $scope_id, $kingdom_id): array
+    {
+        $gate = Ork3::$Lib->authorizationgate;
+        $may = $this->may_assign_roles($actor_id, $scope_type, $scope_id, $kingdom_id);
+        $placed = $may && ($scope_type === 'kingdom' || $scope_type === 'park');
+        $key = OfficerPosition::PermissionKeyFor('vacate', $scope_type === 'park' ? $scope_id : 0);
+        return [
+            'role'   => $may,
+            'office' => $placed && $gate->checkPermissionOrAuthority((int) $actor_id, $key, $scope_type, (int) $scope_id, AUTH_EDIT),
+            'direct' => $placed && $gate->checkPermissionOrAuthority((int) $actor_id, $scope_type . '.auth.manage', $scope_type, (int) $scope_id, AUTH_CREATE),
+        ];
+    }
+
+    /**
+     * Does this person hold full access here by a direct grant? That covers everything a
+     * role can do at this place, though no role lists it for them.
+     */
+    private function holds_direct_full_access($actor_id, $scope_type, $scope_id): bool
+    {
+        $type = ['kingdom' => AUTH_KINGDOM, 'park' => AUTH_PARK, 'event' => AUTH_EVENT, 'unit' => AUTH_UNIT][$scope_type] ?? null;
+        return $type !== null && (int) $scope_id > 0
+            && (bool) Ork3::$Lib->authorization->HasAuthority((int) $actor_id, $type, (int) $scope_id, AUTH_CREATE);
+    }
+
+    /** @return list<string>  the permissions full access at a place amounts to */
+    private static function full_access_keys(): array
+    {
+        return array_keys(array_filter(PermissionRegistry::GetAll(), static fn ($def) => $def[2] !== 'global'));
+    }
+
+    /**
+     * Those of $keys this person may not put into a role or hand out in a kingdom.
+     *
+     * @return list<string>
+     */
+    private function keys_beyond($actor_id, array $keys, $kingdom_id): array
+    {
+        $missing = array_filter($keys, fn ($key) => !$this->HasPermission($actor_id, $key, 'kingdom', $kingdom_id));
+        return array_values($missing && $this->holds_direct_full_access($actor_id, 'kingdom', $kingdom_id)
+            ? array_diff($missing, self::full_access_keys())
+            : $missing);
+    }
+
     /**
      * The permissions this person could put into a role or hand out here: everything for an
-     * ORK administrator, otherwise what their own roles give them.
+     * ORK administrator, otherwise what their own roles or full direct access give them.
      *
      * @return list<string>
      */
@@ -654,9 +723,13 @@ class RBACService extends Ork3
         if ($this->IsAdmin((int) $actor_id)) {
             return array_keys(PermissionRegistry::GetAll());
         }
-        return $this->IsBanned((int) $actor_id)
-            ? []
-            : array_keys($this->GranterPermissionKeysAtScope((int) $actor_id, $scope_type, (int) $scope_id));
+        if ($this->IsBanned((int) $actor_id)) {
+            return [];
+        }
+        $keys = array_keys($this->GranterPermissionKeysAtScope((int) $actor_id, $scope_type, (int) $scope_id));
+        return $this->holds_direct_full_access($actor_id, $scope_type, $scope_id)
+            ? array_values(array_unique(array_merge($keys, self::full_access_keys())))
+            : $keys;
     }
 
     /**
@@ -699,8 +772,9 @@ class RBACService extends Ork3
 
         $DB->Clear();
         $r = $DB->DataSet(
-            'SELECT o.position_id, o.mundane_id, o.park_id, m.persona, pk.name AS park_name
+            'SELECT o.position_id, o.mundane_id, o.park_id, m.persona, pk.name AS park_name, p.title, p.rbac_role_id
                FROM ' . DB_PREFIX . 'officer o
+               LEFT JOIN ' . DB_PREFIX . 'officer_position p ON p.position_id = o.position_id
                LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = o.mundane_id
                LEFT JOIN ' . DB_PREFIX . 'park pk ON pk.park_id = o.park_id
               WHERE o.kingdom_id = ' . $kingdom_id . ($at_park ? ' AND o.park_id = ' . $scope_id : '') . '
@@ -708,8 +782,11 @@ class RBACService extends Ork3
         );
         $seated = [];
         while ($r !== false && $r->Next()) {
-            $position = $positions[(int) $r->position_id] ?? null;
-            if ($position === null) {
+            // An office this kingdom does not have (another kingdom's, or a retired one) can
+            // still be held here and still gives access, so it is listed like any other.
+            $position = $positions[(int) $r->position_id]
+                ?? ['DisplayTitle' => (string) $r->title, 'RbacRoleId' => (int) $r->rbac_role_id, 'Classification' => 'supporting'];
+            if ($position['DisplayTitle'] === '') {
                 continue;
             }
             $park_id = (int) $r->park_id;
@@ -800,7 +877,7 @@ class RBACService extends Ork3
     /** What a direct Create/Edit grant is called wherever a person reads about it. */
     public static function direct_access_label(string $role): string
     {
-        return $role === AUTH_EDIT ? 'Player records' : 'Full access';
+        return $role === AUTH_EDIT ? 'Almost full access' : 'Full access';
     }
 
     /**
@@ -864,7 +941,7 @@ class RBACService extends Ork3
             : '';
         foreach ($results as $r) {
             if ((int) ($r['Status'] ?? 1) !== 0) {
-                $r['Detail'] = trim((string) ($r['Detail'] ?? '') . ' ' . $left);
+                $r['Detail'] = trim(((string) ($r['Detail'] ?? '') ?: (string) ($r['Error'] ?? '')) . ' ' . $left);
                 return $r;
             }
         }
@@ -880,21 +957,42 @@ class RBACService extends Ork3
         (p.kingdom_id = 0 AND r.kingdom_id = 0 AND r.is_system = 1)
         OR (p.kingdom_id = r.kingdom_id AND r.`name` = CONCAT('officer:', p.canonical_key)))";
 
-    /** @return array{PositionId:int,Title:string}|null  the office this role belongs to */
+    /** @return array{PositionId:int,Title:string,Crown:bool}|null  the office this role belongs to */
     public function office_of_role($role_id)
     {
         global $DB;
         $DB->Clear();
         $r = $DB->DataSet(
-            'SELECT p.position_id, p.title FROM ' . DB_PREFIX . 'role r
+            'SELECT p.position_id, p.title, p.classification FROM ' . DB_PREFIX . 'role r
                JOIN ' . DB_PREFIX . 'officer_position p ON ' . self::OFFICE_OWN_ROLE_SQL . '
               WHERE r.role_id = ' . (int) $role_id . ' ORDER BY p.position_id LIMIT 1'
         );
         $office = ($r !== false && $r->Next())
-            ? ['PositionId' => (int) $r->position_id, 'Title' => (string) $r->title]
+            ? ['PositionId' => (int) $r->position_id, 'Title' => (string) $r->title, 'Crown' => $r->classification === 'crown']
             : null;
         $DB->Clear();
         return $office;
+    }
+
+    /** @return list<string>  Crown offices this person holds at the same place, besides this one */
+    public function other_crown_offices($mundane_id, $position_id, $scope_type, $scope_id): array
+    {
+        global $DB;
+        $DB->Clear();
+        $r = $DB->DataSet(
+            'SELECT DISTINCT p.title FROM ' . DB_PREFIX . 'officer o
+               JOIN ' . DB_PREFIX . 'officer_position p ON p.position_id = o.position_id
+              WHERE o.mundane_id = ' . (int) $mundane_id . ' AND o.position_id <> ' . (int) $position_id . "
+                AND p.classification = 'crown' AND p.retired_at IS NULL AND "
+            . ($scope_type === 'park' ? 'o.park_id = ' . (int) $scope_id : 'o.park_id = 0 AND o.kingdom_id = ' . (int) $scope_id) . '
+              ORDER BY p.title'
+        );
+        $titles = [];
+        while ($r !== false && $r->Next()) {
+            $titles[] = (string) $r->title;
+        }
+        $DB->Clear();
+        return $titles;
     }
 
     /** @return array{MundaneId:int,Persona:string}|null  who sits in this office at this scope */
@@ -991,7 +1089,7 @@ class RBACService extends Ork3
               WHERE mundane_id = ' . $mundane_id . ' AND ' . $scope . ' AND event_id = 0 AND unit_id = 0 ORDER BY role'
         );
         while ($r !== false && $r->Next()) {
-            $left[] = lcfirst(self::direct_access_label((string) $r->role)) . ($r->role === AUTH_EDIT ? ' access' : '');
+            $left[] = lcfirst(self::direct_access_label((string) $r->role));
         }
         $DB->Clear();
 
@@ -1075,7 +1173,7 @@ class RBACService extends Ork3
         if (!$this->IsAdmin($granter_id)) {
             $missing = $this->CheckEscalation($granter_id, $role_id, $scope_type, $scope_id);
             if (count($missing) > 0) {
-                return NoAuthorization(null, 'Escalation prevented: you lack permissions: ' . implode(', ', $missing));
+                return NoAuthorization(null, PermissionRegistry::Refusal('give this role', $missing));
             }
         }
 
@@ -1414,7 +1512,9 @@ class RBACService extends Ork3
             }
         }
 
-        return $missing;
+        return $missing && $this->holds_direct_full_access($granter_id, $scope_type, $scope_id)
+            ? array_values(array_diff($missing, self::full_access_keys()))
+            : $missing;
     }
 
     /**
@@ -1537,13 +1637,7 @@ class RBACService extends Ork3
         }
 
         $kingdom_id = (int) ($request['KingdomId'] ?? 0);
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-            $actor_id,
-            'kingdom.role.manage',
-            'kingdom',
-            $kingdom_id,
-            AUTH_CREATE
-        )) {
+        if (!$this->may_manage_roles($actor_id, $kingdom_id)) {
             return NoAuthorization();
         }
 
@@ -1615,14 +1709,9 @@ class RBACService extends Ork3
 
         // Escalation check: creator must hold every permission they're adding
         if (!$this->IsAdmin($creator_id)) {
-            $missing = [];
-            foreach ($permission_keys as $key) {
-                if (!$this->HasPermission($creator_id, $key, 'kingdom', $kingdom_id)) {
-                    $missing[] = $key;
-                }
-            }
+            $missing = $this->keys_beyond($creator_id, $permission_keys, $kingdom_id);
             if (count($missing) > 0) {
-                return NoAuthorization(null, 'Cannot create role with permissions you lack: ' . implode(', ', $missing));
+                return NoAuthorization(null, PermissionRegistry::Refusal('make this role', $missing));
             }
         }
 
@@ -1704,13 +1793,7 @@ class RBACService extends Ork3
         }
 
         $kingdom_id = (int) ($request['KingdomId'] ?? 0);
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-            $actor_id,
-            'kingdom.role.manage',
-            'kingdom',
-            $kingdom_id,
-            AUTH_CREATE
-        )) {
+        if (!$this->may_manage_roles($actor_id, $kingdom_id)) {
             return NoAuthorization();
         }
 
@@ -1790,14 +1873,9 @@ class RBACService extends Ork3
 
         // Escalation check
         if (!$this->IsAdmin($editor_id)) {
-            $missing = [];
-            foreach ($permission_keys as $key) {
-                if (!$this->HasPermission($editor_id, $key, 'kingdom', $role->kingdom_id)) {
-                    $missing[] = $key;
-                }
-            }
+            $missing = $this->keys_beyond($editor_id, $permission_keys, (int) $role->kingdom_id);
             if (count($missing) > 0) {
-                return NoAuthorization(null, 'Cannot add permissions you lack: ' . implode(', ', $missing));
+                return NoAuthorization(null, PermissionRegistry::Refusal('save this role', $missing));
             }
         }
 
@@ -1886,13 +1964,7 @@ class RBACService extends Ork3
         }
 
         $kingdom_id = (int) ($request['KingdomId'] ?? 0);
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-            $actor_id,
-            'kingdom.role.manage',
-            'kingdom',
-            $kingdom_id,
-            AUTH_CREATE
-        )) {
+        if (!$this->may_manage_roles($actor_id, $kingdom_id)) {
             return NoAuthorization();
         }
 

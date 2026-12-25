@@ -233,12 +233,24 @@ final class RbacGrantLifecycleTest extends TestCase
         [, $token] = $this->legacyActor([]);
         $role = $this->rbac->seedRoleWith('park.attendance.manage');
         $office = $this->office('_parkclerk', $role);
+        // A shared office goes with the park; the old kingdom's own office does not.
+        $this->pdo->exec('UPDATE ork_officer_position SET kingdom_id = 0 WHERE position_id = ' . $office);
+        $ownRole = $this->rbac->seedRoleWith('player.edit');
+        $own = $this->office('_ownclerk', $ownRole);
+        $left = $this->rbac->seedUnprivilegedPlayer('left', self::PARK);
         $old = $this->rbac->seedUnprivilegedPlayer('old', self::PARK);
+        self::assertSame(0, $this->code((new OfficerPosition())->SetOccupant(
+            ['Token' => $token, 'KingdomId' => self::KINGDOM_A, 'ParkId' => self::PARK, 'PositionId' => $own, 'MundaneId' => $left]
+        )));
+        self::assertCount(1, $this->grants($left, $ownRole));
         $req = ['Token' => $token, 'KingdomId' => self::KINGDOM_A, 'ParkId' => self::PARK, 'PositionId' => $office, 'MundaneId' => $old];
         self::assertSame(0, $this->code((new OfficerPosition())->SetOccupant($req)));
 
         self::assertSame(0, $this->code(Ork3::$Lib->park->TransferPark(['Token' => $token, 'ParkId' => self::PARK, 'KingdomId' => self::KINGDOM_B])));
         self::assertSame(self::KINGDOM_B, (int) $this->grants($old, $role)[0]['kingdom_id']);
+        self::assertSame([], $this->grants($left, $ownRole), 'the old kingdom\'s own office ended');
+        self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM ork_officer WHERE mundane_id = $left")->fetchColumn());
+        self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM ork_officer_history WHERE mundane_id = $left AND is_current = 1")->fetchColumn());
         Ork3::$Lib->rbacservice->sync_officer_role_by_position_id($old, 0, $office, self::KINGDOM_B, self::PARK, 0);
         self::assertCount(1, $this->grants($old, $role), 'still in the seat');
         $this->pdo->exec('UPDATE ork_officer SET mundane_id = 0 WHERE position_id = ' . $office);
@@ -430,7 +442,7 @@ final class RbacGrantLifecycleTest extends TestCase
         $row = (int) $this->pdo->query("SELECT user_role_id FROM ork_user_role WHERE mundane_id = $who AND role_id = $clerk")->fetchColumn();
         $r = $rbac->RevokeRole($base + ['UserRoleId' => $row]);
         self::assertSame(0, $this->code($r));
-        self::assertStringContainsString('player records access', (string) $r['Detail']);
+        self::assertStringContainsString('almost full access', (string) $r['Detail']);
     }
 
     public function testOnlyThePeopleWhoRunTheKingdomMayResetEveryWaiver(): void

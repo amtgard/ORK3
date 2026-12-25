@@ -1173,6 +1173,17 @@ class Controller_KingdomAjax extends Controller
                     ]);
                     exit;
                 }
+                // One person in two Crown offices is allowed, and usually a slip.
+                $also = $office['Crown'] ? $this->RBACService->other_crown_offices($target_id, $office['PositionId'], $scope_type, $scope_id) : [];
+                if ($also && empty($_POST['AlsoHolds'])) {
+                    echo json_encode([
+                        'status'    => 0,
+                        'confirm'   => 'This person already holds another office here. Give them this one too?',
+                        'second'    => implode(' and ', $also),
+                        'replaceId' => $replace_id,
+                    ]);
+                    exit;
+                }
             }
 
             $r = $this->RBACService->GrantRole([
@@ -1187,7 +1198,7 @@ class Controller_KingdomAjax extends Controller
             if (isset($r['Status']) && $r['Status'] == 0) {
                 echo json_encode(['status' => 0]);
             } else {
-                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => ($r['Error'] ?? '') . ': ' . ($r['Detail'] ?? '')]);
+                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
             }
 
         } elseif ($action === 'revokerole') {
@@ -1206,7 +1217,7 @@ class Controller_KingdomAjax extends Controller
             if (isset($r['Status']) && $r['Status'] == 0) {
                 echo json_encode(['status' => 0, 'notice' => (string)($r['Detail'] ?? '')]);
             } else {
-                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => ($r['Error'] ?? '') . ': ' . ($r['Detail'] ?? '')]);
+                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
             }
 
         } elseif ($action === 'removeaccess') {
@@ -1219,7 +1230,7 @@ class Controller_KingdomAjax extends Controller
             ]);
             echo ((int)($r['Status'] ?? 1) === 0)
                 ? json_encode(['status' => 0, 'notice' => (string)($r['Detail'] ?? '')])
-                : json_encode(['status' => $r['Status'] ?? 1, 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+                : json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
 
         } elseif ($action === 'createrole') {
             $name         = trim($_POST['Name'] ?? '');
@@ -1245,7 +1256,7 @@ class Controller_KingdomAjax extends Controller
             if (isset($r['Status']) && $r['Status'] == 0) {
                 echo json_encode(['status' => 0, 'role_id' => $r['Detail'] ?? 0]);
             } else {
-                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => ($r['Error'] ?? '') . ': ' . ($r['Detail'] ?? '')]);
+                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
             }
 
         } elseif ($action === 'editrole') {
@@ -1274,7 +1285,7 @@ class Controller_KingdomAjax extends Controller
             if (isset($r['Status']) && $r['Status'] == 0) {
                 echo json_encode(['status' => 0]);
             } else {
-                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => ($r['Error'] ?? '') . ': ' . ($r['Detail'] ?? '')]);
+                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
             }
 
         } elseif ($action === 'deleterole') {
@@ -1293,7 +1304,7 @@ class Controller_KingdomAjax extends Controller
             if (isset($r['Status']) && $r['Status'] == 0) {
                 echo json_encode(['status' => 0]);
             } else {
-                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => ($r['Error'] ?? '') . ': ' . ($r['Detail'] ?? '')]);
+                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
             }
 
         } elseif ($action === 'geteffectivepermissions') {
@@ -1343,6 +1354,13 @@ class Controller_KingdomAjax extends Controller
             echo json_encode(['status' => 1, 'error' => 'Unknown action: ' . $action]);
         }
         exit;
+    }
+
+    /** The service's own reason for a refusal, or its general message when it gave none. */
+    private function rbac_refusal($r): string
+    {
+        $detail = is_string($r['Detail'] ?? null) ? trim($r['Detail']) : '';
+        return $detail !== '' ? $detail : (string)($r['Error'] ?? 'That could not be done.');
     }
 
     /**

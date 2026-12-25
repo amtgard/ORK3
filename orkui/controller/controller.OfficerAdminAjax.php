@@ -42,15 +42,15 @@ class Controller_OfficerAdminAjax extends Controller
      * The order of this map is also the order the catalogue groups are emitted in.
      */
     private static $permissionCategoryLabels = [
-        'config'    => 'Kingdom Settings',
-        'officer'   => 'Officers & Terms',
-        'player'    => 'Players & Records',
-        'award'     => 'Awards',
-        'event'     => 'Events',
+        'config'    => 'Details, parks and tests',
+        'officer'   => 'Officers',
+        'player'    => 'Player records',
+        'award'     => 'Awards and recommendations',
+        'event'     => 'Events and attendance',
         'survey'    => 'Surveys',
-        'heraldry'  => 'Heraldry',
-        'financial' => 'Dues & Finances',
-        'auth'      => 'Access & Permissions',
+        'heraldry'  => 'Heraldry and banners',
+        'financial' => 'Dues and treasury',
+        'auth'      => 'Giving other people access',
     ];
 
     public function officer($p = null)
@@ -785,7 +785,7 @@ class Controller_OfficerAdminAjax extends Controller
     {
         $position_id = (int)($_POST['PositionId'] ?? 0);
         if (!valid_id($position_id)) {
-            echo json_encode(['status' => 1, 'error' => 'A valid position is required.']);
+            echo json_encode(['status' => 1, 'error' => 'A valid office is required.']);
             return;
         }
 
@@ -822,7 +822,7 @@ class Controller_OfficerAdminAjax extends Controller
     {
         $position_id = (int)($_POST['PositionId'] ?? 0);
         if (!valid_id($position_id)) {
-            echo json_encode(['status' => 1, 'error' => 'A valid position is required.']);
+            echo json_encode(['status' => 1, 'error' => 'A valid office is required.']);
             return;
         }
 
@@ -846,11 +846,11 @@ class Controller_OfficerAdminAjax extends Controller
         $canonical_key  = trim($_POST['CanonicalKey'] ?? '');
 
         if ($title === '') {
-            echo json_encode(['status' => 1, 'error' => 'A position title is required.']);
+            echo json_encode(['status' => 1, 'error' => 'An office title is required.']);
             return;
         }
         if ($classification !== 'crown' && $classification !== 'supporting') {
-            echo json_encode(['status' => 1, 'error' => 'Classification must be crown or supporting.']);
+            echo json_encode(['status' => 1, 'error' => 'Choose Crown Officers or Deputies and Other Officers.']);
             return;
         }
         $rbac_choice = $this->buildRbacChoice();
@@ -880,7 +880,7 @@ class Controller_OfficerAdminAjax extends Controller
         if (is_array($r) && isset($r['Status']) && (int)$r['Status'] === 0) {
             $new_pid = (int)($r['Detail'] ?? 0);
             if ($new_pid <= 0) {
-                echo json_encode(['status' => 1, 'error' => 'The position could not be created. Please try again.']);
+                echo json_encode(['status' => 1, 'error' => 'The office could not be created. Please try again.']);
                 return;
             }
             $this->emitServiceResult($r, ['data' => ['PositionId' => $new_pid]]);
@@ -893,7 +893,7 @@ class Controller_OfficerAdminAjax extends Controller
     {
         $position_id = (int)($_POST['PositionId'] ?? 0);
         if (!valid_id($position_id)) {
-            echo json_encode(['status' => 1, 'error' => 'A valid position is required.']);
+            echo json_encode(['status' => 1, 'error' => 'A valid office is required.']);
             return;
         }
 
@@ -977,7 +977,7 @@ class Controller_OfficerAdminAjax extends Controller
             $position_ids[] = (int)$value;
         }
         if (count($position_ids) === 0) {
-            echo json_encode(['status' => 1, 'error' => 'At least one position is required to reorder.']);
+            echo json_encode(['status' => 1, 'error' => 'At least one office is required to reorder.']);
             return;
         }
 
@@ -999,11 +999,11 @@ class Controller_OfficerAdminAjax extends Controller
         $position_id    = (int)($_POST['PositionId'] ?? 0);
         $classification = strtolower(trim($_POST['Classification'] ?? ''));
         if (!valid_id($position_id)) {
-            echo json_encode(['status' => 1, 'error' => 'A valid position is required.']);
+            echo json_encode(['status' => 1, 'error' => 'A valid office is required.']);
             return;
         }
         if ($classification !== 'crown' && $classification !== 'supporting') {
-            echo json_encode(['status' => 1, 'error' => 'Classification must be crown or supporting.']);
+            echo json_encode(['status' => 1, 'error' => 'Choose Crown Officers or Deputies and Other Officers.']);
             return;
         }
 
@@ -1021,7 +1021,7 @@ class Controller_OfficerAdminAjax extends Controller
     {
         $position_id = (int)($_POST['PositionId'] ?? 0);
         if (!valid_id($position_id)) {
-            echo json_encode(['status' => 1, 'error' => 'A valid position is required.']);
+            echo json_encode(['status' => 1, 'error' => 'A valid office is required.']);
             return;
         }
 
@@ -1045,7 +1045,7 @@ class Controller_OfficerAdminAjax extends Controller
     {
         $position_id = (int)($_POST['PositionId'] ?? 0);
         if (!valid_id($position_id)) {
-            echo json_encode(['status' => 1, 'error' => 'A valid position is required.']);
+            echo json_encode(['status' => 1, 'error' => 'A valid office is required.']);
             return;
         }
 
@@ -1078,9 +1078,8 @@ class Controller_OfficerAdminAjax extends Controller
     private function actionPermissions()
     {
         // Every permission an officer position can be given, for the custom-permission-set
-        // builder. Each entry carries the registry's own human description (the previous
-        // payload dropped it, leaving the grid as a wall of bare checkbox labels)
-        // and an officer-facing group heading instead of the raw category slug.
+        // builder. Each entry is named in plain words ("Can create new players")
+        // and has an officer-facing group heading instead of the raw category slug.
         //
         // This used to offer GetPermissionsByScope('kingdom') only, which is 23 of the 79
         // keys -- so the whole park scope (where every player.* permission lives), the
@@ -1118,12 +1117,14 @@ class Controller_OfficerAdminAjax extends Controller
         // (settings/officers/players first, access control last) rather than in
         // whatever order the registry happens to declare its keys.
         $buckets = [];
+        $words = $this->RBACService->permission_words();
         foreach ($all as $key => $def) {
             $slug = (string)($def[3] ?? '');
             $buckets[$slug][] = [
                 'Key'           => $key,
-                'DisplayName'   => (string)($def[0] ?? $key),
-                'Description'   => (string)($def[1] ?? ''),
+                'DisplayName'   => (string)($words[$key] ?? $key),
+                // The catalog's own name and text: not shown, but the filter searches them.
+                'Description'   => trim(($def[0] ?? '') . ' ' . ($def[1] ?? '')),
                 'CategoryKey'   => $slug,
                 'Category'      => $this->permissionCategoryLabel($slug),
                 // Which org unit the permission acts on. The builder groups by category,

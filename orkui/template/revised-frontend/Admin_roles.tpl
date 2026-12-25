@@ -17,7 +17,7 @@ $words = static fn (int $roleId, bool $park): string => isset($AcRoles[$roleId])
 /* What one line of a person's access is called and means. */
 $itemText = static function (array $item, bool $park) use ($words, $AcRoles): array {
 	if ($item['Kind'] === 'direct') {
-		return [$item['Label'], $item['Level'] === 'edit' ? 'Edit player records and attendance' : ($park ? 'Everything at the park' : 'Everything in the kingdom')];
+		return [$item['Label'], $item['Level'] === 'edit' ? 'Everything except giving other people access. Can remove officers, merge players, and change records, details and settings' : ($park ? 'Everything at the park' : 'Everything in the kingdom')];
 	}
 	$desc = $words((int)$item['RoleId'], $park);
 	if ($item['Kind'] === 'role' && !empty($AcRoles[(int)$item['RoleId']]['IsOffice'])) {
@@ -36,6 +36,9 @@ $choice = static function (array $r) use ($h, $acRoleWords, $atPark): string {
 $giveable = array_filter($AcRoles, static fn ($r) => $r['Grantable']);
 $crownRoles = array_filter($giveable, static fn ($r) => $r['IsCrown']);
 $otherRoles = array_diff_key($giveable, $crownRoles);
+
+/* Taking away one's own access is allowed, so the question says that is what it is. */
+$isMe = static fn ($id): string => (int)$id === (int)$AcViewerId ? 'data-me ' : '';
 
 $jsRoles = [];
 foreach ($AcRoles as $r) {
@@ -88,7 +91,7 @@ foreach ($AcRoles as $r) {
 					<?php endif; ?>
 					<?php if ($filled && $AcCanVacate): ?>
 					<button type="button" class="ac-btn" data-remove data-id="<?= (int)$seat['MundaneId'] ?>" data-scope="<?= $AcScopeType ?>" data-scope-id="<?= (int)$AcScopeId ?>" data-position="<?= (int)$seat['PositionId'] ?>"
-						data-title="Vacate the office of <?= $h($seat['Title']) ?>?" data-button="Vacate office"
+						<?= $isMe($seat['MundaneId']) ?>data-title="Vacate the office of <?= $h($seat['Title']) ?>?" data-button="Vacate office"
 						data-text="<?= $h($seat['Persona']) ?>&rsquo;s term ends today, and the access that came with the office is removed.">Vacate</button>
 					<?php endif; ?>
 				</td>
@@ -122,9 +125,9 @@ foreach ($AcRoles as $r) {
 				<th scope="row"><a href="<?= UIR ?>Player/profile/<?= (int)$p['MundaneId'] ?>"><?= $h($p['Persona']) ?></a></th>
 				<td><?php foreach ($p['Items'] as $item): [$label, $desc] = $itemText($item, $inPark); ?><div class="ac-item"><strong><?= $h($label) ?></strong><span class="ac-muted"><?= $h($desc) ?></span></div><?php endforeach; ?></td>
 				<td><?= $h($where) ?></td>
-				<td class="ac-act"><button type="button" class="ac-btn" data-remove data-id="<?= (int)$p['MundaneId'] ?>" data-scope="<?= $h($p['ScopeType']) ?>" data-scope-id="<?= (int)$p['ScopeId'] ?>"
+				<td class="ac-act"><?php if ($p['Removable']): ?><button type="button" class="ac-btn" data-remove <?= $isMe($p['MundaneId']) ?>data-id="<?= (int)$p['MundaneId'] ?>" data-scope="<?= $h($p['ScopeType']) ?>" data-scope-id="<?= (int)$p['ScopeId'] ?>"
 					data-title="Remove <?= $h($p['Persona']) ?>&rsquo;s access?" data-button="Remove access"
-					data-text="They lose <?= $h(implode(', ', $labels)) ?> (<?= $h($p['ScopeType'] === 'kingdom' ? 'whole ' . $org : $where) ?>).<?= $offices ? ' They leave office today.' : '' ?>">Remove access</button></td>
+					data-text="They lose <?= $h(implode(', ', $labels)) ?> (<?= $h($p['ScopeType'] === 'kingdom' ? 'whole ' . $org : $where) ?>).<?= $offices ? ' They leave office today.' : '' ?>">Remove access</button><?php endif; ?></td>
 			</tr>
 		<?php endforeach; ?>
 		</tbody>
@@ -163,9 +166,10 @@ foreach ($AcRoles as $r) {
 		<h2>1. Who?</h2>
 		<div class="ac-field">
 			<label class="ac-label" for="ac-who">Player name</label>
-			<input type="text" id="ac-who" autocomplete="off" placeholder="Start typing a name">
+			<input type="text" id="ac-who" autocomplete="off" placeholder="Start typing a name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ac-who-results">
 			<input type="hidden" id="ac-who-id">
-			<div class="kn-ac-results" id="ac-who-results"></div>
+			<div class="kn-ac-results" id="ac-who-results" role="listbox" aria-label="Players found"></div>
+			<div class="sr-only" id="ac-who-status" role="status"></div>
 		</div>
 	</div>
 	<?php if (!$atPark): ?>
@@ -206,7 +210,7 @@ foreach ($AcRoles as $r) {
 	<div class="ac-error" id="ac-give-error" role="alert" hidden></div>
 	<div class="ac-card ac-ask" id="ac-replace" role="alert" hidden>
 		<h2 id="ac-replace-text"></h2>
-		<p>The new officer starts today and gets the access that comes with the office. The access it gave the person leaving is removed.</p>
+		<p id="ac-replace-why">The new officer starts today and gets the access that comes with the office. The access it gave the person leaving is removed.</p>
 		<div class="ac-row">
 			<button type="button" class="ac-btn ac-btn-danger" id="ac-replace-yes">Replace</button>
 			<button type="button" class="ac-btn" id="ac-replace-no">Keep the current officer</button>
@@ -228,11 +232,15 @@ foreach ($AcRoles as $r) {
 		<p><?= $h($place) ?></p>
 	</div>
 	<div class="ac-card" id="ac-copy-card">
-		<h2>Start from a role that is close</h2>
-		<div class="ac-field">
-			<label class="ac-label" for="ac-copy">Copy</label>
+		<h2 id="ac-start-h">How do you want to start?</h2>
+		<div class="ac-choices" role="radiogroup" aria-labelledby="ac-start-h">
+			<label class="ac-choice"><input type="radio" name="ac-start" value="copy"><span><strong>Start with the permissions in an existing role</strong><span class="ac-muted">Then add or take away what you need</span></span></label>
+			<label class="ac-choice"><input type="radio" name="ac-start" value="empty"><span><strong>Start with nothing</strong><span class="ac-muted">Choose each thing yourself</span></span></label>
+		</div>
+		<div class="ac-field" id="ac-copy-wrap">
+			<label class="ac-label" for="ac-copy">Which role?</label>
 			<select id="ac-copy">
-				<option value="">Nothing, start empty</option>
+				<option value="">Choose a role</option>
 				<?php foreach ($AcRoles as $r): ?><option value="<?= (int)$r['RoleId'] ?>"><?= $h($r['DisplayName']) ?></option><?php endforeach; ?>
 			</select>
 		</div>
@@ -256,7 +264,7 @@ foreach ($AcRoles as $r) {
 			<details data-area>
 				<summary><?= $h($acAreas[$area] ?? ucfirst($area)) ?> <span class="ac-muted" data-count></span></summary>
 				<?php foreach ($perms as $key => $def): ?>
-				<label class="ac-check"><input type="checkbox" value="<?= $h($key) ?>"><span><?= $h($def[1]) ?></span></label>
+				<label class="ac-check"><input type="checkbox" value="<?= $h($key) ?>"><span><?= $h($AcPermWords[$key] ?? $def[1]) ?></span></label>
 				<?php endforeach; ?>
 			</details>
 		<?php endforeach; ?>
@@ -286,7 +294,7 @@ foreach ($AcRoles as $r) {
 (function() {
 	var J = <?= json_encode([
 		'kid' => (int)$AcKingdomId, 'scope' => $AcScopeType, 'scopeId' => (int)$AcScopeId, 'place' => $place,
-		'whole' => 'the whole ' . $org, 'uir' => UIR, 'guide' => $guide, 'roles' => (object)$jsRoles,
+		'me' => (int)$AcViewerId, 'whole' => 'the whole ' . $org, 'uir' => UIR, 'guide' => $guide, 'roles' => (object)$jsRoles,
 	], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) ?>;
 	var $ = function(id) { return document.getElementById(id); };
 	var page = location.href.split('#')[0];
@@ -331,7 +339,7 @@ foreach ($AcRoles as $r) {
 	document.querySelectorAll('[data-remove]').forEach(function(btn) {
 		btn.addEventListener('click', function() {
 			var d = btn.dataset;
-			ask(d.title, d.text, d.button, function() {
+			ask(d.title, d.text + ('me' in d ? ' This is you: you may lose access to this page.' : ''), d.button, function() {
 				post('removeaccess', { MundaneId: d.id, ScopeType: d.scope, ScopeId: d.scopeId, PositionId: d.position || 0 }).then(function(r) {
 					if (r.status !== 0) { ask('Not everything was removed', r.error || 'Please try again.', '', null); return; }
 					finish((d.position ? 'Office vacated.' : 'Access removed.') + (r.notice ? ' ' + r.notice : ''));
@@ -353,7 +361,8 @@ foreach ($AcRoles as $r) {
 	});
 
 	// ---- Give someone access ----
-	var give = $('ac-give'), replaceId = 0;
+	var give = $('ac-give'), replaceId = 0, alsoHolds = 0;
+	var replaceWhy = $('ac-replace-why').textContent;
 	function picked(name) { var el = give.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : ''; }
 	function atPark() { return J.scope === 'park' || picked('ac-where') === 'park'; }
 	function target() {
@@ -363,7 +372,7 @@ foreach ($AcRoles as $r) {
 		return sel.value ? { type: 'park', id: sel.value, name: sel.selectedOptions[0].text } : null;
 	}
 	function refresh() {
-		replaceId = 0;
+		replaceId = alsoHolds = 0;
 		$('ac-replace').hidden = true;
 		$('ac-give-foot').hidden = false;
 		showError('ac-give-error', '');
@@ -381,7 +390,7 @@ foreach ($AcRoles as $r) {
 	give.addEventListener('change', refresh);
 	$('ac-replace-no').addEventListener('click', refresh);
 	$('ac-replace-yes').addEventListener('click', function() { submitGive(); });
-	give.addEventListener('submit', function(e) { e.preventDefault(); replaceId = 0; submitGive(); });
+	give.addEventListener('submit', function(e) { e.preventDefault(); replaceId = alsoHolds = 0; submitGive(); });
 	function submitGive() {
 		var t = target(), roleId = picked('ac-role');
 		var missing = !$('ac-who-id').value ? 'Pick a player from the list that appears as you type.'
@@ -390,11 +399,17 @@ foreach ($AcRoles as $r) {
 		if (missing) return;
 		var text = $('ac-summary').textContent, buttons = give.querySelectorAll('button');
 		buttons.forEach(function(b) { b.disabled = true; });
-		post('grantrole', { MundaneId: $('ac-who-id').value, RoleId: roleId, ScopeType: t.type, ScopeId: t.id, ReplaceMundaneId: replaceId }).then(function(r) {
+		post('grantrole', { MundaneId: $('ac-who-id').value, RoleId: roleId, ScopeType: t.type, ScopeId: t.id, ReplaceMundaneId: replaceId, AlsoHolds: alsoHolds }).then(function(r) {
 			buttons.forEach(function(b) { b.disabled = false; });
 			if (r.status === 0 && r.confirm) {
 				replaceId = r.replaceId;
-				$('ac-replace-text').textContent = r.confirm;
+				if (r.second) alsoHolds = 1;
+				$('ac-replace-text').textContent = r.second
+					? $('ac-who').value + ' is already ' + r.second + ' here. Make them ' + J.roles[roleId].name + ' too?' : r.confirm;
+				$('ac-replace-why').textContent = r.second ? 'They keep the office they have and hold both.'
+					: replaceWhy + (r.replaceId === J.me ? ' The current officer is you: you may lose access to this page.' : '');
+				$('ac-replace-yes').textContent = r.second ? 'Yes, both offices' : 'Replace';
+				$('ac-replace-no').textContent = r.second ? 'No, go back' : 'Keep the current officer';
 				$('ac-replace').hidden = false;
 				$('ac-give-foot').hidden = true;
 				$('ac-replace-yes').focus();
@@ -409,9 +424,25 @@ foreach ($AcRoles as $r) {
 
 	// Player search. Built with DOM nodes, so a persona is never read as HTML.
 	(function() {
-		var input = $('ac-who'), hidden = $('ac-who-id'), box = $('ac-who-results'), timer = null, asked = 0;
-		function close() { box.classList.remove('kn-ac-open'); box.textContent = ''; }
-		function choose(p) { input.value = p.Persona; hidden.value = p.MundaneId; close(); refresh(); }
+		var input = $('ac-who'), hidden = $('ac-who-id'), box = $('ac-who-results'), timer = null, asked = 0, found = [], active = -1;
+		function close() {
+			box.classList.remove('kn-ac-open');
+			box.textContent = '';
+			found = [];
+			active = -1;
+			input.setAttribute('aria-expanded', 'false');
+			input.removeAttribute('aria-activedescendant');
+		}
+		function choose(p) { asked++; input.value = p.Persona; hidden.value = p.MundaneId; close(); $('ac-who-status').textContent = p.Persona + ' chosen'; refresh(); }
+		function mark(i) {
+			active = (i + found.length) % found.length;
+			Array.prototype.forEach.call(box.children, function(row, n) {
+				row.classList.toggle('kn-ac-focused', n === active);
+				row.setAttribute('aria-selected', n === active ? 'true' : 'false');
+			});
+			input.setAttribute('aria-activedescendant', box.children[active].id);
+			box.children[active].scrollIntoView({ block: 'nearest' });
+		}
 		input.addEventListener('input', function() {
 			hidden.value = '';
 			refresh();
@@ -421,24 +452,36 @@ foreach ($AcRoles as $r) {
 			timer = setTimeout(function() {
 				var url = J.uir + 'KingdomAjax/playersearch/' + J.kid + '&q=' + encodeURIComponent(q) + '&scope=';
 				var search = function(scope) { return fetch(url + scope).then(function(r) { return r.json(); }); };
-				// Only look outside the kingdom when nobody in it matches.
-				search('own').then(function(own) { return own.length ? own : search('exclude'); }).then(function(found) {
+				// This kingdom's players first, then everyone else's.
+				Promise.all([search('own'), search('exclude')]).then(function(lists) {
 					if (mine !== asked) return;
 					close();
-					found.forEach(function(p) {
+					found = lists[0].concat(lists[1]);
+					found.forEach(function(p, i) {
 						var row = document.createElement('div');
 						row.className = 'kn-ac-item';
-						row.tabIndex = 0;
-						row.setAttribute('role', 'button');
+						row.id = 'ac-who-' + i;
+						row.setAttribute('role', 'option');
+						row.setAttribute('aria-selected', 'false');
 						row.textContent = p.Persona + (p.PAbbr ? ' (' + (p.KAbbr || '') + ':' + p.PAbbr + ')' : '');
 						row.addEventListener('click', function() { choose(p); });
-						row.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); choose(p); } });
 						box.appendChild(row);
 					});
 					if (!found.length) box.textContent = 'Nobody found with that name.';
+					$('ac-who-status').textContent = !found.length ? 'Nobody found with that name.'
+						: found.length + (found.length === 1 ? ' player' : ' players') + ' found. Use the arrow keys to choose.';
 					box.classList.add('kn-ac-open');
+					input.setAttribute('aria-expanded', 'true');
 				}).catch(close);
 			}, 250);
+		});
+		input.addEventListener('keydown', function(e) {
+			if (e.key === 'Escape') { asked++; close(); return; }
+			if (e.key === 'Tab') { close(); return; }
+			if (!found.length) { if (e.key === 'Enter') e.preventDefault(); return; }
+			if (e.key === 'ArrowDown') { e.preventDefault(); mark(active + 1); }
+			else if (e.key === 'ArrowUp') { e.preventDefault(); mark(active < 0 ? found.length - 1 : active - 1); }
+			else if (e.key === 'Enter') { e.preventDefault(); choose(found[Math.max(active, 0)]); }
 		});
 		document.addEventListener('click', function(e) { if (!input.contains(e.target) && !box.contains(e.target)) close(); });
 	})();
@@ -466,6 +509,8 @@ foreach ($AcRoles as $r) {
 		$('ac-copy-card').hidden = !!editing;
 		$('ac-role-delete').hidden = !editing;
 		$('ac-copy').value = '';
+		roleForm.querySelector('input[name="ac-start"][value="copy"]').checked = true;
+		$('ac-copy-wrap').hidden = false;
 		$('ac-role-name').value = editing ? r.name : '';
 		$('ac-role-desc').value = editing ? r.raw : '';
 		showError('ac-role-error', '');
@@ -479,6 +524,12 @@ foreach ($AcRoles as $r) {
 	}
 	if (roleForm) {
 		$('ac-perms').addEventListener('change', counts);
+		$('ac-copy-card').addEventListener('change', function(e) {
+			if (e.target.name !== 'ac-start') return;
+			var copy = e.target.value === 'copy';
+			$('ac-copy-wrap').hidden = !copy;
+			if (!copy) { $('ac-copy').value = ''; $('ac-copy').dispatchEvent(new Event('change')); }
+		});
 		$('ac-copy').addEventListener('change', function() {
 			var r = J.roles[this.value], left = tick(r ? r.perms : []);
 			$('ac-role-note').textContent = 'You only see things you can do yourself.'
@@ -513,7 +564,7 @@ foreach ($AcRoles as $r) {
 	}
 
 	// ---- Which view: #give, #give-<role>, #role, #role-<role> ----
-	function route() {
+	function route(e) {
 		var m = /^#(give|role)(?:-(\d+))?$/.exec(location.hash), view = m && document.querySelector('[data-view="' + m[1] + '"]') ? m[1] : 'list';
 		document.querySelectorAll('[data-view]').forEach(function(v) { v.hidden = v.dataset.view !== view; });
 		if (view === 'give') {
@@ -530,6 +581,9 @@ foreach ($AcRoles as $r) {
 			openRole(+(m[2] || 0));
 		}
 		window.scrollTo(0, 0);
+		// Moving between views replaces the page, so start a keyboard or screen reader at its top.
+		var h = e && document.querySelector('[data-view="' + view + '"] h1');
+		if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 	}
 	window.addEventListener('hashchange', route);
 	route();

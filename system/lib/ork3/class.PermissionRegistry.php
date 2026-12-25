@@ -618,6 +618,129 @@ class PermissionRegistry extends Ork3
     }
 
     /**
+     * What each permission lets a person do, in words for someone who has never seen a
+     * permission key. Every key needs a line here (RbacPlainWordsTest); the descriptions
+     * above are the catalog's own text and are mirrored in the database.
+     */
+    private const PLAIN_WORDS = [
+        'global.admin.grant' => 'Can see who the ORK administrators are',
+        'global.maintenance.run' => 'Can run ORK maintenance jobs',
+        'global.health.view' => 'Can see whether the ORK servers are healthy',
+        'global.award_catalog.manage' => 'Can change the list of awards every kingdom shares',
+        'global.attendance_class.manage' => 'Can change the list of classes players sign in as',
+        'global.kingdom.manage' => 'Can create, retire and restore kingdoms',
+        'global.player.merge' => 'Can merge two player records from different kingdoms',
+        'global.player.ban' => 'Can ban a player from the ORK',
+        'global.bonus_credit.manage' => 'Can set up Amtgard-wide bonus credits',
+        'global.survey.manage' => 'Can run Amtgard-wide surveys and read the answers',
+        'kingdom.details.edit' => 'Can change the kingdom\'s name, description and links',
+        'kingdom.config.edit' => 'Can change the kingdom\'s settings',
+        'kingdom.parktitle.manage' => 'Can change the park titles, such as Shire and Barony',
+        'kingdom.award.create' => 'Can add new kingdom awards to the award list',
+        'kingdom.award.edit' => 'Can change kingdom awards on the award list',
+        'kingdom.award.remove' => 'Can take kingdom awards off the award list',
+        'kingdom.officer.set' => 'Can appoint kingdom officers',
+        'kingdom.officer.position.manage' => 'Can add, change and retire kingdom offices',
+        'kingdom.officer.vacate' => 'Can remove kingdom officers from office',
+        'kingdom.officer_history.manage' => 'Can correct the list of past kingdom officers',
+        'kingdom.heraldry.manage' => 'Can upload and remove the kingdom\'s heraldry',
+        'kingdom.auth.manage' => 'Can give and remove access anywhere in the kingdom',
+        'kingdom.role.manage' => 'Can make, change and delete the kingdom\'s roles',
+        'kingdom.role.grant' => 'Can give people roles and take them away',
+        'kingdom.park.create' => 'Can create new parks (ORK administrators only)',
+        'kingdom.park.retire' => 'Can retire and restore parks',
+        'kingdom.park.claim' => 'Can move parks between kingdoms (ORK administrators only)',
+        'kingdom.banner.manage' => 'Can change the banner on the kingdom\'s page',
+        'kingdom.calendar.manage' => 'Can add and change items on the kingdom calendar',
+        'kingdom.bonus_credit.define' => 'Can set up the kingdom\'s bonus credits and choose who gives them',
+        'kingdom.bonus_credit.grant' => 'Can give and remove bonus credits anywhere in the kingdom',
+        'kingdom.court.manage' => 'Can plan kingdom courts and work through award recommendations',
+        'kingdom.scroll.issue' => 'Can make and print scrolls for kingdom awards',
+        'kingdom.survey.manage' => 'Can run kingdom surveys and read the answers, names included',
+        'kingdom.survey.results.view' => 'Can see kingdom survey totals, without names',
+        'kingdom.legend.manage' => 'Can mark players as Legends and look after their pages',
+        'kingdom.qualtest.config' => 'Can change the Reeve and Corpora test settings',
+        'kingdom.qualtest.questions.edit' => 'Can write and change Reeve and Corpora test questions',
+        'kingdom.qualtest.publish' => 'Can open Reeve and Corpora tests for players to take',
+        'kingdom.qualtest.results.view' => 'Can see players\' Reeve and Corpora test results',
+        'park.details.edit' => 'Can change a park\'s name, description and links',
+        'park.officer.set' => 'Can appoint park officers',
+        'park.officer.vacate' => 'Can remove park officers from office',
+        'park.officer_history.manage' => 'Can correct the list of past park officers',
+        'park.heraldry.manage' => 'Can upload and remove a park\'s heraldry',
+        'park.auth.manage' => 'Can give and remove access at a park',
+        'park.parkday.manage' => 'Can change when and where a park meets',
+        'park.event.create' => 'Can create events',
+        'park.attendance.manage' => 'Can enter, change and delete attendance',
+        'park.banner.manage' => 'Can change the banner on a park\'s page',
+        'park.calendar.manage' => 'Can add and change items on a park\'s calendar',
+        'park.report.view' => 'Can see park reports',
+        'park.dues.manage' => 'Can record and change players\' dues',
+        'park.reconcile_credits' => 'Can correct a player\'s credit totals',
+        'park.treasury.manage' => 'Can keep the park\'s treasury books',
+        'park.bonus_credit.grant' => 'Can give and remove bonus credits at a park',
+        'park.court.manage' => 'Can plan park courts and work through award recommendations',
+        'park.scroll.issue' => 'Can make and print scrolls for park awards',
+        'park.survey.manage' => 'Can run park surveys and read the answers, names included',
+        'park.survey.results.view' => 'Can see park survey totals, without names',
+        'player.create' => 'Can create new players',
+        'player.edit' => 'Can change other players\' details',
+        'player.move' => 'Can move players to another park',
+        'player.suspend' => 'Can suspend players and lift suspensions',
+        'player.recovery.issue' => 'Can help a locked-out player set a new password',
+        'player.waiver.manage' => 'Can record waivers and player restrictions',
+        'player.qualification.edit' => 'Can set who is Reeve or Corpora qualified',
+        'player.heraldry.manage' => 'Can upload and remove other players\' heraldry and pictures',
+        'player.note.manage' => 'Can write, change and delete notes on players',
+        'player.award.manage' => 'Can give, change and remove players\' awards',
+        'player.recommendation.manage' => 'Can handle award recommendations',
+        'player.active_status.set' => 'Can mark players active or inactive',
+        'event.edit' => 'Can change an event\'s name and dates',
+        'event.delete' => 'Can delete events',
+        'event.detail.manage' => 'Can change an event\'s location and description',
+        'event.heraldry.manage' => 'Can upload and remove an event\'s heraldry',
+        'event.attendance.manage' => 'Can enter, change and delete event attendance',
+        'event.reconcile' => 'Can check event attendance and correct it',
+        'event.auth.manage' => 'Can choose who else runs an event',
+        'event.rsvp.manage' => 'Can add and change other players\' RSVPs',
+        'event.publish' => 'Can publish, cancel and restore events',
+        'event.fees.manage' => 'Can set event fees and sign-up links',
+        'event.schedule.manage' => 'Can set the event schedule and assign staff',
+        'event.banner.manage' => 'Can change the banner on an event\'s page',
+        'unit.edit' => 'Can change a company or household\'s details',
+        'unit.member.manage' => 'Can add and remove company or household members',
+        'unit.heraldry.manage' => 'Can upload and remove a company or household\'s heraldry',
+        'unit.convert' => 'Can turn a household into a company, or a company into a household',
+        'unit.auth.manage' => 'Can choose who else runs a company or household',
+        'unit.lifecycle.manage' => 'Can retire, restore or hand over a company or household',
+        'unit.banner.manage' => 'Can change the banner on a company or household\'s page',
+        'tournament.create' => 'Can create tournaments',
+        'tournament.bracket.manage' => 'Can set up and run tournament brackets',
+        'tournament.delete' => 'Can delete tournaments',
+    ];
+
+    /** What this permission lets a person do, as "Can ...". */
+    public static function PlainWords($key): string
+    {
+        return self::PLAIN_WORDS[$key] ?? (string) (self::$permissions[$key][0] ?? $key);
+    }
+
+    /**
+     * Why someone may not hand out a role that does more than they can do themselves.
+     *
+     * @param string       $act   what they tried, e.g. 'give this role'
+     * @param list<string> $keys  the permissions they lack
+     */
+    public static function Refusal(string $act, array $keys): string
+    {
+        $words = array_map(static fn ($key) => preg_replace('/^Can /', '', self::PlainWords($key)), array_values($keys));
+        $shown = array_slice($words, 0, 4);
+        $more = count($words) - count($shown);
+        return "You can't " . $act . " because it includes things you can't do yourself: "
+            . implode('; ', $shown) . ($more > 0 ? '; and ' . $more . ' more' : '') . '.';
+    }
+
+    /**
      * Get a single permission definition by key.
      *
      * @param string $key  Permission key, e.g. 'kingdom.award.create'

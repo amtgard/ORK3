@@ -49,11 +49,11 @@ foreach ($acPermsByArea($AcPermissions, $atPark) as $area => $perms) {
 	<?php if ($AcRole): ?>
 	<div class="ac-lists">
 		<div class="ac-card">
-			<h2><?= $h($AcRole['DisplayName']) ?> can</h2>
+			<h2>What <?= $h($AcRole['DisplayName']) ?> can do</h2>
 			<?php foreach ($can as $label => $perms): ?>
 			<div>
 				<h3><?= $h($label) ?></h3>
-				<ul><?php foreach ($perms as $def): ?><li class="ac-yes"><span><?= $h($def[1]) ?></span></li><?php endforeach; ?></ul>
+				<ul><?php foreach ($perms as $key => $def): ?><li class="ac-yes"><span><?= $h($AcPermWords[$key] ?? $def[1]) ?></span></li><?php endforeach; ?></ul>
 			</div>
 			<?php endforeach; ?>
 			<?php if (!$can): ?><p>Nothing<?= $atPark ? ' at a park' : ' yet' ?>.</p><?php endif; ?>

@@ -890,7 +890,7 @@ final class OfficerOccupancyTest extends TestCase
     // One set of write rules for officer history (Task 3)
     // ---------------------------------------------------------------
 
-    private const CURRENT_MANAGED = 'The current term is managed from Manage Officers.';
+    private const CURRENT_MANAGED = 'The current term is managed from Crown Officers.';
 
     /** @return array<string,mixed> */
     private function historyBase(string $positionKey = 'crown_a'): array

@@ -139,15 +139,15 @@
         var holderTd = h('td', { 'class': 'or-col-holder', 'data-label': 'Holder' }, [holderNode(t)]);
         if (current) {
             holderTd.appendChild(document.createTextNode(' '));
-            holderTd.appendChild(h('span', { 'class': 'or-lock', 'data-tip': 'Set from Manage Officers' }, [icon('lock'), h('span', { 'class': 'or-sr', text: 'Set from Manage Officers' })]));
+            holderTd.appendChild(h('span', { 'class': 'or-lock', 'data-tip': 'Set from Crown Officers' }, [icon('lock'), h('span', { 'class': 'or-sr', text: 'Set from Crown Officers' })]));
         }
         var periodTd = h('td', { 'class': 'or-col-period', 'data-label': 'Period' }, periodNodes(t));
         var actions = h('td', { 'class': 'or-col-actions' });
         if (synthetic) {
-            actions.appendChild(h('span', { 'class': 'or-tag or-tag-quiet', 'data-tip': 'Seated in Manage Officers, with no history row yet. Set from Manage Officers.', text: 'seated' }));
+            actions.appendChild(h('span', { 'class': 'or-tag or-tag-quiet', 'data-tip': 'Seated in Crown Officers, with no history row yet. Set from Crown Officers.', text: 'seated' }));
         } else {
             actions.appendChild(h('button', { type: 'button', 'class': 'or-icon-btn', 'data-or-act': 'edit', 'aria-label': 'Edit',
-                'data-tip': current ? 'Edit the start and note. The holder and end are set from Manage Officers.' : 'Edit' }, [icon('pen')]));
+                'data-tip': current ? 'Edit the start and note. The holder and end are set from Crown Officers.' : 'Edit' }, [icon('pen')]));
             if (!current && !(t.MundaneId > 0)) {
                 actions.appendChild(h('button', { type: 'button', 'class': 'or-icon-btn', 'data-or-act': 'link', 'aria-label': 'Link to player', 'data-tip': 'Link to player' }, [icon('link')]));
             }

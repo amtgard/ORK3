@@ -117,9 +117,10 @@ final class OfficerRollsDiscoverabilityTest extends TestCase
         self::assertMatchesRegularExpression('/o\.TermStartOrdinal\s*==\s*null/', $line);
         self::assertStringContainsString('MoConfig.canEditHistory', $line, 'Set it is offered only to history editors');
         // A seat with no open row has nothing to edit here, and the ledger's synthetic
-        // seat row only says "Set from Manage Officers": no link, just a note.
+        // seat row only says "Set from Crown Officers": no link, just the fact.
         self::assertStringNotContainsString('#office-', $line, 'no link that points back here');
-        self::assertStringContainsString('no history row for this seat yet', $line);
+        self::assertStringContainsString('Start date not recorded', $line);
+        self::assertMatchesRegularExpression("/act = '';\s*\}/", $line, 'and no dead control');
 
         $term = self::body($tpl, 'function termLine(o)', "\n\t}\n");
         self::assertStringContainsString('o.TermStartLabel', $term, 'the term line shows the season label');

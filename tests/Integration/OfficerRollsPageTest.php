@@ -210,7 +210,7 @@ final class OfficerRollsPageTest extends TestCase
         self::assertNotSame('', $current);
         self::assertStringNotContainsString('data-or-act="delete"', $current);
         self::assertStringContainsString('data-or-act="edit"', $current, 'start and note stay editable');
-        self::assertStringContainsString('Set from Manage Officers', $current);
+        self::assertStringContainsString('Set from Crown Officers', $current);
 
         $past = self::row($html, 502);
         self::assertStringContainsString('data-or-act="delete"', $past);
