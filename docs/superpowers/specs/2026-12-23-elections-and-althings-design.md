@@ -13,6 +13,7 @@ User guide: `docs/elections-and-althings-guide.md`.
 | `CorporaOutline` | Pure text work: parse, number, apply changes, compare, check, judge a fix |
 | `script/corpora-outline.js` | The editor's structure edits, pure. `number()`, `table()` and `inline()` are twins of the PHP |
 | `script/corpora-field.js` | Editable line and table grid, shared by the editor, proposals and typo fixes |
+| `script/corpora-file.js` | Reads a Word file or PDF into the outline, in the browser |
 
 An election and an Althing are the same object (`ork_ballot.kind`); they differ in their items and rules. Methods start lowercase so the JSON gateway cannot reach them; the UI goes through `Controller_BallotAjax`, which requires the CSRF token.
 
@@ -21,7 +22,7 @@ An election and an Althing are the same object (`ork_ballot.kind`); they differ 
 - **Secret by structure.** `ork_ballot_roll` says who voted, to the day. `ork_ballot_cast` holds choices with random ids and no player, time or shared key. Nothing is logged per vote. A database administrator reading server query logs could still correlate the two.
 - **Status follows the clock on read.** `load()` opens and closes votes under a row lock, so no cron is needed. Undecided candidates or an empty manual roll hold voting shut.
 - **Eligibility is not reimplemented.** The roll uses the same `VotingRules` as the report, rechecked when a vote is cast.
-- **Results stay hidden, managers included, until voting closes,** and from everyone else until certified.
+- **Only the officer running a vote sees totals while it is open,** so they can troubleshoot. Everyone else waits until it is certified.
 - **Rules warn; they do not forbid.** Timing outside the corpora needs a public reason. Only incoherent schedules are blocked.
 - **Conflict rule is per ballot.** Anyone on the ballot loses management of the whole of it. The KCG corpora speaks per position; this is stricter.
 - **Voting can be extended, never shortened.**
