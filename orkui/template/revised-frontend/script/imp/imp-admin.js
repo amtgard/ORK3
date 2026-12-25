@@ -9,7 +9,7 @@
  *
  * The Marketing shell (ImpShell, from Imp_header.tpl) owns the waiting counts
  * in the nav; setWaiting() goes through it. Queues: ImpConfig.focusShare /
- * focusReport bring that row into view and focus it. Access: ImpConfig.staleIds
+ * focusReport / focusDonation bring that row or card into view and focus it. Access: ImpConfig.staleIds
  * badge members added by a former officer, and #imp-team-reviewed confirms
  * the list (ImpAjax/teamreviewed).
  *
@@ -203,11 +203,12 @@
     /**
      * The Team & approvals counts in the Marketing nav (every
      * [data-imp-waiting="team"], the Approvals count #imp-tab-queues-n among
-     * them); hidden at zero. n is this page's shares + takedowns; the other
-     * modules' items (ImpConfig.otherCount) are still waiting, so they count too.
+     * them); hidden at zero. n is this page's shares + takedowns; the donated
+     * photos (C.donations, kept current by donationCards()) and the other modules'
+     * items (ImpConfig.otherCount) are still waiting, so they count too.
      */
     function setWaiting(n) {
-        n += Math.max(0, +C.otherCount || 0);
+        n += Math.max(0, +C.otherCount || 0) + (C.donations || []).length;
         if (window.ImpShell && typeof window.ImpShell.setWaiting === 'function') {
             window.ImpShell.setWaiting(n);
             return;
@@ -286,7 +287,160 @@
     // Queues
     // =========================================================================
 
+    /**
+     * Donated photos: a card each, big enough to judge, opening full size in a
+     * new tab. Accept or decline one, or tick several. rest() = this page's
+     * shares + takedowns, for the nav's count.
+     */
+    function donationCards(rest) {
+        var root = $('imp-donations');
+        if (!root) return;
+        var msg = $('imp-donations-msg');
+        var heading = $('imp-donations-title');
+        var picked = [];
+
+        var copy = $('imp-donate-copy');
+        copy.addEventListener('click', function () {
+            var url = new URL(copy.getAttribute('data-url'), window.location.href).href;
+            var said = function (text) { copy.textContent = text; };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(function () { said('Copied'); }, function () { said(url); });
+            } else { said(url); }
+        });
+
+        function card(d) {
+            var id = d.PhotoId;
+            return '<li class="imp-pcard" data-id="' + id + '">'
+                + '<a class="imp-pcard-img" href="' + esc(d.DisplayUrl) + '" target="_blank" rel="noopener"><img loading="lazy" src="' + esc(d.ThumbUrl) + '" alt="' + esc(d.Title) + ' (opens larger)"></a>'
+                + '<label class="imp-pcard-pick"><input type="checkbox" value="' + id + '" aria-label="Select ' + esc(quote(d.Title)) + '"></label>'
+                + '<div class="imp-pcard-body"><strong class="imp-pcard-title">' + esc(d.Title) + '</strong>'
+                + '<p class="imp-pcard-sub">From ' + esc(d.Donor || 'Unknown player') + ', ' + esc(niceDate(d.DonatedAt)) + (d.Event ? ' &middot; ' + esc(d.Event) : '') + '</p>'
+                + '<p class="imp-pcard-sub">Photo: ' + esc(d.Credit) + (d.CreditRequired ? ' (credit required)' : '') + '</p>'
+                + (d.Players.length ? '<p class="imp-pcard-sub"><i class="fas fa-user-tag" aria-hidden="true"></i> ' + esc(d.Players.join(', ')) + '</p>' : '')
+                + (d.Description ? '<p class="imp-pcard-note">' + esc(d.Description) + '</p>' : '')
+                + '<div class="imp-pcard-actions"><button type="button" class="imp-btn imp-btn-primary imp-btn-sm" data-act="accept"><i class="fas fa-check" aria-hidden="true"></i>Accept</button>'
+                + '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="decline" aria-expanded="false">Decline&hellip;</button></div>'
+                + '<div class="imp-pcard-slot"></div></div></li>';
+        }
+
+        function draw() {
+            var n = C.donations.length;
+            setCount('imp-donations-n', n);
+            root.innerHTML = !n ? '<p class="imp-muted imp-donations-none">No donated photos are waiting.</p>'
+                : (n > 1 ? '<div class="imp-bulkbar"><label class="imp-check"><input type="checkbox" id="imp-don-all"><span>Select all ' + n + '</span></label>'
+                    + '<button type="button" class="imp-btn imp-btn-primary" data-act="accept-many" disabled>Accept selected</button>'
+                    + '<button type="button" class="imp-btn imp-btn-secondary" data-act="decline-many" aria-expanded="false" disabled>Decline selected&hellip;</button></div>'
+                    + '<div class="imp-pcard-slot" id="imp-don-slot"></div>' : '')
+                    + '<ul class="imp-pcards">' + C.donations.map(card).join('') + '</ul>';
+            picked = [];
+        }
+
+        function sync() {
+            picked = Array.prototype.filter.call(root.querySelectorAll('.imp-pcard-pick input'), function (b) { return b.checked; }).map(function (b) { return +b.value; });
+            var all = $('imp-don-all');
+            if (!all) return;
+            all.checked = picked.length > 0 && picked.length === C.donations.length;
+            all.indeterminate = picked.length > 0 && !all.checked;
+            var yes = root.querySelector('[data-act="accept-many"]');
+            var no = root.querySelector('[data-act="decline-many"]');
+            yes.disabled = no.disabled = !picked.length;
+            yes.textContent = picked.length ? 'Accept ' + picked.length : 'Accept selected';
+            no.textContent = picked.length ? 'Decline ' + picked.length + '…' : 'Decline selected…';
+        }
+
+        function closeForms() {
+            root.querySelectorAll('.imp-pcard-slot').forEach(function (s) { s.innerHTML = ''; });
+            root.querySelectorAll('[aria-expanded]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+        }
+
+        function decide(ids, fields) {
+            fields.photo_ids = ids.slice(0, 100);   // the server's most per call
+            var at = C.donations.findIndex(function (d) { return d.PhotoId === ids[0]; });
+            root.querySelectorAll('button, input').forEach(function (b) { b.disabled = true; });
+            return Api.post('donationdecide', fields).then(function (d) {
+                C.donations = C.donations.filter(function (x) { return d.done.indexOf(x.PhotoId) === -1; });
+                draw();
+                setWaiting(rest());
+                var bad = d.failed || [];
+                note(msg, (d.done.length ? plural(d.done.length, 'photo ', 'photos ') + (fields.accept ? 'added to the library.' : 'declined and deleted.') + ' ' : '')
+                    + (bad.length ? plural(bad.length, 'photo', 'photos') + ' couldn’t be decided: ' + bad[0].error : ''), !d.done.length);
+                var next = root.querySelectorAll('.imp-pcard [data-act="accept"]')[Math.min(Math.max(at, 0), C.donations.length - 1)];
+                if (next) next.focus(); else { heading.setAttribute('tabindex', '-1'); heading.focus(); }
+            }, function (e) {
+                root.querySelectorAll('button, input').forEach(function (b) { b.disabled = false; });
+                sync();
+                note(msg, e.message, true);
+            });
+        }
+
+        function openDecline(btn, slot, ids) {
+            closeForms();
+            btn.setAttribute('aria-expanded', 'true');
+            slot.innerHTML = '<form class="imp-pcard-form" novalidate><label class="imp-label">Why?<select class="imp-input" name="reason"><option value="">Choose a reason</option>'
+                + Object.keys(C.declineReasons).map(function (k) { return '<option value="' + esc(k) + '">' + esc(C.declineReasons[k]) + '</option>'; }).join('')
+                + '</select></label><label class="imp-label">Note to the donor <span class="imp-label-opt" data-opt>(optional)</span><textarea class="imp-textarea" name="note" maxlength="500" rows="2"></textarea></label>'
+                + '<p class="imp-hint">The donor sees this. ' + (ids.length > 1 ? 'The photos are' : 'The photo is') + ' deleted.</p>'
+                + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+                + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-danger imp-btn-sm">Decline ' + (ids.length > 1 ? ids.length + ' photos' : 'photo') + '</button>'
+                + '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="cancel">Cancel</button></div></form>';
+            var form = slot.querySelector('form');
+            var reason = form.elements.reason;
+            reason.addEventListener('change', function () { form.querySelector('[data-opt]').textContent = reason.value === 'other' ? '(required)' : '(optional)'; });
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var text = form.elements.note.value.trim();
+                if (!reason.value) {
+                    say(form.querySelector('.imp-msg'), 'Choose a reason.');
+                    reason.focus();
+                    return;
+                }
+                if (reason.value === 'other' && !text) {
+                    say(form.querySelector('.imp-msg'), 'Tell the donor why.');
+                    form.elements.note.focus();
+                    return;
+                }
+                decide(ids, { accept: false, reason: reason.value, note: text });
+            });
+            reason.focus();
+        }
+
+        root.addEventListener('change', function (e) {
+            if (e.target.id === 'imp-don-all') {
+                root.querySelectorAll('.imp-pcard-pick input').forEach(function (b) { b.checked = e.target.checked; });
+            }
+            if (e.target.type === 'checkbox') { closeForms(); sync(); }
+        });
+        function cancel() {
+            var opener = root.querySelector('[aria-expanded="true"]');
+            closeForms();
+            if (opener) opener.focus();
+        }
+        root.addEventListener('keydown', function (e) { if (e.key === 'Escape' && closest(e.target, 'form')) cancel(); });
+        root.addEventListener('click', function (e) {
+            var b = closest(e.target, 'button[data-act]');
+            if (!b) return;
+            var act = b.getAttribute('data-act');
+            var li = closest(b, '.imp-pcard');
+            if (act === 'cancel' || b.getAttribute('aria-expanded') === 'true') cancel();
+            else if (act === 'accept') decide([+li.getAttribute('data-id')], { accept: true });
+            else if (act === 'accept-many') decide(picked, { accept: true });
+            else if (act === 'decline') openDecline(b, li.querySelector('.imp-pcard-slot'), [+li.getAttribute('data-id')]);
+            else if (act === 'decline-many') openDecline(b, $('imp-don-slot'), picked.slice());
+        });
+
+        draw();
+        var focus = C.focusDonation > 0 && root.querySelector('.imp-pcard[data-id="' + C.focusDonation + '"]');
+        if (focus) {
+            focus.querySelector('[data-act="accept"]').focus({ preventScroll: true });
+            root.scrollIntoView({ block: 'nearest' });
+        }
+        return draw;
+    }
+
     function queuesPage() {
+        C.donations = C.donations || [];
+        var restCount = (C.shares || []).length + (C.takedowns || []).length;
+        var drawDonations = donationCards(function () { return restCount; });
         var error = $('imp-q-error');
         var sharesEl = $('imp-shares');
         var reportsEl = $('imp-reports');
@@ -460,7 +614,9 @@
                 reportRows.close();
                 replaceRows(reports, d.takedowns || []);
                 setCount('imp-reports-n', (d.takedowns || []).length);
-                setWaiting((d.shares || []).length + (d.takedowns || []).length);
+                restCount = (d.shares || []).length + (d.takedowns || []).length;
+                if (d.donations && d.donations.length !== C.donations.length) { C.donations = d.donations; drawDonations(); }
+                setWaiting(restCount);
                 if (after) settle(after.dt, after.idx, after.act, after.heading, after.msg);
             }, function (e) { refreshFailed(error, [sharesEl, reportsEl], e); });
         }

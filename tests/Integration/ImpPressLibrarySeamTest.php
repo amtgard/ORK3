@@ -113,7 +113,7 @@ final class ImpPressLibrarySeamTest extends TestCase
     /** The body of one public method of a controller source. */
     private function method(string $src, string $name): string
     {
-        $this->assertSame(1, preg_match('#public function ' . $name . '\(.*?\n    \}\n#s', $src, $m), $name);
+        $this->assertSame(1, preg_match('#(?:public|private) function ' . $name . '\(.*?\n    \}\n#s', $src, $m), $name);
         return $m[0];
     }
 
@@ -200,7 +200,7 @@ final class ImpPressLibrarySeamTest extends TestCase
 
     public function testUploadControllerHandsTheTemplateTheConsentVersion(): void
     {
-        $body = $this->method($this->src('controller/controller.Imp.php'), 'upload');
+        $body = $this->method($this->src('controller/controller.Imp.php'), 'uploadForm');
         $this->assertStringContainsString("load_model('ImpPress')", $body);
         $this->assertStringContainsString("\$this->data['PressUseVersion'] = \$this->ImpPress->consent_version()", $body);
     }
@@ -220,7 +220,7 @@ final class ImpPressLibrarySeamTest extends TestCase
     {
         $src = $this->src('controller/controller.ImpAjax.php');
         $this->assertStringContainsString("\$this->load_model('ImpPress');", $src);
-        $body = $this->method($src, 'upload');
+        $body = $this->method($src, 'receive');
         $this->assertStringContainsString("\$this->boolPost('PressUse')", $body);
         $this->assertStringContainsString('consent_set(', $body);
         $this->assertStringContainsString("'press_error'", $body);

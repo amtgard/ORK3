@@ -238,7 +238,7 @@ final class ImpSuiteTest extends TestCase
         // A park scope never counts shares; a member of it counts nothing.
         $this->assertSame(0, $this->suiteAs($this->yOfficer)->pendingCounts($this->K, $this->Y)['Shares']);
         $zero = $this->suiteAs($this->memberK)->pendingCounts($this->K, 0);
-        $this->assertSame(['Shares' => 0, 'Takedowns' => 0, 'Modules' => [], 'Total' => 0], $zero);
+        $this->assertSame(['Shares' => 0, 'Takedowns' => 0, 'Donations' => 0, 'Modules' => [], 'Total' => 0], $zero);
         $this->assertSame(0, $this->suiteAs($this->stranger)->pendingCounts($this->K, 0)['Total']);
     }
 

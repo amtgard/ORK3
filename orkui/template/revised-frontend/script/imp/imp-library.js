@@ -19,7 +19,7 @@
  * bulk actions (ImpAjax/bulk).
  *
  * Reads window.ImpConfig {uir, csrf, scope, scopeName, role, isAdmin, releaseUrl,
- * uploadUrl, studioUrl, libraryUrl, downloadUrl, reportsOpen}. Needs ImpCore, ImpApi, ImpTags and
+ * uploadUrl, studioUrl, libraryUrl, downloadUrl, reportsOpen}. Needs ImpCore, ImpApi, ImpTags, ImpPeople and
  * revised.js (escHtml, acKeyNav, tnPositionAcFixed).
  */
 (function () {
@@ -27,7 +27,7 @@
 
     var C = window.ImpConfig;
     var grid = document.getElementById('imp-grid');
-    if (!C || !grid || !window.ImpApi || !window.ImpTags) return;
+    if (!C || !grid || !window.ImpApi || !window.ImpTags || !window.ImpPeople) return;
     window.ImpApi.configure(C);
     var Api = window.ImpApi;
 
@@ -66,6 +66,7 @@
     var els = {
         q: $('imp-q'),
         tags: $('imp-filter-tags'),
+        people: $('imp-filter-people'),
         mine: $('imp-filter-mine'),
         press: $('imp-filter-press'),
         count: $('imp-count'),
@@ -96,7 +97,7 @@
         });
     }
 
-    var state = { q: '', tags: [], credit: '', level: '', shape: '', sort: '', mine: false, press: false, album: 0, event: 0, page: 1, total: 0 };
+    var state = { q: '', tags: [], players: [], credit: '', level: '', shape: '', sort: '', mine: false, press: false, album: 0, event: 0, page: 1, total: 0 };
     var searchSeq = 0;
 
     function show(el, html) {
@@ -112,7 +113,7 @@
     // -------------------------------------------------------------------
 
     function filtersActive() {
-        return !!(state.q || state.tags.length || state.credit || state.level || state.shape || state.mine || state.press);
+        return !!(state.q || state.tags.length || state.players.length || state.credit || state.level || state.shape || state.mine || state.press);
     }
 
     // -------------------------------------------------------------------
@@ -126,6 +127,8 @@
         var out = {
             q: (u.get('q') || '').trim(),
             tags: (u.get('tags') || '').split(',').filter(Boolean),
+            // Names come back with the first search.
+            players: (u.get('players') || '').split(',').filter(function (x) { return /^[1-9]\d*$/.test(x); }).map(function (x) { return { Id: +x, Name: '…' }; }),
             mine: u.get('mine') === '1',
             press: u.get('press') === '1',
             album: parseInt(u.get('album') || '0', 10) || 0,
@@ -143,6 +146,7 @@
         var url = C.libraryUrl;
         ['q', 'credit', 'level', 'shape', 'sort'].forEach(function (k) { if (state[k]) url += '&' + k + '=' + encodeURIComponent(state[k]); });
         if (state.tags.length) url += '&tags=' + encodeURIComponent(state.tags.join(','));
+        if (state.players.length) url += '&players=' + state.players.map(function (x) { return x.Id; }).join(',');
         ['mine', 'press'].forEach(function (k) { if (state[k]) url += '&' + k + '=1'; });
         ['album', 'event'].forEach(function (k) { if (state[k]) url += '&' + k + '=' + state[k]; });
         return url + (photoId ? '&photo=' + photoId : '');
@@ -161,6 +165,7 @@
         els.q.value = u.q;
         tagFilter.set(u.tags);
         state.tags = tagFilter.get();
+        peopleFilter.set(u.players);
         els.mine.checked = u.mine;
         if (els.press) els.press.checked = u.press;
         els.sort.value = u.sort;
@@ -196,7 +201,7 @@
         els.count.textContent = state.total === 0 ? ''
             : (n < state.total ? 'Showing ' + n + ' of ' + plural(state.total, 'photo', 'photos') : plural(state.total, 'photo', 'photos'));
         els.clear.hidden = !filtersActive();
-        var nf = state.tags.length + (state.credit ? 1 : 0) + (state.level ? 1 : 0) + (state.shape ? 1 : 0) + (state.mine ? 1 : 0) + (state.press ? 1 : 0);
+        var nf = state.tags.length + state.players.length + (state.credit ? 1 : 0) + (state.level ? 1 : 0) + (state.shape ? 1 : 0) + (state.mine ? 1 : 0) + (state.press ? 1 : 0);
         if (els.filtersN) els.filtersN.textContent = nf ? String(nf) : '';
         els.more.hidden = n >= state.total;
         if (state.total === 0) {
@@ -253,6 +258,7 @@
             scope: C.scope,
             q: state.q,
             tags: state.tags,
+            players: state.players.map(function (x) { return x.Id; }),
             credit: state.credit,
             level: state.level,
             mine: state.mine,
@@ -265,6 +271,7 @@
             per: PER
         }).then(function (d) {
             if (mine !== searchSeq) return;
+            if (state.players.length) { peopleFilter.set(d.players); state.players = peopleFilter.get(); }
             state.page = d.page;
             state.total = d.total;
             if (!append) grid.innerHTML = '';
@@ -310,6 +317,11 @@
         onChange: function (list) { state.tags = list; search(false); }
     });
 
+    var peopleFilter = window.ImpPeople.attach(els.people, {
+        scope: C.scope,
+        onChange: function (list) { state.players = list; search(false); }
+    });
+
     els.sort.addEventListener('change', function () { state.sort = els.sort.value; search(false); });
     document.querySelectorAll('input[name="imp-credit"], input[name="imp-level"], input[name="imp-shape"]').forEach(function (r) {
         r.addEventListener('change', function () {
@@ -326,7 +338,7 @@
 
     function clearFilters() {
         var keep = { album: state.album, event: state.event, sort: state.sort };
-        applyUrl({ q: '', tags: [], credit: '', level: '', shape: '', mine: false, press: false, album: keep.album, event: keep.event, sort: keep.sort });
+        applyUrl({ q: '', tags: [], players: [], credit: '', level: '', shape: '', mine: false, press: false, album: keep.album, event: keep.event, sort: keep.sort });
         search(false);
     }
     els.clear.addEventListener('click', clearFilters);
@@ -628,9 +640,11 @@
     var panelTile = null;   // the tile it belongs to (null: opened by URL, not in the grid)
     var panelData = null;   // last ImpAjax/photo payload
     var editTags = null;    // ImpTags control inside the edit form
+    var editPeople = null;  // ImpPeople control inside the edit form
 
     function dropEditTags() {
         if (editTags) { editTags.destroy(); editTags = null; }
+        if (editPeople) { editPeople.destroy(); editPeople = null; }
     }
 
     /**
@@ -847,6 +861,9 @@
             + '<div class="imp-actions">' + actions + '</div>'
             + '<div id="imp-panel-form"></div>'
             + '<dl class="imp-meta">'
+            + ((p.Players || []).length ? '<dt>People</dt><dd><div class="imp-meta-chips">' + p.Players.map(function (x) {
+                return '<button type="button" class="imp-chip imp-chip-static imp-chip-link" data-player="' + x.Id + '" aria-label="Show photos of ' + esc(x.Name) + '">' + esc(x.Name) + '</button>';
+            }).join('') + '</div></dd>' : '')
             + '<dt>Tags</dt><dd>' + tagsHtml + '</dd>'
             + (p.AlbumId ? '<dt>Album</dt><dd><button type="button" class="imp-btn imp-btn-link" data-act="album">' + esc(p.Album) + '</button></dd>' : '')
             + '<dt>Can be used by</dt><dd>' + reachHtml + '</dd>'
@@ -937,6 +954,9 @@
             + '<textarea class="imp-textarea" id="imp-edit-desc" maxlength="2000">' + esc(p.Description) + '</textarea></div>'
             + '<div class="imp-field"><label class="imp-label" for="imp-edit-tags">Tags</label>'
             + '<input type="text" id="imp-edit-tags" placeholder="Type a tag, then Enter"></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-edit-people">People in it</label>'
+            + '<input type="text" id="imp-edit-people" placeholder="Type a player’s persona">'
+            + '<p class="imp-hint">Each player is told and can take their name off.</p></div>'
             + '<p class="imp-hint">' + (p.CanCorrectCredit
                 ? 'The release choice is fixed at upload. A wrong photographer name can be fixed with Correct credit.'
                 : 'The credit and the release choice are fixed at upload. If the photographer’s name is wrong, ask an officer of the group that owns the photo to correct it.') + '</p>'
@@ -946,6 +966,8 @@
             + '</form>';
         editTags = window.ImpTags.attach(slot.querySelector('#imp-edit-tags'), { allowCreate: true, max: window.ImpTags.MAX_PER_PHOTO });
         editTags.set(p.Tags || []);
+        editPeople = window.ImpPeople.attach(slot.querySelector('#imp-edit-people'), { scope: C.scope, max: window.ImpPeople.MAX_PER_PHOTO });
+        editPeople.set(p.Players || []);
         var form = slot.querySelector('form');
         form.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -957,7 +979,8 @@
                 photo_id: p.PhotoId,
                 Title: title,
                 Description: form.querySelector('#imp-edit-desc').value,
-                Tags: editTags.get()
+                Tags: editTags.get(),
+                Players: editPeople.ids()
             }).then(function () {
                 var t = grid.querySelector('.imp-tile[data-id="' + p.PhotoId + '"] .imp-tile-title');
                 if (t) t.textContent = title;
@@ -1251,8 +1274,11 @@
         var act = b.getAttribute('data-act');
         if (act === 'close') { closePhoto(true); return; }
         if (act === 'album') { openAlbum(panelData.photo.AlbumId); return; }
-        if (b.hasAttribute('data-tag')) {
-            if (state.tags.indexOf(b.getAttribute('data-tag')) === -1) state.tags = state.tags.concat(b.getAttribute('data-tag'));
+        if (b.hasAttribute('data-tag') || b.hasAttribute('data-player')) {
+            if (b.hasAttribute('data-player')) {
+                state.players = window.ImpPeople.merge(state.players, [{ Id: +b.getAttribute('data-player'), Name: b.textContent }], 0);
+                peopleFilter.set(state.players);
+            } else if (state.tags.indexOf(b.getAttribute('data-tag')) === -1) state.tags = state.tags.concat(b.getAttribute('data-tag'));
             tagFilter.set(state.tags);
             closePanel(false);
             setUrl(0, true);

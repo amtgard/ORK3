@@ -86,7 +86,9 @@ trait ImpOrgFixture
                 }
             }
             $ph = $ids($photoIds);
-            $this->pdo->exec("DELETE FROM {$p}imp_photo_tag WHERE imp_photo_id IN ({$ph})");
+            foreach (['imp_photo_tag', 'imp_photo_player', 'imp_donation'] as $t) {
+                $this->pdo->exec("DELETE FROM {$p}{$t} WHERE imp_photo_id IN ({$ph})");
+            }
             $this->pdo->exec("DELETE FROM {$p}imp_share WHERE imp_photo_id IN ({$ph})");
             $this->pdo->exec("DELETE FROM {$p}imp_takedown WHERE imp_photo_id IN ({$ph})");
             $this->pdo->exec("DELETE FROM {$p}imp_photo WHERE imp_photo_id IN ({$ph})");

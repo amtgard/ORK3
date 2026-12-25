@@ -491,12 +491,12 @@ class ImpSuite
     // -----------------------------------------------------------------------
 
     /**
-     * ['Shares', 'Takedowns', 'Modules' => [key => n (non-zero only)], 'Total'].
+     * ['Shares', 'Takedowns', 'Donations', 'Modules' => [key => n (non-zero only)], 'Total'].
      * All zeros unless the actor manages [k, p].
      */
     public function pendingCounts(int $k, int $p): array
     {
-        $zero = ['Shares' => 0, 'Takedowns' => 0, 'Modules' => [], 'Total' => 0];
+        $zero = ['Shares' => 0, 'Takedowns' => 0, 'Donations' => 0, 'Modules' => [], 'Total' => 0];
         if ($k < 0 || $p < 0 || !$this->access()->isManager($this->actor, $k, $p)) {
             return $zero;
         }
@@ -509,6 +509,9 @@ class ImpSuite
         $takedown = Ork3::$Lib->imptakedown;
         $takedown->setActor($this->actor);
         $takedowns = (int) $takedown->openCount($k, $p);
+        $donation = Ork3::$Lib->impdonation;
+        $donation->setActor($this->actor);
+        $donations = (int) $donation->pendingCount($k, $p);
         $modules = [];
         foreach ($this->providerKeys() as $key) {
             $n = $this->ask($key, 'suitePendingCount', [$k, $p], 0);
@@ -520,15 +523,18 @@ class ImpSuite
         return [
             'Shares' => $shares,
             'Takedowns' => $takedowns,
+            'Donations' => $donations,
             'Modules' => $modules,
-            'Total' => $shares + $takedowns + array_sum($modules),
+            'Total' => $shares + $takedowns + $donations + array_sum($modules),
         ];
     }
 
     /**
-     * What waits on the managers of [k, p]: takedown reports, share requests
-     * and provider items, urgent first, then oldest. Status 3 unless the actor
-     * manages [k, p]. Total is pendingCounts()['Total'].
+     * What waits on the managers of [k, p]: takedown reports, share requests,
+     * donated photos (one item per donor) and provider items, urgent first,
+     * then oldest. Status 3 unless the actor manages [k, p]. Total is
+     * pendingCounts()['Total']; an item standing for several has their number
+     * in Count.
      */
     public function needsYou(int $k, int $p, int $limit = 20): array
     {
@@ -576,6 +582,29 @@ class ImpSuite
             }
         }
 
+        $donation = Ork3::$Lib->impdonation;
+        $donation->setActor($this->actor);
+        $q = $donation->queue($k, $p);
+        $donors = [];
+        foreach ((int) ($q['Status'] ?? 1) === 0 ? $q['Donations'] : [] as $d) {
+            $donors[$d['DonorId']][] = $d;
+        }
+        foreach ($donors as $rows) {
+            $n = count($rows);
+            $items[] = [
+                'Kind' => 'donation',
+                'Id' => $rows[0]['PhotoId'],
+                'Count' => $n,
+                'What' => $n === 1 ? 'Donated photo: “' . $rows[0]['Title'] . '”' : $n . ' donated photos',
+                'Why' => '',
+                'Who' => $rows[0]['Donor'],
+                'Since' => $rows[0]['DonatedAt'],
+                'Urgent' => false,
+                'UrgentLabel' => '',
+                'Route' => self::route('team', $token, ['donation' => $rows[0]['PhotoId']], 'approvals'),
+            ];
+        }
+
         foreach ($this->providerKeys() as $key) {
             $rows = $this->ask($key, 'suitePendingItems', [$k, $p, $limit], []);
             if (!is_array($rows)) {
@@ -600,7 +629,7 @@ class ImpSuite
         return $this->ok([
             'Items' => $items,
             'Total' => $counts['Total'],
-            'More' => max(0, $counts['Total'] - count($items)),
+            'More' => max(0, $counts['Total'] - array_sum(array_map(static fn (array $i): int => (int) ($i['Count'] ?? 1), $items))),
             'Counts' => $counts,
         ]);
     }

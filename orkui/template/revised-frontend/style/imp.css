@@ -3571,3 +3571,66 @@ html[data-theme="dark"] .imp-help-head h2 {
     .imp-leave-actions { width: 100%; }
     .imp-leave-actions .imp-btn { flex: 1 1 0; }
 }
+
+/* ── Donated photos, My photos: a card per photo ─────────────── */
+
+.imp-plain .rp-header { margin-bottom: 16px; }
+.imp-plain .imp-scope,
+.imp-plain .imp-scope span { white-space: normal; max-width: 100%; }
+.imp-mine { max-width: 1100px; margin: 0 auto; }
+.imp-mine > .imp-msg { margin: 0 0 16px; }
+.imp-mine .imp-section { margin-bottom: 28px; }
+.imp-mine .imp-report-list { padding: 4px 16px; border: 1px solid var(--rp-border); border-radius: 8px; background: var(--ork-card-bg); }
+.imp-mine-empty { margin: 0; color: var(--ork-text-secondary); }
+.imp-mine-switch { margin: 0 0 12px; }
+.imp-pcards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
+    align-items: start;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.imp-pcard {
+    position: relative;
+    margin: 0;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--ork-card-bg);
+}
+.imp-pcard:has(.imp-pcard-pick input:checked) { border-color: var(--imp-btn-bg); box-shadow: 0 0 0 2px var(--imp-btn-bg); }
+.imp-pcard-img { display: block; aspect-ratio: 4 / 3; background: var(--imp-tile-bg); }
+.imp-pcard-img img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.imp-pcard-img:focus-visible { outline: 3px solid var(--imp-focus); outline-offset: -3px; }
+.imp-pcard-img.is-gone { display: grid; place-items: center; font-size: 28px; color: var(--ork-text-muted); }
+.imp-pcard-pick {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 0 0 8px 0;
+    background: rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+}
+.imp-pcard-pick input { width: 20px; height: 20px; margin: 0; }
+.imp-pcard-body { padding: 10px 12px 12px; font-size: 13px; }
+.imp-pcard-title { display: block; margin-bottom: 4px; font-size: 14px; overflow-wrap: anywhere; }
+.imp-pcard-body p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.imp-pcard-sub { color: var(--ork-text-secondary); font-size: 12px; }
+.imp-pcard-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.imp-pcard-form { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ork-divider); }
+.imp-pcard-form .imp-label { display: block; margin-bottom: 8px; }
+.imp-pcard-form .imp-input,
+.imp-pcard-form .imp-textarea { width: 100%; margin-top: 4px; font-weight: 400; }
+.imp-donations { padding: 14px; }
+.imp-donations > .imp-pcard-slot .imp-pcard-form { max-width: 480px; margin: 0 0 14px; padding: 0; border: 0; }
+.imp-donations-none { margin: 0; }
+.imp-donate-intro p { margin: 0 0 10px; }
+.imp-donate-to { display: block; max-width: 420px; margin-bottom: 12px; font-weight: 600; }
+.imp-donate-to .imp-input { width: 100%; margin-top: 4px; font-weight: 400; }
+.imp-people-field { margin-top: 6px; }

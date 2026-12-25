@@ -689,6 +689,14 @@ class ImpAccess
         if ($from <= 0 || $to <= 0 || $from === $to) {
             return false;
         }
+        // A photo either account asked to be untagged from stays untagged for the merged player.
+        $tags = DB_PREFIX . 'imp_photo_player';
+        if (in_array($tags, $this->impTables(), true) && !$this->exec(
+            "UPDATE {$tags} t JOIN {$tags} f ON f.imp_photo_id = t.imp_photo_id AND f.mundane_id = {$from} AND f.status = 'untagged'
+                SET t.status = 'untagged' WHERE t.mundane_id = {$to}"
+        )) {
+            return false;
+        }
         foreach ($this->personColumns() as [$table, $column, $unique]) {
             $ok = $this->exec('UPDATE ' . ($unique ? 'IGNORE ' : '') . "{$table} SET {$column} = {$to} WHERE {$column} = {$from}")
                 && (!$unique || $this->exec("DELETE FROM {$table} WHERE {$column} = {$from}"));

@@ -53,6 +53,11 @@ $impConfig = [
                         <p class="imp-hint">Photos must have every tag you pick.</p>
                     </div>
                     <div class="imp-filter-group">
+                        <div class="imp-label" aria-hidden="true">People</div>
+                        <label class="rp-sr-only" for="imp-filter-people">Filter by the players in the photo</label>
+                        <input type="text" id="imp-filter-people" placeholder="Type a player&rsquo;s persona">
+                    </div>
+                    <div class="imp-filter-group">
                         <div class="imp-label" aria-hidden="true">Shape</div>
                         <fieldset class="imp-segment imp-segment-2">
                             <legend class="rp-sr-only">Shape</legend>
@@ -103,7 +108,7 @@ $impConfig = [
                 <div class="imp-search">
                     <i class="fas fa-search" aria-hidden="true"></i>
                     <label class="rp-sr-only" for="imp-q">Search photos</label>
-                    <input type="search" class="imp-input" id="imp-q" placeholder="Search titles, tags, descriptions and credits" autocomplete="off">
+                    <input type="search" class="imp-input" id="imp-q" placeholder="Search titles, people, tags and credits" autocomplete="off">
                 </div>
                 <div class="imp-results-bar">
                     <span class="imp-count" id="imp-count" aria-live="polite"></span>
@@ -142,6 +147,7 @@ $impConfig = [
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-tags.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-people.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-press-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-press-library.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-library.js') ?>"></script>

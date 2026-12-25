@@ -130,19 +130,90 @@ class Controller_Imp extends Controller
         if ($scope === null) {
             return;
         }
+        // Where the photos can be filed: recent events, and this group's albums.
+        $choices = $this->Imp->album_choices((int) $scope['kingdom_id'], (int) $scope['park_id']);
+        $this->uploadForm((int) $choices['Status'] === 0 ? $choices : ['Events' => [], 'Albums' => []], $this->Imp->photo_upload_cap());
+    }
+
+    /** The form's data, shared by upload and donate. */
+    private function uploadForm(array $choices, int $cap): void
+    {
+        $this->data['AlbumChoices']   = $choices;
+        $this->data['UploadCap']      = $cap;
         $this->data['Attestation']    = $this->Imp->photo_attestation_text();
         $this->data['ReleaseVersion'] = $this->Imp->photo_release_version();
         // The optional Press Use checkbox names the terms version it grants (presskit-design S6).
         $this->load_model('ImpPress');
         $this->data['PressUseVersion'] = $this->ImpPress->consent_version();
-        // Where the photos can be filed: recent events, and this group's albums.
-        $choices = $this->Imp->album_choices((int) $scope['kingdom_id'], (int) $scope['park_id']);
-        $this->data['AlbumChoices'] = (int) $choices['Status'] === 0 ? $choices : ['Events' => [], 'Albums' => []];
-        $this->data['UploadCap']    = $this->Imp->photo_upload_cap();
         // Prefills the credit for "I took this photo"; the session carries no persona.
         $this->load_model('Player');
         $player = $this->Player->fetch_player($this->impUid());
         $this->data['UploaderPersona'] = is_array($player) ? trim((string) ($player['Persona'] ?? '')) : '';
+    }
+
+    // -----------------------------------------------------------------------
+    // donate — any signed-in player: give photos to a group where Marketing is
+    // on. No token: their own park, else the next group up. Someone on that
+    // group's Marketing team has the upload page instead. &event={id}
+    // -----------------------------------------------------------------------
+    public function donate($token = null)
+    {
+        $token = trim((string) $token, '/');
+        $event = is_scalar($_GET['event'] ?? null) ? max(0, (int) $_GET['event']) : 0;
+        $back = 'Imp/donate' . ($token !== '' ? '/' . $token : '') . ($event > 0 ? '&event=' . $event : '');
+        if (!$this->require_login($back)) {
+            return;
+        }
+        $uid = $this->impUid();
+        $groups = $this->Imp->donation_groups($uid);
+        if ($token === '') {
+            if ($groups === []) {
+                $this->impDeny('Imp/donate', "Your park and kingdom aren't taking photos through the ORK yet. An officer can turn Marketing on for your kingdom.");
+                return;
+            }
+            $token = $groups[0]['Token'];
+        }
+        $scope = $this->Imp->access_resolve_scope($token);
+        $gate = $scope === null ? ['Status' => 1, 'Error' => 'Unknown group.']
+            : $this->Imp->donation_gate($uid, (int) $scope['kingdom_id'], (int) $scope['park_id']);
+        if ((int) $gate['Status'] !== 0) {
+            $this->impDeny('Imp/donate', (string) $gate['Error']);
+            return;
+        }
+        $k = (int) $scope['kingdom_id'];
+        $p = (int) $scope['park_id'];
+        if ($this->Imp->access_role_for($uid, $k, $p) !== null) {
+            header('Location: ' . UIR . 'Imp/upload/' . $scope['token'] . ($event > 0 ? '&event=' . $event : ''));
+            exit;
+        }
+        if (!in_array($scope['token'], array_column($groups, 'Token'), true)) {
+            array_unshift($groups, ['Token' => $scope['token'], 'Name' => $scope['name'], 'KingdomId' => $k, 'ParkId' => $p]);
+        }
+        $this->data['Donate'] = true;
+        $this->data['DonateGroups'] = $groups;
+        $this->data['ImpScope'] = $scope;
+        $this->uploadForm(['Events' => $this->Imp->donation_events($k, $p), 'Albums' => []], $this->Imp->donation_cap());
+        $this->data['page_title'] = 'Share your photos';
+        $this->template = '../revised-frontend/Imp_upload.tpl';
+    }
+
+    // -----------------------------------------------------------------------
+    // myphotos — any signed-in player: photos they donated, photos they are
+    // tagged in, their takedown requests, and the switch that stops tagging
+    // -----------------------------------------------------------------------
+    public function myphotos($p = null)
+    {
+        if (!$this->require_login('Imp/myphotos')) {
+            return;
+        }
+        $this->data['Donated'] = $this->Imp->donation_mine();
+        $this->data['TaggedIn'] = $this->Imp->players_mine();
+        $this->data['OptedOut'] = $this->Imp->players_opted_out($this->impUid());
+        $this->data['CanDonate'] = $this->Imp->donation_groups($this->impUid()) !== [];
+        $r = $this->Imp->takedown_mine();
+        $this->data['Reports'] = (int) $r['Status'] === 0 ? $r['Reports'] : [];
+        $this->data['page_title'] = 'My photos';
+        $this->template = '../revised-frontend/Imp_myphotos.tpl';
     }
 
     // -----------------------------------------------------------------------
@@ -310,7 +381,7 @@ class Controller_Imp extends Controller
     }
 
     // -----------------------------------------------------------------------
-    // queues — managers: share requests (kingdom-level scopes) and takedowns
+    // queues — managers: donated photos, share requests (kingdom-level scopes) and takedowns
     // -----------------------------------------------------------------------
     public function queues($token = null)
     {
@@ -327,12 +398,15 @@ class Controller_Imp extends Controller
         }
         $r = $this->Imp->takedown_queue($k, $p);
         $this->data['Takedowns'] = (int) $r['Status'] === 0 ? $r['Takedowns'] : [];
+        $r = $this->Imp->donation_queue($k, $p);
+        $this->data['Donations'] = (int) $r['Status'] === 0 ? $r['Donations'] : [];
+        $this->data['DeclineReasons'] = $this->Imp->donation_reasons();
         // What other modules (Planner sign-off, Press Kit publish) wait on. No
-        // 20-item cut: shares and takedowns are dropped after the merge, so a
+        // 20-item cut: the page's own three kinds are dropped after the merge, so a
         // capped list could lose every module item behind a long queue.
         $r = $this->Imp->suite_needs_you($k, $p, self::OTHER_APPROVALS_LIMIT);
         $this->data['OtherApprovals'] = (int) $r['Status'] === 0
-            ? array_values(array_filter($r['Items'], static fn (array $i): bool => !in_array($i['Kind'], ['share', 'takedown'], true)))
+            ? array_values(array_filter($r['Items'], static fn (array $i): bool => !in_array($i['Kind'], ['share', 'takedown', 'donation'], true)))
             : [];
     }
 
@@ -475,7 +549,8 @@ class Controller_Imp extends Controller
     // file — Imp/file/{photoId}.{size}
     //
     // Streams the bytes only when ImpPhoto::canServe() says the viewer may see
-    // them. Every refusal (logged out, bad argument, no access, hidden,
+    // them; the thumb and display sizes also go to a photo's donor and the players
+    // tagged in it (canServeOwn). Every refusal (logged out, bad argument, no access, hidden,
     // removed, missing file) is the same bare 404, so the endpoint never
     // reveals whether a photo exists.
     // -----------------------------------------------------------------------
@@ -486,7 +561,8 @@ class Controller_Imp extends Controller
         if ($uid > 0 && preg_match('/^([1-9][0-9]{0,9})\.(thumb|display|master)$/', trim((string) $arg, '/'), $m)
             && in_array($m[2], self::SIZES, true)) {
             $photoId = (int) $m[1];
-            if ($this->Imp->photo_can_serve($uid, $photoId)) {
+            if ($this->Imp->photo_can_serve($uid, $photoId)
+                || ($m[2] !== 'master' && $this->Imp->photo_can_serve_own($uid, $photoId))) {
                 $key = $this->Imp->photo_file_key($photoId);
                 $path = $key === null ? null : $this->Imp->media_path($key, $m[2]);
             }

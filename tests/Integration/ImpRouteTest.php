@@ -269,7 +269,7 @@ final class ImpRouteTest extends TestCase
         $this->assertStringEndsWith('Imp_queues.tpl', (string) $c->template, (string) ($c->data['Error'] ?? ''));
         $this->assertSame(['team', 'approvals'], $this->shellPair($c));
         $this->assertIsArray($c->data['OtherApprovals']);
-        $this->assertSame(['Shares', 'Takedowns', 'Modules', 'Total'], array_keys($c->data['ImpPending']));
+        $this->assertSame(['Shares', 'Takedowns', 'Donations', 'Modules', 'Total'], array_keys($c->data['ImpPending']));
 
         $c = $this->controllerAs($this->yOfficer);
         $c->access('p' . $this->Y);

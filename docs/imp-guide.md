@@ -30,7 +30,7 @@ Marketing has two roles at each kingdom, principality and park. They are the sam
 |---|---|---|
 | **Manager** | Officers of that kingdom or park with create authority (the same authority that adds players); ORK admins everywhere | Everything members can do, plus: add and remove members, work the approvals, take down photos, set the official brand, publish to the public press page, and run the Planner's channels and sign-off |
 | **Member** | Players a manager has added on the **Team** page, such as your social media volunteer | Use every tool: browse and upload photos, make posts and flyers, plan, draft press items, read and copy the brand, report a photo |
-| Everyone else | | Nothing. Marketing is not public, and players without a role don't see the Marketing button |
+| **Every other player** | Anyone signed in to the ORK who isn't suspended | Give photos to a group that has Marketing on (**Share your photos**), and see what became of them, and the photos they're tagged in, under **My photos**. They don't see the Marketing button or the library |
 
 A member never sees a button that leads to a refusal: manager-only things are simply not shown.
 Each tool's guide lists what only managers can do there.
@@ -133,8 +133,9 @@ inside Brand for the full guide.
 
 ### Team & approvals
 
-Managers only, from the button beside **Help** in the header. **Approvals** lists everything waiting for a decision: share requests, photo
-reports and the other tools' sign-offs; tick several share requests to approve them together. **Team** is where you turn Marketing on and add or
+Managers only, from the button beside **Help** in the header. **Approvals** lists everything waiting for a decision: donated photos,
+share requests, photo reports and the other tools' sign-offs; tick several donated photos or
+share requests to approve them together. **Team** is where you turn Marketing on and add or
 remove members. **Tags** (ORK admins) tidies the library's photo tags. The red number on the
 Marketing button and in the header counts everything in Approvals and Needs you. *Who can use
 Marketing* above, and *Takedowns* below, cover how it works.
@@ -249,6 +250,47 @@ it, when, under which release version and with which credit choice. Each person 
 
 ---
 
+### Photos players donate
+
+Any signed-in player can give photos to their park, their kingdom or another group that has
+Marketing on. **Share your photos** is on the park and kingdom pages, on the page of an event
+that has begun in the last four months, and on the player's own profile. Managers can copy the
+link from **Approvals** to post it after an event.
+
+The player fills in the same form as an upload: the photographer, the credit choice, the Media
+Release and the four statements. Instead of an album they pick the event. Each player can send up
+to 40 photos in a day.
+
+A donated photo waits in **Team & approvals → Approvals**, under **Donated photos**. Until a
+manager accepts it, nobody can use it: only the group's managers and the donor can see it.
+
+- **Accept** puts it in the group's library, in the event's album. Look first for anyone who may be
+  under 18.
+- **Decline** needs a reason, which the donor reads. The photo is deleted.
+- Tick several to accept or decline them together.
+
+The donor gets a notification on their ORK profile either way. On **My photos** they can take a
+photo back while it waits. After that they can ask for it to come down, like anyone else with a
+claim to it.
+
+### Tagging players
+
+Every upload, donation and **Edit** form has **Who is in this photo?** Type a persona and pick the
+player; it searches personas, never legal names. A photo can have up to 30 people. In the library,
+search for a persona, use the **People** filter, or tap a name on a photo to find every photo of
+that player.
+
+- Only Marketing teams that can use the photo, and the player, see a tag. It's never shown in public.
+- A tagged player gets a notification once the photo is in a library. **My photos** shows them the
+  photo even with no role.
+- They can take their name off. Nobody can put it back on that photo.
+- They can turn on **Don't let anyone tag me in photos**, which also takes their name off every
+  photo they're in.
+- They can ask for the photo to come down. "Didn't agree" hides it everywhere at once.
+
+A tag says who is in the picture. It is **not** that person's agreement: whoever uploads or donates
+the photo still promises that everyone in it agreed.
+
 ### Sharing a photo up
 
 A photo belongs to the place it was uploaded to, and it **flows down** on its own: an Amtgard
@@ -299,7 +341,8 @@ Which button you see depends on your role.
     them if you have it, and the day they asked. That's kept with the takedown record.
 - **Remove my photo** is for the person who uploaded it, until it has been shared up to another
   group. After that, a manager of a group it belongs to takes it down.
-- **Report** is for everyone else who can see the photo, including officers of a group the
+- **Report** is for everyone else who can see the photo, including the player who donated it and the
+  players tagged in it (**Ask for it to come down** on **My photos**), and officers of a group the
   photo only reached by flowing down (a kingdom photo seen from a park, for example). It asks
   what's wrong:
   - a pictured person didn't consent;

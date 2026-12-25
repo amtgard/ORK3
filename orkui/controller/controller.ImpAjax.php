@@ -23,20 +23,29 @@ require_once __DIR__ . '/imp_ajax.php';
  * Field encodings (multipart or x-www-form-urlencoded POST):
  *   - booleans: '1' or '0'
  *   - Tags, tags, source_ids, tag_ids: a JSON array string, e.g. '["warrior","battle-game"]'
+ *   - Players, players, photo_ids: a JSON array of ids
  *   - Attest: a JSON object string of four booleans,
  *     '{"permission":true,"consent":true,"no_minors":true,"release":true}'
  *
  * Actions (POST unless noted):
  *   upload           multipart photo + scope, Title, Description, Tags, CreditRequired,
- *                    PhotographerIsUploader, PhotographerCredit, Attest, FocalX, FocalY[, AlbumId, PressUse]
+ *                    PhotographerIsUploader, PhotographerCredit, Attest, FocalX, FocalY[, AlbumId, Players, PressUse]
  *                    -> {photo_id, album_id[, press_error]} (a Press Use failure never fails the upload)
- *   search           scope, q, tags, credit, level, mine, press, shape, sort, album, event, page, per -> {photos, total, page, per}
+ *   donate           as upload, from any player (ImpDonation::gate, no role): no Tags or AlbumId;
+ *                    EventId, DetailId name the event           -> {photo_id[, press_error]}
+ *   donationdecide   photo_ids (at most BULK_MAX), accept[, reason, note] -> {done, failed}
+ *   donationwithdraw photo_id (its donor, while it waits)   -> {}
+ *   untagme          photo_id                               -> {} (the caller's name comes off the photo for good)
+ *   tagoptout        off ('1' = nobody may tag the caller)  -> {opted_out}
+ *   playersuggest    GET q[, scope]                         -> {players:[{Id, Name, Where}]}
+ *   search           scope, q, players, tags, credit, level, mine, press, shape, sort, album, event, page, per
+ *                    -> {photos, total, page, per, players:[{Id, Name}] (the ones filtered by)}
  *   tagsuggest       GET q[, limit]                         -> {tags:[{name,uses}]}
  *   photo            scope, photo_id                        -> {photo, history, press, urls, plan_uses}
  *                    (plan_uses: Model_ImpPlan::asset_uses_of_photo(), the plan items the viewer
  *                    may read that use the photo, [{ItemId, Token, ScopeName, Title, Date, Status}];
  *                    [] when the Planner is not shipped or fails)
- *   update           photo_id + any of Title, Description, Tags, FocalX, FocalY, AlbumId -> {photo_id}
+ *   update           photo_id + any of Title, Description, Tags, Players, FocalX, FocalY, AlbumId -> {photo_id}
  *   bulk             photo_ids (at most BULK_MAX), op 'tags' (Tags are added) | 'album' (AlbumId, 0 = none) |
  *                    'share' | 'remove' (reason, note)      -> {done:[id], failed:[{id, error}]}
  *   albums           scope[, event]                         -> {albums}
@@ -51,7 +60,7 @@ require_once __DIR__ . '/imp_ajax.php';
  *                    received_at ('Y-m-d')]                 -> {takedown_id}
  *   creditcorrect    photo_id, credit, reason               -> {credit}
  *   takedowndecide   takedown_id, outcome, note             -> {takedown_status, photo_status}
- *   queue            scope                                  -> {shares|null, takedowns}
+ *   queue            scope                                  -> {shares|null, takedowns, donations}
  *   members          scope                                  -> {members}
  *   grant / revoke   scope, mundane_id                      -> {}
  *   setenabled       scope ('a' or 'k{id}'), enabled        -> {enabled}
@@ -79,7 +88,7 @@ class Controller_ImpAjax extends Controller
     use ImpAjaxBase;
 
     /** Read-only, GET, and called from a debounced typeahead: no token. */
-    private const CSRF_EXEMPT = ['tagsuggest'];
+    private const CSRF_EXEMPT = ['tagsuggest', 'playersuggest'];
 
     /** Most photos or requests one bulk action takes. */
     private const BULK_MAX = 100;
@@ -119,12 +128,33 @@ class Controller_ImpAjax extends Controller
     public function upload($p = null)
     {
         $uid = $this->requireLogin();
+        $this->receive(fn (): array => $this->requireScope($uid), false);
+    }
+
+    /** donate — the same form, from a player with no role there; the photo waits for the group's managers. */
+    public function donate($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->receive(function () use ($uid): array {
+            $scope = $this->Imp->access_resolve_scope(trim($this->strPost('scope')));
+            if ($scope === null) {
+                $this->jsonOut(['status' => 1, 'error' => 'Unknown group.']);
+            }
+            // Before the file is read: refuse early, and only once (the lib checks again).
+            $this->ok($this->Imp->donation_gate($uid, (int) $scope['kingdom_id'], (int) $scope['park_id']));
+            return $scope;
+        }, true);
+    }
+
+    /** One posted photo and its form, into the scope $scopeOf() allows. */
+    private function receive(callable $scopeOf, bool $donated): void
+    {
         $file = $_FILES['photo'] ?? null;
         // Over post_max_size PHP drops the whole body, scope included: say why first.
         if (!is_array($file) && empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
             $this->jsonOut(['status' => 1, 'error' => $this->Imp->media_size_error()]);
         }
-        $scope = $this->requireScope($uid);
+        $scope = $scopeOf();
 
         $err = is_array($file) ? (int) ($file['error'] ?? UPLOAD_ERR_OK) : UPLOAD_ERR_NO_FILE;
         if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
@@ -140,7 +170,8 @@ class Controller_ImpAjax extends Controller
         $in = [
             'Title'                  => $this->strPost('Title'),
             'Description'            => $this->strPost('Description'),
-            'Tags'                   => $this->postedTags(),
+            'Tags'                   => $donated ? [] : $this->postedTags(),
+            'Players'                => $this->intList('Players'),
             'CreditRequired'         => $_POST['CreditRequired'] ?? null,
             'PhotographerIsUploader' => $_POST['PhotographerIsUploader'] ?? '0',
             'PhotographerCredit'     => $this->strPost('PhotographerCredit'),
@@ -148,14 +179,11 @@ class Controller_ImpAjax extends Controller
             'FocalX'                 => $_POST['FocalX'] ?? null,
             'FocalY'                 => $_POST['FocalY'] ?? null,
             'AlbumId'                => $this->intPost('AlbumId'),
+            'EventId'                => $this->intPost('EventId'),
+            'DetailId'               => $this->intPost('DetailId'),
         ];
-        $r = $this->ok($this->Imp->photo_create(
-            (int) $scope['kingdom_id'],
-            (int) $scope['park_id'],
-            $in,
-            (string) $file['tmp_name'],
-            (string) ($file['type'] ?? '')
-        ));
+        $args = [(int) $scope['kingdom_id'], (int) $scope['park_id'], $in, (string) $file['tmp_name'], (string) ($file['type'] ?? '')];
+        $r = $this->ok($donated ? $this->Imp->donation_create(...$args) : $this->Imp->photo_create(...$args));
         $photoId = (int) $r['PhotoId'];
         $out = ['status' => 0, 'photo_id' => $photoId, 'album_id' => (int) ($r['AlbumId'] ?? 0)];
         // Optional Press Use: a consent failure never fails the upload; it rides beside photo_id.
@@ -169,6 +197,57 @@ class Controller_ImpAjax extends Controller
     }
 
     // -----------------------------------------------------------------------
+    // Donated photos: the managers' decision, the donor's change of mind
+    // -----------------------------------------------------------------------
+    public function donationdecide($p = null)
+    {
+        $this->requireLogin();
+        $accept = $this->boolPost('accept');
+        $reason = $this->strPost('reason');
+        $note = $this->strPost('note');
+        $this->each('photo_ids', fn (int $id): array => $this->Imp->donation_decide($id, $accept, $reason, $note));
+    }
+
+    public function donationwithdraw($p = null)
+    {
+        $this->requireLogin();
+        $this->ok($this->Imp->donation_withdraw($this->intPost('photo_id')));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Players in photos: the picker, and the tagged player's own controls
+    // -----------------------------------------------------------------------
+
+    /** GET (CSRF-exempt): personas only, from any signed-in player. */
+    public function playersuggest($p = null)
+    {
+        $this->requireLogin();
+        $q = $_GET['q'] ?? '';
+        $token = $_GET['scope'] ?? '';
+        $scope = is_string($token) ? $this->Imp->access_resolve_scope($token) : null;
+        $this->jsonOut(['status' => 0, 'players' => $this->Imp->players_suggest(
+            is_string($q) ? mb_substr($q, 0, 60) : '',
+            (int) ($scope['kingdom_id'] ?? 0),
+            (int) ($scope['park_id'] ?? 0)
+        )]);
+    }
+
+    public function untagme($p = null)
+    {
+        $this->requireLogin();
+        $this->ok($this->Imp->players_untag($this->intPost('photo_id')));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    public function tagoptout($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->players_opt_out($this->boolPost('off')));
+        $this->jsonOut(['status' => 0, 'opted_out' => (bool) $r['OptedOut']]);
+    }
+
+    // -----------------------------------------------------------------------
     // search — active photos visible from the scope
     // -----------------------------------------------------------------------
     public function search($p = null)
@@ -178,9 +257,11 @@ class Controller_ImpAjax extends Controller
         $page = max(1, $this->intPost('page'));
         $per = $this->intPost('per');
         $per = $per > 0 ? min(100, $per) : 48;
+        $players = $this->intList('players');
         $r = $this->ok($this->Imp->photo_search((int) $scope['kingdom_id'], (int) $scope['park_id'], [
             'q'      => $this->strPost('q'),
             'tags'   => $this->stringList('tags'),
+            'players' => $players,
             'credit' => $this->strPost('credit'),
             'level'  => $this->strPost('level'),
             'mine'   => $this->boolPost('mine'),
@@ -198,7 +279,8 @@ class Controller_ImpAjax extends Controller
             'thumb'           => $this->fileUrl((int) $ph['PhotoId'], 'thumb'),
             'owner'           => (string) $ph['OwnerToken'],
         ], $r['Photos']);
-        $this->jsonOut(['status' => 0, 'photos' => $photos, 'total' => (int) $r['Total'], 'page' => $page, 'per' => $per]);
+        $this->jsonOut(['status' => 0, 'photos' => $photos, 'total' => (int) $r['Total'], 'page' => $page, 'per' => $per,
+            'players' => $this->Imp->players_named($players)]);
     }
 
     // -----------------------------------------------------------------------
@@ -280,6 +362,9 @@ class Controller_ImpAjax extends Controller
         }
         if (array_key_exists('Tags', $_POST)) {
             $in['Tags'] = $this->postedTags();
+        }
+        if (array_key_exists('Players', $_POST)) {
+            $in['Players'] = $this->intList('Players');
         }
         if (array_key_exists('AlbumId', $_POST)) {
             $in['AlbumId'] = $this->intPost('AlbumId');
@@ -458,7 +543,8 @@ class Controller_ImpAjax extends Controller
             $shares = $this->ok($this->Imp->share_queue($k))['Shares'];
         }
         $takedowns = $this->ok($this->Imp->takedown_queue($k, $pk))['Takedowns'];
-        $this->jsonOut(['status' => 0, 'shares' => $shares, 'takedowns' => $takedowns]);
+        $donations = $this->ok($this->Imp->donation_queue($k, $pk))['Donations'];
+        $this->jsonOut(['status' => 0, 'shares' => $shares, 'takedowns' => $takedowns, 'donations' => $donations]);
     }
 
     // -----------------------------------------------------------------------

@@ -172,8 +172,8 @@ final class ImpPagesTplTest extends TestCase
         $aside = substr($html, (int) strpos($html, 'id="imp-filters"'));
         $aside = substr($aside, 0, (int) strpos($aside, '</aside>'));
         $this->assertSame(1, substr_count($aside, 'class="rp-filter-card"'));
-        $this->assertSame(5, substr_count($aside, 'class="imp-filter-group"'));
-        foreach (['id="imp-filter-tags"', 'id="imp-filter-mine"', 'id="imp-filter-press"', 'name="imp-credit"', 'name="imp-level"', 'name="imp-shape"'] as $keep) {
+        $this->assertSame(6, substr_count($aside, 'class="imp-filter-group"'));
+        foreach (['id="imp-filter-tags"', 'id="imp-filter-people"', 'id="imp-filter-mine"', 'id="imp-filter-press"', 'name="imp-credit"', 'name="imp-level"', 'name="imp-shape"'] as $keep) {
             $this->assertStringContainsString($keep, $aside);
         }
         // The search box and the result count share one bar.

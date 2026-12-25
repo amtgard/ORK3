@@ -1,12 +1,13 @@
 <?php
 /**
- * IMP queues (Controller_Imp::queues, managers): share requests waiting at
+ * IMP queues (Controller_Imp::queues, managers): photos players donated here
+ * ($Donations, as cards: a photo is judged by looking), share requests waiting at
  * this scope ([k,0] and Amtgard only; $Shares is null on parks) and the
  * takedown reports filed against photos this scope owns or holds by share.
  *
  * imp-admin.js draws both DataTables from window.ImpConfig and keeps them
- * current through ImpAjax/queue after every decision. &share= / &report=
- * (ImpConfig.focusShare / focusReport) bring that row into view and focus.
+ * current through ImpAjax/queue after every decision. &share= / &report= /
+ * &donation= (ImpConfig.focusShare / focusReport / focusDonation) bring that row into view and focus.
  * $OtherApprovals (Needs-you items from the other Marketing modules) lists
  * under the two tables with a Review link to each item's own page.
  */
@@ -21,6 +22,7 @@ $qIsPark   = (int) $ImpScope['park_id'] > 0;
 $qIsAmtgard = (int) $ImpScope['kingdom_id'] === 0 && !$qIsPark;
 $qShares   = is_array($Shares ?? null) ? array_values($Shares) : null;
 $qTakedowns = is_array($Takedowns ?? null) ? array_values($Takedowns) : [];
+$qDonations = is_array($Donations ?? null) ? array_values($Donations) : [];
 $qOther    = is_array($OtherApprovals ?? null) ? array_values($OtherApprovals) : [];
 /** A positive id from the query string, else 0. */
 $qFocus    = static function (string $name): int {
@@ -52,9 +54,12 @@ $impConfig = [
     'libraryUrl' => UIR . 'Imp/index/' . $ImpScope['token'],
     'shares'    => $qShares,
     'takedowns' => $qTakedowns,
+    'donations' => $qDonations,
+    'declineReasons' => (object) (is_array($DeclineReasons ?? null) ? $DeclineReasons : []),
     'otherCount' => count($qOther),
     'focusShare' => $qFocus('share'),
     'focusReport' => $qFocus('report'),
+    'focusDonation' => $qFocus('donation'),
 ];
 ?>
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
@@ -65,6 +70,16 @@ $impConfig = [
             Decisions are logged against your account.
         </p>
         <div class="imp-msg imp-msg-error" id="imp-q-error" role="alert" hidden></div>
+
+        <section class="imp-section" aria-labelledby="imp-donations-title">
+            <div class="imp-section-head">
+                <h2 id="imp-donations-title">Donated photos <span class="imp-count-pill" id="imp-donations-n"><?= count($qDonations) ?></span></h2>
+                <p>Players offered these to <?= $impH($qName) ?>. Accepting puts a photo in the library for you<?= $qIsPark ? '' : ' and every group below' ?> to use. Check that everyone in it is an adult.
+                    <button type="button" class="imp-btn imp-btn-link" id="imp-donate-copy" data-url="<?= $impH(UIR . 'Imp/donate/' . $ImpScope['token']) ?>">Copy the link players use</button></p>
+            </div>
+            <div class="imp-msg imp-msg-ok imp-section-msg" id="imp-donations-msg" role="status" hidden></div>
+            <div class="rp-table-area imp-donations" id="imp-donations"></div>
+        </section>
 
         <?php if ($qShares !== null): ?>
             <section class="imp-section" aria-labelledby="imp-shares-title">

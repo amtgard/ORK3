@@ -915,6 +915,8 @@ html[data-theme="dark"] .ev-imp-menu-item:hover,html[data-theme="dark"] .ev-imp-
 				window.addEventListener('scroll', function () { if (isOpen()) place(); }, true);
 			})();
 			</script>
+			<?php elseif (($ImpDonateRoute ?? '') !== ''): // Not on the Marketing team: give the group photos of a recent event ?>
+			<a class="ev-btn ev-btn-outline" href="<?= htmlspecialchars(UIR . $ImpDonateRoute) ?>"><i class="fas fa-camera" aria-hidden="true"></i> Share your photos</a>
 			<?php endif; ?>
 			<?php /* imp-entry:end */ ?>
 			<?php if ($loggedIn && !$isPastEvent): ?>

@@ -340,6 +340,12 @@
 					<a href="<?= UIR ?>Search/event&KingdomId=<?= $kingdom_id ?>">Find Events</a>
 				</li>
 				<?php /* imp-entry:start */ ?>
+				<?php if (($ImpDonateUrl ?? '') !== ''): // Signed in, with no Marketing role here: give photos ?>
+				<li>
+					<span class="kn-link-icon"><i class="fas fa-camera"></i></span>
+					<a href="<?= htmlspecialchars($ImpDonateUrl) ?>">Share your photos</a>
+				</li>
+				<?php endif; ?>
 				<?php foreach (($ImpProfileLinks ?? []) as $_impLink): // Marketing's public surfaces (Press, Downloads, Brand) ?>
 				<li>
 					<span class="kn-link-icon"><i class="fas <?= htmlspecialchars($_impLink['Icon']) ?>"></i></span>

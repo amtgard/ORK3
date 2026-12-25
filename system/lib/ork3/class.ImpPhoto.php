@@ -11,6 +11,11 @@ require_once __DIR__ . '/imp_db.php';
  * placements is that scope or an ancestor of it: photos flow down the ladder,
  * never up or sideways. release_version and credit_required are fixed at
  * upload; update() never touches them.
+ *
+ * A photo donated by a player (donate()) is stored 'pending' until a manager of
+ * the group accepts it (ImpDonation). A pending photo is not in the library:
+ * photoRow() reads it as unknown, so every rule here refuses it; only its bytes
+ * can be read, by the managers who decide (canServe) and its donor (canServeOwn).
  */
 class ImpPhoto
 {
@@ -31,6 +36,9 @@ class ImpPhoto
     /** Most photos one person may upload in UPLOAD_WINDOW_HOURS (removed ones count too). */
     public const UPLOAD_CAP = 200;
     public const UPLOAD_WINDOW_HOURS = 24;
+
+    /** Most photos one person may donate in the same window. */
+    public const DONATE_CAP = 40;
 
     /** Most words of a search that count. */
     private const SEARCH_WORDS = 8;
@@ -87,7 +95,74 @@ class ImpPhoto
         if (!$access->isEnabled($k, $p)) {
             return $this->denied('The photo library is not turned on here.');
         }
+        $albumId = (int) ($in['AlbumId'] ?? 0);
+        if ($albumId > 0 && !Ork3::$Lib->impalbum->belongsTo($albumId, $k, $p)) {
+            return $this->fail(self::E_ALBUM);
+        }
+        if ($this->recentUploads($this->actor) >= self::UPLOAD_CAP) {
+            return $this->capError('uploaded', self::UPLOAD_CAP);
+        }
+        $r = $this->store($k, $p, $in, $tmpPath, $mime, 'active');
+        if ((int) $r['Status'] !== 0) {
+            return $r;
+        }
+        $id = (int) $r['PhotoId'];
+        Ork3::$Lib->impphotoplayer->notifyTagged($r['Tagged'], $k, $p, $this->actor);
+        // An album that fails never loses the photo: it is in the library, just not filed.
+        $placed = $albumId <= 0 || $this->toAlbum($id, $albumId);
+        return $this->ok(['PhotoId' => $id, 'AlbumId' => $placed ? $albumId : 0]);
+    }
 
+    /**
+     * Donate a photo to [k,p], where Marketing must be on: any signed-in player
+     * who is not suspended, with no role needed. It waits as 'pending' for that
+     * group's managers. $in as create(), without tags or an album; EventId and
+     * DetailId name one of ImpAlbum::donorEvents().
+     */
+    public function donate(int $k, int $p, array $in, string $tmpPath, string $mime): array
+    {
+        $gate = Ork3::$Lib->impdonation->gate($this->actor, $k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        $eventId = (int) ($in['EventId'] ?? 0);
+        $detailId = (int) ($in['DetailId'] ?? 0);
+        if ($eventId > 0 || $detailId > 0) {
+            $known = array_filter(
+                Ork3::$Lib->impalbum->donorEvents($k, $p),
+                static fn (array $e): bool => $e['EventId'] === $eventId && $e['DetailId'] === $detailId
+            );
+            if ($known === []) {
+                return $this->fail('That event could not be found.');
+            }
+        }
+        if ($this->recentUploads($this->actor) >= self::DONATE_CAP) {
+            return $this->capError('donated', self::DONATE_CAP);
+        }
+        unset($in['Tags']);
+        $r = $this->store($k, $p, $in, $tmpPath, $mime, 'pending', fn (int $id): bool => $this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'imp_donation (imp_photo_id, status, event_id, event_calendardetail_id, submitted_at)
+             VALUES (:id, \'pending\', :e, :d, NOW())',
+            ['id' => $id, 'e' => $eventId, 'd' => $detailId]
+        ));
+        return (int) $r['Status'] === 0 ? $this->ok(['PhotoId' => (int) $r['PhotoId']]) : $r;
+    }
+
+    private function capError(string $did, int $cap): array
+    {
+        return $this->fail("You have {$did} {$cap} photos in the last " . self::UPLOAD_WINDOW_HOURS
+            . ' hours, the most allowed. Please try again tomorrow.');
+    }
+
+    /**
+     * Check the form, process the file and write the photo with its tags and
+     * tagged players. Callers have checked who may add photos to [k,p].
+     * $also: another row that must be written with it (given the photo's id).
+     *
+     * @return array{Status:int, Error:string, PhotoId?:int, Tagged?:list<int>}
+     */
+    private function store(int $k, int $p, array $in, string $tmpPath, string $mime, string $status, ?callable $also = null): array
+    {
         $title = $this->clip((string) ($in['Title'] ?? ''), self::TITLE_MAX);
         if ($title === '') {
             return $this->fail('Add a title.');
@@ -114,13 +189,9 @@ class ImpPhoto
         if (self::tagCount($in['Tags'] ?? []) > self::MAX_TAGS) {
             return $this->fail(self::E_TAGS);
         }
-        $albumId = (int) ($in['AlbumId'] ?? 0);
-        if ($albumId > 0 && !Ork3::$Lib->impalbum->belongsTo($albumId, $k, $p)) {
-            return $this->fail(self::E_ALBUM);
-        }
-        if ($this->recentUploads($this->actor) >= self::UPLOAD_CAP) {
-            return $this->fail('You have uploaded ' . self::UPLOAD_CAP . ' photos in the last '
-                . self::UPLOAD_WINDOW_HOURS . ' hours, the most allowed. Please try again tomorrow.');
+        $players = ImpPhotoPlayer::ids($in['Players'] ?? []);
+        if (count($players) > ImpPhotoPlayer::MAX_PER_PHOTO) {
+            return $this->fail(ImpPhotoPlayer::E_MAX);
         }
         if ($credit === '') {
             $credit = $this->clip($this->personaOf($this->actor), self::CREDIT_MAX);
@@ -143,13 +214,13 @@ class ImpPhoto
               photographer_is_uploader, photographer_credit, attested_at, focal_x, focal_y, width, height,
               file_key, status, created_at, updated_at)
              VALUES (:k, :p, :uid, :title, :descr, :rel, :creq, :isup, :credit, NOW(), :fx, :fy, :w, :h,
-              :fkey, \'active\', NOW(), NOW())',
+              :fkey, :status, NOW(), NOW())',
             [
                 'k' => $k, 'p' => $p, 'uid' => $this->actor, 'title' => $title,
                 'descr' => $description, 'rel' => self::RELEASE_VERSION,
                 'creq' => $creditRequired ? 1 : 0, 'isup' => $isUploader ? 1 : 0, 'credit' => $credit,
                 'fx' => self::focal($in['FocalX'] ?? null), 'fy' => self::focal($in['FocalY'] ?? null),
-                'w' => (int) $file['Width'], 'h' => (int) $file['Height'], 'fkey' => $key,
+                'w' => (int) $file['Width'], 'h' => (int) $file['Height'], 'fkey' => $key, 'status' => $status,
             ]
         );
         // Read back by the unique file key: LAST_INSERT_ID() alone can't tell a failed insert apart.
@@ -160,15 +231,17 @@ class ImpPhoto
         }
         $id = (int) $row['imp_photo_id'];
 
-        if (!$this->tag($id, $in['Tags'] ?? [])) {
-            $this->exec('DELETE FROM ' . DB_PREFIX . 'imp_photo_tag WHERE imp_photo_id = ' . $id);
-            $this->exec('DELETE FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $id);
+        $people = Ork3::$Lib->impphotoplayer;
+        $people->setActor($this->actor);
+        $tagged = $this->tag($id, $in['Tags'] ?? []) ? $people->set($id, $players) : null;
+        if ($tagged === null || ($also !== null && !$also($id))) {
+            foreach (['imp_photo_tag', 'imp_photo_player', 'imp_donation', 'imp_photo'] as $table) {
+                $this->exec('DELETE FROM ' . DB_PREFIX . $table . ' WHERE imp_photo_id = ' . $id);
+            }
             $media->delete($key);
-            return $this->fail("The photo's tags couldn't be saved. Please try again.");
+            return $this->fail("The photo's details couldn't be saved. Please try again.");
         }
-        // An album that fails never loses the photo: it is in the library, just not filed.
-        $placed = $albumId <= 0 || $this->toAlbum($id, $albumId);
-        return $this->ok(['PhotoId' => $id, 'AlbumId' => $placed ? $albumId : 0]);
+        return $this->ok(['PhotoId' => $id, 'Tagged' => $tagged]);
     }
 
     // -----------------------------------------------------------------------
@@ -231,6 +304,7 @@ class ImpPhoto
             'OwnerName' => $reach[0] ?? '',
             'UploaderId' => (int) $r['uploader_id'],
             'Tags' => $tags[$photoId] ?? [],
+            'Players' => Ork3::$Lib->impphotoplayer->playersFor([$photoId])[$photoId] ?? [],
             'Reach' => $reach,
             'CanEdit' => $canEdit,
             'CanManage' => $canManage,
@@ -327,7 +401,8 @@ class ImpPhoto
      * $uid holds a role (roleFor, which climbs from higher scopes) at one of
      * its placements, or at one of their own scopes from which it is visible
      * (enabled scopes only; ORK admins anywhere). A hidden photo: only managers of a
-     * placement and ORK admins, for review. A removed photo: never.
+     * placement and ORK admins, for review. A pending (donated) photo: managers
+     * of the group it was given to, where IMP is on. A removed photo: never.
      */
     public function canServe(int $uid, int $photoId): bool
     {
@@ -335,7 +410,10 @@ class ImpPhoto
             return false;
         }
         $r = $this->photoRow($photoId);
-        if ($r === null || ($r['status'] !== 'active' && $r['status'] !== 'hidden')) {
+        if ($r === null) {
+            return Ork3::$Lib->impdonation->mayDecide($uid, $photoId);
+        }
+        if ($r['status'] !== 'active' && $r['status'] !== 'hidden') {
             return false;
         }
         $access = Ork3::$Lib->impaccess;
@@ -370,6 +448,30 @@ class ImpPhoto
             }
         }
         return false;
+    }
+
+    /**
+     * May $uid see the photo because it is theirs, with no role anywhere? The
+     * player who donated it, while it waits or is in the library, and a player
+     * tagged in it, while it is in the library. For looking only (thumb and
+     * display sizes): downloads and the full-size file stay with canServe().
+     */
+    public function canServeOwn(int $uid, int $photoId): bool
+    {
+        if ($uid <= 0 || $photoId <= 0) {
+            return false;
+        }
+        $px = DB_PREFIX;
+        return $this->row(
+            "SELECT 1 AS hit FROM {$px}imp_photo ph
+              WHERE ph.imp_photo_id = :id AND (
+                    (ph.status IN ('active', 'pending') AND ph.uploader_id = :uid
+                     AND EXISTS (SELECT 1 FROM {$px}imp_donation dn WHERE dn.imp_photo_id = ph.imp_photo_id))
+                 OR (ph.status = 'active'
+                     AND EXISTS (SELECT 1 FROM {$px}imp_photo_player pl
+                                  WHERE pl.imp_photo_id = ph.imp_photo_id AND pl.mundane_id = :uid2 AND pl.status = 'tagged')))",
+            ['id' => $photoId, 'uid' => $uid, 'uid2' => $uid]
+        ) !== null;
     }
 
     /**
@@ -498,7 +600,8 @@ class ImpPhoto
      * Active photos visible from [k,p].
      *
      * $f: q (every word must appear in the title, description, credit, album
-     * name or a tag, in any order), tags (every one must match), credit
+     * name, a tag or a tagged player's persona, in any order), players (ids, all
+     * tagged in it), tags (every one must match), credit
      * ('required'|'optional'|''), level ('amtgard'|'kingdom'|'park'|''), mine
      * (bool: uploaded by the actor), press (bool: Press Use granted and not
      * withdrawn), album (an album id), event (an event id: every album of that
@@ -530,6 +633,9 @@ class ImpPhoto
                 $bind["qa{$i}_{$j}"] = $bind["q{$i}_{$j}"];
                 $any[] = "EXISTS (SELECT 1 FROM {$px}imp_album_photo qap JOIN {$px}imp_album qa ON qa.imp_album_id = qap.imp_album_id
                                    WHERE qap.imp_photo_id = ph.imp_photo_id AND qa.name LIKE :qa{$i}_{$j})";
+                $bind["qp{$i}_{$j}"] = $bind["q{$i}_{$j}"];
+                $any[] = "EXISTS (SELECT 1 FROM {$px}imp_photo_player qpl JOIN {$px}mundane qm ON qm.mundane_id = qpl.mundane_id
+                                   WHERE qpl.imp_photo_id = ph.imp_photo_id AND qpl.status = 'tagged' AND qm.persona LIKE :qp{$i}_{$j})";
                 $tagQ = ImpTag::normalize($form);
                 if ($tagQ !== '') {
                     $bind["qt{$i}_{$j}"] = '%' . $tagQ . '%';
@@ -551,6 +657,11 @@ class ImpPhoto
             $bind["tg{$i}"] = $t;
             $where[] = "EXISTS (SELECT 1 FROM {$px}imp_photo_tag fpt JOIN {$px}imp_tag ft ON ft.imp_tag_id = fpt.imp_tag_id
                                  WHERE fpt.imp_photo_id = ph.imp_photo_id AND ft.name = :tg{$i})";
+        }
+
+        foreach (array_slice(ImpPhotoPlayer::ids($f['players'] ?? []), 0, ImpPhotoPlayer::MAX_PER_PHOTO) as $playerId) {
+            $where[] = "EXISTS (SELECT 1 FROM {$px}imp_photo_player fpl WHERE fpl.imp_photo_id = ph.imp_photo_id
+                                 AND fpl.mundane_id = {$playerId} AND fpl.status = 'tagged')";
         }
 
         $credit = (string) ($f['credit'] ?? '');
@@ -637,7 +748,7 @@ class ImpPhoto
     // -----------------------------------------------------------------------
 
     /**
-     * Change Title, Description, Tags, FocalX/FocalY, AddTags (added to the
+     * Change Title, Description, Tags, Players (ids), FocalX/FocalY, AddTags (added to the
      * tags it has) and AlbumId (0 = no album); every other key
      * (credit choice, release terms, photographer credit) is ignored. Allowed
      * for a manager of a placement where IMP is on, the uploader while they
@@ -667,6 +778,9 @@ class ImpPhoto
             if (self::tagCount($in['Tags']) > self::MAX_TAGS) {
                 return $this->fail('That would make more than ' . self::MAX_TAGS . ' tags.');
             }
+        }
+        if (array_key_exists('Players', $in) && count(ImpPhotoPlayer::ids($in['Players'])) > ImpPhotoPlayer::MAX_PER_PHOTO) {
+            return $this->fail(ImpPhotoPlayer::E_MAX);
         }
         $albumId = (int) ($in['AlbumId'] ?? 0);
         if ($albumId > 0 && !Ork3::$Lib->impalbum->belongsTo($albumId, (int) $r['owner_kingdom_id'], (int) $r['owner_park_id'])) {
@@ -719,6 +833,22 @@ class ImpPhoto
                     : "The tags couldn't be updated. Please try again.";
             }
         }
+        $playerError = '';
+        if (array_key_exists('Players', $in)) {
+            $people = Ork3::$Lib->impphotoplayer;
+            $people->setActor($this->actor);
+            $names = static fn (): array => array_column($people->playersFor([$photoId])[$photoId] ?? [], 'Id');
+            $was = $names();
+            $added = $people->set($photoId, ImpPhotoPlayer::ids($in['Players']));
+            if ($added === null) {
+                $playerError = "The people in it couldn't be updated. Please try again.";
+            } else {
+                [$prior['players'], $post['players']] = [$was, $names()];
+                if ($r['status'] === 'active') {
+                    $people->notifyTagged($added, (int) $r['owner_kingdom_id'], (int) $r['owner_park_id'], $this->actor);
+                }
+            }
+        }
         $albumError = '';
         if (array_key_exists('AlbumId', $in)) {
             $was = (int) (Ork3::$Lib->impalbum->ofPhoto($photoId)['AlbumId'] ?? 0);
@@ -732,7 +862,7 @@ class ImpPhoto
         if ($post) {
             $this->audit('updatePhoto', ['imp_photo_id' => $photoId], 'imp_photo', $photoId, $prior, $post);
         }
-        $error = trim($tagError . ' ' . $albumError);
+        $error = trim(implode(' ', array_filter([$tagError, $playerError, $albumError])));
         return $error === '' ? $this->ok(['PhotoId' => $photoId]) : $this->fail($error);
     }
 
@@ -888,7 +1018,12 @@ class ImpPhoto
         return $r === null ? 0 : (int) $r['n'];
     }
 
-    /** @return array<string, mixed>|null */
+    /**
+     * The photo's row; null for an unknown photo and for a pending donation,
+     * which no library rule may reach.
+     *
+     * @return array<string, mixed>|null
+     */
     private function photoRow(int $photoId): ?array
     {
         if ($photoId <= 0) {
@@ -897,7 +1032,7 @@ class ImpPhoto
         return $this->row(
             'SELECT imp_photo_id, owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version,
                     credit_required, photographer_credit, focal_x, focal_y, width, height, status
-               FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $photoId
+               FROM ' . DB_PREFIX . 'imp_photo WHERE status <> \'pending\' AND imp_photo_id = ' . $photoId
         );
     }
 

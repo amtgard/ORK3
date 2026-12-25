@@ -1,6 +1,9 @@
 <?php
 /**
- * IMP upload (Controller_Imp::upload).
+ * IMP upload (Controller_Imp::upload), and with $Donate the same form for any
+ * player giving photos to a group (Controller_Imp::donate): its own plain
+ * header, an event instead of an album, no free tags, and $DonateGroups to
+ * switch between the groups the player can give to.
  *
  * One page for one photo or a whole batch: the photos on top, then what they
  * share: the album ($AlbumChoices: recent events and this group's albums;
@@ -10,9 +13,17 @@
  * shown), then the optional, unchecked Press Use checkbox ($PressUseVersion).
  * imp-upload.js posts each photo to ImpAjax/upload with its own attestation.
  */
-include __DIR__ . '/Imp_header.tpl';
-
 $impH = static fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+$impDonate = !empty($Donate);
+if ($impDonate) {
+    $impPlainIcon = 'fa-camera';
+    $impPlainTitle = 'Share your photos';
+    $impPlainLede = 'Give photos to ' . $ImpScope['name'] . ' to help tell people about the game';
+    $impPlainActions = '<a class="rp-btn-ghost" href="' . $impH(UIR . 'Imp/myphotos') . '"><i class="fas fa-images" aria-hidden="true"></i> My photos</a>';
+    include __DIR__ . '/Imp_plain_head.tpl';
+} else {
+    include __DIR__ . '/Imp_header.tpl';
+}
 $impJs = static fn (string $rel): string => HTTP_TEMPLATE . 'revised-frontend/script/' . $rel
     . '?v=' . filemtime(DIR_TEMPLATE . 'revised-frontend/script/' . $rel);
 $impAttest = is_array($Attestation ?? null) ? $Attestation : [];
@@ -39,7 +50,8 @@ $impConfig = [
     'csrf'       => (string) ($ImpCsrf ?? ''),
     'scope'      => (string) $ImpScope['token'],
     'persona'    => $impPersona,
-    'libraryUrl' => UIR . 'Imp/index/' . $ImpScope['token'],
+    'donate'     => $impDonate,
+    'libraryUrl' => $impDonate ? UIR . 'Imp/myphotos' : UIR . 'Imp/index/' . $ImpScope['token'],
     'attestKeys' => array_keys($impAttest),
     'cap'        => (int) ($UploadCap ?? 200),
     'choices'    => ['events' => $impChoices['Events'], 'albums' => $impChoices['Albums']],
@@ -47,6 +59,22 @@ $impConfig = [
 ?>
     <form class="imp-upload" id="imp-upload-form" novalidate>
         <div class="imp-upload-col">
+            <?php if ($impDonate): ?>
+                <div class="imp-donate-intro">
+                    <?php if (count($DonateGroups) > 1): ?>
+                        <label class="imp-donate-to" for="imp-donate-to">Give them to
+                            <select class="imp-input" id="imp-donate-to">
+                                <?php foreach ($DonateGroups as $impG): ?>
+                                    <option value="<?= $impH($impG['Token']) ?>"<?= $impG['Token'] === $ImpScope['token'] ? ' selected' : '' ?>><?= $impH($impG['Name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                    <?php endif; ?>
+                    <p><?= $impH($ImpScope['name']) ?>&rsquo;s Marketing team looks at every photo before it&rsquo;s used on posts, flyers and the like.
+                        You keep your copyright, and you can take a photo back until they decide.</p>
+                    <p class="imp-form-rule"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>Only photos of adults. Nobody in them may be under 18.</p>
+                </div>
+            <?php endif; ?>
             <section class="imp-card" aria-labelledby="imp-up-photo-h">
                 <div class="imp-card-head"><h2 id="imp-up-photo-h">Photos</h2></div>
                 <div class="imp-card-body">
@@ -64,6 +92,12 @@ $impConfig = [
                                 <span class="rp-sr-only" id="imp-focal-readout" aria-live="polite"></span></span>
                             <button type="button" class="imp-btn imp-btn-secondary" id="imp-remove">Remove this photo</button>
                         </div>
+                        <div class="imp-field imp-people-field">
+                            <label class="imp-label" for="imp-people">Who is in this photo? <span class="imp-label-opt">(optional)</span></label>
+                            <input type="text" id="imp-people" placeholder="Type a player&rsquo;s persona" aria-describedby="imp-people-hint">
+                            <p class="imp-hint" id="imp-people-hint">They get a notification and can take their name off. Tags aren&rsquo;t shown in public.
+                                <button type="button" class="imp-btn imp-btn-link" id="imp-people-all" hidden>Tag them in every photo here</button></p>
+                        </div>
                     </div>
                     <label class="imp-drop" id="imp-drop" for="imp-file">
                         <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
@@ -80,9 +114,9 @@ $impConfig = [
                 <div class="imp-card-head"><h2 id="imp-up-details-h">Details</h2></div>
                 <div class="imp-card-body">
                     <div class="imp-field">
-                        <label class="imp-label" for="imp-album">Album <span class="imp-label-opt">(optional)</span></label>
+                        <label class="imp-label" for="imp-album"><?= $impDonate ? 'Event' : 'Album' ?> <span class="imp-label-opt">(optional)</span></label>
                         <select class="imp-input" id="imp-album">
-                            <option value="">No album</option>
+                            <option value=""><?= $impDonate ? 'Not from one of these events' : 'No album' ?></option>
                             <?php foreach (['Events' => 'Recent events', 'Albums' => 'Albums'] as $impKey => $impGroup): ?>
                                 <?php if ($impChoices[$impKey] !== []): ?>
                                     <optgroup label="<?= $impH($impGroup) ?>">
@@ -93,9 +127,9 @@ $impConfig = [
                                     </optgroup>
                                 <?php endif; ?>
                             <?php endforeach; ?>
-                            <option value="new">New album&hellip;</option>
+                            <?php if (!$impDonate): ?><option value="new">New album&hellip;</option><?php endif; ?>
                         </select>
-                        <p class="imp-hint">Keeps an event&rsquo;s photos together, and names them for you.</p>
+                        <p class="imp-hint"><?= $impDonate ? 'Names the photos for you, and keeps an event&rsquo;s photos together.' : 'Keeps an event&rsquo;s photos together, and names them for you.' ?></p>
                     </div>
                     <div class="imp-field" id="imp-album-new" hidden>
                         <label class="imp-label" for="imp-album-name">Album name</label>
@@ -112,11 +146,13 @@ $impConfig = [
                         <textarea class="imp-textarea" id="imp-desc" maxlength="2000"
                                   placeholder="Event, place, anything that helps someone pick this photo"></textarea>
                     </div>
+                    <?php if (!$impDonate): ?>
                     <div class="imp-field">
                         <label class="imp-label" for="imp-tags">Tags <span class="imp-label-opt">(optional)</span></label>
                         <input type="text" id="imp-tags" placeholder="Type a tag, then Enter">
                         <p class="imp-hint">Pick from the list or press Enter to add a new tag. Tags help other groups find your photos.</p>
                     </div>
+                    <?php endif; ?>
                 </div>
             </section>
         </div>
@@ -185,7 +221,7 @@ $impConfig = [
             <div class="imp-msg imp-msg-error" id="imp-submit-error" role="alert" hidden></div>
             <div class="imp-submit-bar">
                 <button type="submit" class="imp-btn imp-btn-primary" id="imp-submit" aria-describedby="imp-missing">
-                    <i class="fas fa-upload" aria-hidden="true"></i>Upload photo
+                    <i class="fas fa-upload" aria-hidden="true"></i><?= $impDonate ? 'Send photo' : 'Upload photo' ?>
                 </button>
                 <p class="imp-missing" id="imp-missing"></p>
                 <div class="imp-progress" id="imp-progress" role="progressbar" aria-label="Upload progress"
@@ -200,5 +236,6 @@ $impConfig = [
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-tags.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-people.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-upload-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-upload.js') ?>"></script>

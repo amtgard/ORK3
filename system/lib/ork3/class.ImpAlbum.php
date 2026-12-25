@@ -144,6 +144,36 @@ class ImpAlbum
     }
 
     /**
+     * The occurrences a player may donate photos of to [k,p]: the uploader's
+     * list without the ones still to come. Event names and dates are public, so
+     * no role is asked. Next as in choices().
+     *
+     * @return list<array{EventId:int, DetailId:int, Name:string, Date:string, Next:int}>
+     */
+    public function donorEvents(int $k, int $p): array
+    {
+        $next = [];
+        foreach ($this->rows(
+            'SELECT a.event_calendardetail_id AS d, COUNT(ap.imp_photo_id) AS n FROM ' . DB_PREFIX . 'imp_album a
+               LEFT JOIN ' . DB_PREFIX . 'imp_album_photo ap ON ap.imp_album_id = a.imp_album_id
+              WHERE a.kingdom_id = :k AND a.park_id = :p AND a.event_calendardetail_id > 0 GROUP BY a.event_calendardetail_id',
+            ['k' => $k, 'p' => $p]
+        ) as $r) {
+            $next[(int) $r['d']] = (int) $r['n'] + 1;
+        }
+        $today = date('Y-m-d');
+        $out = [];
+        foreach ($this->eventRows($k, $p) as $e) {
+            $day = substr((string) $e['event_start'], 0, 10);
+            if ($day <= $today) {
+                $d = (int) $e['event_calendardetail_id'];
+                $out[] = ['EventId' => (int) $e['event_id'], 'DetailId' => $d, 'Name' => (string) $e['name'], 'Date' => $day, 'Next' => $next[$d] ?? 1];
+            }
+        }
+        return $out;
+    }
+
+    /**
      * The event page's photo link: how many photos of the event are visible
      * from [k,p], and whether an occurrence began recently enough that
      * someone may have photos to add.
@@ -219,6 +249,32 @@ class ImpAlbum
         if ($name === '') {
             return $this->fail('Name the album.');
         }
+        $row = $this->findOrStart($k, $p, $eventId, $detailId, $name, $date);
+        return $row === null ? $this->fail(self::E_SAVE)
+            : $this->ok(['AlbumId' => (int) $row['imp_album_id'], 'Name' => (string) $row['name']]);
+    }
+
+    /**
+     * The album of an event occurrence at [k,p], started when there is none: its
+     * id, or 0. For ImpDonation, which has checked the decision; unlike ensure()
+     * the event may be any age, since a donation can wait.
+     */
+    public function forOccurrence(int $k, int $p, int $eventId, int $detailId): int
+    {
+        $px = DB_PREFIX;
+        $e = $this->row(
+            "SELECT e.name, cd.event_start FROM {$px}event e JOIN {$px}event_calendardetail cd ON cd.event_id = e.event_id
+              WHERE e.event_id = :e AND cd.event_calendardetail_id = :d",
+            ['e' => $eventId, 'd' => $detailId]
+        );
+        $name = $e === null ? '' : $this->clean((string) $e['name']);
+        $row = $name === '' ? null : $this->findOrStart($k, $p, $eventId, $detailId, $name, substr((string) $e['event_start'], 0, 10));
+        return $row === null ? 0 : (int) $row['imp_album_id'];
+    }
+
+    /** @return array<string, mixed>|null imp_album_id and name of the occurrence's album, else of the album with this name */
+    private function findOrStart(int $k, int $p, int $eventId, int $detailId, string $name, string $date): ?array
+    {
         $find = fn (): ?array => $detailId > 0
             ? $this->row(
                 'SELECT imp_album_id, name FROM ' . DB_PREFIX . 'imp_album
@@ -241,8 +297,7 @@ class ImpAlbum
             // The lowest id wins, so two people starting the same album at once share it.
             $row = $find();
         }
-        return $row === null ? $this->fail(self::E_SAVE)
-            : $this->ok(['AlbumId' => (int) $row['imp_album_id'], 'Name' => (string) $row['name']]);
+        return $row;
     }
 
     /** Rename an album: its creator while they still hold a role there, or a manager of its scope. */

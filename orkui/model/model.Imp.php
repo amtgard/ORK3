@@ -3,12 +3,12 @@
 /**
  * Model_Imp — thin snake_case facade over the IMP (Integrated Marketing
  * Platform) domain classes: ImpAccess, ImpTag, ImpMedia, ImpPhoto, ImpAlbum, ImpShare,
- * ImpTakedown and ImpSuite (the suite shell). No domain logic: every method
+ * ImpTakedown, ImpDonation, ImpPhotoPlayer and ImpSuite (the suite shell). No domain logic: every method
  * delegates (a few unwrap an envelope) after setting the acting user from the
  * session. This is the ONLY place under orkui/ that touches those classes.
  *
  * Names carry the class as a prefix (access_, tag_, media_, photo_, album_, share_,
- * takedown_, suite_) because several classes share method names (request, queue,
+ * takedown_, donation_, players_, suite_) because several classes share method names (request, queue,
  * decide, delete).
  */
 class Model_Imp extends Model
@@ -184,6 +184,12 @@ class Model_Imp extends Model
         return $this->photos()->canServe($uid, $photoId);
     }
 
+    /** Theirs with no role: the donor's own photo, or one they are tagged in (thumb and display only). */
+    public function photo_can_serve_own(int $uid, int $photoId): bool
+    {
+        return $this->photos()->canServeOwn($uid, $photoId);
+    }
+
     public function photo_file_key(int $photoId): ?string
     {
         return $this->photos()->fileKey($photoId);
@@ -300,9 +306,110 @@ class Model_Imp extends Model
         return $this->takedowns()->mine();
     }
 
+    // -----------------------------------------------------------------------
+    // ImpDonation, ImpPhotoPlayer — photos players give, and who is in a photo
+    // -----------------------------------------------------------------------
+
+    public function donation_gate(int $uid, int $k, int $p): array
+    {
+        return $this->donations()->gate($uid, $k, $p);
+    }
+
+    /** The groups $uid can donate to from their own page, own park first. */
+    public function donation_groups(int $uid): array
+    {
+        return $this->donations()->groupsFor($uid);
+    }
+
+    public function donation_event_route(int $eventId): string
+    {
+        return $this->donations()->eventRoute($eventId);
+    }
+
+    /** Recent events a donor to [k,p] can file photos under. */
+    public function donation_events(int $k, int $p): array
+    {
+        return $this->albums()->donorEvents($k, $p);
+    }
+
+    public function donation_cap(): int
+    {
+        return ImpPhoto::DONATE_CAP;
+    }
+
+    /** Decline reason => the words the donor reads. */
+    public function donation_reasons(): array
+    {
+        return ImpDonation::REASONS;
+    }
+
+    public function donation_create(int $k, int $p, array $in, string $tmpPath, string $mime): array
+    {
+        return $this->photos()->donate($k, $p, $in, $tmpPath, $mime);
+    }
+
+    public function donation_queue(int $k, int $p): array
+    {
+        return $this->donations()->queue($k, $p);
+    }
+
+    public function donation_decide(int $photoId, bool $accept, string $reason, string $note): array
+    {
+        return $this->donations()->decide($photoId, $accept, $reason, $note);
+    }
+
+    public function donation_withdraw(int $photoId): array
+    {
+        return $this->donations()->withdraw($photoId);
+    }
+
+    public function donation_mine(): array
+    {
+        return $this->donations()->mine();
+    }
+
+    public function players_suggest(string $q, int $k, int $p): array
+    {
+        return $this->players()->suggest($q, $k, $p);
+    }
+
+    /** ['Id', 'Name'] of these players. */
+    public function players_named(array $ids): array
+    {
+        return $this->players()->named($ids);
+    }
+
+    /** Library photos the signed-in player is tagged in. */
+    public function players_mine(): array
+    {
+        return $this->players()->mine();
+    }
+
+    public function players_untag(int $photoId): array
+    {
+        return $this->players()->untag($photoId);
+    }
+
+    public function players_opted_out(int $uid): bool
+    {
+        return $this->players()->optedOut($uid);
+    }
+
+    public function players_opt_out(bool $off): array
+    {
+        return $this->players()->setOptOut($off);
+    }
+
+    /** The own-profile card: ['Donate' => can give photos now], or [] when there is nothing for $uid. */
+    public function my_photos_card(int $uid): array
+    {
+        $can = $this->donation_groups($uid) !== [];
+        return $can || $this->players_mine() !== [] || $this->donation_mine() !== [] ? ['Donate' => $can] : [];
+    }
+
     /**
      * What waits on the scope's managers, for the badge: ImpSuite::pendingCounts()
-     * — ['Shares' => n, 'Takedowns' => n, 'Modules' => [key => n], 'Total' => n].
+     * — ['Shares' => n, 'Takedowns' => n, 'Donations' => n, 'Modules' => [key => n], 'Total' => n].
      * Zeros for anyone who may not review there.
      */
     public function queue_counts(int $k, int $p): array
@@ -464,7 +571,8 @@ class Model_Imp extends Model
      * ImpEnabled, ImpRole (null while off or signed out), ImpPending (what waits
      * on this scope's managers; null for everyone else), ImpCanToggle (off, and
      * the viewer may switch it on: kingdom level only), ImpRecruitUrl (parks:
-     * the recruiting flyer in Print Studio, for the team) and ImpProfileLinks
+     * the recruiting flyer in Print Studio, for the team), ImpDonateUrl (where a
+     * signed-in player with no role here can share photos) and ImpProfileLinks
      * (Press, Downloads, Brand; for every viewer, signed in or not).
      *
      * @return array<string, mixed>
@@ -473,7 +581,7 @@ class Model_Imp extends Model
     {
         $out = [
             'ImpEnabled' => false, 'ImpRole' => null, 'ImpPending' => null,
-            'ImpCanToggle' => false, 'ImpRecruitUrl' => '', 'ImpProfileLinks' => [],
+            'ImpCanToggle' => false, 'ImpRecruitUrl' => '', 'ImpDonateUrl' => '', 'ImpProfileLinks' => [],
         ];
         $scope = $this->guarded(fn () => $this->access()->resolveScope($token), null);
         if ($scope === null) {
@@ -493,6 +601,9 @@ class Model_Imp extends Model
                 return $found;
             }
             $found['ImpRole'] = $this->access_role_for($uid, $k, $p);
+            if ($found['ImpRole'] === null && (int) $this->donation_gate($uid, $k, $p)['Status'] === 0) {
+                $found['ImpDonateUrl'] = UIR . 'Imp/donate/' . $token;
+            }
             if ($found['ImpRole'] === 'manager') {
                 $found['ImpPending'] = $this->queue_counts($k, $p);
             }
@@ -618,6 +729,20 @@ class Model_Imp extends Model
     private function photos(): ImpPhoto
     {
         $o = Ork3::$Lib->impphoto;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function donations(): ImpDonation
+    {
+        $o = Ork3::$Lib->impdonation;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function players(): ImpPhotoPlayer
+    {
+        $o = Ork3::$Lib->impphotoplayer;
         $o->setActor($this->uid());
         return $o;
     }

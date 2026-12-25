@@ -71,6 +71,7 @@ mariadb -u<user> -p <database> < db-migrations/2026-12-08e-imp-planner.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-26a-imp-album.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-26c-imp-link.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-26e-imp-press-first-public.sql
+mariadb -u<user> -p <database> < db-migrations/2026-12-26f-imp-donation.sql
 ```
 
 **Reload php-fpm after each one** (step 2), or once after the last if you run them together
@@ -82,9 +83,10 @@ requester columns added after the first copy of the file, `INSERT IGNORE` for th
 so it is safe to run again, and a database that ran an earlier copy picks up the new columns. It creates `ork_imp_photo`, `ork_imp_tag`, `ork_imp_photo_tag`, `ork_imp_share`,
 `ork_imp_takedown`, `ork_imp_member` and `ork_imp_enabled`. It does not turn IMP on anywhere.
 
-The other files are the same kind: `CREATE TABLE IF NOT EXISTS`, no foreign keys, and none changes
-the photo tables, so each is safe to run again. The last one adds a column to a press table, so it
-must run after `2026-12-08d`; otherwise the order is a convention.
+The other files are the same kind: `CREATE TABLE IF NOT EXISTS`, no foreign keys, so each is safe to run
+again. Two change a table an earlier file made, so they must run after it: `2026-12-26e` adds a
+column to a press table (`2026-12-08d`), and `2026-12-26f` adds a value to the photo status
+(the foundation file). Otherwise the order is a convention.
 
 | File | Module | Tables |
 |---|---|---|
@@ -96,6 +98,7 @@ must run after `2026-12-08d`; otherwise the order is a convention.
 | `2026-12-26a-imp-album.sql` | Photos | `ork_imp_album`, `ork_imp_album_photo` |
 | `2026-12-26c-imp-link.sql` | Flyers | `ork_imp_link`, `ork_imp_link_day` (counted codes: `Route=Go/{code}`, answered in `orkui/index.php`) |
 | `2026-12-26e-imp-press-first-public.sql` | Press | adds `first_public_at` to `ork_imp_press_item` (run after `2026-12-08d`) |
+| `2026-12-26f-imp-donation.sql` | Photos | `ork_imp_donation`, `ork_imp_photo_player`; adds `pending` to `ork_imp_photo.status` (run after the foundation file) |
 
 ## 2. Reload php-fpm after each migration
 
@@ -295,8 +298,8 @@ define('IMP_TAKEDOWN_CONTACT', 'takedowns@example.org');   // the real role addr
       brand page is switched on)
 - [ ] `db-migrations/2026-12-07-imp-foundation.sql` run on the production database
 - [ ] The five suite migrations run after it, in order (`2026-12-08a` … `2026-12-08e`), then
-      `2026-12-26a-imp-album.sql`, `2026-12-26c-imp-link.sql` and
-      `2026-12-26e-imp-press-first-public.sql`, before the new code is served
+      `2026-12-26a-imp-album.sql`, `2026-12-26c-imp-link.sql`,
+      `2026-12-26e-imp-press-first-public.sql` and `2026-12-26f-imp-donation.sql`, before the new code is served
 - [ ] App image rebuilt and container recreated (nginx config and php.ini baked in)
 - [ ] php-fpm reloaded after each migration (or the container recreated afterwards)
 - [ ] `IMP_PUBLIC_URL` defined in production `config.php`

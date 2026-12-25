@@ -17,7 +17,13 @@
  * before it is sent (never all at once: a batch of phone photos would not fit
  * in memory). Unsent photos register with the shell's leave bar.
  *
- * Reads window.ImpConfig {uir, csrf, scope, persona, libraryUrl, attestKeys,
+ * Each photo also carries the players in it (ImpPeople, in the preview).
+ *
+ * With ImpConfig.donate (Imp/donate) the same form gives the photos to a group:
+ * ImpAjax/donate, with an event instead of an album and no tags; it ends on My
+ * photos.
+ *
+ * Reads window.ImpConfig {uir, csrf, scope, donate, persona, libraryUrl, attestKeys,
  * cap, choices:{events, albums}}. Titles and the queue: ImpUploadCore.
  */
 (function () {
@@ -25,7 +31,7 @@
 
     var C = window.ImpConfig;
     var form = document.getElementById('imp-upload-form');
-    if (!C || !form || !window.ImpApi || !window.ImpCore || !window.ImpTags || !window.ImpUploadCore) return;
+    if (!C || !form || !window.ImpApi || !window.ImpCore || !window.ImpTags || !window.ImpPeople || !window.ImpUploadCore) return;
     var Api = window.ImpApi;
     var Core = window.ImpCore;
     var Up = window.ImpUploadCore;
@@ -92,6 +98,7 @@
     };
 
     // One entry per photo: {id, file, title, fx, fy, thumb, status: 'reading'|'ready'|'sending'|'done'|'failed', part, error, photoId}
+    // and people [{Id, Name}], the players in it.
     var picks = [];
     var current = null;     // the pick in the preview
     var seq = 0;
@@ -100,7 +107,31 @@
     var pressError = '';
     var savedAlbum = null;  // {key, id, name}: the album this page already found or created
 
-    var tags = window.ImpTags.attach($('imp-tags'), { allowCreate: true, max: window.ImpTags.MAX_PER_PHOTO });
+    var tags = C.donate ? null : window.ImpTags.attach($('imp-tags'), { allowCreate: true, max: window.ImpTags.MAX_PER_PHOTO });
+    var People = window.ImpPeople;
+    var people = People.attach($('imp-people'), {
+        scope: C.scope,
+        max: People.MAX_PER_PHOTO,
+        onChange: function (list) {
+            if (!current) return;
+            current.people = list;
+            paint(current);
+            syncPeople();
+        }
+    });
+    var peopleAll = $('imp-people-all');
+    function syncPeople() {
+        peopleAll.hidden = uploading || !current || !current.people.length || unsent().length < 2;
+        peopleAll.textContent = 'Tag them in every photo here';
+    }
+    peopleAll.addEventListener('click', function () {
+        var list = current.people;
+        unsent().forEach(function (p) { p.people = People.merge(p.people, list, People.MAX_PER_PHOTO); paint(p); });
+        peopleAll.textContent = 'Tagged in every photo';
+    });
+    function peopleText(p) {
+        return !p.people.length ? '' : p.people.length === 1 ? p.people[0].Name : p.people.length + ' people tagged';
+    }
 
     function unsent() { return picks.filter(function (p) { return p.status !== 'done'; }); }
 
@@ -240,13 +271,13 @@
             });
             if (again) { twice++; return; }
             if (picks.length >= C.cap) return;
-            var pick = { id: ++seq, file: f, title: '', fx: 0.5, fy: 0.5, thumb: '', status: 'reading', part: 0, error: '', photoId: 0 };
+            var pick = { id: ++seq, file: f, title: '', fx: 0.5, fy: 0.5, people: [], thumb: '', status: 'reading', part: 0, error: '', photoId: 0 };
             picks.push(pick);
             added.push(pick);
         });
         var problems = [];
         if (wrong.length) problems.push((wrong.length === 1 ? '“' + wrong[0] + '” isn’t' : wrong.length + ' files aren’t') + ' a photo we can take. Use JPEG, PNG or WebP.');
-        if (picks.length >= C.cap && files.length > added.length + wrong.length + twice) problems.push('You can upload ' + C.cap + ' photos a day, so only the first ' + C.cap + ' were added.');
+        if (picks.length >= C.cap && files.length > added.length + wrong.length + twice) problems.push('You can ' + (C.donate ? 'send ' : 'upload ') + C.cap + ' photos a day, so only the first ' + C.cap + ' were added.');
         if (problems.length) say(els.fileError, 'fa-circle-exclamation', problems.join(' '));
         if (!added.length) {
             if (twice && !wrong.length) say(els.note, 'fa-circle-info', twice === 1 ? 'That photo is already here.' : 'Those photos are already here.');
@@ -299,7 +330,7 @@
         els.picks.innerHTML = many ? picks.map(function (p, i) {
             var n = 'photo ' + (i + 1);
             return '<li class="imp-shot" data-id="' + p.id + '">'
-                + '<button type="button" class="imp-shot-thumb" data-act="open" aria-label="Set the subject of ' + n + '"></button>'
+                + '<button type="button" class="imp-shot-thumb" data-act="open" aria-label="Set the subject of ' + n + ' and who is in it"></button>'
                 + '<button type="button" class="imp-shot-x" data-act="remove" aria-label="Remove ' + n + '"><i class="fas fa-xmark" aria-hidden="true"></i></button>'
                 + '<input class="imp-input imp-shot-title" maxlength="120" autocomplete="off" aria-label="Title of ' + n + '" value="' + esc(p.title) + '">'
                 + '<p class="imp-shot-state" role="status"></p></li>';
@@ -327,7 +358,7 @@
         li.classList.toggle('is-failed', p.status === 'failed');
         var state = p.status === 'reading' ? 'Reading…'
             : p.status === 'sending' ? (p.part < 1 ? 'Uploading ' + Math.round(p.part * 100) + '%' : 'Saving…')
-                : p.status === 'done' ? 'Uploaded' : p.status === 'failed' ? p.error : '';
+                : p.status === 'done' ? (C.donate ? 'Sent' : 'Uploaded') : p.status === 'failed' ? p.error : peopleText(p);
         var line = li.querySelector('.imp-shot-state');
         if (line.textContent !== state) line.textContent = state;
     }
@@ -389,6 +420,8 @@
         els.wrap.hidden = !current;
         els.remove.hidden = picks.length !== 1 || uploading;
         if (current) drawFocal();
+        if (current && current !== was) people.set(current.people);
+        syncPeople();
         [was, current].forEach(function (x) {
             var li = x && tileOf(x);
             if (li) li.querySelector('.imp-shot-thumb').setAttribute('aria-pressed', x === current ? 'true' : 'false');
@@ -445,7 +478,7 @@
         });
         C.choices.events.forEach(function (e) {
             if (v === 'e' + e.EventId + '-' + e.DetailId) {
-                hit = { key: v, id: 0, name: e.Name, next: 1, fields: { event_id: e.EventId, detail_id: e.DetailId } };
+                hit = { key: v, id: 0, name: e.Name, next: e.Next || 1, fields: { event_id: e.EventId, detail_id: e.DetailId } };
             }
         });
         return hit || none;
@@ -461,7 +494,7 @@
     /** The album's id, finding or creating it on the server the first time. */
     function albumId() {
         var al = album();
-        if (!al.key) return Promise.resolve(0);
+        if (!al.key || C.donate) return Promise.resolve(0);   // a donation names the event itself
         if (al.id) return Promise.resolve(al.id);
         if (savedAlbum && savedAlbum.key === al.key) return Promise.resolve(savedAlbum.id);
         var fields = al.fields;
@@ -532,7 +565,7 @@
         else if (picks.some(function (p) { return p.status === 'reading'; })) out.push({ label: 'a moment to read the photos', el: null });
         if (els.album.value === 'new' && !els.albumName.value.trim()) out.push({ label: 'the album’s name', el: els.albumName });
         if (picks.length && names().some(function (t) { return !t; })) {
-            out.push({ label: many ? 'a title or an album' : 'a title', el: els.title });
+            out.push({ label: C.donate ? 'an event or a title' : many ? 'a title or an album' : 'a title', el: els.title });
         }
         var who = radio('imp-who');
         if (!who) out.push({ label: many ? 'who took them' : 'who took it', el: form.querySelector('input[name="imp-who"]') });
@@ -553,7 +586,7 @@
         var left = unsent().length;
         var failed = picks.some(function (p) { return p.status === 'failed'; });
         els.submit.innerHTML = '<i class="fas ' + (failed ? 'fa-rotate-right' : 'fa-upload') + '" aria-hidden="true"></i>'
-            + (failed ? 'Try ' + photos(left) + ' again' : 'Upload ' + (left > 1 ? left + ' photos' : 'photo'));
+            + (failed ? 'Try ' + photos(left) + ' again' : (C.donate ? 'Send ' : 'Upload ') + (left > 1 ? left + ' photos' : 'photo'));
     }
 
     function sync() {
@@ -593,7 +626,13 @@
     // Unsent photos are work to lose; the shell's bar asks before a link leaves.
     if (window.ImpShell && typeof window.ImpShell.registerDirty === 'function') {
         window.ImpShell.registerDirty('upload', function () { return !leaving && unsent().length > 0; });
+    } else {
+        window.addEventListener('beforeunload', function (e) {
+            if (!leaving && unsent().length > 0) { e.preventDefault(); e.returnValue = ''; }
+        });
     }
+    var to = $('imp-donate-to');
+    if (to) to.addEventListener('change', function () { window.location.href = C.uir + 'Imp/donate/' + to.value; });
 
     // -------------------------------------------------------------------
     // Submit
@@ -613,10 +652,10 @@
         var step = Math.min(100, Math.floor(f * 10) * 10);
         if (els.progress.getAttribute('aria-valuenow') !== String(step)) {
             els.progress.setAttribute('aria-valuenow', String(step));
-            els.progress.setAttribute('aria-valuetext', done + ' of ' + photos(batch.length) + ' uploaded');
+            els.progress.setAttribute('aria-valuetext', done + ' of ' + photos(batch.length) + (C.donate ? ' sent' : ' uploaded'));
         }
         els.submit.innerHTML = '<i class="fas fa-spinner" aria-hidden="true"></i>'
-            + (batch.length > 1 ? 'Uploaded ' + done + ' of ' + batch.length : 'Uploading ' + Math.round(f * 100) + '%');
+            + (batch.length > 1 ? (C.donate ? 'Sent ' : 'Uploaded ') + done + ' of ' + batch.length : 'Uploading ' + Math.round(f * 100) + '%');
     }
 
     /** Lock or free every field while photos are on their way. */
@@ -637,8 +676,8 @@
             var fd = new FormData();
             fd.append('photo', ready.blob, ready.name);
             Api.appendAll(fd, shared);
-            Api.appendAll(fd, { Title: title, FocalX: pick.fx.toFixed(4), FocalY: pick.fy.toFixed(4) });
-            return Api.upload('upload', fd, function (f) { pick.part = f; paint(pick); setProgress(batch); });
+            Api.appendAll(fd, { Title: title, FocalX: pick.fx.toFixed(4), FocalY: pick.fy.toFixed(4), Players: pick.people.map(function (x) { return x.Id; }) });
+            return Api.upload(C.donate ? 'donate' : 'upload', fd, function (f) { pick.part = f; paint(pick); setProgress(batch); });
         }, function () {
             throw new Error('We couldn’t read this photo. Remove it, or try a different file.');
         }).then(function (d) {
@@ -656,11 +695,11 @@
         e.preventDefault();
         if (uploading || leaving) return;
         var titles = null;
-        tags.get();   // a tag typed but not entered is kept
+        if (tags) tags.get();   // a tag typed but not entered is kept
         var need = missingItems();
         if (need.length) {
             sync();
-            say(els.submitError, 'fa-circle-exclamation', 'Before uploading, add ' + listText(need.map(function (m) { return m.label; })) + '.');
+            say(els.submitError, 'fa-circle-exclamation', (C.donate ? 'Before sending, add ' : 'Before uploading, add ') + listText(need.map(function (m) { return m.label; })) + '.');
             els.submitError.setAttribute('data-kind', 'missing');
             // The file input sits inside the drop zone, which shows the focus ring.
             if (need[0].el) need[0].el.focus();
@@ -674,7 +713,7 @@
         var shared = {
             scope: C.scope,
             Description: els.desc.value,
-            Tags: tags.get(),
+            Tags: tags ? tags.get() : [],
             CreditRequired: radio('imp-creq'),
             PhotographerIsUploader: radio('imp-who'),
             PhotographerCredit: els.credit.value.trim(),
@@ -682,6 +721,11 @@
             // Optional Press Use (presskit-design §8.6): '1' or '0', never an attestation.
             PressUse: !!(els.pressUse && els.pressUse.checked)
         };
+        if (C.donate) {
+            var ev = album().fields || {};
+            shared.EventId = ev.event_id || 0;
+            shared.DetailId = ev.detail_id || 0;
+        }
         titles = names();
         var batch = unsent();
         var stopped = null;
@@ -708,20 +752,20 @@
             lock(false);
             sync();
             var why = stopped ? stopped.message : left[0].error;
-            say(els.submitError, 'fa-circle-exclamation', (sent ? photos(sent) + ' uploaded, ' + left.length + ' didn’t. ' : '')
+            say(els.submitError, 'fa-circle-exclamation', (sent ? photos(sent) + (C.donate ? ' sent, ' : ' uploaded, ') + left.length + ' didn’t. ' : '')
                 + (left.length === 1 || stopped || left.every(function (p) { return p.error === why; }) ? why : 'The reason is under each one.'));
             return;
         }
         leaving = true;
-        els.submit.innerHTML = '<i class="fas fa-circle-check" aria-hidden="true"></i>Uploaded';
-        var url = C.libraryUrl + (id ? '&album=' + id : '') + (picks.length === 1 ? '&photo=' + encodeURIComponent(picks[0].photoId) : '')
+        els.submit.innerHTML = '<i class="fas fa-circle-check" aria-hidden="true"></i>' + (C.donate ? 'Sent' : 'Uploaded');
+        var url = C.donate ? C.libraryUrl + '&sent=' + picks.length : C.libraryUrl + (id ? '&album=' + id : '') + (picks.length === 1 ? '&photo=' + encodeURIComponent(picks[0].photoId) : '')
             + (!id && picks.length > 1 ? '&mine=1' : '');
         if (pressError) {
             // The photos are in; only the optional Press Use failed. Say so before leaving.
             els.progress.hidden = true;
             els.submitError.innerHTML = '<i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>'
-                + esc((picks.length === 1 ? 'Your photo was' : 'Your photos were') + ' uploaded, but press use was not saved: ' + pressError
-                    + ' You can allow press use from each photo later.')
+                + esc((picks.length === 1 ? 'Your photo was' : 'Your photos were') + (C.donate ? ' sent' : ' uploaded') + ', but press use was not saved: ' + pressError
+                    + (C.donate ? '' : ' You can allow press use from each photo later.'))
                 + ' <a class="imp-link" href="' + esc(url) + '">' + (picks.length === 1 ? 'Open the photo' : 'See the photos') + '</a></span>';
             els.submitError.hidden = false;
             return;

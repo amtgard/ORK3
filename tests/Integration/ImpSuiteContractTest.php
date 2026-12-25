@@ -414,7 +414,7 @@ final class ImpSuiteContractTest extends TestCase
         }
         // The queue counts keep their keys; the modules' count is an addition.
         $c = $this->dispatch($this->yOfficer, 'Imp/queues/' . $token);
-        $this->assertSame(['Shares', 'Takedowns', 'Modules', 'Total'], array_keys($c->data['ImpPending']));
+        $this->assertSame(['Shares', 'Takedowns', 'Donations', 'Modules', 'Total'], array_keys($c->data['ImpPending']));
 
         foreach ([['Imp/tags', $this->admin, 'Imp_tags.tpl'], ['Imp/release', 0, 'Imp_release.tpl']] as [$route, $uid, $tpl]) {
             $c = $this->dispatch($uid, $route);

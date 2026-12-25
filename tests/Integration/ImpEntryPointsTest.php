@@ -233,12 +233,13 @@ final class ImpEntryPointsTest extends TestCase
         $this->officer($officer, AUTH_KINGDOM, $this->K, AUTH_CREATE);
         $park = fn (int $uid): array => $this->modelAs($uid)->profile_page('p' . $this->Y, $uid);
 
-        $nothing = ['ImpEnabled' => false, 'ImpRole' => null, 'ImpPending' => null, 'ImpCanToggle' => false, 'ImpRecruitUrl' => '', 'ImpProfileLinks' => []];
+        $nothing = ['ImpEnabled' => false, 'ImpRole' => null, 'ImpPending' => null, 'ImpCanToggle' => false, 'ImpRecruitUrl' => '', 'ImpDonateUrl' => '', 'ImpProfileLinks' => []];
         $this->assertSame($nothing, $park(0), 'signed out');
-        $this->assertSame(['ImpEnabled' => true] + $nothing, $park($this->stranger), 'on, but no role');
+        $this->assertEquals(['ImpEnabled' => true, 'ImpDonateUrl' => UIR . 'Imp/donate/p' . $this->Y] + $nothing, $park($this->stranger), 'on, but no role: they can give photos');
         $m = $park($this->memberY);
         $this->assertSame('member', $m['ImpRole']);
         $this->assertNull($m['ImpPending']);
+        $this->assertSame('', $m['ImpDonateUrl'], 'the team has the upload page');
         $this->assertStringEndsWith('&job=recruit', $m['ImpRecruitUrl']);
         $this->assertSame(0, $park($officer)['ImpPending']['Total']);
         $this->assertSame($nothing, $this->modelAs($officer)->profile_page('p999999999', $officer), 'no such park');

@@ -26,6 +26,9 @@ if ($impError === '') {
         <div class="rp-table-area">
             <p role="alert"><?= htmlspecialchars($impError, ENT_QUOTES, 'UTF-8') ?></p>
             <?php if (empty($ImpNoAccess)): ?>
+                <?php if (!empty($ImpNoAccess)): ?>
+                    <p><a class="rp-btn-ghost" href="<?= UIR ?>Imp/donate">Share your photos with your park or kingdom</a></p>
+                <?php endif; ?>
                 <p><a class="rp-btn-ghost" href="<?= UIR ?>Imp">Go to Marketing home</a></p>
             <?php endif; ?>
         </div>

@@ -4,7 +4,7 @@ require_once __DIR__ . '/imp_db.php';
 
 /**
  * IMP takedowns. Anyone with a role at a scope that can see a photo may report
- * it; consent, photographer and minor reports hide it at once, pending review.
+ * it, and so may the player who donated it and the players tagged in it; consent, photographer and minor reports hide it at once, pending review.
  * Managers of one of the photo's placements (and ORK admins) may remove it
  * directly, optionally on behalf of someone outside the ORK (the requester's
  * name, contact and when the request arrived are kept). Placement managers
@@ -596,7 +596,7 @@ class ImpTakedown
         if ($photoId <= 0) {
             return null;
         }
-        return $this->row('SELECT imp_photo_id, status FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = :id', ['id' => $photoId]);
+        return $this->row('SELECT imp_photo_id, status FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = :id AND status <> \'pending\'', ['id' => $photoId]);
     }
 
     /**
@@ -615,6 +615,10 @@ class ImpTakedown
         if ($access->isManager($this->actor, 0, 0)) {
             $r = $this->photoRow($photoId);
             return $r !== null && $r['status'] !== 'removed';
+        }
+        // No role needed for one's own: the photo's donor, and a player tagged in it.
+        if (($this->photoRow($photoId)['status'] ?? '') === 'active' && $photos->canServeOwn($this->actor, $photoId)) {
+            return true;
         }
         // A role at a placement itself, including one that climbs from a higher
         // scope (the same roleFor() the pages gate on).
