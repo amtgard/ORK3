@@ -31,6 +31,9 @@ class ImpPlanSeries
     /** A park-day post goes out this many days before the park day. */
     public const PARKDAY_LEAD_DAYS = 2;
 
+    /** How far ahead parkdayFacts() looks for the next park day. */
+    private const PARKDAY_FACT_DAYS = 45;
+
     private const NO_DATE = '1000-01-01';
 
     private const WEEKDAYS = [
@@ -165,7 +168,9 @@ class ImpPlanSeries
      * A weekly "See you at {park}" post that follows a park day (template
      * parkday.1, two days before each park day, for a year). Park scopes
      * only, need view; one active series per park day. $channelIds: active
-     * channels of this park. → SeriesId, Created.
+     * channels of this park. Each post starts with a caption (ImpPlanIdea,
+     * a different one each week) and belongs to the person who set it up.
+     * → SeriesId, Created.
      */
     public function createForParkDay(int $k, int $p, int $parkdayId, array $channelIds, string $tz): array
     {
@@ -213,7 +218,7 @@ class ImpPlanSeries
             'Notes' => '',
             'Details' => [],
             'ChannelIds' => $ids,
-            'AssigneeId' => 0,
+            'AssigneeId' => $this->ownerHere($k, $p),
             'CampaignId' => 0,
             'HasTime' => false,
             'Time' => '',
@@ -295,6 +300,74 @@ class ImpPlanSeries
     // -----------------------------------------------------------------------
     // Reads
     // -----------------------------------------------------------------------
+
+    /**
+     * The park's next park day on or after $from as ImpPlanIdea facts: meet,
+     * meet_lc, meet_day, meet_date, meet_info. $parkdayId > 0 asks for that
+     * one; otherwise an in-person park day comes before a practice, an arts
+     * day or an online one, because that is where to send someone new.
+     * [] when none falls in the next PARKDAY_FACT_DAYS days. Park days are
+     * public, so no role is needed.
+     *
+     * @return array<string, string>
+     */
+    public function parkdayFacts(int $parkId, string $from, int $parkdayId = 0): array
+    {
+        if ($parkId <= 0 || !$this->validDate($from)) {
+            return [];
+        }
+        $best = null;
+        foreach ($this->rows('SELECT * FROM ' . DB_PREFIX . 'parkday WHERE park_id = :p ORDER BY parkday_id', ['p' => $parkId]) as $pd) {
+            if ($parkdayId > 0 && (int) $pd['parkday_id'] !== $parkdayId) {
+                continue;
+            }
+            $rule = self::parkdayRule($pd);
+            $date = $rule === null ? null : (self::occurrences($rule, $from, self::addDays($from, self::PARKDAY_FACT_DAYS))[0] ?? null);
+            if ($date === null) {
+                continue;
+            }
+            $online = (int) $pd['online'] === 1;
+            $rank = [$online || (string) $pd['purpose'] !== 'park-day' ? 1 : 0, $online ? 1 : 0, $date, (string) $pd['time']];
+            if ($best === null || $rank < $best['rank']) {
+                $best = ['rank' => $rank, 'pd' => $pd, 'date' => $date];
+            }
+        }
+        if ($best === null) {
+            return [];
+        }
+        $pd = $best['pd'];
+        $purpose = (string) $pd['purpose'];
+        $meet = $purpose === 'other' ? 'Our next get-together' : (self::PURPOSES[$purpose] ?? 'Park day');
+        $place = 'online';
+        if ((int) $pd['online'] !== 1) {
+            $at = (int) $pd['alternate_location'] === 1 && trim((string) $pd['address']) !== ''
+                ? $pd
+                : $this->row('SELECT address, city FROM ' . DB_PREFIX . 'park WHERE park_id = :p', ['p' => $parkId]);
+            $place = $at === null ? '' : self::shortAddress((string) $at['address'], (string) $at['city']);
+        }
+        $date = ImpPlanIdea::dayLabel($best['date']);
+        return [
+            'meet' => $meet,
+            'meet_lc' => $purpose === 'other' ? 'our next get-together' : lcfirst($meet),
+            'meet_day' => (string) strtok($date, ','),
+            'meet_date' => $date,
+            'online' => $place === 'online' ? '1' : '',
+            'meet_info' => ImpPlanIdea::info($date, ImpPlanIdea::timeLabel((string) $pd['time']), $place === '' || $place === 'online' ? $place : 'at ' . $place),
+        ];
+    }
+
+    /** A postal address as people say it: no country or ZIP code, the city added when it is missing. */
+    private static function shortAddress(string $address, string $city): string
+    {
+        $address = trim(preg_replace('/\s+/u', ' ', $address) ?? '', ' ,');
+        $address = preg_replace('/,?\s*(USA|United States( of America)?|Canada)\.?$/i', '', $address) ?? $address;
+        $address = trim(preg_replace('/\s+(\d{5}(-\d{4})?|[A-Z]\d[A-Z] ?\d[A-Z]\d)$/', '', $address) ?? $address, ' ,');
+        $city = trim($city);
+        if ($city !== '' && mb_stripos($address, $city) === false) {
+            $address = $address === '' ? $city : $address . ', ' . $city;
+        }
+        return $address;
+    }
 
     /**
      * Need view. The scope's series, active first, newest first: [{SeriesId,
@@ -619,6 +692,15 @@ class ImpPlanSeries
     private function makeItem(int $k, int $p, int $author, array $tpl, string $date, string $occurrence, int $seriesId, bool $parkday): int
     {
         $title = (string) ($tpl['Title'] ?? '');
+        $caption = (string) ($tpl['Caption'] ?? '');
+        if ($parkday && trim($caption) === '') {
+            $s = $this->seriesRow($seriesId);
+            $caption = ImpPlanIdea::parkdayCaption(
+                intdiv((int) self::dayNum($occurrence), 7),
+                $this->parkdayFacts($p, $occurrence, (int) ($s['parkday_id'] ?? 0)) + ['group' => $this->scopeName($k, $p)],
+                $this->brandTags($k, $p)
+            );
+        }
         if ($parkday) {
             // {weekday} names the park day itself, not the day the post goes out.
             $title = str_replace('{weekday}', gmdate('l', strtotime($occurrence . ' 00:00:00 UTC')), $title);
@@ -629,7 +711,7 @@ class ImpPlanSeries
             'Date' => $date,
             'Time' => !empty($tpl['HasTime']) ? (string) ($tpl['Time'] ?? '') : '',
             'Tz' => (string) ($tpl['Tz'] ?? ''),
-            'Caption' => (string) ($tpl['Caption'] ?? ''),
+            'Caption' => $caption,
             'Notes' => (string) ($tpl['Notes'] ?? ''),
             'Details' => is_array($tpl['Details'] ?? null) ? $tpl['Details'] : [],
             'ChannelIds' => is_array($tpl['ChannelIds'] ?? null) ? $tpl['ChannelIds'] : [],

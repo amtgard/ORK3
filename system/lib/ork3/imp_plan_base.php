@@ -30,6 +30,23 @@ trait ImpPlanBase
         return Ork3::$Lib->impaccess->isManager($this->actor, $k, $p);
     }
 
+    /** Who a new item starts with: the actor, or 0 when they hold no role at [k,p] and so can't be assigned. */
+    private function ownerHere(int $k, int $p): int
+    {
+        return $this->actor > 0 && Ork3::$Lib->impaccess->roleFor($this->actor, $k, $p) !== null ? $this->actor : 0;
+    }
+
+    /** The brand hashtags a starter caption ends with (ImpPlanIdea::brandTags); [] without a brand. @return list<string> */
+    private function brandTags(int $k, int $p): array
+    {
+        try {
+            $r = (new ImpBrand())->resolve($k, $p, 'member');
+        } catch (Throwable $e) {
+            return [];
+        }
+        return ImpPlanIdea::brandTags((array) ($r['Brand']['words']['hashtags'] ?? []));
+    }
+
     /**
      * The exact-scope team of [k,p]: an ork_imp_member row at exactly this
      * scope, an AUTH_CREATE/admin officer row at exactly this park (or this

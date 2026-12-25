@@ -11,31 +11,31 @@ final class ImpPlanTemplateTest extends TestCase
 {
     /** The §4.4 table: key => [offset, type, title, channels, size, kingdom_only, ask_share, time, hint, assign_hint, details]. */
     private const TABLE = [
-        'major.1'   => [-56, 'social', 'Save the date: {event}', 'feed', 'ig_portrait', false, false, '', '', '', []],
+        'major.1'   => [-56, 'social', 'Save the date: {event}', 'feed+discord', 'ig_portrait', false, false, '', '', '', []],
         'major.2'   => [-56, 'listing', 'Create the Facebook event for {event}', 'none', 'fb_event', false, false, '', '', '', ['venue' => 'facebook_event']],
         'major.3'   => [-42, 'print', 'Flyer for parks and game stores', 'none', '', false, false, '', '', '', []],
         'major.4'   => [-28, 'social', 'Details: site, cost, what to bring', 'feed', 'ig_portrait', false, false, '', '', '', []],
         'major.5'   => [-21, 'social', 'Ask parks to share {event}', 'feed', 'ig_portrait', true, true, '', '', '', []],
-        'major.6'   => [-14, 'social', 'Two weeks out: travel and carpools', 'feed+discord', 'landscape', false, false, '', '', '', []],
-        'major.7'   => [-7, 'social', 'Schedule and packing list', 'feed+story', 'story', false, false, '', '', '', []],
+        'major.6'   => [-14, 'social', 'Rides and carpools', 'feed+discord', 'landscape', false, false, '', '', '', []],
+        'major.7'   => [-7, 'social', 'What to bring', 'feed+story', 'story', false, false, '', '', '', []],
         'major.8'   => [-1, 'social', 'Tomorrow!', 'story', 'story', false, false, '', '', '', []],
         'major.9'   => [0, 'social', 'Live from {event}', 'story', 'story', false, false, '10:00', '', 'the photographer', []],
         'major.10'  => [2, 'social', 'Thank you + photo recap', 'feed', '', false, false, '', 'library_upload', '', []],
         'major.11'  => [7, 'social', 'Court and results recap', 'feed', '', true, false, '', '', '', []],
-        'day.1'     => [-21, 'social', 'Announce {event}', 'feed', 'ig_portrait', false, false, '', '', '', []],
+        'day.1'     => [-21, 'social', 'Announce {event}', 'feed+discord', 'ig_portrait', false, false, '', '', '', []],
         'day.2'     => [-21, 'listing', 'Create the Facebook event', 'none', 'fb_event', false, false, '', '', '', ['venue' => 'facebook_event']],
-        'day.3'     => [-7, 'social', 'Reminder: {event} next {weekday}', 'feed+discord', '', false, false, '', '', '', []],
+        'day.3'     => [-7, 'social', 'Reminder: {event} is coming up', 'feed+discord', '', false, false, '', '', '', []],
         'day.4'     => [-1, 'social', 'Tomorrow!', 'story', 'story', false, false, '', '', '', []],
         'day.5'     => [2, 'social', 'Thank you + photos', 'feed', '', false, false, '', 'library_upload', '', []],
         'meeting.1' => [-14, 'newsletter', 'Notice: {event}', 'none', '', false, false, '', '', '', []],
-        'meeting.2' => [-14, 'social', 'Notice: {event}', 'feed', '', false, false, '', '', '', []],
+        'meeting.2' => [-14, 'social', 'Notice: {event}', 'feed+discord', '', false, false, '', '', '', []],
         'meeting.3' => [-2, 'social', 'Reminder: {event}', 'discord', '', false, false, '', '', '', []],
         'demo.1'    => [-21, 'print', 'Flyers for {place}', 'none', '', false, false, '', '', '', []],
         'demo.2'    => [-14, 'listing', 'List on community calendars', 'none', '', false, false, '', '', '', ['venue' => 'community_calendar']],
-        'demo.3'    => [-7, 'social', 'Come find us at {place}', 'feed', 'ig_portrait', false, false, '', '', '', []],
+        'demo.3'    => [-7, 'social', 'Come find us at {place}', 'feed+discord', 'ig_portrait', false, false, '', '', '', []],
         'demo.4'    => [0, 'in_person', 'Demo kit: loaner gear, flyers, sign-up sheet', 'none', '', false, false, '', '', '', ['bring' => ['flyers', 'loaner_gear', 'signup_sheet']]],
         'demo.5'    => [3, 'social', 'Welcome, new players', 'feed', '', false, false, '', '', '', []],
-        'parkday.1' => [-2, 'social', 'See you at {park} {weekday}', 'group', 'ig_square', false, false, '', '', '', []],
+        'parkday.1' => [-2, 'social', 'See you at {park} {weekday}', 'feed+discord', 'ig_square', false, false, '', '', '', []],
     ];
 
     public function testEveryTemplateRowOfTheDesignTableExists(): void
@@ -72,6 +72,51 @@ final class ImpPlanTemplateTest extends TestCase
             ImpPlanTemplate::LABELS
         );
         $this->assertSame(array_keys(ImpPlanTemplate::LABELS), array_keys(ImpPlanTemplate::TEMPLATES));
+    }
+
+    /** @return array<string, array> the rows of $template planned on $today, by key */
+    private static function planned(string $template, string $start, string $end, string $today): array
+    {
+        return array_column(ImpPlanTemplate::schedule(ImpPlanTemplate::rows($template, true), $start, $end, $today), null, 'key');
+    }
+
+    public function testAPlanMadeInGoodTimeKeepsEveryOffset(): void
+    {
+        $rows = self::planned('major', '2027-03-06', '2027-03-06', '2027-01-01');
+        foreach (ImpPlanTemplate::rows('major', true) as $r) {
+            $this->assertSame(gmdate('Y-m-d', strtotime('2027-03-06 UTC') + $r['offset'] * 86400), $rows[$r['key']]['date'], $r['key']);
+            $this->assertSame([false, false, false], [$rows[$r['key']]['late'], $rows[$r['key']]['past'], $rows[$r['key']]['crowded']]);
+        }
+    }
+
+    public function testThreeWeeksOutTheAnnouncementIsDueTodayAndComesFirst(): void
+    {
+        $rows = self::planned('major', '2027-01-15', '2027-01-17', '2026-12-25');
+        $this->assertSame([
+            'major.1' => '2026-12-25', 'major.2' => '2026-12-25', 'major.3' => '2026-12-26', 'major.4' => '2026-12-29',
+            'major.6' => '2027-01-01', 'major.7' => '2027-01-08', 'major.8' => '2027-01-14', 'major.9' => '2027-01-15', 'major.10' => '2027-01-19',
+        ], array_map(static fn (array $r): string => $r['date'], $rows));
+        $this->assertSame([], array_filter(array_column($rows, 'past')));
+        $this->assertSame('Announce {event}', ImpPlanTemplate::titlePattern($rows['major.1'], $rows['major.1']['late']));
+        $this->assertSame('Save the date: {event}', ImpPlanTemplate::titlePattern($rows['major.1'], false));
+    }
+
+    public function testACloseEventKeepsOnlyWhatStillHelps(): void
+    {
+        // Six days out: announce and list it today; no flyer, no reminder squeezed in beside them.
+        $rows = self::planned('major', '2027-01-15', '2027-01-15', '2027-01-09');
+        $this->assertSame(['2027-01-09', '2027-01-09'], [$rows['major.1']['date'], $rows['major.2']['date']]);
+        $this->assertTrue($rows['major.3']['past'], 'too late to hang flyers');
+        // The one free gap takes one of the late posts, never two.
+        $this->assertLessThanOrEqual(1, count(array_filter([$rows['major.4'], $rows['major.6'], $rows['major.7']], static fn (array $r): bool => !$r['past'])));
+        // The day before: the announcement takes the day, the Tomorrow story is left for the user to tick.
+        $rows = self::planned('day', '2027-01-15', '2027-01-15', '2027-01-14');
+        $this->assertTrue($rows['day.4']['crowded']);
+        $this->assertFalse($rows['day.1']['past']);
+        // Once it has begun, nothing moves up.
+        $rows = self::planned('day', '2027-01-15', '2027-01-15', '2027-01-15');
+        $this->assertTrue($rows['day.1']['past']);
+        $this->assertSame('2027-01-17', $rows['day.5']['date']);
     }
 
     public function testOffsetLabel(): void

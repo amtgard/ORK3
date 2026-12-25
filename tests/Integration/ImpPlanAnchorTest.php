@@ -348,35 +348,45 @@ final class ImpPlanAnchorTest extends TestCase
         $this->assertSame('social', $row['Type']);
         $this->assertSame('Announce Y Feast', $row['Title']);
         $this->assertSame('ig_portrait', $row['SizeKey']);
-        $this->assertEqualsCanonicalizing([$ig, $group], $row['ChannelIds'], 'feed = every feed channel');
+        $this->assertEqualsCanonicalizing([$ig, $group, $discord], $row['ChannelIds'], 'the announcement goes to every feed and Discord');
+        $this->assertStringContainsString('Y Feast is Thursday, December 10 at 10 AM', $row['Caption']);
+        $this->assertStringContainsString('New players are welcome', $row['Caption']);
+        $this->assertSame('', $r['Rows'][1]['Caption'], 'a listing has notes, not a caption');
+        $this->assertSame([false, false], [$row['Late'], $row['Crowded']]);
         $this->assertFalse($row['TooLate']);
         $this->assertFalse($row['Exists']);
-        $this->assertSame('Reminder: Y Feast next Thursday', $r['Rows'][2]['Title']);
+        $this->assertSame('Reminder: Y Feast is coming up', $r['Rows'][2]['Title']);
         $this->assertEqualsCanonicalizing([$ig, $group, $discord], $r['Rows'][2]['ChannelIds']);
         $this->assertSame('Tomorrow! · Y Feast', $r['Rows'][3]['Title']);
         $this->assertSame([], $r['Rows'][1]['ChannelIds'], 'a listing has no channels');
         $this->assertSame('listing', $r['Rows'][1]['Type']);
 
-        // A day before the event, the 3-weeks-out row is too late; the day-before row is not.
+        // A day before the event, the announcement and the listing move up to today; the reminder's day has passed.
         $late = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-12-09 12:00:00')['Rows'];
-        $this->assertTrue($late[0]['TooLate']);
-        $this->assertFalse($late[3]['TooLate'], 'due today is not too late');
+        $byKey = array_column($late, null, 'Key');
+        $this->assertTrue($byKey['day.3']['TooLate']);
+        foreach (['day.1', 'day.2'] as $key) {
+            $this->assertSame(['2026-12-09', 'Today', false, true], [$byKey[$key]['Date'], $byKey[$key]['OffsetLabel'], $byKey[$key]['TooLate'], $byKey[$key]['Late']], $key);
+        }
+        $this->assertFalse($byKey['day.4']['TooLate'], 'due today is not too late');
+        $this->assertTrue($byKey['day.4']['Crowded'], 'the announcement took its day');
         $this->assertSame($before, $this->itemCount($this->K, $this->Y));
 
         // TooLate is measured in the caller's zone, the one addSuggested checks dates in.
         // 03:00 UTC on the 10th is still the 9th in Chicago: the day-before row (the 9th) is due today there.
         $utc = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-12-10 03:00:00')['Rows'];
-        $this->assertTrue($utc[3]['TooLate'], 'no tz: UTC');
+        $dayBefore = static fn (array $rows): array => array_column($rows, null, 'Key')['day.4'];
+        $this->assertTrue($dayBefore($utc)['TooLate'], 'no tz: UTC');
         $chicago = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-12-10 03:00:00', 'America/Chicago')['Rows'];
-        $this->assertFalse($chicago[3]['TooLate'], 'still the 9th in Chicago');
+        $this->assertFalse($dayBefore($chicago)['TooLate'], 'still the 9th in Chicago');
         // 12:00 UTC on the 9th is already the 10th in Auckland: the day-before row has passed there.
         $auckland = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-12-09 12:00:00', 'Pacific/Auckland')['Rows'];
-        $this->assertTrue($auckland[3]['TooLate'], 'already the 10th in Auckland');
-        $this->assertFalse($auckland[4]['TooLate'], 'the event day itself');
+        $this->assertTrue($dayBefore($auckland)['TooLate'], 'already the 10th in Auckland');
+        $this->assertFalse(array_column($auckland, null, 'Key')['day.5']['TooLate'], 'two days after it');
         $this->assertSame($late[0]['TooLate'], $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-12-09 12:00:00', 'Not/AZone')['Rows'][0]['TooLate'], 'unknown tz: UTC');
 
         // A chosen template; kingdom-only rows are dropped at a park.
-        $major = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, 'major', '2026-11-01 12:00:00');
+        $major = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, 'major', '2026-10-01 12:00:00');
         $this->assertSame('major', $major['Template']);
         $this->assertNotContains('major.5', array_column($major['Rows'], 'Key'));
         $this->assertNotContains('major.11', array_column($major['Rows'], 'Key'));
@@ -465,6 +475,53 @@ final class ImpPlanAnchorTest extends TestCase
         $this->assertSame($before + 3, $this->itemCount($this->K, $this->Y));
     }
 
+    public function testAPlanMadeLateStartsWithTheAnnouncementAndEveryItemHasWordsAndAnOwner(): void
+    {
+        $this->channelsY();
+        $start = $this->daysFromToday(21);
+        $end = $this->addDays($start, 2);
+        [, $detail] = $this->planEvent($this->K, $this->Y, 'Harvest Quest', $start . ' 18:00:00', $end . ' 12:00:00');
+        $a = $this->anchorAs($this->memberY);
+        $r = $a->suggest($detail, $this->K, $this->Y, '', null, 'UTC');
+        $this->assertSame('major', $r['Template']);
+        $today = $this->daysFromToday(0);
+        $first = $r['Rows'][0];
+        $this->assertSame(['major.1', $today, 'Announce Harvest Quest', false], [$first['Key'], $first['Date'], $first['Title'], $first['TooLate']]);
+        $byKey = array_column($r['Rows'], null, 'Key');
+        $this->assertSame($this->addDays($end, 2), $byKey['major.10']['Date'], 'thanks go out after the last day');
+        $this->assertSame([], array_filter(array_column($r['Rows'], 'TooLate')), 'three weeks is enough for every step');
+
+        $rows = array_map(static fn (array $x): array => ['Key' => $x['Key'], 'Date' => $x['Date'], 'Time' => '', 'ChannelIds' => $x['ChannelIds']], $r['Rows']);
+        $added = $a->addSuggested($detail, $this->K, $this->Y, $rows, 'UTC');
+        $this->assertSame(0, $added['Status'], (string) ($added['Error'] ?? ''));
+        $this->assertSame(count($rows), $added['Created']);
+        foreach ($added['ItemIds'] as $id) {
+            $row = $this->itemRow($id);
+            $words = $row['type'] === 'social' ? $row['caption'] : $row['notes'];
+            $this->assertStringContainsString('Harvest Quest', $words, $row['title']);
+            $this->assertDoesNotMatchRegularExpression('/[{}\[\]]/', $words, $row['title']);
+            $this->assertSame($this->memberY, (int) $row['assignee_id'], $row['title']);
+        }
+        $post = $this->itemRow($added['ItemIds'][0]);
+        $this->assertSame('Announce Harvest Quest', $post['title']);
+        // The default post time may have gone by today; then the post is for any time today.
+        $this->assertTrue((int) $post['has_time'] === 0 || substr($post['plan_time'], 0, 5) > gmdate('H:i', time() - 60));
+    }
+
+    public function testIdeasAreFilledFromTheEventAndNeedARole(): void
+    {
+        [, $detail] = $this->planEvent($this->K, $this->Y, 'Y Feast', '2026-12-10 10:00:00', '2026-12-10 18:00:00');
+        $a = $this->anchorAs($this->memberY);
+        $plain = $a->ideas($this->K, $this->Y, '2026-12-01');
+        $this->assertSame(0, $plain['Status']);
+        $this->assertNotContains('event_announce', array_column($plain['Ideas'], 'Key'), 'no event, no event ideas');
+        $with = $a->ideas($this->K, $this->Y, '2026-12-01', $detail);
+        $idea = array_column($with['Ideas'], null, 'Key')['event_announce'];
+        $this->assertSame('Announce Y Feast', $idea['Title']);
+        $this->assertStringContainsString('Thursday, December 10 at 10 AM', $idea['Caption']);
+        $this->assertSame(3, $this->anchorAs($this->outsider)->ideas($this->K, $this->Y, '2026-12-01', $detail)['Status']);
+    }
+
     public function testPreviousItemKeysNeverLeakAPrivateItem(): void
     {
         $start = $this->daysFromToday(60);
@@ -510,11 +567,13 @@ final class ImpPlanAnchorTest extends TestCase
         foreach ($rows as $row) {
             $this->assertSame($row['Date'] < $today, $row['TooLate'], $row['Key']);
         }
-        $this->assertTrue($rows[0]['TooLate'], 'three weeks before an event two days out');
+        $byKey = array_column($rows, null, 'Key');
+        $this->assertTrue($byKey['day.3']['TooLate'], 'a week before an event two days out');
+        $this->assertSame($today, $byKey['day.1']['Date'], 'the announcement moves up to today');
 
         $before = $this->itemCount($this->K, $this->Y);
         $r = $this->anchorAs($this->memberY)->addSuggested($detail, $this->K, $this->Y, [
-            ['Key' => 'day.1', 'Date' => $rows[0]['Date'], 'Time' => '', 'ChannelIds' => []],
+            ['Key' => 'day.3', 'Date' => $byKey['day.3']['Date'], 'Time' => '', 'ChannelIds' => []],
         ], 'UTC');
         $this->assertSame(1, $r['Status']);
         $this->assertSame($before, $this->itemCount($this->K, $this->Y));
@@ -647,7 +706,7 @@ final class ImpPlanAnchorTest extends TestCase
         $this->assertSame('social', $n['type']);
         $this->assertSame('draft', $n['status']);
         $this->assertSame('Cancelled: Linked event', $n['title']);
-        $this->assertSame('Linked event on Thursday, December 10 is cancelled. We\'re sorry for the change — watch this space for news.', $n['caption']);
+        $this->assertSame('Linked event on Thursday, December 10 is cancelled. We\'re sorry for the change. Please pass it on to anyone who was planning to come.', $n['caption']);
         $this->assertSame(0, (int) $n['event_calendardetail_id'], 'linked to nothing');
         $this->assertSame(0, (int) $n['has_time']);
         $this->assertSame((new DateTimeImmutable('now', new DateTimeZone('America/Chicago')))->format('Y-m-d'), $n['plan_date']);
