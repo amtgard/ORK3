@@ -186,6 +186,7 @@ final class ImpPressPublicKitTest extends TestCase
         $this->makeKitLive();
         // Y's photo reaches K through an approved share (ImpPhoto::placementsOf).
         $photo = $this->pressPhoto($this->K, $this->Y, $this->memberY);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_photo SET credit_required = 0 WHERE imp_photo_id = ?')->execute([$photo]);
         $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_share (imp_photo_id, target_kingdom_id, status, requested_by, requested_at) VALUES (?, ?, 'approved', ?, NOW())")
             ->execute([$photo, $this->K, $this->memberY]);
         $consent = new ImpPressConsent();

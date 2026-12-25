@@ -287,6 +287,12 @@ final class ImpBrandRouteTest extends TestCase
         $this->assertStringNotContainsString('T11SHARE brRtYO', json_encode($on->data['BrandPublic']));
         $this->assertSame(count($on->data['BrandQr']['rows']), $on->data['BrandQr']['size']);
         $this->assertSame('', $on->data['PressRoute']);
+        $og = $on->data['og'];
+        $this->assertStringEndsWith(' — Brand guide', $og['title']);
+        $this->assertStringContainsString('ImpBrand/public/p' . $this->Y, $og['url']);
+        $this->assertNotSame('', $og['description']);
+        $this->assertStringStartsWith('http', $og['image'] ?? 'http');
+        $this->assertTrue($on->data['page_title_verbatim']);
         $this->assertTrue($on->data['no_index']);
     }
 

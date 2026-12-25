@@ -474,7 +474,7 @@ final class ImpPressKitTest extends TestCase
         $own = array_values(array_filter($a['Logos'], fn (array $l) => $l['From'] === 'k' . $this->K));
         $this->assertSame(['mark-' . $id], array_column($own, 'Key'));
         $this->assertSame('Device', $own[0]['Name']);
-        $this->assertSame([['Key' => 'full', 'Label' => 'Full colour', 'Ext' => 'png', 'W' => 32, 'H' => 24]], $own[0]['Variants']);
+        $this->assertSame([['Key' => 'full', 'Label' => 'Full color', 'Ext' => 'png', 'W' => 32, 'H' => 24]], $own[0]['Variants']);
         $this->assertSame('#5e2d79', $a['Accent']);
         $this->assertSame('We are a kingdom of Amtgard.', $a['AboutShort']);
         $this->assertTrue($a['HasOwnMark']);
@@ -535,7 +535,7 @@ final class ImpPressKitTest extends TestCase
         $this->assertNotNull($v);
         $this->assertFileExists($v['Path']);
         $this->assertSame('png', $v['Ext']);
-        $this->assertStringEndsWith('-device-full-colour.png', $v['Name']);
+        $this->assertStringEndsWith('-device-full-color.png', $v['Name']);
 
         // Ancestor's upload is not served to the park while the kingdom is not public; Amtgard's phoenix is.
         $this->assertNull($pb->variant($this->K, $this->Y, 'mark-' . $id, 'full'));

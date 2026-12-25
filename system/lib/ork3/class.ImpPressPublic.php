@@ -41,7 +41,6 @@ class ImpPressPublic
     private const OG_DESCRIPTION_MAX = 200;
 
     /** An event release stays on the press page this long after the event ends (presskit-design §7.1). */
-    public const EVENT_SHOW_DAYS = 30;
 
     /** Resolved scopes for the life of one call. @var array<string, array|null> */
     private array $scopeCache = [];
@@ -192,7 +191,6 @@ class ImpPressPublic
             }
         }
         $description = $one !== '' ? $one : self::clip($short, self::OG_DESCRIPTION_MAX);
-        $image = $photos !== [] ? ImpSuite::publicUrl($photos[0]['Web']['Url']) : ($heraldryUrl !== '' ? ImpSuite::publicUrl($heraldryUrl) : '');
 
         return [
             'Scope' => self::scopeOut($scope),
@@ -200,6 +198,7 @@ class ImpPressPublic
             'Accent' => (string) $assets['Accent'],
             'OneLiner' => $one,
             'Contact' => $kitLib->publicContact($k, $p),
+            'Visit' => $this->visit($k, $p, is_array($brand) ? ($brand['words'] ?? []) : []),
             'Parent' => $this->parentPage($k, $p, $kitLib),
             'News' => $news,
             'About' => $about,
@@ -217,9 +216,8 @@ class ImpPressPublic
             'Og' => [
                 'title' => $name . ' — Press kit',
                 'description' => $description,
-                'image' => $image,
                 'url' => ImpSuite::publicUrl('ImpPress/kit/' . $token),
-            ],
+            ] + self::ogImage($photos, $logos),
             'TakedownContact' => self::takedownContact(),
             'PressUseUrl' => 'ImpPress/pressuse',
         ];
@@ -370,13 +368,45 @@ class ImpPressPublic
                 'title' => $title,
                 'description' => self::clip($summary, self::OG_DESCRIPTION_MAX),
                 'url' => ImpSuite::publicUrl($url),
-            ],
+            ] + ((int) $r['pub_ok'] === 1 && !$preview ? $this->ogImageAt($k, $p) : []),
         ];
         if ($team) {
             $kitLink = $kitUrl !== '' ? "\n\n" . ImpSuite::publicUrl($kitUrl) : '';
             $out['Email'] = ['Subject' => $title, 'Body' => $plain . $kitLink];
         }
         return $out;
+    }
+
+    /**
+     * What the read page says when item() is null for something the public
+     * could once open: its type and the way back to the press page, nothing
+     * else. null for every item that was never public, so its link gives no
+     * more away than one that was never there.
+     *
+     * @return array{Type:string, Scope:array, KitUrl:string}|null
+     */
+    public function withdrawn(int $itemId): ?array
+    {
+        $r = $itemId <= 0 ? null : $this->row(
+            'SELECT kingdom_id, park_id, type FROM ' . DB_PREFIX . "imp_press_item
+              WHERE imp_press_item_id = :id AND type IN ('factsheet', 'release', 'statement')
+                AND first_public_at <= UTC_TIMESTAMP()
+                AND (show_until IS NULL OR show_until >= DATE(first_public_at))",
+            ['id' => $itemId]
+        );
+        if ($r === null) {
+            return null;
+        }
+        [$k, $p] = [(int) $r['kingdom_id'], (int) $r['park_id']];
+        $scope = $this->scope($k, $p);
+        if ($scope === null || !Ork3::$Lib->impaccess->isEnabled($k, $p)) {
+            return null;
+        }
+        return [
+            'Type' => (string) $r['type'],
+            'Scope' => self::scopeOut($scope),
+            'KitUrl' => (new ImpPressKit())->isLive($k, $p) ? 'ImpPress/kit/' . (string) $scope['token'] : '',
+        ];
     }
 
     /**
@@ -581,9 +611,9 @@ class ImpPressPublic
      * The starter of a release about $event (ImpPressKit::eventPrefill's
      * Event): headline "{Name} comes to {Place}", dateline $today (default
      * today), a first paragraph "{Name} takes place {dates} at {Place}[,
-     * {Address}].", and Show until EVENT_SHOW_DAYS after the event ends.
+     * {Address}].".
      *
-     * @return array{EventId:int, DetailId:int, Name:string, FactStrings:list<string>, Headline:string, Date:string, City:string, Body:string, ShowUntil:string}
+     * @return array{EventId:int, DetailId:int, Name:string, FactStrings:list<string>, Headline:string, Date:string, City:string, Body:string}
      */
     public static function eventRelease(array $event, string $today = ''): array
     {
@@ -608,7 +638,6 @@ class ImpPressPublic
             'Date' => $today !== '' ? $today : date('Y-m-d'),
             'City' => trim((string) ($event['City'] ?? '')),
             'Body' => $name . ' takes place' . ($dates !== '' ? ' ' . $dates : '') . $where . '.',
-            'ShowUntil' => $last > 0 ? date('Y-m-d', strtotime('+' . self::EVENT_SHOW_DAYS . ' days', $last)) : '',
         ];
     }
 
@@ -806,6 +835,126 @@ class ImpPressPublic
             'Url' => 'ImpPress/file/' . $id,
             'From' => $from,
         ];
+    }
+
+    /**
+     * The picture of a link card, with its real size: the first photo whose
+     * credit is not required (a card has no room to print one), else the
+     * scope's first logo. [] leaves the site's own card picture.
+     */
+    private static function ogImage(array $photos, array $logos): array
+    {
+        foreach ($photos as $ph) {
+            if (empty($ph['CreditRequired'])) {
+                return [
+                    'image' => ImpSuite::publicUrl((string) $ph['Web']['Url']),
+                    'image:width' => (int) $ph['Web']['W'] ?: '',
+                    'image:height' => (int) $ph['Web']['H'] ?: '',
+                    'card' => 'summary_large_image',
+                ];
+            }
+        }
+        $v = $logos[0]['Variants'][0] ?? null;
+        return $v === null || (string) ($v['Url'] ?? '') === '' ? [] : [
+            'image' => ImpSuite::publicUrl((string) $v['Url']),
+            'image:width' => (int) ($v['W'] ?? 0) ?: '',
+            'image:height' => (int) ($v['H'] ?? 0) ?: '',
+        ];
+    }
+
+    /** ogImage() of [k,p]'s press page, for a page about one of its items; [] while that page is not live. */
+    private function ogImageAt(int $k, int $p): array
+    {
+        $kit = $this->kit($k, $p);
+        return $kit === null ? [] : array_diff_key($kit['Og'], ['title' => 1, 'description' => 1, 'url' => 1]);
+    }
+
+    /**
+     * How to find the group: a park's days with their place and map, then the
+     * website and accounts Brand holds for this scope, and its ORK page.
+     * Everything here is already public on the park's ORK profile.
+     *
+     * @param array $words the press-view brand's words
+     * @return array{Days: list<array{When:string, What:string, Online:bool, Place:string, MapUrl:string}>, Links: list<array{Label:string, Text:string, Url:string}>}
+     */
+    private function visit(int $k, int $p, array $words): array
+    {
+        $links = [];
+        $add = static function (string $label, string $text, string $url) use (&$links): void {
+            if (preg_match('#^https?://[^\s"<>]+$#i', $url) === 1) {
+                $links[] = ['Label' => $label, 'Text' => $text, 'Url' => $url];
+            }
+        };
+        $site = trim((string) ($words['website'] ?? ''));
+        $add('Website', (string) preg_replace('#^https?://(www\.)?|/$#i', '', $site), $site);
+        foreach ($words['handles'] ?? [] as $h) {
+            $handle = trim((string) ($h['handle'] ?? ''));
+            $label = (string) ($h['label'] ?? '');
+            $add($label, $handle !== '' ? $handle : $label, trim((string) ($h['url'] ?? '')));
+        }
+        if ($k > 0 || $p > 0) {
+            $add('ORK', 'Our page on the ORK', ImpSuite::publicUrl($p > 0 ? 'Park/profile/' . $p : 'Kingdom/profile/' . $k));
+        }
+        return ['Days' => $p > 0 ? $this->visitDays($p) : [], 'Links' => $links];
+    }
+
+    private function visitDays(int $p): array
+    {
+        $px = DB_PREFIX;
+        $park = $this->row("SELECT address, city, province FROM {$px}park WHERE park_id = :p", ['p' => $p]) ?? [];
+        $days = [];
+        foreach ($this->rows(
+            "SELECT recurrence, week_of_month, week_day, month_day, week_interval, time, purpose, online, address, city, province
+               FROM {$px}parkday WHERE park_id = :p
+              ORDER BY online, purpose <> 'park-day', FIELD(week_day, 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), time",
+            ['p' => $p]
+        ) as $d) {
+            $when = self::parkDayWhen($d);
+            if ($when === '') {
+                continue;
+            }
+            $online = (int) $d['online'] === 1;
+            $place = $online ? '' : (self::placeOf($d) ?: self::placeOf($park));
+            $days[] = [
+                'When' => $when,
+                'What' => ['fighter-practice' => 'Fighter practice', 'arts-day' => 'Arts and sciences', 'other' => 'Gathering'][(string) $d['purpose']] ?? 'Park day',
+                'Online' => $online,
+                'Place' => $place,
+                'MapUrl' => $place === '' ? '' : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($place),
+            ];
+        }
+        return $days;
+    }
+
+    /** The street address when there is one (it already names its city), else "City, Province". */
+    private static function placeOf(array $r): string
+    {
+        $address = trim((string) ($r['address'] ?? ''));
+        $city = trim((string) ($r['city'] ?? ''));
+        if ($address !== '' && ($city === '' || stripos($address, $city) !== false)) {
+            return $address;
+        }
+        return implode(', ', array_filter([$address, $city, trim((string) ($r['province'] ?? ''))], 'strlen'));
+    }
+
+    /** "Every Sunday at 1:00 PM" from a parkday row; '' when the row names no day. */
+    public static function parkDayWhen(array $d): string
+    {
+        $nth = static fn (int $n): string => $n . (in_array($n % 100, [11, 12, 13], true) ? 'th' : (['th', 'st', 'nd', 'rd'][$n % 10] ?? 'th'));
+        $day = (string) ($d['week_day'] ?? 'None');
+        $day = $day === 'None' ? '' : $day;
+        $weeks = (int) ($d['week_interval'] ?? 0);
+        $of = (int) ($d['week_of_month'] ?? 0);
+        $date = (int) ($d['month_day'] ?? 0);
+        $when = match ((string) ($d['recurrence'] ?? '')) {
+            'monthly' => $date > 0 ? 'The ' . $nth($date) . ' of every month' : '',
+            'week-of-month' => $day !== '' && $of > 0 ? 'The ' . $nth($of) . ' ' . $day . ' of every month' : '',
+            'every-x-weeks' => $day === '' ? '' : ($weeks > 2 ? 'Every ' . $weeks . ' weeks on ' . $day : ($weeks === 2 ? 'Every other ' . $day : 'Every ' . $day)),
+            default => $day === '' ? '' : 'Every ' . $day,
+        };
+        $t = substr((string) ($d['time'] ?? ''), 0, 5);
+        $ts = $t === '' || $t === '00:00' ? false : strtotime('2000-01-01 ' . $t);
+        return $when === '' || $ts === false ? $when : $when . ' at ' . date('g:i A', $ts);
     }
 
     /** The IPTC fields of a press photo download (presskit-design 4.7). */

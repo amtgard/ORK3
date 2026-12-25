@@ -282,13 +282,50 @@ final class ImpPressPublicTest extends TestCase
         $this->assertTrue($photos[0]['CreditRequired']);
         $this->assertSame('ImpPress/photo/' . $photoItem . '.hires', $photos[0]['Hires']['Url']);
         $this->assertSame(24, $photos[0]['Hires']['W']);
-        $this->assertStringContainsString('ImpPress/photo/' . $photoItem . '.web', $kit['Og']['image']);
+        $this->assertStringContainsString('ImpPress/logo/', $kit['Og']['image'], 'A link card can not print a required credit, so it shows the logo.');
+        $this->assertSame([32, 24], [$kit['Og']['image:width'], $kit['Og']['image:height']]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_photo SET credit_required = 0 WHERE imp_photo_id = ?')->execute([$photo]);
+        $free = (new ImpPressPublic())->kit($this->K, 0)['Og'];
+        $this->assertStringContainsString('ImpPress/photo/' . $photoItem . '.web', $free['image']);
+        $this->assertSame('summary_large_image', $free['card']);
 
         $this->assertSame($fact, $kit['Sections']['factsheet']['ItemId']);
         $this->assertSame(['First fact.', 'Second fact.'], $kit['Sections']['factsheet']['Paragraphs']);
 
         $this->hidePhoto($photo);
         $this->assertSame([], (new ImpPressPublic())->kit($this->K, 0)['Sections']['photos'], 'A hidden photo leaves the page at once.');
+    }
+
+    public function testVisitListsAParksDaysAndTheAccountsBrandHolds(): void
+    {
+        $this->makeKitLive($this->K, $this->Y);
+        $this->impEnable($this->K, $this->Y);
+        $this->brandSet($this->K, $this->Y, ['website' => 'https://www.example.org/']);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "park SET city = 'Austin', province = 'TX', address = '' WHERE park_id = ?")->execute([$this->Y]);
+        $ins = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "parkday (park_id, recurrence, week_of_month, week_day, month_day, time, purpose, online, address, city, province, postal_code, google_geocode, latitude, longitude, location, map_url, location_url, week_interval)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', 0, 0, '', '', '', ?)");
+        $ins->execute([$this->Y, 'every-x-weeks', 0, 'Friday', 0, '19:00:00', 'arts-day', 1, '', '', '', 2]);
+        $ins->execute([$this->Y, 'weekly', 0, 'Sunday', 0, '13:00:00', 'park-day', 0, '', '', '', 0]);
+
+        $visit = (new ImpPressPublic())->kit($this->K, $this->Y)['Visit'];
+        $this->assertSame(['Every Sunday at 1:00 PM', 'Every other Friday at 7:00 PM'], array_column($visit['Days'], 'When'));
+        $this->assertSame(['Austin, TX', ''], array_column($visit['Days'], 'Place'), 'An online day has no place.');
+        $this->assertStringContainsString('query=Austin%2C%20TX', $visit['Days'][0]['MapUrl']);
+        $this->assertSame(['Website', 'ORK'], array_column($visit['Links'], 'Label'));
+        $this->assertSame('example.org', $visit['Links'][0]['Text']);
+
+        $this->makeKitLive($this->K);
+        $this->assertSame([], (new ImpPressPublic())->kit($this->K, 0)['Visit']['Days'], 'A kingdom has no park day of its own.');
+    }
+
+    public function testParkDayWhen(): void
+    {
+        $say = static fn (array $d): string => ImpPressPublic::parkDayWhen($d + ['week_day' => 'Saturday', 'time' => '12:30:00']);
+        $this->assertSame('Every Saturday at 12:30 PM', $say(['recurrence' => 'weekly']));
+        $this->assertSame('The 2nd Saturday of every month at 12:30 PM', $say(['recurrence' => 'week-of-month', 'week_of_month' => 2]));
+        $this->assertSame('The 11th of every month at 12:30 PM', $say(['recurrence' => 'monthly', 'month_day' => 11]));
+        $this->assertSame('Every 3 weeks on Saturday', $say(['recurrence' => 'every-x-weeks', 'week_interval' => 3, 'time' => '00:00:00']));
+        $this->assertSame('', $say(['recurrence' => 'weekly', 'week_day' => 'None']));
     }
 
     public function testNewsMergesReleasesAndStatementsNewestFirst(): void

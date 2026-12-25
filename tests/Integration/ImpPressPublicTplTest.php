@@ -193,9 +193,10 @@ final class ImpPressPublicTplTest extends TestCase
     public function testCreditRequiredPhotoPrintsItsCreditBesideTheDownload(): void
     {
         $html = $this->kitHtml();
-        $this->assertMatchesRegularExpression('#Photo: Jo Smith</[a-z]+>\s*<a [^>]*href="[^"]*ImpPress/photo/\d+\.web"#s', $html);
-        $this->assertStringContainsString('With credit on the image', $html);
-        $this->assertMatchesRegularExpression('#<a [^>]*href="[^"]*ImpPress/photo/70\.hires"[^>]*>.*?Full size#s', $html);
+        // The printed credit, then the two downloads: with the credit on it first, since it must run.
+        $this->assertMatchesRegularExpression('#Photo: Jo Smith</p>\s*<button [^>]*impp-btn-primary[^>]*>.*?Download with credit on it.*?</button>\s*<a class="impp-btn" [^>]*ImpPress/photo/70\.hires"[^>]*>.*?Download full size#s', $html);
+        $photos = $this->section($html, 'press-photos');
+        $this->assertSame(2, preg_match_all('/<(a|button) /', $photos));
     }
 
     public function testAboutComesFromBrandAndThereIsNoAboutItemSection(): void
@@ -309,7 +310,7 @@ final class ImpPressPublicTplTest extends TestCase
         $this->assertSame(1, preg_match('#<button[^>]*data-impp-credit-src="([^"]*)"[^>]*>(.*?)</button>#s', $html, $m));
         $this->assertStringContainsString('ImpPress/photo/70.hires', $m[1]);
         $this->assertStringNotContainsString('.web', $m[1]);
-        $this->assertMatchesRegularExpression('/With credit on the image · \d+×\d+/u', strip_tags($m[2]));
+        $this->assertMatchesRegularExpression('/Download with credit on it · \d+×\d+/u', strip_tags($m[2]));
         $this->assertStringContainsString('3000×2000', strip_tags($m[2]));
     }
 
@@ -359,7 +360,31 @@ final class ImpPressPublicTplTest extends TestCase
         $this->assertStringContainsString('PNG · 2.4 MB', $docs);
         $facts = $this->section($html, 'press-facts');
         $this->assertStringContainsString('as of November 1, 2026', $facts);
-        $this->assertStringContainsString('ImpPress/read/80', $facts);
+        $this->assertStringNotContainsString('ImpPress/read/80', $facts, 'the whole fact sheet is on the page already');
+        $kit = $this->publicKit();
+        $kit['Sections']['factsheet']['Paragraphs'][] = 'A third paragraph.';
+        $this->assertStringContainsString('ImpPress/read/80', $this->section($this->impRender('ImpPress_kit.tpl', ['Kit' => $kit]), 'press-facts'));
+    }
+
+    public function testVisitBlockEscapesAndIsOmittedWhenEmpty(): void
+    {
+        $this->assertStringNotContainsString('id="press-visit"', $this->kitHtml());
+        $visit = $this->section($this->kitHtml(['Visit' => [
+            'Days' => [['When' => 'Every Sunday at 1:00 PM', 'What' => 'Park day', 'Online' => false, 'Place' => '<b>Oak</b> Park', 'MapUrl' => 'https://www.google.com/maps/search/?api=1&query=Oak']],
+            'Links' => [['Label' => 'Website', 'Text' => 'example.org', 'Url' => 'https://example.org/'], ['Label' => 'ORK', 'Text' => 'Our page on the ORK', 'Url' => 'https://ork.example/x']],
+        ]]), 'press-visit');
+        $this->assertStringContainsString('Visit us', $visit);
+        $this->assertStringContainsString('&lt;b&gt;Oak&lt;/b&gt; Park', $visit);
+        $this->assertStringContainsString('Website: example.org', $visit);
+        $this->assertStringContainsString('>Our page on the ORK</a>', $visit);
+    }
+
+    public function testWithdrawnPageNamesTheGroupAndNothingElse(): void
+    {
+        $html = $this->impRender('ImpPress_withdrawn.tpl', ['Gone' => ['Type' => 'release', 'Scope' => ['name' => 'Ambient Forest', 'token' => 'p7'], 'KitUrl' => 'ImpPress/kit/p7']]);
+        $this->assertStringContainsString('This release has been withdrawn or has expired.', $html);
+        $this->assertStringContainsString('noindex', $html);
+        $this->assertStringContainsString('ImpPress/kit/p7', $html);
     }
 
     public function testScriptSafeConfig(): void

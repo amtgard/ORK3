@@ -225,6 +225,19 @@ html[data-theme="dark"] .impp-public .impp-lede { color: var(--ork-text); }
 .impp-contact-ways { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
 .impp-link-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 0; padding: 4px 0; }
 
+/* ── Visit us ──────────────────────────────────────────────── */
+
+.impp-visit-days { margin: 0; padding: 0; list-style: none; }
+.impp-visit-days li { padding: 0 0 10px; }
+.impp-visit-what { margin-left: 6px; font-size: 13px; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .impp-visit-what { color: var(--ork-text-secondary); }
+.impp-visit-place { display: block; }
+.impp-visit-place a { display: inline-block; margin-left: 6px; }
+@media (max-width: 600px), (pointer: coarse) {
+    .impp-visit-place a,
+    .impp-visit-links .impp-link-btn { min-height: 44px; line-height: 44px; padding: 0 6px 0 0; }
+}
+
 /* ── News ──────────────────────────────────────────────────── */
 
 .impp-news-list { margin: 0; padding: 0; list-style: none; }

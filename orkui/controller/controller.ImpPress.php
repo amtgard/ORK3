@@ -195,6 +195,7 @@ class Controller_ImpPress extends Controller
         $this->data['Kit'] = $kit;
         $this->data['og'] = is_array($kit['Og'] ?? null) ? $kit['Og'] : [];
         $this->data['page_title'] = (string) ($kit['Scope']['name'] ?? '') . ' — Press kit';
+        $this->data['page_title_verbatim'] = true;
     }
 
     // -----------------------------------------------------------------------
@@ -207,13 +208,23 @@ class Controller_ImpPress extends Controller
             ? $this->ImpPress->public_item((int) $arg, $this->queryStr('preview') === '1')
             : null;
         if ($read === null) {
-            $this->notFound();
+            $gone = preg_match(self::ITEM_ARG, $arg) === 1 ? $this->ImpPress->public_withdrawn((int) $arg) : null;
+            if ($gone === null) {
+                $this->notFound();
+                return;
+            }
+            http_response_code(410);
+            $this->template = '../revised-frontend/ImpPress_withdrawn.tpl';
+            $this->data['Gone'] = $gone;
+            $this->data['page_title'] = 'No longer available';
+            $this->data['no_index'] = true;
             return;
         }
         $this->template = '../revised-frontend/ImpPress_read.tpl';
         $this->data['Read'] = $read;
         $this->data['og'] = is_array($read['Og'] ?? null) ? $read['Og'] : [];
         $this->data['page_title'] = (string) ($read['Item']['Title'] ?? 'Press kit');
+        $this->data['page_title_verbatim'] = true;
         // Plan Ruling P16: only a public, published read page may be indexed.
         $this->data['no_index'] = !empty($read['Preview']) || (string) ($read['Item']['Audience'] ?? '') !== 'public';
     }
