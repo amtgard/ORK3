@@ -2185,7 +2185,9 @@ html[data-theme="dark"] .imp-team-review .imp-switch-text p { color: var(--ork-a
     .imp-actions-manage { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .imp-actions-make > :only-child,
     .imp-actions-manage > .imp-pending-note { grid-column: 1 / -1; }
-    .imp-actions-manage .imp-btn-quiet { border-color: var(--ork-input-border); }
+    .imp-actions-manage .imp-btn-quiet,
+    #theme_container .imp-actions-manage a.imp-btn-quiet,
+    html[data-theme="dark"] #theme_container .imp-actions-manage a.imp-btn-quiet { border-color: var(--ork-input-border); }
     html[data-theme="dark"] .imp-actions-manage .imp-btn-quiet { border-color: var(--ork-input-border); }
     .imp-actions-manage .imp-btn-danger-quiet { margin-left: 0; }
     .imp-meta,
