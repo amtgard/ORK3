@@ -795,7 +795,7 @@
         var err = el('p', 'imp-brand-ed-error');
         err.setAttribute('role', 'alert');
         var actions = el('div', 'imp-brand-ed-actions');
-        var save = btn('Save', 'imp-btn-primary', 'fa-check');
+        var save = btn('Save', 'imp-btn-save', 'fa-floppy-disk');
         save.type = 'submit';
         var cancel = btn('Cancel', 'imp-btn-secondary');
         var spec = build(body) || {};
@@ -822,6 +822,7 @@
             isDirty: function () { return spec.canSave !== false && E.dirty(ed.initial, ed.read()); }
         };
         ed.initial = clone(ed.read());
+        if (spec.canSave !== false) root.ImpSave.watch(form, save, function () { return ed.isDirty(); });
 
         // "Use {source}'s again": only for a resettable element the group has set.
         var rt = E.hasOwn(element, S.own) ? E.resetText(element, S.own, S.brand) : null;
@@ -838,9 +839,8 @@
         }
 
         function busy(on) {
-            save.disabled = on;
+            root.ImpSave.saving(save, on);
             cancel.disabled = on;
-            if (on) save.setAttribute('aria-busy', 'true'); else save.removeAttribute('aria-busy');
         }
 
         form.addEventListener('submit', function (e) {
@@ -853,7 +853,7 @@
             busy(true);
             var value = E.isText(element) ? str(v) : (v === null ? 'null' : v);
             post('save', { element: element, value: value }).then(function (r) {
-                applyReply(r, { message: 'Saved.', focus: element });
+                return root.ImpSave.done(save, (TITLES[element] || element) + ' saved').then(function () { applyReply(r, { focus: element }); });
             }, function (e2) {
                 busy(false);
                 ed.error(e2.message);
@@ -1663,7 +1663,7 @@
             ferr.setAttribute('role', 'alert');
             form.appendChild(ferr);
             var acts = el('div', 'imp-brand-ed-actions');
-            var save = btn('Save settings', 'imp-btn-primary', 'fa-check');
+            var save = btn('Save settings', 'imp-btn-save', 'fa-floppy-disk');
             save.type = 'submit';
             var cancel = btn('Cancel', 'imp-btn-secondary');
             acts.appendChild(save);
@@ -1681,16 +1681,19 @@
                 ferr.textContent = '';
                 var v = read();
                 if (!m.ork && !v.Name) { ferr.textContent = 'Give the mark a name (40 characters or fewer).'; name.focus(); return; }
-                save.disabled = true;
+                root.ImpSave.saving(save, true);
                 post('marksave', { mark_id: m.id, fields: v }).then(function (r) {
-                    openPart = null;
-                    applyReply(r, { message: 'Saved.', reopen: 'primary_mark' });
-                }, function (e2) { save.disabled = false; ferr.textContent = e2.message; });
+                    return root.ImpSave.done(save).then(function () {
+                        openPart = null;
+                        applyReply(r, { reopen: 'primary_mark' });
+                    });
+                }, function (e2) { root.ImpSave.saving(save, false); ferr.textContent = e2.message; });
             });
             cancel.addEventListener('click', function () { closePart(); toggle.focus(); });
             card.appendChild(form);
             toggle.setAttribute('aria-expanded', 'true');
             openPart = { node: form, toggle: toggle, isDirty: function () { return E.dirty(initial, read()); } };
+            root.ImpSave.watch(form, save, function () { return E.dirty(initial, read()); });
             var f = form.querySelector('input, select');
             if (f) f.focus();
         }
@@ -2027,7 +2030,7 @@
         err.setAttribute('role', 'alert');
         node.appendChild(err);
         var acts = el('div', 'imp-brand-ed-actions');
-        var save = btn('Save one-color version', 'imp-btn-primary', 'fa-check');
+        var save = btn('Save one-color version', 'imp-btn-save', 'fa-floppy-disk');
         save.disabled = true;
         var cancel = btn('Cancel', 'imp-btn-secondary');
         acts.appendChild(save);
@@ -2039,6 +2042,7 @@
         function sync() {
             range.disabled = busy || !work;
             save.disabled = busy || !work || ink <= 0;
+            root.ImpSave.dirty(save, !save.disabled);
             range.setAttribute('aria-valuetext', range.value + ' of 100');
         }
         function paint() {
@@ -2097,7 +2101,7 @@
             if (!a) { err.textContent = 'Something went wrong. Please reload the page.'; return; }
             busy = true;
             err.textContent = '';
-            save.setAttribute('aria-busy', 'true');
+            root.ImpSave.saving(save, true);
             sync();
             var ctx = work.getContext('2d');
             var full = ctx.createImageData(work.width, work.height);
@@ -2116,10 +2120,10 @@
                 return a.upload('ImpBrandAjax/markupload', fd);
             }).then(function (r) {
                 gone = true;
-                onDone(r, 'Made the one-color version of ' + name + '.');
+                return root.ImpSave.done(save, false).then(function () { onDone(r, 'Made the one-color version of ' + name + '.'); });
             }, function (e) {
                 busy = false;
-                save.removeAttribute('aria-busy');
+                root.ImpSave.saving(save, false);
                 // The working canvas holds the thresholded picture now; start the next try from the original.
                 var c2 = work.getContext('2d');
                 var orig = c2.createImageData(work.width, work.height);

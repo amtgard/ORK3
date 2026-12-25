@@ -66,7 +66,6 @@
 .impl-kit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .impl-kit-btn { min-height: var(--imp-ctl); min-width: var(--imp-ctl); font-size: 13px; }
 .impl-kit-btn[aria-busy="true"] .fa-spinner, .impl-kit-btn .fa-spinner { animation: imp-spin 0.9s linear infinite; }
-.impl-kit-done { outline: 2px solid var(--ork-badge-green-text); outline-offset: 1px; }
 .impl-kit-mark { grid-area: mark; display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--ork-divider); }
 .impl-kit-mark .imp-label { margin: 0; }
 .impl-kit-url { min-height: var(--imp-ctl); width: 100%; max-width: none; box-sizing: border-box; font-size: 14px; }
@@ -517,7 +516,6 @@ html[data-theme="dark"] .impl-item-title,
 html[data-theme="dark"] .impl-item-menu-item { color: var(--ork-text); }
 html[data-theme="dark"] .impl-kit-thumb,
 html[data-theme="dark"] .impl-item-tile img { border-color: var(--rp-border); background: var(--ork-card-bg); }
-html[data-theme="dark"] .impl-kit-done { outline-color: var(--ork-badge-green-text); }
 html[data-theme="dark"] .impl-kit-mark,
 html[data-theme="dark"] .impl-item-meta { border-color: var(--ork-divider); }
 html[data-theme="dark"] .impl-item-foot { border-color: var(--ork-divider); background: var(--ork-card-bg); }

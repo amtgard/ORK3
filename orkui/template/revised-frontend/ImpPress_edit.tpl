@@ -605,7 +605,7 @@ $peRo = !$peCanEdit;
                 <?php if ($peCanEdit) : ?>
                     <div class="imppk-actionbar" id="imppk-actionbar">
                         <?php if ($peIsText || !$peNew) : ?>
-                            <button type="button" class="imp-btn imp-btn-secondary" data-act="save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span><?= $peIsText ? 'Save draft' : 'Save changes' ?></span></button>
+                            <button type="button" class="imp-btn imp-btn-save" data-act="save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span><?= $peIsText ? 'Save draft' : 'Save changes' ?></span></button>
                         <?php endif; ?>
                         <?php if ($peCanPublish) : ?>
                             <button type="button" class="imp-btn imp-btn-primary" data-act="publish"><i class="fas fa-paper-plane" aria-hidden="true"></i><span data-publish-label><?= $peH($pePublishWords[$peAudience] ?? 'Publish') ?></span></button>

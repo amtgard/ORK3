@@ -221,7 +221,7 @@ $pdConfig = [
                     <input type="text" class="imp-input" id="imppd-rename-input" maxlength="120" autocomplete="off" required>
                     <div class="imp-msg imp-msg-error" role="alert" hidden></div>
                     <div class="imp-form-actions">
-                        <button type="submit" class="imp-btn imp-btn-primary">Save name</button>
+                        <button type="submit" class="imp-btn imp-btn-save">Save name</button>
                         <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button>
                     </div>
                 </div>

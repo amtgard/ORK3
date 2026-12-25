@@ -223,7 +223,7 @@ $cpConfig = [
                 </span>
             </div>
             <div class="imp-form-actions impla-save-row">
-                <button type="submit" class="imp-btn imp-btn-primary" id="impla-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
+                <button type="submit" class="imp-btn imp-btn-save" id="impla-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
             </div>
         </form>
         <?php else : ?>
@@ -373,7 +373,7 @@ $cpConfig = [
                     </div>
                     <div class="imp-msg imp-msg-error" role="alert" hidden></div>
                     <div class="imp-form-actions">
-                        <button type="submit" class="imp-btn imp-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
+                        <button type="submit" class="imp-btn imp-btn-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
                     </div>
                 </form>
             <?php endif; ?>

@@ -304,7 +304,7 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl, $pkHasPlayerFil
                             <?php endif; ?>
                             <div class="imp-msg imp-msg-error" role="alert" hidden></div>
                             <div class="imp-form-actions">
-                                <button type="submit" class="imp-btn imp-btn-primary"><?= $pkSetupLast ? 'Save and open our press page' : 'Save' ?></button>
+                                <button type="submit" class="imp-btn imp-btn-save"><?= $pkSetupLast ? 'Save and open our press page' : 'Save' ?></button>
                             </div>
                         </form>
                     <?php endif; ?>
@@ -380,7 +380,7 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl, $pkHasPlayerFil
                         <p class="imp-hint">Use a role address, like press@yourkingdom.org. Don't use a personal email you wouldn't want in a newspaper. Saving confirms the contact in your name.</p>
                         <div class="imp-msg imp-msg-error" role="alert" hidden></div>
                         <div class="imp-form-actions">
-                            <button type="submit" class="imp-btn imp-btn-primary">Save contact</button>
+                            <button type="submit" class="imp-btn imp-btn-save">Save contact</button>
                             <button type="button" class="imp-btn imp-btn-secondary" data-act="contact-cancel">Cancel</button>
                         </div>
                     </form>
@@ -710,7 +710,7 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl, $pkHasPlayerFil
                     <input type="number" class="imp-input" id="imppk-quota-mb" min="1" max="10240" step="1" value="<?= $pkQuotaMb ?>" inputmode="numeric">
                     <div class="imp-msg imp-msg-error" role="alert" hidden></div>
                     <div class="imp-form-actions">
-                        <button type="submit" class="imp-btn imp-btn-primary">Save limit</button>
+                        <button type="submit" class="imp-btn imp-btn-save">Save limit</button>
                         <button type="button" class="imp-btn imp-btn-secondary" data-act="quota-cancel">Cancel</button>
                     </div>
                 </form>

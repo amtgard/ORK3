@@ -146,6 +146,9 @@
         Shell.registerDirty('press item', function () { return dirty || replaceDirty; });
     }
 
+    // The Save button is green while there is something to save.
+    var paintSave = root.ImpSave.watch(rootEl, rootEl.querySelector('[data-act="save"]'), function () { return dirty; });
+
     // editBase already carries &plan= when the editor was opened for a plan item.
     function editUrl(id) { return String(C.editBase || '') + '&item=' + id; }
 
@@ -544,8 +547,11 @@
     function act(name, btn) {
         switch (name) {
             case 'save':
-                busy(btn, true);
-                save().then(function () { busy(btn, false); }, function (e) { busy(btn, false); fail(errText(e)); });
+                root.ImpSave.saving(btn, true);
+                save().then(function () { root.ImpSave.done(btn, false); paintSave(); }, function (e) {
+                    root.ImpSave.saving(btn, false);
+                    fail(errText(e));
+                });
                 return;
             case 'publish':
                 busy(btn, true);

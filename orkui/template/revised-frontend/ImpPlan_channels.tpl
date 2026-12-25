@@ -370,7 +370,7 @@ $chConfig = [
                 </div>
                 <div class="imp-msg imp-msg-error" role="alert" hidden></div>
                 <div class="imp-form-actions">
-                    <button type="submit" class="imp-btn imp-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save settings</span></button>
+                    <button type="submit" class="imp-btn imp-btn-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save settings</span></button>
                 </div>
             </form>
         </section>
@@ -426,7 +426,7 @@ $chConfig = [
                 <?= $chFields('') ?>
                 <div class="imp-msg imp-msg-error" role="alert" hidden></div>
                 <div class="imp-form-actions">
-                    <button type="submit" class="imp-btn imp-btn-primary">Save channel</button>
+                    <button type="submit" class="imp-btn imp-btn-save">Save channel</button>
                     <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button>
                 </div>
             </form>

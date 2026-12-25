@@ -94,6 +94,7 @@ $impHdJsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UN
 <link rel="stylesheet" href="<?= $impHdCss('default/style/reports.css') ?>">
 <link rel="stylesheet" href="<?= $impHdCss('revised-frontend/style/imp.css') ?>">
 <script src="<?= $impHdJs('imp/imp-fonts.js') ?>"></script>
+<script src="<?= $impHdJs('imp/imp-save.js') ?>"></script>
 
 <div class="rp-root imp-root" data-imp-module="<?= $impHdH($impHdModule['key']) ?>">
     <div class="rp-header imp-header">

@@ -410,13 +410,14 @@
         if (label) label.setAttribute('for', input.id);
         input.value = String(d.Name || '');
         var submit = form.querySelector('[type="submit"]');
+        root.ImpSave.watch(form, submit);
         form.addEventListener('submit', function (ev) {
             ev.preventDefault();
             var name = input.value.trim();
             if (!name) { formError(form, 'Give the design a name.'); input.focus(); return; }
             if (name === String(d.Name || '')) { closeRow(true); return; }
             formError(form, '');
-            busy(submit, true, 'Saving…');
+            root.ImpSave.saving(submit, true);
             Api.post('ImpPrintAjax/rename', { design_id: d.DesignId, name: name }).then(function (r) {
                 var clean = String(r.name || name);
                 d.Name = clean;
@@ -424,12 +425,14 @@
                 if (link) link.textContent = clean;
                 var cell = tr.querySelector('td.imp-col-name');
                 if (cell) cell.setAttribute('data-order', clean);
-                if (dt) dt.row(tr).invalidate('dom');
-                closeRow(true);
-                say(errorEl, '');
-                say(statusEl, 'Renamed to “' + clean + '”.');
+                return root.ImpSave.done(submit, false).then(function () {
+                    if (dt) dt.row(tr).invalidate('dom');
+                    if (document.body.contains(form)) closeRow(true);
+                    say(errorEl, '');
+                    say(statusEl, 'Renamed to “' + clean + '”.');
+                });
             }, function (e) {
-                busy(submit, false);
+                root.ImpSave.saving(submit, false);
                 formError(form, e.message);
                 input.focus();
             });

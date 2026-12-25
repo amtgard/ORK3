@@ -131,6 +131,9 @@ final class ImpHeaderTplTest extends TestCase
         $this->assertNotFalse($fonts);
         $this->assertTrue($fonts < $core && $core < $shell);
         $this->assertSame(1, substr_count($html, 'imp-fonts.js'));
+        // The standard save button, before any page's own script.
+        $this->assertSame(1, substr_count($html, 'imp/imp-save.js'));
+        $this->assertLessThan($core, strpos($html, 'imp/imp-save.js'));
     }
 
     public function testManagerSeesTheApprovalsCountOnTheKeptId(): void

@@ -214,7 +214,7 @@
         b.addEventListener('click', function () {
             var u = U();
             if (!u) return;
-            u.copy(text, spoken).catch(function () { /* ImpBrandUi said so */ });
+            u.copy(text, spoken).then(function (ok) { if (ok && root.ImpSave) root.ImpSave.copied(b); }).catch(function () { /* ImpBrandUi said so */ });
         });
         return b;
     }

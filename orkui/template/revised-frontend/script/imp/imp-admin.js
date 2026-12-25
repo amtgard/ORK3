@@ -304,7 +304,7 @@
             var url = new URL(copy.getAttribute('data-url'), window.location.href).href;
             var said = function (text) { copy.textContent = text; };
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(url).then(function () { said('Copied'); }, function () { said(url); });
+                navigator.clipboard.writeText(url).then(function () { window.ImpSave.copied(copy); }, function () { said(url); });
             } else { said(url); }
         });
 
@@ -1432,7 +1432,7 @@
                 + '<div data-role="rename-confirm" hidden></div>'
                 + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
                 + '<div class="imp-form-actions">'
-                + '<button type="submit" class="imp-btn imp-btn-primary">Save</button>'
+                + '<button type="submit" class="imp-btn imp-btn-save">Save</button>'
                 + '<button type="button" class="imp-btn imp-btn-secondary" data-act="rename-cancel">Cancel</button>'
                 + '</div></form>';
             var form = td.querySelector('form');
@@ -1457,6 +1457,7 @@
                 say(err, '');
             }
             input.addEventListener('input', update);
+            window.ImpSave.watch(form, save, function () { return norm(input.value) !== t.name; });
             input.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape') { e.preventDefault(); cancelRename(true); }
             });
@@ -1478,14 +1479,20 @@
                     save.focus();
                     return;
                 }
-                busy(save, true, 'Saving…');
+                window.ImpSave.saving(save, true);
                 Api.post('tagrename', { tag_id: t.id, name: n }).then(function (d) {
-                    renaming = null;
-                    refresh(d.merged
-                        ? 'Merged ' + quote(t.name) + ' into ' + quote(d.name) + '.'
-                        : 'Renamed ' + quote(t.name) + ' to ' + quote(d.name) + '.');
+                    return window.ImpSave.done(save, false).then(function () {
+                        renaming = null;
+                        return refresh(d.merged
+                            ? 'Merged ' + quote(t.name) + ' into ' + quote(d.name) + '.'
+                            : 'Renamed ' + quote(t.name) + ' to ' + quote(d.name) + '.').then(function () {
+                            // The rows are drawn again: focus goes to the saved tag's Rename.
+                            var b = tableEl.querySelector('tr[data-id="' + ((byName[d.name] || {}).id || t.id) + '"] [data-act="rename"]');
+                            if (b) b.focus({ preventScroll: true });
+                        });
+                    });
                 }, function (e2) {
-                    busy(save, false);
+                    window.ImpSave.saving(save, false);
                     say(err, e2.message);
                 });
             });

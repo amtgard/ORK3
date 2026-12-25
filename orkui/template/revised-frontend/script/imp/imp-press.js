@@ -158,6 +158,7 @@
         var form = $('imppk-setup-form');
         if (!form) return;
         form.addEventListener('input', function () { dirty.setup = true; });
+        root.ImpSave.watch(form, form.querySelector('button[type="submit"]'));
         form.addEventListener('submit', function (ev) {
             ev.preventDefault();
             var name = fld(form, 'name'), email = fld(form, 'email'), about = fld(form, 'about');
@@ -168,7 +169,7 @@
             if (about && !words) return refuse('Write a sentence or two about your group.', about);
             var btn = form.querySelector('button[type="submit"]');
             formError(form, '');
-            busy(btn, true);
+            root.ImpSave.saving(btn, true);
             // Another length Brand already holds for this group is kept.
             var had = (((root.ImpBrand || {}).words || {}).about || []).filter(function (a) { return a && a.from === C.scope; })[0] || {};
             var next = !about ? Promise.resolve() : Api.post('ImpBrandAjax/save', {
@@ -180,9 +181,9 @@
             }).then(function () {
                 return Api.post('ImpPressAjax/summary', { scope: C.scope });
             }).then(function (r) {
-                reloadWith(r && r.checklist && r.checklist.Live ? 'Saved. Your press page is live.' : 'Saved.');
+                return root.ImpSave.done(btn, false).then(function () { reloadWith(r && r.checklist && r.checklist.Live ? 'Saved. Your press page is live.' : 'Saved.'); });
             }, function (e) {
-                busy(btn, false);
+                root.ImpSave.saving(btn, false);
                 formError(form, errText(e));
             });
         });
@@ -209,6 +210,7 @@
 
     if (contactForm) {
         contactForm.addEventListener('input', function () { dirty.contact = true; });
+        root.ImpSave.watch(contactForm, contactForm.querySelector('button[type="submit"]'));
         contactForm.addEventListener('submit', function (ev) {
             ev.preventDefault();
             var fName = fld(contactForm, 'name'), fEmail = fld(contactForm, 'email');
@@ -216,13 +218,13 @@
             if (!name) { formError(contactForm, "Add a name or title for the contact, like 'Kingdom Communications'."); fName.focus(); return; }
             if (!email || !EMAIL.test(email)) { formError(contactForm, 'Enter a valid email address.'); fEmail.focus(); return; }
             var btn = contactForm.querySelector('button[type="submit"]');
-            busy(btn, true);
+            root.ImpSave.saving(btn, true);
             Api.post('ImpPressAjax/savecontact', {
                 scope: C.scope, name: name, email: email, phone: fld(contactForm, 'phone').value.trim(), reply: fld(contactForm, 'reply').value.trim()
             }).then(function () {
-                reloadWith('Media contact saved and confirmed.');
+                return root.ImpSave.done(btn, false).then(function () { reloadWith('Media contact saved and confirmed.'); });
             }, function (e) {
-                busy(btn, false);
+                root.ImpSave.saving(btn, false);
                 formError(contactForm, errText(e));
             });
         });
@@ -749,16 +751,17 @@
         if (open) { var i = $('imppk-quota-mb'); if (i) i.focus(); }
     }
     if (quotaForm) {
+        root.ImpSave.watch(quotaForm, quotaForm.querySelector('button[type="submit"]'));
         quotaForm.addEventListener('submit', function (ev) {
             ev.preventDefault();
             var mb = parseInt(($('imppk-quota-mb') || {}).value, 10) || 0;
             if (mb < 1) { formError(quotaForm, 'Enter a limit in MB, 1 or more.'); return; }
             var btn = quotaForm.querySelector('button[type="submit"]');
-            busy(btn, true);
+            root.ImpSave.saving(btn, true);
             Api.post('ImpPressAjax/setquota', { scope: C.scope, mb: mb }).then(function () {
-                reloadWith('Storage limit changed to ' + mb + ' MB.');
+                return root.ImpSave.done(btn, false).then(function () { reloadWith('Storage limit changed to ' + mb + ' MB.'); });
             }, function (e) {
-                busy(btn, false);
+                root.ImpSave.saving(btn, false);
                 formError(quotaForm, errText(e));
             });
         });

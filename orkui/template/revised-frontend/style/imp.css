@@ -592,6 +592,26 @@ html[data-theme="dark"] .imp-subbar > .imp-rule { background: transparent; borde
 .imp-btn-danger-quiet:hover:not(:disabled) { background: var(--ork-alert-danger-bg); }
 html[data-theme="dark"] .imp-btn-danger-quiet { color: #feb2b2; }
 
+/* Save: the ORK's standard save button (imp-save.js). The states, colors and
+   timing are .kn-admin-save-btn's in revised.css: gray with nothing to save,
+   green with unsaved changes, then the icon springs into a check. Fixed colors
+   in both themes: white on #4a5568 is 7.5:1, on #276749 6.7:1. */
+.imp-btn-save { background: #4a5568; color: #fff; transition: background-color 0.2s, box-shadow 0.2s; }
+.imp-btn-save:hover:not(:disabled) { background: #2d3748; color: #fff; }
+.imp-btn-save.kn-save-dirty { background: #276749; box-shadow: 0 0 0 3px rgba(39, 103, 73, 0.28); }
+.imp-btn-save.kn-save-dirty:hover:not(:disabled) { background: #22543d; }
+.imp-btn-save.kn-save-done,
+.imp-btn-save.kn-save-done:hover:not(:disabled) { background: #276749; box-shadow: 0 0 0 3px rgba(39, 103, 73, 0.25); }
+.imp-btn.kn-save-done[aria-disabled="true"] { opacity: 1; cursor: default; }
+.imp-btn-save[aria-busy="true"]:disabled { opacity: 0.75; }
+html[data-theme="dark"] .imp-btn-save:hover:not(:disabled):not(.kn-save-dirty):not(.kn-save-done) { background: #5a6577; }
+.kn-save-icon-pop { display: inline-block; animation: kn-save-icon-pop 0.45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes kn-save-icon-pop { 0% { transform: scale(0) rotate(-90deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .kn-save-icon-pop { animation: none; }
+    .imp-btn-save { transition: none; }
+}
+
 /* Quiet: the second tier of actions beside a primary. */
 .imp-btn-quiet,
 #theme_container a.imp-btn-quiet {

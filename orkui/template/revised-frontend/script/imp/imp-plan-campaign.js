@@ -452,7 +452,7 @@
     var clean = JSON.stringify(readHead());
     function isDirty() { return !!head && JSON.stringify(readHead()) !== clean; }
     function showDirty() {
-        if (saveBtn) saveBtn.disabled = !isDirty();
+        root.ImpSave.dirty(saveBtn, isDirty());
         if (head) head.classList.toggle('impla-dirty', isDirty());
         var band = $('impla-band');
         var color = $('impla-color');
@@ -479,6 +479,7 @@
 
     function save(force) {
         if (!force && conflictShown()) { focusConflict(); return; }
+        if (!force && !isDirty()) { root.ImpSave.done(saveBtn, 'Campaign saved'); return; }   // nothing new to send
         var c = readHead();
         var err = K.campaignError(c);
         if (!err && c.EventDetailIds.length > 20) err = 'Link up to 20 events.';
@@ -487,17 +488,17 @@
         c.TargetValue = +c.TargetValue || 0;
         say(errorEl, '');
         if (conflictBar) conflictBar.hidden = true;
-        busy(saveBtn, true, 'Saving…');
+        say(statusEl, '');
+        root.ImpSave.saving(saveBtn, true);
         var sendVersion = force && conflictVersion ? conflictVersion : version;
         Api.post('ImpPlanAjax/campaignsave', { scope: SCOPE, version: sendVersion, force: !!force, campaign: c }).then(function (r) {
             version = +r.version || version;
             conflictVersion = 0;
             clean = JSON.stringify(readHead());
-            busy(saveBtn, false);
+            root.ImpSave.done(saveBtn, 'Campaign saved');
             showDirty();
-            say(statusEl, 'Saved.');
         }, function (e) {
-            busy(saveBtn, false);
+            root.ImpSave.saving(saveBtn, false);
             showDirty();
             if (e.data && e.data.conflict && conflictBar) {
                 var text = conflictBar.querySelector('[data-fill="conflict"]');
@@ -542,6 +543,7 @@
         });
     }
     if (retroForm) {
+        root.ImpSave.watch(retroForm, retroForm.querySelector('[type="submit"]'));
         retroForm.addEventListener('submit', function (ev) {
             ev.preventDefault();
             var note = String(($('impla-retro-note') || {}).value || '').trim();
@@ -550,12 +552,12 @@
             if (!note && result === '') { formError(retroForm, 'Write how it went, or enter the result.'); return; }
             formError(retroForm, '');
             var btn = retroForm.querySelector('[type="submit"]');
-            busy(btn, true, 'Saving…');
+            root.ImpSave.saving(btn, true);
             Api.post('ImpPlanAjax/campaignretro', { campaign_id: ID, note: note, result: result }).then(function () {
                 clean = JSON.stringify(readHead());
-                root.location.reload();
+                return root.ImpSave.done(btn).then(function () { root.location.reload(); });
             }, function (e) {
-                busy(btn, false);
+                root.ImpSave.saving(btn, false);
                 formError(retroForm, e.message);
             });
         });

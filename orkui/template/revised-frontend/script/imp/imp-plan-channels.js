@@ -291,12 +291,14 @@
         formError(form, '');
         c.ChannelId = channelId;
         c.CadencePerWeek = c.CadencePerWeek === '' ? 0 : +c.CadencePerWeek;
-        busy(btn, true, 'Saving…');
+        root.ImpSave.saving(btn, true);
         Api.post('ImpPlanAjax/channelsave', { scope: SCOPE, channel: c }).then(function () {
             settle(form);
-            reload();
+            // A new channel shows itself in the list; an edit gets its check first.
+            if (!channelId) { reload(); return null; }
+            return root.ImpSave.done(btn).then(reload);
         }, function (e) {
-            busy(btn, false);
+            root.ImpSave.saving(btn, false);
             formError(form, e.message);
         });
     }
@@ -460,6 +462,7 @@
         if (size) size.setAttribute('data-picked', '1');   // an existing channel keeps its size
         followPlatform(form);
         watch(form);
+        root.ImpSave.watch(form, form.querySelector('[type="submit"]'));
         var name = form.querySelector('[data-field="name"]');
         if (name) name.focus();
         form.addEventListener('submit', function (ev) {
@@ -648,24 +651,27 @@
             timeInput.type = 'time';
         }
         watch(settingsForm);
+        root.ImpSave.watch(settingsForm, settingsForm.querySelector('[type="submit"]'), function () {
+            return settingsForm._implaClean !== snapshot(settingsForm);
+        });
         settingsForm.addEventListener('submit', function (ev) {
             ev.preventDefault();
             var t = String(timeInput.value || '').trim();
             if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(t)) { formError(settingsForm, 'Choose a default post time.'); return; }
             formError(settingsForm, '');
             var btn = settingsForm.querySelector('[type="submit"]');
-            busy(btn, true, 'Saving…');
+            root.ImpSave.saving(btn, true);
             var okBox = $('impla-needsok');
             var send = { scope: SCOPE, default_post_time: t };
             if (okBox) send.needs_ok = !!okBox.checked;
             Api.post('ImpPlanAjax/settingssave', send).then(function () {
-                busy(btn, false);
                 settle(settingsForm);
+                root.ImpSave.done(btn, false);
                 say(statusEl, okBox && okBox.checked
                     ? "Saved. New items start at that time, and a member's Ready posts wait for an officer's OK."
                     : 'Saved. New items start at that time.');
             }, function (e) {
-                busy(btn, false);
+                root.ImpSave.saving(btn, false);
                 formError(settingsForm, e.message);
             });
         });

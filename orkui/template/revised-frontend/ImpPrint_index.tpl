@@ -398,7 +398,7 @@ foreach ($ppTemplates as $ppT):
                             </div>
                             <p class="impp-dl-save-hint" id="impp-dl-save-hint" hidden>
                                 <span>Save this design so the next officer can find it.</span>
-                                <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-dl-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
+                                <button type="button" class="imp-btn imp-btn-save kn-save-dirty imp-btn-sm" id="impp-dl-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
                             </p>
 <?php if ($ppPlan !== null): ?>
                             <div class="impp-plan impp-plan-pdf-row" id="impp-plan-pdf-row" role="group" aria-label="Attach this PDF to the plan" hidden>
@@ -414,7 +414,7 @@ foreach ($ppTemplates as $ppT):
                         <label class="imp-label" for="impp-name">Name this design</label>
                         <input type="text" class="imp-input" id="impp-name" maxlength="120" autocomplete="off">
                         <div class="impp-save-name-actions">
-                            <button type="button" class="imp-btn imp-btn-primary" id="impp-name-ok">Save</button>
+                            <button type="button" class="imp-btn imp-btn-save kn-save-dirty" id="impp-name-ok">Save</button>
                             <button type="button" class="imp-btn imp-btn-secondary" id="impp-name-cancel">Cancel</button>
                         </div>
                     </div>
@@ -426,7 +426,7 @@ foreach ($ppTemplates as $ppT):
                     </div>
 <?php endif; ?>
                     <div class="impp-save-row">
-                        <button type="button" class="imp-btn imp-btn-primary" id="impp-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
+                        <button type="button" class="imp-btn imp-btn-save" id="impp-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
                         <button type="button" class="imp-btn imp-btn-secondary" id="impp-download" disabled aria-expanded="false" aria-controls="impp-dl" data-tip="A print-ready PDF, or a 300 dpi PNG"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
                     </div>
                     <button type="button" class="imp-btn imp-btn-secondary impp-more-btn" id="impp-exports-more" aria-expanded="false" aria-controls="impp-next"><span>More</span></button>

@@ -2667,13 +2667,14 @@
     function syncSave() {
         var b = els.savePost;
         if (!b) return;
-        b.disabled = !S.open || (!!S.design && !unsaved) || isBusy('save');
-        b.querySelector('span').textContent = S.design && !unsaved ? 'Saved' : 'Save';
+        b.disabled = !S.open || isBusy('save');
+        window.ImpSave.dirty(b, S.open && unsaved);
     }
     function savePost() {
         if (!S.open || isBusy('save')) return;
         if (S.editing) closeEditor(true);
         checkpoint();
+        if (S.design && !unsaved) { window.ImpSave.done(els.savePost, 'Post saved'); return; }   // nothing new to send
         var p = Words.purpose(S.doc.purpose);
         var at = snapshot();
         var post = JSON.parse(JSON.stringify(S.doc));
@@ -2681,8 +2682,9 @@
         if (S.doc.eventId) doc.fill = { kind: 'event', eventId: S.doc.eventId };
         var name = Core.clampText(S.doc.title || (S.photo && S.photo.Title) || p.label, 100);
         setError('');
+        var ok = false;
         setBusy(true, 'save');
-        syncSave();
+        window.ImpSave.saving(els.savePost, true);
         Api.post('postsave', { scope: C.scope, design_id: S.design ? S.design.id : 0, rev: S.design ? S.design.rev : 0, name: name, doc: doc }).then(function (d) {
             S.design = { id: +d.design_id, rev: +d.rev, name: name };
             unsaved = snapshot() !== at;
@@ -2690,6 +2692,7 @@
             savedAsked = false;   // the start screen asks for the list again
             putUrl();
             draftSoon();
+            ok = true;
             say('Saved. It is under \u201cYour saved posts\u201d when you start a new one.');
         }).catch(function (e) {
             if (e.data && e.data.conflict) {
@@ -2699,7 +2702,11 @@
             } else {
                 setError(e.message);
             }
-        }).then(function () { setBusy(false, 'save'); syncSave(); });
+        }).then(function () {
+            setBusy(false, 'save');
+            if (ok) window.ImpSave.done(els.savePost, false); else window.ImpSave.saving(els.savePost, false);
+            syncSave();
+        });
     }
     if (els.savePost) els.savePost.addEventListener('click', savePost);
 
@@ -3553,7 +3560,7 @@
     // Copies a text, saying so on the button; falls back to selecting it.
     function copyText(text, btn, field, what) {
         var done = function () {
-            btn.querySelector('span').textContent = 'Copied';
+            window.ImpSave.copied(btn);
             say(what + ' copied.');
         };
         var fallback = function () {

@@ -422,9 +422,10 @@
             var a = openSet().one;
             els.albumHead.innerHTML = '<form class="imp-album-rename"><label class="rp-sr-only" for="imp-album-newname">Album name</label>'
                 + '<input class="imp-input" id="imp-album-newname" maxlength="120" value="' + esc(a.Name) + '">'
-                + '<button type="submit" class="imp-btn imp-btn-primary">Save</button>'
+                + '<button type="submit" class="imp-btn imp-btn-save">Save</button>'
                 + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></form>';
             var input = $('imp-album-newname');
+            window.ImpSave.watch(els.albumHead.querySelector('form'), els.albumHead.querySelector('[type="submit"]'));
             input.focus();
             input.select();
         }
@@ -432,11 +433,16 @@
     els.albumHead.addEventListener('submit', function (e) {
         e.preventDefault();
         var a = openSet().one;
+        var submit = els.albumHead.querySelector('[type="submit"]');
+        window.ImpSave.saving(submit, true);
         Api.post('albumrename', { album_id: a.AlbumId, name: $('imp-album-newname').value }).then(function (d) {
             a.Name = d.name;
             say(els.error, '', '');
-            renderAlbums();
-        }, function (err) { say(els.error, 'fa-circle-exclamation', err.message); });
+            return window.ImpSave.done(submit, 'Album name saved').then(function () { renderAlbums(); backTo(els.albumHead, 'rename'); });
+        }, function (err) {
+            window.ImpSave.saving(submit, false);
+            say(els.error, 'fa-circle-exclamation', err.message);
+        });
     });
 
     // -------------------------------------------------------------------
@@ -928,6 +934,12 @@
         }).join('');
     }
 
+    /** A saved form closes and takes the focus with it: give it to the button that opened the form. */
+    function backTo(el, act) {
+        var b = el && el.querySelector('[data-act="' + act + '"]');
+        if (b) b.focus({ preventScroll: true });
+    }
+
     /** Removes a photo the viewer can no longer use from the grid, and says why. */
     function dropPhoto(id, message) {
         var t = tileFor(id);
@@ -962,20 +974,26 @@
                 ? 'The release choice is fixed at upload. A wrong photographer name can be fixed with Correct credit.'
                 : 'The credit and the release choice are fixed at upload. If the photographer’s name is wrong, ask an officer of the group that owns the photo to correct it.') + '</p>'
             + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
-            + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-primary">Save changes</button>'
+            + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-save">Save changes</button>'
             + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
             + '</form>';
-        editTags = window.ImpTags.attach(slot.querySelector('#imp-edit-tags'), { allowCreate: true, max: window.ImpTags.MAX_PER_PHOTO });
+        var paint = function () {};   // ImpSave's, once the form is filled in
+        editTags = window.ImpTags.attach(slot.querySelector('#imp-edit-tags'), { onChange: function () { paint(); }, allowCreate: true, max: window.ImpTags.MAX_PER_PHOTO });
         editTags.set(p.Tags || []);
-        editPeople = window.ImpPeople.attach(slot.querySelector('#imp-edit-people'), { scope: C.scope, max: window.ImpPeople.MAX_PER_PHOTO });
+        editPeople = window.ImpPeople.attach(slot.querySelector('#imp-edit-people'), { onChange: function () { paint(); }, scope: C.scope, max: window.ImpPeople.MAX_PER_PHOTO });
         editPeople.set(p.Players || []);
         var form = slot.querySelector('form');
+        var asEdited = function () {
+            return JSON.stringify([form.querySelector('#imp-edit-title').value, form.querySelector('#imp-edit-desc').value, editTags.get(), editPeople.ids()]);
+        };
+        var asOpened = asEdited();
+        paint = window.ImpSave.watch(form, form.querySelector('[type="submit"]'), function () { return asEdited() !== asOpened; });
         form.addEventListener('submit', function (e) {
             e.preventDefault();
             var title = form.querySelector('#imp-edit-title').value.trim();
             if (!title) { formError(form, 'Add a title.'); form.querySelector('#imp-edit-title').focus(); return; }
             var submit = form.querySelector('[type="submit"]');
-            busy(submit, true, 'Saving…');
+            window.ImpSave.saving(submit, true);
             Api.post('update', {
                 photo_id: p.PhotoId,
                 Title: title,
@@ -985,9 +1003,10 @@
             }).then(function () {
                 var t = grid.querySelector('.imp-tile[data-id="' + p.PhotoId + '"] .imp-tile-title');
                 if (t) t.textContent = title;
-                return loadPanel(false).then(function () { panelStatus('Saved.'); });
+                return window.ImpSave.done(submit, 'Photo saved').then(function () { return loadPanel(false); })
+                    .then(function () { backTo(panel, 'edit'); });
             }, function (err) {
-                busy(submit, false);
+                window.ImpSave.saving(submit, false);
                 formError(form, err.message);
             });
         });
@@ -1074,7 +1093,7 @@
             + (p.CreditRequired ? 'Credit stays required: that choice can’t change. ' : '')
             + 'The old and new names are kept with your name and the time.</p></div>'
             + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
-            + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-primary" disabled>Save credit</button>'
+            + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-save" disabled>Save credit</button>'
             + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
             + '</form>';
         var form = slot.querySelector('form');
@@ -1083,17 +1102,19 @@
         var why = form.querySelector('#imp-cr-reason');
         function sync() {
             submit.disabled = !credit.value.trim() || credit.value.trim() === p.Credit || !why.value.trim();
+            window.ImpSave.dirty(submit, !submit.disabled);
         }
         credit.addEventListener('input', sync);
         why.addEventListener('input', sync);
         form.addEventListener('submit', function (e) {
             e.preventDefault();
             if (submit.disabled) return;
-            busy(submit, true, 'Saving…');
+            window.ImpSave.saving(submit, true);
             Api.post('creditcorrect', { photo_id: p.PhotoId, credit: credit.value.trim(), reason: why.value.trim() }).then(function (d) {
-                return loadPanel(false).then(function () { panelStatus('Credit corrected: Photo: ' + d.credit); });
+                return window.ImpSave.done(submit, false).then(function () { return loadPanel(false); })
+                    .then(function () { backTo(panel, 'credit'); panelStatus('Credit corrected: Photo: ' + d.credit); });
             }, function (err) {
-                busy(submit, false);
+                window.ImpSave.saving(submit, false);
                 sync();
                 formError(form, err.message);
             });

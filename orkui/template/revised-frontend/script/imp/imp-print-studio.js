@@ -558,6 +558,7 @@
     }
     function afterChange(keepPanel) {
         syncHistory();
+        if (!saving) root.ImpSave.dirty(els.save, isDirty());
         dlStale();
         scheduleDraft();
         qrSync();
@@ -2188,7 +2189,8 @@
     var saving = false;
     function syncSave() {
         els.save.disabled = saving;
-        els.save.querySelector('span').textContent = S.design.id ? 'Save' : 'Save design';
+        root.ImpSave.label(els.save, S.design.id ? 'Save' : 'Save design');
+        if (!saving) root.ImpSave.dirty(els.save, isDirty());
         planSync();
         publishSync();
     }
@@ -2202,7 +2204,8 @@
         var links = id || asCopy ? [] : S.qr.codes.slice();
         saving = true;
         syncSave();
-        status('Saving…');
+        root.ImpSave.saving(els.save, true);
+        status('');
         return Api.post('ImpPrintAjax/save', {
             scope: SCOPE, design_id: id, name: name, doc: S.doc, rev: asCopy ? 0 : S.design.rev, template_source_id: S.design.templateSourceId, links: links
         }).then(function (r) {
@@ -2238,7 +2241,8 @@
             if (root.history && root.history.replaceState) {
                 try { root.history.replaceState(null, '', String(C.uir || '') + 'ImpPrint/index/' + SCOPE + '&design=' + r.design_id + planQuery()); } catch (e) { /* the URL is a convenience */ }
             }
-            status(asCopy ? 'Saved as "' + name + '".' : 'Saved.');
+            // The button says it (below); a copy also has a new name to tell.
+            status(asCopy ? 'Saved as "' + name + '".' : '');
             if (Shell && Shell.emit) {
                 Shell.emit('designsaved', {
                     module: 'print', designId: r.design_id, title: name, name: name, job: S.doc.job, product: S.doc.product,
@@ -2254,7 +2258,17 @@
                 status((e && e.message) || 'The design wasn\'t saved. Please try again.');
             }
             throw e;
-        }).then(function (v) { saving = false; syncSave(); return v; }, function (e) { saving = false; syncSave(); throw e; });
+        }).then(function (v) {
+            saving = false;
+            root.ImpSave.done(els.save, asCopy ? false : 'Design saved');
+            syncSave();
+            return v;
+        }, function (e) {
+            saving = false;
+            root.ImpSave.saving(els.save, false);
+            syncSave();
+            throw e;
+        });
     }
     function showConflict() {
         els.conflictText.textContent = SC.conflictText('', '');
@@ -2940,7 +2954,7 @@
     dl.errorFix.addEventListener('click', function () { var f = DL.fix; if (f) f.fn(); });
     dl.copy.addEventListener('click', function () {
         var text = dl.captionText.value;
-        var done = function () { dl.copy.querySelector('span').textContent = 'Copied'; dlSay('Credit copied.'); };
+        var done = function () { root.ImpSave.copied(dl.copy); dlSay('Credit copied.'); };
         var fallback = function () { dl.captionText.select(); dlSay('Select the credit and copy it.'); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
         else fallback();

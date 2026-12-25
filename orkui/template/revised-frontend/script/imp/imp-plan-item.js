@@ -665,17 +665,7 @@
     function copied(button, text, spoken) {
         return copyText(text).then(function () {
             announce(spoken || 'Copied');
-            if (button) {
-                var was = button.getAttribute('data-label') || button.textContent;
-                button.setAttribute('data-label', was);
-                button.classList.add('impl-kit-done');
-                var span = button.querySelector('span');
-                if (span) span.textContent = 'Copied';
-                root.setTimeout(function () {
-                    button.classList.remove('impl-kit-done');
-                    if (span) span.textContent = was;
-                }, 1800);
-            }
+            root.ImpSave.copied(button);
         }, function (e) { fail(errText(e)); });
     }
 
@@ -756,7 +746,10 @@
     var saved = canEdit ? current() : null;
     var editing = false;   // a field changed since the last save
     function isDirty() { return canEdit && (editing || Core.dirty(saved, current())); }
-    function refreshDirty() { editing = Core.dirty(saved, current()); }
+    function refreshDirty() {
+        editing = Core.dirty(saved, current());
+        if (!isNew) root.ImpSave.dirty(rootEl.querySelector('[data-act="save"]'), editing);
+    }
     root.ImpPlanDirty = function () { return isDirty() ? 'plan item' : ''; };
     if (Shell && typeof Shell.registerDirty === 'function') {
         Shell.registerDirty('plan item', function () { return isDirty(); });
@@ -1406,9 +1399,8 @@
     function save(force, then) {
         if (!canEdit) return Promise.resolve(false);
         if (conflictBar) conflictBar.hidden = true;
-        busy(saveBtn, true);
+        root.ImpSave.saving(saveBtn, true);
         return Api.post('ImpPlanAjax/itemsave', payload(force)).then(function (r) {
-            busy(saveBtn, false);
             if (isNew) {
                 saved = current();
                 editing = false;
@@ -1419,10 +1411,11 @@
             item.Version = Number(r.version) || item.Version;
             saved = current();
             editing = false;
-            say('Saved.');
+            say('');
+            root.ImpSave.done(saveBtn, 'Plan item saved');
             return reloadQuiet().then(function () { return true; });
         }, function (e) {
-            busy(saveBtn, false);
+            root.ImpSave.saving(saveBtn, false);
             var d = e && e.data;
             if (d && d.conflict) {
                 conflictVersion = Number(d.version) || 0;
