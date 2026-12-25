@@ -250,6 +250,7 @@
 						<tr>
 							<td class="en-date-col">
 								<?= date('M j, Y', strtotime($cd['EventStart'])) ?>
+								<?php if (($cd['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $cd['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?>
 							</td>
 							<td class="en-date-col">
 								<?= $cd['EventEnd'] ? date('M j, Y', strtotime($cd['EventEnd'])) : '—' ?>
@@ -319,7 +320,7 @@
 						<tbody>
 							<?php foreach ($pastList as $cd): ?>
 							<tr class="en-past-row">
-								<td class="en-date-col"><?= date('M j, Y', strtotime($cd['EventStart'])) ?></td>
+								<td class="en-date-col"><?= date('M j, Y', strtotime($cd['EventStart'])) ?> <?php if (($cd['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $cd['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?></td>
 								<td class="en-date-col">
 									<?= $cd['EventEnd'] ? date('M j, Y', strtotime($cd['EventEnd'])) : '—' ?>
 								</td>

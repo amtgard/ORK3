@@ -12095,7 +12095,7 @@ $(document).ready(function() {
             var e = all[i];
             if (!e || !e.start || e.type === 'calendar-item') continue;
             var ext = e.extendedProps || {};
-            if (ext.isDraft) continue;
+            if (ext.isDraft || ext.isCancelled) continue;
             if (!ext.eventId || !ext.detailId) continue;
             var startDay = String(e.start).slice(0, 10);
             var endDay   = e.end ? String(e.end).slice(0, 10) : startDay;
@@ -20035,6 +20035,12 @@ window.orkEnsureGoogleMaps = (function() {
             kindPill.className = 'evpv-kind-pill ' + (r.is_park_event ? 'evpv-kind-park' : 'evpv-kind-kingdom');
             kindPill.innerHTML = '<i class="fas ' + kindIcon + '"></i> <span>' + escapeHtml(kindLabel) + '</span>';
             show(gid('evpv-draft-pill'), !!r.is_draft);
+            var offPill = gid('evpv-off-pill');
+            if (offPill) {
+                var isOff = r.occurrence_status === 'cancelled' || r.occurrence_status === 'postponed';
+                offPill.textContent = isOff ? r.occurrence_status.toUpperCase() : '';
+                show(offPill, isOff);
+            }
 
             // Hero
             var img = gid('evpv-heraldry');

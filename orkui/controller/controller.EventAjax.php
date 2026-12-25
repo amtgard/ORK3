@@ -69,6 +69,58 @@ class Controller_EventAjax extends Controller
         exit;
     }
 
+    // Cancel, postpone or put back on one occurrence. POST: OccurrenceStatus, Note.
+    // Path: EventAjax/set_occurrence_status/{event_id}/{detail_id}
+    public function set_occurrence_status($p = null)
+    {
+        header('Content-Type: application/json');
+        if (!isset($this->session->user_id)) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        $parts = explode('/', (string)$p);
+        $this->load_model('EventPlanning');
+        $r = $this->EventPlanning->set_occurrence_status(
+            (string)$this->session->token,
+            (int)($parts[0] ?? 0),
+            (int)($parts[1] ?? 0),
+            (string)($_POST['OccurrenceStatus'] ?? ''),
+            (string)($_POST['Note'] ?? '')
+        );
+        $this->EventPlanning->emit_json($r);
+        echo json_encode([
+            'status'            => 0,
+            'occurrence_status' => $r['OccurrenceStatus'],
+            'notified'          => (int)$r['Notified'],
+        ]);
+        exit;
+    }
+
+    // What changed on this occurrence and its event, newest first, a page at a time.
+    // Path: EventAjax/history/{event_id}/{detail_id}/{before_id}
+    public function history($p = null)
+    {
+        header('Content-Type: application/json');
+        if (!isset($this->session->user_id)) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        $parts = explode('/', (string)$p);
+        $this->load_model('EventPlanning');
+        $r = $this->EventPlanning->get_history(
+            (string)$this->session->token,
+            (int)($parts[0] ?? 0),
+            (int)($parts[1] ?? 0),
+            (int)($parts[2] ?? 0)
+        );
+        $this->EventPlanning->emit_json($r);
+        echo json_encode(
+            ['status' => 0, 'entries' => $r['Entries'], 'next' => (int)$r['NextBefore']],
+            JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        exit;
+    }
+
     // Lightweight event preview for the calendar grid quick-look modal.
     // Path: EventAjax/preview/{event_id}/{detail_id}
     public function preview($p = null)
@@ -108,6 +160,7 @@ class Controller_EventAjax extends Controller
             'park_name'        => $preview['park_name'],
             'is_park_event'    => (bool)$preview['is_park_event'],
             'is_draft'         => (bool)$preview['is_draft'],
+            'occurrence_status' => (string)$preview['occurrence_status'],
             'has_heraldry'     => (bool)$preview['has_heraldry'],
             'date_label'       => $preview['date_label'],
             'time_label'       => $preview['time_label'],
@@ -195,7 +248,7 @@ class Controller_EventAjax extends Controller
                 echo json_encode(['status' => 0, 'attendance' => null]);
             }
         } else {
-            echo json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+            echo json_encode(['status' => $r['Status'], 'error' => ($r['Detail'] ?? '') ?: ($r['Error'] ?? 'Error')]);
         }
         exit;
     }

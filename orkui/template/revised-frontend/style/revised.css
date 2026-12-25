@@ -9729,6 +9729,55 @@ html[data-theme="dark"] .pk-draft-pill { background: #7c2d12; color: #ffedd5; }
 html[data-theme="dark"] .ev-draft-banner { background: #4a2c0e; border-color: #d97706; }
 html[data-theme="dark"] .ev-draft-banner-text { color: #fde68a; }
 
+/* Cancelled / postponed occurrence: pill in lists, badge in the hero, banner on the page */
+.ev-off-pill {
+    display: inline-block; background: #fed7d7; color: #822727;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.06em;
+    padding: 2px 6px; border-radius: 3px; margin-right: 5px; vertical-align: middle;
+}
+html[data-theme="dark"] .ev-off-pill { background: #742a2a; color: #fed7d7; }
+.ev-badge-off { background: #c53030; color: #fff; }
+.ev-off-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    border: 1px solid; border-radius: 8px; padding: 12px 16px; margin: 16px auto; max-width: 900px;
+}
+.ev-off-cancelled { background: #fff5f5; border-color: #fc8181; color: #742a2a; }
+.ev-off-postponed { background: #fffaf0; border-color: #f6ad55; color: #7b341e; }
+html[data-theme="dark"] .ev-off-cancelled { background: #451a1a; border-color: #c53030; color: #fed7d7; }
+html[data-theme="dark"] .ev-off-postponed { background: #4a2c0e; border-color: #d97706; color: #fde68a; }
+.ev-off-banner-text { font-size: 14px; line-height: 1.5; flex: 1 1 260px; }
+.ev-off-banner-text i { margin-right: 6px; }
+.ev-off-banner-note { margin-top: 4px; overflow-wrap: anywhere; }
+.ev-off-banner-actions { display: flex; gap: 8px; }
+.ev-off-btn {
+    background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px;
+    padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+#ev-occ-title { background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; }
+.ev-occ-choices { display: grid; gap: 10px; margin-bottom: 14px; }
+.ev-occ-choices label { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.5; cursor: pointer; color: var(--ork-text); }
+.ev-occ-choices input { margin-top: 3px; }
+.ev-occ-hint { margin: 10px 0 0; font-size: 12px; color: var(--ork-text-muted); }
+
+/* Event history (Admin Tasks tab) */
+button.ev-admin-link-btn { cursor: pointer; font-family: inherit; }
+.ev-hist-title { margin: 22px 0 8px; font-size: 14px; background: transparent; border: none; padding: 0; border-radius: 0; color: var(--ork-text); text-shadow: none; }
+.ev-hist-row { padding: 10px 0; border-top: 1px solid var(--ork-border); font-size: 13px; color: var(--ork-text); }
+.ev-hist-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ev-hist-meta, .ev-hist-msg { color: var(--ork-text-muted); font-size: 12px; }
+.ev-hist-changes { margin: 4px 0 0; padding-left: 18px; line-height: 1.6; overflow-wrap: anywhere; }
+.ev-hist-label { color: var(--ork-text-muted); }
+.ev-hist-changes ins { text-decoration: none; }
+.ev-hist-changes del { opacity: 0.7; }
+.ev-hist-more { margin-top: 10px; }
+
+/* What I'm Running (player profile) */
+.pn-duty { padding: 7px 0; border-top: 1px solid var(--ork-border); font-size: 13px; }
+.pn-duty:first-of-type { border-top: none; }
+.pn-duty-date { color: var(--ork-text-muted); font-size: 12px; }
+.pn-duty-line { font-size: 12px; margin-top: 3px; color: var(--ork-text); }
+.pn-duty-line i { width: 14px; color: var(--ork-text-muted); }
+
 /* RSVP dropdown widget (used in lists + map popovers) */
 .kn-rsvp-wrap, .pk-rsvp-wrap { position: relative; display: inline-block; }
 /* Events list: button hugs the right edge of the cell, counts sit to its left.
@@ -12069,3 +12118,79 @@ html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { background: #fff;
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-error { background: #3b1f1f; color: #feb2b2; border-color: #742a2a; }
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-timer.pn-recovery-timer-low strong { color: #fc8181; }
 /* ===== end Account Helper officer dialog (pn-recovery-) ===== */
+
+/* Event tickets: the owner's own (_event_ticket_prompt.tpl) and the staff list on the RSVP tab. */
+.ev-paid-pill {
+    display: inline-block; background: #c6f6d5; color: #22543d;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.06em;
+    padding: 2px 6px; border-radius: 3px; vertical-align: middle;
+}
+html[data-theme="dark"] .ev-paid-pill { background: #22543d; color: #c6f6d5; }
+.ev-ticket { font-size: 13px; margin: 0 0 10px; }
+.ev-ticket-for { color: var(--ork-text-muted); }
+.ev-ticket-ask {
+    margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--ork-alert-info-border); border-radius: 8px;
+    background: var(--ork-alert-info-bg); color: var(--ork-alert-info-text);
+}
+.ev-ticket-ask p { margin: 0 0 8px; line-height: 1.4; text-align: left; }
+.ev-ticket-ask button {
+    background: #276749; color: #fff; border: 0; border-radius: 6px; padding: 8px 14px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.ev-ticket-ask button:hover { background: #22543d; }
+.ev-my-ticket {
+    max-width: 900px; margin: 16px auto; padding: 12px 16px; border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-card-bg);
+}
+.ev-my-ticket .ev-ticket { margin: 0; font-size: 14px; }
+.ev-paid-hdr { margin: 22px 0 2px; font-size: 14px; background: none; border: 0; padding: 0; color: var(--ork-text); text-shadow: none; }
+.ev-paid-note { margin: 0 0 8px; font-size: 12px; color: var(--ork-text-muted); }
+
+/* Marking payments on the RSVP tab (script/event-payments.js) */
+.ev-pay-btn {
+    border: 1px solid var(--ork-border); border-radius: 5px; background: var(--ork-card-bg); color: var(--ork-link);
+    font-size: 12px; font-weight: 600; padding: 4px 9px; cursor: pointer; white-space: nowrap;
+}
+.ev-pay-btn:hover { background: var(--ork-surface-hover); }
+.ev-pay-group { margin: 14px 0 6px; font-size: 12px; font-weight: 700; color: var(--ork-text-muted); }
+.ev-pay-row, .ev-pay-type { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--ork-text); }
+.ev-pay-row { border-bottom: 1px solid var(--ork-border); }
+.ev-pay-row > span, .ev-pay-type > span, .ev-pay-type > input[type="text"] { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ev-pay-row small { display: block; font-size: 12px; color: var(--ork-text-muted); }
+.ev-pay-type small { color: var(--ork-text-muted); }
+.ev-pay-row .is-void { text-decoration: line-through; color: var(--ork-text-muted); }
+.ev-pay-link { border: 0; background: none; color: var(--ork-link); font-size: 13px; font-weight: 600; padding: 8px; cursor: pointer; }
+.ev-pay-type output { min-width: 18px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ev-pay-type button {
+    width: 36px; height: 36px; border: 1px solid var(--ork-input-border); border-radius: 6px;
+    background: var(--ork-card-bg); color: var(--ork-text); font-size: 18px; line-height: 1; cursor: pointer;
+}
+.ev-pay-type input {
+    height: 36px; box-sizing: border-box; border: 1px solid var(--ork-input-border); border-radius: 6px;
+    background: var(--ork-input-bg); color: var(--ork-text); font-size: 14px; padding: 0 8px;
+}
+.ev-pay-type input[type="number"] { width: 88px; }
+.ev-pay-type :disabled { opacity: .45; cursor: default; }
+.ev-pay-err, .ev-pay-ok { margin: 0 0 10px; padding: 8px 12px; border: 1px solid; border-radius: 8px; font-size: 13px; text-align: left; }
+.ev-pay-err { background: var(--ork-alert-danger-bg); color: var(--ork-alert-danger-text); border-color: var(--ork-alert-danger-border); }
+.ev-pay-ok { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); border-color: transparent; }
+.ev-pay-hit {
+    display: block; width: 100%; text-align: left; padding: 9px 12px; margin-bottom: 4px; border: 1px solid var(--ork-border);
+    border-radius: 6px; background: var(--ork-card-bg); color: var(--ork-text); font-size: 14px; cursor: pointer;
+}
+.ev-pay-hit:hover { background: var(--ork-surface-hover); }
+.ev-pay-hit small { color: var(--ork-text-muted); }
+.ev-pay-hit.is-banned { background: var(--ork-alert-danger-bg); border: 2px solid #c53030; color: var(--ork-alert-danger-text); }
+#ev-pay-body .ev-modal-field { margin-top: 10px; }
+#ev-pay-body .ev-modal-field select, #ev-pay-body .ev-modal-field input {
+    height: 40px; width: 100%; box-sizing: border-box; border: 1px solid var(--ork-input-border); border-radius: 6px;
+    background: var(--ork-input-bg); color: var(--ork-text); font-size: 16px; padding: 0 10px;
+}
+#ev-pay-modal .ev-modal-header h3 { background: none; border: 0; padding: 0; text-shadow: none; }
+#ev-pay-body .ev-paid-note { margin: 10px 0 0; text-align: left; }
+@media (max-width: 600px) {
+    .ev-pay-type button { width: 44px; height: 44px; }
+    .ev-pay-type input { height: 44px; font-size: 16px; }
+    .ev-pay-type input[type="number"] { width: 78px; }
+    .ev-pay-btn { min-height: 36px; }
+}

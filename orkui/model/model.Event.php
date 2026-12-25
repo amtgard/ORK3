@@ -259,6 +259,7 @@ class Model_Event extends Model
                 'EventName' => $row['EventName'],
                 'EventStart' => $row['EventStart'],
                 'EventEnd' => $row['EventEnd'],
+                'OccurrenceStatus' => $row['OccurrenceStatus'] ?? 'scheduled',
             ];
         }
         return $list;
@@ -350,6 +351,8 @@ class Model_Event extends Model
                 'park_name' => (string) ($r['ParkName'] ?? ''),
                 'event_start' => (string) ($r['EventStart'] ?? ''),
                 'event_end' => (string) ($r['EventEnd'] ?? ''),
+                'occurrence_status' => (string) ($r['OccurrenceStatus'] ?? 'scheduled'),
+                'status_note' => (string) ($r['StatusNote'] ?? ''),
                 'schedule' => $r['ScheduleList'] ?? [],
             ];
         }
@@ -450,11 +453,12 @@ class Model_Event extends Model
             'EventCalendarDetailId' => (int) $detail_id,
         ]);
         if (!$this->_eventApiOk($r)) {
-            return ['attendance' => 0, 'rsvp' => 0];
+            return ['attendance' => 0, 'rsvp' => 0, 'payments' => false];
         }
         return [
             'attendance' => (int) ($r['AttendanceCount'] ?? 0),
             'rsvp' => (int) ($r['RsvpCount'] ?? 0),
+            'payments' => (bool) ($r['HasPayments'] ?? false),
         ];
     }
 
@@ -477,6 +481,19 @@ class Model_Event extends Model
             return '';
         }
         return (string) ($r['Name'] ?? '');
+    }
+
+    /** Whether this player (0: nobody signed in) may see the event; a draft is not open to everyone. */
+    public function can_view_event(int $mundane_id, int $event_id, int $detail_id = 0): bool
+    {
+        return $this->_planning()->CanViewEvent($mundane_id, $event_id, $detail_id);
+    }
+
+    /** Upcoming staff roles and schedule items a player leads, as this viewer may see them. */
+    public function get_upcoming_duties(int $mundane_id, int $viewer_id): array
+    {
+        $r = $this->_planning()->GetUpcomingDuties($mundane_id, $viewer_id);
+        return $this->_eventApiOk($r) ? ($r['Duties'] ?? []) : [];
     }
 
     public function is_draft_blocked_for_viewer($event_status, $creator_id, $mundane_id, $can_manage, $staff_caps)

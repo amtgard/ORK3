@@ -15,6 +15,12 @@ class Event extends Ork3
         return in_array($status, ['going', 'interested'], true);
     }
 
+    /** What goes before an occurrence's name in a list or calendar title: '' while it is on. */
+    public static function StatusPrefix(string $occurrenceStatus): string
+    {
+        return ['cancelled' => 'Cancelled: ', 'postponed' => 'Postponed: '][$occurrenceStatus] ?? '';
+    }
+
     /**
      * The date an event sign-in should be credited to: today while the event is
      * running, otherwise the event's first day. Before this, the RSVP tab's two
@@ -177,6 +183,12 @@ class Event extends Ork3
         }
 
         $allowToggleOff = !empty($request['AllowToggleOff']);
+        // A cancelled occurrence takes no new RSVPs. Pressing the same button again to
+        // take one back still works; WithdrawRsvp and RemoveRsvp are not affected.
+        if ($this->_isDetailCancelled($detailId)
+            && !($allowToggleOff && $this->_currentRsvpStatus($detailId, $mundaneId) === $status)) {
+            return InvalidParameter('This event has been cancelled.');
+        }
         $this->db->Clear();
         $this->db->Execute('START TRANSACTION');
         $existing = $this->db->DataSet(
@@ -241,6 +253,28 @@ class Event extends Ork3
         ]);
     }
 
+    private function _isDetailCancelled(int $detailId): bool
+    {
+        $this->db->Clear();
+        $row = $this->db->DataSet(
+            'SELECT 1 FROM ' . DB_PREFIX . 'event_calendardetail
+             WHERE event_calendardetail_id = ' . $detailId . " AND occurrence_status = 'cancelled' LIMIT 1"
+        );
+
+        return (bool) ($row && $row->Next());
+    }
+
+    private function _currentRsvpStatus(int $detailId, int $mundaneId): string
+    {
+        $this->db->Clear();
+        $row = $this->db->DataSet(
+            'SELECT status FROM ' . DB_PREFIX . 'event_rsvp
+             WHERE event_calendardetail_id = ' . $detailId . ' AND mundane_id = ' . $mundaneId . ' LIMIT 1'
+        );
+
+        return ($row && $row->Next()) ? (string) $row->status : '';
+    }
+
     public function WithdrawRsvp($request)
     {
         $detailId = (int)($request['EventCalendarDetailId'] ?? 0);
@@ -293,14 +327,7 @@ class Event extends Ork3
         if (Ork3::$Lib->authorization->HasAuthority($actorId, AUTH_EVENT, $eventId, AUTH_EDIT)) {
             return null;
         }
-        $this->db->Clear();
-        $staffRow = $this->db->DataSet(
-            'SELECT 1 FROM ' . DB_PREFIX . 'event_staff
-			 WHERE event_calendardetail_id = ' . (int) $detailId . '
-			   AND mundane_id = ' . (int) $actorId . '
-			   AND can_attendance = 1 LIMIT 1'
-        );
-        if ($staffRow && $staffRow->Next()) {
+        if ((new EventPlanning())->StaffMayTakeAttendance((int) $actorId, $detailId)) {
             return null;
         }
 
@@ -475,7 +502,7 @@ class Event extends Ork3
         }
         $this->db->Clear();
         $r = $this->db->DataSet(
-            "SELECT m.mundane_id, m.persona, m.is_legend, er.status, m.waivered, p.park_id, p.abbreviation AS park_abbr,
+            "SELECT m.mundane_id, m.persona, m.is_legend, er.status, m.waivered, " . EventGate::BannedSql() . " AS banned, p.park_id, p.abbreviation AS park_abbr,
 			        k.kingdom_id, k.abbreviation AS kingdom_abbr, la.class_id AS last_class_id, c.name AS last_class_name
 			 FROM " . DB_PREFIX . "event_rsvp er
 			 JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = er.mundane_id
@@ -498,6 +525,7 @@ class Event extends Ork3
                     'IsLegend' => (bool)(int)$r->is_legend,
                     'Status' => $r->status,
                     'Waivered' => (bool)$r->waivered,
+                    'Banned' => (bool)(int)$r->banned,
                     'KingdomId' => $r->kingdom_id,
                     'KingdomAbbr' => $r->kingdom_abbr,
                     'ParkId' => $r->park_id,
@@ -533,11 +561,13 @@ class Event extends Ork3
         $today = date('Y-m-d');
         $this->db->Clear();
         $r = $this->db->DataSet(
-            "SELECT er.event_calendardetail_id, e.event_id, e.name AS event_name, cd.event_start, cd.event_end
+            "SELECT er.event_calendardetail_id, e.event_id, e.name AS event_name, cd.event_start, cd.event_end,
+			        cd.occurrence_status
 			 FROM " . DB_PREFIX . "event_rsvp er
 			 JOIN " . DB_PREFIX . "event_calendardetail cd ON cd.event_calendardetail_id = er.event_calendardetail_id
 			 JOIN " . DB_PREFIX . "event e ON e.event_id = cd.event_id
 			 WHERE er.mundane_id = " . (int)$mundaneId . "
+			   AND (e.status IS NULL OR e.status = 'published')
 			   AND DATE(CASE WHEN cd.event_end >= cd.event_start THEN cd.event_end ELSE cd.event_start END) >= '" . $today . "'
 			 ORDER BY cd.event_start ASC"
         );
@@ -550,6 +580,7 @@ class Event extends Ork3
                     'EventName' => $r->event_name,
                     'EventStart' => $r->event_start,
                     'EventEnd' => $r->event_end,
+                    'OccurrenceStatus' => (string)$r->occurrence_status,
                 ];
             }
         }
@@ -576,6 +607,7 @@ class Event extends Ork3
 			 LEFT JOIN " . DB_PREFIX . "park p ON p.park_id = e.park_id
 			 WHERE e.kingdom_id = " . (int)$kingdomId . "
 			   AND (e.status IS NULL OR e.status = 'published')
+			   AND cd.occurrence_status = 'scheduled'
 			   AND cd.event_start > NOW()
 			   AND cd.event_calendardetail_id NOT IN (
 			     SELECT event_calendardetail_id FROM " . DB_PREFIX . "event_rsvp WHERE mundane_id = " . (int)$mundaneId . "
@@ -718,7 +750,8 @@ class Event extends Ork3
     }
 
     /**
-     * Slim event lookup for legacy Event/index redirect (T-INF-02).
+     * Slim event lookup for legacy Event/index redirect (T-INF-02). Empty for a draft:
+     * the redirect puts the name in a public URL.
      *
      * @return array{Name: string, KingdomId: int}
      */
@@ -729,7 +762,8 @@ class Event extends Ork3
         }
         $this->db->Clear();
         $rs = $this->db->query(
-            'SELECT name, kingdom_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . (int) $eventId . ' LIMIT 1'
+            'SELECT name, kingdom_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . (int) $eventId
+            . " AND (status IS NULL OR status = 'published') LIMIT 1"
         );
         if ($rs && $rs->size() > 0 && $rs->next()) {
             return [
@@ -840,6 +874,8 @@ class Event extends Ork3
             $nr['MapURL'] = $this->detail->map_url;
             $nr['MapUrlName'] = $this->detail->map_url_name;
             $nr['Modified'] = $this->detail->modified;
+            $nr['OccurrenceStatus'] = $this->detail->occurrence_status;
+            $nr['StatusNote'] = (string)$this->detail->status_note;
             $response['CalendarEventDetails'][] = $nr;
             $response['Status'] = Success();
         } else {
@@ -881,6 +917,8 @@ class Event extends Ork3
                 $nr['MapURL'] = $this->detail->map_url;
                 $nr['MapUrlName'] = $this->detail->map_url_name;
                 $nr['Modified'] = $this->detail->modified;
+                $nr['OccurrenceStatus'] = $this->detail->occurrence_status;
+                $nr['StatusNote'] = (string)$this->detail->status_note;
                 $response['CalendarEventDetails'][] = $nr;
             } while ($this->detail->next());
             $response['Status'] = Success();
@@ -890,11 +928,34 @@ class Event extends Ork3
         return $response;
     }
 
+    private const ENDS_BEFORE_START = 'The event cannot end before it starts.';
+
+    /**
+     * Whether an occurrence's end is before its start. An end that is empty or a zero
+     * date means "not given" and passes, and so does a date that cannot be read (it is
+     * not this check's to judge). An end with no time of day covers that whole day.
+     */
+    public static function EndsBeforeStart(?string $start, ?string $end): bool
+    {
+        $start = trim((string) $start);
+        $end = trim((string) $end);
+        if ($start === '' || $end === '' || str_starts_with($start, '0000') || str_starts_with($end, '0000')) {
+            return false;
+        }
+        $startTs = strtotime($start);
+        $endTs = strtotime(preg_match('/^\d{4}-\d{2}-\d{2}$/', $end) ? $end . ' 23:59:59' : $end);
+
+        return $startTs !== false && $endTs !== false && $endTs < $startTs;
+    }
+
     public function CreateEventDetails($request)
     {
         $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
 
         if ($mundane_id > 0 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_EVENT, $request['EventId'], AUTH_CREATE)) {
+            if (self::EndsBeforeStart($request['EventStart'] ?? '', $request['EventEnd'] ?? '')) {
+                return InvalidParameter(self::ENDS_BEFORE_START);
+            }
 
             if (valid_id($request['Current']) && valid_id($request['EventId'])) {
                 // find()+save() clears the flag on ONE prior occurrence, so an
@@ -955,7 +1016,17 @@ class Event extends Ork3
             $newDetail->longitude      = $longitude;
             $newDetail->save();
             Ork3::$Lib->ghettocache->bust_event_search((int) $request['EventId']);
-            return Success($newDetail->event_calendardetail_id);
+            $newDetailId = (int) $newDetail->event_calendardetail_id;
+            $history = new EventHistory();
+            $history->Record(
+                __CLASS__ . '::' . __FUNCTION__,
+                (int) $mundane_id,
+                (int) $request['EventId'],
+                $newDetailId,
+                [],
+                array_intersect_key($history->OccurrenceSnapshot($newDetailId), ['event_start' => 1, 'event_end' => 1])
+            );
+            return Success($newDetailId);
         } else {
             return NoAuthorization();
         }
@@ -999,6 +1070,7 @@ class Event extends Ork3
 			JOIN ork_event_calendardetail cd ON cd.event_id = e.event_id
 			WHERE {$where}
 			  AND COALESCE(e.status, 'published') = 'published'
+			  AND cd.occurrence_status <> 'cancelled'
 			  AND cd.event_start <= '{$dEnd}'
 			  AND cd.event_end   >= '{$dStart}'
 			ORDER BY cd.event_start ASC, e.event_id ASC";
@@ -1080,6 +1152,13 @@ class Event extends Ork3
         if ($mundane_id > 0 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_EVENT, $event_id, AUTH_CREATE)) {
             if (Ork3::$Lib->attendance->HasAttendance(array( 'Filter' => 'Event', 'Value' => $request['EventCalendarDetailId'] ))) {
                 return InvalidParameter('This event occurrence cannot be deleted because attendance has already been entered for it.');
+            }
+            // The RSVPs would go with the row, and the people behind them would not be told.
+            if ($this->_getRsvpCountsInternal((int)$request['EventCalendarDetailId'])['Total'] > 0) {
+                return InvalidParameter('This event occurrence cannot be deleted because people have RSVP\'d to it. Cancel it instead, and they will be told.');
+            }
+            if ((new EventGate())->HasPayments((int)$request['EventCalendarDetailId'])) {
+                return InvalidParameter('This event occurrence cannot be deleted because payments have been recorded for it. Cancel it instead.');
             }
             // B5: Expire any scoped attendance links before the detail row goes away.
             // Once the B3 FK CASCADE migration is deployed, link rows will be hard-deleted
@@ -1180,7 +1259,8 @@ class Event extends Ork3
                   left join ork_park p on e.park_id = p.park_id
                   left join ork_unit u on e.unit_id = u.unit_id
             WHERE
-              event_start between '$start' and '$end' and current = 1 
+              event_start between '$start' and '$end' and current = 1
+              and (e.status is null or e.status = 'published') and cd.occurrence_status = 'scheduled'
             HAVING distance < $distance
             ORDER BY starts_about asc, distance asc LIMIT $limit";
 
@@ -1259,6 +1339,12 @@ class Event extends Ork3
             return NoAuthorization();
         }
 
+        if (self::EndsBeforeStart($request['EventStart'] ?? '', $request['EventEnd'] ?? '')) {
+            return InvalidParameter(self::ENDS_BEFORE_START);
+        }
+        $history = new EventHistory();
+        $prior = $history->OccurrenceSnapshot((int)$request['EventCalendarDetailId']);
+
         $hasAddress = !empty(trim(($request['Address'] ?? '') . ($request['City'] ?? '') . ($request['Province'] ?? '') . ($request['PostalCode'] ?? '')));
         $details  = $hasAddress ? $this->_geocodeCached($request['Address'], $request['City'], $request['Province'], $request['PostalCode']) : false;
         $geocode  = ($details && !empty($details['Geocode'])) ? json_decode($details['Geocode']) : null;
@@ -1294,6 +1380,14 @@ class Event extends Ork3
         $this->detail->longitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lng : null;
         Ork3::$Lib->heraldry->SetEventHeraldry($request);
         $this->detail->save();
+        $history->Record(
+            __CLASS__ . '::' . __FUNCTION__,
+            (int)$mundane_id,
+            $owning_event_id,
+            (int)$request['EventCalendarDetailId'],
+            $prior,
+            $history->OccurrenceSnapshot((int)$request['EventCalendarDetailId'])
+        );
         if (valid_id($request['Current'])) {
             logtrace("SetEventDetails", array( 'Token' => $request['Token'], 'EventId' => $request['EventId'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
             $this->SetCurrent(array( 'Token' => $request['Token'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
@@ -1345,6 +1439,8 @@ class Event extends Ork3
             $this->event->event_id = $request['EventId'];
             $response = array();
             if (valid_id($request['EventId']) && $this->event->find()) {
+                $history = new EventHistory();
+                $prior = $history->EventSnapshot((int)$request['EventId']);
                 if (is_numeric($request['KingdomId'])) {
                     $this->event->kingdom_id = $request['KingdomId'];
                 }
@@ -1367,6 +1463,14 @@ class Event extends Ork3
                     $this->event->name = $request['Name'];
                 }
                 $this->event->save();
+                $history->Record(
+                    __CLASS__ . '::' . __FUNCTION__,
+                    (int)$mundane_id,
+                    (int)$request['EventId'],
+                    0,
+                    $prior,
+                    $history->EventSnapshot((int)$request['EventId'])
+                );
                 Ork3::$Lib->heraldry->SetEventHeraldry($request);
                 logtrace("SetEvent", array($request, $this->event));
                 Ork3::$Lib->ghettocache->bust_event_search((int) $request['EventId']);

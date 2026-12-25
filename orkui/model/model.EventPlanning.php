@@ -31,6 +31,28 @@ class Model_EventPlanning extends Model
         ]);
     }
 
+    /** Cancel or postpone one occurrence, or put it back on ('scheduled'). */
+    public function set_occurrence_status(string $token, int $eventId, int $detailId, string $status, string $note): array
+    {
+        return $this->_planning()->SetOccurrenceStatus([
+            'Token' => $token,
+            'EventId' => $eventId,
+            'EventCalendarDetailId' => $detailId,
+            'OccurrenceStatus' => $status,
+            'Note' => $note,
+        ]);
+    }
+
+    public function get_history(string $token, int $eventId, int $detailId, int $before = 0): array
+    {
+        return (new EventHistory())->GetHistory([
+            'Token' => $token,
+            'EventId' => $eventId,
+            'EventCalendarDetailId' => $detailId,
+            'Before' => $before,
+        ]);
+    }
+
     public function get_preview(int $eventId, int $detailId, int $mundaneId = 0): array
     {
         return $this->_planning()->GetEventPreview([

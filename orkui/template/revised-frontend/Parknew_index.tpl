@@ -145,7 +145,7 @@
 			];
 		} else {
 			$calEv = [
-				'title' => $ev['Name'],
+				'title' => Event::StatusPrefix($ev['OccurrenceStatus'] ?? 'scheduled') . $ev['Name'],
 				'start' => $ev['NextDate'],
 				'url'   => $ev['NextDetailId'] ? UIR . 'Event/detail/' . $ev['EventId'] . '/' . $ev['NextDetailId'] : '',
 				'color' => '#2b6cb0', // Blue for regular events
@@ -153,6 +153,7 @@
 					'eventId'  => (int)$ev['EventId'],
 					'detailId' => (int)$ev['NextDetailId'],
 					'isDraft'  => (($ev['Status'] ?? 'published') === 'draft'),
+					'isCancelled' => (($ev['OccurrenceStatus'] ?? 'scheduled') === 'cancelled'),
 				],
 			];
 			$endRaw = $ev['NextEndDate'] ?? '';
@@ -932,7 +933,7 @@
 											<?php else: ?>
 												<img loading="lazy" src="<?= HTTP_EVENT_HERALDRY ?>00000.jpg">
 											<?php endif; ?>
-											<?php if ($isDraft): ?><span class="pk-draft-pill" data-tip="Draft — hidden from members. Publish to make visible.">DRAFT</span><?php endif; ?><?= htmlspecialchars($event['Name']) ?>
+											<?php if ($isDraft): ?><span class="pk-draft-pill" data-tip="Draft — hidden from members. Publish to make visible.">DRAFT</span><?php endif; ?><?php if (($event['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $event['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?><?= htmlspecialchars($event['Name']) ?>
 										</div>
 									</td>
 									<td class="pk-date-col" data-sortval="<?= $event['NextDate'] ?>">
@@ -2665,6 +2666,7 @@ var PkBannerConfig = {
 			<div class="evpv-header-meta">
 				<span class="evpv-kind-pill" id="evpv-kind-pill"><i class="fas fa-flag"></i> <span id="evpv-kind-label">Amtgard Event</span></span>
 				<span class="kn-draft-pill" id="evpv-draft-pill" style="display:none">DRAFT</span>
+				<span class="ev-off-pill" id="evpv-off-pill" style="display:none"></span>
 			</div>
 			<button class="evpv-close" onclick="evpvClose()" aria-label="Close">&times;</button>
 		</div>
