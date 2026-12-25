@@ -17,34 +17,9 @@ class Model_Imp extends Model
     // ImpAccess — scopes, ladder, roles, enable flag, memberships
     // -----------------------------------------------------------------------
 
-    public function access_parse_scope(string $token): ?array
-    {
-        return ImpAccess::parseScope($token);
-    }
-
-    public function access_scope_token(int $k, int $p): string
-    {
-        return ImpAccess::scopeToken($k, $p);
-    }
-
     public function access_resolve_scope(string $token): ?array
     {
         return $this->access()->resolveScope($token);
-    }
-
-    public function access_ancestors(int $k, int $p): array
-    {
-        return $this->access()->ancestors($k, $p);
-    }
-
-    public function access_parent_rung(int $k, int $p): ?array
-    {
-        return $this->access()->parentRung($k, $p);
-    }
-
-    public function access_is_manager(int $uid, int $k, int $p): bool
-    {
-        return $this->access()->isManager($uid, $k, $p);
     }
 
     /** ORK admins manage every scope; isManager(uid, 0, 0) is true for them alone. */
@@ -124,29 +99,9 @@ class Model_Imp extends Model
     // ImpTag — vocabulary and admin operations
     // -----------------------------------------------------------------------
 
-    public function tag_normalize(string $raw): string
-    {
-        return ImpTag::normalize($raw);
-    }
-
     public function tag_suggest(string $q, int $limit = 10): array
     {
         return $this->tags()->suggest($q, $limit);
-    }
-
-    public function tag_ensure(array $names): array
-    {
-        return $this->tags()->ensure($names);
-    }
-
-    public function tag_set_photo_tags(int $photoId, array $names): bool
-    {
-        return $this->tags()->setPhotoTags($photoId, $names);
-    }
-
-    public function tag_tags_for(array $photoIds): array
-    {
-        return $this->tags()->tagsFor($photoIds);
     }
 
     public function tag_admin_list(): array
@@ -173,20 +128,9 @@ class Model_Imp extends Model
     // ImpMedia — stored files (no actor)
     // -----------------------------------------------------------------------
 
-    public function media_process(string $tmpPath, string $clientMime): array
-    {
-        return Ork3::$Lib->impmedia->process($tmpPath, $clientMime);
-    }
-
     public function media_path(string $fileKey, string $size): ?string
     {
         return Ork3::$Lib->impmedia->path($fileKey, $size);
-    }
-
-    /** @return list<string> paths that could not be deleted */
-    public function media_delete(string $fileKey): array
-    {
-        return Ork3::$Lib->impmedia->delete($fileKey);
     }
 
     /** The upload size-limit message, for refusals made before the lib sees the file. */
@@ -322,12 +266,6 @@ class Model_Imp extends Model
     public function queue_counts(int $k, int $p): array
     {
         return $this->suite()->pendingCounts($k, $p);
-    }
-
-    /** @return list<string> */
-    public function takedown_reasons(): array
-    {
-        return ImpTakedown::REASONS;
     }
 
     // -----------------------------------------------------------------------

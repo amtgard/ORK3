@@ -204,18 +204,6 @@ class Model_ImpPlan extends Model
         return $this->items()->asks($k, $p, $from, $to);
     }
 
-    /** → Shared, Of, Missing. */
-    public function item_share_stats(int $itemId): array
-    {
-        return $this->items()->shareStats($itemId);
-    }
-
-    /** Managers. → Items (chips waiting for an OK). */
-    public function item_awaiting_ok(int $k, int $p): array
-    {
-        return $this->items()->awaitingOk($k, $p);
-    }
-
     /** The plan export for the CSV route. $filter as item_list. → Csv (with BOM), Filename, Truncated. */
     public function item_csv(int $k, int $p, array $filter): array
     {
@@ -485,18 +473,6 @@ class Model_ImpPlan extends Model
     public function reminder_badge(int $uid, int $k, int $p, ?string $nowUtc = null): int
     {
         return $this->reminders()->badge($uid, $k, $p, $nowUtc);
-    }
-
-    /** → Overdue, Week (the hub's rows). $today is the caller's local date. */
-    public function reminder_week(int $k, int $p, ?string $nowUtc = null, ?string $today = null): array
-    {
-        return $this->reminders()->week($k, $p, $nowUtc, $today);
-    }
-
-    /** @return list<array{Kind:string, ItemId:int, Title:string, WhoPersona:string, Since:string, Token:string}> */
-    public function reminder_needs_you(int $k, int $p): array
-    {
-        return $this->reminders()->needsYou($k, $p);
     }
 
     // -----------------------------------------------------------------------
