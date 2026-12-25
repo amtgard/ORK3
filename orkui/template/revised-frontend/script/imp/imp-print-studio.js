@@ -39,7 +39,7 @@
  *    - "Make the matching post" writes the studio handoff (ImpHandoff,
  *      from 'print', ImpPrintCore.toHandoff) once leaving is settled, then
  *      ImpShell.go(ImpShell.url('image', {photo, event, from: 'print'})).
- *      Shown only when Image Studio is shipped; it needs a photo.
+ *      Shown only when Image Studio is shipped.
  *
  *    window.ImpPrint = {doc(), setDoc(doc), layout(), save(), exportFile(out),
  *                       lastExport(), slot(), designId(), rev(), photoIds(), title()}
@@ -3129,8 +3129,8 @@
     // The flyer's photo, focus, title, date, place, font, fill and look go to
     // Image Studio in sessionStorage (ImpHandoff, from 'print'), written only
     // once leaving is settled, so Stay leaves nothing behind. Without storage
-    // Image Studio still opens on the same photo and event. A post starts
-    // from a photo, so a flyer without one says so instead.
+    // Image Studio still opens on the same photo and event. A flyer without a
+    // photo makes a post without one (photoId 0).
 
     var matchBtn = $('impp-matching');
     function imageUrl(query) {
@@ -3142,13 +3142,10 @@
         var H = root.ImpHandoff;
         if (!S.doc || !H || typeof H.write !== 'function' || typeof PC.toHandoff !== 'function') return;
         var ref = photoRef(), rec = photoRec();
-        if (!ref || !rec) {
-            status('A post starts from a photo. Choose one from the strip first.');
-            return;
-        }
         var h = PC.toHandoff(S.doc, rec);
         h.scope = SCOPE;
-        var url = imageUrl({ photo: ref.id, event: h.eventId || '', from: 'print' });
+        if (!ref || !rec) h.photoId = 0;   // none, or one that is gone
+        var url = imageUrl({ photo: h.photoId || '', event: h.eventId || '', from: 'print' });
         if (!url) return;
         var asked = typeof Shell.confirmLeave === 'function' ? Shell.confirmLeave() : Promise.resolve(true);
         asked.then(function (ok) {

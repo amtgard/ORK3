@@ -1654,7 +1654,6 @@
     function setToolsEnabled(on) {
         tools.concat('style').forEach(function (name) { var b = toolBtn(name); if (b) b.disabled = !on; });
         [els.dl, els.dlAll, els.share, els.makeFlyer, els.planAttach, els.planAttachAll].forEach(function (b) { if (b) b.disabled = !on || isBusy(); });
-        if (els.makeFlyer && !S.photo) els.makeFlyer.disabled = true;
         if (els.stageBar) els.stageBar.hidden = !on;
         syncPhotoControls();
         syncSave();
@@ -3105,7 +3104,7 @@
         S.busy[why] = Math.max(0, (S.busy[why] || 0) + (on ? 1 : -1));
         els.busy.hidden = !(isBusy('photo') || isBusy('font'));
         var ex = exporting();
-        if (els.makeFlyer) els.makeFlyer.disabled = isBusy() || !S.photo;   // no spinner: it doesn't export
+        if (els.makeFlyer) els.makeFlyer.disabled = isBusy() || !S.open;   // no spinner: it doesn't export
         [els.planAttach, els.planAttachAll].forEach(function (b) {
             if (!b) return;
             b.disabled = isBusy() || !S.open;
@@ -3766,8 +3765,8 @@
         return {
             from: 'studio',
             scope: String(C.scope || ''),
-            photoId: +S.photo.PhotoId,
-            focus: cropFocus(),
+            photoId: S.photo ? +S.photo.PhotoId : 0,
+            focus: S.photo ? cropFocus() : null,
             title: String(d.title || ''),
             eventId: +S.doc.eventId || 0,
             date: /^\d{4}-\d{2}-\d{2}$/.test(String(d.fields.date || '')) ? d.fields.date : '',
@@ -3784,8 +3783,8 @@
     if (els.makeFlyer && Handoff && printUrl()) {
         els.makeFlyer.hidden = false;
         els.makeFlyer.addEventListener('click', function () {
-            if (!S.photo || isBusy()) return;
-            var url = printUrl({ photo: +S.photo.PhotoId, event: +S.doc.eventId || '', from: 'studio' });
+            if (!S.open || isBusy()) return;
+            var url = printUrl({ photo: S.photo ? +S.photo.PhotoId : '', event: +S.doc.eventId || '', from: 'studio' });
             if (!url) return;
             // The post as it is now; written only once leaving is settled, so a
             // Stay in the leave bar leaves nothing behind in storage. Without
@@ -3803,11 +3802,11 @@
     // loads, so nothing in it has been touched by the user yet; the event and
     // plan prefills it follows are the page's, not the user's.
     function takePrintHandoff() {
-        if (!Handoff || !C.photo) return null;
+        if (!Handoff) return null;
         var q;
         try { q = new URLSearchParams(window.location.search); } catch (e) { return null; }
         if (q.get('from') !== 'print') return null;
-        return Handoff.take(session(), { now: Date.now(), scope: String(C.scope || ''), photoId: +C.photo.PhotoId, want: 'print' });
+        return Handoff.take(session(), { now: Date.now(), scope: String(C.scope || ''), photoId: C.photo ? +C.photo.PhotoId : 0, want: 'print' });
     }
     function applyPrintHandoff(h) {
         var d = S.doc;
@@ -3841,7 +3840,7 @@
         }
         // Each size's first crop centres on the flyer's focus.
         var hfo = h.focus && typeof h.focus === 'object' ? h.focus : null;
-        if (hfo && isFinite(+hfo.fx) && isFinite(+hfo.fy)) {
+        if (C.photo && hfo && isFinite(+hfo.fx) && isFinite(+hfo.fy)) {
             C.photo.FocalX = clamp(+hfo.fx, 0, 1);
             C.photo.FocalY = clamp(+hfo.fy, 0, 1);
         }

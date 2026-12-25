@@ -701,8 +701,9 @@ button.impl-parkday:focus-visible { outline: 2px solid var(--imp-focus); outline
     .impl-table, .impl-table tbody { display: block; width: 100%; box-sizing: border-box; }
     .impl-table tr {
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-areas: 'sel title act' 'when when status' 'ch ch ch' 'camp camp who';
+        /* Fixed ends: a long name or status must not take the title's room. */
+        grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1fr) 44px;
+        grid-template-areas: 'sel title title act' 'when when status status' 'ch ch ch ch' 'camp camp who who';
         align-items: center;
         gap: 2px 8px;
         margin: 0 0 8px;
@@ -712,7 +713,7 @@ button.impl-parkday:focus-visible { outline: 2px solid var(--imp-focus); outline
         border-radius: 8px;
         background: var(--ork-card-bg);
     }
-    .impl-table.impl-table-grp tr { grid-template-areas: 'sel title act' 'when when status' 'ch ch ch' 'camp camp who' 'grp grp grp'; }
+    .impl-table.impl-table-grp tr { grid-template-areas: 'sel title title act' 'when when status status' 'ch ch ch ch' 'camp camp who who' 'grp grp grp grp'; }
     .impl-table td { display: block; width: auto; min-width: 0; max-width: none; padding: 0 !important; border: 0 !important; box-sizing: border-box; }
     .impl-table td::before { content: none !important; }
     .impl-table td:empty, .impl-table .impl-col-type, .impl-table .impl-col-event { display: none; }
@@ -726,7 +727,7 @@ button.impl-parkday:focus-visible { outline: 2px solid var(--imp-focus); outline
     .impl-table td.impl-col-status { grid-area: status; justify-self: end; }
     .impl-table td.impl-col-ch { grid-area: ch; }
     .impl-table td.impl-col-camp { grid-area: camp; }
-    .impl-table td.impl-col-who { grid-area: who; justify-self: end; }
+    .impl-table td.impl-col-who { grid-area: who; justify-self: end; text-align: right; }
     .impl-table td.impl-col-group { grid-area: grp; }
     .impl-table .impl-col-ch, .impl-table .impl-col-camp, .impl-table .impl-col-who, .impl-table .impl-col-group { font-size: 13px; color: var(--ork-text-secondary); }
     .impl-table .impl-clip { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }

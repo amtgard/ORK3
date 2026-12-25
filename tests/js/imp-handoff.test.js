@@ -18,6 +18,7 @@ const cases = [
   ['older than ten minutes',      {from: 'studio', at: NOW - 600001, scope: 'p12', photoId: 9}, false],
   ['another scope',               {from: 'studio', at: NOW, scope: 'k3', photoId: 9}, false],
   ['another photo',               {from: 'studio', at: NOW, scope: 'p12', photoId: 10}, false],
+  ['one without a photo, a page with one', {from: 'studio', at: NOW, scope: 'p12', photoId: 0}, false],
   ['wrong direction',             {from: 'print', at: NOW, scope: 'p12', photoId: 9}, false],
 ];
 for (const [name, obj, ok] of cases) test(name, () => {
@@ -72,4 +73,9 @@ test('pack stamps v and at over whatever the caller passed', () => {
 test('the constants', () => {
   assert.equal(H.KEY, 'imp.handoff.v1');
   assert.equal(H.MAX_AGE_MS, 600000);
+});
+
+test('a design without a photo is handed over as photo 0', () => {
+  const o = {v: 1, from: 'print', at: NOW, scope: 'p12', photoId: 0};
+  assert.notEqual(H.accept(JSON.stringify(o), {now: NOW, scope: 'p12', photoId: 0, want: 'print'}), null);
 });
