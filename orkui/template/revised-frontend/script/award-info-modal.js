@@ -26,6 +26,7 @@
     var lastTrigger = null;
     var currentId = 0;
     var currentName = '';   // without the " · Rank N" suffix render() adds
+    var shown = null;       // the info the body was rendered from
     var photos = window.ornAwardPhotos;
     var esc = photos.esc;
     function fmtDate(s) {
@@ -172,6 +173,8 @@
         if (info.IsLadder && info.Rank > 0) {
             gid('pn-award-info-name').textContent = (name || info.AwardName) + ' · Rank ' + info.Rank;
         }
+        var who = info.PhotoArtisans && info.PhotoArtisans.Recipient;
+        gid('pn-award-info-body').setAttribute('data-suggest', JSON.stringify(who ? [{ MundaneId: who.MundaneId, Persona: who.Persona, note: 'recipient' }] : []));
         gid('pn-award-info-body').innerHTML = renderRecs(info) + renderAwardPhotos(info) + renderCourt(info) + renderInternalNote(info) + renderScroll(info);
         setScrollLinks(info);
         syncRowButtons(info);
@@ -191,7 +194,8 @@
         gid('pn-award-info-close-btn').focus();
         currentId = id;
         currentName = name;
-        if (cache[id]) { render(cache[id], name); return; }
+        shown = null;
+        if (cache[id]) { shown = cache[id]; render(shown, name); return; }
         setScrollLinks(null);
         body.innerHTML = '<p class="pn-ai-empty"><i class="fas fa-spinner fa-spin"></i> Loading…</p>';
         fetch(uir + 'PlayerAjax/award_info/' + id, { credentials: 'same-origin' })
@@ -199,6 +203,7 @@
             .then(function(d) {
                 if (!d || d.status !== 0 || !d.info) throw new Error((d && d.error) || 'Could not load details');
                 cache[id] = d.info;
+                shown = d.info;
                 // A slow answer for a row the user has since moved off must not
                 // land in (and point the print links of) another award's modal.
                 if (currentId !== id) return;
@@ -224,22 +229,25 @@
         e.preventDefault();
         open(btn.getAttribute('data-awards-id'), btn.getAttribute('data-award-name'), btn);
     });
-    // Photo add / delete, delegated on the body (it is re-rendered). A success drops
-    // the cached answer and refetches so every list reflects the server.
-    function refresh() {
-        var id = currentId;
-        delete cache[id];
-        if (isOpen()) open(id, currentName, lastTrigger);
-    }
+    // "Add photo", delegated on the body (it is re-rendered). Delete and tag edits
+    // are award-photos.js; after any change the cached answers are stale, so they are
+    // dropped and an open modal refetches.
     gid('pn-award-info-body').addEventListener('click', function(e) {
         var add = e.target.closest ? e.target.closest('.pn-ai-photo-add') : null;
-        var del = e.target.closest ? e.target.closest('.pn-ai-photo-del') : null;
-        if (add) {
-            add.focus();   // the dialog returns focus here (Safari does not focus on click)
-            photos.dialog(add.getAttribute('data-kind'), add.getAttribute('data-id'), refresh);
-        } else if (del) {
-            photos.confirmDelete(del, refresh);
-        }
+        if (!add) return;
+        var kind = add.getAttribute('data-kind');
+        var pa = (shown && shown.PhotoArtisans) || {};
+        add.focus();   // the dialog returns focus here (Safari does not focus on click)
+        photos.dialog(kind, add.getAttribute('data-id'), null, {
+            // A recommendation behind this award recommended its recipient.
+            defaults: kind === 'award' ? pa.Defaults : (pa.Recipient ? [pa.Recipient] : []),
+            recipient: pa.Recipient,
+            recipientNote: 'recipient'
+        });
+    });
+    document.addEventListener('orn:photos-changed', function() {
+        cache = {};
+        if (isOpen()) open(currentId, currentName, lastTrigger);
     });
     gid('pn-award-info-close-btn').addEventListener('click', close);
     gid('pn-award-info-done').addEventListener('click', close);

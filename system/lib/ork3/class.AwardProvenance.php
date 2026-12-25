@@ -65,7 +65,18 @@ class AwardProvenance extends Ork3
             ? $court['LastPrintedAt']
             : $this->lastPrintedAt($awardsId, $award['CourtAwardId']);
 
+        $courtArtisans = self::courtMakers($court);
+
         return [
+            // Who the photo upload offers as "Made by": the court record's
+            // artisans (the default) and the recipient (one tap).
+            'PhotoArtisans'   => [
+                'Defaults'  => array_slice($courtArtisans, 0, AwardPhoto::MAX_ARTISANS),
+                'Recipient' => [
+                    'MundaneId' => $award['MundaneId'],
+                    'Persona'   => Ork3::$Lib->artisantagstore->personas([$award['MundaneId']])[$award['MundaneId']] ?? '',
+                ],
+            ],
             'AwardsId'        => $awardsId,
             'AwardName'       => $award['AwardName'],
             'Rank'            => $award['IsLadder'] ? $award['Rank'] : 0,
@@ -78,6 +89,46 @@ class AwardProvenance extends Ork3
             'PrintedWithScrollery' => $lastPrinted !== '',
             'LastPrintedAt'   => $lastPrinted,
         ] + $this->awardPhotoPayload($award, $viewer);
+    }
+
+    /**
+     * The artisans on the court line that conferred an award, by the same line
+     * lookup and rules as the info modal (finalized court, no Scrollery scroll
+     * maker). Empty when there is no such line.
+     *
+     * @return list<array{MundaneId:int,Persona:string}>
+     */
+    public function courtArtisans(int $awardsId): array
+    {
+        $award = $awardsId > 0 ? $this->loadAward($awardsId) : null;
+
+        return $award === null ? [] : self::courtMakers($this->courtLine($award, 0));
+    }
+
+    /**
+     * Makers named on a shaped court line: scroll, regalia, then contributing
+     * artisans, each player once. Pure, for tests.
+     *
+     * @return list<array{MundaneId:int,Persona:string}>
+     */
+    public static function courtMakers(?array $line): array
+    {
+        if ($line === null) {
+            return [];
+        }
+        $out = [];
+        foreach ([$line['Scroll'] ?? null, $line['Regalia'] ?? null] as $made) {
+            if ($made !== null) {
+                $out[(int) $made['MakerId']] ??= ['MundaneId' => (int) $made['MakerId'], 'Persona' => (string) $made['Maker']];
+            }
+        }
+        foreach ($line['Artisans'] ?? [] as $artisan) {
+            if ((int) $artisan['MundaneId'] > 0) {
+                $out[(int) $artisan['MundaneId']] ??= ['MundaneId' => (int) $artisan['MundaneId'], 'Persona' => (string) $artisan['Persona']];
+            }
+        }
+
+        return array_values($out);
     }
 
     /**

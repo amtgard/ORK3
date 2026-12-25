@@ -1241,8 +1241,10 @@ class Controller_PlayerAjax extends Controller
     }
 
     /**
-     * Award photos: attach a photo to a recommendation or a granted award.
-     * POST Kind (rec|award), Id, Caption, file Photo. Replies {status, error, photo}.
+     * Award photos: attach a photo to a recommendation, a granted award, or the
+     * viewer's own Artisan Portfolio. POST Kind (rec|award|portfolio), Id (unused
+     * for portfolio), Caption, file Photo, optional Artisans (comma list of ids;
+     * absent = defaults), MadeForId (portfolio). Replies {status, error, photo}.
      */
     public function award_photo_upload($p = null)
     {
@@ -1252,7 +1254,11 @@ class Controller_PlayerAjax extends Controller
             'Kind'    => strtolower(trim((string)($_POST['Kind'] ?? ''))),
             'Id'      => (int)($_POST['Id'] ?? 0),
             'Caption' => (string)($_POST['Caption'] ?? ''),
+            'MadeForId' => (int)($_POST['MadeForId'] ?? 0),
         ];
+        if (isset($_POST['Artisans'])) {
+            $post['Artisans'] = $_POST['Artisans'];
+        }
         $file = (isset($_FILES['Photo']) && is_array($_FILES['Photo'])) ? $_FILES['Photo'] : [];
         $this->awardPhotoReply(
             $this->Award->award_photo_upload($post, $file, $this->session->token ?? '')
@@ -1268,6 +1274,52 @@ class Controller_PlayerAjax extends Controller
         $this->awardPhotoReply(
             $this->Award->award_photo_delete($post, $this->session->token ?? '')
         );
+    }
+
+    /** Replace a photo's artisan tags. POST PhotoId, Artisans (comma list). Replies {status, error, photo}. */
+    public function award_photo_tags($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'Artisans' => $_POST['Artisans'] ?? null];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_set_artisans($post, $this->session->token ?? '')
+        );
+    }
+
+    /** Remove the viewer's own artisan tag. POST PhotoId. Replies {status, error}. */
+    public function award_photo_untag_me($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0)];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_untag_me($post, $this->session->token ?? '')
+        );
+    }
+
+    // GET PlayerAjax/portfolio_items/{id}&offset=N — "Show more" on the Artisan
+    // Portfolio. Public like the page itself; the viewer only sets the per-item flags.
+    public function portfolio_items($p = null)
+    {
+        header('Content-Type: application/json');
+        $mundane_id = (int)preg_replace('/[^0-9]/', '', (string)($p ?? ''));
+        $viewer = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        $this->load_model('Award');
+        $page = valid_id($mundane_id)
+            ? $this->Award->artisan_portfolio($mundane_id, $viewer, (int)($_GET['offset'] ?? 0))
+            : null;
+        if ($page === null) {
+            echo json_encode(['status' => 1, 'error' => 'Invalid player ID']);
+            exit;
+        }
+        echo json_encode([
+            'status'     => 0,
+            'items'      => $page['Items'],
+            'hasMore'    => $page['HasMore'],
+            'nextOffset' => $page['NextOffset'],
+        ]);
+        exit;
     }
 
     // JSON header, POST only, logged in (status 5), then CSRF. Exits on failure.

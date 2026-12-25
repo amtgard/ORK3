@@ -18,7 +18,7 @@
         box.hidden = true;
         box.innerHTML = '<button type="button" class="pn-ai-lb-close" aria-label="Close">&times;</button>'
             + '<button type="button" class="pn-ai-lb-nav pn-ai-lb-prev" aria-label="Previous photo">&#8249;</button>'
-            + '<figure class="pn-ai-lb-fig"><img class="pn-ai-lb-img" alt=""><figcaption class="pn-ai-lb-cap"></figcaption></figure>'
+            + '<figure class="pn-ai-lb-fig"><img class="pn-ai-lb-img" alt=""><figcaption class="pn-ai-lb-cap"></figcaption><div class="pn-ai-lb-by"></div></figure>'
             + '<button type="button" class="pn-ai-lb-nav pn-ai-lb-next" aria-label="Next photo">&#8250;</button>';
         document.body.appendChild(box);
         img = box.querySelector('.pn-ai-lb-img');
@@ -28,6 +28,22 @@
         box.querySelector('.pn-ai-lb-next').addEventListener('click', function() { step(1); });
         box.addEventListener('click', function(e) { if (e.target === box) close(); });
     }
+    // "Made by X, Y", each linking to their Artisan Portfolio.
+    function credit(data) {
+        var by = box.querySelector('.pn-ai-lb-by'), list = [];
+        try { list = JSON.parse(data || '[]'); } catch (e) { /* no credit */ }
+        var ov = document.getElementById('pn-award-info-overlay');
+        var uir = (ov && ov.getAttribute('data-uir')) || '/orkui/';
+        by.textContent = list.length ? 'Made by ' : '';
+        by.hidden = !list.length;
+        list.forEach(function(a, i) {
+            var link = document.createElement('a');
+            link.href = uir + 'Player/portfolio/' + (+a.MundaneId);
+            link.textContent = a.Persona;
+            if (i) by.appendChild(document.createTextNode(', '));
+            by.appendChild(link);
+        });
+    }
     function show() {
         var it = items[idx];
         img.src = it.getAttribute('data-full');
@@ -35,6 +51,7 @@
         img.alt = c || 'Photo ' + (idx + 1) + ' of ' + items.length;
         cap.textContent = c;
         cap.style.display = c ? '' : 'none';
+        credit(it.getAttribute('data-artisans'));
         var multi = items.length > 1;
         box.querySelector('.pn-ai-lb-prev').style.display = multi ? '' : 'none';
         box.querySelector('.pn-ai-lb-next').style.display = multi ? '' : 'none';

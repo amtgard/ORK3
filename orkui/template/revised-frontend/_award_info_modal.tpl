@@ -21,10 +21,13 @@ $aiRm = ($aiShell ?? '') === 'rm';
 // empty token and the scripts draw no controls (the endpoints refuse them anyway).
 $aiMax  = class_exists('AwardPhoto') ? AwardPhoto::MAX_PER_TARGET : 0;
 $aiCsrf = ((int) ($this->__session->user_id ?? 0) > 0 && class_exists('AwardPhoto')) ? (string) AwardPhoto::csrfToken($this->__session) : '';
+// Who is looking and where the tag search starts, for award-photos.js.
+$aiPeople = ' data-viewer="' . (int) ($this->__session->user_id ?? 0) . '" data-kid="' . (int) ($this->__session->kingdom_id ?? 0) . '"'
+	. (defined('AwardPhoto::MAX_ARTISANS') ? ' data-max-artisans="' . (int) AwardPhoto::MAX_ARTISANS . '"' : '');
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/award-info.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/award-info.css') ?>">
 <?php if ($aiRm) { ?>
-<div class="rm-modal-overlay rm-ai-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>" data-csrf="<?= htmlspecialchars($aiCsrf, ENT_QUOTES) ?>" data-max-photos="<?= $aiMax ?>" data-ai-toggle-hidden="1" hidden>
+<div class="rm-modal-overlay rm-ai-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>" data-csrf="<?= htmlspecialchars($aiCsrf, ENT_QUOTES) ?>" data-max-photos="<?= $aiMax ?>"<?= $aiPeople ?> data-ai-toggle-hidden="1" hidden>
 	<div class="rm-modal pn-ai-box">
 		<div class="rm-ai-head">
 			<h2 class="rm-modal-title" id="pn-award-info-title"><span id="pn-award-info-name">Award Details</span></h2>
@@ -39,7 +42,7 @@ $aiCsrf = ((int) ($this->__session->user_id ?? 0) > 0 && class_exists('AwardPhot
 	</div>
 </div>
 <?php } else { ?>
-<div class="pn-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>" data-csrf="<?= htmlspecialchars($aiCsrf, ENT_QUOTES) ?>" data-max-photos="<?= $aiMax ?>">
+<div class="pn-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>" data-csrf="<?= htmlspecialchars($aiCsrf, ENT_QUOTES) ?>" data-max-photos="<?= $aiMax ?>"<?= $aiPeople ?>>
 	<div class="pn-modal-box pn-ai-box">
 		<div class="pn-modal-header">
 			<h3 class="pn-modal-title" id="pn-award-info-title"><i class="fas fa-info-circle pn-modal-title-icon"></i><span id="pn-award-info-name">Award Details</span></h3>

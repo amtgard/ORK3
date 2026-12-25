@@ -1570,6 +1570,8 @@ class Report extends Ork3
                 $anonRec['Photos'] = $anonRec['Photos'] ?? array();
                 foreach ($anonRec['Photos'] as &$anonPhoto) {
                     $anonPhoto['ViewerCanDelete'] = false;
+                    $anonPhoto['ViewerIsArtisan'] = false;
+                    $anonPhoto['Artisans'] = $anonPhoto['Artisans'] ?? array();
                 }
                 unset($anonPhoto);
                 $anonRec['ViewerCanAddPhoto'] = false;

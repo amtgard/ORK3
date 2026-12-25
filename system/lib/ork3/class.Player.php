@@ -2815,8 +2815,8 @@ class Player extends Ork3
             $this->db->query($sql);
             $sql = "UPDATE " . DB_PREFIX . "recommendations SET recommended_by_id = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE recommended_by_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
-            // Photos follow their uploader, so the survivor can still remove them.
-            Ork3::$Lib->awardphoto->reassignUploader((int)$fromMundane['id'], (int)$toMundane['id']);
+            // Photo uploads, portfolios and artisan tags follow the player.
+            Ork3::$Lib->awardphoto->mergePlayer((int)$fromMundane['id'], (int)$toMundane['id']);
             // recommendation_seconds: unique key on (recommendations_id, supporter_mundane_id) — soft-delete from-rows that would collide before remapping.
             $sql = "UPDATE " . DB_PREFIX . "recommendation_seconds fr
 				JOIN " . DB_PREFIX . "recommendation_seconds toR

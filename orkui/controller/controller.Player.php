@@ -408,11 +408,16 @@ class Controller_Player extends Controller
                                 if ($recId <= 0) {
                                     $photoErr = 'could not find the new recommendation';
                                 } else {
-                                    $pr = $this->Award->award_photo_upload([
+                                    $photoPost = [
                                         'Kind'    => 'rec',
                                         'Id'      => $recId,
                                         'Caption' => (string)($_POST['PhotoCaption'] ?? ''),
-                                    ], $upload, $this->session->token ?? '');
+                                    ];
+                                    // Sent only when the picker was changed.
+                                    if (isset($_POST['PhotoArtisans'])) {
+                                        $photoPost['Artisans'] = $_POST['PhotoArtisans'];
+                                    }
+                                    $pr = $this->Award->award_photo_upload($photoPost, $upload, $this->session->token ?? '');
                                     if ((int)($pr['Status'] ?? 1) !== 0) {
                                         $photoErr = rtrim((string)($pr['Error'] ?? 'unknown error'), '.');
                                     }
@@ -483,6 +488,8 @@ class Controller_Player extends Controller
             $this->data['RecPhotoNotice'] = (string)$_notice['Text'];
             unset($this->session->rec_photo_notice);
         }
+
+        $this->data['PortfolioSummary'] = $this->Award->artisan_portfolio_summary((int)$id, $uid);
 
         $this->data['LoggedIn']      = isset($this->session->user_id);
         $this->data['KingdomId']     = $this->session->kingdom_id;
@@ -756,6 +763,25 @@ class Controller_Player extends Controller
         }
     }
 
+
+    /** Artisan Portfolio: what this player made. Public, no login needed. */
+    public function portfolio($id = null)
+    {
+        $this->template = '../revised-frontend/Playernew_portfolio.tpl';
+
+        $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        $id  = (int)$id;
+
+        $portfolio = $this->Award->artisan_portfolio($id, $uid);
+        if ($portfolio === null) {
+            header('Location: ' . UIR);
+            exit;
+        }
+        $this->data['Portfolio'] = $portfolio;
+        $this->data['LoggedIn']  = $uid > 0;
+        // The tag picker's player search is scoped to the viewer's session kingdom.
+        $this->data['KingdomId'] = $this->session->kingdom_id;
+    }
 
     public function reconcile($id = null)
     {

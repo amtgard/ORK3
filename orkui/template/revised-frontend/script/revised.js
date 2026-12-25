@@ -1229,7 +1229,7 @@ function ornAttachRecPhoto(prefix, photo, recId, cb) {
     api.prepare(photo.file, function(blob) {
         api.upload('rec', recId, blob, photo.caption, function(err) {
             if (err) fail(err); else cb(true);
-        });
+        }, { artisans: photo.artisans });
     }, fail);
 }
 
@@ -5097,6 +5097,7 @@ $(document).ready(function() {
     }
     gid('kn-rec-player-text').addEventListener('input', function() {
         gid('kn-rec-player-id').value = '';
+        if (window.ornAwardPhotos) window.ornAwardPhotos.setRecipient('kn-rec', null);
         knMoRecheck(0);
         checkRequired();
         var term = this.value.trim();
@@ -5123,6 +5124,7 @@ $(document).ready(function() {
         gid('kn-rec-player-text').value = decodeURIComponent(item.dataset.name);
         gid('kn-rec-player-id').value   = item.dataset.id;
         this.classList.remove('pk-ac-open');
+        if (window.ornAwardPhotos) window.ornAwardPhotos.setRecipient('kn-rec', { MundaneId: item.dataset.id, Persona: decodeURIComponent(item.dataset.name) });
         knMoRecheck(item.dataset.id);
         knRecRanks = {};
         fetch(UIR_JS + 'PlayerAjax/player/' + item.dataset.id + '/awardranks')
@@ -9044,6 +9046,7 @@ $(document).ready(function() {
     }
     gid('pk-rec-player-text').addEventListener('input', function() {
         gid('pk-rec-player-id').value = '';
+        if (window.ornAwardPhotos) window.ornAwardPhotos.setRecipient('pk-rec', null);
         pkMoRecheck(0);
         checkRequired();
         var term = this.value.trim();
@@ -9070,6 +9073,7 @@ $(document).ready(function() {
         gid('pk-rec-player-text').value = decodeURIComponent(item.dataset.name);
         gid('pk-rec-player-id').value   = item.dataset.id;
         this.classList.remove('pk-ac-open');
+        if (window.ornAwardPhotos) window.ornAwardPhotos.setRecipient('pk-rec', { MundaneId: item.dataset.id, Persona: decodeURIComponent(item.dataset.name) });
         pkMoRecheck(item.dataset.id);
         pkRecRanks = {};
         fetch(UIR_JS + 'PlayerAjax/player/' + item.dataset.id + '/awardranks')

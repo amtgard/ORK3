@@ -1,11 +1,12 @@
 <?php
 
 /**
- * Data access for award photos, and nothing else: ork_award_photo, plus the one
- * read of the awards / mundane rows that AwardPhoto needs to judge an award
- * target (awardTarget). No authorization, no files, no GD. AwardPhoto (the
- * service) owns the rules and the upload pipeline and calls this for every row
- * it reads or writes. startup.php instantiates every class here, so it is
+ * Data access for award photos, and nothing else: ork_award_photo, plus the reads
+ * of the awards / mundane rows that AwardPhoto needs to judge a target
+ * (awardTarget, portfolioTarget). The artisan tag table and the portfolio
+ * queries are ArtisanTagStore's. No authorization, no files, no GD. AwardPhoto
+ * (the service) owns the rules and the upload pipeline and calls this for every
+ * row it reads or writes. startup.php instantiates every class here, so it is
  * reachable as Ork3::$Lib->awardphotostore. NOT in the orkservice/Json whitelist.
  *
  * Plain CRUD goes through yapo; raw SQL is kept only where yapo has no good
@@ -13,14 +14,17 @@
  * the depth-counted transaction calls (same handling as Survey::exec).
  *
  * Rows are the table's own columns (award_photo_id, recommendations_id,
- * awards_id, ext, token, width, height, caption, created_by, created_at).
- * A "target" is a ($kind, $id) pair: 'rec' (recommendations_id) or 'award'
- * (awards_id). Callers pass only a $kind they validated with hasKind().
+ * awards_id, portfolio_mundane_id, made_for_id, ext, token, width, height,
+ * caption, created_by, created_at). A "target" is a ($kind, $id) pair: 'rec'
+ * (recommendations_id), 'award' (awards_id) or 'portfolio'
+ * (portfolio_mundane_id). Callers pass only a $kind they validated with
+ * hasKind().
  */
 class AwardPhotoStore extends Ork3
 {
     public const KIND_REC   = 'rec';
     public const KIND_AWARD = 'award';
+    public const KIND_PORTFOLIO = 'portfolio';
 
     /** True for a $kind this store knows how to address. */
     public static function hasKind(string $kind): bool
@@ -35,7 +39,11 @@ class AwardPhotoStore extends Ork3
             return 'recommendations_id';
         }
 
-        return $kind === self::KIND_AWARD ? 'awards_id' : null;
+        if ($kind === self::KIND_AWARD) {
+            return 'awards_id';
+        }
+
+        return $kind === self::KIND_PORTFOLIO ? 'portfolio_mundane_id' : null;
     }
 
     // -----------------------------------------------------------------------
@@ -195,18 +203,41 @@ class AwardPhotoStore extends Ork3
         ];
     }
 
+    /**
+     * The facts AwardPhoto judges a portfolio by: its owner and their park.
+     *
+     * @return array{MundaneId:int,ParkId:int}|null null when there is no such player
+     */
+    public function portfolioTarget(int $mundaneId): ?array
+    {
+        if ($mundaneId <= 0) {
+            return null;
+        }
+        $mundane = new yapo($this->db, DB_PREFIX . 'mundane');
+        $mundane->clear();
+        $mundane->mundane_id = $mundaneId;
+
+        return $mundane->find()
+            ? ['MundaneId' => $mundaneId, 'ParkId' => (int) $mundane->park_id]
+            : null;
+    }
+
     // -----------------------------------------------------------------------
     // Writes
     // -----------------------------------------------------------------------
 
-    /** Re-home every upload by $from to $to (player merge). */
-    public function reassignUploader(int $from, int $to): bool
+    /** Re-home every column that names $from to $to (player merge). */
+    public function reassignPlayer(int $from, int $to): bool
     {
         if ($from <= 0 || $to <= 0) {
             return false;
         }
+        $ok = true;
+        foreach (['created_by', 'portfolio_mundane_id', 'made_for_id'] as $col) {
+            $ok = $this->run('UPDATE ' . DB_PREFIX . 'award_photo SET ' . $col . ' = ' . $to . ' WHERE ' . $col . ' = ' . $from) && $ok;
+        }
 
-        return $this->run('UPDATE ' . DB_PREFIX . 'award_photo SET created_by = ' . $to . ' WHERE created_by = ' . $from);
+        return $ok;
     }
 
     /**
@@ -214,7 +245,7 @@ class AwardPhotoStore extends Ork3
      * failed (yapo reports nothing, so a missing id is the failure signal).
      * $caption is stored as given: the caller cleans it.
      */
-    public function insert(string $kind, int $targetId, string $ext, string $token, int $width, int $height, string $caption, int $createdBy): int
+    public function insert(string $kind, int $targetId, string $ext, string $token, int $width, int $height, string $caption, int $createdBy, int $madeForId = 0): int
     {
         $col = self::column($kind);
         if ($col === null || $targetId <= 0) {
@@ -222,6 +253,7 @@ class AwardPhotoStore extends Ork3
         }
         $photo = $this->photo();
         $photo->{$col}     = $targetId;
+        $photo->made_for_id = $madeForId;
         $photo->ext        = $ext;
         $photo->token      = $token;
         $photo->width      = $width;

@@ -337,13 +337,10 @@ function rmInsertDetail(tr, html, cls) {
     tr.parentNode.insertBefore(dr, tr.nextSibling);
 }
 
-// Member expand: list every recommendation in the cluster (recommender + reason
-// + that member's seconds), built from data-membersfull. Reuses rmInsertDetail's
-// toggle-on/off behavior.
-document.getElementById('rm-tbody').addEventListener('click', function (e) {
-    var btn = e.target.closest('.rm-expand-members'); if (!btn) return;
-    var tr = btn.closest('tr');
-    var members = []; try { members = JSON.parse(tr.getAttribute('data-membersfull') || '[]'); } catch (x) {}
+function rmMembers(tr) {
+    try { return JSON.parse(tr.getAttribute('data-membersfull') || '[]'); } catch (x) { return []; }
+}
+function rmMembersHtml(members) {
     var html = '<ul class="rm-seclist">';
     members.forEach(function (m) {
         var who = (m.By ? rmEsc(m.By) : '(unknown)') + (window.orkMonarchyOnlyBadge ? orkMonarchyOnlyBadge(m.MonarchyOnlyLevel) : '');
@@ -363,26 +360,42 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
         html += '</li>';
     });
     html += '</ul>';
-    rmInsertDetail(tr, html, 'rm-detail-members');
+    return html;
+}
+
+// Member expand: list every recommendation in the cluster (recommender + reason
+// + that member's seconds), built from data-membersfull. Reuses rmInsertDetail's
+// toggle-on/off behavior.
+document.getElementById('rm-tbody').addEventListener('click', function (e) {
+    var btn = e.target.closest('.rm-expand-members'); if (!btn) return;
+    var tr = btn.closest('tr');
+    rmInsertDetail(tr, rmMembersHtml(rmMembers(tr)), 'rm-detail-members');
 });
 
-// Delete a photo from the member expand (shown only where ViewerCanDelete), then
-// drop it from the row's data-membersfull and its camera chip.
-document.getElementById('rm-tbody').addEventListener('click', function (e) {
-    var del = e.target.closest('.pn-ai-photo-del'); if (!del || !window.ornAwardPhotos) return;
-    var detail = del.closest('.rm-detailrow'), tr = detail.previousElementSibling;
-    var photoId = +del.getAttribute('data-photo-id');
-    window.ornAwardPhotos.confirmDelete(del, function () {
-        var list = del.closest('.pn-ai-photos');
-        del.closest('.pn-ai-photo').remove();
-        if (!list.children.length) list.remove();
-        var members = []; try { members = JSON.parse(tr.getAttribute('data-membersfull') || '[]'); } catch (x) {}
-        var total = 0;
+// A photo was deleted or re-tagged (the buttons are award-photos.js): write it back
+// to every row's data-membersfull, its camera chip and an open member expand.
+document.addEventListener('orn:photos-changed', function (e) {
+    var d = e.detail, viewer = window.ornAwardPhotos.viewer;
+    if (!d.photoId) return;
+    Array.prototype.forEach.call(document.querySelectorAll('#rm-tbody tr[data-membersfull]'), function (tr) {
+        var members = rmMembers(tr), found = false, total = 0;
         members.forEach(function (m) {
-            m.Photos = (m.Photos || []).filter(function (p) { return +p.PhotoId !== photoId; });
+            m.Photos = (m.Photos || []).filter(function (p) {
+                if (+p.PhotoId !== d.photoId) return true;
+                found = true;
+                if (d.type === 'tags' && d.photo) Object.assign(p, d.photo);
+                if (d.type === 'untag') {
+                    p.Artisans = (p.Artisans || []).filter(function (a) { return +a.MundaneId !== viewer; });
+                    p.ViewerIsArtisan = false;
+                }
+                return d.type !== 'delete';
+            });
             total += m.Photos.length;
         });
+        if (!found) return;
         tr.setAttribute('data-membersfull', JSON.stringify(members));
+        var next = tr.nextElementSibling;
+        if (next && next.classList.contains('rm-detail-members')) next.lastElementChild.innerHTML = rmMembersHtml(members);
         var chip = tr.querySelector('.rm-photo-chip');
         if (!chip) return;
         if (!total) { chip.remove(); return; }

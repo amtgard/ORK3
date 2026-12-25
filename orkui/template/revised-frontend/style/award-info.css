@@ -62,18 +62,23 @@ html[data-theme="dark"] .pn-ai-internal-note { background:rgba(250,204,21,.07); 
 .pn-ai-photo-thumb { display:block; width:var(--pn-ai-photo-size, 96px); height:var(--pn-ai-photo-size, 96px); border:1px solid var(--ork-border); border-radius:var(--ork-radius-md); overflow:hidden; background:var(--ork-bg-inset); }
 .pn-ai-photo-thumb img { display:block; width:100%; height:100%; object-fit:cover; }
 .pn-ai-photo-cap { margin-top:2px; font-size:11px; line-height:1.3; color:var(--ork-text-muted); overflow-wrap:anywhere; max-height:3.9em; overflow:hidden; }
-/* The three round overlay buttons (thumbnail delete, lightbox close and prev/next)
+/* The round overlay buttons (thumbnail delete and tag, lightbox close and prev/next)
    share one rule; each sets its own --pn-ai-circ-size / -font and position. */
-.pn-ai-photo-del, .pn-ai-lb-close, .pn-ai-lb-nav {
+.pn-ai-photo-del, .pn-ai-photo-tag, .pn-ai-lb-close, .pn-ai-lb-nav {
     --pn-ai-circ-size:40px; --pn-ai-circ-font:26px;
     flex:0 0 auto; width:var(--pn-ai-circ-size); height:var(--pn-ai-circ-size); padding:0;
     border:none; border-radius:50%; cursor:pointer; text-align:center;
     font-size:var(--pn-ai-circ-font); line-height:calc(var(--pn-ai-circ-size) - 2px);
     background:var(--ork-bg-dark); color:var(--ork-text-light);
 }
-.pn-ai-photo-del:hover, .pn-ai-lb-close:hover, .pn-ai-lb-nav:hover { background:var(--ork-text-muted); }
-.pn-ai-photo-del { --pn-ai-circ-size:24px; --pn-ai-circ-font:16px; position:absolute; top:2px; right:2px; }
-@media (pointer: coarse) { .pn-ai-photo-del { --pn-ai-circ-size:32px; --pn-ai-circ-font:20px; } }
+.pn-ai-photo-del:hover, .pn-ai-photo-tag:hover, .pn-ai-lb-close:hover, .pn-ai-lb-nav:hover { background:var(--ork-text-muted); }
+.pn-ai-photo-del, .pn-ai-photo-tag { --pn-ai-circ-size:24px; --pn-ai-circ-font:16px; position:absolute; top:2px; }
+.pn-ai-photo-del { right:2px; }
+.pn-ai-photo-tag { left:2px; --pn-ai-circ-font:12px; }
+@media (pointer: coarse) {
+    .pn-ai-photo-del, .pn-ai-photo-tag { --pn-ai-circ-size:32px; --pn-ai-circ-font:20px; }
+    .pn-ai-photo-tag { --pn-ai-circ-font:15px; }
+}
 .pn-ai-photo-del:hover { background:var(--ork-red-danger); }
 .pn-ai-lb-close { position:absolute; top:12px; right:12px; }
 .pn-ai-photo-actions { margin-top:8px; }
@@ -85,8 +90,23 @@ html[data-theme="dark"] .pn-ai-internal-note { background:rgba(250,204,21,.07); 
 .pn-ai-lb-fig { margin:0; max-width:calc(100vw - 140px); max-height:100%; display:flex; flex-direction:column; align-items:center; gap:8px; }
 .pn-ai-lb-img { max-width:100%; max-height:calc(100vh - 100px); object-fit:contain; border-radius:var(--ork-radius-sm); background:var(--ork-bg-dark); }
 .pn-ai-lb-cap { color:var(--ork-text-light); font-size:14px; text-align:center; overflow-wrap:anywhere; max-width:80ch; }
-/* Recommendations tab on the player profile: smaller thumbnails, no captions. */
+/* "Made by X, Y" under a photo and in the lightbox. */
+.pn-ai-photo-by { margin-top:2px; font-size:11px; line-height:1.3; color:var(--ork-text-muted); overflow-wrap:anywhere; }
+.pn-ai-photo-by a { color:var(--ork-link); }
+.pn-ai-lb-by { color:var(--ork-text-light); font-size:13px; text-align:center; overflow-wrap:anywhere; max-width:80ch; }
+.pn-ai-lightbox .pn-ai-lb-by a { color:var(--ork-text-light); text-decoration:underline; }
+/* A button or link that reads as a text link, in either shell. */
+.pn-ai-link { display:inline; padding:0; border:none; background:none; font:inherit; font-size:12px; text-align:left; color:var(--ork-link); cursor:pointer; }
+.pn-ai-link:hover { text-decoration:underline; }
+.pn-ai-photo-untag { margin-top:2px; font-size:11px; min-height:24px; }
+/* Recommendations tab on the player profile: smaller thumbnails, no captions. A
+   figure may grow past its thumbnail to fit the credit. */
 .pn-rec-photos { --pn-ai-photo-size:56px; }
+.pn-rec-photos .pn-ai-photo { width:auto; min-width:var(--pn-ai-photo-size); max-width:120px; }
+/* The widened figure must not carry the delete button off the thumbnail. */
+.pn-rec-photos .pn-ai-photo-del { right:auto; left:calc(var(--pn-ai-photo-size) - var(--pn-ai-circ-size) - 2px); }
+/* Room for the two corner buttons side by side. */
+@media (pointer: coarse) { .pn-rec-photos { --pn-ai-photo-size:72px; } }
 .pn-rec-photos .pn-ai-photos { margin-top:6px; }
 .pn-rec-photos .pn-ai-photo-cap { display:none; }
 @media (max-width: 600px) { .pn-ai-lb-fig { max-width:calc(100vw - 32px); } .pn-ai-lb-nav { position:absolute; bottom:12px; } .pn-ai-lb-prev { left:12px; } .pn-ai-lb-next { right:12px; } }
@@ -107,6 +127,51 @@ html[data-theme="dark"] .pn-ai-internal-note { background:rgba(250,204,21,.07); 
 .pn-photo-field .pn-ai-note { margin:4px 0 0; text-align:left; }
 .pn-photo-optional { font-weight:400; color:var(--ork-text-muted); }
 .pn-photo-preview { display:flex; align-items:center; gap:10px; margin-top:6px; }
+/* Artisan picker (award-photos.js): chips, one-tap suggestions and a player search.
+   The result list is in flow, so no modal body can clip it. */
+.pn-ai-picker label { display:block; margin-bottom:4px; }
+.pn-ai-picker input[type="text"] { width:100%; box-sizing:border-box; }
+.pn-ai-picker [hidden], .pn-ai-picker[hidden] { display:none; }
+.pn-ai-chips, .pn-ai-suggest { display:flex; flex-wrap:wrap; gap:6px; list-style:none; margin:0 0 6px; padding:0; }
+.pn-ai-chip {
+    display:inline-flex; align-items:center; gap:4px; min-height:28px; margin:0; padding:0 4px 0 10px; box-sizing:border-box;
+    border:1px solid var(--ork-border); border-radius:14px; font-size:12px; color:var(--ork-text); background:var(--ork-bg-inset);
+}
+.pn-ai-chip > span { overflow-wrap:anywhere; }
+.pn-ai-chip > span:only-child { padding-right:6px; }
+.pn-ai-chip-x { width:24px; height:24px; padding:0; border:none; border-radius:50%; background:none; color:var(--ork-text-muted); font-size:16px; line-height:1; cursor:pointer; }
+.pn-ai-chip-x:hover { color:var(--ork-red-danger); }
+.pn-ai-chip-add { padding:0 10px; border-style:dashed; background:none; color:var(--ork-link); text-align:left; cursor:pointer; }
+@media (pointer: coarse) { .pn-ai-chip, .pn-ai-chip-add { min-height:36px; } .pn-ai-chip-x { width:32px; height:32px; } }
+.pn-ai-picker .pn-ac-results.pn-ai-picker-results { position:static; margin-top:2px; max-height:180px; background:var(--ork-card-bg); }
+.pn-ai-picker-results:not(.pn-ac-open) { display:none; }
+.pn-ai-picker .pn-ac-results.pn-ac-open { display:block; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); overflow-y:auto; }
+.pn-ai-picker .pn-ac-item { padding:8px 12px; font-size:13px; color:var(--ork-text); cursor:pointer; }
+.pn-ai-picker .pn-ac-item:hover, .pn-ai-picker .pn-ac-item:focus { background:var(--ork-bg-inset); color:var(--ork-link); }
+.pn-ai-picker .pn-ac-no-results { padding:8px 12px; font-size:13px; color:var(--ork-text-muted); font-style:italic; }
+.pn-ai-sr { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.pn-ai-upload .rm-modal { max-height:calc(100vh - 40px); display:flex; flex-direction:column; }
+.pn-ai-upload .pn-ai-picker { margin-top:10px; }
+.pn-photo-field .pn-photo-artisans { margin-top:8px; }
+/* Artisan Portfolio page and the profile's sidebar card. The page's photos are the
+   shared figure, stretched to the card. */
+/* orkui.css boxes every h1 in dark mode; the hero title sits on the banner. */
+html[data-theme="dark"] .pn-persona.pn-ai-persona { background:transparent; border:none; padding:0; border-radius:0; color:var(--ork-text-light); }
+.pn-ai-portfolio { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap:14px; list-style:none; margin:0 0 14px; padding:0; }
+.pn-ai-work { margin:0; min-width:0; overflow-wrap:anywhere; }
+.pn-ai-work .pn-ai-photo { width:100%; }
+.pn-ai-work .pn-ai-photo-thumb { width:100%; height:auto; aspect-ratio:1; box-sizing:border-box; }
+.pn-ai-work .pn-ai-photo-cap { margin-top:8px; font-size:13px; color:var(--ork-text); max-height:none; }
+.pn-ai-work .pn-ai-photo-by { font-size:12px; margin-top:4px; }
+.pn-ai-work-meta { margin-top:4px; font-size:12px; color:var(--ork-text-secondary); }
+.pn-ai-work a { color:var(--ork-link); }
+.pn-ai-portfolio-more { display:flex; justify-content:center; margin-bottom:20px; }
+.pn-ai-portfolio-empty[hidden], .pn-ai-portfolio-more button[hidden] { display:none; }
+.pn-ai-portfolio-card { --pn-ai-photo-size:56px; }
+.pn-ai-portfolio-card .pn-ai-photos { margin:0 0 8px; }
+.pn-ai-portfolio-card .pn-ai-photo { width:var(--pn-ai-photo-size); min-width:0; }
+.pn-ai-portfolio-card .pn-ai-photo-cap, .pn-ai-portfolio-card .pn-ai-photo-by { display:none; }
+
 /* Profile page notice (a recommendation saved without its photo). */
 .pn-page-notice {
     display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 14px; padding:8px 12px;

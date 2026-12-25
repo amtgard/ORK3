@@ -1479,6 +1479,21 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			</div>
 		</div>
 
+		<?php $_apTotal = (int)($PortfolioSummary['Total'] ?? 0); ?>
+		<?php if ($_apTotal > 0 || $isOwnProfile): ?>
+		<!-- Artisan Portfolio -->
+		<div class="pn-card pn-ai-portfolio-card">
+			<h4><i class="fas fa-paint-brush"></i> Artisan Portfolio</h4>
+			<?php if ($_apTotal > 0): ?>
+			<?php $rpPhotos = $PortfolioSummary['Latest'] ?? []; $rpGroup = 'portfolio-card'; include __DIR__ . '/_rec_photos.tpl'; ?>
+			<a class="pn-ai-link" href="<?= UIR ?>Player/portfolio/<?= (int)$Player['MundaneId'] ?>">View all <?= $_apTotal ?> <?= $_apTotal === 1 ? 'item' : 'items' ?></a>
+			<?php else: ?>
+			<p class="pn-ai-empty">Nothing here yet. Add photos of things you have made.</p>
+			<a class="pn-ai-link" href="<?= UIR ?>Player/portfolio/<?= (int)$Player['MundaneId'] ?>">Open your portfolio</a>
+			<?php endif; ?>
+		</div>
+		<?php endif; ?>
+
 		<?php if (!$isLegend): // Tests and dues no longer apply to a Legend, for any viewer. ?>
 		<!-- Qualifications -->
 		<div class="pn-card">
@@ -4342,7 +4357,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					<input type="text" name="Reason" id="pn-rec-reason" maxlength="400" placeholder="Why should this player receive this award?" />
 					<span class="pn-char-count" id="pn-rec-char-count">400 characters remaining</span>
 				</div>
-				<?php $rpfPrefix = 'pn-rec'; $rpfFieldClass = 'pn-rec-field'; include __DIR__ . '/_rec_photo_field.tpl'; ?>
+				<?php $rpfPrefix = 'pn-rec'; $rpfFieldClass = 'pn-rec-field'; $rpfRecipient = ['MundaneId' => (int)$Player['MundaneId'], 'Persona' => $Player['Persona']]; include __DIR__ . '/_rec_photo_field.tpl'; ?>
 				<div style="margin-top:12px">
 					<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal">
 						<input type="checkbox" name="Anonymous" id="pn-rec-anon" value="1" style="width:16px;height:16px;cursor:pointer">
@@ -8540,9 +8555,9 @@ $(function() {
 					var recPhotos = Array.isArray(rec.Photos) ? rec.Photos : [];
 					var canAdd = !!rec.ViewerCanAddPhoto && photoApi.canWrite && recPhotos.length < photoApi.max;
 					if (recPhotos.length || canAdd) {
-						reasonCell += '<div class="pn-rec-photos">'
+						reasonCell += '<div class="pn-rec-photos" data-suggest="' + attr(JSON.stringify([{ MundaneId: mid, Persona: rec.Persona, note: 'recommended' }])) + '">'
 							+ photoApi.thumbs(recPhotos, 'prec-' + recId)
-							+ (canAdd ? '<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm pn-rec-photo-add" data-rec="' + recId + '"><i class="fas fa-camera"></i> Add photo</button>' : '')
+							+ (canAdd ? '<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm pn-rec-photo-add" data-rec="' + recId + '" data-persona="' + attr(rec.Persona) + '"><i class="fas fa-camera"></i> Add photo</button>' : '')
 							+ '</div>';
 					}
 				}
@@ -8575,17 +8590,18 @@ $(function() {
 		}).fail(function() { body.innerHTML = '<div class="pn-empty">Unable to load recommendations.</div>'; });
 	}
 
-	// Recs-tab photo add / delete (server decides via ViewerCanDelete; the service re-checks).
+	// Recs-tab "Add photo" (server decides via ViewerCanAddPhoto; the service re-checks).
+	// Delete and tag buttons are award-photos.js; any photo change reloads the list.
 	document.addEventListener('click', function(e) {
-		if (!e.target.closest || !window.ornAwardPhotos) return;
-		var add = e.target.closest('.pn-rec-photo-add');
-		var del = e.target.closest('.pn-rec-photos .pn-ai-photo-del');
-		if (add) {
-			add.focus();
-			window.ornAwardPhotos.dialog('rec', add.getAttribute('data-rec'), function() { window.pnReloadRecs(); });
-		} else if (del) {
-			window.ornAwardPhotos.confirmDelete(del, function() { window.pnReloadRecs(); });
-		}
+		var add = e.target.closest ? e.target.closest('.pn-rec-photo-add') : null;
+		if (!add || !window.ornAwardPhotos) return;
+		var recommended = { MundaneId: PnConfig.playerId, Persona: add.getAttribute('data-persona') };
+		add.focus();
+		window.ornAwardPhotos.dialog('rec', add.getAttribute('data-rec'), null,
+			{ defaults: [recommended], recipient: recommended, recipientNote: 'recommended' });
+	});
+	document.addEventListener('orn:photos-changed', function() {
+		if (pnRecsLoaded) window.pnReloadRecs();
 	});
 
 	// Allow OrkRsCfg.reload (set above) to force a recs reload after seconds actions.

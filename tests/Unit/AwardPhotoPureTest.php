@@ -61,7 +61,7 @@ final class AwardPhotoPureTest extends TestCase
         $p = AwardPhoto::payload($row);
 
         $this->assertSame(
-            ['PhotoId', 'Url', 'SmallUrl', 'Width', 'Height', 'Caption'],
+            ['PhotoId', 'Url', 'SmallUrl', 'Width', 'Height', 'Caption', 'Artisans'],
             array_keys($p)
         );
         $this->assertSame(42, $p['PhotoId']);
@@ -207,32 +207,62 @@ final class AwardPhotoPureTest extends TestCase
         $this->assertSame(320, AwardPhoto::SMALL_EDGE);
         $this->assertSame(4, AwardPhoto::MAX_PER_TARGET);
         $this->assertSame(140, AwardPhoto::CAPTION_MAX);
+        $this->assertSame(200, AwardPhoto::MAX_PER_PORTFOLIO);
+        $this->assertSame(6, AwardPhoto::MAX_ARTISANS);
     }
 
-    public function testStoreAddressesOnlyTheTwoTargetKinds(): void
+    public function testStoreAddressesOnlyTheThreeTargetKinds(): void
     {
         $this->assertSame('recommendations_id', AwardPhotoStore::column('rec'));
         $this->assertSame('awards_id', AwardPhotoStore::column('award'));
+        $this->assertSame('portfolio_mundane_id', AwardPhotoStore::column('portfolio'));
         $this->assertNull(AwardPhotoStore::column('mundane_id'));
         $this->assertTrue(AwardPhotoStore::hasKind('rec'));
         $this->assertFalse(AwardPhotoStore::hasKind(''));
     }
 
+    public function testParseIds(): void
+    {
+        $this->assertSame([], AwardPhoto::parseIds(''));
+        $this->assertSame([3, 9], AwardPhoto::parseIds(' 3, 9,3,,'));
+        foreach (['0', '-1', 'a', '1;2', '1.5', '3 4'] as $bad) {
+            $this->assertNull(AwardPhoto::parseIds($bad), $bad);
+        }
+    }
+
+    public function testCourtMakersListsScrollRegaliaThenArtisansOnce(): void
+    {
+        $this->assertSame([], AwardProvenance::courtMakers(null));
+        $made = AwardProvenance::courtMakers([
+            'Scroll'   => null,
+            'Regalia'  => ['MakerId' => 7, 'Maker' => 'Reg'],
+            'Artisans' => [
+                ['MundaneId' => 7, 'Persona' => 'Reg', 'Contribution' => 'x'],
+                ['MundaneId' => 0, 'Persona' => '', 'Contribution' => 'nobody'],
+                ['MundaneId' => 9, 'Persona' => 'Helper', 'Contribution' => 'y'],
+            ],
+        ]);
+        $this->assertSame([['MundaneId' => 7, 'Persona' => 'Reg'], ['MundaneId' => 9, 'Persona' => 'Helper']], $made);
+    }
+
     public function testSqlLivesOnlyInTheStore(): void
     {
-        $service = file_get_contents(ORK3_ROOT . '/system/lib/ork3/class.AwardPhoto.php');
-        $this->assertNotFalse($service);
-        $this->assertDoesNotMatchRegularExpression('/\b(SELECT|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET|GET_LOCK|START\s+TRANSACTION)\b/', $service);
-        $this->assertStringNotContainsString('award_photo ', str_replace("'award_photo_csrf'", '', $service));
-        $this->assertStringNotContainsString('DataSet(', $service);
-        $this->assertStringNotContainsString('yapo', $service);
-        $this->assertStringNotContainsString('$this->db', $service);
+        foreach (['class.AwardPhoto.php', 'class.ArtisanPortfolio.php'] as $file) {
+            $service = file_get_contents(ORK3_ROOT . '/system/lib/ork3/' . $file);
+            $this->assertNotFalse($service);
+            $this->assertDoesNotMatchRegularExpression('/\b(SELECT|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET|GET_LOCK|START\s+TRANSACTION)\b/', $service, $file);
+            $this->assertStringNotContainsString('DB_PREFIX', $service, $file);
+            $this->assertStringNotContainsString('DataSet(', $service, $file);
+            $this->assertStringNotContainsString('yapo', $service, $file);
+            $this->assertStringNotContainsString('$this->db', $service, $file);
+        }
 
-        // Nothing else in the diff reaches the table directly.
-        foreach (['class.AwardProvenance.php', 'class.Report.php'] as $file) {
+        // Nothing else in the diff reaches the tables directly.
+        foreach (['class.AwardProvenance.php', 'class.Report.php', 'class.Player.php', 'class.AwardPhoto.php', 'class.ArtisanPortfolio.php'] as $file) {
             $src = file_get_contents(ORK3_ROOT . '/system/lib/ork3/' . $file);
-            $this->assertStringNotContainsString(DB_PREFIX . 'award_photo', $src);
-            $this->assertStringNotContainsString("'award_photo", $src);
+            $this->assertStringNotContainsString(DB_PREFIX . 'award_photo', $src, $file);
+            $this->assertStringNotContainsString("'award_photo ", $src, $file);
+            $this->assertStringNotContainsString("'award_photo'", $src, $file);
         }
     }
 }

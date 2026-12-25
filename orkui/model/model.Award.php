@@ -146,9 +146,11 @@ class Model_Award extends Model
     }
 
     /**
-     * Attach a photo to a recommendation ($post['Kind'] = 'rec') or a granted
-     * award ($post['Kind'] = 'award'). The viewer comes from the session Token,
-     * never from the request. $file is the $_FILES entry for the upload.
+     * Attach a photo to a recommendation ($post['Kind'] = 'rec'), a granted award
+     * ('award') or the uploader's own Artisan Portfolio ('portfolio'). The viewer
+     * comes from the session Token, never from the request. $file is the $_FILES
+     * entry for the upload. $post['Artisans'] (comma list) is passed on only when
+     * the request had it: absent means "apply the defaults".
      *
      * @return array{Status:int,Error:string,Photo?:array}
      */
@@ -163,15 +165,23 @@ class Model_Award extends Model
             return ['Status' => AwardPhoto::STATUS_INVALID,
                 'Error' => $tooBig ? 'That image is too large (max 2 MB).' : 'No file was uploaded.'];
         }
-        $id      = (int) ($post['Id'] ?? 0);
-        $caption = (string) ($post['Caption'] ?? '');
-        $tmp     = (string) ($file['tmp_name'] ?? '');
-        $kind    = (string) ($post['Kind'] ?? '');
+        $id       = (int) ($post['Id'] ?? 0);
+        $caption  = (string) ($post['Caption'] ?? '');
+        $tmp      = (string) ($file['tmp_name'] ?? '');
+        $kind     = (string) ($post['Kind'] ?? '');
+        $artisans = null;
+        if (array_key_exists('Artisans', $post)) {
+            // A non-string (Artisans[]=...) reads as an unknown artisan.
+            $artisans = is_string($post['Artisans']) ? $post['Artisans'] : '-';
+        }
         if ($kind === 'rec') {
-            return Ork3::$Lib->awardphoto->addToRecommendation($viewer, $id, $tmp, $caption);
+            return Ork3::$Lib->awardphoto->addToRecommendation($viewer, $id, $tmp, $caption, $artisans);
         }
         if ($kind === 'award') {
-            return Ork3::$Lib->awardphoto->addToAward($viewer, $id, $tmp, $caption);
+            return Ork3::$Lib->awardphoto->addToAward($viewer, $id, $tmp, $caption, $artisans);
+        }
+        if ($kind === 'portfolio') {
+            return Ork3::$Lib->awardphoto->addToPortfolio($viewer, $tmp, $caption, $artisans, (int) ($post['MadeForId'] ?? 0));
         }
 
         return ['Status' => AwardPhoto::STATUS_INVALID, 'Error' => 'Unknown photo target.'];
@@ -190,5 +200,34 @@ class Model_Award extends Model
         }
 
         return Ork3::$Lib->awardphoto->delete($viewer, (int) ($post['PhotoId'] ?? 0));
+    }
+
+    /** Replace a photo's artisan tags ($post: PhotoId, Artisans comma list). */
+    public function award_photo_set_artisans(array $post, $token)
+    {
+        $viewer   = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
+        $artisans = $post['Artisans'] ?? null;
+
+        return Ork3::$Lib->awardphoto->setArtisans($viewer, (int) ($post['PhotoId'] ?? 0), is_string($artisans) ? $artisans : '-');
+    }
+
+    /** The viewer removes their own artisan tag ($post: PhotoId). */
+    public function award_photo_untag_me(array $post, $token)
+    {
+        $viewer = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
+
+        return Ork3::$Lib->awardphoto->untagMe($viewer, (int) ($post['PhotoId'] ?? 0));
+    }
+
+    /** One page of an Artisan Portfolio; null when there is no such player. */
+    public function artisan_portfolio(int $mundane_id, int $viewer, int $offset = 0)
+    {
+        return Ork3::$Lib->artisanportfolio->page($mundane_id, $viewer, $offset);
+    }
+
+    /** The profile's portfolio card: {Total, Latest}. */
+    public function artisan_portfolio_summary(int $mundane_id, int $viewer): array
+    {
+        return Ork3::$Lib->artisanportfolio->summary($mundane_id, $viewer);
     }
 }

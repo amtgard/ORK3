@@ -1,0 +1,314 @@
+<?php
+
+/**
+ * Data access for artisan tags (ork_award_photo_artisan: who made the thing in a
+ * photo) and the Artisan Portfolio queries, and nothing else. No authorization:
+ * AwardPhoto owns the rules, ArtisanPortfolio shapes the page. startup.php
+ * instantiates every class here, so it is reachable as
+ * Ork3::$Lib->artisantagstore. NOT in the orkservice/Json whitelist.
+ *
+ * A row with declined_at set is a tag its artisan removed. It stays, so nobody
+ * else can tag them on that photo again; every read of "who made this" skips it.
+ *
+ * Transactions and locks are AwardPhotoStore's; both stores share one handle.
+ */
+class ArtisanTagStore extends Ork3
+{
+    // -----------------------------------------------------------------------
+    // Reads
+    // -----------------------------------------------------------------------
+
+    /**
+     * Active tags of many photos, in one query.
+     *
+     * @param int[] $photoIds
+     * @return array<int, list<array{MundaneId:int,Persona:string}>> photo id => artisans, in tagging order
+     */
+    public function tagsFor(array $photoIds): array
+    {
+        $ids = $this->idList($photoIds);
+        if ($ids === '') {
+            return [];
+        }
+        $out = [];
+        foreach ($this->fetchAll(
+            'SELECT t.award_photo_id, t.mundane_id, m.persona
+               FROM ' . DB_PREFIX . 'award_photo_artisan t
+               JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = t.mundane_id
+              WHERE t.award_photo_id IN (' . $ids . ') AND t.declined_at IS NULL
+              ORDER BY t.award_photo_id, t.tagged_at, t.mundane_id'
+        ) as $row) {
+            $out[(int) $row['award_photo_id']][] = [
+                'MundaneId' => (int) $row['mundane_id'],
+                'Persona'   => (string) ($row['persona'] ?? ''),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Every tag row of one photo, declined ones included.
+     *
+     * @return array<int, bool> mundane id => declined
+     */
+    public function rowsFor(int $photoId): array
+    {
+        $out = [];
+        foreach ($this->fetchAll(
+            'SELECT mundane_id, declined_at FROM ' . DB_PREFIX . 'award_photo_artisan
+              WHERE award_photo_id = ' . $photoId
+        ) as $row) {
+            $out[(int) $row['mundane_id']] = !empty($row['declined_at']);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Personas of the players that exist among $mundaneIds. Persona only: this
+     * never reads given names or surnames.
+     *
+     * @param int[] $mundaneIds
+     * @return array<int, string> mundane id => persona; unknown ids are absent
+     */
+    public function personas(array $mundaneIds): array
+    {
+        $ids = $this->idList($mundaneIds);
+        if ($ids === '') {
+            return [];
+        }
+        $out = [];
+        foreach ($this->fetchAll(
+            'SELECT mundane_id, persona FROM ' . DB_PREFIX . 'mundane WHERE mundane_id IN (' . $ids . ')'
+        ) as $row) {
+            $out[(int) $row['mundane_id']] = (string) ($row['persona'] ?? '');
+        }
+
+        return $out;
+    }
+
+    /**
+     * Recipients of the recommendations whose photos tag $mundaneId (their
+     * cached rec lists name this artisan).
+     *
+     * @return int[]
+     */
+    public function recRecipientsTagging(int $mundaneId): array
+    {
+        return array_map('intval', array_column($this->fetchAll(
+            'SELECT DISTINCT r.mundane_id
+               FROM ' . DB_PREFIX . 'award_photo_artisan t
+               JOIN ' . DB_PREFIX . 'award_photo p ON p.award_photo_id = t.award_photo_id
+               JOIN ' . DB_PREFIX . 'recommendations r ON r.recommendations_id = p.recommendations_id
+              WHERE p.recommendations_id > 0 AND t.mundane_id = ' . $mundaneId
+        ), 'mundane_id'));
+    }
+
+    // -----------------------------------------------------------------------
+    // Portfolio
+    // -----------------------------------------------------------------------
+
+    /**
+     * THE portfolio visibility predicate over a photo row aliased $p: a direct
+     * upload, a live award, or a recommendation that was granted. The list, the
+     * count and the single check all use it; "tag not declined" is the other
+     * half, applied where the tag is joined.
+     */
+    private function visibleSql(string $p = 'p'): string
+    {
+        return '(' . $p . '.portfolio_mundane_id > 0
+             OR EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'awards va
+                         WHERE ' . $p . '.awards_id > 0 AND va.awards_id = ' . $p . '.awards_id
+                           AND va.revoked = 0 AND va.mundane_id > 0)
+             OR EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'recommendations vr
+                         WHERE ' . $p . '.recommendations_id > 0 AND vr.recommendations_id = ' . $p . '.recommendations_id
+                           AND vr.resolution = \'' . Player::REC_RESOLUTION_GRANTED . '\' AND vr.deleted_by > 0))';
+    }
+
+    /** FROM of a portfolio query. */
+    private function portfolioFrom(): string
+    {
+        return ' FROM ' . DB_PREFIX . 'award_photo_artisan t
+                 JOIN ' . DB_PREFIX . 'award_photo p ON p.award_photo_id = t.award_photo_id';
+    }
+
+    /** WHERE of one artisan's portfolio. */
+    private function portfolioWhere(int $mundaneId): string
+    {
+        return ' WHERE t.mundane_id = ' . $mundaneId . ' AND t.declined_at IS NULL AND ' . $this->visibleSql('p');
+    }
+
+    /** May $photoId appear in a portfolio at all? */
+    public function isPortfolioVisible(int $photoId): bool
+    {
+        return (bool) $this->fetchAll(
+            'SELECT p.award_photo_id FROM ' . DB_PREFIX . 'award_photo p
+              WHERE p.award_photo_id = ' . $photoId . ' AND ' . $this->visibleSql('p')
+        );
+    }
+
+    public function portfolioCount(int $mundaneId): int
+    {
+        if ($mundaneId <= 0) {
+            return 0;
+        }
+        $rows = $this->fetchAll(
+            'SELECT COUNT(*) AS n' . $this->portfolioFrom() . $this->portfolioWhere($mundaneId)
+        );
+
+        return (int) ($rows[0]['n'] ?? 0);
+    }
+
+    /**
+     * One page of an artisan's portfolio, newest first: the photo's own columns
+     * plus what the page needs about its target. award_* describe a photo on an
+     * award, rec_* one on a recommendation (for permission checks only: never
+     * publish them), owner_park_id a direct upload.
+     *
+     * @return list<array>
+     */
+    public function portfolioRows(int $mundaneId, int $limit, int $offset): array
+    {
+        if ($mundaneId <= 0 || $limit <= 0) {
+            return [];
+        }
+
+        return $this->fetchAll(
+            'SELECT p.*,
+                    aw.mundane_id AS award_recipient_id, aw.date AS award_date,
+                    IF(aw.custom_name <> \'\', aw.custom_name, IFNULL(ka.name, a.name)) AS award_name,
+                    am.persona AS award_recipient_persona, am.park_id AS award_park_id,
+                    r.mundane_id AS rec_recipient_id, r.recommended_by_id AS rec_author_id,
+                    r.monarchy_only AS rec_monarchy_only, r.passed_to_local AS rec_passed_to_local,
+                    rm.kingdom_id AS rec_kingdom_id, rm.park_id AS rec_park_id,
+                    om.park_id AS owner_park_id, mf.persona AS made_for_persona'
+            . $this->portfolioFrom() . '
+               LEFT JOIN ' . DB_PREFIX . 'awards aw ON p.awards_id > 0 AND aw.awards_id = p.awards_id
+               LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = aw.kingdomaward_id
+               LEFT JOIN ' . DB_PREFIX . 'award a ON a.award_id = IF(aw.award_id > 0, aw.award_id, ka.award_id)
+               LEFT JOIN ' . DB_PREFIX . 'mundane am ON am.mundane_id = aw.mundane_id
+               LEFT JOIN ' . DB_PREFIX . 'recommendations r ON p.recommendations_id > 0 AND r.recommendations_id = p.recommendations_id
+               LEFT JOIN ' . DB_PREFIX . 'mundane rm ON rm.mundane_id = r.mundane_id
+               LEFT JOIN ' . DB_PREFIX . 'mundane om ON p.portfolio_mundane_id > 0 AND om.mundane_id = p.portfolio_mundane_id
+               LEFT JOIN ' . DB_PREFIX . 'mundane mf ON p.made_for_id > 0 AND mf.mundane_id = p.made_for_id'
+            . $this->portfolioWhere($mundaneId) . '
+              ORDER BY p.created_at DESC, p.award_photo_id DESC
+              LIMIT ' . (int) $limit . ' OFFSET ' . max(0, $offset)
+        );
+    }
+
+    // -----------------------------------------------------------------------
+    // Writes
+    // -----------------------------------------------------------------------
+
+    public function add(int $photoId, int $mundaneId, int $taggedBy): bool
+    {
+        return $this->run(
+            'INSERT INTO ' . DB_PREFIX . 'award_photo_artisan (award_photo_id, mundane_id, tagged_by, tagged_at)
+             VALUES (' . $photoId . ', ' . $mundaneId . ', ' . $taggedBy . ', NOW())'
+        );
+    }
+
+    /** A manager taking a tag off someone else: the row goes. */
+    public function remove(int $photoId, int $mundaneId): bool
+    {
+        return $this->run(
+            'DELETE FROM ' . DB_PREFIX . 'award_photo_artisan
+              WHERE award_photo_id = ' . $photoId . ' AND mundane_id = ' . $mundaneId
+        );
+    }
+
+    /** The artisan taking their own tag off: the row stays, marked. */
+    public function decline(int $photoId, int $mundaneId): bool
+    {
+        return $this->run(
+            'UPDATE ' . DB_PREFIX . 'award_photo_artisan SET declined_at = NOW()
+              WHERE award_photo_id = ' . $photoId . ' AND mundane_id = ' . $mundaneId . ' AND declined_at IS NULL'
+        );
+    }
+
+    /** Undo a decline (only ever on the artisan's own request). */
+    public function revive(int $photoId, int $mundaneId, int $taggedBy): bool
+    {
+        return $this->run(
+            'UPDATE ' . DB_PREFIX . 'award_photo_artisan
+                SET declined_at = NULL, tagged_by = ' . $taggedBy . ', tagged_at = NOW()
+              WHERE award_photo_id = ' . $photoId . ' AND mundane_id = ' . $mundaneId
+        );
+    }
+
+    /** All tags of a photo that is being deleted. */
+    public function deleteForPhoto(int $photoId): bool
+    {
+        return $this->run('DELETE FROM ' . DB_PREFIX . 'award_photo_artisan WHERE award_photo_id = ' . $photoId);
+    }
+
+    /**
+     * Player merge. Run AFTER the photo columns were re-homed. Where both players
+     * are tagged on one photo, one row survives and a decline by either wins;
+     * an owner can never be declined on their own portfolio photo.
+     */
+    public function mergePlayer(int $from, int $to): bool
+    {
+        if ($from <= 0 || $to <= 0 || $from === $to) {
+            return false;
+        }
+        $table = DB_PREFIX . 'award_photo_artisan';
+        $ok = $this->run(
+            "UPDATE $table k JOIN $table f ON f.award_photo_id = k.award_photo_id AND f.mundane_id = $from
+                SET k.declined_at = f.declined_at
+              WHERE k.mundane_id = $to AND k.declined_at IS NULL AND f.declined_at IS NOT NULL"
+        );
+        $ok = $this->run(
+            "DELETE f FROM $table f JOIN $table k ON k.award_photo_id = f.award_photo_id AND k.mundane_id = $to
+              WHERE f.mundane_id = $from"
+        ) && $ok;
+        $ok = $this->run("UPDATE $table SET mundane_id = $to WHERE mundane_id = $from") && $ok;
+        $ok = $this->run("UPDATE $table SET tagged_by = $to WHERE tagged_by = $from") && $ok;
+
+        return $this->run(
+            "UPDATE $table t JOIN " . DB_PREFIX . "award_photo p ON p.award_photo_id = t.award_photo_id
+                SET t.declined_at = NULL
+              WHERE p.portfolio_mundane_id = $to AND t.mundane_id = $to"
+        ) && $ok;
+    }
+
+    // -----------------------------------------------------------------------
+    // Plumbing
+    // -----------------------------------------------------------------------
+
+    /** Positive, unique ids as a SQL IN-list body; '' when there are none. */
+    private function idList(array $ids): string
+    {
+        return implode(',', array_unique(array_filter(array_map('intval', $ids), function ($i) {
+            return $i > 0;
+        })));
+    }
+
+    /** @return list<array> */
+    private function fetchAll(string $sql): array
+    {
+        $this->db->Clear();
+        $rs  = $this->db->DataSet($sql);
+        $out = [];
+        if ($rs) {
+            while ($rs->Next()) {
+                $out[] = $rs->CurrentFieldSet();
+            }
+        }
+
+        return $out;
+    }
+
+    private function run(string $sql): bool
+    {
+        $this->db->Clear();
+        if (method_exists($this->db, 'ExecuteChecked')) {
+            return (bool) $this->db->ExecuteChecked($sql);
+        }
+        $this->db->Execute($sql);
+
+        return true;
+    }
+}

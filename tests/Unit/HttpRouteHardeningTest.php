@@ -158,4 +158,38 @@ final class HttpRouteHardeningTest extends TestCase
 
         $this->assertMatchesRegularExpression("/\\\$added\\[\\s*'RecommendationsId'\\s*\\]/", $svc);
     }
+
+    public function testArtisanTaggingClientIsWired(): void
+    {
+        $tplDir = DIR_UI . 'template/revised-frontend/';
+        $photo = (string) file_get_contents($tplDir . 'script/award-photos.js');
+        $page  = (string) file_get_contents($tplDir . 'Playernew_portfolio.tpl');
+        $grid  = (string) file_get_contents($tplDir . 'script/artisan-portfolio.js');
+        $field = (string) file_get_contents($tplDir . '_rec_photo_field.tpl');
+        $modal = (string) file_get_contents($tplDir . '_award_info_modal.tpl');
+        $js    = (string) file_get_contents($tplDir . 'script/revised.js');
+
+        // Every endpoint the client posts to is a public action on PlayerAjax.
+        require_once DIR_UI . 'controller/controller.PlayerAjax.php';
+        foreach (['award_photo_tags', 'award_photo_untag_me', 'portfolio_items'] as $action) {
+            $this->assertStringContainsString($action, $photo . $grid);
+            $this->assertTrue((new ReflectionMethod(Controller_PlayerAjax::class, $action))->isPublic(), $action);
+        }
+        // Artisans is sent only for a changed selection; absent, the server defaults.
+        $this->assertStringContainsString('madeBy.changed() ? madeBy.ids().join', $photo);
+        $this->assertMatchesRegularExpression('/type="hidden" name="PhotoArtisans" disabled/', $field);
+        $this->assertStringContainsString('artisans: photo.artisans', $js);
+        foreach (['kn-rec', 'pk-rec'] as $prefix) {
+            $this->assertStringContainsString("setRecipient('" . $prefix . "'", $js);
+        }
+        foreach (['data-viewer', 'data-kid', 'data-max-artisans'] as $attr) {
+            $this->assertStringContainsString($attr, $modal);
+        }
+
+        // The portfolio page: shared modal + scripts first, and Kind only for a
+        // viewer with controls (it would otherwise hint where a photo came from).
+        $this->assertLessThan(strpos($page, 'revised-frontend/script/artisan-portfolio.js'), strpos($page, '_award_info_modal.tpl'));
+        $this->assertStringContainsString("unset(\$it['Kind'])", $page);
+        $this->assertStringNotContainsString("\$it['Kind'] ?>", $page);
+    }
 }
