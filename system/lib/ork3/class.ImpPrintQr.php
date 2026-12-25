@@ -346,6 +346,40 @@ class ImpPrintQr
         ]]);
     }
 
+    /**
+     * build(), with the code opening a counted short link instead (Route=Go,
+     * ImpLink) that belongs to $designId, or to no design yet (0). Opens and
+     * Display stay the page's own address: that is what the paper says. Adds
+     * Code, and Scans (the design's visits so far); when no link can be made the direct code is returned, Code ''.
+     */
+    public function buildCounted(int $k, int $p, array $target, int $designId): array
+    {
+        $r = $this->build($k, $p, $target);
+        if ((int) $r['Status'] !== 0) {
+            return $r;
+        }
+        $r['Qr']['Code'] = '';
+        $r['Scans'] = null;
+        if (!in_array($r['Qr']['Kind'], ImpLink::TARGETS, true)) {
+            return $r;
+        }
+        if ($designId > 0 && Ork3::$Lib->impdesign->scopeOf($designId) !== [$k, $p]) {
+            $designId = 0;
+        }
+        $links = Ork3::$Lib->implink;
+        $links->setActor($this->actor);
+        $code = $links->codeFor('design', $designId, $k, $p, [
+            'Kind' => $r['Qr']['Kind'], 'EventId' => (int) ($target['event_id'] ?? 0), 'Url' => $r['Qr']['Payload'],
+        ]);
+        if ($code !== '') {
+            $r['Qr']['Code'] = $code;
+            $r['Qr']['Payload'] = ImpLink::url($code);
+            $r['Qr']['Matrix'] = ['q' => self::matrix($r['Qr']['Payload'], 'Q'), 'm' => self::matrix($r['Qr']['Payload'], 'M')];
+        }
+        $r['Scans'] = $links->visitsFor('design', [$designId])[$designId] ?? null;
+        return $r;
+    }
+
     // -----------------------------------------------------------------------
     // Internals
     // -----------------------------------------------------------------------

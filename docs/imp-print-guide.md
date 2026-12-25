@@ -1,6 +1,6 @@
-# Print Studio — How to Use
+# Flyers — How to Use
 
-Print Studio makes flyers, posters, handbills and signs you can print: on your own printer, at
+Flyers makes flyers, posters, handbills and signs you can print: on your own printer, at
 the library, or at a print shop. It uses photos from the Photo Library, your group's heraldry and
 your Brand colors and fonts, and it can add a QR code that takes people to your ORK page, an
 event or a web address.
@@ -12,7 +12,7 @@ screens. It all works on a phone.
 
 ## Making a flyer, step by step
 
-1. **What are you making?** Pick a job:
+1. **What are you making?** Each picture is drawn with your group's own details. Pick a job:
    - **Recruit for my park**: a flyer for the library board, the game store and the campus.
    - **Event poster**: your event's name, date and place, filled from the ORK.
    - **Event handbill**: small flyers to hand out, four to a sheet.
@@ -20,21 +20,27 @@ screens. It all works on a phone.
    - **Site sign**: Registration, Troll, Parking or Feast, with an arrow.
    - **Flyer or poster**: anything else.
 
+   An event job asks **Which event is it for?** when you have more than one coming up. A
+   recruiting flyer asks **What can you promise a newcomer?**: tick what is true for your group.
+
    Or **Start from a template** your group (or a group above you) shared, or
    **Open a saved design**.
 2. **Size.** Choose the paper. **US sizes** (Letter, Tabloid, Half Letter, Quarter Letter) and
    **A sizes** (A4, A3, A5, A6) are both there.
-3. **Photo.** Pick a library photo (see *Photos and sharpness* below). Drag or pinch it to frame
-   it.
+3. **Photo.** A flyer looks finished without one. To add one, pick a library photo (see *Photos and sharpness* below). Drag or pinch it to frame
+   it. Signs don't print photos.
 4. **Details.** Tap any words on the preview to change them. Event and recruiting flyers fill in
    the date, time and place from the ORK; the weekday is worked out for you, so it can't be
    wrong. If you type a date yourself, check the weekday once more.
-5. **Layout, Color, Font, Look, Border, Shield.** Change the design. Your Brand colors and fonts
-   come first. **See it photocopied** shows how a black-and-white copier prints it.
+5. **Layout and Style.** Style holds the color, fonts, shield, photo look and border. Your Brand
+   colors and fonts come first. **See it photocopied** shows how a black-and-white copier prints it.
 6. **QR code.** Choose where the code goes (see *QR codes* below).
 7. **Ready to print?** Read the check list, fix anything it blocks, then download.
 
-Words never sit on top of the photo. They go on a band or on the paper, so they stay readable.
+**Poster** is the layout every flyer starts with: a big title, the date in a colored label, and
+the details and code on white below. On a photo, the color fades in under the words so they stay
+readable. Words grow to fill the page. A **pocket card** prints only the title, the day and time,
+and the code.
 
 ## Photos and sharpness
 
@@ -51,6 +57,13 @@ A flyer can carry one QR code. It can open **This event's page**, **Our ORK page
 **Our website**, **Any web address** or a **Contact card**, or choose **No code**. The words
 beside it ("Scan to find us" and so on) and the short web address are printed with it.
 
+**Scans are counted.** The code printed on a saved or downloaded flyer is a short ORK link that
+counts each scan and goes straight on to your page. The count shows on **Designs** and beside
+**QR code**. A copy you download before the first save is counted too, once you save in the same
+visit. Only the day and the number are kept, nothing about who scanned. Contact cards aren't
+counted. Printed codes keep working if the design is deleted or Marketing is turned off; if the
+event is gone, the code opens your group's page.
+
 **This code opens:** shows exactly where it goes. Tap **Test this code** to open it yourself.
 
 **Print one copy and scan it with your phone before you print the rest.** A QR code that doesn't
@@ -64,7 +77,7 @@ your personal number.
 
 The check list sorts problems into two kinds:
 
-- **Blocks** stop the download until you fix them: a photo that was taken down, a size too small
+- **Blocks** stop the download until you fix them: a title that doesn't fit, a photo that was taken down, a size too small
   to carry the photographer's credit, a QR code too dense to print or still loading.
 - **Warnings** never stop you: a soft photo, words that didn't fit, a date already passed, text
   that is hard to read on its color.
@@ -76,7 +89,7 @@ The check list sorts problems into two kinds:
 **Where will you print it?**
 
 - **At home or the office**: a PDF the size of the paper. Most home printers can't print to the
-  very edge, so the **Border** panel offers **Mat (a white edge for home printers)**. Handbills and small cards come **Several to a sheet, with cut lines**: cut along the
+  very edge, so **Border**, under **Style**, offers **Mat (a white edge for home printers)**. Handbills and small cards come **Several to a sheet, with cut lines**: cut along the
   gray lines.
 - **At a print shop**: full bleed, with the trim size set for the shop. Tell the shop the trim
   size the sheet shows. **Crop marks** adds thin lines past the corners showing where to cut;
@@ -94,7 +107,7 @@ email, and, where they are turned on:
 
 - **Attach to plan**: puts the PDF on a Planner item.
 - **Publish to Downloads**: saves the PDF in your Press Kit for the team, players or the press.
-- **Make the matching post**: opens Image Studio with the same photo and words.
+- **Make the matching post**: starts a social post with the same photo and words.
 
 ## Saving and reusing
 
@@ -133,7 +146,7 @@ credit also goes into the PDF's file details.
 **Takedowns.** If a photo in a saved design is taken down, it drops out when the design is
 opened ("1 photo was taken down and removed from this design.") and the design can't be
 downloaded with it until you choose another photo. A PDF already published to the Press Kit
-from that design is deleted and the item asks for a new one from Print Studio; a PDF on a plan
+from that design is deleted and the item asks for a new one from Flyers; a PDF on a plan
 item stops being offered.
 
 How Marketing works: roles, scopes, turning it on — tap the link at the bottom of this sheet.

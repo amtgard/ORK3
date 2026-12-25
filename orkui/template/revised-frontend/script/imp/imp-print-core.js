@@ -8,9 +8,11 @@
  * product and family switches, reconciling taken-down photos, and the
  * studio-to-studio handoff.
  *
- * Part 2: layouts as display lists (`layout()`; no text ever sits on the
- * photo, every text at or above its floor, the drop order, the cut
- * fallback), the enforced photo credit (`creditBlocked` instead of a
+ * Part 2: layouts as display lists (`layout()`; every text at or above its
+ * floor and grown to fill its room, the drop order, the cut fallback). Words
+ * go on a photo only in the poster layout, and only where the ground color is
+ * faded in under them (item kind 'fade'; the poster also draws 'pill', its
+ * date, and 'poly', its crossed swords). Then the enforced photo credit (`creditBlocked` instead of a
  * credit under 7 pt), photo crop and the resolution meter, QR sizing,
  * matrices and runs (the printed address whole or absent, never cut),
  * the "Ready to print?" preflight and the printing instructions.
@@ -72,6 +74,16 @@
     function pick(o, a, b) {
         if (!isObj(o)) return undefined;
         return o[a] !== undefined ? o[a] : o[b];
+    }
+
+    // a moved toward b by k (0..1), as '#rrggbb'.
+    function mixHex(a, b, k) {
+        var out = '#';
+        for (var i = 1; i < 7; i += 2) {
+            var v = Math.round(parseInt(a.substr(i, 2), 16) * (1 - k) + parseInt(b.substr(i, 2), 16) * k);
+            out += (v < 16 ? '0' : '') + v.toString(16);
+        }
+        return out;
     }
 
     // ---- units ----
@@ -137,7 +149,7 @@
         handbill: { body: 9, bodyStart: 11, title: 20, titleStart: 34, caps: 8, credit: 7 },
         sheet: { body: 11, bodyStart: 13, title: 28, titleStart: 56, caps: 10, credit: 7 },
         poster: { body: 18, bodyStart: 22, title: 81, titleStart: 110, caps: 14, credit: 7 },
-        sign: { body: 18, bodyStart: 22, title: 81, titleStart: 96, caps: 14, credit: 7 }
+        sign: { body: 18, bodyStart: 22, title: 54, titleStart: 96, caps: 14, credit: 7 }
     };
 
     // ---- words tables (print-design §9.9) ----
@@ -168,12 +180,12 @@
     // (recruit and table_sign follow Ruling P18 in applyBrand). levels: the
     // scopes whose chooser offers the job.
     var JOBS = {
-        recruit: { key: 'recruit', label: 'Recruit for my park', product: 'letter', orient: 'portrait', layouts: ['photo_hero', 'type_only'], title: 'Come fight with us', tagline: true, cta: CTA.recruit, qr: 'scope', levels: ['park', 'kingdom'], products: null, orients: null },
-        event_poster: { key: 'event_poster', label: 'Event poster', product: 'letter', orient: 'portrait', layouts: ['photo_hero', 'event_card'], title: '', tagline: false, cta: CTA.event, qr: 'event', levels: ['park', 'kingdom'], products: null, orients: null },
-        event_handbill: { key: 'event_handbill', label: 'Event handbill', product: 'quarter_letter', orient: 'portrait', layouts: ['event_card', 'event_card'], title: '', tagline: false, cta: CTA.event, qr: 'event', levels: ['park', 'kingdom'], products: null, orients: null },
+        recruit: { key: 'recruit', label: 'Recruit for my park', product: 'letter', orient: 'portrait', layouts: ['poster', 'poster'], title: 'Come fight with us', tagline: true, cta: CTA.recruit, qr: 'scope', levels: ['park', 'kingdom'], products: null, orients: null },
+        event_poster: { key: 'event_poster', label: 'Event poster', product: 'letter', orient: 'portrait', layouts: ['poster', 'poster'], title: '', tagline: false, cta: CTA.event, qr: 'event', levels: ['park', 'kingdom'], products: null, orients: null },
+        event_handbill: { key: 'event_handbill', label: 'Event handbill', product: 'quarter_letter', orient: 'portrait', layouts: ['poster', 'poster'], title: '', tagline: false, cta: CTA.event, qr: 'event', levels: ['park', 'kingdom'], products: null, orients: null },
         table_sign: { key: 'table_sign', label: 'Demo table sign', product: 'letter', orient: 'landscape', layouts: ['table_sign', 'table_sign'], title: 'Ask us about Amtgard', tagline: true, cta: CTA.sign, qr: 'scope', levels: ['park', 'kingdom', 'amtgard'], products: SIGN_PRODUCTS, orients: ['landscape'] },
         site_sign: { key: 'site_sign', label: 'Site sign', product: 'letter', orient: 'landscape', layouts: ['site_sign', 'site_sign'], title: '', tagline: false, cta: '', qr: 'none', levels: ['park', 'kingdom', 'amtgard'], products: SIGN_PRODUCTS, orients: ['landscape'] },
-        custom: { key: 'custom', label: 'Flyer or poster', product: 'letter', orient: 'portrait', layouts: ['photo_hero', 'type_only'], title: '', tagline: false, cta: CTA.sign, qr: 'url', levels: ['amtgard'], products: null, orients: null }
+        custom: { key: 'custom', label: 'Flyer or poster', product: 'letter', orient: 'portrait', layouts: ['poster', 'poster'], title: '', tagline: false, cta: CTA.sign, qr: 'url', levels: ['amtgard'], products: null, orients: null }
     };
     var JOB_KEYS = ['recruit', 'event_poster', 'event_handbill', 'table_sign', 'site_sign', 'custom'];
     var EVENT_JOBS = ['event_poster', 'event_handbill'];
@@ -181,13 +193,14 @@
 
     var FLYER_JOBS = ['recruit', 'event_poster', 'event_handbill', 'custom'];
     var LAYOUTS = {
+        poster: { key: 'poster', label: 'Poster', orients: BOTH, photo: true, jobs: FLYER_JOBS, notCards: true },
         photo_hero: { key: 'photo_hero', label: 'Photo on top', orients: BOTH, photo: true, jobs: FLYER_JOBS },
         event_card: { key: 'event_card', label: 'Event card', orients: BOTH, photo: true, jobs: FLYER_JOBS },
         type_only: { key: 'type_only', label: 'Words only', orients: BOTH, photo: false, jobs: FLYER_JOBS },
         table_sign: { key: 'table_sign', label: 'Table sign', orients: ['landscape'], photo: false, jobs: ['table_sign'] },
         site_sign: { key: 'site_sign', label: 'Site sign', orients: ['landscape'], photo: false, jobs: ['site_sign'] }
     };
-    var LAYOUT_KEYS = ['photo_hero', 'event_card', 'type_only', 'table_sign', 'site_sign'];
+    var LAYOUT_KEYS = ['poster', 'photo_hero', 'event_card', 'type_only', 'table_sign', 'site_sign'];
 
     function jobProducts(job) {
         var J = JOBS[job];
@@ -208,7 +221,7 @@
         if (job && (!JOBS[job] || jobProducts(job).indexOf(productKey) < 0)) return [];
         return LAYOUT_KEYS.filter(function (k) {
             var L = LAYOUTS[k];
-            return L.orients.indexOf(orient) >= 0 && (!job || L.jobs.indexOf(job) >= 0);
+            return L.orients.indexOf(orient) >= 0 && !(L.notCards && p.cls === 'card') && (!job || L.jobs.indexOf(job) >= 0);
         });
     }
 
@@ -495,6 +508,13 @@
         return { day: String(s.d), mon: MON3[s.m - 1] };
     }
 
+    /** The date line next to a date tile: the weekdays (the tile has the rest); the whole date when the tile can't hold it. */
+    function dateBesideTile(when) {
+        var sp = dateTile(when).day ? span(when) : null;
+        if (!sp || (sp.e && (sp.e.m !== sp.s.m || sp.e.y !== sp.s.y))) return dateText(when);
+        return sp.e ? WEEKDAYS[sp.s.wd] + '–' + WEEKDAYS[sp.e.wd] : WEEKDAYS[sp.s.wd];
+    }
+
     // ---- schedules (park days) ----
 
     var RECURRENCES = ['weekly', 'monthly', 'week-of-month', 'every-x-weeks'];
@@ -583,12 +603,41 @@
         return label + ': ' + symbol + money(a);
     }
 
+    var STATE_ABBR = {
+        alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO', connecticut: 'CT', delaware: 'DE',
+        florida: 'FL', georgia: 'GA', hawaii: 'HI', idaho: 'ID', illinois: 'IL', indiana: 'IN', iowa: 'IA', kansas: 'KS', kentucky: 'KY',
+        louisiana: 'LA', maine: 'ME', maryland: 'MD', massachusetts: 'MA', michigan: 'MI', minnesota: 'MN', mississippi: 'MS',
+        missouri: 'MO', montana: 'MT', nebraska: 'NE', nevada: 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ', 'new mexico': 'NM',
+        'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', ohio: 'OH', oklahoma: 'OK', oregon: 'OR', pennsylvania: 'PA',
+        'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN', texas: 'TX', utah: 'UT', vermont: 'VT',
+        virginia: 'VA', washington: 'WA', 'west virginia': 'WV', wisconsin: 'WI', wyoming: 'WY', 'district of columbia': 'DC',
+        alberta: 'AB', 'british columbia': 'BC', manitoba: 'MB', 'new brunswick': 'NB', 'newfoundland and labrador': 'NL',
+        'nova scotia': 'NS', ontario: 'ON', 'prince edward island': 'PE', quebec: 'QC', saskatchewan: 'SK'
+    };
+    // Does the address hold these words as a comma part of their own ("…, Austin, TX 78701")? Its first part must match whole ("Austin St" is a street).
+    function hasWords(address, w) {
+        if (!w) return false;
+        var want = w.toLowerCase();
+        return address.split(',').some(function (part, i) {
+            var p = part.trim().toLowerCase();
+            return p === want || (i > 0 && p.indexOf(want + ' ') === 0);
+        });
+    }
+
     /** Up to two lines: the place's name, then "address, city, province" (without a name: the address, then "city, province"). */
     function placeLines(place) {
         if (!isObj(place)) return [];
         function g(a, b) { return str(pick(place, a, b)).trim(); }
         var name = g('name', 'Name'), address = g('address', 'Address');
-        var cityLine = [g('city', 'City'), g('province', 'Province')].filter(Boolean).join(', ');
+        // Most ORK addresses are pasted whole: a city or state already in the
+        // address isn't printed twice, and a trailing country is left off.
+        address = address.replace(/,?\s*\b(USA|U\.S\.A\.|United States(?: of America)?)\s*$/i, '');
+        var city = g('city', 'City'), prov = g('province', 'Province');
+        if (hasWords(address, city)) {
+            city = '';
+            if (hasWords(address, prov) || hasWords(address, STATE_ABBR[prov.toLowerCase()] || '')) prov = '';
+        }
+        var cityLine = [city, prov].filter(Boolean).join(', ');
         var lines = name ? [name, [address, cityLine].filter(Boolean).join(', ')] : [address, cityLine];
         return lines.filter(Boolean).slice(0, 2);
     }
@@ -598,6 +647,8 @@
         var s = str(url).trim();
         s = s.replace(/^[a-z][a-z0-9+.\-]*:\/\//i, '').replace(/^www\./i, '');
         if (/^[^\/?#]+\/$/.test(s)) s = s.slice(0, -1);
+        // The ORK's own addresses open without the file name.
+        s = s.replace(/\/orkui\/index\.php\?Route=/, '/orkui/?Route=');
         return s;
     }
 
@@ -635,7 +686,7 @@
 
     // ---- the design document (print-design §4, version 1) ----
 
-    var FLOOR_HEX = '#14285a', FLOOR_C2 = '#3a6db5', FLOOR_FONT = 'open-sans';
+    var FLOOR_HEX = '#14285a', FLOOR_C2 = '#3a6db5', FLOOR_FONT = 'open-sans', DISPLAY_FONT = 'grenze';
     var FILL_MODES = ['solid', 'tone', 'custom'];
     var LOOK_KINDS = ['none', 'sepia', 'bw', 'tint', 'duotone'];
     var QR_KINDS = ['none', 'event', 'scope', 'website', 'url', 'vcard'];
@@ -741,8 +792,14 @@
         return /^[A-Za-z0-9_-]{1,40}$/.test(s) ? s : '';
     }
 
+    /** True when some layout of this job prints a photo (a sign's don't). */
+    function jobTakesPhoto(job) {
+        return LAYOUT_KEYS.some(function (k) { return LAYOUTS[k].photo && LAYOUTS[k].jobs.indexOf(job) >= 0; });
+    }
     function defaultLayout(job, hasPhoto, offered) {
         var want = JOBS[job].layouts[hasPhoto ? 0 : 1];
+        if (offered.indexOf(want) >= 0) return want;
+        want = hasPhoto ? 'photo_hero' : 'type_only';   // a pocket card has no poster
         return offered.indexOf(want) >= 0 ? want : (offered[0] || want);
     }
 
@@ -804,7 +861,7 @@
         d.product = prods.indexOf(r.product) >= 0 ? r.product : (prods.indexOf(J.product) >= 0 ? J.product : prods[0]);
         var os = jobOrients(job, d.product);
         d.orient = os.indexOf(r.orient) >= 0 ? r.orient : (os.indexOf(J.orient) >= 0 ? J.orient : os[0]);
-        d.photos = normPhotos(r.photos);
+        d.photos = jobTakesPhoto(job) ? normPhotos(r.photos) : [];
         var offered = layoutsFor(d.product, d.orient, job);
         d.layout = offered.indexOf(r.layout) >= 0 ? r.layout : defaultLayout(job, d.photos.length > 0, offered);
         d.credit = { show: bool(isObj(r.credit) && r.credit.show) };
@@ -1049,6 +1106,8 @@
         if (!st.fontTouched || force) {
             var fonts = hasBrand && isObj(brand.fonts) ? brand.fonts : {};
             var tk = isObj(fonts.title) ? fonts.title.key : '', bk = isObj(fonts.body) ? fonts.body.key : '';
+            // No title face of the group's own: the house display face.
+            if (!tk || fonts.title.from === 'default') tk = DISPLAY_FONT;
             st.font = fontOk(tk) ? tk : FLOOR_FONT;
             st.bodyFont = fontOk(bk) ? bk : FLOOR_FONT;
             st.fontTouched = false;
@@ -1224,8 +1283,6 @@
         c.date = '';
         var d = newDoc(job, c);
         if (d.photos.length) {
-            var offered = layoutsFor(d.product, d.orient, d.job);
-            if (offered.indexOf('photo_hero') >= 0) d.layout = 'photo_hero';
             if (isObj(h.focus)) {
                 d.photos[0].fx = num(h.focus.fx, 0, 1, d.photos[0].fx);
                 d.photos[0].fy = num(h.focus.fy, 0, 1, d.photos[0].fy);
@@ -1494,6 +1551,8 @@
     var DROP_ORDER = ['wordmark', 'claims', 'tagline', 'host'];
     var HERO_SHARE = { S: 0.55, M: 0.6, L: 0.65 };
     var BADGE_U = { S: 9, M: 12, L: 15 };
+    var GROW = 2.4;                    // how far past its start size text may grow into free space (k)
+    var ACCENT = '#f2b233';            // the date pill when the group has no accent of its own
 
     /**
      * The display list of a design (print-design §9.3). ctx: {level,
@@ -1600,6 +1659,24 @@
         // k runs 0 (every size at its floor) .. 1 (every size at its start).
         var NONE = { h: 0, cut: false, roles: [], place: function () {} };
 
+        // The same size and line count with the lines evened out, so no last
+        // word sits alone; a separator dot at a break is dropped.
+        function evenLines(m, text, f, W) {
+            var ws = str(text).trim().split(/\s+/), a = W * 0.4, b = W, lines = null;
+            function wrap(w) {
+                var out = [], line = '';
+                for (var i = 0; i < ws.length; i++) {
+                    if (m(ws[i], f.px) > w) return null;
+                    var c = line ? line + ' ' + ws[i] : ws[i];
+                    if (line && m(c, f.px) > w) { out.push(line); line = ws[i]; } else line = c;
+                }
+                out.push(line);
+                return out.length <= f.lines.length ? out : null;
+            }
+            for (var i = 0; i < 8; i++) { var mid = (a + b) / 2, l = wrap(mid); if (l) { b = mid; lines = l; } else a = mid; }
+            if (!lines) return f;
+            return { px: f.px, cut: false, lines: lines.map(function (s) { return s.replace(/^·\s*|\s*·$/g, ''); }) };
+        }
         function textBlock(role, text, face, start, floor, maxLines, o) {
             text = str(text).trim();
             if (!text) return null;
@@ -1611,6 +1688,7 @@
                 fit: function (k, W, maxH) {
                     var f = ImpCore.fitBox(m, text, W, maxH === undefined ? 1e9 : maxH, maxLines, floor + (start - floor) * k, floor, lk);
                     if (!f.lines.length) return { h: 0, cut: true, roles: [role], place: function () {} };
+                    if (!f.cut && f.lines.length > 1) f = evenLines(m, text, f, W);
                     var h = blockH(f.lines.length, f.px, lk);
                     return {
                         h: h, cut: !!f.cut, roles: f.cut ? [role] : [],
@@ -1832,8 +1910,9 @@
                         place: function (x, y) {
                             var t = fillItem(rect(x, y, ts, ts), 'tile', [PAPER]);
                             if (!mono && area === PAPER_AREA) t.stroke = ruleColor;
-                            if (dayF.lines.length) textItem('day', dayF, 'title', rect(x + ts * 0.08, y + ts * 0.08, ts * 0.84, blockH(1, dayF.px, LK)), 'center', tileInk, PAPER, 'when', LK);
-                            if (monF.lines.length) textItem('mon', monF, 'caps', rect(x + ts * 0.08, y + ts * 0.66, ts * 0.84, blockH(1, monF.px, LK)), 'center', tileInk, PAPER, 'when', LK, 0.12);
+                            var dh = blockH(dayF.lines.length, dayF.px, LK), ty = y + (ts - dh - blockH(monF.lines.length, monF.px, LK)) / 2;
+                            if (dayF.lines.length) textItem('day', dayF, 'title', rect(x + ts * 0.08, ty, ts * 0.84, blockH(1, dayF.px, LK)), 'center', tileInk, PAPER, 'when', LK);
+                            if (monF.lines.length) textItem('mon', monF, 'caps', rect(x + ts * 0.08, ty + dh, ts * 0.84, blockH(1, monF.px, LK)), 'center', tileInk, PAPER, 'when', LK, 0.12);
                             tr.place(x + ts + gap, y);
                             if (pr.h) pr.place(x + ts + gap, y + tr.h + gap);
                             pr.roles.forEach(cutRole);
@@ -1843,34 +1922,46 @@
             }];
         }
 
-        function detailBlocks(area, withPlace) {
+        function detailBlocks(area, withPlace, skip) {
             var out = [];
+            skip = skip || {};
             function add(role, text, edit, k) {
                 var b = textBlock(role, text, 'body', sz.body * (k || 1), fl.bodyPx, 2, { area: area, edit: edit });
                 if (b) b.group = 'details';
                 out.push(b);
             }
-            add('date', dateText(d.when), 'when', 1.15);
+            if (!skip.date) add('date', withPlace ? dateText(d.when) : dateBesideTile(d.when), 'when', 1.15);
             add('time', timeText(d.when), 'when');
-            if (withPlace) placeLines(d.place).forEach(function (l) { add('place', l, 'place'); });
-            add('fee', feeText(d.text.fee), 'fee');
-            d.schedule.filter(function (s) { return s.on; }).slice(0, SCHEDULE_ON_MAX).forEach(function (s) { add('schedule', scheduleLine(s, d.when.h24), 'schedule'); });
+            if (withPlace && !skip.place) placeLines(d.place).forEach(function (l) { add('place', l, 'place'); });
+            if (!skip.fee) add('fee', feeText(d.text.fee), 'fee');
+            d.schedule.filter(function (s) { return s.on; }).slice(0, SCHEDULE_ON_MAX).forEach(function (s, i) { if (!(skip.schedule && i === 0)) add('schedule', scheduleLine(s, d.when.h24), 'schedule'); });
             return out;
         }
 
         // ---- stacking a column, with the drop order and the cut fallback ----
 
         // The space above a block: the details block's lines sit closer together.
-        function gapAfter(prev, b) { return !prev ? 0 : (prev.group && prev.group === b.group ? Math.round(gap * 0.3) : gap); }
+        // Grown text (k over 1) takes more air with it.
+        function gapAfter(prev, b, k) { return !prev ? 0 : Math.round((prev.group && prev.group === b.group ? 0.3 : 1) * gap * Math.min(Math.max(1, k || 1), 2.5)); }
         function measureStack(bl, W, k) {
             var res = bl.map(function (b) { return b.fit(k, W); });
             var tot = 0, prev = null;
-            res.forEach(function (r, i) { if (r.h > 0) { tot += r.h + gapAfter(prev, bl[i]); prev = bl[i]; } });
-            return { res: res, total: tot };
+            res.forEach(function (r, i) { if (r.h > 0) { tot += r.h + gapAfter(prev, bl[i], k); prev = bl[i]; } });
+            return { res: res, total: tot, k: k };
         }
-        function fitStack(bl, W, H) {
+        // Room to spare: every size grows together, up to `grow`, until the column is nearly full.
+        function growStack(bl, W, H, best, grow) {
+            if (best.total > H * 0.9) return best;
+            var lo = 1, hi = grow;
+            for (var i = 0; i < 6; i++) {
+                var mid = i ? (lo + hi) / 2 : hi, pm = measureStack(bl, W, mid);
+                if (pm.total <= H * 0.94 && !pm.res.some(function (r) { return r.cut; })) { best = pm; lo = mid; if (!i) break; } else hi = mid;
+            }
+            return best;
+        }
+        function fitStack(bl, W, H, grow) {
             var p = measureStack(bl, W, 1);
-            if (p.total <= H + EPS) return p;
+            if (p.total <= H + EPS) return growStack(bl, W, H, p, grow || GROW);
             var best = measureStack(bl, W, 0);
             if (best.total > H + EPS) return null;
             var lo = 0, hi = 1;
@@ -1880,12 +1971,12 @@
             }
             return best;
         }
-        function placeStack(R, bl, res) {
+        function placeStack(R, bl, res, k) {
             var y = R.y, prev = null;
             res.forEach(function (r, i) {
                 r.roles.forEach(cutRole);
                 if (!(r.h > 0)) return;
-                var g0 = gapAfter(prev, bl[i]);
+                var g0 = gapAfter(prev, bl[i], k);
                 var last = i === res.length - 1 && bl[i].roles[0] === 'footer';
                 r.place(R.x, last ? R.y + R.h - r.h : y + g0);
                 y += r.h + g0;
@@ -1895,7 +1986,9 @@
         // Lays blocks top-down in R. Overflow drops, in order, the group name,
         // the claim chips, the tagline and the host line (those present); what
         // still doesn't fit is cut at its floor, the later blocks first.
-        function stack(R, blocks) {
+        // o: {grow (the most k may reach), centre (a short stack sits mid-height)}.
+        function stack(R, blocks, o) {
+            o = o || {};
             var bl = blocks.filter(Boolean);
             if (!bl.length || R.w <= 0) { bl.forEach(function (b) { b.roles.forEach(cutRole); }); return; }
             var drops = DROP_ORDER.filter(function (k) { return bl.some(function (b) { return b.drop === k; }); });
@@ -1903,8 +1996,12 @@
             for (var nd = 0; nd <= drops.length; nd++) {
                 var set = drops.slice(0, nd);
                 use = bl.map(function (b) { return b.drop && set.indexOf(b.drop) >= 0 ? (b.without || null) : b; }).filter(Boolean);
-                var p = fitStack(use, R.w, R.h);
-                if (p) { set.forEach(drop); placeStack(R, use, p.res); return; }
+                var p = fitStack(use, R.w, R.h, o.grow);
+                if (p) {
+                    set.forEach(drop);
+                    placeStack(o.centre ? rect(R.x, R.y + (R.h - p.total) / 2, R.w, p.total) : R, use, p.res, p.k);
+                    return;
+                }
             }
             drops.forEach(drop);
             var y = R.y, rem = R.h, prev = null, full = false;
@@ -1960,8 +2057,9 @@
         }
         // Column mode: the call to action above the plate, the address under
         // it, bottom-right of C; the text column is what's left of it.
-        function qrColumn(C, area) {
-            var qs = qrSide(C, 0.6);
+        function qrColumn(C, area) { return qrColumnIn(C, area, 0.6); }
+        function qrColumnIn(C, area, frac) {
+            var qs = qrSide(C, frac);
             if (!(qs > 0)) return C;
             var avail = C.h - qs;
             var cta = str(d.text.cta).trim();
@@ -1974,13 +2072,23 @@
             if (uf) textItem('qrurl', uf, 'body', rect(qx, plateY + qs + gap, qs, uh), 'center', area.ink, area.on, 'qr', LK);
             if (cta) {
                 var ch = q.y - gap - C.y;
-                var cf = ch > 0 ? ImpCore.fitBox(mBody, cta, qs, ch, 3, sz.body, fl.bodyPx, LK) : { lines: [], cut: true };
+                var cf = ch > 0 ? ImpCore.fitBox(mBody, cta, qs, ch, 2, sz.body * 1.2, fl.bodyPx, LK) : { lines: [], cut: true };
+                if (cf.lines.length > 1 && !cf.cut) cf = evenLines(mBody, cta, cf, qs);
                 if (cf.lines.length) {
                     var h = blockH(cf.lines.length, cf.px, LK);
                     textItem('cta', cf, 'body', rect(qx, q.y - gap - h, qs, h), 'center', accentOn(area), area.on, 'text.cta', LK);
                 } else cutRole('cta');
             }
             return rect(C.x, C.y, C.w - qs - gap, C.h);
+        }
+        // A narrow panel (the wide poster): the code at the foot, its words above
+        // it and the address under it; the text stack is above them.
+        function qrBelow(C, area) {
+            var foot = rect(C.x, C.y + C.h * 0.4, C.w, C.h * 0.6);
+            qrColumnIn(foot, area, 1);
+            var top = L.qr ? L.qr.y : C.y + C.h;
+            L.items.forEach(function (i) { if (i.role === 'cta') top = Math.min(top, i.box.y); });
+            return rect(C.x, C.y, C.w, top - gap - C.y);
         }
         // Row mode (table sign): the plate bottom-right with the address under
         // it and the call to action to its left; the text stack is above.
@@ -2047,15 +2155,56 @@
                 var need = o.qr === 'row' ? titleMinH() + qrH : Math.max(titleMinH(), qrH);
                 C = creditSlot(C, o.creditAt, o.creditAlign, area, need);
             }
-            if (d.qr.kind !== 'none') C = o.qr === 'row' ? qrRow(C, area) : qrColumn(C, area);
-            stack(C, o.blocks(area));
+            if (d.qr.kind !== 'none' && o.qr === 'column') { columnOrHead(C, area, o.blocks(area), o); return; }
+            if (d.qr.kind !== 'none') C = o.qr === 'below' ? qrBelow(C, area) : qrRow(C, area);
+            stack(C, o.blocks(area), o);
+        }
+        // The code only fills the foot of a column, so the heading may run the
+        // full width above it. Both ways are laid out; the larger whole title wins.
+        function columnOrHead(C, area, blocks, o) {
+            var bl = blocks.filter(Boolean);
+            var split = -1;
+            bl.forEach(function (b, i) { if (b.group === 'title') split = i; });
+            function trial(run) {
+                var keep = { items: L.items, dropped: L.dropped, cut: L.cut, qr: L.qr, badge: L.badge };
+                L.items = []; L.dropped = keep.dropped.slice(); L.cut = keep.cut.slice();
+                run();
+                var t = L.items.filter(function (i) { return i.role === 'title'; })[0];
+                var out = { items: L.items, dropped: L.dropped, cut: L.cut, qr: L.qr, badge: L.badge,
+                    score: (t ? t.px : 0) - 1e4 * L.cut.length - 1e3 * L.dropped.length };
+                Object.keys(keep).forEach(function (k) { L[k] = keep[k]; });
+                return out;
+            }
+            var a = trial(function () { stack(qrColumn(C, area), bl, o); });
+            if (split >= 0) {
+                var b = trial(function () {
+                    var foot = qrColumn(C, area), top = L.qr ? L.qr.y : C.y;
+                    L.items.forEach(function (i) { if (i.role === 'cta') top = Math.min(top, i.box.y); });
+                    stack(rect(C.x, C.y, C.w, top - gap - C.y), bl.slice(0, split + 1));
+                    stack(rect(C.x, top, foot.w, C.y + C.h - top), bl.slice(split + 1), { grow: 4 });
+                });
+                if (b.score > a.score) a = b;
+            }
+            L.items = L.items.concat(a.items);
+            L.dropped = a.dropped; L.cut = a.cut; L.qr = a.qr; L.badge = a.badge;
+        }
+        // A pocket card has room for the title, the days and the code (which
+        // carries the rest); without a code, the place too. The required
+        // footer still prints.
+        function cardBlocks(area) {
+            return [textBlock('title', d.text.title, 'title', sz.title, fl.titlePx, 2, { area: area, edit: 'text.title' })]
+                .concat(detailBlocks(area, true, { fee: true, place: d.qr.kind !== 'none' }))
+                .concat([textBlock('footer', d.text.footer, 'body', sz.body * 0.9, fl.bodyPx, 2, { area: area, edit: 'text.footer' })]);
         }
         function flyerBlocks(o) {
             return function (area) {
+                if (cls === 'card') return cardBlocks(area);
                 var bl = [];
                 if (o.badgeRow) bl.push(badgeRowBlock(area));
+                var at = bl.length;
                 if (o.header) bl = bl.concat(headerBlock(area));
                 else bl.push(textBlock('title', d.text.title, 'title', sz.title, fl.titlePx, 3, { area: area, edit: 'text.title' }));
+                if (bl[at]) bl[at].group = 'title';
                 bl.push(textBlock('tagline', d.text.tagline, 'body', sz.body * 1.15, fl.bodyPx, 2, { area: area, edit: 'text.tagline', drop: 'tagline' }));
                 if (o.rule) bl.push(ruleBlock());
                 bl = bl.concat(detailBlocks(area, !o.header));
@@ -2112,6 +2261,171 @@
                 qr: 'column', blocks: flyerBlocks({ badgeRow: hasPhoto, header: isEvent })
             });
         }
+        // The largest size a title can take in W x H, in the fewest lines that
+        // cost it nothing; words are never broken. null when it won't fit whole.
+        function bigTitle(text, W, H, maxLines, cap, lk) {
+            var ws = str(text).trim().split(/\s+/).filter(Boolean);
+            if (!ws.length || W <= 0 || H <= 0) return null;
+            function wrap(px, w) {
+                var lines = [], line = '';
+                for (var i = 0; i < ws.length; i++) {
+                    if (mTitle(ws[i], px) > w) return null;
+                    var c = line ? line + ' ' + ws[i] : ws[i];
+                    if (line && mTitle(c, px) > w) { lines.push(line); line = ws[i]; } else line = c;
+                }
+                lines.push(line);
+                return lines;
+            }
+            var best = null;
+            for (var n = 1; n <= Math.min(maxLines, ws.length); n++) {
+                var top = Math.min(cap, (H - 0) / ((n - 1) * lk + 1.2)), lo = fl.titlePx, hi = top;
+                if (hi < lo) break;
+                var ok = function (px) { var l = wrap(px, W); return l && l.length <= n ? l : null; };
+                if (!ok(lo)) continue;
+                if (ok(hi)) lo = hi;
+                else for (var i = 0; i < 14; i++) { var mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; }
+                if (!best || lo > best.px * 1.1) best = { px: Math.floor(lo), n: n };
+            }
+            if (!best) return null;
+            // Even lines: the narrowest measure that keeps the line count.
+            var a = 0, b = W, lines = wrap(best.px, W);
+            for (var j = 0; j < 10; j++) { var m = (a + b) / 2, l = wrap(best.px, m); if (l && l.length <= lines.length) { b = m; lines = l; } else a = m; }
+            return { px: best.px, lines: lines, cut: false };
+        }
+        // What the date pill says, and which detail line it stands in for.
+        function pillText() {
+            var date = dateText(d.when);
+            if (date) return { text: date, edit: 'when', skip: { date: true } };
+            var s = d.schedule.filter(function (x) { return x.on; })[0];
+            var line = s ? scheduleLine(s, d.when.h24) : '';
+            return line ? { text: line, edit: 'schedule', skip: { schedule: true } } : { text: '', edit: '', skip: {} };
+        }
+        // Two crossed swords behind the title, a shade off the ground they lie on.
+        function swords(R, color) {
+            var S = Math.min(R.w, R.h) * 1.12, cx = R.x + R.w * 0.6, cy = R.y + R.h * 0.42;
+            var shape = [[-0.028, -0.32], [-0.028, 0.44], [0, 0.5], [0.028, 0.44], [0.028, -0.32], [0.13, -0.32], [0.13, -0.365],
+                [0.02, -0.365], [0.02, -0.46], [0.045, -0.48], [0.045, -0.515], [0.02, -0.535], [-0.02, -0.535], [-0.045, -0.515],
+                [-0.045, -0.48], [-0.02, -0.46], [-0.02, -0.365], [-0.13, -0.365], [-0.13, -0.32]];
+            [135, 225].forEach(function (deg) {
+                var a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+                poly(shape.map(function (q) { return [cx + S * (q[0] * c - q[1] * s), cy + S * (q[0] * s + q[1] * c)]; }), color, 'art');
+            });
+        }
+        function poly(points, color, role) {
+            var xs = points.map(function (q) { return q[0]; }), ys = points.map(function (q) { return q[1]; });
+            var x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
+            push({ kind: 'poly', points: points, color: color, role: role, x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y });
+        }
+        // The poster: a big title over the photo's faded foot (or over crossed
+        // swords), the date in a pill, and the facts and the code on paper
+        // behind a battlement edge.
+        function poster() {
+            var tall = portraitArr;
+            var base = mono ? PAPER : BAND.on, ink = mono ? INK : BAND.ink;
+            var G = { stops: [base], ink: ink, on: base };
+            var acc = INK;
+            if (!mono) {
+                acc = d.style.accent && ImpCore.contrastRatio(d.style.accent, base) >= 1.8 ? d.style.accent : ACCENT;
+                if (ImpCore.contrastRatio(acc, base) < 1.8) acc = ink;
+            }
+            var qs = d.qr.kind === 'none' ? 0 : qrBoxPx(d.product, d.job, d.qr.size);
+            var info, up, tooth = 3 * u, i;
+            if (tall) {
+                var need = qs ? qs + 5 * blockH(1, sz.body, LK) + 2 * gap + 2 * pad : 6 * blockH(1, sz.body * 1.3, LK) + 2 * pad;
+                if (creditText) need += blockH(1, fl.creditPx, LK) + gap;
+                var ih = Math.max(frame.h * 0.24, Math.min(frame.h * 0.42, need));
+                info = rect(frame.x, frame.y + frame.h - ih, frame.w, ih);
+                up = rect(frame.x, frame.y, frame.w, frame.h - ih);
+            } else {
+                var iw = Math.max(frame.w * 0.32, Math.min(frame.w * 0.42, qs * 1.5 + 2 * pad));
+                info = rect(frame.x + frame.w - iw, frame.y, iw, frame.h);
+                up = rect(frame.x, frame.y, frame.w - iw, frame.h);
+            }
+            ground(bg(up), base, 'band');
+            var U = inner(tall ? rect(up.x, up.y, up.w, up.h - tooth) : rect(up.x, up.y, up.w - tooth, up.h));
+
+            // the group's mark and name, small, at the top
+            var bd = badgeDims(), wm = wordmark(), mh = 0, right = d.style.badge.side === 'right';
+            if (bd || wm) {
+                mh = Math.max(BADGE_U[d.style.badge.size] * 0.85 * u, blockH(1, fl.capsPx, LK) + blockH(1, fl.bodyPx, LK_TITLE) + gap / 3);
+                mh = Math.min(mh, U.h * 0.25);
+            }
+            var bw = bd ? Math.min(mh * bd.ar, U.w * 0.3) : 0, bh = bd ? bw / bd.ar : 0;
+            var mt = wm && mh ? fitMarkText(U.w - (bd ? bw + gap : 0), mh, right ? 'right' : 'left') : null;
+            if (wm && !mt) drop('wordmark');
+
+            // the title block, sized before it is placed: it sits on the panel's edge
+            var pill = pillText(), px0 = Math.max(fl.bodyPx, sz.body * 1.35);
+            var pf = pill.text ? ImpCore.fitBox(mBody, pill.text, U.w - px0 * 1.4, 1e9, 1, px0, fl.bodyPx, LK) : null;
+            if (pf && pf.cut) { pf = null; pill.skip = {}; }
+            var pH = pf ? pf.px * 1.9 : 0, pG = pf ? gap * 1.1 : 0;
+            var tag = str(d.text.tagline).trim();
+            var room = U.h - (mh ? mh + 2 * gap : 0) - pH - pG;
+            var gf = tag ? ImpCore.fitBox(mBody, tag, U.w, room * 0.3, 2, sz.body * 1.35, fl.bodyPx, LK) : null;
+            if (gf && (gf.cut || !gf.lines.length)) { gf = null; drop('tagline'); }
+            if (gf && gf.lines.length > 1) {   // no last word on a line of its own when a little smaller fits
+                var g1 = ImpCore.fitBox(mBody, tag, U.w, room * 0.3, 1, gf.px, Math.max(fl.bodyPx, gf.px * 0.78), LK);
+                if (!g1.cut) gf = g1;
+            }
+            var gH = gf ? blockH(gf.lines.length, gf.px, LK) + gap : 0;
+            var lk = 1.0, tH = room - gH - gap;
+            var most = (hasPhoto ? U.h * (tall ? 0.36 : 0.45) : tH) * Math.min(1, d.style.titleScale);
+            var tf0 = bigTitle(d.text.title, U.w, Math.min(tH, most), hasPhoto ? 3 : 4, Math.min(T.w, T.h) * 0.24 * d.style.titleScale * tf.scale, lk);
+            if (!tf0 && str(d.text.title).trim()) tf0 = ImpCore.fitBox(mTitle, d.text.title, U.w, tH, 5, sz.title, fl.titlePx, lk);
+            var th = tf0 && tf0.lines.length ? blockH(tf0.lines.length, tf0.px, lk) : 0;
+            var block = pH + pG + th + gH, y = U.y + U.h - block;
+            if (!hasPhoto && !tall) y = Math.max(U.y + (mh ? mh + 2 * gap : 0), y - (y - U.y - mh) * 0.4);
+
+            if (hasPhoto) {
+                var full = bg(up);
+                var solidAt = Math.min(full.y + full.h, y + block * 0.45);
+                var pr = rect(full.x, full.y, full.w, solidAt - full.y);
+                L.photoRect = { x: pr.x, y: pr.y, w: pr.w, h: pr.h };
+                push({ kind: 'photo', x: pr.x, y: pr.y, w: pr.w, h: pr.h, ref: 0 });
+                // Text never sits on bare photo: by the block's top the ground is 88% there.
+                var run = Math.min(pr.h * 0.8, (solidAt - y) / 0.4), at = Math.max(0.4, 1 - (solidAt - y) / run);
+                // (2 px past the photo's foot, so no seam shows at any scale)
+                fade(rect(pr.x, solidAt - run, pr.w, run + 2), base, [[0, 0], [at * 0.6, 0.4], [at, 0.86], [0.96, 1], [1, 1]]);
+                if (mh) fade(rect(pr.x, pr.y, pr.w, Math.min(pr.h, (U.y + mh - pr.y) * 1.6)), base, [[0, 0.74], [0.6, 0.62], [1, 0]]);
+            } else if (!mono) {
+                swords(rect(up.x, up.y, up.w, up.h), mixHex(base, ink, 0.09));
+            }
+            if (bd) badgeItem(right ? U.x + U.w - bw : U.x, U.y + (mh - bh) / 2, bw, bh);
+            if (mt) mt.place(right || !bd ? U.x : U.x + bw + gap, U.y + (mh - mt.h) / 2, G);
+            if (pf) {
+                var pw = widest(mBody, pf.lines, pf.px) + pf.px * 1.4, pInk = mono ? PAPER : ImpCore.readableText([acc]).color;
+                push({ kind: 'pill', x: U.x, y: y, w: pw, h: pH, r: pf.px * 0.28, color: acc });
+                textItem('pill', pf, 'body', rect(U.x + pf.px * 0.7, y + (pH - pf.px * 1.2) / 2, pw - pf.px * 1.4, pf.px * 1.2), 'left', pInk, acc, pill.edit, LK);
+                y += pH + pG;
+            }
+            if (th) { textItem('title', tf0, 'title', rect(U.x, y, U.w, th), 'left', ink, base, 'text.title', lk); y += th; }
+            if (gf) textItem('tagline', gf, 'body', rect(U.x, y + gap, U.w, gH - gap), 'left', ink, base, 'text.tagline', LK);
+
+            // the paper panel and its battlements
+            ground(bg(info), PAPER, 'sheet');
+            var len = tall ? frame.w : frame.h, cnt = Math.max(5, Math.round(len / (4.2 * u))), step;
+            if (cnt % 2 === 0) cnt++;
+            step = len / cnt;
+            for (i = 0; i < cnt; i += 2) {
+                var e = (i === 0 || i === cnt - 1) && !isMat ? B : 0;   // the end merlons reach the bleed
+                var o0 = i * step - (i === 0 ? e : 0), o1 = (i + 1) * step + (i === cnt - 1 ? e : 0);
+                var q = tall ? rect(info.x + o0, info.y - tooth, o1 - o0, tooth + 1) : rect(info.x - tooth, info.y + o0, tooth + 1, o1 - o0);
+                ground(q, mono ? INK : PAPER, 'merlon');
+            }
+            if (mono) ground(tall ? rect(bg(info).x, info.y - 1, bg(info).w, pt(3)) : rect(info.x - 1, bg(info).y, pt(3), bg(info).h), INK, 'edge');
+            var A = inner(info);
+            function facts(area) {
+                var bl = detailBlocks(area, true, pill.skip);
+                bl.push(chipsBlock(area));
+                bl.push(textBlock('host', d.text.host, 'body', sz.body, fl.bodyPx, 2, { area: area, edit: 'text.host', drop: 'host' }));
+                bl.push(textBlock('extra', d.text.extra, 'body', sz.body, fl.bodyPx, 2, { area: area, edit: 'text.extra' }));
+                bl.push(textBlock('footer', d.text.footer, 'body', sz.body * 0.9, fl.bodyPx, 2, { area: area, edit: 'text.footer' }));
+                return bl;
+            }
+            content(A, { area: PAPER_AREA, credit: hasPhoto, creditAt: 'bottom', creditAlign: 'left', qr: tall ? 'column' : 'below', blocks: facts, grow: 7, centre: true });
+        }
+        function ground(r, color, role) { push({ kind: 'fill', x: r.x, y: r.y, w: r.w, h: r.h, stops: [color], angle: 0, role: role }); }
+        function fade(r, color, stops) { push({ kind: 'fade', x: r.x, y: r.y, w: r.w, h: r.h, color: color, stops: stops, role: 'fade' }); }
         function typeOnly() {
             var head, rest;
             if (portraitArr) {
@@ -2204,7 +2518,8 @@
 
         // The page: paper under everything, then the layout, then the border.
         fillItem(rect(-B, -B, T.w + 2 * B, T.h + 2 * B), 'paper', [PAPER]);
-        if (d.layout === 'photo_hero') hero(false);
+        if (d.layout === 'poster') poster();
+        else if (d.layout === 'photo_hero') hero(false);
         else if (d.layout === 'event_card') hero(true);
         else if (d.layout === 'type_only') typeOnly();
         else if (d.layout === 'table_sign') tableSign();
@@ -2216,11 +2531,11 @@
 
     // ---- words (alt text, PDF metadata) ----
 
-    var READING = ['rank', 'name', 'sign', 'title', 'tagline', 'day', 'mon', 'date', 'time', 'place', 'fee', 'schedule', 'claim', 'host', 'extra', 'cta', 'qrurl', 'footer', 'credit'];
+    var READING = ['rank', 'name', 'sign', 'title', 'tagline', 'pill', 'day', 'mon', 'date', 'time', 'place', 'fee', 'schedule', 'claim', 'host', 'extra', 'cta', 'qrurl', 'footer', 'credit'];
     /** The texts of a display list in reading order (the date tile is left out when the date line is there). */
     function words(L) {
         var texts = (isObj(L) ? list(L.items) : []).filter(function (i) { return isObj(i) && i.kind === 'text' && list(i.lines).length; });
-        var hasDate = texts.some(function (t) { return t.role === 'date'; });
+        var hasDate = texts.some(function (t) { return (t.role === 'date' || t.role === 'pill') && /\d/.test(t.lines.join('')); });
         texts = texts.map(function (t, i) { return { t: t, i: i, r: READING.indexOf(t.role) }; })
             .filter(function (e) { return !(hasDate && (e.t.role === 'day' || e.t.role === 'mon')); });
         texts.sort(function (a, b) { return (a.r - b.r) || (a.t.box.y - b.t.box.y) || (a.t.box.x - b.t.box.x) || (a.i - b.i); });
@@ -2232,7 +2547,7 @@
     var FIELD_NAMES = {
         title: 'title', tagline: 'tagline', date: 'date', time: 'time', place: 'place', fee: 'fee', host: 'host line',
         schedule: 'schedule', claim: 'claims', extra: 'extra line', cta: 'call to action', qrurl: 'web address',
-        rank: 'group name', name: 'group name', day: 'date', mon: 'date', sign: 'sign word', footer: 'footer', credit: 'credit'
+        pill: 'date', rank: 'group name', name: 'group name', day: 'date', mon: 'date', sign: 'sign word', footer: 'footer', credit: 'credit'
     };
     var DROPPED_NAMES = { wordmark: 'the group name', claims: 'the claims', tagline: 'the tagline', host: 'the host line', credit: 'the photo credit' };
     function andList(a) { return a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
@@ -2287,7 +2602,7 @@
             var f = FIELD_NAMES[r] || r;
             if (cutFields.indexOf(f) >= 0) return;
             cutFields.push(f);
-            add('text_cut', 'warn', "Some of the " + f + " didn't fit. Shorten it or choose a larger size.", r);
+            add('text_cut', r === 'title' || r === 'sign' ? 'block' : 'warn', "Some of the " + f + " didn't fit. Shorten it or choose a larger size.", r);
         });
         var dropped = list(L.dropped).filter(function (k) { return k !== 'qrurl'; });
         if (dropped.length) add('text_dropped', 'warn', "There wasn't room for " + andList(dropped.map(function (k) { return DROPPED_NAMES[k] || k; })) + ' at this size.', dropped[0]);
@@ -2415,6 +2730,7 @@
         mm: mm,
         inch: inch,
         layoutsFor: layoutsFor,
+        jobTakesPhoto: jobTakesPhoto,
         jobsFor: jobsFor,
         floorKey: floorKey,
         // geometry

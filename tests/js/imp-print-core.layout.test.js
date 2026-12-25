@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../../orkui/template/revised-frontend/script/imp/imp-print-core.js');
+const ImpCore = require('../../orkui/template/revised-frontend/script/imp/imp-core.js');
 
 // Deterministic fake measurers (as tests/js/imp-core.layouts.test.js): every
 // glyph is half the font size wide, or 0.62 em for the display (title) face.
@@ -89,6 +90,29 @@ function ctxFor(photo, credit, qr, extra) {
   }, extra || {});
 }
 
+// The lowest contrast of a text over a white or a black photo, through the fades painted on it.
+function worstOnPhoto(L, t, ph) {
+  const plate = L.items.find(i => i.kind === 'pill');
+  if (plate && inside(t.box, plate)) return 21;
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+  const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  let worst = 21;
+  for (let k = 0; k <= 10; k++) {
+    const y = t.box.y + t.box.h * k / 10;
+    if (y > ph.y + ph.h) continue;
+    for (const g of [255, 0]) {
+      let c = [g, g, g];
+      for (const f of L.items.filter(i => i.kind === 'fade' && y >= i.y && y <= i.y + i.h)) {
+        const p = (y - f.y) / f.h, n = f.stops.findIndex(s => s[0] >= p), b = f.stops[Math.max(0, n)], a = f.stops[Math.max(0, n - 1)];
+        const al = b[0] > a[0] ? a[1] + (b[1] - a[1]) * (p - a[0]) / (b[0] - a[0]) : b[1];
+        c = c.map((v, i) => v * (1 - al) + rgb(f.color)[i] * al);
+      }
+      worst = Math.min(worst, ImpCore.contrastRatio(t.ink, hex(c)));
+    }
+  }
+  return worst;
+}
+
 function checkInvariants(L, o) {
   const { product, photo, credit, qr } = o;
   const job = jobFor(o.layout, o.extras);
@@ -100,7 +124,11 @@ function checkInvariants(L, o) {
   }
   assert.equal(overlaps(texts.map(t => t.box)), 0, 'text boxes overlap');
   const ph = L.items.find(i => i.kind === 'photo');
-  if (ph) for (const t of texts) assert.equal(meets(t.box, ph), false, t.role + ' on the photo');
+  // Words on a photo (the poster) always have the ground faded in under them.
+  if (ph) for (const t of texts) if (meets(t.box, ph)) {
+    assert.equal(o.layout, 'poster', t.role + ' on the photo');
+    assert.ok(worstOnPhoto(L, t, ph) >= 3, t.role + ' unreadable on the photo: ' + worstOnPhoto(L, t, ph).toFixed(2));
+  }
   if (L.badge) for (const t of texts) assert.equal(meets(t.box, L.badge), false, t.role + ' on the badge');
   if (L.qr) for (const t of texts) assert.equal(meets(t.box, qrBox(L.qr)), false, t.role + ' on the QR code');
   // Backgrounds cover the Shop viewport.
@@ -390,4 +418,67 @@ test('every text item carries the display-list fields', () => {
     assert.ok(['title', 'body', 'caps'].includes(t.face));
   }
   assert.ok(L.floors.bodyPx > 0 && L.floors.titlePx > 0 && L.floors.creditPx > 0);
+});
+
+// ---- the poster and the filled page ----
+
+test('the default table sign prints its whole title on every sheet, with a code and its address', () => {
+  for (const product of ['letter', 'a4', 'tabloid', 'a3']) {
+    const d = P.newDoc('table_sign', { level: 'park', product });
+    d.qr = Object.assign(d.qr, { kind: 'url', url: PAYLOAD });
+    const L = P.layout(d, ctxFor(false, '', true), allWide);
+    const t = L.items.find(i => i.role === 'title');
+    assert.equal(noWs(t.lines.join('')), 'AskusaboutAmtgard', product);
+    assert.equal(L.cut.includes('title'), false);
+  }
+});
+
+test('a cut title blocks the download', () => {
+  const d = docFor({ product: 'letter', orient: 'landscape', layout: 'table_sign', title: TITLE_80 + ' ' + TITLE_80.slice(0, 38), qr: true });
+  const ctx = ctxFor(false, '', true);
+  const L = P.layout(d, ctx, allWide);
+  assert.ok(L.cut.includes('title'));
+  assert.equal(P.preflight(d, L, ctx).find(f => f.code === 'text_cut' && f.target === 'title').level, 'block');
+});
+
+test('the poster: the date is in the pill, not repeated below; a park day stands in for it', () => {
+  const o = { product: 'letter', orient: 'portrait', layout: 'poster', title: 'Spring War', qr: true };
+  const L = P.layout(docFor(o), ctxFor(false, '', true), measure);
+  assert.match(L.items.find(i => i.role === 'pill').lines[0], /June 11–13, 2027/);
+  assert.equal(L.items.filter(i => i.role === 'date').length, 0);
+  const d = docFor(Object.assign({ extras: true }, o));
+  d.when = { mode: 'auto', start: '', end: '' };
+  const S = P.layout(d, ctxFor(false, '', true), measure);
+  const on = d.schedule.filter(s => s.on);
+  assert.equal(S.items.find(i => i.role === 'pill').lines[0], P.scheduleLine(on[0]));
+  assert.equal(S.items.filter(i => i.role === 'schedule').length, on.length - 1);
+});
+
+test('the poster title is far larger than the old start size when there is room, and never breaks a word', () => {
+  const L = P.layout(docFor({ product: 'letter', orient: 'portrait', layout: 'poster', title: 'Come fight with us', qr: true }), ctxFor(false, '', true), measure);
+  const t = L.items.find(i => i.role === 'title');
+  assert.ok(t.px > P.pt(80), String(t.px));
+  assert.equal(t.lines.join(' '), 'Come fight with us');
+});
+
+test('beside a date tile the date line gives the weekdays only', () => {
+  const L = P.layout(docFor({ product: 'letter', orient: 'portrait', layout: 'event_card', title: 'Spring War', qr: true }), ctxFor(false, '', true), measure);
+  assert.equal(L.items.find(i => i.role === 'date').lines[0], 'Friday–Sunday');
+  assert.ok(P.words(L).includes('11–13'), 'the alt text keeps the tile when the line has no date');
+});
+
+test('a pocket card prints the title, the days and the code only; without a code, the place too', () => {
+  const o = { product: 'card_us', orient: 'landscape', layout: 'type_only', title: 'Spring War', extras: true };
+  const roles = qr => new Set(P.layout(docFor(Object.assign({ qr }, o)), ctxFor(false, '', qr), measure).items.filter(i => i.kind === 'text').map(i => i.role));
+  const withCode = roles(true), without = roles(false);
+  for (const r of ['title', 'date']) assert.ok(withCode.has(r), r);
+  for (const r of ['place', 'fee', 'claim', 'tagline', 'host', 'extra']) assert.ok(!withCode.has(r), r);
+  assert.ok(without.has('place'));
+});
+
+test('a sign takes no photo, so it never carries one', () => {
+  assert.equal(P.jobTakesPhoto('table_sign'), false);
+  assert.equal(P.jobTakesPhoto('site_sign'), false);
+  assert.equal(P.jobTakesPhoto('recruit'), true);
+  assert.deepEqual(P.newDoc('table_sign', { level: 'park', photo: { PhotoId: 9 } }).photos, []);
 });

@@ -77,13 +77,13 @@
     var TARGET_BYTES = 22e6, MAX_BYTES = 25e6, PNG_MAX_PX = 16e6;
     var MASTER_EDGE = 6000;
     var PT_PER_PX = 72 / 300;
-    var CREATOR = 'ORK Print Studio';
+    var CREATOR = 'ORK Flyers';
     var SCREENS_WIDTH = 1080, SCREENS_QUALITY = 0.92;
 
     var PHOTO_GONE = 'A photo in this design was taken down. Remove it to continue.';
     var RETRY = "Couldn't load the photo. Check your connection and try again.";
     var TOO_LARGE = "This device couldn't make a file this large. Try again on a computer, or choose a smaller size.";
-    var BROKEN = "Print Studio couldn't make the file. Reload the page and try again.";
+    var BROKEN = "The file couldn't be made. Reload the page and try again.";
     var SCREENS_CREDIT = "The photographer's credit doesn't fit large enough to read on a screen. Choose a photo with a shorter credit, or share the PDF instead.";
 
     function core() { return ImpCore || (root && root.ImpCore) || null; }

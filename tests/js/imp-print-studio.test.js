@@ -44,28 +44,6 @@ test('conflictText names who saved and when, and offers both ways out', () => {
   assert.equal(C.conflictText('', ''), 'Someone saved this design just now. Save yours as a copy, or reload theirs.');
 });
 
-test('startLook: no brand, or a brand at its floor, starts on navy and Open Sans with the nudge', () => {
-  const none = C.startLook(null);
-  assert.equal(none.fill.mode, 'solid');
-  assert.equal(none.fill.c1, '#14285a');
-  assert.equal(none.titleFont, 'open-sans');
-  assert.equal(none.bodyFont, 'open-sans');
-  assert.equal(none.nudge, true);
-  const floor = C.startLook(floorBrand);
-  assert.equal(floor.fill.c1, '#14285a');
-  assert.equal(floor.titleFont, 'open-sans', "print-design §11.4's Cinzel default does not apply (R51)");
-  assert.equal(floor.nudge, true);
-});
-
-test('startLook: a branded object gives its own fill and fonts with no nudge', () => {
-  const b = C.startLook(brand);
-  assert.equal(b.fill.mode, 'solid');
-  assert.equal(b.fill.c1, '#5e2d79');
-  assert.equal(b.titleFont, 'cinzel');
-  assert.equal(b.bodyFont, 'eb-garamond');
-  assert.equal(b.nudge, false);
-});
-
 test('droppedText counts the photos taken down', () => {
   assert.equal(C.droppedText([]), '');
   assert.equal(C.droppedText([12]), '1 photo was taken down and removed from this design.');
@@ -204,15 +182,11 @@ test('agoText reads minutes and hours', () => {
   assert.equal(C.agoText(30 * 3600000), 'earlier');
 });
 
-test('a new design on an unbranded scope reaches the canvas on navy and Open Sans', () => {
+test('a new design on an unbranded scope is navy, with the display face for its title and Open Sans for its words', () => {
   const P = require('../../orkui/template/revised-frontend/script/imp/imp-print-core.js');
-  const look = C.startLook(floorBrand);
-  const d = P.newDoc('recruit', { level: 'park', brand: floorBrand });
-  d.style.font = look.titleFont;
-  d.style.bodyFont = look.bodyFont;
-  const n = P.normalizeDoc(d);
+  const n = P.normalizeDoc(P.newDoc('recruit', { level: 'park', brand: Object.assign({}, floorBrand, { fonts: { title: { key: 'open-sans', from: 'default' }, body: { key: 'open-sans', from: 'default' } } }) }));
   assert.deepEqual(n.style.fill.stops, ['#14285a']);
-  assert.equal(n.style.font, 'open-sans');
+  assert.equal(n.style.font, 'grenze');
   assert.equal(n.style.bodyFont, 'open-sans');
 });
 
@@ -236,4 +210,12 @@ test('opensAsCopy: a copy, a template, or a design the person may not save opens
   assert.equal(C.opensAsCopy({ id: 9, is_copy: false, is_template: true, can: { save: false } }, false), true, 'a member opening a template by &design=');
   assert.equal(C.opensAsCopy({ id: 44, is_copy: false }, false), false, 'no can block: the server decides on save');
   assert.equal(C.opensAsCopy(null, false), false);
+});
+
+test('a link that names only an occurrence starts an event poster and keeps the occurrence', () => {
+  assert.deepEqual(C.pickStart({ detail: 97 }, null), { mode: 'job', job: 'event_poster', product: '' });
+  const p = C.planPrefill({ detail: 97 }, null, null);
+  assert.deepEqual([p.eventId, p.detailId], [0, 97]);
+  const both = C.planPrefill({ event: 5, detail: 97 }, null, null);
+  assert.deepEqual([both.eventId, both.detailId], [5, 97]);
 });

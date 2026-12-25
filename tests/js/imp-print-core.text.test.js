@@ -172,8 +172,19 @@ test('placeLines: name then the address line, at most two lines', () => {
   assert.deepEqual(P.placeLines({ Name: 'Old Mill Park', Address: '12 Mill Rd', City: 'Rivermoor', Province: 'TX' }), ['Old Mill Park', '12 Mill Rd, Rivermoor, TX']);
 });
 
-test('shortUrl drops the scheme and www. and nothing else', () => {
-  assert.equal(P.shortUrl('https://ork.amtgard.com/orkui/index.php?Route=Event/detail/12345'), 'ork.amtgard.com/orkui/index.php?Route=Event/detail/12345');
+test('placeLines: a pasted whole address does not get its city and state again', () => {
+  const p = (address, city, province) => P.placeLines({ name: 'Park', address, city, province })[1];
+  assert.equal(p('1 Mill Rd, Rivermoor, TX 78701, USA', 'Rivermoor', 'Texas'), '1 Mill Rd, Rivermoor, TX 78701');
+  assert.equal(p('1 Mill Rd, Rivermoor', 'Rivermoor', 'Texas'), '1 Mill Rd, Rivermoor, Texas');
+  assert.equal(p('1 Mill Rd, Rivermoor, Texas', 'Rivermoor', 'Texas'), '1 Mill Rd, Rivermoor, Texas');
+  assert.equal(p('Rivermoor, TX', 'Rivermoor', 'Texas'), 'Rivermoor, TX');
+  assert.equal(p('5 Rivermoor St', 'Rivermoor', 'Texas'), '5 Rivermoor St, Rivermoor, Texas');
+  assert.equal(p('Rivermoor St', 'Rivermoor', 'Texas'), 'Rivermoor St, Rivermoor, Texas');
+});
+
+test('shortUrl drops the scheme, www. and the ORK file name, and nothing else', () => {
+  assert.equal(P.shortUrl('https://ork.amtgard.com/orkui/index.php?Route=Event/detail/12345'), 'ork.amtgard.com/orkui/?Route=Event/detail/12345');
+  assert.equal(P.shortUrl('https://example.org/index.php?Route=x'), 'example.org/index.php?Route=x');
   assert.equal(P.shortUrl('http://www.rivermoor.example.org/join'), 'rivermoor.example.org/join');
   assert.equal(P.shortUrl('HTTPS://WWW.Example.org/'), 'Example.org');
   assert.equal(P.shortUrl('https://amtgard.com/'), 'amtgard.com');

@@ -39,7 +39,7 @@ html[data-theme="dark"] .impp-notice-x:hover { background: rgba(255, 255, 255, 0
 /* ── The job chooser ─────────────────────────────────────── */
 
 .impp-chooser[hidden] { display: none; }
-.impp-chooser[aria-busy="true"] .impp-job { cursor: progress; opacity: 0.7; }
+.impp-chooser[aria-busy="true"] .impp-job, .impp-chooser[aria-busy="true"] .impp-event { cursor: progress; opacity: 0.7; }
 .impp-chooser-head {
     display: flex;
     align-items: center;
@@ -53,19 +53,59 @@ html[data-theme="dark"] .impp-notice-x:hover { background: rgba(255, 255, 255, 0
     font-size: 16px;
     font-weight: 700;
 }
+.impp-chooser.is-events > :not(.impp-events) { display: none; }
 .impp-jobs {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
 }
 .impp-job {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 0 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.impp-job[hidden] { display: none; }
+.impp-job:hover, .impp-event:hover { border-color: var(--rp-border-strong); box-shadow: var(--ork-shadow-card-hover); }
+.impp-job:focus-visible, .impp-event:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.impp-job-thumb {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 360 / 264;
+    margin: 0 0 8px;
+    padding: 12px;
+    box-sizing: border-box;
+    background: var(--ork-bg-secondary);
+}
+.impp-job-name { padding: 0 12px; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.impp-job-line { padding: 0 12px; font-size: 12px; line-height: 1.35; color: var(--ork-text-secondary); }
+/* "Which event is it for?", after an event job when the group has several. */
+.impp-events[hidden] { display: none; }
+.impp-events-list {
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr);
-    grid-template-areas: "icon name" "icon line";
-    align-items: start;
-    column-gap: 8px;
-    row-gap: 2px;
-    min-height: 64px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 8px;
+    margin: 12px 0;
+    padding: 0;
+    list-style: none;
+}
+.impp-event {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    min-height: 56px;
     padding: 8px 12px;
     border: 1px solid var(--rp-border);
     border-radius: 8px;
@@ -74,25 +114,10 @@ html[data-theme="dark"] .impp-notice-x:hover { background: rgba(255, 255, 255, 0
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: border-color 0.15s, box-shadow 0.15s;
 }
-.impp-job[hidden] { display: none; }
-.impp-job:hover { border-color: var(--rp-border-strong); box-shadow: var(--ork-shadow-card-hover); }
-.impp-job:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
-.impp-job-icon {
-    grid-area: icon;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
-    background: var(--ork-badge-blue-bg);
-    color: var(--ork-badge-blue-text);
-    font-size: 15px;
-}
-.impp-job-name { grid-area: name; font-size: 14px; font-weight: 700; line-height: 1.3; }
-.impp-job-line { grid-area: line; font-size: 12px; line-height: 1.35; color: var(--ork-text-secondary); }
+.impp-event-name { font-size: 14px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.impp-event-when { font-size: 12px; line-height: 1.35; color: var(--ork-text-secondary); }
+.impp-events-foot { display: flex; flex-wrap: wrap; gap: 8px; }
 .impp-draft { align-items: center; }
 .impp-draft-text { flex: 1 1 auto; margin: 0; }
 .impp-draft-actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -151,6 +176,28 @@ html[data-theme="dark"] .imp-root a.impp-tpl-link:hover { color: var(--ork-text)
 /* ── The studio ──────────────────────────────────────────── */
 
 .impp-studio[hidden] { display: none; }
+/* A sign prints no photo: the strip's column goes to the canvas. */
+.impp-strip[hidden], .impp-tools > .imp-tool[hidden] { display: none; }
+@media (min-width: 901px) {
+    .impp-studio.impp-nophoto { grid-template-columns: minmax(0, 1fr) 284px; grid-template-areas: "stage side"; }
+}
+@media (min-width: 1280px) {
+    .impp-studio.impp-nophoto { grid-template-columns: minmax(0, 1fr) var(--imp-rail); }
+}
+/* The four claims, asked once on a new recruiting flyer. */
+.impp-claims {
+    padding: 10px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+}
+.impp-claims[hidden] { display: none; }
+.impp-claims-h { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--ork-text); }
+.impp-claims-row { display: flex; flex-wrap: wrap; gap: 6px; }
+#impp-claims-done { margin-left: auto; }
+.impp-claim > i { opacity: 0.25; }
+.impp-claim[aria-pressed="true"] { border-color: var(--imp-focus); background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.impp-claim[aria-pressed="true"] > i { opacity: 1; }
 .impp-stage { display: flex; flex-direction: column; gap: 10px; }
 /* History on the left, the checks on the right: Reset all takes the slack. */
 .impp-stage-bar { justify-content: flex-start; align-items: center; gap: 6px; margin: 0; }
@@ -409,6 +456,15 @@ html[data-theme="dark"] .impp-canvas { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5),
 .impp-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .impp-group { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--ork-divider); }
 .impp-group-h { margin: 0; font-size: 13px; font-weight: 700; color: var(--ork-text); }
+/* Style's parts: one open at a time. */
+.impp-part { border-top: 1px solid var(--ork-divider); }
+.impp-part:first-child { border-top: 0; }
+.impp-part > summary { display: flex; align-items: center; gap: 8px; min-height: var(--imp-ctl); font-size: 13px; font-weight: 700; color: var(--ork-text); cursor: pointer; }
+.impp-part > summary::before { content: ""; width: 6px; height: 6px; margin: 0 4px; border: solid var(--ork-text-muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.impp-part[open] > summary::before { transform: rotate(45deg); }
+.impp-part > summary::-webkit-details-marker { display: none; }
+.impp-part > summary:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; border-radius: 6px; }
+.impp-part-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 12px; }
 .impp-seg-set, .impp-choices { margin: 0; padding: 0; border: 0; min-width: 0; }
 .impp-seg-set legend, .impp-choices legend { margin-bottom: 6px; }
 .impp-choices { display: flex; flex-direction: column; }
@@ -731,6 +787,7 @@ html[data-theme="dark"] .impp-dl .impp-dl-done-h {
     .impp-pop .imp-btn { min-height: 44px; }
     .impp-sw { width: 44px; height: 44px; }
     .impp-notice-x { width: 44px; height: 44px; }
+    .impp-part > summary, .impp-claims .imp-btn, .impp-events .imp-btn { min-height: 44px; }
     .impp-range { min-height: 44px; }
     .impp-field .imp-input { min-height: 44px; font-size: 16px; }   /* 16px: no zoom-on-focus in iOS Safari */
     .impp-exports .impp-save-status { flex: 1 0 100%; }
@@ -774,7 +831,8 @@ html[data-theme="dark"] .impp-dl .impp-dl-done-h {
 }
 
 @media (max-width: 600px) {
-    .impp-jobs { grid-template-columns: minmax(0, 1fr); }
+    .impp-jobs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .impp-job-thumb { padding: 8px; }
     .impp-tpl-list { grid-template-columns: minmax(0, 1fr); }
     .impp-row2 { grid-template-columns: minmax(0, 1fr); }
     .impp-notice, .impp-draft, .impp-conflict { flex-wrap: wrap; }

@@ -124,7 +124,7 @@
         if (cur) close();
         ensureCss();
 
-        var wrap = el('div', 'imp-help imppk-sheet');
+        var wrap = el('div', 'imp-root imp-help imppk-sheet');
         wrap.setAttribute('role', 'dialog');
         wrap.setAttribute('aria-modal', 'true');
         wrap.setAttribute('aria-labelledby', 'imppk-pub-title');

@@ -140,6 +140,7 @@
     "2026-12-08e-imp-planner.sql": { "class": "S", "render": "full", "notes": "IMP Marketing Planner: ork_imp_plan_setting, _channel, _campaign, _campaign_event, _item, _item_channel, _asset, _asset_photo, _item_kit, _log, _notice, _series, _series_occurrence, _dismissal, _feed; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-08f-imp-plan-credit-line.sql": { "class": "S", "render": "full", "notes": "IMP Marketing Planner: ork_imp_plan_asset.credit_line VARCHAR(500) -> TEXT NOT NULL DEFAULT '' so no required photo credit is cut; ALTER ... MODIFY, DDL only, idempotent" },
     "2026-12-26e-imp-press-first-public.sql": { "class": "S", "render": "full", "notes": "IMP Press Kit: ork_imp_press_item.first_public_at (UTC, NULL = never public) so a taken-down public item can say so; ADD COLUMN IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-26a-imp-album.sql": { "class": "S", "render": "full", "notes": "IMP photo albums: ork_imp_album, ork_imp_album_photo; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-26a-imp-album.sql": { "class": "S", "render": "full", "notes": "IMP photo albums: ork_imp_album, ork_imp_album_photo; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-26c-imp-link.sql": { "class": "S", "render": "full", "notes": "IMP counted short links: ork_imp_link, ork_imp_link_day; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }

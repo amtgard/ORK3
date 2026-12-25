@@ -6,8 +6,7 @@
  *
  * 1. ImpPrintStudioCore (pure; module.exports under node, for
  *    tests/js/imp-print-studio.test.js): the local-draft key and record,
- *    where the page starts (pickStart), the unbranded first look
- *    (startLook, Ruling R51), the conflict and notice sentences, the ppi
+ *    where the page starts (pickStart), the conflict and notice sentences, the ppi
  *    line, a design's default name, doc comparison, the QR target the
  *    server is asked for, and the Ajax payloads mapped to the shapes
  *    ImpPrintCore reads (photoOf, eventOf, parkOf).
@@ -62,7 +61,7 @@
 })(this, function (PrintCore, root) {
     'use strict';
 
-    var NAVY = '#14285a', NAVY_C2 = '#3a6db5', FLOOR_FONT = 'open-sans';
+    var NAVY = '#14285a';
     var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var PPI_LABELS = { sharp: 'Sharp', fine: 'Fine from a step back', soft: 'Soft up close', small: 'Too small' };
 
@@ -72,10 +71,6 @@
     function posInt(v) {
         var n = typeof v === 'number' ? v : (typeof v === 'string' && /^\d{1,10}$/.test(v.trim()) ? Number(v) : NaN);
         return isFinite(n) && n > 0 ? Math.floor(n) : 0;
-    }
-    function hexOk(v) {
-        var s = str(v).trim().toLowerCase();
-        return /^#[0-9a-f]{6}$/.test(s) ? s : '';
     }
     function jobKeys() { var P = pc(); return P ? P.JOB_KEYS : ['recruit', 'event_poster', 'event_handbill', 'table_sign', 'site_sign', 'custom']; }
     function productKeys() { var P = pc(); return P ? P.PRODUCT_KEYS : []; }
@@ -96,7 +91,7 @@
         var o = isObj(open) ? open : {};
         if (posInt(o.design) || posInt(o.template)) return { mode: 'design', job: '', product: '' };
         var job = jobKeys().indexOf(o.job) >= 0 ? o.job : '';
-        if (!job && posInt(o.event)) job = 'event_poster';
+        if (!job && (posInt(o.event) || posInt(o.detail))) job = 'event_poster';
         var product = productKeys().indexOf(o.product) >= 0 ? o.product : '';
         if (!job) return { mode: 'chooser', job: '', product: '' };
         return { mode: 'job', job: job, product: product };
@@ -117,9 +112,10 @@
         var c = isObj(chip) && chip.kind === 'plan' ? chip : null;
         var iso = function (v) { var s = str(v); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; };
         var urlEvent = posInt(o.event);
+        var urlDetail = urlEvent ? 0 : posInt(o.detail);   // an occurrence alone names its event
         var hEvent = h ? posInt(h.EventId) : 0;
-        var eventId = urlEvent || hEvent || (c ? posInt(c.eventId) : 0);
-        var detailId = urlEvent ? posInt(o.detail) : (hEvent ? posInt(h.EventDetailId) : 0);
+        var eventId = urlEvent || (urlDetail ? 0 : hEvent || (c ? posInt(c.eventId) : 0));
+        var detailId = urlDetail || (urlEvent ? posInt(o.detail) : (hEvent ? posInt(h.EventDetailId) : 0));
         var keys = productKeys();
         var fmt = h && keys.indexOf(str(h.Format)) >= 0 ? str(h.Format) : '';
         return {
@@ -138,27 +134,6 @@
         if (BC && typeof BC.brandIsFloor === 'function') return !!BC.brandIsFloor(brand);
         var p = Array.isArray(brand.palette) ? brand.palette[0] : null;
         return !p || p.from === 'default';
-    }
-
-    /**
-     * The first look of a new design (spec §5.5, Ruling R51): an unbranded
-     * scope (no brand, or a brand at its floor) starts on navy with Open Sans
-     * for both faces and the Color panel's nudge; a branded scope on its own
-     * fill and faces. fill is the studios' {mode, c1, c2, dir} shape.
-     */
-    function startLook(brand) {
-        if (brandIsFloor(brand)) {
-            return { fill: { mode: 'solid', c1: NAVY, c2: NAVY_C2, dir: 'across' }, titleFont: FLOOR_FONT, bodyFont: FLOOR_FONT, nudge: true };
-        }
-        var f = isObj(brand.fill) ? brand.fill : {};
-        var c1 = hexOk(f.c1) || hexOk(brand.palette[0] && brand.palette[0].hex) || NAVY;
-        var fonts = isObj(brand.fonts) ? brand.fonts : {};
-        var tk = isObj(fonts.title) && str(fonts.title.key) ? str(fonts.title.key) : FLOOR_FONT;
-        var bk = isObj(fonts.body) && str(fonts.body.key) ? str(fonts.body.key) : FLOOR_FONT;
-        return {
-            fill: { mode: f.mode === 'tone' || f.mode === 'custom' ? f.mode : 'solid', c1: c1, c2: hexOk(f.c2) || NAVY_C2, dir: f.dir === 'diagonal' ? 'diagonal' : 'across' },
-            titleFont: tk, bodyFont: bk, nudge: false
-        };
     }
 
     /** The save-conflict sentence. */
@@ -405,12 +380,12 @@
         pickStart: pickStart,
         planPrefill: planPrefill,
         brandIsFloor: brandIsFloor,
-        startLook: startLook,
         conflictText: conflictText,
         agoText: agoText,
         droppedText: droppedText,
         ppiLine: ppiLine,
         defaultName: defaultName,
+        shortDate: shortDate,
         sameDoc: sameDoc,
         draftRecord: draftRecord,
         readDraft: readDraft,
@@ -452,7 +427,7 @@
 
     var notices = $('impp-notices');
     if (!SC || !PC || !Paint || !Core || !Api) {
-        if (notices) notices.innerHTML = '<div class="imp-msg imp-msg-error"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><p>Print Studio couldn\'t start. Reload the page to try again.</p></div>';
+        if (notices) notices.innerHTML = '<div class="imp-msg imp-msg-error"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><p>Flyers couldn\'t start. Reload the page to try again.</p></div>';
         return;
     }
     Api.configure({ uir: C.uir || '', csrf: C.csrf || '' });
@@ -498,7 +473,9 @@
         photos: {},              // id -> SC.photoOf record: the photo map layout, reconcile and preflight read
         photoImg: null, photoImgId: 0,
         badgeImg: null, badgeUrl: '', badgeDims: null, badgePalette: [], badgeFile: null,
-        qr: { cache: {}, errors: {}, timer: 0, want: '', inflight: '' },
+        // short: the counted codes as they print, by target; codes: those made before the first save
+        qr: { cache: {}, errors: {}, timer: 0, want: '', inflight: '', short: {}, codes: [] },
+        scans: null,             // visits to this design's codes; null before it has one
         event: null, events: null, park: null, eventChanges: [],
         L: null, editing: null, popKey: '', openTool: '', guides: false, gray: false
     };
@@ -625,7 +602,7 @@
         var t = SC.qrTarget((doc || S.doc).qr);
         return {
             level: LEVEL, wordmark: WORDMARK, badge: S.badgeDims, photos: S.photos,
-            qr: t ? S.qr.cache[JSON.stringify(t)] || null : null
+            qr: t ? S.qr.short[JSON.stringify(t)] || S.qr.cache[JSON.stringify(t)] || null : null
         };
     }
     function layoutOf(doc) { return PC.layout(doc, layoutCtx(doc), Paint.measurer(mctx, doc.style)); }
@@ -673,6 +650,7 @@
         syncPreflight(L);
         syncCopyNotes(L);
         syncToolValues();
+        syncJob();
         scheduleSizes();
         stripSync();
     }
@@ -843,8 +821,8 @@
      * master file (spec §7.3); else the phoenix. -> {url, w, h} (w, h: the
      * file's own size when the brand knows it).
      */
-    function badgeSource() {
-        var st = S.doc.style;
+    function badgeSource(style) {
+        var st = style || S.doc.style;
         if (st.badge.mark === 'event' && S.event && S.event.heraldry) return { url: S.event.heraldry, w: 0, h: 0 };
         if (BRAND && BC && typeof BC.brandMarkFor === 'function') {
             var ground = st.mono ? '#ffffff' : (st.fill.stops[0] || SC.NAVY);
@@ -870,7 +848,7 @@
             S.badgeDims = img ? { w: img.naturalWidth, h: img.naturalHeight } : null;
             S.badgeFile = img ? { w: src.w || img.naturalWidth, h: src.h || img.naturalHeight } : null;
             S.badgePalette = img ? heraldryColors(img) : [];
-            if (S.openTool === 'color' || S.openTool === 'shield') refreshPanel(true);
+            if (S.openTool === 'style') refreshPanel(true);
             redraw();
         }, function () {
             if (seq !== badgeSeq) return;
@@ -911,6 +889,38 @@
         });
     }
 
+    /**
+     * The code as it prints: a counted short link, asked for only when the
+     * design is saved or downloaded. When none can be made the code opens the
+     * page directly. -> Promise of the QR reply, null without a target.
+     */
+    function countedQr() {
+        var t = SC.qrTarget(S.doc.qr);
+        if (!t) return Promise.resolve(null);
+        var key = JSON.stringify(t);
+        if (S.qr.short[key]) return Promise.resolve(S.qr.short[key]);
+        var id = S.design.id;
+        return Api.post('ImpPrintAjax/link', { scope: SCOPE, target: t, design_id: id }).then(function (r) {
+            if (!r.qr.code) return r.qr;
+            if (id === S.design.id) {
+                S.qr.short[key] = r.qr;
+                if (!id) S.qr.codes.push(r.qr.code);
+                S.scans = r.scans;
+                if (S.openTool === 'qr') refreshPanel(true);
+                redraw();
+            }
+            return r.qr;
+        }, function () {
+            if (S.qr.cache[key]) return S.qr.cache[key];
+            return Api.post('ImpPrintAjax/qr', { scope: SCOPE, target: t }).then(function (r) { S.qr.cache[key] = r.qr; return r.qr; });
+        });
+    }
+    function forgetLinks() { S.qr.short = {}; S.qr.codes = []; S.scans = null; }
+    function scansText() {
+        if (S.scans === null || !S.design.id) return '';
+        return S.scans === 0 ? 'No scans yet' : S.scans + (S.scans === 1 ? ' scan' : ' scans');
+    }
+
     // The QR code: asked for when the target changes (debounced), cached by target.
     function qrSync() {
         var t = SC.qrTarget(S.doc.qr);
@@ -934,6 +944,14 @@
         }, 400);
         syncQrPanel();
     }
+
+    // Which part of Style is open; opening one closes the last.
+    els.toolbar.addEventListener('toggle', function (ev) {
+        var p = ev.target;
+        if (!p.open || !p.hasAttribute || !p.hasAttribute('data-part')) return;
+        S.stylePart = p.getAttribute('data-part');
+        els.toolbar.querySelectorAll('details[data-part][open]').forEach(function (o) { if (o !== p) o.open = false; });
+    }, true);
 
     // ---- on the canvas: drag and pinch the photo, tap to edit ----
 
@@ -1410,10 +1428,17 @@
 
     // ---- the tools: one panel open at a time, in place (a bottom sheet on a phone) ----
 
-    var TOOLS = ['size', 'layout', 'details', 'photo', 'shield', 'look', 'font', 'color', 'border', 'qr'];
+    var TOOLS = ['size', 'layout', 'details', 'photo', 'style', 'qr'];
+    // Style holds five parts, one open at a time; openTool() takes a part's name too.
+    var STYLE_PARTS = [['color', 'Color'], ['font', 'Fonts'], ['shield', 'Shield and group name'], ['look', 'Photo look and photocopying'], ['border', 'Border']];
     function panelBody(name) { return $('impp-b-' + name); }
 
     function openTool(name) {
+        if (STYLE_PARTS.some(function (p) { return p[0] === name; })) {
+            S.stylePart = name;
+            name = 'style';
+            if (S.openTool === name) { refreshPanel(true); return; }
+        }
         if (S.openTool === name) { refreshPanel(); return; }
         closeTool();
         closePop();
@@ -1431,7 +1456,8 @@
         }
         if (name === 'details') ensureDetailsData();
         if (name === 'qr' && LEVEL === 'park' && !S.park) loadPark(false);
-        var first = p.querySelector('input:checked, input, select, button');
+        var within = name === 'style' ? 'details[open] ' : '';
+        var first = p.querySelector([within + 'input:checked', within + 'input', within + 'select', within + 'button', 'summary'].join(', '));
         if (first) first.focus({ preventScroll: true });
         sheetHeight();
         sheetFit(true);
@@ -1544,19 +1570,22 @@
         return (p ? p.orients : []).filter(function (o) { return PC.layoutsFor(S.doc.product, o, S.doc.job).length; })
             .map(function (o) { return [o, o === 'portrait' ? 'Tall' : 'Wide']; });
     }
-    function fontChoices() {
+    // Faces that stay readable at the size of the small print.
+    var BODY_FONTS = ['open-sans', 'eb-garamond', 'marcellus-sc', 'im-fell', 'grenze', 'cinzel', 'texturina'];
+    /** The title offers every face; the words, the readable ones (and the one in use). */
+    function fontChoices(role) {
         if (!Fonts) return [['open-sans', 'Open Sans']];
         var out = [];
         if (BRAND && BRAND.fonts) {
             var mine = [];
-            ['title', 'body'].forEach(function (r) {
+            (role === 'body' ? ['body'] : ['title', 'body']).forEach(function (r) {
                 var f = BRAND.fonts[r];
                 if (f && f.key && !mine.some(function (m) { return m[0] === f.key; })) mine.push([f.key, Fonts.byKey(f.key).label]);
             });
             if (mine.length) out.push({ group: 'Your brand', items: mine });
         }
         Fonts.GROUPS.forEach(function (g) {
-            var items = Fonts.FONTS.filter(function (f) { return f.group === g.key; }).map(function (f) { return [f.key, f.label]; });
+            var items = Fonts.FONTS.filter(function (f) { return f.group === g.key && (role !== 'body' || BODY_FONTS.indexOf(f.key) >= 0 || f.key === S.doc.style.bodyFont); }).map(function (f) { return [f.key, f.label]; });
             if (items.length) out.push({ group: g.label, items: items });
         });
         return out;
@@ -1605,6 +1634,8 @@
         details: function () {
             var d = S.doc, job = d.job, h = '';
             var evented = job === 'event_poster' || job === 'event_handbill';
+            var onCard = geom().cls === 'card';
+            if (onCard) h += '<p class="imp-hint">A pocket card prints the title, the day and time, and the code. The code carries the rest.</p>';
             if (evented && LEVEL !== 'amtgard') {
                 var evs = S.events;
                 h += '<div class="impp-group" id="impp-event-fill"><p class="impp-group-h">Fill from an event</p>';
@@ -1612,7 +1643,7 @@
                 else if (!evs.length) h += '<p class="imp-hint">No upcoming events at ' + esc(C.scopeName || 'this group') + '. Fill in the details yourself.</p>';
                 else {
                     h += selectField('event.pick', 'Event', [['0', 'Choose an event']].concat(evs.map(function (e) {
-                        return [String(e.id) + ':' + String(e.detail_id), e.name + (e.start ? ' · ' + e.start : '') + (e.draft ? ' (draft)' : '')];
+                        return [String(e.id) + ':' + String(e.detail_id), e.name + (e.start ? ' · ' + SC.shortDate(e.start) : '') + (e.draft ? ' (draft)' : '')];
                     })), d.fill.kind === 'event' ? d.fill.eventId + ':' + d.fill.detailId : '0');
                 }
                 h += '</div>';
@@ -1637,7 +1668,7 @@
                     own ? TAGLINE_OWN : d.text.tagline);
                 if (own) h += textField('text.tagline', 'Your line', d.text.tagline, { max: 160 });
             }
-            if (job !== 'site_sign') h += '<div class="impp-group"><p class="impp-group-h">What to promise</p>' + editorHtml('text.claims') + '</div>';
+            if (job !== 'site_sign' && !onCard) h += '<div class="impp-group"><p class="impp-group-h">What to promise</p>' + editorHtml('text.claims') + '</div>';
             if (evented || job === 'custom') h += '<div class="impp-group"><p class="impp-group-h">Date and time</p>' + editorHtml('when') + '</div>';
             if (evented || job === 'recruit' || job === 'custom') h += '<div class="impp-group"><p class="impp-group-h">Place</p>' + editorHtml('place') + '</div>';
             if (evented) h += '<div class="impp-group"><p class="impp-group-h">Site fee</p>' + editorHtml('fee') + '</div>';
@@ -1661,6 +1692,12 @@
                 h += checkField('credit.show', 'Show "' + Core.creditLine(rec.Credit) + '"', S.doc.credit.show);
             }
             return h;
+        },
+        style: function () {
+            return STYLE_PARTS.map(function (p) {
+                return '<details class="impp-part" data-part="' + p[0] + '"' + ((S.stylePart || 'color') === p[0] ? ' open' : '') + '><summary>' + esc(p[1]) + '</summary>'
+                    + '<div class="impp-part-body">' + PANELS[p[0]]() + '</div></details>';
+            }).join('');
         },
         shield: function () {
             var st = S.doc.style.badge;
@@ -1690,7 +1727,7 @@
             return h;
         },
         font: function () {
-            return selectField('style.font', 'Title', fontChoices(), S.doc.style.font) + selectField('style.bodyFont', 'Words', fontChoices(), S.doc.style.bodyFont);
+            return selectField('style.font', 'Title', fontChoices('title'), S.doc.style.font) + selectField('style.bodyFont', 'Words', fontChoices('body'), S.doc.style.bodyFont);
         },
         color: function () {
             var floor = SC.brandIsFloor(BRAND);
@@ -1732,6 +1769,10 @@
                 h += textField('qr.vcard.org', 'Group name', q.vcard.org, { max: 80 }) + textField('qr.vcard.email', 'Email', q.vcard.email, { type: 'email', max: 120 })
                     + textField('qr.vcard.phone', 'Phone', q.vcard.phone, { type: 'tel', max: 30 }) + textField('qr.vcard.url', 'Website', q.vcard.url, { type: 'url', max: 300 });
                 h += '<p class="imp-hint">Everyone who scans this gets these details. Use a group email or page, not your personal number.</p>';
+            }
+            if (q.kind !== 'none' && q.kind !== 'vcard') {
+                h += '<p class="imp-hint">' + (S.design.id ? (scansText() ? '<strong>' + scansText() + '.</strong> ' : '') + 'Scans of the printed code are counted. Nothing about who scanned it is kept.'
+                    : 'Save the design to see how many times its printed code is scanned.') + '</p>';
             }
             if (q.kind !== 'none') {
                 h += segField('qr.size', 'Size', [['S', 'Small'], ['M', 'Medium'], ['L', 'Large']], q.size);
@@ -1775,6 +1816,31 @@
         return 'Your heraldry is small (' + S.badgeFile.w + ' px). It prints sharp up to ' + a.maxIn + ' in.';
     }
 
+    // What the job has no use for is not shown: a sign prints no photo, and the
+    // four claims are asked once, on a new recruiting flyer.
+    var claimsBar = $('impp-claims');
+    function syncJob() {
+        var photos = PC.jobTakesPhoto(S.doc.job);
+        els.studio.classList.toggle('impp-nophoto', !photos);
+        $('impp-strip').hidden = !photos;
+        $('impp-t-photo').parentNode.hidden = !photos;
+        var ask = !!S.askClaims && S.L.cls !== 'card';
+        claimsBar.hidden = !ask;
+        if (ask) claimsBar.querySelectorAll('[data-claim]').forEach(function (b) {
+            b.setAttribute('aria-pressed', S.doc.text.claims.indexOf(b.getAttribute('data-claim')) >= 0 ? 'true' : 'false');
+        });
+    }
+    claimsBar.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-claim]');
+        if (ev.target.closest('#impp-claims-done')) { S.askClaims = false; claimsBar.hidden = true; els.canvas.focus({ preventScroll: true }); return; }
+        if (!b) return;
+        var k = b.getAttribute('data-claim');
+        change(function (d) {
+            var i = d.text.claims.indexOf(k);
+            if (i >= 0) d.text.claims.splice(i, 1); else d.text.claims.push(k);
+        }, null);
+    });
+
     // Short values on the tool rows.
     function syncToolValues() {
         var d = S.doc;
@@ -1783,18 +1849,14 @@
             layout: (PC.LAYOUTS[d.layout] || {}).label || '',
             details: '',
             photo: photoRec() ? photoRec().Title || 'Library photo' : 'None',
-            shield: d.style.badge.show ? (d.style.badge.side === 'right' ? 'Right' : 'Left') : 'Off',
-            look: (LOOKS.filter(function (l) { return l[0] === d.style.look.kind; })[0] || ['', ''])[1] + (d.style.mono ? ', copier' : ''),
-            font: Fonts ? Fonts.byKey(d.style.font).label : '',
-            color: '',
-            border: { none: 'None', keyline: 'Thin line', mat: 'Mat' }[d.style.border],
-            qr: QR_LABELS[d.qr.kind] || ''
+            style: '',
+            qr: (S.scans > 0 && S.design.id ? scansText() : '') || QR_LABELS[d.qr.kind] || ''
         };
         TOOLS.forEach(function (k) {
             var el = $('impp-v-' + k);
             if (!el) return;
-            if (k === 'color') {
-                el.innerHTML = '<span class="imp-swatch" style="background:' + esc(d.style.fill.stops[0]) + '"></span>';
+            if (k === 'style') {
+                el.innerHTML = '<span class="imp-swatch" style="background:' + esc(d.style.fill.stops[0]) + '"></span> ' + esc(Fonts ? Fonts.byKey(d.style.font).label : '');
                 return;
             }
             if (el.textContent !== vals[k]) el.textContent = vals[k];
@@ -1852,8 +1914,8 @@
         var el = ev.target;
         if (!el || el.tagName !== 'INPUT' || el.type !== 'color') return;
         if (S.colorLive === el) S.colorLive = null;
-        if (S.openTool !== 'color') return;
-        var body = panelBody('color');
+        if (S.openTool !== 'style') return;
+        var body = panelBody('style');
         if (body && body.contains(el)) refreshPanel(true);
     });
     // A picker dragged back to its starting color closes with no 'change'; the
@@ -1946,7 +2008,7 @@
     els.fitOnly.addEventListener('change', function () { renderStrip(); if (els.fitOnly.checked) loadPhotos(false); });
 
     function layoutFor(d, withPhoto) {
-        if (d.style.layoutTouched) return d.layout;
+        if (d.style.layoutTouched && !(withPhoto && !PC.LAYOUTS[d.layout].photo)) return d.layout;
         var offered = PC.layoutsFor(d.product, d.orient, d.job);
         var want = PC.JOBS[d.job].layouts[withPhoto ? 0 : 1];
         return offered.indexOf(want) >= 0 ? want : d.layout;
@@ -1970,17 +2032,26 @@
 
     // ---- reading the ORK: events, one event, the park ----
 
+    /** The group's upcoming events, read once. -> Promise of the list ([] on a failure, which is said). */
+    function loadEvents() {
+        if (S.events) return Promise.resolve(S.events);
+        if (S.eventsLoading) return S.eventsLoading;
+        S.eventsLoading = Api.post('ImpPrintAjax/events', { scope: SCOPE }).then(function (r) {
+            return r.events || [];
+        }, function (e) {
+            failNotice('events', e);
+            return [];
+        }).then(function (list) {
+            S.events = list;
+            S.eventsLoading = null;
+            return list;
+        });
+        return S.eventsLoading;
+    }
     function ensureDetailsData() {
         var evented = S.doc.job === 'event_poster' || S.doc.job === 'event_handbill';
         if (evented && S.events === null && LEVEL !== 'amtgard' && !S.eventsLoading) {
-            S.eventsLoading = true;
-            Api.post('ImpPrintAjax/events', { scope: SCOPE }).then(function (r) {
-                S.events = r.events || [];
-            }, function (e) {
-                S.events = [];
-                failNotice('events', e);
-            }).then(function () {
-                S.eventsLoading = false;
+            loadEvents().then(function () {
                 if (S.openTool === 'details') refreshPanel(true);
             });
         }
@@ -2128,14 +2199,19 @@
         var id = asCopy ? 0 : S.design.id;
         var name = String(nameIn || S.design.name || SC.defaultName(S.doc, today())).trim().slice(0, 120) || 'Flyer';
         var sent = JSON.stringify(S.doc);
+        var links = id || asCopy ? [] : S.qr.codes.slice();
         saving = true;
         syncSave();
         status('Saving…');
         return Api.post('ImpPrintAjax/save', {
-            scope: SCOPE, design_id: id, name: name, doc: S.doc, rev: asCopy ? 0 : S.design.rev, template_source_id: S.design.templateSourceId
+            scope: SCOPE, design_id: id, name: name, doc: S.doc, rev: asCopy ? 0 : S.design.rev, template_source_id: S.design.templateSourceId, links: links
         }).then(function (r) {
             var oldId = S.design.id;
             S.design = { id: r.design_id, name: name, rev: r.rev, templateSourceId: S.design.templateSourceId };
+            if (asCopy) forgetLinks();
+            S.qr.codes = [];
+            if (S.scans === null && Object.keys(S.qr.short).length) S.scans = 0;
+            countedQr().catch(function () { /* the code opens the page directly */ });
             var dropped = (r.dropped || []).map(Number);
             var strip = function (d) {
                 d.photos = d.photos.filter(function (p) { return dropped.indexOf(p.id) < 0; });
@@ -2294,6 +2370,7 @@
     function enterStudio(doc, design) {
         S.doc = PC.normalizeDoc(doc);
         S.design = design || { id: 0, name: '', rev: 0, templateSourceId: 0 };
+        forgetLinks();
         S.startJson = S.savedJson = JSON.stringify(S.doc);
         clearNotice('draft');
         S.draftHeld = false;
@@ -2316,14 +2393,61 @@
         var ls = store();
         try { return ls && ls.getItem('imp.print.paper') === 'iso' ? 'iso' : 'us'; } catch (e) { return 'us'; }
     }
-    function startJob(job, product) {
-        var evented = job === 'event_poster' || job === 'event_handbill';
+    function isEvented(job) { return job === 'event_poster' || job === 'event_handbill'; }
+    /**
+     * Starts a job from the chooser or a link. An event job with no event yet
+     * takes the group's only upcoming event, or asks which one; it opens blank
+     * only when there is none, or a plan item already gave a title.
+     */
+    function beginJob(job, product) {
+        if (!isEvented(job) || LEVEL === 'amtgard' || int(OPEN.event) || int(OPEN.detail) || PRE.title) return startJob(job, product);
+        els.chooser.setAttribute('aria-busy', 'true');
+        return loadEvents().then(function (list) {
+            els.chooser.removeAttribute('aria-busy');
+            if (list.length > 1) { askEvent(job, product); return null; }
+            return startJob(job, product, list[0]);
+        });
+    }
+    var eventStep = $('impp-events');
+    function askEvent(job, product) {
+        showChooser();
+        els.chooser.classList.add('is-events');
+        eventStep.hidden = false;
+        S.eventStep = { job: job, product: product };
+        $('impp-events-list').innerHTML = S.events.map(function (e, i) {
+            return '<li><button type="button" class="impp-event" data-event-i="' + i + '"><span class="impp-event-name">' + esc(e.name) + (e.draft ? ' (draft)' : '') + '</span>'
+                + '<span class="impp-event-when">' + esc([SC.shortDate(e.start), e.place].filter(Boolean).join(' · ')) + '</span></button></li>';
+        }).join('');
+        $('impp-events-h').focus();
+    }
+    function closeEvents() {
+        eventStep.hidden = true;
+        els.chooser.classList.remove('is-events');
+    }
+    eventStep.addEventListener('click', function (ev) {
+        var st = S.eventStep;
+        if (!st || els.chooser.getAttribute('aria-busy') === 'true') return;
+        if (ev.target.closest('#impp-events-back')) {
+            closeEvents();
+            var from = els.chooser.querySelector('.impp-job[data-job="' + st.job + '"]');
+            if (from) from.focus();
+            return;
+        }
+        var b = ev.target.closest('[data-event-i]');
+        if (!b && !ev.target.closest('#impp-events-own')) return;
+        startJob(st.job, st.product, b ? S.events[+b.getAttribute('data-event-i')] : null).catch(function (e) { failNotice('start', e); });
+    });
+
+    /** event: the picked row of the events list, or null. */
+    function startJob(job, product, event) {
+        var evented = isEvented(job);
         var waits = [];
+        var eventId = event ? event.id : int(OPEN.event), detailId = event ? event.detail_id : int(OPEN.detail);
         if (int(OPEN.photo) && !S.startPhoto) waits.push(fetchPhoto(int(OPEN.photo)).then(function (rec) {
             S.startPhoto = rec;
             if (!rec) notice('photo-gone', 'That photo is no longer available. Choose another from the strip.', 'warning');
         }));
-        if (evented && int(OPEN.event) && !S.event) waits.push(fetchEvent(int(OPEN.event), int(OPEN.detail)).then(function (ev) { S.event = ev; }, function (e) { failNotice('event', e); }));
+        if (evented && (eventId || detailId) && !S.event) waits.push(fetchEvent(eventId, detailId).then(function (ev) { S.event = ev; }, function (e) { failNotice('event', e); }));
         if (job === 'recruit' && LEVEL === 'park' && !S.park) waits.push(loadPark(false));
         els.chooser.setAttribute('aria-busy', 'true');
         return Promise.all(waits).then(function () {
@@ -2333,9 +2457,7 @@
                 brand: BRAND, event: evented ? S.event : null, park: S.park,
                 title: PRE.title, date: PRE.date
             });
-            // Ruling R51: an unbranded scope's first flyer is navy with Open Sans for both faces.
-            var look = SC.startLook(BRAND);
-            if (look.nudge) { doc.style.font = 'open-sans'; doc.style.bodyFont = 'open-sans'; }
+            S.askClaims = job === 'recruit';
             enterStudio(doc, null);
             offerNewDraft();
             if (evented && !S.event && LEVEL !== 'amtgard') openTool('details');
@@ -2364,6 +2486,7 @@
                 ? { id: 0, name: (dz.name + ' for ' + (C.scopeName || '')).trim(), rev: 0, templateSourceId: dz.id }
                 : { id: dz.id, name: dz.name, rev: dz.rev, templateSourceId: dz.template_source_id || 0 };
             enterStudio(rc.doc, design);
+            if (!copy && r.scans !== undefined) S.scans = r.scans;
             // The stored draft is read and offered before anything (&occ=) can change the doc.
             if (copy) offerNewDraft();
             else {
@@ -2444,13 +2567,51 @@
             var doc = PC.fromHandoff(h, { level: LEVEL, scope: SCOPE, photo: S.startPhoto || null, photoGone: gone, brand: BRAND, event: S.event, family: remembered() });
             enterStudio(doc, null);
             offerNewDraft();
-            status('Started from your Image Studio post.');
+            status('Started from your post.');
             if (gone) notice('photo-gone', 'That photo is no longer available. Choose another from the strip.', 'warning');
         });
+    }
+    /**
+     * The chooser's pictures: each job as it would start for this group (its
+     * mark, colors, park days and next event), drawn by the same engine. A
+     * picture that can't be drawn leaves the plain sheet.
+     */
+    function chooserThumbs() {
+        if (S.thumbed) return;
+        S.thumbed = true;
+        var park = null, event = null, badge = null, qr = null;
+        function draw() {
+            els.chooser.querySelectorAll('.impp-job:not([hidden])').forEach(function (b) {
+                var job = b.getAttribute('data-job'), cv = b.querySelector('canvas');
+                try {
+                    var d = PC.newDoc(job, { level: LEVEL, scope: SCOPE, family: remembered(), brand: BRAND, park: park, event: isEvented(job) ? event : null });
+                    if (isEvented(job) && !event) d.text.title = 'Your event';
+                    if (job === 'custom') d.text.title = 'Your headline';
+                    var ctx = layoutCtx(d);
+                    ctx.badge = badge ? { w: badge.naturalWidth, h: badge.naturalHeight } : null;
+                    ctx.qr = qr;
+                    Paint.thumb(cv, d, ctx, { badge: badge, qr: 'draw' });
+                } catch (e) { /* a picture is a nicety */ }
+            });
+        }
+        var first = PC.newDoc('recruit', { level: LEVEL, brand: BRAND });
+        var src = badgeSource(first.style).url;
+        var reads = [
+            src ? loadImage(src).catch(function () { return C.phoenix ? loadImage(C.phoenix) : null; }).then(function (img) { badge = img; }) : null,
+            LEVEL === 'park' ? loadPark(false).then(function (p) { park = p; }) : null,
+            Api.post('ImpPrintAjax/qr', { scope: SCOPE, target: { kind: 'scope' } }).then(function (r) { qr = S.qr.cache[JSON.stringify({ kind: 'scope' })] = r.qr; }),
+            LEVEL === 'amtgard' ? null : loadEvents().then(function (list) {
+                return list.length ? fetchEvent(list[0].id, list[0].detail_id).then(function (ev) { event = ev; }) : null;
+            })
+        ].concat(Fonts ? [first.style.font, first.style.bodyFont].map(function (k) { return Fonts.load(k); }) : []);
+        draw();
+        reads.forEach(function (p) { if (p) p.then(draw, function () { /* drawn without it */ }); });
     }
     function showChooser() {
         els.studio.hidden = true;
         els.chooser.hidden = false;
+        closeEvents();
+        chooserThumbs();
         var offered = PC.jobsFor(LEVEL);
         els.chooser.querySelectorAll('.impp-job').forEach(function (b) { b.hidden = offered.indexOf(b.getAttribute('data-job')) < 0; });
         var draft = readStoredDraft(0);
@@ -2461,7 +2622,7 @@
     els.chooser.addEventListener('click', function (ev) {
         var b = ev.target.closest('.impp-job');
         if (!b || els.chooser.getAttribute('aria-busy') === 'true') return;
-        startJob(b.getAttribute('data-job'), String(OPEN.product || '')).catch(function (e) { failNotice('start', e); });
+        beginJob(b.getAttribute('data-job'), String(OPEN.product || '')).catch(function (e) { failNotice('start', e); });
     });
     $('impp-draft-restore').addEventListener('click', function () {
         var d = S.chooserDraft;
@@ -2586,18 +2747,12 @@
         if (returnFocus) dl.btn.focus({ preventScroll: true });
     }
     function exportCtx() {
-        var t = SC.qrTarget(S.doc.qr);
-        var key = t ? JSON.stringify(t) : '';
         return {
             scope: SCOPE, api: Api,
             fileUrl: function (id, size) { return FILE + id + '.' + size; },
             level: LEVEL, wordmark: WORDMARK,
             badgeImg: S.badgeImg, badgeFile: S.badgeFile,
-            qr: key ? S.qr.cache[key] || null : null,
-            fetchQr: function () {
-                if (!t) return Promise.resolve(null);
-                return Api.post('ImpPrintAjax/qr', { scope: SCOPE, target: t }).then(function (r) { S.qr.cache[key] = r.qr; return r.qr; });
-            },
+            qr: null, fetchQr: countedQr,
             eventChanges: S.eventChanges, today: today(),
             group: WORDMARK.name || C.scopeName || '', title: S.doc.text.title.trim() || S.design.name,
             designId: S.design.id, fonts: Fonts
@@ -2610,11 +2765,11 @@
      */
     function exportFile(out) {
         out = isObj(out) ? out : {};
-        if (!Ex) return Promise.reject(new Error("Print Studio couldn't make the file. Reload the page and try again."));
+        if (!Ex) return Promise.reject(new Error("The file couldn't be made. Reload the page and try again."));
         if (!S.doc) return Promise.reject(new Error('There is no design to export.'));
         closeEditor(true);
         var format = out.format === 'png' || out.format === 'screens' ? out.format : 'pdf';
-        if (format === 'screens' && typeof Ex.screens !== 'function') return Promise.reject(new Error("Print Studio couldn't make the file. Reload the page and try again."));
+        if (format === 'screens' && typeof Ex.screens !== 'function') return Promise.reject(new Error("The file couldn't be made. Reload the page and try again."));
         var job = null;
         return Ex.prepare(S.doc, exportCtx()).then(function (j) {
             job = j;
@@ -3041,7 +3196,7 @@
         // design's title, date, event and size; an event in the URL first.
         if (!int(OPEN.design) && !int(OPEN.template)) {
             PRE = SC.planPrefill(OPEN, isObj(C.plan) ? C.plan : null, Shell && Shell.context ? Shell.context() : null);
-            if (PRE.eventId) { OPEN.event = PRE.eventId; OPEN.detail = PRE.detailId; }
+            if (PRE.eventId || PRE.detailId) { OPEN.event = PRE.eventId; OPEN.detail = PRE.detailId; }
             if (PRE.product) OPEN.product = PRE.product;
         }
         var start = SC.pickStart(OPEN, BRAND);
@@ -3049,7 +3204,7 @@
         var p;
         if (h) p = startFromHandoff(h);
         else if (start.mode === 'design') p = openDesign(int(OPEN.design) || int(OPEN.template), !int(OPEN.design));
-        else if (start.mode === 'job') p = startJob(start.job, start.product);
+        else if (start.mode === 'job') p = beginJob(start.job, start.product);
         else { showChooser(); p = Promise.resolve(); }
         p.catch(function (e) { failNotice('start', e); showChooser(); });
     })();

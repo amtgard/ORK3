@@ -27,16 +27,19 @@ require_once __DIR__ . '/imp_ajax.php';
  *                                                     focal_y, thumb}], total, page, per} (active, visible from scope)
  *   qr         scope, target (JSON object)        -> {qr:{kind, payload, opens, display, fields,
  *                                                     matrix:{q:{n, rows}, m:{n, rows}}, warnings:[{code, message}]}}
- *   save       scope, design_id, name, doc (JSON, <= 65535 bytes), rev, template_source_id
+ *   link       scope, target, design_id (0 = not saved)
+ *                                                 -> {qr:{... as qr, payload: the counted short link, code}, scans}
+ *   save       scope, design_id, name, doc (JSON, <= 65535 bytes), rev, template_source_id,
+ *              links (JSON: codes made before the first save)
  *                                                 -> {design_id, rev, dropped:[int], updated_at};
  *                                                    a stale rev: {status:1, conflict:true, rev, error}
  *   get        scope, design_id                   -> {design:{id, name, rev, job, product, layout, is_template,
  *                                                     template_source_id, scope, scope_name, updated_at, updated_by,
  *                                                     is_copy, can:{save, rename, delete, template}}, doc,
  *                                                     photos:{"id":{ImpPhoto::get keys}}, dropped:[int],
- *                                                     event|null, event_gone, event_changes:[{field, from, to}]}
+ *                                                     event|null, event_gone, event_changes:[{field, from, to}], scans}
  *   list       scope                              -> {designs:[{id, name, job, product, layout, event_id, event_name,
- *                                                     is_template, updated_at, updated_by, rev, doc,
+ *                                                     is_template, updated_at, updated_by, rev, scans, doc,
  *                                                     can:{rename, delete, template}}]}
  *   templates  scope                              -> {templates:[{id, name, job, product, layout, doc, from_token,
  *                                                     from_name, own}]} (enabled ancestors' first, nearest first,
@@ -205,14 +208,27 @@ class Controller_ImpPrintAjax extends Controller
     {
         $uid = $this->requireLogin();
         [$k, $pk] = $this->kp($this->requireScope($uid));
-        $q = $this->ok($this->ImpPrint->print_qr($k, $pk, $this->jsonPost('target', [], 2000)))['Qr'];
+        $this->jsonOut(['status' => 0, 'qr' => $this->qrOut($this->ok($this->ImpPrint->print_qr($k, $pk, $this->jsonPost('target', [], 2000)))['Qr'])]);
+    }
+
+    /** The code as it prints: a counted short link, made when a design is saved or downloaded. */
+    public function link($p = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $pk] = $this->kp($this->requireScope($uid));
+        $r = $this->ok($this->ImpPrint->print_link($k, $pk, $this->jsonPost('target', [], 2000), $this->intPost('design_id')));
+        $this->jsonOut(['status' => 0, 'qr' => $this->qrOut($r['Qr']), 'scans' => $r['Scans']]);
+    }
+
+    private function qrOut(array $q): array
+    {
         $matrix = static fn (array $m): array => ['n' => (int) ($m['n'] ?? 0), 'rows' => array_values((array) ($m['rows'] ?? []))];
         $warnings = [];
         foreach ((array) ($q['Warnings'] ?? []) as $w) {
             $w = (array) $w;
             $warnings[] = ['code' => (string) ($w['Code'] ?? ''), 'message' => (string) ($w['Message'] ?? '')];
         }
-        $this->jsonOut(['status' => 0, 'qr' => [
+        return [
             'kind'     => (string) $q['Kind'],
             'payload'  => (string) $q['Payload'],
             'opens'    => (string) $q['Opens'],
@@ -220,7 +236,8 @@ class Controller_ImpPrintAjax extends Controller
             'fields'   => is_array($q['Fields'] ?? null) && $q['Fields'] !== [] ? $q['Fields'] : (object) [],
             'matrix'   => ['q' => $matrix((array) $q['Matrix']['q']), 'm' => $matrix((array) $q['Matrix']['m'])],
             'warnings' => $warnings,
-        ]]);
+            'code'     => (string) ($q['Code'] ?? ''),
+        ];
     }
 
     // -----------------------------------------------------------------------
@@ -236,6 +253,7 @@ class Controller_ImpPrintAjax extends Controller
             'Doc'              => $this->jsonPost('doc', [], 65535),
             'Rev'              => $this->intPost('rev'),
             'TemplateSourceId' => $this->intPost('template_source_id'),
+            'Links'            => $this->jsonPost('links', [], 2000),
         ]);
         if (!empty($r['Conflict'])) {
             $this->jsonOut(['status' => 1, 'conflict' => true, 'rev' => (int) $r['Rev'], 'error' => (string) $r['Error']]);
@@ -297,6 +315,7 @@ class Controller_ImpPrintAjax extends Controller
             'event'         => is_array($r['Event'] ?? null) ? $this->eventOut($r['Event']) : null,
             'event_gone'    => (bool) $r['EventGone'],
             'event_changes' => $changes,
+            'scans'         => $r['Scans'],
         ]);
     }
 
@@ -317,6 +336,7 @@ class Controller_ImpPrintAjax extends Controller
             'updated_at'  => (string) $d['UpdatedAt'],
             'updated_by'  => (string) $d['UpdatedBy'],
             'rev'         => (int) $d['Rev'],
+            'scans'       => $d['Scans'],
             'doc'         => is_array($d['Doc']) && $d['Doc'] !== [] ? $d['Doc'] : (object) [],
             'can'         => [
                 'rename'   => (bool) $d['Can']['Rename'],
