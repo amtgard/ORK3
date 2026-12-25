@@ -1,0 +1,62 @@
+[
+  {
+    "name": "a blank caption with no channels",
+    "input": { "caption": "", "platforms": [], "usableImages": 0, "imageElsewhere": false },
+    "expected": ["Add a caption first."]
+  },
+  {
+    "name": "a caption of spaces, tabs and newlines is blank",
+    "input": { "caption": " \t\n\r\n  ", "platforms": ["discord"], "usableImages": 0, "imageElsewhere": false },
+    "expected": ["Add a caption first."]
+  },
+  {
+    "name": "a caption and no channels needs no image",
+    "input": { "caption": "Park day Saturday!", "platforms": [], "usableImages": 0, "imageElsewhere": false },
+    "expected": []
+  },
+  {
+    "name": "Instagram needs an image",
+    "input": { "caption": "Park day Saturday!", "platforms": ["instagram"], "usableImages": 0, "imageElsewhere": false },
+    "expected": ["Add the image, or tick \"Image ready elsewhere\"."]
+  },
+  {
+    "name": "Instagram with one usable image is ready",
+    "input": { "caption": "Park day Saturday!", "platforms": ["instagram"], "usableImages": 1, "imageElsewhere": false },
+    "expected": []
+  },
+  {
+    "name": "Instagram with the image ready elsewhere is ready",
+    "input": { "caption": "Park day Saturday!", "platforms": ["instagram"], "usableImages": 0, "imageElsewhere": true },
+    "expected": []
+  },
+  {
+    "name": "Discord, website, newsletter and other need no image",
+    "input": { "caption": "Park day Saturday!", "platforms": ["discord", "website", "newsletter", "other"], "usableImages": 0, "imageElsewhere": false },
+    "expected": []
+  },
+  {
+    "name": "one channel that needs an image is enough to need one",
+    "input": { "caption": "Park day Saturday!", "platforms": ["discord", "x"], "usableImages": 0, "imageElsewhere": false },
+    "expected": ["Add the image, or tick \"Image ready elsewhere\"."]
+  },
+  {
+    "name": "a Facebook group needs an image",
+    "input": { "caption": "Park day Saturday!", "platforms": ["facebook_group"], "usableImages": 0, "imageElsewhere": false },
+    "expected": ["Add the image, or tick \"Image ready elsewhere\"."]
+  },
+  {
+    "name": "both problems, caption first",
+    "input": { "caption": "   ", "platforms": ["tiktok"], "usableImages": 0, "imageElsewhere": false },
+    "expected": ["Add a caption first.", "Add the image, or tick \"Image ready elsewhere\"."]
+  },
+  {
+    "name": "a blank caption with the image ready elsewhere",
+    "input": { "caption": "", "platforms": ["meetup"], "usableImages": 0, "imageElsewhere": true },
+    "expected": ["Add a caption first."]
+  },
+  {
+    "name": "an emoji-only caption is not blank",
+    "input": { "caption": "🎉", "platforms": ["bluesky"], "usableImages": 2, "imageElsewhere": false },
+    "expected": []
+  }
+]

@@ -362,8 +362,19 @@ class Controller_Player extends Controller
         $this->data['Notifications'] = [];
         if ($uid > 0 && $uid === (int)$id) {
             $this->load_model('Notification');
+            try {
+                $this->load_model('ImpPlan');
+                $this->ImpPlan->sweep();
+            } catch (\Throwable $e) {
+            }
             $this->data['Notifications'] = $this->Notification->get_for_user($uid, 20);
             $this->Notification->mark_all_read($uid);
+        }
+        // Marketing: giving photos, and the photos they gave or are tagged in ([] = no card).
+        $this->data['ImpMyPhotos'] = [];
+        if ($uid > 0 && $uid === (int)$id) {
+            $this->load_model('Imp');
+            $this->data['ImpMyPhotos'] = $this->Imp->guarded(fn () => $this->Imp->my_photos_card($uid), []);
         }
 
         if ($uid > 0 && $uid === (int)$id && isset($this->request->cancel_rsvp_detail_id)) {

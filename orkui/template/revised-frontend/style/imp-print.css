@@ -1,0 +1,961 @@
+/* Print Studio (ImpPrint_index.tpl, imp-print-studio.js).
+   The studio frame reuses imp.css's Image Studio grid (.imp-studio, .imp-strip,
+   .imp-stage, .imp-toolbar, .imp-tool, .imp-pop, the 700px bottom sheet);
+   this file adds only the impp-* parts: the job chooser, the canvas and its
+   in-place editors, the size row, "Ready to print?", the photo tiles' fitness
+   badges and the panel controls. --ork-* / --rp-* / --imp-* tokens only;
+   every color rule has its html[data-theme="dark"] partner where the token
+   doesn't already switch. Breakpoints 600 / 700 (the sheet) / 900 / 1280
+   (the size rail). Control heights are the suite's tokens (--imp-ctl,
+   --imp-ctl-sm: 32 / 28px, 44px on touch); no local floors. */
+
+.impp { display: flex; flex-direction: column; gap: 12px; }
+.impp-noscript { margin: 0; padding: 12px; color: var(--ork-text-secondary); font-size: 14px; }
+
+/* ── Notices ─────────────────────────────────────────────── */
+
+.impp-notices { display: flex; flex-direction: column; gap: 8px; }
+.impp-notices:empty { display: none; }
+.impp-notice { align-items: center; margin: 0; }
+.impp-notice-text { flex: 1 1 auto; margin: 0; min-width: 0; }
+.impp-notice-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.impp-notice-actions:empty { display: none; }
+.impp-notice-x {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.75;
+}
+.impp-notice-x:hover { opacity: 1; background: rgba(0, 0, 0, 0.06); }
+html[data-theme="dark"] .impp-notice-x:hover { background: rgba(255, 255, 255, 0.08); }
+.impp-notice-x:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 1px; opacity: 1; }
+
+/* ── The job chooser ─────────────────────────────────────── */
+
+.impp-chooser[hidden] { display: none; }
+.impp-chooser[aria-busy="true"] .impp-job, .impp-chooser[aria-busy="true"] .impp-event { cursor: progress; opacity: 0.7; }
+.impp-chooser-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 8px;
+}
+.impp-chooser-h {
+    margin: 0;
+    color: var(--ork-text);
+    font-size: 16px;
+    font-weight: 700;
+}
+.impp-chooser.is-events > :not(.impp-events) { display: none; }
+.impp-jobs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+}
+.impp-job {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 0 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.impp-job[hidden] { display: none; }
+.impp-job:hover, .impp-event:hover { border-color: var(--rp-border-strong); box-shadow: var(--ork-shadow-card-hover); }
+.impp-job:focus-visible, .impp-event:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.impp-job-thumb {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 360 / 264;
+    margin: 0 0 8px;
+    padding: 12px;
+    box-sizing: border-box;
+    background: var(--ork-bg-secondary);
+}
+.impp-job-name { padding: 0 12px; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.impp-job-line { padding: 0 12px; font-size: 12px; line-height: 1.35; color: var(--ork-text-secondary); }
+/* "Which event is it for?", after an event job when the group has several. */
+.impp-events[hidden] { display: none; }
+.impp-events-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 8px;
+    margin: 12px 0;
+    padding: 0;
+    list-style: none;
+}
+.impp-event {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.impp-event-name { font-size: 14px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.impp-event-when { font-size: 12px; line-height: 1.35; color: var(--ork-text-secondary); }
+.impp-events-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.impp-draft { align-items: center; }
+.impp-draft-text { flex: 1 1 auto; margin: 0; }
+.impp-draft-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* "Start from a template" (the chooser) and "Templates from {name}" (Designs). */
+/* The heading and its helper line share a row (the line wraps under on a phone). */
+.impp-templates { margin: 16px 0 0; }
+.impp-templates-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 8px; }
+.impp-templates-h {
+    margin: 0;
+    color: var(--ork-text);
+    font-size: 14px;
+    font-weight: 700;
+}
+.impp-templates-line { margin: 0; font-size: 12px; color: var(--ork-text-secondary); }
+.impp-tpl-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.impp-tpl { min-width: 0; }
+.impp-tpl-link,
+.impp-tpl-main {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-areas: "icon name" "icon from";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 2px;
+    min-width: 0;
+}
+.imp-root a.impp-tpl-link {
+    min-height: var(--imp-ctl);
+    box-sizing: border-box;
+    padding: 4px 8px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    text-decoration: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.imp-root a.impp-tpl-link:hover { border-color: var(--rp-border-strong); box-shadow: var(--ork-shadow-card-hover); }
+.imp-root a.impp-tpl-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+/* The global dark `a:hover` tint (orkui.css) would recolour the card's words. */
+html[data-theme="dark"] .imp-root a.impp-tpl-link,
+html[data-theme="dark"] .imp-root a.impp-tpl-link:hover { color: var(--ork-text); }
+.impp-tpl-icon { grid-area: icon; color: var(--ork-badge-blue-text); font-size: 16px; text-align: center; }
+.impp-tpl-name { grid-area: name; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.impp-tpl-from { grid-area: from; font-size: 12px; line-height: 1.4; color: var(--ork-text-secondary); }
+.impp-tpl.is-own .impp-tpl-icon { color: var(--ork-text-muted); }
+
+/* ── The studio ──────────────────────────────────────────── */
+
+.impp-studio[hidden] { display: none; }
+/* A sign prints no photo: the strip's column goes to the canvas. */
+.impp-strip[hidden], .impp-tools > .imp-tool[hidden] { display: none; }
+@media (min-width: 901px) {
+    .impp-studio.impp-nophoto { grid-template-columns: minmax(0, 1fr) 284px; grid-template-areas: "stage side"; }
+}
+@media (min-width: 1280px) {
+    .impp-studio.impp-nophoto { grid-template-columns: minmax(0, 1fr) var(--imp-rail); }
+}
+/* The four claims, asked once on a new recruiting flyer. */
+.impp-claims {
+    padding: 10px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+}
+.impp-claims[hidden] { display: none; }
+.impp-claims-h { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--ork-text); }
+.impp-claims-row { display: flex; flex-wrap: wrap; gap: 6px; }
+#impp-claims-done { margin-left: auto; }
+.impp-claim > i { opacity: 0.25; }
+.impp-claim[aria-pressed="true"] { border-color: var(--imp-focus); background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.impp-claim[aria-pressed="true"] > i { opacity: 1; }
+.impp-stage { display: flex; flex-direction: column; gap: 10px; }
+/* History on the left, the checks on the right: Reset all takes the slack. */
+.impp-stage-bar { justify-content: flex-start; align-items: center; gap: 6px; margin: 0; }
+#impp-reset { margin-right: auto; }
+.impp-stage-bar .imp-btn[aria-pressed="true"] { border-color: var(--imp-focus); color: var(--ork-text); background: var(--ork-bg-secondary); }
+
+.impp-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    box-sizing: border-box;
+}
+.impp-count[hidden] { display: none; }
+.impp-count.is-warn { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.impp-count.is-block { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
+
+.impp-preflight {
+    padding: 10px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+}
+.impp-preflight[hidden] { display: none; }
+.impp-preflight-h { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ork-text); }
+.impp-preflight-ok { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; color: var(--ork-badge-green-text); }
+.impp-preflight-ok[hidden] { display: none; }
+.impp-preflight-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.impp-flight-btn {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    min-height: var(--imp-ctl);
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ork-text);
+    font: 13px/1.45 "Open Sans", Helvetica, Arial, sans-serif;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.impp-flight-btn:hover { background: var(--ork-surface-hover); }
+.impp-flight-btn:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+.impp-flight-btn i { margin-top: 2px; }
+.impp-flight-block .impp-flight-btn i { color: var(--ork-badge-red-text); }
+.impp-flight-warn .impp-flight-btn i { color: var(--ork-badge-orange-text); }
+
+/* "See it photocopied": what a black-and-white copy loses. */
+.impp-copy-notes { align-items: flex-start; margin: 0; }
+.impp-copy-notes[hidden] { display: none; }
+.impp-copy-notes > i { margin-top: 3px; }
+.impp-copy-body { flex: 1 1 auto; min-width: 0; }
+.impp-copy-h { margin: 0 0 4px; font-weight: 600; }
+.impp-copy-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.impp-copy-ok { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.impp-copy-fix {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    width: 100%;
+    min-height: var(--imp-ctl-sm);
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+}
+.impp-copy-fix:hover { background: rgba(0, 0, 0, 0.05); }
+html[data-theme="dark"] .impp-copy-fix:hover { background: rgba(255, 255, 255, 0.08); }
+.impp-copy-fix:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 1px; }
+.impp-copy-act { font-weight: 600; text-decoration: underline; }
+
+.impp-conflict { align-items: center; margin: 0; }
+.impp-conflict-text { flex: 1 1 auto; margin: 0; }
+.impp-conflict-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* The canvas on a neutral ground; the editors sit over it. */
+.impp-canvas-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
+    background: var(--ork-bg-inset);
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+}
+.impp-canvas-box { position: relative; line-height: 0; }
+.impp-canvas {
+    display: block;
+    background: #ffffff;   /* the paper itself: white in both themes, like the print */
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18), 0 6px 18px rgba(15, 23, 42, 0.12);
+    touch-action: none;
+    cursor: default;
+}
+html[data-theme="dark"] .impp-canvas { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.45); }
+.impp-canvas:focus-visible { outline: 3px solid var(--imp-focus); outline-offset: 3px; }
+.impp-canvas.is-dragging { cursor: grabbing; }
+/* Under the paper: the ppi line on the left, a one-line hint on the right. The
+   long hint (#impp-canvas-hint) stays for screen readers (rp-sr-only). */
+.impp-canvas-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; width: 100%; font-size: 12px; line-height: 1.45; }
+.impp-canvas-tip { margin: 0 0 0 auto; font-size: 12px; color: var(--ork-text-secondary); text-align: right; }
+
+.impp-editor {
+    position: absolute;
+    z-index: 5;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: 2px dashed var(--imp-focus);
+    outline-offset: 2px;
+    resize: none;
+    overflow: hidden;
+    white-space: pre-wrap;
+    box-sizing: border-box;
+}
+.impp-editor[hidden] { display: none; }
+
+.impp-pop {
+    position: absolute;
+    z-index: 20;
+    width: min(340px, 92vw);
+    padding: 12px 14px;
+    border: 1px solid var(--rp-border-strong);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    box-shadow: var(--ork-shadow-card);
+    line-height: 1.4;
+    font-size: 13px;
+    box-sizing: border-box;
+}
+.impp-pop[hidden] { display: none; }
+.impp-pop-h { margin: 0 0 10px; font-size: 14px; font-weight: 700; }
+.impp-pop-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+
+.impp-ppi { margin: 0; font-size: 12px; color: var(--ork-text-secondary); text-align: left; }
+.impp-ppi[hidden] { display: none; }
+.impp-ppi::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--ork-badge-gray-text);
+    vertical-align: 1px;
+}
+.impp-ppi[data-band="sharp"]::before { background: var(--ork-badge-green-text); }
+.impp-ppi[data-band="fine"]::before { background: var(--ork-badge-blue-text); }
+.impp-ppi[data-band="soft"]::before { background: var(--ork-badge-orange-text); }
+.impp-ppi[data-band="small"]::before { background: var(--ork-badge-red-text); }
+
+/* One thumbnail per size of the paper family: a row under the paper, and from
+   1280px a rail beside it (.impp-stage-body, below). */
+.impp-stage-body { display: flex; flex-direction: column; gap: 10px; }
+.impp-sizes { display: flex; flex-direction: column; gap: 8px; }
+.impp-sizes-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.impp-sizes-h { margin: 0; font-size: 13px; font-weight: 700; color: var(--ork-text-secondary); }
+.impp-sizes-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.impp-size {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 104px;
+    min-height: var(--imp-ctl);
+    padding: 8px 6px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font: inherit;
+    cursor: pointer;
+}
+.impp-size:hover { border-color: var(--rp-border-strong); }
+.impp-size:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.impp-size[aria-pressed="true"] { border-color: var(--imp-focus); box-shadow: 0 0 0 1px var(--imp-focus); }
+.impp-size-thumb { width: 72px; height: 72px; }
+.impp-size-name { font-size: 12px; font-weight: 600; line-height: 1.25; text-align: center; }
+.impp-size-dim { font-size: 12px; color: var(--ork-text-muted); }
+
+/* ── The photo strip ─────────────────────────────────────── */
+
+.impp-check { display: flex; align-items: center; gap: 8px; min-height: var(--imp-ctl); font-size: 13px; color: var(--ork-text); cursor: pointer; }
+.impp-check input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: var(--imp-btn-bg); }
+.impp-check input:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.impp-check input:disabled + span { color: var(--ork-text-muted); }
+.impp-fit-only { font-size: 12px; }
+
+.impp-tile { position: relative; }
+.impp-tile-none {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--ork-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+.impp-fit {
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+    background: var(--ork-badge-gray-bg);
+    color: var(--ork-badge-gray-text);
+}
+.impp-fit[data-band="sharp"] { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.impp-fit[data-band="fine"] { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+.impp-fit[data-band="soft"] { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.impp-fit[data-band="small"] { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
+.impp-more { width: 100%; }
+.impp-upload-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--imp-ctl);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ork-link);
+    text-decoration: none;
+}
+.impp-upload-link:hover { text-decoration: underline; }
+.impp-upload-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+
+/* ── Panels ──────────────────────────────────────────────── */
+
+.impp-panel-body { display: flex; flex-direction: column; gap: 10px; }
+.impp-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.impp-field .imp-label { margin: 0; }
+.impp-field .imp-hint { margin: 2px 0 0; }
+.impp-field .imp-input { width: 100%; min-height: var(--imp-ctl); box-sizing: border-box; }
+.impp-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.impp-group { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--ork-divider); }
+.impp-group-h { margin: 0; font-size: 13px; font-weight: 700; color: var(--ork-text); }
+/* Style's parts: one open at a time. */
+.impp-part { border-top: 1px solid var(--ork-divider); }
+.impp-part:first-child { border-top: 0; }
+.impp-part > summary { display: flex; align-items: center; gap: 8px; min-height: var(--imp-ctl); font-size: 13px; font-weight: 700; color: var(--ork-text); cursor: pointer; }
+.impp-part > summary::before { content: ""; width: 6px; height: 6px; margin: 0 4px; border: solid var(--ork-text-muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.impp-part[open] > summary::before { transform: rotate(45deg); }
+.impp-part > summary::-webkit-details-marker { display: none; }
+.impp-part > summary:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; border-radius: 6px; }
+.impp-part-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 12px; }
+.impp-seg-set, .impp-choices { margin: 0; padding: 0; border: 0; min-width: 0; }
+.impp-seg-set legend, .impp-choices legend { margin-bottom: 6px; }
+.impp-choices { display: flex; flex-direction: column; }
+.impp-choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--imp-ctl);
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--ork-text);
+    cursor: pointer;
+}
+.impp-choice:hover { background: var(--ork-surface-hover); }
+.impp-choice input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: var(--imp-btn-bg); }
+.impp-choice input:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.impp-range { width: 100%; min-height: var(--imp-ctl); accent-color: var(--imp-btn-bg); }
+.impp-color {
+    width: 64px;
+    height: var(--imp-ctl);
+    padding: 2px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: 6px;
+    background: var(--ork-input-bg);
+    cursor: pointer;
+}
+.impp-swatches { margin: 0; }
+.impp-sw { width: 36px; height: 36px; }
+.impp-nudge,
+.impp-credit-lock,
+.impp-advice {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.impp-nudge { display: block; background: var(--ork-alert-info-bg); color: var(--ork-alert-info-text); }
+.impp-credit-lock { background: var(--ork-bg-secondary); color: var(--ork-text); }
+.impp-advice { background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); }
+.impp-credit-lock i, .impp-advice i { margin-top: 3px; }
+.impp-link { color: var(--ork-link); font-weight: 600; }
+.impp-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+
+/* The QR panel's live part. */
+.impp-qr-opens { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--ork-text); }
+.impp-qr-opens[hidden] { display: none; }
+.impp-qr-opens-h { display: block; font-weight: 600; color: var(--ork-text-secondary); }
+.impp-qr-link { color: var(--ork-link); overflow-wrap: anywhere; }
+.impp-qr-test { margin-top: 8px; }
+.impp-qr-test[hidden] { display: none; }
+.impp-qr-warn { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.impp-qr-warn:empty { display: none; }
+.impp-qr-warn li { display: flex; gap: 8px; font-size: 13px; line-height: 1.45; color: var(--ork-alert-warning-text); }
+.impp-qr-warn li i { margin-top: 3px; }
+
+/* Save and its name field, pinned at the toolbar's foot. */
+.impp-save-name { display: flex; flex-direction: column; gap: 6px; }
+.impp-save-name[hidden] { display: none; }
+.impp-save-name-actions { display: flex; gap: 6px; }
+.impp-save-name-actions .imp-btn { flex: 1 1 0; }
+.impp-exports #impp-save[hidden] { display: none; }
+/* Save (the one filled button) and Download side by side; on a phone the row
+   is Save, Download and More in the sheet's own row (see the 700px block). */
+.impp-save-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.impp-save-row #impp-save[hidden] + #impp-download { grid-column: 1 / -1; }
+.impp-exports .impp-more-btn { display: none; }
+.impp-save-status { margin: 0; min-height: 0; font-size: 12px; line-height: 1.45; color: var(--ork-text-secondary); }
+.impp-save-status:empty { display: none; }
+.impp-exports .impp-matching[hidden] { display: none; }
+
+/* "Next": what to do with the saved flyer. Quiet rows, not five look-alike
+   buttons. Nothing to list (Image Studio and the Press Kit not shipped): the
+   label goes too. */
+.impp-next-list { display: flex; flex-direction: column; gap: 2px; }
+.impp-next-list:not(:has(#impp-matching:not([hidden]), #impp-publish-row:not([hidden]))) { display: none; }
+.impp-next-h { margin: 0; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
+.impp-exports .impp-next {
+    min-height: var(--imp-ctl);
+    justify-content: flex-start;
+    padding: 4px 8px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--ork-text);
+    font-weight: 600;
+}
+.impp-exports .impp-next:hover:not(:disabled) { background: var(--ork-surface-hover); border-color: transparent; color: var(--ork-text); }
+html[data-theme="dark"] .impp-exports .impp-next { background: transparent; border-color: transparent; color: var(--ork-text); }
+html[data-theme="dark"] .impp-exports .impp-next:hover:not(:disabled) { background: var(--ork-surface-hover); color: var(--ork-text); }
+/* A follow-up with a note under it ("Save the design first."). */
+.impp-plan { display: grid; gap: 4px; }
+.impp-plan[hidden] { display: none; }
+/* One "Save the design first." at a time: the lead plan row, else the first
+   visible follow-up, speaks; the rest stay quiet. */
+.impp-exports > .impp-plan:not([hidden]) ~ .impp-next-list .impp-plan-note,
+.impp-next-list .impp-plan:not([hidden]) ~ .impp-plan .impp-plan-note { display: none; }
+/* Opened for a plan item: Attach to plan leads, full width, outlined. */
+.impp-exports > .impp-plan-lead { margin: 0; }
+
+/* ── The download sheet (#impp-dl) ───────────────────────── */
+/* In the toolbar's foot above Save and Download; a full-width sheet on a phone. */
+
+.impp-dl {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 0 4px;
+    padding: 10px 12px 12px;
+    border: 1px solid var(--rp-border-strong);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font-size: 13px;
+    line-height: 1.45;
+}
+.impp-dl[hidden] { display: none; }
+.impp-dl[aria-busy="true"] .impp-dl-modes,
+.impp-dl[aria-busy="true"] .impp-dl-nup { opacity: 0.6; pointer-events: none; }
+.impp-dl-head { display: flex; align-items: center; gap: 8px; }
+.impp-dl-h { flex: 1 1 auto; margin: 0; font-size: 15px; font-weight: 700; color: var(--ork-text); }
+.impp-dl-x {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ork-text-secondary);
+    cursor: pointer;
+}
+.impp-dl-x:hover { background: var(--ork-surface-hover); color: var(--ork-text); }
+.impp-dl-x:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 1px; }
+.impp-dl-modes { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.impp-dl-legend { margin: 0 0 4px; padding: 0; font-size: 13px; font-weight: 600; color: var(--ork-text-secondary); }
+.impp-dl-mode { align-items: flex-start; padding-top: 6px; padding-bottom: 6px; }
+.impp-dl-mode input { margin-top: 2px; }
+.impp-dl-mode strong { display: block; font-weight: 600; color: var(--ork-text); }
+.impp-dl-mode small { display: block; font-size: 12px; color: var(--ork-text-secondary); }
+.impp-dl-nup[hidden],
+.impp-dl-crop[hidden] { display: none; }
+.impp-dl-crop { align-items: flex-start; padding-top: 6px; padding-bottom: 6px; }
+.impp-dl-crop input { margin-top: 2px; }
+.impp-dl-crop strong { display: block; font-weight: 600; color: var(--ork-text); }
+.impp-dl-crop small { display: block; font-size: 12px; color: var(--ork-text-secondary); }
+.impp-dl-actions { display: flex; flex-direction: column; gap: 6px; }
+.impp-exports .impp-dl .imp-btn { flex: 0 0 auto; width: 100%; }
+.impp-exports .impp-dl .imp-btn-sm { width: auto; }
+.impp-dl .imp-btn[hidden] { display: none; }
+.impp-dl-big { align-items: center; flex-wrap: wrap; margin: 0; }
+.impp-dl-big-text { flex: 1 1 auto; margin: 0; }
+.impp-dl-big-actions { display: flex; gap: 6px; }
+.impp-dl-progress { flex: 0 0 auto; }
+.impp-dl-status { margin: 0; font-size: 12px; color: var(--ork-text-secondary); }
+.impp-dl-status:empty { display: none; }
+.impp-dl-error { align-items: center; flex-wrap: wrap; margin: 0; }
+.impp-dl-error-text { flex: 1 1 160px; margin: 0; }
+.impp-dl-error-fix[hidden] { display: none; }
+.impp-dl-done { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--ork-divider); }
+.impp-dl-done[hidden] { display: none; }
+.impp-dl-done-h { margin: 0; font-size: 14px; font-weight: 700; color: var(--ork-text); }
+/* orkui.css boxes every heading and imp.css undoes it for h2 and h3 only. */
+.impp-dl .impp-dl-done-h,
+html[data-theme="dark"] .impp-dl .impp-dl-done-h {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--ork-text);
+    text-shadow: none;
+}
+.impp-dl-steps { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 4px; color: var(--ork-text); }
+.impp-dl-caption[hidden] { display: none; }
+.impp-dl-caption-row { display: flex; gap: 6px; align-items: center; }
+.impp-dl-caption-row .imp-input { flex: 1 1 auto; min-width: 0; }
+.impp-dl-save-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--ork-alert-info-bg);
+    color: var(--ork-alert-info-text);
+}
+.impp-dl-save-hint[hidden] { display: none; }
+.impp-dl-save-hint span { flex: 1 1 160px; }
+.impp-export-actions { display: flex; flex-direction: column; gap: 6px; }
+.impp-export-actions:empty { display: none; }
+
+/* ── Wider screens ───────────────────────────────────────── */
+
+/* Between 701px and 1100px the stage bar is tight: the two toggles keep their
+   icons and data-tip; their words stay for screen readers. */
+@media (min-width: 701px) and (max-width: 1100px) {
+    #impp-gray > span,
+    #impp-guides > span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    #impp-gray > i,
+    #impp-guides > i { margin-right: 0; }
+    #impp-gray,
+    #impp-guides { min-width: var(--imp-ctl-sm); padding-left: 0; padding-right: 0; }
+}
+
+/* Tool groups: a rule and a little air before the first tool of each later
+   group (Details after Layout, Look after Shield). Order is unchanged. */
+@media (min-width: 701px) {
+    .impp-tools .imp-tool-gap { margin-top: 8px; border-top: 1px solid var(--ork-divider); padding-top: 8px; }
+    .impp-tools .imp-tool:has(+ .imp-tool-gap) { border-bottom: 0; }
+}
+
+/* The sizes become a rail beside the paper. The rail takes the paper's height
+   and never sets it: its thumbnails scroll inside, out of the row's sizing. */
+@media (min-width: 1280px) {
+    .impp-stage-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 132px;
+        gap: 12px;
+        align-items: stretch;
+    }
+    .impp-sizes { position: relative; min-height: 0; margin: 0; }
+    .impp-sizes-top { flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 6px; }
+    /* The 132px rail is too narrow for two pills side by side: stack them on purpose, each full width. */
+    .impp-sizes-top .imp-segment { width: 100%; flex-direction: column; flex-wrap: nowrap; gap: 4px; }
+    .impp-sizes-top .imp-seg { display: flex; width: 100%; }
+    .impp-sizes-top .imp-seg span { width: 100%; justify-content: center; }
+    .impp-sizes-row {
+        position: relative;
+        flex: 1 1 0;
+        height: 0;
+        min-height: 0;
+        flex-direction: column;
+        overflow: hidden auto;
+        padding: 2px;
+    }
+    .impp-size { width: 100%; padding: 4px; gap: 2px; }
+    .impp-size-thumb { width: 56px; height: 56px; }
+}
+
+/* ── Narrower screens ────────────────────────────────────── */
+
+@media (max-width: 900px) {
+    .impp-canvas-area { padding: 12px; }
+}
+
+@media (max-width: 700px) {
+    .impp-canvas-area { padding: 0; background: none; border: 0; }
+    /* Paper first: the stage bar is one row of six icon buttons, words clipped
+       (still read by screen readers); the count pill on "Ready to print?" stays. */
+    .impp-stage-bar { flex-wrap: nowrap; }
+    .impp-stage-bar .imp-btn { flex: 1 1 0; min-width: 44px; padding: 0; }
+    .impp-stage-bar .imp-btn > i { margin: 0; }
+    .impp-stage-bar .imp-btn > span:not(.impp-count) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    #impp-reset { margin-right: 0; }
+    .impp-stage-bar .impp-count { margin-left: 4px; }
+    /* The photo card in two compact rows: search and the print-ready check,
+       then the thumbnails with the upload link as a trailing tile. */
+    .impp-strip {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "search fit" "list up" "note note";
+        align-items: center;
+        gap: 6px 8px;
+        padding: 8px;
+    }
+    .impp-strip > .imp-strip-search { grid-area: search; min-width: 0; }
+    .impp-strip > .impp-fit-only { grid-area: fit; white-space: nowrap; }
+    .impp-strip > .imp-strip-list { grid-area: list; grid-auto-columns: 64px; min-width: 0; }
+    .impp-strip > .imp-strip-note { grid-area: note; }
+    .impp-strip .imp-strip-list .imp-strip-item { width: 64px; aspect-ratio: 1; }
+    .impp-strip .imp-strip-list .impp-more { height: 100%; padding: 2px; white-space: normal; font-size: 12px; }
+    .impp-strip > .impp-upload-link {
+        grid-area: up;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        width: 64px;
+        height: 64px;
+        min-height: 64px;
+        box-sizing: border-box;
+        border: 1px dashed var(--rp-border-strong);
+        border-radius: 6px;
+        font-size: 12px;
+        line-height: 1.2;
+        text-align: center;
+    }
+    /* The in-place editor becomes a sheet above the tool sheet. */
+    .impp-pop {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: auto;
+        bottom: var(--imp-sheet-h, 120px);
+        width: auto;
+        max-height: 50vh;
+        overflow-y: auto;
+        border-width: 1px 0 0;
+        border-radius: 12px 12px 0 0;
+        z-index: 960;
+        line-height: 1.4;
+    }
+    .impp-pop .imp-btn { min-height: 44px; }
+    .impp-sw { width: 44px; height: 44px; }
+    .impp-notice-x { width: 44px; height: 44px; }
+    .impp-part > summary, .impp-claims .imp-btn, .impp-events .imp-btn { min-height: 44px; }
+    .impp-range { min-height: 44px; }
+    .impp-field .imp-input { min-height: 44px; font-size: 16px; }   /* 16px: no zoom-on-focus in iOS Safari */
+    .impp-exports .impp-save-status { flex: 1 0 100%; }
+    .impp-exports .impp-save-name { flex: 1 0 100%; }
+    /* The fixed sheet is Save, Download and More (about 120px). Save, Download
+       and More share one row; the follow-ups (#impp-next, with their notes)
+       open as full-width rows above it when More is on. With a plan handoff,
+       Attach to plan is a full-width lead row above the save row. */
+    .impp-save-row { display: contents; }
+    .impp-exports #impp-save { flex: 2 1 0; }
+    .impp-exports .impp-more-btn { display: inline-flex; flex: 1 1 0; }
+    .impp-exports .impp-more-btn[aria-expanded="true"] { border-color: var(--imp-focus); color: var(--ork-text); }
+    .impp-exports:not(:has(#impp-matching:not([hidden]), #impp-publish-row:not([hidden]))) .impp-more-btn { display: none; }
+    .impp-exports > .impp-plan-lead { flex: 1 0 100%; order: -2; }
+    .impp-exports .impp-next-list { display: none; }
+    .impp-exports.is-more .impp-next-list { display: flex; flex: 1 0 100%; order: -1; gap: 6px; }
+    .impp-exports .impp-next-list:not(:has(#impp-matching:not([hidden]), #impp-publish-row:not([hidden]))) { display: none; }
+    .impp-exports .impp-next { width: 100%; min-height: 44px; }
+    /* The download sheet covers the tool sheet: one task at a time. */
+    .impp-dl {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 5;
+        max-height: 85vh;
+        margin: 0;
+        padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-width: 1px 0 0;
+        border-radius: 12px 12px 0 0;
+        box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.18);
+    }
+    html[data-theme="dark"] .impp-dl { box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.45); }
+    .impp-dl-x { width: 44px; height: 44px; }
+    .impp-exports .impp-dl .imp-btn { min-height: 44px; }
+    .impp-exports .impp-dl .imp-btn-sm { min-height: 44px; }
+    .impp-dl-caption-row .imp-input { min-height: 44px; font-size: 16px; }
+    .impp-copy-fix { min-height: 44px; }
+}
+
+@media (max-width: 600px) {
+    .impp-jobs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .impp-job-thumb { padding: 8px; }
+    .impp-tpl-list { grid-template-columns: minmax(0, 1fr); }
+    .impp-row2 { grid-template-columns: minmax(0, 1fr); }
+    .impp-notice, .impp-draft, .impp-conflict { flex-wrap: wrap; }
+}
+
+/* ── Designs (ImpPrint_designs.tpl, imp-print-designs.js) ─────
+   The table is imp.css's .imp-dt (one card per row under 600px); this adds
+   the head row, the drawn thumbnails, the action buttons and the inline
+   rows. Thumbnails are canvases drawn from each design's doc. */
+
+.impp-designs-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+}
+.impp-designs-head > div { flex: 1 1 320px; min-width: 0; }
+.impp-designs-head p { max-width: none; }
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+    /* Shrink the actions column to its buttons so the freed width goes to Name.
+       Fine pointers only, the same condition that makes Rename and Delete
+       icon-only (.imp-btn-icon-desk in imp.css): on touch they keep their
+       words, so the buttons wrap at every width and Name keeps its width. */
+    .impp-dt th.imp-col-actions,
+    .impp-dt td.imp-col-actions { width: 1%; white-space: nowrap; }
+    .impp-dactions { flex-wrap: nowrap; }
+}
+.impp-designs-head > .imp-btn { flex: 0 0 auto; }
+.impp-designs-empty .imp-btn { margin-top: 4px; }
+
+.impp-dname {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.impp-dthumb {
+    flex: 0 0 auto;
+    display: block;
+    width: 40px;
+    height: 52px;
+    border: 1px solid var(--rp-border);
+    border-radius: 4px;
+    background: var(--imp-tile-bg);
+}
+.impp-dthumb-failed { opacity: 0.5; }
+.impp-dname-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+.imp-root a.impp-dname-text {
+    color: var(--ork-text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+.imp-root a.impp-dname-text:hover { text-decoration: underline; }
+.imp-root a.impp-dname-text:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; border-radius: 2px; }
+/* Not a repeat of the rule above: the global dark `a:hover` tint (orkui.css, 0,2,2)
+   outranks it on hover; this keeps the name in text colour in dark mode. */
+html[data-theme="dark"] .imp-root a.impp-dname-text { color: var(--ork-text); }
+.impp-col-when, .impp-col-size { white-space: nowrap; }
+
+/* Actions: right-anchored; their tips open leftward so none runs off the screen. */
+.impp-dactions .imp-btn { white-space: nowrap; }
+/* #imppd-root: outranks revised.css's generic [data-tip]:not(…)×5 rule. */
+#imppd-root .impp-dactions [data-tip]:hover::after {
+    left: auto;
+    right: 0;
+    transform: none;
+    width: max-content;
+    max-width: 240px;
+    white-space: normal;
+    text-align: left;
+}
+
+/* The inline rows (rename, delete, duplicate). */
+.impp-dchild { padding-top: 10px; }
+.impp-dform { max-width: 560px; }
+.impp-drename .imp-input { width: 100%; max-width: 420px; box-sizing: border-box; }
+.impp-dlabel {
+    display: block;
+    margin: 0 0 4px;
+    color: var(--ork-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+.impp-dnext { margin: 0 0 4px; font-weight: 400; }
+
+/* "Templates from {name}": one row per template with Open a copy. */
+.impp-above-list { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+.impp-above-list .impp-tpl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    min-height: 40px;
+    box-sizing: border-box;
+    padding: 6px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+}
+.impp-above-list .impp-tpl-main { flex: 1 1 160px; }
+.impp-tpl-open { flex: 0 0 auto; white-space: nowrap; }
+.impp-dnext span { color: inherit; }
+
+@media (max-width: 600px) {
+    .impp-designs-head > .imp-btn { width: 100%; justify-content: center; }
+    /* A card: the thumbnail beside the name, a little larger. */
+    .impp-dthumb { width: 64px; height: 82px; }
+    .impp-dactions { flex-wrap: wrap; width: 100%; }
+    .impp-dactions .imp-btn { flex: 1 1 calc(50% - 3px); justify-content: center; min-height: 44px; }
+    .imp-root a.impp-dname-text { display: inline-flex; align-items: center; min-height: 44px; }
+    .impp-drename .imp-input { max-width: none; font-size: 16px; }   /* 16px: no zoom-on-focus in iOS Safari */
+    .impp-dform .imp-form-actions .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; }
+    .impp-tpl-open { flex: 1 1 100%; justify-content: center; min-height: 44px; }
+    /* On a phone the tip would cover the next card; the button's words already say it. */
+    #imppd-root .impp-dactions [data-tip]:hover::after { content: none; }
+}

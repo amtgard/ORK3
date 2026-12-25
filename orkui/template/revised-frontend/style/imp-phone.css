@@ -1,0 +1,362 @@
+/*
+ * The phone editor (imp-phone.js): Posts and Flyers on a screen up to 700px wide.
+ * .imp-studio.is-phone fills the screen: bar, picture, sizes, dock; tools open as
+ * sheets over the dock. Nothing here applies to a wide screen, except that the
+ * parts made for the phone stay hidden there.
+ */
+.imp-sizes-all, .imp-tool-back { display: none; }
+
+html.imp-phone-open, html.imp-phone-open body { overflow: hidden; }
+
+.imp-studio.is-phone {
+    position: fixed;
+    top: var(--imp-vy, 0);
+    left: 0;
+    right: 0;
+    height: var(--imp-vh, 100dvh);
+    z-index: 10050;   /* over the site bar (9999); under Help (10100) and the leave question (10200) */
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin: 0;
+    padding: 0 0 calc(var(--imp-dock-h, 64px) + var(--imp-open-h, 0px));
+    box-sizing: border-box;
+    background: var(--ork-bg);
+    overflow: hidden;
+}
+
+/* ── The bar ── */
+.imp-fbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 4px 8px 4px 2px;
+    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+    box-sizing: border-box;
+    background: var(--ork-card-bg);
+    border-bottom: 1px solid var(--rp-border);
+}
+.is-phone .imp-fbtn,
+.is-phone .imp-fbar .imp-btn-icon {
+    flex: 0 0 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    box-shadow: none;
+    color: var(--ork-text);
+    font-size: 17px;
+}
+.is-phone .imp-fbar .imp-btn-icon > i { margin: 0; }
+.is-phone .imp-fbar .imp-btn-icon:disabled { background: none; color: var(--ork-text-muted); opacity: 0.45; }
+.is-phone .imp-fbar .imp-btn-icon .imp-btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.is-phone .imp-fbtn:active, .is-phone .imp-fbar .imp-btn-icon:active:not(:disabled) { background: var(--ork-surface-hover); }
+.is-phone :is(.imp-fbtn, .imp-ftitle, .imp-sheet-grab, .imp-sheet-done, .imp-ftabs button):focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+/* The title is the menu's button; its tap area covers the saved line under it too. */
+.imp-fname { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; min-height: 44px; }
+.is-phone .imp-ftitle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--ork-text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: left;
+}
+.is-phone .imp-ftitle::after { content: ""; position: absolute; inset: 0; }
+.imp-ftitle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-ftitle > i { flex: 0 0 auto; font-size: 13px; color: var(--ork-text-muted); }
+.is-phone .imp-fname .imp-save-state { position: static; width: auto; height: auto; clip-path: none; display: block; margin: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.3; text-align: left; }
+.is-phone .imp-fbar .imp-btn-save { flex: 0 0 auto; min-width: 84px; min-height: 44px; margin: 0 0 0 4px; padding: 0 12px; justify-content: center; font-size: 15px; }
+
+/* ── Messages ── */
+.imp-fmsgs { flex: 0 0 auto; max-height: 40%; overflow-y: auto; }
+.imp-fmsgs > * { margin: 8px 8px 0; }
+.imp-fmsgs > :empty { display: none; }
+
+/* ── The picture ── */
+.is-phone > .imp-stage { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 0; margin: 0; }
+.is-phone .imp-stage-bar, .is-phone .imp-brand-bar { display: none; }
+.is-phone .impp-stage-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.is-phone :is(.imp-canvas-area, .impp-canvas-area) {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    margin: 0;
+    box-sizing: border-box;
+    border: 0;
+    background: none;
+    overflow: hidden;
+}
+.is-phone :is(.imp-canvas-box, .impp-canvas-box) { flex: 0 0 auto; margin: 0; }
+.is-phone .imp-canvas-hint, .is-phone .impp-canvas-foot { display: none; }
+.is-phone .imp-canvas-hint-keys { display: none; }
+/* Said once, over the foot of the picture's room, until the picture is touched. */
+.is-phone:not(.is-told):not(.is-sheeted) .imp-canvas-hint:not([hidden]),
+.is-phone:not(.is-told):not(.is-sheeted) .impp-canvas-foot { display: block; flex: 0 0 auto; margin: 6px 0 0; padding: 0 8px; font-size: 13px; line-height: 1.35; text-align: center; color: var(--ork-text); }
+
+/* ── Sizes ── */
+.is-phone :is(#imp-sizes, .impp-sizes):not([hidden]) { flex: 0 0 auto; display: flex; flex-direction: row; align-items: stretch; gap: 6px; margin: 0; padding: 0 8px 6px; border: 0; background: none; }
+.is-phone.is-sheeted :is(#imp-sizes, .impp-sizes), .is-phone.is-typing :is(#imp-sizes, .impp-sizes) { display: none; }
+.is-phone .imp-sizes-h, .is-phone .impp-sizes-top { display: none; }
+.is-phone :is(#imp-sizes .imp-sizes-row, .impp-sizes-row) { flex: 1 1 0; min-width: 0; display: flex; flex-direction: row; gap: 4px; margin: 0; padding: 2px; overflow: auto hidden; scrollbar-width: none; }
+.is-phone :is(#imp-sizes .imp-size-tb, .impp-size), .is-phone .imp-sizes-all {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    width: auto;
+    min-width: 60px;
+    max-width: 84px;
+    min-height: 72px;
+    margin: 0;
+    padding: 4px 6px;
+    box-sizing: border-box;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: none;
+    color: var(--ork-text);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1.2;
+}
+.is-phone :is(#imp-sizes .imp-size-tb[aria-current="true"], .impp-size[aria-pressed="true"]) { border-color: var(--imp-btn-bg); background: var(--ork-card-bg); font-weight: 700; }
+html[data-theme="dark"] .is-phone :is(#imp-sizes .imp-size-tb[aria-current="true"], .impp-size[aria-pressed="true"]) { border-color: var(--imp-focus); }
+.is-phone :is(.imp-size-tb-label, .impp-size-name) { display: flex; align-items: center; justify-content: center; max-width: 74px; min-height: 2.4em; text-align: center; white-space: normal; }
+.is-phone .impp-size-dim { display: none; }
+.is-phone .impp-size-thumb { width: 44px; height: 44px; }
+.is-phone .imp-sizes-all { justify-content: center; border-color: transparent; color: var(--ork-link); }
+.is-phone .imp-sizes-all i { font-size: 17px; margin-bottom: 6px; }
+
+/* ── The dock ── */
+.is-phone .imp-toolbar {
+    position: absolute;
+    z-index: 3;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    gap: 0;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+    box-shadow: none;
+    border-top: 1px solid var(--rp-border);
+    overflow: visible;
+}
+.is-phone.is-typing .imp-toolbar { padding: 0; border: 0; }
+.is-phone.is-typing .imp-tool-btn { display: none; }
+.is-phone .imp-tools, .is-phone .imp-tools.has-more { display: flex; gap: 0; overflow: visible; margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
+.is-phone .imp-tool { position: static; flex: 1 1 0; min-width: 0; margin: 0; padding: 0; border: 0; order: 5; }
+.is-phone .imp-tool-gap::before { display: none; }
+.is-phone .imp-tool-btn { width: 100%; min-width: 0; min-height: 56px; padding: 4px 0; gap: 4px; border: 0; border-radius: 10px; background: none; font-size: 12px; font-weight: 600; color: var(--ork-text); }
+.is-phone .imp-tool-btn > i:first-child { font-size: 19px; }
+.is-phone .imp-tool-btn[aria-expanded="true"] { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text, var(--ork-link)); }
+.is-phone .imp-tool-btn:disabled { opacity: 0.4; }
+/* Photo and words come first: they are what a post is made of. Every size is in the
+   row over the dock, and the alt text belongs to the finish step. */
+.is-phone .imp-tool:has(> :is(#imp-t-photo, #impp-t-photo)) { order: 1; }
+.is-phone .imp-tool:has(> :is(#imp-t-words, #impp-t-details)) { order: 2; }
+.is-phone .imp-tool:has(> :is(#imp-t-layout, #impp-t-layout)) { order: 3; }
+.is-phone .imp-tool:has(> :is(#imp-t-style, #impp-t-style)) { order: 4; }
+.is-phone .imp-tool:has(> :is(#imp-t-size, #impp-t-size, #imp-t-alt)) { flex: 0 0 0; }
+.is-phone :is(#imp-t-size, #impp-t-size, #imp-t-alt) { display: none; }
+.is-phone .imp-tool-finish { order: 9; padding-left: 4px; }
+.is-phone .imp-tool-finish :is(.imp-tool-btn, .imp-tool-name, .imp-tool-btn > i) { color: #fff; }
+.is-phone .imp-tool-finish .imp-tool-btn { background: var(--imp-btn-bg); }
+/* Style opens a second row of tools in place of the first; its own tile leads back. */
+.is-phone .imp-tools:has(> .imp-style-tools:not([hidden])) > .imp-tool:not(.imp-tool-style) { display: none; }
+.is-phone .imp-tools:has(> .imp-style-tools:not([hidden])) > .imp-tool-style { order: 0; flex: 0 0 52px; }
+.is-phone #imp-t-style[aria-expanded="true"] { background: none; color: var(--ork-text); }
+.is-phone #imp-t-style[aria-expanded="true"] > i:first-child::before { content: "\f053"; }
+.is-phone #imp-t-style[aria-expanded="true"] .imp-tool-name { display: none; }
+.is-phone #imp-t-style[aria-expanded="true"] .imp-tool-back { display: inline; }
+
+/* ── Sheets ── */
+.is-phone .imp-toolbar :is(.imp-pop, .impp-pop, .impp-save-name) {
+    position: absolute;
+    z-index: 4;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    width: auto;
+    max-width: none;
+    max-height: calc(var(--imp-vh, 100dvh) * 0.44);
+    margin: 0;
+    padding: 0 14px 14px;
+    box-sizing: border-box;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-top: 1px solid var(--rp-border);
+    border-radius: 16px 16px 0 0;
+    background: var(--ork-card-bg);
+    box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.14);
+}
+.is-phone .imp-toolbar :is(.imp-pop, .impp-pop, .impp-save-name)[hidden] { display: none; }
+html[data-theme="dark"] .is-phone .imp-toolbar :is(.imp-pop, .impp-pop, .impp-save-name) { box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5); }
+.is-phone .imp-toolbar :is(.imp-pop, .impp-pop).is-tall { max-height: calc(var(--imp-vh, 100dvh) * 0.74); }
+/* While typing the keyboard has half the screen: the sheet keeps the field and the picture stays in sight. */
+.is-phone.is-typing .imp-toolbar :is(.imp-pop, .impp-pop) { max-height: calc(var(--imp-vh, 100dvh) * 0.5); }
+.imp-sheet-head { display: none; }
+.is-phone .imp-sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    margin: 0 -14px 6px;
+    padding: 4px 6px 0 14px;
+    background: var(--ork-card-bg);
+}
+.is-phone .imp-sheet-title { font-size: 16px; font-weight: 700; color: var(--ork-text); }
+.is-phone .imp-sheet-grab { position: absolute; top: 0; left: 50%; width: 96px; height: 44px; margin: 0 0 0 -48px; padding: 0; border: 0; background: none; touch-action: none; }
+.is-phone .imp-sheet-grab > span { position: absolute; top: 7px; left: 30px; width: 36px; height: 4px; border-radius: 2px; background: var(--rp-border-strong); }
+.is-phone .imp-sheet-done { min-width: 60px; min-height: 44px; margin: 0; padding: 0 8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--ork-link); }
+/* The head says it; the panel's own title stays for screen readers. */
+.is-phone .imp-pop > .imp-pop-title, .is-phone .imp-pop > .imp-fieldset > .imp-pop-title:first-child, .is-phone .impp-pop > .impp-pop-h {
+    position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Photo: the library as a grid, or how the photo sits */
+.is-phone .imp-pop-photos { height: calc(var(--imp-vh, 100dvh) * 0.5); max-height: none; }
+.is-phone .imp-toolbar .imp-pop-photos { max-height: none; }
+.is-phone .imp-toolbar .imp-pop-photos.is-tall { height: calc(var(--imp-vh, 100dvh) * 0.8); }
+.is-phone .imp-ftabs { display: flex; gap: 4px; margin: 0 0 10px; padding: 3px; border-radius: 10px; background: var(--ork-bg-secondary, rgba(100, 116, 139, 0.16)); }
+.is-phone .imp-ftabs button { flex: 1 1 0; min-height: 44px; margin: 0; padding: 0 8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ork-text); }
+.is-phone .imp-ftabs button[aria-pressed="true"] { background: var(--ork-card-bg); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22); }
+.is-phone:is(#imp-studio, #impp-studio) .imp-pop-photos[data-tab="pick"] > :not(.imp-sheet-head, .imp-ftabs, .imp-strip, .imp-frule),
+.is-phone:is(#imp-studio, #impp-studio) .imp-pop-photos[data-tab="set"] > :is(.imp-strip, .imp-frule) { display: none; }
+.is-phone:is(#imp-studio, #impp-studio) .imp-strip {
+    position: static;
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 8px;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+.is-phone:is(#imp-studio, #impp-studio) .imp-strip > .imp-strip-search { flex: 1 1 0; min-width: 0; }
+.is-phone:is(#imp-studio, #impp-studio) .imp-strip .imp-input { min-height: 44px; font-size: 16px; }
+.is-phone:is(#imp-studio, #impp-studio) .imp-strip > :is(.imp-strip-add, .impp-upload-link) {
+    order: 0;
+    flex: 0 0 auto;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 14px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: 8px;
+    font-size: 14px;
+}
+.is-phone:is(#imp-studio, #impp-studio) .imp-strip > .imp-strip-add > span { position: static; width: auto; height: auto; clip-path: none; }
+.is-phone:is(#imp-studio, #impp-studio) .imp-strip > .impp-fit-only { order: 1; flex: 1 0 100%; min-height: 44px; }
+.is-phone:is(#imp-studio, #impp-studio) .imp-strip > .imp-strip-list {
+    order: 2;
+    flex: 1 0 100%;
+    display: grid;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    max-height: none;
+    margin: 0;
+    padding: 2px;
+    box-sizing: border-box;
+    overflow: visible;
+}
+.is-phone:is(#imp-studio, #impp-studio) .imp-strip .imp-strip-list .imp-strip-item { width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.is-phone:is(#imp-studio, #impp-studio) .imp-strip .imp-strip-list .impp-more { grid-column: 1 / -1; min-height: 44px; }
+.is-phone:is(#imp-studio, #impp-studio) .imp-strip > .imp-strip-note { order: 3; flex: 1 0 100%; }
+.is-phone .imp-frule { margin: 12px 0 0; font-size: 13px; color: var(--ork-text-secondary, var(--ork-text)); }
+
+/* ── Menu ── */
+.is-phone .imp-toolbar .imp-fmenu { padding-bottom: 8px; }
+.is-phone .imp-fmenu > button { display: flex; justify-content: flex-start; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 0 6px; border: 0; border-radius: 8px; background: none; font-size: 15px; color: var(--ork-text); }
+.is-phone .imp-fmenu > button > i { flex: 0 0 22px; margin: 0; text-align: center; color: var(--ork-text-muted); }
+.is-phone .imp-fmenu > button :is(.imp-btn-label, .imp-header-btn-label) { position: static; display: inline; width: auto; height: auto; clip-path: none; }
+.is-phone .imp-fmenu > button[aria-pressed="true"] { background: var(--ork-badge-blue-bg); }
+
+/* ── Finish ── */
+.imp-finish[hidden] { display: none; }
+.is-phone .imp-finish { position: absolute; inset: 0; z-index: 6; overflow: hidden auto; overscroll-behavior: contain; background: var(--ork-card-bg); }
+.imp-finish > .imp-fbar { position: sticky; top: 0; z-index: 2; }
+.imp-root .imp-finish-h { flex: 1 1 0; margin: 0; padding: 0 4px; border: 0; background: none; text-shadow: none; font-size: 17px; font-weight: 700; color: var(--ork-text); }
+.imp-finish-h:focus { outline: none; }
+.imp-finish-body { display: flex; flex-direction: column; gap: 16px; padding: 14px 14px calc(28px + env(safe-area-inset-bottom, 0px)); }
+.imp-finish .imp-fmsgs { max-height: none; }
+.imp-finish .imp-fmsgs > * { margin: 0 0 8px; }
+.imp-finish .imp-fmsgs:not(:has(> :not([hidden]):not(:empty))) { display: none; }
+.imp-finish-what { display: flex; align-items: center; gap: 14px; }
+.imp-finish-pic { flex: 0 0 auto; border-radius: 6px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25); }
+.imp-finish-name { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--ork-text); }
+.imp-finish-dim { margin: 0; font-size: 13px; color: var(--ork-text-secondary); }
+.is-phone .imp-finish .imp-exports { display: flex; flex-flow: column; align-items: stretch; gap: 8px; margin: 0; padding: 0; border: 0; }
+.is-phone .imp-finish .imp-exports-more-list, .is-phone .imp-finish .imp-exports-more-list.is-open { display: contents; }
+.is-phone .imp-finish .imp-exports #imp-exports-more, .is-phone .imp-finish .imp-exports .impp-more-btn { display: none; }
+.is-phone .imp-finish .imp-exports .imp-btn:not(.imp-btn-sm):not([hidden]) { display: flex; flex: 0 0 auto; justify-content: center; width: 100%; min-height: 48px; font-size: 15px; }
+.is-phone .imp-finish .imp-exports .imp-tool-long { display: inline; }
+.is-phone .imp-finish .imp-exports .imp-tool-short { display: none; }
+/* A phone shares straight to the app the post is for: that leads, and Download is the other way. */
+.is-phone .imp-finish .imp-exports :is(#imp-share, #imp-share-now):not([hidden]) { order: -1; background: var(--imp-btn-bg); border-color: var(--imp-btn-bg); color: #fff; }
+.is-phone .imp-finish .imp-exports:has(:is(#imp-share, #imp-share-now):not([hidden])) #imp-dl { background: var(--ork-card-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
+.is-phone .imp-finish .imp-exports-lead { order: -2; }
+.is-phone .imp-finish .imp-caption { margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--rp-border); border-radius: 0; background: none; box-shadow: none; }
+.is-phone .imp-finish .imp-caption-row { flex-direction: column; align-items: stretch; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .is-phone .imp-toolbar :is(.imp-pop, .impp-pop):not([hidden]) { animation: imp-sheet-up 0.18s ease-out; }
+    .is-phone .imp-finish:not([hidden]) { animation: imp-sheet-up 0.2s ease-out; }
+    @keyframes imp-sheet-up { from { transform: translateY(24px); opacity: 0; } }
+}
+
+/* Flyers: the printing choices are the finish step itself, not a sheet over it. */
+.is-phone .imp-finish .impp-dl { position: static; max-height: none; margin: 0; padding: 0; border: 0; box-shadow: none; background: none; }
+.is-phone .imp-finish .impp-dl-x, .is-phone .imp-finish .imp-exports > .impp-save-row, .is-phone .imp-finish .impp-exports > .imp-save-state { display: none; }
+.is-phone .imp-finish .impp-next-list { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 0; padding: 0; border: 0; box-shadow: none; background: none; position: static; }
+.is-phone .imp-finish .impp-preflight { margin: 0; }
+.is-phone .imp-toolbar .impp-save-name { padding-top: 14px; }
+
+/* The saved state in few words: the bar has no room for the long ones. */
+.is-phone .imp-save-long { display: none; }
+.is-phone .imp-save-short { display: inline; }
+.is-phone .impp-qr-link { display: inline-flex; align-items: center; min-height: 44px; }
+.is-phone .imp-pop :is(input, textarea, select) { scroll-margin: 60px 0 12px; }
+html[data-theme="dark"] .is-phone .imp-ftabs button[aria-pressed="true"] { background: #4a5568; color: #fff; }
+/* Every control here has its words on it: a tip under a thumb only covers the next one. */
+.is-phone [data-tip]::before, .is-phone [data-tip]::after { display: none !important; }

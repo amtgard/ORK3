@@ -1,0 +1,605 @@
+/* Press Kit team pages (ImpPress_index.tpl + imp-press.js, ImpPress_edit.tpl +
+   imp-press-edit.js; presskit-design §8.8).
+   Prefix .imppk- (Print Studio owns .impp-). Reuses imp.css components
+   (.imp-btn, .imp-card, .imp-msg, .imp-hint, .imp-check, .imp-confirm,
+   .imp-dt, .imp-progress). --ork-* / --rp-* tokens only; every colour rule
+   has its html[data-theme="dark"] partner at the foot of the file.
+   Breakpoints 600 / 768 / 900. Desktop controls are the suite's compact 32 / 28px
+   (--imp-ctl, --imp-ctl-sm); the 44px touch floor is only written in the
+   (max-width: 600px), (pointer: coarse) query. 12px+ text, no sideways scroll. */
+
+.imppk { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.imppk [hidden] { display: none !important; }
+.imppk h2, .imppk h3, .imppk h4 { margin: 0 0 6px; line-height: 1.25; }
+.imppk h2 { font-size: 16px; }
+.imppk h3 { font-size: 16px; }
+.imppk h4 { font-size: 15px; }
+.imppk-lede { margin: 0 0 10px; font-size: 14px; }
+.imppk-sub { display: block; font-size: 12px; }
+
+/* ── Go-live checklist ───────────────────────────────────── */
+
+.imppk-golive h2 { display: flex; align-items: center; gap: 8px; }
+.imppk-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.imppk-checklist-after { margin-top: 12px; }
+.imppk-check-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    min-height: var(--imp-ctl-sm);
+    padding: 4px 0;
+    font-size: 14px;
+}
+.imppk-check-icon { flex: 0 0 auto; font-size: 18px; }
+.imppk-check-label { flex: 1 1 200px; min-width: 0; }
+.imppk-check-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; text-decoration: none; }
+.imppk-check-link:hover, .imppk-check-link:focus-visible { text-decoration: underline; }
+.imppk-check-line[data-done="1"] .imppk-check-label { text-decoration: line-through; }
+.imppk-tag {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.imppk-url-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.imppk-url-row .imp-label { flex-basis: 100%; margin: 0; }
+.imppk-url { flex: 1 1 260px; min-width: 0; min-height: var(--imp-ctl); padding: 4px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+.imppk-url-row + .imppk-url-row { margin-top: 8px; }
+
+/* ── Contact and Brand cards ─────────────────────────────── */
+
+.imppk-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+    margin: 0 0 16px;
+}
+/* The contact is in the setup form: two cards. */
+.imppk-top:not(:has(> .imppk-contact)) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.imppk-card { margin: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.imppk-card h2 { display: flex; align-items: center; gap: 8px; }
+.imppk-card p { margin: 0; }
+.imppk-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.imppk-card-head h2 { margin: 0; }
+.imppk-brand-updated { font-size: 12px; }
+.imppk-contact-name { font-weight: 700; font-size: 15px; }
+.imppk-contact-ways { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.imppk-contact-line { font-size: 14px; overflow-wrap: anywhere; }
+.imppk-contact-note { font-size: 12px; }
+/* The Edit button sits top right; everything else reads down column one. */
+.imppk-contact-view { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; }
+.imppk-contact-view > * { grid-column: 1; min-width: 0; }
+.imppk-contact-view > .imp-btn { grid-column: 2; grid-row: 1; justify-self: end; }
+.imppk-contact-form { display: flex; flex-direction: column; gap: 6px; }
+.imppk-contact-form .imp-label { margin-top: 4px; }
+.imppk-setup { max-width: 640px; margin: 8px 0 16px; }
+.imppk-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.imppk-stale > span { flex: 1 1 200px; }
+.imppk-brand-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.imppk-brand-status { min-height: 1.2em; font-size: 13px; }
+
+/* ── Materials: Add menu, panels, tables ─────────────────── */
+
+.imppk-materials-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
+.imppk-materials-head > div:first-child { flex: 1 1 320px; min-width: 0; }
+.imppk-add { position: relative; flex: 0 0 auto; }
+.imppk-add-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    min-width: 230px;
+    padding: 6px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    box-shadow: var(--ork-shadow-card-hover);
+}
+.imppk-add-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--imp-ctl);
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ork-text);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+.imppk-add-item:hover, .imppk-add-item:focus-visible { background: var(--ork-surface-hover); }
+.imppk-add-item i { width: 18px; text-align: center; color: var(--ork-text-secondary); }
+
+.imppk-panel { max-width: 760px; margin: 12px 0; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.imppk-panel .imp-label { margin-top: 6px; }
+.imppk-panel .imp-fieldset { margin: 8px 0 0; }
+.imppk-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 22px 12px;
+    border: 2px dashed var(--rp-border);
+    border-radius: 8px;
+    text-align: center;
+    cursor: pointer;
+}
+.imppk-drop i { font-size: 24px; color: var(--ork-text-secondary); }
+.imppk-drop-text { font-weight: 600; }
+.imppk-drop-over, .imppk-drop:focus-within { border-color: var(--ork-link); background: var(--ork-bg-secondary); }
+.imppk-file-name { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.imppk-attest { margin-top: 8px; }
+
+.imppk-photo-search { display: flex; gap: 8px; }
+.imppk-photo-search .imp-input { flex: 1 1 auto; min-width: 0; }
+.imppk-photo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 8px;
+    max-height: 420px;
+    overflow-y: auto;
+    padding: 2px;
+}
+.imppk-photo-grid > .imp-hint { grid-column: 1 / -1; }
+.imppk-photo-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px;
+    border: 2px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.imppk-photo-tile img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; display: block; }
+.imppk-photo-tile[aria-selected="true"] { border-color: var(--ork-link); box-shadow: 0 0 0 2px var(--ork-link); }
+.imppk-photo-cap { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imppk-photo-credit { font-size: 12px; color: var(--ork-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imppk-photo-no { display: none; font-size: 12px; color: var(--ork-badge-orange-text); }
+.imppk-photo-blocked { cursor: not-allowed; opacity: 0.55; }
+.imppk-photo-blocked .imppk-photo-no { display: block; }
+
+.imppk-wc { margin: 2px 0 0; font-size: 12px; color: var(--ork-text-secondary); }
+.imppk-wc-over { color: var(--ork-badge-orange-text); font-weight: 600; }
+
+/* The kit list: one card, one column strip, then the five groups. */
+.imppk-kit { --pk-aud: 110px; --pk-state: 150px; --pk-review: 120px; --pk-dl: 96px; --pk-act: 190px; margin: 0 0 16px; }
+.imppk-kit-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--pk-aud) var(--pk-state) var(--pk-review) var(--pk-dl) var(--pk-act);
+    padding: 6px 12px;
+    border-radius: 8px 8px 0 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.imppk-kit-cols > span { padding: 0 10px; }
+.imppk-sec { margin: 0; border-top: 1px solid var(--ork-divider); }
+.imppk-kit-cols + .imppk-sec { border-top: 0; }
+.imppk-inherited { margin-top: 16px; border-top: 0; }
+.imppk-sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; }
+.imppk-sec-title { display: flex; align-items: center; gap: 8px; }
+.imppk .imppk-sec-title { margin: 0; font-size: 13px; }
+.imppk .imppk-inherited .imppk-sec-title { margin: 0 0 4px; font-size: 14px; }
+.imppk-sec-empty { margin: 0; flex: 1 1 240px; }
+.imppk-sec-add { flex: 0 0 auto; }
+.imp-root .imppk-kit .imp-table-area { padding: 0 12px; border: 0; border-radius: 0; box-shadow: none; background: transparent; overflow: visible; }
+.imppk-kit .imppk-dt { table-layout: fixed; width: 100%; }
+.imppk-kit .imppk-col-aud { width: var(--pk-aud); }
+.imppk-kit .imppk-col-state { width: var(--pk-state); }
+.imppk-kit .imppk-col-review { width: var(--pk-review); }
+.imppk-kit .imppk-col-dl { width: var(--pk-dl); }
+.imppk-kit .imp-col-actions { width: var(--pk-act); }
+/* The real header stays for screen readers; the strip above heads every group. */
+.imppk-kit .imppk-dt:not(.imppk-dt-many) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.imppk-title-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.imppk-title { font-weight: 600; overflow-wrap: anywhere; }
+.imppk-summary { display: block; font-size: 13px; color: var(--ork-text-secondary); overflow-wrap: anywhere; }
+.imppk-requested { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; font-weight: 600; }
+.imppk-block { display: block; margin-top: 2px; font-size: 12px; }
+.imppk-due { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.imppk-actions { justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+
+.imppk-pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.imppk-inherited-list { margin: 0; padding-left: 18px; font-size: 14px; }
+
+/* ── Second wave: reign change, events, From {scope} ──────── */
+
+.imppk-reign { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.imppk-reign h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.imppk-reign p { margin: 0; font-size: 14px; }
+.imppk-reign-list { margin: 0; padding-left: 18px; font-size: 14px; }
+.imppk-reign-list li { min-height: 32px; padding: 4px 0; }
+.imppk-reign-list a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-weight: 600; overflow-wrap: anywhere; }
+.imppk-reign-list .imppk-sub { display: inline; }
+
+.imppk-events-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.imppk-event-link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name go" "meta go";
+    align-items: center;
+    gap: 0 10px;
+    min-height: var(--imp-ctl);
+    padding: 8px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    text-decoration: none;
+}
+.imppk-event-name { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
+.imppk-event-link .imppk-sub { grid-area: meta; }
+.imppk-event-link > i { grid-area: go; }
+.imppk-event-link:hover, .imppk-event-link:focus-visible { background: var(--ork-surface-hover); }
+
+.imppk-here { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* ── Second wave: the editor ─────────────────────────────── */
+
+/* ORK-derived words: a mirror layer behind the body textarea, same box and font. */
+.imppk-hl { position: relative; border-radius: 4px; }
+.imppk-hl > textarea.imppk-f { position: relative; z-index: 1; background: transparent; }
+.imppk-hl > textarea.imppk-f:focus { background: transparent; }
+.imppk-hl:focus-within { background: var(--ork-input-bg); }
+.imppk-hl-mirror {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    margin: 0;
+    overflow: hidden;
+    color: transparent;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    pointer-events: none;
+}
+.imppk-hl-mirror mark { color: transparent; border-radius: 2px; }
+.imppk-hl-legend { margin: 0; font-size: 12px; }
+.imppk-hl-key { padding: 0 3px; border-radius: 2px; }
+
+.imppk-facts { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rp-border); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.imppk-facts h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.imppk-facts .imp-hint { margin: 0; }
+.imppk-facts-lines { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.imppk-facts-panel { align-self: stretch; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.imppk-facts-asof { margin: 0; font-size: 13px; font-weight: 600; }
+.imppk-facts-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.imppk-facts-compare h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.imppk-schedule { display: flex; flex-direction: column; gap: 4px; max-width: 360px; margin: 4px 0 6px; }
+.imppk-schedule .imp-hint { margin: 0; }
+.imppk-scheduled-now { font-weight: 600; }
+.imppk-schedule-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.imppk-schedule-row .imp-input { flex: 1 1 200px; min-width: 0; }
+.imppk-publish-now { flex: 0 0 auto; }
+
+.imppk-email-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.imppk-email-said { margin: 0; }
+
+/* ── Publish to Downloads sheet (imp-press-publish.js; on Print Studio pages).
+      The frame is the shell's .imp-help sheet; these rules lay out its body. ── */
+
+.imp-root.imppk-sheet { margin: 0; }
+.imppk-sheet [hidden] { display: none !important; }
+.imppk-sheet-form { display: flex; flex-direction: column; gap: 6px; }
+.imppk-sheet-form .imp-label { margin-top: 6px; }
+.imppk-sheet-form .imp-fieldset { margin: 8px 0 0; }
+.imppk-sheet-lede { margin: 0 0 4px; font-size: 14px; }
+.imppk-sheet-done { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.imppk-sheet-done p { margin: 0; }
+
+/* ── Storage ─────────────────────────────────────────────── */
+
+.imppk-storage { margin: 0; }
+.imppk-meter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; }
+.imppk-meter { position: relative; flex: 0 1 220px; height: 8px; border-radius: 4px; overflow: hidden; }
+.imppk-meter > span { display: block; height: 100%; }
+.imppk-quota-form { display: flex; flex-direction: column; gap: 6px; max-width: 320px; margin-top: 8px; }
+
+/* ── The editor ──────────────────────────────────────────── */
+
+.imppk-back { align-self: flex-start; }
+.imppk-edit-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.imppk-edit-head > .imp-msg, .imppk-edit-head > .imp-hint { flex: 1 1 100%; margin: 0; }
+.imppk-kicker { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.imppk-edit-title { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.imppk-edit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.imppk-edit-meta .imppk-sub { display: inline; font-size: 13px; }
+
+/* The document, laid out like the read page: each part a plain-text field. */
+.imppk-doc {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 760px;
+    padding: 24px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    box-shadow: var(--ork-shadow-card);
+}
+.imppk-f {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    border: 1px dashed transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ork-text);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.55;
+    resize: none;
+    overflow: hidden;
+}
+.imppk-f:hover { border-color: var(--rp-border); }
+.imppk-f:focus { outline: none; border-color: var(--ork-link); border-style: solid; background: var(--ork-input-bg); }
+.imppk-f[readonly] { cursor: default; }
+.imppk-f[readonly]:hover { border-color: transparent; }
+.imppk-f::placeholder { color: var(--ork-text-muted); }
+.imppk-f-headline { font-size: 26px; font-weight: 800; line-height: 1.2; }
+.imppk-f-subhead { font-size: 18px; font-style: italic; }
+.imppk-dateline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-weight: 700; }
+/* The dateline hugs its words: field-sizing where the browser has it, an input size
+   set by imp-press-edit.js where it does not. */
+.imppk-dateline .imppk-f { flex: 0 1 auto; width: auto; min-width: 6ch; max-width: 100%; field-sizing: content; font-weight: 700; }
+.imppk-f-city { text-transform: uppercase; }
+.imppk-f-body { min-height: 160px; }
+.imppk-quotes { display: flex; flex-direction: column; gap: 8px; }
+.imppk-quote { position: relative; margin: 0; padding: 4px 44px 4px 12px; border-left: 4px solid var(--rp-border); }
+.imppk-f-quote { font-style: italic; }
+.imppk-f-who { font-size: 14px; }
+.imppk-quote-x { position: absolute; top: 0; right: 0; min-width: var(--imp-ctl); min-height: var(--imp-ctl); justify-content: center; }
+.imppk-appendix { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rp-border); font-size: 14px; }
+.imppk-appendix p { margin: 0 0 6px; }
+.imppk-appendix-h { font-weight: 700; }
+.imppk-appendix-end { text-align: center; font-weight: 700; }
+
+.imppk-photo-detail { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.imppk-photo-thumb { width: 180px; max-width: 100%; height: auto; border-radius: 6px; }
+.imppk-credit { margin: 0 0 6px; font-weight: 600; }
+.imppk-doc-photo .imp-textarea { width: 100%; box-sizing: border-box; }
+
+.imppk-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.imppk-setting { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.imppk-setting .imp-hint { margin: 0; }
+.imppk-setting-wide { grid-column: 1 / -1; }
+
+.imppk-more > summary { min-height: var(--imp-ctl); display: list-item; line-height: var(--imp-ctl); cursor: pointer; font-weight: 600; }
+.imppk-more[open] > summary { margin-bottom: 8px; }
+.imppk-publish .imp-fieldset { margin: 0 0 6px; }
+.imppk-publish [data-act="publish"] { white-space: normal; }
+.imppk-actionbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.imppk-actionbar-gap { flex: 1 1 auto; }
+.imppk-confirm { max-width: 760px; }
+.imppk-vconfirm { text-align: left; }
+
+/* The editor: the document on the left, the publishing rail on the right (from 1100px).
+   Below that the page is one column, in the same order. */
+.imppk-edit-cols { display: flex; flex-direction: column; gap: 16px; }
+.imppk-edit-main, .imppk-edit-rail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.imppk-edit-main .imppk-doc { max-width: 760px; }
+/* The one-line description sits under the document (its box is also .imppk-settings, so
+   the page's dirty tracking sees it). It is not the kit table's summary line. */
+.imppk-edit-main .imppk-summary { display: flex; flex-direction: column; gap: 4px; max-width: 760px; font-size: inherit; color: inherit; }
+.imppk-edit-main .imppk-summary .imppk-wc { margin: 0; }
+.imppk-edit-rail .imp-section { margin: 0; }
+@media (min-width: 1100px) {
+    .imppk-edit-cols { display: grid; grid-template-columns: minmax(0, 760px) var(--imp-rail); gap: 16px; align-items: start; }
+    .imppk-edit[data-type="document"] .imppk-edit-cols,
+    .imppk-edit[data-type="graphic"] .imppk-edit-cols,
+    .imppk-edit[data-type="photo"] .imppk-edit-cols { grid-template-columns: minmax(0, 1fr) var(--imp-rail); }
+    .imppk-edit-rail { position: sticky; top: var(--imp-sticky-top); gap: 12px; padding: 12px 16px; border: 1px solid var(--rp-border); border-radius: 8px; background: var(--ork-card-bg); }
+    .imppk-edit-rail .imppk-settings-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; }
+    .imppk-edit-rail .imppk-schedule,
+    .imppk-edit-rail .imppk-confirm { max-width: none; }
+    .imppk-edit-rail .imppk-actionbar .imp-btn { flex: 1 1 calc(50% - 4px); }
+    .imppk-edit-rail .imppk-actionbar-gap { flex: 1 0 100%; height: 0; margin: 4px 0; border-top: 1px solid var(--rp-border); }
+}
+/* Unpublish, Archive and Delete are the quiet end of the bar. */
+.imppk-actionbar-gap ~ .imp-btn { min-height: var(--imp-ctl-sm); padding: 2px 10px; font-size: 12px; }
+
+/* ── Colour (light) ──────────────────────────────────────── */
+
+.imppk-lede, .imppk-sub { color: var(--ork-text-secondary); }
+.imppk-live-icon { color: var(--ork-badge-green-text); }
+.imppk-check-icon { color: var(--ork-text-muted); }
+.imppk-check-line[data-done="1"] .imppk-check-icon { color: var(--ork-badge-green-text); }
+.imppk-check-line[data-done="1"] .imppk-check-label { color: var(--ork-text-secondary); }
+.imppk-check-officer { color: var(--ork-text-secondary); font-style: italic; }
+.imppk-check-link { color: var(--ork-link); }
+.imppk-tag { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+.imppk-tag-opt { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.imppk-kicker { color: var(--ork-text-secondary); }
+.imppk-requested { color: var(--ork-badge-blue-text); }
+.imppk-block { color: var(--ork-badge-orange-text); }
+.imppk-due { color: var(--ork-badge-red-text); }
+.imppk-pill { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.imppk-pill[data-state="live"] { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.imppk-pill[data-state="scheduled"] { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+.imppk-pill[data-state="expired"],
+.imppk-pill[data-state="archived"] { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.imppk-pill[data-state="blocked"] { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.imppk-meter { background: var(--ork-divider); }
+.imppk-meter > span { background: var(--ork-link); }
+.imp-root a.imppk-title { color: var(--ork-text); }
+.imppk-appendix { color: var(--ork-text-secondary); }
+.imppk-kit-cols { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
+
+/* Second wave (light) */
+.imppk-event-link { color: var(--ork-text); background: var(--ork-card-bg); }
+.imppk-event-link > i { color: var(--ork-text-secondary); }
+.imppk-here { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.imppk-here[data-here="shown"] { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.imppk-here[data-here="hidden"] { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.imppk-hl-mirror mark, .imppk-hl-key { background: var(--ork-badge-yellow-bg); }
+.imppk-hl-key { color: var(--ork-badge-yellow-text); }
+.imppk-facts { border-top-color: var(--rp-border); }
+.imppk-facts-asof { color: var(--ork-text); }
+.imppk-facts-compare h4 { background: none; border: 0; padding: 0; color: var(--ork-text-secondary); }
+.imppk-reign-list a { color: inherit; }
+
+/* ── Dark mode partners ──────────────────────────────────── */
+
+html[data-theme="dark"] .imppk-lede,
+html[data-theme="dark"] .imppk-sub,
+html[data-theme="dark"] .imppk-kicker,
+html[data-theme="dark"] .imppk-appendix,
+html[data-theme="dark"] .imppk-check-officer,
+html[data-theme="dark"] .imppk-check-line[data-done="1"] .imppk-check-label { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imppk-live-icon,
+html[data-theme="dark"] .imppk-check-line[data-done="1"] .imppk-check-icon { color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .imppk-check-icon { color: var(--ork-text-muted); }
+html[data-theme="dark"] .imppk-check-link { color: var(--ork-link); }
+html[data-theme="dark"] .imppk-tag { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+html[data-theme="dark"] .imppk-tag-opt { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+html[data-theme="dark"] .imppk-requested { color: var(--ork-badge-blue-text); }
+html[data-theme="dark"] .imppk-block,
+html[data-theme="dark"] .imppk-wc-over,
+html[data-theme="dark"] .imppk-photo-no { color: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .imppk-due { color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .imppk-pill { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+html[data-theme="dark"] .imppk-pill[data-state="live"] { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .imppk-pill[data-state="scheduled"] { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+html[data-theme="dark"] .imppk-pill[data-state="blocked"] { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .imppk-meter { background: var(--ork-divider); }
+html[data-theme="dark"] .imppk-meter > span { background: var(--ork-link); }
+html[data-theme="dark"] .imp-root a.imppk-title { color: var(--ork-text); }
+html[data-theme="dark"] .imppk-add-menu { background: var(--ork-card-bg); border-color: var(--rp-border); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+html[data-theme="dark"] .imppk-add-item { color: var(--ork-text); }
+html[data-theme="dark"] .imppk-add-item:hover,
+html[data-theme="dark"] .imppk-add-item:focus-visible { background: var(--ork-surface-hover); }
+html[data-theme="dark"] .imppk-add-item i,
+html[data-theme="dark"] .imppk-drop i,
+html[data-theme="dark"] .imppk-wc,
+html[data-theme="dark"] .imppk-summary,
+html[data-theme="dark"] .imppk-photo-credit { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imppk-drop { border-color: var(--rp-border); }
+html[data-theme="dark"] .imppk-drop-over,
+html[data-theme="dark"] .imppk-drop:focus-within { border-color: var(--ork-link); background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .imppk-photo-tile { background: var(--ork-card-bg); border-color: var(--rp-border); color: var(--ork-text); }
+html[data-theme="dark"] .imppk-photo-tile[aria-selected="true"] { border-color: var(--ork-link); box-shadow: 0 0 0 2px var(--ork-link); }
+html[data-theme="dark"] .imppk-doc { background: var(--ork-card-bg); border-color: var(--rp-border); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+/* orkui.css gives every input and textarea under #theme_container the input fill and
+   border in dark mode, with an id in the selector. These name #theme_container .imppk to
+   out-rank it, so the inline fields stay borderless on the page, as in light mode. */
+html[data-theme="dark"] #theme_container .imppk .imppk-f { background: transparent; border-color: transparent; color: var(--ork-text); }
+html[data-theme="dark"] #theme_container .imppk .imppk-f:hover { border-color: var(--rp-border); }
+html[data-theme="dark"] #theme_container .imppk .imppk-f:focus { border-color: var(--ork-link); background: var(--ork-input-bg); }
+html[data-theme="dark"] #theme_container .imppk .imppk-f[readonly]:hover { border-color: transparent; }
+html[data-theme="dark"] .imppk-f::placeholder { color: var(--ork-text-muted); }
+html[data-theme="dark"] .imppk-quote { border-left-color: var(--rp-border); }
+html[data-theme="dark"] .imppk-appendix { border-top-color: var(--rp-border); }
+
+html[data-theme="dark"] .imppk-event-link { color: var(--ork-text); background: var(--ork-card-bg); border-color: var(--rp-border); }
+html[data-theme="dark"] .imppk-event-link:hover,
+html[data-theme="dark"] .imppk-event-link:focus-visible { background: var(--ork-surface-hover); }
+html[data-theme="dark"] .imppk-event-link > i { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imppk-here { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+html[data-theme="dark"] .imppk-here[data-here="shown"] { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .imppk-here[data-here="hidden"] { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+/* Must out-rank the .imppk-f:focus fill above (and orkui.css's id rule), or the body's
+   own background covers the mirror's marks; .imppk-hl:focus-within supplies the fill. */
+html[data-theme="dark"] #theme_container .imppk .imppk-hl > textarea.imppk-f,
+html[data-theme="dark"] #theme_container .imppk .imppk-hl > textarea.imppk-f:focus { background: transparent; }
+html[data-theme="dark"] .imppk-hl:focus-within { background: var(--ork-input-bg); }
+html[data-theme="dark"] .imppk-hl-mirror { color: transparent; }
+html[data-theme="dark"] .imppk-hl-mirror mark { background: var(--ork-badge-yellow-bg); color: transparent; }
+html[data-theme="dark"] .imppk-hl-key { background: var(--ork-badge-yellow-bg); color: var(--ork-badge-yellow-text); }
+html[data-theme="dark"] .imppk-facts { border-top-color: var(--rp-border); }
+html[data-theme="dark"] .imppk-facts-asof { color: var(--ork-text); }
+html[data-theme="dark"] .imppk-facts-compare h4 { background: none; border: 0; padding: 0; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imppk-reign-list a { color: inherit; }
+
+html[data-theme="dark"] .imppk-edit-main .imppk-summary { color: inherit; }
+html[data-theme="dark"] .imppk-kit-cols { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imppk-sec { border-top-color: var(--ork-divider); }
+html[data-theme="dark"] .imppk-edit-rail { background: var(--ork-card-bg); border-color: var(--rp-border); }
+html[data-theme="dark"] .imppk-edit-rail .imppk-actionbar-gap { border-top-color: var(--rp-border); }
+
+/* ── Touch: 44px targets, only where there is a thumb ───── */
+
+@media (max-width: 600px), (pointer: coarse) {
+    .imppk-check-link, .imppk-publish-now { min-height: 44px; }
+}
+
+/* ── Tablet and phone ────────────────────────────────────── */
+
+@media (max-width: 1100px) {
+    .imppk-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .imppk-top > .imppk-golive { grid-column: 1 / -1; }
+}
+
+@media (max-width: 900px) {
+    .imp-root .imppk-kit .imppk-col-dl { display: none !important; }
+    .imppk-kit-cols > span:nth-child(5) { display: none; }
+    .imppk-kit-cols { grid-template-columns: minmax(0, 1fr) var(--pk-aud) var(--pk-state) var(--pk-review) var(--pk-act); }
+}
+
+@media (max-width: 700px) {
+    .imppk-top, .imppk-top:not(:has(> .imppk-contact)) { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 768px) {
+    .imppk-doc { padding: 16px; }
+    .imppk-f-headline { font-size: 22px; }
+    .imppk-settings-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) {
+    .imppk-doc { padding: 12px; }
+    .imppk-f { font-size: 16px; }   /* 16px: no zoom-on-focus in iOS Safari */
+    .imppk-f-headline { font-size: 20px; }
+    .imppk-add, .imppk-add > .imp-btn { width: 100%; justify-content: center; }
+    .imppk-add-menu { left: 0; right: 0; min-width: 0; }
+    .imppk-url-row .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: var(--imp-ctl); }
+    .imppk-url-row .imp-btn-icon { flex: 0 0 var(--imp-ctl); }
+    .imppk-kit-cols { display: none; }
+    .imppk-brand-actions .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: var(--imp-ctl); }
+    .imppk-actions .imp-btn { flex: 1 1 calc(50% - 3px); justify-content: center; min-height: var(--imp-ctl); }
+    .imppk-actionbar .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: var(--imp-ctl); }
+    .imppk-actionbar-gap { display: none; }
+    .imppk-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .imppk-facts-compare { grid-template-columns: minmax(0, 1fr); }
+    .imppk-facts-panel .imp-form-actions .imp-btn,
+    .imppk-email-bar .imp-btn,
+    .imppk-sheet-form .imp-form-actions .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: var(--imp-ctl); }
+    .imppk-schedule { max-width: none; }
+    .imppk-schedule .imp-input, .imppk-sheet-form .imp-input { font-size: 16px; }
+    .imppk-panel .imp-input, .imppk-contact-form .imp-input, .imppk-settings .imp-input { font-size: 16px; }
+    .imppk-panel .imp-form-actions .imp-btn,
+    .imppk-contact-form .imp-form-actions .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: var(--imp-ctl); }
+    /* On a phone the tip would cover the next card; the button's words already say it. */
+    .imppk-actions [data-tip]::after { display: none; }
+    .imppk-reign-list li { min-height: var(--imp-ctl); padding: 0; }
+    .imppk-reign-list a { min-height: var(--imp-ctl); }
+}

@@ -198,6 +198,19 @@
 					<i class="fas fa-star"></i> Bonus Credits
 				</button>
 			<?php endif; ?>
+			<?php /* imp-entry:start */ ?>
+			<?php if (!empty($ImpEnabled) && !empty($ImpRole)):
+				// The one Marketing button, to the scope's home page. Badge = what
+				// waits on this scope's managers (ImpPending is null for members).
+				$_impWaiting = is_array($ImpPending ?? null) ? (int)($ImpPending['Total'] ?? 0) : 0;
+				$_impTip = $_impWaiting . ' waiting for you in Marketing';
+			?>
+				<a class="kn-btn kn-btn-outline imp-mkt-btn" href="<?= UIR ?>Imp/home/k<?= (int)$kingdom_id ?>"<?= $_impWaiting > 0 ? ' aria-label="' . $_impTip . '" data-tip="' . $_impTip . '"' : '' ?>>
+					<i class="fas fa-bullhorn"></i> Marketing
+					<?php if ($_impWaiting > 0): ?><span class="imp-mkt-count" aria-hidden="true"><?= $_impWaiting ?></span><?php endif; ?>
+				</a>
+			<?php endif; ?>
+			<?php /* imp-entry:end */ ?>
 			<a class="kn-btn kn-btn-outline" href="#" onclick="knActivateTab('map');return false;">
 				<i class="fas fa-map"></i> Map
 			</a>
@@ -326,6 +339,20 @@
 					<span class="kn-link-icon"><i class="fas fa-calendar"></i></span>
 					<a href="<?= UIR ?>Search/event&KingdomId=<?= $kingdom_id ?>">Find Events</a>
 				</li>
+				<?php /* imp-entry:start */ ?>
+				<?php if (($ImpDonateUrl ?? '') !== ''): // Signed in, with no Marketing role here: give photos ?>
+				<li>
+					<span class="kn-link-icon"><i class="fas fa-camera"></i></span>
+					<a href="<?= htmlspecialchars($ImpDonateUrl) ?>">Share your photos</a>
+				</li>
+				<?php endif; ?>
+				<?php foreach (($ImpProfileLinks ?? []) as $_impLink): // Marketing's public surfaces (Press, Downloads, Brand) ?>
+				<li>
+					<span class="kn-link-icon"><i class="fas <?= htmlspecialchars($_impLink['Icon']) ?>"></i></span>
+					<a href="<?= htmlspecialchars(UIR . $_impLink['Route']) ?>"><?= htmlspecialchars($_impLink['Label']) ?></a>
+				</li>
+				<?php endforeach; ?>
+				<?php /* imp-entry:end */ ?>
 			</ul>
 		</div>
 
@@ -973,6 +1000,18 @@
 					</ul>
 				</div>
 				<?php endif; ?>
+				<?php /* IMP is off here: offer the switch to whoever may turn it on
+				         (ImpAccess::canToggle). Once on, the hero's Marketing button is the way in. */ ?>
+				<?php /* imp-entry:start */ ?>
+				<?php if (!empty($ImpCanToggle)): ?>
+				<div class="kn-report-group">
+					<h5><i class="fas fa-bullhorn"></i> Marketing</h5>
+					<ul>
+						<li><a href="<?= UIR ?>Imp/access/k<?= (int)$kingdom_id ?>">Turn on Marketing tools</a></li>
+					</ul>
+				</div>
+				<?php endif; ?>
+				<?php /* imp-entry:end */ ?>
 				<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests)): ?>
 				<div class="kn-report-group">
 					<h5>

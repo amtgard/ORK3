@@ -419,6 +419,11 @@ class Controller_Kingdom extends Controller
         // Qualification Tests module: gate the Tests management UI.
         $this->data['CanManageTests'] = $uid > 0 && $this->QualTest->can_manage($uid, (int)$kingdom_id);
 
+        // Marketing (IMP): the hero button, its badge, the profile links and the
+        // "turn on" link in Admin Tasks. Never fails: see Model_Imp::profile_page().
+        $this->load_model('Imp');
+        $this->data = array_merge($this->data, $this->Imp->profile_page('k' . (int)$kingdom_id, $uid));
+
         // Kingdom-level configs are read in two places below (QualTest toggles
         // and AwardRecsPublic). Fetch once here — before the qual-tests branch
         // was merged with master this was assigned lower down, which left the
