@@ -90,7 +90,7 @@ final class ImpBrandPureTest extends TestCase
     {
         $this->assertSame(1, ImpBrand::CONTRACT);
         $this->assertSame('#14285a', ImpBrand::FLOOR_HEX);
-        $this->assertCount(34, ImpBrand::FONT_KEYS);
+        $this->assertCount(35, ImpBrand::FONT_KEYS);
         $this->assertSame('open-sans', ImpBrand::FONT_KEYS[0]);
         $this->assertCount(15, ImpBrand::ELEMENTS);
         $this->assertSame(['palette', 'fill', 'font_title', 'font_body', 'taglines', 'primary_mark'], ImpBrand::RESETTABLE);

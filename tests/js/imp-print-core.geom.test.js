@@ -117,7 +117,7 @@ test('every product resolves its type floors, and sign jobs on a sheet use the s
   assert.equal(P.floorKey('letter', 'table_sign'), 'sign');
   assert.equal(P.floorKey('tabloid', 'site_sign'), 'poster');
   assert.deepEqual(P.FLOORS.poster, { body: 18, bodyStart: 22, title: 81, titleStart: 110, caps: 14, credit: 7 });
-  assert.deepEqual(P.FLOORS.sign, { body: 18, bodyStart: 22, title: 81, titleStart: 96, caps: 14, credit: 7 });
+  assert.deepEqual(P.FLOORS.sign, { body: 18, bodyStart: 22, title: 54, titleStart: 96, caps: 14, credit: 7 });
   for (const f of Object.values(P.FLOORS)) assert.equal(f.credit, 7);
 });
 
@@ -126,7 +126,8 @@ test('table and site sign layouts are landscape only', () => {
   assert.deepEqual(P.LAYOUTS.site_sign.orients, ['landscape']);
   assert.deepEqual(P.layoutsFor('letter', 'portrait', 'table_sign'), []);
   assert.deepEqual(P.layoutsFor('letter', 'landscape', 'table_sign'), ['table_sign']);
-  assert.deepEqual(P.layoutsFor('quarter_letter', 'portrait', 'event_handbill'), ['photo_hero', 'event_card', 'type_only']);
+  assert.deepEqual(P.layoutsFor('quarter_letter', 'portrait', 'event_handbill'), ['poster', 'photo_hero', 'event_card', 'type_only']);
+  assert.ok(!P.layoutsFor('card_us', 'landscape', 'recruit').includes('poster'));
   assert.deepEqual(P.layoutsFor('quarter_letter', 'landscape', 'event_handbill'), []);
 });
 

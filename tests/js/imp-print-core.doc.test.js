@@ -52,7 +52,7 @@ test('newDoc: recruit on a park with no photo', () => {
   assert.equal(d.job, 'recruit');
   assert.equal(d.product, 'letter');
   assert.equal(d.orient, 'portrait');
-  assert.equal(d.layout, 'type_only');
+  assert.equal(d.layout, 'poster');
   assert.deepEqual(d.photos, []);
   assert.equal(d.text.title, 'Come fight with us');
   assert.equal(d.text.tagline, P.TAGLINES[0]);
@@ -61,7 +61,7 @@ test('newDoc: recruit on a park with no photo', () => {
   assert.equal(d.text.fee, null);
   assert.equal(d.qr.kind, 'scope');
   assert.equal(d.qr.size, 'M');
-  assert.equal(d.style.font, 'open-sans');
+  assert.equal(d.style.font, 'grenze');
   assert.equal(d.style.bodyFont, 'open-sans');
   assert.deepEqual(d.style.fill, { mode: 'solid', stops: [NAVY], angle: 0 });
   assert.equal(d.style.fillTouched, false);
@@ -71,24 +71,27 @@ test('newDoc: recruit on a park with no photo', () => {
   assert.equal(d.fill.kind, 'none');
 });
 
-test('newDoc: a photo picks the photo layout and starts on the photo\'s focal point', () => {
+test('newDoc: a photo goes on the poster and starts on the photo\'s focal point', () => {
   const d = P.newDoc('recruit', { level: 'park', photo: PHOTO });
-  assert.equal(d.layout, 'photo_hero');
+  assert.equal(d.layout, 'poster');
   assert.deepEqual(d.photos, [{ slot: 'hero', id: 9, fx: 0.3, fy: 0.4, zoom: 1 }]);
 });
 
 test('newDoc: every job\'s defaults', () => {
   const ep = P.newDoc('event_poster', ctx);
-  assert.deepEqual([ep.product, ep.orient, ep.layout, ep.text.title, ep.text.tagline, ep.text.cta, ep.qr.kind], ['letter', 'portrait', 'event_card', '', '', P.CTA.event, 'event']);
-  assert.equal(P.newDoc('event_poster', { level: 'park', photo: PHOTO }).layout, 'photo_hero');
+  assert.deepEqual([ep.product, ep.orient, ep.layout, ep.text.title, ep.text.tagline, ep.text.cta, ep.qr.kind], ['letter', 'portrait', 'poster', '', '', P.CTA.event, 'event']);
+  assert.equal(P.newDoc('event_poster', { level: 'park', photo: PHOTO }).layout, 'poster');
+  // A pocket card has no poster.
+  assert.equal(P.newDoc('recruit', { level: 'park', product: 'card_us', photo: PHOTO }).layout, 'photo_hero');
+  assert.equal(P.newDoc('recruit', { level: 'park', product: 'card_us' }).layout, 'type_only');
   const eh = P.newDoc('event_handbill', { level: 'park', photo: PHOTO });
-  assert.deepEqual([eh.product, eh.orient, eh.layout, eh.qr.kind], ['quarter_letter', 'portrait', 'event_card', 'event']);
+  assert.deepEqual([eh.product, eh.orient, eh.layout, eh.qr.kind], ['quarter_letter', 'portrait', 'poster', 'event']);
   const ts = P.newDoc('table_sign', ctx);
   assert.deepEqual([ts.product, ts.orient, ts.layout, ts.text.title, ts.text.tagline, ts.text.cta, ts.qr.kind], ['letter', 'landscape', 'table_sign', 'Ask us about Amtgard', P.TAGLINES[0], P.CTA.sign, 'scope']);
   const ss = P.newDoc('site_sign', ctx);
   assert.deepEqual([ss.product, ss.orient, ss.layout, ss.text.sign.word, ss.text.sign.arrow, ss.text.cta, ss.qr.kind], ['letter', 'landscape', 'site_sign', 'Registration', '', '', 'none']);
   const cu = P.newDoc('custom', { level: 'amtgard' });
-  assert.deepEqual([cu.product, cu.orient, cu.layout, cu.text.title, cu.text.cta, cu.qr.kind, cu.qr.url], ['letter', 'portrait', 'type_only', '', 'Scan to learn more', 'url', '']);
+  assert.deepEqual([cu.product, cu.orient, cu.layout, cu.text.title, cu.text.cta, cu.qr.kind, cu.qr.url], ['letter', 'portrait', 'poster', '', 'Scan to learn more', 'url', '']);
   assert.equal(P.newDoc('nonsense', ctx).job, 'custom');
 });
 
@@ -217,7 +220,7 @@ test('normalizeDoc: signs are landscape on a sheet or poster; handbills are port
   const s = P.normalizeDoc({ v: 1, job: 'table_sign', product: 'quarter_letter', orient: 'portrait', layout: 'photo_hero' });
   assert.deepEqual([s.product, s.orient, s.layout], ['letter', 'landscape', 'table_sign']);
   const h = P.normalizeDoc({ v: 1, job: 'event_handbill', product: 'a6', orient: 'landscape', layout: 'table_sign' });
-  assert.deepEqual([h.product, h.orient, h.layout], ['a6', 'portrait', 'event_card']);
+  assert.deepEqual([h.product, h.orient, h.layout], ['a6', 'portrait', 'poster']);
 });
 
 test('normalizeDoc: at most three schedule lines are on, and a negative or zero fee is no fee', () => {
@@ -336,15 +339,17 @@ test('reconcile drops photos that are not in the photo map', () => {
   const r = P.reconcile(docWithPhoto(9), {});
   assert.deepEqual(r.dropped, [9]);
   assert.deepEqual(r.doc.photos, []);
-  assert.equal(r.doc.layout, 'type_only', 'an untouched layout follows the photo');
+  assert.equal(r.doc.layout, 'poster');
+  const card = P.newDoc('recruit', { level: 'park', product: 'card_us', photo: PHOTO });
+  assert.equal(P.reconcile(card, {}).doc.layout, 'type_only', 'an untouched layout follows the photo');
 });
 
 test('reconcile keeps photos the map holds, and a layout the user chose', () => {
   const kept = P.reconcile(docWithPhoto(9), { 9: PHOTO });
   assert.deepEqual(kept.dropped, []);
   assert.equal(kept.doc.photos[0].id, 9);
-  assert.equal(kept.doc.layout, 'photo_hero');
-  const d = docWithPhoto(9); d.style.layoutTouched = true;
+  assert.equal(kept.doc.layout, 'poster');
+  const d = docWithPhoto(9); d.layout = 'photo_hero'; d.style.layoutTouched = true;
   const gone = P.reconcile(d, new Map());
   assert.deepEqual(gone.dropped, [9]);
   assert.equal(gone.doc.layout, 'photo_hero');
@@ -367,7 +372,7 @@ test('applyBrand(doc, null) gives the navy floor', () => {
   assert.equal(P.applyBrand(P.newDoc('recruit', ctx), null, true).style.fill.stops[0], NAVY);
   const d = P.applyBrand(P.newDoc('recruit', { level: 'park', brand: BRAND }), null, true);
   assert.deepEqual(d.style.fill, { mode: 'solid', stops: [NAVY], angle: 0 });
-  assert.equal(d.style.font, 'open-sans');
+  assert.equal(d.style.font, 'grenze');
   assert.equal(d.style.bodyFont, 'open-sans');
 });
 
@@ -396,7 +401,14 @@ test('applyBrand: a brand at its floor is treated as no brand', () => {
   const floor = { palette: [{ key: 'c1', hex: NAVY, role: 'primary', from: 'default' }], fill: { mode: 'solid', c1: NAVY, stops: [NAVY], angle: 90 }, fonts: {}, marks: [], words: {} };
   const d = P.applyBrand(P.newDoc('recruit', ctx), floor, false);
   assert.deepEqual(d.style.fill, { mode: 'solid', stops: [NAVY], angle: 0 });
-  assert.equal(d.style.font, 'open-sans');
+  assert.equal(d.style.font, 'grenze');
+});
+
+test('applyBrand: a title face the brand only defaulted to is the house display face; one it chose stays', () => {
+  const b = Object.assign({}, BRAND, { fonts: { title: { key: 'open-sans', from: 'default' }, body: { key: 'open-sans', from: 'default' } } });
+  assert.equal(P.applyBrand(P.newDoc('recruit', ctx), b, false).style.font, 'grenze');
+  b.fonts = { title: { key: 'open-sans', from: 'p7' } };
+  assert.equal(P.applyBrand(P.newDoc('recruit', ctx), b, false).style.font, 'open-sans');
 });
 
 test('applyBrand: a floor brand keeps its fonts, required lines and own website; fill, accent and mark stay at the floor', () => {
@@ -450,7 +462,7 @@ test('handoff round trip keeps title, date, place, focus, font, fill and look', 
   assert.deepEqual(h.fill, { mode: 'custom', stops: ['#5e2d79', '#c9a227'], angle: 135, c1: '#5e2d79', c2: '#c9a227', dir: 'diagonal' });
   const back = P.fromHandoff(JSON.parse(JSON.stringify(h)), { level: 'park', photo: PHOTO });
   assert.equal(back.job, 'event_poster');
-  assert.equal(back.layout, 'photo_hero');
+  assert.equal(back.layout, 'poster');
   assert.equal(back.text.title, 'Spring War XII');
   assert.equal(back.when.start, '2027-06-11');
   assert.deepEqual(back.place, d.place);
@@ -463,7 +475,7 @@ test('handoff round trip keeps title, date, place, focus, font, fill and look', 
 test('fromHandoff reads Image Studio\'s fill shape and starts a custom flyer without an event', () => {
   const d = P.fromHandoff({ v: 1, from: 'studio', photoId: 9, focus: { fx: 0.6, fy: 0.2 }, title: 'Join us', eventId: 0, date: '', place: 'Old Mill Park', font: 'rye', fill: { mode: 'solid', c1: '#5e2d79', c2: '#3a6db5', dir: 'across' }, look: { kind: 'bw', strength: 1, vignette: 0.4 } }, { level: 'park' });
   assert.equal(d.job, 'custom');
-  assert.equal(d.layout, 'photo_hero');
+  assert.equal(d.layout, 'poster');
   assert.deepEqual(d.photos, [{ slot: 'hero', id: 9, fx: 0.6, fy: 0.2, zoom: 1 }]);
   assert.equal(d.text.title, 'Join us');
   assert.equal(d.place.name, 'Old Mill Park');
@@ -502,6 +514,6 @@ test('fromHandoff with photoGone starts without the photo instead of a bare id',
   assert.equal(kept.photos.length, 1, 'without the flag the id is carried (the page looks it up)');
   const gone = P.fromHandoff(h, { level: 'park', photo: null, photoGone: true });
   assert.deepEqual(gone.photos, []);
-  assert.notEqual(gone.layout, 'photo_hero');
+  assert.equal(gone.layout, 'poster');
   assert.equal(gone.text.title, 'Join us');
 });

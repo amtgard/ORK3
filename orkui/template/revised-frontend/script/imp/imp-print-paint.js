@@ -258,8 +258,41 @@
         } catch (e) { /* a tainted canvas: leave the photo as drawn */ }
     }
 
+    // Heraldry saved without transparency is a hard-edged box on a coloured
+    // band. Its corner colour when all four corners are opaque and alike, else
+    // ''; read once per image.
+    var cornerOf = typeof WeakMap === 'function' ? new WeakMap() : null;
+    function boxColor(img) {
+        if (!cornerOf || !root || !root.document || !img || typeof img !== 'object') return '';
+        if (cornerOf.has(img)) return cornerOf.get(img);
+        var out = '';
+        try {
+            var cv = root.document.createElement('canvas'), n = 24;
+            cv.width = cv.height = n;
+            var x = cv.getContext('2d');
+            x.drawImage(img, 0, 0, n, n);
+            var d = x.getImageData(0, 0, n, n).data;
+            var at = [0, n - 1, n * (n - 1), n * n - 1].map(function (i) { return [d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]]; });
+            var same = at.every(function (p) {
+                return p[3] > 250 && Math.abs(p[0] - at[0][0]) + Math.abs(p[1] - at[0][1]) + Math.abs(p[2] - at[0][2]) < 40;
+            });
+            if (same) out = 'rgb(' + at[0].slice(0, 3).join(',') + ')';
+        } catch (e) { out = ''; }
+        cornerOf.set(img, out);
+        return out;
+    }
+
     function paintBadge(c, it, assets, M) {
         var r = M.rect(it.x, it.y, it.w, it.h);
+        var box = it.backing === 'plate' ? '' : boxColor(assets.badge);
+        if (box) {
+            // A rounded plate in the art's own ground, with a little air round it.
+            var edge = Math.min(r.w, r.h);
+            c.fillStyle = box;
+            roundRectPath(c, r.x, r.y, r.w, r.h, edge * 0.14);
+            c.fill();
+            r = { x: r.x + edge * 0.06, y: r.y + edge * 0.06, w: r.w - edge * 0.12, h: r.h - edge * 0.12 };
+        }
         if (it.backing === 'plate') {
             c.fillStyle = PAPER;
             c.fillRect(r.x, r.y, r.w, r.h);
@@ -331,6 +364,32 @@
         c.lineWidth = lw;
         roundRectPath(c, r.x + lw / 2, r.y + lw / 2, r.w - lw, r.h - lw, num(it.r, 0) * M.s - lw / 2);
         c.stroke();
+    }
+
+    // The solid label behind the date.
+    function paintPill(c, it, M) {
+        var r = M.rect(it.x, it.y, it.w, it.h);
+        c.fillStyle = it.color || INK;
+        roundRectPath(c, r.x, r.y, r.w, r.h, num(it.r, 0) * M.s);
+        c.fill();
+    }
+
+    function paintPoly(c, it, M) {
+        c.fillStyle = it.color || INK;
+        c.beginPath();
+        (it.points || []).forEach(function (q, i) { if (i) c.lineTo(M.X(q[0]), M.Y(q[1])); else c.moveTo(M.X(q[0]), M.Y(q[1])); });
+        c.closePath();
+        c.fill();
+    }
+
+    // One colour over the photo, top to bottom: stops [[position, alpha], …].
+    function paintFade(c, it, M) {
+        var r = M.rect(it.x, it.y, it.w, it.h), n = parseInt(String(it.color).slice(1), 16) || 0;
+        var rgb = (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',';
+        var g = c.createLinearGradient(0, r.y, 0, r.y + r.h);
+        it.stops.forEach(function (s) { g.addColorStop(s[0], 'rgba(' + rgb + s[1] + ')'); });
+        c.fillStyle = g;
+        c.fillRect(r.x, r.y, r.w, r.h);
     }
 
     function paintRule(c, it, M) {
@@ -532,6 +591,9 @@
                 case 'rule': paintRule(c, it, M); break;
                 case 'arrow': paintArrow(c, it, M); break;
                 case 'chip': paintChip(c, it, M); break;
+                case 'pill': paintPill(c, it, M); break;
+                case 'poly': paintPoly(c, it, M); break;
+                case 'fade': paintFade(c, it, M); break;
                 case 'border': paintBorder(c, it, L, M); break;
                 default: break;
             }

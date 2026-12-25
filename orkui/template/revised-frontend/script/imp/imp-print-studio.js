@@ -2333,9 +2333,6 @@
                 brand: BRAND, event: evented ? S.event : null, park: S.park,
                 title: PRE.title, date: PRE.date
             });
-            // Ruling R51: an unbranded scope's first flyer is navy with Open Sans for both faces.
-            var look = SC.startLook(BRAND);
-            if (look.nudge) { doc.style.font = 'open-sans'; doc.style.bodyFont = 'open-sans'; }
             enterStudio(doc, null);
             offerNewDraft();
             if (evented && !S.event && LEVEL !== 'amtgard') openTool('details');
