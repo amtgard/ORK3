@@ -11,7 +11,9 @@ require_once __DIR__ . '/imp_page.php';
  *     [&event={event_id}]  opens that event's next occurrence with Plan promotion
  *     [&detail={occurrence id}] [&promote=1]
  * Route=ImpPlan/item/{s}&id={itemId}[&kit=1]                       one item
+ *     [&go=image]  straight on to Image Studio for it (a new post saved by Make the image)
  * Route=ImpPlan/item/{s}&new=1[&date][&type][&detail][&campaign]   a new item
+ *     [&parkday={id}&day=Y-m-d]  a post about that park day, its words filled in
  * Route=ImpPlan/campaigns/{s}              the scope's campaigns (page 'campaigns')
  * Route=ImpPlan/campaign/{s}&id={id}       one campaign
  * Route=ImpPlan/channels/{s}               the scope's channels and settings (page 'channels', managers)
@@ -180,11 +182,19 @@ class Controller_ImpPlan extends Controller
             }
         } elseif ($this->queryInt('new') === 1) {
             $newDefaults = [
-                'Date'          => $this->queryDate('date'),
+                'Date'          => $this->queryDate('date') ?: date('Y-m-d'),
                 'Type'          => self::member($this->queryStr('type'), self::TYPES),
                 'EventDetailId' => $this->queryInt('detail'),
                 'CampaignId'    => $this->queryInt('campaign'),
-            ];
+                'ParkdayId'     => 0,
+            ] + $this->ImpPlan->item_new_defaults($k, $p);
+            $parkday = $this->queryInt('parkday');
+            $post = $parkday > 0 ? $this->ImpPlan->anchor_parkday_post($k, $p, $parkday, $this->queryDate('day'), date('Y-m-d')) : null;
+            if ($post !== null) {
+                $newDefaults = $post + ['ParkdayId' => $parkday] + $newDefaults;
+                $newDefaults['Type'] = 'social';
+                $newDefaults['ParkdayId'] = $parkday;
+            }
         } else {
             $this->impDeny('ImpPlan/item/' . $t, self::E_ITEM_GONE);
             return;
@@ -228,7 +238,34 @@ class Controller_ImpPlan extends Controller
                 'date' => (string) $item['Date'],
                 'plan' => $itemId,
             ], 'edit'));
+            if ($this->queryStr('go') === 'image' && $this->data['StudioUrl'] !== '' && $item['Type'] === 'social') {
+                $this->redirect((string) $this->Imp->suite_route('image', $t, ['plan' => $itemId, 'size' => $size, 'event' => $event]));
+                return;
+            }
         }
+        $this->data['EventChoices'] = $access === 'edit' ? $this->eventChoices($k, $p, $detailId, (string) ($facts['Name'] ?? $item['AnchorName'] ?? '')) : [];
+    }
+
+    /**
+     * The events a post can be about: [{DetailId, Label}], those of the last
+     * two weeks and the next six months, soonest first, and the one it is
+     * linked to now wherever that falls.
+     *
+     * @return list<array{DetailId:int, Label:string}>
+     */
+    private function eventChoices(int $k, int $p, int $linked, string $linkedName): array
+    {
+        $r = $this->ImpPlan->anchor_list($k, $p, date('Y-m-d', strtotime('-14 days')), date('Y-m-d', strtotime('+183 days')));
+        $out = [];
+        $found = $linked <= 0;
+        foreach ((int) $r['Status'] === 0 ? $r['Events'] : [] as $e) {
+            $found = $found || (int) $e['DetailId'] === $linked;
+            $out[] = ['DetailId' => (int) $e['DetailId'], 'Label' => $e['Name'] . ' · ' . date('D, M j', (int) strtotime((string) $e['Start']))];
+        }
+        if (!$found) {
+            array_unshift($out, ['DetailId' => $linked, 'Label' => $linkedName !== '' ? $linkedName : 'The linked event']);
+        }
+        return $out;
     }
 
     // -----------------------------------------------------------------------

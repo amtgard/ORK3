@@ -66,6 +66,7 @@ require_once __DIR__ . '/imp_ajax.php';
  *   skipremaining     scope, detail_id                            -> skipped
  *   cancelnotice      scope, detail_id, tz                        -> item_id
  *   eventfacts        scope, detail_id                            -> facts
+ *   ideas             scope, date, detail_id, parkday_id          -> ideas (starter captions), facts (the event's, or null)
  *   askadopt          scope, source_item_id                       -> item_id, skipped_assets
  *   askdismiss        scope, source_item_id                       -> {}
  *   seriescreate      item_id, rule (JSON)                        -> series_id, created
@@ -231,6 +232,7 @@ class Controller_ImpPlanAjax extends Controller
             'Time'       => $this->strPost('time'),
             'Tz'         => $this->strPost('tz'),
             'ChannelIds' => $this->intList('channel_ids'),
+            'AssigneeId' => $this->ImpPlan->item_new_defaults($k, $p)['AssigneeId'],
         ]));
         $id = (int) $r['ItemId'];
         $chip = null;
@@ -383,7 +385,7 @@ class Controller_ImpPlanAjax extends Controller
             $k,
             $p,
             $this->intPost('parkday_id'),
-            $this->intList('channel_ids'),
+            $this->intList('channel_ids') ?: $this->ImpPlan->item_new_defaults($k, $p)['ChannelIds'],
             $this->strPost('tz')
         ));
         $this->jsonOut(['status' => 0, 'series_id' => (int) $r['SeriesId'], 'created' => (int) ($r['Created'] ?? 0)]);
@@ -726,6 +728,16 @@ class Controller_ImpPlanAjax extends Controller
         [$k, $p] = $this->kp($uid);
         $r = $this->ok($this->ImpPlan->anchor_cancellation_notice($this->intPost('detail_id'), $k, $p, $this->strPost('tz')));
         $this->jsonOut(['status' => 0, 'item_id' => (int) $r['ItemId']]);
+    }
+
+    public function ideas($a = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $p] = $this->kp($uid);
+        $detailId = $this->intPost('detail_id');
+        $r = $this->ok($this->ImpPlan->anchor_ideas($k, $p, $this->strPost('date'), $detailId, $this->intPost('parkday_id')));
+        $f = $detailId > 0 ? $this->ImpPlan->anchor_event_facts($detailId, $k, $p) : null;
+        $this->jsonOut(['status' => 0, 'ideas' => $r['Ideas'], 'facts' => $f !== null && (int) $f['Status'] === 0 ? $f['Facts'] : null]);
     }
 
     public function eventfacts($a = null)

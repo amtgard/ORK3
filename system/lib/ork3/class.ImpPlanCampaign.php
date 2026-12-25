@@ -1254,6 +1254,7 @@ class ImpPlanCampaign
                 'Platforms' => array_values(array_unique(array_column($channels[$id] ?? [], 0))),
                 'ChannelNames' => array_column($channels[$id] ?? [], 1),
                 'HasImage' => isset($images[$id]),
+                'Next' => ImpPlanItem::nextStep((string) $r['type'], $status, (string) $r['caption'], array_column($channels[$id] ?? [], 0), isset($images[$id]) ? 1 : 0, (int) $r['image_elsewhere'] === 1),
                 'Private' => (int) $r['is_private'] === 1,
                 'AskShare' => (int) $r['ask_share'] === 1,
                 'SourceItemId' => (int) $r['source_item_id'],

@@ -564,6 +564,8 @@
     var itemId = item ? Number(item.ItemId) || 0 : 0;
     var isNew = itemId === 0;
     var canEdit = P.access === 'edit';
+    // A member's post waits for an officer when the group asks for that.
+    P.needsOk = !P.isManager && !!(P.settings && P.settings.NeedsOk);
     var unlocked = false;
     var viewerTz = '';
     try { viewerTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { viewerTz = ''; }
@@ -732,6 +734,7 @@
             CampaignId: Number(val('CampaignId')) || 0,
             Private: !!val('Private')
         };
+        if (field('EventDetailId')) s.EventDetailId = Number(val('EventDetailId')) || 0;
         if (field('ImageElsewhere')) s.ImageElsewhere = !!val('ImageElsewhere');
         if (field('FollowupDate')) s.FollowupDate = String(val('FollowupDate') || '');
         // Customize for {channel} (PL-S10): one entry per chosen channel, '' = the shared caption.
@@ -748,6 +751,8 @@
         return out;
     }
 
+    // A post for today whose usual time has gone by goes out any time today, not late.
+    if (isNew && field('AnyTime') && Plan.isPast(String(val('Date') || ''), String(val('Time') || ''), new Date())) field('AnyTime').checked = true;
     var saved = canEdit ? current() : null;
     var editing = false;   // a field changed since the last save
     function isDirty() { return canEdit && (editing || Core.dirty(saved, current())); }
@@ -801,6 +806,8 @@
         var t = type();
         qa('[data-type-body]', rootEl).forEach(function (b) { b.hidden = b.getAttribute('data-type-body') !== t; });
         qa('[data-social-only]', rootEl).forEach(function (b) { b.hidden = t !== 'social'; });
+        // Work that is not a post is mostly its notes.
+        if (t !== 'social' && $('imp-plan-notesbox')) $('imp-plan-notesbox').open = true;
         counters();
     }
     if (typeEl) typeEl.addEventListener('change', function () { showType(); refreshDirty(); });
@@ -814,7 +821,6 @@
     rootEl.addEventListener('change', function (e) {
         if (!e.target || !e.target.closest) return;
         if (e.target.hasAttribute('data-channel')) { showOverrides(); counters(); }
-        if (e.target.getAttribute('data-field') === 'ImageElsewhere') postNowState();
         if (e.target.closest('[data-field],[data-detail],[data-channel],[data-override]')) refreshDirty();
     });
 
@@ -1038,10 +1044,151 @@
             setText: function (t) { captionEl.value = t; counters(); refreshDirty(); }
         });
     }
+    function growCaption() {
+        if (!captionEl) return;
+        captionEl.style.height = 'auto';
+        captionEl.style.height = Math.max(captionEl.scrollHeight, 96) + 'px';
+    }
     if (captionEl) {
-        var grow = function () { captionEl.style.height = 'auto'; captionEl.style.height = Math.max(captionEl.scrollHeight, 96) + 'px'; };
-        captionEl.addEventListener('input', grow);
-        grow();
+        captionEl.addEventListener('input', function () { growCaption(); paintStep(); });
+        growCaption();
+    }
+
+    // -------------------------------------------------------------------
+    // Start from an idea (ImpPlanAjax/ideas): words to edit, never sent anywhere
+    // -------------------------------------------------------------------
+
+    var ideasEl = $('imp-plan-ideas'), ideaTip = $('imp-plan-idea-tip');
+    var ideas = [], ideaKey = '', ideaFor = '', beforeIdea = null, ideaTitle = '';
+
+    function ideaArgs() {
+        return {
+            scope: String(C.scope || ''), date: String(val('Date') || ''), detail_id: Number(val('EventDetailId')) || 0,
+            parkday_id: Number(P.newDefaults && P.newDefaults.ParkdayId) || 0
+        };
+    }
+    function toggleIdeas(opener, force) {
+        if (!ideasEl) return;
+        var on = force === undefined ? ideasEl.hidden : !!force;
+        var b = rootEl.querySelector('[data-act="ideas"]');
+        ideasEl.hidden = !on;
+        if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+        if (!on) { if (force === false && b) b.focus(); return; }
+        loadIdeas();
+    }
+    function loadIdeas() {
+        var args = ideaArgs(), key = JSON.stringify(args);
+        if (key === ideaFor) return;
+        ideaFor = key;
+        ideasEl.textContent = '';
+        ideasEl.appendChild(el('p', 'imp-hint', 'Loading ideas…'));
+        Api.post('ImpPlanAjax/ideas', args).then(function (r) {
+            if (key !== ideaFor) return;
+            ideas = Array.isArray(r.ideas) ? r.ideas : [];
+            P.eventFacts = r.facts || null;
+            paintIdeas();
+        }, function (e) {
+            ideaFor = '';
+            ideasEl.textContent = '';
+            ideasEl.appendChild(el('p', 'imp-hint', errText(e)));
+        });
+    }
+    function paintIdeas() {
+        ideasEl.textContent = '';
+        var head = el('div', 'impl-item-ideas-head');
+        head.appendChild(el('p', 'imp-hint', 'Pick one to fill in the caption, then make it yours.'));
+        var x = btn('imp-btn imp-btn-link', '', 'Close');
+        x.setAttribute('data-act', 'ideas-close');
+        head.appendChild(x);
+        ideasEl.appendChild(head);
+        var box = null, group = '';
+        ideas.forEach(function (i) {
+            if (i.Group !== group) {
+                group = i.Group;
+                var g = el('div', 'impl-item-ideagroup');
+                g.setAttribute('role', 'group');
+                g.setAttribute('aria-label', i.GroupLabel);
+                g.appendChild(el('h3', '', i.GroupLabel));
+                box = el('div', 'impl-item-idealist');
+                g.appendChild(box);
+                ideasEl.appendChild(g);
+            }
+            var b = el('button', 'impl-item-idea', i.Label);
+            b.type = 'button';
+            b.setAttribute('data-act', 'idea');
+            b.setAttribute('data-idea', i.Key);
+            b.setAttribute('aria-pressed', i.Key === ideaKey ? 'true' : 'false');
+            box.appendChild(b);
+        });
+    }
+    function setWords(title, caption) {
+        var t = field('Title');
+        if (t && title !== null) t.value = title;
+        captionEl.value = caption;
+        growCaption();
+        counters();
+        refreshDirty();
+        paintStep();
+    }
+    function useIdea(key) {
+        var i = ideas.filter(function (x) { return x.Key === key; })[0];
+        if (!i || !captionEl || captionEl.disabled) return;
+        var t = field('Title'), title = String((t && t.value) || '');
+        if (!ideaKey) beforeIdea = { title: title, caption: captionEl.value };
+        ideaKey = key;
+        // The title follows the idea only while nobody has written their own.
+        var follow = title.trim() === '' || title === ideaTitle;
+        if (follow) ideaTitle = i.Title;
+        setWords(follow ? i.Title : null, i.Caption);
+        qa('[data-idea]', ideasEl).forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-idea') === key ? 'true' : 'false'); });
+        ideaTip.textContent = '';
+        ideaTip.appendChild(icon('fas fa-lightbulb'));
+        ideaTip.appendChild(el('span', '', 'Tip: ' + i.Tip));
+        if (String(beforeIdea.caption).trim() !== '') {
+            var u = btn('imp-btn imp-btn-link', '', 'Undo');
+            u.setAttribute('data-act', 'idea-undo');
+            u.setAttribute('aria-label', 'Undo: put my caption back');
+            ideaTip.appendChild(u);
+        }
+        ideaTip.hidden = false;
+        // On a phone the ideas push the caption off the screen: show what was just written.
+        var top = captionEl.getBoundingClientRect().top;
+        if (top < 56 || top > root.innerHeight - 160) captionEl.scrollIntoView({ block: 'center' });
+    }
+    function undoIdea() {
+        if (!beforeIdea) return;
+        setWords(beforeIdea.title, beforeIdea.caption);
+        ideaKey = ''; ideaTitle = ''; beforeIdea = null;
+        ideaTip.hidden = true;
+        qa('[data-idea]', ideasEl).forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+        captionEl.focus();
+    }
+    // The ideas follow the event and the date they are about.
+    rootEl.addEventListener('change', function (e) {
+        var f = e.target && e.target.getAttribute ? e.target.getAttribute('data-field') : '';
+        if (f === 'EventDetailId') qa('[data-event-for]', rootEl).forEach(function (x) { x.hidden = x.getAttribute('data-event-for') !== e.target.value; });
+        if ((f === 'EventDetailId' || f === 'Date') && ideasEl) {
+            if (ideasEl.hidden) ideaFor = ''; else loadIdeas();
+        }
+        if (e.target && (f === 'ImageElsewhere' || e.target.hasAttribute('data-channel'))) paintStep();
+    });
+
+    // -------------------------------------------------------------------
+    // Make the image: save first, so nothing typed is lost on the way
+    // -------------------------------------------------------------------
+
+    function makeImage(b) {
+        if (isNew) {
+            var t = field('Title');
+            if (t && !t.value.trim() && captionEl) t.value = String(captionEl.value || '').trim().split('\n')[0].slice(0, 80);
+            busy(b, true);
+            save(false, 'image').then(function (ok) { if (!ok) busy(b, false); });
+            return;
+        }
+        var go = function () { root.location.href = P.studioUrl; };
+        if (!isDirty()) { go(); return; }
+        busy(b, true);
+        save(false).then(function (ok) { if (ok) go(); else busy(b, false); });
     }
 
     // -------------------------------------------------------------------
@@ -1130,7 +1277,7 @@
     // Status control (icon + word + color; never color alone)
     // -------------------------------------------------------------------
 
-    var statusPill = $('imp-plan-status'), statusNext = $('imp-plan-status-next'), statusNextLabel = null;
+    var statusPill = $('imp-plan-status'), statusNext = $('imp-plan-status-next'), statusMore = $('imp-plan-status-more');
     function paintStatus(key) {
         var s = Plan.STATUS[key] || { label: key, icon: 'fas fa-circle' };
         if (statusPill) {
@@ -1142,19 +1289,66 @@
         if (!statusNext) return;
         statusNext.textContent = '';
         var next = isNew ? [] : Plan.nextStatuses(item.Type, key);
-        // State (the pill) and actions (the buttons) read apart: the buttons are plain small secondary
-        // buttons under a "Move to" label, not tinted like the status they lead to.
-        if (!statusNextLabel) {
-            statusNextLabel = el('span', 'impl-item-next-label', 'Move to');
-            statusNext.parentNode.insertBefore(statusNextLabel, statusNext);
-        }
         next.forEach(function (n) {
             var b = btn('imp-btn imp-btn-secondary imp-btn-sm impl-item-next', n.icon, n.key === 'posted' && item.Type === 'social' ? 'Mark posted' : n.label);
             b.setAttribute('data-to', n.key);
             statusNext.appendChild(b);
         });
-        statusNext.hidden = !next.length;
-        statusNextLabel.hidden = !next.length;
+        if (statusMore) statusMore.hidden = !next.length;
+        paintStep();
+    }
+
+    // ---- The next step: one button for the one thing this item needs now ----
+
+    var stepEl = $('imp-plan-step');
+    /** The item as it reads on the page, so the step follows the caption and channels as they change. */
+    function liveItem() {
+        var byId = {};
+        allChannels.forEach(function (c) { if (c) byId[Number(c.ChannelId)] = c; });
+        return Object.assign({}, item, {
+            Caption: captionEl ? String(captionEl.value || '') : item.Caption,
+            Channels: chosenChannels().map(function (id) { return byId[id]; }).filter(Boolean),
+            ImageElsewhere: field('ImageElsewhere') ? !!val('ImageElsewhere') : item.ImageElsewhere
+        });
+    }
+    function paintStep() {
+        if (!stepEl || !item || isNew) return;
+        var S = {
+            caption: ['Write the caption', 'fas fa-pen', 'Next: write the caption, or start from an idea.'],
+            image: ['Make the image', 'fas fa-wand-magic-sparkles', 'Next: make the image.'],
+            ready: ['Mark it ready', 'fas fa-circle-check', P.needsOk ? 'All set. An officer gives the OK before it goes out.' : 'All set. Mark it ready and we’ll remind you when it’s time.'],
+            ok: P.isManager ? ['Give the OK', 'fas fa-circle-check', 'This post is waiting for an officer’s OK.'] : ['', '', 'Waiting for an officer’s OK. You’ll get a reminder when it’s time to post.'],
+            post: ['Post now', 'fas fa-paper-plane', Plan.fmtWhen(item.Date, item.Time) ? 'Ready to go out ' + Plan.fmtWhen(item.Date, item.Time) + '.' : 'Ready to go out.'],
+            'do': ['Mark it done', 'fas fa-check-double', '']
+        };
+        var step = Plan.nextStep(liveItem()), d = S[step];
+        if (step === 'image' && !P.studioUrl) d = null;
+        // The kit is the Post now step once it is open.
+        if ((step === 'post' || step === 'ready') && kitEl && !kitEl.hidden) d = null;
+        stepEl.hidden = !d;
+        if (!d) return;
+        stepEl.textContent = '';
+        stepEl.setAttribute('data-step', step);
+        if (d[2]) stepEl.appendChild(el('p', 'impl-item-step-text', d[2]));
+        if (!d[0]) return;
+        var acts = el('div', 'impl-item-actions');
+        // A finished Draft that is due today or late can go straight out.
+        if (step === 'ready' && !P.needsOk && String(item.Date) <= Plan.localDate(new Date())) {
+            var now = btn('imp-btn imp-btn-primary', 'fas fa-paper-plane', 'Post now');
+            now.setAttribute('data-act', 'postnow');
+            acts.appendChild(now);
+        }
+        var b = btn('imp-btn ' + (acts.childNodes.length ? 'imp-btn-secondary' : 'imp-btn-primary'), d[1], d[0]);
+        b.setAttribute('data-act', 'step');
+        acts.appendChild(b);
+        stepEl.appendChild(acts);
+    }
+    function takeStep(b) {
+        var step = stepEl.getAttribute('data-step');
+        if (step === 'caption') { toggleIdeas(null, true); captionEl.focus(); }
+        else if (step === 'image') makeImage(b);
+        else if (step === 'post') openKitSaved(b);
+        else setStatusTo(step === 'do' ? 'done' : 'ready', b);
     }
     if (statusNext) {
         statusNext.addEventListener('click', function (e) {
@@ -1163,16 +1357,21 @@
             var to = b.getAttribute('data-to');
             // Mark posted on a post with channels goes through the kit: Posted is recorded per channel.
             if (to === 'posted' && item.Type === 'social' && (item.Channels || []).length) { openKit(true); return; }
-            busy(b, true);
-            var go = function () {
-                return Api.post('ImpPlanAjax/itemstatus', { item_id: itemId, to: to, unlock: unlocked });
-            };
-            (isDirty() ? save(false).then(function (ok) { if (!ok) throw new Error(''); return go(); }) : go()).then(function (r) {
-                var now = String(r.item_status || to);
-                say(r.awaiting_ok ? 'Sent to an officer for their OK.' : 'Now ' + ((Plan.STATUS[now] || {}).label || now) + '.');
-                return reloadQuiet();
-            }, function (e) { if (e && e.message) fail(errText(e)); }).then(function () { busy(b, false); });
+            setStatusTo(to, b);
         });
+    }
+    /** Save what changed, move the item to `to`; a post that is now Ready shows its kit. */
+    function setStatusTo(to, b) {
+        busy(b, true);
+        var go = function () {
+            return Api.post('ImpPlanAjax/itemstatus', { item_id: itemId, to: to, unlock: unlocked });
+        };
+        return (isDirty() ? save(false).then(function (ok) { if (!ok) throw new Error(''); return go(); }) : go()).then(function (r) {
+            var now = String(r.item_status || to);
+            say(r.awaiting_ok ? 'Sent to an officer for their OK.' : 'Now ' + ((Plan.STATUS[now] || {}).label || now) + '.');
+            if (statusMore) statusMore.open = false;
+            return reloadQuiet().then(function () { if (now === 'ready' && item.Type === 'social') { openKit(true); paintStep(); } });
+        }, function (e) { if (e && e.message) fail(errText(e)); }).then(function () { busy(b, false); });
     }
     if (item) paintStatus(String(item.Status));
 
@@ -1188,7 +1387,7 @@
         var s = current();
         var body = Object.assign({}, s);
         if (isNew) {
-            if (P.newDefaults && Number(P.newDefaults.EventDetailId) > 0) body.EventDetailId = Number(P.newDefaults.EventDetailId);
+            if (!field('EventDetailId') && P.newDefaults && Number(P.newDefaults.EventDetailId) > 0) body.EventDetailId = Number(P.newDefaults.EventDetailId);
             if (P.assigneeOf && P.assigneeOf() > 0) body.AssigneeId = P.assigneeOf();
         }
         // A changed date or time is a wall-clock time in this browser's zone.
@@ -1203,8 +1402,8 @@
         };
     }
 
-    /** Save the card; resolves true when stored. */
-    function save(force) {
+    /** Save the card; resolves true when stored. A new item then opens on its own page (`&go=` + then, when given). */
+    function save(force, then) {
         if (!canEdit) return Promise.resolve(false);
         if (conflictBar) conflictBar.hidden = true;
         busy(saveBtn, true);
@@ -1213,8 +1412,8 @@
             if (isNew) {
                 saved = current();
                 editing = false;
-                setFlash('Saved to the plan.');
-                root.location.href = itemUrl(Number(r.item_id) || 0, false);
+                setFlash(then ? '' : 'Added to the plan.');
+                root.location.href = itemUrl(Number(r.item_id) || 0, false) + (then ? '&go=' + then : '');
                 return true;
             }
             item.Version = Number(r.version) || item.Version;
@@ -1259,7 +1458,14 @@
         else if (act === 'delete-go') remove(a);
         else if (act === 'asset-remove') removeAsset(a);
         else if (act === 'copy-link') copied(a, a.getAttribute('data-copy'), 'Download link copied');
-        else if (act === 'postnow') openKit(true);
+        else if (act === 'postnow') openKitSaved(a);
+        else if (act === 'step') takeStep(a);
+        else if (act === 'make-image') { e.preventDefault(); makeImage(a); }
+        else if (act === 'ideas') toggleIdeas(a);
+        else if (act === 'ideas-close') toggleIdeas(null, false);
+        else if (act === 'idea') useIdea(a.getAttribute('data-idea'));
+        else if (act === 'idea-undo') undoIdea();
+        else if (act === 'kit-all') markAll(a);
         else if (act === 'kit-add') addKit(a);
         else if (act === 'kit-remove') removeKit(a);
         else if (act === 'override-open') openOverride(Number(a.getAttribute('data-channel-id')) || 0);
@@ -1434,11 +1640,11 @@
                 // The server may have added a credit line, or someone posted from the kit.
                 captionEl.value = String(fresh.Caption || '');
                 saved = current();
+                growCaption();
                 counters();
             }
             paintStatus(String(item.Status));
             if (item.Locked && !unlocked) lock();
-            postNowState();
             historyStale = true;
             if (kitBuilt) renderKit();
         }, function () { /* the next save reports any problem */ });
@@ -1448,20 +1654,22 @@
     // The post-now kit
     // -------------------------------------------------------------------
 
-    var kitEl = $('imp-plan-kit'), kitRowsEl = $('imp-plan-kit-rows'), postNowBtn = $('imp-plan-postnow');
+    var kitEl = $('imp-plan-kit'), kitRowsEl = $('imp-plan-kit-rows');
     var kitBuilt = false;
     var prefetched = {};   // assetId -> {pending, failed, file, promise}
 
-    function postNowState() {
-        if (!postNowBtn || !item) return;
-        var probe = Object.assign({}, item, { ImageElsewhere: field('ImageElsewhere') ? !!val('ImageElsewhere') : item.ImageElsewhere });
-        postNowBtn.hidden = !Core.canPostNow(probe);
+    /** The kit posts what is saved, so save first. */
+    function openKitSaved(b) {
+        if (!isDirty()) { openKit(true); return; }
+        busy(b, true);
+        save(false).then(function (ok) { busy(b, false); if (ok) openKit(true); });
     }
 
     function openKit(focus) {
         if (!kitEl) return;
         kitEl.hidden = false;
         renderKit();
+        paintStep();
         if (focus) {
             if (kitEl.scrollIntoView) kitEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
             var h = kitEl.querySelector('h2');
@@ -1576,18 +1784,27 @@
             li.appendChild(head);
 
             var asset = Core.kitImage(item.Assets, r.defaultSize);
+            // One tap for the words and the picture, then the channel; the rest waits under More.
             var acts = el('div', 'impl-kit-actions');
-            var copyBtn = btn('imp-btn imp-btn-secondary impl-kit-btn', 'fas fa-copy', 'Copy caption');
+            var more = el('details', 'impl-kit-more');
+            more.appendChild(el('summary', '', 'More'));
+            var extra = el('div', 'impl-kit-actions');
+            more.appendChild(extra);
+            var pending = r.state === 'pending';
+            var copyBtn = btn('imp-btn ' + (asset ? 'imp-btn-secondary' : 'imp-btn-primary') + ' impl-kit-btn', 'fas fa-copy', 'Copy caption');
             copyBtn.disabled = r.caption.trim() === '';
             copyBtn.addEventListener('click', function () { copied(copyBtn, r.caption, 'Caption copied'); });
-            acts.appendChild(copyBtn);
             if (asset) {
-                acts.appendChild(shareButton(r, asset));
+                if (pending) acts.appendChild(bothButton(r, asset));
+                extra.appendChild(copyBtn);
+                extra.appendChild(shareButton(r, asset));
                 if (String(asset.AltText || '').trim() !== '') {
                     var altBtn = btn('imp-btn imp-btn-secondary impl-kit-btn', 'fas fa-universal-access', 'Copy alt text');
                     altBtn.addEventListener('click', function () { copied(altBtn, asset.AltText, 'Alt text copied'); });
-                    acts.appendChild(altBtn);
+                    extra.appendChild(altBtn);
                 }
+            } else {
+                acts.appendChild(copyBtn);
             }
             if (r.openUrl) {
                 var open = el('a', 'imp-btn imp-btn-secondary impl-kit-btn');
@@ -1609,30 +1826,39 @@
             var cap = el('p', 'impl-kit-caption', r.caption || 'No caption yet.');
             li.insertBefore(cap, acts);
 
-            if (canEdit && r.state === 'pending') {
-                var mark = el('div', 'impl-kit-mark');
+            if (canEdit && pending) {
                 var inId = 'impl-kit-url-' + r.channelId;
-                var lab = el('label', 'imp-label', 'Link to the live post (optional)');
-                lab.setAttribute('for', inId);
                 var url = el('input', 'imp-input impl-kit-url');
                 url.type = 'url';
                 url.id = inId;
                 url.maxLength = 500;
                 url.placeholder = 'https://';
                 url.setAttribute('inputmode', 'url');
-                var markBtn = btn('imp-btn imp-btn-primary impl-kit-btn', 'fas fa-check-double', r.channelId ? 'Mark posted on ' + r.name : 'Mark posted');
-                markBtn.addEventListener('click', function () { markRow(r, 'posted', url.value, markBtn); });
-                mark.appendChild(lab);
-                mark.appendChild(url);
+                var linkBox = el('div', 'impl-kit-link');
+                var lab = el('label', 'imp-label', 'Link to the live post (optional)');
+                lab.setAttribute('for', inId);
+                linkBox.appendChild(lab);
+                linkBox.appendChild(url);
+                more.appendChild(linkBox);
+                var mark = el('div', 'impl-kit-mark');
                 var row2 = el('div', 'impl-kit-actions');
+                // Copying comes first; Mark posted takes the lead once that is done.
+                var markBtn = btn('imp-btn imp-btn-secondary impl-kit-btn', 'fas fa-check-double', 'Mark posted');
+                if (r.channelId) markBtn.setAttribute('aria-label', 'Mark posted on ' + r.name);
+                markBtn.addEventListener('click', function () { markRow(r, 'posted', url.value, markBtn); });
                 row2.appendChild(markBtn);
                 if (r.channelId) {
-                    var skip = btn('imp-btn imp-btn-link impl-kit-btn', 'fas fa-forward', 'Skip this channel');
+                    var skip = btn('imp-btn imp-btn-secondary impl-kit-btn', 'fas fa-forward', 'Skip this channel');
                     skip.addEventListener('click', function () { markRow(r, 'skipped', '', skip); });
-                    row2.appendChild(skip);
+                    extra.appendChild(skip);
                 }
                 mark.appendChild(row2);
                 li.appendChild(mark);
+                acts.addEventListener('click', function (e) {
+                    var hit = e.target.closest ? e.target.closest('.impl-kit-btn') : null;
+                    if (hit && !hit.disabled) { markBtn.classList.remove('imp-btn-secondary'); markBtn.classList.add('imp-btn-primary'); }
+                });
+                li.appendChild(more);
             } else if (ch && ch.PostUrl) {
                 var live = el('a', 'impl-kit-live', 'See the live post');
                 live.href = ch.PostUrl;
@@ -1642,6 +1868,68 @@
             }
             kitRowsEl.appendChild(li);
         });
+        paintKitFoot(rows);
+    }
+
+    /** Under the rows: Mark all posted, and where to schedule for real when there is still time. */
+    function paintKitFoot(rows) {
+        var left = rows.filter(function (r) { return r.state === 'pending'; });
+        var all = $('imp-plan-kit-all'), tip = $('imp-plan-kit-tip');
+        if (all) {
+            all.textContent = '';
+            all.hidden = !canEdit || left.length < 2;
+            if (!all.hidden) {
+                var b = btn('imp-btn imp-btn-secondary impl-kit-btn', 'fas fa-check-double', left.length === 2 ? 'Mark both posted' : 'Mark all ' + left.length + ' posted');
+                b.setAttribute('data-act', 'kit-all');
+                all.appendChild(b);
+            }
+        }
+        if (tip) {
+            var meta = left.some(function (r) { return r.platform === 'facebook_page' || r.platform === 'instagram'; });
+            tip.hidden = !meta || String(item.Date) <= Plan.localDate(new Date());
+            if (!tip.hidden) tip.textContent = 'Not posting it yourself on the day? Schedule it now for Facebook and Instagram in Meta Business Suite, then mark it posted here.';
+        }
+    }
+    function markAll(b) {
+        busy(b, true);
+        Api.post('ImpPlanAjax/itemstatus', { item_id: itemId, to: 'posted', unlock: unlocked, via: 'kit' }).then(function () {
+            say('Marked posted everywhere.');
+            return reloadQuiet();
+        }, function (e) { busy(b, false); fail(errText(e)); });
+    }
+
+    /** Copy the caption and hand over the image in one tap: the share sheet on a phone, a download elsewhere. */
+    function bothButton(row, asset) {
+        var slot = prefetch(asset);
+        var b = btn('imp-btn imp-btn-primary impl-kit-btn', 'fas fa-copy', '');
+        function paint() {
+            var state = Core.shareState(slot, root.navigator);
+            b.disabled = state === 'preparing';
+            setLabel(b, state === 'preparing' ? 'fas fa-spinner' : 'fas fa-copy',
+                state === 'preparing' ? 'Preparing…' : (state === 'share' ? 'Copy caption and share' : 'Copy caption and download image'));
+        }
+        paint();
+        if (slot.pending) slot.promise.then(paint);
+        b.addEventListener('click', function () {
+            var share = Core.shareState(slot, root.navigator) === 'share', p = null;
+            // Both start inside this tap: an await between them would spend it (see kitShare).
+            var words = row.caption.trim() !== '' ? copyText(row.caption) : Promise.resolve();
+            if (share) {
+                try { p = Core.kitShare(slot, root.navigator); } catch (e) { share = false; }
+                if (p && typeof p.then === 'function') p.then(null, function () { /* closed the share sheet */ });
+            }
+            if (!share) {
+                var a = el('a');
+                a.href = Core.fileUrl(C.uir || '', asset.AssetId, 'full', true);
+                a.setAttribute('download', '');
+                doc.body.appendChild(a);
+                a.click();
+                doc.body.removeChild(a);
+            }
+            words.then(function () { say(share ? 'Caption copied. Paste it with the image.' : 'Caption copied and image downloaded.'); announce('Caption copied'); },
+                function (e) { fail(errText(e)); });
+        });
+        return b;
     }
 
     function markRow(r, state, url, b) {
@@ -1917,9 +2205,14 @@
 
     showOverrides();
     showType();
-    postNowState();
+    // Back from Image Studio with a Draft that is not due yet: the next step is Mark it ready, not the kit.
+    var early = item && item.Status === 'draft' && !Plan.isPast(item.Date, item.Time, new Date()) && item.Date !== Plan.localDate(new Date());
+    var kitNow = P.openKit && !(item && item.Type === 'social' && (early || (P.needsOk && (item.Status === 'draft' || item.Status === 'awaiting_ok'))));
+    if (P.openKit && !kitNow && kitEl && item.Status !== 'ready' && item.Status !== 'scheduled') kitEl.hidden = true;
     if (kitEl && !kitEl.hidden) renderKit();
-    if (P.openKit && kitEl) openKit(true);
+    if (kitNow && kitEl) openKit(true);
+    paintStep();
+    if (isNew && canEdit && type() === 'social' && captionEl && !captionEl.value.trim()) toggleIdeas(null, true);
     qa('[data-replace-asset]', rootEl).forEach(function (a) {
         var u = Core.replaceUrl(P.studioUrl, a.getAttribute('data-replace-asset'), a.getAttribute('data-replace-size'));
         if (u) a.href = u;

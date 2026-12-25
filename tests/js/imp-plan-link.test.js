@@ -211,6 +211,26 @@ test('done fills the element with the title and the back link, text only', () =>
   assert.doesNotThrow(() => L.done(null, 1, true));
 });
 
+test('done goes back by itself only when the post is ready, and only while its link is still there', () => {
+  const run = (readyOk, present) => {
+    const waits = [];
+    let clicks = 0;
+    globalThis.window = { setTimeout: (fn, ms) => waits.push([fn, ms]) };
+    try {
+      const el = fakeEl();
+      make({plan: HANDOFF}).done(el, 1, readyOk);
+      const a = el.children.find((c) => c.tagName === 'A');
+      a.click = () => { clicks += 1; };
+      el.ownerDocument.body = { contains: () => present };
+      waits.forEach((w) => w[0]());
+    } finally { delete globalThis.window; }
+    return [waits.length, clicks];
+  };
+  assert.deepEqual(run(true, true), [1, 1]);
+  assert.deepEqual(run(true, false), [1, 0]);
+  assert.deepEqual(run(false, true), [0, 0]);
+});
+
 test('the module never subscribes to the export event', () => {
   assert.ok(!/\.on\(\s*['"]export['"]/.test(source));
   assert.ok(!/addEventListener\(\s*['"]export['"]/.test(source));

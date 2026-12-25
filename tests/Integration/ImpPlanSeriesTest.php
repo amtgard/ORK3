@@ -434,6 +434,24 @@ final class ImpPlanSeriesTest extends TestCase
         return (int) $r['ItemId'];
     }
 
+    public function testAPostAboutAParkDayStartsWrittenAndDue(): void
+    {
+        $pd = $this->parkday($this->Y, 'weekly', 'Saturday', ['city' => 'Marshton']);
+        $a = new ImpPlanAnchor();
+        $a->setActor($this->memberY);
+        // 2026-12-05 and 2026-12-12 are Saturdays.
+        $post = $a->parkdayPost($this->K, $this->Y, $pd, '2026-12-12', '2026-12-01');
+        $this->assertNotNull($post);
+        $this->assertSame('2026-12-10', $post['Date'], 'two days before');
+        $this->assertStringContainsString('Saturday', $post['Title']);
+        $this->assertStringContainsString('Saturday, December 12', $post['Caption']);
+        $this->assertDoesNotMatchRegularExpression('/[\\[\\]{}]/', $post['Caption']);
+        $this->assertSame('2026-12-11', $a->parkdayPost($this->K, $this->Y, $pd, '2026-12-12', '2026-12-11')['Date'], 'never before today');
+        $this->assertNotSame($post['Caption'], str_replace('December 5', 'December 12', $a->parkdayPost($this->K, $this->Y, $pd, '2026-12-05', '2026-12-01')['Caption']));
+        $this->assertNull($a->parkdayPost($this->K, $this->Y, $pd, '2026-12-11', '2026-12-01'), 'not a park day');
+        $this->assertNull($a->parkdayPost($this->K, $this->Y, $pd + 1000000, '2026-12-12', '2026-12-01'));
+    }
+
     private function parkday(int $parkId, string $recurrence, string $weekDay, array $cols = []): int
     {
         $row = $cols + [

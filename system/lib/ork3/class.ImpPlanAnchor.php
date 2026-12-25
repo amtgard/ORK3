@@ -190,6 +190,76 @@ class ImpPlanAnchor
     }
 
     /**
+     * "Start from an idea" for a post dated $date: the ideas ImpPlanIdea can
+     * fill from the linked event ($detailId, 0 = none), this park's park day
+     * ($parkdayId, 0 = the next one after $date), the group and its brand
+     * hashtags. Need view. An event that is no longer visible counts as none.
+     *
+     * @return array{Status:int, Error:string, Ideas?:list<array<string, string>>}
+     */
+    public function ideas(int $k, int $p, string $date, int $detailId = 0, int $parkdayId = 0): array
+    {
+        $gate = $this->need($k, $p);
+        if ($gate['Status'] !== 0) {
+            return $gate;
+        }
+        if (!$this->validDate($date)) {
+            $date = substr($this->nowUtc(), 0, 10);
+        }
+        $event = $detailId > 0 ? $this->visibleEvent($detailId, $k, $p) : null;
+        $facts = $this->ideaFacts($event, $k, $p, $date, $parkdayId);
+        return $this->ok(['Ideas' => ImpPlanIdea::listing($facts, $this->brandTags($k, $p))]);
+    }
+
+    /**
+     * What a post about one park day starts with: its title, a caption that
+     * changes from week to week, and the day it goes out (the park-day
+     * template's lead time ahead, never before $today). Need view; null when
+     * this park has no such park day on $day.
+     *
+     * @return array{Title:string, Caption:string, Date:string}|null
+     */
+    public function parkdayPost(int $k, int $p, int $parkdayId, string $day, string $today): ?array
+    {
+        if ($p <= 0 || $parkdayId <= 0 || !$this->validDate($day) || $this->need($k, $p)['Status'] !== 0) {
+            return null;
+        }
+        $facts = $this->ideaFacts(null, $k, $p, $day, $parkdayId);
+        if (($facts['meet_date'] ?? '') !== ImpPlanIdea::dayLabel($day)) {
+            return null;
+        }
+        $row = ImpPlanTemplate::TEMPLATES['parkday'][0];
+        return [
+            'Title' => ImpPlanTemplate::title($row['title'], ['park' => $facts['group'], 'weekday' => $facts['meet_day']]),
+            'Caption' => ImpPlanIdea::parkdayCaption(intdiv((int) strtotime($day . ' 00:00:00 UTC'), 7 * 86400), $facts, $this->brandTags($k, $p)),
+            'Date' => max($today, $this->addDays($day, (int) $row['offset'])),
+        ];
+    }
+
+    /** The ImpPlanIdea facts for a post at [k,p] dated $date. A draft event's page is not public, so its link is left out. @return array<string, string> */
+    private function ideaFacts(?array $event, int $k, int $p, string $date, int $parkdayId = 0): array
+    {
+        $facts = ['group' => $this->scopeName($k, $p)];
+        if ($event !== null) {
+            $facts += ImpPlanIdea::eventFacts(
+                (string) $event['Name'],
+                (string) $event['Start'],
+                (string) $event['End'],
+                (string) $event['PlacePrep'],
+                (string) $event['Place'],
+                (float) $event['Price'],
+                $event['Draft'] ? '' : (string) $event['Url']
+            );
+        }
+        if ($p > 0) {
+            $series = new ImpPlanSeries();
+            $series->setActor($this->actor);
+            $facts += $series->parkdayFacts($p, $date, $parkdayId);
+        }
+        return $facts;
+    }
+
+    /**
      * The scope's own events starting within $days of today (UTC) that no
      * item of this scope is linked to yet (empty month, getting started, hub).
      *
@@ -293,6 +363,7 @@ class ImpPlanAnchor
         $moved = $ctx['Cancelled'] ? null : $this->movedOf($linked, $ctx['NewDate']);
         $open = array_filter($linked, static fn (array $r): bool => !in_array((string) $r['status'], self::CLOSED, true));
 
+        $attendance = $this->attendanceOf($detailId, $event, $now);
         return $this->ok(['Panel' => [
             'Event' => $event,
             'AnchorName' => $ctx['Name'],
@@ -303,7 +374,9 @@ class ImpPlanAnchor
             'Cancelled' => $ctx['Cancelled'],
             'OpenCount' => count($open),
             'Previous' => $this->previousOf($detailId, $k, $p, $ctx),
-            'Attendance' => $this->attendanceOf($detailId, $event, $now),
+            'Attendance' => $attendance,
+            'FirstTimers' => $attendance === null ? null : $this->firstTimersOf($detailId),
+            'LastTime' => $attendance === null ? null : $this->lastTimeOf((int) $ctx['EventId'], (string) $event['Start']),
             'Templates' => self::templateList(),
         ]]);
     }
@@ -313,15 +386,18 @@ class ImpPlanAnchor
      * nothing is written. $templateKey '' picks one from the event's type and
      * length (ImpPlanTemplate::pick). Kingdom-only rows are dropped at a park.
      *
-     * Rows: Key, Offset (= OffsetDays), OffsetLabel, Date (event start +
-     * offset), Time ('' = the scope's default post time), Type, Title,
+     * Rows, by date (ImpPlanTemplate::schedule: a plan that starts late has
+     * its must-do rows moved up to today): Key, Offset (= OffsetDays, from
+     * the event start), OffsetLabel, Date, Caption (the starter caption a
+     * post begins with; '' for other work), Late (moved up), Crowded (a moved
+     * post took this post's day), Time ('' = the scope's default post time), Type, Title,
      * SizeKey, ChannelIds (the hint resolved against the scope's active
      * channels), ChannelHint, AskShare, TooLate (Date before today in $tz —
      * the zone addSuggested checks dates against, so a row offered as not
      * too late is never refused as past; UTC when $tz is '' or unknown) and
      * Exists (this scope already has an item for the occurrence with that
-     * key). The client pre-ticks rows that are neither TooLate nor Exists,
-     * and passes addSuggested the same $tz.
+     * key). The client pre-ticks rows that are none of TooLate, Exists and
+     * Crowded, and passes addSuggested the same $tz.
      *
      * @return array{Status:int, Error:string, Template?:string, Templates?:list<array>, Rows?:list<array>}
      */
@@ -346,24 +422,29 @@ class ImpPlanAnchor
         $vars = $this->titleVars($event, $k, $p);
         $channels = $this->activeChannels($k, $p);
         $existing = $this->existingKeys($detailId, $k, $p);
+        $tags = $this->brandTags($k, $p);
 
         $rows = [];
-        foreach (ImpPlanTemplate::rows($templateKey, $p > 0) as $t) {
-            $date = $this->addDays($start, (int) $t['offset']);
+        foreach (ImpPlanTemplate::schedule(ImpPlanTemplate::rows($templateKey, $p > 0), $start, substr((string) $event['End'], 0, 10), $today) as $t) {
+            $date = $t['date'];
+            $offset = $this->daysBetween($start, $date);
             $rows[] = [
                 'Key' => (string) $t['key'],
-                'Offset' => (int) $t['offset'],
-                'OffsetDays' => (int) $t['offset'],
-                'OffsetLabel' => ImpPlanTemplate::offsetLabel((int) $t['offset']),
+                'Offset' => $offset,
+                'OffsetDays' => $offset,
+                'OffsetLabel' => $date === $today ? 'Today' : ImpPlanTemplate::offsetLabel($offset > 0 ? (int) $t['offset'] : $offset),
                 'Date' => $date,
+                'Caption' => ImpPlanIdea::timelineCaption((string) $t['key'], $this->ideaFacts($event, $k, $p, $date), $tags),
+                'Late' => $t['late'],
+                'Crowded' => $t['crowded'],
                 'Time' => (string) $t['time'],
                 'Type' => (string) $t['type'],
-                'Title' => ImpPlanTemplate::title((string) $t['title'], $vars),
+                'Title' => ImpPlanTemplate::title(ImpPlanTemplate::titlePattern($t, $t['late']), $vars),
                 'SizeKey' => (string) $t['size'],
                 'ChannelIds' => ImpPlanTemplate::resolveChannels((string) $t['channels'], $channels),
                 'ChannelHint' => (string) $t['channels'],
                 'AskShare' => $p === 0 && (bool) $t['ask_share'],
-                'TooLate' => $date < $today,
+                'TooLate' => $t['past'],
                 'Exists' => isset($existing[(string) $t['key']]),
             ];
         }
@@ -389,8 +470,10 @@ class ImpPlanAnchor
      * created through ImpPlanItem::create (the same validation) in one
      * transaction: any refusal writes nothing. A key this scope already has
      * for the occurrence is skipped, not duplicated. Each item is a Draft
-     * (To do for other work), timed (the row's time, else the template's,
-     * else the scope's default post time), with template_key = Key.
+     * (To do for other work), assigned to the actor, starting from the
+     * ImpPlanIdea caption or notes for its key, and timed (the row's time,
+     * else the template's, else the scope's default post time; no time when
+     * that has already gone by today), with template_key = Key.
      *
      * @return array{Status:int, Error:string, Created?:int, ItemIds?:list<int>}
      */
@@ -417,6 +500,10 @@ class ImpPlanAnchor
         $activeIds = array_map(static fn (array $c): int => (int) $c['ChannelId'], $this->activeChannels($k, $p));
         $existing = $this->existingKeys($detailId, $k, $p);
         $defaultTime = $this->defaultTime($k, $p);
+        $nowTime = (new DateTimeImmutable($this->nowUtc(), new DateTimeZone('UTC')))->setTimezone($zone)->format('H:i');
+        $start = substr((string) $event['Start'], 0, 10);
+        $owner = $this->ownerHere($k, $p);
+        $tags = $this->brandTags($k, $p);
 
         $inputs = [];
         foreach (array_values($rows) as $i => $r) {
@@ -455,7 +542,16 @@ class ImpPlanAnchor
                 continue;   // already planned for this occurrence: never a duplicate
             }
             $title = is_string($r['Title'] ?? null) ? $this->clip($r['Title'], ImpPlanTemplate::TITLE_MAX) : '';
-            $inputs[$key] = $this->itemInput($key, $source, $vars, $detailId, $date, $time, $defaultTime, $zone->getName(), array_keys($channelIds), $title, $p);
+            $in = $this->itemInput($key, $source, $vars, $detailId, $date, $time, $defaultTime, $zone->getName(), array_keys($channelIds), $title, $p, $this->addDays($start, (int) ($source['offset'] ?? 0)) < $today);
+            if ($time === '' && $date === $today && $in['Time'] <= $nowTime) {
+                $in['Time'] = '';   // any time today, not overdue on arrival
+            }
+            if ($source['kind'] === 'template') {
+                $facts = $this->ideaFacts($event, $k, $p, $date);
+                $in['Caption'] = ImpPlanIdea::timelineCaption($key, $facts, $tags);
+                $in['Notes'] = ImpPlanIdea::timelineNotes($key, $facts);
+            }
+            $inputs[$key] = ['AssigneeId' => $owner] + $in;
         }
 
         $items = new ImpPlanItem();
@@ -604,9 +700,10 @@ class ImpPlanAnchor
 
     /**
      * A Draft social post telling people the event is cancelled: dated today
-     * in $tz, no time, titled "Cancelled: {anchor name}", with the caption
-     * starter "{anchor name} on {old date} is cancelled. We're sorry for the
-     * change — watch this space for news." and linked to nothing. Need view;
+     * in $tz, no time, titled "Cancelled: {anchor name}", assigned to the
+     * actor, with the caption starter "{anchor name} on {old date} is
+     * cancelled. We're sorry for the change. Please pass it on to anyone who
+     * was planning to come." and linked to nothing. Need view;
      * the occurrence must be an anchor here or have linked items.
      *
      * @return array{Status:int, Error:string, ItemId?:int}
@@ -632,7 +729,8 @@ class ImpPlanAnchor
             'Date' => (new DateTimeImmutable('now', $zone))->format('Y-m-d'),
             'Time' => '',
             'Tz' => $zone->getName(),
-            'Caption' => $name . $when . " is cancelled. We're sorry for the change — watch this space for news.",
+            'Caption' => $name . $when . " is cancelled. We're sorry for the change. Please pass it on to anyone who was planning to come.",
+            'AssigneeId' => $this->ownerHere($k, $p),
         ]);
         if ((int) $res['Status'] !== 0) {
             return $res;
@@ -1130,6 +1228,36 @@ class ImpPlanAnchor
         return $r === null ? 0 : (int) $r['n'];
     }
 
+    /** Players signed in at the occurrence who have no earlier sign-in anywhere. */
+    private function firstTimersOf(int $detailId): int
+    {
+        $px = DB_PREFIX;
+        $r = $this->row(
+            "SELECT COUNT(DISTINCT a.mundane_id) AS n
+               FROM {$px}attendance a
+              WHERE a.event_calendardetail_id = :d AND a.mundane_id > 0
+                AND NOT EXISTS (SELECT 1 FROM {$px}attendance b WHERE b.mundane_id = a.mundane_id AND b.date < a.date)",
+            ['d' => $detailId]
+        );
+        return $r === null ? 0 : (int) $r['n'];
+    }
+
+    /** The event's latest earlier occurrence anyone signed in at. @return array{Date:string, Attendance:int}|null */
+    private function lastTimeOf(int $eventId, string $before): ?array
+    {
+        $px = DB_PREFIX;
+        $r = $eventId <= 0 ? null : $this->row(
+            "SELECT d.event_start AS start, COUNT(DISTINCT a.mundane_id) AS n
+               FROM {$px}event_calendardetail d
+               JOIN {$px}attendance a ON a.event_calendardetail_id = d.event_calendardetail_id
+              WHERE d.event_id = :e AND d.event_start < :b
+              GROUP BY d.event_calendardetail_id, d.event_start
+              ORDER BY d.event_start DESC LIMIT 1",
+            ['e' => $eventId, 'b' => $before]
+        );
+        return $r === null ? null : ['Date' => substr((string) $r['start'], 0, 10), 'Attendance' => (int) $r['n']];
+    }
+
     /** Timeline choices a user may pick: every template but the park-day one (ImpPlanSeries uses it). @return array<string, string> */
     private static function templateLabels(): array
     {
@@ -1192,7 +1320,7 @@ class ImpPlanAnchor
     }
 
     /** The ImpPlanItem::create input for one checked row. */
-    private function itemInput(string $key, array $src, array $vars, int $detailId, string $date, string $time, string $defaultTime, string $tz, array $channelIds, string $title, int $p): array
+    private function itemInput(string $key, array $src, array $vars, int $detailId, string $date, string $time, string $defaultTime, string $tz, array $channelIds, string $title, int $p, bool $late): array
     {
         if ($src['kind'] === 'previous') {
             $details = json_decode((string) $src['details'], true);
@@ -1222,7 +1350,7 @@ class ImpPlanAnchor
         $rowTime = (string) $src['time'];
         return [
             'Type' => (string) $src['type'],
-            'Title' => $title !== '' ? $title : ImpPlanTemplate::title((string) $src['title'], $vars),
+            'Title' => $title !== '' ? $title : ImpPlanTemplate::title(ImpPlanTemplate::titlePattern($src, $late), $vars),
             'Date' => $date,
             'Time' => $time !== '' ? $time : ($rowTime !== '' ? $rowTime : $defaultTime),
             'Tz' => $tz,
@@ -1479,6 +1607,7 @@ class ImpPlanAnchor
             'End' => $end,
             'MultiDay' => substr($start, 0, 10) !== substr($end, 0, 10) && $end > $start,
             'Place' => $place,
+            'PlacePrep' => $host !== '' ? 'at' : 'in',
             'Url' => (defined('UIR') ? UIR : '') . 'Event/detail/' . $eventId . '/' . $detailId,
             'Type' => (string) ($r['event_type'] ?? ''),
             'Draft' => $draft,

@@ -110,7 +110,7 @@ class ImpPlanAsset
         }
         $origin = trim((string) ($meta['Origin'] ?? ''));
         if (!in_array($origin, ['studio', 'print', 'upload'], true)) {
-            return $this->fail('Attach from Image Studio or Print Studio.');
+            return $this->fail('Attach it from Posts or Flyers.');
         }
         $upload = $origin === 'upload';
         if ($upload) {

@@ -481,9 +481,9 @@
         return h;
     }
     function parkDayHtml(pd) {
-        var label = 'Park day' + (pd.Purpose && pd.Purpose !== 'park-day' ? ' · ' + pd.Purpose.replace(/-/g, ' ') : '');
-        return '<span class="impl-parkday" data-tip="' + esc(label + (pd.Time ? ' · ' + Core.fmtWhen(pd.Date, pd.Time).split(' · ')[1] : '')) + '">'
-            + '<i class="fas fa-tree" aria-hidden="true"></i><span>' + esc(label) + '</span></span>';
+        var label = 'Park day' + (pd.Purpose && pd.Purpose !== 'Park day' ? ' · ' + pd.Purpose : '');
+        return '<button type="button" class="impl-parkday" data-act="parkday" data-parkday="' + (+pd.ParkdayId) + '" data-date="' + esc(dateOf(pd.Date)) + '" aria-label="' + esc(label + ', ' + dayLabel(dateOf(pd.Date)) + ': post about it') + '" data-tip="' + esc(label + (pd.Time ? ' · ' + Core.fmtWhen(pd.Date, pd.Time).split(' · ')[1] : '')) + '">'
+            + '<i class="fas fa-tree" aria-hidden="true"></i><span>' + esc(label) + '</span></button>';
     }
 
     // -------------------------------------------------------------------
@@ -800,6 +800,15 @@
         if (!el) return;
         el.addEventListener('change', function () { S.filters[pair[1]] = el.value; renderList(); syncCsv(); });
     });
+    // Phones: the filters wait behind one button.
+    var filterBtn = $('imp-plan-f-toggle');
+    if (filterBtn) {
+        filterBtn.addEventListener('click', function () {
+            var on = filterBtn.getAttribute('aria-expanded') !== 'true';
+            filterBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+            $('imp-plan-filters').classList.toggle('is-open', on);
+        });
+    }
     var listSearch = $('imp-plan-f-search');
     if (listSearch) {
         var onListSearch = function () { if (dt) { dt.search(listSearch.value).draw(); syncEventCol(); } };
@@ -1185,6 +1194,7 @@
         else if (act === 'day') { e.preventDefault(); openDay(b.getAttribute('data-date'), b); }
         else if (act === 'menu') { e.preventDefault(); e.stopPropagation(); openMenu(b.getAttribute('data-item'), b); }
         else if (act === 'anchor') { e.preventDefault(); openAnchor(+b.getAttribute('data-detail'), false, null, b); }
+        else if (act === 'parkday') { e.preventDefault(); openParkDay(+b.getAttribute('data-parkday'), b.getAttribute('data-date'), b); }
         else if (act === 'promote') { e.preventDefault(); openAnchor(+b.getAttribute('data-detail'), true, null, b); }
         else if (act === 'retry') { e.preventDefault(); load(); }
         else if (act === 'close-sheet') { e.preventDefault(); closeSheet(closest(b, '.impl-sheet')); }
@@ -1255,7 +1265,7 @@
             + '<label class="impl-field impl-field-inline"><span>Time (optional)</span><input type="time" class="imp-input" name="time" value="' + esc(defTime) + '"></label>'
             + '<p class="imp-msg imp-msg-error impl-quick-err" role="alert" hidden></p>'
             + '<div class="impl-actions"><button type="submit" class="imp-btn imp-btn-primary impl-btn">Add draft</button>'
-            + '<a class="imp-btn imp-btn-link impl-btn" href="' + esc(newHref(date)) + '">More…</a>'
+            + '<a class="imp-btn imp-btn-link impl-btn" href="' + esc(newHref(date)) + '">Write the post now</a>'
             + '<button type="button" class="imp-btn imp-btn-secondary impl-btn" data-quick="close">Cancel</button></div>';
         host.appendChild(f);
         quick = { form: f, date: date };
@@ -1509,6 +1519,21 @@
             anchorBody.innerHTML = '<p class="imp-msg imp-msg-error" role="alert">' + esc(errText(e)) + '</p>';
         });
     }
+    /** A park day's sheet: write a post about it, or have one made every week. */
+    function openParkDay(id, date, from) {
+        var pd = (calData().ParkDays || []).filter(function (x) { return +x.ParkdayId === id && dateOf(x.Date) === date; })[0];
+        if (!pd || !anchorEl) return;
+        anchor = { parkday: id };
+        $('imp-plan-anchor-title').textContent = 'Park day';
+        anchorBody.innerHTML = '<div class="impl-facts"><p><i class="fas fa-calendar" aria-hidden="true"></i> ' + esc(Core.fmtWhen(date, timeOf(pd.Time) || str(pd.Time).slice(0, 5))) + '</p></div>'
+            + '<p class="impl-note">Start a post with the day, time and place already written.</p>'
+            + '<div class="impl-actions"><a class="imp-btn imp-btn-primary impl-btn" href="' + esc(newHref('') + '&type=social&parkday=' + id + '&day=' + date) + '">'
+            + '<i class="fas fa-pen" aria-hidden="true"></i><span>Post about this park day</span></a></div>'
+            + (pd.HasSeries ? '<p class="impl-note"><i class="fas fa-rotate" aria-hidden="true"></i> A draft is already made for every one of these park days.</p>'
+                : '<h3 class="impl-sheet-h">Every time</h3><p class="impl-note">Get a draft two days before each of these park days, with a different caption each time. You still check it and post it.</p>'
+                    + '<div class="impl-actions"><button type="button" class="imp-btn imp-btn-secondary impl-btn" data-anchor="repeat"><i class="fas fa-rotate" aria-hidden="true"></i><span>Make a draft every time</span></button></div>');
+        openSheet(anchorEl, from);
+    }
     function renderAnchor() {
         var pn = anchor.panel, ev = pn.Event;
         var name = (ev && ev.Name) || pn.AnchorName || 'Event';
@@ -1521,8 +1546,15 @@
             if (ev.SourceName) h += '<p class="impl-note">From ' + esc(ev.SourceName) + '</p>';
             if (ev.Url) h += '<p><a href="' + esc(ev.Url) + '" target="_blank" rel="noopener">Open the event in the ORK <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a></p>';
         }
-        if (pn.Attendance != null) h += '<p><i class="fas fa-users" aria-hidden="true"></i> What the ORK saw: ' + esc(plural(+pn.Attendance, 'player')) + ' attended</p>';
         h += '</div>';
+        if (pn.Attendance != null) {
+            var last = pn.LastTime;
+            h += '<h3 class="impl-sheet-h">How it went</h3><ul class="impl-results">'
+                + '<li><strong>' + (+pn.Attendance) + '</strong> signed in</li>'
+                + (pn.FirstTimers != null ? '<li><strong>' + (+pn.FirstTimers) + '</strong> first-time ' + (+pn.FirstTimers === 1 ? 'player' : 'players') + '</li>' : '')
+                + (last ? '<li><strong>' + (+last.Attendance) + '</strong> last time (' + esc(dayLabel(dateOf(last.Date))) + ')</li>' : '')
+                + '</ul><p class="impl-note">From the ORK’s attendance records.</p>';
+        }
         if (pn.Moved && +pn.Moved.Count > 0) {
             var m = pn.Moved;
             h += '<div class="imp-msg imp-msg-warning impl-anchor-msg"><p>Event moved from ' + esc(dayLabel(m.Old)) + ' to ' + esc(dayLabel(m.New)) + '. Shift '
@@ -1590,7 +1622,7 @@
                 + (r.retro_note ? '<p class="impl-note impl-retro"><i class="fas fa-comment" aria-hidden="true"></i> How it went last time: ' + esc(r.retro_note) + '</p>' : '');
             if (!rows.length) h += '<p class="impl-note">Nothing from last time to copy.</p>';
         } else {
-            h = '<h3 class="impl-sheet-h">Promotion timeline</h3><p class="impl-note">Suggestions only: tick what you want, change any date, then add them as drafts.</p>';
+            h = '<h3 class="impl-sheet-h">Promotion timeline</h3><p class="impl-note">Suggestions only: keep the ones you want and add them as drafts. Each post starts with a caption you can edit, and they’re all assigned to you.</p>';
         }
         if ((r.templates || []).length > 1) {
             h += '<label class="impl-field"><span>Timeline</span><select class="imp-input" data-promo="template">'
@@ -1599,13 +1631,12 @@
         }
         h += '<ol class="impl-promo-list">';
         rows.forEach(function (row, i) {
-            var off = row.TooLate || row.Exists;
+            var off = row.TooLate || row.Exists || row.Crowded;
             var t = own(Core.TYPES, row.Type);
             h += '<li class="impl-promo-row' + (row.TooLate ? ' is-late' : '') + (row.Exists ? ' is-exists' : '') + '" data-i="' + i + '">'
                 + '<label class="impl-check"><input type="checkbox" class="impl-promo-tick"' + (off ? '' : ' checked') + (row.Exists ? ' disabled' : '') + '>'
                 + '<span><strong>' + esc(row.OffsetLabel) + '</strong> · ' + esc(row.Title) + '</span></label>'
-                + '<div class="impl-promo-meta"><span><i class="' + esc(t ? t.icon : 'fas fa-thumbtack') + '" aria-hidden="true"></i> ' + esc(t ? t.label : row.Type) + '</span>'
-                + (row.SizeKey ? '<span class="impl-pill">' + esc(row.SizeKey.replace(/_/g, ' ')) + '</span>' : '') + '</div>'
+                + '<div class="impl-promo-meta"><span><i class="' + esc(t ? t.icon : 'fas fa-thumbtack') + '" aria-hidden="true"></i> ' + esc(t ? t.label : row.Type) + '</span></div>'
                 + '<label class="impl-field impl-field-inline"><span>Date</span><input type="text" class="imp-input impl-promo-date" value="' + esc(row.Date) + '"></label>';
             if (row.Type === 'social' && channels.length) {
                 h += '<div class="impl-chpicks" role="group" aria-label="Where it goes">' + channels.map(function (c) {
@@ -1614,7 +1645,9 @@
                         + '<i class="' + esc(c.Icon || 'fas fa-bullhorn') + '" aria-hidden="true"></i><span>' + esc(c.Name) + '</span></button>';
                 }).join('') + '</div>';
             }
-            if (row.TooLate) h += '<p class="impl-note impl-late-note"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Too late — skip or move</p>';
+            if (row.Caption) h += '<details class="impl-promo-cap"><summary>Read the caption</summary><p>' + esc(row.Caption) + '</p></details>';
+            if (row.TooLate) h += '<p class="impl-note impl-late-note"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Its day has passed. Pick a new date to use it.</p>';
+            else if (row.Crowded) h += '<p class="impl-note">Another post already goes out that day.</p>';
             if (row.Exists) h += '<p class="impl-note">Already in the plan.</p>';
             h += '</li>';
         });
@@ -1668,7 +1701,14 @@
             var b = closest(e.target, '[data-anchor]');
             if (!b || !anchor) return;
             var act = b.getAttribute('data-anchor'), id = anchor.detailId, pn = anchor.panel || {};
-            if (act === 'promote' || act === 'previous') {
+            if (act === 'repeat') {
+                b.disabled = true;
+                Api.post(A + 'parkdayseries', { scope: TOKEN, parkday_id: anchor.parkday, channel_ids: [], tz: TZ }).then(function (r) {
+                    say('Added ' + plural(+r.created || 0, 'draft') + '. New ones appear by themselves. Stop any time on the Channels page.');
+                    closeSheet(anchorEl);
+                    return refresh();
+                }, function (er) { b.disabled = false; fail(er); });
+            } else if (act === 'promote' || act === 'previous') {
                 if (b.getAttribute('aria-expanded') === 'true') { $('imp-plan-promo').hidden = true; b.setAttribute('aria-expanded', 'false'); return; }
                 loadSuggest('', act === 'previous');
             } else if (act === 'add') {
@@ -1705,7 +1745,7 @@
             } else if (act === 'notice') {
                 b.disabled = true;
                 Api.post(A + 'cancelnotice', { scope: TOKEN, detail_id: id, tz: TZ }).then(function (r) {
-                    say('Added a cancellation notice for today. Open it to finish the caption.');
+                    say('Added a cancellation notice for today. Read it over before you post it.');
                     return refresh().then(function () {
                         var link = doc.createElement('p');
                         link.innerHTML = '<a class="imp-btn imp-btn-primary impl-btn" href="' + esc(itemHref(r.item_id)) + '">Open the cancellation notice</a>';

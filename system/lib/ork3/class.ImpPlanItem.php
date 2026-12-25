@@ -68,6 +68,11 @@ class ImpPlanItem
     public const CLOSED = ['posted', 'done', 'skipped'];
     public const LOCKED = ['posted', 'done'];
 
+    /** Statuses a post only reaches with the officer's OK when the scope asks for one. */
+    private const OK_GIVEN = ['ready', 'scheduled', 'posted'];
+
+    private const NEEDS_OK_FIRST = "This post needs an officer's OK before it goes out. Mark it Ready to ask for one.";
+
     public const TITLE_MAX = 160;
     public const CAPTION_MAX = 5000;
     public const NOTES_MAX = 2000;
@@ -793,7 +798,7 @@ class ImpPlanItem
      * on) that [k,p] has not adopted yet. Makes a Draft (To do for a task
      * type) at [k,p] that links back: title, type, caption, date, time and
      * zone, details, and the event link when the occurrence is an anchor
-     * visible from [k,p]; no channels, assignee, notes or campaign. Each
+     * visible from [k,p]; assigned to the actor; no channels, notes or campaign. Each
      * image the scope may use is copied (ImpPlanAsset::copyToItem); the rest
      * are counted in SkippedAssets. Logs adopt. → ItemId, SkippedAssets,
      * ItemStatus.
@@ -846,6 +851,7 @@ class ImpPlanItem
             'anchor_name' => $event !== null ? $this->clip((string) $event['Name'], self::ANCHOR_NAME_MAX) : '',
             'anchor_published' => $event !== null && empty($event['Draft']) ? 1 : 0,
             'source_item_id' => $sourceItemId,
+            'assignee_id' => $this->ownerHere($k, $p),
             'version' => 1,
             'created_by' => $this->actor,
             'created_at' => $now,
@@ -992,7 +998,8 @@ class ImpPlanItem
      * (rule 3's second half): when the scope needs an OK and the actor is not
      * a manager there, Ready is stored as Waiting for OK with ok_requested_by
      * = the actor (and any old send-back note cleared); asking again changes
-     * nothing, and Scheduled from Waiting for OK is refused. A manager's
+     * nothing, Scheduled from Waiting for OK is refused, and so is Posted
+     * from anything that never got the OK (Draft, Waiting, Skipped). A manager's
      * Ready on a waiting item is the OK (approved_by / approved_at).
      * → ItemId, Version, ItemStatus, AwaitingOk.
      */
@@ -1024,6 +1031,9 @@ class ImpPlanItem
             $gated = $family === 'post' && !$this->isManagerHere($k, $p) && $this->needsOk($k, $p);
             if ($gated && $from === 'awaiting_ok' && $status === 'scheduled') {
                 $error = 'Only an officer can skip the OK.';
+            }
+            if ($gated && $status === 'posted' && !in_array($from, self::OK_GIVEN, true)) {
+                $error = self::NEEDS_OK_FIRST;
             }
             if ($error !== null) {
                 $this->db->RollbackTrans();
@@ -1072,7 +1082,8 @@ class ImpPlanItem
     /**
      * Mark one channel of the item: $state posted (posted_by = the actor,
      * posted_at = now, post_url = an http(s) $url or ''), skipped, or pending
-     * (undo). Allowed from any open status, Draft included (Ruling C1), and
+     * (undo). Allowed from any open status, Draft included (Ruling C1) unless
+     * an officer's OK is needed and this post has not had it, and
      * on a Skipped item; a Posted / Done item takes only pending, which
      * reopens it. Then rule 7: when no channel is pending, one posted closes
      * the item as Posted (Done for other work), all skipped as Skipped; undoing
@@ -1122,6 +1133,11 @@ class ImpPlanItem
                 return $this->fail('That channel is not on this item.');
             }
             $was = (string) $ch['state'];
+            $gated = $family === 'post' && !$this->isManagerHere($k, $p) && $this->needsOk($k, $p);
+            if ($gated && $state === 'posted' && $was !== 'posted' && !in_array($from, self::OK_GIVEN, true)) {
+                $this->db->RollbackTrans();
+                return $this->fail(self::NEEDS_OK_FIRST);
+            }
             $link = $this->httpUrl($url, 500);
             $bind = ['id' => $itemId, 'c' => $channelId];
             if ($state === 'posted' && $was === 'posted') {
@@ -1163,7 +1179,9 @@ class ImpPlanItem
                     if ($family !== 'post') {
                         $to = 'in_progress';
                     } else {
-                        $to = $this->readyProblemsOf($row) === [] ? 'ready' : 'draft';
+                        // Undoing a skip is not an OK: with sign-off on, only a post that went out returns to Ready.
+                        $okd = !$gated || $from === 'posted';
+                        $to = $okd && $this->readyProblemsOf($row) === [] ? 'ready' : 'draft';
                     }
                 }
             }
@@ -2126,6 +2144,34 @@ class ImpPlanItem
     }
 
     /**
+     * The one thing to do next with an item: '' (closed), 'do' (work that is
+     * not a post), 'ok' (an officer's turn), 'post' (Ready or Scheduled), else
+     * what a Draft still needs: 'caption', 'image' or, with nothing missing,
+     * 'ready'. Mirrored by ImpPlanCore.nextStep.
+     *
+     * @param list<string> $platforms platform keys of the selected channels
+     */
+    public static function nextStep(string $type, string $status, string $caption, array $platforms, int $usableImages, bool $imageElsewhere): string
+    {
+        if (in_array($status, self::CLOSED, true)) {
+            return '';
+        }
+        if ($type !== 'social') {
+            return 'do';
+        }
+        if ($status === 'awaiting_ok') {
+            return 'ok';
+        }
+        if ($status !== 'draft') {
+            return 'post';
+        }
+        if (trim($caption) === '') {
+            return 'caption';
+        }
+        return self::readyProblems($caption, $platforms, $usableImages, $imageElsewhere) === [] ? 'ready' : 'image';
+    }
+
+    /**
      * What stops a social item from being Ready: a blank caption (PHP trim
      * set), and — when any channel's platform needs an image — no usable
      * image and no "Image ready elsewhere". Caption first. Shared with
@@ -2438,6 +2484,36 @@ class ImpPlanItem
         }
         $persona = $this->personaOf($uid);
         return ($persona !== '' ? $persona : 'That person') . " doesn't have Marketing access for " . $this->scopeName($k, $p) . '.';
+    }
+
+    /**
+     * What a new post at [k,p] starts with: the channels of the actor's last
+     * social post here (else the group's last one, else every feed and
+     * Discord channel), the default post time, and the actor as its owner.
+     * Need view (empty without it).
+     *
+     * @return array{ChannelIds:list<int>, Time:string, AssigneeId:int}
+     */
+    public function newDefaults(int $k, int $p): array
+    {
+        if ((int) $this->need($k, $p)['Status'] !== 0) {
+            return ['ChannelIds' => [], 'Time' => '', 'AssigneeId' => 0];
+        }
+        $active = array_filter($this->scopeChannels($k, $p), static fn (array $c): bool => (bool) $c['Active']);
+        $px = DB_PREFIX;
+        $last = $this->row(
+            "SELECT i.imp_plan_item_id AS id FROM {$px}imp_plan_item i
+              WHERE i.kingdom_id = :k AND i.park_id = :p AND i.type = 'social'
+                AND EXISTS (SELECT 1 FROM {$px}imp_plan_item_channel ic
+                              JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id AND c.active = 1
+                             WHERE ic.imp_plan_item_id = i.imp_plan_item_id)
+              ORDER BY i.created_by = :me DESC, i.imp_plan_item_id DESC LIMIT 1",
+            ['k' => $k, 'p' => $p, 'me' => $this->actor]
+        );
+        $ids = $last !== null
+            ? array_values(array_intersect(array_keys($this->channelStates((int) $last['id'])), array_keys($active)))
+            : ImpPlanTemplate::resolveChannels('feed+discord', array_values($active));
+        return ['ChannelIds' => $ids, 'Time' => $this->defaultTime($k, $p), 'AssigneeId' => $this->ownerHere($k, $p)];
     }
 
     private function campaignIn(int $campaignId, int $k, int $p): bool
@@ -2958,6 +3034,7 @@ class ImpPlanItem
                 'Platforms' => array_values(array_unique(array_column($channels[$id] ?? [], 0))),
                 'ChannelNames' => array_column($channels[$id] ?? [], 1),
                 'HasImage' => isset($images[$id]),
+                'Next' => self::nextStep((string) $r['type'], $status, (string) $r['caption'], array_column($channels[$id] ?? [], 0), isset($images[$id]) ? 1 : 0, (int) $r['image_elsewhere'] === 1),
                 'Private' => $private,
                 'AskShare' => (int) $r['ask_share'] === 1,
                 'SourceItemId' => (int) $r['source_item_id'],

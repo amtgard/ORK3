@@ -441,7 +441,7 @@ final class ImpPlanRollupTest extends TestCase
         $this->assertSame(1, $r['SkippedAssets']);
         $row = $this->pdo->query('SELECT * FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = ' . (int) $r['ItemId'])->fetch(PDO::FETCH_ASSOC);
         $this->assertSame(
-            [$this->K, $this->Y, $ask, 'draft', 'Share our Coronation post', "Come to Coronation!\nPhoto: Plan Lens 1", '', '2026-12-12', 1, '19:30:00', 'America/Chicago', $detail, 0, 0, $this->memberY],
+            [$this->K, $this->Y, $ask, 'draft', 'Share our Coronation post', "Come to Coronation!\nPhoto: Plan Lens 1", '', '2026-12-12', 1, '19:30:00', 'America/Chicago', $detail, $this->memberY, 0, $this->memberY],
             [(int) $row['kingdom_id'], (int) $row['park_id'], (int) $row['source_item_id'], $row['status'], $row['title'], $row['caption'], $row['notes'],
              $row['plan_date'], (int) $row['has_time'], $row['plan_time'], $row['tz'], (int) $row['event_calendardetail_id'], (int) $row['assignee_id'], (int) $row['ask_share'], (int) $row['created_by']]
         );

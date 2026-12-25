@@ -190,8 +190,15 @@ final class ImpPlanReminderTest extends TestCase
         $this->assertSame('Time to post: Item 1', $out[0]['Message']);
         $this->assertStringEndsWith('&kit=1', $out[0]['Link']);
         $this->assertSame(ImpSuite::publicUrl('ImpPlan/item/p' . $this->Y . '&id=1&kit=1'), $out[0]['Link']);
-        // A draft past its due time but not yet a day overdue: due_soon is never sent late.
-        $this->assertSame([], $kinds(['Status' => 'draft'], $this->memberY));
+        // A draft at its due time says it is not ready, and opens the item; due_soon is never sent late.
+        $out = ImpPlanReminder::plan([$this->rowDue('2026-12-07 10:00:00', ['Status' => 'draft'])], $this->memberY, $now);
+        $this->assertSame(['due_now'], array_column($out, 'Kind'));
+        $this->assertSame('Due now: Item 1 — not ready yet', $out[0]['Message']);
+        $this->assertStringNotContainsString('kit=1', $out[0]['Link']);
+        // Added after its time had passed: whoever is adding it already knows.
+        $this->assertSame([], $kinds(['Status' => 'draft', 'CreatedUtc' => '2026-12-07 11:00:00'], $this->memberY));
+        // Nobody on it: its creator hears instead.
+        $this->assertSame(['due_now'], $kinds(['Status' => 'ready', 'AssigneeId' => 0, 'CreatedBy' => $this->yOfficer], $this->yOfficer));
         // Not mine: nothing.
         $this->assertSame([], $kinds(['Status' => 'ready'], $this->yOfficer));
         // overdue at +24h to the assignee; overdue_creator at +48h to a different creator.
