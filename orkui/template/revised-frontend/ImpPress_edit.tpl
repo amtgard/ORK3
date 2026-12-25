@@ -162,7 +162,6 @@ if ($pePrefill !== null) {
     if ($peDateIn === '') {
         $peDateIn = $peStr($pePrefill['Date'] ?? '');
     }
-    $peShowUntil = $peStr($pePrefill['ShowUntil'] ?? '');
 }
 $peReleaseDate = $peStr($peBody['date'] ?? '');
 if ($peReleaseDate === '') {

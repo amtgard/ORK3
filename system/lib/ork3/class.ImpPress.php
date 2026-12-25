@@ -45,8 +45,9 @@ class ImpPress
     public const SINGLETONS = ['factsheet'];
     public const AUDIENCES = ['team', 'players', 'public'];
     public const REVIEW_DAYS = 180;
-    public const RELEASE_SHOW_DAYS = 90;
-    public const EVENT_SHOW_DAYS = 30;
+
+    /** An item taken down before its scheduled start was never public after all. */
+    private const NEVER_PUBLIC_SQL = 'first_public_at = IF(first_public_at > UTC_TIMESTAMP(), NULL, first_public_at)';
 
     private const ATTEST_GRAPHIC = 'This is not a photograph of people. Photos go through the Photo Library.';
     private const ATTEST_DOCUMENT = 'Any photos in this file follow the Photo Library rules: no one under 18, everyone pictured agreed, credits shown.';
@@ -57,6 +58,7 @@ class ImpPress
     private const E_TYPE = 'Unknown item type.';
     private const E_FOUND = 'That press kit item could not be found.';
     private const E_PUBLIC = 'Only an officer can change a public item.';
+    private const E_NOT_YOURS = 'Only an officer, or whoever added this, can archive or delete it.';
     private const E_SHOW_BELOW = 'Only an officer can choose what shows on the pages below.';
     private const E_TITLE = 'Add a title.';
     private const E_TITLE_LONG = 'Keep the title to 160 characters.';
@@ -306,7 +308,7 @@ class ImpPress
 
     /**
      * Create ($itemId 0) or update a text draft. $in: Title, Summary, Body
-     * (array per presskit-design 3.1), ShowUntil, ReviewBy, NamesOfficers.
+     * (array per presskit-design 3.1), ShowUntil, ReviewBy, NamesOfficers, Audience.
      * A singleton type with $itemId 0 updates the scope's existing one. On a
      * Public item the title and summary ride in the draft as _title and
      * _summary until publish.
@@ -315,8 +317,12 @@ class ImpPress
      * EventId, which must then be the detail's event): the link is stored
      * only when the detail belongs to a published event the scope may use
      * (ImpPressKit::eventPrefill's rule); otherwise the release is saved
-     * without it and a warning says so. publish() then defaults Show until
-     * to the event's end + 30 days.
+     * without it and a warning says so.
+     *
+     * Audience is the one chosen for when the item is published. It is kept
+     * with a draft (which only the team sees, whatever it says) and ignored
+     * on a published item, whose audience only publish() changes. A member
+     * can't store one they may not publish at, nor replace an officer's.
      *
      * @return array{Status:int, Error:string, ItemId?:int, Warnings?:list<string>}
      */
@@ -388,6 +394,7 @@ class ImpPress
             $draft['_summary'] = $summary;
         }
         $draftJson = self::json($draft);
+        $audience = self::draftAudience($type, $role, $row, $in['Audience'] ?? '');
         $px = DB_PREFIX;
 
         if ($row === null) {
@@ -402,6 +409,7 @@ class ImpPress
             }
             $bind = [
                 'k' => $k, 'p' => $p, 'type' => $type, 'title' => $title, 'summary' => $summary, 'draft' => $draftJson,
+                'audience' => $audience !== '' ? $audience : 'team',
                 'show_until' => $dates['ShowUntil'] ?? '', 'review_by' => $dates['ReviewBy'] ?? '',
                 'names' => array_key_exists('NamesOfficers', $in) ? (self::truthy($in['NamesOfficers']) ? 1 : 0) : 0,
                 'detail' => $detail, 'actor' => $this->actor, 'actor2' => $this->actor,
@@ -410,7 +418,7 @@ class ImpPress
                 "INSERT INTO {$px}imp_press_item
                     (kingdom_id, park_id, type, title, summary, audience, status, body, draft_body,
                      show_until, review_by, names_officers, event_calendardetail_id, created_by, created_at, updated_by, updated_at)
-                 VALUES (:k, :p, :type, :title, :summary, 'team', 'draft', '', :draft,
+                 VALUES (:k, :p, :type, :title, :summary, :audience, 'draft', '', :draft,
                          NULLIF(:show_until, ''), NULLIF(:review_by, ''), :names, :detail, :actor, NOW(), :actor2, NOW())",
                 $bind
             );
@@ -437,6 +445,10 @@ class ImpPress
             $set[] = 'summary = :summary';
             $bind += ['title' => $title, 'summary' => $summary];
         }
+        if ($audience !== '') {
+            $set[] = 'audience = :audience';
+            $bind['audience'] = $audience;
+        }
         foreach (['ShowUntil' => 'show_until', 'ReviewBy' => 'review_by'] as $key => $col) {
             if (array_key_exists($key, $dates)) {
                 $set[] = "{$col} = NULLIF(:{$col}, '')";
@@ -452,6 +464,24 @@ class ImpPress
         }
         $this->audit('pressSave', ['kingdom_id' => $k, 'park_id' => $p, 'type' => $type], 'imp_press_item', $id, ['status' => (string) $row['status']], ['status' => (string) $row['status']]);
         return $this->ok(['ItemId' => $id, 'Warnings' => array_values($norm['Warnings'] ?? [])]);
+    }
+
+    /**
+     * The audience to store with a text draft, or '' to leave what is there:
+     * nothing (or nonsense) was sent, the item is not a draft, or the choice
+     * or the stored audience is not this role's to make (publish()'s rule).
+     */
+    private static function draftAudience(string $type, string $role, ?array $row, $asked): string
+    {
+        $asked = is_string($asked) ? $asked : '';
+        if (!in_array($asked, self::AUDIENCES, true) || ($row !== null && (string) $row['status'] !== 'draft')) {
+            return '';
+        }
+        if ($role === 'manager') {
+            return $asked;
+        }
+        $may = $type === 'statement' ? ['team'] : ['team', 'players'];
+        return in_array($asked, $may, true) && ($row === null || in_array((string) $row['audience'], $may, true)) ? $asked : '';
     }
 
     /**
@@ -920,10 +950,10 @@ class ImpPress
      * is Public (manager) or a statement going beyond team (manager).
      * public: manager; a press photo also needs Press Use. A text item's
      * draft becomes its live body (and a Public item's draft title and
-     * summary go live with it). Empty dates get their defaults: review_by
-     * today + 180 d on a fact sheet; show_until event end + 30 d when the
-     * item names an event, else a release's dateline (never before today)
-     * + 90 d. Publish validation answers the first failing message.
+     * summary go live with it). An empty review_by on a fact sheet becomes
+     * today + 180 d; an empty show_until stays empty, so an item stays up
+     * until someone says otherwise. Publish validation answers the first
+     * failing message.
      *
      * $publishAt ('Y-m-d H:i' or 'Y-m-d H:i:s', '' = now) schedules a release
      * or statement (S-SHOULD-1): honoured only for a manager and only when it
@@ -990,7 +1020,6 @@ class ImpPress
         $summary = (string) $row['summary'];
         $set = [];
         $bind = [];
-        $dateline = '';
         if (in_array($type, self::TEXT_TYPES, true)) {
             $hasDraft = (string) $row['draft_body'] !== '';
             $src = ImpPressText::decodeBody((string) ($hasDraft ? $row['draft_body'] : $row['body']));
@@ -1013,9 +1042,6 @@ class ImpPress
             if ($type === 'factsheet') {
                 $body['facts'] = $this->storedFacts($row);
             }
-            if ($type === 'release') {
-                $dateline = (string) ($body['date'] ?? '');
-            }
             $set[] = 'title = :title';
             $set[] = 'summary = :summary';
             $set[] = 'body = :body';
@@ -1036,32 +1062,16 @@ class ImpPress
             }
         }
 
-        // Defaults for empty dates, written through NULLIF like every other date write.
-        $today = $this->clock()['today'];
+        $clock = $this->clock();
         if (self::dateOrEmpty($row['review_by'] ?? null) === '' && $type === 'factsheet') {
             $set[] = "review_by = NULLIF(:review_by, '')";
-            $bind['review_by'] = self::addDays($today, self::REVIEW_DAYS);
+            $bind['review_by'] = self::addDays($clock['today'], self::REVIEW_DAYS);
         }
-        if (self::dateOrEmpty($row['show_until'] ?? null) === '') {
-            $until = '';
-            $detail = (int) $row['event_calendardetail_id'];
-            if ($detail > 0) {
-                $ev = $this->row(
-                    'SELECT DATE(event_end) AS d FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = :d',
-                    ['d' => $detail]
-                );
-                $end = self::dateOrEmpty($ev['d'] ?? null);
-                if ($end !== '') {
-                    $until = self::addDays(max($end, $today), self::EVENT_SHOW_DAYS);
-                }
-            }
-            if ($until === '' && $type === 'release' && $dateline !== '') {
-                $until = self::addDays(max($dateline, $today), self::RELEASE_SHOW_DAYS);
-            }
-            if ($until !== '') {
-                $set[] = "show_until = NULLIF(:show_until, '')";
-                $bind['show_until'] = $until;
-            }
+        // When the public first saw it (UTC): what lets ImpPressPublic::withdrawn() say it came down.
+        $firstPublic = (string) ($row['first_public_at'] ?? '');
+        if ($firstPublic === '' || $firstPublic > $clock['now']) {
+            $set[] = "first_public_at = NULLIF(:first_public, '')";
+            $bind['first_public'] = $audience !== 'public' ? '' : ($scheduleAt !== '' ? $scheduleAt : $clock['now']);
         }
 
         if ($scheduleAt !== '') {
@@ -1144,14 +1154,14 @@ class ImpPress
         return $this->changeStatus($row, $set, 'draft', 'pressUnpublish');
     }
 
-    /** Move an item to the archive (draft or live). */
+    /** Move an item to the archive (draft or live). A member only their own. */
     public function archive(int $itemId): array
     {
         $row = $this->rawItem($itemId);
         if ($row === null) {
             return $this->fail(self::E_FOUND);
         }
-        $gate = $this->editGate($row);
+        $gate = $this->removeGate($row);
         if ($gate !== null) {
             return $gate;
         }
@@ -1183,7 +1193,7 @@ class ImpPress
     }
 
     /**
-     * Delete an item: status 'deleted', every file version stamped deleted
+     * Delete an item (a member only their own): status 'deleted', every file version stamped deleted
      * and its file removed after the commit. A press photo just flips its
      * status (the library photo is never touched).
      */
@@ -1193,7 +1203,7 @@ class ImpPress
         if ($row === null) {
             return $this->fail(self::E_FOUND);
         }
-        $gate = $this->editGate($row);
+        $gate = $this->removeGate($row);
         if ($gate !== null) {
             return $gate;
         }
@@ -1206,7 +1216,7 @@ class ImpPress
             }
             $ok = $this->exec(
                 "UPDATE {$px}imp_press_item
-                    SET status = 'deleted', public_requested = 0, updated_by = :actor, updated_at = NOW()
+                    SET status = 'deleted', public_requested = 0, " . self::NEVER_PUBLIC_SQL . ", updated_by = :actor, updated_at = NOW()
                   WHERE imp_press_item_id = :id AND status <> 'deleted'",
                 ['actor' => $this->actor, 'id' => $itemId]
             ) && $this->exec(
@@ -1278,7 +1288,7 @@ class ImpPress
     {
         $id = (int) $row['imp_press_item_id'];
         if (!$this->exec(
-            'UPDATE ' . DB_PREFIX . "imp_press_item SET {$set}, updated_by = :actor, updated_at = NOW() WHERE imp_press_item_id = :id",
+            'UPDATE ' . DB_PREFIX . "imp_press_item SET {$set}, " . self::NEVER_PUBLIC_SQL . ", updated_by = :actor, updated_at = NOW() WHERE imp_press_item_id = :id",
             ['actor' => $this->actor, 'id' => $id]
         )) {
             return $this->fail(self::E_SAVE);
@@ -2065,6 +2075,7 @@ class ImpPress
                 'Can' => [
                     'Edit' => $canEdit,
                     'Manage' => $manager,
+                    'Remove' => $canEdit && $this->mayRemove($r, $manager),
                     'ShowBelow' => $manager,
                     'Replace' => $canEdit && ($type === 'document' || $type === 'graphic'),
                     'DeleteVersion' => $manager && ($type === 'document' || $type === 'graphic'),
@@ -2232,6 +2243,23 @@ class ImpPress
             return $this->denied(self::E_PUBLIC);
         }
         return null;
+    }
+
+    /** editGate(), and a member may archive or delete only what they added themselves. */
+    private function removeGate(array $row): ?array
+    {
+        $gate = $this->editGate($row);
+        if ($gate !== null) {
+            return $gate;
+        }
+        return $this->mayRemove($row, $this->roleAt((int) $row['kingdom_id'], (int) $row['park_id']) === 'manager')
+            ? null
+            : $this->denied(self::E_NOT_YOURS);
+    }
+
+    private function mayRemove(array $row, bool $manager): bool
+    {
+        return $manager || ($this->actor > 0 && (int) $row['created_by'] === $this->actor);
     }
 
     /**

@@ -127,7 +127,7 @@ final class ImpPressItemTest extends TestCase
         $this->assertSame(['factsheet', 'release', 'statement'], ImpPress::TEXT_TYPES);
         $this->assertSame(['factsheet'], ImpPress::SINGLETONS);
         $this->assertSame(['team', 'players', 'public'], ImpPress::AUDIENCES);
-        $this->assertSame([180, 90, 30], [ImpPress::REVIEW_DAYS, ImpPress::RELEASE_SHOW_DAYS, ImpPress::EVENT_SHOW_DAYS]);
+        $this->assertSame(180, ImpPress::REVIEW_DAYS);
         $this->assertStringStartsWith('This is not a photograph of people.', ImpPress::attestationText('graphic'));
         $this->assertStringContainsString('no one under 18', ImpPress::attestationText('document'));
         $this->assertSame('press', ImpPress::SUITE_MODULE);
