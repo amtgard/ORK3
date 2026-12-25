@@ -247,17 +247,21 @@
     // Unsaved work for the shell's leave guard: set by every recorded edit,
     // cleared by Save and by a successful Download, Download all sizes or Share now.
     var dirty = false;
-    var unsaved = true;   // differs from the saved design (or never saved): the Save button
+    // Unsaved, for the Save button: the post isn't what its saved design holds.
+    // Compared, not flagged, so undoing back to the saved post is saved again.
+    var savedKey = null;       // docKey() as last saved or loaded; null = no saved design
+    var adoptSaved = false;    // the post being opened is the saved one: openCanvas() takes its key
+    function docKey() { return snapshot() + '|' + (S.photo ? idOf(S.photo) : 0); }
+    function isUnsaved() { return !S.design || savedKey === null || docKey() !== savedKey; }
     function checkpoint() {
+        saveState();             // typing on the picture is an edit already
         if (S.editing) return;   // the title editor is one step, taken when it closes
         var j = snapshot();
         if (histJSON !== null && j !== histJSON) {
             // A step folded into the previous one (record() false) is still an edit.
             hist.record(histJSON, j, histKey, Date.now());
             dirty = true;
-            unsaved = true;
             draftSoon();
-            syncSave();
         }
         if (histJSON === null || j !== histJSON) {
             // Only a change to what is drawn makes a rendered share file stale.
@@ -305,7 +309,6 @@
         histJSON = json;
         S.doc = d;
         dirty = true;
-        unsaved = true;
         draftSoon();
         syncSave();
         syncControls();
@@ -2326,7 +2329,6 @@
             syncControls();
             historyBaseline();
             dirty = true;
-            unsaved = true;
             syncSave();
             draftSoon();
             putUrl();
@@ -2492,8 +2494,8 @@
         else if (fill) applyDay(fill);
         S.brandTouched = { fill: false, font: false, mark: false };
         S.design = null;
+        savedKey = null;
         dirty = false;
-        unsaved = true;
         openCanvas(true);
         if (photo || S.doc.eventId) putUrl();
         say(p.label + ' post started.');
@@ -2531,6 +2533,9 @@
         syncControls();
         rebuildLooked();
         historyBaseline();
+        if (adoptSaved) savedKey = docKey();
+        adoptSaved = false;
+        saveState(true);
         syncCaptionHelper();
         sheetHeight();
         fitCanvas();
@@ -2624,7 +2629,7 @@
         if (!S.open) return;
         try {
             window.localStorage.setItem(DRAFT_KEY, JSON.stringify({
-                t: Date.now(), q: window.location.search, doc: S.doc, photoId: idOf(S.photo), design: S.design, unsaved: unsaved
+                t: Date.now(), q: window.location.search, doc: S.doc, photoId: idOf(S.photo), design: S.design, unsaved: isUnsaved(), saved: savedKey
             }));
         } catch (e) { /* storage full or off: Save still works */ }
     }
@@ -2642,7 +2647,8 @@
         S.doc = adopt(d.doc);
         S.design = d.design && +d.design.id > 0 ? { id: +d.design.id, rev: +d.design.rev || 0, name: String(d.design.name || '') } : null;
         S.brandTouched = { fill: true, font: true, mark: true };
-        unsaved = d.unsaved !== false || !S.design;
+        savedKey = S.design && typeof d.saved === 'string' ? d.saved : null;
+        adoptSaved = !!S.design && d.unsaved === false;
         return photoFor(+d.photoId || 0).then(function (p) { return openWith(p); }).then(function () { putUrl(); });
     }
     function photoFor(id) {
@@ -2668,15 +2674,19 @@
         var b = els.savePost;
         if (!b) return;
         b.disabled = !S.open || isBusy('save');
-        window.ImpSave.dirty(b, S.open && unsaved);
+        saveState();
     }
+    var saveCheck = window.ImpSave.track(els.savePost, $('imp-save-state'), function () {
+        return !S.open ? '' : !S.design ? 'new' : isUnsaved() ? 'dirty' : 'saved';
+    });
+    function saveState(now) { if (!isBusy('save')) saveCheck(now); }   // while saving, the button says so
     function savePost() {
         if (!S.open || isBusy('save')) return;
         if (S.editing) closeEditor(true);
         checkpoint();
-        if (S.design && !unsaved) { window.ImpSave.done(els.savePost, 'Post saved'); return; }   // nothing new to send
+        if (!isUnsaved()) { window.ImpSave.done(els.savePost, 'Post saved'); return; }   // nothing new to send
         var p = Words.purpose(S.doc.purpose);
-        var at = snapshot();
+        var at = docKey();
         var post = JSON.parse(JSON.stringify(S.doc));
         var doc = { v: 1, job: S.doc.purpose, product: S.doc.size, layout: curLayout(), photos: S.photo ? [{ id: idOf(S.photo), slot: 'hero' }] : [], post: post };
         if (S.doc.eventId) doc.fill = { kind: 'event', eventId: S.doc.eventId };
@@ -2687,8 +2697,8 @@
         window.ImpSave.saving(els.savePost, true);
         Api.post('postsave', { scope: C.scope, design_id: S.design ? S.design.id : 0, rev: S.design ? S.design.rev : 0, name: name, doc: doc }).then(function (d) {
             S.design = { id: +d.design_id, rev: +d.rev, name: name };
-            unsaved = snapshot() !== at;
-            if (!unsaved) dirty = false;
+            savedKey = at;   // anything typed since then is unsaved
+            if (!isUnsaved()) dirty = false;
             savedAsked = false;   // the start screen asks for the list again
             putUrl();
             draftSoon();
@@ -2706,6 +2716,7 @@
             setBusy(false, 'save');
             if (ok) window.ImpSave.done(els.savePost, false); else window.ImpSave.saving(els.savePost, false);
             syncSave();
+            saveState(true);
         });
     }
     if (els.savePost) els.savePost.addEventListener('click', savePost);
@@ -3080,7 +3091,6 @@
             // A new photo starts a new history (crops belong to a photo).
             historyBaseline();
             dirty = true;
-            unsaved = true;
             draftSoon();
             setToolsEnabled(true);
             updateToolValues();
@@ -3872,7 +3882,7 @@
         } catch (e) { return false; }
     }
     if (Shell && typeof Shell.registerDirty === 'function') {
-        Shell.registerDirty('post', function () { return dirty && S.open; });
+        Shell.registerDirty('post', function () { return dirty && S.open && isUnsaved(); });
     }
     var starting = Promise.all([loadBadge(), loadFont(S.doc.font)]);
     stripSearch();
@@ -3899,7 +3909,7 @@
                 S.doc = adopt(C.saved.post);
                 S.design = { id: C.saved.id, rev: C.saved.rev, name: C.saved.name };
                 S.brandTouched = { fill: true, font: true, mark: true };
-                unsaved = false;
+                adoptSaved = true;
                 if (C.saved.photoGone) setError(LOST_PHOTO);
             } else {
                 if (plan && /^thank/i.test(String(plan.title || '')) && C.event) {

@@ -558,7 +558,7 @@
     }
     function afterChange(keepPanel) {
         syncHistory();
-        if (!saving) root.ImpSave.dirty(els.save, isDirty());
+        saveState();
         dlStale();
         scheduleDraft();
         qrSync();
@@ -2187,10 +2187,14 @@
     // ---- saving (explicit), conflicts, the leave guard ----
 
     var saving = false;
+    var saveCheck = root.ImpSave.track(els.save, $('impp-save-state'), function () {
+        return !S.doc ? '' : !S.design.id ? 'new' : isDirty() ? 'dirty' : 'saved';
+    });
+    function saveState(now) { if (!saving) saveCheck(now); }   // while saving, the button says so
     function syncSave() {
         els.save.disabled = saving;
         root.ImpSave.label(els.save, S.design.id ? 'Save' : 'Save design');
-        if (!saving) root.ImpSave.dirty(els.save, isDirty());
+        saveState();
         planSync();
         publishSync();
     }
@@ -2262,6 +2266,7 @@
             saving = false;
             root.ImpSave.done(els.save, asCopy ? false : 'Design saved');
             syncSave();
+            saveState(true);
             return v;
         }, function (e) {
             saving = false;

@@ -425,6 +425,7 @@ foreach ($ppTemplates as $ppT):
                         <p class="impp-save-status impp-plan-done" id="impp-plan-done" role="status" aria-live="polite" hidden></p>
                     </div>
 <?php endif; ?>
+                    <p class="imp-save-state" id="impp-save-state"></p>
                     <div class="impp-save-row">
                         <button type="button" class="imp-btn imp-btn-save" id="impp-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
                         <button type="button" class="imp-btn imp-btn-secondary" id="impp-download" disabled aria-expanded="false" aria-controls="impp-dl" data-tip="A print-ready PDF, or a 300 dpi PNG"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>

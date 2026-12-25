@@ -13,6 +13,8 @@
  *
  *   ImpSave.dirty(btn, on)        unsaved changes, or none
  *   ImpSave.watch(el, btn, probe) keeps dirty() right as el is edited -> refresh()
+ *   ImpSave.track(btn, el, state) the same, plus words beside the button in el, for an
+ *                                 editor that is saved again and again -> check(now)
  *   ImpSave.saving(btn, on)       the request is running: spinner, "Saving…"
  *   ImpSave.done(btn, say)        it was saved. -> Promise, resolved HOLD_MS later:
  *                                 wait for it before closing the form or leaving
@@ -30,6 +32,7 @@
 
     var DONE_MS = 3000;
     var HOLD_MS = 700;
+    var CLEAN_MS = 400;
     var DIRTY = 'kn-save-dirty', DONE = 'kn-save-done';
 
     /** 'Save settings' -> 'Settings saved'; anything else -> 'Saved'. */
@@ -174,6 +177,39 @@
         return refresh;
     }
 
+    var STATES = {
+        'new': ['fa-circle', 'Not saved yet', 'Not saved'],
+        dirty: ['fa-circle', 'Unsaved changes', 'Unsaved'],
+        saved: ['fa-check', 'All changes saved', 'Saved']
+    };
+    /**
+     * state() -> 'new' (never saved), 'dirty', 'saved' or '' (nothing open).
+     * Call the returned check() after anything that might be an edit, as often as
+     * you like. Unsaved work shows at once; "All changes saved" waits CLEAN_MS and
+     * looks again, so typing over the saved words doesn't flicker. check(true)
+     * doesn't wait: for just after a save or a load.
+     */
+    function track(btn, el, state) {
+        var shown = null, timer = 0;
+        if (btn && el && el.id) btn.setAttribute('aria-describedby', el.id);
+        function paint() {
+            clearTimeout(timer);
+            timer = 0;
+            var s = state();
+            dirty(btn, s === 'new' || s === 'dirty');
+            if (s === shown) return;
+            shown = s;
+            if (!el) return;
+            var w = STATES[s];
+            el.setAttribute('data-state', s);
+            el.innerHTML = w ? '<i class="fas ' + w[0] + '" aria-hidden="true"></i><span class="imp-save-long">' + w[1] + '</span><span class="imp-save-short">' + w[2] + '</span>' : '';
+        }
+        return function check(now) {
+            if (now === true || state() !== 'saved' || shown === 'saved') { paint(); return; }
+            if (!timer) timer = setTimeout(paint, CLEAN_MS);
+        };
+    }
+
     function label(btn, text) {
         if (!btn) return;
         var st = btn._impSave;
@@ -190,8 +226,8 @@
     }
 
     var api = {
-        DONE_MS: DONE_MS, HOLD_MS: HOLD_MS, savedWords: savedWords,
-        dirty: dirty, watch: watch, saving: saving, done: done, copied: copied, label: label
+        DONE_MS: DONE_MS, HOLD_MS: HOLD_MS, CLEAN_MS: CLEAN_MS, savedWords: savedWords,
+        dirty: dirty, watch: watch, track: track, saving: saving, done: done, copied: copied, label: label
     };
     root.ImpSave = api;
     if (typeof module === 'object' && module.exports) module.exports = api;

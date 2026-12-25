@@ -164,6 +164,7 @@ $impConfig = [
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="imp-redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" data-tip="Redo (Shift + Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i><span class="imp-btn-label">Redo</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="imp-reset-all" aria-label="Reset all" data-tip="Every size back to the default look. Your words stay, and Undo brings it back."><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span class="imp-btn-label">Reset all</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-new-post"><i class="fas fa-file-circle-plus" aria-hidden="true"></i><span>New</span></button>
+                    <span class="imp-save-state" id="imp-save-state"></span>
                     <button type="button" class="imp-btn imp-btn-save imp-btn-sm" id="imp-save-post"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
                 </div>
             </div>

@@ -605,6 +605,42 @@ html[data-theme="dark"] .imp-btn-danger-quiet { color: #feb2b2; }
 .imp-btn.kn-save-done[aria-disabled="true"] { opacity: 1; cursor: default; }
 .imp-btn-save[aria-busy="true"]:disabled { opacity: 0.75; }
 html[data-theme="dark"] .imp-btn-save:hover:not(:disabled):not(.kn-save-dirty):not(.kn-save-done) { background: #5a6577; }
+/* The words beside an editor's Save (ImpSave.track). */
+.imp-save-state { display: inline-flex; align-items: center; gap: 6px; margin: 0; font: 600 12px/1.3 "Open Sans", Helvetica, Arial, sans-serif; white-space: nowrap; color: var(--ork-text-secondary); }
+.imp-save-state:empty { display: none; }
+.imp-save-state[data-state="new"],
+.imp-save-state[data-state="dirty"] { color: var(--ork-badge-orange-text); }
+.imp-save-state[data-state="new"] > i,
+.imp-save-state[data-state="dirty"] > i { font-size: 8px; }
+.imp-save-short { display: none; }
+.imp-stage-hist .imp-save-state { margin: 0 6px 0 8px; }
+@media (min-width: 701px) {
+    /* Tight: shorter words, then no size name (the size list beside it marks it). */
+    #imp-studio .imp-stage-bar { container-type: inline-size; }
+    @container (max-width: 560px) {
+        .imp-stage-hist .imp-save-long { display: none; }
+        .imp-stage-hist .imp-save-short { display: inline; }
+    }
+    @container (max-width: 460px) { #imp-stage-title { visibility: hidden; } }
+}
+@media (max-width: 700px) {
+    /* No room for the words: a dot on the button, and the words stay for screen readers. */
+    .imp-save-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #imp-save-post, #impp-save { position: relative; }
+    #imp-save-post.kn-save-dirty::after,
+    #impp-save.kn-save-dirty::after {
+        content: "";
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        width: 12px;
+        height: 12px;
+        box-sizing: border-box;
+        border: 2px solid var(--ork-card-bg);
+        border-radius: 50%;
+        background: #dd6b20;
+    }
+}
 .kn-save-icon-pop { display: inline-block; animation: kn-save-icon-pop 0.45s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes kn-save-icon-pop { 0% { transform: scale(0) rotate(-90deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {

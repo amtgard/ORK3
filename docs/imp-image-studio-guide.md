@@ -114,7 +114,9 @@ you copy or share.
 
 ## Saving
 
-**Save** keeps the post for your group. Saved posts are listed under **Your saved posts** when
+**Save** keeps the post for your group. The words beside it say where you stand: **Not saved
+yet**, **Unsaved changes** or **All changes saved** (on a phone, an orange dot on the button means
+unsaved). Undoing back to what you saved counts as saved. Saved posts are listed under **Your saved posts** when
 you start a new one: open one to change it, duplicate it for next month, or delete it. If someone
 else saved the same post while you had it open, you're told, and saving again keeps yours as a
 separate post. When a photo in a saved post is taken down, the post opens without it.

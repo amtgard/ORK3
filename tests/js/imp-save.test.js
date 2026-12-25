@@ -102,6 +102,39 @@ test('done resolves after the hold, for a form that closes', async (t) => {
   assert.equal(closed, true);
 });
 
+test('track: unsaved shows at once, saved again only after a pause', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const b = button('<span>Save</span>'), el = button('');
+  let state = 'saved';
+  const check = Save.track(b, el, () => state);
+  check(true);
+  assert.match(el.innerHTML, /All changes saved/);
+  assert.ok(!b.has('kn-save-dirty'));
+
+  state = 'dirty'; check();
+  assert.match(el.innerHTML, /Unsaved changes/);
+  assert.equal(el.getAttribute('data-state'), 'dirty');
+  assert.ok(b.has('kn-save-dirty'));
+
+  // Passing through the saved words while typing doesn't flicker.
+  state = 'saved'; check();
+  t.mock.timers.tick(Save.CLEAN_MS - 1);
+  state = 'dirty'; check();
+  t.mock.timers.tick(5000);
+  assert.match(el.innerHTML, /Unsaved changes/);
+
+  state = 'saved'; check(); check();
+  assert.ok(b.has('kn-save-dirty'));
+  t.mock.timers.tick(Save.CLEAN_MS);
+  assert.match(el.innerHTML, /All changes saved/);
+  assert.ok(!b.has('kn-save-dirty'));
+
+  state = 'new'; check();
+  assert.match(el.innerHTML, /Not saved yet/);
+  state = ''; check();
+  assert.equal(el.innerHTML, '');
+});
+
 test('every "Save …" button in Marketing is the standard one', () => {
   const files = fs.readdirSync(DIR).filter((f) => /^Imp.*\.tpl$/.test(f)).map((f) => path.join(DIR, f))
     .concat(fs.readdirSync(path.join(DIR, 'script/imp')).map((f) => path.join(DIR, 'script/imp', f)));
