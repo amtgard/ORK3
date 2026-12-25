@@ -9,7 +9,7 @@ require_once __DIR__ . '/imp_page.php';
  * Route=Imp/home/{scope}           Marketing home page (hub)
  * Route=Imp/index/{scope}[&photo={id}][&album={id}|&event={id}][&q=...][&reports=1]  photo library
  * Route=Imp/upload/{scope}[&album={id}|&event={id}]  upload form (one photo or many)
- * Route=Imp/studio/{scope}[&photo={id}][&event={id}][&plan={id}[&replace={assetId}]][&size={key}]  Image Studio
+ * Route=Imp/studio/{scope}[&photo={id}][&event={id}][&plan={id}[&replace={assetId}]][&size={key}][&design={id}]  Posts
  * Route=Imp/queues/{scope}         share and takedown queues (managers)
  * Route=Imp/access/{scope}         members and, on [k,0], the enable switch (managers)
  * Route=Imp/tags                   tag vocabulary (ORK admins)
@@ -172,6 +172,13 @@ class Controller_Imp extends Controller
             }
         }
         $this->data['Photo']   = $photo;
+        // A saved post to reopen; gone or not this scope's: the studio says so and opens empty.
+        $this->data['SavedPost'] = null;
+        $designId = is_scalar($_GET['design'] ?? null) ? (int) $_GET['design'] : 0;
+        if ($designId > 0) {
+            $saved = $this->Imp->post_get($designId, $k, $p);
+            $this->data['SavedPost'] = (int) $saved['Status'] === 0 ? $saved : ['Missing' => true];
+        }
         $eventId = max(0, (int) ($_GET['event'] ?? 0));
         if ($eventId === 0 && (int) ($ctx['EventId'] ?? 0) > 0) {
             $eventId = (int) $ctx['EventId'];
@@ -189,7 +196,7 @@ class Controller_Imp extends Controller
         // "Make a post for…": the scope's next events. Amtgard has no calendar of its own.
         $events = [];
         if ($k > 0 || $p > 0) {
-            foreach ($this->Imp->events_upcoming($k, $p, 10) as $e) {
+            foreach ($this->Imp->events_upcoming($k, $p, 25) as $e) {
                 $date = substr((string) ($e['NextDate'] ?? ''), 0, 10);
                 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
                     continue;
@@ -203,9 +210,34 @@ class Controller_Imp extends Controller
             }
         }
         $this->data['UpcomingEvents'] = $events;
+        $this->studioFacts($k, $p, $eventId);
         // The group lockup beside the badge: rank line + name line.
         $this->data['Wordmark'] = $this->Imp->access_wordmark($k, $p);
         $this->studioPlan($k, $p, array_column($events, 'id'));
+    }
+
+    /**
+     * What a post can be filled from (Print Studio's own reads): the &event='s
+     * facts, whatever its date (EventFacts, or null), and the park with its
+     * park days (ParkFacts, or null). Any failure leaves the fields to type in.
+     */
+    private function studioFacts(int $k, int $p, int $eventId): void
+    {
+        $this->data['EventFacts'] = null;
+        $this->data['ParkFacts'] = null;
+        try {
+            $this->load_model('ImpPrint');
+            if ($eventId > 0) {
+                $r = $this->ImpPrint->print_event($k, $p, $eventId);
+                $this->data['EventFacts'] = (int) $r['Status'] === 0 ? $r['Event'] : null;
+            }
+            if ($p > 0) {
+                $r = $this->ImpPrint->print_park($k, $p);
+                $this->data['ParkFacts'] = (int) $r['Status'] === 0 ? $r['Park'] : null;
+            }
+        } catch (\Throwable $e) {
+            error_log('Posts: no facts to fill from: ' . $e->getMessage());
+        }
     }
 
     /**

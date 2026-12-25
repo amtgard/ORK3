@@ -61,6 +61,7 @@
         face('eb-garamond', 'EB Garamond', 'EBGaramond-Regular.woff2', 'roman', 1.1),
         face('im-fell', 'IM Fell English', 'IMFellEnglish-Regular.woff2', 'roman'),
         face('luxurious-roman', 'Luxurious Roman', 'LuxuriousRoman-Regular.woff2', 'roman', 1, 1.1),
+        face('grenze', 'Grenze', 'Grenze-SemiBold.woff2', 'roman', 1, 1.1),
         gface('almendra', 'Almendra', 'roman'),
         face('grenze-gotisch', 'Grenze Gotisch', 'GrenzeGotisch-Regular.woff2', 'black', 1, 1.3),
         face('pirata-one', 'Pirata One', 'PirataOne-Regular.woff2', 'black', 1, 1.3),

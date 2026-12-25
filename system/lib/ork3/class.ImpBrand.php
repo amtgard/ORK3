@@ -42,9 +42,9 @@ class ImpBrand
     public const CLEAR_SPACE = ['none' => 0.0, 'small' => 0.10, 'medium' => 0.20, 'large' => 0.33];
     public const MIN_PX = [32, 48, 64, 96, 128];
     public const MIN_IN = [0.5, 0.75, 1.0, 1.5, 2.0];
-    /** The 34 brandable faces: every ImpBrandCore.FONTS entry with google === false. Parity-tested (section 9.2). */
+    /** The 35 brandable faces: every ImpBrandCore.FONTS entry with google === false. Parity-tested (section 9.2). */
     public const FONT_KEYS = ['open-sans', 'cinzel', 'cinzel-decorative', 'marcellus-sc', 'cormorant-unicase', 'eb-garamond',
-        'im-fell', 'luxurious-roman', 'grenze-gotisch', 'pirata-one', 'texturina', 'black-chancery', 'medieval-sharp',
+        'im-fell', 'luxurious-roman', 'grenze', 'grenze-gotisch', 'pirata-one', 'texturina', 'black-chancery', 'medieval-sharp',
         'uncial-antiqua', 'fondamento', 'eagle-lake', 'kings', 'new-rocker', 'great-vibes', 'pinyon-script', 'alex-brush',
         'allura', 'mrs-saint-delafield', 'herr-von-muellerhoff', 'monsieur-la-doulaise', 'cedarville-cursive',
         'metamorphous', 'amarante', 'berkshire-swash', 'macondo', 'emilys-candy', 'mystery-quest', 'rye', 'creepster'];
@@ -63,7 +63,7 @@ class ImpBrand
     private const FONT_LABELS = [
         'open-sans' => 'Open Sans', 'cinzel' => 'Cinzel', 'cinzel-decorative' => 'Cinzel Decorative',
         'marcellus-sc' => 'Marcellus SC', 'cormorant-unicase' => 'Cormorant Unicase', 'eb-garamond' => 'EB Garamond',
-        'im-fell' => 'IM Fell English', 'luxurious-roman' => 'Luxurious Roman', 'grenze-gotisch' => 'Grenze Gotisch',
+        'im-fell' => 'IM Fell English', 'luxurious-roman' => 'Luxurious Roman', 'grenze' => 'Grenze', 'grenze-gotisch' => 'Grenze Gotisch',
         'pirata-one' => 'Pirata One', 'texturina' => 'Texturina', 'black-chancery' => 'Black Chancery',
         'medieval-sharp' => 'MedievalSharp', 'uncial-antiqua' => 'Uncial Antiqua', 'fondamento' => 'Fondamento',
         'eagle-lake' => 'Eagle Lake', 'kings' => 'Kings', 'new-rocker' => 'New Rocker', 'great-vibes' => 'Great Vibes',

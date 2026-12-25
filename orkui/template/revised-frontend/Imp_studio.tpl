@@ -1,22 +1,25 @@
 <?php
 /**
- * Image Studio (Controller_Imp::studio).
+ * Posts (Controller_Imp::studio).
  *
- * One on-canvas editor: a filmstrip of the library at the left, the canvas in
- * the middle (its panel head names the size and holds undo / redo / reset all;
- * a rail of every size in the group beside it from 1280px, a strip below),
- * and the editing tools in a sticky right sidebar
- * (Size, Layout, Photo, Shield, Look, Font, Banner color, Border, Alt text and,
- * for kingdoms and parks, "Make a post for…", each opening in place, one at a
- * time) with Download, Download all sizes and Share (then Share now) pinned at
- * its foot. At 900px and under the filmstrip folds into a row above
- * the canvas; on a phone the sidebar becomes a bottom sheet. imp-studio.js
- * draws everything; this template is the frame and the tool panels.
+ * It starts by asking what the post is for (#imp-stage-empty, with saved posts
+ * under it), then shows one on-canvas editor: a filmstrip of the library at
+ * the left, the canvas in the middle (its head names the size and holds undo,
+ * redo, reset all, New and Save; a rail of every size in the group beside it
+ * from 1280px, a strip below), the caption and alt text under it, and the
+ * tools in a sticky right sidebar: Words, Size, Layout, Photo, Style (Color,
+ * Font, Shield, Look, Border) and Alt text, each opening in place, one at a
+ * time, with Download, Download all sizes and Share (then Share now) pinned
+ * at its foot. At 900px and under the filmstrip folds into a row above the
+ * canvas; on a phone the sidebar becomes a bottom sheet. imp-studio.js draws
+ * everything; this template is the frame and the tool panels.
  *
  * Page data: $Photo (ImpPhoto::get payload or null), $EventId, $Badge
  * (root-relative heraldry URL), $UpcomingEvents ([{id, name, date, place}]),
  * $Wordmark (['Rank' => 'Barony of', 'Name' => 'Ambient Forest']), $SizeKey
- * (the &size= to open on, or ''), and $ImpContext (the plan or photo this
+ * (the &size= to open on, or ''), $EventFacts and $ParkFacts (Print Studio's
+ * event and park reads, or null), $SavedPost (Model_Imp::post_get for
+ * &design=, ['Missing' => true], or null), and $ImpContext (the plan or photo this
  * post is for, or null; ImpConfig.context carries it in lowerCamel with
  * backUrl = UIR + BackRoute). imp-fonts.js is loaded by the header.
  *
@@ -24,7 +27,7 @@
  * quick-panel partial prints it, sets the fill, title font and mark the studio
  * opens on. ImpBrandCore always reaches the page: from that partial, or loaded
  * here when $ImpBrand is not an array. With no brand object the studio opens
- * exactly as before: ImpConfig.badge ($Badge: park heraldry, kingdom heraldry,
+ * in navy: ImpConfig.badge ($Badge: park heraldry, kingdom heraldry,
  * phoenix) is the mark, and ImpConfig.phoenix stays the image-load-error
  * fallback either way. imp-studio-brand.js (pure) loads before imp-studio.js.
  *
@@ -33,8 +36,8 @@
  * loaded (before imp-studio.js) and are the attach buttons printed: the lead
  * one is the export row's one primary (.imp-exports-lead) and Download turns
  * secondary; both start hidden and imp-studio.js shows them. $PlannedCounts
- * ({eventId: n}) is ImpConfig.planned, for "{N} planned posts" in "Make a post
- * for…". Without a plan the row is exactly Task 53's.
+ * ({eventId: n}) is ImpConfig.planned, for "{N} planned posts" on the start
+ * screen's events. Without a plan the row is exactly Task 53's.
  */
 include __DIR__ . '/Imp_header.tpl';
 
@@ -56,6 +59,29 @@ if (is_array($ImpContext ?? null)) {
         }
         $impCtx[lcfirst((string) $impK)] = $impV;
     }
+}
+// What the words can be filled from (Controller_Imp::studioFacts()): the &event='s facts and the park with its days.
+$impPlace = static fn (array $a): array => ['name' => (string) ($a['Name'] ?? ''), 'address' => (string) ($a['Address'] ?? ''), 'city' => (string) ($a['City'] ?? ''), 'province' => (string) ($a['Province'] ?? '')];
+$impEv0 = is_array($EventFacts ?? null) ? $EventFacts : null;
+$impEventFacts = $impEv0 === null ? null : [
+    'id' => (int) $impEv0['EventId'], 'name' => (string) $impEv0['Name'], 'start' => (string) $impEv0['Start'], 'end' => (string) $impEv0['End'],
+    'time' => (string) $impEv0['StartTime'], 'place' => $impPlace((array) $impEv0['Place']), 'fee' => (float) ($impEv0['Fee'] ?? 0), 'url' => (string) $impEv0['QrUrl'],
+];
+$impPk0 = is_array($ParkFacts ?? null) ? $ParkFacts : null;
+$impPark = $impPk0 === null ? null : $impPlace($impPk0) + ['days' => array_map(static fn (array $d): array => [
+    'recurrence' => (string) $d['Recurrence'], 'weekDay' => (string) $d['WeekDay'], 'weekOfMonth' => (int) $d['WeekOfMonth'], 'monthDay' => (int) $d['MonthDay'],
+    'weekInterval' => (int) $d['WeekInterval'], 'time' => (string) $d['Time'], 'purpose' => (string) $d['Purpose'], 'online' => (bool) $d['Online'],
+    'alternate' => (bool) $d['Alternate'], 'place' => (string) $d['Place'],
+], array_values((array) $impPk0['Days']))];
+// A saved post (&design=): its words and look, its rev, and its photo when that may still be posted.
+$impSv0 = is_array($SavedPost ?? null) && empty($SavedPost['Missing']) ? $SavedPost : null;
+$impSavedPhoto = $impSv0 === null || (array) $impSv0['Photos'] === [] ? null : array_values((array) $impSv0['Photos'])[0];
+$impSaved = $impSv0 === null ? null : [
+    'id' => (int) $impSv0['Design']['DesignId'], 'rev' => (int) $impSv0['Design']['Rev'], 'name' => (string) $impSv0['Design']['Name'],
+    'purpose' => (string) $impSv0['Design']['Job'], 'post' => (object) (array) ($impSv0['Doc']['post'] ?? []), 'photoGone' => (array) $impSv0['Dropped'] !== [],
+];
+if ($impPhoto === null && is_array($impSavedPhoto) && !empty($impSavedPhoto['CanPost'])) {
+    $impPhoto = $impSavedPhoto;
 }
 // The Planner seam (Task 68): the plan item's handoff, or null; the planned-item count per event.
 $impPlan = is_array($PlanHandoff ?? null) ? $PlanHandoff : null;
@@ -101,6 +127,11 @@ $impConfig = [
     'phoenix'    => $impPhoenix,
     'events'     => $impIsAmtgard ? null : $impEvents,
     'eventId'    => (int) ($EventId ?? 0),
+    'event'      => $impEventFacts,
+    'park'       => $impPark,
+    'saved'      => $impSaved,
+    'savedMissing' => !empty($SavedPost['Missing']),
+    'uid'        => (int) ($this->__session->user_id ?? 0),
     'fontsUrl'   => HTTP_TEMPLATE . 'revised-frontend/style/fonts/',
     'uploadUrl'  => UIR . 'Imp/upload/' . $ImpScope['token'],
     'studioUrl'  => UIR . 'Imp/studio/' . $ImpScope['token'],
@@ -110,7 +141,7 @@ $impConfig = [
     'planned'    => (object) $impPlanned,
 ];
 ?>
-    <div class="imp-studio" id="imp-studio">
+    <div class="imp-studio is-starting" id="imp-studio">
         <aside class="imp-strip" aria-label="Photos">
             <div class="imp-search imp-strip-search">
                 <i class="fas fa-search" aria-hidden="true"></i>
@@ -131,7 +162,9 @@ $impConfig = [
                 <div class="imp-stage-hist" role="group" aria-label="Edit history">
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="imp-undo" aria-keyshortcuts="Control+Z Meta+Z" data-tip="Undo (Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i><span class="imp-btn-label">Undo</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="imp-redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" data-tip="Redo (Shift + Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i><span class="imp-btn-label">Redo</span></button>
-                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-reset-all" aria-label="Reset all" data-tip="Every size back to the defaults. Undo brings it back."><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Reset all</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="imp-reset-all" aria-label="Reset all" data-tip="Every size back to the default look. Your words stay, and Undo brings it back."><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span class="imp-btn-label">Reset all</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-new-post"><i class="fas fa-file-circle-plus" aria-hidden="true"></i><span>New</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-save-post"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
                 </div>
             </div>
 
@@ -140,13 +173,28 @@ $impConfig = [
                     <canvas id="imp-canvas" tabindex="0" role="application" aria-roledescription="post editor" aria-label="Post preview"
                             aria-describedby="imp-canvas-hint"></canvas>
                     <div class="imp-title-edit" id="imp-title-edit" contenteditable="true" role="textbox"
-                         aria-label="Banner title" spellcheck="true" hidden></div>
+                         aria-label="Headline" spellcheck="true" hidden></div>
                     <div class="imp-canvas-busy" id="imp-canvas-busy" hidden><i class="fas fa-spinner" aria-hidden="true"></i></div>
                 </div>
-                <p class="imp-canvas-hint" id="imp-canvas-hint" hidden><span>Drag the photo to move it, scroll or pinch to zoom. Click the title to edit it, or the shield to switch its side.</span><span class="imp-canvas-hint-keys"> Arrow keys move the photo (Shift for bigger steps), + and &minus; zoom, Enter edits the title.</span></p>
-                <div class="imp-empty" id="imp-stage-empty">
-                    <i class="fas fa-image" aria-hidden="true"></i>
-                    <p>Pick a photo from the strip to start your post.</p>
+                <p class="imp-canvas-hint" id="imp-canvas-hint" hidden><span>Tap the headline to type on it.</span><span class="imp-canvas-hint-keys"> Arrow keys move the photo (Shift for bigger steps), + and &minus; zoom, Enter edits the headline.</span></p>
+                <div class="imp-start" id="imp-stage-empty">
+                    <div id="imp-start-kinds">
+                        <h2 class="imp-start-h" id="imp-start-h" tabindex="-1">What is your post for?</h2>
+                        <p class="imp-hint" id="imp-start-sub">Each one starts with the right words and layout. You can add a photo now, later, or not at all.</p>
+                        <div class="imp-start-grid" id="imp-start-grid" role="group" aria-labelledby="imp-start-h"></div>
+                    </div>
+                    <div id="imp-start-pick" hidden>
+                        <h2 class="imp-start-h" id="imp-start-pick-h" tabindex="-1"></h2>
+                        <div class="imp-pop-list" id="imp-event-list" role="group" aria-labelledby="imp-start-pick-h"></div>
+                        <div class="imp-start-acts">
+                            <button type="button" class="imp-btn imp-btn-secondary" id="imp-start-back"><i class="fas fa-arrow-left" aria-hidden="true"></i><span>Back</span></button>
+                            <button type="button" class="imp-btn imp-btn-secondary" id="imp-start-type"><span>Type it in myself</span></button>
+                        </div>
+                    </div>
+                    <div id="imp-start-saved" hidden>
+                        <h2 class="imp-start-h imp-start-h2" id="imp-saved-h">Your saved posts</h2>
+                        <div class="imp-saved-list" id="imp-saved-list" role="list" aria-labelledby="imp-saved-h"></div>
+                    </div>
                 </div>
             </div>
 
@@ -159,22 +207,13 @@ $impConfig = [
                 <div class="imp-msg imp-msg-ok" id="imp-export-ok" hidden></div>
                 <div id="imp-caption-credit">
                     <h2 id="imp-caption-h" class="imp-caption-h">Caption for your post</h2>
-                    <p class="imp-hint">Paste it with the image so the photographer is credited.</p>
-                    <div class="imp-caption-row">
-                        <input type="text" class="imp-input" id="imp-caption-text" readonly aria-labelledby="imp-caption-h">
+                    <p class="imp-hint" id="imp-caption-hint"></p>
+                    <div class="imp-caption-row imp-caption-row-top">
+                        <textarea class="imp-input imp-alt-text" id="imp-caption-text" rows="7" maxlength="2200" aria-labelledby="imp-caption-h" aria-describedby="imp-caption-hint"></textarea>
                         <button type="button" class="imp-btn imp-btn-secondary" id="imp-caption-copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span></button>
                     </div>
-                </div>
-                <div id="imp-caption-tags" hidden>
-                    <h2 id="imp-caption-tags-h" class="imp-caption-h">Hashtags</h2>
-                    <p class="imp-hint">Your group's hashtags. Edit them here before you copy.</p>
-                    <div class="imp-caption-row imp-caption-row-top">
-                        <textarea class="imp-input imp-alt-text" id="imp-hashtags-text" rows="2" maxlength="1000" aria-labelledby="imp-caption-tags-h"></textarea>
-                        <button type="button" class="imp-btn imp-btn-secondary" id="imp-hashtags-copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span></button>
-                    </div>
-                    <div class="imp-pop-actions" id="imp-hashtags-help">
-                        <button type="button" class="imp-btn imp-btn-secondary" id="imp-caption-tags-copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy caption with hashtags</span></button>
-                    </div>
+                    <div class="imp-pop-actions" id="imp-hashtags-help"></div>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-caption-auto" hidden><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Write it again</span></button>
                 </div>
                 <div class="imp-caption-alt">
                     <h2 id="imp-caption-alt-h" class="imp-caption-h">Alt text</h2>
@@ -190,6 +229,55 @@ $impConfig = [
 
         <aside class="imp-toolbar imp-side" id="imp-toolbar" aria-label="Post settings">
             <div class="imp-tools">
+                <div class="imp-tool">
+                    <button type="button" class="imp-tool-btn" id="imp-t-words" aria-expanded="false" aria-controls="imp-p-words">
+                        <i class="fas fa-pen" aria-hidden="true"></i><span class="imp-tool-name">Words</span><span class="imp-tool-val" id="imp-v-words"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
+                    </button>
+                    <div class="imp-pop" id="imp-p-words" role="group" aria-label="Words" hidden>
+                        <p class="imp-pop-title">Words</p>
+                        <div class="imp-fields" id="imp-fields">
+                            <div class="imp-field" id="imp-fill-row" hidden>
+                                <label for="imp-fill-from">Fill in from</label>
+                                <select class="imp-input" id="imp-fill-from"></select>
+                            </div>
+                            <div class="imp-field" data-field="eyebrow">
+                                <label for="imp-f-eyebrow">Top line</label>
+                                <input type="text" class="imp-input" id="imp-f-eyebrow" maxlength="40" autocomplete="off">
+                            </div>
+                            <div class="imp-field" data-field="rank">
+                                <label for="imp-f-rank">Rank or title line</label>
+                                <input type="text" class="imp-input" id="imp-f-rank" maxlength="60" placeholder="Sir, Dame, Squire&hellip;" autocomplete="off">
+                            </div>
+                            <div class="imp-field" data-field="title">
+                                <label for="imp-f-title" id="imp-f-title-l">Headline</label>
+                                <input type="text" class="imp-input" id="imp-f-title" maxlength="240" autocomplete="off">
+                            </div>
+                            <div class="imp-field" data-field="when">
+                                <label for="imp-f-when">When</label>
+                                <input type="text" class="imp-input" id="imp-f-when" maxlength="60" placeholder="Sat, Jun 14 &middot; Noon" autocomplete="off">
+                            </div>
+                            <div class="imp-field" data-field="date">
+                                <label for="imp-f-date" id="imp-f-date-l">Date</label>
+                                <input type="date" class="imp-input" id="imp-f-date">
+                            </div>
+                            <div class="imp-field" data-field="place">
+                                <label for="imp-f-place">Where</label>
+                                <input type="text" class="imp-input" id="imp-f-place" maxlength="120" autocomplete="off">
+                            </div>
+                            <div class="imp-field" data-field="subtitle">
+                                <label for="imp-f-subtitle">Line under it</label>
+                                <input type="text" class="imp-input" id="imp-f-subtitle" maxlength="100" autocomplete="off">
+                            </div>
+                            <div class="imp-field" data-field="award">
+                                <label for="imp-f-award">Award</label>
+                                <input type="text" class="imp-input" id="imp-f-award" maxlength="80" placeholder="Order of the Warrior" autocomplete="off">
+                            </div>
+                        </div>
+                        <p class="imp-hint" id="imp-words-none" hidden>This layout has no words on the photo. Choose another under Layout to add some.</p>
+                        <div id="imp-credit-ctl"></div>
+                    </div>
+                </div>
+
                 <div class="imp-tool">
                     <button type="button" class="imp-tool-btn" id="imp-t-size" aria-expanded="false" aria-controls="imp-p-size">
                         <i class="fas fa-crop-simple" aria-hidden="true"></i><span class="imp-tool-name">Size</span><span class="imp-tool-val" id="imp-v-size"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
@@ -211,32 +299,6 @@ $impConfig = [
                             <legend class="imp-pop-title">Layout</legend>
                             <div class="imp-layout-grid" id="imp-layout-grid"></div>
                         </fieldset>
-                        <div class="imp-fields" id="imp-fields">
-                            <div class="imp-field" data-field="rank">
-                                <label for="imp-f-rank">Rank or title line</label>
-                                <input type="text" class="imp-input" id="imp-f-rank" maxlength="60" placeholder="Sir, Dame, Squire&hellip;" autocomplete="off">
-                            </div>
-                            <div class="imp-field" data-field="name">
-                                <label for="imp-f-name">Name</label>
-                                <input type="text" class="imp-input" id="imp-f-name" maxlength="120" autocomplete="off">
-                            </div>
-                            <div class="imp-field" data-field="award">
-                                <label for="imp-f-award">Award</label>
-                                <input type="text" class="imp-input" id="imp-f-award" maxlength="80" placeholder="Knight of the Flame" autocomplete="off">
-                            </div>
-                            <div class="imp-field" data-field="subtitle">
-                                <label for="imp-f-subtitle">Subtitle</label>
-                                <input type="text" class="imp-input" id="imp-f-subtitle" maxlength="100" autocomplete="off">
-                            </div>
-                            <div class="imp-field" data-field="date">
-                                <label for="imp-f-date" id="imp-f-date-l">Date</label>
-                                <input type="date" class="imp-input" id="imp-f-date">
-                            </div>
-                            <div class="imp-field" data-field="place">
-                                <label for="imp-f-place">Place</label>
-                                <input type="text" class="imp-input" id="imp-f-place" maxlength="80" autocomplete="off">
-                            </div>
-                        </div>
                         <fieldset class="imp-fieldset" id="imp-band-row">
                             <legend class="imp-pop-sub">Band height</legend>
                             <div class="imp-segment">
@@ -245,15 +307,10 @@ $impConfig = [
                                 <label class="imp-seg"><input type="radio" name="imp-band" value="L"><span>Large</span></label>
                             </div>
                         </fieldset>
-                        <div class="imp-pop-sep"></div>
-                        <div id="imp-credit-ctl"></div>
-                        <div class="imp-pop-actions">
-                            <button type="button" class="imp-btn imp-btn-secondary" id="imp-edit-title"><i class="fas fa-pen" aria-hidden="true"></i>Edit the title</button>
-                        </div>
                     </div>
                 </div>
 
-                <div class="imp-tool imp-tool-gap">
+                <div class="imp-tool">
                     <button type="button" class="imp-tool-btn" id="imp-t-photo" aria-expanded="false" aria-controls="imp-p-photo">
                         <i class="fas fa-image" aria-hidden="true"></i><span class="imp-tool-name">Photo</span><span class="imp-tool-val" id="imp-v-photo"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
                     </button>
@@ -274,6 +331,68 @@ $impConfig = [
                             <button type="button" class="imp-btn imp-btn-secondary" id="imp-reset-crop"><i class="fas fa-crop-simple" aria-hidden="true"></i>Reset crop</button>
                         </div>
                         <p class="imp-hint imp-hint-note">Flip, rotate and the crop apply to this size only. Rotating starts this size's crop again.</p>
+                        <button type="button" class="imp-btn imp-btn-secondary imp-pop-reset" id="imp-photo-off">Post without a photo</button>
+                    </div>
+                </div>
+
+                <div class="imp-tool imp-tool-gap imp-tool-style">
+                    <button type="button" class="imp-tool-btn" id="imp-t-style" aria-expanded="false" aria-controls="imp-style-tools">
+                        <i class="fas fa-palette" aria-hidden="true"></i><span class="imp-tool-name">Style</span><span class="imp-tool-val">Your brand, or your own</span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="imp-style-tools" id="imp-style-tools" role="group" aria-label="Style" hidden>
+                <div class="imp-tool">
+                    <button type="button" class="imp-tool-btn" id="imp-t-color" aria-expanded="false" aria-controls="imp-p-color">
+                        <span class="imp-swatch" id="imp-v-swatch" aria-hidden="true"></span><span class="imp-tool-name"><span class="imp-tool-long">Color</span><span class="imp-tool-short">Color</span></span><span class="imp-tool-val" id="imp-v-color"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
+                    </button>
+                    <div class="imp-pop" id="imp-p-color" role="group" aria-label="Banner color" hidden>
+                        <fieldset class="imp-fieldset">
+                            <legend class="imp-pop-title">Banner color</legend>
+                            <div class="imp-segment">
+                                <label class="imp-seg"><input type="radio" name="imp-fill" value="solid" checked><span>Solid</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-fill" value="tone"><span>Tone on tone</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-fill" value="fade"><span>Fade into photo</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-fill" value="custom"><span>Two colors</span></label>
+                            </div>
+                        </fieldset>
+                        <p class="imp-pop-sub" id="imp-brand-h" hidden>Your brand</p>
+                        <div class="imp-swatches" id="imp-brand-sw" role="group" aria-labelledby="imp-brand-h" hidden></div>
+                        <p class="imp-pop-sub" id="imp-tinct-h">Tinctures</p>
+                        <div class="imp-swatches" id="imp-tinctures" role="group" aria-labelledby="imp-tinct-h"></div>
+                        <p class="imp-pop-sub" id="imp-herald-h" hidden>From your heraldry</p>
+                        <div class="imp-swatches" id="imp-heraldry" role="group" aria-labelledby="imp-herald-h" hidden></div>
+                        <div class="imp-pop-row">
+                            <label for="imp-c1" id="imp-c1-label">Color</label>
+                            <input type="color" class="imp-color" id="imp-c1" value="#14285a">
+                        </div>
+                        <div class="imp-pop-row" id="imp-c2-row" hidden>
+                            <label for="imp-c2">To</label>
+                            <input type="color" class="imp-color" id="imp-c2" value="#3a6db5">
+                        </div>
+                        <fieldset class="imp-fieldset" id="imp-dir-row" hidden>
+                            <legend class="imp-pop-sub">Direction</legend>
+                            <div class="imp-segment">
+                                <label class="imp-seg"><input type="radio" name="imp-dir" value="across" checked><span>&rarr; Across</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-dir" value="diagonal"><span>&searr; Diagonal</span></label>
+                            </div>
+                        </fieldset>
+                        <p class="imp-tinct-warn" id="imp-tinct-warn" role="status" hidden></p>
+                        <p class="imp-tinct-warn" id="imp-shield-note" role="status" hidden></p>
+                        <p class="imp-tinct-warn" id="imp-clear-note" role="status" hidden></p>
+                        <button type="button" class="imp-btn imp-btn-secondary imp-pop-reset" id="imp-color-reset">Back to navy</button>
+                    </div>
+                </div>
+
+                <div class="imp-tool">
+                    <button type="button" class="imp-tool-btn" id="imp-t-font" aria-expanded="false" aria-controls="imp-p-font">
+                        <i class="fas fa-font" aria-hidden="true"></i><span class="imp-tool-name">Font</span><span class="imp-tool-val" id="imp-v-font"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
+                    </button>
+                    <div class="imp-pop" id="imp-p-font" role="group" aria-label="Font" hidden>
+                        <fieldset class="imp-fieldset">
+                            <legend class="imp-pop-title">Font</legend>
+                            <p class="imp-tinct-warn" id="imp-font-note" role="status" hidden></p>
+                            <div class="imp-pop-list" id="imp-font-list"></div>
+                        </fieldset>
                     </div>
                 </div>
 
@@ -399,61 +518,6 @@ $impConfig = [
                     </div>
                 </div>
 
-                <div class="imp-tool imp-tool-gap">
-                    <button type="button" class="imp-tool-btn" id="imp-t-font" aria-expanded="false" aria-controls="imp-p-font">
-                        <i class="fas fa-font" aria-hidden="true"></i><span class="imp-tool-name">Font</span><span class="imp-tool-val" id="imp-v-font"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
-                    </button>
-                    <div class="imp-pop" id="imp-p-font" role="group" aria-label="Font" hidden>
-                        <fieldset class="imp-fieldset">
-                            <legend class="imp-pop-title">Font</legend>
-                            <p class="imp-tinct-warn" id="imp-font-note" role="status" hidden></p>
-                            <div class="imp-pop-list" id="imp-font-list"></div>
-                        </fieldset>
-                    </div>
-                </div>
-
-                <div class="imp-tool">
-                    <button type="button" class="imp-tool-btn" id="imp-t-color" aria-expanded="false" aria-controls="imp-p-color">
-                        <span class="imp-swatch" id="imp-v-swatch" aria-hidden="true"></span><span class="imp-tool-name"><span class="imp-tool-long">Banner color</span><span class="imp-tool-short">Color</span></span><span class="imp-tool-val" id="imp-v-color"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
-                    </button>
-                    <div class="imp-pop" id="imp-p-color" role="group" aria-label="Banner color" hidden>
-                        <fieldset class="imp-fieldset">
-                            <legend class="imp-pop-title">Banner color</legend>
-                            <div class="imp-segment">
-                                <label class="imp-seg"><input type="radio" name="imp-fill" value="solid" checked><span>Solid</span></label>
-                                <label class="imp-seg"><input type="radio" name="imp-fill" value="tone"><span>Tone on tone</span></label>
-                                <label class="imp-seg"><input type="radio" name="imp-fill" value="fade"><span>Fade into photo</span></label>
-                                <label class="imp-seg"><input type="radio" name="imp-fill" value="custom"><span>Two colors</span></label>
-                            </div>
-                        </fieldset>
-                        <p class="imp-pop-sub" id="imp-brand-h" hidden>Your brand</p>
-                        <div class="imp-swatches" id="imp-brand-sw" role="group" aria-labelledby="imp-brand-h" hidden></div>
-                        <p class="imp-pop-sub" id="imp-tinct-h">Tinctures</p>
-                        <div class="imp-swatches" id="imp-tinctures" role="group" aria-labelledby="imp-tinct-h"></div>
-                        <p class="imp-pop-sub" id="imp-herald-h" hidden>From your heraldry</p>
-                        <div class="imp-swatches" id="imp-heraldry" role="group" aria-labelledby="imp-herald-h" hidden></div>
-                        <div class="imp-pop-row">
-                            <label for="imp-c1" id="imp-c1-label">Color</label>
-                            <input type="color" class="imp-color" id="imp-c1" value="#14285a">
-                        </div>
-                        <div class="imp-pop-row" id="imp-c2-row" hidden>
-                            <label for="imp-c2">To</label>
-                            <input type="color" class="imp-color" id="imp-c2" value="#3a6db5">
-                        </div>
-                        <fieldset class="imp-fieldset" id="imp-dir-row" hidden>
-                            <legend class="imp-pop-sub">Direction</legend>
-                            <div class="imp-segment">
-                                <label class="imp-seg"><input type="radio" name="imp-dir" value="across" checked><span>&rarr; Across</span></label>
-                                <label class="imp-seg"><input type="radio" name="imp-dir" value="diagonal"><span>&searr; Diagonal</span></label>
-                            </div>
-                        </fieldset>
-                        <p class="imp-tinct-warn" id="imp-tinct-warn" role="status" hidden></p>
-                        <p class="imp-tinct-warn" id="imp-shield-note" role="status" hidden></p>
-                        <p class="imp-tinct-warn" id="imp-clear-note" role="status" hidden></p>
-                        <button type="button" class="imp-btn imp-btn-secondary imp-pop-reset" id="imp-color-reset">Back to navy</button>
-                    </div>
-                </div>
-
                 <div class="imp-tool">
                     <button type="button" class="imp-tool-btn" id="imp-t-border" aria-expanded="false" aria-controls="imp-p-border">
                         <i class="fas fa-vector-square" aria-hidden="true"></i><span class="imp-tool-name">Border</span><span class="imp-tool-val" id="imp-v-border"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
@@ -479,6 +543,8 @@ $impConfig = [
                     </div>
                 </div>
 
+                </div>
+
                 <div class="imp-tool imp-tool-gap">
                     <button type="button" class="imp-tool-btn" id="imp-t-alt" aria-expanded="false" aria-controls="imp-p-alt">
                         <i class="fas fa-universal-access" aria-hidden="true"></i><span class="imp-tool-name"><span class="imp-tool-long">Alt text</span><span class="imp-tool-short">Alt</span></span><span class="imp-tool-val" id="imp-v-alt"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
@@ -494,18 +560,6 @@ $impConfig = [
                     </div>
                 </div>
 
-                <?php if (!$impIsAmtgard): ?>
-                <div class="imp-tool">
-                    <button type="button" class="imp-tool-btn" id="imp-t-event" aria-expanded="false" aria-controls="imp-p-event">
-                        <i class="fas fa-calendar-day" aria-hidden="true"></i><span class="imp-tool-name"><span class="imp-tool-long">Make a post for&hellip;</span><span class="imp-tool-short">Event</span></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
-                    </button>
-                    <div class="imp-pop" id="imp-p-event" role="group" aria-label="Make a post for an event" hidden>
-                        <p class="imp-pop-title">Make a post for&hellip;</p>
-                        <p class="imp-hint">Puts the event's name, date and place on the post.</p>
-                        <div class="imp-pop-list" id="imp-event-list"></div>
-                    </div>
-                </div>
-                <?php endif; ?>
             </div>
 
             <?php /* The export row. Download is its one primary button. At 600px and under
@@ -552,6 +606,7 @@ $impConfig = [
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-post-words.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>
 <?php if (!is_array($ImpBrand ?? null)) : /* no brand object: the header's partial printed nothing, so load ImpBrandCore here */ ?>
 <script src="<?= $impJs('imp/imp-brand-core.js') ?>"></script>

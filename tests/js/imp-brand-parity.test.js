@@ -18,7 +18,7 @@ function phpFontKeys() { return phpList('FONT_KEYS'); }
 function pick(r) { return { text: r.text, contrast: r.contrast, metal: r.metal, hard: r.hard }; }
 
 test('brandable font keys equal ImpBrand::FONT_KEYS', () => {
-  assert.equal(phpFontKeys().length, 34);
+  assert.equal(phpFontKeys().length, 35);
   assert.deepEqual(B.FONTS.filter(f => f.brandable).map(f => f.key).sort(), phpFontKeys().sort());
 });
 test('every SETUP_FONTS key is brandable', () => {

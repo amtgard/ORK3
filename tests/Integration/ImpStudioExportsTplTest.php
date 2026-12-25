@@ -160,9 +160,26 @@ final class ImpStudioExportsTplTest extends TestCase
         $add = $x->query('//*[' . self::cls('imp-strip') . ']//a[' . self::cls('imp-strip-add') . '][@data-imp-guard]');
         $this->assertSame(1, $add->length);
         $this->assertStringContainsString('Imp/upload/', $add->item(0)->getAttribute('href'));
-        // Photo, Font and Alt text start an inspector group.
-        $this->assertSame(3, $x->query('//*[' . self::cls('imp-tool-gap') . ']')->length);
-        $this->assertSame(3, $x->query('//*[' . self::cls('imp-tool-gap') . ']/button[@id="imp-t-photo" or @id="imp-t-font" or @id="imp-t-alt"]')->length);
+        // Style and Alt text start an inspector group.
+        $this->assertSame(2, $x->query('//*[' . self::cls('imp-tool-gap') . ']')->length);
+        $this->assertSame(2, $x->query('//*[' . self::cls('imp-tool-gap') . ']/button[@id="imp-t-style" or @id="imp-t-alt"]')->length);
+    }
+
+    public function testWordsComeFirstAndTheLookIsUnderStyle(): void
+    {
+        $x = $this->xpath($this->studioHtml());
+        $this->assertSame('imp-t-words', $x->query('//*[' . self::cls('imp-tool-btn') . ']')->item(0)->getAttribute('id'));
+        // Every text field, the headline included, is in Words.
+        foreach (['title', 'when', 'place', 'subtitle', 'eyebrow', 'award', 'rank', 'date'] as $f) {
+            $this->assertSame(1, $x->query('//*[@id="imp-p-words"]//label[@for="imp-f-' . $f . '"]')->length, $f);
+            $this->assertSame(1, $x->query('//*[@id="imp-p-words"]//input[@id="imp-f-' . $f . '"]')->length, $f);
+        }
+        foreach (['color', 'font', 'shield', 'look', 'border'] as $t) {
+            $this->assertSame(1, $x->query('//*[@id="imp-style-tools"][@hidden]//button[@id="imp-t-' . $t . '"]')->length, $t);
+        }
+        // The start screen is what shows until a post is open.
+        $this->assertSame(1, $x->query('//*[@id="imp-studio"][' . self::cls('is-starting') . ']')->length);
+        $this->assertSame(1, $x->query('//*[@id="imp-stage-empty"]//*[@id="imp-start-grid"]')->length);
     }
 
     public function testBothStudiosLoadTheHandoffBeforeTheirScript(): void

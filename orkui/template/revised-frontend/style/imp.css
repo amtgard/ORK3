@@ -2383,6 +2383,7 @@ html[data-theme="dark"] .imp-img-missing { background: var(--imp-tile-bg); color
     padding: 2px;
 }
 .imp-strip-item {
+    position: relative; /* holds its visually hidden label, which else widens the page on phones */
     display: block;
     width: 100%;
     aspect-ratio: 4 / 3;
@@ -2409,6 +2410,48 @@ html[data-theme="dark"] .imp-img-missing { background: var(--imp-tile-bg); color
 }
 
 .imp-stage { grid-area: stage; min-width: 0; }
+
+/* Posts: the start screen (what is the post for, which event, saved posts). */
+.imp-start { width: 100%; max-width: 720px; margin: 0 auto; box-sizing: border-box; }
+.imp-start[hidden] { display: none; }
+.imp-root .imp-start-h { margin: 0 0 4px; padding: 0; border: 0; background: none; font-size: 20px; font-weight: 700; color: var(--ork-text); text-shadow: none; }
+.imp-root .imp-start-h2 { margin-top: 24px; font-size: 15px; }
+.imp-start-h:focus { outline: none; }
+.imp-start .imp-hint { margin: 0 0 14px; }
+.imp-start-photo { display: flex; align-items: center; gap: 10px; }
+.imp-start-photo img { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 6px; object-fit: cover; }
+.imp-start-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.imp-start-opt,
+.imp-saved-open {
+    box-sizing: border-box;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font: 400 14px/1.35 "Open Sans", Helvetica, Arial, sans-serif;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+.imp-start-opt { display: flex; align-items: flex-start; gap: 12px; min-height: 68px; padding: 12px; }
+.imp-start-opt > i { flex: 0 0 22px; margin-top: 2px; font-size: 18px; text-align: center; color: var(--ork-link); }
+.imp-start-opt strong, .imp-saved-open strong { display: block; }
+.imp-start-hint { display: block; font-size: 12px; color: var(--ork-text-muted); }
+.imp-start-opt:hover, .imp-saved-open:hover { border-color: var(--rp-border-strong); background: var(--ork-surface-hover); }
+.imp-start-opt:focus-visible, .imp-saved-open:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.imp-start-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.imp-start-acts .imp-btn i { margin-right: 6px; }
+.imp-saved-list { display: grid; gap: 6px; margin-top: 8px; }
+.imp-saved { display: flex; align-items: stretch; gap: 6px; }
+.imp-saved-open { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 12px; overflow-wrap: anywhere; }
+.imp-saved .imp-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
+.imp-saved .imp-btn.is-sure { color: var(--ork-badge-red-text, #9b1c1c); }
+/* Nothing to edit yet: the tools wait until a post is open. */
+#imp-studio.is-starting .imp-toolbar { display: none; }
+@media (min-width: 901px) {
+    #imp-studio.is-starting { grid-template-columns: 200px minmax(0, 1fr); grid-template-areas: "strip stage"; }
+}
+.imp-style-tools[hidden] { display: none; }
 
 /* Editing sidebar */
 .imp-toolbar {
@@ -2955,8 +2998,6 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
 .imp-caption-alt { margin-top: 14px; }
 .imp-caption-row-top { align-items: flex-start; }
 .imp-caption-row-top .imp-alt-text { flex: 1 1 auto; min-width: 0; }
-#imp-caption-credit[hidden] { display: none; }
-#imp-caption-credit[hidden] + .imp-caption-alt { margin-top: 0; }
 
 /* ── Image Studio workbench (design spec 2.4) ────────────────
    Everything here is prefixed #imp-studio (or :not(.impp-exports)) because Print
@@ -2991,7 +3032,8 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
     #imp-studio .imp-stage-bar[hidden] + .imp-canvas-area { border-radius: 8px; }
     /* No photo yet: the empty state fills the panel. */
     #imp-studio .imp-canvas-area:has(> #imp-canvas-box[hidden]) {
-        justify-content: center;
+        justify-content: flex-start;
+        padding: 24px;
         min-height: min(520px, calc(100vh - 360px));
     }
 
@@ -3021,9 +3063,10 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
     .imp-exports:not(.impp-exports) #imp-dl-all .imp-tool-long { display: none; }
     .imp-exports:not(.impp-exports) #imp-dl-all .imp-tool-short { display: inline; }
 
-    /* Inspector groups: Photo, Font and Alt text start a new group. */
+    /* Inspector groups: Style and Alt text start a new group. */
     #imp-studio .imp-tool-gap { margin-top: 8px; border-top: 1px solid var(--ork-divider); }
     #imp-studio .imp-tool:has(+ .imp-tool-gap) { border-bottom: 0; }
+    #imp-studio .imp-style-tools { margin: 0 0 4px 10px; padding-left: 6px; border-left: 2px solid var(--ork-divider); }
 }
 
 /* The photo strip is a real panel beside the canvas panel. */
@@ -3102,7 +3145,6 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
         grid-template-areas: "strip side" "stage side";
     }
     .imp-strip { position: static; max-height: none; padding: 8px; }
-    #imp-studio .imp-strip-add { display: none; }
     .imp-strip-list {
         grid-template-columns: none;
         grid-auto-flow: column;
@@ -3135,9 +3177,12 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
     }
     #imp-studio .imp-strip-search { flex: 0 0 132px; }
     #imp-studio .imp-strip-search .imp-input { font-size: 16px; }
+    #imp-studio .imp-strip-add { flex: 0 0 44px; min-width: 44px; min-height: 44px; margin: 0; padding: 0; order: 1; }
+    #imp-studio .imp-strip-add > i { margin: 0; }
+    #imp-studio .imp-strip-add > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     #imp-studio .imp-strip-list { flex: 1 1 0; min-width: 0; grid-auto-columns: 64px; }
     #imp-studio .imp-strip-item { width: 64px; }
-    #imp-studio .imp-strip-note { flex: 1 0 100%; }
+    #imp-studio .imp-strip-note { flex: 1 0 100%; order: 2; }
 
     .imp-canvas-area { padding: 0; background: none; border: 0; }
     .imp-canvas-hint { padding: 0 8px; }
@@ -3155,7 +3200,7 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
     }
     #imp-studio .imp-stage-hist .imp-btn { flex: 0 0 44px; width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
     #imp-studio .imp-stage-hist .imp-btn > i { margin-right: 0; }
-    #imp-studio #imp-reset-all > span {
+    #imp-studio .imp-stage-hist .imp-btn > span {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -3193,6 +3238,7 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
         gap: 0;
     }
     .imp-tool { position: static; flex: 1 0 auto; border-bottom: 0; }
+    .imp-style-tools:not([hidden]) { display: contents; }
     /* More tools past the right edge: fade it out (imp-studio.js toggles this). */
     .imp-tools.has-more {
         -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);

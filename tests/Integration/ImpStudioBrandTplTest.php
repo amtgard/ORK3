@@ -157,11 +157,10 @@ final class ImpStudioBrandTplTest extends TestCase
         // The Font panel's missing-font note, the clear-space note beside the shield note.
         $this->assertMatchesRegularExpression('#id="imp-font-note"[^>]*hidden#', $html);
         $this->assertLessThan(strpos($html, 'id="imp-clear-note"'), strpos($html, 'id="imp-shield-note"'));
-        // The Hashtags row comes after the credit row, and the credit row is unchanged.
-        $this->assertMatchesRegularExpression('#id="imp-caption-tags"[^>]*hidden#', $html);
-        $this->assertLessThan(strpos($html, 'id="imp-caption-tags"'), strpos($html, 'id="imp-caption-credit"'));
-        $this->assertStringContainsString('id="imp-hashtags-copy"', $html);
-        $this->assertStringContainsString('Copy caption with hashtags', $html);
+        // One caption box holds the facts, the credit and the hashtags; the brand's tag helper sits under it.
+        $this->assertSame(1, substr_count($html, 'id="imp-caption-text"'));
+        $this->assertLessThan(strpos($html, 'id="imp-hashtags-help"'), strpos($html, 'id="imp-caption-text"'));
+        $this->assertStringNotContainsString('imp-hashtags-text', $html);
         $this->assertStringContainsString('id="imp-brand-bar"', $html);
         // The reset reads today's label until the script knows the brand.
         $this->assertStringContainsString('id="imp-color-reset">Back to navy</button>', $html);

@@ -519,6 +519,36 @@ class Model_Imp extends Model
         return (string) ($r['Url'] ?? '');
     }
 
+    // -----------------------------------------------------------------------
+    // Saved posts (Imp/studio)
+    // -----------------------------------------------------------------------
+
+    /** $in: DesignId, Name, Doc, Rev. A stale Rev answers Status 1, Conflict true, Rev. */
+    public function post_save(int $k, int $p, array $in): array
+    {
+        return $this->posts()->save($k, $p, $in);
+    }
+
+    public function post_get(int $designId, int $k, int $p): array
+    {
+        return $this->posts()->get($designId, $k, $p);
+    }
+
+    public function post_list(int $k, int $p): array
+    {
+        return $this->posts()->listFor($k, $p);
+    }
+
+    public function post_delete(int $designId): array
+    {
+        return $this->posts()->delete($designId);
+    }
+
+    public function post_duplicate(int $designId, int $k, int $p): array
+    {
+        return $this->posts()->duplicate($designId, $k, $p);
+    }
+
     /**
      * The next published events for a kingdom ($p = 0) or a park, soonest first
      * (SearchService::Event in date order from today): rows with Name, EventId, NextDate.
@@ -602,6 +632,14 @@ class Model_Imp extends Model
     private function shares(): ImpShare
     {
         $o = Ork3::$Lib->impshare;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    /** Saved posts: the design library over module 'image'. */
+    private function posts(): ImpDesign
+    {
+        $o = Ork3::$Lib->impdesign->forModule(ImpDesign::MODULE_IMAGE);
         $o->setActor($this->uid());
         return $o;
     }

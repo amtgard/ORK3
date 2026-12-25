@@ -993,4 +993,78 @@ final class ImpDesignTest extends TestCase
         $this->assertSame([['DesignId' => $a, 'Name' => 'Uses it', 'KingdomId' => $this->K, 'ParkId' => $this->Y]], $usage);
         $this->assertSame([], (new ImpDesign())->photoUsage(999999999));
     }
+
+    // -----------------------------------------------------------------------
+    // Posts (module 'image'): the same library, kept apart from print
+    // -----------------------------------------------------------------------
+
+    private function postDoc(?int $photo = null, array $over = []): array
+    {
+        return $over + [
+            'v' => 1, 'job' => 'event', 'product' => 'ig_portrait', 'layout' => 'poster_event',
+            'photos' => $photo === null ? [] : [['id' => $photo, 'slot' => 'hero']],
+            'post' => ['title' => 'Rift War'],
+        ];
+    }
+
+    public function testPostsAndPrintDesignsNeverSeeEachOther(): void
+    {
+        $print = $this->designAs($this->memberY);
+        $posts = $print->forModule(ImpDesign::MODULE_IMAGE);
+        $flyer = $this->newDesign($this->memberY, $this->K, $this->Y, 'A flyer');
+        $r = $posts->save($this->K, $this->Y, $this->in('A post', $this->postDoc()));
+        $this->assertSame(0, $r['Status'], $r['Error']);
+        $post = (int) $r['DesignId'];
+        $this->assertSame('image', $this->designRow($post)['module']);
+        $this->assertSame('ig_portrait', $this->designRow($post)['product']);
+
+        $ids = static fn (array $l): array => array_column($l['Designs'], 'DesignId');
+        $this->assertSame([$flyer], $ids($print->listFor($this->K, $this->Y)));
+        $this->assertSame([$post], $ids($posts->listFor($this->K, $this->Y)));
+        // Neither module reads, saves over, copies or deletes the other's row.
+        $this->assertNotSame(0, $print->get($post, $this->K, $this->Y)['Status']);
+        $this->assertNotSame(0, $posts->get($flyer, $this->K, $this->Y)['Status']);
+        $this->assertNotSame(0, $print->save($this->K, $this->Y, $this->in('X', $this->docWith(), $post, 1))['Status']);
+        $this->assertNotSame(0, $posts->save($this->K, $this->Y, $this->in('X', $this->postDoc(), $flyer, 1))['Status']);
+        $this->assertNotSame(0, $posts->duplicate($flyer, $this->K, $this->Y)['Status']);
+        $this->assertNotSame(0, $posts->delete($flyer)['Status']);
+        $this->assertNotSame(0, $print->delete($post)['Status']);
+        // The shared instance stays on print.
+        $this->assertSame([$flyer], $ids($print->listFor($this->K, $this->Y)));
+    }
+
+    public function testAPostReopensDuplicatesAndLosesATakenDownPhoto(): void
+    {
+        $posts = $this->designAs($this->memberY)->forModule(ImpDesign::MODULE_IMAGE);
+        $photo = $this->makePhoto($this->K, $this->Y, $this->memberY);
+        $id = (int) $posts->save($this->K, $this->Y, $this->in('A post', $this->postDoc($photo)))['DesignId'];
+        $r = $posts->get($id, $this->K, $this->Y);
+        $this->assertSame(0, $r['Status'], $r['Error']);
+        $this->assertSame('Rift War', $r['Doc']['post']['title']);
+        $this->assertSame([$photo], array_keys($r['Photos']));
+        $copy = $posts->duplicate($id, $this->K, $this->Y);
+        $this->assertSame(0, $copy['Status'], $copy['Error']);
+        $this->assertSame('image', $this->designRow((int) $copy['DesignId'])['module']);
+        $this->assertStringStartsWith('Imp/studio/', (string) $posts->summary($id, $this->K, $this->Y)['Route']);
+
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'hidden' WHERE imp_photo_id = ?")->execute([$photo]);
+        $r = $posts->get($id, $this->K, $this->Y);
+        $this->assertSame([], $r['Photos']);
+        $this->assertSame([$photo], $r['Dropped']);
+        // A stale rev is a conflict here too; a player with no role can't list them.
+        $this->assertTrue($posts->save($this->K, $this->Y, $this->in('B', $this->postDoc(), $id, 9))['Conflict']);
+        $this->assertSame(3, $this->designAs($this->stranger)->forModule(ImpDesign::MODULE_IMAGE)->listFor($this->K, $this->Y)['Status']);
+    }
+
+    public function testAPostDocMustBeOne(): void
+    {
+        $posts = $this->designAs($this->memberY)->forModule(ImpDesign::MODULE_IMAGE);
+        foreach ([['job' => 'flyer'], ['post' => 'x'], ['layout' => 'No Such'], ['product' => str_repeat('a', 21)], ['v' => 2]] as $bad) {
+            $this->assertSame(1, $posts->save($this->K, $this->Y, $this->in('X', $this->postDoc(null, $bad)))['Status'], json_encode($bad));
+        }
+        // A retired layout still saves and reopens.
+        $this->assertSame(0, $posts->save($this->K, $this->Y, $this->in('Old', $this->postDoc(null, ['layout' => 'crest_card'])))['Status']);
+        // A print doc is not a post.
+        $this->assertSame(1, $posts->save($this->K, $this->Y, $this->in('X', $this->docWith()))['Status']);
+    }
 }

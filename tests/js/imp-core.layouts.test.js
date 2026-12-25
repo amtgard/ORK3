@@ -133,6 +133,7 @@ test('every layout x size x side x badge x shield setting x wordmark keeps the c
                 const opts = {
                   sizeKey, layout, title: TITLE, subtitle: 'Saturday 14 June, all day, bring a chair', credit: CREDIT, side, badge, shield, wordmark,
                   place: 'Leviathan Keep, Hampton, Virginia', date: { day: '14', mon: 'Jun' }, rank: 'Sir', award: 'Knight of the Flame',
+                  when: 'Sat, Jun 14 – Sun, Jun 15 · 11 AM', eyebrow: 'Congratulations', noPhoto: n % 5 === 0,
                   band: ['S', 'M', 'L'][n % 3], border: ['keyline', 'mat', 'double', 'none'][n % 4], creditScale: cs, titleScale: cs
                 };
                 const L = C.frameLayout(sizeKey, layout, opts, m);
@@ -150,11 +151,16 @@ test('every layout x size x side x badge x shield setting x wordmark keeps the c
 });
 
 test('layout list: the picker order and the fields each layout asks for', () => {
-  assert.deepEqual(LAYOUTS, ['lower_third', 'top_banner', 'side_panel', 'crest_card', 'event_card', 'award_card', 'corner_tag', 'split', 'watermark', 'none']);
+  assert.deepEqual(LAYOUTS, ['poster_event', 'poster_headline', 'poster_award', 'lower_third', 'top_banner', 'side_panel', 'crest_card', 'event_card', 'award_card', 'corner_tag', 'split', 'watermark', 'none']);
   const f = Object.fromEntries(C.LAYOUTS.map(l => [l.key, l.fields]));
   assert.deepEqual(f.event_card, ['title', 'date', 'place']);
   assert.deepEqual(f.award_card, ['rank', 'title', 'award']);
   assert.deepEqual(f.corner_tag, []);
+  assert.deepEqual(f.poster_event, ['title', 'when', 'place']);
+  assert.deepEqual(f.poster_headline, ['title', 'subtitle']);
+  assert.deepEqual(f.poster_award, ['eyebrow', 'title', 'award']);
+  // Retired layouts leave the picker but stay in the list: a saved post still opens on them.
+  assert.deepEqual(C.LAYOUTS.filter(l => !l.retired).map(l => l.key), ['poster_event', 'poster_headline', 'poster_award', 'lower_third', 'split', 'none']);
 });
 
 test('round-1 frames are the lower third with the band or break placement', () => {

@@ -289,6 +289,8 @@
     function graphemes(text) {
         var s = String(text == null ? '' : text);
         if (!s) return [];
+        // Plain ASCII never combines, so skip the (slow) segmenter for it.
+        if (/^[\x20-\x7e]*$/.test(s)) return s.split('');
         if (segmenter) {
             var out = [];
             var it = segmenter.segment(s)[Symbol.iterator]();
@@ -330,8 +332,13 @@
     }
 
     function ellipsize(measure, text, maxW, px) {
-        var g = graphemes(text);
-        while (g.length && measure(g.join('') + ELLIPSIS, px) > maxW) g.pop();
+        // The longest prefix that fits (a longer prefix is never narrower).
+        var g = graphemes(text), lo = 0, hi = g.length;
+        while (lo < hi) {
+            var mid = (lo + hi + 1) >> 1;
+            if (measure(g.slice(0, mid).join('') + ELLIPSIS, px) <= maxW) lo = mid; else hi = mid - 1;
+        }
+        g = g.slice(0, lo);
         return g.join('').replace(/\s+$/, '') + ELLIPSIS;
     }
 
@@ -360,17 +367,22 @@
     // The studio's layouts, in picker order. fields: the text fields a layout
     // sets (the sidebar shows only these); title is the on-canvas editable one
     // (the award card's title is the name). band: a full-width band whose shield
-    // placement can be on it, breaking out of it, or in the corner.
+    // placement can be on it, breaking out of it, or in the corner. poster: the
+    // headline layouts (posterLayout), the studio's defaults. retired: no longer
+    // offered in the picker, still drawn for a post that was saved with it.
     var LAYOUTS = [
+        { key: 'poster_event', label: 'Event', poster: true, fields: ['title', 'when', 'place'] },
+        { key: 'poster_headline', label: 'Headline', poster: true, fields: ['title', 'subtitle'] },
+        { key: 'poster_award', label: 'Award', poster: true, fields: ['eyebrow', 'title', 'award'] },
         { key: 'lower_third', label: 'Lower-third banner', band: true, fields: ['title'] },
-        { key: 'top_banner', label: 'Top banner', band: true, fields: ['title'] },
-        { key: 'side_panel', label: 'Side panel', fields: ['title', 'subtitle'] },
-        { key: 'crest_card', label: 'Crest title card', fields: ['title', 'subtitle'] },
-        { key: 'event_card', label: 'Event card', band: true, fields: ['title', 'date', 'place'] },
-        { key: 'award_card', label: 'Award card', fields: ['rank', 'title', 'award'] },
-        { key: 'corner_tag', label: 'Corner tag', fields: [] },
+        { key: 'top_banner', label: 'Top banner', band: true, retired: true, fields: ['title'] },
+        { key: 'side_panel', label: 'Side panel', retired: true, fields: ['title', 'subtitle'] },
+        { key: 'crest_card', label: 'Crest title card', retired: true, fields: ['title', 'subtitle'] },
+        { key: 'event_card', label: 'Event card', band: true, retired: true, fields: ['title', 'date', 'place'] },
+        { key: 'award_card', label: 'Award card', retired: true, fields: ['rank', 'title', 'award'] },
+        { key: 'corner_tag', label: 'Corner tag', retired: true, fields: [] },
         { key: 'split', label: 'Split photo / color', fields: ['title', 'subtitle'] },
-        { key: 'watermark', label: 'Badge watermark', fields: [] },
+        { key: 'watermark', label: 'Badge watermark', retired: true, fields: [] },
         { key: 'none', label: 'No frame', fields: [] }
     ];
     var LAYOUT_BY_KEY = {};
@@ -459,7 +471,7 @@
         var w = widest(measure, fit.lines, fit.px);
         var h = fit.lines.length ? (fit.lines.length - 1) * lineH + fit.px * 1.2 : 0;
         var x0 = align === 'right' ? anchorX - w : (align === 'center' ? anchorX - w / 2 : anchorX);
-        var tracked = role === 'rank' || role === 'mon' || role === 'awardRank' || face === 'display';
+        var tracked = role === 'rank' || role === 'mon' || role === 'awardRank' || role === 'when' || role === 'eyebrow' || face === 'display';
         return {
             role: role || '', ink: ink || 'fill', px: fit.px, lineH: lineH, lines: fit.lines, align: align, x: anchorX, top: top,
             track: tracked ? RANK_TRACK : 0, face: face || (tracked ? 'text' : ''),
@@ -743,6 +755,8 @@
      * frameLayout(sizeKey, layout, opts, measure) -> L
      *   layout: a LAYOUTS key (or a round-1 frame: banner_left, banner_crest_right).
      *   opts: {title, subtitle, place, date {day, mon}, rank, award,
+     *          when, eyebrow (the poster layouts' date pill and top line),
+     *          noPhoto (a words-only post on the colour),
      *          credit ('' = none; the full "Photo: …" line),
      *          side ('left'|'right': the badge's / panel's side),
      *          badge ({w,h} natural size, or null),
@@ -756,7 +770,7 @@
      * L: {W, H, s, m (grid margin), cm (content margin), layout, frame, side,
      *     box, photo {x,y,w,h}, blur, fills[], border, badge {x,y,w,h,art,
      *     backing,alpha}|null, texts[], title, credit, banner {y0,y1,h}|null,
-     *     tile, rules[], wordmark, creditMinPx, floors, cut}
+     *     tile, rules[], veils[] (posterLayout), solid, wordmark, creditMinPx, floors, cut}
      * The credit is never dropped or cut; every text box stays inside the
      * content box, inside the border, clear of the badge and of every other
      * text; the title is at least 1.4x any group-name text.
@@ -794,6 +808,7 @@
             credit: mCredit,
             name: function (t, px) { return measure(t, px, 'name'); },
             sub: function (t, px) { return measure(t, px, 'sub'); },
+            pill: function (t, px) { var n = graphemes(t).length; return measure(t, px, 'rank') + (n > 1 ? PILL_TRACK * (layout === 'poster_award' ? 3 : 1) * px * (n - 1) : 0); },
             // Tracking is added between graphemes, as drawn (one gap fewer than glyphs).
             rank: function (t, px) { var n = graphemes(t).length; return measure(t, px, 'rank') + (n > 1 ? RANK_TRACK * px * (n - 1) : 0); },
             capsName: function (t, px) { var n = graphemes(t).length; return measure(t, px, 'capsname') + (n > 1 ? RANK_TRACK * px * (n - 1) : 0); }
@@ -823,6 +838,9 @@
                 ? { day: String(opts.date.day || '').trim(), mon: String(opts.date.mon || '').trim().toUpperCase() } : null,
             rank: String(opts.rank || '').trim(),
             award: String(opts.award || '').trim(),
+            when: String(opts.when || '').trim(),
+            eyebrow: String(opts.eyebrow || '').trim(),
+            noPhoto: !!opts.noPhoto,
             credit: String(opts.credit || '').trim(),
             badge: opts.badge && opts.badge.w > 0 && opts.badge.h > 0 ? opts.badge : null,
             wordmark: wmRaw && String(wmRaw.name || '').trim()
@@ -853,10 +871,11 @@
                 W: W, H: H, s: s, m: m, cm: cm, layout: layout, frame: layout, side: side, box: lbox,
                 photo: { x: 0, y: 0, w: W, h: H }, blur: false, fills: [], border: border,
                 banner: null, title: null, credit: null, badge: null, tile: null,
-                texts: [], rules: [], wordmark: null,
+                texts: [], rules: [], veils: [], solid: o.noPhoto, wordmark: null,
                 creditMinPx: o.creditMin, floors: floors(s), cut: false, retryC: false
             };
-            if (LAYOUT_BY_KEY[layout].band) bandLayout(L, o);
+            if (LAYOUT_BY_KEY[layout].poster) posterLayout(L, o);
+            else if (LAYOUT_BY_KEY[layout].band) bandLayout(L, o);
             else if (layout === 'side_panel') panelLayout(L, o, false);
             else if (layout === 'split') panelLayout(L, o, true);
             else if (layout === 'crest_card') crestLayout(L, o);
@@ -942,6 +961,230 @@
         // Clear of the badge and every other text.
         if (rectsOverlap(b, L.badge) || L.texts.some(function (t) { return t !== L.credit && t.lines.length && rectsOverlap(b, t.box); })) return false;
         return L.credit.ink !== 'fill' || L.fills.some(function (f) { return f.kind !== 'tint' && within(b, f.x, f.y, f.x + f.w, f.y + f.h); });
+    }
+
+    // ---- posters: event, headline, award ----
+    // One composition for every size. The words are the picture: a headline as
+    // large as it can be, set over the photo where the brand colour rises to
+    // meet it (veils, whose strength the painter measures off the photo so the
+    // words read on any picture). Tall and square sizes: the group at the top,
+    // the words at the foot. Wide sizes: one column on the side away from the
+    // photo's subject. Everything is sized from s, so nothing here names a size.
+    var PILL_TRACK = 0.04;
+
+    // The largest size at which every word fits a line and the lines fit the
+    // room; the lines are then evened out. Only text that can't fit at the
+    // floor is shortened.
+    // One line fewer wins when it costs little size.
+    function posterFit(measure, text, maxW, maxH, maxLines, startPx, minPx, lineK) {
+        var best = posterFitOnce(measure, text, maxW, maxH, maxLines, startPx, minPx, lineK);
+        if (best.cut || best.lines.length < 2) return best;
+        var fewer = posterFitOnce(measure, text, maxW, maxH, best.lines.length - 1, best.px, Math.max(minPx, Math.ceil(best.px * 0.82)), lineK, true);
+        return fewer || best;
+    }
+    function posterFitOnce(measure, text, maxW, maxH, maxLines, startPx, minPx, lineK, orNull) {
+        var words = String(text || '').split(/\s+/).filter(Boolean);
+        if (!words.length) return { px: startPx, lines: [], cut: false };
+        minPx = Math.min(minPx, startPx);
+        for (var px = startPx; ; px = Math.max(minPx, Math.min(px - 1, Math.floor(px * 0.96)))) {
+            var longest = 0;
+            for (var i = 0; i < words.length; i++) longest = Math.max(longest, measure(words[i], px));
+            if (longest <= maxW) {
+                var lines = wrapWords(measure, words, maxW, px);
+                if (lines.length <= maxLines && blockH(lines.length, px, lineK) <= maxH + 0.01) {
+                    if (lines.length > 1) {
+                        var lo = longest, hi = maxW;
+                        for (var n = 0; n < 8; n++) {
+                            var mid = (lo + hi) / 2, even = wrapWords(measure, words, mid, px);
+                            if (even.length <= lines.length) { hi = mid; lines = even; } else lo = mid;
+                        }
+                    }
+                    return { px: px, lines: lines, cut: false };
+                }
+            }
+            if (px <= minPx) break;
+        }
+        return orNull ? null : fitBox(measure, text, maxW, maxH, maxLines, minPx, minPx, lineK);
+    }
+
+    function posterLayout(L, o) {
+        var box = L.box, s = L.s, ms = o.ms, F = L.floors, m = Math.max(L.cm, L.m * 1.25);
+        var U = 1080 * s, LK = 0.88;
+        var geo = o.geoBox || box;
+        var across = geo.w / geo.h >= 1.5;            // wide: a column beside the subject
+        var award = o.layout === 'poster_award';
+        var centre = award && !across;
+        var pillText = o.layout === 'poster_event' ? o.when.toUpperCase() : (award ? o.eyebrow.toUpperCase() : '');
+        var lineText = o.layout === 'poster_event' ? o.place : (award ? o.award : o.subtitle);
+        var lineRole = o.layout === 'poster_event' ? 'place' : (award ? 'award' : 'subtitle');
+        var colW = (across ? box.w * (o.noPhoto ? 0.8 : 0.58) : box.w) - 2 * m;
+        var R = {
+            x: across && o.side === 'right' ? box.x + box.w - m - colW : box.x + m,
+            y: box.y + m + o.reserveTop, w: colW, h: box.h - 2 * m - o.reserveTop - o.reserveBottom
+        };
+        if (centre) {
+            var rail = box.x + box.w < geo.x + geo.w ? m * 0.7 : 0;   // the box already stops short of the rail
+            // Centred on the picture, even when the box gives way to a rail on one side.
+            var half = Math.min(L.W / 2 - R.x, R.x + R.w + rail - L.W / 2);
+            if (half > R.w * 0.3) { R.x = L.W / 2 - half; R.w = 2 * half; }
+        }
+        var align = centre ? 'center' : 'left', ax = centre ? R.x + R.w / 2 : R.x;
+        var pillFit = function (t, px) { return ms.pill(t, px); };
+        var cfit = o.creditFit(R.w, 22);
+        var cH = cfit ? blockH(cfit.lines.length, cfit.px, 1.2) : 0;
+        var gap = 10 * s, gapC = cH ? 22 * s : 0;
+        // Taller sizes earn a taller headline.
+        var tall = Math.sqrt(clamp(box.h / box.w, 1, 1.8));
+        var tStart = Math.round((o.noPhoto ? 0.2 : 0.175) * U * tall * o.tScale);
+        var tMin = Math.round((across ? 0.043 : 0.052) * U * o.tScale);
+        var hasTitle = !!o.title.trim();
+        // What gives way, in order, when the words need the room: the mark's
+        // size, the group's name, the mark, then the line under the headline.
+        var tries = [
+            { k: 1, name: true, line: true, pill: true }, { k: 0.75, name: true, line: true, pill: true },
+            { k: 0.75, name: false, line: true, pill: true }, { k: 0, name: false, line: true, pill: true },
+            { k: 0, name: false, line: false, pill: true }, { k: 0, name: false, line: false, pill: false }
+        ];
+        var pick = null, whole = null, c = null;
+        for (var i = 0; i < tries.length && !pick; i++) {
+            var t = tries[i];
+            c = { t: t };
+            var artH = U * (centre && o.noPhoto ? 0.2 : 0.1) * o.k * t.k;
+            c.mark = function (cap) {
+                return t.k > 0 ? bestLockup(ms, o.badge, artH, t.name ? o.wordmark : null, centre && o.noPhoto ? 'B' : 'A', R.w, o.shield.backing, s, 'veil',
+                    { nameCap: cap, align: centre ? 'center' : 'left' }) : null;
+            };
+            c.lk = c.mark(Math.floor(tStart / TITLE_LEAD));
+            c.pf = t.pill && pillText ? fitCredit(pillFit, pillText, R.w - 0.05 * U, Math.round((award ? 0.032 : 0.04) * U), Math.max(F.caps, Math.round(0.024 * U))) : null;
+            c.lf = t.line && lineText ? fitText(ms.sub, lineText, R.w, across ? 2 : 3, Math.round(0.045 * U * Math.sqrt(tall)), Math.max(F.text, Math.round(0.026 * U))) : null;
+            c.pad = c.pf && !award ? { x: c.pf.px * 0.5, y: c.pf.px * 0.26 } : { x: 0, y: 0 };
+            c.pH = c.pf ? blockH(c.pf.lines.length, c.pf.px, 1.25) + 2 * c.pad.y : 0;
+            c.lH = c.lf ? blockH(c.lf.lines.length, c.lf.px, 1.2) : 0;
+            var fixed = cH + gapC + (c.pH ? c.pH + gap : 0) + (c.lH ? c.lH + gap : 0);
+            var room = R.h - fixed - (c.lk ? c.lk.h + 24 * s : 0);
+            // Leave the photo something to show.
+            if (!across) room = Math.min(room, R.h * (o.noPhoto ? 0.7 : 0.48));
+            c.tf = posterFit(ms.title, o.title, R.w, Math.max(0, room), 5, tStart, tMin, LK);
+            var okay = !c.tf.cut && (!hasTitle || c.tf.lines.length > 0) && room >= 0 && !(c.lf && c.lf.cut);
+            if (okay && (!hasTitle || c.tf.px >= Math.min(tStart, 0.07 * U * o.tScale))) pick = c;
+            else if (okay && !whole) whole = c;
+        }
+        c = pick || whole || c;
+        var tH = c.tf.lines.length ? blockH(c.tf.lines.length, c.tf.px, LK) : (hasTitle ? 0 : blockH(1, tMin, LK));
+        if (c.lk && c.lk.namePx * TITLE_LEAD > c.tf.px && hasTitle) c.lk = c.mark(Math.floor(c.tf.px / TITLE_LEAD));
+
+        // From the foot up: credit, line, headline, pill.
+        var y = R.y + R.h - cH;
+        if (cfit) L.credit = textBlock(ms.credit, cfit, cfit.px * 1.2, align, ax, y, 'credit', 'veil');
+        y -= gapC;
+        var line = null, pill = null;
+        if (c.lf) { y -= c.lH; line = textBlock(ms.sub, c.lf, c.lf.px * 1.2, align, ax, y, lineRole, 'veil'); y -= gap; }
+        y -= tH;
+        L.title = textBlock(ms.title, c.tf, c.tf.px * LK, align, ax, y, 'title', 'veil');
+        L.title.hit = L.title.edit = { x: R.x, y: y, w: R.w, h: Math.max(tH, 1) };
+        if (c.pf) {
+            y -= gap + c.pH;
+            pill = textBlock(pillFit, c.pf, c.pf.px * 1.25, align, ax + (centre ? 0 : c.pad.x), y + c.pad.y, award ? 'eyebrow' : 'when', award ? 'accent' : 'pill');
+            pill.track = PILL_TRACK * (award ? 3 : 1);
+            if (!award) L.fills.push({ kind: 'pill', x: pill.box.x - c.pad.x, y: y, w: pill.box.w + 2 * c.pad.x, h: c.pH, r: c.pf.px * 0.2 });
+        }
+        if (c.lk) {
+            moveLockup(c.lk, centre ? R.x + (R.w - c.lk.w) / 2 : R.x, R.y);
+            L.badge = c.lk.shield;
+            if (c.lk.texts.length) L.wordmark = c.lk;
+            c.lk.texts.forEach(function (b) { addText(L, b); });
+        }
+        [pill, L.title, line, L.credit].forEach(function (b) { addText(L, b); });
+
+        // Where the colour rises. Each veil: full strength from `full` to its
+        // edge, at least `need` contrast from `text` on, gone at `clear`.
+        if (o.noPhoto) return;
+        var top = y;
+        if (across) {
+            var right = o.side === 'right';
+            var edge = right ? R.x : R.x + R.w;
+            var far = right ? -1 : 1;
+            L.veils.push({
+                axis: 'x', edge: right ? L.W : 0, full: edge - far * R.w * 0.45, text: edge, clear: clamp(edge + far * L.W * 0.3, 0, L.W),
+                over: { x: R.x, y: box.y, w: R.w, h: box.h }
+            });
+        } else {
+            var H = L.H, foot = R.y + R.h;
+            L.veils.push({
+                axis: 'y', edge: H, full: top + (foot - top) * 0.62, text: top, clear: Math.max(c.lk ? c.lk.y + c.lk.h : 0, top - 0.24 * H),
+                over: { x: 0, y: top, w: L.W, h: foot - top }
+            });
+            if (c.lk) {
+                var lb = c.lk.y + c.lk.h;
+                L.veils.push({
+                    axis: 'y', edge: 0, full: 0, text: lb, clear: Math.min(top, lb * 2.1), light: true,
+                    over: { x: 0, y: 0, w: L.W, h: lb }
+                });
+            }
+        }
+    }
+
+    // How strongly the ground colour must cover a photo whose brightest parts
+    // have relative luminance `bright` (0..1) for white text to reach `need`:1.
+    function veilAlpha(ground, bright, need) {
+        var g = luminance(ground), most = 1.05 / need - 0.05;
+        if (bright <= most) return 0;
+        if (g >= most) return 1;
+        // Canvas mixes sRGB values, so solve on those (grey stand-ins).
+        var enc = function (v) { return v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; };
+        var b = enc(bright), w = enc(most), d = enc(g);
+        return clamp((b - w) / (b - d), 0, 1);
+    }
+
+    // The relative luminance of the bright parts of a rect of RGBA pixels (its
+    // 95th percentile, so one glint doesn't darken the whole post). 0..1
+    function brightest(data, w, h, r) {
+        var out = [];
+        var x0 = clamp(Math.floor(r.x), 0, w - 1), x1 = clamp(Math.ceil(r.x + r.w), x0 + 1, w);
+        var y0 = clamp(Math.floor(r.y), 0, h - 1), y1 = clamp(Math.ceil(r.y + r.h), y0 + 1, h);
+        for (var y = y0; y < y1; y++) {
+            for (var x = x0; x < x1; x++) {
+                var i = (y * w + x) * 4;
+                out.push(luminance(hexOf([data[i], data[i + 1], data[i + 2]])));
+            }
+        }
+        out.sort(function (a, b) { return a - b; });
+        return out.length ? out[Math.min(out.length - 1, Math.floor(out.length * 0.95))] : 1;
+    }
+
+    // A veil's gradient: [[t, alpha]] with t 0 at the edge and 1 where it is
+    // gone, eased so no line shows. least: the alpha its words need.
+    function veilStops(v, least) {
+        var span = Math.abs(v.clear - v.edge) || 1;
+        var tf = clamp(Math.abs(v.full - v.edge) / span, 0, 1), tt = clamp(Math.abs(v.text - v.edge) / span, tf, 0.98);
+        var hi = Math.max(least, v.light ? least : 0.94), at = Math.max(least, v.light ? least : 0.55);
+        var out = [[0, hi], [tf, hi], [tt, at]];
+        for (var i = 1; i <= 8; i++) {
+            var u = i / 8;
+            out.push([tt + (1 - tt) * u, at * (1 - u * u * (3 - 2 * u))]);
+        }
+        return out;
+    }
+
+    // The posters' colours from the banner colour and the brand's accent:
+    // ground (dark enough that white always reads on it), accent (the pill and
+    // the award's top line) and the ink on the accent.
+    function posterColors(fill, accent) {
+        var h = hexToHsl(fill), ground = fill, l = h[2];
+        var deep = function (hex) { return !!hex && contrastRatio('#ffffff', hex) >= 5.5; };
+        if (!deep(fill) && isMetal(fill)) {
+            // A light banner colour becomes the accent, on the brand's own dark
+            // colour, else on a near-black of its hue (darkened gold is just mud).
+            ground = deep(accent) ? accent : hslToHex(h[0], Math.min(h[1], 0.3), 0.11);
+            accent = fill;
+        }
+        while (!deep(ground) && l > 0.02) { l -= 0.02; ground = hslToHex(h[0], Math.min(h[1], 0.8), l); }
+        var picks = [accent, '#f2b632', '#ffffff'];
+        var a = '#ffffff';
+        for (var i = 0; i < picks.length; i++) {
+            if (picks[i] && contrastRatio(picks[i], ground) >= 4) { a = picks[i]; break; }
+        }
+        return { ground: ground, accent: a, ink: contrastRatio(ground, a) >= 4.5 ? ground : readableText([a]).color };
     }
 
     // ---- band layouts: lower third, top banner, event card ----
@@ -1869,7 +2112,7 @@
     function layoutIssues(L, want) {
         want = want || {};
         var info = LAYOUT_BY_KEY[L.layout] || { fields: [] };
-        var roles = { title: 'title', subtitle: 'subtitle', place: 'place', rank: 'awardRank', award: 'award' };
+        var roles = { title: 'title', subtitle: 'subtitle', place: 'place', rank: 'awardRank', award: 'award', when: 'when', eyebrow: 'eyebrow' };
         var out = [];
         Object.keys(roles).forEach(function (field) {
             var text = String(want[field] || '').trim();
@@ -1899,7 +2142,7 @@
         });
         var one = function (r) { return (by[r] || []).join(' '); };
         var out = [];
-        ['title', 'subtitle', 'awardRank', 'award'].forEach(function (r) { if (one(r)) out.push(one(r)); });
+        ['eyebrow', 'title', 'subtitle', 'awardRank', 'award', 'when'].forEach(function (r) { if (one(r)) out.push(one(r)); });
         var date = [one('day'), one('mon')].filter(Boolean).join(' ');
         if (date) out.push(date);
         if (one('place')) out.push(one('place'));
@@ -1916,6 +2159,7 @@
         o = o || {};
         var base = String(o.description || '').replace(/\s+/g, ' ').trim() || String(o.photoTitle || '').replace(/\s+/g, ' ').trim();
         if (base.length > 220) base = base.slice(0, 220).replace(/\s+\S*$/, '') + ELLIPSIS;
+        if (o.noPhoto) base = 'A graphic with words';
         if (!base) base = 'A photo';
         if (!/[.!?…]$/.test(base)) base += '.';
         var parts = [base];
@@ -2119,6 +2363,10 @@
         clampText: clampText,
         LAYOUTS: LAYOUTS,
         frameLayout: frameLayout,
+        posterColors: posterColors,
+        veilAlpha: veilAlpha,
+        veilStops: veilStops,
+        brightest: brightest,
         regionCrop: regionCrop,
         autoSide: autoSide,
         isFlatArt: isFlatArt,
