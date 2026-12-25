@@ -1239,6 +1239,7 @@
         // sticky sidebar (edit tools + exports) stays in view beside it.
         var maxH = Math.max(360, Math.min((window.innerHeight - areaTop - below) * 1.1, 1400));
         if (isSheet()) maxH = sheetRoom || Math.max(260, window.innerHeight * 0.62);
+        if (phone.on()) maxH = phone.room() - (els.hint.offsetHeight ? els.hint.offsetHeight + 6 : 0);
         var w = Math.max(160, Math.min(areaW, 1600));
         var h = w * z.h / z.w;
         if (h > maxH) { h = maxH; w = h * z.w / z.h; }
@@ -1257,6 +1258,7 @@
         if (!S.open || (S.photo && !S.display)) return;
         checkpoint();
         var z = size();
+        phone.title(S.doc.title || z.label, (S.doc.title ? z.label + ', ' : '') + z.w + ' \u00d7 ' + z.h + ' pixels');
         var r = S.photo ? S.display.naturalWidth / S.photo.Width : 1;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -1572,6 +1574,7 @@
         return 0;
     }
     function sheetFit(open) {
+        if (phone.on()) { phone.measure(); return; }
         var was = sheetRoom;
         sheetRoom = 0;
         els.studio.classList.toggle('has-sheet-open', !!open && isSheet());
@@ -1612,6 +1615,9 @@
         caretUpdates.forEach(function (u) { u(); });
         var first = p.querySelector('input:checked')
             || Array.prototype.filter.call(p.querySelectorAll('input, select, textarea, button'), function (el) { return el.offsetParent !== null && !el.disabled; })[0];
+        // On a phone, focus in a text field would put the keyboard over the sheet before anything is read.
+        if (phone.on()) first = p.querySelector('.imp-sheet-done') || first;
+        if (name === 'photo') phone.photos();
         if (first) first.focus({ preventScroll: true });
         sheetFit(true);
     }
@@ -1653,9 +1659,24 @@
         if (!openTool || !isSheet()) return;
         var p = pop(openTool), b = toolBtn(openTool);
         if ((p && p.contains(ev.target)) || (b && b.contains(ev.target))) return;
+        // The phone editor keeps the whole picture in view over the sheet: it can be moved with the sheet open.
+        if (phone.on() && els.box.contains(ev.target)) return;
         // The date picker's calendar hangs off the body, but belongs to the sheet.
         if (ev.target.closest && ev.target.closest('.flatpickr-calendar')) return;
         closeAllPops();
+    });
+
+    // The phone editor: the open post takes the whole screen (imp-phone.js).
+    var phone = window.ImpPhone.editor({
+        studio: els.studio, toolbar: els.toolbar, area: els.area, box: els.box,
+        back: { label: 'Back to your posts', go: function () { openStart(); } },
+        bar: { undo: els.undo, redo: els.redo, save: els.savePost, state: $('imp-save-state') },
+        menu: [$('imp-context'), els.resetAll, $('imp-help-btn')],
+        photos: { strip: els.studio.querySelector('.imp-strip'), pop: pop('photo'), rule: 'Photos may never show anyone under 18.' },
+        msgs: [els.error],
+        finish: { label: 'Share', icon: 'fa-share-nodes', title: 'Share your post', nodes: [els.toolbar.querySelector('.imp-exports'), els.caption] },
+        closeTool: function () { closeAllPops(); },
+        fit: function () { if (S.open) { fitCanvas(); draw(); } }
     });
 
     function setToolsEnabled(on) {
@@ -2290,8 +2311,10 @@
         $('imp-flip').setAttribute('aria-pressed', f.flip ? 'true' : 'false');
         $('imp-reset-crop').disabled = !S.doc.crops[S.doc.size] || f.mode !== 'fill';
         // Nothing to fit or tone without a photo: the strip is where one is added.
-        els.hint.firstElementChild.textContent = 'Tap the headline to type on it.' + (S.photo ? ' Drag the photo to move it; scroll or pinch to zoom.' : '');
-        ['photo', 'look'].forEach(function (name) { toolBtn(name).disabled = !S.open || !S.photo; });
+        els.hint.firstElementChild.textContent = 'Tap the headline to type on it.' + (S.photo ? ' Drag the photo to move it; ' + (phone.on() ? '' : 'scroll or ') + 'pinch to zoom.' : '');
+        // The phone's Photo tool is also where a photo is chosen.
+        toolBtn('look').disabled = !S.open || !S.photo;
+        toolBtn('photo').disabled = !S.open || (!S.photo && !phone.on());
     }
     function photoChanged(msg) {
         syncPhotoControls();
@@ -2483,6 +2506,7 @@
         kinds.hidden = true;
         pick.hidden = false;
         $('imp-start-saved').hidden = true;
+        $('imp-start-draft').hidden = true;
         $('imp-start-pick-h').focus();
     }
     // The post's words and layout for a purpose; fill: an event's facts or a park day.
@@ -2533,6 +2557,7 @@
         els.box.hidden = false;
         els.hint.hidden = false;
         els.caption.hidden = false;
+        phone.sync(true);
         setToolsEnabled(true);
         syncControls();
         rebuildLooked();
@@ -2547,6 +2572,8 @@
         reloadBadgeIfChanged();
         loadFont(S.doc.font).then(function () { if (S.open) draw(); });
         if (!focusWords) return;
+        // "Just a photo" on a phone: the first thing to do is choose it.
+        if (phone.on() && !S.photo && !hasTitle(curLayout())) { openPop('photo'); return; }
         var needs = hasTitle(curLayout()) && !S.doc.title;
         if (isSheet() ? needs : hasTitle(curLayout())) {
             openPop('words');
@@ -2562,6 +2589,7 @@
         closeAllPops();
         openStyle(false);
         S.open = false;
+        phone.sync(false);
         clearPhoto();
         S.doc = newDoc();
         S.design = null;
@@ -2736,24 +2764,54 @@
     if (els.savePost) els.savePost.addEventListener('click', savePost);
 
     var savedPosts = null, savedAsked = false;
-    function renderSaved() {
-        var draft = readDraft(), box = $('imp-start-saved'), rows = [];
-        if (draft && draft.unsaved !== false) {
-            var dt = Words.purpose(draft.doc.purpose);
-            rows.push('<div class="imp-saved is-draft" role="listitem"><button type="button" class="imp-saved-open" data-draft="1"><strong>Continue your last post</strong><span class="imp-start-hint">'
-                + esc((draft.doc.title || (dt ? dt.label : 'Untitled')) + ' \u00b7 not saved') + '</span></button>'
-                + '<button type="button" class="imp-btn imp-btn-secondary imp-btn-icon" data-forget="1" aria-label="Discard your last post" data-tip="Discard"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>');
-        }
-        (savedPosts || []).forEach(function (d) {
-            var p = Words.purpose(d.job), z = Core.SIZES[d.size], who = esc(d.name);
-            rows.push('<div class="imp-saved" role="listitem" data-id="' + (+d.id) + '"><a class="imp-saved-open" href="' + esc(C.studioUrl + '&design=' + (+d.id)) + '"><strong>' + who + '</strong><span class="imp-start-hint">'
-                + esc([p && p.label, z && z.label, shortDate(d.updated_at)].filter(Boolean).join(' \u00b7 ')) + '</span></a>'
-                + '<button type="button" class="imp-btn imp-btn-secondary imp-btn-icon" data-copy="1" aria-label="Duplicate ' + who + '" data-tip="Duplicate"><i class="fas fa-clone" aria-hidden="true"></i></button>'
-                + (d.can_delete ? '<button type="button" class="imp-btn imp-btn-secondary imp-btn-icon" data-del="1" aria-label="Delete ' + who + '" data-tip="Delete"><i class="fas fa-trash" aria-hidden="true"></i></button>' : '') + '</div>');
-        });
-        $('imp-saved-list').innerHTML = rows.join('');
-        box.hidden = !rows.length || kinds.hidden;
+    // Is white readable on this color?
+    function lightInk(hex) {
+        var n = parseInt(hexOk(hex, NAVY).slice(1), 16);
+        return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 150;
     }
+    var savedQ = $('imp-saved-q'), savedAll = false;
+    // One saved post as a card: its photo (or its headline on its color), what it is, and what can be done with it.
+    function savedCard(d) {
+        var p = Words.purpose(d.job), z = Core.SIZES[d.size], who = esc(d.name), no = '<span class="imp-saved-words">' + who + '</span>';
+        return '<div class="imp-saved" role="listitem" data-id="' + (+d.id) + '"><a class="imp-saved-open" href="' + esc(C.studioUrl + '&design=' + (+d.id)) + '">'
+            + '<span class="imp-saved-pic" aria-hidden="true" style="background-color:' + hexOk(d.color, NAVY) + (lightInk(d.color) ? '' : ';color:#1a202c') + '">'
+            + (+d.photo ? '<img src="' + esc(C.uir + 'Imp/file/' + (+d.photo) + '.thumb') + '" alt="" loading="lazy" decoding="async">' : '') + no + '</span>'
+            + '<strong>' + who + '</strong><span class="imp-start-hint">' + esc([p && p.label, z && z.label].filter(Boolean).join(' \u00b7 ')) + '</span><span class="imp-start-hint">' + esc(shortDate(d.updated_at)) + '</span></a>'
+            + '<span class="imp-saved-acts"><button type="button" class="imp-btn imp-btn-secondary imp-btn-icon" data-copy="1" aria-label="Duplicate ' + who + '" data-tip="Duplicate"><i class="fas fa-clone" aria-hidden="true"></i></button>'
+            + (d.can_delete ? '<button type="button" class="imp-btn imp-btn-secondary imp-btn-icon" data-del="1" aria-label="Delete ' + who + '" data-tip="Delete"><i class="fas fa-trash" aria-hidden="true"></i></button>' : '') + '</span></div>';
+    }
+    function renderSaved() {
+        var draft = readDraft(), box = $('imp-start-saved'), all = savedPosts || [];
+        var going = $('imp-start-draft');
+        var on = !!draft && draft.unsaved !== false;
+        if (on) {
+            var dt = Words.purpose(draft.doc.purpose);
+            going.innerHTML = '<div class="imp-saved is-draft"><button type="button" class="imp-saved-open" data-draft="1"><strong>Continue your last post</strong><span class="imp-start-hint">'
+                + esc((draft.doc.title || (dt ? dt.label : 'Untitled')) + ' \u00b7 not saved') + '</span></button>'
+                + '<button type="button" class="imp-btn imp-btn-secondary imp-btn-icon" data-forget="1" aria-label="Discard your last post" data-tip="Discard"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>';
+        } else going.innerHTML = '';
+        going.hidden = !on || kinds.hidden;
+        var q = savedQ.value.trim().toLowerCase();
+        var rows = q ? all.filter(function (d) {
+            var p = Words.purpose(d.job), z = Core.SIZES[d.size];
+            return [d.name, p && p.label, z && z.label].join(' ').toLowerCase().indexOf(q) >= 0;
+        }) : all;
+        savedQ.parentNode.hidden = all.length < 7;
+        // The newest few; the rest are one press, or a search, away.
+        var few = !q && !savedAll && rows.length > 8;
+        $('imp-saved-list').innerHTML = (few ? rows.slice(0, 8) : rows).map(savedCard).join('');
+        $('imp-saved-more').hidden = !few;
+        $('imp-saved-more').lastElementChild.textContent = 'Show all ' + rows.length;
+        $('imp-saved-none').hidden = !q || rows.length > 0;
+        box.hidden = !all.length || kinds.hidden;
+    }
+    savedQ.addEventListener('input', renderSaved);
+    $('imp-saved-more').addEventListener('click', function () {
+        savedAll = true;
+        renderSaved();
+        var next = $('imp-saved-list').children[8];
+        if (next) next.querySelector('a').focus();
+    });
     function loadSaved() {
         if (savedAsked) return;
         savedAsked = true;
@@ -2762,8 +2820,8 @@
             renderSaved();
         }, function () { savedAsked = false; });
     }
-    $('imp-saved-list').addEventListener('click', function (ev) {
-        var b = ev.target.closest('button');
+    $('imp-stage-empty').addEventListener('click', function (ev) {
+        var b = ev.target.closest('.imp-saved button');
         if (!b || isBusy()) return;
         var row = b.closest('.imp-saved'), id = +row.getAttribute('data-id');
         if (b.hasAttribute('data-draft')) {
@@ -2911,7 +2969,7 @@
         // and never wider than the rail's inside; in the strip below 1280px, 68 and 160.
         var rail = sizesInRail();
         lastRail = rail;
-        var hCss = rail ? 56 : 68, wMax = rail ? 104 : 160;
+        var hCss = rail ? 56 : phone.on() ? 44 : 68, wMax = rail ? 104 : phone.on() ? 72 : 160;
         if (rail && els.sizesRow.clientWidth) wMax = Math.max(40, Math.min(wMax, els.sizesRow.clientWidth - 18));
         var wCss = hCss * z.w / z.h;
         if (wCss > wMax) { wCss = wMax; hCss = wCss * z.h / z.w; }
@@ -2944,6 +3002,8 @@
         if (key !== S.doc.size) switchSize(key);
         say(Core.SIZES[key].label + '.');
     });
+
+    $('imp-sizes-all').addEventListener('click', function () { openPop('size'); });
 
     // ---- filmstrip ----
 
@@ -3612,6 +3672,12 @@
     document.addEventListener('keydown', function (ev) {
         if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
         var key = String(ev.key || '').toLowerCase();
+        // Ctrl/Cmd+S saves the post, from a text field too, not the web page.
+        if (key === 's' && !ev.shiftKey && S.open) {
+            ev.preventDefault();
+            if (!ev.repeat) els.savePost.click();
+            return;
+        }
         if (key !== 'z' && key !== 'y') return;
         var t = ev.target;
         if (t && (t.isContentEditable || t.tagName === 'TEXTAREA'
@@ -3666,6 +3732,7 @@
     function onResize() {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(function () {
+            if (S.open && phone.on() !== isSheet()) { closeAllPops(); openStyle(false); phone.sync(true); syncPhotoControls(); }
             sheetHeight();
             sideHeight();
             toolRowHint();

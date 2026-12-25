@@ -344,6 +344,48 @@ test('the leave bar: a dirty studio asks before the nav or the switcher leaves i
   }
 });
 
+test('on a phone an open post fills the screen: sheets over the dock, a finish step, and desktop put back', async () => {
+  const page = officer.page;
+  const wide = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto(`./index.php?Route=Imp/studio/p${P}&photo=${run.photoId}`);
+  await page.locator('[data-purpose="news"]').click();
+  const studio = page.locator('#imp-studio');
+  await expect(studio).toHaveClass(/is-phone/);
+  expect(await page.evaluate(() => !!document.querySelector('#imp-suite-nav')!.closest('[inert]') || document.querySelector<HTMLElement>('#imp-suite-nav')!.inert)).toBe(true);
+
+  // Words opens as a sheet that leaves the picture in sight.
+  if (!(await page.locator('#imp-f-title').isVisible())) await page.click('#imp-t-words');
+  await page.fill('#imp-f-title', 'Phone post');
+  const gap = await page.evaluate(() => {
+    const pop = document.querySelector('#imp-f-title')!.closest('.imp-pop')!.getBoundingClientRect();
+    return pop.top - document.querySelector('.imp-studio canvas')!.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeGreaterThanOrEqual(0);
+  await page.locator('.imp-sheet-done:visible').click();
+  await expect(page.locator('.imp-ftitle-text')).toHaveText('Phone post');
+  await expect(page.locator('#imp-save-post')).toHaveClass(/kn-save-dirty/);
+
+  // Choose and Adjust are two views of the Photo sheet.
+  await page.click('#imp-t-photo');
+  await expect(page.locator('.imp-strip')).toBeVisible();
+  await page.click('.imp-ftabs [data-tab="set"]');
+  await expect(page.locator('.imp-strip')).toBeHidden();
+  await page.keyboard.press('Escape');
+
+  await page.click('#imp-fgo');
+  await expect(page.locator('.imp-finish')).toBeVisible();
+  await expect(page.locator('.imp-finish #imp-caption-text, .imp-finish textarea').first()).toBeVisible();
+  await page.click('#imp-finish-back');
+
+  // Wide again: the page's own places, and nothing left out of reach.
+  await page.setViewportSize(wide);
+  await expect(studio).not.toHaveClass(/is-phone/);
+  expect(await page.evaluate(() => document.querySelectorAll('.imp-fbar, .imp-finish, .imp-sheet-head').length
+    + Array.from(document.querySelectorAll<HTMLElement>('*')).filter(e => e.inert).length)).toBe(0);
+  await expect(page.locator('#imp-f-title')).toHaveValue('Phone post');
+});
+
 test('each public page opens signed out, and is a 404 once its switch goes off', async ({ browser }) => {
   const anon = await browser.newContext();
   try {

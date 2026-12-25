@@ -966,9 +966,9 @@ html[data-theme="dark"] .imp-brand-switch-hint { color: var(--ork-text-secondary
 .imp-brand-foot {
     padding: 4px 2px 0;
     font-size: 12px;
-    color: var(--ork-text-muted);
+    color: var(--ork-text-secondary);
 }
-html[data-theme="dark"] .imp-brand-foot { color: var(--ork-text-muted); }
+html[data-theme="dark"] .imp-brand-foot { color: var(--ork-text-secondary); }
 
 /* ============================================================
    Managers' editors (imp-brand-edit.js; B-M2, B-M3, B-M5, B-M11).
@@ -1606,4 +1606,32 @@ html[data-theme="dark"] .imp-brand-jump a:focus-visible { outline-color: var(--o
     .imp-brand-guide > .imp-brand-foot { grid-column: 1 / -1; }
     .imp-brand-guide > [data-brand-sec='share'] .imp-brand-downloads { flex-direction: column; flex-wrap: nowrap; }
     .imp-brand-guide > [data-brand-sec='share'] .imp-brand-downloads .imp-btn { width: 100%; }
+}
+
+/* ── The guide on a phone: one part at a time (imp-brand-tabs.js) ──
+   Six parts, one screen each, instead of one long scroll. */
+@media screen and (max-width: 600px) {
+    .imp-brand-page[data-tab] .imp-brand-jump {
+        position: sticky;
+        top: 48px;   /* under the site bar */
+        z-index: 20;
+        flex-wrap: nowrap;
+        gap: 4px;
+        margin: 0 -6px 10px;
+        padding: 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        background: var(--ork-bg);
+    }
+    .imp-brand-page[data-tab] .imp-brand-jump a { flex: 0 0 auto; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; }
+    html #theme_container .imp-brand-jump a:hover { text-decoration: none; }
+    .imp-brand-page[data-tab] .imp-brand-jump a[aria-current] { background: var(--imp-btn-bg); }
+    html #theme_container .imp-brand-jump a[aria-current],
+    html[data-theme="dark"] #theme_container .imp-brand-jump a[aria-current] { color: #fff; }
+    .imp-brand-page[data-tab] .imp-brand-guide > [data-brand-sec]:not(.is-shown) { display: none; }
+    .imp-brand-edit-for { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* Nothing set yet: the element is its name and Add, on one line. */
+    .imp-brand-el.is-empty > .imp-brand-el-body { display: none; }
+    .imp-brand-el.is-empty > .imp-brand-el-head { margin: 0; }
+    .imp-brand-sec-body { gap: 8px; }
 }

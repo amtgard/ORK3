@@ -250,7 +250,9 @@
             b.type = 'button';
             b.setAttribute('data-brand-edit', key);
             b.appendChild(icon('fas fa-pen'));
-            b.appendChild(el('span', '', inherited ? 'Change for ' + ctx.shortName : 'Edit'));
+            var word = el('span', 'imp-brand-edit-word', inherited ? 'Change' : 'Edit');
+            if (inherited) word.appendChild(el('span', 'imp-brand-edit-for', ' for ' + ctx.shortName));
+            b.appendChild(word);
             b.addEventListener('click', function () { ctx.onEdit(key, b); });
             head.appendChild(b);
         }
@@ -264,8 +266,12 @@
     /** Leave an empty element out of a read-only view (the container stays for editors). */
     function hideIfEmpty(ctx, e, isEmpty, text) {
         if (!isEmpty) return;
-        if (ctx.canEdit) e.body.appendChild(empty(text));
-        else e.box.hidden = true;
+        if (!ctx.canEdit) { e.box.hidden = true; return; }
+        e.body.appendChild(empty(text));
+        // Nothing here yet: the button adds, and on a phone the whole element is one line.
+        e.box.classList.add('is-empty');
+        var w = e.box.querySelector('.imp-brand-edit-word');
+        if (w && w.textContent === 'Edit') w.textContent = 'Add';
     }
 
     // ---- Colors ----------------------------------------------------------

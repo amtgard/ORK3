@@ -106,6 +106,7 @@
 .impl-item-locked > span { flex: 1 1 220px; }
 
 .impl-item-title {
+    font-family: inherit;
     width: 100%;
     box-sizing: border-box;
     min-height: 44px;
@@ -341,7 +342,7 @@
 /* A field focused by keyboard scrolls clear of the sticky foot. */
 .impl-item-card :is(input, select, textarea, button, summary) { scroll-margin-bottom: 64px; }
 @media (max-width: 599px) { .impl-item-card :is(input, select, textarea, button, summary) { scroll-margin-bottom: 96px; } }
-.impl-item-stamp { margin: 0 0 0 auto; font-size: 12px; color: var(--ork-text-muted); }
+.impl-item-stamp { margin: 0 0 0 auto; font-size: 12px; color: var(--ork-text-secondary); }
 .impl-item-confirm p { margin: 0 0 8px; }
 
 @media (min-width: 600px) {
@@ -586,4 +587,20 @@ html[data-theme="dark"] #theme_container textarea.impl-item-caption:focus { bord
 
 @media print {
     .impl-kit, .impl-item-foot, .impl-item-confirm, .impl-item-captools, .impl-item-attach, .impl-item-offer, .impl-item-override-tab, .impl-item-repeat-open, .impl-item-repeat-form, .impl-item-back, .impl-item-statusbox .impl-item-next-list, .impl-item-statusbox .impl-item-next-label { display: none !important; }
+}
+
+/* ── A planned item on a phone: Save and the next step under the thumb ── */
+.impl-item-end:empty { display: none; }
+.impl-item-end { display: flex; align-items: center; gap: 12px; }
+@media (max-width: 599px) {
+    .impl-item-card { padding: 12px 14px 14px; gap: 12px; }
+    .impl-item-back { margin: 0; }
+    .impl-item-title { font-size: 20px; }
+    .impl-item-foot.is-bar { flex-wrap: nowrap; margin: 0 -14px -14px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.1); }
+    .impl-item-foot.is-bar > .imp-btn { flex: 1 1 0; min-height: 48px; justify-content: center; }
+    .impl-item-foot.is-bar > .impl-item-step { flex: 2 1 0; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
+    .impl-item-foot.is-bar .impl-item-step-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .impl-item-foot.is-bar .impl-item-step .impl-item-actions { flex-wrap: nowrap; gap: 8px; width: 100%; }
+    .impl-item-foot.is-bar > .impl-item-step:not(:has(button)) { display: none; }
+    .impl-item-foot.is-bar .impl-item-step .imp-btn { flex: 1 1 0; min-width: 0; min-height: 48px; justify-content: center; }
 }

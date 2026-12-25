@@ -143,6 +143,7 @@ $ppTools = [
 $ppToolGaps = ['details', 'style'];
 ?>
 <link rel="stylesheet" href="<?= $ppH($ppCss('revised-frontend/style/imp-print.css')) ?>">
+<link rel="stylesheet" href="<?= $ppH($ppCss('revised-frontend/style/imp-phone.css')) ?>">
 
     <div class="impp" id="impp-root">
         <noscript><p class="impp-noscript">Turn on JavaScript to make a flyer.</p></noscript>
@@ -221,6 +222,7 @@ foreach ($ppTemplates as $ppT):
         </section>
 
         <div class="imp-studio impp-studio" id="impp-studio" hidden>
+            <a class="impp-phone-back" id="impp-phone-back" href="<?= $ppH($ppDesigns !== '' ? $ppDesigns : UIR . 'ImpPrint/index/' . $ppToken) ?>" data-imp-guard hidden>Back to flyers</a>
             <aside class="imp-strip impp-strip" id="impp-strip" aria-label="Photos">
                 <div class="imp-search imp-strip-search">
                     <i class="fas fa-search" aria-hidden="true"></i>
@@ -309,6 +311,7 @@ foreach ($ppTemplates as $ppT):
                         </div>
                     </div>
                     <div class="impp-sizes-row" id="impp-sizes-row"></div>
+                    <button type="button" class="imp-sizes-all" id="impp-sizes-all"><i class="fas fa-ruler-combined" aria-hidden="true"></i><span>All sizes</span></button>
                 </div>
                 </div>
             </section>
@@ -470,4 +473,5 @@ foreach ($ppTemplates as $ppT):
 <?php if ($ppPress !== '') : /* the Press Kit is shipped and open here: its Publish to Downloads sheet */ ?>
 <script src="<?= $ppH($ppJs('imp/imp-press-publish.js')) ?>"></script>
 <?php endif; ?>
+<script src="<?= $ppH($ppJs('imp/imp-phone.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-print-studio.js')) ?>"></script>

@@ -1338,6 +1338,22 @@
         acts.appendChild(b);
         stepEl.appendChild(acts);
     }
+    // On a phone the foot is the thumb's bar: Save and the next step. What is rarely
+    // needed (Delete, who changed it) moves up to the end of the card.
+    (function () {
+        var foot = $('imp-plan-foot'), end = $('imp-plan-end');
+        if (!foot || !end || !root.matchMedia) return;
+        var mq = root.matchMedia('(max-width: 599px)');
+        var home = stepEl && stepEl.nextSibling, parent = stepEl && stepEl.parentNode;
+        var rest = Array.prototype.slice.call(foot.children, 1);
+        function place() {
+            foot.classList.toggle('is-bar', mq.matches);
+            if (stepEl) { if (mq.matches) foot.appendChild(stepEl); else parent.insertBefore(stepEl, home); }
+            rest.forEach(function (n) { (mq.matches ? end : foot).appendChild(n); });
+        }
+        place();
+        if (mq.addEventListener) mq.addEventListener('change', place);
+    })();
     function takeStep(b) {
         var step = stepEl.getAttribute('data-step');
         if (step === 'caption') { toggleIdeas(null, true); captionEl.focus(); }

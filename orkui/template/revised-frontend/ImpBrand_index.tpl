@@ -300,6 +300,7 @@ $bpLevelWord = $bpP > 0 ? 'park' : ($bpK > 0 ? 'kingdom' : 'group');
 <script src="<?= $bpH($bpJs('imp/imp-api.js')) ?>"></script>
 <script src="<?= $bpH($bpJs('imp/imp-pdf.js')) ?>"></script>
 <script src="<?= $bpH($bpJs('imp/imp-brand-sheet.js')) ?>"></script>
+<script src="<?= $bpH($bpJs('imp/imp-brand-tabs.js')) ?>"></script>
 <script src="<?= $bpH($bpJs('imp/imp-brand-view.js')) ?>"></script>
 <script src="<?= $bpH($bpJs('imp/imp-brand-kit.js')) ?>"></script>
 <?php if ($bpIsManager): ?>

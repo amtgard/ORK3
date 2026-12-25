@@ -920,7 +920,8 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                     </div>
                 </div>
             <?php endif; ?>
-            <div class="impl-item-foot">
+            <div class="impl-item-end" id="imp-plan-end"></div>
+            <div class="impl-item-foot" id="imp-plan-foot">
                 <button type="button" class="imp-btn <?= $piNew ? 'imp-btn-primary' : 'imp-btn-save' ?>" data-act="save"<?= $piLocked ? ' hidden' : '' ?>><i class="fas fa-floppy-disk" aria-hidden="true"></i><span><?= $piNew ? 'Add to the plan' : 'Save' ?></span></button>
                 <?php if ($piCanDelete) : ?>
                     <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="delete" aria-expanded="false" aria-controls="imp-plan-confirm-delete"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Delete</span></button>

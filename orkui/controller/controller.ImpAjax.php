@@ -672,6 +672,9 @@ class Controller_ImpAjax extends Controller
             'updated_at' => (string) $d['UpdatedAt'],
             'updated_by' => (string) $d['UpdatedBy'],
             'can_delete' => (bool) $d['Can']['Delete'],
+            // For its card: the photo (its file answers only while the viewer may see it), else the words on a color.
+            'photo'      => (int) ($d['Doc']['photos'][0]['id'] ?? 0),
+            'color'      => preg_match('/^#[0-9a-f]{6}$/i', (string) ($d['Doc']['post']['fill']['c1'] ?? '')) ? (string) $d['Doc']['post']['fill']['c1'] : '',
         ], array_slice($r['Designs'], 0, 60))]);
     }
 

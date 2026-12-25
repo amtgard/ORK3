@@ -597,7 +597,7 @@ html[data-theme="dark"] .imp-btn-danger-quiet { color: #feb2b2; }
    only unsaved changes make it one, so the two can't be mistaken. */
 .imp-btn-save { background: #e2e8f0; color: #56627a; transition: background-color 0.2s, box-shadow 0.2s, color 0.2s; }
 .imp-btn-save:hover:not(:disabled) { background: #d5dde8; color: #4a5568; }
-html[data-theme="dark"] .imp-btn-save:not(.kn-save-dirty):not(.kn-save-done) { background: rgba(255, 255, 255, 0.07); color: #a0aec0; }
+html[data-theme="dark"] .imp-btn-save:not(.kn-save-dirty):not(.kn-save-done) { background: rgba(255, 255, 255, 0.07); color: #b4c0d0; }
 .imp-btn-save.kn-save-dirty,
 .imp-btn-save.kn-save-dirty:hover:not(:disabled),
 .imp-btn-save.kn-save-done { color: #fff; }
@@ -805,7 +805,7 @@ html[data-theme] #theme_container a.imp-btn-quiet:hover { color: var(--ork-text)
     margin: 5px 0 0;
     font-size: 12px;
     line-height: 1.45;
-    color: var(--ork-text-muted);
+    color: var(--ork-text-secondary);
 }
 
 .imp-input,
@@ -2495,13 +2495,27 @@ html[data-theme="dark"] .imp-img-missing { background: var(--imp-tile-bg); color
 .imp-start-opt { display: flex; align-items: flex-start; gap: 12px; min-height: 68px; padding: 12px; }
 .imp-start-opt > i { flex: 0 0 22px; margin-top: 2px; font-size: 18px; text-align: center; color: var(--ork-link); }
 .imp-start-opt strong, .imp-saved-open strong { display: block; }
-.imp-start-hint { display: block; font-size: 12px; color: var(--ork-text-muted); }
+.imp-start-hint { display: block; font-size: 12px; color: var(--ork-text-secondary); }
 .imp-start-opt:hover, .imp-saved-open:hover { border-color: var(--rp-border-strong); background: var(--ork-surface-hover); }
 .imp-start-opt:focus-visible, .imp-saved-open:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 .imp-start-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .imp-start-acts .imp-btn i { margin-right: 6px; }
-.imp-saved-list { display: grid; gap: 6px; margin-top: 8px; }
-.imp-saved { display: flex; align-items: stretch; gap: 6px; }
+/* Saved posts are pictures: a card each, with its photo or its words on its color. */
+.imp-saved-search { max-width: 320px; margin-top: 8px; }
+.imp-saved-search[hidden] { display: none; }
+.imp-saved-more { margin-top: 12px; }
+.imp-saved-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; margin-top: 10px; }
+.imp-saved { position: relative; display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+.imp-saved.is-draft { margin: 0 0 16px; }
+.imp-saved.is-draft .imp-saved-open { border-color: var(--ork-badge-orange-text); }
+.imp-saved-list .imp-saved-open { display: flex; flex-direction: column; gap: 1px; padding: 0 0 48px; overflow: hidden; }
+.imp-saved-list .imp-saved-open > :not(.imp-saved-pic) { margin: 0 10px; }
+.imp-saved-list .imp-saved-open > strong:not(.imp-saved-pic) { margin-top: 8px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.imp-saved-pic { position: relative; display: flex; align-items: flex-end; aspect-ratio: 1; padding: 10px; box-sizing: border-box; color: #fff; }
+.imp-saved-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.imp-saved-words { font-size: 17px; font-weight: 700; line-height: 1.2; overflow: hidden; }
+.imp-saved-acts { position: absolute; left: 4px; right: 4px; bottom: 2px; display: flex; justify-content: flex-end; }
+.imp-saved-acts .imp-btn { border-color: transparent; background: none; box-shadow: none; }
 .imp-saved-open { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 12px; overflow-wrap: anywhere; }
 .imp-saved .imp-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
 .imp-saved .imp-btn.is-sure { color: var(--ork-badge-red-text, #9b1c1c); }
@@ -3693,3 +3707,48 @@ html[data-theme="dark"] .imp-help-head h2 {
 .imp-donate-to { display: block; max-width: 420px; margin-bottom: 12px; font-weight: 600; }
 .imp-donate-to .imp-input { width: 100%; margin-top: 4px; font-weight: 400; }
 .imp-people-field { margin-top: 6px; }
+
+/* ── Phones: one slim header for every Marketing page ──
+   The page's name is the button that opens the section list, so the name, "Working
+   for" and the section list are one band instead of three. (The h1 is still there
+   for screen readers.) */
+@media (max-width: 600px) {
+    .imp-root:has(> .imp-suite-nav) { position: relative; }
+    .imp-root:has(> .imp-suite-nav) > .imp-header { gap: 0 8px; padding: 4px 8px 6px 12px; min-height: 62px; }
+    .imp-root:has(> .imp-suite-nav) > .imp-header .rp-header-icon-title { height: 32px; overflow: hidden; opacity: 0; }
+    .imp-root > .imp-header .rp-header-actions { grid-row: 1 / span 2; }
+    .imp-root > .imp-header:has(.imp-scope-select) .rp-header-actions { grid-row: 1; }
+    .imp-root > .imp-header .imp-scope { grid-column: 1; min-height: 20px; font-size: 13px; }
+    .imp-root > .imp-header .imp-scope:has(select) { grid-column: 1 / -1; }
+    .imp-suite-nav { position: static; border-top: 0; }
+    .imp-suite-nav:not([data-open]) { border-bottom-width: 0; }
+    .imp-suite-toggle,
+    html[data-theme="dark"] .imp-suite-toggle {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 1;
+        width: calc(100% - 176px);
+        min-height: 44px;
+        padding: 0 4px 0 12px;
+        color: #fff;
+        font-size: 18px;
+        font-weight: 700;
+    }
+    .imp-suite-toggle-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .imp-suite-toggle .imp-suite-toggle-caret { margin-left: 2px; font-size: 14px; opacity: 1; }
+    .imp-suite-toggle:focus-visible, html[data-theme="dark"] .imp-suite-toggle:focus-visible { outline-color: #fff; outline-offset: -4px; }
+    /* A saved post, a planned item: a page with its own way back doesn't repeat its section's tabs. */
+    .imp-root:has(#imp-plan-item) .imp-subnav { display: none; }
+
+    /* Posts: what the post is for, two to a row; the photo is chosen in the editor. */
+    #imp-studio.is-starting { padding-bottom: 16px; }
+    #imp-studio.is-starting .imp-strip { display: none; }
+    .imp-start-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .imp-start-opt { flex-direction: column; gap: 6px; min-height: 76px; }
+    .imp-start-opt > i { flex: 0 0 auto; margin: 0; font-size: 20px; }
+    .imp-start-opt .imp-start-hint { display: none; }
+    .imp-saved-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .imp-saved-search { max-width: none; }
+}
+.imp-saved-pic .imp-img-missing { display: none; }   /* the words behind it show */

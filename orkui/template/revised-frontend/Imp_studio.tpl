@@ -141,6 +141,7 @@ $impConfig = [
     'planned'    => (object) $impPlanned,
 ];
 ?>
+    <link rel="stylesheet" href="<?= HTTP_TEMPLATE . 'revised-frontend/style/imp-phone.css?v=' . filemtime(DIR_TEMPLATE . 'revised-frontend/style/imp-phone.css') ?>">
     <div class="imp-studio is-starting" id="imp-studio">
         <aside class="imp-strip" aria-label="Photos">
             <div class="imp-search imp-strip-search">
@@ -179,6 +180,7 @@ $impConfig = [
                 </div>
                 <p class="imp-canvas-hint" id="imp-canvas-hint" hidden><span>Tap the headline to type on it.</span><span class="imp-canvas-hint-keys"> Arrow keys move the photo (Shift for bigger steps), + and &minus; zoom, Enter edits the headline.</span></p>
                 <div class="imp-start" id="imp-stage-empty">
+                    <div id="imp-start-draft" hidden></div>
                     <div id="imp-start-kinds">
                         <h2 class="imp-start-h" id="imp-start-h" tabindex="-1">What is your post for?</h2>
                         <p class="imp-hint" id="imp-start-sub">Each one starts with the right words and layout. You can add a photo now, later, or not at all.</p>
@@ -194,7 +196,10 @@ $impConfig = [
                     </div>
                     <div id="imp-start-saved" hidden>
                         <h2 class="imp-start-h imp-start-h2" id="imp-saved-h">Your saved posts</h2>
+                        <div class="imp-search imp-saved-search" hidden><i class="fas fa-search" aria-hidden="true"></i><label class="rp-sr-only" for="imp-saved-q">Search your saved posts</label><input type="search" class="imp-input" id="imp-saved-q" placeholder="Search your posts" autocomplete="off"></div>
+                        <p class="imp-hint" id="imp-saved-none" role="status" hidden>No saved posts match.</p>
                         <div class="imp-saved-list" id="imp-saved-list" role="list" aria-labelledby="imp-saved-h"></div>
+                        <button type="button" class="imp-btn imp-btn-secondary imp-saved-more" id="imp-saved-more" hidden><i class="fas fa-chevron-down" aria-hidden="true"></i><span>Show all</span></button>
                     </div>
                 </div>
             </div>
@@ -202,6 +207,7 @@ $impConfig = [
             <div class="imp-sizes" id="imp-sizes" role="group" aria-labelledby="imp-sizes-h" hidden>
                 <p class="imp-sizes-h" id="imp-sizes-h">Every size</p>
                 <div class="imp-sizes-row" id="imp-sizes-row"></div>
+                <button type="button" class="imp-sizes-all" id="imp-sizes-all"><i class="fas fa-crop-simple" aria-hidden="true"></i><span>All sizes</span></button>
             </div>
 
             <section class="imp-caption" id="imp-caption" aria-labelledby="imp-caption-h" hidden>
@@ -338,7 +344,7 @@ $impConfig = [
 
                 <div class="imp-tool imp-tool-gap imp-tool-style">
                     <button type="button" class="imp-tool-btn" id="imp-t-style" aria-expanded="false" aria-controls="imp-style-tools">
-                        <i class="fas fa-palette" aria-hidden="true"></i><span class="imp-tool-name">Style</span><span class="imp-tool-val">Your brand, or your own</span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
+                        <i class="fas fa-palette" aria-hidden="true"></i><span class="imp-tool-name">Style</span><span class="imp-tool-back rp-sr-only">Back to all tools</span><span class="imp-tool-val">Your brand, or your own</span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div class="imp-style-tools" id="imp-style-tools" role="group" aria-label="Style" hidden>
@@ -521,7 +527,7 @@ $impConfig = [
 
                 <div class="imp-tool">
                     <button type="button" class="imp-tool-btn" id="imp-t-border" aria-expanded="false" aria-controls="imp-p-border">
-                        <i class="fas fa-vector-square" aria-hidden="true"></i><span class="imp-tool-name">Border</span><span class="imp-tool-val" id="imp-v-border"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
+                        <i class="far fa-square" aria-hidden="true"></i><span class="imp-tool-name">Border</span><span class="imp-tool-val" id="imp-v-border"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
                     </button>
                     <div class="imp-pop" id="imp-p-border" role="group" aria-label="Border" hidden>
                         <fieldset class="imp-fieldset">
@@ -617,4 +623,5 @@ $impConfig = [
 <?php if ($impPlan !== null) : ?>
 <script src="<?= $impJs('imp/imp-plan-link.js') ?>"></script>
 <?php endif; ?>
+<script src="<?= $impJs('imp/imp-phone.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-studio.js') ?>"></script>

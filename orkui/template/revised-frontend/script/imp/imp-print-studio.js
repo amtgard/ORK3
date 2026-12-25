@@ -608,12 +608,14 @@
     }
     function layoutOf(doc) { return PC.layout(doc, layoutCtx(doc), Paint.measurer(mctx, doc.style)); }
 
+    function footH() { var f = els.area.querySelector('.impp-canvas-foot'); return f ? f.offsetHeight : 0; }
+
     function fitCanvas() {
         var g = geom(), T = g.trim;
         var cs = getComputedStyle(els.area);
         var areaW = els.area.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
         var top = els.box.getBoundingClientRect().top;
-        var maxH = isSheet() ? (S.sheetRoom || Math.max(240, window.innerHeight * 0.58)) : Math.max(380, Math.min(window.innerHeight - Math.max(top, 0) - 56, 1400));
+        var maxH = phone.on() ? phone.room() - (footH() ? footH() + 6 : 0) : isSheet() ? (S.sheetRoom || Math.max(240, window.innerHeight * 0.58)) : Math.max(380, Math.min(window.innerHeight - Math.max(top, 0) - 56, 1400));
         var w = Math.max(160, Math.min(areaW, 1400));
         var h = w * T.h / T.w;
         if (h > maxH) { h = maxH; w = h * T.w / T.h; }
@@ -778,6 +780,7 @@
             try { Paint.thumb(cv, d, layoutCtx(d), assets); } catch (e) { /* a thumbnail is a nicety */ }
         });
     }
+    $('impp-sizes-all').addEventListener('click', function () { openTool('size'); });
     els.sizesRow.addEventListener('click', function (ev) {
         var b = ev.target.closest('[data-product]');
         if (!b) return;
@@ -1449,7 +1452,7 @@
         renderPanel(name);
         p.hidden = false;
         b.setAttribute('aria-expanded', 'true');
-        els.studio.classList.toggle('has-sheet-open', isSheet());
+        els.studio.classList.toggle('has-sheet-open', isSheet() && !phone.on());
         if (!isSheet()) {
             var list = b.closest('.imp-tools'), tool = b.parentNode;
             var top = tool.offsetTop - list.offsetTop, bottom = top + tool.offsetHeight;
@@ -1459,6 +1462,9 @@
         if (name === 'qr' && LEVEL === 'park' && !S.park) loadPark(false);
         var within = name === 'style' ? 'details[open] ' : '';
         var first = p.querySelector([within + 'input:checked', within + 'input', within + 'select', within + 'button', 'summary'].join(', '));
+        // On a phone, focus in a text field would put the keyboard over the sheet before anything is read.
+        if (phone.on()) first = p.querySelector('.imp-sheet-done') || first;
+        if (name === 'photo') phone.photos();
         if (first) first.focus({ preventScroll: true });
         sheetHeight();
         sheetFit(true);
@@ -1475,6 +1481,7 @@
     // On a phone an open sheet covers the lower screen: the flyer shrinks to the
     // room above it and scrolls to the top, so every change stays in view.
     function sheetFit(open) {
+        if (phone.on()) { phone.measure(); return; }
         var was = S.sheetRoom || 0;
         S.sheetRoom = 0;
         if (open && isSheet() && S.openTool) {
@@ -1516,6 +1523,7 @@
         if (!S.openTool || !isSheet()) return;
         var p = $('impp-p-' + S.openTool), b = $('impp-t-' + S.openTool);
         if ((p && p.contains(ev.target)) || (b && b.contains(ev.target))) return;
+        if (phone.on() && els.box.contains(ev.target)) return;   // the flyer can be moved with the sheet open
         if (ev.target.closest && ev.target.closest('.flatpickr-calendar')) return;
         closeTool();
     });
@@ -1682,7 +1690,7 @@
         },
         photo: function () {
             var rec = photoRec(), ref = photoRef();
-            if (!rec || !ref) return '<p class="imp-hint">Choose a photo from the strip' + (isSheet() ? ' above the flyer' : '') + '. Only photos from the library can go on a flyer.</p>';
+            if (!rec || !ref) return '<p class="imp-hint">Choose a photo' + (isSheet() ? ' first' : ' from the strip') + '. Only photos from the library can go on a flyer.</p>';
             var h = '<div class="impp-field"><label class="imp-label" for="impp-zoom">Zoom</label>'
                 + '<input type="range" id="impp-zoom" class="impp-range" min="100" max="400" step="5" data-f="photo.zoom" value="' + Math.round(ref.zoom * 100) + '"></div>';
             h += '<div class="imp-pop-actions"><button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="photo-centre"><i class="fas fa-crosshairs" aria-hidden="true"></i>Centre on the subject</button>'
@@ -2186,6 +2194,26 @@
 
     // ---- saving (explicit), conflicts, the leave guard ----
 
+    // The phone editor: the open flyer takes the whole screen (imp-phone.js).
+    var phone = root.ImpPhone.editor({
+        studio: els.studio, toolbar: els.toolbar, area: els.area, box: els.box,
+        back: { label: 'Back to flyers', go: function () { $('impp-phone-back').click(); } },   // a guarded link: asks about unsaved work
+        bar: { undo: $('impp-undo'), redo: $('impp-redo'), save: els.save, state: $('impp-save-state') },
+        menu: [$('imp-context'), $('impp-gray'), $('impp-guides'), $('impp-reset'), $('imp-help-btn')],
+        photos: { strip: $('impp-strip'), pop: $('impp-p-photo'), rule: 'Photos may never show anyone under 18.' },
+        sheets: [els.pop, els.saveName],
+        msgs: [$('impp-notices'), els.conflict, els.saveStatus],
+        finish: {
+            label: 'Print', icon: 'fa-print', title: 'Print your flyer', nodes: [els.preflight, els.toolbar.querySelector('.impp-exports')],
+            open: function () {
+                if (els.preflight.hidden) els.preflightBtn.click();
+                if (dl.sheet.hidden && !dl.btn.disabled) dlOpen();
+            }
+        },
+        closeTool: function () { closeTool(); },
+        fit: function () { if (S.doc && !els.studio.hidden) { fitCanvas(); draw(); } }
+    });
+
     var saving = false;
     var saveCheck = root.ImpSave.track(els.save, $('impp-save-state'), function () {
         return !S.doc ? '' : !S.design.id ? 'new' : isDirty() ? 'dirty' : 'saved';
@@ -2193,7 +2221,9 @@
     function saveState(now) { if (!saving) saveCheck(now); }   // while saving, the button says so
     function syncSave() {
         els.save.disabled = saving;
-        root.ImpSave.label(els.save, S.design.id ? 'Save' : 'Save design');
+        root.ImpSave.label(els.save, S.design.id || phone.on() ? 'Save' : 'Save design');
+        var made = PC.PRODUCTS[S.doc.product];
+        phone.title(S.design.name || made.label, (S.design.name ? made.label + ', ' : '') + made.size);
         saveState();
         planSync();
         publishSync();
@@ -2374,6 +2404,12 @@
         this.setAttribute('aria-pressed', S.guides ? 'true' : 'false');
         redraw();
     });
+    // Ctrl/Cmd+S saves the flyer, from a text field too, not the web page.
+    document.addEventListener('keydown', function (ev) {
+        if (!S.doc || els.studio.hidden || !(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey || String(ev.key).toLowerCase() !== 's') return;
+        ev.preventDefault();
+        if (!ev.repeat && !els.save.hidden) els.save.click();
+    });
     document.addEventListener('keydown', function (ev) {
         if (!S.doc || els.studio.hidden || !(ev.ctrlKey || ev.metaKey) || String(ev.key).toLowerCase() !== 'z') return;
         var t = ev.target;
@@ -2397,6 +2433,7 @@
         hist.clear();
         els.chooser.hidden = true;
         els.studio.hidden = false;
+        phone.sync(true);
         if (!dirtyRegistered && Shell && Shell.registerDirty) {
             dirtyRegistered = true;
             Shell.registerDirty('flyer', isDirty);
@@ -2627,6 +2664,7 @@
         reads.forEach(function (p) { if (p) p.then(draw, function () { /* drawn without it */ }); });
     }
     function showChooser() {
+        phone.sync(false);
         els.studio.hidden = true;
         els.chooser.hidden = false;
         closeEvents();
@@ -3200,6 +3238,7 @@
     function onResize() {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(function () {
+            if (S.doc && !els.studio.hidden && phone.on() !== isSheet()) { closeTool(); phone.sync(true); syncSave(); }
             sheetHeight();
             if (S.doc && !els.studio.hidden) { fitCanvas(); draw(); }
         }, 80);
