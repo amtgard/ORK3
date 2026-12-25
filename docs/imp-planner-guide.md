@@ -36,25 +36,36 @@ channels. Officers set them up on the **Channels** page. Until there are some, t
 
 ## Adding a post
 
+The quick way for a park day: tap the park day on the calendar, then **Post about this park day**.
+The day, time and place are already written. **Make a draft every time** does the same for every
+one of them, with a different caption each time.
+
+For anything else:
+
 1. Tap **Add an item**, or tap a day on the calendar.
 2. Pick the type. **Social post** is the usual one; the others are **Print run**,
    **Press outreach**, **Event listing**, **Newsletter / announcement**, **In person** and
    **Other**.
-3. Give it a **Title** and a **Date**, and a **Time** if it matters.
-4. Write the **Caption**. Each channel shows how many characters you have left. Use
-   **Customize for** a channel when one needs different words; the rest keep the shared caption.
-   The **Insert** menu adds your brand's hashtags and lines.
-5. Tick the **Channels** it goes to and choose **Who's on it**.
-6. Add the image (see below), then save.
+3. Write the **Caption**, or tap **Start from an idea** and pick one. The ideas use what the ORK
+   knows: the event, your next park day and your brand's hashtags. A fact the ORK doesn't have is
+   left out. Read it over and make it sound like you. **Different words for one channel** is there
+   when one place needs its own version.
+4. Check the **Date**, **Channels** and **Who's on it**. They start with the channels you used last
+   time and with you.
+5. If the post is **About an event**, pick the event so its facts are there for the caption and image.
+6. Tap **Make the image** (see below) or **Add to the plan**.
+
+After that the item always shows its next step at the top: write the caption, make the image, mark
+it ready, post it. Everything else is under **Change status** and **More options**.
 
 If two people edit the same item, the Planner never overwrites anyone quietly. You are asked to
 **Keep mine** or **Reload their version**.
 
 ## Making the image
 
-On a social post, **Make the image** opens Image Studio already sized for the post. When you
-finish there, **Attach to plan** puts the image back on the item. A print run offers
-**Make the flyer** (Print Studio), and press outreach can link something from the Press Kit.
+On a social post, **Make the image** saves the post and opens Posts already sized for it. When you
+finish there, **Attach to plan** puts the image on the item and takes you back to it. A print run
+offers **Make the flyer** (in Flyers), and press outreach can link something from Press.
 
 Made the image somewhere else? Use **Attach an image made elsewhere** and tick both
 **Everyone recognizable agreed to be shown** and **No one in this image is under 18**. If the
@@ -70,21 +81,30 @@ sends it to them as **Waiting for OK**. They give the OK or send it back with a 
 
 ## Posting: the post-now kit
 
-When it's time, tap **Post now** on the item (or on Marketing home). For each channel the kit
-lets you:
+When it's time, tap **Post now** on the item (or on Marketing home). For each channel:
 
-1. **Copy caption**.
-2. **Share image** (on a phone it goes straight to the app) or **Download**.
-3. **Open** the channel, and post it there.
-4. Come back and tap **Mark posted**. You can paste the link to the live post.
+1. Tap **Copy caption and share** on a phone, or **Copy caption and download image** on a computer.
+2. **Open** the channel, and post it there.
+3. Come back and tap **Mark posted**, or **Mark all posted** once it's up everywhere.
+
+**More** has the image or caption alone, the alt text, a place to paste the link to the live post,
+and **Skip this channel**.
+
+Won't be around at the time? Facebook and Instagram let you schedule the post yourself in Meta
+Business Suite. Do that, then mark it posted here.
 
 ## Planning promotion for an event
 
 Open an ORK event on the calendar and tap **Plan promotion**. The Planner suggests a timeline:
-save the date, the flyer, reminders, a thank-you after. Nothing is added until you tick what you
-want and add them as drafts. If the event moves, the plan offers to shift its items; if it is
+an announcement, the flyer, reminders, a thank-you after. If the event is close, the announcement
+is due now and what no longer fits is left unticked. Each post comes with a caption written from
+the event's own details, and you are put on all of it. Nothing is added until you say so, and
+everything is added as a draft. If the event moves, the plan offers to shift its items; if it is
 cancelled, it offers to skip what's left and add a cancellation notice. **Copy the plan from**
 an earlier date reuses last time's plan.
+
+Once the event is over, the same panel shows how many players signed in, how many were there for
+the first time, and how many came last time.
 
 ## Campaigns
 
@@ -103,7 +123,8 @@ Planner adds each copy about a month ahead. **Stop repeating** leaves the copies
 
 Reminders are **in-app only**: they arrive in your ORK notification bell, never by email or text.
 You get one when you are put on an item, the day before something is due that isn't ready,
-when a post is due, and when something looks overdue ("Did this go out?"). Several due on one day
+when a post is due (even if it isn't ready yet), and when something looks overdue ("Did this go
+out?"). If nobody is on an item, whoever added it gets its reminders. Several due on one day
 arrive as one reminder. Want reminders on your phone? Use the calendar feed.
 
 ## My items and the calendar feed

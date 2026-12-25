@@ -472,7 +472,7 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                         <div class="impl-item-slot-empty" id="imp-plan-noimage"<?= $piUsableCount > 0 ? ' hidden' : '' ?>>
                             <i class="fas fa-image" aria-hidden="true"></i>
                             <?php if ($piStudio !== '') : ?>
-                                <a class="imp-btn imp-btn-primary" href="<?= $piH($piStudio) ?>" data-act="make-image"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the image</span></a>
+                                <a class="imp-btn imp-btn-secondary" href="<?= $piH($piStudio) ?>" data-act="make-image"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the image</span></a>
                             <?php else : ?>
                                 <span>No image yet.</span>
                             <?php endif; ?>

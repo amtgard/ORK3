@@ -697,6 +697,7 @@ button.impl-parkday:focus-visible { outline: 2px solid var(--imp-focus); outline
     /* The list: each row a card */
     .impl-listwrap { overflow-x: visible; }
     .impl-table thead { display: none; }
+    .impl-table.dataTable tbody tr > td { background: transparent !important; box-shadow: none !important; }
     .impl-table, .impl-table tbody { display: block; width: 100%; box-sizing: border-box; }
     .impl-table tr {
         display: grid;

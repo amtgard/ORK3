@@ -1151,6 +1151,9 @@
             ideaTip.appendChild(u);
         }
         ideaTip.hidden = false;
+        // On a phone the ideas push the caption off the screen: show what was just written.
+        var top = captionEl.getBoundingClientRect().top;
+        if (top < 56 || top > root.innerHeight - 160) captionEl.scrollIntoView({ block: 'center' });
     }
     function undoIdea() {
         if (!beforeIdea) return;
@@ -1883,7 +1886,7 @@
         }
         if (tip) {
             var meta = left.some(function (r) { return r.platform === 'facebook_page' || r.platform === 'instagram'; });
-            tip.hidden = !meta || Plan.isPast(item.Date, item.Time, new Date());
+            tip.hidden = !meta || String(item.Date) <= Plan.localDate(new Date());
             if (!tip.hidden) tip.textContent = 'Not posting it yourself on the day? Schedule it now for Facebook and Instagram in Meta Business Suite, then mark it posted here.';
         }
     }

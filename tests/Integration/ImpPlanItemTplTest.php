@@ -177,7 +177,7 @@ final class ImpPlanItemTplTest extends TestCase
         $this->assertStringContainsString('id="imp-plan-status-next"', $more);
         $this->assertStringNotContainsString('id="imp-plan-postnow"', $html);
 
-        $posted = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Status' => 'posted', 'Assets' => [$this->asset(61)]])));
+        $posted = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Status' => 'posted', 'Locked' => true, 'Assets' => [$this->asset(61)]])));
         $this->assertStringNotContainsString('id="imp-plan-step"', $posted);
         $this->assertStringContainsString('Where it went', $posted);
     }

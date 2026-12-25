@@ -182,7 +182,7 @@ class Controller_ImpPlan extends Controller
             }
         } elseif ($this->queryInt('new') === 1) {
             $newDefaults = [
-                'Date'          => $this->queryDate('date'),
+                'Date'          => $this->queryDate('date') ?: date('Y-m-d'),
                 'Type'          => self::member($this->queryStr('type'), self::TYPES),
                 'EventDetailId' => $this->queryInt('detail'),
                 'CampaignId'    => $this->queryInt('campaign'),
@@ -191,7 +191,7 @@ class Controller_ImpPlan extends Controller
             $parkday = $this->queryInt('parkday');
             $post = $parkday > 0 ? $this->ImpPlan->anchor_parkday_post($k, $p, $parkday, $this->queryDate('day'), date('Y-m-d')) : null;
             if ($post !== null) {
-                $newDefaults = array_filter(['Date' => $newDefaults['Date']]) + $post + ['ParkdayId' => $parkday] + $newDefaults;
+                $newDefaults = $post + ['ParkdayId' => $parkday] + $newDefaults;
                 $newDefaults['Type'] = 'social';
                 $newDefaults['ParkdayId'] = $parkday;
             }

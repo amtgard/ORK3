@@ -1636,8 +1636,7 @@
             h += '<li class="impl-promo-row' + (row.TooLate ? ' is-late' : '') + (row.Exists ? ' is-exists' : '') + '" data-i="' + i + '">'
                 + '<label class="impl-check"><input type="checkbox" class="impl-promo-tick"' + (off ? '' : ' checked') + (row.Exists ? ' disabled' : '') + '>'
                 + '<span><strong>' + esc(row.OffsetLabel) + '</strong> · ' + esc(row.Title) + '</span></label>'
-                + '<div class="impl-promo-meta"><span><i class="' + esc(t ? t.icon : 'fas fa-thumbtack') + '" aria-hidden="true"></i> ' + esc(t ? t.label : row.Type) + '</span>'
-                + (row.SizeKey ? '<span class="impl-pill">' + esc(row.SizeKey.replace(/_/g, ' ')) + '</span>' : '') + '</div>'
+                + '<div class="impl-promo-meta"><span><i class="' + esc(t ? t.icon : 'fas fa-thumbtack') + '" aria-hidden="true"></i> ' + esc(t ? t.label : row.Type) + '</span></div>'
                 + '<label class="impl-field impl-field-inline"><span>Date</span><input type="text" class="imp-input impl-promo-date" value="' + esc(row.Date) + '"></label>';
             if (row.Type === 'social' && channels.length) {
                 h += '<div class="impl-chpicks" role="group" aria-label="Where it goes">' + channels.map(function (c) {
