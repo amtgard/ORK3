@@ -1,30 +1,16 @@
 <?php
-	$type       = $PermType      ?? 'Kingdom';
+	/* Access to one event. Kingdoms and parks use Admin/roles. */
 	$entityId   = (int)($PermId  ?? 0);
 	$entityName = $PermName      ?? '';
-	$entityUrl  = $PermUrl       ?? (UIR . ($type === 'Kingdom' ? 'Kingdom/profile/' : 'Park/profile/') . $entityId);
+	$entityUrl  = $PermUrl       ?? (UIR . 'Event/detail/' . $entityId);
 	$auths      = is_array($PermAuths)     ? $PermAuths     : [];
-	$parkAuths  = is_array($PermParkAuths) ? $PermParkAuths : [];
-	$ajaxBaseMap = [
-		'Kingdom' => UIR . 'KingdomAjax/kingdom/' . $entityId . '/',
-		'Park'    => UIR . 'ParkAjax/park/'        . $entityId . '/',
-		'Event'   => UIR . 'EventAjax/auth/'       . $entityId . '/',
-	];
-	$ajaxBase      = $ajaxBaseMap[$type] ?? $ajaxBaseMap['Park'];
-	$canGrantAdmin = !empty($PermCanGrantAdmin);
+	$ajaxBase   = UIR . 'EventAjax/auth/' . $entityId . '/';
 
 	$eventCreator            = $PermEventCreator            ?? null;
 	$inheritedParkAuths      = is_array($PermInheritedParkAuths)    ? $PermInheritedParkAuths    : [];
 	$inheritedKingdomAuths   = is_array($PermInheritedKingdomAuths) ? $PermInheritedKingdomAuths : [];
 	$inheritedParkName       = $PermInheritedParkName    ?? '';
 	$inheritedKingdomName    = $PermInheritedKingdomName ?? '';
-
-	// Group park auths by park name for rendering
-	$parkAuthsByPark = [];
-	foreach ($parkAuths as $a) {
-		$parkAuthsByPark[$a['ParkName']][] = $a;
-	}
-	ksort($parkAuthsByPark);
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?=filemtime(__DIR__.'/style/reports.css')?>">
 
@@ -63,9 +49,6 @@
 .ap-role-block-title { display:flex; align-items:center; gap:7px; margin-bottom:6px; }
 .ap-role-block ul { margin:0; padding-left:16px; font-size:12px; color:var(--rp-text-muted); line-height:1.6; }
 .ap-role-block ul li { margin-bottom:1px; }
-
-/* Park group header row inside second table */
-.ap-park-row td { background:var(--rp-bg-light); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--rp-text-muted); padding:6px 10px; border-bottom:1px solid var(--rp-divider); }
 
 /* Shared table styles */
 .ap-table { width:100%; border-collapse:collapse; font-size:13px; }
@@ -130,12 +113,11 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 		<div class="rp-header-left">
 			<div class="rp-header-icon-title">
 				<i class="fas fa-user-shield rp-header-icon"></i>
-				<h1 class="rp-header-title">Roles &amp; Permissions</h1>
+				<h1 class="rp-header-title">Event Access</h1>
 			</div>
 			<div class="rp-header-scope">
 				<a class="rp-scope-chip" href="<?= htmlspecialchars($entityUrl) ?>">
-					<?php $scopeIcon = $type === 'Kingdom' ? 'chess-rook' : ($type === 'Event' ? 'calendar-alt' : 'tree'); ?>
-					<i class="fas fa-<?= $scopeIcon ?>"></i>
+					<i class="fas fa-calendar-alt"></i>
 					<span class="rp-scope-chip-label">Scope:</span>
 					<?= htmlspecialchars($entityName) ?>
 				</a>
@@ -143,7 +125,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 		</div>
 		<div class="rp-header-actions">
 			<a class="rp-btn-ghost" href="<?= htmlspecialchars($entityUrl) ?>">
-				<i class="fas fa-arrow-left"></i> Back to <?= htmlspecialchars($type) ?>
+				<i class="fas fa-arrow-left"></i> Back to Event
 			</a>
 		</div>
 	</div>
@@ -152,7 +134,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 	<div class="ap-card" style="margin-top:18px">
 		<div class="ap-card-header">
 			<i class="fas fa-plus-circle"></i>
-			Add <?= htmlspecialchars($type) ?>-Level Permission
+			Add Event-Level Permission
 		</div>
 		<div class="ap-card-body">
 			<div class="ap-row">
@@ -179,71 +161,34 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 		</div>
 	</div>
 
-	<!-- ── Table 1: Kingdom-level grants ─────────────────────── -->
+	<!-- ── Event-level grants ─────────────────────── -->
 	<div class="ap-section">
-		<i class="fas fa-chess-rook"></i>
-		<?= htmlspecialchars($entityName) ?> <?= htmlspecialchars($type) ?>-Level Permissions
+		<i class="fas fa-calendar-alt"></i>
+		<?= htmlspecialchars($entityName) ?> Event-Level Permissions
 	</div>
 
 	<div class="ap-explainer">
-		<div class="ap-explainer-title"><i class="fas fa-info-circle"></i> What <?= htmlspecialchars($type) ?>-level access controls</div>
+		<div class="ap-explainer-title"><i class="fas fa-info-circle"></i> What Event-level access controls</div>
 		<div class="ap-roles">
 			<div class="ap-role-block">
 				<div class="ap-role-block-title"><span class="ap-role ap-role-create">Create</span></div>
 				<ul>
-					<?php if ($type === 'Kingdom'): ?>
-					<li>Edit kingdom name, heraldry &amp; settings</li>
-					<li>Set and vacate officer roles (Monarch, Regent, etc.)</li>
-					<li>Edit parks within the kingdom (only the ORK team can add one)</li>
-					<li>Manage kingdom-level awards and park titles</li>
-					<li>Track kingdom-wide attendance</li>
-					<li>Grant and revoke permissions for others</li>
-					<li>Inherits all park-level access within the kingdom</li>
-					<?php elseif ($type === 'Event'): ?>
 					<li>Add and remove event attendance</li>
 					<li>Manage RSVPs</li>
 					<li>Grant and revoke event-level permissions for others</li>
-					<?php else: ?>
-					<li>Edit park name, heraldry, schedule &amp; settings</li>
-					<li>Set and vacate officer roles at the park</li>
-					<li>Add, move, and merge players within the park</li>
-					<li>Add and manage park events</li>
-					<li>Enter awards and manage award recommendations</li>
-					<li>Track park attendance</li>
-					<li>Edit player records within the park</li>
-					<li>Grant and revoke park-level permissions for others</li>
-					<?php endif; ?>
 				</ul>
 			</div>
 			<div class="ap-role-block">
 				<div class="ap-role-block-title"><span class="ap-role ap-role-edit">Edit</span></div>
 				<ul>
-					<?php if ($type === 'Kingdom'): ?>
-					<li>Track kingdom attendance (add and remove)</li>
-					<li>Track kingdom event attendance (add and remove)</li>
-					<li>Edit player records within the kingdom</li>
-					<li>Edit kingdom details, settings, heraldry and park titles</li>
-					<li>Cannot create events, change the award list, reset waivers kingdom-wide, or grant permissions</li>
-					<?php elseif ($type === 'Event'): ?>
 					<li>Add and remove event attendance</li>
 					<li>Manage RSVPs</li>
 					<li>Cannot edit event details, heraldry, or grant permissions</li>
-					<?php else: ?>
-					<li>Track park attendance (add and remove)</li>
-					<li>Track park event attendance (add and remove)</li>
-					<li>Edit player records within the park</li>
-					<li>Edit park details, schedule and heraldry</li>
-					<li>Cannot create events, appoint officers or grant permissions</li>
-					<?php endif; ?>
 				</ul>
 			</div>
 		</div>
-		<?php if ($type === 'Kingdom'): ?>
-		<p style="margin:10px 0 0;font-size:12px;color:var(--rp-text-muted)"><i class="fas fa-level-up-alt" style="margin-right:4px"></i><strong>Cascade:</strong> Kingdom Create/Edit access automatically satisfies the same check at any park within the kingdom — no separate park grant needed.</p>
-		<?php endif; ?>
 	</div>
 
-	<?php if ($type === 'Event'): ?>
 	<!-- ── Inherited Access (Event) ──────────────────────────── -->
 	<div class="ap-section" style="margin-top:24px">
 		<i class="fas fa-sitemap"></i> Inherited Access
@@ -328,9 +273,8 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 	<div class="ap-section">
 		<i class="fas fa-key"></i> Event-Specific Grants
 	</div>
-	<?php endif; ?>
 
-	<div class="rp-table-area" style="margin-bottom:0;border-radius:8px 8px <?= ($type === 'Kingdom' && count($parkAuthsByPark)) ? '0 0' : '8px 8px' ?>">
+	<div class="rp-table-area" style="margin-bottom:0;border-radius:8px 8px 8px 8px">
 		<?php if (count($auths) > 0): ?>
 		<table class="ap-table" id="ap-kingdom-table">
 			<thead>
@@ -339,7 +283,6 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<th>Role</th>
 					<th>Officer</th>
 					<th>Last Modified</th>
-					<?php if ($type !== 'Kingdom'): ?><th></th><?php endif; ?>
 					<th></th>
 				</tr>
 			</thead>
@@ -399,129 +342,10 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 		<?php else: ?>
 		<div class="ap-empty" id="ap-kingdom-empty">
 			<i class="fas fa-user-shield"></i>
-			No <?= strtolower(htmlspecialchars($type)) ?>-level permissions granted yet.
+			No event-level permissions granted yet.
 		</div>
 		<?php endif; ?>
 	</div>
-
-	<?php if ($type === 'Kingdom'): ?>
-	<!-- ── Table 2: Park-level grants within this kingdom ────── -->
-	<div class="ap-section" style="margin-top:32px">
-		<i class="fas fa-tree"></i>
-		Park-Level Permissions within <?= htmlspecialchars($entityName) ?>
-	</div>
-
-	<div class="ap-explainer">
-		<div class="ap-explainer-title"><i class="fas fa-info-circle"></i> What park-level access controls</div>
-		<div class="ap-roles">
-			<div class="ap-role-block">
-				<div class="ap-role-block-title"><span class="ap-role ap-role-create">Create</span></div>
-				<ul>
-					<li>Edit park name, heraldry, schedule &amp; settings</li>
-					<li>Set and vacate officer roles at the park</li>
-					<li>Add, move, and merge players within the park</li>
-					<li>Add and manage park events</li>
-					<li>Enter awards and manage award recommendations</li>
-					<li>Track park attendance</li>
-					<li>Edit player records within the park</li>
-					<li>Grant and revoke park-level permissions for others</li>
-				</ul>
-			</div>
-			<div class="ap-role-block">
-				<div class="ap-role-block-title"><span class="ap-role ap-role-edit">Edit</span></div>
-				<ul>
-					<li>Track park attendance (add and remove)</li>
-					<li>Track park event attendance (add and remove)</li>
-					<li>Edit player records within the park</li>
-					<li>Edit park details, schedule and heraldry</li>
-					<li>Cannot create events, appoint officers or grant permissions</li>
-				</ul>
-			</div>
-		</div>
-		<p style="margin:10px 0 0;font-size:12px;color:var(--rp-text-muted)"><i class="fas fa-info-circle" style="margin-right:4px"></i>Officers listed here received their access automatically when assigned their officer role — it will be revoked when the role is vacated.</p>
-	</div>
-
-	<div class="rp-table-area" style="border-radius:8px;padding:0">
-		<?php if (count($parkAuthsByPark) > 0): ?>
-		<table class="ap-table">
-			<thead>
-				<tr>
-					<th>Person</th>
-					<th>Role</th>
-					<th>Officer</th>
-					<th>Last Modified</th>
-					<th></th>
-				</tr>
-			</thead>
-			<tbody>
-				<?php foreach ($parkAuthsByPark as $parkName => $entries): ?>
-				<tr class="ap-park-row">
-					<td colspan="5">
-						<a href="<?= UIR ?>Park/profile/<?= (int)$entries[0]['ParkId'] ?>" style="color:var(--rp-text-muted);text-decoration:none;">
-							<i class="fas fa-tree" style="margin-right:5px;opacity:.6"></i><?= htmlspecialchars($parkName) ?>
-						</a>
-					</td>
-				</tr>
-				<?php
-				// Pre-pass for this park: which mundanes already have an officer
-				// grant in this park? Manual grants on the same mundane are redundant.
-				$_officerHolders = [];
-				foreach ($entries as $_pa) {
-					if (!empty($_pa['OfficerId']) && (int)$_pa['MundaneId'] > 0) {
-						$_officerHolders[(int)$_pa['MundaneId']] = true;
-					}
-				}
-				?>
-				<?php foreach ($entries as $a): ?>
-				<tr id="ap-row-<?= (int)$a['AuthorizationId'] ?>">
-					<td>
-						<?php if ((int)$a['MundaneId'] > 0): ?>
-						<strong><a href="<?= UIR ?>Player/profile/<?= (int)$a['MundaneId'] ?>" style="color:inherit;text-decoration:none"><?= htmlspecialchars($a['Persona']) ?></a></strong>
-						<?php if (!empty($a['GivenName']) || !empty($a['Surname'])): ?>
-							<span style="color:var(--rp-text-muted);font-size:12px"> — <?= htmlspecialchars(trim($a['GivenName'] . ' ' . $a['Surname'])) ?></span>
-						<?php endif; ?>
-						<?php if (!empty($a['UserName'])): ?>
-							<div style="font-size:11px;color:var(--rp-text-hint)"><?= htmlspecialchars($a['UserName']) ?></div>
-						<?php endif; ?>
-						<?php else: ?>
-						<span style="color:var(--rp-text-hint);font-style:italic">(Vacant)</span>
-						<?php endif; ?>
-					</td>
-					<td><span class="ap-role ap-role-<?= htmlspecialchars($a['Role']) ?>"><?= htmlspecialchars(ucfirst($a['Role'])) ?></span></td>
-					<td>
-						<?php if (!empty($a['OfficerRole'])): ?>
-							<span class="ap-officer"><?= htmlspecialchars($a['OfficerRole']) ?></span>
-						<?php else:
-							$_redundant = !empty($_officerHolders[(int)$a['MundaneId']]); ?>
-							<span class="ap-direct<?= $_redundant ? ' ap-direct-redundant' : '' ?>" title="<?= $_redundant ? 'This player already has an officer-derived grant in the same scope. Removing this manual grant is safe — the officer grant will continue to confer the same access.' : 'Granted access directly, not through an officer position. The original grantor is not tracked.' ?>">Manually Added<?= $_redundant ? ' (redundant)' : '' ?></span>
-							<?php if ($_redundant): ?>
-								<span class="ap-redundant-hint">Officer grant covers this — safe to remove</span>
-							<?php endif; ?>
-						<?php endif; ?>
-					</td>
-					<td style="color:var(--rp-text-muted);font-size:12px;white-space:nowrap">
-						<?= !empty($a['Modified']) ? date('M j, Y', strtotime($a['Modified'])) : '—' ?>
-					</td>
-					<td style="text-align:right">
-						<?php if (empty($a['OfficerId'])): ?>
-							<button class="ap-del" data-id="<?= (int)$a['AuthorizationId'] ?>">Remove</button>
-						<?php else: ?>
-							<span style="color:var(--rp-text-hint);font-size:11px">via officer</span>
-						<?php endif; ?>
-					</td>
-				</tr>
-				<?php endforeach; ?>
-				<?php endforeach; ?>
-			</tbody>
-		</table>
-		<?php else: ?>
-		<div class="ap-empty">
-			<i class="fas fa-tree"></i>
-			No park-level permissions found within this kingdom.
-		</div>
-		<?php endif; ?>
-	</div>
-	<?php endif; ?>
 
 </div><!-- /.rp-root -->
 
@@ -530,10 +354,6 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 	var AJAX_BASE = <?= json_encode($ajaxBase) ?>;
 
 	// ── Autocomplete ──────────────────────────────────────────────
-	var AP_PERM_TYPE = <?= json_encode($type) ?>;
-	var AP_PERM_ID   = <?= (int)$entityId ?>;
-	var AP_UIR       = <?= json_encode(UIR) ?>;
-
 	function apEsc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 	// ── Custom autocomplete dropdown ───────────────────────────────
@@ -571,14 +391,8 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 		if (term.length < 2) { apClose(); return; }
 		var seq = ++apSeq;
 		apTimer = setTimeout(function () {
-			var urlA, urlB;
-			if (AP_PERM_TYPE === 'Kingdom') {
-				urlA = AP_UIR + 'KingdomAjax/playersearch/' + AP_PERM_ID + '&scope=own&q='     + encodeURIComponent(term);
-				urlB = AP_UIR + 'KingdomAjax/playersearch/' + AP_PERM_ID + '&scope=exclude&q=' + encodeURIComponent(term);
-			} else {
-				urlA = AJAX_BASE + 'playersearch&scope=own&q='     + encodeURIComponent(term);
-				urlB = AJAX_BASE + 'playersearch&scope=exclude&q=' + encodeURIComponent(term);
-			}
+			var urlA = AJAX_BASE + 'playersearch&scope=own&q='     + encodeURIComponent(term);
+			var urlB = AJAX_BASE + 'playersearch&scope=exclude&q=' + encodeURIComponent(term);
 			$.when($.getJSON(urlA), $.getJSON(urlB)).then(function (rA, rB) {
 				if (seq !== apSeq) return; // input changed while request was in flight
 				var seen = {}, items = [];

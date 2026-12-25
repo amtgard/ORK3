@@ -806,6 +806,8 @@ include __DIR__ . '/_event_create_modal.tpl';
 		document.body.style.overflow = '';
 	}
 	window.kaOpenManageOfficers = openMo;
+	// Linked to from Deputies and Other Officers.
+	if (location.hash === '#officers') { window.addEventListener('load', openMo); }
 	window.kaCloseManageOfficers = closeMo;
 	if (overlay) {
 		overlay.addEventListener('click', function(e) { if (e.target === overlay) closeMo(); });

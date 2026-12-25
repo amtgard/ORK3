@@ -38,7 +38,7 @@ Before acting on something, ask a few questions:
 
 - **Don't be the friendly do-whatever admin.** If someone really needs help, sure, but don't become the admin a park or kingdom turns to instead of its own officers learning the system.
 - **Don't use admin as a shortcut around an office.** Awards, attendance and dues belong to the kingdom and park officers responsible for them.
-- **Don't grant permissions as a favor.** Certainly not Admin rights. Using the Roles & Permissions to grant permissions needs to be checked with the right authorities. Kingdom, Park, Event, etc.
+- **Don't grant permissions as a favor.** Certainly not Admin rights. Giving someone access needs to be checked with the right authorities. Kingdom, Park, Event, etc.
 - **Don't share your login.** It goes without saying.
 - **Don't browse private details that don't pertain to the task.** Admins can see legal names, email addresses, etc. Look only at what the task requires.
 
@@ -90,20 +90,21 @@ Every permission you grant is one more account that can change records. Grant th
 
 - Pick the narrowest scope: park before kingdom, kingdom before global.
 - Pick the lowest level that does the job.
-- Officer permissions come with the office. Appoint or vacate from Officers, or assign or revoke the office's role in Roles & Assignments. Both do the same thing: the officer list, the term and the access change together.
+- Officer permissions come with the office. Appoint or vacate from Crown Officers, or give the office to someone in Deputies and Other Officers. Both do the same thing: the officer list, the term and the access change together.
+- Everyone else with access is listed in Deputies and Other Officers, on the kingdom's or park's admin page. Park officers can give out roles at their own park, up to what they can do themselves.
 - After removing any access, read the message. It says if the person still has other access in the same place.
 
 **When granting global admin**
 
 - Do not add Global Admins without a good use case. Run it by other Admins in the #ork-administrative-chat on Discord.
 - The new Admin needs to be on the ORK Discord, and be given the ORK Administrator role.
-- If the person's work is all inside one kingdom, do not grant global admin. Grant a permission through that kingdom's Roles & Permissions instead.
+- If the person's work is all inside one kingdom, do not grant global admin. Give them a role in that kingdom's Deputies and Other Officers instead.
 
 **Reviewing the list**
 
 - Proposed rule: review the System Administrators page twice a year.
 - Remove global admin from anyone who has not used it in 12 months, and from anyone who has left the role that needed it. It can be granted again in a minute if they return.
-- Move admins whose work is all in one kingdom to a permission in that kingdom's Roles & Permissions, and remove their global admin.
+- Move admins whose work is all in one kingdom to a role in that kingdom's Deputies and Other Officers, and remove their global admin.
 - The "Last Seen" column on that page is the last day the account did anything signed in, on the site or in an app. It is the measure to use for the 12-month rule.
 
 ## Accounts and security

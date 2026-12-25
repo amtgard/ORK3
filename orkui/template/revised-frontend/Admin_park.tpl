@@ -273,30 +273,29 @@ _ka_queue(
 			<?php endif; ?>
 
 			<!-- Officers & Access. Each link lands on a page with its own gate
-			     (Admin::permissions() / permissionsgrid()), so each asks the same. -->
+			     (Admin::roles() / permissionsgrid()), so each asks the same. -->
 			<?php if ($mo_can_manage || !empty($CanManageParkAuth) || !empty($CanViewParkAuth)): ?>
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-user-shield"></i> Officers &amp; Access</div>
 				<div class="ka-action-tiles">
 					<?php if ($mo_can_manage): ?>
 					<button class="ka-action-card" onclick="kaOpenManageOfficers()">
-						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-users-cog"></i></div>
-						<div class="ka-action-label">Officers</div>
-						<div class="ka-action-desc">Who holds each office, terms and aliases</div>
+						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-crown"></i></div>
+						<div class="ka-action-label">Crown Officers</div>
+						<div class="ka-action-desc">Appoint, replace and correct the rolls</div>
 					</button>
 					<?php endif; ?>
 					<?php if (!empty($CanManageParkAuth)): ?>
-					<a class="ka-action-card" href="<?= $uir ?>Admin/permissions/Park/<?= $parkId ?>">
-						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-shield-alt"></i></div>
-						<div class="ka-action-label">Officer Permissions</div>
-						<div class="ka-action-desc">Per-officer access for this park</div>
+					<a class="ka-action-card" href="<?= $uir ?>Admin/roles/Park/<?= $parkId ?>">
+						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-users-cog"></i></div>
+						<div class="ka-action-label">Deputies and Other Officers</div>
+						<div class="ka-action-desc">Who has access, what they can do, and give it to someone new</div>
 					</a>
-					<?php endif; ?>
-					<?php if (!empty($CanViewParkAuth)): ?>
+					<?php elseif (!empty($CanViewParkAuth)): ?>
 					<a class="ka-action-card" href="<?= $uir ?>Admin/permissionsgrid/Park/<?= $parkId ?>">
-						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-th"></i></div>
-						<div class="ka-action-label">Permission Reference</div>
-						<div class="ka-action-desc">What each park office is able to do</div>
+						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-list-ul"></i></div>
+						<div class="ka-action-label">What each role can do</div>
+						<div class="ka-action-desc">Offices and roles in plain words</div>
 					</a>
 					<?php endif; ?>
 				</div>

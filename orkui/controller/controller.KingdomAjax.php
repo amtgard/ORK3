@@ -1095,6 +1095,7 @@ class Controller_KingdomAjax extends Controller
             'getassignments'          => ['kingdom.role.grant'],
             'grantrole'               => ['kingdom.role.grant'],
             'revokerole'              => ['kingdom.role.grant'],
+            'removeaccess'            => ['kingdom.role.grant'],
             'createrole'              => ['kingdom.role.manage'],
             'editrole'                => ['kingdom.role.manage'],
             'deleterole'              => ['kingdom.role.manage'],
@@ -1116,6 +1117,11 @@ class Controller_KingdomAjax extends Controller
                 $rbac_authorized = true;
                 break;
             }
+        }
+        // Whoever manages a park's access may hand out and remove roles at that park.
+        // RBACService checks that the park is really in this kingdom.
+        if (!$rbac_authorized && in_array($action, ['grantrole', 'removeaccess'], true) && ($_POST['ScopeType'] ?? '') === 'park') {
+            $rbac_authorized = $this->Authorization->has_permission_or_authority($uid, 'park.auth.manage', 'park', (int)($_POST['ScopeId'] ?? 0), AUTH_CREATE);
         }
         if (!$rbac_authorized && !$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
             echo json_encode(['status' => 5, 'error' => 'Unauthorized']);
@@ -1203,6 +1209,18 @@ class Controller_KingdomAjax extends Controller
                 echo json_encode(['status' => $r['Status'] ?? 1, 'error' => ($r['Error'] ?? '') . ': ' . ($r['Detail'] ?? '')]);
             }
 
+        } elseif ($action === 'removeaccess') {
+            $r = $this->RBACService->RemoveAccess([
+                'Token'      => $this->session->token,
+                'MundaneId'  => (int)($_POST['MundaneId'] ?? 0),
+                'ScopeType'  => trim($_POST['ScopeType'] ?? ''),
+                'ScopeId'    => (int)($_POST['ScopeId'] ?? 0),
+                'PositionId' => (int)($_POST['PositionId'] ?? 0),
+            ]);
+            echo ((int)($r['Status'] ?? 1) === 0)
+                ? json_encode(['status' => 0, 'notice' => (string)($r['Detail'] ?? '')])
+                : json_encode(['status' => $r['Status'] ?? 1, 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+
         } elseif ($action === 'createrole') {
             $name         = trim($_POST['Name'] ?? '');
             $display_name = trim($_POST['DisplayName'] ?? '');
@@ -1210,8 +1228,8 @@ class Controller_KingdomAjax extends Controller
             $scope_type   = trim($_POST['ScopeType'] ?? 'kingdom');
             $perm_keys    = isset($_POST['Permissions']) ? (is_array($_POST['Permissions']) ? $_POST['Permissions'] : json_decode($_POST['Permissions'], true)) : [];
 
-            if (!strlen($name) || !strlen($display_name)) {
-                echo json_encode(['status' => 1, 'error' => 'Name and display name are required.']);
+            if (!strlen($display_name)) {
+                echo json_encode(['status' => 1, 'error' => 'Give the role a name.']);
                 exit;
             }
 

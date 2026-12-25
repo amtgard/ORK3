@@ -684,193 +684,183 @@ class Controller_Admin extends Controller
             $this->template = 'Admin_permissions_global.tpl';
             return;
         }
-        // Mirror Admin::permissionsgrid()/roles(): RBAC permission key first, legacy
-        // authority row as the fallback (has_permission_or_authority() runs that fallback
-        // itself). Gating on has_authority() alone shut an officer who holds *.auth.manage
-        // through an RBAC role -- and who can therefore grant and revoke these very
-        // permissions through KingdomAjax/ParkAjax/EventAjax addauth/removeauth -- out of
-        // the page that shows what those grants do. All three scopes have a registry key,
-        // so all three use the same key/scope/tier as the endpoints this page posts to.
-        $permKey = $type === 'Kingdom' ? 'kingdom.auth.manage'
-            : ($type === 'Park' ? 'park.auth.manage' : 'event.auth.manage');
-        if (!$this->Authorization->has_permission_or_authority($uid, $permKey, strtolower($type), $id, AUTH_CREATE)) {
-            $backUrl = $type === 'Event'
-                ? UIR . 'Event/detail/' . $id . ($detailId ? '/' . $detailId : '')
-                : UIR . ($type === 'Kingdom' ? 'Kingdom/profile/' : 'Park/profile/') . $id;
-            header('Location: ' . $backUrl);
+        // Kingdoms and parks have one page for all of it: offices, roles and direct access.
+        if ($type !== 'Event') {
+            header('Location: ' . UIR . 'Admin/roles/' . $type . '/' . $id);
             exit;
         }
 
-        $this->load_model('Reports');
-        $this->template = 'Admin_permissions.tpl';
-
-        if ($type === 'Kingdom') {
-            $this->load_model('Kingdom');
-            $info = $this->Kingdom->get_kingdom_shortinfo($id);
-            $name = $info['Info']['KingdomInfo']['KingdomName'] ?? 'Kingdom ' . $id;
-            $url  = UIR . 'Kingdom/profile/' . $id;
-        } elseif ($type === 'Park') {
-            $this->load_model('Park');
-            $info = $this->Park->get_park_details($id);
-            $name = $info['ParkInfo']['ParkName'] ?? 'Park ' . $id;
-            $url  = UIR . 'Park/profile/' . $id;
-        } else { // Event
-            $this->load_model('Event');
-            $info = $this->Event->get_event_details($id);
-            $name = $info['Name'] ?? 'Event ' . $id;
-            $url  = UIR . 'Event/detail/' . $id . ($detailId ? '/' . $detailId : '');
+        // RBAC permission key first, legacy authority row as the fallback
+        // (has_permission_or_authority() runs that fallback itself), the same
+        // key/scope/tier as the EventAjax endpoints this page posts to.
+        $url = UIR . 'Event/detail/' . $id . ($detailId ? '/' . $detailId : '');
+        if (!$this->Authorization->has_permission_or_authority($uid, 'event.auth.manage', 'event', $id, AUTH_CREATE)) {
+            header('Location: ' . $url);
+            exit;
         }
 
-        // All grants at this type+id level (officers + non-officers), including modified timestamp
+        $this->template = 'Admin_permissions.tpl';
+        $this->load_model('Event');
+        $info = $this->Event->get_event_details($id);
+        $name = $info['Name'] ?? 'Event ' . $id;
+
         $this->load_model('AdminDashboard');
         $sessionToken = (string) ($this->session->token ?? '');
-        $auths = $this->AdminDashboard->scoped_auths($type, $id, $sessionToken);
-
-        // For kingdom pages: all park-level grants for every park in the kingdom
-        $parkAuths = [];
-        if ($type === 'Kingdom') {
-            $parkAuths = $this->AdminDashboard->kingdom_park_auths($id, $sessionToken);
-        }
-
-        // For event pages: show inherited access (creator + park/kingdom grant holders)
-        $eventCreator      = null;
-        $inheritedParkAuths     = [];
-        $inheritedKingdomAuths  = [];
-        $inheritedParkName      = '';
-        $inheritedKingdomName   = '';
-        if ($type === 'Event') {
-            $inherited = $this->AdminDashboard->event_inherited_permissions($id, $sessionToken);
-            $eventCreator = $inherited['creator'];
-            $inheritedParkAuths = $inherited['parkAuths'];
-            $inheritedKingdomAuths = $inherited['kingdomAuths'];
-            $inheritedParkName = $inherited['parkName'];
-            $inheritedKingdomName = $inherited['kingdomName'];
-            $evParkId = (int) ($inherited['parkId'] ?? 0);
-            $evKingdomId = (int) ($inherited['kingdomId'] ?? 0);
-        }
+        $inherited = $this->AdminDashboard->event_inherited_permissions($id, $sessionToken);
+        $evParkId = (int) ($inherited['parkId'] ?? 0);
+        $evKingdomId = (int) ($inherited['kingdomId'] ?? 0);
 
         // Set breadcrumbs from the actual entity, not the logged-in user's session kingdom/park
         unset($this->data['menu']['kingdom'], $this->data['menu']['park']);
-        if ($type === 'Kingdom') {
-            $this->data['menu']['kingdom'] = ['url' => $url, 'display' => $name];
-        } elseif ($type === 'Park') {
-            $this->data['menu']['park'] = ['url' => $url, 'display' => $name];
-        } elseif ($type === 'Event') {
-            if (!empty($evKingdomId)) {
-                $this->data['menu']['kingdom'] = ['url' => UIR . 'Kingdom/profile/' . $evKingdomId, 'display' => $inheritedKingdomName];
-            }
-            if (!empty($evParkId)) {
-                $this->data['menu']['park'] = ['url' => UIR . 'Park/profile/' . $evParkId, 'display' => $inheritedParkName];
-            }
-            $this->data['menu']['event'] = ['url' => $url, 'display' => $name];
+        if ($evKingdomId > 0) {
+            $this->data['menu']['kingdom'] = ['url' => UIR . 'Kingdom/profile/' . $evKingdomId, 'display' => $inherited['kingdomName']];
         }
+        if ($evParkId > 0) {
+            $this->data['menu']['park'] = ['url' => UIR . 'Park/profile/' . $evParkId, 'display' => $inherited['parkName']];
+        }
+        $this->data['menu']['event'] = ['url' => $url, 'display' => $name];
 
-        $this->data['PermType']         = $type;
-        $this->data['PermId']           = $id;
-        $this->data['PermName']         = $name;
-        $this->data['PermUrl']          = $url;
-        $this->data['PermAuths']        = $auths;
-        $this->data['PermParkAuths']    = $parkAuths;
-        // Deliberately NOT global.admin.grant: that key is view-only, and
-        // AuthorizationGate::GrantScopedAuthorization()/RevokeScopedAuthorization() hand
-        // out or take away an admin row only for a true all-zero admin. For Type=admin,
-        // HasAuthority() ignores the role, so this is the gate's own check.
-        $this->data['PermCanGrantAdmin']      = $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
-        $this->data['PermEventCreator']       = $eventCreator;
-        $this->data['PermInheritedParkAuths']    = $inheritedParkAuths;
-        $this->data['PermInheritedKingdomAuths'] = $inheritedKingdomAuths;
-        $this->data['PermInheritedParkName']     = $inheritedParkName;
-        $this->data['PermInheritedKingdomName']  = $inheritedKingdomName;
+        $this->data['PermId']                    = $id;
+        $this->data['PermName']                  = $name;
+        $this->data['PermUrl']                   = $url;
+        $this->data['PermAuths']                 = $this->AdminDashboard->scoped_auths($type, $id, $sessionToken);
+        $this->data['PermEventCreator']          = $inherited['creator'];
+        $this->data['PermInheritedParkAuths']    = $inherited['parkAuths'];
+        $this->data['PermInheritedKingdomAuths'] = $inherited['kingdomAuths'];
+        $this->data['PermInheritedParkName']     = $inherited['parkName'];
+        $this->data['PermInheritedKingdomName']  = $inherited['kingdomName'];
     }
 
-    public function permissionsgrid($path = null)
+    /**
+     * What Admin::roles() and Admin::permissionsgrid() share: where the page is about, who
+     * may see it, and the roles that can be used there. Sends everyone else away.
+     *
+     * $viewTier is the legacy level that is enough to look. Reading what a role can do
+     * accepts AUTH_EDIT; the page that hands roles out demands AUTH_CREATE.
+     */
+    private function load_access_page($path, $viewTier): void
     {
+        if (empty($this->session->user_id)) {
+            header('Location: ' . UIR . 'Login');
+            exit;
+        }
         $parts = explode('/', $path ?? '');
-        $type  = in_array($parts[0] ?? '', ['Kingdom', 'Park']) ? $parts[0] : null;
+        $type  = in_array($parts[0] ?? '', ['Kingdom', 'Park'], true) ? strtolower($parts[0]) : null;
         $id    = (int)preg_replace('/[^0-9]/', '', $parts[1] ?? '');
-        $uid   = (int)($this->session->user_id ?? 0);
-
-        if (!$type || !$id) {
+        $uid   = (int)$this->session->user_id;
+        if ($type === null || !valid_id($id)) {
             header('Location: ' . UIR . 'Admin');
             exit;
         }
 
-        // Mirror Admin::roles(), the sibling page that MANAGES exactly this data: RBAC
-        // permission key first, legacy authority row as the fallback, global admin spelled
-        // out. Gating on has_authority() alone shut an officer who holds *.auth.manage
-        // through an RBAC role -- and can therefore grant these permissions -- out of the
-        // read-only grid that shows what those grants do. The legacy tier stays AUTH_EDIT:
-        // in HasAuthority() a CREATE row satisfies any request while an EDIT row satisfies
-        // only AUTH_EDIT, so AUTH_EDIT is the weaker request. This read-only report
-        // deliberately accepts it, where roles() -- which writes the same data -- demands
-        // AUTH_CREATE.
-        $permKey = $type === 'Kingdom' ? 'kingdom.auth.manage' : 'park.auth.manage';
-        if (
-            !$this->Authorization->has_permission_or_authority($uid, $permKey, strtolower($type), $id, AUTH_EDIT)
-            && !$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)
-        ) {
-            header('Location: ' . UIR . 'Admin');
+        // Roles belong to a kingdom, so a park visit uses its kingdom's.
+        $kingdomId = $id;
+        $this->load_model('Kingdom');
+        if ($type === 'park') {
+            $this->load_model('Park');
+            $park = $this->Park->get_park_info($id)['ParkInfo'] ?? [];
+            $kingdomId = (int)($park['KingdomId'] ?? 0);
+        }
+        // Someone who manages the whole kingdom's access manages each park's too.
+        $can = fn ($key, $scope, $scopeId, $tier): bool => $this->Authorization->has_permission_or_authority($uid, $key, $scope, $scopeId, $tier);
+        $may = fn ($tier): bool => $kingdomId > 0 && ($can('kingdom.auth.manage', 'kingdom', $kingdomId, $tier)
+            || ($type === 'park' && $can('park.auth.manage', 'park', $id, $tier))
+            || $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN));
+        if (!$may($viewTier)) {
+            header('Location: ' . UIR . 'Admin/' . $type . '/' . $id);
             exit;
         }
 
-        // Breadcrumb context. Without this the theme's nav keeps whatever kingdom the
-        // viewer last visited, so the grid for Kingdom 1 rendered under "The Kingdom of
-        // Crystal Groves" while its own subtitle said Wetlands. The stale NAME is the
-        // subtle half: kingdom_route()/park_route() only refill the name when the session
-        // has none, so setting the id alone would relabel the right kingdom with the wrong
-        // name. Clearing the cached names first makes each helper take its own direct-link
-        // branch and re-read them for the kingdom this page is actually about.
+        // The route helpers only refill a cached name when the session has none, so clear
+        // it first or the page is titled after whichever kingdom was visited last.
         unset($this->session->kingdom_name);
-        if ($type === 'Park') {
+        if ($type === 'park') {
             unset($this->session->kingdom_id, $this->session->park_name);
             $this->park_route($id);
         } else {
             $this->kingdom_route($id);
         }
+        $kingdom = $this->Kingdom->get_kingdom_details($kingdomId);
 
-        // Roles are owned by a kingdom, so a park-scoped visit resolves to the park's
-        // kingdom -- otherwise the grid would list nothing for half its callers.
-        // A park visit is labelled with BOTH names: the park it was reached from and the
-        // kingdom that actually owns the roles. Naming only the park read as "these are
-        // the roles grantable at my park", which is the one thing the page is not saying.
-        $kingdomId = $id;
-        $scopeName = '';
-        $kingdomName = '';
-        if ($type === 'Park') {
-            $this->load_model('Park');
-            $parkInfo = $this->Park->get_park_info($id);
-            $scopeName = (string)($parkInfo['ParkInfo']['ParkName'] ?? '');
-            // The park lookup already carries the owning kingdom; a second round trip
-            // through KingdomProfile->park_kingdom_id() asked for a value in hand.
-            $kingdomId = (int)($parkInfo['ParkInfo']['KingdomId'] ?? 0);
-            if ($kingdomId <= 0) {
-                header('Location: ' . UIR . 'Admin');
-                exit;
+        $this->load_model('RBACService');
+        $this->load_model('OfficerPosition');
+        $matrix = $this->RBACService->GetPermissionMatrix($kingdomId);
+        $positions = $this->OfficerPosition->GetPositions($kingdomId);
+        $parkId = $type === 'park' ? $id : 0;
+        $canSet = $can($this->OfficerPosition->permission_key_for('set', $parkId), $type, $id, AUTH_EDIT);
+        $legacyOfficer = $canSet && $this->Authorization->has_authority($uid, $type === 'park' ? AUTH_PARK : AUTH_KINGDOM, $id, AUTH_EDIT);
+        $holds = array_flip($this->RBACService->grantable_keys($uid, $type, $id));
+
+        // Crown offices in the officer list's order, then the rest by name.
+        $crownOrder = [];
+        foreach ($positions as $position) {
+            if ($position['Classification'] === 'crown' && $position['RbacRoleId'] > 0) {
+                $crownOrder[$position['RbacRoleId']] = count($crownOrder);
             }
         }
-        $this->load_model('Kingdom');
-        $kingdomInfo = $this->Kingdom->get_kingdom_details($kingdomId);
-        $kingdomName = (string)($kingdomInfo['KingdomInfo']['KingdomName'] ?? '');
-        if ($type !== 'Park') {
-            $scopeName = $kingdomName;
+        $roles = [];
+        foreach ($matrix['Roles'] as $role) {
+            $roleId = (int)$role['RoleId'];
+            if ($role['ScopeType'] === 'global') {
+                continue;
+            }
+            $beyond = array_filter($matrix['Granted'], static fn ($set, $key) => isset($set[$roleId]) && !isset($holds[$key]), ARRAY_FILTER_USE_BOTH);
+            $role['IsCrown'] = $role['IsOffice'] && isset($crownOrder[$roleId]);
+            // The same bars GrantRole() applies, so nothing is offered that it would refuse.
+            $role['Grantable'] = $role['IsOffice'] ? ($canSet && ($legacyOfficer || !$beyond)) : !$beyond;
+            $roles[$roleId] = $role;
         }
+        uasort($roles, static fn ($a, $b) => [!$a['IsCrown'], $a['IsCrown'] ? $crownOrder[(int)$a['RoleId']] : 0, strtolower($a['DisplayName'])]
+            <=> [!$b['IsCrown'], $b['IsCrown'] ? $crownOrder[(int)$b['RoleId']] : 0, strtolower($b['DisplayName'])]);
 
-        // This page used to render a 1,238-line hand-written mock-up with no PHP in it:
-        // every role column and every check mark was invented, on an auth-gated page a
-        // kingdom would reasonably read as a statement about its own roles. It now shows
-        // the real registry against this kingdom's real role mappings.
-        $this->load_model('RBACService');
-        $matrix = $this->RBACService->GetPermissionMatrix($kingdomId);
+        $this->data['AcScopeType']      = $type;
+        $this->data['AcScopeId']        = $id;
+        $this->data['AcKingdomId']      = $kingdomId;
+        $this->data['AcName']           = $type === 'park' ? ($park['ParkName'] ?? '') : ($kingdom['KingdomInfo']['KingdomName'] ?? '');
+        $this->data['AcEntityLabel']    = !empty($kingdom['KingdomInfo']['IsPrincipality']) ? 'Principality' : 'Kingdom';
+        $this->data['AcRoles']          = $roles;
+        $this->data['AcGranted']        = $matrix['Granted'];
+        $this->data['AcPermissions']    = $this->RBACService->GetAllPermissions();
+        $this->data['AcCanManage']      = $may(AUTH_CREATE);
+        $this->data['AcCanManageRoles'] = $can('kingdom.role.manage', 'kingdom', $kingdomId, AUTH_CREATE) || $can('kingdom.auth.manage', 'kingdom', $kingdomId, AUTH_CREATE);
+        $this->data['AcCanSetOfficers'] = $canSet;
+        $this->data['AcCanVacate']      = $can($this->OfficerPosition->permission_key_for('vacate', $parkId), $type, $id, AUTH_EDIT);
+        $this->data['AcRoster']         = $this->data['AcCanManage'] ? $this->RBACService->access_roster($type, $id) : null;
+    }
 
-        $this->data['PgScopeType']  = $type;
-        $this->data['PgScopeId']    = $id;
-        $this->data['PgScopeName']  = $scopeName;
-        $this->data['PgKingdomName'] = $kingdomName;
-        $this->data['PgRoles']      = $matrix['Roles'] ?? [];
-        $this->data['PgGranted']    = $matrix['Granted'] ?? [];
-        $this->data['PgPermissions'] = $this->RBACService->GetAllPermissions();
+    /** What each role can do, one role at a time: Admin/permissionsgrid/{Kingdom|Park}/{id}/{role}. */
+    public function permissionsgrid($path = null)
+    {
+        $this->load_access_page($path, AUTH_EDIT);
+        $this->data['page_title'] = 'What each role can do: ' . $this->data['AcName'];
 
-        $this->template = '../revised-frontend/Admin_permissions_grid.tpl';
+        $roles = $this->data['AcRoles'];
+        $roleId = (int)(explode('/', $path ?? '')[2] ?? 0);
+        $role = $roles[$roleId] ?? reset($roles) ?: null;
+        $this->data['AcRole'] = $role;
+
+        $holders = [];
+        $atParks = 0;
+        if ($role !== null && $this->data['AcRoster'] !== null) {
+            $roleId = (int)$role['RoleId'];
+            foreach ($this->data['AcRoster']['Crown'] as $seat) {
+                if ($seat['RoleId'] === $roleId && $seat['MundaneId'] > 0) {
+                    $holders[] = $seat['Persona'];
+                }
+            }
+            foreach ($this->data['AcRoster']['People'] as $person) {
+                if (in_array($roleId, array_column($person['Items'], 'RoleId'), true)) {
+                    $holders[] = $person['Persona'] . ($this->data['AcScopeType'] === 'kingdom' && $person['Place'] !== '' ? ' (' . $person['Place'] . ')' : '');
+                }
+            }
+            $atParks = count(array_filter($this->data['AcRoster']['ParkOfficers'], static fn ($seat) => $seat['RoleId'] === $roleId));
+        }
+        if ($atParks > 0) {
+            $holders[] = $atParks . ($atParks === 1 ? ' park officer' : ' park officers');
+        }
+        $this->data['AcHolders'] = $holders;
+
+        $this->template = '../revised-frontend/Admin_role_guide.tpl';
     }
 
     /**
@@ -2052,64 +2042,14 @@ class Controller_Admin extends Controller
         }
     }
 
+    /** Deputies and Other Officers: who has access here, and the forms that change it. */
     public function roles($path = null)
     {
-        if (empty($this->session->user_id)) {
-            header('Location: ' . UIR . 'Login');
-            exit;
-        }
-        $parts = explode('/', $path ?? '');
-        $type  = ($parts[0] ?? '') === 'Kingdom' ? 'Kingdom' : null;
-        $id    = (int)preg_replace('/[^0-9]/', '', $parts[1] ?? '');
-        $uid   = (int)($this->session->user_id ?? 0);
-
-        if (!$type || !valid_id($id)) {
-            header('Location: ' . UIR . 'Admin');
-            exit;
-        }
-
-        // Must have kingdom.auth.manage permission or legacy kingdom CREATE auth or be admin
-        if (
-            !$this->Authorization->has_permission_or_authority($uid, 'kingdom.auth.manage', 'kingdom', $id, AUTH_CREATE)
-            && !$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)
-        ) {
-            header('Location: ' . UIR . 'Admin/kingdom/' . $id);
-            exit;
-        }
-
-        $this->kingdom_route($id);
-        $this->load_model('Kingdom');
-        $this->load_model('RBACService');
-
-        $kd = $this->Kingdom->get_kingdom_details($id);
-        foreach ($kd as $key => $detail) {
-            $this->data[$key] = $detail;
-        }
-        $this->data['page_title'] = "RBAC Roles: " . ($this->data['KingdomInfo']['KingdomName'] ?? '');
-        $this->data['IsPrinz']    = $this->data['KingdomInfo']['IsPrincipality'] ?? false;
-        $this->data['IsOrkAdmin'] = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
-
-        // Available roles (system + custom for this kingdom)
-        $this->data['AvailableRoles'] = $this->RBACService->GetAvailableRoles($id);
-
-        // All role assignments scoped to this kingdom
-        $this->data['RoleAssignments'] = $this->RBACService->GetKingdomRoleAssignments($id);
-
-        // Parks for scope selector
-        $r = $this->Kingdom->get_park_summary($id);
-        $this->data['park_summary'] = $r;
-
-        // All permissions from registry
-        $this->data['AllPermissions'] = $this->RBACService->GetAllPermissions();
-
-        // Effective permissions for current user (escalation prevention)
-        $this->data['UserEffectivePermissions'] = $this->RBACService->GetEffectivePermissions($uid, 'kingdom', $id);
-
-        // Custom roles with permission counts
-        $this->data['CustomRoles'] = $this->RBACService->GetCustomRolesWithCounts($id);
-        // The seeded starter roles (kingdom_id=0, is_system=1). CustomRoles filters
-        // is_system=0 by definition, so without this the page never showed them.
-        $this->data['SystemRoles'] = $this->RBACService->GetSystemRolesWithCounts($id);
+        $this->load_access_page($path, AUTH_CREATE);
+        $this->data['page_title'] = 'Deputies and Other Officers: ' . $this->data['AcName'];
+        $parks = $this->data['AcScopeType'] === 'kingdom' ? ($this->Kingdom->get_park_info($this->data['AcScopeId'])['Parks'] ?? []) : [];
+        $this->data['AcParks'] = array_filter($parks, static fn ($park) => $park['Active'] === 'Active');
+        $this->data['AcGrantableKeys'] = $this->RBACService->grantable_keys((int)$this->session->user_id, 'kingdom', $this->data['AcKingdomId']);
 
         $this->template = '../revised-frontend/Admin_roles.tpl';
     }
@@ -2194,8 +2134,8 @@ class Controller_Admin extends Controller
         // officer" need a flag of their own. This is the officer half of the front door,
         // unchanged; the tiles built on the kingdom-details modals keep it.
         $this->data['HasOfficerStanding'] = $this->admin_has_kingdom_officer_standing($uid, (int)$id);
-        // The three Officers & Access links land on pages with gates of their own:
-        // Admin::roles()/permissions() demand kingdom.auth.manage @AUTH_CREATE and
+        // The Officers & Access links land on pages with gates of their own:
+        // Admin::roles() demands kingdom.auth.manage @AUTH_CREATE and
         // Admin::permissionsgrid() accepts @AUTH_EDIT or an ORK admin. Same checks here,
         // so a link is never a silent bounce home.
         $this->data['CanManageKingdomAuth'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.auth.manage', 'kingdom', (int)$id, AUTH_CREATE);
@@ -2448,7 +2388,7 @@ class Controller_Admin extends Controller
         // The history-write gate itself, for Manage Officers' Correct the Rolls tab
         // and its "Start date unknown" nudge (see load_kingdom_admin_data()).
         $this->data['CanEditOfficerHistory'] = $this->OfficerPosition->can_edit_history_for($_uid, $_standingKingdomId, (int)$id);
-        // Admin::permissions() demands park.auth.manage @AUTH_CREATE; permissionsgrid()
+        // Admin::roles() demands park.auth.manage @AUTH_CREATE; permissionsgrid()
         // accepts @AUTH_EDIT or an ORK admin.
         $this->data['CanManageParkAuth'] = $_uid > 0 && $this->Authorization->has_permission_or_authority($_uid, 'park.auth.manage', 'park', (int)$id, AUTH_CREATE);
         $this->data['CanViewParkAuth']   = $_uid > 0 && (

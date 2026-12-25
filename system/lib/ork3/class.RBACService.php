@@ -594,17 +594,11 @@ class RBACService extends Ork3
             }
             $scope_id = 0;
         } else {
-            if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-                $actor_id,
-                'kingdom.role.grant',
-                'kingdom',
-                $kingdom_id,
-                AUTH_CREATE
-            )) {
+            if (!$this->may_assign_roles($actor_id, $scope_type, $scope_id, $kingdom_id)) {
                 return NoAuthorization();
             }
 
-            // The gate above proved authority over $kingdom_id and nothing else. ScopeType /
+            // The gate above proved authority over $kingdom_id (or one park) and nothing else. ScopeType /
             // ScopeId arrive from the caller, so without this the same request could name a
             // park in another kingdom: escalation prevention refuses that for any role that
             // carries permissions, but a role carrying NONE short-circuits CheckEscalation
@@ -634,6 +628,247 @@ class RBACService extends Ork3
         $this->AuditIfSuccess($r, __FUNCTION__, $request, $kingdom_id);
 
         return $r;
+    }
+
+    /**
+     * May this person hand out and take back roles here? Kingdom-wide with
+     * kingdom.role.grant; at one park, whoever manages that park's access. What they can
+     * hand out is still capped by the escalation check: never more than they hold there.
+     */
+    public function may_assign_roles($actor_id, $scope_type, $scope_id, $kingdom_id): bool
+    {
+        $gate = Ork3::$Lib->authorizationgate;
+        return $gate->checkPermissionOrAuthority((int) $actor_id, 'kingdom.role.grant', 'kingdom', (int) $kingdom_id, AUTH_CREATE)
+            || ($scope_type === 'park'
+                && $gate->checkPermissionOrAuthority((int) $actor_id, 'park.auth.manage', 'park', (int) $scope_id, AUTH_CREATE));
+    }
+
+    /**
+     * The permissions this person could put into a role or hand out here: everything for an
+     * ORK administrator, otherwise what their own roles give them.
+     *
+     * @return list<string>
+     */
+    public function grantable_keys($actor_id, $scope_type, $scope_id): array
+    {
+        if ($this->IsAdmin((int) $actor_id)) {
+            return array_keys(PermissionRegistry::GetAll());
+        }
+        return $this->IsBanned((int) $actor_id)
+            ? []
+            : array_keys($this->GranterPermissionKeysAtScope((int) $actor_id, $scope_type, (int) $scope_id));
+    }
+
+    /**
+     * Everyone who can do something in a kingdom or at a park, from all three places access
+     * lives (offices, roles, direct Create/Edit grants), with what an office brings folded
+     * into the office.
+     *
+     * Crown: this kingdom's or park's own Crown seats, vacant ones included (MundaneId 0).
+     * ParkOfficers: Crown seats at the kingdom's parks (kingdom only).
+     * People: one entry per person and place, holding everything else they have there.
+     *
+     * Not a service method: it checks nobody's permission.
+     *
+     * @return array{Crown: list<array>, ParkOfficers: list<array>, People: list<array>}
+     */
+    public function access_roster(string $scope_type, int $scope_id): array
+    {
+        global $DB;
+        $at_park = ($scope_type === 'park');
+        $kingdom_id = $at_park ? $this->ResolveOwningKingdomId('park', $scope_id) : $scope_id;
+        $out = ['Crown' => [], 'ParkOfficers' => [], 'People' => []];
+        if ($kingdom_id <= 0) {
+            return $out;
+        }
+
+        $positions = [];
+        foreach (Ork3::$Lib->officerposition->GetPositions($kingdom_id) as $position) {
+            $positions[(int) $position['PositionId']] = $position;
+        }
+
+        $people = [];
+        $add = static function (int $mundane_id, string $persona, string $type, int $id, string $place, array $item) use (&$people): void {
+            $key = $mundane_id . ':' . $type . ':' . $id;
+            $people[$key] ??= [
+                'MundaneId' => $mundane_id, 'Persona' => $persona, 'ScopeType' => $type,
+                'ScopeId' => $id, 'Place' => $place, 'Items' => [],
+            ];
+            $people[$key]['Items'][] = $item;
+        };
+
+        $DB->Clear();
+        $r = $DB->DataSet(
+            'SELECT o.position_id, o.mundane_id, o.park_id, m.persona, pk.name AS park_name
+               FROM ' . DB_PREFIX . 'officer o
+               LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = o.mundane_id
+               LEFT JOIN ' . DB_PREFIX . 'park pk ON pk.park_id = o.park_id
+              WHERE o.kingdom_id = ' . $kingdom_id . ($at_park ? ' AND o.park_id = ' . $scope_id : '') . '
+              ORDER BY pk.name, o.officer_id'
+        );
+        $seated = [];
+        while ($r !== false && $r->Next()) {
+            $position = $positions[(int) $r->position_id] ?? null;
+            if ($position === null) {
+                continue;
+            }
+            $park_id = (int) $r->park_id;
+            $seat = [
+                'PositionId' => (int) $r->position_id,
+                'Title'      => $position['DisplayTitle'],
+                'RoleId'     => (int) $position['RbacRoleId'],
+                'MundaneId'  => (int) $r->mundane_id,
+                'Persona'    => (string) $r->persona,
+                'ParkId'     => $park_id,
+                'ParkName'   => (string) $r->park_name,
+            ];
+            $own_seat = $at_park || $park_id === 0;
+            if ($position['Classification'] === 'crown') {
+                if ($own_seat) {
+                    $seated[$seat['PositionId']][] = $seat;
+                } elseif ($seat['MundaneId'] > 0) {
+                    $out['ParkOfficers'][] = $seat;
+                }
+            } elseif ($seat['MundaneId'] > 0) {
+                $add(
+                    $seat['MundaneId'],
+                    $seat['Persona'],
+                    $park_id > 0 ? 'park' : 'kingdom',
+                    $park_id > 0 ? $park_id : $kingdom_id,
+                    $seat['ParkName'],
+                    ['Kind' => 'office', 'PositionId' => $seat['PositionId'], 'Label' => $seat['Title'], 'RoleId' => $seat['RoleId']]
+                );
+            }
+        }
+        // Registry order, filled seats before empty ones.
+        foreach ($positions as $position_id => $position) {
+            $seats = $seated[$position_id] ?? [];
+            $filled = array_values(array_filter($seats, static fn ($s) => $s['MundaneId'] > 0));
+            if (!$filled && ($seats || $position['KingdomId'] === 0)) {
+                // The shared five are offices everywhere, even where nobody ever sat.
+                $filled = [$seats[0] ?? [
+                    'PositionId' => $position_id, 'Title' => $position['DisplayTitle'], 'RoleId' => (int) $position['RbacRoleId'],
+                    'MundaneId' => 0, 'Persona' => '', 'ParkId' => $at_park ? $scope_id : 0, 'ParkName' => '',
+                ]];
+            }
+            array_push($out['Crown'], ...$filled);
+        }
+
+        foreach ($this->GetKingdomRoleAssignments($kingdom_id) as $a) {
+            $type = (string) $a['ScopeType'];
+            if ($a['OfficeTitles'] !== '' || ($at_park && ($type !== 'park' || (int) $a['ParkId'] !== $scope_id))) {
+                continue;
+            }
+            $id = (int) $a[ucfirst($type) . 'Id'];
+            $add((int) $a['MundaneId'], (string) ($a['Persona'] ?: $a['Username']), $type, $id, (string) $a['ParkName'], [
+                'Kind' => 'role', 'UserRoleId' => (int) $a['UserRoleId'], 'RoleId' => (int) $a['RoleId'],
+                'RoleName' => $a['RoleName'], 'Label' => $a['RoleDisplayName'], 'ExpiresAt' => $a['ExpiresAt'],
+            ]);
+        }
+
+        // Direct grants. One that an office brought is the office's, not a second thing.
+        $DB->Clear();
+        $r = $DB->DataSet(
+            'SELECT a.authorization_id, a.mundane_id, a.park_id, a.role, m.persona, m.username, pk.name AS park_name
+               FROM ' . DB_PREFIX . 'authorization a
+               JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = a.mundane_id
+               LEFT JOIN ' . DB_PREFIX . 'park pk ON pk.park_id = a.park_id
+              WHERE a.event_id = 0 AND a.unit_id = 0 AND '
+            . ($at_park ? 'a.park_id = ' . $scope_id : '(a.kingdom_id = ' . $kingdom_id . ' OR pk.kingdom_id = ' . $kingdom_id . ')') . '
+                AND NOT EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'officer o
+                                 WHERE o.authorization_id = a.authorization_id AND o.mundane_id = a.mundane_id)
+              ORDER BY m.persona'
+        );
+        while ($r !== false && $r->Next()) {
+            $park_id = (int) $r->park_id;
+            $add(
+                (int) $r->mundane_id,
+                (string) ($r->persona ?: $r->username),
+                $park_id > 0 ? 'park' : 'kingdom',
+                $park_id > 0 ? $park_id : $kingdom_id,
+                (string) $r->park_name,
+                ['Kind' => 'direct', 'AuthorizationId' => (int) $r->authorization_id, 'Label' => self::direct_access_label((string) $r->role), 'Level' => (string) $r->role]
+            );
+        }
+        $DB->Clear();
+
+        $out['People'] = array_values($people);
+        usort($out['People'], static fn ($a, $b) => strcasecmp($a['Persona'], $b['Persona']) ?: strcasecmp($a['Place'], $b['Place']));
+        return $out;
+    }
+
+    /** What a direct Create/Edit grant is called wherever a person reads about it. */
+    public static function direct_access_label(string $role): string
+    {
+        return $role === AUTH_EDIT ? 'Player records' : 'Full access';
+    }
+
+    /**
+     * Take away everything a person has at one place apart from a Crown office: supporting
+     * offices, roles and direct grants. With PositionId, vacate that one office instead.
+     * Each part is removed by the method that owns it, which applies its own permission check.
+     *
+     * @param array $request  Token, MundaneId, ScopeType, ScopeId, PositionId (optional)
+     * @return array  Standard ORK response; Detail names whatever they still have there
+     */
+    public function RemoveAccess($request)
+    {
+        if (($actor_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '')) == 0) {
+            return NoAuthorization();
+        }
+        $token = $request['Token'];
+        $mundane_id = (int) ($request['MundaneId'] ?? 0);
+        $scope_type = (string) ($request['ScopeType'] ?? '');
+        $scope_id = (int) ($request['ScopeId'] ?? 0);
+        $kingdom_id = ($scope_type === 'global') ? 0 : $this->ResolveOwningKingdomId($scope_type, $scope_id);
+        if ($kingdom_id <= 0 || !$this->may_assign_roles($actor_id, $scope_type, $scope_id, $kingdom_id)) {
+            return NoAuthorization();
+        }
+        $park_id = ($scope_type === 'park') ? $scope_id : 0;
+        $vacate = static fn (int $position_id) => Ork3::$Lib->officerposition->VacateOfficer([
+            'Token' => $token, 'KingdomId' => $kingdom_id, 'ParkId' => $park_id,
+            'PositionId' => $position_id, 'MundaneId' => $mundane_id,
+        ]);
+
+        $results = [];
+        if ((int) ($request['PositionId'] ?? 0) > 0) {
+            if ($scope_type !== 'park' && $scope_type !== 'kingdom') {
+                return InvalidParameter(null, 'An office belongs to a kingdom or a park.');
+            }
+            $results[] = $vacate((int) $request['PositionId']);
+        } else {
+            // Offices first, then look again: a role somebody also granted by hand only
+            // shows as separate once the office it was folded into is gone.
+            foreach ([true, false] as $offices) {
+                $roster = $this->access_roster($park_id > 0 ? 'park' : 'kingdom', $park_id > 0 ? $park_id : $kingdom_id);
+                foreach ($roster['People'] as $person) {
+                    if ($person['MundaneId'] !== $mundane_id || $person['ScopeType'] !== $scope_type || $person['ScopeId'] !== $scope_id) {
+                        continue;
+                    }
+                    foreach ($person['Items'] as $item) {
+                        if (($item['Kind'] === 'office') !== $offices) {
+                            continue;
+                        }
+                        $results[] = match ($item['Kind']) {
+                            'office' => $vacate($item['PositionId']),
+                            'role'   => $this->RevokeRole(['Token' => $token, 'UserRoleId' => $item['UserRoleId']]),
+                            'direct' => Ork3::$Lib->authorizationgate->RevokeScopedAuthorization(['Token' => $token, 'AuthorizationId' => $item['AuthorizationId']]),
+                        };
+                    }
+                }
+            }
+        }
+
+        $left = ($scope_type === 'park' || $scope_type === 'kingdom')
+            ? $this->remaining_access_note($mundane_id, $kingdom_id, $park_id)
+            : '';
+        foreach ($results as $r) {
+            if ((int) ($r['Status'] ?? 1) !== 0) {
+                $r['Detail'] = trim((string) ($r['Detail'] ?? '') . ' ' . $left);
+                return $r;
+            }
+        }
+        return Success($left);
     }
 
     /**
@@ -748,7 +983,7 @@ class RBACService extends Ork3
                 AND (ur.expires_at IS NULL OR ur.expires_at > NOW()) ORDER BY r.display_name'
         );
         while ($r !== false && $r->Next()) {
-            $left[] = 'the ' . $r->display_name . ' role (Roles & Assignments)';
+            $left[] = 'the ' . $r->display_name . ' role';
         }
         $DB->Clear();
         $r = $DB->DataSet(
@@ -756,7 +991,7 @@ class RBACService extends Ork3
               WHERE mundane_id = ' . $mundane_id . ' AND ' . $scope . ' AND event_id = 0 AND unit_id = 0 ORDER BY role'
         );
         while ($r !== false && $r->Next()) {
-            $left[] = ucfirst((string) $r->role) . ' access (Officer Permissions)';
+            $left[] = lcfirst(self::direct_access_label((string) $r->role)) . ($r->role === AUTH_EDIT ? ' access' : '');
         }
         $DB->Clear();
 
@@ -996,13 +1231,7 @@ class RBACService extends Ork3
         // which is why the row's scope is read narrowest-first above.
         $owning_kingdom_id = $this->ResolveOwningKingdomId($row_scope_type, $row_scope_id);
 
-        if ($owning_kingdom_id <= 0 || !Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-            $actor_id,
-            'kingdom.role.grant',
-            'kingdom',
-            $owning_kingdom_id,
-            AUTH_CREATE
-        )) {
+        if ($owning_kingdom_id <= 0 || !$this->may_assign_roles($actor_id, $row_scope_type, $row_scope_id, $owning_kingdom_id)) {
             return NoAuthorization();
         }
 
@@ -1319,10 +1548,11 @@ class RBACService extends Ork3
         }
 
         $permission_keys = $request['Permissions'] ?? [];
+        $name = trim((string) ($request['Name'] ?? ''));
         $r = $this->create_role_internal(
             $actor_id,
             $kingdom_id,
-            (string) ($request['Name'] ?? ''),
+            $name !== '' ? $name : $this->unused_role_name((string) ($request['DisplayName'] ?? ''), $kingdom_id),
             (string) ($request['DisplayName'] ?? ''),
             (string) ($request['Description'] ?? ''),
             (string) ($request['ScopeType'] ?? 'kingdom'),
@@ -1332,6 +1562,21 @@ class RBACService extends Ork3
         $this->AuditIfSuccess($r, __FUNCTION__, $request, $kingdom_id, ['RoleId' => (int) ($r['Detail'] ?? 0)]);
 
         return $r;
+    }
+
+    /** An internal name for a role, made from its title so nobody has to invent one. */
+    private function unused_role_name(string $title, int $kingdom_id): string
+    {
+        $base = trim(substr(preg_replace('/[^a-z0-9]+/', '_', strtolower($title)), 0, 60), '_') ?: 'role';
+        $taken = [];
+        foreach ($this->GetAvailableRoles($kingdom_id) as $role) {
+            $taken[strtolower((string) $role['Name'])] = true;
+        }
+        $name = $base;
+        for ($n = 2; isset($taken[$name]); $n++) {
+            $name = $base . '_' . $n;
+        }
+        return $name;
     }
 
     /**

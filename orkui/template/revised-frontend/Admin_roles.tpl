@@ -1,1045 +1,537 @@
 <?php
-/* -----------------------------------------------
-   Admin_roles.tpl — RBAC Role Management
-   Pre-process template data
-   ----------------------------------------------- */
-$kid          = (int)($kingdom_id ?? 0);
-$kingdomName  = htmlspecialchars($KingdomInfo['KingdomName'] ?? $kingdom_name ?? '');
-$entityLabel  = !empty($IsPrinz) ? 'Principality' : 'Kingdom';
-$uir          = UIR;
+/* Deputies and Other Officers: everyone who can do something in a kingdom or at a park,
+   and the forms that change it. Data from Controller_Admin::roles(). Three views in one
+   page, picked by the address (#give, #role), so Back and links from elsewhere work. */
+include __DIR__ . '/partials/_access_words.tpl';
 
-$hasHeraldry = !empty($kingdom_info['Info']['KingdomInfo']['HasHeraldry']);
-$heraldryUrl = $hasHeraldry
-	? ($kingdom_info['HeraldryUrl']['Url'] ?? (HTTP_KINGDOM_HERALDRY . '0000.jpg'))
-	: HTTP_KINGDOM_HERALDRY . '0000.jpg';
+$h       = static fn ($v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE);
+$atPark  = $AcScopeType === 'park';
+$place   = (string)$AcName;
+$org     = $atPark ? 'park' : strtolower($AcEntityLabel);
+$whole   = $atPark ? $place : 'Whole ' . $org;
+$guide   = UIR . 'Admin/permissionsgrid/' . ucfirst($AcScopeType) . '/' . (int)$AcScopeId;
+$console = UIR . 'Admin/' . $AcScopeType . '/' . (int)$AcScopeId;
 
-// Role assignments (from controller)
-$roleAssignments = is_array($RoleAssignments ?? null) ? $RoleAssignments : [];
-$availableRoles  = is_array($AvailableRoles ?? null)  ? $AvailableRoles  : [];
-$customRoles     = is_array($CustomRoles ?? null)      ? $CustomRoles     : [];
-$systemRoles     = is_array($SystemRoles ?? null)      ? $SystemRoles     : [];
-$allPermissions  = is_array($AllPermissions ?? null)   ? $AllPermissions  : [];
-$userEffPerms    = is_array($UserEffectivePermissions ?? null) ? $UserEffectivePermissions : [];
-$isAdmin         = !empty($IsOrkAdmin);
+$words = static fn (int $roleId, bool $park): string => isset($AcRoles[$roleId]) ? $acRoleWords($AcRoles[$roleId], $park) : '';
 
-// Parks for scope selector
-$parkList = [];
-$parkSummary = is_array($park_summary['KingdomParkAveragesSummary'] ?? null) ? $park_summary['KingdomParkAveragesSummary'] : [];
-foreach ($parkSummary as $ps) {
-	$parkList[] = ['ParkId' => (int)($ps['ParkId'] ?? 0), 'Name' => $ps['Name'] ?? ''];
-}
-usort($parkList, function($a, $b) { return strcasecmp($a['Name'], $b['Name']); });
-
-// Group permissions by category for editor
-$permsByCategory = [];
-foreach ($allPermissions as $key => $def) {
-	$cat = $def[3] ?? 'other';
-	if (!isset($permsByCategory[$cat])) $permsByCategory[$cat] = [];
-	$permsByCategory[$cat][] = ['key' => $key, 'display' => $def[0], 'desc' => $def[1], 'scope' => $def[2]];
-}
-ksort($permsByCategory);
-
-// Split assignments into kingdom-level vs park-level
-$kdAssignments   = [];
-$parkAssignments = [];
-foreach ($roleAssignments as $a) {
-	if (valid_id($a['ParkId'] ?? 0)) {
-		$parkAssignments[] = $a;
-	} else {
-		$kdAssignments[] = $a;
+/* What one line of a person's access is called and means. */
+$itemText = static function (array $item, bool $park) use ($words, $AcRoles): array {
+	if ($item['Kind'] === 'direct') {
+		return [$item['Label'], $item['Level'] === 'edit' ? 'Edit player records and attendance' : ($park ? 'Everything at the park' : 'Everything in the kingdom')];
 	}
+	$desc = $words((int)$item['RoleId'], $park);
+	if ($item['Kind'] === 'role' && !empty($AcRoles[(int)$item['RoleId']]['IsOffice'])) {
+		return [$item['Label'] . ' access', trim($desc . '. Not on the officer list.', '. ') . '.'];
+	}
+	if (!empty($item['ExpiresAt'])) {
+		$desc .= ($desc !== '' ? '. ' : '') . 'Until ' . date('M j, Y', strtotime($item['ExpiresAt']));
+	}
+	return [$item['Label'], $desc];
+};
+
+$choice = static function (array $r) use ($h, $acRoleWords, $atPark): string {
+	return '<label class="ac-choice"><input type="radio" name="ac-role" value="' . (int)$r['RoleId'] . '"><span><strong>' . $h($r['DisplayName'])
+		. '</strong><span class="ac-muted" data-desc>' . $h($acRoleWords($r, $atPark)) . '</span></span></label>';
+};
+$giveable = array_filter($AcRoles, static fn ($r) => $r['Grantable']);
+$crownRoles = array_filter($giveable, static fn ($r) => $r['IsCrown']);
+$otherRoles = array_diff_key($giveable, $crownRoles);
+
+$jsRoles = [];
+foreach ($AcRoles as $r) {
+	$jsRoles[(int)$r['RoleId']] = [
+		'name' => $r['DisplayName'], 'office' => (bool)$r['IsOffice'], 'desc' => $acRoleWords($r, $atPark), 'raw' => (string)$r['Description'],
+		'parkDesc' => $acRoleWords($r, true), 'custom' => (int)$r['KingdomId'] === (int)$AcKingdomId && !$r['IsOffice'],
+		'perms' => array_values(array_keys(array_filter($AcGranted, static fn ($set) => isset($set[(int)$r['RoleId']])))),
+	];
 }
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/access.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/access.css') ?>">
 
-<!-- =============================================
-     AR STYLES (ar- prefix)
-     ============================================= -->
-<style>
-/* Hero */
-.ar-hero {
-	position: relative; border-radius: 10px; overflow: hidden;
-	margin-bottom: 20px; margin-top: 3px; min-height: 120px;
-	background: linear-gradient(135deg, #1a365d 0%, #2d3748 60%, #1a202c 100%);
-}
-.ar-hero-bg {
-	position: absolute; top: -10px; left: -10px; right: -10px; bottom: -10px;
-	background-size: cover; background-position: center; opacity: 0.12; filter: blur(6px);
-}
-.ar-hero-content {
-	position: relative; z-index: 1; display: flex; align-items: center;
-	padding: 24px 28px; gap: 18px;
-}
-.ar-heraldry-frame {
-	width: 56px; height: 56px; border-radius: 12px; overflow: hidden;
-	border: 2px solid rgba(255,255,255,0.25); flex-shrink: 0; background: rgba(255,255,255,0.08);
-}
-.ar-heraldry-frame img {
-	width: 100%; height: 100%; object-fit: cover; display: block;
-	border: none; padding: 0; margin: 0; max-width: none;
-}
-.ar-hero-info { flex: 1; min-width: 0; }
-.ar-hero-title {
-	font-size: 22px; font-weight: 700; color: #fff; margin: 0 0 4px;
-	background: transparent; border: none; padding: 0; border-radius: 0;
-	text-shadow: 0 1px 3px rgba(0,0,0,0.4);
-}
-.ar-hero-sub { font-size: 13px; color: rgba(255,255,255,0.6); }
-.ar-hero-back {
-	display: inline-flex; align-items: center; gap: 6px;
-	color: rgba(255,255,255,0.7); font-size: 12px; text-decoration: none;
-	transition: color 0.15s;
-}
-.ar-hero-back:hover { color: #fff; }
+<div class="ac-page">
 
-/* Layout */
-.ar-layout { max-width: 1100px; margin: 0 auto; }
-
-/* Card */
-.ar-card {
-	background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
-	box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; overflow: hidden;
-}
-.ar-card-header {
-	padding: 14px 20px; border-bottom: 1px solid #e2e8f0; background: #f7fafc;
-	display: flex; align-items: center; justify-content: space-between; gap: 10px;
-}
-.ar-card-title {
-	font-size: 15px; font-weight: 700; color: #2d3748; display: flex; align-items: center; gap: 8px;
-	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
-}
-.ar-card-body { padding: 16px 20px; }
-.ar-card-empty { padding: 24px; text-align: center; color: #a0aec0; font-size: 13px; }
-
-/* Table */
-.ar-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.ar-table th {
-	text-align: left; font-weight: 600; color: #718096; font-size: 11px;
-	text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 12px;
-	border-bottom: 2px solid #e2e8f0; background: transparent;
-}
-.ar-table td { padding: 10px 12px; border-bottom: 1px solid #edf2f7; color: #2d3748; }
-.ar-table tr:last-child td { border-bottom: none; }
-.ar-table tr:hover td { background: #f7fafc; }
-.ar-table .ar-role-badge {
-	display: inline-block; padding: 2px 8px; border-radius: 10px;
-	font-size: 11px; font-weight: 600;
-}
-.ar-role-system { background: #ebf4ff; color: #3182ce; }
-.ar-role-custom { background: #f0fff4; color: #38a169; }
-
-/* Buttons */
-.ar-btn {
-	display: inline-flex; align-items: center; gap: 5px;
-	padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 600;
-	cursor: pointer; border: none; transition: all 0.15s;
-}
-.ar-btn-primary { background: #3182ce; color: #fff; }
-.ar-btn-primary:hover { background: #2b6cb0; }
-.ar-btn-danger { background: #e53e3e; color: #fff; }
-.ar-btn-danger:hover { background: #c53030; }
-.ar-btn-outline {
-	background: transparent; color: #4a5568; border: 1.5px solid #cbd5e0;
-}
-.ar-btn-outline:hover { border-color: #90cdf4; color: #2b6cb0; }
-.ar-btn-sm { padding: 4px 10px; font-size: 11px; }
-
-/* Filter row */
-.ar-filter-row { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
-.ar-filter-row select, .ar-filter-row input {
-	padding: 6px 10px; border: 1px solid #cbd5e0; border-radius: 6px;
-	font-size: 13px; background: #fff;
-}
-
-/* Modal */
-.ar-modal-overlay {
-	display: none; position: fixed; inset: 0; z-index: var(--z-modal);
-	background: rgba(0,0,0,0.5); align-items: center; justify-content: center;
-}
-.ar-modal-overlay.ar-open { display: flex; }
-.ar-modal {
-	background: #fff; border-radius: 12px; width: 560px; max-width: 96vw;
-	max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-}
-.ar-modal-header {
-	padding: 16px 20px; border-bottom: 1px solid #e2e8f0;
-	display: flex; align-items: center; justify-content: space-between;
-}
-.ar-modal-title {
-	font-size: 16px; font-weight: 700; color: #2d3748;
-	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
-}
-.ar-modal-close {
-	background: none; border: none; font-size: 18px; color: #a0aec0;
-	cursor: pointer; padding: 4px 8px; border-radius: 4px;
-}
-.ar-modal-close:hover { color: #e53e3e; background: #fff5f5; }
-.ar-modal-body { padding: 16px 20px; }
-.ar-modal-footer {
-	padding: 12px 20px; border-top: 1px solid #e2e8f0;
-	display: flex; gap: 8px; justify-content: flex-end;
-}
-
-/* Form fields */
-.ar-field { margin-bottom: 12px; }
-.ar-field label { display: block; font-size: 12px; font-weight: 600; color: #4a5568; margin-bottom: 4px; }
-.ar-field input, .ar-field select, .ar-field textarea {
-	width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 6px;
-	font-size: 13px; background: #fff; box-sizing: border-box;
-}
-.ar-field textarea { resize: vertical; min-height: 60px; }
-.ar-field-ac { position: relative; }
-/* tnFixedAcPosition switches this to position:fixed when opened from a modal; the
-   token keeps it above the modal, matching Admin_kingdom.tpl's equivalent rule. */
-.ar-field-ac .kn-ac-results { position: absolute; left: 0; right: 0; z-index: var(--z-modal-top); }
-
-/* Permission checklist */
-.ar-perm-group { margin-bottom: 14px; }
-.ar-perm-group-title {
-	font-size: 12px; font-weight: 700; text-transform: uppercase;
-	letter-spacing: 0.05em; color: #718096; margin-bottom: 6px;
-	padding-bottom: 4px; border-bottom: 1px solid #edf2f7;
-}
-.ar-perm-item {
-	display: flex; align-items: flex-start; gap: 8px; padding: 4px 0;
-}
-.ar-perm-item input[type="checkbox"] { width: auto; margin-top: 3px; flex-shrink: 0; }
-.ar-perm-item-label { font-size: 12px; color: #2d3748; font-weight: 600; }
-.ar-perm-item-desc { font-size: 11px; color: #a0aec0; }
-.ar-perm-item-locked { opacity: 0.4; }
-
-/* Custom role cards */
-.ar-role-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-.ar-role-card {
-	border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px;
-	background: #fff; transition: box-shadow 0.15s;
-}
-.ar-role-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-.ar-role-card-name { font-size: 14px; font-weight: 700; color: #2d3748; margin-bottom: 4px; }
-.ar-role-card-desc { font-size: 12px; color: #718096; margin-bottom: 8px; line-height: 1.4; }
-.ar-role-card-stats { display: flex; gap: 14px; font-size: 11px; color: #a0aec0; margin-bottom: 8px; }
-.ar-role-card-actions { display: flex; gap: 6px; }
-
-/* Built-in (system) roles: read-only, so they read as a quieter surface than the
-   editable custom-role cards. Tokens rather than literals -- these need the same
-   dark pairing the rest of the page uses. */
-.ar-card-note { font-size: 11px; color: var(--ork-text-muted, #718096); font-weight: 500; }
-.ar-role-card-system { background: var(--ork-bg-secondary, #f7fafc); }
-.ar-role-scope-pill {
-	display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 10px;
-	font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-	vertical-align: middle;
-	background: var(--ork-badge-blue-bg, #ebf8ff); color: var(--ork-badge-blue-text, #2b6cb0);
-}
-
-/* Feedback toast */
-.ar-toast {
-	position: fixed; bottom: 20px; right: 20px; z-index: var(--z-modal-top);
-	padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 600;
-	color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
-	transform: translateY(80px); opacity: 0; transition: all 0.3s;
-}
-.ar-toast.ar-toast-show { transform: translateY(0); opacity: 1; }
-.ar-toast-success { background: #38a169; }
-.ar-toast-error { background: #e53e3e; }
-
-/* Dark mode */
-html[data-theme="dark"] .ar-card,
-html[data-theme="dark"] .ar-modal,
-html[data-theme="dark"] .ar-role-card {
-	background: var(--ork-card-bg); border-color: var(--ork-border);
-}
-html[data-theme="dark"] .ar-card-header {
-	background: var(--ork-bg-secondary); border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .ar-card-title,
-html[data-theme="dark"] .ar-modal-title,
-html[data-theme="dark"] .ar-role-card-name,
-html[data-theme="dark"] .ar-perm-item-label,
-html[data-theme="dark"] .ar-table td { color: var(--ork-text); }
-html[data-theme="dark"] .ar-card-empty,
-html[data-theme="dark"] .ar-perm-item-desc,
-html[data-theme="dark"] .ar-role-card-stats { color: var(--ork-text-muted); }
-html[data-theme="dark"] .ar-table th,
-html[data-theme="dark"] .ar-perm-group-title,
-html[data-theme="dark"] .ar-role-card-desc {
-	color: var(--ork-text-secondary); border-color: var(--ork-border);
-}
-html[data-theme="dark"] .ar-table td { border-bottom-color: var(--ork-border-dark); }
-html[data-theme="dark"] .ar-table tr:hover td { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .ar-modal-header,
-html[data-theme="dark"] .ar-modal-footer { border-color: var(--ork-border); }
-html[data-theme="dark"] .ar-modal-close:hover {
-	color: var(--ork-badge-red-text); background: var(--ork-badge-red-bg);
-}
-html[data-theme="dark"] .ar-field input,
-html[data-theme="dark"] .ar-field select,
-html[data-theme="dark"] .ar-field textarea,
-html[data-theme="dark"] .ar-filter-row select,
-html[data-theme="dark"] .ar-filter-row input {
-	background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text);
-}
-html[data-theme="dark"] .ar-btn-outline {
-	color: var(--ork-text-secondary); border-color: var(--ork-border);
-}
-html[data-theme="dark"] .ar-role-system {
-	background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text);
-}
-html[data-theme="dark"] .ar-role-custom {
-	background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text);
-}
-html[data-theme="dark"] .ar-card-note { color: var(--ork-text-muted); }
-html[data-theme="dark"] .ar-role-card-system { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
-</style>
-
-<!-- =============================================
-     HERO
-     ============================================= -->
-<div class="ar-hero">
-	<div class="ar-hero-bg" style="background-image: url('<?= htmlspecialchars($heraldryUrl) ?>')"></div>
-	<div class="ar-hero-content">
-		<div class="ar-heraldry-frame">
-			<img src="<?= htmlspecialchars($heraldryUrl) ?>" alt="<?= $kingdomName ?>">
-		</div>
-		<div class="ar-hero-info">
-			<a href="<?= $uir ?>Admin/kingdom/<?= $kid ?>" class="ar-hero-back"><i class="fas fa-arrow-left"></i> Back to <?= $entityLabel ?> Admin</a>
-			<h1 class="ar-hero-title">RBAC Role Management</h1>
-			<div class="ar-hero-sub"><?= $kingdomName ?> &mdash; <?= $entityLabel ?></div>
-		</div>
+<!-- ============ THE LIST ============ -->
+<div data-view="list" class="ac-page">
+	<div class="ac-hero">
+		<a href="<?= $console ?>">&larr; Back to <?= $atPark ? 'Park' : $h($AcEntityLabel) ?> Admin</a>
+		<h1>Deputies and Other Officers</h1>
+		<p>Everyone who can do something <?= $atPark ? 'at' : 'in' ?> <?= $h($place) ?></p>
 	</div>
-</div>
+	<div class="ac-done" id="ac-done" role="status" hidden></div>
 
-<div class="ar-layout">
-
-<!-- =============================================
-     SECTION 1: KINGDOM ROLE ASSIGNMENTS
-     ============================================= -->
-<div class="ar-card">
-	<div class="ar-card-header">
-		<h2 class="ar-card-title"><i class="fas fa-crown"></i> <?= $entityLabel ?> Role Assignments</h2>
-		<button class="ar-btn ar-btn-primary" onclick="arOpenAssignModal()"><i class="fas fa-plus"></i> Assign Role</button>
-	</div>
-	<div class="ar-card-body">
-		<div class="ar-filter-row">
-			<select class="ar-filter-role-select" data-table="ar-kd-assignments-table" onchange="arFilterAssignments(this)">
-				<option value="">All Roles</option>
-				<?php foreach ($availableRoles as $r): ?>
-				<option value="<?= (int)$r['RoleId'] ?>"><?= htmlspecialchars($r['DisplayName']) ?></option>
-				<?php endforeach; ?>
-			</select>
+	<div class="ac-row">
+		<div class="ac-grow">
+			<label class="ac-label" for="ac-find">Find a person</label>
+			<input type="text" id="ac-find" placeholder="Type a name" autocomplete="off">
 		</div>
-		<?php if (empty($kdAssignments)): ?>
-		<div class="ar-card-empty">No <?= strtolower($entityLabel) ?>-level role assignments.</div>
-		<?php else: ?>
-		<table class="ar-table ar-assignments-table" id="ar-kd-assignments-table">
-			<thead>
-				<tr>
-					<th>Player</th>
-					<th>Role</th>
-					<th>Granted By</th>
-					<th>Date</th>
-					<th></th>
-				</tr>
-			</thead>
+		<a class="ac-btn" href="<?= $guide ?>">What each role can do</a>
+		<a class="ac-btn ac-btn-main" href="#give">Give someone access</a>
+	</div>
+
+	<h2>Crown Officers</h2>
+	<table class="ac-table">
+		<thead><tr><th scope="col">Person</th><th scope="col">Office</th><th scope="col">Where</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+		<tbody>
+		<?php foreach ($AcRoster['Crown'] as $seat):
+			$filled = $seat['MundaneId'] > 0;
+		?>
+			<tr data-person="<?= $h($seat['Persona']) ?>">
+				<th scope="row"><?php if ($filled): ?><a href="<?= UIR ?>Player/profile/<?= (int)$seat['MundaneId'] ?>"><?= $h($seat['Persona']) ?></a><?php else: ?><span class="ac-vacant">Vacant</span><?php endif; ?></th>
+				<td><div class="ac-item"><strong><?= $h($seat['Title']) ?></strong><span class="ac-muted"><?= $h($words((int)$seat['RoleId'], $atPark)) ?></span></div></td>
+				<td><?= $h($whole) ?></td>
+				<td class="ac-act">
+					<?php if (isset($crownRoles[$seat['RoleId']])): ?>
+					<a class="ac-btn" href="#give-<?= (int)$seat['RoleId'] ?>"><?= $filled ? 'Change officer' : 'Appoint' ?></a>
+					<?php elseif ($AcCanSetOfficers): ?>
+					<a class="ac-btn" href="<?= $console ?>#officers"><?= $filled ? 'Change officer' : 'Appoint' ?></a>
+					<?php endif; ?>
+					<?php if ($filled && $AcCanVacate): ?>
+					<button type="button" class="ac-btn" data-remove data-id="<?= (int)$seat['MundaneId'] ?>" data-scope="<?= $AcScopeType ?>" data-scope-id="<?= (int)$AcScopeId ?>" data-position="<?= (int)$seat['PositionId'] ?>"
+						data-title="Vacate the office of <?= $h($seat['Title']) ?>?" data-button="Vacate office"
+						data-text="<?= $h($seat['Persona']) ?>&rsquo;s term ends today, and the access that came with the office is removed.">Vacate</button>
+					<?php endif; ?>
+				</td>
+			</tr>
+		<?php endforeach; ?>
+		<?php if (!$AcRoster['Crown']): ?>
+			<tr><td colspan="4">No offices are set up here yet. <a href="<?= $console ?>#officers">Set them up in Crown Officers</a>.</td></tr>
+		<?php endif; ?>
+		</tbody>
+	</table>
+
+	<h2>Deputies and Other Officers</h2>
+	<?php if (!$AcRoster['People']): ?>
+	<div class="ac-card"><p>Nobody yet. Give someone a role, such as Attendance Clerk, and they get just the tools for that job.</p></div>
+	<?php else: ?>
+	<table class="ac-table">
+		<thead><tr><th scope="col">Person</th><th scope="col">What they can do</th><th scope="col">Where</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+		<tbody>
+		<?php foreach ($AcRoster['People'] as $p):
+			$inPark = $p['ScopeType'] === 'park';
+			$where = match ($p['ScopeType']) {
+				'kingdom' => 'Whole ' . $org,
+				'park'    => $p['Place'],
+				'event'   => 'One event',
+				default   => 'One company or household',
+			};
+			$labels = array_map(static fn ($i) => $itemText($i, $inPark)[0], $p['Items']);
+			$offices = array_filter($p['Items'], static fn ($i) => $i['Kind'] === 'office');
+		?>
+			<tr data-person="<?= $h($p['Persona']) ?>">
+				<th scope="row"><a href="<?= UIR ?>Player/profile/<?= (int)$p['MundaneId'] ?>"><?= $h($p['Persona']) ?></a></th>
+				<td><?php foreach ($p['Items'] as $item): [$label, $desc] = $itemText($item, $inPark); ?><div class="ac-item"><strong><?= $h($label) ?></strong><span class="ac-muted"><?= $h($desc) ?></span></div><?php endforeach; ?></td>
+				<td><?= $h($where) ?></td>
+				<td class="ac-act"><button type="button" class="ac-btn" data-remove data-id="<?= (int)$p['MundaneId'] ?>" data-scope="<?= $h($p['ScopeType']) ?>" data-scope-id="<?= (int)$p['ScopeId'] ?>"
+					data-title="Remove <?= $h($p['Persona']) ?>&rsquo;s access?" data-button="Remove access"
+					data-text="They lose <?= $h(implode(', ', $labels)) ?> (<?= $h($p['ScopeType'] === 'kingdom' ? 'whole ' . $org : $where) ?>).<?= $offices ? ' They leave office today.' : '' ?>">Remove access</button></td>
+			</tr>
+		<?php endforeach; ?>
+		</tbody>
+	</table>
+	<?php endif; ?>
+
+	<?php if ($AcRoster['ParkOfficers']): ?>
+	<details id="ac-park-officers">
+		<summary>Crown Officers at the parks (<?= count($AcRoster['ParkOfficers']) ?>)</summary>
+		<table class="ac-table">
+			<thead><tr><th scope="col">Person</th><th scope="col">Office</th><th scope="col">Where</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
 			<tbody>
-			<?php foreach ($kdAssignments as $a): ?>
-				<tr data-role-id="<?= (int)$a['RoleId'] ?>" data-ur-id="<?= (int)$a['UserRoleId'] ?>">
-					<td>
-						<a href="<?= $uir ?>Player/index/<?= (int)$a['MundaneId'] ?>" style="color:var(--ork-link);text-decoration:none;font-weight:600">
-							<?= htmlspecialchars($a['Persona'] ?: $a['Username']) ?>
-						</a>
-					</td>
-					<td>
-						<span class="ar-role-badge <?= $a['IsSystem'] ? 'ar-role-system' : 'ar-role-custom' ?>">
-							<?= htmlspecialchars($a['RoleDisplayName']) ?>
-						</span>
-						<?php if (($a['OfficeTitles'] ?? '') !== ''): ?>
-						<div class="ar-card-note">Comes with the office: <?= htmlspecialchars($a['OfficeTitles']) ?></div>
-						<?php endif; ?>
-					</td>
-					<td><?= htmlspecialchars($a['GranterPersona'] ?? 'System') ?></td>
-					<td><?= $a['CreatedAt'] ? date('M j, Y', strtotime($a['CreatedAt'])) : '&mdash;' ?></td>
-					<td>
-						<button class="ar-btn ar-btn-danger ar-btn-sm" data-persona="<?= htmlspecialchars($a['Persona'] ?: $a['Username'], ENT_QUOTES) ?>" data-role="<?= htmlspecialchars($a['RoleDisplayName'], ENT_QUOTES) ?>" data-office="<?= htmlspecialchars($a['OfficeTitles'] ?? '', ENT_QUOTES) ?>" onclick="arRevokeRole(<?= (int)$a['UserRoleId'] ?>, this.dataset.persona, this.dataset.role, this.dataset.office)">
-							<i class="fas fa-times"></i> <?= ($a['OfficeTitles'] ?? '') !== '' ? 'Vacate office' : 'Revoke' ?>
-						</button>
-					</td>
+			<?php foreach ($AcRoster['ParkOfficers'] as $seat): ?>
+				<tr data-person="<?= $h($seat['Persona']) ?>">
+					<th scope="row"><a href="<?= UIR ?>Player/profile/<?= (int)$seat['MundaneId'] ?>"><?= $h($seat['Persona']) ?></a></th>
+					<td><?= $h($seat['Title']) ?></td>
+					<td><?= $h($seat['ParkName']) ?></td>
+					<td class="ac-act"><a class="ac-btn" href="<?= UIR ?>Admin/roles/Park/<?= (int)$seat['ParkId'] ?>">Open park</a></td>
 				</tr>
 			<?php endforeach; ?>
 			</tbody>
 		</table>
-		<?php endif; ?>
-	</div>
+	</details>
+	<?php endif; ?>
+	<p id="ac-none" role="status" hidden>Nobody here matches that name.</p>
 </div>
 
-<!-- =============================================
-     SECTION 2: PARK ROLE ASSIGNMENTS
-     ============================================= -->
-<div class="ar-card">
-	<div class="ar-card-header">
-		<h2 class="ar-card-title"><i class="fas fa-map-marker-alt"></i> Park Role Assignments</h2>
+<!-- ============ GIVE SOMEONE ACCESS ============ -->
+<form data-view="give" class="ac-page" id="ac-give" hidden>
+	<div class="ac-hero">
+		<a href="#">&larr; Back to Deputies and Other Officers</a>
+		<h1>Give someone access</h1>
+		<p><?= $h($place) ?></p>
 	</div>
-	<div class="ar-card-body">
-		<div class="ar-filter-row">
-			<select class="ar-filter-role-select" data-table="ar-park-assignments-table" onchange="arFilterAssignments(this)">
-				<option value="">All Roles</option>
-				<?php foreach ($availableRoles as $r): ?>
-				<option value="<?= (int)$r['RoleId'] ?>"><?= htmlspecialchars($r['DisplayName']) ?></option>
-				<?php endforeach; ?>
+	<div class="ac-card">
+		<h2>1. Who?</h2>
+		<div class="ac-field">
+			<label class="ac-label" for="ac-who">Player name</label>
+			<input type="text" id="ac-who" autocomplete="off" placeholder="Start typing a name">
+			<input type="hidden" id="ac-who-id">
+			<div class="kn-ac-results" id="ac-who-results"></div>
+		</div>
+	</div>
+	<?php if (!$atPark): ?>
+	<div class="ac-card">
+		<h2 id="ac-where-h">2. Where?</h2>
+		<div class="ac-choices" role="radiogroup" aria-labelledby="ac-where-h">
+			<?php if ($AcParks): ?>
+			<label class="ac-choice"><input type="radio" name="ac-where" value="park"><span><strong>One park</strong><span class="ac-muted">Only at the park you choose</span></span></label>
+			<?php endif; ?>
+			<label class="ac-choice"><input type="radio" name="ac-where" value="kingdom"><span><strong>Whole <?= $h($org) ?></strong><span class="ac-muted">At every park in the <?= $h($org) ?></span></span></label>
+		</div>
+		<div class="ac-field" id="ac-park-wrap" hidden>
+			<label class="ac-label" for="ac-park">Which park?</label>
+			<select id="ac-park">
+				<option value="">Choose a park</option>
+				<?php foreach ($AcParks as $pk): ?><option value="<?= (int)$pk['ParkId'] ?>"><?= $h($pk['Name']) ?></option><?php endforeach; ?>
 			</select>
 		</div>
-		<?php if (empty($parkAssignments)): ?>
-		<div class="ar-card-empty">No park-level role assignments.</div>
-		<?php else: ?>
-		<table class="ar-table ar-assignments-table" id="ar-park-assignments-table">
-			<thead>
-				<tr>
-					<th>Player</th>
-					<th>Role</th>
-					<th>Park</th>
-					<th>Granted By</th>
-					<th>Date</th>
-					<th></th>
-				</tr>
-			</thead>
-			<tbody>
-			<?php foreach ($parkAssignments as $a): ?>
-				<tr data-role-id="<?= (int)$a['RoleId'] ?>" data-ur-id="<?= (int)$a['UserRoleId'] ?>">
-					<td>
-						<a href="<?= $uir ?>Player/index/<?= (int)$a['MundaneId'] ?>" style="color:var(--ork-link);text-decoration:none;font-weight:600">
-							<?= htmlspecialchars($a['Persona'] ?: $a['Username']) ?>
-						</a>
-					</td>
-					<td>
-						<span class="ar-role-badge <?= $a['IsSystem'] ? 'ar-role-system' : 'ar-role-custom' ?>">
-							<?= htmlspecialchars($a['RoleDisplayName']) ?>
-						</span>
-						<?php if (($a['OfficeTitles'] ?? '') !== ''): ?>
-						<div class="ar-card-note">Comes with the office: <?= htmlspecialchars($a['OfficeTitles']) ?></div>
-						<?php endif; ?>
-					</td>
-					<td><?= htmlspecialchars($a['ParkName'] ?? '') ?></td>
-					<td><?= htmlspecialchars($a['GranterPersona'] ?? 'System') ?></td>
-					<td><?= $a['CreatedAt'] ? date('M j, Y', strtotime($a['CreatedAt'])) : '&mdash;' ?></td>
-					<td>
-						<button class="ar-btn ar-btn-danger ar-btn-sm" data-persona="<?= htmlspecialchars($a['Persona'] ?: $a['Username'], ENT_QUOTES) ?>" data-role="<?= htmlspecialchars($a['RoleDisplayName'], ENT_QUOTES) ?>" data-office="<?= htmlspecialchars($a['OfficeTitles'] ?? '', ENT_QUOTES) ?>" onclick="arRevokeRole(<?= (int)$a['UserRoleId'] ?>, this.dataset.persona, this.dataset.role, this.dataset.office)">
-							<i class="fas fa-times"></i> <?= ($a['OfficeTitles'] ?? '') !== '' ? 'Vacate office' : 'Revoke' ?>
-						</button>
-					</td>
-				</tr>
-			<?php endforeach; ?>
-			</tbody>
-		</table>
+	</div>
+	<?php endif; ?>
+	<div class="ac-card">
+		<h2 id="ac-what-h"><?= $atPark ? 2 : 3 ?>. What should they be able to do?</h2>
+		<?php if (!$otherRoles): ?>
+		<p>You can only hand out roles that you hold yourself, and your account has none. Ask your Monarch or Prime Minister to hand out the smaller roles.</p>
 		<?php endif; ?>
-	</div>
-</div>
-
-<!-- =============================================
-     SECTION 3: BUILT-IN ROLES
-     The starter set seeded by migrations/rbac-seed.sql. Read-only: these are
-     shared by every kingdom (kingdom_id = 0), so editing one here would change
-     it everywhere. Shown because they are otherwise invisible on this page --
-     Custom Roles filters is_system = 0, and before this card the only place a
-     built-in role appeared was inside a <select>.
-     ============================================= -->
-<div class="ar-card">
-	<div class="ar-card-header">
-		<h2 class="ar-card-title"><i class="fas fa-shield-alt"></i> Built-in Roles</h2>
-		<span class="ar-card-note">Available in every <?= strtolower($entityLabel) ?> &middot; assign with <strong>Assign Role</strong> above</span>
-	</div>
-	<div class="ar-card-body">
-		<?php if (empty($systemRoles)): ?>
-		<div class="ar-card-empty">No built-in roles found &mdash; the RBAC seed migration has not been run.</div>
-		<?php else: ?>
-		<div class="ar-role-cards">
-			<?php foreach ($systemRoles as $sr): ?>
-			<div class="ar-role-card ar-role-card-system" data-role-id="<?= (int)$sr['RoleId'] ?>">
-				<div class="ar-role-card-name">
-					<?= htmlspecialchars($sr['DisplayName']) ?>
-					<span class="ar-role-scope-pill"><?= htmlspecialchars(ucfirst($sr['ScopeType'])) ?></span>
-				</div>
-				<div class="ar-role-card-desc"><?= htmlspecialchars($sr['Description'] ?: 'No description') ?></div>
-				<div class="ar-role-card-stats">
-					<span><i class="fas fa-key"></i> <?= (int)$sr['PermCount'] ?> permissions</span>
-					<span><i class="fas fa-users"></i> <?= (int)$sr['UserCount'] ?> assigned here</span>
-				</div>
-				<div class="ar-role-card-actions">
-					<button class="ar-btn ar-btn-outline ar-btn-sm" onclick="arOpenViewRoleModal(<?= htmlspecialchars(json_encode($sr), ENT_QUOTES) ?>)"><i class="fas fa-eye"></i> View Permissions</button>
-				</div>
-			</div>
-			<?php endforeach; ?>
-		</div>
+		<div role="radiogroup" aria-labelledby="ac-what-h" class="ac-page">
+		<?php if ($otherRoles): ?>
+			<h3>Deputies and other officers</h3>
+			<div class="ac-choices"><?php foreach ($otherRoles as $r) { echo $choice($r); } ?></div>
 		<?php endif; ?>
-	</div>
-</div>
-
-<!-- =============================================
-     SECTION 4: CUSTOM ROLES
-     ============================================= -->
-<div class="ar-card">
-	<div class="ar-card-header">
-		<h2 class="ar-card-title"><i class="fas fa-puzzle-piece"></i> Custom Roles</h2>
-		<button class="ar-btn ar-btn-primary" onclick="arOpenCreateRoleModal()"><i class="fas fa-plus"></i> Create Role</button>
-	</div>
-	<div class="ar-card-body">
-		<?php if (empty($customRoles)): ?>
-		<div class="ar-card-empty">No custom roles created for this <?= strtolower($entityLabel) ?> yet.</div>
-		<?php else: ?>
-		<div class="ar-role-cards">
-			<?php foreach ($customRoles as $cr): ?>
-			<div class="ar-role-card" data-role-id="<?= (int)$cr['RoleId'] ?>">
-				<div class="ar-role-card-name"><?= htmlspecialchars($cr['DisplayName']) ?></div>
-				<div class="ar-role-card-desc"><?= htmlspecialchars($cr['Description'] ?: 'No description') ?></div>
-				<div class="ar-role-card-stats">
-					<span><i class="fas fa-key"></i> <?= (int)$cr['PermCount'] ?> permissions</span>
-					<span><i class="fas fa-users"></i> <?= (int)$cr['UserCount'] ?> users</span>
-				</div>
-				<div class="ar-role-card-actions">
-					<button class="ar-btn ar-btn-outline ar-btn-sm" onclick="arOpenEditRoleModal(<?= (int)$cr['RoleId'] ?>, <?= htmlspecialchars(json_encode($cr), ENT_QUOTES) ?>)"><i class="fas fa-edit"></i> Edit</button>
-					<button class="ar-btn ar-btn-danger ar-btn-sm" data-role="<?= htmlspecialchars($cr['DisplayName'], ENT_QUOTES) ?>" onclick="arDeleteRole(<?= (int)$cr['RoleId'] ?>, this.dataset.role)"><i class="fas fa-trash"></i> Delete</button>
-				</div>
-			</div>
-			<?php endforeach; ?>
-		</div>
+		<?php if ($crownRoles): ?>
+			<h3>Crown Officers</h3>
+			<p class="ac-muted">Choosing an office also puts them on the officer list and starts their term.</p>
+			<div class="ac-choices"><?php foreach ($crownRoles as $r) { echo $choice($r); } ?></div>
 		<?php endif; ?>
-	</div>
-</div>
-
-</div><!-- /.ar-layout -->
-
-<!-- =============================================
-     MODAL: ASSIGN ROLE
-     ============================================= -->
-<div class="ar-modal-overlay" id="ar-assign-overlay">
-	<div class="ar-modal">
-		<div class="ar-modal-header">
-			<h3 class="ar-modal-title">Assign Role</h3>
-			<button class="ar-modal-close" onclick="arCloseModal('ar-assign-overlay')">&times;</button>
-		</div>
-		<div class="ar-modal-body">
-			<div class="ar-field ar-field-ac">
-				<label>Player <span style="color:#e53e3e">*</span></label>
-				<input type="text" id="ar-assign-player-name" autocomplete="off" placeholder="Search for a player...">
-				<input type="hidden" id="ar-assign-player-id">
-				<div class="kn-ac-results" id="ar-assign-player-results"></div>
-			</div>
-			<div class="ar-field">
-				<label>Role <span style="color:#e53e3e">*</span></label>
-				<select id="ar-assign-role-id" onchange="arRolePicked()">
-					<option value="">Select a role...</option>
-					<?php
-					// Installation-wide roles cannot be assigned from a kingdom, so they are not offered.
-					$assignable = array_filter($availableRoles, static fn ($r) => ($r['ScopeType'] ?? '') !== 'global');
-					$roleGroups = [
-						'Offices'     => array_filter($assignable, static fn ($r) => !empty($r['IsOffice'])),
-						'Other roles' => array_filter($assignable, static fn ($r) => empty($r['IsOffice'])),
-					];
-					?>
-					<?php foreach ($roleGroups as $groupLabel => $groupRoles): if (!$groupRoles) { continue; } ?>
-					<optgroup label="<?= $groupLabel ?>">
-						<?php foreach ($groupRoles as $r): ?>
-						<option value="<?= (int)$r['RoleId'] ?>" data-office="<?= !empty($r['IsOffice']) ? 1 : 0 ?>" data-scope="<?= htmlspecialchars($r['ScopeType'] ?? 'kingdom', ENT_QUOTES) ?>" data-desc="<?= htmlspecialchars($r['Description'] ?? '', ENT_QUOTES) ?>"><?= htmlspecialchars($r['DisplayName']) ?></option>
-						<?php endforeach; ?>
-					</optgroup>
-					<?php endforeach; ?>
-				</select>
-				<div class="ar-card-note" id="ar-assign-role-note" style="margin-top:6px"></div>
-			</div>
-			<div class="ar-field">
-				<label>Where</label>
-				<select id="ar-assign-scope-type" onchange="arToggleScopeId()">
-					<option value="kingdom"><?= $entityLabel ?></option>
-					<option value="park">Specific Park</option>
-				</select>
-			</div>
-			<div class="ar-field" id="ar-assign-park-wrap" style="display:none">
-				<label>Park</label>
-				<select id="ar-assign-scope-id">
-					<?php foreach ($parkList as $pk): ?>
-					<option value="<?= (int)$pk['ParkId'] ?>"><?= htmlspecialchars($pk['Name']) ?></option>
-					<?php endforeach; ?>
-				</select>
-			</div>
-		</div>
-		<div class="ar-modal-footer">
-			<button class="ar-btn ar-btn-outline" onclick="arCloseModal('ar-assign-overlay')">Cancel</button>
-			<button class="ar-btn ar-btn-primary" onclick="arSubmitAssign()"><i class="fas fa-check"></i> Assign</button>
 		</div>
 	</div>
-</div>
-
-<!-- =============================================
-     MODAL: CREATE / EDIT ROLE
-     ============================================= -->
-<div class="ar-modal-overlay" id="ar-role-editor-overlay">
-	<div class="ar-modal" style="width:640px">
-		<div class="ar-modal-header">
-			<h3 class="ar-modal-title" id="ar-role-editor-title">Create Custom Role</h3>
-			<button class="ar-modal-close" onclick="arCloseModal('ar-role-editor-overlay')">&times;</button>
-		</div>
-		<div class="ar-modal-body">
-			<input type="hidden" id="ar-role-editor-id" value="">
-			<div class="ar-field">
-				<label>Machine Name <span style="color:#e53e3e">*</span></label>
-				<input type="text" id="ar-role-editor-name" placeholder="e.g. herald_assistant" pattern="[a-z0-9_]+" data-tip="Lowercase letters, numbers, underscores only" title="Lowercase letters, numbers, underscores only">
-			</div>
-			<div class="ar-field">
-				<label>Display Name <span style="color:#e53e3e">*</span></label>
-				<input type="text" id="ar-role-editor-display" placeholder="e.g. Herald Assistant">
-			</div>
-			<div class="ar-field">
-				<label>Description</label>
-				<textarea id="ar-role-editor-desc" placeholder="Describe what this role is for..."></textarea>
-			</div>
-			<div class="ar-field">
-				<label>Permissions</label>
-				<div id="ar-role-editor-perms" style="max-height: 300px; overflow-y: auto; border: 1px solid var(--ork-border); border-radius: 6px; padding: 10px;">
-					<?php foreach ($permsByCategory as $cat => $perms): ?>
-					<div class="ar-perm-group">
-						<div class="ar-perm-group-title"><?= htmlspecialchars(ucfirst($cat)) ?></div>
-						<?php foreach ($perms as $perm):
-							$canGrant = $isAdmin || in_array($perm['key'], $userEffPerms);
-						?>
-						<div class="ar-perm-item <?= $canGrant ? '' : 'ar-perm-item-locked' ?>">
-							<input type="checkbox" name="ar-perm[]" value="<?= htmlspecialchars($perm['key']) ?>" <?= $canGrant ? '' : 'disabled' ?>>
-							<div>
-								<div class="ar-perm-item-label"><?= htmlspecialchars($perm['display']) ?> <span style="color:#a0aec0;font-size:10px">[<?= htmlspecialchars($perm['scope']) ?>]</span></div>
-								<div class="ar-perm-item-desc"><?= htmlspecialchars($perm['desc']) ?></div>
-							</div>
-						</div>
-						<?php endforeach; ?>
-					</div>
-					<?php endforeach; ?>
-				</div>
-			</div>
-		</div>
-		<div class="ar-modal-footer">
-			<button class="ar-btn ar-btn-outline" onclick="arCloseModal('ar-role-editor-overlay')">Cancel</button>
-			<button class="ar-btn ar-btn-primary" id="ar-role-editor-save" onclick="arSubmitRoleEditor()"><i class="fas fa-save"></i> Save Role</button>
+	<div class="ac-error" id="ac-give-error" role="alert" hidden></div>
+	<div class="ac-card ac-ask" id="ac-replace" role="alert" hidden>
+		<h2 id="ac-replace-text"></h2>
+		<p>The new officer starts today and gets the access that comes with the office. The access it gave the person leaving is removed.</p>
+		<div class="ac-row">
+			<button type="button" class="ac-btn ac-btn-danger" id="ac-replace-yes">Replace</button>
+			<button type="button" class="ac-btn" id="ac-replace-no">Keep the current officer</button>
 		</div>
 	</div>
-</div>
+	<div class="ac-card ac-foot" id="ac-give-foot">
+		<p id="ac-summary" aria-live="polite"></p>
+		<a class="ac-btn" href="#">Cancel</a>
+		<button type="submit" class="ac-btn ac-btn-main">Give access</button>
+	</div>
+</form>
 
-<!-- =============================================
-     CONFIRM OVERLAY
-     ============================================= -->
-<div class="ar-modal-overlay" id="ar-confirm-overlay">
-	<div class="ar-modal" style="width:400px">
-		<div class="ar-modal-header">
-			<h3 class="ar-modal-title">Confirm</h3>
-			<button class="ar-modal-close" onclick="arCloseModal('ar-confirm-overlay')">&times;</button>
-		</div>
-		<div class="ar-modal-body">
-			<p id="ar-confirm-msg" style="font-size:14px;color:var(--ork-text);margin:0"></p>
-		</div>
-		<div class="ar-modal-footer">
-			<button class="ar-btn ar-btn-outline" onclick="arCloseModal('ar-confirm-overlay')">Cancel</button>
-			<button class="ar-btn ar-btn-danger" id="ar-confirm-btn" onclick="arConfirmAction()">Confirm</button>
+<?php if ($AcCanManageRoles): ?>
+<!-- ============ MAKE OR EDIT A ROLE ============ -->
+<form data-view="role" class="ac-page" id="ac-role" hidden>
+	<div class="ac-hero">
+		<a href="<?= $guide ?>">&larr; Back to What each role can do</a>
+		<h1 id="ac-role-h">Make a new role</h1>
+		<p><?= $h($place) ?></p>
+	</div>
+	<div class="ac-card" id="ac-copy-card">
+		<h2>Start from a role that is close</h2>
+		<div class="ac-field">
+			<label class="ac-label" for="ac-copy">Copy</label>
+			<select id="ac-copy">
+				<option value="">Nothing, start empty</option>
+				<?php foreach ($AcRoles as $r): ?><option value="<?= (int)$r['RoleId'] ?>"><?= $h($r['DisplayName']) ?></option><?php endforeach; ?>
+			</select>
 		</div>
 	</div>
+	<div class="ac-card">
+		<h2>Name it</h2>
+		<div class="ac-field">
+			<label class="ac-label" for="ac-role-name">Role name</label>
+			<input type="text" id="ac-role-name" maxlength="120" autocomplete="off" placeholder="For example, Autocrat">
+		</div>
+		<div class="ac-field">
+			<label class="ac-label" for="ac-role-desc">What is it for? (optional)</label>
+			<input type="text" id="ac-role-desc" autocomplete="off" placeholder="Shown when someone hands the role out">
+		</div>
+	</div>
+	<div class="ac-card">
+		<h2>What it can do</h2>
+		<p class="ac-muted" id="ac-role-note">You only see things you can do yourself.</p>
+		<div id="ac-perms">
+		<?php foreach ($acPermsByArea(array_intersect_key($AcPermissions, array_flip($AcGrantableKeys))) as $area => $perms): ?>
+			<details data-area>
+				<summary><?= $h($acAreas[$area] ?? ucfirst($area)) ?> <span class="ac-muted" data-count></span></summary>
+				<?php foreach ($perms as $key => $def): ?>
+				<label class="ac-check"><input type="checkbox" value="<?= $h($key) ?>"><span><?= $h($def[1]) ?></span></label>
+				<?php endforeach; ?>
+			</details>
+		<?php endforeach; ?>
+		</div>
+	</div>
+	<div class="ac-error" id="ac-role-error" role="alert" hidden></div>
+	<div class="ac-card ac-foot">
+		<p><button type="button" class="ac-btn" id="ac-role-delete" hidden>Delete this role</button></p>
+		<a class="ac-btn" href="<?= $guide ?>">Cancel</a>
+		<button type="submit" class="ac-btn ac-btn-main">Save role</button>
+	</div>
+</form>
+<?php endif; ?>
+
 </div>
 
-<!-- Toast -->
-<div class="ar-toast" id="ar-toast"></div>
+<dialog class="ac-dialog" id="ac-dialog" aria-labelledby="ac-dialog-h">
+	<h2 id="ac-dialog-h"></h2>
+	<p id="ac-dialog-text"></p>
+	<div class="ac-row">
+		<button type="button" class="ac-btn" id="ac-dialog-no">Cancel</button>
+		<button type="button" class="ac-btn ac-btn-danger" id="ac-dialog-yes"></button>
+	</div>
+</dialog>
 
-<!-- =============================================
-     JAVASCRIPT
-     ============================================= -->
 <script>
 (function() {
-	var ArConfig = {
-		kid: <?= $kid ?>,
-		uir: '<?= $uir ?>',
-		isAdmin: <?= $isAdmin ? 'true' : 'false' ?>
-	};
+	var J = <?= json_encode([
+		'kid' => (int)$AcKingdomId, 'scope' => $AcScopeType, 'scopeId' => (int)$AcScopeId, 'place' => $place,
+		'whole' => 'the whole ' . $org, 'uir' => UIR, 'guide' => $guide, 'roles' => (object)$jsRoles,
+	], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) ?>;
+	var $ = function(id) { return document.getElementById(id); };
+	var page = location.href.split('#')[0];
 
-	// === TOAST ===
-	var toastTimer = null;
-	function arToast(msg, type) {
-		var el = document.getElementById('ar-toast');
-		el.textContent = msg;
-		el.className = 'ar-toast ar-toast-' + (type || 'success') + ' ar-toast-show';
-		clearTimeout(toastTimer);
-		toastTimer = setTimeout(function() { el.classList.remove('ar-toast-show'); }, 3000);
-	}
-
-	// === MODAL HELPERS ===
-	window.arCloseModal = function(id) {
-		document.getElementById(id).classList.remove('ar-open');
-	};
-	function arOpenModal(id) {
-		document.getElementById(id).classList.add('ar-open');
-	}
-
-	// === FILTER ASSIGNMENTS ===
-	window.arFilterAssignments = function(selectEl) {
-		var roleId = selectEl.value;
-		var tableId = selectEl.dataset.table;
-		var rows = document.querySelectorAll('#' + tableId + ' tbody tr');
-		rows.forEach(function(row) {
-			if (!roleId || row.dataset.roleId === roleId) {
-				row.style.display = '';
-			} else {
-				row.style.display = 'none';
-			}
-		});
-	};
-
-	// === ASSIGN ROLE MODAL ===
-	window.arOpenAssignModal = function() {
-		document.getElementById('ar-assign-player-name').value = '';
-		document.getElementById('ar-assign-player-id').value = '';
-		document.getElementById('ar-assign-role-id').value = '';
-		document.getElementById('ar-assign-role-note').textContent = '';
-		document.getElementById('ar-assign-scope-type').value = 'kingdom';
-		document.getElementById('ar-assign-park-wrap').style.display = 'none';
-		arOpenModal('ar-assign-overlay');
-	};
-
-	window.arToggleScopeId = function() {
-		var st = document.getElementById('ar-assign-scope-type').value;
-		document.getElementById('ar-assign-park-wrap').style.display = st === 'park' ? '' : 'none';
-	};
-
-	// Say what the role is, and that an office role puts the person in office. Roles meant
-	// for a park start on a park; the officer can still change it.
-	window.arRolePicked = function() {
-		var opt = document.getElementById('ar-assign-role-id').selectedOptions[0];
-		var note = document.getElementById('ar-assign-role-note');
-		if (!opt || !opt.value) { note.textContent = ''; return; }
-		note.textContent = opt.dataset.office === '1'
-			? 'This is an office. Assigning it also puts them on the officer list and starts their term today.'
-			: (opt.dataset.desc || '');
-		var hasParks = document.getElementById('ar-assign-scope-id').options.length > 0;
-		document.getElementById('ar-assign-scope-type').value =
-			(opt.dataset.scope === 'park' && hasParks) ? 'park' : 'kingdom';
-		arToggleScopeId();
-	};
-
-	window.arSubmitAssign = function(replaceId) {
-		var playerId  = document.getElementById('ar-assign-player-id').value;
-		var roleId    = document.getElementById('ar-assign-role-id').value;
-		var scopeType = document.getElementById('ar-assign-scope-type').value;
-		var scopeId   = scopeType === 'park'
-			? document.getElementById('ar-assign-scope-id').value
-			: ArConfig.kid;
-
-		if (!playerId) { arToast('Select a player.', 'error'); return; }
-		if (!roleId) { arToast('Select a role.', 'error'); return; }
-
+	function post(action, fields) {
 		var fd = new FormData();
-		fd.append('MundaneId', playerId);
-		fd.append('RoleId', roleId);
-		fd.append('ScopeType', scopeType);
-		fd.append('ScopeId', scopeId);
-		if (replaceId) fd.append('ReplaceMundaneId', replaceId);
-
-		fetch(ArConfig.uir + 'KingdomAjax/rbac/' + ArConfig.kid + '/grantrole', {
-			method: 'POST', body: fd
-		}).then(function(r) { return r.json(); }).then(function(d) {
-			if (d.status === 0 && d.confirm) {
-				arAsk(d.confirm, 'Replace', function() { arSubmitAssign(d.replaceId); });
-			} else if (d.status === 0) {
-				arToast('Role assigned successfully.');
-				arCloseModal('ar-assign-overlay');
-				setTimeout(function() { location.reload(); }, 800);
-			} else {
-				arToast(d.error || 'Failed to assign role.', 'error');
-			}
-		}).catch(function() { arToast('Network error.', 'error'); });
-	};
-
-	// === REVOKE ROLE ===
-	var pendingAction = null;
-	function arAsk(message, buttonText, action) {
-		document.getElementById('ar-confirm-msg').textContent = message;
-		document.getElementById('ar-confirm-btn').textContent = buttonText;
-		pendingAction = function() { arCloseModal('ar-confirm-overlay'); action(); };
-		arOpenModal('ar-confirm-overlay');
+		Object.keys(fields).forEach(function(k) { fd.append(k, fields[k]); });
+		return fetch(J.uir + 'KingdomAjax/rbac/' + J.kid + '/' + action, { method: 'POST', body: fd })
+			.then(function(r) { return r.json(); })
+			.catch(function() { return { status: 1, error: 'That did not go through. Check your connection and try again.' }; });
 	}
+	function showError(id, text) { $(id).textContent = text || ''; $(id).hidden = !text; }
 
-	window.arRevokeRole = function(userRoleId, persona, roleName, office) {
-		arAsk(office
-			? persona + ' is ' + office + '. Vacate the office? Their term ends today, and the access that came with it is removed.'
-			: 'Revoke "' + roleName + '" from ' + persona + '?',
-		office ? 'Vacate office' : 'Revoke', function() {
-			var fd = new FormData();
-			fd.append('UserRoleId', userRoleId);
-			fetch(ArConfig.uir + 'KingdomAjax/rbac/' + ArConfig.kid + '/revokerole', {
-				method: 'POST', body: fd
-			}).then(function(r) { return r.json(); }).then(function(d) {
-				if (d.status === 0) {
-					var row = document.querySelector('tr[data-ur-id="' + userRoleId + '"]');
-					if (row) row.remove();
-					if (d.notice) {
-						// Access left behind must not pass in a toast: they can still act here.
-						arAsk('Removed. ' + d.notice, 'OK', function() { location.reload(); });
-					} else {
-						arToast(office ? 'Office vacated.' : 'Role revoked.');
-					}
-				} else {
-					arToast(d.error || 'Failed to revoke role.', 'error');
-				}
-			}).catch(function() { arToast('Network error.', 'error'); });
-		});
-	};
+	// A result has to survive the reload that refreshes the list.
+	function finish(message, url) {
+		try { sessionStorage.setItem('ac-done', message); } catch (e) {}
+		if (url && url !== page) { location.href = url; return; }
+		history.replaceState(null, '', page);
+		location.reload();
+	}
+	try {
+		var done = sessionStorage.getItem('ac-done');
+		sessionStorage.removeItem('ac-done');
+		if (done) { $('ac-done').textContent = done; $('ac-done').hidden = false; }
+	} catch (e) {}
 
-	window.arConfirmAction = function() {
-		var action = pendingAction;
-		pendingAction = null;
-		if (action) action();
-	};
+	// ---- Ask before anything is taken away ----
+	var onYes = null;
+	function ask(title, text, button, yes) {
+		$('ac-dialog-h').textContent = title;
+		$('ac-dialog-text').textContent = text;
+		$('ac-dialog-yes').textContent = button;
+		$('ac-dialog-yes').disabled = false;
+		$('ac-dialog-yes').hidden = !yes;
+		$('ac-dialog-no').textContent = yes ? 'Cancel' : 'Close';
+		onYes = yes;
+		if (!$('ac-dialog').open) $('ac-dialog').showModal();
+	}
+	$('ac-dialog-no').addEventListener('click', function() { $('ac-dialog').close(); });
+	$('ac-dialog-yes').addEventListener('click', function() { this.disabled = true; onYes(); });
 
-	// === CREATE ROLE MODAL ===
-	window.arOpenCreateRoleModal = function() {
-		arSetEditorReadOnly(false);
-		document.getElementById('ar-role-editor-id').value = '';
-		document.getElementById('ar-role-editor-name').value = '';
-		document.getElementById('ar-role-editor-name').disabled = false;
-		document.getElementById('ar-role-editor-display').value = '';
-		document.getElementById('ar-role-editor-desc').value = '';
-		document.getElementById('ar-role-editor-title').textContent = 'Create Custom Role';
-		// Uncheck all permissions
-		document.querySelectorAll('#ar-role-editor-perms input[type="checkbox"]').forEach(function(cb) {
-			cb.checked = false;
-		});
-		arOpenModal('ar-role-editor-overlay');
-	};
-
-	// === ROLE EDITOR: EDITABLE / READ-ONLY ===
-	// Built-in roles are shared by every kingdom (kingdom_id = 0), so the editor is
-	// reused to SHOW one without ever letting it be saved from a kingdom's page.
-	function arSetEditorReadOnly(readOnly) {
-		document.querySelectorAll('#ar-role-editor-overlay input, #ar-role-editor-overlay textarea')
-			.forEach(function(el) {
-				if (el.id === 'ar-role-editor-id') return;   // hidden field, never user-editable
-				el.disabled = readOnly;
+	document.querySelectorAll('[data-remove]').forEach(function(btn) {
+		btn.addEventListener('click', function() {
+			var d = btn.dataset;
+			ask(d.title, d.text, d.button, function() {
+				post('removeaccess', { MundaneId: d.id, ScopeType: d.scope, ScopeId: d.scopeId, PositionId: d.position || 0 }).then(function(r) {
+					if (r.status !== 0) { ask('Not everything was removed', r.error || 'Please try again.', '', null); return; }
+					finish((d.position ? 'Office vacated.' : 'Access removed.') + (r.notice ? ' ' + r.notice : ''));
+				});
 			});
-		var save = document.getElementById('ar-role-editor-save');
-		if (save) save.style.display = readOnly ? 'none' : '';
-	}
-
-	window.arOpenViewRoleModal = function(roleData) {
-		if (typeof roleData === 'string') roleData = JSON.parse(roleData);
-		document.getElementById('ar-role-editor-id').value = roleData.RoleId || '';
-		document.getElementById('ar-role-editor-name').value = roleData.Name || '';
-		document.getElementById('ar-role-editor-display').value = roleData.DisplayName || '';
-		document.getElementById('ar-role-editor-desc').value = roleData.Description || '';
-		document.getElementById('ar-role-editor-title').textContent = 'Built-in Role: ' + (roleData.DisplayName || '');
-		document.querySelectorAll('#ar-role-editor-perms input[type="checkbox"]').forEach(function(cb) {
-			cb.checked = false;
 		});
-		(roleData.Permissions || []).forEach(function(p) {
-			var key = p.Key || p.key || p;
-			var cb = document.querySelector('#ar-role-editor-perms input[value="' + key + '"]');
-			if (cb) cb.checked = true;
-		});
-		arSetEditorReadOnly(true);
-		arOpenModal('ar-role-editor-overlay');
-	};
-
-	// === EDIT ROLE MODAL ===
-	window.arOpenEditRoleModal = function(roleId, roleData) {
-		arSetEditorReadOnly(false);
-		if (typeof roleData === 'string') roleData = JSON.parse(roleData);
-		document.getElementById('ar-role-editor-id').value = roleId;
-		document.getElementById('ar-role-editor-name').value = roleData.Name || '';
-		document.getElementById('ar-role-editor-name').disabled = true; // Can't change machine name
-		document.getElementById('ar-role-editor-display').value = roleData.DisplayName || '';
-		document.getElementById('ar-role-editor-desc').value = roleData.Description || '';
-		document.getElementById('ar-role-editor-title').textContent = 'Edit Role: ' + (roleData.DisplayName || '');
-
-		// Uncheck all, then check the role's permissions
-		document.querySelectorAll('#ar-role-editor-perms input[type="checkbox"]').forEach(function(cb) {
-			cb.checked = false;
-		});
-		if (roleData.Permissions && roleData.Permissions.length) {
-			roleData.Permissions.forEach(function(p) {
-				var key = p.Key || p.key || p;
-				var cb = document.querySelector('#ar-role-editor-perms input[value="' + key + '"]');
-				if (cb) cb.checked = true;
-			});
-		}
-		arOpenModal('ar-role-editor-overlay');
-	};
-
-	// === SUBMIT ROLE EDITOR ===
-	window.arSubmitRoleEditor = function() {
-		var roleId  = document.getElementById('ar-role-editor-id').value;
-		var name    = document.getElementById('ar-role-editor-name').value.trim();
-		var display = document.getElementById('ar-role-editor-display').value.trim();
-		var desc    = document.getElementById('ar-role-editor-desc').value.trim();
-
-		if (!name || !display) { arToast('Name and display name are required.', 'error'); return; }
-
-		var perms = [];
-		document.querySelectorAll('#ar-role-editor-perms input[type="checkbox"]:checked').forEach(function(cb) {
-			perms.push(cb.value);
-		});
-
-		var fd = new FormData();
-		fd.append('DisplayName', display);
-		fd.append('Description', desc);
-		fd.append('Permissions', JSON.stringify(perms));
-
-		var url, isEdit = roleId && roleId !== '';
-		if (isEdit) {
-			fd.append('RoleId', roleId);
-			url = ArConfig.uir + 'KingdomAjax/rbac/' + ArConfig.kid + '/editrole';
-		} else {
-			fd.append('Name', name);
-			fd.append('ScopeType', 'kingdom');
-			url = ArConfig.uir + 'KingdomAjax/rbac/' + ArConfig.kid + '/createrole';
-		}
-
-		fetch(url, { method: 'POST', body: fd })
-		.then(function(r) { return r.json(); })
-		.then(function(d) {
-			if (d.status === 0) {
-				arToast(isEdit ? 'Role updated.' : 'Role created.');
-				arCloseModal('ar-role-editor-overlay');
-				setTimeout(function() { location.reload(); }, 800);
-			} else {
-				arToast(d.error || 'Failed to save role.', 'error');
-			}
-		}).catch(function() { arToast('Network error.', 'error'); });
-	};
-
-	// === DELETE ROLE ===
-	window.arDeleteRole = function(roleId, displayName) {
-		document.getElementById('ar-confirm-msg').textContent =
-			'Delete role "' + displayName + '"? All assignments will be removed.';
-		document.getElementById('ar-confirm-btn').textContent = 'Delete';
-		pendingAction = function() {
-			var fd = new FormData();
-			fd.append('RoleId', roleId);
-			fetch(ArConfig.uir + 'KingdomAjax/rbac/' + ArConfig.kid + '/deleterole', {
-				method: 'POST', body: fd
-			}).then(function(r) { return r.json(); }).then(function(d) {
-				if (d.status === 0) {
-					arToast('Role deleted.');
-					arCloseModal('ar-confirm-overlay');
-					var card = document.querySelector('.ar-role-card[data-role-id="' + roleId + '"]');
-					if (card) card.remove();
-				} else {
-					arToast(d.error || 'Failed to delete role.', 'error');
-				}
-			}).catch(function() { arToast('Network error.', 'error'); });
-		};
-		arOpenModal('ar-confirm-overlay');
-	};
-
-	// === PLAYER SEARCH AUTOCOMPLETE (kn-ac-results pattern) ===
-	function arBindPlayerAc(opts) {
-		var input   = document.getElementById(opts.inputId);
-		var hidden  = document.getElementById(opts.hiddenId);
-		var results = document.getElementById(opts.resultsId);
-		if (!input || !results) return;
-		var timer = null, minLen = 2;
-
-		function acClose() { results.classList.remove('kn-ac-open'); results.innerHTML = ''; }
-		function acEsc(v) {
-			var d = document.createElement('div');
-			d.textContent = v == null ? '' : v;
-			return d.innerHTML;
-		}
-		function acOpen(items) {
-			if (!items.length) {
-				results.innerHTML = '<div class="kn-ac-item" style="color:#a0aec0;pointer-events:none">No results</div>';
-				// For modal dropdowns, use position:fixed
-				arFixAcPosition(input, results);
-				results.classList.add('kn-ac-open');
-				return;
-			}
-			results.innerHTML = items.map(function(item) {
-				return '<div class="kn-ac-item" tabindex="-1" data-id="' + parseInt(item.id, 10)
-					+ '" data-name="' + encodeURIComponent(item.label)
-					+ '">' + acEsc(item.label) + '<span style="color:#a0aec0;font-size:11px;margin-left:6px">' + acEsc(item.sub) + '</span></div>';
-			}).join('');
-			// position:fixed for modals
-			arFixAcPosition(input, results);
-			results.classList.add('kn-ac-open');
-		}
-		function selectItem(item) {
-			input.value  = decodeURIComponent(item.dataset.name);
-			hidden.value = item.dataset.id;
-			acClose();
-		}
-		input.addEventListener('input', function() {
-			var q = input.value.trim();
-			hidden.value = '';
-			if (q.length < minLen) { acClose(); return; }
-			clearTimeout(timer);
-			timer = setTimeout(function() {
-				fetch(ArConfig.uir + 'KingdomAjax/playersearch/' + ArConfig.kid + '&q=' + encodeURIComponent(q))
-				.then(function(r) { return r.json(); })
-				.then(function(d) {
-					var items = (d.results || []).map(function(p) {
-						return { id: p.MundaneId || p.mundane_id, label: p.Persona || p.persona, sub: p.ParkName || p.park || '' };
-					});
-					acOpen(items);
-				}).catch(function() { acClose(); });
-			}, 250);
-		});
-		results.addEventListener('click', function(e) {
-			var item = e.target.closest('.kn-ac-item');
-			if (item && item.dataset.id) selectItem(item);
-		});
-		document.addEventListener('click', function(e) {
-			if (!input.contains(e.target) && !results.contains(e.target)) acClose();
-		});
-	}
-
-	// Fixed position helper for autocomplete in modals
-	// The house modal-autocomplete positioner. revised.js (its usual home) is not loaded
-	// on this page, so it is polyfilled here under the same guard the other admin pages
-	// use. The zIndex line is load-bearing: without it the dropdown stacks inside the
-	// modal's own var(--z-modal) context and is clipped -- the exact failure this helper
-	// exists to prevent.
-	/* The z-index an autocomplete dropdown must carry to clear the modal scale.
-	   Derived from the token scale (--z-modal-top + 1) rather than hardcoded: this
-	   value is an INLINE style, so a literal 10001 beats -- and defeats -- the
-	   stylesheet rule admin-console.css sets for .ka-field-ac .kn-ac-results, and
-	   lands BELOW the .ka-overlay / .ka-overlay-top modals (10100 / 10200), which
-	   is the dropdown-behind-the-modal bug. Same derivation as revised.js.
-	   Computed once; the literal is only a fallback if tokens.css is absent. */
-	if (typeof window.tnAcZIndex !== 'function') {
-		window.tnAcZIndex = (function () {
-			var cached = null;
-			return function () {
-				if (cached !== null) return cached;
-				var top = 0;
-				try {
-					top = parseInt(getComputedStyle(document.documentElement)
-						.getPropertyValue('--z-modal-top'), 10);
-				} catch (e) { top = 0; }
-				cached = (top > 0) ? (top + 1) : 10201;
-				return cached;
-			};
-		})();
-	}
-	if (typeof window.tnFixedAcPosition !== 'function') {
-		window.tnFixedAcPosition = function (input, dropdown) {
-			if (!input || !dropdown) return;
-			var r = input.getBoundingClientRect();
-			dropdown.style.position = 'fixed';
-			dropdown.style.top = (r.bottom + 2) + 'px';
-			dropdown.style.left = r.left + 'px';
-			dropdown.style.width = r.width + 'px';
-			dropdown.style.zIndex = String(window.tnAcZIndex());
-		};
-	}
-	function arFixAcPosition(inputEl, dropdownEl) {
-		window.tnFixedAcPosition(inputEl, dropdownEl);
-	}
-
-	// Initialize player search autocomplete
-	arBindPlayerAc({
-		inputId: 'ar-assign-player-name',
-		hiddenId: 'ar-assign-player-id',
-		resultsId: 'ar-assign-player-results'
 	});
 
+	// ---- Find a person ----
+	$('ac-find').addEventListener('input', function() {
+		var q = this.value.trim().toLowerCase(), hits = 0;
+		document.querySelectorAll('tr[data-person]').forEach(function(tr) {
+			var hit = tr.dataset.person.toLowerCase().indexOf(q) !== -1;
+			tr.hidden = !hit;
+			if (hit) hits++;
+		});
+		if ($('ac-park-officers')) $('ac-park-officers').open = q !== '';
+		$('ac-none').hidden = hits > 0 || q === '';
+	});
+
+	// ---- Give someone access ----
+	var give = $('ac-give'), replaceId = 0;
+	function picked(name) { var el = give.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : ''; }
+	function atPark() { return J.scope === 'park' || picked('ac-where') === 'park'; }
+	function target() {
+		if (J.scope === 'park') return { type: 'park', id: J.scopeId, name: J.place };
+		if (picked('ac-where') === 'kingdom') return { type: 'kingdom', id: J.scopeId, name: J.whole };
+		var sel = $('ac-park');
+		return sel.value ? { type: 'park', id: sel.value, name: sel.selectedOptions[0].text } : null;
+	}
+	function refresh() {
+		replaceId = 0;
+		$('ac-replace').hidden = true;
+		$('ac-give-foot').hidden = false;
+		showError('ac-give-error', '');
+		if ($('ac-park-wrap')) $('ac-park-wrap').hidden = picked('ac-where') !== 'park';
+		give.querySelectorAll('input[name="ac-role"]').forEach(function(el) {
+			var r = J.roles[el.value];
+			el.closest('label').querySelector('[data-desc]').textContent = atPark() ? r.parkDesc : r.desc;
+		});
+		var role = J.roles[picked('ac-role')], t = target(), who = $('ac-who-id').value ? $('ac-who').value : '';
+		$('ac-summary').textContent = (who && role && t)
+			? (role.office ? who + ' will become ' + role.name + ' of ' + t.name.replace(/^the whole /, 'the ') + ', starting today.'
+				: who + ' will have the ' + role.name + ' role ' + (t.type === 'park' ? 'at ' : 'in ') + t.name + '.')
+			: '';
+	}
+	give.addEventListener('change', refresh);
+	$('ac-replace-no').addEventListener('click', refresh);
+	$('ac-replace-yes').addEventListener('click', function() { submitGive(); });
+	give.addEventListener('submit', function(e) { e.preventDefault(); replaceId = 0; submitGive(); });
+	function submitGive() {
+		var t = target(), roleId = picked('ac-role');
+		var missing = !$('ac-who-id').value ? 'Pick a player from the list that appears as you type.'
+			: !t ? 'Choose where.' : !roleId ? 'Choose what they should be able to do.' : '';
+		showError('ac-give-error', missing);
+		if (missing) return;
+		var text = $('ac-summary').textContent, buttons = give.querySelectorAll('button');
+		buttons.forEach(function(b) { b.disabled = true; });
+		post('grantrole', { MundaneId: $('ac-who-id').value, RoleId: roleId, ScopeType: t.type, ScopeId: t.id, ReplaceMundaneId: replaceId }).then(function(r) {
+			buttons.forEach(function(b) { b.disabled = false; });
+			if (r.status === 0 && r.confirm) {
+				replaceId = r.replaceId;
+				$('ac-replace-text').textContent = r.confirm;
+				$('ac-replace').hidden = false;
+				$('ac-give-foot').hidden = true;
+				$('ac-replace-yes').focus();
+			} else if (r.status === 0) {
+				finish('Done. ' + text.replace(' will become ', ' is now ').replace(', starting today', '').replace(' will have ', ' now has '));
+			} else {
+				refresh();
+				showError('ac-give-error', r.error || 'That could not be done. Please try again.');
+			}
+		});
+	}
+
+	// Player search. Built with DOM nodes, so a persona is never read as HTML.
+	(function() {
+		var input = $('ac-who'), hidden = $('ac-who-id'), box = $('ac-who-results'), timer = null, asked = 0;
+		function close() { box.classList.remove('kn-ac-open'); box.textContent = ''; }
+		function choose(p) { input.value = p.Persona; hidden.value = p.MundaneId; close(); refresh(); }
+		input.addEventListener('input', function() {
+			hidden.value = '';
+			refresh();
+			clearTimeout(timer);
+			var q = input.value.trim(), mine = ++asked;
+			if (q.length < 2) { close(); return; }
+			timer = setTimeout(function() {
+				var url = J.uir + 'KingdomAjax/playersearch/' + J.kid + '&q=' + encodeURIComponent(q) + '&scope=';
+				var search = function(scope) { return fetch(url + scope).then(function(r) { return r.json(); }); };
+				// Only look outside the kingdom when nobody in it matches.
+				search('own').then(function(own) { return own.length ? own : search('exclude'); }).then(function(found) {
+					if (mine !== asked) return;
+					close();
+					found.forEach(function(p) {
+						var row = document.createElement('div');
+						row.className = 'kn-ac-item';
+						row.tabIndex = 0;
+						row.setAttribute('role', 'button');
+						row.textContent = p.Persona + (p.PAbbr ? ' (' + (p.KAbbr || '') + ':' + p.PAbbr + ')' : '');
+						row.addEventListener('click', function() { choose(p); });
+						row.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); choose(p); } });
+						box.appendChild(row);
+					});
+					if (!found.length) box.textContent = 'Nobody found with that name.';
+					box.classList.add('kn-ac-open');
+				}).catch(close);
+			}, 250);
+		});
+		document.addEventListener('click', function(e) { if (!input.contains(e.target) && !box.contains(e.target)) close(); });
+	})();
+
+	// ---- Make or edit a role ----
+	var roleForm = $('ac-role'), editing = 0, locked = false;
+	function boxes() { return Array.prototype.slice.call(document.querySelectorAll('#ac-perms input')); }
+	function counts() {
+		document.querySelectorAll('#ac-perms [data-area]').forEach(function(d) {
+			var n = d.querySelectorAll('input:checked').length;
+			d.querySelector('[data-count]').textContent = n ? '(' + n + ' chosen)' : '';
+		});
+	}
+	function tick(perms) {
+		boxes().forEach(function(b) { b.checked = perms.indexOf(b.value) !== -1; });
+		document.querySelectorAll('#ac-perms [data-area]').forEach(function(d) { d.open = !!d.querySelector('input:checked'); });
+		counts();
+		var shown = boxes().map(function(b) { return b.value; });
+		return perms.filter(function(p) { return shown.indexOf(p) === -1; }).length;
+	}
+	function openRole(id) {
+		var r = J.roles[id];
+		editing = r && r.custom ? id : 0;
+		$('ac-role-h').textContent = editing ? 'Edit ' + r.name : 'Make a new role';
+		$('ac-copy-card').hidden = !!editing;
+		$('ac-role-delete').hidden = !editing;
+		$('ac-copy').value = '';
+		$('ac-role-name').value = editing ? r.name : '';
+		$('ac-role-desc').value = editing ? r.raw : '';
+		showError('ac-role-error', '');
+		var beyond = tick(editing ? r.perms : []);
+		// Saving a list with parts this person cannot see would strip them from every holder.
+		locked = editing > 0 && beyond > 0;
+		boxes().forEach(function(b) { b.disabled = locked; });
+		$('ac-role-note').textContent = locked
+			? 'This role can do things you cannot, so you can change its name but not what it does.'
+			: 'You only see things you can do yourself.';
+	}
+	if (roleForm) {
+		$('ac-perms').addEventListener('change', counts);
+		$('ac-copy').addEventListener('change', function() {
+			var r = J.roles[this.value], left = tick(r ? r.perms : []);
+			$('ac-role-note').textContent = 'You only see things you can do yourself.'
+				+ (left ? ' ' + left + (left === 1 ? ' thing' : ' things') + ' ' + r.name + ' can do ' + (left === 1 ? 'was' : 'were') + ' left out.' : '');
+		});
+		roleForm.addEventListener('submit', function(e) {
+			e.preventDefault();
+			var name = $('ac-role-name').value.trim();
+			var perms = boxes().filter(function(b) { return b.checked; }).map(function(b) { return b.value; });
+			var problem = !name ? 'Give the role a name.' : (!locked && !perms.length ? 'Choose at least one thing it can do.' : '');
+			Object.keys(J.roles).forEach(function(id) {
+				if (+id !== editing && J.roles[id].name.toLowerCase() === name.toLowerCase()) problem = 'There is already a role called ' + J.roles[id].name + '.';
+			});
+			showError('ac-role-error', problem);
+			if (problem) return;
+			var fields = { DisplayName: name, Description: $('ac-role-desc').value.trim() };
+			if (!locked) fields.Permissions = JSON.stringify(perms);
+			if (editing) fields.RoleId = editing; else fields.ScopeType = 'kingdom';
+			post(editing ? 'editrole' : 'createrole', fields).then(function(r) {
+				if (r.status !== 0) { showError('ac-role-error', r.error || 'The role could not be saved.'); return; }
+				location.href = J.guide + '/' + (editing || r.role_id);
+			});
+		});
+		$('ac-role-delete').addEventListener('click', function() {
+			ask('Delete ' + J.roles[editing].name + '?', 'Everyone who has this role loses it. This cannot be undone.', 'Delete role', function() {
+				post('deleterole', { RoleId: editing }).then(function(r) {
+					if (r.status !== 0) { ask('The role was not deleted', r.error || 'Please try again.', '', null); return; }
+					location.href = J.guide;
+				});
+			});
+		});
+	}
+
+	// ---- Which view: #give, #give-<role>, #role, #role-<role> ----
+	function route() {
+		var m = /^#(give|role)(?:-(\d+))?$/.exec(location.hash), view = m && document.querySelector('[data-view="' + m[1] + '"]') ? m[1] : 'list';
+		document.querySelectorAll('[data-view]').forEach(function(v) { v.hidden = v.dataset.view !== view; });
+		if (view === 'give') {
+			give.reset();
+			$('ac-who-id').value = '';
+			var radio = m[2] && give.querySelector('input[name="ac-role"][value="' + m[2] + '"]');
+			if (radio) radio.checked = true;
+			// An office opened from this kingdom's own list means the kingdom's seat.
+			var where = give.querySelector('input[name="ac-where"][value="' + (radio && J.roles[m[2]].office ? 'kingdom' : 'park') + '"]')
+				|| give.querySelector('input[name="ac-where"]');
+			if (where) where.checked = true;
+			refresh();
+		} else if (view === 'role') {
+			openRole(+(m[2] || 0));
+		}
+		window.scrollTo(0, 0);
+	}
+	window.addEventListener('hashchange', route);
+	route();
 })();
 </script>

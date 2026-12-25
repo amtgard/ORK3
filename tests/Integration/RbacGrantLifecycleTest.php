@@ -430,7 +430,7 @@ final class RbacGrantLifecycleTest extends TestCase
         $row = (int) $this->pdo->query("SELECT user_role_id FROM ork_user_role WHERE mundane_id = $who AND role_id = $clerk")->fetchColumn();
         $r = $rbac->RevokeRole($base + ['UserRoleId' => $row]);
         self::assertSame(0, $this->code($r));
-        self::assertStringContainsString('Edit access', (string) $r['Detail']);
+        self::assertStringContainsString('player records access', (string) $r['Detail']);
     }
 
     public function testOnlyThePeopleWhoRunTheKingdomMayResetEveryWaiver(): void

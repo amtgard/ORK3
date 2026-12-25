@@ -182,7 +182,7 @@ _ka_queue(
 					<li><a href="<?= $uir ?>Recommendations/manage/kingdom/<?= $kid ?>">Look through award recommendations</a> &mdash; then plan them into your next court.</li>
 					<?php endif; ?>
 					<?php if (!empty($CanManageKingdomAuth)): ?>
-					<li><a href="<?= $uir ?>Admin/roles/Kingdom/<?= $kid ?>">Give your helpers a role</a> &mdash; an attendance clerk or event coordinator gets just the tools for that job.</li>
+					<li><a href="<?= $uir ?>Admin/roles/Kingdom/<?= $kid ?>">Choose your deputies</a> &mdash; an attendance clerk or event coordinator gets just the tools for that job.</li>
 					<?php endif; ?>
 				</ol>
 			</details>
@@ -283,30 +283,24 @@ _ka_queue(
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-user-shield"></i> Officers &amp; Access</div>
 				<div class="ka-action-tiles">
-<?php if ($mo_can_manage): ?>
+					<?php if ($mo_can_manage): ?>
 					<button class="ka-action-card" onclick="kaOpenManageOfficers()">
-						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-users-cog"></i></div>
-						<div class="ka-action-label">Officers</div>
-						<div class="ka-action-desc">Who holds each office, terms and aliases</div>
+						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-crown"></i></div>
+						<div class="ka-action-label">Crown Officers</div>
+						<div class="ka-action-desc">Appoint, replace and correct the rolls, or add an office</div>
 					</button>
-<?php endif; ?>
+					<?php endif; ?>
 					<?php if (!empty($CanManageKingdomAuth)): ?>
 					<a class="ka-action-card" href="<?= $uir ?>Admin/roles/Kingdom/<?= $kid ?>">
-						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-key"></i></div>
-						<div class="ka-action-label">Roles &amp; Assignments</div>
-						<div class="ka-action-desc">Roles in this <?= strtolower($entityLabel) ?> and who holds them</div>
+						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-users-cog"></i></div>
+						<div class="ka-action-label">Deputies and Other Officers</div>
+						<div class="ka-action-desc">Who has access, what they can do, and give it to someone new</div>
 					</a>
-					<a class="ka-action-card" href="<?= $uir ?>Admin/permissions/Kingdom/<?= $kid ?>">
-						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-shield-alt"></i></div>
-						<div class="ka-action-label">Officer Permissions</div>
-						<div class="ka-action-desc">Per-officer access for this <?= strtolower($entityLabel) ?></div>
-					</a>
-					<?php endif; ?>
-					<?php if (!empty($CanViewKingdomAuth)): ?>
+					<?php elseif (!empty($CanViewKingdomAuth)): ?>
 					<a class="ka-action-card" href="<?= $uir ?>Admin/permissionsgrid/Kingdom/<?= $kid ?>">
-						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-th"></i></div>
-						<div class="ka-action-label">Permission Reference</div>
-						<div class="ka-action-desc">What each role is able to do</div>
+						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-list-ul"></i></div>
+						<div class="ka-action-label">What each role can do</div>
+						<div class="ka-action-desc">Offices and roles in plain words</div>
 					</a>
 					<?php endif; ?>
 				</div>
