@@ -149,10 +149,11 @@ final class ImpPagesTplTest extends TestCase
     // Photo Library
     // -----------------------------------------------------------------------
 
-    public function testLibraryHeaderActionIsUploadAndMyReportsIsASubNavLink(): void
+    public function testLibraryHeaderActionIsUploadAndMyReportsIsALinkUnderTheFilters(): void
     {
         $html = $this->impRender('Imp_index.tpl', $this->pageData('library', 'browse', 'member'));
-        $this->assertMatchesRegularExpression('#class="imp-sub-link"[^>]*data-imp-page="reports"#', $html);
+        $this->assertMatchesRegularExpression('#class="imp-link imp-reports-link" data-imp-page="reports" href="[^"]*Imp/index/p' . $this->Y . '&amp;reports=1"#', $html);
+        $this->assertDoesNotMatchRegularExpression('#class="imp-sub-link"[^>]*data-imp-page="reports"#', $html);
         $this->assertStringContainsString('"reportsOpen":false', $html);
         $this->assertStringNotContainsString('id="imp-myreports-btn"', $html);
         // The header action is a primary Upload link to this scope's upload page.
@@ -171,8 +172,8 @@ final class ImpPagesTplTest extends TestCase
         $aside = substr($html, (int) strpos($html, 'id="imp-filters"'));
         $aside = substr($aside, 0, (int) strpos($aside, '</aside>'));
         $this->assertSame(1, substr_count($aside, 'class="rp-filter-card"'));
-        $this->assertSame(4, substr_count($aside, 'class="imp-filter-group"'));
-        foreach (['id="imp-filter-tags"', 'id="imp-filter-mine"', 'id="imp-filter-press"', 'name="imp-credit"', 'name="imp-level"'] as $keep) {
+        $this->assertSame(5, substr_count($aside, 'class="imp-filter-group"'));
+        foreach (['id="imp-filter-tags"', 'id="imp-filter-mine"', 'id="imp-filter-press"', 'name="imp-credit"', 'name="imp-level"', 'name="imp-shape"'] as $keep) {
             $this->assertStringContainsString($keep, $aside);
         }
         // The search box and the result count share one bar.
@@ -197,20 +198,19 @@ final class ImpPagesTplTest extends TestCase
         $_GET['reports'] = '1';
         $html = $this->impRender('Imp_index.tpl', $this->pageData('library', 'reports', 'member'));
         $this->assertTrue($this->config($html)['reportsOpen']);
-        $this->assertMatchesRegularExpression('#data-imp-page="reports"[^>]*aria-current="page"#', $html);
     }
 
     // -----------------------------------------------------------------------
     // Image Studio
     // -----------------------------------------------------------------------
 
-    public function testStudioIsCalledImageStudioAndCarriesContextAndSize(): void
+    public function testStudioIsCalledPostsAndCarriesContextAndSize(): void
     {
         $html = $this->impRender('Imp_studio.tpl', $this->studioData(['SizeKey' => 'story', 'ImpContext' => $this->planContext()]));
         $this->assertStringContainsString('"sizeKey":"story"', $html);
         $this->assertStringContainsString('"canAttach":true', $html);
         $this->assertStringNotContainsString('>Studio<', $html);
-        $this->assertStringContainsString('<h1 class="rp-header-title">Image Studio</h1>', $html);
+        $this->assertStringContainsString('<h1 class="rp-header-title">Posts</h1>', $html);
         $this->assertSame(1, substr_count($html, 'imp-fonts.js'));               // loaded once, by the header
         $c = $this->config($html);
         $this->assertSame('plan', $c['context']['kind']);

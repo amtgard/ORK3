@@ -184,7 +184,7 @@ final class ImpPressLibrarySeamTest extends TestCase
         $this->assertMatchesRegularExpression('#<input[^>]*name="PressUse"(?![^>]*checked)[^>]*>#', $html);
         $this->assertStringContainsString('Optional.', $html);
         $this->assertStringContainsString('ImpPress/pressuse', $html);
-        $this->assertStringContainsString('Also allow news media to use this photo for coverage of Amtgard (Press Use, press-1.0).', $html);
+        $this->assertStringContainsString('Also allow news media to use what you upload here for coverage of Amtgard (Press Use, press-1.0).', $html);
         $this->assertStringContainsString('You can change this later.', $html);
         // Under the attestations, not one of them: the submit gate counts only imp-attest boxes.
         $this->assertDoesNotMatchRegularExpression('#name="imp-attest"[^>]*value="press#', $html);

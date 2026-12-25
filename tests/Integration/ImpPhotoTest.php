@@ -158,10 +158,10 @@ final class ImpPhotoTest extends TestCase
     {
         $this->assertSame('amr-1.0', ImpPhoto::RELEASE_VERSION);
         $this->assertSame([
-            "I took this photo, or I have the photographer's permission to share it.",
-            'Every identifiable person in this photo agreed to its use.',
-            'No one in this photo is under 18.',
-            'I grant the Amtgard Media Release for this photo, with the credit choice selected above.',
+            "I took every photo shown here, or I have the photographer's permission to share it.",
+            'Every identifiable person in every photo shown here agreed to its use.',
+            'No one in any photo shown here is under 18.',
+            'I grant the Amtgard Media Release for every photo shown here, with the credit choice selected above.',
         ], array_values(ImpPhoto::attestationText()));
     }
 
@@ -640,7 +640,7 @@ final class ImpPhotoTest extends TestCase
         $this->assertCount(ImpPhoto::MAX_TAGS, $this->photos->get($id, $this->k, $this->y)['Tags']);
     }
 
-    /** DR35: 60 uploads per person per 24 hours. */
+    /** DR35: 200 uploads per person per 24 hours. */
     public function test_upload_cap(): void
     {
         $ins = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_photo
@@ -656,7 +656,7 @@ final class ImpPhotoTest extends TestCase
         $before = $this->photoCount();
         $r = $this->create($this->member, $this->k, 0);
         $this->assertSame(1, $r['Status']);
-        $this->assertStringContainsString('60 photos in the last 24 hours', $r['Error']);
+        $this->assertStringContainsString('200 photos in the last 24 hours', $r['Error']);
         $this->assertSame($before, $this->photoCount());
         $this->createOk($this->yOfficer, $this->k, $this->y);
     }
@@ -722,5 +722,80 @@ final class ImpPhotoTest extends TestCase
 
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'removed' WHERE imp_photo_id = " . $id);
         $this->assertFalse($this->photos->isVisible($id, $this->k, $this->y, true));
+    }
+
+    // -----------------------------------------------------------------------
+    // Albums, finding, removing one's own, downloads
+    // -----------------------------------------------------------------------
+
+    public function test_an_album_groups_photos_without_widening_who_sees_them(): void
+    {
+        $albums = new ImpAlbum();
+        $albums->setActor($this->yOfficer);
+        $a = $albums->ensure($this->k, $this->y, ['Name' => 'Feast ' . $this->marker]);
+        $this->assertSame(0, $a['Status'], (string) ($a['Error'] ?? ''));
+        $same = $albums->ensure($this->k, $this->y, ['Name' => 'Feast ' . $this->marker]);
+        $this->assertSame($a['AlbumId'], $same['AlbumId'], 'the same name is the same album');
+
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y, ['Title' => 'One', 'AlbumId' => $a['AlbumId']]);
+        $this->createOk($this->yOfficer, $this->k, $this->y, ['Title' => 'Loose']);
+        $this->assertSame([$id], $this->ids($this->photos->search($this->k, $this->y, ['album' => $a['AlbumId']])));
+        $this->assertSame([$id], $this->ids($this->photos->search($this->k, $this->y, ['q' => 'feast ' . $this->marker])), 'found by album name');
+        $row = $albums->visible($this->k, $this->y)['Albums'];
+        $this->assertSame([[$a['AlbumId'], 1, $id]], array_map(static fn ($r) => [$r['AlbumId'], $r['Count'], $r['CoverId']], $row));
+
+        // Another park sees neither the album nor what is in it, and can't add to it.
+        $this->assertSame([], $albums->visible($this->k, $this->z)['Albums']);
+        $this->assertSame([], $this->ids($this->photos->search($this->k, $this->z, ['album' => $a['AlbumId']])));
+        $r = $this->create($this->member, $this->k, 0, ['AlbumId' => $a['AlbumId']]);
+        $this->assertNotSame(0, $r['Status']);
+        $albums->setActor($this->nobody);
+        $this->assertNotSame(0, $albums->ensure($this->k, $this->y, ['Name' => 'No'])['Status']);
+        $this->assertNotSame(0, $albums->rename($a['AlbumId'], 'Mine now')['Status']);
+    }
+
+    public function test_search_matches_words_apart_and_plurals(): void
+    {
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y, ['Title' => 'Shield by the castle ' . $this->marker, 'Tags' => ['feast']]);
+        foreach (['castle feast', 'shields', 'feasts castles'] as $q) {
+            $this->assertSame([$id], $this->ids($this->photos->search($this->k, $this->y, ['q' => $q . ' ' . $this->marker])), $q);
+        }
+        $this->assertSame([], $this->ids($this->photos->search($this->k, $this->y, ['q' => 'dragon ' . $this->marker])));
+        $this->assertSame([$id], $this->ids($this->photos->search($this->k, $this->y, ['q' => $this->marker, 'shape' => 'landscape'])));
+        $this->assertSame([], $this->ids($this->photos->search($this->k, $this->y, ['q' => $this->marker, 'shape' => 'portrait'])));
+    }
+
+    public function test_an_uploader_removes_their_own_photo_until_it_is_shared(): void
+    {
+        $down = new ImpTakedown();
+        $down->setActor($this->member);
+        $theirs = $this->createOk($this->kOfficer, $this->k, 0);
+        $this->assertSame(3, $down->direct($theirs, 'other', 'Not mine')['Status']);
+
+        $mine = $this->createOk($this->member, $this->k, 0);
+        $this->photos->setActor($this->member);
+        $this->assertTrue($this->photos->get($mine, $this->k, 0)['CanRemove']);
+        $this->assertSame(0, $down->direct($mine, 'other', 'Removed by the uploader')['Status']);
+        $this->assertSame('removed', $this->dbRow($mine)['status']);
+
+        $shared = $this->createOk($this->member, $this->k, 0);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_share (imp_photo_id, target_kingdom_id, status, requested_by, requested_at, decided_by, decided_at)
+            VALUES (?, 0, 'approved', ?, NOW(), ?, NOW())")->execute([$shared, $this->member, $this->kOfficer]);
+        $this->assertSame(3, $down->direct($shared, 'other', 'Too late')['Status']);
+    }
+
+    public function test_a_required_credit_is_drawn_on_the_download(): void
+    {
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y);
+        $key = (string) $this->dbRow($id)['file_key'];
+        $media = new ImpMedia();
+        $plain = imagecreatefromjpeg($media->path($key, 'master'));
+        $bytes = $media->credited($key, 'Lens of ' . $this->marker);
+        $this->assertIsString($bytes);
+        $out = imagecreatefromstring($bytes);
+        $this->assertSame([imagesx($plain), imagesy($plain)], [imagesx($out), imagesy($out)]);
+        $x = 1;
+        $sum = static fn ($im, int $y): int => array_sum(array_slice(imagecolorsforindex($im, imagecolorat($im, $x, $y)), 0, 3));
+        $this->assertLessThan($sum($plain, imagesy($plain) - 1), $sum($out, imagesy($out) - 1), 'the strip darkens the bottom edge');
     }
 }

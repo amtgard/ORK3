@@ -26,6 +26,7 @@ final class ImpSuiteTransferTest extends TestCase
     /** Park-keyed tables => [kingdom column, park column]. */
     private const PARK_ROWS = [
         'imp_photo' => ['owner_kingdom_id', 'owner_park_id'],
+        'imp_album' => ['kingdom_id', 'park_id'],
         'imp_member' => ['kingdom_id', 'park_id'],
         'imp_brand' => ['kingdom_id', 'park_id'],
         'imp_brand_mark' => ['kingdom_id', 'park_id'],
@@ -185,6 +186,8 @@ final class ImpSuiteTransferTest extends TestCase
              photographer_is_uploader, photographer_credit, attested_at, width, height, file_key, status, created_at, updated_at)
             VALUES (?, ?, ?, 'Transfer', '', 'amr-1.0', 0, 0, 'Lens', NOW(), 10, 10, ?, 'active', NOW(), NOW())")
             ->execute([$k, $p, $this->memberY, md5(random_bytes(8))]);
+        $this->pdo->prepare("INSERT INTO {$px}imp_album (kingdom_id, park_id, name, created_by, created_at, updated_at) VALUES (?, ?, 'Transfer album', ?, NOW(), NOW())")
+            ->execute([$k, $p, $this->memberY]);
         $this->pdo->prepare("INSERT INTO {$px}imp_scope_mark (kingdom_id, park_id, mundane_id, mark, detail, marked_at) VALUES (?, ?, ?, 'team_reviewed', '', NOW())")
             ->execute([$k, $p, $this->yOfficer]);
 

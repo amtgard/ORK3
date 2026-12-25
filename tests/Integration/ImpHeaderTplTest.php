@@ -113,10 +113,10 @@ final class ImpHeaderTplTest extends TestCase
         $this->assertStringContainsString('Photos may never show anyone under 18.', $html);
         $this->assertStringContainsString('class="imp-suite-link" data-imp-guard', $html);
         $this->assertStringContainsString('data-imp-module="library"', $html);
-        $this->assertStringContainsString('<h1 class="rp-header-title">Photo Library</h1>', $html);
+        $this->assertStringContainsString('<h1 class="rp-header-title">Photos</h1>', $html);
         // The library's sub-nav, with the current page marked.
         $this->assertMatchesRegularExpression('#<a class="imp-sub-link" data-imp-guard data-imp-page="browse"[^>]*aria-current="page"#', $html);
-        $this->assertMatchesRegularExpression('#data-imp-page="reports" href="[^"]*Imp/index/p' . $this->Y . '&amp;reports=1"#', $html);
+        $this->assertStringNotContainsString('id="imp-team-btn"', $html);
         // The ids imp-shell.js and the e2e tests rely on.
         foreach (['imp-leave', 'imp-leave-stay', 'imp-leave-go', 'imp-help', 'imp-help-title', 'imp-help-release',
                   'imp-help-overview', 'imp-suite-nav', 'imp-suite-toggle', 'imp-suite-list', 'imp-help-btn'] as $id) {
@@ -136,6 +136,10 @@ final class ImpHeaderTplTest extends TestCase
     public function testManagerSeesTheApprovalsCountOnTheKeptId(): void
     {
         $data = $this->headerData('manager', 'team', 'approvals');
+        // Team & approvals is a header link carrying the count, never a tab.
+        $lib = $this->impRender('Imp_header.tpl', $this->headerData('manager', 'library', 'browse'));
+        $this->assertMatchesRegularExpression('#<a class="rp-btn-ghost imp-header-btn" id="imp-team-btn"[^>]*Imp/queues/#', $lib);
+        $this->assertDoesNotMatchRegularExpression('#class="imp-suite-link"[^>]*Imp/queues/#', $lib);
         $html = $this->impRender('Imp_header.tpl', $data);
         $this->assertMatchesRegularExpression('/id="imp-tab-queues-n"[^>]*data-imp-waiting="team"/', $html);
         $this->assertMatchesRegularExpression('/id="imp-tab-queues-n"[^>]*hidden/', $html);   // zero waiting
@@ -245,7 +249,7 @@ final class ImpHeaderTplTest extends TestCase
         $this->assertSame('p' . $this->Y, $shell['scope']['token']);
         $this->assertSame('member', $shell['scope']['role']);
         $this->assertFalse($shell['scope']['isAdmin']);
-        $this->assertSame(['key' => 'library', 'label' => 'Photo Library'], $shell['module']);
+        $this->assertSame(['key' => 'library', 'label' => 'Photos'], $shell['module']);
         $this->assertSame('browse', $shell['page']);
         $this->assertSame('csrf-token-x', $shell['csrf']);
         $this->assertSame(UIR, $shell['uir']);

@@ -520,7 +520,7 @@ final class ImpSuiteTest extends TestCase
         }
         $this->assertSame('library', $pg['Module']['key']);
         $this->assertSame('browse', $pg['Page']);
-        $this->assertSame('Photo Library · Marketing', $pg['PageTitle']);
+        $this->assertSame('Photos · Marketing', $pg['PageTitle']);
         $this->assertTrue($pg['ShowRule']);
         $this->assertSame(1, $pg['Pending']['Total']);
         $byToken = array_column($pg['Scopes'], null, 'token');

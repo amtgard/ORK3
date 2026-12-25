@@ -558,4 +558,18 @@ final class ImpRouteTest extends TestCase
         $r = $this->answer($this->ajaxAs(0, ['scope' => 'p' . $this->Y]), 'teamreviewed');
         $this->assertSame(['status' => 5, 'error' => 'Not logged in.'], $r);
     }
+
+    public function testBulkReportsWhatItCouldNotDoAndRefusesAnUnknownAction(): void
+    {
+        $r = $this->answer($this->ajaxAs(1, ['op' => 'explode', 'photo_ids' => '[1]']), 'bulk');
+        $this->assertSame(1, $r['status']);
+        $r = $this->answer($this->ajaxAs(1, ['op' => 'share', 'photo_ids' => '[]']), 'bulk');
+        $this->assertSame('Pick at least one.', $r['error']);
+        $r = $this->answer($this->ajaxAs(1, ['op' => 'share', 'photo_ids' => json_encode(range(1, 101))]), 'bulk');
+        $this->assertSame('Pick 100 or fewer at a time.', $r['error']);
+        $r = $this->answer($this->ajaxAs(1, ['op' => 'remove', 'photo_ids' => '[2147483000]', 'reason' => 'other', 'note' => 'x']), 'bulk');
+        $this->assertSame([0, []], [$r['status'], $r['done']]);
+        $this->assertSame(2147483000, $r['failed'][0]['id']);
+        $this->assertNotSame('', $r['failed'][0]['error']);
+    }
 }

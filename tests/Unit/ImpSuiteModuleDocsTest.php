@@ -21,7 +21,7 @@ final class ImpSuiteModuleDocsTest extends TestCase
 
     public function testEveryModuleGuideResolvesWithItsTitle(): void
     {
-        foreach (['planner' => 'How Planner works', 'print' => 'How Print Studio works', 'press' => 'How Press Kit works', 'brand' => 'How Brand works'] as $key => $title) {
+        foreach (['planner' => 'Help with Planner', 'print' => 'Help with Flyers', 'press' => 'Help with Press', 'brand' => 'Help with Brand'] as $key => $title) {
             $d = ImpSuite::helpDoc($key);
             $this->assertNotNull($d, $key);
             $this->assertSame($title, $d['title']);

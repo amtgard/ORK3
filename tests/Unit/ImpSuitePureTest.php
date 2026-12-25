@@ -92,7 +92,7 @@ final class ImpSuitePureTest extends TestCase
         $p = ImpSuite::module('print');
         $this->assertSame(['main'], array_keys($p['pages']));
         $this->assertSame('Imp/print', $p['pages']['main']['route']);
-        $this->assertSame('Print Studio', $p['pages']['main']['label']);
+        $this->assertSame('Flyers', $p['pages']['main']['label']);
         $this->assertSame('Imp/print/k7', ImpSuite::route('print', 'k7'));
     }
 
@@ -137,7 +137,7 @@ final class ImpSuitePureTest extends TestCase
     {
         $nav = ImpSuite::buildNav(['token' => 'p12', 'enabled' => true], 'member', false, ImpSuite::shippedKeys(), [], 'library', 'browse');
         $this->assertNotContains('team', array_column($nav['Nav'], 'key'));
-        $this->assertSame(['browse', 'upload', 'reports'], array_column($nav['Subnav'], 'key'));
+        $this->assertSame(['browse', 'upload'], array_column($nav['Subnav'], 'key'));
         $this->assertCount(1, array_filter($nav['Nav'], fn ($r) => $r['current']));
         $this->assertCount(1, array_filter($nav['Subnav'], fn ($r) => $r['current']));
     }
@@ -213,7 +213,7 @@ final class ImpSuitePureTest extends TestCase
     {
         $member = ['token' => 'p9', 'role' => 'member', 'enabled' => true];
         $manager = ['token' => 'k7', 'role' => 'manager', 'enabled' => true];
-        $this->assertSame('Imp/index/p9&reports=1', ImpSuite::switchRoute('library', 'reports', $member));
+        $this->assertSame('Imp/index/p9', ImpSuite::switchRoute('library', 'reports', $member));
         $this->assertSame('Imp/home/k7', ImpSuite::switchRoute('team', 'tags', $manager));
         $this->assertSame('Imp/access/k7', ImpSuite::switchRoute('team', 'team', $manager));
         $this->assertSame('Imp/index/p9', ImpSuite::switchRoute('library', '', $member));
@@ -259,7 +259,7 @@ final class ImpSuitePureTest extends TestCase
         $brandFile = DIR_BASENAME . 'docs/' . ImpSuite::HELP_FILES['brand'];
         if (is_readable($brandFile)) {
             $this->assertSame('brand', ImpSuite::helpKeyFor('brand'));
-            $this->assertSame(['key' => 'brand', 'file' => 'imp-brand-guide.md', 'title' => 'How Brand works', 'release' => false], ImpSuite::helpDoc('brand'));
+            $this->assertSame(['key' => 'brand', 'file' => 'imp-brand-guide.md', 'title' => 'Help with Brand', 'release' => false], ImpSuite::helpDoc('brand'));
         } else {
             $this->assertNull(ImpSuite::helpDoc('brand'));
             $this->assertSame('imp', ImpSuite::helpKeyFor('brand'));

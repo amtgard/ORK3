@@ -320,10 +320,10 @@ test('the leave bar: a dirty studio asks before the nav or the switcher leaves i
   await page.waitForTimeout(500);   // the studio records the edit on its next checkpoint
 
   // Through the suite nav.
-  await page.locator('#imp-suite-nav a').filter({ hasText: 'Photo Library' }).first().click();
+  await page.locator('#imp-suite-nav a').filter({ hasText: 'Photos' }).first().click();
   const bar = page.locator('#imp-leave');
   await expect(bar).toBeVisible();
-  await expect(page.locator('#imp-leave-text')).toContainText('Leave Image Studio?');
+  await expect(page.locator('#imp-leave-text')).toContainText('Leave Posts?');
   await page.click('#imp-leave-stay');
   await expect(bar).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`Route=Imp/studio/p${P}`));
