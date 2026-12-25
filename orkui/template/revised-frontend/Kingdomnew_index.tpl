@@ -251,6 +251,11 @@
 <!-- =============================================
      ZONE 3: Sidebar + Main Content
      ============================================= -->
+<?php /* Votes to cast, ballots to run and offices to declare for (empty when logged out).
+   Phones show the sidebar last, so there the card goes above the page's content. */
+$_blcRows = array_values(array_filter($BallotTodo ?? [], function ($b) use ($kingdom_id) { return $b['scope_type'] === 'kingdom' && (int) $b['scope_id'] === (int) $kingdom_id; }));
+if ($_blcRows) { $_blcWrap = 'kn-card org-vote-top'; $_blcHead = 'kn'; include __DIR__ . '/_ballot_card.tpl'; }
+?>
 <div class="kn-layout">
 
 	<!-- ========== SIDEBAR ========== -->
@@ -326,8 +331,16 @@
 					<span class="kn-link-icon"><i class="fas fa-calendar"></i></span>
 					<a href="<?= UIR ?>Search/event&KingdomId=<?= $kingdom_id ?>">Find Events</a>
 				</li>
+				<li>
+					<span class="kn-link-icon"><i class="fas fa-vote-yea"></i></span>
+					<a href="<?= UIR ?>Ballot/index/Kingdom/<?= $kingdom_id ?>">Elections &amp; Althings</a>
+				</li>
 			</ul>
 		</div>
+
+		<?php /* $_blcRows is set above the layout. */
+		if ($_blcRows) { $_blcWrap = 'kn-card org-vote-side'; $_blcHead = 'kn'; include __DIR__ . '/_ballot_card.tpl'; }
+		?>
 
 		<?php
 		// Available Surveys: this kingdom's and Amtgard-wide ones the viewer is
@@ -958,6 +971,14 @@
 					<h5><i class="fas fa-poll"></i> Surveys</h5>
 					<ul>
 						<li><a href="<?= UIR ?>Survey/index/Kingdom/<?= $kingdom_id ?>">Manage Surveys</a></li>
+					</ul>
+				</div>
+				<div class="kn-report-group">
+					<h5><i class="fas fa-vote-yea"></i> Voting</h5>
+					<ul>
+						<li><a href="<?= UIR ?>Ballot/index/Kingdom/<?= $kingdom_id ?>">Elections &amp; Althings</a></li>
+						<li><a href="<?= UIR ?>Ballot/proposals/<?= $kingdom_id ?>">Corpora Proposals</a></li>
+						<li><a href="<?= UIR ?>Ballot/corpora/<?= $kingdom_id ?>">Corpora</a></li>
 					</ul>
 				</div>
 				<?php endif; ?>
