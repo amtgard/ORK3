@@ -184,7 +184,7 @@ test('agoText reads minutes and hours', () => {
 
 test('a new design on an unbranded scope is navy, with the display face for its title and Open Sans for its words', () => {
   const P = require('../../orkui/template/revised-frontend/script/imp/imp-print-core.js');
-  const n = P.normalizeDoc(P.newDoc('recruit', { level: 'park', brand: floorBrand }));
+  const n = P.normalizeDoc(P.newDoc('recruit', { level: 'park', brand: Object.assign({}, floorBrand, { fonts: { title: { key: 'open-sans', from: 'default' }, body: { key: 'open-sans', from: 'default' } } }) }));
   assert.deepEqual(n.style.fill.stops, ['#14285a']);
   assert.equal(n.style.font, 'grenze');
   assert.equal(n.style.bodyFont, 'open-sans');
