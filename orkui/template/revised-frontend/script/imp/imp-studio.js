@@ -3847,7 +3847,7 @@
         }
         if (+h.eventId > 0 && !(+d.eventId > 0)) d.eventId = +h.eventId;
         if (d.fields.when || d.fields.place) { d.purpose = 'event'; d.lastLayout = 'poster_event'; }
-        say('Started from your Print Studio flyer.');
+        say('Started from your flyer.');
     }
 
     // ---- start ----

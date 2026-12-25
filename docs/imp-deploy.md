@@ -70,6 +70,7 @@ mariadb -u<user> -p <database> < db-migrations/2026-12-08d-imp-press.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-08e-imp-planner.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-26a-imp-album.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-26c-imp-link.sql
+mariadb -u<user> -p <database> < db-migrations/2026-12-26e-imp-press-first-public.sql
 ```
 
 **Reload php-fpm after each one** (step 2), or once after the last if you run them together
@@ -81,9 +82,9 @@ requester columns added after the first copy of the file, `INSERT IGNORE` for th
 so it is safe to run again, and a database that ran an earlier copy picks up the new columns. It creates `ork_imp_photo`, `ork_imp_tag`, `ork_imp_photo_tag`, `ork_imp_share`,
 `ork_imp_takedown`, `ork_imp_member` and `ork_imp_enabled`. It does not turn IMP on anywhere.
 
-The five suite files are the same kind: `CREATE TABLE IF NOT EXISTS` only, no foreign keys and no
-`ALTER` of an existing table, so each is safe to run again and none changes the photo tables.
-The order is a convention; they don't depend on one another.
+The other files are the same kind: `CREATE TABLE IF NOT EXISTS`, no foreign keys, and none changes
+the photo tables, so each is safe to run again. The last one adds a column to a press table, so it
+must run after `2026-12-08d`; otherwise the order is a convention.
 
 | File | Module | Tables |
 |---|---|---|
@@ -94,6 +95,7 @@ The order is a convention; they don't depend on one another.
 | `2026-12-08e-imp-planner.sql` | Planner | 15 `ork_imp_plan_*` tables (settings, channels, campaigns, items, attachments, log, notices, series, feed tokens) |
 | `2026-12-26a-imp-album.sql` | Photos | `ork_imp_album`, `ork_imp_album_photo` |
 | `2026-12-26c-imp-link.sql` | Flyers | `ork_imp_link`, `ork_imp_link_day` (counted codes: `Route=Go/{code}`, answered in `orkui/index.php`) |
+| `2026-12-26e-imp-press-first-public.sql` | Press | adds `first_public_at` to `ork_imp_press_item` (run after `2026-12-08d`) |
 
 ## 2. Reload php-fpm after each migration
 
@@ -293,7 +295,8 @@ define('IMP_TAKEDOWN_CONTACT', 'takedowns@example.org');   // the real role addr
       brand page is switched on)
 - [ ] `db-migrations/2026-12-07-imp-foundation.sql` run on the production database
 - [ ] The five suite migrations run after it, in order (`2026-12-08a` … `2026-12-08e`), then
-      `2026-12-26a-imp-album.sql`, before the new code is served
+      `2026-12-26a-imp-album.sql`, `2026-12-26c-imp-link.sql` and
+      `2026-12-26e-imp-press-first-public.sql`, before the new code is served
 - [ ] App image rebuilt and container recreated (nginx config and php.ini baked in)
 - [ ] php-fpm reloaded after each migration (or the container recreated afterwards)
 - [ ] `IMP_PUBLIC_URL` defined in production `config.php`

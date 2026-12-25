@@ -19,8 +19,12 @@ class ImpLink
 
     public const SOURCES = ['design'];
 
-    /** ImpPrintQr::KINDS that open an address (a contact card opens nothing). */
-    public const TARGETS = ['event', 'scope', 'website', 'url'];
+    /**
+     * The ImpPrintQr::KINDS that get a link: an ORK page, or the website the
+     * park lists. Never a typed address ('url'): that would let any team member
+     * make an ORK link that opens any site (an open redirect).
+     */
+    public const TARGETS = ['event', 'scope', 'website'];
 
     /** No 0/o, 1/i/l or u: the code can be read off paper. */
     private const ALPHABET = '23456789abcdefghjkmnpqrstvwxyz';
@@ -53,7 +57,7 @@ class ImpLink
     /**
      * The code for a target of a source, made once and reused. $target:
      * Kind (TARGETS), EventId, Url (the address ImpPrintQr::build() checked;
-     * one from outside the ORK is checked again here).
+     * a website is checked again here).
      * '' when it can't be made. $sourceId 0 (not saved yet) always makes a new
      * one, for adopt() to claim.
      */
@@ -63,18 +67,17 @@ class ImpLink
         $url = (string) ($target['Url'] ?? '');
         $id = $kind === 'event' ? (int) ($target['EventId'] ?? 0) : 0;
         if ($this->actor <= 0 || !in_array($sourceKind, self::SOURCES, true) || !in_array($kind, self::TARGETS, true)
-            || (in_array($kind, ['website', 'url'], true) && ImpPrintQr::normalizeUrl($url) === null) || ($kind === 'event' && $id <= 0)) {
+            || ($kind === 'website' && ImpPrintQr::normalizeUrl($url) === null) || ($kind === 'event' && $id <= 0)) {
             return '';
         }
         $px = DB_PREFIX;
-        // A typed address is its own target; the other kinds follow their record.
         $same = ['kind' => $sourceKind, 'id' => $sourceId, 'target' => $kind, 'target_id' => $id, 'url' => $url];
         if ($sourceId > 0) {
             $r = $this->row(
                 "SELECT code FROM {$px}imp_link
-                  WHERE source_kind = :kind AND source_id = :id AND target_kind = :target AND target_id = :target_id"
-                    . ($kind === 'url' ? ' AND BINARY target_url = :url' : '') . ' ORDER BY imp_link_id LIMIT 1',
-                $kind === 'url' ? $same : array_diff_key($same, ['url' => 0])
+                  WHERE source_kind = :kind AND source_id = :id AND target_kind = :target AND target_id = :target_id
+                  ORDER BY imp_link_id LIMIT 1",
+                array_diff_key($same, ['url' => 0])
             );
             if ($r !== null) {
                 return (string) $r['code'];
@@ -195,8 +198,6 @@ class ImpLink
                 // The website the park lists now, else the one it had.
                 $now = Ork3::$Lib->impprintqr->parkWebsite($p);
                 return $now !== '' ? $now : (ImpPrintQr::normalizeUrl((string) $link['target_url']) ?? $this->scopePage($k, $p));
-            case 'url':
-                return ImpPrintQr::normalizeUrl((string) $link['target_url']) ?? $this->scopePage($k, $p);
         }
         return $this->scopePage($k, $p);
     }

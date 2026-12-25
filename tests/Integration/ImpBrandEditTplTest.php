@@ -107,7 +107,7 @@ final class ImpBrandEditTplTest extends TestCase
         $this->assertMatchesRegularExpression('/<input[^>]*type="checkbox"[^>]*data-markup="attest"[^>]*required/', $manager);
         $this->assertMatchesRegularExpression('/<input[^>]*type="file"[^>]*data-markup="file"[^>]*\sdisabled/', $manager);
         $this->assertMatchesRegularExpression('/<button[^>]*data-markup="upload"[^>]*\sdisabled/', $manager);
-        $this->assertStringContainsString('Logos and heraldry only. Photos go in the Photo Library. Only upload marks your group has the right to use.', $manager);
+        $this->assertStringContainsString('Logos and heraldry only. Photos go on the Photos page. Only upload marks your group has the right to use.', $manager);
         $this->assertMatchesRegularExpression('/accept="image\/png,image\/jpeg,image\/webp"/', $manager);
     }
 

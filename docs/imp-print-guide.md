@@ -60,8 +60,8 @@ beside it ("Scan to find us" and so on) and the short web address are printed wi
 **Scans are counted.** The code printed on a saved or downloaded flyer is a short ORK link that
 counts each scan and goes straight on to your page. The count shows on **Designs** and beside
 **QR code**. A copy you download before the first save is counted too, once you save in the same
-visit. Only the day and the number are kept, nothing about who scanned. Contact cards aren't
-counted. Printed codes keep working if the design is deleted or Marketing is turned off; if the
+visit. Only the day and the number are kept, nothing about who scanned. Contact cards and
+**Any web address** aren't counted: those codes open what you typed directly. Printed codes keep working if the design is deleted or Marketing is turned off; if the
 event is gone, the code opens your group's page.
 
 **This code opens:** shows exactly where it goes. Tap **Test this code** to open it yourself.

@@ -149,7 +149,7 @@ $bpLevelWord = $bpP > 0 ? 'park' : ($bpK > 0 ? 'kingdom' : 'group');
 
         <template id="imp-brand-markup-tpl">
             <div class="imp-brand-markup" data-markup="root">
-                <p class="imp-brand-markup-note"><i class="fas fa-circle-info" aria-hidden="true"></i><span>Logos and heraldry only. Photos go in the Photo Library. Only upload marks your group has the right to use.</span></p>
+                <p class="imp-brand-markup-note"><i class="fas fa-circle-info" aria-hidden="true"></i><span>Logos and heraldry only. Photos go on the Photos page. Only upload marks your group has the right to use.</span></p>
                 <label class="imp-check imp-brand-attest">
                     <input type="checkbox" data-markup="attest" required>
                     <span>This is not a photograph of people.</span>

@@ -68,9 +68,6 @@ final class ImpLinkTest extends TestCase
         $d = $this->printDesign($this->k, $this->x, $this->officer);
         $a = $this->counted(['kind' => 'scope'], $d)['Qr']['Code'];
         $this->assertSame($a, $this->counted(['kind' => 'scope'], $d)['Qr']['Code']);
-        $u = $this->counted(['kind' => 'url', 'url' => 'https://example.org/A'], $d)['Qr']['Code'];
-        $this->assertNotSame($a, $u);
-        $this->assertNotSame($u, $this->counted(['kind' => 'url', 'url' => 'https://example.org/a'], $d)['Qr']['Code']);
         $other = $this->printDesign($this->k, $this->x, $this->officer);
         $this->assertNotSame($a, $this->counted(['kind' => 'scope'], $other)['Qr']['Code']);
     }
@@ -78,10 +75,13 @@ final class ImpLinkTest extends TestCase
     public function testOnlyCheckedTargetsGetACodeAndAContactCardStaysAsItIs(): void
     {
         foreach (['javascript:alert(1)', 'ftp://example.org/x', '//example.org'] as $bad) {
-            $this->assertNotSame(0, $this->qr->buildCounted($this->k, $this->x, ['kind' => 'url', 'url' => $bad], 0)['Status'], $bad);
-            $this->assertSame('', $this->links->codeFor('design', 0, $this->k, $this->x, ['Kind' => 'url', 'Url' => $bad]), $bad);
+            $this->assertSame('', $this->links->codeFor('design', 0, $this->k, $this->x, ['Kind' => 'website', 'Url' => $bad]), $bad);
         }
-        $this->assertSame('', $this->links->codeFor('other', 0, $this->k, $this->x, ['Kind' => 'url', 'Url' => 'https://example.org/']));
+        $this->assertSame('', $this->links->codeFor('other', 0, $this->k, $this->x, ['Kind' => 'scope']));
+        // A typed address never becomes an ORK redirect: the code opens it directly.
+        $typed = $this->counted(['kind' => 'url', 'url' => 'https://example.org/join'])['Qr'];
+        $this->assertSame(['', 'https://example.org/join'], [$typed['Code'], $typed['Payload']]);
+        $this->assertSame('', $this->links->codeFor('design', 0, $this->k, $this->x, ['Kind' => 'url', 'Url' => 'https://example.org/join']));
         $card = $this->counted(['kind' => 'vcard', 'vcard' => ['org' => 'Group', 'email' => 'a@example.org']])['Qr'];
         $this->assertSame('', $card['Code']);
         $this->assertStringStartsWith('BEGIN:VCARD', $card['Payload']);
@@ -142,11 +142,11 @@ final class ImpLinkTest extends TestCase
     public function testACodeWorksWithMarketingOffAndItsDesignDeleted(): void
     {
         $d = $this->printDesign($this->k, $this->x, $this->officer);
-        $code = $this->counted(['kind' => 'url', 'url' => 'https://example.org/join'], $d)['Qr']['Code'];
+        $code = $this->counted(['kind' => 'scope'], $d)['Qr']['Code'];
         $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $this->k);
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_design SET status = 'deleted' WHERE imp_design_id = " . $d);
         $this->links->setActor(0);
-        $this->assertSame('https://example.org/join', $this->links->visit($code, self::PHONE));
+        $this->assertSame(ImpPrintQr::scopeUrl($this->k, $this->x), $this->links->visit($code, self::PHONE));
     }
 
     public function testAWebsiteCodeFollowsTheParksWebsite(): void
