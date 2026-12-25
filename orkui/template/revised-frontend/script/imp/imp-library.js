@@ -1,0 +1,962 @@
+/*
+ * IMP photo library page (Imp_index.tpl).
+ *
+ * Search + filters -> ImpAjax/search, a thumbnail grid paged by "Load more",
+ * and an inline detail panel (ImpAjax/photo) that opens under the clicked
+ * tile's row. The panel carries Make a post, Make a flyer, Edit, Request share up, Report,
+ * the Press block (imp-press-library.js: Press Use and Add to press kit, when loaded),
+ * and for managers of one of the photo's placements (and ORK admins) Correct
+ * credit and Take down (optionally on behalf of someone outside the ORK), each
+ * as an inline form. Officers who only see a photo from below get Report. "My reports", the
+ * library's sub-nav item (a[data-imp-page="reports"] in Imp_header.tpl), opens
+ * #imp-myreports in place and lists ImpAjax/myreports; "Browse" closes it.
+ *
+ * Reads window.ImpConfig {uir, csrf, scope, scopeName, role, isAdmin,
+ * releaseUrl, uploadUrl, studioUrl, reportsOpen}. Needs ImpCore, ImpApi, ImpTags and
+ * revised.js (escHtml, acKeyNav, tnPositionAcFixed).
+ */
+(function () {
+    'use strict';
+
+    var C = window.ImpConfig;
+    var grid = document.getElementById('imp-grid');
+    if (!C || !grid || !window.ImpApi || !window.ImpTags) return;
+    window.ImpApi.configure(C);
+    var Api = window.ImpApi;
+
+    var PER = 48;
+    var NO_MINORS = 'Photos may never show anyone under 18.';
+    var EMPTY = 'No photos yet. Upload the first one, or ask another group to share theirs up.';
+    var TAKEDOWN_WARNING = "This removes the photo for every group. Downloads already made can't be recalled.";
+    // [value, label, hides the photo at once]
+    var REASONS = [
+        ['no_consent', "A person in it didn't agree to its use", true],
+        ['photographer', "The photographer didn't give permission", true],
+        ['minor', 'Someone in it is under 18', true],
+        ['inappropriate', "It's inappropriate", false],
+        ['other', 'Something else', false]
+    ];
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function reasonLabel(v) {
+        for (var i = 0; i < REASONS.length; i++) if (REASONS[i][0] === v) return REASONS[i][1];
+        return v;
+    }
+    /** 'YYYY-MM-DD hh:mm:ss' -> 'Dec 7, 2026' */
+    function niceDate(s) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
+        if (!m) return '';
+        var d = new Date(+m[1], +m[2] - 1, +m[3]);
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+    var els = {
+        q: $('imp-q'),
+        tags: $('imp-filter-tags'),
+        mine: $('imp-filter-mine'),
+        press: $('imp-filter-press'),
+        count: $('imp-count'),
+        clear: $('imp-clear'),
+        error: $('imp-lib-error'),
+        status: $('imp-lib-status'),
+        empty: $('imp-empty'),
+        more: $('imp-more'),
+        moreBtn: $('imp-more-btn'),
+        reports: $('imp-myreports'),
+        lib: document.querySelector('.imp-lib'),
+        reportsBody: $('imp-myreports-body'),
+        filtersBtn: $('imp-filters-toggle'),
+        filtersN: $('imp-filters-n')
+    };
+
+    if (els.filtersBtn) {
+        els.filtersBtn.addEventListener('click', function () {
+            var open = els.filtersBtn.getAttribute('aria-expanded') !== 'true';
+            els.filtersBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+    }
+
+    var state = { q: '', tags: [], credit: '', level: '', mine: false, press: false, page: 1, total: 0 };
+    var searchSeq = 0;
+
+    function show(el, html) {
+        if (!el) return;
+        if (html) { el.innerHTML = html; el.hidden = false; } else { el.innerHTML = ''; el.hidden = true; }
+    }
+    function say(el, icon, text) {
+        show(el, text ? '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + esc(text) + '</span>' : '');
+    }
+
+    // -------------------------------------------------------------------
+    // Search
+    // -------------------------------------------------------------------
+
+    function filtersActive() {
+        return !!(state.q || state.tags.length || state.credit || state.level || state.mine || state.press);
+    }
+
+    function radioValue(name) {
+        var r = document.querySelector('input[name="' + name + '"]:checked');
+        return r ? r.value : '';
+    }
+
+    function tileCount() { return grid.querySelectorAll('.imp-tile').length; }
+
+    function renderMeta() {
+        var n = tileCount();
+        els.count.textContent = state.total === 0 ? ''
+            : (n < state.total ? 'Showing ' + n + ' of ' + plural(state.total, 'photo', 'photos') : plural(state.total, 'photo', 'photos'));
+        els.clear.hidden = !filtersActive();
+        var nf = state.tags.length + (state.credit ? 1 : 0) + (state.level ? 1 : 0) + (state.mine ? 1 : 0) + (state.press ? 1 : 0);
+        if (els.filtersN) els.filtersN.textContent = nf ? String(nf) : '';
+        els.more.hidden = n >= state.total;
+        if (state.total === 0) {
+            if (filtersActive()) {
+                show(els.empty, '<i class="fas fa-filter" aria-hidden="true"></i><p>No photos match these filters.</p>'
+                    + '<button type="button" class="imp-btn imp-btn-secondary" data-act="clear">Clear filters</button>');
+            } else {
+                show(els.empty, '<i class="fas fa-images" aria-hidden="true"></i><p>' + esc(EMPTY) + '</p>'
+                    + '<a class="imp-btn imp-btn-primary" href="' + esc(C.uploadUrl) + '"><i class="fas fa-upload" aria-hidden="true"></i>Upload a photo</a>');
+            }
+        } else {
+            show(els.empty, '');
+        }
+    }
+
+    function tile(p) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'imp-tile';
+        b.setAttribute('data-id', p.id);
+        b.setAttribute('aria-expanded', 'false');
+        b.setAttribute('aria-controls', 'imp-panel');
+        b.innerHTML = '<img class="imp-tile-img" loading="lazy" decoding="async" alt="" src="' + esc(p.thumb) + '">'
+            + '<span class="imp-tile-cap"><span class="imp-tile-title">' + esc(p.title) + '</span>'
+            + '<span class="imp-tile-credit">Photo: ' + esc(p.credit) + '</span></span>';
+        return b;
+    }
+
+    function skeleton() {
+        var html = '';
+        for (var i = 0; i < 8; i++) html += '<div class="imp-skel" aria-hidden="true"></div>';
+        grid.innerHTML = html;
+    }
+
+    function search(append) {
+        var mine = ++searchSeq;
+        var page = append ? state.page + 1 : 1;
+        say(els.error, '', '');
+        if (append) {
+            els.moreBtn.disabled = true;
+            els.moreBtn.innerHTML = '<i class="fas fa-spinner" aria-hidden="true"></i>Loading&hellip;';
+        } else {
+            closePanel(false);
+            if (!tileCount()) skeleton();
+            grid.setAttribute('aria-busy', 'true');
+        }
+        return Api.post('search', {
+            scope: C.scope,
+            q: state.q,
+            tags: state.tags,
+            credit: state.credit,
+            level: state.level,
+            mine: state.mine,
+            press: state.press,
+            page: page,
+            per: PER
+        }).then(function (d) {
+            if (mine !== searchSeq) return;
+            state.page = d.page;
+            state.total = d.total;
+            if (!append) grid.innerHTML = '';
+            var frag = document.createDocumentFragment();
+            (d.photos || []).forEach(function (p) { frag.appendChild(tile(p)); });
+            grid.appendChild(frag);
+            renderMeta();
+        }, function (e) {
+            if (mine !== searchSeq) return;
+            if (!append) grid.innerHTML = '';
+            say(els.error, 'fa-circle-exclamation', e.message);
+            els.more.hidden = true;
+        }).then(function () {
+            if (mine !== searchSeq) return;
+            grid.removeAttribute('aria-busy');
+            els.moreBtn.disabled = false;
+            els.moreBtn.textContent = 'Load more';
+        });
+    }
+
+    var qTimer = null;
+    els.q.addEventListener('input', function () {
+        clearTimeout(qTimer);
+        qTimer = setTimeout(function () {
+            var v = els.q.value.trim();
+            if (v === state.q) return;
+            state.q = v;
+            search(false);
+        }, 300);
+    });
+    els.q.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            clearTimeout(qTimer);
+            state.q = els.q.value.trim();
+            search(false);
+        }
+    });
+
+    var tagFilter = window.ImpTags.attach(els.tags, {
+        allowCreate: false,
+        onChange: function (list) { state.tags = list; search(false); }
+    });
+
+    document.querySelectorAll('input[name="imp-credit"], input[name="imp-level"]').forEach(function (r) {
+        r.addEventListener('change', function () {
+            state.credit = radioValue('imp-credit');
+            state.level = radioValue('imp-level');
+            search(false);
+        });
+    });
+    els.mine.addEventListener('change', function () { state.mine = els.mine.checked; search(false); });
+    if (els.press) {
+        els.press.addEventListener('change', function () { state.press = els.press.checked; search(false); });
+    }
+
+    function clearFilters() {
+        els.q.value = '';
+        tagFilter.set([]);
+        els.mine.checked = false;
+        if (els.press) els.press.checked = false;
+        document.querySelectorAll('input[name="imp-credit"][value=""], input[name="imp-level"][value=""]').forEach(function (r) { r.checked = true; });
+        state.q = ''; state.tags = []; state.credit = ''; state.level = ''; state.mine = false; state.press = false;
+        search(false);
+    }
+    els.clear.addEventListener('click', clearFilters);
+    els.empty.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-act="clear"]')) clearFilters();
+    });
+    els.moreBtn.addEventListener('click', function () { search(true); });
+
+    // -------------------------------------------------------------------
+    // Detail panel
+    // -------------------------------------------------------------------
+
+    var panel = null;       // the panel element, while open
+    var panelId = 0;        // photo id shown
+    var panelTile = null;   // the tile it belongs to (null: opened by URL, not in the grid)
+    var panelData = null;   // last ImpAjax/photo payload
+    var editTags = null;    // ImpTags control inside the edit form
+
+    function dropEditTags() {
+        if (editTags) { editTags.destroy(); editTags = null; }
+    }
+
+    /**
+     * The last tile on `t`'s row, from the grid's resolved column count, so the
+     * panel's own position (it forces a row break) never skews the answer.
+     */
+    function rowEnd(t) {
+        var tiles = grid.querySelectorAll('.imp-tile');
+        var cols = window.getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+        var i = Array.prototype.indexOf.call(tiles, t);
+        if (i < 0) return t;
+        return tiles[Math.min(tiles.length - 1, Math.floor(i / cols) * cols + cols - 1)];
+    }
+
+    /**
+     * Put the panel after its tile's row. Moving a node blurs whatever is focused
+     * inside it (a phone rotating mid-report would drop the keyboard), so a
+     * panel already in place is left alone, and a real move restores focus.
+     */
+    function place() {
+        if (!panel) return;
+        var inGrid = !!(panelTile && grid.contains(panelTile));
+        var end = inGrid ? rowEnd(panelTile) : null;
+        if (panel.parentNode === grid && (inGrid ? end.nextSibling === panel : grid.firstChild === panel)) return;
+        var active = document.activeElement;
+        var restore = active && panel.contains(active) ? active : null;
+        if (panel.parentNode) panel.parentNode.removeChild(panel);
+        if (inGrid) {
+            end.parentNode.insertBefore(panel, end.nextSibling);
+        } else {
+            grid.insertBefore(panel, grid.firstChild);
+        }
+        if (restore && document.contains(restore)) restore.focus({ preventScroll: true });
+    }
+
+    function closePanel(restoreFocus) {
+        if (!panel) return;
+        dropEditTags();
+        if (panel.parentNode) panel.parentNode.removeChild(panel);
+        if (panelTile) {
+            panelTile.setAttribute('aria-expanded', 'false');
+            if (restoreFocus && grid.contains(panelTile)) panelTile.focus();
+        }
+        panel = null; panelId = 0; panelTile = null; panelData = null;
+    }
+
+    function openPanel(t, id) {
+        if (panel && panelId === id) { closePanel(true); return; }
+        closePanel(false);
+        panelId = id;
+        panelTile = t;
+        if (t) t.setAttribute('aria-expanded', 'true');
+        panel = document.createElement('div');
+        panel.className = 'imp-panel';
+        panel.id = 'imp-panel';
+        panel.setAttribute('role', 'region');
+        panel.setAttribute('aria-label', 'Photo details');
+        panel.innerHTML = '<p class="imp-muted" role="status">Loading photo&hellip;</p>';
+        place();
+        loadPanel(true);
+    }
+
+    function loadPanel(focusTitle) {
+        var id = panelId;
+        return Api.post('photo', { scope: C.scope, photo_id: id }).then(function (d) {
+            if (!panel || panelId !== id) return;
+            panelData = d;
+            renderPanel();
+            if (focusTitle) {
+                var h = panel.querySelector('.imp-panel-title');
+                if (h) h.focus({ preventScroll: true });
+                panel.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+            }
+        }, function (e) {
+            if (!panel || panelId !== id) return;
+            panel.innerHTML = closeBtn() + '<div class="imp-msg imp-msg-error" role="alert">'
+                + '<i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>' + esc(e.message) + '</span></div>';
+        });
+    }
+
+    function reducedMotion() {
+        return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function closeBtn() {
+        return '<button type="button" class="imp-panel-close" data-act="close" aria-label="Close photo details">'
+            + '<i class="fas fa-xmark" aria-hidden="true"></i></button>';
+    }
+
+    function topReached(p, history) {
+        if (p.OwnerToken === 'a') return true;
+        return history.some(function (h) { return h.Status === 'approved' && h.Target === 'a'; });
+    }
+
+    function historyItem(h) {
+        var badge = h.Status === 'approved' ? '<span class="imp-badge imp-badge-ok">Approved</span>'
+            : (h.Status === 'rejected' ? '<span class="imp-badge imp-badge-no">Not approved</span>'
+                : '<span class="imp-badge imp-badge-wait">Waiting</span>');
+        var line = 'Requested' + (h.RequestedBy ? ' by ' + esc(h.RequestedBy) : '') + ' on ' + esc(niceDate(h.RequestedAt));
+        if (h.DecidedAt) {
+            line += ' &middot; ' + (h.Status === 'approved' ? 'Approved' : 'Decided')
+                + (h.DecidedBy ? ' by ' + esc(h.DecidedBy) : '') + ' on ' + esc(niceDate(h.DecidedAt));
+        }
+        return '<li><strong>' + esc(h.TargetName) + '</strong> ' + badge + '<br>' + line
+            + (h.Reason ? '<br>Reason: ' + esc(h.Reason) : '') + '</li>';
+    }
+
+    /**
+     * "Used in the plan" (ImpAjax/photo plan_uses: only the plan items this
+     * viewer may read). Each row links into the Planner through the shell; with
+     * no Planner here the row is plain text.
+     */
+    function planUsesHtml(uses) {
+        if (!uses || !uses.length) return '';
+        var canLink = window.ImpShell && typeof window.ImpShell.url === 'function';
+        return '<dt>Used in the plan</dt><dd><ul class="imp-plan-uses">' + uses.map(function (u) {
+            var label = esc(u.Title) + (u.Date ? ', ' + esc(niceDate(u.Date)) : '');
+            var href = canLink ? ImpShell.url('planner', { item: u.ItemId }) : '';
+            var where = u.ScopeName && u.Token !== C.scope ? ' <span class="imp-muted">(' + esc(u.ScopeName) + ')</span>' : '';
+            return '<li>' + (href
+                ? '<a class="imp-link" data-imp-guard href="' + esc(href) + '">' + label + '</a>'
+                : label) + where + '</li>';
+        }).join('') + '</ul></dd>';
+    }
+
+    function renderPanel() {
+        dropEditTags();
+        var d = panelData;
+        var p = d.photo;
+        var history = d.history || [];
+        var hidden = p.Status === 'hidden';
+        var pending = history.filter(function (h) { return h.Status === 'pending'; })[0];
+
+        var media = hidden
+            ? '<div class="imp-hidden-ph"><i class="fas fa-eye-slash" aria-hidden="true"></i><strong>Hidden pending review</strong>'
+                + '<span>Someone reported this photo. It stays hidden everywhere until an officer reviews the report.</span></div>'
+            : '<img src="' + esc(d.urls.display) + '" alt="' + esc(p.Title) + '">';
+
+        // Two tiers: what you make with the photo, then what you manage on it.
+        var make = '';
+        var manage = '';
+        if (!hidden) {
+            make += '<a class="imp-btn imp-btn-primary" href="' + esc(C.studioUrl + '&photo=' + p.PhotoId) + '">'
+                + '<i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>Make a post</a>';
+        }
+        // Print Studio, through the Marketing shell only: no link when the shell
+        // has no Print Studio here ('') or the photo can't go into a design.
+        var flyerUrl = (p.CanPost && window.ImpShell && typeof window.ImpShell.url === 'function')
+            ? ImpShell.url('print', { photo: p.PhotoId }) : '';
+        if (flyerUrl) {
+            make += '<a class="imp-btn imp-btn-secondary" data-imp-guard href="' + esc(flyerUrl) + '">'
+                + '<i class="fas fa-print" aria-hidden="true"></i>Make a flyer</a>';
+        }
+        if (p.CanEdit) {
+            manage += '<button type="button" class="imp-btn imp-btn-quiet imp-btn-sm" data-act="edit"><i class="fas fa-pen" aria-hidden="true"></i>Edit</button>';
+        }
+        if (p.CanEdit && !hidden && !topReached(p, history)) {
+            // The button follows the server's rule (uploader, or a manager of the highest placement).
+            if (pending) {
+                manage += '<span class="imp-pending-note"><i class="fas fa-hourglass-half" aria-hidden="true"></i> Share request waiting at ' + esc(pending.TargetName) + '</span>';
+            } else if (p.CanRequestShare) {
+                manage += '<button type="button" class="imp-btn imp-btn-quiet imp-btn-sm" data-act="share"><i class="fas fa-arrow-up" aria-hidden="true"></i>Request share up</button>';
+            }
+        }
+        if (p.CanCorrectCredit) {
+            manage += '<button type="button" class="imp-btn imp-btn-quiet imp-btn-sm" data-act="credit"><i class="fas fa-signature" aria-hidden="true"></i>Correct credit</button>';
+        }
+        // Report is never in a menu: it is the safety control behind the no-minors rule.
+        manage += '<button type="button" class="imp-btn imp-btn-quiet imp-btn-sm" data-act="report"><i class="fas fa-flag" aria-hidden="true"></i>Report</button>';
+        // The server's rule (ImpPhoto::canTakeDown): managers of a placement and ORK admins.
+        if (p.CanTakeDown) {
+            manage += '<button type="button" class="imp-btn imp-btn-danger-quiet imp-btn-sm" data-act="takedown"><i class="fas fa-ban" aria-hidden="true"></i>Take down</button>';
+        }
+        var actions = (make ? '<div class="imp-actions-make">' + make + '</div>' : '')
+            + '<div class="imp-actions-manage">' + manage + '</div>';
+
+        var tagsHtml = (p.Tags || []).length
+            ? '<div class="imp-meta-chips">' + p.Tags.map(function (t) { return '<span class="imp-chip imp-chip-static">' + esc(t) + '</span>'; }).join('') + '</div>'
+            : '<span class="imp-muted">No tags yet.</span>';
+        var reachHtml = '<ul class="imp-reach">' + (p.Reach || []).map(function (r, i) {
+            return '<li>' + esc(r) + (i === 0 ? ' <span class="imp-muted">(uploaded here)</span>' : '') + '</li>';
+        }).join('') + '</ul>';
+
+        panel.innerHTML = closeBtn()
+            + '<div class="imp-panel-media">' + media + '</div>'
+            + '<div class="imp-panel-info">'
+            + '<h2 class="imp-panel-title" id="imp-panel-title" tabindex="-1">' + esc(p.Title) + '</h2>'
+            + '<p class="imp-credit-line"><span>Photo: <strong>' + esc(p.Credit) + '</strong></span>'
+            + (p.CreditRequired ? '<span class="imp-badge imp-badge-req">Credit required</span>' : '<span class="imp-badge imp-badge-opt">Credit optional</span>')
+            + '</p>'
+            + '<p class="imp-release-line">Amtgard Media Release (' + esc(p.ReleaseVersion) + ') &middot; '
+            + '<a class="imp-link" href="' + esc(C.releaseUrl) + '" target="_blank" rel="noopener">Read the release</a></p>'
+            + (p.Description ? '<p class="imp-desc">' + esc(p.Description) + '</p>' : '')
+            + '<div class="imp-msg imp-msg-ok" id="imp-panel-status" role="status" hidden></div>'
+            + '<div class="imp-actions">' + actions + '</div>'
+            + '<div id="imp-panel-form"></div>'
+            + '<dl class="imp-meta">'
+            + '<dt>Tags</dt><dd>' + tagsHtml + '</dd>'
+            + '<dt>Can be used by</dt><dd>' + reachHtml + '</dd>'
+            + (p.Width ? '<dt>Size</dt><dd>' + p.Width + ' &times; ' + p.Height + ' px</dd>' : '')
+            + planUsesHtml(d.plan_uses)
+            + (history.length ? '<dt>Share history</dt><dd><ul class="imp-history">' + history.map(historyItem).join('') + '</ul></dd>' : '')
+            + '</dl></div>';
+        panel.setAttribute('aria-labelledby', 'imp-panel-title');
+        panel.removeAttribute('aria-label');
+        // The Press block (imp-press-library.js), only when that module's script is on the page.
+        if (window.ImpPressLibrary && typeof window.ImpPressLibrary.mount === 'function') {
+            ImpPressLibrary.mount(panel, {
+                photo: p,
+                press: d.press,
+                scope: C.scope,
+                role: C.role,
+                onChange: reloadPanel
+            });
+        }
+    }
+
+    /** The Press block's onChange: redraw the panel from the server (the block keeps its own success line). */
+    function reloadPanel() {
+        if (!panel) return Promise.resolve();
+        return loadPanel(false);
+    }
+
+    function formSlot() { return panel ? panel.querySelector('#imp-panel-form') : null; }
+
+    function closeForm() {
+        dropEditTags();
+        var slot = formSlot();
+        if (slot) slot.innerHTML = '';
+        panel.querySelectorAll('.imp-actions [data-act]').forEach(function (b) { b.removeAttribute('aria-expanded'); });
+    }
+
+    function panelStatus(text) {
+        var el = panel && panel.querySelector('#imp-panel-status');
+        say(el, 'fa-circle-check', text);
+    }
+
+    function busy(btn, on, label) {
+        if (!btn) return;
+        if (on) {
+            btn.setAttribute('data-label', btn.innerHTML);
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner" aria-hidden="true"></i>' + esc(label);
+        } else {
+            btn.disabled = false;
+            if (btn.hasAttribute('data-label')) btn.innerHTML = btn.getAttribute('data-label');
+        }
+    }
+
+    function formError(form, msg) {
+        say(form.querySelector('.imp-msg-error'), 'fa-circle-exclamation', msg);
+    }
+
+    function reasonRadios(name) {
+        return REASONS.map(function (r) {
+            return '<label class="imp-check"><input type="radio" name="' + name + '" value="' + r[0] + '"><span>' + esc(r[1]) + '</span></label>';
+        }).join('');
+    }
+
+    /** Removes a photo the viewer can no longer use from the grid, and says why. */
+    function dropPhoto(id, message) {
+        var t = grid.querySelector('.imp-tile[data-id="' + id + '"]');
+        closePanel(false);
+        if (t) {
+            t.parentNode.removeChild(t);
+            state.total = Math.max(0, state.total - 1);
+            renderMeta();
+        }
+        say(els.status, 'fa-circle-check', message);
+        els.status.setAttribute('tabindex', '-1');
+        els.status.focus({ preventScroll: false });
+        if (!els.reports.hidden) loadReports();
+    }
+
+    // ---- Edit ----
+    function openEdit(btn) {
+        var p = panelData.photo;
+        var slot = formSlot();
+        slot.innerHTML = '<form class="imp-inline-form" novalidate>'
+            + '<h3>Edit photo</h3>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-edit-title">Title</label>'
+            + '<input class="imp-input" id="imp-edit-title" maxlength="120" required value="' + esc(p.Title) + '"></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-edit-desc">Description <span class="imp-label-opt">(optional)</span></label>'
+            + '<textarea class="imp-textarea" id="imp-edit-desc" maxlength="2000">' + esc(p.Description) + '</textarea></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-edit-tags">Tags</label>'
+            + '<input type="text" id="imp-edit-tags" placeholder="Type a tag, then Enter"></div>'
+            + '<p class="imp-hint">' + (p.CanCorrectCredit
+                ? 'The release choice is fixed at upload. A wrong photographer name can be fixed with Correct credit.'
+                : 'The credit and the release choice are fixed at upload. If the photographer’s name is wrong, ask an officer of the group that owns the photo to correct it.') + '</p>'
+            + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+            + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-primary">Save changes</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
+            + '</form>';
+        editTags = window.ImpTags.attach(slot.querySelector('#imp-edit-tags'), { allowCreate: true, max: window.ImpTags.MAX_PER_PHOTO });
+        editTags.set(p.Tags || []);
+        var form = slot.querySelector('form');
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var title = form.querySelector('#imp-edit-title').value.trim();
+            if (!title) { formError(form, 'Add a title.'); form.querySelector('#imp-edit-title').focus(); return; }
+            var submit = form.querySelector('[type="submit"]');
+            busy(submit, true, 'Saving…');
+            Api.post('update', {
+                photo_id: p.PhotoId,
+                Title: title,
+                Description: form.querySelector('#imp-edit-desc').value,
+                Tags: editTags.get()
+            }).then(function () {
+                var t = grid.querySelector('.imp-tile[data-id="' + p.PhotoId + '"] .imp-tile-title');
+                if (t) t.textContent = title;
+                return loadPanel(false).then(function () { panelStatus('Saved.'); });
+            }, function (err) {
+                busy(submit, false);
+                formError(form, err.message);
+            });
+        });
+        btn.setAttribute('aria-expanded', 'true');
+        form.querySelector('#imp-edit-title').focus();
+    }
+
+    // ---- Share up ----
+    function requestShare(btn) {
+        busy(btn, true, 'Sending…');
+        Api.post('sharerequest', { photo_id: panelData.photo.PhotoId }).then(function () {
+            return loadPanel(false).then(function () {
+                panelStatus('Share request sent. An officer there will review it.');
+            });
+        }, function (err) {
+            busy(btn, false);
+            var slot = formSlot();
+            slot.innerHTML = '<div class="imp-msg imp-msg-error" role="alert"><i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>'
+                + esc(err.message) + '</span></div>';
+        });
+    }
+
+    // ---- Report ----
+    function openReport(btn) {
+        var p = panelData.photo;
+        var slot = formSlot();
+        slot.innerHTML = '<form class="imp-inline-form" novalidate>'
+            + '<h3>Report this photo</h3>'
+            + '<p class="imp-form-rule"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' + esc(NO_MINORS) + '</p>'
+            + '<fieldset><legend class="imp-label">What is wrong with it?</legend>' + reasonRadios('imp-rep-reason') + '</fieldset>'
+            + '<p class="imp-hint">The first three hide the photo everywhere right away, until an officer reviews your report.</p>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-rep-details">Details <span class="imp-label-opt" data-opt>(optional)</span></label>'
+            + '<textarea class="imp-textarea" id="imp-rep-details" maxlength="1000"></textarea></div>'
+            + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+            + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-primary" disabled>Send report</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
+            + '</form>';
+        var form = slot.querySelector('form');
+        var submit = form.querySelector('[type="submit"]');
+        var details = form.querySelector('#imp-rep-details');
+        function reason() { var r = form.querySelector('input[name="imp-rep-reason"]:checked'); return r ? r.value : ''; }
+        function sync() {
+            var other = reason() === 'other';
+            form.querySelector('[data-opt]').textContent = other ? '(required)' : '(optional)';
+            details.required = other;
+            submit.disabled = !reason() || (other && !details.value.trim());
+        }
+        form.addEventListener('change', sync);
+        details.addEventListener('input', sync);
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (submit.disabled) return;
+            busy(submit, true, 'Sending…');
+            Api.post('takedownrequest', { photo_id: p.PhotoId, reason: reason(), details: details.value.trim() }).then(function (d) {
+                if (d.hidden) {
+                    dropPhoto(p.PhotoId, 'Thanks. “' + p.Title + '” is hidden everywhere until an officer reviews your report.');
+                } else {
+                    closeForm();
+                    panelStatus('Thanks. An officer will review your report. You can follow it under My reports.');
+                    if (!els.reports.hidden) loadReports();
+                }
+            }, function (err) {
+                busy(submit, false);
+                sync();
+                formError(form, err.message);
+            });
+        });
+        btn.setAttribute('aria-expanded', 'true');
+        var first = form.querySelector('input[type="radio"]');
+        if (first) first.focus();
+    }
+
+    // ---- Correct credit (placement managers, ORK admins) ----
+    function openCredit(btn) {
+        var p = panelData.photo;
+        var slot = formSlot();
+        slot.innerHTML = '<form class="imp-inline-form" novalidate>'
+            + '<h3>Correct the photographer’s credit</h3>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-cr-credit">Photographer’s name or handle</label>'
+            + '<input class="imp-input" id="imp-cr-credit" maxlength="120" required value="' + esc(p.Credit) + '"></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-cr-reason">Why it’s changing <span class="imp-label-opt">(required)</span></label>'
+            + '<textarea class="imp-textarea" id="imp-cr-reason" maxlength="500" required placeholder="For example: the photographer asked to be credited by their persona"></textarea>'
+            + '<p class="imp-hint">Every post made from now on shows the new credit. '
+            + (p.CreditRequired ? 'Credit stays required: that choice can’t change. ' : '')
+            + 'The old and new names are kept with your name and the time.</p></div>'
+            + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+            + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-primary" disabled>Save credit</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
+            + '</form>';
+        var form = slot.querySelector('form');
+        var submit = form.querySelector('[type="submit"]');
+        var credit = form.querySelector('#imp-cr-credit');
+        var why = form.querySelector('#imp-cr-reason');
+        function sync() {
+            submit.disabled = !credit.value.trim() || credit.value.trim() === p.Credit || !why.value.trim();
+        }
+        credit.addEventListener('input', sync);
+        why.addEventListener('input', sync);
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (submit.disabled) return;
+            busy(submit, true, 'Saving…');
+            Api.post('creditcorrect', { photo_id: p.PhotoId, credit: credit.value.trim(), reason: why.value.trim() }).then(function (d) {
+                return loadPanel(false).then(function () { panelStatus('Credit corrected: Photo: ' + d.credit); });
+            }, function (err) {
+                busy(submit, false);
+                sync();
+                formError(form, err.message);
+            });
+        });
+        btn.setAttribute('aria-expanded', 'true');
+        credit.focus();
+        credit.select();
+    }
+
+    /**
+     * Flatpickr (human-readable date, ISO value) for the "request arrived" date.
+     * The library page doesn't load it, so it loads on first use; until then,
+     * or if it can't load, the field takes YYYY-MM-DD and the server checks it.
+     */
+    var fpLoading = null;
+    function withFlatpickr() {
+        if (window.flatpickr) return Promise.resolve(window.flatpickr);
+        if (!fpLoading) {
+            fpLoading = new Promise(function (resolve, reject) {
+                var css = document.createElement('link');
+                css.rel = 'stylesheet';
+                css.href = 'https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css';
+                document.head.appendChild(css);
+                var js = document.createElement('script');
+                js.src = 'https://cdn.jsdelivr.net/npm/flatpickr';
+                js.onload = function () { window.flatpickr ? resolve(window.flatpickr) : reject(new Error('flatpickr')); };
+                js.onerror = function () { fpLoading = null; reject(new Error('flatpickr')); };
+                document.head.appendChild(js);
+            });
+        }
+        return fpLoading;
+    }
+
+    function today() {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    // ---- Take down (placement managers, ORK admins) ----
+    function openTakedown(btn) {
+        var p = panelData.photo;
+        var slot = formSlot();
+        slot.innerHTML = '<form class="imp-inline-form" novalidate>'
+            + '<h3>Take down this photo</h3>'
+            + '<p class="imp-form-rule"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' + esc(NO_MINORS) + '</p>'
+            + '<fieldset><legend class="imp-label">Reason</legend>' + reasonRadios('imp-td-reason') + '</fieldset>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-td-note">Note <span class="imp-label-opt" data-opt>(optional)</span></label>'
+            + '<textarea class="imp-textarea" id="imp-td-note" maxlength="500" placeholder="Who asked, or what you saw"></textarea>'
+            + '<p class="imp-hint">Kept with the takedown record, with your name and the time.</p></div>'
+            + '<label class="imp-check"><input type="checkbox" id="imp-td-behalf"><span>On behalf of someone outside the ORK '
+            + '(the photographer, a person in the photo, a parent)</span></label>'
+            + '<fieldset class="imp-td-behalf" hidden><legend class="imp-label">Who asked</legend>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-td-rname">Their name <span class="imp-label-opt">(required)</span></label>'
+            + '<input class="imp-input" id="imp-td-rname" maxlength="120" autocomplete="off"></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-td-rcontact">How to reach them <span class="imp-label-opt">(optional)</span></label>'
+            + '<input class="imp-input" id="imp-td-rcontact" maxlength="200" autocomplete="off" placeholder="Email or phone"></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-td-rdate">When the request arrived</label>'
+            + '<input class="imp-input" id="imp-td-rdate" inputmode="numeric" placeholder="YYYY-MM-DD" value="' + today() + '"></div>'
+            + '<p class="imp-hint">Kept with the takedown record, so the response time can be checked later.</p></fieldset>'
+            + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+            + '<div class="imp-form-actions" data-step="ask"><button type="submit" class="imp-btn imp-btn-danger-quiet" disabled>'
+            + '<i class="fas fa-ban" aria-hidden="true"></i>Take down</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
+            + '<div class="imp-confirm" data-step="confirm" hidden><p>' + esc(TAKEDOWN_WARNING) + '</p>'
+            + '<div class="imp-form-actions"><button type="button" class="imp-btn imp-btn-danger" data-act="confirm">Take it down</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="back">Keep the photo</button></div></div>'
+            + '</form>';
+        var form = slot.querySelector('form');
+        var submit = form.querySelector('[type="submit"]');
+        var note = form.querySelector('#imp-td-note');
+        var ask = form.querySelector('[data-step="ask"]');
+        var confirmBox = form.querySelector('[data-step="confirm"]');
+        var behalf = form.querySelector('#imp-td-behalf');
+        var behalfBox = form.querySelector('.imp-td-behalf');
+        var rName = form.querySelector('#imp-td-rname');
+        var rContact = form.querySelector('#imp-td-rcontact');
+        var rDate = form.querySelector('#imp-td-rdate');
+        var datePicker = null;
+        function reason() { var r = form.querySelector('input[name="imp-td-reason"]:checked'); return r ? r.value : ''; }
+        function sync() {
+            var other = reason() === 'other';
+            form.querySelector('[data-opt]').textContent = other ? '(required)' : '(optional)';
+            note.required = other;
+            rName.required = behalf.checked;
+            submit.disabled = !reason() || (other && !note.value.trim()) || (behalf.checked && !rName.value.trim());
+        }
+        behalf.addEventListener('change', function () {
+            behalfBox.hidden = !behalf.checked;
+            if (behalf.checked) {
+                rName.focus();
+                if (!datePicker) {
+                    withFlatpickr().then(function (fp) {
+                        if (datePicker || !rDate.isConnected) return;
+                        datePicker = fp(rDate, {
+                            altInput: true, altFormat: 'F j, Y', dateFormat: 'Y-m-d',
+                            maxDate: 'today', defaultDate: rDate.value || today(), allowInput: false
+                        });
+                        if (datePicker.altInput) datePicker.altInput.id = 'imp-td-rdate-alt';
+                        var lab = form.querySelector('label[for="imp-td-rdate"]');
+                        if (lab && datePicker.altInput) lab.setAttribute('for', 'imp-td-rdate-alt');
+                    }, function () { /* the plain YYYY-MM-DD field stays */ });
+                }
+            }
+            sync();
+        });
+        rName.addEventListener('input', sync);
+        function step(confirming) {
+            ask.hidden = confirming;
+            confirmBox.hidden = !confirming;
+            form.querySelectorAll('input, textarea').forEach(function (i) { i.disabled = confirming; });
+            (confirming ? confirmBox.querySelector('[data-act="confirm"]') : submit).focus();
+        }
+        form.addEventListener('change', sync);
+        note.addEventListener('input', sync);
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (!submit.disabled) step(true);
+        });
+        form.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('[data-act]') : null;
+            if (!b) return;
+            if (b.getAttribute('data-act') === 'back') { step(false); return; }
+            if (b.getAttribute('data-act') !== 'confirm') return;
+            var r = reason();
+            var n = note.value.trim();
+            var fields = { photo_id: p.PhotoId, reason: r, note: n };
+            if (behalf.checked) {
+                fields.requester_name = rName.value.trim();
+                fields.requester_contact = rContact.value.trim();
+                fields.received_at = rDate.value.trim();
+            }
+            busy(b, true, 'Taking down…');
+            Api.post('takedowndirect', fields).then(function () {
+                dropPhoto(p.PhotoId, '“' + p.Title + '” was taken down. It is gone from every group’s library.');
+            }, function (err) {
+                busy(b, false);
+                step(false);
+                formError(form, err.message);
+            });
+        });
+        btn.setAttribute('aria-expanded', 'true');
+        var first = form.querySelector('input[type="radio"]');
+        if (first) first.focus();
+    }
+
+    var openers = { edit: openEdit, report: openReport, credit: openCredit, takedown: openTakedown };
+
+    grid.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('button, a') : null;
+        if (!b || !grid.contains(b)) return;
+        if (b.classList.contains('imp-tile')) {
+            openPanel(b, parseInt(b.getAttribute('data-id'), 10));
+            return;
+        }
+        if (!panel || !panel.contains(b)) return;
+        var act = b.getAttribute('data-act');
+        if (act === 'close') { closePanel(true); return; }
+        if (act === 'cancel') {
+            var opener = panel.querySelector('.imp-actions [aria-expanded="true"]');
+            closeForm();
+            if (opener) opener.focus();
+            return;
+        }
+        if (act === 'share') { closeForm(); requestShare(b); return; }
+        if (openers[act]) {
+            var wasOpen = b.getAttribute('aria-expanded') === 'true';
+            closeForm();
+            if (!wasOpen) openers[act](b);
+        }
+    });
+
+    grid.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || !panel || !panel.contains(e.target)) return;
+        if (e.target.closest && e.target.closest('form')) {
+            var opener = panel.querySelector('.imp-actions [aria-expanded="true"]');
+            closeForm();
+            if (opener) opener.focus();
+            return;
+        }
+        closePanel(true);
+    });
+
+    // Broken thumbnails (e.g. a photo hidden since the page loaded) fall back to the tile colour.
+    grid.addEventListener('error', function (e) {
+        if (e.target && e.target.tagName === 'IMG') e.target.style.visibility = 'hidden';
+    }, true);
+
+    var rTimer = null;
+    window.addEventListener('resize', function () {
+        clearTimeout(rTimer);
+        rTimer = setTimeout(place, 120);
+    });
+
+    // -------------------------------------------------------------------
+    // My reports
+    // -------------------------------------------------------------------
+
+    function reportBadge(s) {
+        if (s === 'removed') return '<span class="imp-badge imp-badge-ok">Photo removed</span>';
+        if (s === 'reinstated') return '<span class="imp-badge imp-badge-opt">Photo kept</span>';
+        return '<span class="imp-badge imp-badge-wait">Waiting for review</span>';
+    }
+
+    function loadReports() {
+        Api.post('myreports', {}).then(function (d) {
+            var list = d.reports || [];
+            if (!list.length) {
+                els.reportsBody.innerHTML = '<div class="imp-empty"><i class="fas fa-flag" aria-hidden="true"></i>'
+                    + '<p>You haven’t reported any photos.</p>'
+                    + '<p class="imp-muted">To report one, open a photo and choose Report.</p>'
+                    + '<button type="button" class="imp-btn imp-btn-secondary" data-imp-back>Back to Browse</button></div>';
+                var back = els.reportsBody.querySelector('[data-imp-back]');
+                if (back) back.addEventListener('click', function () {
+                    showReports(false);
+                    if (subLinks.browse) subLinks.browse.focus();
+                });
+                return;
+            }
+            els.reportsBody.innerHTML = '<ul class="imp-report-list">' + list.map(function (r) {
+                var sub = esc(reasonLabel(r.Reason)) + ' &middot; Reported ' + esc(niceDate(r.FiledAt));
+                if (r.DecidedAt) sub += ' &middot; Decided ' + esc(niceDate(r.DecidedAt));
+                if (r.DecisionNote) sub += '<br>Officer’s note: ' + esc(r.DecisionNote);
+                return '<li><span class="imp-report-title">' + esc(r.Title || 'Untitled photo') + '</span>'
+                    + reportBadge(r.Status) + '<span class="imp-report-sub">' + sub + '</span></li>';
+            }).join('') + '</ul>';
+        }, function (e) {
+            els.reportsBody.innerHTML = '<div class="imp-msg imp-msg-error" role="alert"><i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>'
+                + esc(e.message) + '</span></div>';
+        });
+    }
+
+    // The sub-nav's Browse and My reports links switch in place (no reload):
+    // My reports opens the section and loads the list, Browse closes it, and
+    // aria-current moves to the clicked link. A modified click (new tab) and
+    // a page without the section keep the plain link.
+    var subLinks = {
+        browse: document.querySelector('a.imp-sub-link[data-imp-page="browse"]'),
+        reports: document.querySelector('a.imp-sub-link[data-imp-page="reports"]')
+    };
+    function showReports(open, focus) {
+        if (!els.reports) return;
+        var was = !els.reports.hidden;
+        els.reports.hidden = !open;
+        // My reports is a view of its own: the library steps aside while it is open.
+        if (els.lib) els.lib.hidden = open;
+        ['browse', 'reports'].forEach(function (k) {
+            var a = subLinks[k];
+            if (!a) return;
+            if ((k === 'reports') === open) a.setAttribute('aria-current', 'page');
+            else a.removeAttribute('aria-current');
+        });
+        if (open && !was) loadReports();
+        if (open && focus) {
+            var h = $('imp-myreports-title');
+            if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+            els.reports.scrollIntoView({ block: 'nearest', behavior: reduceMotionPref() ? 'auto' : 'smooth' });
+        }
+    }
+    function reduceMotionPref() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    function plainClick(e) { return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey; }
+    if (els.reports) {
+        ['browse', 'reports'].forEach(function (k) {
+            var a = subLinks[k];
+            if (!a) return;
+            a.addEventListener('click', function (e) {
+                if (!plainClick(e)) return;
+                e.preventDefault();
+                showReports(k === 'reports', k === 'reports');
+                if (k === 'browse') a.focus();
+            });
+        });
+        if (C.reportsOpen) showReports(true, false);
+    }
+
+    // -------------------------------------------------------------------
+    // Start: first page, then the &photo= panel (the upload page lands here)
+    // -------------------------------------------------------------------
+
+    var wanted = parseInt(new URLSearchParams(window.location.search).get('photo') || '0', 10);
+    search(false).then(function () {
+        if (wanted > 0) {
+            var t = grid.querySelector('.imp-tile[data-id="' + wanted + '"]');
+            openPanel(t, wanted);
+        }
+    });
+})();

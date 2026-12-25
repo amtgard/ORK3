@@ -362,6 +362,11 @@ class Controller_Player extends Controller
         $this->data['Notifications'] = [];
         if ($uid > 0 && $uid === (int)$id) {
             $this->load_model('Notification');
+            try {
+                $this->load_model('ImpPlan');
+                $this->ImpPlan->sweep();
+            } catch (\Throwable $e) {
+            }
             $this->data['Notifications'] = $this->Notification->get_for_user($uid, 20);
             $this->Notification->mark_all_read($uid);
         }

@@ -52,6 +52,11 @@ class Controller_Admin extends Controller
         $this->data['PrevMonthly'] = $dashboard['PrevMonthly'];
         $this->data['StatsAsOf'] = (int) ($dashboard['AsOf'] ?? 0);
 
+        // IMP: the Amtgard library opens only once it is on; until then the
+        // entry goes to the Amtgard access page, where it is switched on.
+        $this->load_model('Imp');
+        $this->data['ImpAmtgardEnabled'] = $this->Imp->access_is_enabled(0, 0);
+
         $this->template = '../revised-frontend/Admin_index.tpl';
     }
 
@@ -154,7 +159,8 @@ class Controller_Admin extends Controller
                         'KingdomId' => $kingdom_id
                     ));
                 if ($r['Status'] == 0) {
-                    $this->data['Message'] = 'Park transferred to  ' . $this->data['KingdomName'];
+                    $this->data['Message'] = 'Park transferred to  ' . $this->data['KingdomName']
+                        . (is_string($r['Detail'] ?? null) && $r['Detail'] !== '' ? '. ' . htmlspecialchars($r['Detail'], ENT_QUOTES, 'UTF-8') : '');
                     $this->request->clear('Admin_transferpark');
                 } elseif ($r['Status'] == 5) {
                     $this->no_authorization("Admin/transferpark/$kingdom_id");
@@ -2422,7 +2428,8 @@ class Controller_Admin extends Controller
                 'Abbreviation' => $new_abbr,
             ]);
             echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0])
+                // A Warning (Status 0) carries what didn't follow the park, e.g. its photo library.
+                ? json_encode(['status' => 0] + (is_string($r['Detail'] ?? null) && $r['Detail'] !== '' ? ['warning' => $r['Detail']] : []))
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
         } elseif ($action === 'mergeunit') {

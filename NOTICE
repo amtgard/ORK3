@@ -214,3 +214,10 @@ orkui/template/revised-frontend/style/fonts/Creepster-Regular.woff2
   Source: https://github.com/google/fonts/tree/main/ofl/creepster
     (Creepster-Regular.ttf)
   Modifications: converted from TTF to WOFF2 with fontTools; not subset.
+
+IMP stock photo library (assets/imp/**, the contents of the ork_imp_* tables)
+  IMP stock photo library content (photos, renditions and their database records)
+  is not part of this repository and is not licensed under the Apache License 2.0.
+  Photos are released only to Amtgard International and its recognized groups under
+  the Amtgard Media Release (docs/legal/amtgard-media-release-v1.md). Installations,
+  forks and derivatives of this software receive no rights to them.

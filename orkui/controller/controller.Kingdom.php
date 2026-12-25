@@ -419,6 +419,21 @@ class Controller_Kingdom extends Controller
         // Qualification Tests module: gate the Tests management UI.
         $this->data['CanManageTests'] = $uid > 0 && $this->QualTest->can_manage($uid, (int)$kingdom_id);
 
+        // IMP (photo library): the hero's Marketing button shows for anyone with an
+        // IMP role here once IMP is on; while it is off, the Admin Tasks tab offers
+        // the access page to whoever may switch it on (ImpAccess::canToggle).
+        $this->load_model('Imp');
+        $this->data['ImpEnabled']   = $this->Imp->access_is_enabled((int)$kingdom_id, 0);
+        $this->data['ImpRole']      = $uid > 0 ? $this->Imp->access_role_for($uid, (int)$kingdom_id, 0) : null;
+        $this->data['ImpCanToggle'] = $uid > 0 && !$this->data['ImpEnabled']
+            && $this->Imp->access_can_toggle($uid, (int)$kingdom_id, 0);
+        // Requests waiting in the kingdom's IMP queues, for a badge on the Marketing button (managers only).
+        $this->data['ImpPending']   = $this->data['ImpEnabled'] && $this->data['ImpRole'] === 'manager'
+            ? $this->Imp->queue_counts((int)$kingdom_id, 0) : null;
+        // Marketing's profile links ("Press", "Downloads", "Brand"): one shell
+        // call, for every viewer, signed in or not (rows Key, Label, Icon, Route).
+        $this->data['ImpProfileLinks'] = $this->Imp->suite_profile_links((int)$kingdom_id, 0, $uid);
+
         // Kingdom-level configs are read in two places below (QualTest toggles
         // and AwardRecsPublic). Fetch once here — before the qual-tests branch
         // was merged with master this was assigned lower down, which left the

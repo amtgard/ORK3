@@ -1,0 +1,499 @@
+<?php
+
+require_once __DIR__ . '/imp_ajax.php';
+
+/**
+ * Controller_ImpAjax — JSON actions for IMP (Integrated Marketing Platform).
+ *
+ * Envelope: {status:0, ...} on success; {status:1, error} invalid input;
+ * {status:3, error} denied; {status:5, error:'Not logged in.'}. A lib
+ * envelope's Status 1 or 3 passes through as JSON status 1 or 3.
+ *
+ * CSRF: every action except `tagsuggest` needs the session token (Model_Imp::
+ * csrf_token(), handed to pages as $ImpCsrf) in the X-CSRF-Token header. A bad
+ * token answers {status:3, csrf:true, error}.
+ *
+ * Scope: actions that take `scope` (route token 'a' | 'k{id}' | 'p{id}') ask
+ * ImpAccess::checkScope() whether the viewer may use it (a role there, IMP on;
+ * on a disabled scope ORK admins may still use members/grant/revoke/
+ * setenabled, and managers of a disabled [k,0] setenabled alone, so it can be
+ * set up and turned on), and only translate its answer. The lib's
+ * reads (search, get, members, history) check the viewer again themselves.
+ *
+ * Field encodings (multipart or x-www-form-urlencoded POST):
+ *   - booleans: '1' or '0'
+ *   - Tags, tags, source_ids, tag_ids: a JSON array string, e.g. '["warrior","battle-game"]'
+ *   - Attest: a JSON object string of four booleans,
+ *     '{"permission":true,"consent":true,"no_minors":true,"release":true}'
+ *
+ * Actions (POST unless noted):
+ *   upload           multipart photo + scope, Title, Description, Tags, CreditRequired,
+ *                    PhotographerIsUploader, PhotographerCredit, Attest, FocalX, FocalY[, PressUse]
+ *                    -> {photo_id[, press_error]} (a Press Use failure never fails the upload)
+ *   search           scope, q, tags, credit, level, mine, press, page, per -> {photos, total, page, per}
+ *   tagsuggest       GET q[, limit]                         -> {tags:[{name,uses}]}
+ *   photo            scope, photo_id                        -> {photo, history, press, urls, plan_uses}
+ *                    (plan_uses: Model_ImpPlan::asset_uses_of_photo(), the plan items the viewer
+ *                    may read that use the photo, [{ItemId, Token, ScopeName, Title, Date, Status}];
+ *                    [] when the Planner is not shipped or fails)
+ *   update           photo_id + any of Title, Description, Tags, FocalX, FocalY -> {photo_id}
+ *   sharerequest     photo_id                               -> {share_id, target}
+ *   sharedecide      share_id, approve, reason              -> {share_status}
+ *   takedownrequest  photo_id, reason, details              -> {takedown_id, hidden}
+ *   takedowndirect   photo_id, reason, note[, requester_name, requester_contact,
+ *                    received_at ('Y-m-d')]                 -> {takedown_id}
+ *   creditcorrect    photo_id, credit, reason               -> {credit}
+ *   takedowndecide   takedown_id, outcome, note             -> {takedown_status, photo_status}
+ *   queue            scope                                  -> {shares|null, takedowns}
+ *   members          scope                                  -> {members}
+ *   grant / revoke   scope, mundane_id                      -> {}
+ *   setenabled       scope ('a' or 'k{id}'), enabled        -> {enabled}
+ *   myreports        (none)                                 -> {reports} (and marks the outcomes seen)
+ *   taglist          (none, admin)                          -> {tags}
+ *   tagrename        tag_id, name                           -> {id, name, merged}
+ *   tagmerge         source_ids, target_id                  -> {target_id, merged}
+ *   tagdelete        tag_ids                                -> {deleted}
+ *   help             Doc (an ImpSuite::HELP_FILES key)      -> {html, key, title, release}
+ *   hubmarkposted    scope, item_id                         -> {item_id, status_label}
+ *   hubdismiss       scope, what ('checklist' | 'reports')  -> {}
+ *   teamreviewed     scope (managers)                       -> {}
+ *
+ * The helpers (jsonOut, requireLogin, requireCsrf, requireScope, fail, ok,
+ * intPost, strPost, boolPost, jsonPost, stringList, intList) are the shared
+ * trait ImpAjaxBase (imp_ajax.php).
+ */
+class Controller_ImpAjax extends Controller
+{
+    use ImpAjaxBase;
+
+    /** Read-only, GET, and called from a debounced typeahead: no token. */
+    private const CSRF_EXEMPT = ['tagsuggest'];
+
+    public function __construct($call = null, $id = null)
+    {
+        parent::__construct($call, $id);
+        $this->load_model('Imp');
+        // Press Use (presskit-design S3/S4): consent on upload and in the photo payload.
+        $this->load_model('ImpPress');
+        $this->requireCsrf(strtolower((string) $this->method), self::CSRF_EXEMPT);
+    }
+
+    // -----------------------------------------------------------------------
+    // Helpers (the rest come from ImpAjaxBase)
+    // -----------------------------------------------------------------------
+
+    /** The Tags field: a JSON list of at most a photo's tag cap (the lib re-checks after normalizing). */
+    private function postedTags(): array
+    {
+        // 20 tags of 40 characters, quoted and comma-separated, fit well under 2 KB.
+        $tags = array_values(array_map('strval', array_filter($this->jsonPost('Tags', [], 2000), 'is_scalar')));
+        if (count($tags) > $this->Imp->photo_max_tags()) {
+            $this->jsonOut(['status' => 1, 'error' => 'Use ' . $this->Imp->photo_max_tags() . ' tags or fewer.']);
+        }
+        return $tags;
+    }
+
+    private function fileUrl(int $photoId, string $size): string
+    {
+        return UIR . 'Imp/file/' . $photoId . '.' . $size;
+    }
+
+    // -----------------------------------------------------------------------
+    // upload — multipart: `photo` file + fields + scope
+    // -----------------------------------------------------------------------
+    public function upload($p = null)
+    {
+        $uid = $this->requireLogin();
+        $file = $_FILES['photo'] ?? null;
+        // Over post_max_size PHP drops the whole body, scope included: say why first.
+        if (!is_array($file) && empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            $this->jsonOut(['status' => 1, 'error' => $this->Imp->media_size_error()]);
+        }
+        $scope = $this->requireScope($uid);
+
+        $err = is_array($file) ? (int) ($file['error'] ?? UPLOAD_ERR_OK) : UPLOAD_ERR_NO_FILE;
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+            $this->jsonOut(['status' => 1, 'error' => $this->Imp->media_size_error()]);
+        }
+        if ($err !== UPLOAD_ERR_OK && $err !== UPLOAD_ERR_NO_FILE) {
+            $this->jsonOut(['status' => 1, 'error' => 'The upload failed. Please try again.']);
+        }
+        if ($err === UPLOAD_ERR_NO_FILE || !is_array($file) || !is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
+            $this->jsonOut(['status' => 1, 'error' => 'Choose a photo to upload.']);
+        }
+
+        $in = [
+            'Title'                  => $this->strPost('Title'),
+            'Description'            => $this->strPost('Description'),
+            'Tags'                   => $this->postedTags(),
+            'CreditRequired'         => $_POST['CreditRequired'] ?? null,
+            'PhotographerIsUploader' => $_POST['PhotographerIsUploader'] ?? '0',
+            'PhotographerCredit'     => $this->strPost('PhotographerCredit'),
+            'Attest'                 => $this->jsonPost('Attest'),
+            'FocalX'                 => $_POST['FocalX'] ?? null,
+            'FocalY'                 => $_POST['FocalY'] ?? null,
+        ];
+        $r = $this->ok($this->Imp->photo_create(
+            (int) $scope['kingdom_id'],
+            (int) $scope['park_id'],
+            $in,
+            (string) $file['tmp_name'],
+            (string) ($file['type'] ?? '')
+        ));
+        $photoId = (int) $r['PhotoId'];
+        $out = ['status' => 0, 'photo_id' => $photoId];
+        // Optional Press Use: a consent failure never fails the upload; it rides beside photo_id.
+        if ($this->boolPost('PressUse')) {
+            $c = $this->ImpPress->consent_set($photoId, true);
+            if ((int) ($c['Status'] ?? 1) !== 0) {
+                $out['press_error'] = (string) (($c['Error'] ?? '') !== '' ? $c['Error'] : 'Press use could not be saved. You can allow it from the photo.');
+            }
+        }
+        $this->jsonOut($out);
+    }
+
+    // -----------------------------------------------------------------------
+    // search — active photos visible from the scope
+    // -----------------------------------------------------------------------
+    public function search($p = null)
+    {
+        $uid = $this->requireLogin();
+        $scope = $this->requireScope($uid);
+        $page = max(1, $this->intPost('page'));
+        $per = $this->intPost('per');
+        $per = $per > 0 ? min(100, $per) : 48;
+        $r = $this->ok($this->Imp->photo_search((int) $scope['kingdom_id'], (int) $scope['park_id'], [
+            'q'      => $this->strPost('q'),
+            'tags'   => $this->stringList('tags'),
+            'credit' => $this->strPost('credit'),
+            'level'  => $this->strPost('level'),
+            'mine'   => $this->boolPost('mine'),
+            'press'  => $this->boolPost('press'),
+        ], $page, $per));
+        $photos = array_map(fn (array $ph): array => [
+            'id'              => (int) $ph['PhotoId'],
+            'title'           => (string) $ph['Title'],
+            'credit'          => (string) $ph['Credit'],
+            'credit_required' => (bool) $ph['CreditRequired'],
+            'thumb'           => $this->fileUrl((int) $ph['PhotoId'], 'thumb'),
+            'owner'           => (string) $ph['OwnerToken'],
+        ], $r['Photos']);
+        $this->jsonOut(['status' => 0, 'photos' => $photos, 'total' => (int) $r['Total'], 'page' => $page, 'per' => $per]);
+    }
+
+    // -----------------------------------------------------------------------
+    // tagsuggest — GET &q= (CSRF-exempt); needs any IMP role
+    // -----------------------------------------------------------------------
+    public function tagsuggest($p = null)
+    {
+        $uid = $this->requireLogin();
+        if (!$this->Imp->access_my_scopes($uid)) {
+            $this->jsonOut(['status' => 3, 'error' => 'You do not have access to the photo library.']);
+        }
+        $limit = (int) ($_GET['limit'] ?? 10);
+        $rows = $this->Imp->tag_suggest((string) ($_GET['q'] ?? ''), $limit > 0 ? min(25, $limit) : 10);
+        $this->jsonOut(['status' => 0, 'tags' => array_map(static fn (array $t): array => [
+            'name' => (string) $t['name'],
+            'uses' => (int) $t['uses'],
+        ], $rows)]);
+    }
+
+    // -----------------------------------------------------------------------
+    // photo — the detail payload as seen from the scope
+    // -----------------------------------------------------------------------
+    public function photo($p = null)
+    {
+        $uid = $this->requireLogin();
+        $scope = $this->requireScope($uid);
+        $photoId = $this->intPost('photo_id');
+        $photo = $this->Imp->photo_get($photoId, (int) $scope['kingdom_id'], (int) $scope['park_id']);
+        if ($photo === null) {
+            $this->jsonOut(['status' => 1, 'error' => 'This photo is no longer available.']);
+        }
+        $this->jsonOut([
+            'status'  => 0,
+            'photo'   => $photo,
+            'history' => $this->Imp->share_history_for($photoId),
+            'press'   => $this->ImpPress->consent_state($photoId),
+            'urls'    => [
+                'thumb'   => $this->fileUrl($photoId, 'thumb'),
+                'display' => $this->fileUrl($photoId, 'display'),
+                'master'  => $this->fileUrl($photoId, 'master'),
+            ],
+            'plan_uses' => $this->planUses($photoId),
+        ]);
+    }
+
+    /**
+     * "Used in the plan" (spec §5.2, planner-design §10.1 C): the plan items
+     * the viewer may read that use $photoId. [] when the Planner is not
+     * shipped, and when it fails: the panel never depends on it.
+     */
+    private function planUses(int $photoId): array
+    {
+        if ($photoId <= 0 || !$this->Imp->suite_shipped('planner')) {
+            return [];
+        }
+        try {
+            if (!isset($this->ImpPlan)) {
+                $this->load_model('ImpPlan');
+            }
+            return array_values($this->ImpPlan->asset_uses_of_photo($photoId));
+        } catch (\Throwable $e) {
+            error_log('Controller_ImpAjax::planUses: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // update — uploader or a placement manager (checked in ImpPhoto)
+    // -----------------------------------------------------------------------
+    public function update($p = null)
+    {
+        $this->requireLogin();
+        $photoId = $this->intPost('photo_id');
+        $in = [];
+        foreach (['Title', 'Description', 'FocalX', 'FocalY'] as $key) {
+            if (array_key_exists($key, $_POST)) {
+                $in[$key] = $this->strPost($key);
+            }
+        }
+        if (array_key_exists('Tags', $_POST)) {
+            $in['Tags'] = $this->postedTags();
+        }
+        $this->ok($this->Imp->photo_update($photoId, $in));
+        $this->jsonOut(['status' => 0, 'photo_id' => $photoId]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Share-up
+    // -----------------------------------------------------------------------
+    public function sharerequest($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->share_request($this->intPost('photo_id')));
+        $this->jsonOut(['status' => 0, 'share_id' => (int) $r['ShareId'], 'target' => (string) $r['Target']]);
+    }
+
+    public function sharedecide($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->share_decide($this->intPost('share_id'), $this->boolPost('approve'), $this->strPost('reason')));
+        $this->jsonOut(['status' => 0, 'share_status' => (string) $r['ShareStatus']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Takedowns
+    // -----------------------------------------------------------------------
+    public function takedownrequest($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->takedown_request($this->intPost('photo_id'), $this->strPost('reason'), $this->strPost('details')));
+        $this->jsonOut(['status' => 0, 'takedown_id' => (int) $r['TakedownId'], 'hidden' => (bool) $r['Hidden']]);
+    }
+
+    public function takedowndirect($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->takedown_direct($this->intPost('photo_id'), $this->strPost('reason'), $this->strPost('note'), [
+            'RequesterName'    => $this->strPost('requester_name'),
+            'RequesterContact' => $this->strPost('requester_contact'),
+            'ReceivedAt'       => $this->strPost('received_at'),
+        ]));
+        $this->jsonOut(['status' => 0, 'takedown_id' => (int) $r['TakedownId']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // creditcorrect — placement managers and ORK admins (checked in ImpPhoto)
+    // -----------------------------------------------------------------------
+    public function creditcorrect($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->photo_correct_credit($this->intPost('photo_id'), $this->strPost('credit'), $this->strPost('reason')));
+        $this->jsonOut(['status' => 0, 'credit' => (string) $r['Credit']]);
+    }
+
+    public function takedowndecide($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->takedown_decide($this->intPost('takedown_id'), $this->strPost('outcome'), $this->strPost('note')));
+        $this->jsonOut([
+            'status'          => 0,
+            'takedown_status' => (string) $r['TakedownStatus'],
+            'photo_status'    => (string) $r['PhotoStatus'],
+        ]);
+    }
+
+    public function myreports($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->takedown_mine());
+        // The viewer has now seen the outcomes: the hub stops calling them news.
+        $this->Imp->suite_reports_seen();
+        $this->jsonOut(['status' => 0, 'reports' => $r['Reports']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Queues (managers) — the same data the queues page renders, for refresh
+    // -----------------------------------------------------------------------
+    public function queue($p = null)
+    {
+        $uid = $this->requireLogin();
+        $scope = $this->requireScope($uid, 'manage');
+        $k = (int) $scope['kingdom_id'];
+        $pk = (int) $scope['park_id'];
+        $shares = null;
+        if ($pk === 0) {
+            $shares = $this->ok($this->Imp->share_queue($k))['Shares'];
+        }
+        $takedowns = $this->ok($this->Imp->takedown_queue($k, $pk))['Takedowns'];
+        $this->jsonOut(['status' => 0, 'shares' => $shares, 'takedowns' => $takedowns]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Access (managers): members, grant, revoke, enable switch
+    // -----------------------------------------------------------------------
+    public function members($p = null)
+    {
+        $uid = $this->requireLogin();
+        // On a disabled scope, ORK admins only (the access page hides the list there for anyone else).
+        $scope = $this->requireScope($uid, 'membership');
+        $this->jsonOut(['status' => 0, 'members' => $this->Imp->access_members((int) $scope['kingdom_id'], (int) $scope['park_id'])]);
+    }
+
+    public function grant($p = null)
+    {
+        $uid = $this->requireLogin();
+        $scope = $this->requireScope($uid, 'membership');
+        $this->ok($this->Imp->access_grant((int) $scope['kingdom_id'], (int) $scope['park_id'], $this->intPost('mundane_id')));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    public function revoke($p = null)
+    {
+        $uid = $this->requireLogin();
+        $scope = $this->requireScope($uid, 'membership');
+        $this->ok($this->Imp->access_revoke((int) $scope['kingdom_id'], (int) $scope['park_id'], $this->intPost('mundane_id')));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    /**
+     * Turn IMP on or off for a kingdom/principality ('k{id}') or Amtgard ('a').
+     * Open whatever the current state to managers of that [k,0] scope
+     * (ImpAccess::canToggle) and ORK admins, so a kingdom can switch itself on.
+     */
+    public function setenabled($p = null)
+    {
+        $uid = $this->requireLogin();
+        $scope = $this->requireScope($uid, 'toggle');
+        if ((int) $scope['park_id'] !== 0) {
+            $this->jsonOut(['status' => 1, 'error' => 'Parks follow their kingdom: turn the library on or off for the kingdom.']);
+        }
+        $r = $this->ok($this->Imp->access_set_enabled((int) $scope['kingdom_id'], $this->boolPost('enabled')));
+        $this->jsonOut(['status' => 0, 'enabled' => (bool) $r['Enabled']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Tag vocabulary (ORK admins; ImpTag checks)
+    // -----------------------------------------------------------------------
+    public function taglist($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->tag_admin_list());
+        $this->jsonOut(['status' => 0, 'tags' => $r['Tags']]);
+    }
+
+    public function tagrename($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->tag_rename($this->intPost('tag_id'), $this->strPost('name')));
+        $this->jsonOut(['status' => 0, 'id' => (int) $r['Id'], 'name' => (string) $r['Name'], 'merged' => !empty($r['Merged'])]);
+    }
+
+    public function tagmerge($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->tag_merge($this->intList('source_ids'), $this->intPost('target_id')));
+        $this->jsonOut(['status' => 0, 'target_id' => (int) $r['TargetId'], 'merged' => (int) $r['Merged']]);
+    }
+
+    public function tagdelete($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->tag_delete($this->intList('tag_ids')));
+        $this->jsonOut(['status' => 0, 'deleted' => (int) $r['Deleted']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Hub (home page) actions
+    // -----------------------------------------------------------------------
+
+    /** Mark a Planner item posted from the hub (the Overdue row's "Did this go out?"). */
+    public function hubmarkposted($p = null)
+    {
+        $uid = $this->requireLogin();
+        $scope = $this->requireScope($uid);
+        $itemId = $this->intPost('item_id');
+        $r = $this->ok($this->Imp->suite_mark_posted((int) $scope['kingdom_id'], (int) $scope['park_id'], $itemId));
+        $this->jsonOut(['status' => 0, 'item_id' => $itemId, 'status_label' => (string) ($r['StatusLabel'] ?? '')]);
+    }
+
+    /** Dismiss a hub nudge for this person: the first-run checklist, or the My-reports news. */
+    public function hubdismiss($p = null)
+    {
+        $uid = $this->requireLogin();
+        $scope = $this->requireScope($uid);
+        $what = $this->strPost('what');
+        if (!in_array($what, ['checklist', 'reports'], true)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Unknown item to dismiss.']);
+        }
+        $this->ok($this->Imp->suite_dismiss((int) $scope['kingdom_id'], (int) $scope['park_id'], $what));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    /** A manager confirms the scope's member list (the Team page's review prompt). */
+    public function teamreviewed($p = null)
+    {
+        $uid = $this->requireLogin();
+        $scope = $this->requireScope($uid, 'manage');
+        $this->ok($this->Imp->suite_team_reviewed((int) $scope['kingdom_id'], (int) $scope['park_id']));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    // -----------------------------------------------------------------------
+    // help — render a module's guide for the Help sheet in the IMP header
+    // POST: Doc (an ImpSuite::HELP_FILES key)
+    // -----------------------------------------------------------------------
+    public function help($p = null)
+    {
+        $this->requireLogin();
+
+        // WHITELIST, not a path: suite_help_doc() only answers for a HELP_FILES
+        // key whose file is readable; user input never reaches a filename.
+        $key = $this->strPost('Doc');
+        $doc = $this->Imp->suite_help_doc($key);
+        if ($doc === null) {
+            if (!$this->Imp->suite_help_known($key)) {
+                $this->jsonOut(['status' => 1, 'error' => 'Unknown help topic.']);
+            }
+            // A known topic whose guide is not written yet opens the overview.
+            $doc = $this->Imp->suite_help_doc('imp');
+            if ($doc === null) {
+                $this->jsonOut(['status' => 1, 'error' => 'Help document is missing.']);
+            }
+        }
+
+        require_once DIR_SYSTEM . 'lib/Parsedown.php';
+        $pd = new Parsedown();
+        $pd->setSafeMode(true);
+        $pd->setBreaksEnabled(false);
+
+        $this->jsonOut([
+            'status'  => 0,
+            'html'    => $pd->text((string) file_get_contents(DIR_BASENAME . 'docs/' . $doc['file'])),
+            'key'     => (string) $doc['key'],
+            'title'   => (string) $doc['title'],
+            'release' => (bool) $doc['release'],
+        ]);
+    }
+}
