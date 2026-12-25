@@ -814,6 +814,8 @@ final class OfficerOccupancyTest extends TestCase
         }
         self::assertSame([(int) $rowA['officer_history_id']], $ids, 'the pre-transfer term is on the rolls, with no synthetic twin');
 
+        // The park is the other kingdom's now, so its next officer must be too.
+        $this->pdo->exec('UPDATE ork_mundane SET kingdom_id = ' . self::OTHER_KINGDOM . ' WHERE mundane_id = ' . $holderB);
         $b = $this->positions->SetOccupant(['KingdomId' => self::OTHER_KINGDOM] + $base + ['MundaneId' => $holderB]);
         self::assertSame(0, (int) $b['Status'], (string) ($b['Error'] ?? ''));
         $closed = $this->historyRow('officer_history_id = ' . $rowA['officer_history_id']);

@@ -1451,24 +1451,26 @@ class OfficerPosition extends Ork3
                 if (!$DB->ExecuteChecked(
                     "DELETE FROM " . DB_PREFIX . "user_role
     				 WHERE role_id = " . $old_rbac_role_id . "
-    				   AND (mundane_id, kingdom_id, park_id) IN (" . implode(', ', $tuples) . ")"
+    				   AND (mundane_id, kingdom_id, park_id) IN (" . implode(', ', $tuples) . ")
+    				   AND " . RBACService::unseated_officer_grant_sql()
                 )) {
                     throw new Exception('officer role revoke failed');
                 }
             }
 
-            // P2: one batched multi-row INSERT IGNORE for the new role grant.
+            // P2: one batched multi-row upsert for the new role grant.
             if ($new_rbac_role_id > 0) {
                 $granted_by_sql = ($changed_by > 0) ? $changed_by : 'NULL';
                 $values = [];
                 foreach ($rows as $row) {
-                    $values[] = "(" . (int) $row['mundane_id'] . ", " . $new_rbac_role_id . ", " . (int) $row['kingdom_id'] . ", " . (int) $row['park_id'] . ", 0, 0, " . $granted_by_sql . ", NULL)";
+                    $values[] = "(" . (int) $row['mundane_id'] . ", " . $new_rbac_role_id . ", " . (int) $row['kingdom_id'] . ", " . (int) $row['park_id'] . ", 0, 0, " . $granted_by_sql . ", 'officer', NULL)";
                 }
                 $DB->Clear();
                 if (!$DB->ExecuteChecked(
-                    "INSERT IGNORE INTO " . DB_PREFIX . "user_role
-    				 (mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, expires_at)
-    				 VALUES " . implode(', ', $values)
+                    "INSERT INTO " . DB_PREFIX . "user_role
+    				 (mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, source, expires_at)
+    				 VALUES " . implode(', ', $values) . "
+    				 ON DUPLICATE KEY UPDATE expires_at = NULL, granted_by = VALUES(granted_by)"
                 )) {
                     throw new Exception('officer role grant failed');
                 }
@@ -2382,12 +2384,11 @@ class OfficerPosition extends Ork3
      * GET_LOCK is re-entrant per session and Common::set_officer does not take
      * this lock itself, so holding it across the whole span is safe.
      *
-     * ork_officer is MyISAM -- no transactions -- so the order is fixed: close
-     * the outgoing term, then move the seat, then open the incoming term, and
-     * each step's outcome is checked before the next runs. A failure part-way
-     * leaves a closed term and either a visibly vacant office or an unchanged
-     * one -- self-consistent and re-runnable, never a seated officer with no
-     * term or a silently-unmoved seat reported as Success().
+     * ork_officer is MyISAM -- no transactions -- so the order is fixed: move the
+     * seat and verify it moved, then close the outgoing term, then open the
+     * incoming one, and each step's outcome is checked before the next runs. A
+     * seat that does not move leaves the outgoing term open, so the rolls never
+     * show a sitting officer as a former one.
      *
      * @param array $request Token, KingdomId, ParkId, PositionId, MundaneId (incoming),
      *                        OutgoingEndDate?, OutgoingStartDate?, TermStart?, Note?
@@ -2431,7 +2432,7 @@ class OfficerPosition extends Ork3
         if (!valid_id($incoming_id)) {
             return InvalidParameter(null, 'A valid member is required.');
         }
-        // Refused here, before the outgoing term is closed: Common::set_officer()
+        // Refused here, before anything is written: Common::set_officer()
         // refuses a Legend too, but silently.
         if (Legend::isLegend($incoming_id)) {
             return NoAuthorization(Legend::REFUSED);
@@ -2464,16 +2465,10 @@ class OfficerPosition extends Ork3
             return InvalidParameter(null, 'A term cannot end in the future.');
         }
 
-        // The incoming officer must belong to the org, matching the rule the legacy
-        // path has always applied (Kingdom::SetOfficer, class.Kingdom.php:1348).
-        // At kingdom scope that includes the kingdom's principalities (downward
-        // only), exactly as Kingdom::SetOfficer decides it.
-        $member_of = $park_id > 0
-            ? [$kingdom_id]
-            : array_map('intval', Ork3::$Lib->kingdom->GetFamilyKingdomIds($kingdom_id));
-        $incoming = Ork3::$Lib->player->player_info($incoming_id);
-        if (!is_array($incoming) || !in_array((int) ($incoming['KingdomId'] ?? 0), $member_of, true)) {
-            return InvalidParameter(null, 'The new officer must be a member of this kingdom.');
+        $denial = $this->appointment_denial($actor_id, $incoming_id, $position_id, $kingdom_id, $park_id)
+            ?? $this->membershipDenial($incoming_id, $kingdom_id, $park_id);
+        if ($denial !== null) {
+            return $denial;
         }
 
         $canonical_key = $position['CanonicalKey'];
@@ -2513,9 +2508,6 @@ class OfficerPosition extends Ork3
                 if ($open_start !== null && $open_start !== '' && $end < $open_start) {
                     return InvalidParameter(null, 'A term cannot end before it began.');
                 }
-                if (!$this->closeTermAt($kingdom_id, $park_id, $position_id, $canonical_key, $outgoing, $end, $backfill_start)) {
-                    return ProcessingError(null, 'Could not close the outgoing term.');
-                }
             }
 
             // Move the seat, suppressing set_officer's own history write -- this method
@@ -2540,9 +2532,15 @@ class OfficerPosition extends Ork3
             // and exactly the has_auth_role=1 shape of the Core Five this feature
             // exists for. Re-read the seat rather than trust the call above did
             // anything, so a no-op reassignment is reported as a failure instead
-            // of a Success() that closed the outgoing term but left them seated.
+            // of a Success(). The outgoing term is still open at this point, so the
+            // rolls keep agreeing with a seat that did not move.
             if ($this->currentHolder($kingdom_id, $park_id, $position_id) !== $incoming_id) {
                 return ProcessingError(null, 'The office could not be reassigned.');
+            }
+
+            if ($outgoing > 0
+                && !$this->closeTermAt($kingdom_id, $park_id, $position_id, $canonical_key, $outgoing, $end, $backfill_start)) {
+                return ProcessingError(null, 'The office was reassigned, but the outgoing term could not be closed.');
             }
 
             if (!$this->openTerm(
@@ -2578,6 +2576,74 @@ class OfficerPosition extends Ork3
         );
 
         return Success();
+    }
+
+    /**
+     * May this actor seat this person in this office? Seating hands over the office's
+     * bound role, so holding only *.officer.set is not enough: the actor must hold every
+     * permission in that role, and may not seat themselves. The same bar GrantRole sets.
+     * A holder of legacy authority over the scope appoints as they always have.
+     *
+     * @return array|null  the refusal, or null when the appointment may go ahead
+     */
+    public function appointment_denial($actor_id, $target_id, $position_id, $kingdom_id, $park_id)
+    {
+        $actor_id = (int) $actor_id;
+        $target_id = (int) $target_id;
+        $park_id = (int) $park_id;
+        if ($target_id <= 0) {
+            return null;   // vacating
+        }
+        $legacy_type = ($park_id > 0) ? AUTH_PARK : AUTH_KINGDOM;
+        $scope_id = ($park_id > 0) ? $park_id : (int) $kingdom_id;
+        if (Ork3::$Lib->authorization->HasAuthority($actor_id, $legacy_type, $scope_id, AUTH_EDIT)) {
+            return null;
+        }
+
+        // Fail closed: without the office there is no telling what it would grant.
+        $position = $this->GetPosition($position_id, $kingdom_id);
+        if ($position === false) {
+            return NoAuthorization(null, 'That office could not be found.');
+        }
+        $role_id = (int) $position['RbacRoleId'];
+        if ($role_id <= 0 && (int) $position['HasAuthRole'] === 0) {
+            return null;   // an honorary office: nothing changes hands
+        }
+        if ($actor_id === $target_id) {
+            return NoAuthorization(null, 'You cannot appoint yourself to this office.');
+        }
+        if ($role_id <= 0) {
+            // Carries a legacy authority row and no role to compare against.
+            return NoAuthorization(null, 'Only someone with full authority here can fill this office.');
+        }
+        $missing = Ork3::$Lib->rbacservice->MissingRolePermissions(
+            $actor_id,
+            $role_id,
+            ($park_id > 0) ? 'park' : 'kingdom',
+            $scope_id
+        );
+        if (count($missing) > 0) {
+            return NoAuthorization(null, 'Escalation prevented: you lack permissions: ' . implode(', ', $missing));
+        }
+        return null;
+    }
+
+    /**
+     * The incoming officer must belong to the org, matching the rule Kingdom::SetOfficer
+     * applies. At kingdom scope that includes the kingdom's principalities (downward only).
+     *
+     * @return array|null  the refusal, or null for a member
+     */
+    private function membershipDenial($mundane_id, $kingdom_id, $park_id)
+    {
+        $member_of = $park_id > 0
+            ? [$kingdom_id]
+            : array_map('intval', Ork3::$Lib->kingdom->GetFamilyKingdomIds($kingdom_id));
+        $incoming = Ork3::$Lib->player->player_info($mundane_id);
+        if (!is_array($incoming) || !in_array((int) ($incoming['KingdomId'] ?? 0), $member_of, true)) {
+            return InvalidParameter(null, 'The new officer must be a member of this kingdom.');
+        }
+        return null;
     }
 
     /** '' -> $default; a valid Y-m-d -> itself; anything else -> false. */
@@ -3611,6 +3677,11 @@ class OfficerPosition extends Ork3
         if (Legend::isLegend($mundane_id)) {
             return NoAuthorization(Legend::REFUSED);
         }
+        $denial = $this->appointment_denial($changed_by, $mundane_id, $position_id, $kingdom_id, $park_id)
+            ?? $this->membershipDenial($mundane_id, $kingdom_id, $park_id);
+        if ($denial !== null) {
+            return $denial;
+        }
         $canonical_key = $position['CanonicalKey'];
         $classification = $position['Classification'];
 
@@ -3852,6 +3923,11 @@ class OfficerPosition extends Ork3
         // term via record_officer_history before the RBAC sync runs.
         $c = new Common();
         $c->set_officer($kingdom_id, $park_id, 0, $canonical_key, 0, $changed_by, $position_id, $display_label);
+        // set_officer() silently does nothing when the office's authorization row is
+        // missing; re-read the seat, as both assignment paths do.
+        if ($this->currentHolder($kingdom_id, $park_id, $position_id) > 0) {
+            return ProcessingError(null, 'The office could not be vacated.');
+        }
         return Success();
     }
 

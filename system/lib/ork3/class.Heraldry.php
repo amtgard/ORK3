@@ -250,22 +250,31 @@ class Heraldry extends Ork3
     {
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
                 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.heraldry.manage', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
-            $this->kingdom->clear();
-            $this->kingdom->kingdom_id = $request['KingdomId'];
-            if ($this->kingdom->find()) {
-                $request = $this->fetch_url_heraldry($request);
-                $stored = $this->store_heraldry($request, DIR_KINGDOM_HERALDRY, 4, 'kingdom');
-                if ((int)$stored['Status'] !== 0) {
-                    return $stored;
-                }
-                $this->kingdom->save();
-                return Success();
-            } else {
-                return InvalidParameter();
-            }
+            return $this->store_kingdom_heraldry($request);
         } else {
             return NoAuthorization();
         }
+    }
+
+    /**
+     * Store a kingdom's heraldry for a caller that has already authorized the act.
+     * The parameter is deliberately not named $request: JsonServer::IsExposed() would
+     * then publish this as a service method.
+     */
+    public function store_kingdom_heraldry($upload)
+    {
+        $this->kingdom->clear();
+        $this->kingdom->kingdom_id = $upload['KingdomId'];
+        if (!$this->kingdom->find()) {
+            return InvalidParameter();
+        }
+        $upload = $this->fetch_url_heraldry($upload);
+        $stored = $this->store_heraldry($upload, DIR_KINGDOM_HERALDRY, 4, 'kingdom');
+        if ((int)$stored['Status'] !== 0) {
+            return $stored;
+        }
+        $this->kingdom->save();
+        return Success();
     }
 
     public function RemoveKingdomHeraldry($request)

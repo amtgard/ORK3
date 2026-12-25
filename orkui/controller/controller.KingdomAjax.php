@@ -1218,10 +1218,14 @@ class Controller_KingdomAjax extends Controller
             $role_id      = (int)($_POST['RoleId'] ?? 0);
             $display_name = isset($_POST['DisplayName']) ? trim($_POST['DisplayName']) : null;
             $description  = isset($_POST['Description']) ? trim($_POST['Description']) : null;
-            $perm_keys    = isset($_POST['Permissions']) ? (is_array($_POST['Permissions']) ? $_POST['Permissions'] : json_decode($_POST['Permissions'], true)) : [];
+            $perm_keys    = isset($_POST['Permissions']) ? (is_array($_POST['Permissions']) ? $_POST['Permissions'] : json_decode($_POST['Permissions'], true)) : null;
 
             if (!valid_id($role_id)) {
                 echo json_encode(['status' => 1, 'error' => 'Invalid role.']);
+                exit;
+            }
+            if (isset($_POST['Permissions']) && !is_array($perm_keys)) {
+                echo json_encode(['status' => 1, 'error' => 'The permission list could not be read. Nothing was changed.']);
                 exit;
             }
 
@@ -1229,7 +1233,7 @@ class Controller_KingdomAjax extends Controller
                 'Token'        => $this->session->token,
                 'KingdomId'    => $kingdom_id,
                 'RoleId'       => $role_id,
-                'Permissions'  => $perm_keys ?: [],
+                'Permissions'  => $perm_keys, // null = leave them alone
                 'DisplayName'  => $display_name,
                 'Description'  => $description,
             ]);

@@ -416,6 +416,32 @@ class Park extends Ork3
         }
     }
 
+    /**
+     * Take a park's officers with it to another kingdom: the seats, the roles those
+     * seats granted, and the officer history, so its rolls and the close paths (which
+     * file a park's rows under its kingdom) still find its terms, current ones included.
+     *
+     * @return bool  whether the officer history moved
+     */
+    private function move_officer_records($park_id, $new_kingdom_id)
+    {
+        $this->db->Clear();
+        $this->db->query("update " . DB_PREFIX . "officer set kingdom_id = " . (int)$new_kingdom_id . " where park_id = " . (int)$park_id . " and park_id > 0");
+        if (!Ork3::$Lib->rbacservice->move_park_grants($park_id, $new_kingdom_id)) {
+            logtrace('Park move: officer roles NOT moved', [ 'park_id' => (int)$park_id, 'kingdom_id' => (int)$new_kingdom_id ]);
+        }
+        $this->db->Clear();
+        $this->db->tp_kid = (int)$new_kingdom_id;
+        $this->db->tp_pid = (int)$park_id;
+        $history_moved = $this->db->ExecuteChecked(
+            "UPDATE " . DB_PREFIX . "officer_history SET kingdom_id = :tp_kid WHERE park_id = :tp_pid AND park_id > 0"
+        );
+        if (!$history_moved) {
+            logtrace('Park move: officer history NOT moved', [ 'park_id' => (int)$park_id, 'kingdom_id' => (int)$new_kingdom_id ]);
+        }
+        return $history_moved;
+    }
+
     public function TransferPark($request)
     {
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request[ 'Token' ])) > 0
@@ -434,21 +460,7 @@ class Park extends Ork3
                 // Move all players in the park to the new kingdom
                 $sql = "update " . DB_PREFIX . "mundane set kingdom_id = '" . mysql_real_escape_string($request[ 'KingdomId' ]) . "' where park_id = '" . mysql_real_escape_string($request[ 'ParkId' ]) . "'";
                 $this->db->query($sql);
-                // Move all officers in the park to the new kingdom
-                $sql = "update " . DB_PREFIX . "officer set kingdom_id = '" . mysql_real_escape_string($request[ 'KingdomId' ]) . "' where park_id = '" . mysql_real_escape_string($request[ 'ParkId' ]) . "'";
-                $this->db->query($sql);
-                // The park's officer history goes with it, so its rolls and the
-                // close paths (which file a park's rows under its kingdom) still
-                // find its terms, current ones included.
-                $this->db->Clear();
-                $this->db->tp_kid = $new_kingdom_id;
-                $this->db->tp_pid = (int)$request[ 'ParkId' ];
-                $history_moved = $this->db->ExecuteChecked(
-                    "UPDATE " . DB_PREFIX . "officer_history SET kingdom_id = :tp_kid WHERE park_id = :tp_pid AND park_id > 0"
-                );
-                if (!$history_moved) {
-                    logtrace('TransferPark: officer history NOT moved', [ 'park_id' => (int)$request[ 'ParkId' ], 'kingdom_id' => $new_kingdom_id ]);
-                }
+                $history_moved = $this->move_officer_records((int)$request[ 'ParkId' ], $new_kingdom_id);
                 // Bust park averages cache for both old and new kingdoms
                 $report = Ork3::$Lib->report;
                 foreach ([ $old_kingdom_id, $new_kingdom_id ] as $_kid) {
@@ -1354,6 +1366,9 @@ class Park extends Ork3
                     }
 
                     $this->park->save();
+                    if ((int)$this->park->kingdom_id !== (int)$_audit_prior[ 'kingdom_id' ]) {
+                        $this->move_officer_records((int)$this->park->park_id, (int)$this->park->kingdom_id);
+                    }
                     $_audit_post = [
                         'name'         => $this->park->name,
                         'abbreviation' => $this->park->abbreviation,
@@ -1429,6 +1444,11 @@ class Park extends Ork3
             // SetOfficer once per role on every save).
             $_positionId = Ork3::$Lib->officerposition->ResolvePositionId((int)$kingdomId, $request[ 'Role' ]);
             $_canonicalKey = Ork3::$Lib->officerposition->ResolveCanonicalKey((int)$kingdomId, $request[ 'Role' ]);
+
+            $_denial = Ork3::$Lib->officerposition->appointment_denial($mundane_id, $request[ 'MundaneId' ] ?? 0, $_positionId, $kingdomId, $request[ 'ParkId' ]);
+            if ($_denial !== null) {
+                return $_denial;
+            }
 
             $_priorOfficer = new yapo($this->db, DB_PREFIX . 'officer');
             $_priorOfficer->clear();

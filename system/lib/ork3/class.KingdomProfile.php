@@ -590,7 +590,7 @@ class KingdomProfile extends Ork3
             if (!isset($familyRoyals[$rk])) {
                 $familyRoyals[$rk] = ['monarch' => 0, 'regent' => 0];
             }
-            $familyRoyals[$rk][$royRes->role === 'Monarch' ? 'monarch' : 'regent'] = $rid;
+            $familyRoyals[$rk][PermissionRegistry::CanonicalOfficerRole($royRes->role) === 'monarch' ? 'monarch' : 'regent'] = $rid;
             if ($rid > 0) {
                 $allRoyalIds[$rid] = true;
             }

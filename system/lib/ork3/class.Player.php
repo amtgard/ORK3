@@ -3043,6 +3043,33 @@ class Player extends Ork3
         return $ids;
     }
 
+    /**
+     * Merge step: the survivor takes over the merged-away player's RBAC roles and officer
+     * history, as they take over the seats themselves. Where both hold the same role in
+     * the same scope, the later expiry wins.
+     */
+    private function _mergeOfficerGrants(int $from, int $to): void
+    {
+        $ur = DB_PREFIX . 'user_role';
+        foreach ([
+            "UPDATE {$ur} d JOIN {$ur} s
+                ON s.mundane_id = {$from} AND s.role_id = d.role_id AND s.kingdom_id = d.kingdom_id AND s.park_id = d.park_id
+               AND s.event_id = d.event_id AND s.unit_id = d.unit_id AND s.source = d.source
+               SET d.expires_at = IF(d.expires_at IS NULL OR s.expires_at IS NULL, NULL, GREATEST(d.expires_at, s.expires_at))
+             WHERE d.mundane_id = {$to}",
+            "UPDATE IGNORE {$ur} SET mundane_id = {$to} WHERE mundane_id = {$from}",
+            "DELETE FROM {$ur} WHERE mundane_id = {$from}",
+            'UPDATE ' . DB_PREFIX . "officer_history SET mundane_id = {$to} WHERE mundane_id = {$from}",
+        ] as $sql) {
+            $this->db->Clear();
+            if (!$this->db->ExecuteChecked($sql)) {
+                logtrace('MergePlayer: officer grants step failed', ['from' => $from, 'to' => $to, 'sql' => $sql]);
+            }
+        }
+        Ork3::$Lib->rbacservice->InvalidateUserCache($to);
+        $this->db->Clear();
+    }
+
     public function MergePlayer($request)
     {
 
@@ -3139,6 +3166,7 @@ class Player extends Ork3
             $this->db->query($sql);
             $sql = "update " . DB_PREFIX ."officer set mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "' where mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
+            $this->_mergeOfficerGrants((int)$fromMundane['id'], (int)$toMundane['id']);
             $sql = "update " . DB_PREFIX ."awards set mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "' where mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
             $sql = "update " . DB_PREFIX ."awards set given_by_id = '" . mysql_real_escape_string($toMundane['id']) . "' where given_by_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
@@ -3415,7 +3443,7 @@ class Player extends Ork3
         ];
 
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'player.suspend', 'park', $this->mundane->park_id, AUTH_EDIT)
+                && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'player.suspend', 'kingdom', $this->mundane->kingdom_id, AUTH_EDIT)
                     || Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_ADMIN))) {
             $this->mundane->suspended = $request['Suspended'];
             if (!$request['Suspended']) {

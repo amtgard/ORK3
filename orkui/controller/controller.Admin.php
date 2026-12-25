@@ -2260,7 +2260,10 @@ class Controller_Admin extends Controller
             );
             $this->data['AdminParkTitles'] = array_values($kd['ParkTitles'] ?? []);
 
-            $rawAwards   = $kd['Awards']['Awards'] ?? [];
+            // Retired awards included: the modal shows them struck through, with the button
+            // that brings them back. GetKingdomDetails lists only the active ones.
+            $allAwards   = $this->Kingdom->GetAwardList(['IsLadder' => 'Both', 'IsTitle' => 'Both', 'KingdomId' => (int)$id, 'IncludeDisabled' => true]);
+            $rawAwards   = $allAwards['Awards'] ?? [];
             $adminAwards = [];
             foreach ($rawAwards as $kawId => $aw) {
                 $adminAwards[] = [

@@ -270,9 +270,11 @@ define('KA_MODAL_CORE_RENDERED', true);
 			clearTimeout(el._t);
 			el._t = setTimeout(function() { el.style.display = 'none'; }, 5000);
 			// A successful save is the new clean baseline. Deferred one tick because
-			// several callers clear their fields immediately after this returns.
+			// several callers clear their fields immediately after this returns. Not
+			// while another row is still flagged unsaved: modals that save row by row
+			// would forget that row's edits.
 			var ov = el.closest('.ka-overlay');
-			if (ov) setTimeout(function() { kaMarkClean(ov); }, 0);
+			if (ov) setTimeout(function() { if (!ov.querySelector('.ka-row-dirty')) kaMarkClean(ov); }, 0);
 		}
 	}
 	function kaClearFeedback(id) {

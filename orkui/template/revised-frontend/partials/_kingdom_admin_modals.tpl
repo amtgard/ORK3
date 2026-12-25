@@ -2831,15 +2831,13 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 				var name = (nameInp ? nameInp.value : '').trim();
 				if (!awardId) { kaFeedback('ka-awards-feedback', 'Please select a system award.', false); return; }
 				if (!name) { kaFeedback('ka-awards-feedback', 'Award name is required.', false); return; }
-				saveNewBtn.disabled = true;
 				kaPost(BASE_URL + 'setaward', {
 					KingdomAwardId: 0, AwardId: awardId, KingdomAwardName: name,
 					ReignLimit: gid('ka-new-reign').value, MonthLimit: gid('ka-new-month').value,
 					IsTitle: gid('ka-new-istitle').checked ? 1 : 0, TitleClass: gid('ka-new-tclass').value,
 					IsLadder: (newLadderCb && newLadderCb.checked) ? 1 : 0,
 					MaxLevel: (newMaxRankInp && parseInt(newMaxRankInp.value, 10)) || 10
-				}, null, 'ka-awards-feedback', function() {
-					saveNewBtn.disabled = false;
+				}, saveNewBtn, 'ka-awards-feedback', function() {
 					kaFeedback('ka-awards-feedback', 'Award alias created!', true);
 					setTimeout(function() { location.reload(); }, 900);
 				});
@@ -2853,15 +2851,13 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 				kaClearFeedback('ka-awards-feedback');
 				var name = (gid('ka-custom-name').value || '').trim();
 				if (!name) { kaFeedback('ka-awards-feedback', 'Award name is required.', false); return; }
-				saveCustomBtn.disabled = true;
 				kaPost(BASE_URL + 'setaward', {
 					KingdomAwardId: 0, AwardId: 0, KingdomAwardName: name,
 					ReignLimit: gid('ka-custom-reign').value, MonthLimit: gid('ka-custom-month').value,
 					IsTitle: gid('ka-custom-istitle').checked ? 1 : 0, TitleClass: gid('ka-custom-tclass').value,
 					IsLadder: (customLadderCb && customLadderCb.checked) ? 1 : 0,
 					MaxLevel: (customMaxRankInp && parseInt(customMaxRankInp.value, 10)) || 10
-				}, null, 'ka-awards-feedback', function() {
-					saveCustomBtn.disabled = false;
+				}, saveCustomBtn, 'ka-awards-feedback', function() {
 					kaFeedback('ka-awards-feedback', 'Kingdom-specific award created!', true);
 					setTimeout(function() { location.reload(); }, 900);
 				});

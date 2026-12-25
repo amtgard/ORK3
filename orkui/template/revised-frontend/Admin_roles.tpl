@@ -358,7 +358,7 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 					<td><?= htmlspecialchars($a['GranterPersona'] ?? 'System') ?></td>
 					<td><?= $a['CreatedAt'] ? date('M j, Y', strtotime($a['CreatedAt'])) : '&mdash;' ?></td>
 					<td>
-						<button class="ar-btn ar-btn-danger ar-btn-sm" onclick="arRevokeRole(<?= (int)$a['UserRoleId'] ?>, '<?= htmlspecialchars($a['Persona'] ?: $a['Username'], ENT_QUOTES) ?>', '<?= htmlspecialchars($a['RoleDisplayName'], ENT_QUOTES) ?>')">
+						<button class="ar-btn ar-btn-danger ar-btn-sm" data-persona="<?= htmlspecialchars($a['Persona'] ?: $a['Username'], ENT_QUOTES) ?>" data-role="<?= htmlspecialchars($a['RoleDisplayName'], ENT_QUOTES) ?>" onclick="arRevokeRole(<?= (int)$a['UserRoleId'] ?>, this.dataset.persona, this.dataset.role)">
 							<i class="fas fa-times"></i> Revoke
 						</button>
 					</td>
@@ -417,7 +417,7 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 					<td><?= htmlspecialchars($a['GranterPersona'] ?? 'System') ?></td>
 					<td><?= $a['CreatedAt'] ? date('M j, Y', strtotime($a['CreatedAt'])) : '&mdash;' ?></td>
 					<td>
-						<button class="ar-btn ar-btn-danger ar-btn-sm" onclick="arRevokeRole(<?= (int)$a['UserRoleId'] ?>, '<?= htmlspecialchars($a['Persona'] ?: $a['Username'], ENT_QUOTES) ?>', '<?= htmlspecialchars($a['RoleDisplayName'], ENT_QUOTES) ?>')">
+						<button class="ar-btn ar-btn-danger ar-btn-sm" data-persona="<?= htmlspecialchars($a['Persona'] ?: $a['Username'], ENT_QUOTES) ?>" data-role="<?= htmlspecialchars($a['RoleDisplayName'], ENT_QUOTES) ?>" onclick="arRevokeRole(<?= (int)$a['UserRoleId'] ?>, this.dataset.persona, this.dataset.role)">
 							<i class="fas fa-times"></i> Revoke
 						</button>
 					</td>
@@ -491,7 +491,7 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 				</div>
 				<div class="ar-role-card-actions">
 					<button class="ar-btn ar-btn-outline ar-btn-sm" onclick="arOpenEditRoleModal(<?= (int)$cr['RoleId'] ?>, <?= htmlspecialchars(json_encode($cr), ENT_QUOTES) ?>)"><i class="fas fa-edit"></i> Edit</button>
-					<button class="ar-btn ar-btn-danger ar-btn-sm" onclick="arDeleteRole(<?= (int)$cr['RoleId'] ?>, '<?= htmlspecialchars($cr['DisplayName'], ENT_QUOTES) ?>')"><i class="fas fa-trash"></i> Delete</button>
+					<button class="ar-btn ar-btn-danger ar-btn-sm" data-role="<?= htmlspecialchars($cr['DisplayName'], ENT_QUOTES) ?>" onclick="arDeleteRole(<?= (int)$cr['RoleId'] ?>, this.dataset.role)"><i class="fas fa-trash"></i> Delete</button>
 				</div>
 			</div>
 			<?php endforeach; ?>
@@ -888,6 +888,11 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 		var timer = null, minLen = 2;
 
 		function acClose() { results.classList.remove('kn-ac-open'); results.innerHTML = ''; }
+		function acEsc(v) {
+			var d = document.createElement('div');
+			d.textContent = v == null ? '' : v;
+			return d.innerHTML;
+		}
 		function acOpen(items) {
 			if (!items.length) {
 				results.innerHTML = '<div class="kn-ac-item" style="color:#a0aec0;pointer-events:none">No results</div>';
@@ -897,9 +902,9 @@ html[data-theme="dark"] .ar-role-scope-pill { background: var(--ork-badge-blue-b
 				return;
 			}
 			results.innerHTML = items.map(function(item) {
-				return '<div class="kn-ac-item" tabindex="-1" data-id="' + item.id
+				return '<div class="kn-ac-item" tabindex="-1" data-id="' + parseInt(item.id, 10)
 					+ '" data-name="' + encodeURIComponent(item.label)
-					+ '">' + item.label + '<span style="color:#a0aec0;font-size:11px;margin-left:6px">' + (item.sub || '') + '</span></div>';
+					+ '">' + acEsc(item.label) + '<span style="color:#a0aec0;font-size:11px;margin-left:6px">' + acEsc(item.sub) + '</span></div>';
 			}).join('');
 			// position:fixed for modals
 			arFixAcPosition(input, results);

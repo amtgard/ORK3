@@ -738,9 +738,12 @@ class RBACService extends Ork3
         } else {
             $expires_sql = 'NULL';
         }
-        $sql = "INSERT IGNORE INTO " . DB_PREFIX . "user_role
-			(mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, expires_at)
-			VALUES (" . $target_id . ", " . $role_id . ", " . $kingdom_id . ", " . $park_id . ", " . $event_id . ", " . $unit_id . ", " . $granter_id . ", " . $expires_sql . ")";
+        // Re-granting a role the person already holds (or held until it expired) takes the
+        // new expiry; an INSERT IGNORE would keep the old one and still report success.
+        $sql = "INSERT INTO " . DB_PREFIX . "user_role
+			(mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, source, expires_at)
+			VALUES (" . $target_id . ", " . $role_id . ", " . $kingdom_id . ", " . $park_id . ", " . $event_id . ", " . $unit_id . ", " . $granter_id . ", 'manual', " . $expires_sql . ")
+			ON DUPLICATE KEY UPDATE expires_at = VALUES(expires_at), granted_by = VALUES(granted_by)";
         // ExecuteChecked(), not Execute(): Execute() reports nothing, so a failed INSERT
         // would fall straight through to the audit log and a green Success() toast while
         // the target never actually received the role.
@@ -1203,7 +1206,11 @@ class RBACService extends Ork3
         $DB->scope_type = $scope_type;
         $sql = "INSERT INTO " . DB_PREFIX . "role (`name`, `display_name`, `description`, `scope_type`, `is_system`, `kingdom_id`, `created_by`)
 			VALUES (:role_name, :display_name, :role_desc, :scope_type, 0, " . $kingdom_id . ", " . $creator_id . ")";
-        $DB->Execute($sql);
+        // ExecuteChecked(): a duplicate name must stop here. Falling through would look the
+        // EXISTING role up by name and hand the new permissions to everyone who holds it.
+        if ($DB->ExecuteChecked($sql) === false) {
+            return InvalidParameter(null, 'The role could not be created. A role with that name may already exist.');
+        }
 
         // Prefer the driver's last-insert-id accessor over a race-prone SELECT-after-INSERT.
         $new_role_id = (int) $DB->GetLastInsertId();
@@ -1279,11 +1286,15 @@ class RBACService extends Ork3
             return NoAuthorization();
         }
 
-        $permission_keys = $request['Permissions'] ?? [];
+        // Absent means "leave the permissions alone"; an empty array clears them.
+        $permission_keys = $request['Permissions'] ?? null;
+        if ($permission_keys !== null && !is_array($permission_keys)) {
+            return InvalidParameter(null, 'Permissions must be a list of permission keys.');
+        }
         $r = $this->edit_role_internal(
             $actor_id,
             (int) ($request['RoleId'] ?? 0),
-            is_array($permission_keys) ? $permission_keys : [],
+            $permission_keys,
             array_key_exists('DisplayName', $request) ? $request['DisplayName'] : null,
             array_key_exists('Description', $request) ? $request['Description'] : null,
             $kingdom_id
@@ -1300,7 +1311,7 @@ class RBACService extends Ork3
      *
      * @param int   $editor_id        Who is editing
      * @param int   $role_id          Role to edit
-     * @param array $permission_keys  New complete set of permission key strings
+     * @param array|null $permission_keys  New complete set of permission key strings; null leaves them alone
      * @param string|null $display_name  Optional new display name
      * @param string|null $description   Optional new description
      * @return array  Standard ORK response
@@ -1339,6 +1350,9 @@ class RBACService extends Ork3
             return NoAuthorization(null, 'That role belongs to another kingdom.');
         }
 
+        $replace_permissions = ($permission_keys !== null);
+        $permission_keys = $permission_keys ?? [];
+
         // Validate permission keys
         foreach ($permission_keys as $key) {
             if (!PermissionRegistry::Exists($key)) {
@@ -1368,35 +1382,44 @@ class RBACService extends Ork3
         }
         $role->save();
 
-        // Replace permissions: delete all current, then batch-insert the new set.
-        $DB->Clear();
-        $DB->Execute("DELETE FROM " . DB_PREFIX . "role_permission WHERE role_id = " . $role_id);
-
-        if (count($permission_keys) > 0) {
-            // Resolve all permission_ids in one query (unknown keys are simply absent,
-            // preserving the prior "ignore unknown keys" semantics). Bind each key as a
-            // named parameter, matching the bound-param style used elsewhere.
-            $DB->Clear();
-            $placeholders = [];
-            $i = 0;
-            foreach ($permission_keys as $key) {
-                $ph = 'pk' . $i;
-                $DB->$ph = $key;
-                $placeholders[] = ':' . $ph;
-                $i++;
-            }
-            $pr = $DB->DataSet("SELECT permission_id FROM " . DB_PREFIX . "permission WHERE `key` IN (" . implode(',', $placeholders) . ")");
-
+        // Replace permissions: delete all current, then batch-insert the new set. One
+        // transaction, so a failed insert cannot leave every holder with nothing.
+        if ($replace_permissions) {
             $value_rows = [];
-            if ($pr !== false && $pr->size() > 0) {
-                while ($pr->Next()) {
-                    $value_rows[] = "(" . $role_id . ", " . (int) $pr->permission_id . ")";
+            if (count($permission_keys) > 0) {
+                // Resolve all permission_ids in one query (unknown keys are simply absent,
+                // preserving the prior "ignore unknown keys" semantics). Bind each key as a
+                // named parameter, matching the bound-param style used elsewhere.
+                $DB->Clear();
+                $placeholders = [];
+                $i = 0;
+                foreach ($permission_keys as $key) {
+                    $ph = 'pk' . $i;
+                    $DB->$ph = $key;
+                    $placeholders[] = ':' . $ph;
+                    $i++;
+                }
+                $pr = $DB->DataSet("SELECT permission_id FROM " . DB_PREFIX . "permission WHERE `key` IN (" . implode(',', $placeholders) . ")");
+                if ($pr !== false && $pr->size() > 0) {
+                    while ($pr->Next()) {
+                        $value_rows[] = "(" . $role_id . ", " . (int) $pr->permission_id . ")";
+                    }
+                }
+                if (count($value_rows) === 0) {
+                    return ProcessingError(null, 'The role permissions could not be read. Nothing was changed.');
                 }
             }
 
-            if (count($value_rows) > 0) {
+            $DB->BeginTrans();
+            $DB->Clear();
+            $ok = $DB->ExecuteChecked("DELETE FROM " . DB_PREFIX . "role_permission WHERE role_id = " . $role_id);
+            if ($ok && count($value_rows) > 0) {
                 $DB->Clear();
-                $DB->Execute("INSERT IGNORE INTO " . DB_PREFIX . "role_permission (role_id, permission_id) VALUES " . implode(',', $value_rows));
+                $ok = $DB->ExecuteChecked("INSERT IGNORE INTO " . DB_PREFIX . "role_permission (role_id, permission_id) VALUES " . implode(',', $value_rows));
+            }
+            if (!$ok || !$DB->CommitTrans()) {
+                $DB->RollbackTrans();
+                return ProcessingError(null, 'The role permissions could not be saved. Please try again.');
             }
         }
 
@@ -1414,7 +1437,8 @@ class RBACService extends Ork3
             0,
             0,
             0,
-            'Edited custom role: ' . $role->display_name . ' — now has ' . count($permission_keys) . ' permissions'
+            'Edited custom role: ' . $role->display_name
+                . ($replace_permissions ? ' — now has ' . count($permission_keys) . ' permissions' : ' — permissions unchanged')
         );
 
         return Success();
@@ -1600,7 +1624,8 @@ class RBACService extends Ork3
 				 WHERE mundane_id = " . $old_officer_id . "
 				   AND role_id = " . $rbac_role_id . "
 				   AND kingdom_id = " . $kingdom_id . "
-				   AND park_id = " . $park_id
+				   AND park_id = " . $park_id . "
+				   AND " . self::unseated_officer_grant_sql()
             );
             if ($ok === false) {
                 logtrace('RBACService::sync_officer_role', 'ERROR: revoke failed for mundane:' . $old_officer_id . ' role:' . $rbac_role_id . ' kingdom:' . $kingdom_id . ' park:' . $park_id . ' -- ork_officer and ork_user_role are now out of sync');
@@ -1613,15 +1638,69 @@ class RBACService extends Ork3
             $granted_by_sql = ($changed_by > 0) ? $changed_by : 'NULL';
             $DB->Clear();
             $ok = $DB->ExecuteChecked(
-                "INSERT IGNORE INTO " . DB_PREFIX . "user_role
-				 (mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, expires_at)
-				 VALUES (" . $new_officer_id . ", " . $rbac_role_id . ", " . $kingdom_id . ", " . $park_id . ", 0, 0, " . $granted_by_sql . ", NULL)"
+                "INSERT INTO " . DB_PREFIX . "user_role
+				 (mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, source, expires_at)
+				 VALUES (" . $new_officer_id . ", " . $rbac_role_id . ", " . $kingdom_id . ", " . $park_id . ", 0, 0, " . $granted_by_sql . ", 'officer', NULL)
+				 ON DUPLICATE KEY UPDATE expires_at = NULL, granted_by = VALUES(granted_by)"
             );
             if ($ok === false) {
                 logtrace('RBACService::sync_officer_role', 'ERROR: grant failed for mundane:' . $new_officer_id . ' role:' . $rbac_role_id . ' kingdom:' . $kingdom_id . ' park:' . $park_id . ' -- ork_officer and ork_user_role are now out of sync');
             }
             $this->IncrementGenerationCounter($new_officer_id);
         }
+    }
+
+    /**
+     * SQL condition on ork_user_role rows an officer change may revoke: the grant came
+     * from an office (not from GrantRole), and its holder no longer sits in any
+     * non-retired office bound to the same role in the same scope.
+     */
+    public static function unseated_officer_grant_sql(): string
+    {
+        $ur = DB_PREFIX . 'user_role';
+        return $ur . ".source = 'officer' AND NOT EXISTS (
+				SELECT 1 FROM " . DB_PREFIX . "officer seat
+				JOIN " . DB_PREFIX . "officer_position seat_pos ON seat_pos.position_id = seat.position_id
+				WHERE seat.mundane_id = " . $ur . ".mundane_id
+				  AND seat.kingdom_id = " . $ur . ".kingdom_id
+				  AND seat.park_id = " . $ur . ".park_id
+				  AND seat_pos.rbac_role_id = " . $ur . ".role_id
+				  AND seat_pos.retired_at IS NULL)";
+    }
+
+    /**
+     * Carry a park's officer grants to the kingdom it moved to. Officer rows record the
+     * park's kingdom beside the park, and the officer syncs match on both, so a row left
+     * behind could never be revoked again. (GrantRole's park rows carry kingdom_id = 0.)
+     *
+     * @return bool  false when the update failed
+     */
+    public function move_park_grants($park_id, $new_kingdom_id)
+    {
+        global $DB;
+        $park_id = (int) $park_id;
+        $new_kingdom_id = (int) $new_kingdom_id;
+        if ($park_id <= 0 || $new_kingdom_id <= 0) {
+            return false;
+        }
+
+        $DB->Clear();
+        $ok = $DB->ExecuteChecked(
+            "UPDATE " . DB_PREFIX . "user_role SET kingdom_id = " . $new_kingdom_id . "
+			 WHERE park_id = " . $park_id . " AND kingdom_id > 0"
+        );
+
+        $DB->Clear();
+        $holders = $DB->DataSet("SELECT DISTINCT mundane_id FROM " . DB_PREFIX . "user_role WHERE park_id = " . $park_id);
+        $ids = [];
+        while ($holders !== false && $holders->Next()) {
+            $ids[] = (int) $holders->mundane_id;
+        }
+        foreach ($ids as $id) {
+            $this->IncrementGenerationCounter($id);
+        }
+
+        return $ok !== false;
     }
 
     /**
@@ -1697,7 +1776,8 @@ class RBACService extends Ork3
 				 WHERE mundane_id = " . $old_officer_mundane_id . "
 				   AND role_id = " . $rbac_role_id . "
 				   AND kingdom_id = " . $kingdom_id . "
-				   AND park_id = " . $park_id
+				   AND park_id = " . $park_id . "
+				   AND " . self::unseated_officer_grant_sql()
             );
             if ($ok === false) {
                 logtrace('RBACService::sync_officer_role_by_position_id', 'ERROR: revoke failed for mundane:' . $old_officer_mundane_id . ' role:' . $rbac_role_id . ' position:' . $position_id . ' -- ork_officer and ork_user_role are now out of sync');
@@ -1709,9 +1789,10 @@ class RBACService extends Ork3
             $granted_by_sql = ($changed_by > 0) ? $changed_by : 'NULL';
             $DB->Clear();
             $ok = $DB->ExecuteChecked(
-                "INSERT IGNORE INTO " . DB_PREFIX . "user_role
-				 (mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, expires_at)
-				 VALUES (" . $new_officer_mundane_id . ", " . $rbac_role_id . ", " . $kingdom_id . ", " . $park_id . ", 0, 0, " . $granted_by_sql . ", NULL)"
+                "INSERT INTO " . DB_PREFIX . "user_role
+				 (mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, source, expires_at)
+				 VALUES (" . $new_officer_mundane_id . ", " . $rbac_role_id . ", " . $kingdom_id . ", " . $park_id . ", 0, 0, " . $granted_by_sql . ", 'officer', NULL)
+				 ON DUPLICATE KEY UPDATE expires_at = NULL, granted_by = VALUES(granted_by)"
             );
             if ($ok === false) {
                 logtrace('RBACService::sync_officer_role_by_position_id', 'ERROR: grant failed for mundane:' . $new_officer_mundane_id . ' role:' . $rbac_role_id . ' position:' . $position_id . ' -- ork_officer and ork_user_role are now out of sync');

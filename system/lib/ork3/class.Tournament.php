@@ -38,6 +38,21 @@ class Tournament extends Ork3
             $event_id = (int)$detail->event_id;
         }
 
+        // Record the owner the caller is about to be authorized against, never a wider or
+        // unrelated one named beside it: an event's or park's kingdom is not theirs to pick.
+        if ($event_id > 0) {
+            $event = new yapo($this->db, DB_PREFIX . 'event');
+            $event->event_id = $event_id;
+            if (!$event->find()) {
+                return InvalidParameter();
+            }
+            $kingdom_id = (int)$event->kingdom_id;
+            $park_id = (int)$event->park_id;
+        }
+        if ($park_id > 0) {
+            $kingdom_id = (int)Ork3::$Lib->park->GetParkKingdomId($park_id);
+        }
+
         // This used to check nothing beyond "is someone logged in", so any authenticated
         // player could stamp a tournament onto any kingdom, park, or event named in the
         // request. tournament.bracket.manage could not cover it: that key authorizes

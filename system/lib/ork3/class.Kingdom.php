@@ -854,17 +854,22 @@ class Kingdom extends Ork3
 
             $this->create_kingdom_awards($this->kingdom->kingdom_id);
 
-            Ork3::$Lib->treasury->create_accounts($mundane_id, 'kingdom', $this->kingdom->kingdom_id, $this->kingdom->kingdom_id);
+            // Both are part of creating the kingdom, which was authorized above; asking for
+            // this new kingdom's own ledger and heraldry permissions would refuse anyone
+            // whose authority is the installation-wide one.
+            $accounts_created = Ork3::$Lib->treasury->create_accounts($mundane_id, 'kingdom', $this->kingdom->kingdom_id, $this->kingdom->kingdom_id, true);
 
             $request['KingdomId'] = $this->kingdom->kingdom_id;
-            Ork3::$Lib->heraldry->SetKingdomHeraldry($request);
+            Ork3::$Lib->heraldry->store_kingdom_heraldry($request);
             Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, $request, 'Kingdom', (int)$this->kingdom->kingdom_id, null, [
                 'kingdom_id'        => (int)$this->kingdom->kingdom_id,
                 'name'              => $request['Name'],
                 'abbreviation'      => $request['Abbreviation'],
                 'parent_kingdom_id' => (int)$request['ParentKingdomId'],
             ]);
-            $response = Success($this->kingdom->kingdom_id);
+            $response = $accounts_created
+                ? Success($this->kingdom->kingdom_id)
+                : ProcessingError('The kingdom was created, but its treasury accounts could not be.', $this->kingdom->kingdom_id);
             $this->_flushPrincipalityCaches();
         } else {
             $response = NoAuthorization();
@@ -1020,8 +1025,22 @@ class Kingdom extends Ork3
     public function SetKingdomDetails($request)
     {
         $response = array();
-        if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.details.edit', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
+        // Two acts share this method, each with its own permission: the kingdom's details,
+        // and its configuration. A request must hold the one(s) it uses.
+        $keys = [];
+        if (!empty($request['KingdomConfiguration'])) {
+            $keys[] = 'kingdom.config.edit';
+        }
+        if (empty($keys) || strlen($request['Name'] ?? '') > 0 || strlen($request['Abbreviation'] ?? '') > 0
+                || isset($request['Description']) || isset($request['Url'])) {
+            $keys[] = 'kingdom.details.edit';
+        }
+        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
+        $allowed = $mundane_id > 0;
+        foreach ($keys as $key) {
+            $allowed = $allowed && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, $key, 'kingdom', $request['KingdomId'], AUTH_EDIT);
+        }
+        if ($allowed) {
             $this->log->Write('Kingdom', $mundane_id, LOG_EDIT, $request);
             $this->kingdom->clear();
             $this->kingdom->kingdom_id = $request['KingdomId'];
@@ -1416,6 +1435,11 @@ class Kingdom extends Ork3
                 // Resolve the position_id for this Role (accepts canonical key or legacy display string).
                 $_positionId = Ork3::$Lib->officerposition->ResolvePositionId((int)$request['KingdomId'], $request['Role']);
                 $_canonicalKey = Ork3::$Lib->officerposition->ResolveCanonicalKey((int)$request['KingdomId'], $request['Role']);
+
+                $_denial = Ork3::$Lib->officerposition->appointment_denial($mundane_id, $request['MundaneId'], $_positionId, $request['KingdomId'], 0);
+                if ($_denial !== null) {
+                    return $_denial;
+                }
 
                 $_priorOfficer = new yapo($this->db, DB_PREFIX . 'officer');
                 $_priorOfficer->clear();
