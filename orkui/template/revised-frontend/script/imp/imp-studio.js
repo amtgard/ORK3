@@ -3896,7 +3896,15 @@
                 unsaved = false;
                 if (C.saved.photoGone) setError(LOST_PHOTO);
             } else {
-                if (C.event) {
+                if (plan && /^thank/i.test(String(plan.title || '')) && C.event) {
+                    // The Planner's thank-you after an event: not another "come to this".
+                    var ty = Words.purpose('thanks');
+                    S.doc.purpose = 'thanks';
+                    S.doc.lastLayout = ty.layout;
+                    S.doc.title = ty.title;
+                    S.doc.fields.subtitle = 'To everyone who came to ' + C.event.name;
+                    S.doc.eventId = +C.event.id;
+                } else if (C.event) {
                     S.doc.purpose = 'event';
                     S.doc.lastLayout = 'poster_event';
                     applyEvent(C.event);

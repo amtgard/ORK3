@@ -134,7 +134,7 @@
         if (o.purpose === 'event') {
             if (title) body.push(group && title.toLowerCase().indexOf(group.toLowerCase()) < 0 ? 'Join ' + group + ' for ' + sentence(title) : 'Join us for ' + sentence(title));
         } else if (o.purpose === 'practice') {
-            body.push([sentence(title), group ? group + ' is your local Amtgard group, and new faces are always welcome.' : 'New faces are always welcome.'].filter(Boolean).join(' '));
+            body.push([sentence(title), 'New faces are always welcome' + (group ? ' at ' + group : '') + '.'].filter(Boolean).join(' '));
         } else if (o.purpose === 'newcomer') {
             body.push([sentence(title), 'Amtgard is live-action battle gaming with foam weapons, and you don’t need any experience to start.' + (group ? ' Come meet ' + sentence(group) : '')].filter(Boolean).join(' '));
         } else if (o.purpose === 'congrats') {

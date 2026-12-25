@@ -1,22 +1,25 @@
 <?php
 /**
- * Image Studio (Controller_Imp::studio).
+ * Posts (Controller_Imp::studio).
  *
- * One on-canvas editor: a filmstrip of the library at the left, the canvas in
- * the middle (its panel head names the size and holds undo / redo / reset all;
- * a rail of every size in the group beside it from 1280px, a strip below),
- * and the editing tools in a sticky right sidebar
- * (Size, Layout, Photo, Shield, Look, Font, Banner color, Border, Alt text and,
- * for kingdoms and parks, "Make a post for…", each opening in place, one at a
- * time) with Download, Download all sizes and Share (then Share now) pinned at
- * its foot. At 900px and under the filmstrip folds into a row above
- * the canvas; on a phone the sidebar becomes a bottom sheet. imp-studio.js
- * draws everything; this template is the frame and the tool panels.
+ * It starts by asking what the post is for (#imp-stage-empty, with saved posts
+ * under it), then shows one on-canvas editor: a filmstrip of the library at
+ * the left, the canvas in the middle (its head names the size and holds undo,
+ * redo, reset all, New and Save; a rail of every size in the group beside it
+ * from 1280px, a strip below), the caption and alt text under it, and the
+ * tools in a sticky right sidebar: Words, Size, Layout, Photo, Style (Color,
+ * Font, Shield, Look, Border) and Alt text, each opening in place, one at a
+ * time, with Download, Download all sizes and Share (then Share now) pinned
+ * at its foot. At 900px and under the filmstrip folds into a row above the
+ * canvas; on a phone the sidebar becomes a bottom sheet. imp-studio.js draws
+ * everything; this template is the frame and the tool panels.
  *
  * Page data: $Photo (ImpPhoto::get payload or null), $EventId, $Badge
  * (root-relative heraldry URL), $UpcomingEvents ([{id, name, date, place}]),
  * $Wordmark (['Rank' => 'Barony of', 'Name' => 'Ambient Forest']), $SizeKey
- * (the &size= to open on, or ''), and $ImpContext (the plan or photo this
+ * (the &size= to open on, or ''), $EventFacts and $ParkFacts (Print Studio's
+ * event and park reads, or null), $SavedPost (Model_Imp::post_get for
+ * &design=, ['Missing' => true], or null), and $ImpContext (the plan or photo this
  * post is for, or null; ImpConfig.context carries it in lowerCamel with
  * backUrl = UIR + BackRoute). imp-fonts.js is loaded by the header.
  *
@@ -24,7 +27,7 @@
  * quick-panel partial prints it, sets the fill, title font and mark the studio
  * opens on. ImpBrandCore always reaches the page: from that partial, or loaded
  * here when $ImpBrand is not an array. With no brand object the studio opens
- * exactly as before: ImpConfig.badge ($Badge: park heraldry, kingdom heraldry,
+ * in navy: ImpConfig.badge ($Badge: park heraldry, kingdom heraldry,
  * phoenix) is the mark, and ImpConfig.phoenix stays the image-load-error
  * fallback either way. imp-studio-brand.js (pure) loads before imp-studio.js.
  *
@@ -33,8 +36,8 @@
  * loaded (before imp-studio.js) and are the attach buttons printed: the lead
  * one is the export row's one primary (.imp-exports-lead) and Download turns
  * secondary; both start hidden and imp-studio.js shows them. $PlannedCounts
- * ({eventId: n}) is ImpConfig.planned, for "{N} planned posts" in "Make a post
- * for…". Without a plan the row is exactly Task 53's.
+ * ({eventId: n}) is ImpConfig.planned, for "{N} planned posts" on the start
+ * screen's events. Without a plan the row is exactly Task 53's.
  */
 include __DIR__ . '/Imp_header.tpl';
 
