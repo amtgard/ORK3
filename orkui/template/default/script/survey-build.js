@@ -114,10 +114,10 @@
     var CONSENT_COPY = {
         intro:   'Your answers are recorded either way. Choose what the ORK may attach to them:',
         notice:  'At the end you\'ll choose whether your answers are linked to your profile, kept to your kingdom and years played, or fully anonymous.',
-        full:    'Link my answers to my ORK profile. The {scope} officers and ORK administrators who run this survey, now and in future reigns, will see my name beside my answers, including in exported spreadsheets.',
+        full:    'Link my answers to my ORK profile. The {scope} officers and ORK administrators (or people they appoint) who run this survey, now and in future reigns, will see my name beside my answers, including in exported spreadsheets.',
         // {managers} is the server's manager_label, the whole management chain.
         fullChain: 'Link my answers to my ORK profile. {managers} who run this survey, now and in future reigns, will see my name beside my answers, including in exported spreadsheets.',
-        fullOrk: 'Link my answers to my ORK profile. The ORK administrators who run this survey, now and in future administrations, will see my name beside my answers, including in exported spreadsheets.',
+        fullOrk: 'Link my answers to my ORK profile. The ORK administrators (or people they appoint) who run this survey, now and in future administrations, will see my name beside my answers, including in exported spreadsheets.',
         partial: 'Record only my kingdom and a years-played range, such as 3–5 years. No name, no profile link.',
         anon:    'Record nothing about me.',
         credit:  'This survey gives a bonus credit toward your class levels, which will appear on your ORK profile. It is only given when you choose Any ORK Data.',

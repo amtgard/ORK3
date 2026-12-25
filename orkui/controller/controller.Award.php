@@ -249,14 +249,14 @@ class Controller_Award extends Controller
         // Model_Authorization::has_authority() is the safe seam here: the lib's
         // HasAuthority() returns NULL on denial, and the model's ": bool" return
         // normalises it.
-        if ($parkId > 0 && $this->Authorization->has_authority($uid, AUTH_PARK, $parkId, AUTH_EDIT)) {
+        if ($parkId > 0 && $this->Authorization->has_permission_or_authority($uid, 'player.award.manage', 'park', $parkId, AUTH_EDIT)) {
             return [
                 'ParkId'    => $parkId,
                 'KingdomId' => $kingdomId,
                 'Name'      => (string) ($this->session->park_name ?? ''),
             ];
         }
-        if ($kingdomId > 0 && $this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdomId, AUTH_EDIT)) {
+        if ($kingdomId > 0 && $this->Authorization->has_permission_or_authority($uid, 'player.award.manage', 'kingdom', $kingdomId, AUTH_EDIT)) {
             return [
                 'ParkId'    => 0,
                 'KingdomId' => $kingdomId,

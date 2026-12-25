@@ -150,9 +150,10 @@ class Survey
     }
 
     /**
-     * May $uid create a survey for this scope? `ork` is admin-only; kingdom and
-     * park delegate to HasAuthority, which already walks park -> kingdom and
-     * principality -> parent kingdom.
+     * May $uid create (and so manage) a survey for this scope? global.survey.manage,
+     * kingdom.survey.manage or park.survey.manage, or the legacy authority: an ORK
+     * admin for `ork`, CREATE for a kingdom or park. The gate walks park -> kingdom
+     * and principality -> parent kingdom.
      */
     public function canCreate(int $uid, string $scopeType, int $scopeId): bool
     {
@@ -161,16 +162,47 @@ class Survey
         }
         switch ($scopeType) {
             case 'ork':
-                return $this->isOrkAdmin($uid);
+                return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'global.survey.manage', 'global', 0, AUTH_ADMIN);
             case 'kingdom':
                 return valid_id($scopeId)
-                    && (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $scopeId, AUTH_CREATE);
+                    && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'kingdom.survey.manage', 'kingdom', $scopeId, AUTH_CREATE);
             case 'park':
                 return valid_id($scopeId)
-                    && (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_PARK, $scopeId, AUTH_CREATE);
+                    && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'park.survey.manage', 'park', $scopeId, AUTH_CREATE)
+                        || $this->holdsAtParksKingdom($uid, 'kingdom.survey.manage', $scopeId));
             default:
                 return false;
         }
+    }
+
+    /**
+     * May $uid see this org's survey results? Whoever may manage them, or a holder of
+     * kingdom.survey.results.view / park.survey.results.view. The key alone gives charts
+     * and totals only (resultsAccess() level 'shared'), never names, rows or exports.
+     */
+    public function canViewResults(int $uid, string $scopeType, int $scopeId): bool
+    {
+        if ($this->canCreate($uid, $scopeType, $scopeId)) {
+            return true;
+        }
+        if ($uid <= 0 || !valid_id($scopeId)) {
+            return false;
+        }
+        $gate = Ork3::$Lib->authorizationgate;
+        if ($scopeType === 'kingdom') {
+            return $gate->checkPermission($uid, 'kingdom.survey.results.view', 'kingdom', $scopeId);
+        }
+        return $scopeType === 'park'
+            && ($gate->checkPermission($uid, 'park.survey.results.view', 'park', $scopeId)
+                || $this->holdsAtParksKingdom($uid, 'kingdom.survey.results.view', $scopeId));
+    }
+
+    /** A kingdom survey key covers the kingdom's parks, as legacy kingdom authority does. */
+    private function holdsAtParksKingdom(int $uid, string $key, int $parkId): bool
+    {
+        $row = $this->fetchRow('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $parkId);
+        return $row !== null && valid_id((int) $row['kingdom_id'])
+            && Ork3::$Lib->authorizationgate->checkPermission($uid, $key, 'kingdom', (int) $row['kingdom_id']);
     }
 
     /**
@@ -211,8 +243,11 @@ class Survey
     /**
      * Who may read this survey's results, and through what lens (sharing spec §2).
      *   manage — canManage on the survey's own scope: everything, as before.
-     *   shared — one org level down (ORK -> kingdom, kingdom -> park) when
-     *            results_share allows it: charts and stats only, filtered by lens.
+     *   shared — charts and stats only: every respondent for a holder of the results
+     *            permission on the survey's own scope (while it is open too, so `live`:
+     *            always the stepped snapshot, sharedResults()), or one org level down
+     *            (ORK -> kingdom, kingdom -> park) when results_share allows it,
+     *            filtered by lens.
      *   null   — nothing.
      * $context is the viewer's org from the results URL, never trusted on its
      * own: it must be the survey's direct child type, be reached by the survey
@@ -337,6 +372,12 @@ class Survey
         if ($this->canManage($uid, $surveyRow)) {
             return ['level' => 'manage', 'lens' => [], 'label' => '', 'org_name' => ''];
         }
+        $ownType = (string) ($surveyRow['scope_type'] ?? '');
+        $ownId   = (int) ($surveyRow['scope_id'] ?? 0);
+        if (in_array((string) ($surveyRow['status'] ?? ''), ['open', 'closed'], true)
+            && $this->canViewResults($uid, $ownType, $ownId)) {
+            return ['level' => 'shared', 'lens' => ['shared' => true, 'live' => true], 'label' => 'all', 'org_name' => $this->scopeName($ownType, $ownId)];
+        }
         $shared = $this->sharedAccess($uid, $surveyRow, $context);
         if ($shared === null || !$this->sharingOpen($surveyRow)) {
             return null;
@@ -383,7 +424,7 @@ class Survey
         if ($childType === '' || $type !== $childType || $id <= 0) {
             return null;
         }
-        if (!(new SurveyCredit())->validGrantor($surveyRow, $type, $id) || !$this->canCreate($uid, $type, $id)) {
+        if (!(new SurveyCredit())->validGrantor($surveyRow, $type, $id) || !$this->canViewResults($uid, $type, $id)) {
             return null;
         }
 
@@ -426,8 +467,12 @@ class Survey
             return $scopes;
         }
 
-        // Officers. The grant rows only nominate CANDIDATES; the decision is
-        // canCreate()'s — the same HasAuthority walk create() is gated by — so the
+        if ($this->canCreate($uid, 'ork', 0)) {
+            $scopes[] = ['scope_type' => 'ork', 'scope_id' => 0, 'name' => 'All of Amtgard'];
+        }
+
+        // Officers and role holders. The grant rows only nominate CANDIDATES; the decision is
+        // canCreate()'s — the same gate create() uses — so the
         // picker can never offer a scope create() would then refuse (a
         // penalty-boxed officer, a principality more than one level down, any
         // future change to HasAuthority).
@@ -444,8 +489,19 @@ class Survey
                 $kingdomIds[(int) $r['kingdom_id']] = true;
             }
         }
+        $rbac        = Ork3::$Lib->rbacservice;
+        $kingdomIds += array_fill_keys($rbac->ScopesHoldingPermission($uid, 'kingdom.survey.manage')['kingdom'], true);
+        foreach (['kingdom', 'park'] as $type) {
+            // park.survey.manage held at a kingdom covers that kingdom's parks one by one.
+            $held = $rbac->ScopesHoldingPermission($uid, 'park.survey.manage')[$type];
+            if ($type === 'kingdom' && $held) {
+                $held = array_column($this->fetchAll('SELECT park_id FROM ' . DB_PREFIX . 'park
+                                                      WHERE kingdom_id IN (' . implode(',', $held) . ')'), 'park_id');
+            }
+            $parkIds += array_fill_keys(array_map('intval', $held), true);
+        }
         if (!$kingdomIds && !$parkIds) {
-            return [];
+            return $scopes;
         }
 
         // Principalities (at any depth) under a candidate kingdom are candidates too.
@@ -477,8 +533,7 @@ class Survey
         }
 
         // Parks: every park of an allowed kingdom is allowed without a per-park
-        // call, because HasAuthority(AUTH_PARK) itself resolves a park to its
-        // kingdom and asks exactly the canCreate('kingdom') question that just
+        // call, because canCreate('park') also asks the kingdom question that just
         // passed. A park held directly, outside those kingdoms, is asked on its own.
         $parkWhere = [];
         if ($allowedKingdoms) {
@@ -634,6 +689,9 @@ class Survey
                 }
             }
             $clauses = [];
+            if ($this->canCreate($uid, 'ork', 0)) {
+                $clauses[] = 'scope_type = \'ork\'';
+            }
             if ($kingdomIds) {
                 $clauses[] = '(scope_type = \'kingdom\' AND scope_id IN (' . implode(',', $kingdomIds) . '))';
             }
@@ -755,7 +813,7 @@ class Survey
      * that family. Park P: ORK surveys reaching P's kingdom and kingdom surveys
      * reaching P's players (both open/closed), and P's own surveys. Unscoped:
      * everything the viewer manages, grouped by scope. Refuses (empty) an org
-     * the viewer holds no CREATE authority for.
+     * whose results the viewer may not see (canViewResults()).
      */
     public function listForScope(int $uid, ?string $scopeType, ?int $scopeId): array
     {
@@ -769,11 +827,13 @@ class Survey
 
         $credit = new SurveyCredit();
         $page   = null;
+        // A results-only viewer of this page gets no credit switches and no drafts.
+        $pageManage = $scopeType === null || $this->canCreate($uid, $scopeType, (int) $scopeId);
         if ($scopeType === null) {
             $rows = $this->listManageable($uid);
         } else {
             $scopeId = (int) $scopeId;
-            if (!in_array($scopeType, ['kingdom', 'park'], true) || !$this->canCreate($uid, $scopeType, $scopeId)) {
+            if (!in_array($scopeType, ['kingdom', 'park'], true) || !$this->canViewResults($uid, $scopeType, $scopeId)) {
                 return $out;
             }
             $page = ['type' => $scopeType, 'id' => $scopeId];
@@ -784,10 +844,13 @@ class Survey
         foreach ($rows as $row) {
             $sid    = (int) $row['survey_id'];
             $manage = $this->canManage($uid, $row);
+            if (!$manage && !in_array((string) $row['status'], ['open', 'closed'], true)) {
+                continue;
+            }
             $acc    = ($page !== null && !$manage) ? $this->resultsAccess($uid, $row, $page) : null;
 
             $grantor = null;
-            if ($page !== null && $credit->validGrantor($row, $page['type'], $page['id'])) {
+            if ($page !== null && $pageManage && $credit->validGrantor($row, $page['type'], $page['id'])) {
                 $grantor = $page;
             } elseif ($manage && in_array((string) $row['scope_type'], ['kingdom', 'park'], true)) {
                 $grantor = ['type' => (string) $row['scope_type'], 'id' => (int) $row['scope_id']];
@@ -813,7 +876,8 @@ class Survey
             // §1: a shared row shows its response count only when the owner
             // shares results with everyone; otherwise it never leaves here, and
             // a null ResponseCount is what the page renders as "—".
-            if (!$manage && (string) ($row['results_share'] ?? 'none') !== 'all') {
+            if (!$manage && (string) ($row['results_share'] ?? 'none') !== 'all'
+                && !$this->canViewResults($uid, (string) $row['scope_type'], (int) $row['scope_id'])) {
                 $row['ResponseCount']  = null;
                 $row['response_count'] = null;
             }

@@ -86,6 +86,13 @@ class PermissionRegistry extends Ork3
             'Define, archive, and restore Amtgard-wide bonus credits, and adopt them on a kingdom\'s behalf',
             'global', 'event'
         ],
+        // Surveys of all of Amtgard. Not a pass over kingdom and park surveys: those have
+        // their own keys, and an ORK administrator still manages every survey.
+        'global.survey.manage' => [
+            'Manage Amtgard-wide Surveys',
+            'Build, open, close, and export Amtgard-wide surveys, and read their responses',
+            'global', 'survey'
+        ],
 
         // ========================================
         // Kingdom-Scoped
@@ -225,6 +232,28 @@ class PermissionRegistry extends Ork3
             'Plan kingdom courts and work the kingdom\'s award recommendations',
             'kingdom', 'award'
         ],
+        'kingdom.scroll.issue' => [
+            'Issue Kingdom Scrolls',
+            'Compose and print award scrolls in Scrollery for awards given by the kingdom',
+            'kingdom', 'award'
+        ],
+        // Running a survey reads names beside answers; the results key never does. It serves
+        // the same redacted charts Survey::sharedAccess() gives an org one level down.
+        'kingdom.survey.manage' => [
+            'Manage Kingdom Surveys',
+            'Build, open, close, and export surveys of the kingdom and its parks, and read their responses, names included',
+            'kingdom', 'survey'
+        ],
+        'kingdom.survey.results.view' => [
+            'View Kingdom Survey Results',
+            'See charts and totals for surveys of the kingdom and its parks, without names, single responses, or exports',
+            'kingdom', 'survey'
+        ],
+        'kingdom.legend.manage' => [
+            'Manage Legends',
+            'Mark a player as a Legend or undo it, edit a Legend\'s record, and moderate their memory wall',
+            'kingdom', 'player'
+        ],
 
         // Qualification tests (Walker). Split three ways because the workflow has
         // three distinct audiences: an officer sets the rules, a subject-matter expert
@@ -348,6 +377,22 @@ class PermissionRegistry extends Ork3
             'park', 'award'
         ],
 
+        'park.scroll.issue' => [
+            'Issue Park Scrolls',
+            'Compose and print award scrolls in Scrollery for awards given at the park',
+            'park', 'award'
+        ],
+        'park.survey.manage' => [
+            'Manage Park Surveys',
+            'Build, open, close, and export the park\'s surveys, and read their responses, names included',
+            'park', 'survey'
+        ],
+        'park.survey.results.view' => [
+            'View Park Survey Results',
+            'See charts and totals for the park\'s surveys, without names, single responses, or exports',
+            'park', 'survey'
+        ],
+
         // ========================================
         // Player-Scoped at park level
         // ========================================
@@ -368,7 +413,14 @@ class PermissionRegistry extends Ork3
         ],
         'player.suspend' => [
             'Set Player Suspension',
-            'Suspend or unsuspend player accounts',
+            'Suspend or unsuspend player accounts anywhere in the kingdom',
+            'kingdom', 'player'
+        ],
+        // Whoever holds the code sets that player's password, so AccountRecovery::mayIssue()
+        // refuses it for anyone holding an office or role beyond the issuer's own authority.
+        'player.recovery.issue' => [
+            'Issue Account Recovery Codes',
+            'Show a locked-out player a QR code that lets them set a new password (offered in Update Account)',
             'park', 'player'
         ],
         'player.waiver.manage' => [
@@ -618,7 +670,7 @@ class PermissionRegistry extends Ork3
     /**
      * Get all permission keys for a given category.
      *
-     * @param string $category  One of: 'config', 'award', 'officer', 'heraldry', 'auth', 'event', 'player', 'financial'
+     * @param string $category  One of: 'config', 'award', 'officer', 'heraldry', 'auth', 'event', 'player', 'financial', 'survey', 'system'
      * @return array  Array of permission key strings
      */
     public static function GetByCategory($category)

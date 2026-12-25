@@ -536,13 +536,10 @@ class ScrollQuery extends Ork3
                 AND a.event_id = 0
                 AND (a.park_id > 0 OR a.kingdom_id > 0)'
         );
-        if (!is_object($rs) || $rs->Size() < 1) {
-            return [];
-        }
 
         $kingdoms = [];
         $parks = [];
-        while ($rs->Next()) {
+        while (is_object($rs) && $rs->Next()) {
             $kingdomId = (int) $rs->kingdom_id;
             $parkId = (int) $rs->park_id;
             // A row carrying both is a park grant inside a kingdom; the park is the
@@ -553,6 +550,11 @@ class ScrollQuery extends Ork3
                 $kingdoms[$kingdomId] = (string) ($rs->kingdom_name ?? '');
             }
         }
+
+        // Scopes held through a role carrying the issuing permission.
+        $rbac = Ork3::$Lib->rbacservice;
+        $kingdoms += $this->scopeNames('kingdom', $rbac->ScopesHoldingPermission($mundaneId, 'kingdom.scroll.issue')['kingdom']);
+        $parks    += $this->scopeNames('park', $rbac->ScopesHoldingPermission($mundaneId, 'park.scroll.issue')['park']);
 
         ksort($kingdoms);
         ksort($parks);
@@ -566,6 +568,29 @@ class ScrollQuery extends Ork3
         }
 
         return $scopes;
+    }
+
+    /**
+     * @param 'kingdom'|'park' $type
+     * @param list<int>        $ids
+     * @return array<int, string> id => name
+     */
+    private function scopeNames(string $type, array $ids): array
+    {
+        $names = [];
+        if ($ids === []) {
+            return $names;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT ' . $type . '_id AS id, name FROM ' . DB_PREFIX . $type
+            . ' WHERE ' . $type . '_id IN (' . implode(',', array_map('intval', $ids)) . ')'
+        );
+        while (is_object($rs) && $rs->Next()) {
+            $names[(int) $rs->id] = (string) ($rs->name ?? '');
+        }
+
+        return $names;
     }
 
     /**

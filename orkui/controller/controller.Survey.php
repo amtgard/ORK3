@@ -109,14 +109,14 @@ class Controller_Survey extends Controller
         }
 
         $scopes = $this->Survey->manageable_scopes($uid);
-        if (empty($scopes)) {
+        if (empty($scopes) && $scopeType === null) {
             $this->no_authorization('', 'You do not have permission to manage any surveys.');
             return;
         }
 
-        // An org page needs CREATE on that org (sharing spec §1); the picker's
+        // An org page needs survey management or the results permission on that org; the picker's
         // scope list stays the create-modal's source.
-        if ($scopeType !== null && !$this->Survey->is_ork_admin($uid) && !$this->Survey->can_create($uid, $scopeType, (int) $scopeId)) {
+        if ($scopeType !== null && !$this->Survey->is_ork_admin($uid) && !$this->Survey->can_view_results($uid, $scopeType, (int) $scopeId)) {
             $this->no_authorization('', 'You do not have permission to see surveys for this ' . $scopeType . '.');
             return;
         }

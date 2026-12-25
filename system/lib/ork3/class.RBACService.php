@@ -1889,6 +1889,42 @@ class RBACService extends Ork3
     }
 
     /**
+     * The kingdoms and parks where $mundane_id holds $permission_key through a role
+     * assigned exactly there. For lists of "where may I do this": these are CANDIDATES,
+     * and the caller still confirms each through the gate (ban rules, cascade).
+     *
+     * @return array{kingdom: list<int>, park: list<int>}
+     */
+    public function ScopesHoldingPermission($mundane_id, $permission_key)
+    {
+        global $DB;
+        $scopes = ['kingdom' => [], 'park' => []];
+        if ((int) $mundane_id <= 0 || !PermissionRegistry::Exists($permission_key)) {
+            return $scopes;
+        }
+        $DB->Clear();
+        $DB->perm_key = $permission_key;
+        $rs = $DB->DataSet("SELECT DISTINCT ur.kingdom_id, ur.park_id
+			FROM " . DB_PREFIX . "user_role ur
+			JOIN " . DB_PREFIX . "role_permission rp ON rp.role_id = ur.role_id
+			JOIN " . DB_PREFIX . "permission p ON p.permission_id = rp.permission_id
+			WHERE ur.mundane_id = " . (int) $mundane_id . "
+			  AND ur.event_id = 0 AND ur.unit_id = 0 AND (ur.kingdom_id > 0 OR ur.park_id > 0)
+			  AND p.`key` = :perm_key
+			  AND (ur.expires_at IS NULL OR ur.expires_at > NOW())");
+        while ($rs && $rs->Next()) {
+            // Narrowest column wins, as in ScopeMatchClause().
+            if ((int) $rs->park_id > 0) {
+                $scopes['park'][] = (int) $rs->park_id;
+            } else {
+                $scopes['kingdom'][] = (int) $rs->kingdom_id;
+            }
+        }
+        $DB->Clear();
+        return $scopes;
+    }
+
+    /**
      * Get all permissions in a role.
      *
      * @param int $role_id

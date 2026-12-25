@@ -688,14 +688,14 @@ class Controller_PlayerAjax extends Controller
 
         } elseif ($action === 'deletedrecommendations' || $action === 'restorerecommendation') {
             // Profile twin of the Kingdom/Park closed-recs panel endpoints. Authority
-            // is the one Player::RestoreAwardRecommendation enforces: park CREATE over
-            // the recipient's home park. The recipient never sees their own closed
+            // is the one Player::RestoreAwardRecommendation enforces:
+            // player.recommendation.manage, or park CREATE, over the recipient's home park. The recipient never sees their own closed
             // recs here, even as an officer of their own park.
             $uid = (int)$this->session->user_id;
             $recipient = $this->Player->player_info($player_id);
             $recip_park_id = is_array($recipient) ? (int)$recipient['ParkId'] : 0;
             if ($uid === $player_id || !valid_id($recip_park_id)
-                || !$this->Authorization->has_authority($uid, AUTH_PARK, $recip_park_id, AUTH_CREATE)) {
+                || !$this->Authorization->has_permission_or_authority($uid, 'player.recommendation.manage', 'park', $recip_park_id, AUTH_CREATE)) {
                 echo json_encode(['status' => 5, 'error' => 'Not authorized.']);
                 exit;
             }

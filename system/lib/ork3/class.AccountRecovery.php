@@ -59,8 +59,13 @@ class AccountRecovery
     /**
      * May $uid issue a recovery code for this player? The rule the Account
      * Helper button follows: park EDIT on the player's park (an ORK admin holds
-     * it everywhere), never for oneself, never for a Legend, and only an ORK
-     * admin may issue one for an ORK admin.
+     * it everywhere) or player.recovery.issue there, never for oneself, never for
+     * a Legend, and only an ORK admin may issue one for an ORK admin or for anyone
+     * holding an installation-wide role.
+     *
+     * A code hands over the account and everything it may do, so someone who has only
+     * the permission may not issue one for a player holding a seat, authorization or
+     * role outside their own authority: that would be a way to take the office.
      */
     public static function mayIssue(int $uid, int $mundaneId): bool
     {
@@ -72,12 +77,18 @@ class AccountRecovery
             return false;
         }
         $parkId = (int) $player['park_id'];
-        $mayEdit = Legend::isOrkAdmin($uid)
-            || (valid_id($parkId) && (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_PARK, $parkId, AUTH_EDIT));
-        if (!$mayEdit) {
+        if (Legend::isOrkAdmin($uid)) {
+            return true;
+        }
+        if (!valid_id($parkId) || Legend::isOrkAdmin($mundaneId)
+            || Ork3::$Lib->rbacservice->GetUserRoles($mundaneId, 'global', 0) !== []) {
             return false;
         }
-        return !Legend::isOrkAdmin($mundaneId) || Legend::isOrkAdmin($uid);
+        if ((bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_PARK, $parkId, AUTH_EDIT)) {
+            return true;
+        }
+        return Ork3::$Lib->authorizationgate->checkPermission($uid, 'player.recovery.issue', 'park', $parkId)
+            && !Legend::holdsRoleBeyond($uid, $mundaneId);
     }
 
     /**

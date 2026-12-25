@@ -2283,15 +2283,16 @@ class SurveyResponse
     }
 
     /**
-     * Who can manage this survey, for the Any-ORK-Data consent copy. Mirrors the
-     * HasAuthority chain Survey::canManage() rides: a park climbs to its
+     * Who can manage this survey, for the Any-ORK-Data consent copy. "People they appoint"
+     * are holders of a role with a survey.manage permission. Mirrors the chain
+     * Survey::canManage() rides: a park climbs to its
      * kingdom, and a kingdom (principality) climbs its parent_kingdom_id chain.
-     * "The {Park} officers, the {Kingdom} officers, and ORK administrators".
+     * "The {Park} officers, the {Kingdom} officers, and ORK administrators (or people they appoint)".
      */
     public function managerLabel(string $scopeType, int $scopeId): string
     {
         if ('ork' === $scopeType) {
-            return 'The ORK administrators';
+            return 'The ORK administrators (or people they appoint)';
         }
         $names     = [];
         $kingdomId = 0;
@@ -2331,9 +2332,9 @@ class SurveyResponse
             $parts[] = (0 === count($parts) ? 'The ' : 'the ') . $bare . ' officers';
         }
         if (!$parts) {
-            return 'The survey\'s officers and ORK administrators';
+            return 'The survey\'s officers and ORK administrators (or people they appoint)';
         }
-        return implode(', ', $parts) . (count($parts) > 1 ? ', and' : ' and') . ' ORK administrators';
+        return implode(', ', $parts) . (count($parts) > 1 ? ', and' : ' and') . ' ORK administrators (or people they appoint)';
     }
 
     // -----------------------------------------------------------------------

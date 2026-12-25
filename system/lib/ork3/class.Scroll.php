@@ -2224,9 +2224,9 @@ class Scroll extends Ork3
     /**
      * WHO MAY PRINT an award row's certificate — the module's whole authorization
      * ladder, in order: a global admin is entitled; the recipient is entitled; an
-     * unattributed row (no at_park_id and no at_kingdom_id) refuses; park AUTH_EDIT
-     * at the park it was given at is entitled; kingdom AUTH_EDIT at the kingdom it
-     * was given at is entitled; everyone else is refused (DENIED_AUTH). Only THEN,
+     * unattributed row (no at_park_id and no at_kingdom_id) refuses; whoever may issue
+     * scrolls (MayIssueFor) for the park it was given at is entitled; likewise for the
+     * kingdom it was given at; everyone else is refused (DENIED_AUTH). Only THEN,
      * for an entitled viewer, does a revoked row refuse (DENIED_REVOKED).
      *
      * Revocation still refuses everyone, so neither a recipient nor an admin can
@@ -2285,7 +2285,6 @@ class Scroll extends Ork3
 
         $parkId    = (int) ($awardRow['ParkId'] ?? 0);
         $kingdomId = (int) ($awardRow['KingdomId'] ?? 0);
-        $auth      = Ork3::$Lib->authorization;
 
         if ($isAdmin ?? self::IsPrintAdmin($viewerId)) {
             return true;
@@ -2302,10 +2301,10 @@ class Scroll extends Ork3
             return self::PrintDenial(self::DENIED_AUTH);
         }
 
-        if ($parkId > 0 && (bool) $auth->HasAuthority($viewerId, AUTH_PARK, $parkId, AUTH_EDIT)) {
+        if ($parkId > 0 && self::MayIssueFor($viewerId, 'park', $parkId)) {
             return true;
         }
-        if ($kingdomId > 0 && (bool) $auth->HasAuthority($viewerId, AUTH_KINGDOM, $kingdomId, AUTH_EDIT)) {
+        if ($kingdomId > 0 && self::MayIssueFor($viewerId, 'kingdom', $kingdomId)) {
             return true;
         }
 
@@ -2333,11 +2332,10 @@ class Scroll extends Ork3
 
         $parkId    = (int) ($awardRow['ParkId'] ?? 0);
         $kingdomId = (int) ($awardRow['KingdomId'] ?? 0);
-        $auth      = Ork3::$Lib->authorization;
-        if ($parkId > 0 && (bool) $auth->HasAuthority($viewerId, AUTH_PARK, $parkId, AUTH_EDIT)) {
+        if ($parkId > 0 && self::MayIssueFor($viewerId, 'park', $parkId)) {
             return 'park-officer';
         }
-        if ($kingdomId > 0 && (bool) $auth->HasAuthority($viewerId, AUTH_KINGDOM, $kingdomId, AUTH_EDIT)) {
+        if ($kingdomId > 0 && self::MayIssueFor($viewerId, 'kingdom', $kingdomId)) {
             return 'kingdom-officer';
         }
 
@@ -2364,10 +2362,8 @@ class Scroll extends Ork3
     /**
      * May this viewer issue scrolls for this park or kingdom?
      *
-     * The one copy of the issue gate: AUTH_EDIT over the issuing scope, the same gate
-     * Controller_Award uses to grant an award in the first place. NOT CACHED: an
-     * authority decision keyed on anything less than the viewer is a cross-tenant
-     * disclosure.
+     * The one copy of the issue gate: park.scroll.issue / kingdom.scroll.issue, or legacy
+     * AUTH_EDIT, over the issuing scope.
      */
     public static function MayIssueFor(int $viewerId, string $scopeType, int $scopeId): bool
     {
@@ -2375,11 +2371,12 @@ class Scroll extends Ork3
             return false;
         }
 
-        // (bool) is load-bearing: HasAuthority() returns NULL on denial, not false,
-        // so returning it straight through a : bool signature is a TypeError.
-        return (bool) Ork3::$Lib->authorization->HasAuthority(
+        $scopeType = $scopeType === 'kingdom' ? 'kingdom' : 'park';
+
+        return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
             $viewerId,
-            $scopeType === 'kingdom' ? AUTH_KINGDOM : AUTH_PARK,
+            $scopeType === 'kingdom' ? 'kingdom.scroll.issue' : 'park.scroll.issue',
+            $scopeType,
             $scopeId,
             AUTH_EDIT
         );

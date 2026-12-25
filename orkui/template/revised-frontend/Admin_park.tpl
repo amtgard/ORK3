@@ -199,7 +199,7 @@ _ka_queue(
 
 			<!-- Players & Awards. Same name, same hue and the same court / bonus tiles
 			     as the kingdom console's section. -->
-			<?php if ($_kaOfficer || $_kaCourt || $_kaBonus || !empty($CanPrintScrolls)): ?>
+			<?php if ($_kaOfficer || $_kaCourt || $_kaBonus || !empty($CanPrintScrolls) || !empty($CanViewSurveys)): ?>
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-user"></i> Players &amp; Awards</div>
 				<div class="ka-action-tiles">
@@ -259,6 +259,9 @@ _ka_queue(
 						<div class="ka-action-label">Merge Players</div>
 						<div class="ka-action-desc">Combine two duplicate records &mdash; permanent</div>
 					</button>
+					<?php endif; ?>
+					<?php /* Survey::index()'s own gate, not $_kaOfficer. */ ?>
+					<?php if (!empty($CanViewSurveys)): ?>
 					<a class="ka-action-card" href="<?= $uir ?>Survey/index/Park/<?= $parkId ?>">
 						<div class="ka-action-icon ka-action-icon-blue"><i class="fas fa-poll"></i></div>
 						<div class="ka-action-label">Surveys</div>

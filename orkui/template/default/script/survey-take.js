@@ -126,7 +126,7 @@
         var label = String((s && s.scope_label) || '').trim();
         var who;
         if (String((s && s.scope_type) || '') === 'ork') {
-            who = 'The ORK administrators who run this survey, now and in future administrations, ' +
+            who = 'The ORK administrators (or people they appoint) who run this survey, now and in future administrations, ' +
                 'will see my name beside my answers, including in exported spreadsheets.';
         } else if (String((s && s.manager_label) || '').trim()) {
             // The server names the whole management chain (park -> kingdom ->
@@ -138,7 +138,7 @@
             // Kingdom names often carry their own article ("The Kingdom of …"):
             // never print "The The Kingdom of … officers".
             who = (/^the\s/i.test(label) ? label : 'The ' + (label || 'survey\'s')) +
-                ' officers and ORK administrators who run this survey, now and in future reigns, ' +
+                ' officers and ORK administrators (or people they appoint) who run this survey, now and in future reigns, ' +
                 'will see my name beside my answers, including in exported spreadsheets.';
         }
         return [

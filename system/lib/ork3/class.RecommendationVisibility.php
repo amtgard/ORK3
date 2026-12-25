@@ -107,8 +107,8 @@ class RecommendationVisibility extends Ork3
     /**
      * The player profile's recs gate, the one definition shared by the
      * Recommendations tab and the award (i) modal: the RECIPIENT's kingdom
-     * publishes recs (AwardRecsPublic, default on), or $viewer may edit the
-     * recipient's home park. Login is the caller's to require on top.
+     * publishes recs (AwardRecsPublic, default on), or $viewer works
+     * recommendations at (or may edit) the recipient's home park. Login is the caller's to require on top.
      */
     public function profileRecsVisible(int $viewer, int $recipKingdomId, int $recipParkId): bool
     {
@@ -118,7 +118,7 @@ class RecommendationVisibility extends Ork3
         }
 
         return $viewer > 0 && $recipParkId > 0
-            && (bool) Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $recipParkId, AUTH_EDIT);
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($viewer, 'player.recommendation.manage', 'park', $recipParkId, AUTH_EDIT);
     }
 
     /**

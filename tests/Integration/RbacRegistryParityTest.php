@@ -201,7 +201,7 @@ final class RbacRegistryParityTest extends TestCase
         // whichever UI groups by category -- it renders under a heading nobody expects, or
         // not at all. The registry is the authority for both.
         $knownScopes = ['global', 'kingdom', 'park', 'event', 'unit'];
-        $knownCategories = ['config', 'award', 'officer', 'heraldry', 'auth', 'event', 'player', 'financial', 'system'];
+        $knownCategories = ['config', 'award', 'officer', 'heraldry', 'auth', 'event', 'player', 'financial', 'system', 'survey'];
 
         foreach (PermissionRegistry::GetAll() as $key => $definition) {
             self::assertContains(

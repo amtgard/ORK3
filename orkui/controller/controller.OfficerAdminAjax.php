@@ -47,6 +47,7 @@ class Controller_OfficerAdminAjax extends Controller
         'player'    => 'Players & Records',
         'award'     => 'Awards',
         'event'     => 'Events',
+        'survey'    => 'Surveys',
         'heraldry'  => 'Heraldry',
         'financial' => 'Dues & Finances',
         'auth'      => 'Access & Permissions',

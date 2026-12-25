@@ -12,12 +12,15 @@ leaving the ORK and without asking anyone to type their kingdom or how long they
 
 | Job | Who can do it |
 |---|---|
-| **Create a survey** | An ORK admin (any scope, including ORK-wide), a kingdom officer with CREATE or ADMIN authority (for their kingdom and its principalities), a park officer with CREATE or ADMIN authority (for their park) |
-| **Manage a survey** — build, open/close, see results, export | Anyone with CREATE or ADMIN authority over that survey's kingdom or park. That includes the kingdom's officers for a park or principality survey, ORK admins, and whoever holds those offices in future reigns |
+| **Create a survey** | An ORK admin (any scope, including ORK-wide), a holder of a **Manage … Surveys** permission (for that scope), a kingdom officer with CREATE or ADMIN authority (for their kingdom and its principalities), a park officer with CREATE or ADMIN authority (for their park) |
+| **Manage a survey** — build, open/close, see results, export | Anyone with CREATE or ADMIN authority, or a **Manage … Surveys** permission, over that survey's kingdom or park. That includes the kingdom's officers for a park or principality survey, ORK admins, and whoever holds those offices in future reigns |
+| **See charts and totals only** — no names, single responses or export | A holder of **View Kingdom Survey Results** or **View Park Survey Results** |
 | **Answer a survey** | Any logged-in player the survey's audience settings let in |
 
-An officer with **edit-only** authority cannot create or manage surveys; only CREATE and ADMIN
-authority reach the survey tool. There is no separate "survey manager" role.
+An officer with **edit-only** authority cannot create or manage surveys. To hand surveys to
+someone who isn't an officer, add one of the permissions above to a role in **Roles &
+Permissions**. Whoever manages a survey sees names beside answers, so give the results-only
+permission when charts are enough. Only the crown offices have these permissions by default.
 
 ---
 
@@ -312,8 +315,8 @@ On the last screen they choose:
 >
 > Your answers are recorded either way. Choose what the ORK may attach to them:
 > - **Any ORK Data** — Link my answers to my ORK profile. The *(every org that can manage the
->   survey: the park, its kingdom, and any parent kingdom)* officers and ORK administrators who run
->   this survey, now and in future reigns, will see my name beside my answers, including in
+>   survey: the park, its kingdom, and any parent kingdom)* officers and ORK administrators (or
+>   people they appoint) who run this survey, now and in future reigns, will see my name beside my answers, including in
 >   exported spreadsheets.
 > - **My Kingdom and How Long I've Been Playing** — Record only my kingdom and a years-played
 >   range, such as 3–5 years. No name, no profile link.
@@ -324,10 +327,10 @@ me, apart from a private link kept only so I can change my answers; it is wiped 
 closes."* — the link (a key and a copy of the answers) exists on every response until close.
 
 On a park survey that reads, for example, *"The Rivermoor officers, the Kingdom of the Wetlands
-officers, and ORK administrators…"*: kingdom officers can manage every park survey in their kingdom,
+officers, and ORK administrators (or people they appoint)…"*: kingdom officers can manage every park survey in their kingdom,
 and a parent kingdom's officers can manage its principality's surveys, so the copy names them too.
 
-On an ORK-wide survey the first option says *"The ORK administrators who run this survey, now and
+On an ORK-wide survey the first option says *"The ORK administrators (or people they appoint) who run this survey, now and
 in future administrations, will see my name…"*.
 
 ### What each choice stores
@@ -341,7 +344,7 @@ in future administrations, will see my name…"*.
 | How long the survey took them | Yes | No | No |
 
 **Who sees it:** the survey's managers (see *Who can do what* above), now and in future reigns;
-for an ORK-wide survey, the ORK administrators. Nobody else, and never other players. The
+for an ORK-wide survey, the ORK administrators and anyone they appoint to run it. Nobody else, and never other players. The
 kingdom and years-played range of a *My Kingdom and How Long I've Been Playing* response are
 further protected by the small-group rule below. Answers linked with **Any ORK Data** show the player's name
 in the results table, the individual-response view and the exported spreadsheet, so treat those
@@ -434,8 +437,8 @@ the printout carries a note instead and the full table is in **Export → CSV** 
 
 Keep the responses table, the individual-response view and exported spreadsheets off shared
 screens and out of group chats. They can carry players' names beside their answers, and
-players were told only the officers of every level that manages the survey and ORK
-administrators would see them. If you want
+players were told only the officers of every level that manages the survey, ORK
+administrators, and people they appoint would see them. If you want
 to quote a written comment, read it first and make sure nothing in it identifies the writer.
 
 ---

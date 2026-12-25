@@ -119,10 +119,11 @@ class Legend
     }
 
     /**
-     * May $uid manage this player's Legend status (and edit a Legend)? EDIT on
-     * the player's kingdom, which a parent kingdom's officer holds for a
-     * principality, or an ORK admin; as in Player::SetPlayerSuspension. A park
-     * officer does not qualify unless also a kingdom officer.
+     * May $uid manage this player's Legend status (and edit a Legend)?
+     * kingdom.legend.manage, or legacy EDIT, on the player's kingdom, which a
+     * parent kingdom's officer holds for a principality, or an ORK admin; as in
+     * Player::SetPlayerSuspension. A park officer does not qualify unless also a
+     * kingdom officer.
      */
     public static function mayManage(int $uid, int $mundaneId): bool
     {
@@ -140,7 +141,7 @@ class Legend
         }
         $kingdomId = (int) $rs->kingdom_id;
         return valid_id($kingdomId)
-            && (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $kingdomId, AUTH_EDIT);
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'kingdom.legend.manage', 'kingdom', $kingdomId, AUTH_EDIT);
     }
 
     /** Must a guard refuse $uid's edit of this player? True for a Legend unless $uid may manage them. */
@@ -933,13 +934,17 @@ class Legend
      * Move Player can bring anyone into a kingdom first. Unit and event rows don't
      * count: a unit has no kingdom, so they would stop an officer converting any
      * unit captain.
+     *
+     * Authority over a seat or role is legacy EDIT at its scope, or both keys that let
+     * someone take it away by hand (*.officer.vacate and *.auth.manage).
+     * AccountRecovery::mayIssue() asks this too: a recovery code hands over the account.
      */
-    private static function holdsRoleBeyond(int $uid, int $mundaneId): bool
+    public static function holdsRoleBeyond(int $uid, int $mundaneId): bool
     {
         if (self::isOrkAdmin($mundaneId)) {
             return true;
         }
-        $auth   = Ork3::$Lib->authorization;
+        $gate   = Ork3::$Lib->authorizationgate;
         $scoped = self::rows(
             'SELECT kingdom_id, park_id FROM ' . DB_PREFIX . 'authorization
              WHERE mundane_id = ' . $mundaneId . ' AND event_id = 0 AND unit_id = 0 AND (kingdom_id > 0 OR park_id > 0)
@@ -955,10 +960,10 @@ class Legend
                 }
                 continue;
             }
-            $allowed = (int) $held['park_id'] > 0
-                ? $auth->HasAuthority($uid, AUTH_PARK, (int) $held['park_id'], AUTH_EDIT)
-                : $auth->HasAuthority($uid, AUTH_KINGDOM, (int) $held['kingdom_id'], AUTH_EDIT);
-            if (!$allowed) {
+            $type = (int) $held['park_id'] > 0 ? 'park' : 'kingdom';
+            $id   = (int) $held[$type . '_id'];
+            if (!$gate->checkPermissionOrAuthority($uid, $type . '.officer.vacate', $type, $id, AUTH_EDIT)
+                || !$gate->checkPermissionOrAuthority($uid, $type . '.auth.manage', $type, $id, AUTH_EDIT)) {
                 return true;
             }
         }

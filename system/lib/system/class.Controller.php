@@ -307,6 +307,7 @@ class Controller
         'global.kingdom.manage',
         'global.player.merge',
         'global.bonus_credit.manage',
+        'global.survey.manage',
     ];
 
     /**
@@ -372,8 +373,9 @@ class Controller
      * Reports links, each card separately capability-gated. Besides officer standing,
      * every capability that has a console tile of its own counts: the qualification
      * tests (a non-officer test manager reaches the console for that section), the
-     * Court Planner / Recommendations Manager (Court::can_manage) and Bonus Credits
-     * (define or grant). Each is the model method the tile's destination checks.
+     * Court Planner / Recommendations Manager (Court::can_manage), Bonus Credits
+     * (define or grant), Scrollery and Surveys. Each is the model method the tile's
+     * destination checks.
      */
     protected function has_kingdom_admin_standing(int $uid, int $kingdomId): bool
     {
@@ -391,7 +393,20 @@ class Controller
         if ($this->Court->can_manage($uid, $kingdomId, 0)) {
             return true;
         }
-        return $this->can_open_kingdom_bonus_credits($uid, $kingdomId);
+        return $this->can_open_kingdom_bonus_credits($uid, $kingdomId)
+            || $this->can_open_scrolls_or_surveys($uid, 'kingdom', $kingdomId);
+    }
+
+    /**
+     * May $uid issue scrolls or open the Surveys list for this kingdom or park? Both have
+     * a tile on that scope's console, and a role holder has no other way to it.
+     */
+    private function can_open_scrolls_or_surveys(int $uid, string $scopeType, int $scopeId): bool
+    {
+        $this->load_model('Scrollery');
+        $this->load_model('Survey');
+        return $this->Scrollery->may_issue_for($uid, $scopeType, $scopeId)
+            || $this->Survey->can_view_results($uid, $scopeType, $scopeId);
     }
 
     /**
@@ -430,9 +445,10 @@ class Controller
 
     /**
      * Park-specific standing for the park Admin console (Admin/park): park.details.edit
-     * at the park (RBAC cascades it from kingdom-scope assignments), or one of the two
+     * at the park (RBAC cascades it from kingdom-scope assignments), or one of the
      * capabilities with a park-console tile of their own -- the park's Court Planner /
-     * Recommendations Manager (Court::can_manage) and Bonus Credits (BonusCredit::can_grant).
+     * Recommendations Manager (Court::can_manage), Bonus Credits (BonusCredit::can_grant),
+     * Scrollery and Surveys.
      * The console also admits kingdom officer standing over the park's kingdom; the nav
      * sends those officers to the kingdom console instead, so that arm is not repeated.
      */
@@ -446,7 +462,7 @@ class Controller
             return true;
         }
         $this->load_model('BonusCredit');
-        if ($this->BonusCredit->can_grant($uid, $parkId)) {
+        if ($this->BonusCredit->can_grant($uid, $parkId) || $this->can_open_scrolls_or_surveys($uid, 'park', $parkId)) {
             return true;
         }
         $kingdomId = (int)$this->BonusCredit->park_kingdom($parkId);

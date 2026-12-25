@@ -430,7 +430,7 @@ final class SurveyPureTest extends TestCase
 
     /**
      * manageableScopes() nominates candidates from the grant rows but offers
-     * only what canCreate() — the HasAuthority walk create() is gated by —
+     * only what canCreate() — the gate create() uses —
      * allows. A principality the walk refuses and a park in it are NOT offered.
      */
     public function testManageableScopesOffersOnlyWhatCanCreateAllows(): void
@@ -526,6 +526,29 @@ final class SurveyPureTest extends TestCase
         if ($auth !== null) {
             $lib = new stdClass();
             $lib->authorization = $auth;
+            // No role grants: the gate answers from the legacy authority alone.
+            $lib->authorizationgate = new class ($auth) {
+                public function __construct(private SurveyPureFakeAuth $auth)
+                {
+                }
+
+                public function checkPermission(): bool
+                {
+                    return false;
+                }
+
+                public function checkPermissionOrAuthority(int $uid, string $key, string $type, int $id, $role): bool
+                {
+                    $types = ['kingdom' => AUTH_KINGDOM, 'park' => AUTH_PARK, 'global' => AUTH_ADMIN];
+                    return (bool) $this->auth->HasAuthority($uid, $types[$type], $id, $role);
+                }
+            };
+            $lib->rbacservice = new class () {
+                public function ScopesHoldingPermission(): array
+                {
+                    return ['kingdom' => [], 'park' => []];
+                }
+            };
             Ork3::$Lib = $lib;
         }
         try {
