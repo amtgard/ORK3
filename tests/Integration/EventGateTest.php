@@ -411,7 +411,10 @@ final class EventGateTest extends TestCase
         $html = $this->render($staff, 'detail', $path);
         $this->assertStringContainsString('Paid, no RSVP (1)', $html);
         $this->assertStringContainsString('page-payer', $html);
+        $this->assertStringContainsString('data-pay="' . $payer['mundane_id'] . '"', $html, 'staff can work the payments a week ahead');
+        $this->assertStringContainsString('EvPayConfig', $html);
         $html = $this->render($payer, 'detail', $path);
+        $this->assertStringNotContainsString('EvPayConfig', $html);
         $this->assertStringContainsString("It looks like you're attending", $html);
         $this->assertStringNotContainsString('Paid, no RSVP (', $html);
         foreach ([$stranger, ['mundane_id' => 0, 'token' => '']] as $viewer) {
@@ -419,6 +422,7 @@ final class EventGateTest extends TestCase
             $this->assertStringNotContainsString('page-payer', $html);
             $this->assertStringNotContainsString('Sapphire weekend', $html);
             $this->assertStringNotContainsString('Event/gate', $html);
+            $this->assertStringNotContainsString('EvPayConfig', $html);
         }
         $this->assertStringContainsString('window.GateConfig', $this->render($staff, 'gate', $path));
         $this->assertStringNotContainsString('GateConfig', $this->render($stranger, 'gate', $path));

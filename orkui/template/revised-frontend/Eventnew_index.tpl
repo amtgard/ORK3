@@ -1721,7 +1721,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<?php if (!$checkinOpen): ?>
 				<div class="ev-checkin-locked"><?php if ($evIsCancelled): ?><i class="fas fa-ban"></i> This event has been cancelled, so sign-ins are closed.<?php else: ?><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.<?php endif; ?></div>
 				<?php endif; ?>
-				<div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 12px">
+				<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px">
 					<p class="ev-rsvp-summary" style="font-size:.95em;color:#4a5568;margin:0">
 						<i class="fas fa-check-circle ev-rsvp-going-icon" style="margin-right:4px;color:#276749"></i>
 						<strong><?= $rsvpCounts['going'] ?></strong> Going
@@ -1732,6 +1732,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<div style="display:flex;gap:6px">
 						<?php if ($canManageAttendance): ?>
 						<a class="ev-icon-btn" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none" href="<?= UIR ?>Event/gate/<?= $eventId ?>/<?= $detailId ?>"><i class="fas fa-door-open"></i> Gate Mode</a>
+						<button type="button" class="ev-icon-btn" style="display:inline-flex;align-items:center;gap:6px" data-pay="0"><i class="fas fa-receipt"></i> Add Paid Ticket</button>
 						<?php endif; ?>
 						<button class="ev-icon-btn" data-tip="Export CSV" onclick="evExportRsvpCsv()"><i class="fas fa-download"></i></button>
 						<button class="ev-icon-btn" data-tip="Print" onclick="evPrintRsvp()"><i class="fas fa-print"></i></button>
@@ -1787,7 +1788,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 									<?php endif; ?>
 								</td>
 								<?php if ($canManageAttendance): ?>
-								<td><?= htmlspecialchars(implode(', ', $gateTickets[$attendee['MundaneId']]['Tickets'] ?? [])) ?></td>
+								<td class="ev-pay-cell" data-paid="<?= (int)$attendee['MundaneId'] ?>"><span class="ev-pay-for"><?= htmlspecialchars(implode(', ', ($gateTickets[$attendee['MundaneId']]['Tickets'] ?? []))) ?></span><?php if (empty($attendee['IsLegend'])): ?> <button type="button" class="ev-pay-btn" data-pay="<?= (int)$attendee['MundaneId'] ?>" data-persona="<?= htmlspecialchars($attendee['Persona'], ENT_QUOTES) ?>"><?= ($gateTickets[$attendee['MundaneId']]['Tickets'] ?? []) ? 'Edit' : 'Mark paid' ?></button><?php endif; ?></td>
 								<td style="text-align:right;white-space:nowrap">
 									<?php if (empty($attendee['IsLegend'])): ?>
 									<?php if (!isset($checkedInIds[$attendee['MundaneId']]) && $checkinOpen && !empty($attendee['LastClassId'])): ?>
@@ -1835,7 +1836,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 						<tr>
 							<td><a href="<?= UIR ?>Player/profile/<?= (int)$_pid ?>"><?= htmlspecialchars($_paid['Persona']) ?></a><?php if ($_paid['Banned']): ?> <span class="ev-off-pill">BANNED</span><?php endif; ?></td>
 							<td><?= htmlspecialchars($_paid['Abbr']) ?></td>
-							<td><?= htmlspecialchars(implode(', ', $_paid['Tickets'])) ?></td>
+							<td class="ev-pay-cell" data-paid="<?= (int)$_pid ?>"><span class="ev-pay-for"><?= htmlspecialchars(implode(', ', $_paid['Tickets'])) ?></span> <button type="button" class="ev-pay-btn" data-pay="<?= (int)$_pid ?>" data-persona="<?= htmlspecialchars($_paid['Persona'], ENT_QUOTES) ?>"><?= $_paid['Tickets'] ? 'Edit' : 'Mark paid' ?></button></td>
 							<td style="text-align:right"><?= $_paid['AttendanceId'] > 0 ? 'Checked in' : '' ?></td>
 						</tr>
 						<?php endforeach; ?>
@@ -2261,6 +2262,26 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 		</form>
 	</div>
 </div><!-- /.ev-checkin-modal -->
+
+<div class="ev-modal-overlay" id="ev-pay-modal" role="dialog" aria-modal="true" aria-labelledby="ev-pay-title">
+	<div class="ev-modal" style="max-width:480px">
+		<div class="ev-modal-header">
+			<h3 id="ev-pay-title">Payments</h3>
+			<button class="ev-modal-close" type="button" data-close aria-label="Close">&times;</button>
+		</div>
+		<div class="ev-modal-body" id="ev-pay-body"></div>
+		<div class="ev-modal-footer">
+			<button type="button" class="ev-modal-btn-cancel" data-close>Close</button>
+			<button type="button" class="ev-modal-btn-save" id="ev-pay-save" disabled>Record payment</button>
+		</div>
+	</div>
+</div>
+<script>window.EvPayConfig = <?= json_encode([
+	'uir' => UIR,
+	'path' => $eventId . '/' . $detailId,
+	'ticketTypes' => array_map(fn ($f) => ['Type' => (string)$f['AdmissionType'], 'Cost' => (float)$f['Cost']], $eventFees),
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;</script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-payments.js?v=<?= filemtime(__DIR__ . '/script/event-payments.js') ?>"></script>
 <?php endif; ?>
 
 <!-- Markdown Help Modal -->
@@ -3214,7 +3235,7 @@ function evPrintSection(contentHtml, title) {
 		'th,td{border:1px solid var(--ork-border);padding:6px 10px;text-align:left;font-size:12px}' +
 		'th{background:var(--ork-surface-light);font-weight:700}' +
 		'tr:nth-child(even) td{background:var(--ork-surface-light)}' +
-		'a{color:inherit;text-decoration:none}' +
+		'a{color:inherit;text-decoration:none}.ev-pay-btn{display:none}' +
 		'@media print{body{padding:0}}' +
 	'</style></head><body>' + contentHtml + '</body></html>');
 	w.document.close();
@@ -3271,11 +3292,12 @@ function evExportRsvpCsv() {
 		if (tr.style.display === 'none') return;
 		var c = tr.querySelectorAll('td');
 		var text = function(i) { return c[i] ? c[i].textContent.trim() : ''; };
-		rows.push([text(0), text(1), text(2), text(3)].concat(EvConfig.canManageAttendance ? [text(5)] : []));
+		var paidFor = tr.querySelector('.ev-pay-for');
+		rows.push([text(0), text(1), text(2), text(3)].concat(EvConfig.canManageAttendance ? [paidFor ? paidFor.textContent : ''] : []));
 	});
 	document.querySelectorAll('#ev-paid-table tbody tr').forEach(function(tr) {
 		var c = tr.querySelectorAll('td'), abbr = c[1].textContent.trim().split(':');
-		rows.push([c[0].textContent.trim(), abbr[0] || '', abbr[1] || '', 'Paid, no RSVP', c[2].textContent.trim()]);
+		rows.push([c[0].textContent.trim(), abbr[0] || '', abbr[1] || '', 'Paid, no RSVP', c[2].querySelector('.ev-pay-for').textContent]);
 	});
 	evExportCsv(evCsvSlug() + '-rsvps.csv', ['Player','Kingdom','Park','Status'].concat(EvConfig.canManageAttendance ? ['Paid for'] : []), rows);
 }
