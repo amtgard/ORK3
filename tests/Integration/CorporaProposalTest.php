@@ -219,6 +219,26 @@ final class CorporaProposalTest extends TestCase
         $this->assertSame([], $this->c->awaitingIncorporation(17), 'nothing is asked to be written into a corpora it was not written against');
     }
 
+    /** What the page reads out of a Word file or PDF is posted as an outline. */
+    public function testAFileReadInTheBrowserBecomesADraft(): void
+    {
+        $file = fn (array $blocks) => $this->c->importDocument($this->pm, 17, ['label' => 'v2', 'text' => '', 'blocks' => json_encode($blocks)]);
+        $r    = $file([
+            ['kind' => 'article', 'text' => 'Membership'], ['kind' => 'section', 'text' => 'Voting'], ['kind' => 'item', 'depth' => 2, 'style' => 'num', 'num' => 0, 'text' => 'Pay <b>dues</b>.'],
+            ['kind' => 'item', 'depth' => 3, 'style' => 'alpha', 'num' => 3, 'text' => 'On time.', 'was' => 'X.9'], ['kind' => 'nonsense', 'text' => ['a'], 'label' => 5],
+        ]);
+        $doc = $this->c->document($r['document_id']);
+        $this->assertSame(['draft', 'v2'], [$doc['status'], $doc['label']]);
+        $this->assertSame(['I', 'I.1', 'I.1.1', 'I.1.1.c'], array_slice(array_column($doc['nodes'], 'cite'), 0, 4));
+        $this->assertSame([], $r['warnings']);
+        foreach (['{', '[]', '"x"', '[{"kind":"item","text":"No article"}]'] as $bad) {
+            $this->refused('could not be read', fn () => $this->c->importDocument($this->pm, 17, ['label' => 'v2', 'blocks' => $bad]));
+        }
+        $this->refused('too long', fn () => $file(array_fill(0, 6001, ['kind' => 'article', 'text' => 'A'])));
+        $this->refused('Choose a Word file', fn () => $this->c->importDocument($this->pm, 17, ['label' => 'v2', 'text' => ' ', 'blocks' => '']));
+        $this->refused('Only kingdom officers', fn () => $this->c->importDocument($this->voter('ann'), 17, ['label' => 'x', 'blocks' => '[]']));
+    }
+
     public function testAStaleQuoteStopsSubmission(): void
     {
         $a  = $this->voter('author');

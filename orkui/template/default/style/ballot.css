@@ -341,3 +341,12 @@ form > .bl-choices { margin-bottom: 14px !important; }
 .bl-page fieldset.bl-field { margin-bottom: 14px; }
 #theme_container .bl-page p, #theme_container .bl-page li { text-align: left; }
 #theme_container .bl-card a:not(.bl-row):not(.bl-btn), html[data-theme="dark"] #theme_container .bl-card a:not(.bl-row):not(.bl-btn) { color: var(--ork-link); }
+
+/* what was found in an imported file */
+#bl-found { border: 1px solid var(--ork-border); border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; background: var(--ork-bg-secondary); font-size: 14px; overflow-wrap: anywhere; }
+#bl-found[hidden] { display: none; }
+#bl-found p { margin: 0 0 6px; }
+#bl-found ul { margin: 4px 0 8px; padding-left: 18px; }
+#bl-found .bl-plain { max-height: 320px; overflow: auto; padding-left: 0; }
+#bl-found .bl-plain .bl-plain { max-height: none; padding-left: 14px; }
+.bl-field input[type=file] { max-width: 100%; box-sizing: border-box; }

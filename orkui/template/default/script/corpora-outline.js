@@ -442,6 +442,6 @@
 	return {
 		block: block, change: change, loose: loose, marker: marker, value: value, number: number, load: load, pack: pack, endOf: endOf, cover: cover, siblings: siblings, parentOf: parentOf,
 		enter: enter, addText: addText, backspace: backspace, shift: shift, move: move, place: place, remove: remove, become: become, restyle: restyle, renumber: renumber, setNumber: setNumber,
-		typed: typed, insert: insert, esc: esc, inline: inline, plain: plain, table: table, tableText: tableText, fromHtml: fromHtml, lines: lines
+		typed: typed, insert: insert, esc: esc, inline: inline, plain: plain, table: table, tableText: tableText, fromHtml: fromHtml, mark: mark, lines: lines
 	};
 });

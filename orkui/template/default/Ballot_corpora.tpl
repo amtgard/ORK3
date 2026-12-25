@@ -52,13 +52,15 @@ $_msg = '<p class="bl-msg" role="alert" hidden></p>';
 	<?php if ($CanRun): ?><form class="bl-card" data-bl="corpora_start"><h2>Write a new version</h2><input type="hidden" name="kingdom_id" value="<?=$Org['id']?>">
 		<label class="bl-field"><span>Name</span><input type="text" name="label" maxlength="80" placeholder="<?=$Document ? bl_h(bl_next_label($Document['label'])) : 'v1.0'?>" required></label>
 		<label class="bl-field"><span>Start from</span><select name="from"><?php if ($Document): ?><option value="<?=(int) $Document['document_id']?>">A copy of <?=bl_h($Document['label'])?></option><?php endif; ?><option value="0">A blank page</option></select></label><?=$_msg?><button class="bl-btn bl-btn-go">Open the editor</button></form>
-	<form class="bl-card" data-bl="corpora_import"><details<?=$Document ? '' : ' open'?>><summary>Paste a whole document</summary><input type="hidden" name="kingdom_id" value="<?=$Org['id']?>">
+	<form class="bl-card" data-bl="corpora_import"><details<?=$Document ? '' : ' open'?>><summary>Bring in a Word file or PDF</summary><input type="hidden" name="kingdom_id" value="<?=$Org['id']?>"><input type="hidden" name="blocks">
+		<label class="bl-field"><span>Corpora file</span><input type="file" accept=".docx,.pdf" data-bl-corpora data-pdfjs="<?=HTTP_TEMPLATE?>default/script/js/pdfjs/"></label>
+		<p class="bl-sub">The ORK sorts it into articles, sections and numbered items, and shows you what it found before anything is saved.</p>
+		<div id="bl-found" aria-live="polite" hidden></div>
+		<details><summary>Paste the text instead</summary><label class="bl-field"><span>Text</span><textarea name="text" rows="8" data-bl-outline placeholder="Article I: Membership&#10;Section 1: Voting&#10;1. ..."></textarea></label></details>
 		<label class="bl-field"><span>Name</span><input type="text" name="label" maxlength="80" placeholder="v5.3" required></label>
 		<label class="bl-field"><span>In effect from <em>optional</em></span><input type="date" name="effective_on"></label>
-		<label class="bl-field"><span>Link to the official copy <em>optional</em></span><input type="url" name="source_url" maxlength="300" placeholder="https://"></label>
-		<label class="bl-field"><span>Text</span><textarea name="text" rows="8" required data-bl-outline placeholder="Article I: Membership&#10;Section 1: Voting&#10;1. ..."></textarea></label>
-		<p class="bl-sub">Copy it all from Google Docs, Word or a PDF. Articles, sections, numbered items and tables are recognized, and you can correct the draft in the editor.</p><?=$_msg?><button class="bl-btn">Read it in</button></details></form><?php endif; ?>
+		<label class="bl-field"><span>Link to the official copy <em>optional</em></span><input type="url" name="source_url" maxlength="300" placeholder="https://"></label><?=$_msg?><button class="bl-btn bl-btn-go">Save as a draft</button></details></form><?php endif; ?>
 </aside>
 </div>
 </div>
-<?=bl_scripts(['corpora-outline', 'corpora-field', 'corpora-read'])?>
+<?=bl_scripts(array_merge(['corpora-outline', 'corpora-field'], !empty($CanRun) ? ['corpora-file'] : [], ['corpora-read']))?>

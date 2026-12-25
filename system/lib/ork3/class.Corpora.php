@@ -138,7 +138,12 @@ class Corpora extends BallotStore
         return null;
     }
 
-    /** @return array{document_id: int, provisions: int, warnings: list<string>} */
+    /**
+     * Makes a draft from pasted text, or from blocks: the outline, as JSON, that
+     * corpora-file.js read out of a Word file or PDF in the officer's browser.
+     *
+     * @return array{document_id: int, provisions: int, warnings: list<string>}
+     */
     public function importDocument(int $uid, int $kingdomId, array $in): array
     {
         $this->requireRun($uid, $kingdomId);
@@ -146,11 +151,22 @@ class Corpora extends BallotStore
         if ($label === '') {
             throw new BallotRefusal('Name this version, such as v5.3.');
         }
-        $text = (string) ($in['text'] ?? '');
-        if (strlen($text) > 3000000) {
+        $text   = is_scalar($in['text'] ?? '') ? trim((string) ($in['text'] ?? '')) : '';
+        $blocks = is_scalar($in['blocks'] ?? '') ? (string) ($in['blocks'] ?? '') : '';
+        if (max(strlen($text), strlen($blocks)) > 3000000) {
             throw new BallotRefusal('That is too long to be one document.');
         }
-        $parsed = CorporaOutline::parse($text);
+        if ($blocks !== '') {
+            $blocks = json_decode($blocks, true);
+            if (!is_array($blocks) || !in_array('article', array_column($blocks, 'kind'), true)) {
+                throw new BallotRefusal('That file could not be read. Choose it again, or paste the text.');
+            }
+            $parsed = ['nodes' => self::blocks($blocks), 'warnings' => []]; // the page has shown what to look at
+        } elseif ($text === '') {
+            throw new BallotRefusal('Choose a Word file or PDF, or paste the text.');
+        } else {
+            $parsed = CorporaOutline::parse($text);
+        }
         if (!$parsed['nodes']) {
             throw new BallotRefusal('No articles were found. The text needs headings such as "Article I: Membership" and "Section 1: Voting".');
         }
@@ -203,15 +219,8 @@ class Corpora extends BallotStore
         return $doc;
     }
 
-    /**
-     * Saves the editor's outline over a draft. Refuses (code 9) if the draft changed
-     * since $revision, unless $force. $follow also rewrites references to provisions
-     * that were renumbered, except in the provisions (by index) in $keep, whose
-     * references an officer says are already right.
-     *
-     * @return array{revision: string, problems: list<array<string, mixed>>, texts: array<int, string>} texts: index => rewritten words
-     */
-    public function saveOutline(int $uid, int $documentId, string $revision, array $blocks, bool $force = false, bool $follow = false, array $keep = []): array
+    /** What a browser sent as an outline, checked and numbered. */
+    private static function blocks(array $blocks): array
     {
         if (!$blocks || count($blocks) > 6000) {
             throw new BallotRefusal($blocks ? 'That is too long to be one document.' : 'A document needs at least one article.');
@@ -227,6 +236,20 @@ class Corpora extends BallotStore
         foreach ($nodes as $n) {
             self::whole($n['text'], $n['cite']);
         }
+        return $nodes;
+    }
+
+    /**
+     * Saves the editor's outline over a draft. Refuses (code 9) if the draft changed
+     * since $revision, unless $force. $follow also rewrites references to provisions
+     * that were renumbered, except in the provisions (by index) in $keep, whose
+     * references an officer says are already right.
+     *
+     * @return array{revision: string, problems: list<array<string, mixed>>, texts: array<int, string>} texts: index => rewritten words
+     */
+    public function saveOutline(int $uid, int $documentId, string $revision, array $blocks, bool $force = false, bool $follow = false, array $keep = []): array
+    {
+        $nodes = self::blocks($blocks);
         $texts = [];
         if ($follow) {
             $r     = CorporaOutline::followMoves($nodes, CorporaOutline::renumbered($nodes), $keep);

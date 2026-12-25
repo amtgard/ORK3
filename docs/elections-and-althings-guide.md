@@ -66,7 +66,7 @@ This is optional. With the corpora on file, proposals are picked from the text, 
 
 On the **Corpora** page, officers can:
 
-- **Paste a whole document** from Google Docs, Word or a PDF. Articles, sections, numbered items and tables are recognized. PDF and Word files cannot be uploaded.
+- **Bring in a Word file or PDF** (from Google Docs, download it as Word). The ORK sorts it into articles, sections, numbered items and tables, and shows what it found and what to check before you save. You can also paste the text.
 - **Write a new version** in the editor, from a blank page or a copy of the current one.
 
 Either makes a draft that only officers see. It lists what differs from the current version. **Make current** publishes it, and warns you if a newer version took effect after the draft was begun. Earlier versions stay readable. Restoring one names the passed changes it does not have and puts them back on the list to be written in.

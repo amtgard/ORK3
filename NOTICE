@@ -225,3 +225,9 @@ system/lib/tfpdf/font/unifont/PTSerif*.ttf
 
 system/lib/tfpdf/font/unifont/DejaVuSans.ttf
   DejaVu Sans. License: DejaVu_LICENSE.txt.
+
+orkui/template/default/script/js/pdfjs/pdf.min.js, pdf.worker.min.js
+  PDF.js 6.5.438 by the Mozilla Foundation (legacy build).
+  License: Apache License 2.0 (orkui/template/default/script/js/pdfjs/LICENSE).
+  Source: https://registry.npmjs.org/pdfjs-dist  Modifications: renamed from
+    .mjs to .js, which web servers send with a script type; contents unchanged.
