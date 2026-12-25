@@ -385,8 +385,7 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 	width: 100%; padding: 7px 10px; border: 1.5px solid var(--ork-input-border); border-radius: 6px;
 	font-size: 13px; color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box;
 }
-.cp-field input:focus, .cp-field select:focus, .cp-field textarea:focus {
-	outline: none; border-color: #90cdf4; box-shadow: 0 0 0 3px rgba(66,153,225,0.15); background: var(--ork-card-bg);
+.cp-field input:focus, .cp-field select:focus, .cp-field textarea:focus { background: var(--ork-card-bg);
 }
 .cp-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cp-field-ac { position: relative; }

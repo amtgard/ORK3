@@ -244,9 +244,6 @@ html[data-theme="dark"] .cp-field select,
 html[data-theme="dark"] .cp-field textarea { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
 html[data-theme="dark"] .cp-field input::placeholder,
 html[data-theme="dark"] .cp-field textarea::placeholder { color: #4a5568; }
-html[data-theme="dark"] .cp-field input:focus,
-html[data-theme="dark"] .cp-field select:focus,
-html[data-theme="dark"] .cp-field textarea:focus { border-color: #4299e1; box-shadow: 0 0 0 3px rgba(66,153,225,.2); outline: none; }
 
 html[data-theme="dark"] .cp-ac-dropdown { background: #1f2733 !important; border-color: #2d3748 !important; box-shadow: 0 4px 12px rgba(0,0,0,.4) !important; }
 html[data-theme="dark"] .cp-ac-item { color: #cbd5e0; }

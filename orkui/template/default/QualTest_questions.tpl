@@ -198,7 +198,6 @@ html[data-theme="dark"] .qt-unsaved-warning a { color:#fde68a; }
 .qt-lib-ver-none { background:#edf2f7; color:#a0aec0; font-style:italic; font-weight:400; }
 html[data-theme="dark"] .qt-lib-ver { background:#2d3748; color:#cbd5e0; }
 html[data-theme="dark"] .qt-lib-ver-diff { background:#3b2f14; color:#fde68a; }
-#qt-library-search:focus { border-color:#2b6cb0; box-shadow:0 0 0 3px rgba(43,108,176,0.15); }
 /* Fixed height (not max-height) so the modal does NOT resize as the filter narrows results —
    the list area stays constant and just scrolls. dvh line is additive: identical on desktop,
    but it survives mobile Safari's dynamic toolbar instead of overshooting under it. */
@@ -359,7 +358,6 @@ html[data-theme="dark"] .qt-lib-answer  { color: var(--ork-text-secondary, #cbd5
 html[data-theme="dark"] .qt-lib-answer.qt-lib-correct { color: #9ae6b4; }
 html[data-theme="dark"] .qt-lib-flag { color: #fc8181; }
 html[data-theme="dark"] .qt-lib-add-btn:disabled { background: #4a5568; color: #a0aec0; }
-html[data-theme="dark"] #qt-library-search:focus { border-color: #63b3ed; box-shadow: 0 0 0 3px rgba(99,179,237,0.2); }
 /* "N shared questions already in your bank are hidden" note — color moved off the
    inline style so dark mode can lift it off the too-dim #718096. */
 .qt-lib-note { color: #718096; }

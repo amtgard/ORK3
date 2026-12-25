@@ -74,9 +74,6 @@
 	box-sizing: border-box;
 }
 .fp-input:focus {
-	outline: none;
-	border-color: #4299e1;
-	box-shadow: 0 0 0 3px rgba(66,153,225,0.15);
 	background: var(--ork-card-bg);
 }
 .fp-divider {
@@ -171,8 +168,6 @@ html[data-theme="dark"] .fp-input {
 }
 html[data-theme="dark"] .fp-input:focus {
 	background: var(--ork-bg-tertiary);
-	border-color: #63b3ed;
-	box-shadow: 0 0 0 3px rgba(99,179,237,0.2);
 }
 html[data-theme="dark"] .fp-divider {
 	color: var(--ork-text-muted);

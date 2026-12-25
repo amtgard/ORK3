@@ -110,11 +110,7 @@ html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_filter input,
 html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_length select,
 html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_length select {
   background: var(--ork-input-bg) !important; border-color: var(--ork-input-border) !important;
-  color: var(--ork-text) !important; outline: none !important;
-}
-html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_filter input:focus,
-html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_filter input:focus {
-  border-color: #63b3ed !important; box-shadow: 0 0 0 3px rgba(99,179,237,0.15) !important;
+  color: var(--ork-text) !important;
 }
 html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_filter label,
 html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_filter label,
