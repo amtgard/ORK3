@@ -283,12 +283,12 @@ final class ImpSuitePureTest extends TestCase
 
     // ---------------------------------------------------------------- neutral trait bodies
 
-    public function testHubAndHookTraitsAnswerNeutrallyUntilBuilt(): void
+    public function testHubAndHooksAnswerNeutrallyWithNobodyActing(): void
     {
         $s = new ImpSuite();
-        $this->assertSame(1, $s->hub(1, 0)['Status']);
+        $this->assertSame(3, $s->hub(1, 0)['Status'], 'the hub refuses a signed-out viewer');
         $this->assertNull($s->context(1, 0, 'image', ['plan' => 5]));
-        $this->assertSame(1, $s->markPosted(1, 0, 5)['Status']);
+        $this->assertSame(3, $s->markPosted(1, 0, 5)['Status']);
         $this->assertSame(0, $s->parkRows(9, 3));
         $this->assertTrue($s->parkTransferred(9, 3));
         $this->assertSame([], $s->profileLinks(1, 0, 2));

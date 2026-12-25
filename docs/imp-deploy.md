@@ -178,6 +178,8 @@ Photos are stored on disk, not in the database, at `DIR_IMP`:
     only through `ImpPress/file`.
 
   The photo sweep below ignores all three; the Press Kit has its own sweep.
+- If uploads answer "couldn't be saved", look in the PHP error log for `could not write to`: it
+  names the folder.
 - `.gitignore` ignores `assets/imp/*` (except `.gitkeep`), so a pull never touches stored photos
   and stored photos are never committed.
 - **Backups:** `assets/imp/` must be in the **file** backups. Database dumps hold the photo rows but
@@ -248,7 +250,8 @@ define('IMP_TAKEDOWN_CONTACT', 'takedowns@example.org');   // the real role addr
   reminders and calendar feeds, and the public press and brand pages' own links. Without it they follow the
   request's Host header, so a flyer made through a staging host, an IP address or a proxy name
   prints a QR code that points there, and a printed QR code can't be fixed. Use the public
-  address of the `orkui/` folder, with `https://` and a trailing `/`.
+  address of the `orkui/` folder, with `https://` and a trailing `/`. While it is missing, ORK admins
+  see a warning on Amtgard's **Team** page (`Imp/access/a`).
 - **`IMP_TAKEDOWN_CONTACT`** is the role address for takedown requests (gate 0b.3). It must be a
   valid email address; anything else is ignored and the press page footer falls back to the
   release link. It isn't a secret, but it is shown publicly, so use a role address, not a

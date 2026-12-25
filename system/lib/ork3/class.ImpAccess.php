@@ -22,6 +22,48 @@ class ImpAccess
     {
         global $DB;
         $this->db = $DB;
+        if (self::$memo === null && PHP_SAPI !== 'cli') {
+            self::$memo = [];
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Per-request memory
+    // -----------------------------------------------------------------------
+
+    /**
+     * Answers this web request already looked up (roles, switches, scope rows),
+     * or null when nothing is remembered: on the command line, where a job or a
+     * test run outlives the rows it read. Every write in this class forgets.
+     *
+     * @var array<string, mixed>|null
+     */
+    private static ?array $memo = null;
+
+    /** Switch the per-request memory on (empty) or off. For tests; web requests start with it on. */
+    public static function remember(bool $on): void
+    {
+        self::$memo = $on ? [] : null;
+    }
+
+    /** Drop every remembered answer: after any change to a switch, a membership, an officer or a park's kingdom. */
+    public static function forget(): void
+    {
+        if (self::$memo !== null) {
+            self::$memo = [];
+        }
+    }
+
+    /** $look()'s answer, remembered under $key for the rest of the request. */
+    private function once(string $key, callable $look)
+    {
+        if (self::$memo === null) {
+            return $look();
+        }
+        if (!array_key_exists($key, self::$memo)) {
+            self::$memo[$key] = $look();
+        }
+        return self::$memo[$key];
     }
 
     // -----------------------------------------------------------------------
@@ -60,11 +102,11 @@ class ImpAccess
         }
         $id = (int) $s['id'];
         if ($s['type'] === 'kingdom') {
-            $r = $this->row('SELECT kingdom_id, name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . $id);
+            $r = $this->once('kingdom:' . $id, fn (): ?array => $this->row('SELECT kingdom_id, name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . $id));
             return $r === null ? null
                 : ['kingdom_id' => (int) $r['kingdom_id'], 'park_id' => 0, 'name' => (string) $r['name'], 'token' => 'k' . $id];
         }
-        $r = $this->row('SELECT park_id, kingdom_id, name FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $id);
+        $r = $this->once('park:' . $id, fn (): ?array => $this->row('SELECT park_id, kingdom_id, name FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $id));
         if ($r === null || (int) $r['kingdom_id'] <= 0) {
             return null;
         }
@@ -106,7 +148,7 @@ class ImpAccess
 
     private function parentKingdom(int $k): int
     {
-        $r = $this->row('SELECT parent_kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . $k);
+        $r = $this->once('parent:' . $k, fn (): ?array => $this->row('SELECT parent_kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . $k));
         return $r === null ? 0 : (int) $r['parent_kingdom_id'];
     }
 
@@ -116,7 +158,10 @@ class ImpAccess
 
     private function isAdmin(int $uid): bool
     {
-        return $uid > 0 && (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+        return $uid > 0 && $this->once(
+            'admin:' . $uid,
+            static fn (): bool => (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)
+        );
     }
 
     public function isManager(int $uid, int $k, int $p): bool
@@ -128,10 +173,16 @@ class ImpAccess
             return true;
         }
         if ($p > 0) {
-            return (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_PARK, $p, AUTH_CREATE);
+            return $this->once(
+                'manager:' . $uid . ':p' . $p,
+                static fn (): bool => (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_PARK, $p, AUTH_CREATE)
+            );
         }
         if ($k > 0) {
-            return (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $k, AUTH_CREATE);
+            return $this->once(
+                'manager:' . $uid . ':k' . $k,
+                static fn (): bool => (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $k, AUTH_CREATE)
+            );
         }
         return false;
     }
@@ -150,10 +201,10 @@ class ImpAccess
 
     private function isMember(int $uid, int $k, int $p): bool
     {
-        return $this->row(
+        return $this->once('member:' . $uid . ':' . $k . ':' . $p, fn (): bool => $this->row(
             'SELECT 1 AS hit FROM ' . DB_PREFIX . 'imp_member
               WHERE kingdom_id = ' . $k . ' AND park_id = ' . $p . ' AND mundane_id = ' . $uid
-        ) !== null;
+        ) !== null);
     }
 
     // -----------------------------------------------------------------------
@@ -166,7 +217,10 @@ class ImpAccess
         if ($k < 0) {
             return false;
         }
-        return $this->row('SELECT 1 AS hit FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $k) !== null;
+        return $this->once(
+            'enabled:' . $k,
+            fn (): bool => $this->row('SELECT 1 AS hit FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $k) !== null
+        );
     }
 
     /**
@@ -197,6 +251,7 @@ class ImpAccess
         } else {
             $ok = $this->exec('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $k);
         }
+        self::forget();
         if (!$ok) {
             return $this->fail('Could not save the setting.');
         }
@@ -396,6 +451,7 @@ class ImpAccess
             'INSERT IGNORE INTO ' . DB_PREFIX . 'imp_member (kingdom_id, park_id, mundane_id, role, granted_by, granted_at)
              VALUES (' . $k . ', ' . $p . ', ' . $mundaneId . ", 'member', " . $this->actor . ', NOW())'
         );
+        self::forget();
         if (!$ok) {
             return $this->fail('Could not add the member.');
         }
@@ -425,6 +481,7 @@ class ImpAccess
             'DELETE FROM ' . DB_PREFIX . 'imp_member
               WHERE kingdom_id = ' . $k . ' AND park_id = ' . $p . ' AND mundane_id = ' . $mundaneId
         );
+        self::forget();
         if (!$ok) {
             return $this->fail('Could not remove the member.');
         }
@@ -493,9 +550,11 @@ class ImpAccess
         $suite = Ork3::$Lib->impsuite;
         $prevSuiteActor = $suite->actor();
         $suite->setActor($this->actor);
+        self::forget();
         try {
             return $this->moveParkRows($suite, $parkId, $newKingdomId);
         } finally {
+            self::forget();
             $suite->setActor($prevSuiteActor);
         }
     }
@@ -598,6 +657,134 @@ class ImpAccess
             ]
         );
         return $this->ok(['Photos' => $nPhotos, 'Members' => $nMembers, 'Shares' => $nShares, 'Marks' => $nMarks, 'Modules' => $nModules]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Player and park merges
+    // -----------------------------------------------------------------------
+
+    /**
+     * A duplicate player is being merged away (Player::MergePlayer): the
+     * survivor takes over everything Marketing recorded under the old id:
+     * team memberships, uploads, assignments, reports, reminders, calendar
+     * links and the who-did-what columns of every ork_imp_* table.
+     *
+     * The columns come from the schema by name (personColumns()), so a new
+     * table that follows the naming rules is covered without a change here.
+     * Where a unique key already holds the survivor's own row (both were on
+     * the same team, say), that row stays and the duplicate goes.
+     *
+     * A report the survivor filed about a photo the duplicate uploaded (or the
+     * reverse) stays open. The survivor is then its uploader, so
+     * ImpTakedown::decide() leaves reinstating the photo to someone else.
+     *
+     * No permission check: the caller has made it. Call it inside the caller's
+     * transaction; false (or an exception) means roll back. With no Marketing
+     * tables installed it changes nothing and answers true.
+     */
+    public function mergePlayer(int $from, int $to): bool
+    {
+        if ($from <= 0 || $to <= 0 || $from === $to) {
+            return false;
+        }
+        foreach ($this->personColumns() as [$table, $column, $unique]) {
+            $ok = $this->exec('UPDATE ' . ($unique ? 'IGNORE ' : '') . "{$table} SET {$column} = {$to} WHERE {$column} = {$from}")
+                && (!$unique || $this->exec("DELETE FROM {$table} WHERE {$column} = {$from}"));
+            if (!$ok) {
+                error_log("ImpAccess::mergePlayer: {$table}.{$column} could not move from {$from} to {$to}");
+                return false;
+            }
+        }
+        self::forget();
+        return $this->mergeSeriesAssignee($from, $to);
+    }
+
+    /** Repeating planner items keep who they are assigned to in their JSON template. */
+    private function mergeSeriesAssignee(int $from, int $to): bool
+    {
+        $table = DB_PREFIX . 'imp_plan_series';
+        if (!in_array($table, $this->impTables(), true)) {
+            return true;
+        }
+        foreach ($this->rows("SELECT imp_plan_series_id, template FROM {$table} WHERE template LIKE :hit", ['hit' => '%"AssigneeId":' . $from . '%']) as $r) {
+            $tpl = json_decode((string) $r['template'], true);
+            if (!is_array($tpl) || (int) ($tpl['AssigneeId'] ?? 0) !== $from) {
+                continue;
+            }
+            $tpl['AssigneeId'] = $to;
+            if (!$this->exec(
+                "UPDATE {$table} SET template = :tpl WHERE imp_plan_series_id = :id",
+                ['tpl' => (string) json_encode($tpl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'id' => (int) $r['imp_plan_series_id']]
+            )) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Every ork_imp_* column that holds a player's id: an INT named
+     * mundane_id, uploader_id, owner_id, assignee_id, actor_id or *_by.
+     *
+     * @return list<array{0:string, 1:string, 2:bool}> table, column, whether a unique key includes it
+     */
+    private function personColumns(): array
+    {
+        $rows = $this->rows(
+            "SELECT c.TABLE_NAME AS tbl, c.COLUMN_NAME AS col,
+                    EXISTS (SELECT 1 FROM information_schema.STATISTICS s
+                             WHERE s.TABLE_SCHEMA = c.TABLE_SCHEMA AND s.TABLE_NAME = c.TABLE_NAME
+                               AND s.COLUMN_NAME = c.COLUMN_NAME AND s.NON_UNIQUE = 0) AS uniq
+               FROM information_schema.COLUMNS c
+              WHERE c.TABLE_SCHEMA = DATABASE() AND c.TABLE_NAME LIKE :prefix AND c.DATA_TYPE = 'int'
+                AND (c.COLUMN_NAME IN ('mundane_id', 'uploader_id', 'owner_id', 'assignee_id', 'actor_id') OR c.COLUMN_NAME LIKE :by)
+              ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION",
+            ['prefix' => self::tablePattern(), 'by' => '%\\_by']
+        );
+        return array_map(static fn (array $r): array => [(string) $r['tbl'], (string) $r['col'], (int) $r['uniq'] === 1], $rows);
+    }
+
+    /** @return list<string> the ork_imp_* tables this database has */
+    private function impTables(): array
+    {
+        return array_map(static fn (array $r): string => (string) $r['tbl'], $this->rows(
+            'SELECT TABLE_NAME AS tbl FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE :prefix',
+            ['prefix' => self::tablePattern()]
+        ));
+    }
+
+    private static function tablePattern(): string
+    {
+        return str_replace('_', '\\_', DB_PREFIX . 'imp_') . '%';
+    }
+
+    /**
+     * What a park still keeps in Marketing, in words, for Park::MergeParks():
+     * "3 photos, 1 planner item"; '' when there is nothing (or no Marketing
+     * tables). Counts only what its team can clear itself: taken-down photos,
+     * deleted designs and deleted press items don't count.
+     */
+    public function parkContent(int $parkId): string
+    {
+        $px = DB_PREFIX;
+        $kinds = [
+            'imp_photo'      => ["owner_park_id = {$parkId} AND status <> 'removed'", 'photo', 'photos'],
+            'imp_design'     => ["park_id = {$parkId} AND status = 'active'", 'saved design', 'saved designs'],
+            'imp_plan_item'  => ["park_id = {$parkId}", 'planner item', 'planner items'],
+            'imp_press_item' => ["park_id = {$parkId} AND status <> 'deleted'", 'press kit item', 'press kit items'],
+        ];
+        $have = $parkId > 0 ? $this->impTables() : [];
+        $out = [];
+        foreach ($kinds as $table => [$where, $one, $many]) {
+            if (!in_array($px . $table, $have, true)) {
+                continue;
+            }
+            $n = (int) ($this->row("SELECT COUNT(*) AS n FROM {$px}{$table} WHERE {$where}")['n'] ?? 0);
+            if ($n > 0) {
+                $out[] = $n . ' ' . ($n === 1 ? $one : $many);
+            }
+        }
+        return implode(', ', $out);
     }
 
     // -----------------------------------------------------------------------

@@ -197,11 +197,13 @@ class ImpBrandMedia
 
         // 8. Write; any failure removes whatever was written.
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            error_log(__METHOD__ . ': could not write to ' . $dir);
             return $this->fail(self::E_SAVE);
         }
         foreach ($files as $path => $blob) {
             if (@file_put_contents($path, $blob) !== strlen($blob)) {
                 $this->delete($key);
+                error_log(__METHOD__ . ': could not write to ' . $path);
                 return $this->fail(self::E_SAVE);
             }
             @chmod($path, 0664);

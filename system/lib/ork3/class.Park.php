@@ -84,6 +84,16 @@ class Park extends Ork3
             return InvalidParameter('Source or destination park could not be found.');
         }
 
+        // Marketing (IMP) content doesn't follow the players: merging would leave it
+        // under a park with no officers, where the destination can't reach it.
+        $marketing = Ork3::$Lib->impaccess->parkContent($from_park_id);
+        if ($marketing !== '') {
+            return ProcessingError(
+                'The source park still has Marketing content (' . $marketing . "), and a merge would leave it behind. Take it down or delete it in the source park's Marketing tools, then merge. Nothing was changed.",
+                "These parks can't be merged yet"
+            );
+        }
+
         // Snapshot what is about to be destroyed or moved, before touching it.
         $prior_state = [
             'from_park_id'    => $from_park_id,

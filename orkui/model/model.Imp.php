@@ -17,34 +17,9 @@ class Model_Imp extends Model
     // ImpAccess — scopes, ladder, roles, enable flag, memberships
     // -----------------------------------------------------------------------
 
-    public function access_parse_scope(string $token): ?array
-    {
-        return ImpAccess::parseScope($token);
-    }
-
-    public function access_scope_token(int $k, int $p): string
-    {
-        return ImpAccess::scopeToken($k, $p);
-    }
-
     public function access_resolve_scope(string $token): ?array
     {
         return $this->access()->resolveScope($token);
-    }
-
-    public function access_ancestors(int $k, int $p): array
-    {
-        return $this->access()->ancestors($k, $p);
-    }
-
-    public function access_parent_rung(int $k, int $p): ?array
-    {
-        return $this->access()->parentRung($k, $p);
-    }
-
-    public function access_is_manager(int $uid, int $k, int $p): bool
-    {
-        return $this->access()->isManager($uid, $k, $p);
     }
 
     /** ORK admins manage every scope; isManager(uid, 0, 0) is true for them alone. */
@@ -124,29 +99,9 @@ class Model_Imp extends Model
     // ImpTag — vocabulary and admin operations
     // -----------------------------------------------------------------------
 
-    public function tag_normalize(string $raw): string
-    {
-        return ImpTag::normalize($raw);
-    }
-
     public function tag_suggest(string $q, int $limit = 10): array
     {
         return $this->tags()->suggest($q, $limit);
-    }
-
-    public function tag_ensure(array $names): array
-    {
-        return $this->tags()->ensure($names);
-    }
-
-    public function tag_set_photo_tags(int $photoId, array $names): bool
-    {
-        return $this->tags()->setPhotoTags($photoId, $names);
-    }
-
-    public function tag_tags_for(array $photoIds): array
-    {
-        return $this->tags()->tagsFor($photoIds);
     }
 
     public function tag_admin_list(): array
@@ -173,20 +128,9 @@ class Model_Imp extends Model
     // ImpMedia — stored files (no actor)
     // -----------------------------------------------------------------------
 
-    public function media_process(string $tmpPath, string $clientMime): array
-    {
-        return Ork3::$Lib->impmedia->process($tmpPath, $clientMime);
-    }
-
     public function media_path(string $fileKey, string $size): ?string
     {
         return Ork3::$Lib->impmedia->path($fileKey, $size);
-    }
-
-    /** @return list<string> paths that could not be deleted */
-    public function media_delete(string $fileKey): array
-    {
-        return Ork3::$Lib->impmedia->delete($fileKey);
     }
 
     /** The upload size-limit message, for refusals made before the lib sees the file. */
@@ -324,12 +268,6 @@ class Model_Imp extends Model
         return $this->suite()->pendingCounts($k, $p);
     }
 
-    /** @return list<string> */
-    public function takedown_reasons(): array
-    {
-        return ImpTakedown::REASONS;
-    }
-
     // -----------------------------------------------------------------------
     // ImpSuite — the suite shell: header, hub, pending work, marks, hooks
     // -----------------------------------------------------------------------
@@ -445,9 +383,84 @@ class Model_Imp extends Model
         return $this->suite()->eventActions($eventId);
     }
 
+    /**
+     * The address links and QR codes would use when the server has no fixed one
+     * (IMP_PUBLIC_URL missing from its config), or null when it is set.
+     */
+    public function suite_unfixed_base(): ?string
+    {
+        return ImpSuite::publicBaseIsFixed() ? null : ImpSuite::publicBase();
+    }
+
     public function suite_public_url(string $route): string
     {
         return ImpSuite::publicUrl($route);
+    }
+
+    // -----------------------------------------------------------------------
+    // Entry points on pages outside Marketing (Park, Kingdom, Event, Admin)
+    // -----------------------------------------------------------------------
+
+    /**
+     * $read()'s answer, or $fallback when it throws (the error is logged):
+     * a fault in Marketing must never take down the page that links to it.
+     */
+    public function guarded(callable $read, $fallback)
+    {
+        try {
+            return $read();
+        } catch (\Throwable $e) {
+            error_log('Marketing left out of a page: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return $fallback;
+        }
+    }
+
+    /**
+     * What the Park ('p34') and Kingdom ('k12') profiles show of Marketing.
+     * Never throws; whatever can't be read stays at its empty value.
+     *
+     * ImpEnabled, ImpRole (null while off or signed out), ImpPending (what waits
+     * on this scope's managers; null for everyone else), ImpCanToggle (off, and
+     * the viewer may switch it on: kingdom level only), ImpRecruitUrl (parks:
+     * the recruiting flyer in Print Studio, for the team) and ImpProfileLinks
+     * (Press, Downloads, Brand; for every viewer, signed in or not).
+     *
+     * @return array<string, mixed>
+     */
+    public function profile_page(string $token, int $uid): array
+    {
+        $out = [
+            'ImpEnabled' => false, 'ImpRole' => null, 'ImpPending' => null,
+            'ImpCanToggle' => false, 'ImpRecruitUrl' => '', 'ImpProfileLinks' => [],
+        ];
+        $scope = $this->guarded(fn () => $this->access()->resolveScope($token), null);
+        if ($scope === null) {
+            return $out;
+        }
+        $k = (int) $scope['kingdom_id'];
+        $p = (int) $scope['park_id'];
+        $out['ImpProfileLinks'] = $this->guarded(fn () => $this->suite_profile_links($k, $p, $uid), []);
+        if ($uid <= 0) {
+            return $out;
+        }
+        return $this->guarded(function () use ($out, $token, $uid, $k, $p): array {
+            $found = $out;
+            $found['ImpEnabled'] = $this->access_is_enabled($k, $p);
+            if (!$found['ImpEnabled']) {
+                $found['ImpCanToggle'] = $this->access_can_toggle($uid, $k, $p);
+                return $found;
+            }
+            $found['ImpRole'] = $this->access_role_for($uid, $k, $p);
+            if ($found['ImpRole'] === 'manager') {
+                $found['ImpPending'] = $this->queue_counts($k, $p);
+            }
+            if ($p > 0 && $found['ImpRole'] !== null) {
+                // '' until Print Studio ships.
+                $route = $this->suite_route('print', $token, ['job' => 'recruit']);
+                $found['ImpRecruitUrl'] = $route === '' ? '' : UIR . $route;
+            }
+            return $found;
+        }, $out);
     }
 
     // -----------------------------------------------------------------------

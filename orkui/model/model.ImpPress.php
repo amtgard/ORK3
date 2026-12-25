@@ -98,12 +98,6 @@ class Model_ImpPress extends Model
         return $this->kits()->hide($k, $p, $itemId, $hidden);
     }
 
-    /** Press / Downloads links for a kingdom or park profile. */
-    public function profile_links(int $k, int $p, int $uid): array
-    {
-        return $this->kits()->profileLinks($k, $p, $uid);
-    }
-
     // -----------------------------------------------------------------------
     // Items (ImpPress)
     // -----------------------------------------------------------------------
@@ -292,9 +286,9 @@ class Model_ImpPress extends Model
     }
 
     /** ['Bytes', 'Mime', 'Name', 'Inline', 'ItemId'] or null. */
-    public function photo_for(int $itemId, string $variant): ?array
+    public function photo_for(int $itemId, string $variant, ?callable $unchanged = null): ?array
     {
-        return $this->publics()->photoFor($this->uid(), $itemId, $variant);
+        return $this->publics()->photoFor($this->uid(), $itemId, $variant, $unchanged);
     }
 
     /** ['Path', 'Mime', 'Name'] or null. */

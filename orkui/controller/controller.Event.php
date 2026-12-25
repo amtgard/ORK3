@@ -341,7 +341,7 @@ class Controller_Event extends Controller
         $this->data['ImpPromoteActions'] = [];
         if ($uid > 0) {
             $this->load_model('Imp');
-            $this->data['ImpPromoteActions'] = $this->Imp->suite_event_actions((int)$event_id);
+            $this->data['ImpPromoteActions'] = $this->Imp->guarded(fn () => $this->Imp->suite_event_actions((int)$event_id), []);
         }
 
         $occurrencePage = ($detail_id > 0)

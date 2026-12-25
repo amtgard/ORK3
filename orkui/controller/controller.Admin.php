@@ -55,7 +55,7 @@ class Controller_Admin extends Controller
         // IMP: the Amtgard library opens only once it is on; until then the
         // entry goes to the Amtgard access page, where it is switched on.
         $this->load_model('Imp');
-        $this->data['ImpAmtgardEnabled'] = $this->Imp->access_is_enabled(0, 0);
+        $this->data['ImpAmtgardEnabled'] = (bool) $this->Imp->guarded(fn () => $this->Imp->access_is_enabled(0, 0), false);
 
         $this->template = '../revised-frontend/Admin_index.tpl';
     }
