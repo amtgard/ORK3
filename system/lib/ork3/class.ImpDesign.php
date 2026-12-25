@@ -3,8 +3,9 @@
 require_once __DIR__ . '/imp_db.php';
 
 /**
- * Saved designs (IMP suite, Print Studio): rows of ork_imp_design with
- * module = 'print'. A design is data, never an image: the doc JSON plus a few
+ * Saved designs (IMP suite): rows of ork_imp_design. Print Studio's have
+ * module = 'print' (the default); forModule('image') is the same library over
+ * Posts' rows, and neither module can see or change the other's. A design is data, never an image: the doc JSON plus a few
  * columns copied from it, and the library photos it places in
  * ork_imp_design_photo. Nothing here writes a file; thumbnails are drawn in
  * the browser.
@@ -20,7 +21,7 @@ require_once __DIR__ . '/imp_db.php';
  *
  * Scope predicate (Ruling P20): a park scope is d.park_id = :p; a
  * kingdom-level scope (Amtgard included) is d.kingdom_id = :k AND
- * d.park_id = 0; always module 'print'. A design is "open from" [k,p] when it
+ * d.park_id = 0; always this object's module. A design is "open from" [k,p] when it
  * is active and either belongs to [k,p] or is a template (is_template = 1)
  * of one of [k,p]'s ancestors (ImpAccess::ancestors) that has IMP on
  * (openFrom()). Templates flow down, never sideways or up: an ancestor's
@@ -32,6 +33,11 @@ class ImpDesign
     use ImpDb;
 
     public const MODULE_PRINT = 'print';
+    /** Posts (Imp/studio): the same rows and rules, a post's doc. */
+    public const MODULE_IMAGE = 'image';
+
+    /** What a post is for: the job column of a module 'image' row. */
+    public const POST_JOBS = ['event', 'practice', 'newcomer', 'congrats', 'thanks', 'news', 'photo'];
 
     public const NAME_MAX = 120;
 
@@ -60,6 +66,17 @@ class ImpDesign
     {
         global $DB;
         $this->db = $DB;
+    }
+
+    /** Which module's rows this object reads and writes. */
+    private string $module = self::MODULE_PRINT;
+
+    /** This library over another module's rows (the shared instance stays on print). */
+    public function forModule(string $module): self
+    {
+        $o = clone $this;
+        $o->module = $module === self::MODULE_IMAGE ? self::MODULE_IMAGE : self::MODULE_PRINT;
+        return $o;
     }
 
     // -----------------------------------------------------------------------
@@ -94,7 +111,7 @@ class ImpDesign
         if (strlen($json) > self::DOC_MAX_BYTES) {
             return $this->fail(self::E_LARGE);
         }
-        $cols = self::docColumns($doc);
+        $cols = $this->docColumns($doc);
         if ($cols === null) {
             return $this->fail(self::E_DOC);
         }
@@ -121,7 +138,7 @@ class ImpDesign
                      VALUES (:module, :k, :p, :name, :job, :product, :layout, :event_id, :detail_id,
                              0, :source, 1, :doc, 1, 'active', :actor, NOW(), :actor2, NOW())",
                     $bind + [
-                        'module' => self::MODULE_PRINT, 'k' => $k, 'p' => $p, 'actor2' => $this->actor,
+                        'module' => $this->module, 'k' => $k, 'p' => $p, 'actor2' => $this->actor,
                         'source' => ($sourceRow !== null && $this->openFrom($sourceRow, $k, $p)) ? $source : 0,
                     ]
                 );
@@ -273,7 +290,7 @@ class ImpDesign
               WHERE {$scope} AND d.module = :module AND d.status = 'active'
               ORDER BY d.updated_at DESC, d.imp_design_id DESC
               LIMIT {$limit}",
-            $bind + ['module' => self::MODULE_PRINT]
+            $bind + ['module' => $this->module]
         );
         $isManager = Ork3::$Lib->impaccess->isManager($this->actor, $k, $p);
         $out = [];
@@ -318,7 +335,7 @@ class ImpDesign
             }
         }
         $where = [];
-        $bind = ['module' => self::MODULE_PRINT];
+        $bind = ['module' => $this->module];
         foreach ($rungs as $i => [$ak, $ap]) {
             if ($ap > 0) {
                 $where[] = "d.park_id = :p{$i}";
@@ -502,7 +519,7 @@ class ImpDesign
                  VALUES (:module, :k, :p, :name, :job, :product, :layout, :event_id, :detail_id,
                          0, :source, :doc_version, :doc, 1, 'active', :actor, NOW(), :actor2, NOW())",
                 [
-                    'module' => self::MODULE_PRINT, 'k' => $k, 'p' => $p, 'name' => $name,
+                    'module' => $this->module, 'k' => $k, 'p' => $p, 'name' => $name,
                     'job' => (string) $src['job'], 'product' => (string) $src['product'], 'layout' => (string) $src['layout'],
                     'event_id' => (int) $src['event_id'], 'detail_id' => (int) $src['event_calendardetail_id'],
                     'source' => $designId, 'doc_version' => (int) $src['doc_version'], 'doc' => (string) self::encode($doc),
@@ -566,7 +583,7 @@ class ImpDesign
             'PhotoIds' => $this->photoIds($designId),
             'UpdatedAt' => (string) $r['updated_at'],
             'Rev' => (int) $r['rev'],
-            'Route' => 'ImpPrint/index/' . $token . '&design=' . $designId,
+            'Route' => ($this->module === self::MODULE_IMAGE ? 'Imp/studio/' : 'ImpPrint/index/') . $token . '&design=' . $designId,
             'CopyRoute' => 'ImpPrint/index/' . $token . '&template=' . $designId,
         ];
     }
@@ -613,7 +630,7 @@ class ImpDesign
                JOIN {$px}imp_design d ON d.imp_design_id = dp.imp_design_id
               WHERE dp.imp_photo_id = :photo AND d.status = 'active' AND d.module = :module
               ORDER BY d.imp_design_id",
-            ['photo' => $photoId, 'module' => self::MODULE_PRINT]
+            ['photo' => $photoId, 'module' => $this->module]
         );
         $out = [];
         foreach ($rows as $r) {
@@ -647,10 +664,10 @@ class ImpDesign
         return $p > 0 ? ['d.park_id = :scope_p', ['scope_p' => $p]] : ['d.kingdom_id = :scope_k AND d.park_id = 0', ['scope_k' => $k]];
     }
 
-    /** Does the row belong to [k,p] (section-3 predicate, module print), whatever its status? */
+    /** Does the row belong to [k,p] (section-3 predicate, this module), whatever its status? */
     private function ownedBy(array $r, int $k, int $p): bool
     {
-        if ((string) $r['module'] !== self::MODULE_PRINT) {
+        if ((string) $r['module'] !== $this->module) {
             return false;
         }
         return $p > 0 ? (int) $r['park_id'] === $p : ((int) $r['kingdom_id'] === $k && (int) $r['park_id'] === 0);
@@ -669,7 +686,7 @@ class ImpDesign
         if ($this->ownedBy($r, $k, $p)) {
             return true;
         }
-        if ((int) $r['is_template'] !== 1 || (string) $r['module'] !== self::MODULE_PRINT) {
+        if ((int) $r['is_template'] !== 1 || (string) $r['module'] !== $this->module) {
             return false;
         }
         $access = Ork3::$Lib->impaccess;
@@ -687,11 +704,11 @@ class ImpDesign
         return $this->row('SELECT * FROM ' . DB_PREFIX . 'imp_design WHERE imp_design_id = :id', ['id' => $designId]);
     }
 
-    /** An active print design, or null. */
+    /** An active design of this module, or null. */
     private function activeDesign(int $designId): ?array
     {
         $r = $designId > 0 ? $this->designRow($designId) : null;
-        return ($r === null || (string) $r['status'] !== 'active' || (string) $r['module'] !== self::MODULE_PRINT) ? null : $r;
+        return ($r === null || (string) $r['status'] !== 'active' || (string) $r['module'] !== $this->module) ? null : $r;
     }
 
     /** null when the actor (with IMP on at the design's scope) made it or manages that scope; else the refusal. */
@@ -723,14 +740,26 @@ class ImpDesign
      *
      * @return array{job:string, product:string, layout:string, event_id:int, detail_id:int}|null
      */
-    private static function docColumns(array $doc): ?array
+    private function docColumns(array $doc): ?array
     {
         if (($doc['v'] ?? null) !== 1) {
             return null;
         }
-        foreach (['job' => ImpPrint::JOBS, 'product' => ImpPrint::PRODUCTS, 'layout' => ImpPrint::LAYOUTS] as $key => $list) {
-            if (!is_string($doc[$key] ?? null) || !in_array($doc[$key], $list, true)) {
+        if ($this->module === self::MODULE_IMAGE) {
+            // The sizes and layouts live in imp-core.js; here they only have to be keys.
+            if (!in_array($doc['job'] ?? null, self::POST_JOBS, true) || !is_array($doc['post'] ?? null)) {
                 return null;
+            }
+            foreach (['product', 'layout'] as $key) {
+                if (!is_string($doc[$key] ?? null) || !preg_match('/^[a-z0-9_]{1,20}$/D', $doc[$key])) {
+                    return null;
+                }
+            }
+        } else {
+            foreach (['job' => ImpPrint::JOBS, 'product' => ImpPrint::PRODUCTS, 'layout' => ImpPrint::LAYOUTS] as $key => $list) {
+                if (!is_string($doc[$key] ?? null) || !in_array($doc[$key], $list, true)) {
+                    return null;
+                }
             }
         }
         if (isset($doc['photos']) && !is_array($doc['photos'])) {

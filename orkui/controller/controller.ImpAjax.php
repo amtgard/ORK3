@@ -53,6 +53,11 @@ require_once __DIR__ . '/imp_ajax.php';
  *   tagrename        tag_id, name                           -> {id, name, merged}
  *   tagmerge         source_ids, target_id                  -> {target_id, merged}
  *   tagdelete        tag_ids                                -> {deleted}
+ *   posts            scope                                  -> {posts} saved posts, newest first
+ *   postsave         scope, design_id (0 = new), name, doc (JSON), rev -> {design_id, rev, dropped, updated_at};
+ *                    a stale rev -> {status:1, conflict:true, rev, error}
+ *   postcopy         scope, design_id                       -> {design_id}
+ *   postdelete       design_id                              -> {}
  *   help             Doc (an ImpSuite::HELP_FILES key)      -> {html, key, title, release}
  *   hubmarkposted    scope, item_id                         -> {item_id, status_label}
  *   hubdismiss       scope, what ('checklist' | 'reports')  -> {}
@@ -457,6 +462,60 @@ class Controller_ImpAjax extends Controller
         $uid = $this->requireLogin();
         $scope = $this->requireScope($uid, 'manage');
         $this->ok($this->Imp->suite_team_reviewed((int) $scope['kingdom_id'], (int) $scope['park_id']));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    // -----------------------------------------------------------------------
+    // posts — saved posts of a scope (Imp/studio)
+    // -----------------------------------------------------------------------
+    public function posts($p = null)
+    {
+        $scope = $this->requireScope($this->requireLogin());
+        $r = $this->ok($this->Imp->post_list((int) $scope['kingdom_id'], (int) $scope['park_id']));
+        $this->jsonOut(['status' => 0, 'posts' => array_map(static fn (array $d): array => [
+            'id'         => (int) $d['DesignId'],
+            'name'       => (string) $d['Name'],
+            'job'        => (string) $d['Job'],
+            'size'       => (string) $d['Product'],
+            'updated_at' => (string) $d['UpdatedAt'],
+            'updated_by' => (string) $d['UpdatedBy'],
+            'can_delete' => (bool) $d['Can']['Delete'],
+        ], array_slice($r['Designs'], 0, 60))]);
+    }
+
+    public function postsave($p = null)
+    {
+        $scope = $this->requireScope($this->requireLogin());
+        $r = $this->Imp->post_save((int) $scope['kingdom_id'], (int) $scope['park_id'], [
+            'DesignId' => $this->intPost('design_id'),
+            'Name'     => $this->strPost('name'),
+            'Doc'      => $this->jsonPost('doc', [], 65535),
+            'Rev'      => $this->intPost('rev'),
+        ]);
+        if (!empty($r['Conflict'])) {
+            $this->jsonOut(['status' => 1, 'conflict' => true, 'rev' => (int) $r['Rev'], 'error' => (string) $r['Error']]);
+        }
+        $r = $this->ok($r);
+        $this->jsonOut([
+            'status'     => 0,
+            'design_id'  => (int) $r['DesignId'],
+            'rev'        => (int) $r['Rev'],
+            'dropped'    => array_values(array_map('intval', (array) $r['Dropped'])),
+            'updated_at' => (string) $r['UpdatedAt'],
+        ]);
+    }
+
+    public function postcopy($p = null)
+    {
+        $scope = $this->requireScope($this->requireLogin());
+        $r = $this->ok($this->Imp->post_duplicate($this->intPost('design_id'), (int) $scope['kingdom_id'], (int) $scope['park_id']));
+        $this->jsonOut(['status' => 0, 'design_id' => (int) $r['DesignId']]);
+    }
+
+    public function postdelete($p = null)
+    {
+        $this->requireLogin();
+        $this->ok($this->Imp->post_delete($this->intPost('design_id')));
         $this->jsonOut(['status' => 0]);
     }
 

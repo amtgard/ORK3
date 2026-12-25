@@ -1,52 +1,65 @@
-# How Image Studio works
+# How Posts works
 
-Image Studio turns a Photo Library photo into a ready-to-post image in a minute: the right size
-for each platform, a look, a banner with your title, your group's heraldry or logo and the
-photographer's credit. It starts from your group's brand, so your colors and font are already
-there.
+Posts makes a ready-to-post image in a minute: say what the post is for, check the words, add a
+photo if you have one, and download it in the right size for each platform. It starts from your
+group's brand, so your colors, font and logo are already there.
 
 **Photos may never show anyone under 18.** If you see one while you work, stop and report it
 from the photo's details in the Photo Library.
 
 ---
 
-## Opening the studio
+## Starting a post
 
-- Open a photo in the **Photo Library** and choose **Make a post**, or open **Image Studio** in
-  the Marketing menu and pick a photo from the strip on the left (it has its own search).
-- From the **Planner**, an item's **Make the image** opens the studio for that item (see
-  *Making the image for a plan* below).
-- From an event page, **Promote → Make a post** opens the studio with that event's name, date
-  and place already on the post.
+Open **Posts** in the Marketing menu and choose what the post is for: **Event**, **Weekly
+practice**, **Come try it**, **Congratulations**, **Thank you** or **Announcement**. Each one
+starts with the right words and layout.
+
+- **Event** lists your upcoming events; picking one fills in its name, date, time and place. An
+  event that already has posts in the Planner shows how many, such as "2 planned posts".
+- **Weekly practice** and **Come try it** take the day, time and place from your park's schedule
+  in the ORK.
+- **A photo is optional.** Pick one from the strip (it has its own search) at any time. Without
+  one, the words sit on your group's color. With a photo picked first, **Just a photo** posts it
+  with only its credit.
+
+You can also start from somewhere else: **Make a post** on a photo in the Photo Library,
+**Make the image** on a Planner item, or **Promote → Make a post** on an event page.
 
 The preview is in the middle and the tools are in the sidebar on the right; on a phone they sit
-in a bar under the preview and open as a sheet.
+in a bar at the bottom of the screen and open as a sheet. **New** above the preview starts
+another post.
 
 ## Working on the preview
 
 - **Drag** the photo to move it; **scroll** or **pinch** to zoom.
-- **Tap the title** on the preview to type it, or **tap the shield** to move it to the other side.
+- **Tap the headline** on the preview to type it.
 - With the preview selected, the **arrow keys** move the photo (hold **Shift** for bigger
-  steps), **+** and **−** zoom, and **Enter** edits the title.
+  steps), **+** and **−** zoom, and **Enter** edits the headline.
 - **Undo** and **Redo** sit above the preview (or press **Ctrl/Cmd+Z** and **Shift+Ctrl/Cmd+Z**).
-  **Reset all** starts the post over.
+  The **Reset all** button puts the look, crops and layouts back; your words stay.
 
 ## The tools
 
-- **Size.** Sizes come in three groups: **Posts** (Instagram square, portrait and landscape,
-  Story / Reel, Facebook / X landscape, Pinterest), **Covers & banners** (Facebook page, event
+- **Words.** Everything the post says: the headline, when, where and so on, and the credit
+  control. **Fill in from** takes the date, time and place from an event or a park day.
+- **Size.** A new post opens as an Instagram portrait, which every feed shows large. **More
+  sizes** has the covers and profile pictures. Sizes come in three groups: **Posts** (Instagram
+  square, portrait and landscape, Story / Reel, Facebook / X landscape, Pinterest), **Covers &
+  banners** (Facebook page, event
   and group covers, X header, LinkedIn, YouTube and Discord banners) and **Profile pictures**.
   The studio keeps text clear of the parts each platform covers, such as a profile photo on a
   cover or the buttons down the side of a Story. Under the preview, a strip shows **every size
   in the group** at once; a warning mark means some text didn't fit at that size (point at it
   to see what). Tap a size in the strip to switch to it.
-- **Layout.** How the words sit on the photo: a lower-third banner, a top banner, a side panel,
-  a crest title card, an event card (title, date, place), an award card (rank, name, award), a
-  corner tag, a split photo-and-color layout, a badge watermark, or no frame. The layout shows
-  only the text fields it uses, plus the band height for banner layouts and the credit control.
+- **Layout.** How the words sit: **Event** (date, headline, place), **Headline**, **Award**, a
+  lower-third banner, a split photo-and-color layout, or no frame. Words shows only the fields
+  the layout uses.
 - **Photo.** How the photo fills the size: **Fill** (crop to fit; drag to move), **Whole,
   blurred edges** or **Whole, color edges** (shows the whole photo with the space around it
   filled). Flip, rotate and reset the crop here; these apply to the current size only.
+  **Post without a photo** takes it off.
+- **Style** holds the five tools below. Most posts never need it.
 - **Shield.** Your group's mark: its primary logo from Brand, or your kingdom's or park's own
   heraldry when the brand has no logo. When the brand has more than one logo, **Which mark**
   lets you pick another one. Choose its size, where it sits (on the band, rising above it, or
@@ -59,8 +72,8 @@ in a bar under the preview and open as a sheet.
   **scrim** darkens part of the photo so words on it stay readable. **Reset the look** puts
   everything back.
 - **Font.** The typeface for the title and the words on the post. The studio opens on your
-  brand's title font.
-- **Banner color.** Solid, tone on tone, fade into the photo, or two colors with a direction.
+  brand's title font, or Grenze when your brand hasn't set one.
+- **Color.** The color behind and around the words. Solid, tone on tone, fade into the photo, or two colors with a direction.
   The **Your brand** row comes first; then the heraldic **tinctures**, **your heraldry's own
   colors**, or any color you like. **Back to brand color** returns to your brand's main color
   (it reads **Back to navy** when nobody in your group has set brand colors yet).
@@ -68,13 +81,10 @@ in a bar under the preview and open as a sheet.
 - **Alt text.** A description of the post for people who use screen readers: what's in the
   photo, then the words on it. Edit it if you like, then **Copy** it into the platform's alt
   text (image description) field when you post.
-- **Make a post for…** lists your upcoming events; picking one puts the event's name, date and
-  place on the post. An event that already has posts in the Planner shows how many, such as
-  "2 planned posts".
 
 ### Your brand in the studio
 
-The studio opens on your group's brand: its main color for the banner, its title font and its
+The studio opens on your group's brand: its main color, its title font and its
 primary logo. Anything you change stays changed for this post. Nothing about the brand is
 locked; the brand is a starting point, not a rule.
 
@@ -82,24 +92,35 @@ If an officer changes the brand while you have the studio open, a bar asks
 "Your group's brand was updated. Apply it?" **Apply** brings in the new colors, font and logo
 wherever you haven't changed them yourself; **Not now** leaves your post as it is.
 
-If your group has no brand yet, the studio opens exactly as it always has: a navy banner, Open
-Sans, and your park's or kingdom's heraldry.
+If your group has no brand yet, the studio opens in navy and Grenze, with your park's or kingdom's heraldry.
 
 ## The credit on a post
 
-- On a **credit-required** photo the credit is always on the image. The Layout tool shows it
+- On a **credit-required** photo the credit is always on the image. The Words tool shows it
   with a lock.
-- On a **credit-not-required** photo, **Show the credit** in the Layout tool turns it on or off.
+- On a **credit-not-required** photo, **Show the credit** in the Words tool turns it on or off.
 - When space is tight, the studio keeps the credit readable and whole: it drops the group name
   or moves the credit to the other side before it would shrink the credit too far.
 - **Profile pictures** are too small for anyone to read the credit, even though it's still on
   the image. When the photo needs credit, put `Photo: …` in your bio or the post as well; the
   studio reminds you.
-- The **Caption for your post** box under the preview has the credit line to paste with the
-  image, such as `Photo: @JennaPhotos`. **Copy** puts it on your clipboard.
-- When your brand has hashtags, a second box under it holds your group's hashtags. Edit them
-  there, then **Copy** just the hashtags or **Copy caption with hashtags** (the credit line
-  first, the hashtags on the next line).
+## The caption
+
+The **Caption for your post** box under the preview is written for you from the post: what it
+is, when and where, the event's cost and link, the photographer's credit and your brand's
+hashtags. Change anything you like, then **Copy** it. **Write it again** goes back to the drafted
+one. If the photo's release asks for credit and you take the credit out, it is added back when
+you copy or share.
+
+## Saving
+
+**Save** keeps the post for your group. Saved posts are listed under **Your saved posts** when
+you start a new one: open one to change it, duplicate it for next month, or delete it. If someone
+else saved the same post while you had it open, you're told, and saving again keeps yours as a
+separate post. When a photo in a saved post is taken down, the post opens without it.
+
+Your work is also kept in this browser as you go. After a refresh the post comes back, and
+**Continue your last post** is there when you start a new one.
 
 ## Getting the image out
 
@@ -107,7 +128,7 @@ Sans, and your park's or kingdom's heraldry.
 - **Download all sizes** saves every size in the current group as one zip file.
 - On a phone or tablet that can share files, **Share** gets the image ready and then
   **Share now** opens your device's share sheet, so you can post straight to Instagram or
-  Facebook. If you change the post in between, choose **Share** again.
+  Facebook. The caption goes along with it. If you change the post in between, choose **Share** again.
 - **Make a flyer from this** (when your group has Print Studio) opens Print Studio with the same
   photo, crop, title and date, ready to become a flyer or poster.
 - After each one the studio shows a short confirmation with the caption to copy.
@@ -119,7 +140,7 @@ On a phone the row under the preview shows **Download** and **More**; **More** o
 
 When you open the studio from a Planner item, a line under the header says what you're making it
 for, such as "Making the image for: Instagram blast · Thu 10 Dec". **Back to plan** in that line
-returns to the item. The studio fills in the item's title and date, and opens at the size the
+returns to the item. The studio starts from the item's title, or from its event, and opens at the size the
 post needs.
 
 - **Attach to plan** saves the current size and attaches it to the item. It is the main button
@@ -132,10 +153,9 @@ post needs.
 
 ## Leaving with unsaved work
 
-Nothing you make in the studio is saved on the ORK unless you attach it to a plan; a refresh
-starts over. If you've changed a post and tap a link that would leave the studio, a bar asks
-"Leave Image Studio? Your unsaved post will be lost." **Stay** keeps you on the post; **Leave**
-goes on.
+If you've changed a post and tap a link that would leave the studio, a bar asks whether to leave.
+**Stay** keeps you on the post; **Leave** goes on. **Continue your last post** brings it back in
+the same browser.
 
 ---
 
