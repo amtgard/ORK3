@@ -304,6 +304,7 @@
 /* ── Publish to Downloads sheet (imp-press-publish.js; on Print Studio pages).
       The frame is the shell's .imp-help sheet; these rules lay out its body. ── */
 
+.imp-root.imppk-sheet { margin: 0; }
 .imppk-sheet [hidden] { display: none !important; }
 .imppk-sheet-form { display: flex; flex-direction: column; gap: 6px; }
 .imppk-sheet-form .imp-label { margin-top: 6px; }
