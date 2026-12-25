@@ -14,7 +14,7 @@ final class ImpSuiteDocsTest extends TestCase
 {
     public function testSuiteAndImageGuidesResolve(): void
     {
-        foreach (['imp' => 'How Marketing works', 'image' => 'How Image Studio works'] as $key => $title) {
+        foreach (['imp' => 'How Marketing works', 'image' => 'Help with Posts'] as $key => $title) {
             $d = ImpSuite::helpDoc($key);
             $this->assertNotNull($d, $key);
             $this->assertSame($title, $d['title']);
@@ -24,7 +24,7 @@ final class ImpSuiteDocsTest extends TestCase
     public function testSuiteGuideHasASectionPerModuleAndKeepsTheRule(): void
     {
         $md = (string) file_get_contents(DIR_BASENAME . 'docs/imp-guide.md');
-        foreach (['Home', 'Planner', 'Photo Library', 'Image Studio', 'Print Studio', 'Press Kit', 'Brand', 'Team & approvals'] as $m) {
+        foreach (['Home', 'Planner', 'Photos', 'Posts', 'Flyers', 'Press', 'Brand', 'Team & approvals'] as $m) {
             $this->assertMatchesRegularExpression('/^#{2,3} ' . preg_quote($m, '/') . '\b/m', $md, $m);
         }
         $this->assertStringContainsString('Photos may never show anyone under 18.', $md);

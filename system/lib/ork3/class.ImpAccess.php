@@ -598,6 +598,7 @@ class ImpAccess
         };
         $nPhotos = $count("SELECT COUNT(*) AS n FROM {$px}imp_photo WHERE owner_park_id = {$parkId} AND owner_kingdom_id <> {$newKingdomId}");
         $nMembers = $count("SELECT COUNT(*) AS n FROM {$px}imp_member WHERE park_id = {$parkId} AND kingdom_id <> {$newKingdomId}");
+        $nAlbums = $count("SELECT COUNT(*) AS n FROM {$px}imp_album WHERE park_id = {$parkId} AND kingdom_id <> {$newKingdomId}");
         $nShares = $count("SELECT COUNT(*) AS n FROM {$px}imp_share s WHERE {$offLadder}");
         // A mark keys on (kingdom_id, park_id): only rows under an old kingdom are orphaned.
         $nMarks = $count("SELECT COUNT(*) AS n FROM {$px}imp_scope_mark WHERE park_id = {$parkId} AND kingdom_id <> {$newKingdomId}");
@@ -611,7 +612,7 @@ class ImpAccess
             $nModules = 1;
             $countOk = false;
         }
-        if ($nPhotos === 0 && $nMembers === 0 && $nShares === 0 && $nMarks === 0 && $nModules === 0) {
+        if ($nPhotos === 0 && $nAlbums === 0 && $nMembers === 0 && $nShares === 0 && $nMarks === 0 && $nModules === 0) {
             return $this->ok(['Photos' => 0, 'Members' => 0, 'Shares' => 0, 'Marks' => 0, 'Modules' => 0]);
         }
         $error = "The park's Marketing data couldn't be moved. Open Marketing → Team for this park to finish the move.";
@@ -619,6 +620,7 @@ class ImpAccess
         try {
             $ok = $countOk
                 && $this->exec("UPDATE {$px}imp_photo SET owner_kingdom_id = {$newKingdomId}, updated_at = NOW() WHERE owner_park_id = {$parkId}")
+                && $this->exec("UPDATE {$px}imp_album SET kingdom_id = {$newKingdomId} WHERE park_id = {$parkId}")
                 && $this->exec("UPDATE {$px}imp_member SET kingdom_id = {$newKingdomId} WHERE park_id = {$parkId}")
                 && $this->exec(
                     "UPDATE {$px}imp_share s

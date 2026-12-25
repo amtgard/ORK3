@@ -115,7 +115,7 @@ final class ImpPressSuiteTest extends TestCase
         $this->assertSame(['kit', 'downloads'], array_column($nav['Subnav'], 'key'));      // the editor is never a sub-nav entry
         $this->assertSame([true, false], array_column($nav['Subnav'], 'current'));
         $row = $nav['Nav'][array_search('press', array_column($nav['Nav'], 'key'), true)];
-        $this->assertSame(['Press Kit', 'fa-newspaper', 'ImpPress/index/k7', true], [$row['label'], $row['icon'], $row['route'], $row['current']]);
+        $this->assertSame(['Press', 'fa-newspaper', 'ImpPress/index/k7', true], [$row['label'], $row['icon'], $row['route'], $row['current']]);
 
         // A member sees it too (Press Kit has no manager-only page); turned off, it is gone.
         $member = ImpSuite::buildNav(['token' => 'p3', 'enabled' => true], 'member', false, ImpSuite::shippedKeys(), [], 'press', 'kit');

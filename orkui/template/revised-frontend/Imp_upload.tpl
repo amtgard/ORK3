@@ -2,13 +2,13 @@
 /**
  * IMP upload (Controller_Imp::upload).
  *
- * One page: the photo and its focal point on top, then the details, the
- * photographer, the Amtgard Media Release credit choice and the four
- * attestations ($Attestation, rendered from ImpPhoto::attestationText()),
- * then the optional, unchecked Press Use checkbox ($PressUseVersion).
- * imp-upload.js downsizes oversized photos in the browser, keeps the submit
- * button disabled until everything required is filled, and posts to
- * ImpAjax/upload.
+ * One page for one photo or a whole batch: the photos on top, then what they
+ * share: the album ($AlbumChoices: recent events and this group's albums;
+ * &album= or &event= preselects one), title, tags, the photographer, the
+ * Amtgard Media Release credit choice and the four attestations
+ * ($Attestation, from ImpPhoto::attestationText(), worded for every photo
+ * shown), then the optional, unchecked Press Use checkbox ($PressUseVersion).
+ * imp-upload.js posts each photo to ImpAjax/upload with its own attestation.
  */
 include __DIR__ . '/Imp_header.tpl';
 
@@ -18,6 +18,22 @@ $impJs = static fn (string $rel): string => HTTP_TEMPLATE . 'revised-frontend/sc
 $impAttest = is_array($Attestation ?? null) ? $Attestation : [];
 $impPersona = (string) ($UploaderPersona ?? '');
 $impPressVersion = (string) ($PressUseVersion ?? '');
+$impChoices = is_array($AlbumChoices ?? null) ? $AlbumChoices : ['Events' => [], 'Albums' => []];
+$impDay = static fn (string $ymd): string => $ymd === '' ? '' : ', ' . date('M j, Y', (int) strtotime($ymd));
+$impWantAlbum = (int) (is_scalar($_GET['album'] ?? null) ? $_GET['album'] : 0);
+$impWantEvent = (int) (is_scalar($_GET['event'] ?? null) ? $_GET['event'] : 0);
+// The first match wins: both lists are latest first. An event that has an album is listed as that album.
+$impPicked = '';
+foreach ($impChoices['Albums'] as $impA) {
+    if ($impPicked === '' && (($impWantAlbum > 0 && $impA['AlbumId'] === $impWantAlbum) || ($impWantEvent > 0 && $impA['EventId'] === $impWantEvent))) {
+        $impPicked = 'a' . $impA['AlbumId'];
+    }
+}
+foreach ($impChoices['Events'] as $impE) {
+    if ($impPicked === '' && $impWantEvent > 0 && $impE['EventId'] === $impWantEvent) {
+        $impPicked = 'e' . $impE['EventId'] . '-' . $impE['DetailId'];
+    }
+}
 $impConfig = [
     'uir'        => UIR,
     'csrf'       => (string) ($ImpCsrf ?? ''),
@@ -25,19 +41,16 @@ $impConfig = [
     'persona'    => $impPersona,
     'libraryUrl' => UIR . 'Imp/index/' . $ImpScope['token'],
     'attestKeys' => array_keys($impAttest),
+    'cap'        => (int) ($UploadCap ?? 200),
+    'choices'    => ['events' => $impChoices['Events'], 'albums' => $impChoices['Albums']],
 ];
 ?>
     <form class="imp-upload" id="imp-upload-form" novalidate>
         <div class="imp-upload-col">
             <section class="imp-card" aria-labelledby="imp-up-photo-h">
-                <div class="imp-card-head"><h2 id="imp-up-photo-h">Photo</h2></div>
+                <div class="imp-card-head"><h2 id="imp-up-photo-h">Photos</h2></div>
                 <div class="imp-card-body">
-                    <label class="imp-drop" id="imp-drop" for="imp-file">
-                        <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
-                        <strong>Choose a photo or drop it here</strong>
-                        <span>JPEG, PNG or WebP. Photos over 5 MB are made smaller for you before they upload.</span>
-                        <input type="file" id="imp-file" class="rp-sr-only" accept="image/jpeg,image/png,image/webp">
-                    </label>
+                    <ul class="imp-shots" id="imp-shots" aria-label="Photos to upload" hidden></ul>
                     <div class="imp-preview-wrap" id="imp-preview-wrap" hidden>
                         <div class="imp-preview" id="imp-preview" tabindex="0" role="group"
                              aria-label="Focal point. Click or tap the subject, or use the arrow keys."
@@ -49,9 +62,15 @@ $impConfig = [
                             <span><i class="fas fa-crosshairs" aria-hidden="true"></i>
                                 Tap the subject. Post crops start centered on it.
                                 <span class="rp-sr-only" id="imp-focal-readout" aria-live="polite"></span></span>
-                            <button type="button" class="imp-btn imp-btn-secondary" id="imp-change">Choose a different photo</button>
+                            <button type="button" class="imp-btn imp-btn-secondary" id="imp-remove">Remove this photo</button>
                         </div>
                     </div>
+                    <label class="imp-drop" id="imp-drop" for="imp-file">
+                        <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
+                        <strong id="imp-drop-text">Choose photos or drop them here</strong>
+                        <span>One or many at once. JPEG, PNG or WebP; large ones are made smaller for you.</span>
+                        <input type="file" id="imp-file" class="rp-sr-only" multiple accept="image/jpeg,image/png,image/webp">
+                    </label>
                     <div class="imp-msg imp-msg-info" id="imp-file-note" role="status" hidden></div>
                     <div class="imp-msg imp-msg-error" id="imp-file-error" role="alert" hidden></div>
                 </div>
@@ -61,9 +80,32 @@ $impConfig = [
                 <div class="imp-card-head"><h2 id="imp-up-details-h">Details</h2></div>
                 <div class="imp-card-body">
                     <div class="imp-field">
-                        <label class="imp-label" for="imp-title">Title</label>
-                        <input class="imp-input" id="imp-title" maxlength="120" required autocomplete="off"
+                        <label class="imp-label" for="imp-album">Album <span class="imp-label-opt">(optional)</span></label>
+                        <select class="imp-input" id="imp-album">
+                            <option value="">No album</option>
+                            <?php foreach (['Events' => 'Recent events', 'Albums' => 'Albums'] as $impKey => $impGroup): ?>
+                                <?php if ($impChoices[$impKey] !== []): ?>
+                                    <optgroup label="<?= $impH($impGroup) ?>">
+                                        <?php foreach ($impChoices[$impKey] as $impC): ?>
+                                            <?php $impV = $impKey === 'Events' ? 'e' . $impC['EventId'] . '-' . $impC['DetailId'] : 'a' . $impC['AlbumId']; ?>
+                                            <option value="<?= $impH($impV) ?>"<?= $impV === $impPicked ? ' selected' : '' ?>><?= $impH($impC['Name'] . $impDay((string) $impC['Date'])) ?></option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                            <option value="new">New album&hellip;</option>
+                        </select>
+                        <p class="imp-hint">Keeps an event&rsquo;s photos together, and names them for you.</p>
+                    </div>
+                    <div class="imp-field" id="imp-album-new" hidden>
+                        <label class="imp-label" for="imp-album-name">Album name</label>
+                        <input class="imp-input" id="imp-album-name" maxlength="120" autocomplete="off">
+                    </div>
+                    <div class="imp-field">
+                        <label class="imp-label" for="imp-title">Title <span class="imp-label-opt" id="imp-title-opt"></span></label>
+                        <input class="imp-input" id="imp-title" maxlength="120" autocomplete="off"
                                placeholder="What is happening in the photo?">
+                        <p class="imp-hint" id="imp-title-hint" hidden></p>
                     </div>
                     <div class="imp-field">
                         <label class="imp-label" for="imp-desc">Description <span class="imp-label-opt">(optional)</span></label>
@@ -73,7 +115,7 @@ $impConfig = [
                     <div class="imp-field">
                         <label class="imp-label" for="imp-tags">Tags <span class="imp-label-opt">(optional)</span></label>
                         <input type="text" id="imp-tags" placeholder="Type a tag, then Enter">
-                        <p class="imp-hint">Pick from the list or press Enter to add a new tag. Tags help other groups find the photo.</p>
+                        <p class="imp-hint">Pick from the list or press Enter to add a new tag. Tags help other groups find your photos.</p>
                     </div>
                 </div>
             </section>
@@ -83,9 +125,9 @@ $impConfig = [
                 <div class="imp-card-head"><h2 id="imp-up-who-h">Photographer</h2></div>
                 <div class="imp-card-body">
                     <fieldset class="imp-fieldset">
-                        <legend class="rp-sr-only">Who took this photo?</legend>
-                        <label class="imp-check"><input type="radio" name="imp-who" value="1"><span>I took this photo</span></label>
-                        <label class="imp-check"><input type="radio" name="imp-who" value="0"><span>Someone else took it</span></label>
+                        <legend class="rp-sr-only">Who took the photos?</legend>
+                        <label class="imp-check"><input type="radio" name="imp-who" value="1"><span>I took this</span></label>
+                        <label class="imp-check"><input type="radio" name="imp-who" value="0"><span>Someone else did</span></label>
                     </fieldset>
                     <div class="imp-field" id="imp-credit-field" hidden>
                         <label class="imp-label" for="imp-credit">
@@ -123,6 +165,7 @@ $impConfig = [
             <section class="imp-card" aria-labelledby="imp-up-attest-h">
                 <div class="imp-card-head"><h2 id="imp-up-attest-h">Confirm</h2></div>
                 <div class="imp-card-body imp-attest">
+                    <p class="imp-attest-covers" id="imp-attest-covers"></p>
                     <?php foreach ($impAttest as $key => $text): ?>
                         <label class="imp-check">
                             <input type="checkbox" name="imp-attest" value="<?= $impH($key) ?>">
@@ -132,7 +175,7 @@ $impConfig = [
                     <?php /* Press Use (presskit-design §8.6): optional, unchecked, not an attestation. */ ?>
                     <label class="imp-check imp-check-press">
                         <input type="checkbox" name="PressUse" id="imp-press-use" value="1">
-                        <span>Also allow news media to use this photo for coverage of Amtgard (Press Use<?= $impPressVersion !== '' ? ', ' . $impH($impPressVersion) : '' ?>).
+                        <span>Also allow news media to use what you upload here for coverage of Amtgard (Press Use<?= $impPressVersion !== '' ? ', ' . $impH($impPressVersion) : '' ?>).
                             <strong>Optional.</strong> You can change this later.
                             <a class="imp-link" href="<?= UIR ?>ImpPress/pressuse" target="_blank" rel="noopener">Read the Press Use terms <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a></span>
                     </label>
@@ -157,4 +200,5 @@ $impConfig = [
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-tags.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-upload-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-upload.js') ?>"></script>

@@ -7,13 +7,14 @@ require_once __DIR__ . '/imp_page.php';
  *
  * Route=Imp[/index]                no scope: the viewer's Marketing landing (first enabled scope's home)
  * Route=Imp/home/{scope}           Marketing home page (hub)
- * Route=Imp/index/{scope}[&photo={id}][&reports=1]  photo library
- * Route=Imp/upload/{scope}         upload form
+ * Route=Imp/index/{scope}[&photo={id}][&album={id}|&event={id}][&q=...][&reports=1]  photo library
+ * Route=Imp/upload/{scope}[&album={id}|&event={id}]  upload form (one photo or many)
  * Route=Imp/studio/{scope}[&photo={id}][&event={id}][&plan={id}[&replace={assetId}]][&size={key}]  Image Studio
  * Route=Imp/queues/{scope}         share and takedown queues (managers)
  * Route=Imp/access/{scope}         members and, on [k,0], the enable switch (managers)
  * Route=Imp/tags                   tag vocabulary (ORK admins)
  * Route=Imp/file/{photoId}.{size}  photo bytes; size thumb|display|master
+ * Route=Imp/download/{photoId}     the full-size photo as a download, credit drawn on it when credit is required
  *
  * {scope} is one route segment: 'a' (Amtgard), 'k{id}' or 'p{id}'.
  *
@@ -125,7 +126,8 @@ class Controller_Imp extends Controller
     // -----------------------------------------------------------------------
     public function upload($token = null)
     {
-        if ($this->gate('upload', $token) === null) {
+        $scope = $this->gate('upload', $token);
+        if ($scope === null) {
             return;
         }
         $this->data['Attestation']    = $this->Imp->photo_attestation_text();
@@ -133,6 +135,10 @@ class Controller_Imp extends Controller
         // The optional Press Use checkbox names the terms version it grants (presskit-design S6).
         $this->load_model('ImpPress');
         $this->data['PressUseVersion'] = $this->ImpPress->consent_version();
+        // Where the photos can be filed: recent events, and this group's albums.
+        $choices = $this->Imp->album_choices((int) $scope['kingdom_id'], (int) $scope['park_id']);
+        $this->data['AlbumChoices'] = (int) $choices['Status'] === 0 ? $choices : ['Events' => [], 'Albums' => []];
+        $this->data['UploadCap']    = $this->Imp->photo_upload_cap();
         // Prefills the credit for "I took this photo"; the session carries no persona.
         $this->load_model('Player');
         $player = $this->Player->fetch_player($this->impUid());
@@ -385,6 +391,52 @@ class Controller_Imp extends Controller
         }
         $this->data['ReleaseVersion'] = $this->Imp->photo_release_version();
         $this->template = '../revised-frontend/Imp_release.tpl';
+    }
+
+    // -----------------------------------------------------------------------
+    // download — Imp/download/{photoId}
+    //
+    // The full-size JPEG as an attachment, under file()'s access rule, for
+    // active photos only. A credit-required photo leaves with its credit drawn
+    // on it, or not at all; any other goes out clean with the credit in the
+    // file name. Refusals are the same bare 404 as file().
+    // -----------------------------------------------------------------------
+    public function download($arg = null)
+    {
+        $uid = $this->impUid();
+        $photoId = preg_match('/^[1-9][0-9]{0,9}$/', trim((string) $arg, '/')) === 1 ? (int) trim((string) $arg, '/') : 0;
+        $info = $uid > 0 && $photoId > 0 && $this->Imp->photo_can_serve($uid, $photoId) ? $this->Imp->photo_download_info($photoId) : null;
+        $bytes = null;
+        if ($info !== null) {
+            if ($info['CreditRequired']) {
+                $bytes = $this->Imp->media_credited($info['FileKey'], $info['Credit']);
+            } else {
+                $path = $this->Imp->media_path($info['FileKey'], 'master');
+                $data = $path === null ? false : file_get_contents($path);
+                $bytes = $data === false ? null : $data;
+            }
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Cache-Control: private, no-store');
+        if ($bytes === null) {
+            http_response_code(404);
+            header('Content-Length: 0');
+            exit;
+        }
+        // Letters, digits, spaces and dashes survive; the plain name is for old clients, filename* for the rest.
+        $name = trim(mb_substr((string) preg_replace('/[^\p{L}\p{M}\p{N} _-]+/u', '', $info['Title'] . ' - Photo ' . $info['Credit']), 0, 140));
+        $name = ($name === '' ? 'photo-' . $photoId : $name) . '.jpg';
+        header('Content-Type: image/jpeg');
+        header('Content-Length: ' . strlen($bytes));
+        header('Content-Disposition: attachment; filename="photo-' . $photoId . '.jpg"; filename*=UTF-8\'\'' . rawurlencode($name));
+        header('X-Content-Type-Options: nosniff');
+        echo $bytes;
+        exit;
     }
 
     // -----------------------------------------------------------------------

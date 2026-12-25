@@ -32,6 +32,11 @@ trait ImpOrgFixture
 
         $col = fn (string $sql): array => $this->pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN);
 
+        $albums = $ids($col("SELECT imp_album_id FROM {$p}imp_album
+                              WHERE kingdom_id IN ({$k}) OR park_id IN ({$pk}) OR created_by IN ({$m})"));
+        $this->pdo->exec("DELETE FROM {$p}imp_album_photo WHERE imp_album_id IN ({$albums}) OR added_by IN ({$m})");
+        $this->pdo->exec("DELETE FROM {$p}imp_album WHERE imp_album_id IN ({$albums})");
+
         // Module file rows a module fixture's own cleanup did not reach (a test
         // that skipped it, or rows the lib wrote under another fixture player):
         // their stored files first, then the rows. DIR_IMP . 'brand/', 'plan/'

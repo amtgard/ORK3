@@ -123,8 +123,9 @@ class ImpTakedown
 
     /**
      * Remove a photo outright. Managers of one of its placements where IMP is
-     * on, and ORK admins (ImpPhoto::canTakeDown); officers who only see it
-     * from below file a report instead.
+     * on, ORK admins, and the uploader of a photo no other group was given
+     * (ImpPhoto::canRemove); officers who only see it from below file a report
+     * instead.
      *
      * $onBehalf, when someone outside the ORK asked (a photographer, a person
      * shown, a parent): RequesterName (required then), RequesterContact and
@@ -134,7 +135,7 @@ class ImpTakedown
      */
     public function direct(int $photoId, string $reason, string $note, array $onBehalf = []): array
     {
-        if ($this->photoRow($photoId) === null || !Ork3::$Lib->impphoto->canTakeDown($this->actor, $photoId)) {
+        if ($this->photoRow($photoId) === null || !Ork3::$Lib->impphoto->canRemove($this->actor, $photoId)) {
             return $this->denied();
         }
         if (!in_array($reason, self::REASONS, true)) {

@@ -33,6 +33,9 @@ class ImpMedia
     private const SHRINK = 0.85;
     private const RENDITION_QUALITY = 82;
 
+    /** DejaVu Sans Bold: covers the accents, Greek and Cyrillic that personas use. */
+    private const CREDIT_FONT = __DIR__ . '/../fonts/DejaVuSans-Bold.ttf';
+
     private const E_SIZE = 'Photos must be 5 MB or smaller.';
 
     /** The size-limit message, for callers that refuse an upload before it reaches process(). */
@@ -206,6 +209,60 @@ class ImpMedia
             $out[$m[1]][] = ['path' => $f, 'mtime' => (int) @filemtime($f)];
         }
         return $out;
+    }
+
+    /**
+     * The stored master as JPEG bytes with "Photo: {credit}" drawn on a strip
+     * along its bottom edge, for downloads of credit-required photos. null when
+     * the file is missing or can't be drawn: callers must then refuse, never
+     * send the photo without its credit. The stored file is not touched.
+     */
+    public function credited(string $fileKey, string $credit): ?string
+    {
+        $path = $this->path($fileKey, 'master');
+        $credit = trim((string) preg_replace('/\s+/u', ' ', $credit));
+        if ($path === null || $credit === '' || !function_exists('imagettftext') || !is_readable(self::CREDIT_FONT)) {
+            return null;
+        }
+        $previousLimit = $this->ensureMemory();
+        try {
+            $gd = @imagecreatefromjpeg($path);
+            if (!$gd instanceof \GdImage) {
+                return null;
+            }
+            $w = imagesx($gd);
+            $h = imagesy($gd);
+            $text = 'Photo: ' . $credit;
+            // About 2.2% of the short edge, then down until the whole credit fits on one line.
+            $size = max(9.0, min($w, $h) * 0.022);
+            $width = 0;
+            for ($i = 0; $i < 60; $i++) {
+                $box = imagettfbbox($size, 0, self::CREDIT_FONT, $text);
+                if ($box === false) {
+                    return null;
+                }
+                $width = $box[2] - $box[0];
+                if ($width <= $w - 2 * $size || $size <= 4.0) {
+                    break;
+                }
+                $size *= 0.92;
+            }
+            $pad = (int) max(3, round($size * 0.6));
+            // Ascent and descent of the face, so every credit sits on the same strip.
+            $line = imagettfbbox($size, 0, self::CREDIT_FONT, 'Áy');
+            $strip = $line[1] - $line[7] + 2 * $pad;
+            imagealphablending($gd, true);
+            imagefilledrectangle($gd, 0, $h - $strip, $w, $h, imagecolorallocatealpha($gd, 0, 0, 0, 45));
+            $x = (int) max($pad, $w - $width - $pad * 2);
+            if (imagettftext($gd, $size, 0, $x, $h - $pad - $line[1], imagecolorallocate($gd, 255, 255, 255), self::CREDIT_FONT, $text) === false) {
+                return null;
+            }
+            return $this->jpeg($gd, self::MASTER_QUALITIES[0]);
+        } finally {
+            if ($previousLimit !== null) {
+                @ini_set('memory_limit', $previousLimit);
+            }
+        }
     }
 
     private static function validKey(string $fileKey): bool

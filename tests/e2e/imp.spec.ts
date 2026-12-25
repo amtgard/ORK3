@@ -331,7 +331,7 @@ test('the photo is now visible from a sibling park', async () => {
 test('open the studio and download the Instagram square', async () => {
   const page = officer.page;
   await page.goto(`./index.php?Route=Imp/studio/p${P}&photo=${run.photoId}`);
-  await expect(page.locator('h1.rp-header-title')).toHaveText('Image Studio');
+  await expect(page.locator('h1.rp-header-title')).toHaveText('Posts');
   const dl = page.locator('#imp-dl');
   await expect(dl).toBeEnabled({ timeout: 30_000 });
   const [download] = await Promise.all([
@@ -350,8 +350,8 @@ test('a minor report hides the photo from library search at once', async () => {
   await expect(page.locator('#imp-lib-status')).toContainText('is hidden everywhere');
   await expect(page.locator(`#imp-grid .imp-tile[data-id="${run.photoId}"]`)).toHaveCount(0);
 
-  // My reports is the library's sub-nav item; it opens in place and lists the report.
-  const myReports = page.locator('a.imp-sub-link[data-imp-page="reports"]');
+  // My reports is the small link under the filters; it opens in place and lists the report.
+  const myReports = page.locator('a.imp-reports-link');
   await myReports.click();
   await expect(myReports).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#imp-myreports')).toBeVisible();
@@ -360,7 +360,7 @@ test('a minor report hides the photo from library search at once', async () => {
   await expect(page.locator('#imp-myreports')).toBeHidden();
 
   await page.fill('#imp-q', TITLE);
-  await expect(page.locator('#imp-empty')).toContainText('No photos match these filters.', { timeout: 15_000 });
+  await expect(page.locator('#imp-empty')).toContainText(`No photos match “${TITLE}”.`, { timeout: 15_000 });
   expect(await searchTotal(page, TITLE)).toBe(0);
   await expect(page.locator('#imp-grid .imp-tile', { hasText: TITLE })).toHaveCount(0);
 

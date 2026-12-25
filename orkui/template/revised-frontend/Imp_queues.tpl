@@ -74,9 +74,14 @@ $impConfig = [
                 </div>
                 <div class="imp-msg imp-msg-ok imp-section-msg" id="imp-shares-msg" role="status" hidden></div>
                 <div class="rp-table-area imp-table-area">
+                    <div class="imp-bulkbar" id="imp-shares-bulk" hidden>
+                        <label class="imp-check"><input type="checkbox" id="imp-shares-all"><span>Select all on this page</span></label>
+                        <button type="button" class="imp-btn imp-btn-primary" id="imp-shares-approve" disabled>Approve selected</button>
+                    </div>
                     <table class="imp-dt" id="imp-shares" style="width:100%">
                         <thead>
                             <tr>
+                                <th class="imp-col-pick"><span class="rp-sr-only">Select</span></th>
                                 <th class="imp-col-photo">Photo</th>
                                 <th class="imp-col-from">From</th>
                                 <th class="imp-col-when">Requested</th>

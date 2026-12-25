@@ -8,7 +8,7 @@
  * &reports=1 opens My reports (ImpConfig.reportsOpen). imp-press-library.js
  * adds the Press block (Press Use, Add to press kit) to the photo panel.
  */
-// The header's one action is Upload; My reports is the sub-nav's "reports" item
+// The header's one action is Upload; My reports is the small link under the filters
 // (imp-library.js opens #imp-myreports in place; &reports=1 opens it on load).
 $impHeaderActions = '<a class="imp-btn imp-btn-primary imp-header-btn" href="'
     . htmlspecialchars(UIR . 'Imp/upload/' . $ImpScope['token'], ENT_QUOTES, 'UTF-8')
@@ -27,6 +27,8 @@ $impConfig = [
     'releaseUrl' => UIR . 'Imp/release',
     'uploadUrl'  => UIR . 'Imp/upload/' . $ImpScope['token'],
     'studioUrl'  => UIR . 'Imp/studio/' . $ImpScope['token'],
+    'libraryUrl' => UIR . 'Imp/index/' . $ImpScope['token'],
+    'downloadUrl' => UIR . 'Imp/download/',
     'reportsOpen' => !empty($_GET['reports']),
 ];
 ?>
@@ -49,6 +51,16 @@ $impConfig = [
                         <label class="rp-sr-only" for="imp-filter-tags">Filter by tag</label>
                         <input type="text" id="imp-filter-tags" placeholder="Type a tag&hellip;">
                         <p class="imp-hint">Photos must have every tag you pick.</p>
+                    </div>
+                    <div class="imp-filter-group">
+                        <div class="imp-label" aria-hidden="true">Shape</div>
+                        <fieldset class="imp-segment imp-segment-2">
+                            <legend class="rp-sr-only">Shape</legend>
+                            <label class="imp-seg"><input type="radio" name="imp-shape" value="" checked><span>Any shape</span></label>
+                            <label class="imp-seg"><input type="radio" name="imp-shape" value="landscape"><span>Landscape</span></label>
+                            <label class="imp-seg"><input type="radio" name="imp-shape" value="portrait"><span>Portrait</span></label>
+                            <label class="imp-seg"><input type="radio" name="imp-shape" value="square"><span>Square</span></label>
+                        </fieldset>
                     </div>
                     <div class="imp-filter-group">
                         <div class="imp-label" aria-hidden="true">Credit</div>
@@ -83,6 +95,7 @@ $impConfig = [
                     </div>
                 </div>
             </div>
+            <a class="imp-link imp-reports-link" data-imp-page="reports" href="<?= $impH(UIR . 'Imp/index/' . $ImpScope['token'] . '&reports=1') ?>">My reports</a>
         </aside>
 
         <section class="rp-table-area" aria-label="Photos">
@@ -95,8 +108,23 @@ $impConfig = [
                 <div class="imp-results-bar">
                     <span class="imp-count" id="imp-count" aria-live="polite"></span>
                     <button type="button" class="imp-btn imp-btn-link" id="imp-clear" hidden>Clear filters</button>
+                    <label class="rp-sr-only" for="imp-sort">Sort by</label>
+                    <select class="imp-input imp-sort" id="imp-sort">
+                        <option value="">Newest first</option>
+                        <option value="oldest">Oldest first</option>
+                        <option value="title">Title A to Z</option>
+                    </select>
+                    <button type="button" class="imp-btn imp-btn-secondary" id="imp-select" aria-pressed="false">Select</button>
                 </div>
             </div>
+            <section class="imp-albums" id="imp-albums" aria-labelledby="imp-albums-h" hidden>
+                <div class="imp-albums-head">
+                    <h2 id="imp-albums-h">Albums</h2>
+                    <button type="button" class="imp-btn imp-btn-link" id="imp-albums-all" aria-expanded="false" aria-controls="imp-albums-list" hidden></button>
+                </div>
+                <ul class="imp-albums-list" id="imp-albums-list"></ul>
+            </section>
+            <div class="imp-album-head" id="imp-album-head" hidden></div>
             <div class="imp-msg imp-msg-error" id="imp-lib-error" role="alert" hidden></div>
             <div class="imp-msg imp-msg-ok" id="imp-lib-status" role="status" hidden></div>
             <div class="imp-grid" id="imp-grid"></div>
@@ -104,6 +132,7 @@ $impConfig = [
             <div class="imp-more" id="imp-more" hidden>
                 <button type="button" class="imp-btn imp-btn-secondary" id="imp-more-btn">Load more</button>
             </div>
+            <div class="imp-selbar" id="imp-selbar" role="region" aria-label="Selected photos" hidden></div>
         </section>
     </div>
 </div><?php /* .imp-root, opened in Imp_header.tpl */ ?>

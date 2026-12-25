@@ -87,41 +87,41 @@ photos, Plan something, Get our logo & colors, Press kit), **Needs you** for man
 
 The Planner is your group's marketing calendar: social posts, campaigns, print runs, press
 outreach and event listings on one calendar, with suggested timelines for your ORK events. A
-post goes from an idea to an image made in Image Studio to a post-now kit that copies the
+post goes from an idea to an image made in Posts to a post-now kit that copies the
 caption and shares the image. Reminders appear inside the ORK only, and the ORK never posts for
 you or needs your account password. Open Help inside Planner for the full guide.
 
-### Photo Library
+### Photos
 
-The Photo Library is a shared stock of Amtgard photos your group can use in posts, flyers and
-press kits, every one released under the Amtgard Media Release. Members browse, upload, ask to
+Photos is a shared library of Amtgard photos your group can use in posts, flyers and
+press kits, every one released under the Amtgard Media Release. Members browse, upload, sort into albums, ask to
 share a photo up, and report a photo; managers approve shares and take photos down. Its full
-guide is the rest of this page: *Uploading*, *Sharing a photo up*, *Using a photo outside the
+guide is the rest of this page: *Uploading*, *Albums, search and Select*, *Sharing a photo up*, *Using a photo outside the
 ORK*, *Takedowns* and *Fixing a credit* below.
 
-### Image Studio
+### Posts
 
-Image Studio turns a library photo into a ready-to-post image: the right size for each platform,
+Posts turns a library photo into a ready-to-post image: the right size for each platform,
 a layout, a look, your group's mark and the photographer's credit. It opens on your group's
 brand colors, font and logo. Opened from a Planner item, it can attach the finished image back to
-the plan; **Make a flyer from this** carries the same photo into Print Studio. Open Help inside
-Image Studio for the full guide.
+the plan; **Make a flyer from this** carries the same photo into Flyers. Open Help inside
+Posts for the full guide.
 
-### Print Studio
+### Flyers
 
-Print Studio makes flyers, posters, handbills and signs from a job, such as Recruit for my park
+Flyers makes flyers, posters, handbills and signs from a job, such as Recruit for my park
 or Event poster, filled from your ORK event or park days so the dates can't be wrong. It adds a
 QR code you can check before you print, and makes a print-ready PDF for a home printer or a
 print shop. Designs are saved for your group, so anyone on the team can reopen them. Open Help
-inside Print Studio for the full guide.
+inside Flyers for the full guide.
 
-### Press Kit
+### Press
 
-The Press Kit holds what a reporter or a new player needs: About text, a media contact, news
+Press is your press kit. It holds what a reporter or a new player needs: About text, a media contact, news
 releases, fact sheets, press photos, logos and documents. Members draft and upload; managers
 publish to the public press page, which goes live only when its getting-started checklist is
 done. Press photos are links to the library, and need the uploader's separate **Press Use**
-permission before they show in public. Open Help inside Press Kit for the full guide.
+permission before they show in public. Open Help inside Press for the full guide.
 
 ### Brand
 
@@ -133,10 +133,10 @@ inside Brand for the full guide.
 
 ### Team & approvals
 
-Managers only. **Approvals** lists everything waiting for a decision: share requests, photo
-reports and the other tools' sign-offs. **Team** is where you turn Marketing on and add or
+Managers only, from the button beside **Help** in the header. **Approvals** lists everything waiting for a decision: share requests, photo
+reports and the other tools' sign-offs; tick several share requests to approve them together. **Team** is where you turn Marketing on and add or
 remove members. **Tags** (ORK admins) tidies the library's photo tags. The red number on the
-Marketing button and in the menu counts everything in Approvals and Needs you. *Who can use
+Marketing button and in the header counts everything in Approvals and Needs you. *Who can use
 Marketing* above, and *Takedowns* below, cover how it works.
 
 ---
@@ -184,9 +184,9 @@ Every upload makes one choice:
 - **Credit required.** Every post shows the photographer's credit.
 - **Credit not required.** Posts may show the credit, but don't have to.
 
-Every tool enforces the choice. In Image Studio, on a credit-required photo the credit line is
+Every tool enforces the choice. In Posts, on a credit-required photo the credit line is
 always drawn on the image: you can restyle the post around it, but you can't turn it off. On a
-credit-not-required photo it's a switch. Either way Image Studio offers a caption line to copy,
+credit-not-required photo it's a switch. Either way Posts offers a caption line to copy,
 such as `Photo: @JennaPhotos`.
 
 The release version and the credit choice are **locked when you upload**. If you picked the
@@ -205,35 +205,47 @@ to these photos, and neither does anyone who simply comes across a copy of one.
 
 ---
 
-## Photo Library: the details
+## Photos: the details
 
 ### Uploading
 
-Open **Upload** and fill in the form top to bottom. A line under the **Upload photo** button
-lists anything still missing. If you press it early, the ORK says what's left and takes you to
-the first thing to fill in.
+Open **Upload**, add one photo or a whole event's worth, and fill in the form once for all of
+them. A line under the **Upload** button lists anything still missing. If you press it early, the
+ORK says what's left and takes you to the first thing to fill in.
 
-1. **Photo.** JPEG, PNG or WebP. Photos must be **5 MB or smaller**; if yours is bigger, the
-   ORK shrinks it in your browser before it uploads and tells you it did. Tap the subject of
-   the photo to set its focal point: Image Studio and Print Studio center their crops there.
-2. **Details.** A short title, an optional description, and tags. Start typing a tag to pick
-   one already in use; press **Enter** to add it, or to create a new one if nothing matches.
-   A photo can have up to 20 tags.
-3. **Photographer.** *I took this photo* uses your ORK persona as the credit unless you type
-   something else, such as your social handle; the form shows the credit posts will carry before
-   you upload. *Someone else took it* needs the photographer's name or handle.
+1. **Photos.** Choose or drop up to 200 JPEG, PNG or WebP files. Each must be **5 MB or smaller**;
+   the ORK shrinks bigger ones in your browser. Tap a photo, then tap its subject: Posts and
+   Flyers center their crops there. The X on a photo leaves it out.
+2. **Details.** Pick an **album**: a recent ORK event, one you already have, or a new one. The
+   title is numbered for you ("Spring War 1", "Spring War 2"); type under a photo to name it
+   yourself. The description and tags go on every photo. A photo can have up to 20 tags.
+3. **Photographer.** *I took this* uses your ORK persona as the credit unless you type
+   something else, such as your social handle. *Someone else did* needs the photographer's name
+   or handle. Photos by different photographers need separate uploads.
 4. **Amtgard Media Release.** Choose **Credit required** or **Credit not required**.
-5. **Confirm.** Tick all four statements: you have the photographer's permission, everyone in the
-   photo agreed, no one in it is under 18, and you grant the release with the credit choice
-   above.
-6. **Press Use** (optional, if your group has the Press Kit). Tick it to also let news media use
-   the photo when they report on Amtgard. You can withdraw it later; it never changes the
-   release or the credit choice.
+5. **Confirm.** Tick all four statements. They cover **every photo shown on the page**, so look
+   at each one first: you have the photographer's permission, everyone in the photos agreed, no
+   one in them is under 18, and you grant the release with the credit choice above. Adding a
+   photo later clears the ticks, and the ORK records the statements for each photo.
+6. **Press Use** (optional, if your group has Press). Tick it to also let news media use the
+   photos when they report on Amtgard. You can withdraw it later; it never changes the release
+   or the credit choice.
 
-The ORK removes the photo's hidden data (including GPS location) when it saves it. It keeps a
-record of who uploaded it, when, under which release version and with which credit choice.
-Each person can upload up to 60 photos in a day; if you reach that, the form tells you to try
-again later.
+If one photo fails, the others still upload; fix it or press **Try again**. The ORK removes each
+photo's hidden data (including GPS location) when it saves it. It keeps a record of who uploaded
+it, when, under which release version and with which credit choice. Each person can upload up to
+200 photos in a day.
+
+### Albums, search and Select
+
+- **Albums** sit above the photos. Open one to see an event together or add more photos to it.
+  An album only groups photos: it never changes who can see or use them.
+- **Search** looks at titles, tags, descriptions, credits and album names. The address keeps your
+  search, so you can bookmark or send it. Tap a tag on a photo to see every photo with it.
+- **Select** lets you tag, move, request a share for or take down several photos at once. If you
+  aren't allowed to change one of them, the ORK says which and why, and does the rest.
+- **Download** saves the photo. A credit-required photo comes with its credit drawn along the
+  bottom; otherwise the credit is in the file name.
 
 ---
 
@@ -261,7 +273,7 @@ takedown rights.
 
 ### Using a photo outside the ORK
 
-Photos you download from Image Studio are yours to post on your group's official channels:
+Photos you download from Photos or Posts are yours to post on your group's official channels:
 Facebook, Instagram, Discord, your website, a flyer for your event. Keep within the release:
 
 - promote Amtgard and its events; don't sell the photo or hand it to an outside business;
@@ -275,7 +287,7 @@ for new posts, but posts already made stay up unless their owners remove them.
 
 ## Takedowns
 
-There are two ways to pull a photo, and both start from the photo's details in the library.
+There are three ways to pull a photo, and all start from the photo's details in the library.
 Which button you see depends on your role.
 
 - **Take down** removes the photo at once, everywhere. You see it if you're a manager (an
@@ -285,6 +297,8 @@ Which button you see depends on your role.
   - If someone **outside the ORK** asked for it (the photographer, a person in the photo, a
     parent), tick **On behalf of someone outside the ORK** and give their name, how to reach
     them if you have it, and the day they asked. That's kept with the takedown record.
+- **Remove my photo** is for the person who uploaded it, until it has been shared up to another
+  group. After that, a manager of a group it belongs to takes it down.
 - **Report** is for everyone else who can see the photo, including officers of a group the
   photo only reached by flowing down (a kingdom photo seen from a park, for example). It asks
   what's wrong:
@@ -303,9 +317,9 @@ shared up) lands in **that park's** queue, not the kingdom's: kingdom officers r
 opening the park's **Team & approvals → Approvals** page. The reviewer either **reinstates**
 the photo or **removes** it. A removed photo's files are deleted for good; the record of what
 happened is kept.
-You can follow your own reports under **My reports** in the library.
+You can follow your own reports under **My reports**, below the library's filters.
 
-Waiting requests show as a red number on **Team & approvals** in the Marketing menu and on the
+Waiting requests show as a red number on **Team & approvals** in the Marketing header and on the
 **Marketing** button of the kingdom or park page, so managers can see at a glance that something
 needs a decision. The number counts share requests and open reports together with anything the
 other tools are waiting on a manager for.

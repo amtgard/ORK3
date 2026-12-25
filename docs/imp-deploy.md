@@ -68,6 +68,7 @@ mariadb -u<user> -p <database> < db-migrations/2026-12-08b-imp-brand.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-08c-imp-print.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-08d-imp-press.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-08e-imp-planner.sql
+mariadb -u<user> -p <database> < db-migrations/2026-12-26a-imp-album.sql
 ```
 
 **Reload php-fpm after each one** (step 2), or once after the last if you run them together
@@ -90,6 +91,7 @@ The order is a convention; they don't depend on one another.
 | `2026-12-08c-imp-print.sql` | Print Studio | `ork_imp_design`, `ork_imp_design_photo` |
 | `2026-12-08d-imp-press.sql` | Press Kit | `ork_imp_press_kit`, `ork_imp_press_item`, `ork_imp_press_version`, `ork_imp_press_version_photo`, `ork_imp_press_hide`, `ork_imp_press_download`, `ork_imp_photo_press` |
 | `2026-12-08e-imp-planner.sql` | Planner | 15 `ork_imp_plan_*` tables (settings, channels, campaigns, items, attachments, log, notices, series, feed tokens) |
+| `2026-12-26a-imp-album.sql` | Photos | `ork_imp_album`, `ork_imp_album_photo` |
 
 ## 2. Reload php-fpm after each migration
 
@@ -288,8 +290,8 @@ define('IMP_TAKEDOWN_CONTACT', 'takedowns@example.org');   // the real role addr
       `IMP_TAKEDOWN_CONTACT` set to a monitored role address (before any press page or public
       brand page is switched on)
 - [ ] `db-migrations/2026-12-07-imp-foundation.sql` run on the production database
-- [ ] The five suite migrations run after it, in order (`2026-12-08a` … `2026-12-08e`), before the
-      new code is served
+- [ ] The five suite migrations run after it, in order (`2026-12-08a` … `2026-12-08e`), then
+      `2026-12-26a-imp-album.sql`, before the new code is served
 - [ ] App image rebuilt and container recreated (nginx config and php.ini baked in)
 - [ ] php-fpm reloaded after each migration (or the container recreated afterwards)
 - [ ] `IMP_PUBLIC_URL` defined in production `config.php`

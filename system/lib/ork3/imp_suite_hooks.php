@@ -131,7 +131,9 @@ trait ImpSuiteHooks
      * The event page's Promote menu rows for the actor. [] unless the event's
      * host scope (its park, else its kingdom) has Marketing on and the actor
      * holds a role there; a draft event needs a manager. Only shipped
-     * modules are listed, in the order plan, post, flyer.
+     * modules are listed, in the order plan, post, flyer; then the event's
+     * photos: the library filtered to them, or the upload page while there are
+     * none and an occurrence began recently.
      *
      * @return list<array{Key:string, Label:string, Icon:string, Route:string}>
      */
@@ -171,9 +173,17 @@ trait ImpSuiteHooks
             ['post', 'Make a post', 'fa-wand-magic-sparkles', 'image', ['event' => $eventId]],
             ['flyer', 'Make a flyer', 'fa-print', 'print', ['event' => $eventId, 'job' => 'event_poster']],
         ];
+        $albums = Ork3::$Lib->impalbum;
+        $photos = $this->asSuiteActor($albums, static fn (): array => $albums->eventState($eventId, $k, $p));
+        if ($photos['Count'] > 0) {
+            $rows[] = ['photos', 'Photos from this event (' . $photos['Count'] . ')', 'fa-images', 'library', ['event' => $eventId]];
+        } elseif ($photos['Recent']) {
+            $rows[] = ['photos', 'Add photos from this event', 'fa-images', 'library', ['event' => $eventId], 'upload'];
+        }
         $out = [];
-        foreach ($rows as [$key, $label, $icon, $module, $query]) {
-            $route = self::route($module, $token, $query);
+        foreach ($rows as $row) {
+            [$key, $label, $icon, $module, $query] = $row;
+            $route = self::route($module, $token, $query, $row[5] ?? '');
             if ($route !== '') {
                 $out[] = ['Key' => $key, 'Label' => $label, 'Icon' => $icon, 'Route' => $route];
             }

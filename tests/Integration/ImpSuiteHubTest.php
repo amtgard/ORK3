@@ -971,26 +971,28 @@ final class ImpSuiteHubTest extends TestCase
         $this->assertNull($this->suiteAs($this->memberY)->hub($this->K, $this->Y)['FromAbove']);
     }
 
-    public function testRecentMergesProvidersNewestFirstAtMostSix(): void
+    public function testRecentMergesProvidersNewestFirstAtMostSixWithoutPlanItems(): void
     {
         $at = static fn (int $min): string => date('Y-m-d H:i:s', strtotime('-' . $min . ' minutes'));
         $s = 'p' . $this->Y;
-        $plan = [];
+        $press = [];
         $print = [];
         for ($i = 0; $i < 4; $i++) {
-            $plan[] = ['Title' => 'Plan ' . $i, 'UpdatedAt' => $at(10 * $i), 'Route' => 'ImpPlan/index/' . $s . '&item=' . $i];
+            $press[] = ['Title' => 'News ' . $i, 'UpdatedAt' => $at(10 * $i), 'Route' => 'ImpPress/edit/' . $s . '&id=' . $i];
             $print[] = ['Title' => 'Flyer ' . $i, 'UpdatedAt' => $at(10 * $i + 5), 'Route' => 'ImpPrint/design/' . $s . '&id=' . $i];
         }
         $print[] = ['Title' => 'No route', 'UpdatedAt' => $at(1), 'Route' => ''];
-        $this->providers(['planner' => $this->fakeWavePlanner([], [], $plan), 'print' => $this->fakeRecent($print)]);
+        // A plan item is work to do, not something made: it has its own block.
+        $plan = [['Title' => 'Plan 0', 'UpdatedAt' => $at(0), 'Route' => 'ImpPlan/index/' . $s . '&item=1']];
+        $this->providers(['planner' => $this->fakeWavePlanner([], [], $plan), 'print' => $this->fakeRecent($print), 'press' => $this->fakeRecent($press)]);
         $r = $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Recent'];
         $this->assertCount(6, $r);
-        $this->assertSame(['Plan 0', 'Flyer 0', 'Plan 1', 'Flyer 1', 'Plan 2', 'Flyer 2'], array_column($r, 'Title'));
-        $this->assertSame(['planner', 'print'], array_slice(array_column($r, 'Module'), 0, 2));
-        $this->assertSame(['fas fa-calendar-days', 'fas fa-print'], array_slice(array_column($r, 'Icon'), 0, 2));
-        $this->assertSame(ImpSuite::dayLabel(substr($plan[0]['UpdatedAt'], 0, 10)), $r[0]['DayLabel']);
-        $this->assertSame($plan[0]['UpdatedAt'], $r[0]['UpdatedAt']);
-        $this->assertSame($plan[0]['Route'], $r[0]['Route']);
+        $this->assertSame(['News 0', 'Flyer 0', 'News 1', 'Flyer 1', 'News 2', 'Flyer 2'], array_column($r, 'Title'));
+        $this->assertSame(['press', 'print'], array_slice(array_column($r, 'Module'), 0, 2));
+        $this->assertSame(['fas fa-newspaper', 'fas fa-print'], array_slice(array_column($r, 'Icon'), 0, 2));
+        $this->assertSame(ImpSuite::dayLabel(substr($press[0]['UpdatedAt'], 0, 10)), $r[0]['DayLabel']);
+        $this->assertSame($press[0]['UpdatedAt'], $r[0]['UpdatedAt']);
+        $this->assertSame($press[0]['Route'], $r[0]['Route']);
     }
 
     public function testAThrowingProviderLeavesItsBlockEmpty(): void

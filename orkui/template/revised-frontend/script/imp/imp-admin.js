@@ -304,7 +304,7 @@
             var base = r.Escalated && r.OwnerToken ? (C.uir || '') + 'Imp/index/' + r.OwnerToken : C.libraryUrl;
             var href = base + '&photo=' + r.PhotoId;
             return '<a class="imp-q-photo" href="' + esc(href) + '">'
-                + '<img class="imp-q-thumb" src="' + esc(r.ThumbUrl) + '" alt="" loading="lazy" width="72" height="54">'
+                + '<img class="imp-q-thumb" src="' + esc(r.ThumbUrl) + '" alt="" loading="lazy" width="120" height="90">'
                 + '<span class="imp-q-title">' + esc(r.Title) + '</span></a>'
                 + (badge || '');
         }
@@ -318,6 +318,10 @@
         var shareRows = null;
         if (sharesEl) {
             shares = makeTable(sharesEl, [
+                {
+                    cls: 'imp-col-pick', sortable: false,
+                    html: function (r) { return '<label class="imp-pick"><input type="checkbox" value="' + r.ShareId + '" aria-label="Select ' + esc(quote(r.Title)) + '"></label>'; }
+                },
                 { cls: 'imp-col-photo', html: function (r) { return photoCell(r); }, sort: function (r) { return String(r.Title).toLowerCase(); } },
                 { cls: 'imp-col-from', label: 'From', html: function (r) { return esc(r.From); } },
                 { cls: 'imp-col-when', label: 'Requested', html: function (r) { return who(r.RequestedBy, r.RequestedAt); }, sort: function (r) { return r.RequestedAt; } },
@@ -343,12 +347,55 @@
             ], {
                 rows: C.shares || [],
                 id: function (r) { return r.ShareId; },
-                order: [[2, 'asc']],
+                order: [[3, 'asc']],
                 empty: 'No share requests are waiting.',
                 filterLabel: 'Filter share requests'
             });
             shareRows = childRows(shares);
             escapeCloses(sharesEl, shareRows, '[data-act="reject"]');
+        }
+
+        // ---- approve several ----
+        var bulk = { bar: $('imp-shares-bulk'), all: $('imp-shares-all'), go: $('imp-shares-approve') };
+        /** The ticked boxes on the page in view: nobody approves a row they can't see. */
+        function boxes(on) {
+            return Array.prototype.filter.call(sharesEl.querySelectorAll('.imp-pick input'), function (b) { return !on || b.checked; });
+        }
+        function syncBulk() {
+            if (!sharesEl || !bulk.bar) return;
+            var all = boxes(false).length;
+            var n = boxes(true).length;
+            bulk.bar.hidden = all < 2;
+            bulk.all.checked = n > 0 && n === all;
+            bulk.all.indeterminate = n > 0 && n < all;
+            bulk.go.disabled = n === 0;
+            bulk.go.textContent = n ? 'Approve ' + n : 'Approve selected';
+        }
+        if (shares && bulk.bar) {
+            sharesEl.addEventListener('change', function (e) { if (closest(e.target, '.imp-pick')) syncBulk(); });
+            bulk.all.addEventListener('change', function () {
+                boxes(false).forEach(function (b) { b.checked = bulk.all.checked; });
+                syncBulk();
+            });
+            shares.on('draw', function () {
+                boxes(false).forEach(function (b) { b.checked = false; });
+                syncBulk();
+            });
+            bulk.go.addEventListener('click', function () {
+                var ids = boxes(true).map(function (b) { return +b.value; });
+                bulk.go.disabled = true;
+                bulk.go.textContent = 'Approving…';
+                Api.post('shareapprove', { share_ids: ids }).then(function (d) {
+                    var bad = d.failed || [];
+                    outcome(sharesMsg, (d.done.length ? plural(d.done.length, 'photo is', 'photos are') + ' approved. ' : '')
+                        + (bad.length ? bad.length + ' couldn’t be approved: ' + bad[0].error : ''), !d.done.length);
+                    return refresh({ dt: shares, idx: 0, act: 'approve', heading: $('imp-shares-title'), msg: sharesMsg });
+                }, function (e) {
+                    syncBulk();
+                    outcome(sharesMsg, e.message, true);
+                });
+            });
+            syncBulk();
         }
 
         // ---- takedown requests ----

@@ -51,21 +51,21 @@ class ImpSuite
             'pages' => ['home' => ['label' => 'Home', 'icon' => 'fa-house', 'route' => 'Imp/home']]],
         'planner' => ['label' => 'Planner', 'title' => 'Planner', 'icon' => 'fa-calendar-days',
             'provider' => 'ImpPlan', 'help' => 'planner', 'photos' => false, 'manager' => false, 'pages' => []],
-        'library' => ['label' => 'Photo Library', 'title' => 'Photo Library', 'icon' => 'fa-images',
+        'library' => ['label' => 'Photos', 'title' => 'Photos', 'icon' => 'fa-images',
             'provider' => '', 'help' => 'imp', 'photos' => true, 'manager' => false,
             'pages' => [
                 'browse'  => ['label' => 'Browse', 'icon' => 'fa-images', 'route' => 'Imp/index'],
                 'upload'  => ['label' => 'Upload', 'icon' => 'fa-upload', 'route' => 'Imp/upload'],
-                'reports' => ['label' => 'My reports', 'icon' => 'fa-flag', 'route' => 'Imp/index', 'query' => ['reports' => 1]],
+                'reports' => ['label' => 'My reports', 'icon' => 'fa-flag', 'route' => 'Imp/index', 'query' => ['reports' => 1], 'nav' => false],
             ]],
-        'image'   => ['label' => 'Image Studio', 'title' => 'Image Studio', 'icon' => 'fa-wand-magic-sparkles',
+        'image'   => ['label' => 'Posts', 'title' => 'Posts', 'icon' => 'fa-wand-magic-sparkles',
             'provider' => '', 'help' => 'image', 'photos' => true, 'manager' => false,
-            'pages' => ['studio' => ['label' => 'Image Studio', 'icon' => 'fa-wand-magic-sparkles', 'route' => 'Imp/studio']]],
-        'print'   => ['label' => 'Print Studio', 'title' => 'Print Studio', 'icon' => 'fa-print',
+            'pages' => ['studio' => ['label' => 'Posts', 'icon' => 'fa-wand-magic-sparkles', 'route' => 'Imp/studio']]],
+        'print'   => ['label' => 'Flyers', 'title' => 'Flyers', 'icon' => 'fa-print',
             'provider' => 'ImpPrint', 'help' => 'print', 'photos' => true, 'manager' => false, 'pages' => []],
-        'press'   => ['label' => 'Press Kit', 'title' => 'Press Kit & Downloads', 'icon' => 'fa-newspaper',
+        'press'   => ['label' => 'Press', 'title' => 'Press', 'icon' => 'fa-newspaper',
             'provider' => 'ImpPress', 'help' => 'press', 'photos' => true, 'manager' => false, 'pages' => []],
-        'brand'   => ['label' => 'Brand', 'title' => 'Brand Guidelines', 'icon' => 'fa-palette',
+        'brand'   => ['label' => 'Brand', 'title' => 'Brand', 'icon' => 'fa-palette',
             'provider' => 'ImpBrand', 'help' => 'brand', 'photos' => false, 'manager' => false, 'pages' => []],
         'team'    => ['label' => 'Team & approvals', 'title' => 'Team & approvals', 'icon' => 'fa-user-shield',
             'provider' => '', 'help' => 'imp', 'photos' => false, 'manager' => true,
@@ -184,7 +184,7 @@ class ImpSuite
                 break;
             }
         }
-        return ['key' => $key, 'file' => $file, 'title' => 'How ' . $label . ' works', 'release' => $photos];
+        return ['key' => $key, 'file' => $file, 'title' => 'Help with ' . $label, 'release' => $photos];
     }
 
     /** The module's help topic when its guide exists, else 'imp'. */

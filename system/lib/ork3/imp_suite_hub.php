@@ -642,6 +642,10 @@ trait ImpSuiteHub
         $str = static fn ($v): string => is_scalar($v) ? (string) $v : '';
         $out = [];
         foreach ($this->providerKeys() as $key) {
+            // Plan items have their own block (This week); here they bury what was made.
+            if ($key === 'planner') {
+                continue;
+            }
             $rows = $this->ask($key, 'suiteRecent', [$k, $p, self::$hubRecentMax], []);
             foreach (is_array($rows) ? $rows : [] as $r) {
                 if (!is_array($r)) {
