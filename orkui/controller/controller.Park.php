@@ -86,7 +86,7 @@ class Controller_Park extends Controller
         $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Parknew_index.tpl';
         $this->load_model('Ballot');
-        $this->data['BallotTodo'] = $this->Ballot->ballot()->forPlayer((int) ($this->session->user_id ?? 0));
+        $this->data['BallotTodo'] = $this->Ballot->todo((int) ($this->session->user_id ?? 0));
         $park_id = preg_replace('/[^0-9]/', '', $park_id);
         if (!valid_id($park_id)) {
             header('Location: ' . UIR);

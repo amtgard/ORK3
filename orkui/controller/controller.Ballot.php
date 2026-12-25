@@ -293,6 +293,7 @@ class Controller_Ballot extends Controller
             $this->data['Against'] = ['old' => $old['label'], 'new' => $new['label']] + CorporaOutline::compare($old['nodes'], $new['nodes']);
         }
         $this->data['Overtaken'] = $doc !== null ? $c->overtaken($doc) : null;
+        $this->data['Dropped']   = $doc !== null ? $c->dropped($doc) : [];
         $this->data['Problems'] = $doc !== null && $doc['status'] === 'draft' ? CorporaOutline::problems($doc['nodes']) : [];
     }
 

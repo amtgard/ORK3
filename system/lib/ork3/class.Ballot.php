@@ -29,12 +29,12 @@ class Ballot extends BallotStore
         return in_array($scopeType, ['kingdom', 'park'], true) && $this->hasAuthority($uid, $scopeType, $scopeId);
     }
 
-    /** Players the vote is about: candidates still standing and anyone named in an item. */
+    /** Players the vote is about: candidates, those ruled off it included, and anyone named in an item. */
     public function onBallot(int $ballotId): array
     {
         $ids = array_merge(
             array_column($this->rows('SELECT DISTINCT c.mundane_id FROM ' . DB_PREFIX . 'ballot_candidate c JOIN ' . DB_PREFIX . 'ballot_item i ON i.item_id = c.item_id
-                                      WHERE i.ballot_id = :b AND c.status IN (\'declared\', \'qualified\')', ['b' => $ballotId]), 'mundane_id'),
+                                      WHERE i.ballot_id = :b AND c.status <> \'withdrawn\'', ['b' => $ballotId]), 'mundane_id'),
             array_column($this->rows('SELECT DISTINCT subject_id FROM ' . DB_PREFIX . 'ballot_item WHERE ballot_id = :b AND subject_id > 0', ['b' => $ballotId]), 'subject_id')
         );
         return array_values(array_unique(array_map('intval', $ids)));
@@ -763,6 +763,9 @@ class Ballot extends BallotStore
         if (!in_array($b['status'], ['draft', 'posted'], true)) {
             throw new BallotRefusal('Voting has begun, so the ballot can no longer change. Tell the officer running the election.');
         }
+        if ($c['status'] === 'disqualified') {
+            throw new BallotRefusal('This candidate was found not to qualify, and that decision stays on record.');
+        }
         $this->patch('ballot_candidate', 'candidate_id', $candidateId, ['status' => 'withdrawn']);
         $this->log((int) $c['ballot_id'], $uid, 'Candidate withdrew', $this->persona((int) $c['mundane_id']) . ' for ' . $c['title']);
     }
@@ -771,6 +774,9 @@ class Ballot extends BallotStore
     {
         $c = $this->row('SELECT c.*, i.ballot_id, i.title FROM ' . DB_PREFIX . 'ballot_candidate c JOIN ' . DB_PREFIX . 'ballot_item i ON i.item_id = c.item_id WHERE c.candidate_id = :c', ['c' => $candidateId]) ?? throw new BallotRefusal('That candidate was not found.');
         $b = $this->requireManage($uid, (int) $c['ballot_id'], ['draft', 'posted']);
+        if ((int) $c['mundane_id'] === $uid) {
+            throw BallotRefusal::notAllowed('Another officer decides whether you qualify.');
+        }
         if ($c['status'] === 'withdrawn') {
             throw new BallotRefusal('They withdrew.');
         }
@@ -1119,11 +1125,24 @@ class Ballot extends BallotStore
         });
     }
 
-    /** Marks a voter as voting on paper at the table, which closes online voting to them. */
+    /** Holds the ballot for the rest of the transaction. Call it first, so everything read after it is settled. */
+    private function hold(int $ballotId, array $statuses, string $refusal): void
+    {
+        $lock = $this->row('SELECT status FROM ' . DB_PREFIX . 'ballot WHERE ballot_id = :b FOR UPDATE', ['b' => $ballotId]);
+        if (!in_array($lock['status'] ?? '', $statuses, true)) {
+            throw new BallotRefusal($refusal);
+        }
+    }
+
+    /**
+     * Marks a voter as voting on paper at the table, which closes online voting to them.
+     * Counts already entered were of other ballots, so they must be entered again.
+     */
     public function paperVoter(int $uid, int $ballotId, int $mundaneId, bool $voted): void
     {
         $b = $this->requireManage($uid, $ballotId, ['open', 'closed']);
-        $this->atomically(function () use ($ballotId, $mundaneId, $voted) {
+        $cleared = $this->atomically(function () use ($ballotId, $mundaneId, $voted) {
+            $this->hold($ballotId, ['open', 'closed'], 'It has already been certified.');
             $r = $this->row('SELECT voted_method, ' . self::onRollSql('r') . ' AS on_roll FROM ' . DB_PREFIX . 'ballot_roll r WHERE r.ballot_id = :b AND r.mundane_id = :m FOR UPDATE', ['b' => $ballotId, 'm' => $mundaneId]);
             if ($r === null || !$r['on_roll']) {
                 throw new BallotRefusal('They are not on the roll. Add them first.');
@@ -1131,17 +1150,34 @@ class Ballot extends BallotStore
             if ($r['voted_method'] === 'online') {
                 throw new BallotRefusal('They have already voted online.');
             }
+            if (($r['voted_method'] === 'paper') === $voted) {
+                return false;
+            }
             $this->run('UPDATE ' . DB_PREFIX . 'ballot_roll SET voted_method = :v, voted_on = :d WHERE ballot_id = ' . $ballotId . ' AND mundane_id = ' . $mundaneId, ['v' => $voted ? 'paper' : null, 'd' => $voted ? date('Y-m-d') : null]);
+            $items = 'item_id IN (SELECT item_id FROM ' . DB_PREFIX . 'ballot_item WHERE ballot_id = :b)';
+            if ($this->paperBlock($ballotId) !== '' || $this->row('SELECT item_id FROM ' . DB_PREFIX . 'ballot_paper WHERE ' . $items . ' LIMIT 1', ['b' => $ballotId]) === null) {
+                return false; // the counts are missing or wrong already, and certifying waits for them
+            }
+            $this->run('DELETE FROM ' . DB_PREFIX . 'ballot_paper WHERE ' . $items, ['b' => $ballotId]);
+            $this->forgetTies($ballotId);
+            return true;
         });
-        $this->log($ballotId, $uid, $voted ? 'Marked as voting on paper' : 'Paper vote unmarked', $this->persona($mundaneId));
+        $this->log($ballotId, $uid, $voted ? 'Marked as voting on paper' : 'Paper vote unmarked', $this->persona($mundaneId) . ($cleared ? '. The paper counts were cleared, to be entered again.' : ''));
+    }
+
+    /** A tie broken on the old counts may no longer be a tie, or not the same one. */
+    private function forgetTies(int $ballotId): void
+    {
+        $this->run('UPDATE ' . DB_PREFIX . 'ballot_item SET winner_choice = NULL, tiebreak_by = NULL, tiebreak_note = NULL WHERE ballot_id = :b', ['b' => $ballotId]);
     }
 
     /** @param array<string|int, array<string, int>> $counts item => choice => votes */
     public function savePaperCounts(int $uid, int $ballotId, array $counts): void
     {
-        $b     = $this->requireManage($uid, $ballotId, ['closed']);
-        $paper = $this->turnout($ballotId)['paper'];
-        $this->atomically(function () use ($uid, $b, $ballotId, $counts, $paper) {
+        $b = $this->requireManage($uid, $ballotId, ['closed']);
+        $this->atomically(function () use ($uid, $b, $ballotId, $counts) {
+            $this->hold($ballotId, ['closed'], 'It has already been certified.');
+            $paper = $this->turnout($ballotId)['paper'];
             foreach ($this->items($b) as $item) {
                 $given = $counts[$item['item_id']] ?? null;
                 if (!is_array($given) || $item['format'] === 'none') {
@@ -1163,8 +1199,7 @@ class Ballot extends BallotStore
                     $this->insert('ballot_paper', ['item_id' => $item['item_id'], 'choice' => $key, 'votes' => $n, 'entered_by' => $uid]);
                 }
             }
-            // A tie broken on the old counts may no longer be a tie, or not the same one.
-            $this->run('UPDATE ' . DB_PREFIX . 'ballot_item SET winner_choice = NULL, tiebreak_by = NULL, tiebreak_note = NULL WHERE ballot_id = :b', ['b' => $ballotId]);
+            $this->forgetTies($ballotId);
             $this->log($ballotId, $uid, 'Paper counts entered');
         });
     }
@@ -1244,26 +1279,29 @@ class Ballot extends BallotStore
     /** The officer who breaks ties decides; whoever runs the ballot may record a decision made in person. */
     public function breakTie(int $uid, int $itemId, string $choice, string $note): void
     {
-        $item    = $this->item($itemId);
-        $b       = $this->load($item['ballot_id']);
-        $r       = $this->results($b, true)[$itemId] ?? null;
-        $breaker = $r['breaker'] ?? null;
-        if ($b['status'] !== 'closed' || $r === null || !isset($r['leaders']) || !in_array($choice, $r['leaders'], true) || ($r['outcome'] !== 'tied' && empty($r['broken']))) {
-            throw new BallotRefusal('There is no tie to break here.');
-        }
-        if ($wait = $this->paperBlock($item['ballot_id'])) {
-            throw new BallotRefusal($wait);
-        }
-        $note = self::clip($note, 300);
-        $by   = $breaker['mundane_id'] ?? $uid;
-        if ($uid !== $by || $breaker === null) {
-            $this->requireManage($uid, $item['ballot_id'], ['closed']);
-            if ($note === '') {
-                throw new BallotRefusal('Say who decided and when.');
+        $item = $this->item($itemId);
+        $b    = $this->load($item['ballot_id']);
+        $this->atomically(function () use ($uid, $itemId, $choice, $note, $item, $b) {
+            $this->hold($item['ballot_id'], ['closed'], 'There is no tie to break here.');
+            $r       = $this->results($b, true)[$itemId] ?? null;
+            $breaker = $r['breaker'] ?? null;
+            if ($r === null || !isset($r['leaders']) || !in_array($choice, $r['leaders'], true) || ($r['outcome'] !== 'tied' && empty($r['broken']))) {
+                throw new BallotRefusal('There is no tie to break here.');
             }
-        }
-        $this->patch('ballot_item', 'item_id', $itemId, ['winner_choice' => $choice, 'tiebreak_by' => $by, 'tiebreak_note' => $note === '' ? null : $note]);
-        $this->log($item['ballot_id'], $uid, 'Tie broken', $item['title'] . ': ' . (self::choices($item)[$choice] ?? $choice));
+            if ($wait = $this->paperBlock($item['ballot_id'])) {
+                throw new BallotRefusal($wait);
+            }
+            $note = self::clip($note, 300);
+            $by   = $breaker['mundane_id'] ?? $uid;
+            if ($uid !== $by || $breaker === null) {
+                $this->requireManage($uid, $item['ballot_id'], ['closed']);
+                if ($note === '') {
+                    throw new BallotRefusal('Say who decided and when.');
+                }
+            }
+            $this->patch('ballot_item', 'item_id', $itemId, ['winner_choice' => $choice, 'tiebreak_by' => $by, 'tiebreak_note' => $note === '' ? null : $note]);
+            $this->log($item['ballot_id'], $uid, 'Tie broken', $item['title'] . ': ' . (self::choices($item)[$choice] ?? $choice));
+        });
     }
 
     /** Why the paper counts cannot be relied on yet, or '' when they can (or there are none). */
@@ -1301,16 +1339,13 @@ class Ballot extends BallotStore
     public function certify(int $uid, int $ballotId): void
     {
         $b = $this->requireManage($uid, $ballotId, ['closed']);
-        if ($blocks = $this->certifyBlocks($b)) {
-            throw new BallotRefusal($blocks[0]);
-        }
-        $results = $this->results($b, true) ?? [];
-        $passed  = [];
-        $this->atomically(function () use ($uid, $b, $ballotId, $results, &$passed) {
-            $lock = $this->row('SELECT status FROM ' . DB_PREFIX . 'ballot WHERE ballot_id = :b FOR UPDATE', ['b' => $ballotId]);
-            if ($lock['status'] !== 'closed') {
-                throw new BallotRefusal('It has already been certified.');
+        $passed = [];
+        $this->atomically(function () use ($uid, $b, $ballotId, &$passed) {
+            $this->hold($ballotId, ['closed'], 'It has already been certified.');
+            if ($blocks = $this->certifyBlocks($b)) {
+                throw new BallotRefusal($blocks[0]);
             }
+            $results = $this->results($b, true) ?? [];
             foreach ($this->items($b) as $item) {
                 $r = $results[$item['item_id']] ?? null;
                 if ($item['item_type'] === 'corpora' && ($r['outcome'] ?? '') === 'passed') {
@@ -1401,10 +1436,21 @@ class Ballot extends BallotStore
         $this->log($b['ballot_id'], $uid, 'Seated', $this->persona($seat['mundane_id']) . ' as ' . $seat['role']);
     }
 
-    /** Everything a merge of two player records must move. One vote per person stands. */
+    /** Why two player records cannot be merged yet, or ''. Two secret votes cannot be told apart to take one back. */
+    public function mergeBlock(int $from, int $to): string
+    {
+        $r = $this->row('SELECT b.title FROM ' . DB_PREFIX . 'ballot_roll f JOIN ' . DB_PREFIX . 'ballot_roll t ON t.ballot_id = f.ballot_id AND t.mundane_id = ' . $to . ' AND t.voted_method IS NOT NULL
+                         JOIN ' . DB_PREFIX . 'ballot b ON b.ballot_id = f.ballot_id AND b.status IN (\'open\', \'closed\') WHERE f.mundane_id = ' . $from . ' AND f.voted_method IS NOT NULL LIMIT 1');
+        return $r === null ? '' : 'Both records have voted in "' . $r['title'] . '", and a secret vote cannot be taken back. Merge them once that ballot is certified or cancelled, and tell the officer running it.';
+    }
+
+    /** Everything a merge of two player records must move. */
     public function mergePlayers(int $from, int $to): void
     {
         $this->atomically(function () use ($from, $to) {
+            if ($why = $this->mergeBlock($from, $to)) {
+                throw new BallotRefusal($why);
+            }
             $this->run('UPDATE ' . DB_PREFIX . 'ballot_roll t JOIN ' . DB_PREFIX . 'ballot_roll f ON f.ballot_id = t.ballot_id AND f.mundane_id = ' . $from . '
                         SET t.voted_method = COALESCE(t.voted_method, f.voted_method), t.voted_on = COALESCE(t.voted_on, f.voted_on), t.eligible = GREATEST(t.eligible, f.eligible) WHERE t.mundane_id = ' . $to);
             // An officer's correction goes with them, but nobody who has voted comes off the roll.

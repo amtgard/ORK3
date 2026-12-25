@@ -514,4 +514,62 @@ final class BallotTest extends TestCase
         $this->b->saveItem($this->pm, $id, ['item_type' => 'motion', 'title' => 'Buy a trailer']);
         $this->assertCount(2, $this->items($id));
     }
+
+    public function testADisqualifiedOfficerCannotUndoTheDecision(): void
+    {
+        $monarch = $this->seated('Monarch');
+        [$id, $item] = $this->election();
+        $this->b->declare($this->pm, $item, '', true);
+        $c = $this->items($id)[0]['candidates'][0]['candidate_id'];
+        $this->b->decideCandidate($monarch, $c, false, 'Dues lapsed');
+        $this->assertContains($this->pm, $this->b->onBallot($id));
+        $this->refused('another officer runs it', fn () => $this->b->decideCandidate($this->pm, $c, true, 'Paid now'));
+        $this->refused('stays on record', fn () => $this->b->withdraw($this->pm, $c));
+        $this->refused('not to qualify', fn () => $this->b->declare($this->pm, $item, '', true));
+    }
+
+    public function testAPaperVoterFoundLaterMeansCountingAgain(): void
+    {
+        [$id, $item] = $this->election();
+        $a = $this->voter('ann');
+        $b = $this->voter('bob');
+        $this->stand($item, $a);
+        $this->openNow($id);
+        $this->b->load($id);
+        $this->b->paperVoter($this->pm, $id, $a, true);
+        $this->closeNow($id);
+        $this->b->savePaperCounts($this->pm, $id, [$item => ['yes' => 1]]);
+        $this->b->paperVoter($this->pm, $id, $a, true);
+        $this->assertSame([], $this->b->certifyBlocks($this->b->load($id)), 'marking the same person again changes nothing');
+        $this->b->paperVoter($this->pm, $id, $b, true);
+        $this->refused('Enter the paper counts', fn () => $this->b->certify($this->pm, $id));
+        $this->b->savePaperCounts($this->pm, $id, [$item => ['yes' => 2]]);
+        $this->b->certify($this->pm, $id);
+        $this->refused('certified', fn () => $this->b->savePaperCounts($this->pm, $id, [$item => ['yes' => 1]]));
+    }
+
+    public function testTwoRecordsThatBothVotedWaitForCertification(): void
+    {
+        [$id, $item] = $this->election();
+        $a = $this->voter('ann');
+        $b = $this->voter('annagain');
+        $this->stand($item, $this->voter('cat'));
+        $this->openNow($id);
+        $this->b->load($id);
+        $this->b->cast($a, $id, [$item => 'yes']);
+        $this->b->cast($b, $id, [$item => 'yes']);
+        $this->refused('Both records have voted', fn () => $this->b->mergePlayers($a, $b));
+        $this->assertSame(2, $this->b->turnout($id)['voted']);
+        $this->closeNow($id);
+        $this->b->certify($this->pm, $id);
+        $this->b->mergePlayers($a, $b);
+        $this->assertSame('', $this->b->mergeBlock($a, $b));
+    }
+
+    public function testAnElectionNobodyCouldDeclareForIsNotPosted(): void
+    {
+        $id = $this->b->create($this->pm, ['kind' => 'election', 'scope_type' => 'kingdom', 'scope_id' => 17, 'offices' => ['regent']]);
+        $this->set($id, ['declare_close_at' => self::in('-1 day')]);
+        $this->refused('already be closed', fn () => $this->b->post($this->pm, $id));
+    }
 }

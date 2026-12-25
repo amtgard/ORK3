@@ -2,7 +2,7 @@
 
 /**
  * Model_Ballot — the one place under orkui/ that reaches the elections and
- * Althings domain classes. No logic: ballot() and corpora() hand back the domain
+ * Althings domain classes. ballot() and corpora() hand back the domain
  * object, whose methods already take the acting player first and check authority.
  */
 class Model_Ballot extends Model
@@ -13,6 +13,17 @@ class Model_Ballot extends Model
     public function ballot(): Ballot
     {
         return $this->ballot ??= new Ballot();
+    }
+
+    /** Ballot::forPlayer() for a page about something else, which must load even if this fails. */
+    public function todo(int $uid): array
+    {
+        try {
+            return $this->ballot()->forPlayer($uid);
+        } catch (Throwable $e) {
+            error_log('Ballot reminders failed: ' . $e->getMessage());
+            return [];
+        }
     }
 
     public function corpora(): Corpora

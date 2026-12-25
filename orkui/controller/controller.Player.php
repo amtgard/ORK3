@@ -298,7 +298,7 @@ class Controller_Player extends Controller
         $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Playernew_index.tpl';
         $this->load_model('Ballot');
-        $this->data['BallotTodo'] = $this->Ballot->ballot()->forPlayer((int) ($this->session->user_id ?? 0));
+        $this->data['BallotTodo'] = $this->Ballot->todo((int) ($this->session->user_id ?? 0));
         $this->load_model('QualTest');
 
         $params    = explode('/', $id ?? '');

@@ -211,7 +211,7 @@ $_threshold = function ($v, $office = false) { ?>
 				<label class="bl-field"><span>Why <em>they will see this</em></span><input type="text" name="note" maxlength="300" required value="<?=bl_h(implode('. ', array_column($_unmet, 'text')))?>"></label><button class="bl-btn">Keep off the ballot</button><?=$_msg?></form></details><?php endif; ?>
 			<?php if ($_c['status'] !== 'qualified' && $_unmet): ?><details><summary>Qualifies anyway</summary><form data-bl="decide" class="bl-inline"><input type="hidden" name="candidate_id" value="<?=$_c['candidate_id']?>"><input type="hidden" name="as" value="qualified">
 				<label class="bl-field"><span>Why, when the ORK shows otherwise</span><input type="text" name="note" maxlength="300" required placeholder="Passed the test on paper, not entered yet"></label><button class="bl-btn">Put on the ballot</button><?=$_msg?></form></details><?php endif; ?>
-			<button class="bl-btn bl-btn-quiet" type="button" data-bl-do="withdraw" data-candidate_id="<?=$_c['candidate_id']?>" data-confirm="Record that <?=bl_h($_c['persona'])?> withdrew?">They withdrew</button>
+			<?php if ($_c['status'] !== 'disqualified'): ?><button class="bl-btn bl-btn-quiet" type="button" data-bl-do="withdraw" data-candidate_id="<?=$_c['candidate_id']?>" data-confirm="Record that <?=bl_h($_c['persona'])?> withdrew?">They withdrew</button><?php endif; ?>
 			</div>
 			<?php endif; endif; ?>
 		</div>

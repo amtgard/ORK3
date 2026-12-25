@@ -88,6 +88,13 @@
 		wrap.appendChild(field);
 	}
 
+	/** Whether pasted lines are numbered items or headings, not one paragraph that was wrapped. */
+	function several(text) {
+		return text.split('\n').filter(function (l) { return l.trim(); }).slice(1).some(function (l) {
+			return /^\s*(#{1,6}\s|[-*•]\s|\*{0,2}(\(?([0-9]{1,3}|[a-z]|[ivxl]{2,6})[.)]\s|Section\s+\d+\s*([:.–—-]|$)|Article\s+[IVXLC]+\s*([:.–—-]|$)))/i.test(l);
+		});
+	}
+
 	/* -- the changes ------------------------------------------------------------- */
 	var verb = { amend: 'Change ', strike: 'Strike ', insert_after: 'Add after ', insert_under: 'Add under ' };
 	function draw() {
@@ -128,6 +135,10 @@
 					F.rich(host, { value: c.text, label: said + ', ' + c.cite, input: put, many: function (v) {
 						var t = O.table(v.trim());
 						if (t || v.indexOf('\t') > 0) { c.text = t ? O.tableText(t) : O.tableText(asTable(v)); draw(); touched(); return; }
+						if (!P.quoted && several(v)) {
+							window.BlAsk('That is several provisions, and each change here holds one. Nothing was pasted.', ['Paste the items one at a time, each as its own change.', 'Items cannot go inside a section that is itself new here. Ask an officer to put the full wording on the agenda instead.'], 'OK');
+							return;
+						}
 						document.execCommand('insertHTML', false, O.inline(v.replace(/\s+/g, ' ').trim()));
 					} });
 					field.appendChild(marks(host, c, said));

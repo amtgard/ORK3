@@ -52,6 +52,7 @@ class CorporaOutline
         };
 
         $lines = self::tidyLines(preg_split('/\r\n|\r|\n/', $source), $warnings);
+        $cut   = [];          // editor's notes left out
         $rank  = 1;           // heading level the open article was typed at
         $left  = 0;           // lines passed over because no article was open
         $skip  = 0;           // last line of a table already read
@@ -149,26 +150,29 @@ class CorporaOutline
                     $style   = self::styleForLevel($part, $i);
                     $stack[] = ['style' => $style, 'value' => self::value($part, $style), 'indent' => $indent];
                 }
-                $push('item', $m[1], end($parts), end($stack)['style'], count($parts) - 1, self::cleanText($m[2]));
+                $push('item', $m[1], end($parts), end($stack)['style'], count($parts) - 1, self::cleanText($m[2], $cut));
                 $blank = false;
                 continue;
             }
 
-            if ($section !== null && preg_match('/^(?:[-*•]\s+)?\*{0,2}([0-9]{1,3}|[a-z]|[ivxl]{2,6})[.)]\*{0,2}(?:\s+|$)(?:[–—]\s*)?(.*)$/u', $plain, $m)) {
+            if ($section !== null && preg_match('/^(?:[-*•]\s+)?\*{0,2}([0-9]{1,3}|[a-z]{1,2}|[ivxl]{2,6})[.)]\*{0,2}(?:\s+|$)(?:[–—]\s*)?(.*)$/u', $plain, $m)) {
                 $placed = self::place($stack, $m[1], $indent, $m[1] === 'i' && self::startsRoman($lines, $at));
                 if ($placed !== null) {
                     [$stack, $gap] = $placed;
                     $cite = $section . '.' . implode('.', array_map(fn ($l) => self::marker($l['value'], $l['style']), $stack));
+                    if (strlen($m[1]) === 2 && end($stack)['style'] === 'alpha' && !preg_match('/\.' . $m[1] . '$/', $cite)) {
+                        $warnings[] = 'The item numbered ' . $m[1] . '. is listed as ' . $cite . '.';
+                    }
                     if ($gap) {
                         $warnings[] = 'The numbering skips ahead at ' . $cite . '.';
                     }
-                    $push('item', $cite, $m[1], end($stack)['style'], count($stack) + 1, self::cleanText($m[2]));
+                    $push('item', $cite, self::marker(end($stack)['value'], end($stack)['style']), end($stack)['style'], count($stack) + 1, self::cleanText($m[2], $cut));
                     $blank = false;
                     continue;
                 }
             }
 
-            $text = self::cleanText(preg_replace('/^[-*•]\s+/u', '', $plain));
+            $text = self::cleanText(preg_replace('/^[-*•]\s+/u', '', $plain), $cut);
             if ($text === '') {
                 continue;
             }
@@ -185,6 +189,9 @@ class CorporaOutline
             }
             $push('para', $parent . ' ¶' . $n, '', '', $depth, $text);
             $blank = $heading;
+        }
+        if ($cut) {
+            array_unshift($warnings, 'Left out as editor\'s notes, being in italics and brackets at the end of a line: ' . implode(' ', array_unique($cut)) . ' Put back any that are part of the text.');
         }
         if ($left > 0 && $nodes) {
             $warnings[] = $left . ($left === 1 ? ' line' : ' lines') . ' outside any article, such as a title page or contents, ' . ($left === 1 ? 'was' : 'were') . ' left out.';
@@ -390,9 +397,12 @@ class CorporaOutline
     }
 
     /** Drops emphasis marks and an italic editor's note that is not part of the published text. */
-    private static function cleanText(string $text): string
+    private static function cleanText(string $text, array &$cut): string
     {
-        $text = preg_replace('/\s*\*\([^*]*\)\*\s*$/u', '', $text);
+        if (preg_match('/\s*\*(\([^*]*\))\*\s*$/u', $text, $m)) {
+            $cut[] = $m[1];
+            $text  = substr($text, 0, -strlen($m[0]));
+        }
         $text = trim(preg_replace('/\s+/u', ' ', $text));
         // An odd mark is the other half of one that was around the number.
         return substr_count($text, '**') % 2 ? trim(str_replace('**', '', $text)) : $text;
@@ -410,6 +420,10 @@ class CorporaOutline
     {
         $styles = ctype_digit($marker) ? ['num'] : [];
         if (!$roman && preg_match('/^[a-z]$/', $marker)) {
+            $styles[] = 'alpha';
+        }
+        // Past z: aa, then bb or ab. Only right after the letter before it, so a short word is not taken for one.
+        if (preg_match('/^(?:a[a-z]|([a-z])\1)$/', $marker) && array_filter($stack, fn ($l) => $l['style'] === 'alpha' && $l['value'] >= 26 && $l['value'] + 1 === self::value($marker, 'alpha'))) {
             $styles[] = 'alpha';
         }
         if (preg_match('/^[ivxl]+$/', $marker) && self::marker(self::value($marker, 'roman'), 'roman') === $marker) {
@@ -655,6 +669,7 @@ class CorporaOutline
                 [$article, $rest] = explode('.', $new, 2);
                 return $m[1] . $article . $m[3] . $rest;
             }, $n['text']);
+            $text = preg_replace_callback('/\b(Article\s+)([IVXLC]+)\b(?!\.\d|,?\s*(?:Section|§)\s*\d)/u', fn ($m) => $m[1] . ($to[$m[2]] ?? $m[2]), $text);
             $text = preg_replace_callback('/(?<![\w.])[IVXLC]+\.\d+(?:\.[0-9a-z]+)*\b/u', fn ($m) => $to[$m[0]] ?? $m[0], $text);
             $text = preg_replace_callback('/\b(subsections?\s+)(\d+)\b/i', function ($m) use ($to, $home) {
                 $new = $to[$home . '.' . $m[2]] ?? '';
@@ -1000,6 +1015,10 @@ class CorporaOutline
                     $errors[] = 'Text was added under ' . $nodes[$anchor]['cite'] . ', which is also being struck.';
                     continue;
                 }
+                if (isset($drop[self::parentOf($nodes, $anchor)])) {
+                    $errors[] = 'Text was added after ' . $nodes[$anchor]['cite'] . ', inside ' . $nodes[self::parentOf($nodes, $anchor)]['cite'] . ', which is also being struck.';
+                    continue;
+                }
                 $out[] = ['cite' => '', 'marker' => '', 'style' => $new['style'], 'depth' => $new['depth'], 'kind' => $new['kind'], 'text' => $new['text'], 'change' => 'added', 'by' => $new['by'], 'old' => ''];
             }
             if ($i < count($nodes)) {
@@ -1099,7 +1118,7 @@ if (!in_array($n['kind'], ['para', 'table'], true)) {
     public static function cleanInput(string $text): string
     {
         $table = strpos(ltrim($text), '|') === 0 ? self::table($text) : null;
-        if ($table !== null && count($table['head']) > 1) {
+        if ($table !== null && (count($table['head']) > 1 || $table['rows'])) {
             return self::tableText($table);
         }
         return trim(preg_replace('/\s+/u', ' ', $text));

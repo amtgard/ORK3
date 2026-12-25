@@ -297,4 +297,37 @@ final class CorporaOutlineTest extends TestCase
         $this->assertSame(['As in I.1.1', 'Also I.1.2'], [$live[4]['text'], $live[5]['text']]);
         $this->assertSame(['moves', 'unsure'], array_column(CorporaOutline::brokenReferences($r['nodes'], $r['moved'], $r['struck']), 'kind'));
     }
+
+    public function testAReferenceToAWholeArticleFollowsIt(): void
+    {
+        $n    = CorporaOutline::parse("Article I: One\nSection 1: A\n1. See Article II for detail, or Article II.1.1, or Article II, Section 1.1.\nArticle II: Two\nSection 1: B\n1. Bravo")['nodes'];
+        $live = CorporaOutline::followMoves($n, ['II' => 'III', 'II.1' => 'III.1', 'II.1.1' => 'III.1.1', 'III' => 'IV', 'III.1.1' => 'IV.1.1'])['nodes'];
+        $this->assertSame('See Article III for detail, or Article III.1.1, or Article III, Section 1.1.', $live[2]['text']);
+    }
+
+    public function testTextAddedInsideAStruckItemIsAnError(): void
+    {
+        $n = CorporaOutline::parse("Article I: One\nSection 1: A\n1. Alpha\n2. Bravo\n  a. Bravo one")['nodes'];
+        $r = CorporaOutline::apply($n, [['op' => 'insert_after', 'cite' => 'I.1.2.a', 'text' => 'New'], ['op' => 'strike', 'cite' => 'I.1.2']]);
+        $this->assertStringContainsString('inside I.1.2, which is also being struck', implode(' ', $r['errors']));
+    }
+
+    public function testListsPastZ(): void
+    {
+        foreach ([['aa', 'bb'], ['aa', 'ab']] as $more) {
+            $r = CorporaOutline::parse("Article I: One\nSection 1: A\n1. Alpha\n" . implode("\n", array_map(fn ($l) => "  $l. Item $l", array_merge(range('a', 'z'), $more))) . "\n2. Tail");
+            $this->assertSame(['I.1.1.z', 'I.1.1.aa', 'I.1.1.ab', 'I.1.2'], array_column(array_slice($r['nodes'], -4), 'cite'));
+            $this->assertCount($more[1] === 'bb' ? 1 : 0, $r['warnings']);
+        }
+        $n = CorporaOutline::parse("Article I: One\nSection 1: A\n1. What we aim\nto. and so on")['nodes'];
+        $this->assertCount(3, $n, 'a wrapped word is not an item');
+    }
+
+    public function testAnImportSaysWhatItLeftOutAndKeepsNarrowTables(): void
+    {
+        $r = CorporaOutline::parse("Article I: One\nSection 1: A\n1. Fees *(see the handbook)*\n\n| Award |\n|---|\n| Griffon |\n| Dragon |");
+        $this->assertStringContainsString('(see the handbook)', $r['warnings'][0]);
+        $this->assertSame("| Award |\n|---|\n| Griffon |\n| Dragon |", end($r['nodes'])['text']);
+        $this->assertSame(end($r['nodes'])['text'], CorporaOutline::cleanInput(end($r['nodes'])['text']));
+    }
 }

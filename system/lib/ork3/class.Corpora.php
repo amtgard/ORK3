@@ -16,6 +16,7 @@ class Corpora extends BallotStore
 {
     private const WORKING = ['draft', 'submitted', 'returned', 'finalized'];
     private const PUBLIC  = ['finalized', 'scheduled', 'passed', 'failed'];
+    private const LONGEST = 200000; // characters in one provision
 
     // -- who may do what ---------------------------------------------------------
 
@@ -33,7 +34,13 @@ class Corpora extends BallotStore
 
     public function onCommittee(int $uid, int $kingdomId): bool
     {
-        return $uid > 0 && $this->row('SELECT mundane_id FROM ' . DB_PREFIX . 'corpora_committee WHERE kingdom_id = :k AND mundane_id = :m', ['k' => $kingdomId, 'm' => $uid]) !== null;
+        return $uid > 0 && in_array($uid, array_column($this->sitting($kingdomId), 'mundane_id'), true);
+    }
+
+    /** Committee members who may act: one who moved to another kingdom or is suspended may not. */
+    private function sitting(int $kingdomId): array
+    {
+        return array_values(array_filter($this->committee($kingdomId), fn ($m) => $m['sits']));
     }
 
     private function mayReview(int $uid, int $kingdomId): bool
@@ -211,12 +218,15 @@ class Corpora extends BallotStore
         }
         foreach ($blocks as &$b) {
             $b = is_array($b) ? $b : [];
-            foreach (['text' => 20000, 'label' => 80, 'was' => 90] as $f => $max) {
+            foreach (['text' => PHP_INT_MAX, 'label' => 80, 'was' => 90] as $f => $max) {
                 $b[$f] = is_scalar($b[$f] ?? '') ? self::clip((string) ($b[$f] ?? ''), $max) : '';
             }
         }
         unset($b);
         $nodes = CorporaOutline::number($blocks);
+        foreach ($nodes as $n) {
+            self::whole($n['text'], $n['cite']);
+        }
         $texts = [];
         if ($follow) {
             $r     = CorporaOutline::followMoves($nodes, CorporaOutline::renumbered($nodes), $keep);
@@ -272,13 +282,39 @@ class Corpora extends BallotStore
         return $now !== null && (int) $now['document_id'] !== (int) $doc['based_on'] ? $now : null;
     }
 
-    /** $replace confirms publishing a draft begun before the current version took effect. */
+    /** The version and those it was built on, newest first. @return list<int> */
+    private function lineage(array $doc): array
+    {
+        $based = array_column($this->rows('SELECT document_id, based_on FROM ' . DB_PREFIX . 'corpora_document WHERE kingdom_id = :k', ['k' => $doc['kingdom_id']]), 'based_on', 'document_id');
+        $out   = [];
+        for ($id = (int) $doc['document_id']; $id > 0 && !in_array($id, $out, true); $id = (int) ($based[$id] ?? 0)) {
+            $out[] = $id;
+        }
+        return $out;
+    }
+
+    /** Passed proposals that restoring an earlier version takes back out of the corpora. @return array<int, string> proposal => title */
+    public function dropped(array $doc): array
+    {
+        if ($doc['status'] !== 'retired') {
+            return [];
+        }
+        $in = implode(',', $this->lineage($doc));
+        return array_column($this->rows('SELECT p.proposal_id, p.title FROM ' . DB_PREFIX . 'corpora_proposal p JOIN ' . DB_PREFIX . 'corpora_document d ON d.document_id = p.incorporated_in
+                                         WHERE p.kingdom_id = :k AND d.status <> \'draft\' AND p.incorporated_in NOT IN (' . $in . ') AND NOT EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'corpora_change c
+                                         WHERE c.proposal_id = p.proposal_id AND c.kind IN (\'voted\', \'settled\') AND c.document_id IN (' . $in . ')) ORDER BY p.proposal_id', ['k' => $doc['kingdom_id']]), 'title', 'proposal_id');
+    }
+
+    /** $replace confirms publishing a draft begun before the current version took effect, or dropping passed changes. */
     public function makeCurrent(int $uid, int $documentId, bool $replace = false): void
     {
         $doc = $this->document($documentId) ?? throw new BallotRefusal('That version was not found.');
         $this->requireRun($uid, (int) $doc['kingdom_id']);
         if (!$replace && ($now = $this->overtaken($doc))) {
             throw new BallotRefusal($now['label'] . ' took effect after this draft was begun, so publishing it would undo what ' . $now['label'] . ' changed. Reload the page to compare them.');
+        }
+        if (!$replace && ($out = $this->dropped($doc))) {
+            throw new BallotRefusal('This version does not have what passed in: ' . implode(', ', $out) . '. Reload the page to see what restoring it does.');
         }
         $this->publish($uid, $doc);
     }
@@ -302,6 +338,15 @@ class Corpora extends BallotStore
         $id  = (int) $doc['document_id'];
         $this->atomically(function () use ($uid, $doc, $kid, $id) {
             $nodes = array_map(fn ($n) => array_diff_key($n, ['was' => 1]), $doc['nodes']);
+            if ($doc['status'] === 'retired') {
+                // What passed later waits to be written in again; what this version already had does not.
+                if ($out = $this->dropped($doc)) {
+                    $this->run('UPDATE ' . DB_PREFIX . 'corpora_proposal SET incorporated_in = NULL WHERE proposal_id IN (' . implode(',', array_keys($out)) . ')');
+                }
+                $in = implode(',', $this->lineage($doc));
+                $this->run('UPDATE ' . DB_PREFIX . 'corpora_proposal p JOIN ' . DB_PREFIX . 'corpora_change c ON c.proposal_id = p.proposal_id AND c.kind IN (\'voted\', \'settled\') AND c.document_id IN (' . $in . ')
+                            SET p.incorporated_in = c.document_id WHERE p.incorporated_in IS NULL AND p.kingdom_id = :k', ['k' => $kid]);
+            }
             $this->run('UPDATE ' . DB_PREFIX . 'corpora_document SET status = \'retired\' WHERE kingdom_id = :k AND status = \'current\'', ['k' => $kid]);
             $this->patch('corpora_document', 'document_id', $id, ['status' => 'current', 'nodes_json' => self::encode($nodes), 'effective_on' => $doc['effective_on'] ?? substr(self::now(), 0, 10)]);
             $this->record($uid, $kid, $id, 'version', ['note' => $doc['label'] . ($doc['status'] === 'draft' ? ' took effect.' : ' was restored.')]);
@@ -485,7 +530,7 @@ class Corpora extends BallotStore
         if ($label === '') {
             throw new BallotRefusal('Name the new version, such as v5.4.');
         }
-        $id = $this->atomically(function () use ($uid, $kingdomId, $ids, $label, $revision) {
+        return $this->atomically(function () use ($uid, $kingdomId, $ids, $label, $revision, $publish) {
             // Holding the current version keeps a second reviewer from writing the same proposals in twice.
             $this->row('SELECT document_id FROM ' . DB_PREFIX . 'corpora_document WHERE kingdom_id = :k AND status = \'current\' FOR UPDATE', ['k' => $kingdomId]);
             $t = $this->tracked($kingdomId, $ids) ?? throw new BallotRefusal('There is no current version to build on.');
@@ -511,12 +556,11 @@ class Corpora extends BallotStore
             }
             $id = $this->saveDocument($uid, $kingdomId, $label, $nodes, null, null);
             $this->run('UPDATE ' . DB_PREFIX . 'corpora_proposal SET incorporated_in = :d WHERE proposal_id IN (' . implode(',', $on) . ')', ['d' => $id]);
+            if ($publish) {
+                $this->publish($uid, $this->document($id));
+            }
             return $id;
         });
-        if ($publish) {
-            $this->publish($uid, $this->document($id));
-        }
-        return $id;
     }
 
     /** Takes a passed proposal off the waiting list because its change is already in the text. */
@@ -586,7 +630,7 @@ class Corpora extends BallotStore
         if ($doc === null || !$this->mayReview($uid, $kid)) {
             throw BallotRefusal::notAllowed('Only the corpora committee and kingdom officers can fix the text.');
         }
-        $text = CorporaOutline::cleanInput(self::clip($text, 20000));
+        $text = CorporaOutline::cleanInput(self::whole($text, $cite));
         $note = self::clip($note, 300);
         if ($text === CorporaOutline::cleanInput($original)) {
             throw new BallotRefusal('Nothing changed.');
@@ -599,7 +643,7 @@ class Corpora extends BallotStore
             throw new BallotRefusal($judged['ask'], 8);
         }
         $this->replaceText($uid, $documentId, $cite, $original, $text, ['note' => $note === '' ? null : $note]);
-        foreach ($this->committee($kid) as $m) {
+        foreach ($this->sitting($kid) as $m) {
             if ($m['mundane_id'] !== $uid) {
                 $this->notify($m['mundane_id'], 'corpora', $this->persona($uid) . ' corrected ' . $cite . ' without a vote.', 'Ballot/corpora/' . $kid);
             }
@@ -642,7 +686,7 @@ class Corpora extends BallotStore
                     $this->patch('corpora_document', 'document_id', (int) $d['document_id'], ['nodes_json' => self::encode($nodes)]);
                 }
             }
-            foreach ($this->rows('SELECT proposal_id, changes_json FROM ' . DB_PREFIX . 'corpora_proposal WHERE kingdom_id = :k AND incorporated_in IS NULL', ['k' => $kid]) as $p) {
+            foreach ($this->rows('SELECT proposal_id, changes_json FROM ' . DB_PREFIX . 'corpora_proposal WHERE kingdom_id = :k AND incorporated_in IS NULL FOR UPDATE', ['k' => $kid]) as $p) {
                 $changes = json_decode((string) $p['changes_json'], true) ?: [];
                 $hit     = false;
                 foreach ($changes as &$c) {
@@ -674,7 +718,8 @@ class Corpora extends BallotStore
         $out   = [];
         foreach ($rows as $r) {
             $id    = (int) $r['mundane_id'];
-            $out[] = ['mundane_id' => $id, 'persona' => $names[$id]['persona'] ?? 'Former player', 'park' => $names[$id]['park'] ?? '', 'is_chair' => (bool) $r['is_chair']];
+            $out[] = ['mundane_id' => $id, 'persona' => $names[$id]['persona'] ?? 'Former player', 'park' => $names[$id]['park'] ?? '', 'is_chair' => (bool) $r['is_chair'],
+                'sits' => isset($names[$id]) && $names[$id]['kingdom_id'] === $kingdomId && !$names[$id]['suspended']];
         }
         usort($out, fn ($a, $b) => [$b['is_chair'], strtolower($a['persona'])] <=> [$a['is_chair'], strtolower($b['persona'])]);
         return $out;
@@ -755,7 +800,7 @@ class Corpora extends BallotStore
         $r['checks']   = $working ? CorporaOutline::check($doc['nodes'] ?? [], $r['changes'], $r) : [];
         unset($r['changes_json']);
 
-        $committee      = $this->committee($kid);
+        $committee      = $this->sitting($kid);
         $onCommittee    = in_array($uid, array_column($committee, 'mundane_id'), true);
         $r['reviews']   = $author || $reviewer ? $this->reviews($proposalId) : [];
         $r['tally']     = $this->reviewTally($r['reviews'], $committee);
@@ -847,6 +892,16 @@ class Corpora extends BallotStore
         return $this->proposal($proposalId, $uid);
     }
 
+    /** The text as given, or a refusal: cutting it short would lose words without saying so. */
+    private static function whole($text, string $cite): string
+    {
+        $text = trim((string) $text);
+        if (mb_strlen($text) > self::LONGEST) {
+            throw new BallotRefusal(($cite !== '' ? $cite : 'One provision') . ' is too long to save. Split it into shorter provisions of up to ' . number_format(self::LONGEST) . ' characters.');
+        }
+        return $text;
+    }
+
     private function cleanChanges(array $changes): array
     {
         $out = [];
@@ -854,9 +909,10 @@ class Corpora extends BallotStore
             if (!is_array($c) || !in_array($c['op'] ?? '', CorporaOutline::OPS, true)) {
                 continue;
             }
+            $cite  = self::clip($c['cite'] ?? '', 80);
             $out[] = [
-                'op' => $c['op'], 'cite' => self::clip($c['cite'] ?? '', 80), 'original' => self::clip($c['original'] ?? '', 20000),
-                'text' => $c['op'] === 'strike' ? '' : CorporaOutline::cleanInput(self::clip($c['text'] ?? '', 20000)),
+                'op' => $c['op'], 'cite' => $cite, 'original' => self::whole($c['original'] ?? '', $cite),
+                'text' => $c['op'] === 'strike' ? '' : CorporaOutline::cleanInput(self::whole($c['text'] ?? '', $cite)),
             ];
         }
         return $out;
@@ -880,7 +936,7 @@ class Corpora extends BallotStore
         }
         $now = self::now();
         $this->patch('corpora_proposal', 'proposal_id', $proposalId, ['status' => 'submitted', 'submitted_at' => $now, 'updated_at' => $now]);
-        foreach ($this->committee((int) $p['kingdom_id']) as $m) {
+        foreach ($this->sitting((int) $p['kingdom_id']) as $m) {
             if ($m['mundane_id'] !== $uid) {
                 $this->notify($m['mundane_id'], 'corpora', 'Corpora proposal to review: ' . $p['title'], 'Ballot/proposal/' . $proposalId);
             }

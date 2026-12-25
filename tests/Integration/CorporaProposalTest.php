@@ -348,4 +348,69 @@ final class CorporaProposalTest extends TestCase
         $this->assertStringContainsString('The Prime Minister **shall** keep the rolls.', $md);
         $this->assertStringContainsString('- **Rationale:** Because', $md);
     }
+
+    public function testRestoringAnEarlierVersionPutsPassedChangesBackOnTheList(): void
+    {
+        $p = $this->forwarded('Seven times', [$this->amend('I.1.2', 'Voting members should attend seven times.')]);
+        $this->agenda(['item_type' => 'corpora', 'proposal_id' => $p]);
+        $this->c->setVoteStatus($p, 'passed');
+        $v2 = $this->c->integrate($this->pm, 17, [$p], 'v2', $this->c->tracked(17)['document']['revision'], true);
+        $this->assertSame([], $this->c->awaitingIncorporation(17));
+        $this->assertSame([$p => 'Seven times'], $this->c->dropped($this->c->document($this->doc)));
+        $this->refused('does not have what passed in: Seven times', fn () => $this->c->makeCurrent($this->pm, $this->doc));
+        $this->c->makeCurrent($this->pm, $this->doc, true);
+        $this->assertSame([$p], array_map('intval', array_column($this->c->awaitingIncorporation(17), 'proposal_id')));
+        $this->c->makeCurrent($this->pm, $v2);
+        $this->assertSame([], $this->c->awaitingIncorporation(17), 'the version that has it takes it off again');
+    }
+
+    public function testAFailedPublishLeavesPassedProposalsWaiting(): void
+    {
+        $p = $this->forwarded('Broken', [$this->amend('I.1.3', 'See IX.9.9 for how events count.')]);
+        $this->agenda(['item_type' => 'corpora', 'proposal_id' => $p]);
+        $this->c->setVoteStatus($p, 'passed');
+        $c = new class () extends Corpora {
+            protected function insert(string $table, array $cols): int
+            {
+                if ($table === 'corpora_change') {
+                    throw new RuntimeException('disk full');
+                }
+                return parent::insert($table, $cols);
+            }
+        };
+        try {
+            $c->integrate($this->pm, 17, [$p], 'v2', $this->c->tracked(17)['document']['revision'], true);
+            $this->fail('expected the write to fail');
+        } catch (RuntimeException $e) {
+            $this->assertSame('disk full', $e->getMessage());
+        }
+        $this->assertCount(1, $this->c->awaitingIncorporation(17));
+    }
+
+    public function testACommitteeMemberWhoMovedAwayCannotAct(): void
+    {
+        $m = $this->voter('mover');
+        $this->c->setCommitteeMember($this->pm, 17, $m, true);
+        $this->assertTrue($this->c->onCommittee($m, 17));
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET kingdom_id = 1 WHERE mundane_id = $m");
+        $this->assertFalse((new Corpora())->onCommittee($m, 17));
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET kingdom_id = 17, suspended = 1 WHERE mundane_id = $m");
+        $this->assertFalse((new Corpora())->onCommittee($m, 17));
+        $this->assertSame([false], array_column((new Corpora())->committee(17), 'sits'), 'still listed, to be removed');
+    }
+
+    public function testALongTableIsKeptWhole(): void
+    {
+        $table = "| Award | For |\n|---|---|\n" . str_repeat("| Griffon | Courage |\n", 1500);
+        $id    = $this->c->importDocument($this->pm, 17, ['label' => 'big', 'text' => self::CORPORA . "\n\n" . $table])['document_id'];
+        $doc   = $this->c->document($id);
+        $was   = end($doc['nodes'])['text'];
+        $this->assertGreaterThan(20000, strlen($was));
+        $this->c->saveOutline($this->pm, $id, $doc['revision'], $doc['nodes']);
+        $after = $this->c->document($id)['nodes'];
+        $this->assertSame($was, end($after)['text']);
+        $nodes            = $doc['nodes'];
+        $nodes[2]['text'] = str_repeat('x', 200001);
+        $this->refused('I.1.1 is too long', fn () => $this->c->saveOutline($this->pm, $id, $this->c->document($id)['revision'], $nodes));
+    }
 }

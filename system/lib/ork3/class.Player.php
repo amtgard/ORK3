@@ -2701,6 +2701,10 @@ class Player extends Ork3
                 'to'   => $to_player['Player'],
             ];
 
+            if ($_why = Ork3::$Lib->ballot->mergeBlock((int)$fromMundane['id'], (int)$toMundane['id'])) {
+                return ProcessingError($_why);
+            }
+
             // Memories and audit rows follow the survivor. Done first, and checked: if
             // one write fails, stop before anything else changes or the source row goes.
             $_lf = (int)$fromMundane['id'];
@@ -2722,7 +2726,7 @@ class Player extends Ork3
                 }
             }
 
-            // Votes, candidacies and corpora proposals follow the survivor, one vote each.
+            // Votes, candidacies and corpora proposals follow the survivor.
             try {
                 Ork3::$Lib->ballot->mergePlayers($_lf, $_lt);
             } catch (RuntimeException $_e) {

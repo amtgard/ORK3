@@ -76,6 +76,11 @@
 	}
 	window.BlAsk = ask;
 
+	/* Before the page reloads: true unless a form other than these has edits the person wants to keep. */
+	function leave(but) {
+		var lost = $$('form[data-bl].is-edited').some(function (f) { return but.indexOf(f) < 0; });
+		return lost ? ask('You have typed something else on this page that is not saved. Going on loses it.', null, 'Go on without it') : Promise.resolve(true);
+	}
 	function finish(d) {
 		if (d.warnings && d.warnings.length) {
 			return ask(d.provisions + ' provisions read. Worth a look:', d.warnings.slice(0, 12), 'Open the draft').then(function () { go(d); });
@@ -101,12 +106,13 @@
 		});
 		var before = Promise.resolve(true);
 		if (f.dataset.bl === 'cast') { before = review(f); } else if ((e.submitter && e.submitter.dataset.confirm) || f.dataset.confirm) { before = ask((e.submitter && e.submitter.dataset.confirm) || f.dataset.confirm); }
+		if (!f.dataset.done || f.dataset.bl === 'update') { before = before.then(function (yes) { return yes && leave([f]); }); } // the rest reload the page
 		before.then(function (yes) {
 			if (!yes) { return; }
 			f.classList.add('is-busy');
 			say(msg, '');
 			send(f.dataset.bl, data).then(function (d) {
-				if (f.dataset.done && !d.goto) { f.classList.remove('is-busy'); say(msg, f.dataset.done, true); if (f.dataset.bl === 'update') { window.location.reload(); } return; }
+				if (f.dataset.done && !d.goto) { f.classList.remove('is-busy', 'is-edited'); say(msg, f.dataset.done, true); if (f.dataset.bl === 'update') { window.location.reload(); } return; }
 				finish(d);
 			}).catch(function (err) { f.classList.remove('is-busy'); say(msg, err.message); });
 		});
@@ -138,6 +144,8 @@
 		var data = new FormData();
 		Object.keys(b.dataset).forEach(function (k) { if (['blDo', 'confirm', 'blSave'].indexOf(k) < 0) { data.append(k, b.dataset[k]); } });
 		(b.dataset.confirm ? ask(b.dataset.confirm) : Promise.resolve(true)).then(function (yes) {
+			return yes && leave([b.dataset.blSave && document.querySelector(b.dataset.blSave)]);
+		}).then(function (yes) {
 			if (!yes) { return; }
 			b.disabled = true;
 			var form = b.dataset.blSave && document.querySelector(b.dataset.blSave), edited = form && form.classList.contains('is-edited');
@@ -164,7 +172,7 @@
 	});
 
 	/* -- unsaved edits ------------------------------------------------------------- */
-	$$('form[data-bl=update]').forEach(function (f) { f.addEventListener('input', function () { f.classList.add('is-edited'); }); });
+	$$('form[data-bl]').forEach(function (f) { f.addEventListener('input', function () { f.classList.add('is-edited'); }); });
 	$$('[data-bl-link]').forEach(function (b) {
 		b.addEventListener('click', function () {
 			var url = new URL(cfg.uir + b.dataset.blLink, window.location.href).href;

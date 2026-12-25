@@ -45,7 +45,7 @@ Times are the ORK's own (Central). If you are in another time zone, yours is sho
 
 Where the kingdom has a voting-eligibility report, the roll comes from it when voting opens. Someone who becomes eligible while voting is open can still vote. Elsewhere, officers keep the roll. Every correction needs a reason. The ORK holds no birth dates, so officers take off anyone under age.
 
-Mark people who vote on paper under **Voters**. They cannot then vote online, and paper counts cannot exceed the number marked.
+Mark people who vote on paper under **Voters**. They cannot then vote online, and paper counts cannot exceed the number marked. Marking or unmarking someone after the counts are entered clears them, so count again.
 
 ## Secrecy
 
@@ -69,7 +69,7 @@ On the **Corpora** page, officers can:
 - **Paste a whole document** from Google Docs, Word or a PDF. Articles, sections, numbered items and tables are recognized. PDF and Word files cannot be uploaded.
 - **Write a new version** in the editor, from a blank page or a copy of the current one.
 
-Either makes a draft that only officers see. It lists what differs from the current version. **Make current** publishes it, and warns you if a newer version took effect after the draft was begun. Earlier versions stay readable.
+Either makes a draft that only officers see. It lists what differs from the current version. **Make current** publishes it, and warns you if a newer version took effect after the draft was begun. Earlier versions stay readable. Restoring one names the passed changes it does not have and puts them back on the list to be written in.
 
 **Download PDF** gives anyone the version they are reading as a finished document, with a cover, linked contents and page numbers.
 

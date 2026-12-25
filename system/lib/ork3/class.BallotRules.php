@@ -276,6 +276,8 @@ class BallotRules
                 $say('block', 'Declarations must close after they open.');
             } elseif ($open && $open < $dClose) {
                 $say('block', 'Voting cannot open before declarations close.');
+            } elseif (($ballot['status'] ?? '') === 'draft' && $dClose <= $now && !array_filter(array_merge(...array_column($items, 'candidates')), fn ($c) => in_array($c['status'], ['declared', 'qualified'], true))) {
+                $say('block', 'Declarations would already be closed, and no one is standing. Choose a later date for them to close.');
             }
             $days = $rules['ElectionMinDays'];
             if (!$park && $days && $open && $end > $open && $end - $open < $days * 86400 - 3600) {
