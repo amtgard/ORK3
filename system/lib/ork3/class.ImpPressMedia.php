@@ -296,11 +296,13 @@ class ImpPressMedia
         $key = bin2hex(random_bytes(16));
         $dir = self::root() . date('Ym') . '/';
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            error_log(__METHOD__ . ': could not write to ' . $dir);
             return self::fail(self::E_SAVE);
         }
         $path = $dir . $key . '.' . $ext;
         if (@file_put_contents($path, $blob) !== strlen($blob)) {
             @unlink($path);
+            error_log(__METHOD__ . ': could not write to ' . $path);
             return self::fail(self::E_SAVE);
         }
         @chmod($path, 0664);

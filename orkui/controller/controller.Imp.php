@@ -322,6 +322,8 @@ class Controller_Imp extends Controller
         // The switch is per kingdom/principality (and Amtgard); a park follows its kingdom.
         $this->data['ShowEnableToggle'] = $this->Imp->access_can_toggle($this->impUid(), $k, $p);
         $this->data['Enabled'] = (bool) $scope['enabled'];
+        // ORK admins, on Amtgard's page: the server setting every printed QR code depends on.
+        $this->data['UnfixedBase'] = $k === 0 && $this->data['ImpIsAdmin'] ? $this->Imp->suite_unfixed_base() : null;
         $review = null;
         if (!empty($scope['enabled'])) {
             $r = $this->Imp->suite_team_review($k, $p);

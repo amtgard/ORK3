@@ -445,6 +445,15 @@ class Model_Imp extends Model
         return $this->suite()->eventActions($eventId);
     }
 
+    /**
+     * The address links and QR codes would use when the server has no fixed one
+     * (IMP_PUBLIC_URL missing from its config), or null when it is set.
+     */
+    public function suite_unfixed_base(): ?string
+    {
+        return ImpSuite::publicBaseIsFixed() ? null : ImpSuite::publicBase();
+    }
+
     public function suite_public_url(string $route): string
     {
         return ImpSuite::publicUrl($route);

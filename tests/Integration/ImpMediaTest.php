@@ -288,6 +288,9 @@ final class ImpMediaTest extends TestCase
     /** DR16: a delete that can't unlink says which files are left. */
     public function test_delete_reports_files_it_could_not_remove(): void
     {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('Root can delete from a read-only folder; run as another user.');
+        }
         $f = $this->tmpFile((string) file_get_contents(self::FIXTURE));
         $key = $this->ok($this->media->process($f, 'image/jpeg'))['FileKey'];
         $dir = dirname((string) $this->media->path($key, 'master'));

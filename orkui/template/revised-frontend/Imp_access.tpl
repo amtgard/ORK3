@@ -77,6 +77,9 @@ $impConfig = [
 
     <div class="imp-admin">
         <div class="imp-msg imp-msg-error" id="imp-a-error" role="alert" hidden></div>
+        <?php if (is_string($UnfixedBase ?? null)): ?>
+            <div class="imp-msg imp-msg-warning"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>This server has no fixed public address, so QR codes and shared links use whatever address the officer has open, now <strong><?= $impH($UnfixedBase) ?></strong>. Set <code>IMP_PUBLIC_URL</code> in config.php before anyone prints.</span></div>
+        <?php endif; ?>
 
         <?php if ($aToggle): ?>
             <section class="imp-switch-card<?= $aEnabled ? ' is-on' : '' ?>" id="imp-switch-card" aria-labelledby="imp-switch-title">

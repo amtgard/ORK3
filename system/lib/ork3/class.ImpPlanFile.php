@@ -94,11 +94,13 @@ class ImpPlanFile
         }
         $dir = $this->monthDir();
         if ($dir === null) {
+            error_log(__METHOD__ . ': could not write to ' . self::root());
             return $this->fail(self::E_SAVE);
         }
         $key = bin2hex(random_bytes(16));
         if (!$this->write($dir . $key . '.pdf', $data)) {
             $this->delete($key);
+            error_log(__METHOD__ . ': could not write to ' . $dir);
             return $this->fail(self::E_SAVE);
         }
         return ['Status' => 0, 'Error' => '', 'FileKey' => $key, 'Bytes' => $bytes];
@@ -275,11 +277,13 @@ class ImpPlanFile
 
         $dir = $this->monthDir();
         if ($dir === null) {
+            error_log(__METHOD__ . ': could not write to ' . self::root());
             return $this->fail(self::E_SAVE);
         }
         $key = bin2hex(random_bytes(16));
         if (!$this->write($dir . $key . '.jpg', $jpeg) || !$this->write($dir . $key . '_thumb.jpg', $thumb)) {
             $this->delete($key);
+            error_log(__METHOD__ . ': could not write to ' . $dir);
             return $this->fail(self::E_SAVE);
         }
         return ['Status' => 0, 'Error' => '', 'FileKey' => $key, 'Width' => $width, 'Height' => $height, 'Bytes' => strlen($jpeg)];
