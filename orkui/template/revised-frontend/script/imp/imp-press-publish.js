@@ -257,7 +257,7 @@
             field(form, 'One-line description', textInput('summary', 240, '', 'Our spring recruiting flyer, ready to print'));
             var aud = el('fieldset', 'imp-fieldset');
             aud.appendChild(el('legend', 'imp-label', 'Who can download it'));
-            radio(aud, 'audience', 'team', 'IMP team — only your Marketing team', true);
+            radio(aud, 'audience', 'team', 'Marketing team — nobody else sees it', true);
             radio(aud, 'audience', 'players', 'Players — anyone signed in to the ORK', false);
             radio(aud, 'audience', 'public', isManager()
                 ? 'Public — on your press page, for anyone'

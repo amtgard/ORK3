@@ -77,7 +77,7 @@ final class ImpPressTeamTplTest extends TestCase
             'Ext' => 'pdf', 'Bytes' => 204800, 'SourceDesignId' => 0, 'EventDetailId' => 0,
             'UpdatedAt' => '2026-11-28 09:00:00', 'PublishedAt' => '2026-11-28 09:00:00',
             'CanEdit' => true, 'CanManage' => false,
-            'Can' => ['Edit' => true, 'Manage' => false, 'ShowBelow' => false, 'Replace' => true, 'DeleteVersion' => false],
+            'Can' => ['Edit' => true, 'Manage' => false, 'Remove' => true, 'ShowBelow' => false, 'Replace' => true, 'DeleteVersion' => false],
             'Downloads' => ['Total' => 12, 'Last30' => 4, 'Public' => 0, 'Signed' => 12],
             'Url' => 'ImpPress/file/' . $id, 'EditUrl' => 'ImpPress/edit/k7&item=' . $id,
         ];
@@ -141,7 +141,7 @@ final class ImpPressTeamTplTest extends TestCase
         return $over + $this->itemRow([
             'ItemId' => 32, 'Type' => 'release', 'Title' => 'Spring War comes to town', 'Audience' => 'team', 'Status' => 'draft', 'State' => 'draft',
             'Url' => 'ImpPress/read/32', 'EditUrl' => 'ImpPress/edit/k7&item=32', 'HasDraft' => true, 'CurrentVersion' => 0, 'Ext' => '', 'Bytes' => 0,
-            'Can' => ['Edit' => true, 'Manage' => false, 'ShowBelow' => false, 'Replace' => false, 'DeleteVersion' => false],
+            'Can' => ['Edit' => true, 'Manage' => false, 'Remove' => true, 'ShowBelow' => false, 'Replace' => false, 'DeleteVersion' => false],
         ]) + [
             'Body' => [],
             'DraftBody' => ['headline' => 'Spring War comes to town', 'subhead' => 'Three days of battle in the park', 'city' => 'Austin',
@@ -154,7 +154,7 @@ final class ImpPressTeamTplTest extends TestCase
     private function graphicItem(bool $manager = false): array
     {
         return $this->itemRow(['ItemId' => 33, 'Type' => 'graphic', 'Title' => 'Banner art', 'Ext' => 'png', 'CurrentVersion' => 2, 'EditUrl' => 'ImpPress/edit/k7&item=33',
-            'CanManage' => $manager, 'Can' => ['Edit' => true, 'Manage' => $manager, 'ShowBelow' => $manager, 'Replace' => true, 'DeleteVersion' => $manager]]) + [
+            'CanManage' => $manager, 'Can' => ['Edit' => true, 'Manage' => $manager, 'Remove' => true, 'ShowBelow' => $manager, 'Replace' => true, 'DeleteVersion' => $manager]]) + [
             'Body' => [], 'DraftBody' => [],
             'Versions' => [
                 ['VersionNo' => 1, 'Ext' => 'png', 'Bytes' => 10240, 'Width' => 800, 'Height' => 600, 'Note' => '', 'UploadedAt' => '2026-10-01 10:00:00',
@@ -209,7 +209,7 @@ final class ImpPressTeamTplTest extends TestCase
     public function testTeamViewShowsTheRuleTheChecklistAndTheBrandItem(): void
     {
         $html = $this->impRender('ImpPress_index.tpl', $this->indexData('manager'));
-        foreach (['Photos may never show anyone under 18.', 'Write your About text', 'Download brand sheet', 'Download logos', 'imp-brand-kit.js', 'imp-pdf.js'] as $s) {
+        foreach (['Photos may never show anyone under 18.', 'About your group', 'Download brand sheet', 'Download logos', 'imp-brand-kit.js', 'imp-pdf.js'] as $s) {
             $this->assertStringContainsString($s, $html);
         }
         $this->assertStringNotContainsString('type="file" accept="image/svg', $html);
@@ -226,16 +226,58 @@ final class ImpPressTeamTplTest extends TestCase
         $this->assertStringNotContainsString('ImpBrand/index', $member);
         // A manager gets the link for every undone line.
         $manager = $this->block($this->impRender('ImpPress_index.tpl', $this->indexData('manager')), 'section', 'imppk-golive');
-        $this->assertStringContainsString('href="' . htmlspecialchars(UIR, ENT_QUOTES) . 'ImpBrand/index/k7"', $manager);
+        $this->assertStringContainsString('name="about"', $manager, 'an officer writes the About right here');
         $this->assertStringNotContainsString('An officer needs to:', $manager);
-        $this->assertStringContainsString('Write your About text', $manager);
+        $this->assertStringNotContainsString('Write your About text', $manager);
+    }
+
+    public function testOneSetupFormHoldsWhatIsMissingAndNamesTheResult(): void
+    {
+        $form = fn (array $done, array $over = []): string => $this->impRender('ImpPress_index.tpl', $this->indexData('manager', $over + ['Checklist' => $this->checklist($done)]));
+        $both = $form(['on', 'mark'], ['AboutDraft' => 'Wetlands is <b>a</b> kingdom.']);
+        $this->assertStringContainsString('name="email"', $this->block($both, 'form', 'imppk-setup-form'));
+        $this->assertStringContainsString('Wetlands is &lt;b&gt;a&lt;/b&gt; kingdom.</textarea>', $both);
+        $this->assertStringContainsString('Save and open our press page', $both);
+        $this->assertStringNotContainsString('id="imppk-contact"', $both, 'one place to enter the contact');
+
+        $this->assertStringNotContainsString('Save and open', $form(['on']), 'a logo is still missing');
+        $this->assertStringContainsString('id="imppk-contact"', $form(['on', 'contact', 'mark']));
+        $this->assertStringNotContainsString('imppk-setup-form', $form([]), 'Marketing is off: nothing to save yet');
+        $this->assertStringNotContainsString('imppk-setup-form', $form(['on', 'contact', 'about', 'mark']));
+        $member = $this->impRender('ImpPress_index.tpl', $this->indexData('member', ['Checklist' => $this->checklist(['on'])]));
+        $this->assertStringNotContainsString('imppk-setup-form', $member);
+    }
+
+    public function testThePlayersAddressWaitsForAPlayersFile(): void
+    {
+        $data = $this->indexData('manager');
+        $data['Items'] = [$this->itemRow(['Audience' => 'team'])];
+        $this->assertStringNotContainsString('imppk-downloads-url', $this->impRender('ImpPress_index.tpl', $data));
+        $data['Items'][] = $this->itemRow(['ItemId' => 40, 'Audience' => 'players']);
+        $this->assertStringContainsString('>Files for your players</label>', $this->impRender('ImpPress_index.tpl', $data));
+    }
+
+    public function testAnOfficersNewReleaseStartsPublicAndTheButtonSaysWhereItGoes(): void
+    {
+        $new = fn (string $role, string $type, bool $live): string => $this->impRender('ImpPress_edit.tpl', $this->editData($role, null, $type, ['PressLive' => $live,
+            'PressContact' => ['Name' => 'Press <Desk>', 'Email' => 'press@example.org', 'Phone' => '', 'Confirmed' => true]]));
+        $html = $new('manager', 'release', true);
+        $this->assertMatchesRegularExpression('#value="public" checked#', $html);
+        $this->assertStringContainsString('Publish to our public press page</span>', $html);
+        $this->assertStringContainsString('Press &lt;Desk&gt;, press@example.org', $html);
+        $this->assertStringNotContainsString('id="imppk-more" open', $html);
+        $this->assertStringContainsString('Publish for anyone with the link</span>', $new('manager', 'factsheet', false));
+        $this->assertMatchesRegularExpression('#value="team" checked#', $new('manager', 'statement', true));
+        $member = $new('member', 'release', true);
+        $this->assertMatchesRegularExpression('#value="team" checked#', $member);
+        $this->assertStringContainsString('Share with the Marketing team</span>', $member);
     }
 
     public function testAMemberSeesTheMemberLinesAndNoOfficerAside(): void
     {
         $data = $this->indexData('member', ['Checklist' => $this->checklist(['on', 'contact', 'about'])]);
         $golive = $this->block($this->impRender('ImpPress_index.tpl', $data), 'section', 'imppk-golive');
-        $this->assertStringContainsString('href="' . htmlspecialchars(UIR, ENT_QUOTES) . 'ImpBrand/index/k7"', $golive, 'the mark line is not manager-only');
+        $this->assertStringContainsString('href="' . htmlspecialchars(UIR, ENT_QUOTES) . 'ImpBrand/index/k7#edit-primary_mark"', $golive, 'the mark line is not manager-only');
         $this->assertStringContainsString('Add a logo or heraldry of your own', $golive);
         $this->assertStringNotContainsString('An officer needs to:', $golive);
     }
@@ -478,7 +520,7 @@ final class ImpPressTeamTplTest extends TestCase
         $html = $this->impRender('ImpPress_edit.tpl', $this->editData('member', $item, '', ['Date' => '2026-12-10']));
         $this->assertStringNotContainsString('</script><b>X', $html);
         $c = $this->config($html);
-        $this->assertSame(['item', 'type', 'isNew', 'date', 'isManager'], array_keys($c['press']));
+        $this->assertSame(['item', 'type', 'isNew', 'date', 'isManager', 'live', 'publishWords'], array_keys($c['press']));
         $this->assertStringContainsString('</script><b>X', $c['press']['item']['DraftBody']['headline']);
         $this->assertSame(['release', false, '2026-12-10', false], [$c['press']['type'], $c['press']['isNew'], $c['press']['date'], $c['press']['isManager']]);
         $this->assertNull($c['plan']);
@@ -578,8 +620,12 @@ final class ImpPressTeamTplTest extends TestCase
         $this->assertStringContainsString('imppk-sec-none', $html, 'an empty group is marked');
         $this->assertStringContainsString('imppk-sec-add', $html);
         $empty = $this->impRender('ImpPress_index.tpl', $this->indexData('manager', ['Items' => []]));
-        $this->assertSame(5, substr_count($empty, 'imppk-sec-none'));
-        foreach (['new=factsheet', 'new=release', 'new=statement'] as $q) {
+        $this->assertSame(4, substr_count($empty, 'imppk-sec-none'), 'no Statements row until there is one');
+        $this->assertStringNotContainsString('imppk-kit-cols', $empty, 'no column names over an empty kit');
+        $bare = $this->indexData('manager', ['Items' => []]);
+        $bare['Kit']['UsedBytes'] = 0;
+        $this->assertStringNotContainsString('imppk-storage', $this->impRender('ImpPress_index.tpl', $bare));
+        foreach (['new=factsheet', 'new=release'] as $q) {
             $this->assertMatchesRegularExpression('#class="imp-btn imp-btn-link imppk-sec-add" href="[^"]*' . $q . '"#', $empty, $q);
         }
         $this->assertMatchesRegularExpression('#imppk-sec-add" data-act="open-upload"#', $empty, 'an empty files group opens the upload panel');

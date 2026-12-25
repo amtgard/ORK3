@@ -74,6 +74,7 @@
 .imppk-contact-view > .imp-btn { grid-column: 2; grid-row: 1; justify-self: end; }
 .imppk-contact-form { display: flex; flex-direction: column; gap: 6px; }
 .imppk-contact-form .imp-label { margin-top: 4px; }
+.imppk-setup { max-width: 640px; margin: 8px 0 16px; }
 .imppk-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .imppk-stale > span { flex: 1 1 200px; }
 .imppk-brand-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -390,6 +391,8 @@
 .imppk-setting .imp-hint { margin: 0; }
 .imppk-setting-wide { grid-column: 1 / -1; }
 
+.imppk-more > summary { min-height: var(--imp-ctl); display: list-item; line-height: var(--imp-ctl); cursor: pointer; font-weight: 600; }
+.imppk-more[open] > summary { margin-bottom: 8px; }
 .imppk-publish .imp-fieldset { margin: 0 0 6px; }
 .imppk-actionbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .imppk-actionbar-gap { flex: 1 1 auto; }

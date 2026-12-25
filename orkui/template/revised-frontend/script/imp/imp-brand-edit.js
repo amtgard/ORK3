@@ -2652,6 +2652,13 @@
                 return !!(S.open && S.open.isDirty()) || setup.isDirty();
             });
         }
+        // A link that names an editor (the Press page's checklist: #edit-about) opens it.
+        var m = /^#edit-([a-z_]+)$/.exec(root.location.hash || '');
+        var opener = m && editBtn(m[1]);
+        if (opener) {
+            openEditor(m[1], opener);
+            opener.scrollIntoView({ block: 'start' });
+        }
     }
 
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);

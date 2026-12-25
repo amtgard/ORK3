@@ -117,6 +117,30 @@ class Controller_ImpPress extends Controller
         $this->data['PressUseVersion']   = $this->ImpPress->consent_version();
         $this->data['Assets']            = $this->ImpPress->press_assets($k, $p);
         $this->data['IsManager']         = ($this->data['ImpRole'] ?? '') === 'manager';
+        $this->data['AboutDraft']        = $this->aboutDraft($k, $p);
+    }
+
+    /** A starter About for the setup panel, from the ORK; '' for a kingdom, a member, or an About already written. */
+    private function aboutDraft(int $k, int $p): string
+    {
+        foreach ($this->data['Checklist']['Lines'] ?? [] as $line) {
+            if (($line['Key'] ?? '') === 'about' && !empty($line['Done'])) {
+                return '';
+            }
+        }
+        if ($p <= 0 || !$this->data['IsManager']) {
+            return '';
+        }
+        try {
+            if (!isset($this->ImpBrand)) {
+                $this->load_model('ImpBrand');
+            }
+            $d = $this->ImpBrand->brand_draft_about($k, $p);
+            return (int) $d['Status'] === 0 ? (string) $d['Base'] : '';
+        } catch (\Throwable $e) {
+            error_log('Controller_ImpPress::aboutDraft: ' . $e->getMessage());
+            return '';
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -178,6 +202,10 @@ class Controller_ImpPress extends Controller
         $this->data['PlanUses']  = $item !== null ? $this->planUses((int) $item['ItemId']) : [];
         $this->data['IsManager'] = ($this->data['ImpRole'] ?? '') === 'manager';
         $this->data['PressUseVersion'] = $this->ImpPress->consent_version();
+        // What publishing adds to a release, and whether the page it lands on is up yet.
+        $kit = $this->ImpPress->kit_get($k, $p);
+        $this->data['PressContact'] = (int) $kit['Status'] === 0 ? $kit['Contact'] : null;
+        $this->data['PressLive'] = !empty($this->ImpPress->kit_checklist($k, $p)['Live']);
     }
 
     // -----------------------------------------------------------------------

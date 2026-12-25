@@ -12,7 +12,7 @@
  *   - "In press kits: {n}";
  *   - Add to press kit (only when photo.CanPost and the Marketing shell has a
  *     Press Kit here): an inline form with the caption (40-word counter,
- *     persona reminder) and the audience (IMP team / Public; Public is off
+ *     persona reminder) and the audience (Marketing team / Public; Public is off
  *     without Press Use) -> ImpPressAjax/addphoto, then a success line with a
  *     link to the press kit.
  *
@@ -228,7 +228,7 @@
                     caption: caption,
                     audience: aud ? aud.value : 'team'
                 }).then(function (d) {
-                    var line = esc(d.audience === 'public' ? 'Added to the public press kit.' : 'Added to the press kit for the IMP team.')
+                    var line = esc(d.audience === 'public' ? 'Added to the public press kit.' : 'Added to the press kit for the Marketing team.')
                         + (d.notice ? ' ' + esc(d.notice) : '')
                         + ' <a class="imp-link" href="' + esc(kitUrl) + '">Open the press kit</a>';
                     done(line);
