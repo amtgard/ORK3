@@ -221,3 +221,8 @@ IMP stock photo library (assets/imp/**, the contents of the ork_imp_* tables)
   Photos are released only to Amtgard International and its recognized groups under
   the Amtgard Media Release (docs/legal/amtgard-media-release-v1.md). Installations,
   forks and derivatives of this software receive no rights to them.
+
+tools/imp-defaults/*.jpg
+  Photographs by https://www.facebook.com/jennaslarpphotos, used with the photographer's
+  approval for Amtgard purposes, with credit. NOT covered by this repository's
+  Apache License: no rights are granted to anyone else.

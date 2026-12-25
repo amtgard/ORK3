@@ -191,6 +191,57 @@ final class ImpPhotoTest extends TestCase
         $this->assertCount(1, $got['Reach']);
     }
 
+    public function test_default_photos_load_once_for_everyone_and_stay_down(): void
+    {
+        $admin = $this->player('impPhAdm', $this->y, $this->k);
+        $this->officer($admin, AUTH_ADMIN, 0, AUTH_ADMIN);
+        $name = 'dflt-' . $this->marker . '.jpg';
+        $load = function (int $uid, array $over = []) use ($name): array {
+            $this->photos->setActor($uid);
+            return $this->photos->addDefault($name, $this->input($over), $this->jpeg());
+        };
+        $this->assertSame(3, $load($this->kOfficer)['Status'], 'ORK admins only');
+        $this->assertSame(1, $load($admin, ['Attest' => []])['Status'], 'the statements are still needed');
+        $this->assertSame(1, $load($admin, ['PhotographerUrl' => 'javascript:alert(1)'])['Status'], 'https only');
+        $first = $load($admin, ['PhotographerUrl' => 'https://www.facebook.com/someone']);
+        $this->assertSame([0, true], [$first['Status'], $first['Added'] ?? null], (string) $first['Error']);
+        $id = $first['PhotoId'];
+        $this->photos->setActor($this->member);
+        $this->assertTrue($this->photos->isVisible($id, $this->k, $this->z), 'a park sees it');
+        $this->assertTrue($this->photos->canServe($this->member, $id));
+        $this->assertSame('https://www.facebook.com/someone', $this->photos->get($id, $this->k, 0)['CreditUrl']);
+        $again = $load($admin);
+        $this->assertSame([false, $id], [$again['Added'], $again['PhotoId']]);
+        $this->photos->setActor($admin);
+        $this->assertSame(0, $this->photos->correctCredit($id, 'Someone else', 'Wrong person')['Status']);
+        $this->assertSame('', $this->dbRow($id)['photographer_url'], 'the old link goes with the old credit');
+        Ork3::$Lib->imptakedown->setActor($admin);
+        $this->assertSame(0, Ork3::$Lib->imptakedown->direct($id, 'other', 'test')['Status']);
+        $gone = $load($admin);
+        $this->assertSame([false, 'removed'], [$gone['Added'], $gone['PhotoStatus']], 'a takedown is final');
+    }
+
+    public function test_the_shipped_default_photos_are_complete(): void
+    {
+        $dir = dirname(__DIR__, 2) . '/tools/imp-defaults/';
+        $set = json_decode((string) file_get_contents($dir . 'photos.json'), true);
+        $this->assertTrue($set['credit_required']);
+        $this->assertNotSame('', $set['credit']);
+        $this->assertStringStartsWith('https://', $set['photographer_url']);
+        $files = array_column($set['photos'], 'file');
+        $this->assertEqualsCanonicalizing(array_map('basename', glob($dir . '*.jpg')), $files, 'every file is listed, once');
+        $seeded = (string) file_get_contents(dirname(__DIR__, 2) . '/db-migrations/2026-12-07-imp-foundation.sql');
+        foreach ($set['photos'] as $ph) {
+            $this->assertNotSame('', $ph['title']);
+            foreach ($ph['tags'] as $tag) {
+                $this->assertStringContainsString("('{$tag}', 0, NOW())", $seeded, 'a standard tag');
+            }
+            foreach ($ph['focal'] as $f) {
+                $this->assertTrue($f >= 0 && $f <= 1);
+            }
+        }
+    }
+
     public function test_create_requires_all_attestations(): void
     {
         $r = $this->create($this->yOfficer, $this->k, $this->y, [

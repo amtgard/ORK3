@@ -23,7 +23,7 @@ final class ImpSuiteSchemaTest extends TestCase
 
     /** ork_imp_photo's columns as the foundation migration defines them. */
     private const PHOTO_COLUMNS = ['imp_photo_id', 'owner_kingdom_id', 'owner_park_id', 'uploader_id', 'title', 'description',
-        'release_version', 'credit_required', 'photographer_is_uploader', 'photographer_credit', 'attested_at', 'focal_x', 'focal_y',
+        'release_version', 'credit_required', 'photographer_is_uploader', 'photographer_credit', 'photographer_url', 'attested_at', 'focal_x', 'focal_y',
         'width', 'height', 'file_key', 'status', 'created_at', 'updated_at'];
 
     protected function setUp(): void
@@ -54,7 +54,7 @@ final class ImpSuiteSchemaTest extends TestCase
     {
         $this->assertSame('varchar(200)', $this->columnType('imp_brand', 'about_one'));
         $this->assertStringNotContainsString("'about'", $this->columnType('imp_press_item', 'type'));
-        $this->assertSame([], $this->alteredColumns('imp_photo'));   // ork_imp_photo has exactly its foundation columns
+        $this->assertSame([], $this->alteredColumns('imp_photo'));   // its foundation columns and photographer_url (2026-12-26g), nothing else
         $this->assertSame('YES', $this->columnNullable('imp_press_item', 'show_until'));
         $this->assertSame('YES', $this->columnNullable('imp_press_item', 'review_by'));
     }

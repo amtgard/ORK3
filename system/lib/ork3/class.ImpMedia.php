@@ -52,13 +52,16 @@ class ImpMedia
     }
 
     /**
+     * $key: the file key to store under, for a caller that must recognize the
+     * photo again; a random one otherwise.
+     *
      * @return array{Status:int, Error:string, FileKey?:string, Width?:int, Height?:int}
      */
-    public function process(string $tmpPath, string $clientMime): array
+    public function process(string $tmpPath, string $clientMime, ?string $key = null): array
     {
         $previousLimit = $this->ensureMemory();
         try {
-            return $this->processFile($tmpPath, $clientMime);
+            return $this->processFile($tmpPath, $clientMime, $key);
         } finally {
             if ($previousLimit !== null) {
                 @ini_set('memory_limit', $previousLimit);
@@ -72,7 +75,7 @@ class ImpMedia
         return defined('DIR_IMP') ? DIR_IMP : DIR_ASSETS . 'imp/';
     }
 
-    private function processFile(string $tmpPath, string $clientMime): array
+    private function processFile(string $tmpPath, string $clientMime, ?string $key): array
     {
         if (!is_file($tmpPath) || !is_readable($tmpPath)) {
             return $this->fail(self::E_READ);
@@ -121,7 +124,7 @@ class ImpMedia
         }
         [$jpeg, $gd] = $master;
 
-        $key = bin2hex(random_bytes(16));
+        $key ??= bin2hex(random_bytes(16));
         $dir = self::root() . date('Ym') . '/';
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             error_log(__METHOD__ . ': could not write to ' . $dir);

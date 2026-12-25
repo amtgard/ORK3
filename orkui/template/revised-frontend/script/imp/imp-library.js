@@ -851,7 +851,8 @@
             + '<div class="imp-panel-media">' + media + '</div>'
             + '<div class="imp-panel-info">'
             + '<h2 class="imp-panel-title" id="imp-panel-title" tabindex="-1">' + esc(p.Title) + '</h2>'
-            + '<p class="imp-credit-line"><span>Photo: <strong>' + esc(p.Credit) + '</strong></span>'
+            + '<p class="imp-credit-line"><span>Photo: <strong>' + (/^https:\/\//.test(p.CreditUrl || '')
+                ? '<a class="imp-link" href="' + esc(p.CreditUrl) + '" target="_blank" rel="noopener">' + esc(p.Credit) + '</a>' : esc(p.Credit)) + '</strong></span>'
             + (p.CreditRequired ? '<span class="imp-badge imp-badge-req">Credit required</span>' : '<span class="imp-badge imp-badge-opt">Credit optional</span>')
             + '</p>'
             + '<p class="imp-release-line">Amtgard Media Release (' + esc(p.ReleaseVersion) + ') &middot; '

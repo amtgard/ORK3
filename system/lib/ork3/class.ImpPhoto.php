@@ -27,6 +27,7 @@ class ImpPhoto
 
     private const TITLE_MAX = 120;
     private const CREDIT_MAX = 120;
+    private const URL_MAX = 190;
     private const DESCRIPTION_MAX = 2000;
     private const CREDIT_REASON_MAX = 500;
 
@@ -148,6 +149,31 @@ class ImpPhoto
         return (int) $r['Status'] === 0 ? $this->ok(['PhotoId' => (int) $r['PhotoId']]) : $r;
     }
 
+    /**
+     * Load one of the photos that ship with the ORK into the Amtgard library
+     * (bin/imp-load-defaults.php). ORK admins only; the actor makes the four
+     * statements like any uploader. Works while Marketing is off Amtgard-wide,
+     * because kingdoms and parks see Amtgard's photos either way. $name keeps
+     * its file key, so a second run finds the photo, taken down or not, and
+     * leaves it alone.
+     *
+     * @return array{Status:int, Error:string, PhotoId?:int, Added?:bool, PhotoStatus?:string}
+     */
+    public function addDefault(string $name, array $in, string $path): array
+    {
+        if (!Ork3::$Lib->impaccess->isManager($this->actor, 0, 0)) {
+            return $this->denied('Only an ORK admin can load the default photos.');
+        }
+        $key = md5('imp-default:' . $name);
+        $row = $this->row('SELECT imp_photo_id, status FROM ' . DB_PREFIX . 'imp_photo WHERE file_key = :fkey', ['fkey' => $key]);
+        if ($row !== null) {
+            return $this->ok(['PhotoId' => (int) $row['imp_photo_id'], 'Added' => false, 'PhotoStatus' => (string) $row['status']]);
+        }
+        $r = $this->store(0, 0, $in, $path, 'image/jpeg', 'active', null, $key);
+        return (int) $r['Status'] !== 0 ? $r
+            : $this->ok(['PhotoId' => (int) $r['PhotoId'], 'Added' => true, 'PhotoStatus' => 'active']);
+    }
+
     private function capError(string $did, int $cap): array
     {
         return $this->fail("You have {$did} {$cap} photos in the last " . self::UPLOAD_WINDOW_HOURS
@@ -158,10 +184,11 @@ class ImpPhoto
      * Check the form, process the file and write the photo with its tags and
      * tagged players. Callers have checked who may add photos to [k,p].
      * $also: another row that must be written with it (given the photo's id).
+     * $fileKey: a fixed file key, for addDefault().
      *
      * @return array{Status:int, Error:string, PhotoId?:int, Tagged?:list<int>}
      */
-    private function store(int $k, int $p, array $in, string $tmpPath, string $mime, string $status, ?callable $also = null): array
+    private function store(int $k, int $p, array $in, string $tmpPath, string $mime, string $status, ?callable $also = null, ?string $fileKey = null): array
     {
         $title = $this->clip((string) ($in['Title'] ?? ''), self::TITLE_MAX);
         if ($title === '') {
@@ -175,6 +202,10 @@ class ImpPhoto
         $credit = $this->clip((string) ($in['PhotographerCredit'] ?? ''), self::CREDIT_MAX);
         if ($credit === '' && !$isUploader) {
             return $this->fail(self::E_CREDIT);
+        }
+        $url = trim((string) ($in['PhotographerUrl'] ?? ''));
+        if ($url !== '' && (strlen($url) > self::URL_MAX || !preg_match('#^https://[^\s"\'<>]+$#', $url))) {
+            return $this->fail('The photographer link must be an https address.');
         }
         $description = trim((string) ($in['Description'] ?? ''));
         if (mb_strlen($description) > self::DESCRIPTION_MAX) {
@@ -202,7 +233,7 @@ class ImpPhoto
         }
 
         $media = Ork3::$Lib->impmedia;
-        $file = $media->process($tmpPath, $mime);
+        $file = $media->process($tmpPath, $mime, $fileKey);
         if ((int) $file['Status'] !== 0) {
             return $this->fail((string) $file['Error']);
         }
@@ -211,14 +242,14 @@ class ImpPhoto
         $ok = $this->exec(
             'INSERT INTO ' . DB_PREFIX . 'imp_photo
              (owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version, credit_required,
-              photographer_is_uploader, photographer_credit, attested_at, focal_x, focal_y, width, height,
+              photographer_is_uploader, photographer_credit, photographer_url, attested_at, focal_x, focal_y, width, height,
               file_key, status, created_at, updated_at)
-             VALUES (:k, :p, :uid, :title, :descr, :rel, :creq, :isup, :credit, NOW(), :fx, :fy, :w, :h,
+             VALUES (:k, :p, :uid, :title, :descr, :rel, :creq, :isup, :credit, :url, NOW(), :fx, :fy, :w, :h,
               :fkey, :status, NOW(), NOW())',
             [
                 'k' => $k, 'p' => $p, 'uid' => $this->actor, 'title' => $title,
                 'descr' => $description, 'rel' => self::RELEASE_VERSION,
-                'creq' => $creditRequired ? 1 : 0, 'isup' => $isUploader ? 1 : 0, 'credit' => $credit,
+                'creq' => $creditRequired ? 1 : 0, 'isup' => $isUploader ? 1 : 0, 'credit' => $credit, 'url' => $url,
                 'fx' => self::focal($in['FocalX'] ?? null), 'fy' => self::focal($in['FocalY'] ?? null),
                 'w' => (int) $file['Width'], 'h' => (int) $file['Height'], 'fkey' => $key, 'status' => $status,
             ]
@@ -295,6 +326,7 @@ class ImpPhoto
             'ReleaseVersion' => (string) $r['release_version'],
             'CreditRequired' => (int) $r['credit_required'] === 1,
             'Credit' => (string) $r['photographer_credit'],
+            'CreditUrl' => (string) $r['photographer_url'],
             'FocalX' => (float) $r['focal_x'],
             'FocalY' => (float) $r['focal_y'],
             'Width' => (int) $r['width'],
@@ -893,8 +925,9 @@ class ImpPhoto
         if ($credit === $old) {
             return $this->ok(['PhotoId' => $photoId, 'Credit' => $credit]);
         }
+        // The link named the old credit's person, so it goes with it.
         if (!$this->exec(
-            'UPDATE ' . DB_PREFIX . 'imp_photo SET photographer_credit = :credit, updated_at = NOW() WHERE imp_photo_id = ' . $photoId,
+            'UPDATE ' . DB_PREFIX . 'imp_photo SET photographer_credit = :credit, photographer_url = \'\', updated_at = NOW() WHERE imp_photo_id = ' . $photoId,
             ['credit' => $credit]
         )) {
             return $this->fail("The credit couldn't be saved. Please try again.");
@@ -904,7 +937,7 @@ class ImpPhoto
             ['imp_photo_id' => $photoId, 'reason' => $reason],
             'imp_photo',
             $photoId,
-            ['photographer_credit' => $old],
+            ['photographer_credit' => $old, 'photographer_url' => (string) $r['photographer_url']],
             ['photographer_credit' => $credit, 'reason' => $reason]
         );
         $this->pushCredit($photoId);
@@ -1031,7 +1064,7 @@ class ImpPhoto
         }
         return $this->row(
             'SELECT imp_photo_id, owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version,
-                    credit_required, photographer_credit, focal_x, focal_y, width, height, status
+                    credit_required, photographer_credit, photographer_url, focal_x, focal_y, width, height, status
                FROM ' . DB_PREFIX . 'imp_photo WHERE status <> \'pending\' AND imp_photo_id = ' . $photoId
         );
     }

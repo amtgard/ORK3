@@ -72,6 +72,7 @@ mariadb -u<user> -p <database> < db-migrations/2026-12-26a-imp-album.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-26c-imp-link.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-26e-imp-press-first-public.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-26f-imp-donation.sql
+mariadb -u<user> -p <database> < db-migrations/2026-12-26g-imp-photographer.sql
 ```
 
 **Reload php-fpm after each one** (step 2), or once after the last if you run them together
@@ -84,9 +85,9 @@ so it is safe to run again, and a database that ran an earlier copy picks up the
 `ork_imp_takedown`, `ork_imp_member` and `ork_imp_enabled`. It does not turn IMP on anywhere.
 
 The other files are the same kind: `CREATE TABLE IF NOT EXISTS`, no foreign keys, so each is safe to run
-again. Two change a table an earlier file made, so they must run after it: `2026-12-26e` adds a
-column to a press table (`2026-12-08d`), and `2026-12-26f` adds a value to the photo status
-(the foundation file). Otherwise the order is a convention.
+again. Three change a table an earlier file made, so they must run after it: `2026-12-26e` adds a
+column to a press table (`2026-12-08d`), and `2026-12-26f` and `2026-12-26g` change the photo
+table (the foundation file). Otherwise the order is a convention.
 
 | File | Module | Tables |
 |---|---|---|
@@ -99,6 +100,7 @@ column to a press table (`2026-12-08d`), and `2026-12-26f` adds a value to the p
 | `2026-12-26c-imp-link.sql` | Flyers | `ork_imp_link`, `ork_imp_link_day` (counted codes: `Route=Go/{code}`, answered in `orkui/index.php`) |
 | `2026-12-26e-imp-press-first-public.sql` | Press | adds `first_public_at` to `ork_imp_press_item` (run after `2026-12-08d`) |
 | `2026-12-26f-imp-donation.sql` | Photos | `ork_imp_donation`, `ork_imp_photo_player`; adds `pending` to `ork_imp_photo.status` (run after the foundation file) |
+| `2026-12-26g-imp-photographer.sql` | Photos | adds `photographer_url` to `ork_imp_photo` (run after the foundation file) |
 
 ## 2. Reload php-fpm after each migration
 
@@ -244,6 +246,26 @@ cron, ten minutes after the photo sweep, and read a dry run after any restore:
 50 3 * * * www-data /usr/bin/php /var/www/ORK3/bin/imp-press-sweep-files.php --apply >> /var/log/ork-imp-press-sweep-files.log 2>&1
 ```
 
+### Default photos: `bin/imp-load-defaults.php`
+
+Seven photos by [facebook.com/jennaslarpphotos](https://www.facebook.com/jennaslarpphotos) ship in `tools/imp-defaults/` (titles, tags and crop points in
+`photos.json`). Loaded into the Amtgard library, they show in every kingdom and park with Marketing
+on, so nobody starts with an empty library. Credit is required on all of them; Press Use is not
+granted. Marketing doesn't have to be on Amtgard-wide.
+
+Run it once, by hand, after gate 0a clears. An **ORK admin** has to look at the photos and be able to
+confirm the four upload statements (nobody under 18, everyone identifiable agreed, permission, the
+release). Their player id is recorded as the uploader:
+
+```bash
+php bin/imp-load-defaults.php                       # lists the photos and the statements, writes nothing
+php bin/imp-load-defaults.php --as=<player id> --confirm
+```
+
+Run it as uid 33. Running it again skips every photo already loaded and never brings back one that
+was taken down. **After a takedown of a default photo, also delete its file from
+`tools/imp-defaults/` and its entry from `photos.json`**: the takedown removes only the stored copy.
+
 ## 6. Settings in `config.php`: `IMP_PUBLIC_URL` and `IMP_TAKEDOWN_CONTACT`
 
 `config.dist.php` shows both, commented out, after `DIR_IMP`. Add them to the production
@@ -299,7 +321,8 @@ define('IMP_TAKEDOWN_CONTACT', 'takedowns@example.org');   // the real role addr
 - [ ] `db-migrations/2026-12-07-imp-foundation.sql` run on the production database
 - [ ] The five suite migrations run after it, in order (`2026-12-08a` … `2026-12-08e`), then
       `2026-12-26a-imp-album.sql`, `2026-12-26c-imp-link.sql`,
-      `2026-12-26e-imp-press-first-public.sql` and `2026-12-26f-imp-donation.sql`, before the new code is served
+      `2026-12-26e-imp-press-first-public.sql`, `2026-12-26f-imp-donation.sql` and
+      `2026-12-26g-imp-photographer.sql`, before the new code is served
 - [ ] App image rebuilt and container recreated (nginx config and php.ini baked in)
 - [ ] php-fpm reloaded after each migration (or the container recreated afterwards)
 - [ ] `IMP_PUBLIC_URL` defined in production `config.php`
@@ -310,4 +333,5 @@ define('IMP_TAKEDOWN_CONTACT', 'takedowns@example.org');   // the real role addr
 - [ ] Takedown contact role address set in the release and `Imp_release.tpl`, and its mailbox monitored
 - [ ] `bin/imp-sweep-files.php --apply` and `bin/imp-press-sweep-files.php --apply` scheduled in
       cron as uid 33
+- [ ] Default photos looked through and loaded by an ORK admin (`bin/imp-load-defaults.php`)
 - [ ] Press page and public brand page answer 404 while off; one printed QR code scanned
