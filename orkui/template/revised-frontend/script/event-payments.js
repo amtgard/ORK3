@@ -8,7 +8,7 @@
     if (!C || !modal) return;
     var METHODS = [['cash', 'Cash'], ['card', 'Card'], ['online', 'Online'], ['other', 'Other']];
     var body = document.getElementById('ev-pay-body'), save = document.getElementById('ev-pay-save');
-    var st = null, method = 'cash', reload = false, opener = null, searchTimer = null;
+    var st = null, method = 'online', reload = false, opener = null, searchTimer = null;
 
     function esc(s) {
         return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {

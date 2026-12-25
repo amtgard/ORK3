@@ -15,7 +15,7 @@
     var people = [], payments = [], version = '', polls = 0, seq = 0, shown = 0, timer = null, stopped = false;
     var tab = 'arrivals', filter = 'due', others = [], othersFor = '', searchTimer = null;
     var card = null;       // the open arrival card: the person, and what is being entered for them
-    var lastMethod = 'cash';
+    var lastMethod = 'online';
     var knownNew = null;   // newcomers already announced on this device
     var link = null;       // the registration code on screen
 
