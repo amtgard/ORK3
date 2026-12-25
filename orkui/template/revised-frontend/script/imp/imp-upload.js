@@ -573,8 +573,8 @@
         } else {
             els.titleHint.textContent = 'One title for the set. Photos are numbered: “Shield wall 1”, “Shield wall 2”…';
         }
-        els.covers.textContent = !picks.length ? 'These cover every photo you add above.'
-            : many ? 'These cover all ' + picks.length + ' photos shown above. If one of them doesn’t fit, remove it first.' : 'These cover the photo shown above.';
+        els.covers.textContent = !picks.length ? 'These cover every photo you add here.'
+            : many ? 'These cover all ' + picks.length + ' photos shown here. If one of them doesn’t fit, remove it first.' : 'These cover the photo shown here.';
         submitLabel();
         var m = missingItems().map(function (x) { return x.label; });
         els.submit.disabled = false;

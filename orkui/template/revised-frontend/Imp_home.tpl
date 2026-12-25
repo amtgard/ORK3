@@ -99,8 +99,10 @@ $hubRecent = $hubOk ? array_slice($hubList($hub['Recent'] ?? []), 0, 6) : [];
 
 $hubBrand = $hubOk && is_array($hub['Brand'] ?? null) ? $hub['Brand'] : null;
 $hubBrandState = $hubBrand !== null ? $hubS($hubBrand['State'] ?? '') : '';
-if ($hubBrandState === 'setup' && !$hubIsManager) {
-    $hubBrand = null;   // setting up the brand is a manager's job; a member never sees a dead end
+if ($hubBrandState === 'setup' && (!$hubIsManager || $hubCheck !== null)) {
+    // Setting up the brand is a manager's job (a member never sees a dead end), and
+    // while the Getting started list is up it already asks for it.
+    $hubBrand = null;
 }
 $hubSwatches = [];
 $hubLogo = null;

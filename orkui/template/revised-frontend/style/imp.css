@@ -168,6 +168,13 @@ html[data-theme] #theme_container .imp-header .rp-header-actions a.imp-btn-secon
     border-color: rgba(255, 255, 255, 0.45);
     color: #fff;
 }
+/* Team & approvals is a link in the same family. */
+html #theme_container .imp-header a.imp-header-btn,
+html[data-theme] #theme_container .imp-header a.imp-header-btn { color: rgba(255, 255, 255, 0.9); text-decoration: none; }
+html #theme_container .imp-header a.imp-header-btn:hover,
+html[data-theme] #theme_container .imp-header a.imp-header-btn:hover,
+html[data-theme] #theme_container .imp-header a.imp-header-btn[aria-current="page"] { color: #fff; }
+html[data-theme] #theme_container .imp-header a.imp-header-btn[aria-current="page"] { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.45); }
 .imp-header .imp-bq-dot { border-color: rgba(255, 255, 255, 0.6); }
 html[data-theme="dark"] #theme_container .imp-header .rp-header-actions .imp-btn-secondary,
 html[data-theme="dark"] #theme_container .imp-header .imp-header-btn,
@@ -870,8 +877,11 @@ html[data-theme="dark"] #theme_container .imp-tags .imp-tags-input {
 html[data-theme="dark"] .imp-chip button:hover { background: rgba(255, 255, 255, 0.15); }
 .imp-chip button:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 0; }
 
-/* Read-only chips (detail panel) */
+/* Read-only chips (detail panel); as a button, one shows every photo with that tag. */
 .imp-chip-static { padding: 2px 10px; }
+.imp-chip-link { position: relative; border: 0; font-family: inherit; cursor: pointer; }
+.imp-chip-link:hover { text-decoration: underline; }
+.imp-chip-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 
 /* The dropdown is the shared .kn-ac-results list, made fixed so it escapes
    overflow and is placed by tnPositionAcFixed(). It is appended to <body>,
@@ -1015,6 +1025,93 @@ html[data-theme="dark"] .imp-seg input:checked + span {
     color: var(--ork-text-secondary);
 }
 .imp-results-bar .imp-count { font-variant-numeric: tabular-nums; }
+
+.imp-results-bar .imp-sort { width: auto; }
+.imp-reports-link { display: inline-flex; align-items: center; min-height: var(--imp-ctl); margin: 8px 4px 0; font-size: 13px; }
+
+/* ── Albums ───────────────────────────────────────────────── */
+
+.imp-albums { margin: 0 0 14px; }
+.imp-albums-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+.imp-root .imp-albums-head h2 { margin: 0; font-size: 13px; font-weight: 700; }
+.imp-albums-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 8px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.imp-albums-list li { min-width: 0; margin: 0; }
+.imp-album {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--ork-card-bg);
+}
+.imp-album:hover { border-color: var(--rp-border-strong); box-shadow: var(--ork-shadow-card-hover); }
+.imp-album:focus-visible { outline: 3px solid var(--imp-focus); outline-offset: 2px; }
+html #theme_container a.imp-album,
+html[data-theme] #theme_container a.imp-album { color: var(--ork-text); text-decoration: none; }
+.imp-album img,
+.imp-album .imp-img-missing { flex: 0 0 72px; width: 72px; height: 56px; object-fit: cover; background: var(--imp-tile-bg); }
+.imp-album-text { display: flex; flex-direction: column; min-width: 0; padding-right: 10px; }
+.imp-album-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.imp-album-sub { font-size: 12px; color: var(--ork-text-muted); }
+.imp-album-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.imp-root .imp-album-head h2 { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.imp-album-head h2:focus { outline: none; }
+.imp-album-head h2 span { font-size: 13px; font-weight: 400; color: var(--ork-text-secondary); white-space: nowrap; }
+.imp-album-rename { display: flex; flex-wrap: wrap; flex: 1 1 100%; gap: 8px; }
+.imp-album-rename .imp-input { flex: 1 1 200px; width: auto; min-width: 0; }
+
+/* ── Select mode ──────────────────────────────────────────── */
+
+.imp-grid.is-selecting .imp-tile { position: relative; }
+.imp-grid.is-selecting .imp-tile::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 26px;
+    height: 26px;
+    box-sizing: border-box;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.imp-grid.is-selecting .imp-tile[aria-pressed="true"] { border-color: var(--imp-btn-bg); box-shadow: 0 0 0 2px var(--imp-btn-bg); }
+.imp-grid.is-selecting .imp-tile[aria-pressed="true"]::after {
+    content: "\2713";
+    background: var(--imp-btn-bg);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 22px;
+    text-align: center;
+}
+.imp-selbar {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    max-height: 70vh;
+    overflow-y: auto;
+    margin: 14px -14px -14px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--rp-border);
+    border-radius: 0 0 8px 8px;
+    background: var(--ork-card-bg);
+    box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.12);
+}
+.imp-selbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
+.imp-selbar-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.imp-selbar .imp-inline-form,
+.imp-selbar .imp-msg { margin: 10px 0 0; }
 
 /* ── Grid and tiles ───────────────────────────────────────── */
 
@@ -1747,8 +1844,8 @@ html[data-theme] #theme_container .imp-root a.imp-q-photo {
 .imp-root .rp-table-area table.dataTable tbody a.imp-q-photo:hover .imp-q-title { text-decoration: underline; }
 .imp-q-thumb {
     flex-shrink: 0;
-    width: 56px;
-    height: 42px;
+    width: 120px;   /* big enough to judge a photo without opening it */
+    height: 90px;
     object-fit: cover;
     border-radius: 4px;
     background: var(--imp-tile-bg);
@@ -2096,7 +2193,13 @@ html[data-theme="dark"] .imp-team-review .imp-switch-text p { color: var(--ork-a
     .imp-press-lib > h3 { grid-row: auto; margin-bottom: 4px; }
     .imp-press-lib > :not(h3) { grid-column: 1; }
     .imp-lib-bar { flex-wrap: wrap; }
-    .imp-lib-bar .imp-results-bar { flex-basis: 100%; }
+    .imp-lib-bar .imp-results-bar { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-start; }
+    .imp-results-bar .imp-sort { margin-left: auto; }
+    .imp-chip-link { min-height: 44px; }
+    .imp-selbar-acts { display: grid; grid-template-columns: 1fr 1fr; flex: 1 1 100%; margin-left: 0; }
+    .imp-selbar-acts .imp-btn { padding: 0 8px; }
+    .imp-header #imp-team-btn { position: relative; }
+    .imp-header #imp-team-btn .imp-tab-count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; }
     .imp-drop { min-height: 120px; }
     .imp-submit-bar .imp-btn { width: 100%; }
     .imp-card-body { padding: 12px; }

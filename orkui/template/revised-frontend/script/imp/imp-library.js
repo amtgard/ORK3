@@ -7,12 +7,19 @@
  * the Press block (imp-press-library.js: Press Use and Add to press kit, when loaded),
  * and for managers of one of the photo's placements (and ORK admins) Correct
  * credit and Take down (optionally on behalf of someone outside the ORK), each
- * as an inline form. Officers who only see a photo from below get Report. "My reports", the
- * library's sub-nav item (a[data-imp-page="reports"] in Imp_header.tpl), opens
- * #imp-myreports in place and lists ImpAjax/myreports; "Browse" closes it.
+ * as an inline form. Officers who only see a photo from below get Report; the uploader of a
+ * photo no other group was given can remove it. "My reports" under the filters
+ * (a[data-imp-page="reports"]) opens #imp-myreports in place and lists
+ * ImpAjax/myreports; the sub-nav's "Browse" closes it.
  *
- * Reads window.ImpConfig {uir, csrf, scope, scopeName, role, isAdmin,
- * releaseUrl, uploadUrl, studioUrl, reportsOpen}. Needs ImpCore, ImpApi, ImpTags and
+ * The address keeps the search, filters, album and open photo, so a link can
+ * be shared, Back closes a photo or an album, and coming back from a studio
+ * finds the same results. Albums show above the grid until something is
+ * searched or filtered. Select turns the tiles into checkboxes with a bar of
+ * bulk actions (ImpAjax/bulk).
+ *
+ * Reads window.ImpConfig {uir, csrf, scope, scopeName, role, isAdmin, releaseUrl,
+ * uploadUrl, studioUrl, libraryUrl, downloadUrl, reportsOpen}. Needs ImpCore, ImpApi, ImpTags and
  * revised.js (escHtml, acKeyNav, tnPositionAcFixed).
  */
 (function () {
@@ -72,7 +79,14 @@
         lib: document.querySelector('.imp-lib'),
         reportsBody: $('imp-myreports-body'),
         filtersBtn: $('imp-filters-toggle'),
-        filtersN: $('imp-filters-n')
+        filtersN: $('imp-filters-n'),
+        sort: $('imp-sort'),
+        albums: $('imp-albums'),
+        albumsAll: $('imp-albums-all'),
+        albumsList: $('imp-albums-list'),
+        albumHead: $('imp-album-head'),
+        select: $('imp-select'),
+        selbar: $('imp-selbar')
     };
 
     if (els.filtersBtn) {
@@ -82,7 +96,7 @@
         });
     }
 
-    var state = { q: '', tags: [], credit: '', level: '', mine: false, press: false, page: 1, total: 0 };
+    var state = { q: '', tags: [], credit: '', level: '', shape: '', sort: '', mine: false, press: false, album: 0, event: 0, page: 1, total: 0 };
     var searchSeq = 0;
 
     function show(el, html) {
@@ -98,8 +112,77 @@
     // -------------------------------------------------------------------
 
     function filtersActive() {
-        return !!(state.q || state.tags.length || state.credit || state.level || state.mine || state.press);
+        return !!(state.q || state.tags.length || state.credit || state.level || state.shape || state.mine || state.press);
     }
+
+    // -------------------------------------------------------------------
+    // The address: search, filters, album and open photo
+    // -------------------------------------------------------------------
+
+    var WORDS = { credit: ['required', 'optional'], level: ['amtgard', 'kingdom', 'park'], shape: ['landscape', 'portrait', 'square'], sort: ['oldest', 'title'] };
+
+    function readUrl() {
+        var u = new URLSearchParams(window.location.search);
+        var out = {
+            q: (u.get('q') || '').trim(),
+            tags: (u.get('tags') || '').split(',').filter(Boolean),
+            mine: u.get('mine') === '1',
+            press: u.get('press') === '1',
+            album: parseInt(u.get('album') || '0', 10) || 0,
+            event: parseInt(u.get('event') || '0', 10) || 0,
+            photo: parseInt(u.get('photo') || '0', 10) || 0
+        };
+        Object.keys(WORDS).forEach(function (k) {
+            var v = u.get(k) || '';
+            out[k] = WORDS[k].indexOf(v) === -1 ? '' : v;
+        });
+        return out;
+    }
+
+    function urlFor(photoId) {
+        var url = C.libraryUrl;
+        ['q', 'credit', 'level', 'shape', 'sort'].forEach(function (k) { if (state[k]) url += '&' + k + '=' + encodeURIComponent(state[k]); });
+        if (state.tags.length) url += '&tags=' + encodeURIComponent(state.tags.join(','));
+        ['mine', 'press'].forEach(function (k) { if (state[k]) url += '&' + k + '=1'; });
+        ['album', 'event'].forEach(function (k) { if (state[k]) url += '&' + k + '=' + state[k]; });
+        return url + (photoId ? '&photo=' + photoId : '');
+    }
+
+    /** push: a step Back should undo (an album, a photo); else the current entry is rewritten. */
+    function setUrl(photoId, push) {
+        try {
+            window.history[push ? 'pushState' : 'replaceState']({ imp: push ? 'pushed' : (window.history.state || {}).imp || '' }, '', urlFor(photoId));
+        } catch (e) { /* the page works without it */ }
+    }
+
+    /** Copy an address into the state and every control on the page. */
+    function applyUrl(u) {
+        Object.keys(u).forEach(function (k) { if (k !== 'photo') state[k] = u[k]; });
+        els.q.value = u.q;
+        tagFilter.set(u.tags);
+        state.tags = tagFilter.get();
+        els.mine.checked = u.mine;
+        if (els.press) els.press.checked = u.press;
+        els.sort.value = u.sort;
+        ['credit', 'level', 'shape'].forEach(function (k) {
+            document.querySelectorAll('input[name="imp-' + k + '"]').forEach(function (r) { r.checked = r.value === u[k]; });
+        });
+    }
+
+    window.addEventListener('popstate', function () {
+        var u = readUrl();
+        var was = urlFor(0);
+        applyUrl(u);
+        if (urlFor(0) !== was) {
+            search(false, true).then(function () { if (u.photo) openPanel(tileFor(u.photo), u.photo, true); });
+        } else if (!u.photo) {
+            closePanel(true);
+        } else if (u.photo !== panelId) {
+            openPanel(tileFor(u.photo), u.photo, true);
+        }
+    });
+
+    function tileFor(id) { return grid.querySelector('.imp-tile[data-id="' + id + '"]'); }
 
     function radioValue(name) {
         var r = document.querySelector('input[name="' + name + '"]:checked');
@@ -113,13 +196,15 @@
         els.count.textContent = state.total === 0 ? ''
             : (n < state.total ? 'Showing ' + n + ' of ' + plural(state.total, 'photo', 'photos') : plural(state.total, 'photo', 'photos'));
         els.clear.hidden = !filtersActive();
-        var nf = state.tags.length + (state.credit ? 1 : 0) + (state.level ? 1 : 0) + (state.mine ? 1 : 0) + (state.press ? 1 : 0);
+        var nf = state.tags.length + (state.credit ? 1 : 0) + (state.level ? 1 : 0) + (state.shape ? 1 : 0) + (state.mine ? 1 : 0) + (state.press ? 1 : 0);
         if (els.filtersN) els.filtersN.textContent = nf ? String(nf) : '';
         els.more.hidden = n >= state.total;
         if (state.total === 0) {
             if (filtersActive()) {
-                show(els.empty, '<i class="fas fa-filter" aria-hidden="true"></i><p>No photos match these filters.</p>'
+                show(els.empty, '<i class="fas fa-filter" aria-hidden="true"></i><p>No photos match' + (state.q ? ' “' + esc(state.q) + '”.' : ' these filters.') + '</p>'
                     + '<button type="button" class="imp-btn imp-btn-secondary" data-act="clear">Clear filters</button>');
+            } else if (state.album || state.event) {
+                show(els.empty, '<i class="fas fa-images" aria-hidden="true"></i><p>There are no photos here that ' + esc(C.scopeName) + ' can see.</p>');
             } else {
                 show(els.empty, '<i class="fas fa-images" aria-hidden="true"></i><p>' + esc(EMPTY) + '</p>'
                     + '<a class="imp-btn imp-btn-primary" href="' + esc(C.uploadUrl) + '"><i class="fas fa-upload" aria-hidden="true"></i>Upload a photo</a>');
@@ -139,6 +224,7 @@
         b.innerHTML = '<img class="imp-tile-img" loading="lazy" decoding="async" alt="" src="' + esc(p.thumb) + '">'
             + '<span class="imp-tile-cap"><span class="imp-tile-title">' + esc(p.title) + '</span>'
             + '<span class="imp-tile-credit">Photo: ' + esc(p.credit) + '</span></span>';
+        dressTile(b);
         return b;
     }
 
@@ -148,7 +234,8 @@
         grid.innerHTML = html;
     }
 
-    function search(append) {
+    /** keepUrl: the address is already right (first load, Back). */
+    function search(append, keepUrl) {
         var mine = ++searchSeq;
         var page = append ? state.page + 1 : 1;
         say(els.error, '', '');
@@ -157,6 +244,8 @@
             els.moreBtn.innerHTML = '<i class="fas fa-spinner" aria-hidden="true"></i>Loading&hellip;';
         } else {
             closePanel(false);
+            if (!keepUrl) setUrl(0, false);
+            renderAlbums();
             if (!tileCount()) skeleton();
             grid.setAttribute('aria-busy', 'true');
         }
@@ -168,6 +257,10 @@
             level: state.level,
             mine: state.mine,
             press: state.press,
+            shape: state.shape,
+            sort: state.sort,
+            album: state.album,
+            event: state.event,
             page: page,
             per: PER
         }).then(function (d) {
@@ -179,6 +272,7 @@
             (d.photos || []).forEach(function (p) { frag.appendChild(tile(p)); });
             grid.appendChild(frag);
             renderMeta();
+            keepPicked();
         }, function (e) {
             if (mine !== searchSeq) return;
             if (!append) grid.innerHTML = '';
@@ -216,10 +310,12 @@
         onChange: function (list) { state.tags = list; search(false); }
     });
 
-    document.querySelectorAll('input[name="imp-credit"], input[name="imp-level"]').forEach(function (r) {
+    els.sort.addEventListener('change', function () { state.sort = els.sort.value; search(false); });
+    document.querySelectorAll('input[name="imp-credit"], input[name="imp-level"], input[name="imp-shape"]').forEach(function (r) {
         r.addEventListener('change', function () {
             state.credit = radioValue('imp-credit');
             state.level = radioValue('imp-level');
+            state.shape = radioValue('imp-shape');
             search(false);
         });
     });
@@ -229,12 +325,8 @@
     }
 
     function clearFilters() {
-        els.q.value = '';
-        tagFilter.set([]);
-        els.mine.checked = false;
-        if (els.press) els.press.checked = false;
-        document.querySelectorAll('input[name="imp-credit"][value=""], input[name="imp-level"][value=""]').forEach(function (r) { r.checked = true; });
-        state.q = ''; state.tags = []; state.credit = ''; state.level = ''; state.mine = false; state.press = false;
+        var keep = { album: state.album, event: state.event, sort: state.sort };
+        applyUrl({ q: '', tags: [], credit: '', level: '', shape: '', mine: false, press: false, album: keep.album, event: keep.event, sort: keep.sort });
         search(false);
     }
     els.clear.addEventListener('click', clearFilters);
@@ -242,6 +334,290 @@
         if (e.target.closest && e.target.closest('[data-act="clear"]')) clearFilters();
     });
     els.moreBtn.addEventListener('click', function () { search(true); });
+
+    // -------------------------------------------------------------------
+    // Albums: a strip above the unfiltered library, a heading inside one
+    // -------------------------------------------------------------------
+
+    var ALBUMS_SHOWN = 6;
+    var albums = null;        // ImpAjax/albums rows; null until loaded
+
+    function loadAlbums() {
+        return Api.post('albums', { scope: C.scope }).then(function (d) {
+            albums = d.albums || [];
+            renderAlbums();
+        }, function () { /* the library works without the strip */ });
+    }
+
+    /** What the open album or event is: {name, date, one: the album row or null}. */
+    function openSet() {
+        var in_ = (albums || []).filter(function (a) { return state.album ? a.AlbumId === state.album : a.EventId === state.event; });
+        if (!in_.length) return { name: state.album ? 'Album' : 'Event photos', date: '', one: null };
+        return { name: in_[0].Name, date: in_[0].Date, one: state.album || in_.length === 1 ? in_[0] : null };
+    }
+
+    function renderAlbums() {
+        var inside = !!(state.album || state.event);
+        els.albums.hidden = inside || filtersActive() || !albums || !albums.length;
+        if (!els.albums.hidden) {
+            var all = els.albumsAll.getAttribute('aria-expanded') === 'true';
+            els.albumsAll.hidden = albums.length <= ALBUMS_SHOWN;
+            els.albumsAll.textContent = all ? 'Show fewer' : 'Show all ' + albums.length;
+            els.albumsList.innerHTML = (all ? albums : albums.slice(0, ALBUMS_SHOWN)).map(function (a) {
+                return '<li><a class="imp-album" data-album="' + a.AlbumId + '" href="' + esc(C.libraryUrl + '&album=' + a.AlbumId) + '">'
+                    + '<img alt="" loading="lazy" decoding="async" src="' + esc(a.Cover) + '">'
+                    + '<span class="imp-album-text"><span class="imp-album-name">' + esc(a.Name) + '</span>'
+                    + '<span class="imp-album-sub">' + (a.Date ? esc(niceDate(a.Date)) + ' &middot; ' : '') + plural(a.Count, 'photo', 'photos') + '</span></span></a></li>';
+            }).join('');
+        }
+        els.albumHead.hidden = !inside;
+        if (!inside) { els.albumHead.innerHTML = ''; return; }
+        var set = openSet();
+        els.albumHead.innerHTML = '<button type="button" class="imp-btn imp-btn-secondary" data-act="all"><i class="fas fa-arrow-left" aria-hidden="true"></i>All photos</button>'
+            + '<h2 tabindex="-1">' + esc(set.name) + (set.date ? ' <span>' + esc(niceDate(set.date)) + '</span>' : '') + '</h2>'
+            + (set.one && set.one.CanRename ? '<button type="button" class="imp-btn imp-btn-quiet" data-act="rename"><i class="fas fa-pen" aria-hidden="true"></i>Rename</button>' : '')
+            + (set.one && set.one.OwnerToken === C.scope
+                ? '<a class="imp-btn imp-btn-secondary" href="' + esc(C.uploadUrl + '&album=' + set.one.AlbumId) + '"><i class="fas fa-upload" aria-hidden="true"></i>Add photos</a>' : '');
+    }
+
+    /** Go into an album (0 = back to all photos); Back undoes it. */
+    function openAlbum(id) {
+        state.album = id;
+        state.event = 0;
+        setUrl(0, true);
+        search(false, true);
+        if (id) els.albumHead.querySelector('h2').focus({ preventScroll: true });
+        else els.q.focus({ preventScroll: true });
+    }
+
+    els.albumsAll.addEventListener('click', function () {
+        els.albumsAll.setAttribute('aria-expanded', els.albumsAll.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
+        renderAlbums();
+    });
+    els.albumsList.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('a[data-album]') : null;
+        if (!a || !plainClick(e)) return;
+        e.preventDefault();
+        openAlbum(+a.getAttribute('data-album'));
+    });
+    els.albumHead.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-act]') : null;
+        if (!b) return;
+        var act = b.getAttribute('data-act');
+        if (act === 'all') openAlbum(0);
+        else if (act === 'cancel') renderAlbums();
+        else if (act === 'rename') {
+            var a = openSet().one;
+            els.albumHead.innerHTML = '<form class="imp-album-rename"><label class="rp-sr-only" for="imp-album-newname">Album name</label>'
+                + '<input class="imp-input" id="imp-album-newname" maxlength="120" value="' + esc(a.Name) + '">'
+                + '<button type="submit" class="imp-btn imp-btn-primary">Save</button>'
+                + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></form>';
+            var input = $('imp-album-newname');
+            input.focus();
+            input.select();
+        }
+    });
+    els.albumHead.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var a = openSet().one;
+        Api.post('albumrename', { album_id: a.AlbumId, name: $('imp-album-newname').value }).then(function (d) {
+            a.Name = d.name;
+            say(els.error, '', '');
+            renderAlbums();
+        }, function (err) { say(els.error, 'fa-circle-exclamation', err.message); });
+    });
+
+    // -------------------------------------------------------------------
+    // Select mode and its bar
+    // -------------------------------------------------------------------
+
+    var BULK_MAX = 100;       // Controller_ImpAjax::BULK_MAX
+    var selecting = false;
+    var picked = {};          // photo id -> true
+    var lastPick = null;      // for shift-click ranges
+    var barTags = null;       // ImpTags control in the bar's form
+
+    function pickedIds() { return Object.keys(picked).map(Number); }
+
+    function dressTile(t) {
+        if (selecting) {
+            t.removeAttribute('aria-expanded');
+            t.setAttribute('aria-pressed', picked[t.getAttribute('data-id')] ? 'true' : 'false');
+        } else {
+            t.removeAttribute('aria-pressed');
+            if (!t.hasAttribute('aria-expanded')) t.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    /** After a new search, a photo no longer on screen is no longer selected. */
+    function keepPicked() {
+        if (!selecting) return;
+        Object.keys(picked).forEach(function (id) { if (!tileFor(id)) delete picked[id]; });
+        drawBar();
+    }
+
+    function setSelecting(on) {
+        if (on && panel) closePhoto(false);
+        selecting = on;
+        picked = {};
+        lastPick = null;
+        els.select.setAttribute('aria-pressed', on ? 'true' : 'false');
+        els.select.textContent = on ? 'Done' : 'Select';
+        grid.classList.toggle('is-selecting', on);
+        grid.querySelectorAll('.imp-tile').forEach(dressTile);
+        drawBar();
+    }
+
+    function pickTile(t, range) {
+        var tiles = Array.prototype.slice.call(grid.querySelectorAll('.imp-tile'));
+        var on = !picked[t.getAttribute('data-id')];
+        var from = range && lastPick ? tiles.indexOf(lastPick) : -1;
+        var at = tiles.indexOf(t);
+        (from === -1 ? [t] : tiles.slice(Math.min(from, at), Math.max(from, at) + 1)).forEach(function (x) {
+            if (on) picked[x.getAttribute('data-id')] = true; else delete picked[x.getAttribute('data-id')];
+            dressTile(x);
+        });
+        lastPick = t;
+        drawBar();
+    }
+
+    function dropBarTags() { if (barTags) { barTags.destroy(); barTags = null; } }
+
+    function drawBar(note, isError) {
+        dropBarTags();
+        els.selbar.hidden = !selecting;
+        if (!selecting) { els.selbar.innerHTML = ''; return; }
+        var n = pickedIds().length;
+        var off = n === 0 || n > BULK_MAX ? ' disabled' : '';
+        els.selbar.innerHTML = '<div class="imp-selbar-row"><strong role="status">' + (n ? n + ' selected' : 'Tap photos to select them') + '</strong>'
+            + '<button type="button" class="imp-btn imp-btn-link" data-bulk="' + (n ? 'none' : 'every') + '">' + (n ? 'Clear' : 'Select all shown') + '</button>'
+            + '<span class="imp-selbar-acts">'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-bulk="tags"' + off + '><i class="fas fa-tags" aria-hidden="true"></i>Add tags</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-bulk="album"' + off + '><i class="fas fa-images" aria-hidden="true"></i>Move to album</button>'
+            + (C.scope === 'a' ? '' : '<button type="button" class="imp-btn imp-btn-secondary" data-bulk="share"' + off + '><i class="fas fa-arrow-up" aria-hidden="true"></i>Request share up</button>')
+            + '<button type="button" class="imp-btn imp-btn-danger-quiet" data-bulk="remove"' + off + '><i class="fas fa-ban" aria-hidden="true"></i>Take down</button>'
+            + '</span></div>'
+            + (n > BULK_MAX ? '<p class="imp-hint">Pick ' + BULK_MAX + ' or fewer at a time.</p>' : '')
+            + '<div class="imp-msg ' + (isError ? 'imp-msg-error' : 'imp-msg-ok') + '" data-bar-msg role="' + (isError ? 'alert' : 'status') + '" hidden></div><div data-bar-form></div>';
+        if (note) say(els.selbar.querySelector('[data-bar-msg]'), isError ? 'fa-circle-exclamation' : 'fa-circle-check', note);
+    }
+
+    function barForm(title, body, button, danger) {
+        dropBarTags();
+        var slot = els.selbar.querySelector('[data-bar-form]');
+        slot.innerHTML = '<form class="imp-inline-form" novalidate><h3>' + esc(title) + '</h3>' + body
+            + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+            + '<div class="imp-form-actions"><button type="submit" class="imp-btn ' + (danger ? 'imp-btn-danger' : 'imp-btn-primary') + '">' + esc(button) + '</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-bulk="cancel">Cancel</button></div></form>';
+        return slot.querySelector('form');
+    }
+
+    /** Send one bulk action, then say how many worked and why the rest did not. */
+    function runBulk(form, fields, doneText) {
+        var ids = pickedIds();
+        fields.photo_ids = ids;
+        busy(form.querySelector('[type="submit"]'), true, 'Working…');
+        return Api.post('bulk', fields).then(function (d) {
+            var left = d.failed || [];
+            var why = [];
+            left.forEach(function (f) { if (why.indexOf(f.error) === -1) why.push(f.error); });
+            picked = {};
+            left.forEach(function (f) { picked[f.id] = true; });
+            loadAlbums();
+            return search(false).then(function () {
+                drawBar((d.done.length ? plural(d.done.length, 'photo', 'photos') + ' ' + doneText + '. ' : '')
+                    + (left.length ? left.length + ' not changed and still selected: ' + why.slice(0, 3).join(' ') : ''), !!left.length);
+            });
+        }, function (err) {
+            busy(form.querySelector('[type="submit"]'), false);
+            formError(form, err.message);
+        });
+    }
+
+    var bulkForms = {
+        tags: function (n) {
+            var form = barForm('Add tags to ' + n, '<label class="rp-sr-only" for="imp-bulk-tags">Tags to add</label><input type="text" id="imp-bulk-tags" placeholder="Type a tag, then Enter">', 'Add tags');
+            barTags = window.ImpTags.attach($('imp-bulk-tags'), { allowCreate: true, max: window.ImpTags.MAX_PER_PHOTO });
+            $('imp-bulk-tags').focus();
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var list = barTags.get();
+                if (!list.length) { formError(form, 'Add at least one tag.'); return; }
+                runBulk(form, { op: 'tags', Tags: list }, 'tagged');
+            });
+        },
+        album: function (n) {
+            var form = barForm('Move ' + n + ' to an album', '<div class="imp-field"><label class="rp-sr-only" for="imp-bulk-album">Album</label>'
+                + '<select class="imp-input" id="imp-bulk-album"><option value="">Loading albums…</option></select></div>'
+                + '<div class="imp-field" id="imp-bulk-new" hidden><label class="imp-label" for="imp-bulk-name">Album name</label><input class="imp-input" id="imp-bulk-name" maxlength="120"></div>', 'Move');
+            var sel = $('imp-bulk-album');
+            var events = [];
+            Api.post('albumchoices', { scope: C.scope }).then(function (d) {
+                events = d.events || [];
+                function opt(v, name, date) { return '<option value="' + v + '">' + esc(name + (date ? ', ' + niceDate(date) : '')) + '</option>'; }
+                sel.innerHTML = '<option value="">Choose an album</option>'
+                    + (d.albums.length ? '<optgroup label="Albums">' + d.albums.map(function (a) { return opt('a' + a.AlbumId, a.Name, a.Date); }).join('') + '</optgroup>' : '')
+                    + (events.length ? '<optgroup label="Recent events">' + events.map(function (x, i) { return opt('e' + i, x.Name, x.Date); }).join('') + '</optgroup>' : '')
+                    + '<option value="new">New album…</option><option value="none">No album</option>';
+            }, function (err) { formError(form, err.message); });
+            sel.focus();
+            sel.addEventListener('change', function () {
+                $('imp-bulk-new').hidden = sel.value !== 'new';
+                if (sel.value === 'new') $('imp-bulk-name').focus();
+            });
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var v = sel.value;
+                if (!v) { formError(form, 'Choose an album.'); return; }
+                var find = v === 'none' ? Promise.resolve({ album_id: 0 }) : v.charAt(0) === 'a' ? Promise.resolve({ album_id: +v.slice(1) })
+                    : Api.post('albumensure', v === 'new' ? { scope: C.scope, name: $('imp-bulk-name').value }
+                        : { scope: C.scope, event_id: events[+v.slice(1)].EventId, detail_id: events[+v.slice(1)].DetailId });
+                find.then(function (d) { return runBulk(form, { op: 'album', AlbumId: d.album_id }, d.album_id ? 'moved' : 'taken out of their album'); },
+                    function (err) { formError(form, err.message); });
+            });
+        },
+        share: function (n) {
+            var form = barForm('Ask to share ' + n + '?', '<p class="imp-hint">An officer of the next group up reviews each one. The credit rule goes with every photo.</p>', 'Send requests');
+            form.querySelector('[type="submit"]').focus();
+            form.addEventListener('submit', function (e) { e.preventDefault(); runBulk(form, { op: 'share' }, 'sent for review'); });
+        },
+        remove: function (n) {
+            var form = barForm('Take down ' + n + '?', '<fieldset><legend class="imp-label">Reason</legend>' + reasonRadios('imp-bulk-reason') + '</fieldset>'
+                + '<div class="imp-field"><label class="imp-label" for="imp-bulk-note">Note <span class="imp-label-opt">(required for “Something else”)</span></label>'
+                + '<textarea class="imp-textarea" id="imp-bulk-note" maxlength="500"></textarea></div>'
+                + '<p class="imp-hint">This removes each photo for every group and can’t be undone. Downloads already made can’t be recalled.</p>', 'Take down ' + n, true);
+            form.querySelector('input[type="radio"]').focus();
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var r = form.querySelector('input[name="imp-bulk-reason"]:checked');
+                var note = $('imp-bulk-note').value.trim();
+                if (!r) { formError(form, 'Choose a reason.'); return; }
+                if (r.value === 'other' && !note) { formError(form, 'Say why the photos are coming down.'); return; }
+                runBulk(form, { op: 'remove', reason: r.value, note: note }, 'taken down');
+            });
+        }
+    };
+
+    els.select.addEventListener('click', function () { setSelecting(!selecting); });
+    els.selbar.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-bulk]') : null;
+        if (!b) return;
+        var act = b.getAttribute('data-bulk');
+        if (act === 'every' || act === 'none') {
+            picked = {};
+            grid.querySelectorAll('.imp-tile').forEach(function (t) {
+                if (act === 'every') picked[t.getAttribute('data-id')] = true;
+                dressTile(t);
+            });
+            drawBar();
+            els.selbar.querySelector('[data-bulk]').focus();
+        } else if (act === 'cancel') {
+            drawBar();
+            els.selbar.querySelector('[data-bulk]').focus();
+        } else {
+            bulkForms[act](plural(pickedIds().length, 'photo', 'photos'));
+        }
+    });
 
     // -------------------------------------------------------------------
     // Detail panel
@@ -301,8 +677,19 @@
         panel = null; panelId = 0; panelTile = null; panelData = null;
     }
 
-    function openPanel(t, id) {
-        if (panel && panelId === id) { closePanel(true); return; }
+    /** The viewer closed the photo: undo the step its opening added, so Back does not reopen it. */
+    function closePhoto(restoreFocus) {
+        if (!panel) return;
+        var pushed = (window.history.state || {}).imp === 'pushed' && readUrl().photo === panelId;
+        closePanel(restoreFocus);
+        if (pushed) window.history.back();
+        else setUrl(0, false);
+    }
+
+    /** keepUrl: the address already names the photo (first load, Back). */
+    function openPanel(t, id, keepUrl) {
+        if (panel && panelId === id) { closePhoto(true); return; }
+        if (!keepUrl) setUrl(id, !panel);
         closePanel(false);
         panelId = id;
         panelTile = t;
@@ -422,17 +809,25 @@
         if (p.CanCorrectCredit) {
             manage += '<button type="button" class="imp-btn imp-btn-quiet imp-btn-sm" data-act="credit"><i class="fas fa-signature" aria-hidden="true"></i>Correct credit</button>';
         }
+        if (p.CanPost) {
+            manage += '<a class="imp-btn imp-btn-quiet imp-btn-sm" href="' + esc(C.downloadUrl + p.PhotoId) + '" download><i class="fas fa-download" aria-hidden="true"></i>Download'
+                + (p.CreditRequired ? ' with credit' : '') + '</a>';
+        }
         // Report is never in a menu: it is the safety control behind the no-minors rule.
         manage += '<button type="button" class="imp-btn imp-btn-quiet imp-btn-sm" data-act="report"><i class="fas fa-flag" aria-hidden="true"></i>Report</button>';
         // The server's rule (ImpPhoto::canTakeDown): managers of a placement and ORK admins.
         if (p.CanTakeDown) {
             manage += '<button type="button" class="imp-btn imp-btn-danger-quiet imp-btn-sm" data-act="takedown"><i class="fas fa-ban" aria-hidden="true"></i>Take down</button>';
+        } else if (p.CanRemove) {
+            manage += '<button type="button" class="imp-btn imp-btn-danger-quiet imp-btn-sm" data-act="removeown"><i class="fas fa-trash-can" aria-hidden="true"></i>Remove my photo</button>';
         }
         var actions = (make ? '<div class="imp-actions-make">' + make + '</div>' : '')
             + '<div class="imp-actions-manage">' + manage + '</div>';
 
         var tagsHtml = (p.Tags || []).length
-            ? '<div class="imp-meta-chips">' + p.Tags.map(function (t) { return '<span class="imp-chip imp-chip-static">' + esc(t) + '</span>'; }).join('') + '</div>'
+            ? '<div class="imp-meta-chips">' + p.Tags.map(function (t) {
+                return '<button type="button" class="imp-chip imp-chip-static imp-chip-link" data-tag="' + esc(t) + '" aria-label="Show photos tagged ' + esc(t) + '">' + esc(t) + '</button>';
+            }).join('') + '</div>'
             : '<span class="imp-muted">No tags yet.</span>';
         var reachHtml = '<ul class="imp-reach">' + (p.Reach || []).map(function (r, i) {
             return '<li>' + esc(r) + (i === 0 ? ' <span class="imp-muted">(uploaded here)</span>' : '') + '</li>';
@@ -453,6 +848,7 @@
             + '<div id="imp-panel-form"></div>'
             + '<dl class="imp-meta">'
             + '<dt>Tags</dt><dd>' + tagsHtml + '</dd>'
+            + (p.AlbumId ? '<dt>Album</dt><dd><button type="button" class="imp-btn imp-btn-link" data-act="album">' + esc(p.Album) + '</button></dd>' : '')
             + '<dt>Can be used by</dt><dd>' + reachHtml + '</dd>'
             + (p.Width ? '<dt>Size</dt><dd>' + p.Width + ' &times; ' + p.Height + ' px</dd>' : '')
             + planUsesHtml(d.plan_uses)
@@ -516,8 +912,8 @@
 
     /** Removes a photo the viewer can no longer use from the grid, and says why. */
     function dropPhoto(id, message) {
-        var t = grid.querySelector('.imp-tile[data-id="' + id + '"]');
-        closePanel(false);
+        var t = tileFor(id);
+        closePhoto(false);
         if (t) {
             t.parentNode.removeChild(t);
             state.total = Math.max(0, state.total - 1);
@@ -819,18 +1215,52 @@
         if (first) first.focus();
     }
 
-    var openers = { edit: openEdit, report: openReport, credit: openCredit, takedown: openTakedown };
+    // ---- Remove (the uploader, while no other group has been given the photo) ----
+    function openRemoveOwn(btn) {
+        var p = panelData.photo;
+        var slot = formSlot();
+        slot.innerHTML = '<div class="imp-confirm"><p>Remove this photo? It leaves the library for everyone who can see it now, and this can’t be undone. Downloads already made can’t be recalled.</p>'
+            + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+            + '<div class="imp-form-actions"><button type="button" class="imp-btn imp-btn-danger" data-go>Remove it</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Keep the photo</button></div></div>';
+        btn.setAttribute('aria-expanded', 'true');
+        var go = slot.querySelector('[data-go]');
+        go.focus();
+        go.addEventListener('click', function () {
+            busy(go, true, 'Removing…');
+            Api.post('takedowndirect', { photo_id: p.PhotoId, reason: 'other', note: 'Removed by the uploader' }).then(function () {
+                dropPhoto(p.PhotoId, '“' + p.Title + '” was removed.');
+            }, function (err) {
+                busy(go, false);
+                formError(slot, err.message);
+            });
+        });
+    }
+
+    var openers = { edit: openEdit, removeown: openRemoveOwn, report: openReport, credit: openCredit, takedown: openTakedown };
 
     grid.addEventListener('click', function (e) {
         var b = e.target.closest ? e.target.closest('button, a') : null;
         if (!b || !grid.contains(b)) return;
         if (b.classList.contains('imp-tile')) {
+            if (selecting) { pickTile(b, e.shiftKey); return; }
             openPanel(b, parseInt(b.getAttribute('data-id'), 10));
             return;
         }
         if (!panel || !panel.contains(b)) return;
         var act = b.getAttribute('data-act');
-        if (act === 'close') { closePanel(true); return; }
+        if (act === 'close') { closePhoto(true); return; }
+        if (act === 'album') { openAlbum(panelData.photo.AlbumId); return; }
+        if (b.hasAttribute('data-tag')) {
+            if (state.tags.indexOf(b.getAttribute('data-tag')) === -1) state.tags = state.tags.concat(b.getAttribute('data-tag'));
+            tagFilter.set(state.tags);
+            closePanel(false);
+            setUrl(0, true);
+            search(false, true);
+            els.q.focus({ preventScroll: true });
+            grid.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+            return;
+        }
         if (act === 'cancel') {
             var opener = panel.querySelector('.imp-actions [aria-expanded="true"]');
             closeForm();
@@ -853,7 +1283,7 @@
             if (opener) opener.focus();
             return;
         }
-        closePanel(true);
+        closePhoto(true);
     });
 
     // Broken thumbnails (e.g. a photo hidden since the page loaded) fall back to the tile colour.
@@ -905,13 +1335,13 @@
         });
     }
 
-    // The sub-nav's Browse and My reports links switch in place (no reload):
+    // The sub-nav's Browse and the filters' "My reports" switch in place (no reload):
     // My reports opens the section and loads the list, Browse closes it, and
     // aria-current moves to the clicked link. A modified click (new tab) and
     // a page without the section keep the plain link.
     var subLinks = {
         browse: document.querySelector('a.imp-sub-link[data-imp-page="browse"]'),
-        reports: document.querySelector('a.imp-sub-link[data-imp-page="reports"]')
+        reports: document.querySelector('a.imp-reports-link')
     };
     function showReports(open, focus) {
         if (!els.reports) return;
@@ -952,11 +1382,10 @@
     // Start: first page, then the &photo= panel (the upload page lands here)
     // -------------------------------------------------------------------
 
-    var wanted = parseInt(new URLSearchParams(window.location.search).get('photo') || '0', 10);
-    search(false).then(function () {
-        if (wanted > 0) {
-            var t = grid.querySelector('.imp-tile[data-id="' + wanted + '"]');
-            openPanel(t, wanted);
-        }
+    var first = readUrl();
+    applyUrl(first);
+    loadAlbums();
+    search(false, true).then(function () {
+        if (first.photo > 0) openPanel(tileFor(first.photo), first.photo, true);
     });
 })();

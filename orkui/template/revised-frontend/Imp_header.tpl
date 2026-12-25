@@ -1,7 +1,8 @@
 <?php
 /**
  * Marketing (IMP) shared header: the page's stylesheets, the .rp-* header band
- * (eyebrow, module title, "Working for" switcher, Brand quick panel, Help),
+ * (eyebrow, module title, "Working for" switcher, Brand quick panel, Team &
+ * approvals with its waiting count, Help),
  * the leave bar, the Help sheet, the two-level suite nav, the context chip,
  * the no-minors line and the #imp-shell-data JSON that imp-shell.js reads.
  * Opens <div class="rp-root imp-root">; the including page closes it.
@@ -55,13 +56,12 @@ $impHdCount = static function (int $n, string $waitingKey, string $id = '') use 
         . '<span aria-hidden="true">' . $n . '</span><span class="rp-sr-only">, ' . $n . ' waiting</span></span>';
 };
 
-// The toggle shows the Team count when Team is not the module in view.
-$impHdTeamCount = 0;
-$impHdHasTeam = false;
-foreach ($impHdNav as $impHdRow) {
+// Team & approvals is a header control beside Help, not a tab: the tabs are what you make.
+$impHdTeam = null;
+foreach ($impHdNav as $impHdI => $impHdRow) {
     if (($impHdRow['key'] ?? '') === 'team') {
-        $impHdHasTeam = true;
-        $impHdTeamCount = (int) ($impHdRow['count'] ?? 0);
+        $impHdTeam = $impHdRow;
+        unset($impHdNav[$impHdI]);
     }
 }
 
@@ -133,6 +133,9 @@ $impHdJsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UN
             }
             ?>
             <?= $impHeaderActions ?? '' ?>
+            <?php if ($impHdTeam !== null): ?>
+                <a class="rp-btn-ghost imp-header-btn" id="imp-team-btn" data-imp-guard href="<?= $impHdH(UIR . (string) ($impHdTeam['route'] ?? '')) ?>"<?= !empty($impHdTeam['current']) ? ' aria-current="page"' : '' ?>><i class="fas <?= $impHdH($impHdTeam['icon'] ?? '') ?>" aria-hidden="true"></i><span class="imp-header-btn-label"><?= $impHdH($impHdTeam['label'] ?? '') ?></span><?= $impHdCount((int) ($impHdTeam['count'] ?? 0), 'team') ?></a>
+            <?php endif; ?>
             <button type="button" class="rp-btn-ghost imp-header-btn" id="imp-help-btn"
                     aria-haspopup="dialog" aria-expanded="false" aria-controls="imp-help"><i class="fas fa-circle-question" aria-hidden="true"></i><span class="imp-header-btn-label">Help</span></button>
         </div>
@@ -164,9 +167,6 @@ $impHdJsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UN
         <button type="button" class="imp-suite-toggle" id="imp-suite-toggle" aria-expanded="false" aria-controls="imp-suite-list">
             <i class="fas <?= $impHdH($impHdModule['icon']) ?>" aria-hidden="true"></i>
             <span class="imp-suite-toggle-label"><?= $impHdH($impHdModule['label']) ?></span>
-            <?php if ($impHdHasTeam && $impHdModule['key'] !== 'team'): ?>
-                <?= $impHdCount($impHdTeamCount, 'team') ?>
-            <?php endif; ?>
             <i class="fas fa-chevron-down imp-suite-toggle-caret" aria-hidden="true"></i>
         </button>
         <ul class="imp-suite-list" id="imp-suite-list">
@@ -177,7 +177,7 @@ $impHdJsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UN
                 ?>
                 <li><a class="imp-suite-link" data-imp-guard href="<?= $impHdH(UIR . (string) ($impHdRow['route'] ?? '')) ?>"<?= !empty($impHdRow['current']) ? ' aria-current="page"' : '' ?>>
                     <i class="fas <?= $impHdH($impHdRow['icon'] ?? '') ?>" aria-hidden="true"></i><span class="imp-suite-label"><?= $impHdH($impHdRow['label'] ?? '') ?></span>
-                    <?php if ($impHdN > 0 || $impHdKey === 'team'): ?>
+                    <?php if ($impHdN > 0): ?>
                         <?= $impHdCount($impHdN, $impHdKey) ?>
                     <?php endif; ?>
                 </a></li>
