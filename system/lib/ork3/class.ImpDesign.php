@@ -68,7 +68,8 @@ class ImpDesign
 
     /**
      * Create ($in['DesignId'] = 0) or update a design of [k,p]. $in: DesignId,
-     * Name, Doc (array), Rev (the rev the editor started from), TemplateSourceId.
+     * Name, Doc (array), Rev (the rev the editor started from), TemplateSourceId,
+     * Links (codes of copies downloaded before the first save, now this design's).
      * Payload: DesignId, Rev, Dropped (photo ids removed from the stored doc),
      * UpdatedAt. A stale Rev answers Status 1 with Conflict true and the
      * current Rev.
@@ -180,6 +181,12 @@ class ImpDesign
         if ((int) ($in['DesignId'] ?? 0) === 0) {
             $this->audit('designCreate', ['kingdom_id' => $k, 'park_id' => $p, 'name' => $name], 'imp_design', $designId, null, ['name' => $name]);
         }
+        if (is_array($in['Links'] ?? null) && $in['Links'] !== []) {
+            // The codes of copies downloaded before this first save.
+            $links = Ork3::$Lib->implink;
+            $links->setActor($this->actor);
+            $links->adopt('design', $designId, $k, $p, $in['Links']);
+        }
         $after = $this->designRow($designId);
         return $this->ok([
             'DesignId' => $designId,
@@ -251,7 +258,16 @@ class ImpDesign
             'Event' => $event,
             'EventGone' => $gone,
             'EventChanges' => $changes,
+            // Visits to its printed codes; null without a counted code.
+            'Scans' => $isCopy ? null : (Ork3::$Lib->implink->visitsFor('design', [$designId])[$designId] ?? null),
         ]);
+    }
+
+    /** The scope [k, p] of an active design, or null. */
+    public function scopeOf(int $designId): ?array
+    {
+        $r = $this->activeDesign($designId);
+        return $r === null ? null : [(int) $r['kingdom_id'], (int) $r['park_id']];
     }
 
     /** The scope's active designs, newest first, at most LIST_LIMIT (payload Designs). */
@@ -276,6 +292,7 @@ class ImpDesign
             $bind + ['module' => self::MODULE_PRINT]
         );
         $isManager = Ork3::$Lib->impaccess->isManager($this->actor, $k, $p);
+        $scans = Ork3::$Lib->implink->visitsFor('design', array_column($rows, 'imp_design_id'));
         $out = [];
         foreach ($rows as $r) {
             $owns = $this->actor > 0 && (int) $r['created_by'] === $this->actor;
@@ -291,6 +308,7 @@ class ImpDesign
                 'UpdatedAt' => (string) $r['updated_at'],
                 'UpdatedBy' => (string) $r['updated_persona'],
                 'Rev' => (int) $r['rev'],
+                'Scans' => $scans[(int) $r['imp_design_id']] ?? null,
                 'Doc' => self::decode((string) $r['doc']),
                 'Can' => ['Rename' => $owns || $isManager, 'Delete' => $owns || $isManager, 'Template' => $isManager],
             ];

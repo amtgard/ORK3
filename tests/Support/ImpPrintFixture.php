@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Print Studio fixture: the IMP org fixture plus removal of every
- * ork_imp_design* row tied to the fixture's kingdoms, parks and players.
+ * ork_imp_design* and ork_imp_link* row tied to the fixture's kingdoms, parks and players.
  * Call printCleanup() from tearDown before tearDownFixture(); it ends with
  * impCleanup(). Print tasks add their own helpers here.
  *
@@ -40,6 +40,10 @@ trait ImpPrintFixture
         $d = $ids($designs);
         $this->pdo->exec("DELETE FROM {$p}imp_design_photo WHERE imp_design_id IN ({$d})");
         $this->pdo->exec("DELETE FROM {$p}imp_design WHERE imp_design_id IN ({$d})");
+
+        $links = "SELECT imp_link_id FROM {$p}imp_link WHERE kingdom_id IN ({$k}) OR park_id IN ({$pk}) OR created_by IN ({$m})";
+        $this->pdo->exec("DELETE FROM {$p}imp_link_day WHERE imp_link_id IN ({$links})");
+        $this->pdo->exec("DELETE FROM {$p}imp_link WHERE kingdom_id IN ({$k}) OR park_id IN ({$pk}) OR created_by IN ({$m})");
 
         $ev = $ids($this->printFx['event']);
         $this->pdo->exec("DELETE FROM {$p}event_calendardetail WHERE event_id IN ({$ev})");

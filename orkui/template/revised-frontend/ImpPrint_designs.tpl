@@ -8,7 +8,8 @@
  * .imp-dt class stacks each row into a card under 600px): Name (with a
  * thumbnail <canvas> the script draws from the design's doc: nothing is
  * stored as an image), Made for (the linked event, else the job), Size,
- * Changed (human date, data-order the stored timestamp), By, and Actions:
+ * Changed (human date, data-order the stored timestamp), By, Scans (visits to
+ * its printed codes; empty until it has a counted one), and Actions:
  * Open, Duplicate, Rename / Delete only where the row's Can allows them, and
  * for officers (Can.Template) "Publish as a template" / "Stop sharing as a
  * template" (ImpPrintAjax/template; the Template badge follows).
@@ -128,6 +129,7 @@ $pdConfig = [
                                 <th class="impp-col-size">Size</th>
                                 <th class="impp-col-when">Changed</th>
                                 <th class="impp-col-by">By</th>
+                                <th class="impp-col-scans">Scans</th>
                                 <th class="imp-col-actions"><span class="rp-sr-only">Actions</span></th>
                             </tr>
                         </thead>
@@ -159,6 +161,8 @@ $pdConfig = [
                                 <td class="impp-col-size" data-label="Size"><?= $pdH($pdSize) ?></td>
                                 <td class="impp-col-when" data-label="Changed" data-order="<?= $pdH($pdWhen) ?>"><?= $pdH($pdDate($pdWhen)) ?></td>
                                 <td class="impp-col-by" data-label="By"><?= $pdH($pdRow['UpdatedBy'] ?? '') ?></td>
+                                <?php $pdScans = $pdRow['Scans'] ?? null; ?>
+                                <td class="impp-col-scans" data-label="Scans" data-order="<?= $pdScans === null ? -1 : (int) $pdScans ?>"><?= $pdScans === null ? '<span class="rp-sr-only">Not counted</span>' : (int) $pdScans ?></td>
                                 <td class="imp-col-actions">
                                     <div class="imp-row-actions impp-dactions">
                                         <a class="imp-btn imp-btn-secondary" data-act="open" href="<?= $pdH($pdMake . '&design=' . $pdId) ?>" data-imp-guard data-tip="Open it in Print Studio"><i class="fas fa-pen-to-square" aria-hidden="true"></i><span>Open</span></a>

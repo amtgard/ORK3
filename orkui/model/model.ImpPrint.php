@@ -52,6 +52,12 @@ class Model_ImpPrint extends Model
         return $this->qrs()->build($k, $p, $target);
     }
 
+    /** print_qr() with a counted short link in the code. Payload Qr (with Code) and Scans (the design's visits so far). */
+    public function print_link(int $k, int $p, array $target, int $designId): array
+    {
+        return $this->qrs()->buildCounted($k, $p, $target, $designId);
+    }
+
     /** @return array{PublicHost:string, IsTestServer:bool} */
     public function print_qr_env(): array
     {
