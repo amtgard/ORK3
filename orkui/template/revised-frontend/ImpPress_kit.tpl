@@ -485,7 +485,7 @@ include __DIR__ . '/Imp_public_head.tpl';
                                 <?php if ($kpFromTag($kpD) !== ''): ?><p class="impp-meta"><?= $kpFromTag($kpD) ?></p><?php endif; ?>
                                 <?php $kpCust = $kpStr($kpCustomize[(int) ($kpD['ItemId'] ?? 0)] ?? ''); ?>
                                 <?php if ($kpCust !== ''): ?>
-                                    <a class="impp-btn impp-btn-quiet" href="<?= $kpH($kpUrl($kpCust)) ?>" aria-label="<?= $kpH($kpCustomizeLabel . ': ' . $kpDTitle . ', in Print Studio') ?>"><i class="fas fa-pen-ruler" aria-hidden="true"></i><span><?= $kpH($kpCustomizeLabel) ?></span></a>
+                                    <a class="impp-btn impp-btn-quiet" href="<?= $kpH($kpUrl($kpCust)) ?>" aria-label="<?= $kpH($kpCustomizeLabel . ': ' . $kpDTitle . ', in Flyers') ?>"><i class="fas fa-pen-ruler" aria-hidden="true"></i><span><?= $kpH($kpCustomizeLabel) ?></span></a>
                                 <?php endif; ?>
                             </div>
                         </li>

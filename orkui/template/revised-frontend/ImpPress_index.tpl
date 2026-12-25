@@ -124,7 +124,7 @@ $pkSections = [
     'file' => ['title' => 'Documents and graphics', 'types' => ['document', 'graphic'], 'icon' => 'fa-file-arrow-down',
         'empty' => 'No documents or graphics yet: flyers, handouts, permit letters.'],
     'photo' => ['title' => 'Press photos', 'types' => ['photo'], 'icon' => 'fa-camera',
-        'empty' => 'No press photos yet. They are linked from the Photo Library, never copied.'],
+        'empty' => 'No press photos yet. They are linked from Photos, never copied.'],
 ];
 // An empty group's own add action: [?new= type, words]. The file and photo groups open the page's panels instead.
 $pkAddLinks = [
@@ -497,10 +497,10 @@ $pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl, $pkHasPlayerFil
 
             <form class="imp-card imppk-panel" id="imppk-photo-form" aria-labelledby="imppk-photo-title" novalidate hidden>
                 <h3 id="imppk-photo-title">Add a press photo</h3>
-                <p class="imp-hint">Press photos are linked from the Photo Library, never copied. A public press photo needs its uploader's press use consent (<?= $pkH($PressUseVersion ?? '') ?>).</p>
+                <p class="imp-hint">Press photos are linked from Photos, never copied. A public press photo needs its uploader's press use consent (<?= $pkH($PressUseVersion ?? '') ?>).</p>
                 <div class="imppk-photo-search">
-                    <label class="rp-sr-only" for="imppk-photo-q">Search the Photo Library</label>
-                    <input type="search" class="imp-input" id="imppk-photo-q" placeholder="Search the Photo Library" autocomplete="off">
+                    <label class="rp-sr-only" for="imppk-photo-q">Search photos</label>
+                    <input type="search" class="imp-input" id="imppk-photo-q" placeholder="Search photos" autocomplete="off">
                     <button type="button" class="imp-btn imp-btn-secondary" data-act="photo-search"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span>Search</span></button>
                 </div>
                 <div class="imppk-photo-grid" id="imppk-photo-grid" role="listbox" aria-label="Photos"></div>

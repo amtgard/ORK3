@@ -276,3 +276,39 @@ test('a null brand: every other brand* answer', () => {
   assert.deepEqual(B.aboutStack(null, 'long'), []);
   assert.equal(B.sourceChip(null, 'default'), 'ORK default');
 });
+
+// An opaque w x h image: white, then painted by at(x, y) -> [r, g, b] or null.
+function whiteWith(w, h, at) {
+  const d = new Uint8ClampedArray(w * h * 4).fill(255);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = at(x, y);
+    if (c) d.set([...c, 255], (y * w + x) * 4);
+  }
+  return d;
+}
+const inBox = (x, y, a, b) => x >= a && x < b && y >= a && y < b;
+
+test('cutForDark takes the white box off a colored device and keeps the white inside it', () => {
+  const d = whiteWith(40, 40, (x, y) => (inBox(x, y, 16, 24) ? null : inBox(x, y, 6, 34) ? [200, 30, 30] : null));
+  assert.equal(B.cutForDark(d, 40, 40, '#111111'), true);
+  assert.equal(d[3], 0, 'the corner is clear');
+  assert.equal(d[(20 * 40 + 20) * 4 + 3], 255, 'a white charge stays');
+});
+
+test('cutForDark leaves the image alone when in doubt', () => {
+  const doubts = {
+    'black lettering would vanish': whiteWith(40, 40, (x, y) => (inBox(x, y, 6, 34) ? [0, 0, 0] : null)),
+    'a white field open to the border would be lost': whiteWith(40, 40, (x, y) => (inBox(x, y, 6, 34) && !inBox(x, y, 8, 32) && !(y < 8 && x > 18 && x < 22) ? [200, 30, 30] : null)),
+    'no white ground': whiteWith(40, 40, () => [200, 30, 30]),
+    'a colored corner': whiteWith(40, 40, (x, y) => (x + y < 3 || inBox(x, y, 6, 34) ? [200, 30, 30] : null)),
+    'hardly anything there': whiteWith(40, 40, (x, y) => (inBox(x, y, 19, 21) ? [200, 30, 30] : null)),
+  };
+  for (const [why, d] of Object.entries(doubts)) {
+    const was = Array.from(d);
+    assert.equal(B.cutForDark(d, 40, 40, '#111111'), false, why);
+    assert.deepEqual(Array.from(d), was, why + ': pixels untouched');
+  }
+  const own = whiteWith(40, 40, (x, y) => (inBox(x, y, 6, 34) ? [200, 30, 30] : null));
+  own[3] = 0;
+  assert.equal(B.cutForDark(own, 40, 40, '#111111'), false, 'it already has its own cut-out');
+});

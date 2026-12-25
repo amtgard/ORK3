@@ -58,6 +58,8 @@
     align-items: stretch;
     margin: 0 0 16px;
 }
+/* The contact is in the setup form: two cards. */
+.imppk-top:not(:has(> .imppk-contact)) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .imppk-card { margin: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .imppk-card h2 { display: flex; align-items: center; gap: 8px; }
 .imppk-card p { margin: 0; }
@@ -394,6 +396,7 @@
 .imppk-more > summary { min-height: var(--imp-ctl); display: list-item; line-height: var(--imp-ctl); cursor: pointer; font-weight: 600; }
 .imppk-more[open] > summary { margin-bottom: 8px; }
 .imppk-publish .imp-fieldset { margin: 0 0 6px; }
+.imppk-publish [data-act="publish"] { white-space: normal; }
 .imppk-actionbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .imppk-actionbar-gap { flex: 1 1 auto; }
 .imppk-confirm { max-width: 760px; }
@@ -562,7 +565,7 @@ html[data-theme="dark"] .imppk-edit-rail .imppk-actionbar-gap { border-top-color
 }
 
 @media (max-width: 700px) {
-    .imppk-top { grid-template-columns: minmax(0, 1fr); }
+    .imppk-top, .imppk-top:not(:has(> .imppk-contact)) { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 768px) {

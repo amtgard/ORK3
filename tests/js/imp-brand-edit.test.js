@@ -302,3 +302,21 @@ test('rulesWithStarter refuses a repeat and a thirteenth rule', () => {
   assert.equal(full.error, 'A group can have up to 12 rules. Remove one to add this one.');
   assert.equal(E.rulesWithStarter([], { kind: 'do', text: '' }).ok, false);
 });
+
+// ---- setup colors -----------------------------------------------------------
+
+test('setupOrder puts the most used real color first and black or gray last', () => {
+  const pal = ['#0a0a0a', '#e0b01e', '#5b2a7a', '#8a8a8a', '#c1272d'];
+  const sw = ['#0a0a0a', '#5b2a7a', '#c1272d', '#e0b01e', '#8a8a8a'].map((h) => ({ hex: h, raw: h }));
+  assert.deepEqual(E.setupOrder(sw, pal), ['#e0b01e', '#5b2a7a', '#c1272d', '#0a0a0a', '#8a8a8a']);
+  assert.deepEqual(E.setupOrder([{ hex: '#000000', raw: '#000000' }], ['#000000']), ['#000000'], 'black heraldry still has a color');
+  assert.deepEqual(E.setupOrder([], []), []);
+});
+
+test('setupDone: an About on its own leaves setup on offer; a palette or an own hashtag ends it', () => {
+  assert.equal(E.setupDone(brand()), false);
+  assert.equal(E.setupDone(brand({ own: { any: true, words: true } })), false);
+  assert.equal(E.setupDone(brand({ own: { any: true, palette: true } })), true);
+  assert.equal(E.setupDone(brand({ words: { hashtags: [{ tag: 'Amtgard', from: 'a' }] } })), false);
+  assert.equal(E.setupDone(brand({ words: { hashtags: [{ tag: 'Forest', from: 'p7' }] } })), true);
+});

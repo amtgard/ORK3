@@ -419,7 +419,8 @@ final class ImpBrandMarkTest extends TestCase
         $this->assertSame(0, $r['Status'], (string) $r['Error']);
         $row = $this->pdo->query('SELECT * FROM ' . DB_PREFIX . "imp_brand_mark WHERE park_id = {$this->Y} AND source = 'ork'")->fetch(PDO::FETCH_ASSOC);
         $this->assertSame('heraldry', $row['kind']);
-        $this->assertSame('Heraldry (from the ORK)', $row['name']);
+        $park = (string) $this->scalarQ('SELECT name FROM ' . DB_PREFIX . 'park WHERE park_id = ?', [$this->Y]);
+        $this->assertSame(mb_substr($park, 0, 31) . ' heraldry', $row['name']);
         $this->assertSame('Azure, a dragon Or', $row['blazon']);
         $this->assertSame('large', $row['clear_space']);
         $this->assertSame(96, (int) $row['min_px']);
@@ -433,7 +434,7 @@ final class ImpBrandMarkTest extends TestCase
         // Full-colour comes from the ORK; dark and one-colour upload.
         $full = $this->upload(-1, 'full');
         $this->assertSame(1, $full['Status']);
-        $this->assertSame("The ORK heraldry's full-colour image comes from the ORK profile.", $full['Error']);
+        $this->assertSame("The ORK heraldry's full-color image comes from the ORK profile.", $full['Error']);
         $dark = $this->upload(-1, 'dark');
         $this->assertSame(0, $dark['Status'], (string) $dark['Error']);
         $this->assertSame((int) $row['imp_brand_mark_id'], (int) $dark['MarkId']);

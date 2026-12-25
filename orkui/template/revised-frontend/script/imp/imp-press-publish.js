@@ -249,7 +249,7 @@
                     '“' + String(it.title || '') + '” — version ' + ((Number(it.version) || 0) + 1), i === 0);
             });
             if (c.items.length > 1) form.appendChild(fs);
-            field(form, 'What changed?', textInput('note', 200, '', 'Updated from Print Studio'), '(optional)');
+            field(form, 'What changed?', textInput('note', 200, '', 'Updated from Flyers'), '(optional)');
         } else {
             form.appendChild(el('p', 'imppk-sheet-lede',
                 'Saves a PDF of this design in your Press Kit, where your team, players or the press can download it.'));

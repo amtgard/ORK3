@@ -447,3 +447,15 @@ test('packFiles: a file that cannot be fetched rejects with its name', async () 
     square: () => Promise.resolve(new Uint8Array([1]))
   }), /royal-device-full\.png/);
 });
+
+test('packManifest: only a mark whose white box could be cut gets a no-background copy, and only it is called transparent', () => {
+  const plain = S.packManifest(twoMarksSameName, {}).find((f) => f.name === 'USAGE.txt').text;
+  assert.ok(plain.indexOf('royal-device-square-1080.png (profile picture, transparent ground)') >= 0);
+  assert.ok(plain.indexOf('royal-device-2-square-1080.png (profile picture)') >= 0, 'an opaque file is not called transparent');
+  const m = S.packManifest(twoMarksSameName, { cuts: { '/m/43-full': {} } });
+  const cut = m.filter((f) => f.kind === 'cut');
+  assert.deepEqual(cut.map((f) => f.name), ['royal-device-2-no-background.png']);
+  assert.equal(m.find((f) => f.name === 'royal-device-2-square-1080.png').cut, true);
+  assert.ok(m.find((f) => f.name === 'USAGE.txt').text.indexOf('royal-device-2-square-1080.png (profile picture, transparent ground)') >= 0);
+  assert.ok(m.some((f) => f.name === 'royal-device-2-full.png' && f.kind === 'file'), 'the original stays in the pack');
+});

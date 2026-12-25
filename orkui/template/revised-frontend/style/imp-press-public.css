@@ -295,7 +295,7 @@ html[data-theme="dark"] .impp-thumb { background: var(--ork-bg-inset, var(--ork-
 .impp-public .impp-caption { margin: 0; padding: 10px 14px 0; font-size: 14px; color: var(--ork-text); }
 html[data-theme="dark"] .impp-public .impp-caption { color: var(--ork-text); }
 .impp-photo-dl { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px 14px; margin-top: auto; }
-.impp-photo-dl .impp-btn { flex: 1 1 auto; }
+.impp-photo-dl .impp-btn { flex: 1 1 auto; flex-wrap: wrap; gap: 0 8px; }
 .impp-public .impp-credit,
 .impp-public .impp-credit-opt { flex-basis: 100%; margin: 0; font-size: 13px; font-weight: 700; color: var(--ork-text); }
 .impp-public .impp-credit-opt { font-weight: 400; color: var(--ork-text-secondary); }

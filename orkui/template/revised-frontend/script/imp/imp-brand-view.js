@@ -392,6 +392,15 @@
         img.alt = '';
         img.loading = 'lazy';
         img.decoding = 'async';
+        // An opaque file shows its white box on a dark ground; take it off where that is safe.
+        var core = root.ImpBrandCore, kit = root.ImpBrandKit;
+        if (file.transparent === false && core && !core.isMetal(bgHex)) {
+            img.addEventListener('load', function () {
+                kit = kit || root.ImpBrandKit;
+                var c = kit && kit.cutImage ? kit.cutImage(img, bgHex) : null;
+                if (c) img.src = c.toDataURL('image/png');
+            }, { once: true });
+        }
         g.appendChild(img);
         g.appendChild(el('span', 'imp-bsr', label));
         return g;

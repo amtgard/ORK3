@@ -92,11 +92,10 @@ class ImpBrand
 
     private const MARK_KINDS = ['logo', 'wordmark', 'icon', 'heraldry'];
     private const MARK_VERSIONS = ['full', 'dark', 'mono'];
-    private const VERSION_WORDS = ['full' => 'full-colour', 'dark' => 'for-dark-grounds', 'mono' => 'one-colour'];
-    private const ORK_MARK_NAME = 'Heraldry (from the ORK)';
+    private const VERSION_WORDS = ['full' => 'full-color', 'dark' => 'for-dark-grounds', 'mono' => 'one-color'];
     private const AMTGARD_MARK_NAME = 'Amtgard phoenix';
     private const E_NO_MARK = 'That mark could not be found.';
-    private const E_ORK_FULL = "The ORK heraldry's full-colour image comes from the ORK profile.";
+    private const E_ORK_FULL = "The ORK heraldry's full-color image comes from the ORK profile.";
     private const E_MARK_SAVE = "The mark couldn't be saved. Please try again.";
 
     private const UNAVAILABLE = "This brand page isn't available.";
@@ -170,7 +169,7 @@ class ImpBrand
      * Go-live facts for the Press Kit checklist. No actor check, no envelope.
      * HasAbout: the scope's own about_short is not empty. HasMark: ORK heraldry
      * on file, or an own uploaded mark that is active, not internal and has a
-     * full-colour file. An unknown scope answers false / false.
+     * full-color file. An unknown scope answers false / false.
      *
      * @return array{HasAbout:bool, HasMark:bool}
      */
@@ -447,14 +446,14 @@ class ImpBrand
             return $this->fail('Confirm this is not a photograph of people.');
         }
         if (!in_array($version, self::MARK_VERSIONS, true)) {
-            return $this->fail('Choose a version: full colour, for dark grounds or one colour.');
+            return $this->fail('Choose a version: full color, for dark grounds or one color.');
         }
         $px = DB_PREFIX;
         $new = null;
         $mark = null;
         if ($markId === 0) {
             if ($version !== 'full') {
-                return $this->fail('A new mark starts with its full-colour version.');
+                return $this->fail('A new mark starts with its full-color version.');
             }
             $name = self::line($in['Name'] ?? '');
             if ($name === null || $name === '' || mb_strlen($name) > 40) {
@@ -502,7 +501,7 @@ class ImpBrand
             return $this->fail((string) $f['Error']);
         }
         $old = $mark !== null ? $this->markFileRow((int) $mark['imp_brand_mark_id'], $version) : null;
-        $markName = $new['name'] ?? ($mark !== null ? (string) $mark['name'] : self::ORK_MARK_NAME);
+        $markName = $new['name'] ?? ($mark !== null ? (string) $mark['name'] : $this->orkMarkName($k, $p));
         $fileFacts = [
             'version' => $version, 'ext' => $f['Ext'], 'w' => $f['Width'], 'h' => $f['Height'],
             'transparent' => $f['Transparent'], 'attested' => true, 'attestation' => self::MARK_ATTEST,
@@ -601,7 +600,7 @@ class ImpBrand
         }
         $isOrk = $mark === null || $mark['source'] === 'ork';
         $cur = $mark === null
-            ? ['name' => self::orkMarkName($k, $p), 'kind' => 'heraldry', 'clearSpace' => 'small', 'minPx' => 64, 'minIn' => 0.75, 'blazon' => '', 'internal' => false]
+            ? ['name' => $this->orkMarkName($k, $p), 'kind' => 'heraldry', 'clearSpace' => 'small', 'minPx' => 64, 'minIn' => 0.75, 'blazon' => '', 'internal' => false]
             : self::markSettings($mark);
         $next = $cur;
 
@@ -724,14 +723,14 @@ class ImpBrand
             return $chk;
         }
         if ($version !== '' && !in_array($version, self::MARK_VERSIONS, true)) {
-            return $this->fail('Choose a version: full colour, for dark grounds or one colour.');
+            return $this->fail('Choose a version: full color, for dark grounds or one color.');
         }
         $mark = $markId === -1 ? $this->orkMarkRow($k, $p) : ($markId > 0 ? $this->markRow($k, $p, $markId) : null);
         if ($mark === null) {
             return $this->fail(self::E_NO_MARK);
         }
         if ($version === 'full') {
-            return $this->fail("The full-colour version can't be removed on its own. Remove the whole mark instead.");
+            return $this->fail("The full-color version can't be removed on its own. Remove the whole mark instead.");
         }
         $id = (int) $mark['imp_brand_mark_id'];
         $name = (string) $mark['name'];
@@ -951,9 +950,13 @@ class ImpBrand
     }
 
     /** The default name of a scope's linked ORK heraldry: the Amtgard scope's is the phoenix. */
-    private static function orkMarkName(int $k, int $p): string
+    private function orkMarkName(int $k, int $p): string
     {
-        return $k === 0 && $p === 0 ? self::AMTGARD_MARK_NAME : self::ORK_MARK_NAME;
+        if ($k === 0 && $p === 0) {
+            return self::AMTGARD_MARK_NAME;
+        }
+        $name = $this->names($k, $p)['name'];
+        return $name === '' ? 'Our heraldry' : mb_substr($name, 0, 31, 'UTF-8') . ' heraldry';
     }
 
     /** Insert the linked ORK heraldry's settings row (inside the caller's transaction); its id, or 0. */
@@ -962,7 +965,7 @@ class ImpBrand
         $ok = $this->exec(
             'INSERT INTO ' . DB_PREFIX . "imp_brand_mark (kingdom_id, park_id, source, name, kind, status, sort_order, created_by, created_at, updated_at)
              VALUES (:k, :p, 'ork', :name, 'heraldry', 'active', 0, :actor, NOW(), NOW())",
-            ['k' => $k, 'p' => $p, 'name' => self::orkMarkName($k, $p), 'actor' => $this->actor]
+            ['k' => $k, 'p' => $p, 'name' => $this->orkMarkName($k, $p), 'actor' => $this->actor]
         );
         return $ok ? $this->lastId() : 0;
     }
@@ -2213,7 +2216,7 @@ class ImpBrand
         return [
             'id' => 'orkh-' . $rung['token'],
             'kind' => 'heraldry',
-            'name' => $settings !== null && $settings['name'] !== '' ? $settings['name'] : ($isAmtgard ? self::AMTGARD_MARK_NAME : self::ORK_MARK_NAME),
+            'name' => $settings !== null && $settings['name'] !== '' ? $settings['name'] : $this->orkMarkName((int) $rung['k'], (int) $rung['p']),
             'primary' => false,
             'linked' => true,
             'internal' => false,

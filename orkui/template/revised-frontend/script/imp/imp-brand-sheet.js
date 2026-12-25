@@ -219,7 +219,8 @@
                 var f = pick.file;
                 if (f && f.master) {
                     var b = fit(tx + pad, ly + pad, tileW - 2 * pad, tileH - 2 * pad, +f.w, +f.h);
-                    W.ops.push({ type: 'mark', x: b.x, y: b.y, w: b.w, h: b.h, markId: pick.mark.id, version: pick.version, url: f.master, ground: ground });
+                    W.ops.push({ type: 'mark', x: b.x, y: b.y, w: b.w, h: b.h, markId: pick.mark.id, version: pick.version, url: f.master, ground: ground,
+                        cut: ground === DARK_GROUND && f.transparent === false });
                 }
                 W.block({ text: t[3], x: tx, y: ly + tileH + 2, w: tileW, pt: 8, color: MUTED, maxLines: 1 });
             });
@@ -493,10 +494,16 @@
             });
             var sqFile = core.downloadFile(mk);
             if (sqFile && sqFile.master) {
+                var cut = !!(o.cuts && o.cuts[sqFile.master]);
+                if (cut) {
+                    var cutName = take(b + '-no-background.png');
+                    out.push({ name: cutName, kind: 'cut', cut: true, url: sqFile.master, markId: mk.id });
+                    files.push(cutName + ' (white background removed, for dark grounds)');
+                }
                 var sqName = take(b + '-square-1080.png');
-                out.push({ name: sqName, kind: 'square', size: 1080, url: sqFile.master, markId: mk.id,
+                out.push({ name: sqName, kind: 'square', size: 1080, cut: cut, url: sqFile.master, markId: mk.id,
                     box: core.squareBox(+sqFile.w || 1, +sqFile.h || 1, +mk.clearSpace || 0, 1080) });
-                files.push(sqName + ' (profile picture, transparent ground)');
+                files.push(sqName + ' (profile picture' + (cut || sqFile.transparent ? ', transparent ground)' : ')'));
             }
             if (!files.length) return;
             usage.push(str(mk.name) || b);

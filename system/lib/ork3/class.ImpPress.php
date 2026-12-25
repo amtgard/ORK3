@@ -101,7 +101,7 @@ class ImpPress
     private const SCHEDULE_TYPES = ['release', 'statement'];
 
     /** The version note a design publish gets when none is given. */
-    private const DESIGN_NOTE = 'Updated from Print Studio';
+    private const DESIGN_NOTE = 'Updated from Flyers';
 
     /** Hours an unnamed stored file may be an upload still saving its row. */
     public const ORPHAN_MIN_AGE_HOURS = 24;
@@ -126,7 +126,7 @@ class ImpPress
         'photo_hidden' => 'Hidden in the library while a report is reviewed',
         'press_withdrawn' => 'The uploader withdrew press use on {date}',
         'no_press_consent' => 'No press use consent. Ask the uploader.',
-        'contains_removed_photo' => 'Contains a photo that was taken down. Re-export from Print Studio.',
+        'contains_removed_photo' => 'Contains a photo that was taken down. Export it again from Flyers.',
     ];
 
     /** Scope lookups for the life of one call. @var array<string, array|null> */

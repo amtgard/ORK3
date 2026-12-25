@@ -192,7 +192,7 @@
                 + '<textarea class="imp-textarea" id="' + cId + '" maxlength="' + CAPTION_CHARS + '" aria-describedby="' + nId + '"></textarea>'
                 + '<p class="imp-hint" id="' + nId + '">' + esc(PERSONA) + ' <span data-press-count>0 / ' + CAPTION_WORDS + ' words</span></p></div>'
                 + '<fieldset><legend class="imp-label">Who can see it</legend>'
-                + '<label class="imp-check"><input type="radio" name="imp-press-aud-' + photoId + '" value="team" checked><span>IMP team</span></label>'
+                + '<label class="imp-check"><input type="radio" name="imp-press-aud-' + photoId + '" value="team" checked><span>Marketing team</span></label>'
                 + '<label class="imp-check"><input type="radio" name="imp-press-aud-' + photoId + '" value="public"' + (granted ? '' : ' disabled') + '>'
                 + '<span>' + esc(pubLabel) + '</span></label>'
                 + (granted ? '' : '<p class="imp-hint">' + esc(NO_CONSENT) + '</p>')
