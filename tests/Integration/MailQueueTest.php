@@ -178,6 +178,29 @@ final class MailQueueTest extends TestCase
         $this->assertSame(0, $this->fixture->count('mail_queue', 'mundane_id = ' . $old));
     }
 
+    public function test_a_crash_is_noted_as_a_failure(): void
+    {
+        $this->queue->Add($this->player('a@example.test'), 'rec_granted', 'S', 'x');
+        $real = Ork3::$Lib->emailfeedback;
+        Ork3::$Lib->emailfeedback = new class () extends EmailFeedback {
+            public function Blocks(string $address, bool $essential): string
+            {
+                throw new RuntimeException('broken');
+            }
+        };
+        $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "email_job WHERE job = 'queue'");
+        try {
+            $this->queue->Run();
+            $this->fail('the error is passed on');
+        } catch (RuntimeException $e) {
+            $this->assertSame('broken', $e->getMessage());
+        } finally {
+            Ork3::$Lib->emailfeedback = $real;
+        }
+        $this->assertSame(1, $this->fixture->count('email_job', "job = 'queue' AND ok_at IS NULL AND error = 'crashed: broken'"));
+        $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "email_job WHERE job = 'queue'");
+    }
+
     public function test_two_runs_do_not_overlap(): void
     {
         $id = $this->player('a@example.test');

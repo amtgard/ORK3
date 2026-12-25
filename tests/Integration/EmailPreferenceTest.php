@@ -96,6 +96,28 @@ final class EmailPreferenceTest extends TestCase
         $this->assertSame(['All' => true, 'Types' => ['rec_granted' => false, 'second_granted' => true, 'newsletter' => false, 'announcement' => false, 'missed_you' => false]], $this->prefs->Get($this->player));
     }
 
+    public function test_saving_changes_only_what_was_shown(): void
+    {
+        $this->assertTrue($this->prefs->Save($this->player, true, ['second_granted'], ['rec_granted', 'second_granted', 'password_reset', 'nonsense']));
+
+        $this->assertSame(['rec_granted' => false, 'second_granted' => true, 'newsletter' => true, 'announcement' => true, 'missed_you' => true], $this->prefs->Get($this->player)['Types']);
+        $this->assertSame(1, $this->fixture->count('email_optout', '1 = 1'));
+    }
+
+    public function test_an_unsubscribe_link_still_offers_a_kind_that_is_turned_off(): void
+    {
+        $this->add();
+        $token = $this->token($this->player);
+        Ork3::$Lib->emailswitch->Set(0, 'rec_granted', false, 1);
+        try {
+            $link = $this->prefs->Describe($token, 'rec_granted');
+        } finally {
+            Ork3::$Lib->emailswitch->Set(0, 'rec_granted', true, 1);
+        }
+        $this->assertSame(['rec_granted', true], [$link['Type'], $link['On']]);
+        $this->assertSame('', $this->prefs->Describe($token, 'password_reset')['Type']);
+    }
+
     public function test_essential_mail_ignores_preferences_and_unknown_types_are_refused(): void
     {
         $this->prefs->Save($this->player, false, []);

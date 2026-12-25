@@ -44,7 +44,7 @@ class MailQueue
      * Queue one message for one player.
      *
      * @param string      $type      a type listed in EmailPreference
-     * @param string|null $dedupeKey queue at most one message with this key, while it is kept (90 days after it finishes)
+     * @param string|null $dedupeKey queue at most one message with this key, while it is kept (90 days after it finishes; not once it is skipped)
      * @param int|null    $mailingId the mailing it is part of (EmailMailing)
      *
      * @return bool false when the type is not listed, the player cannot receive mail or has turned
@@ -132,6 +132,10 @@ class MailQueue
                 }
                 $result[$outcome]++;
             }
+        } catch (\Throwable $e) {
+            // Noted below, so that the console does not show a crash as a good run.
+            $result['error'] = 'crashed: ' . $e->getMessage();
+            throw $e;
         } finally {
             $mail->close();
             Ork3::$Lib->emailstatus->Note('queue', $result['error']);
@@ -203,6 +207,11 @@ class MailQueue
         }
         if ($mail->failure() === Mail::FAIL_PERMANENT || $attempts >= self::MAX_ATTEMPTS) {
             $this->finish($mailId, 'failed', $mail->error());
+            if ($mail->failure() === Mail::FAIL_PERMANENT && $row->mailing_id !== null) {
+                // It certainly did not arrive, so it does not count as had. A last temporary failure might have.
+                $this->db->Clear();
+                $this->db->Execute('UPDATE ' . DB_PREFIX . 'mail_queue SET dedupe_key = NULL WHERE mail_id = ' . $mailId);
+            }
 
             return 'failed';
         }
@@ -281,6 +290,12 @@ class MailQueue
             'UPDATE ' . DB_PREFIX . "mail_queue SET status = 'skipped', finished_at = NOW(), last_error = 'too old to send'"
             . " WHERE status = 'queued' AND created_at < NOW() - INTERVAL " . self::STALE_DAYS . ' DAY'
         );
+        // Whatever was skipped, now or by the last run, never went out, so it can be queued again.
+        $this->db->Execute(
+            'DELETE o FROM ' . DB_PREFIX . 'email_once o JOIN ' . DB_PREFIX . 'mail_queue q ON q.mundane_id = o.mundane_id AND q.type = o.type'
+            . " WHERE q.status = 'skipped' AND q.dedupe_key IS NOT NULL"
+        );
+        $this->db->Execute('UPDATE ' . DB_PREFIX . "mail_queue SET dedupe_key = NULL WHERE status = 'skipped' AND dedupe_key IS NOT NULL");
         $this->db->Execute(
             'DELETE FROM ' . DB_PREFIX . 'mail_queue WHERE finished_at < NOW() - INTERVAL ' . self::KEEP_DAYS . ' DAY'
         );

@@ -111,7 +111,11 @@ html[data-theme="dark"] .ep-error{color:#fc8181}
 		// Built by hand: a disabled box would be left out, and read as turned off.
 		var fd = new FormData();
 		fd.append('All', form.elements.All.checked ? '1' : '');
-		boxes.forEach(function(b) { if (b.name === 'On[]' && b.checked) fd.append('On[]', b.value); });
+		boxes.forEach(function(b) {
+			if (b.name !== 'On[]') return;
+			fd.append('Shown[]', b.value);
+			if (b.checked) fd.append('On[]', b.value);
+		});
 		fetch(<?= json_encode(UIR . 'PlayerAjax/save_email_preferences') ?>, {
 			method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' }
 		})

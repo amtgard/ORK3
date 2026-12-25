@@ -80,6 +80,7 @@ final class MailTest extends TestCase
             'no such mailbox' => ['reject@example.test', Mail::FAIL_PERMANENT],
             'busy' => ['busy@example.test', Mail::FAIL_TEMPORARY],
             'over the quota' => ['quota@example.test', Mail::FAIL_SERVICE],
+            'account paused' => ['paused@example.test', Mail::FAIL_SERVICE],
             'not an address' => ['nonsense', Mail::FAIL_PERMANENT],
             'an injected header' => ["a@example.test\r\nBcc: b@example.test", Mail::FAIL_PERMANENT],
         ];
@@ -97,6 +98,14 @@ final class MailTest extends TestCase
 
         $this->assertTrue($this->mail->send('ok@example.test', 'S', '<p>x</p>'), 'the next message still goes');
         $this->assertSame('', $this->mail->failure());
+    }
+
+    public function test_a_refused_sender_is_a_service_failure(): void
+    {
+        $this->smtp->use(['from' => 'unverified@example.test']);
+
+        $this->assertFalse($this->mail->send('a@example.test', 'S', '<p>x</p>'));
+        $this->assertSame(Mail::FAIL_SERVICE, $this->mail->failure(), $this->mail->error());
     }
 
     public function test_login_is_never_sent_without_tls(): void

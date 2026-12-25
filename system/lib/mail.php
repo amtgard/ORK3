@@ -223,9 +223,10 @@ final class Mail
 
     private function classify(): string
     {
-        $code = (int) ($this->mailer->getSMTPInstance()->getError()['smtp_code'] ?? 0);
+        $reply = $this->mailer->getSMTPInstance()->getError();
+        $code = (int) ($reply['smtp_code'] ?? 0);
         // SES answers 454 when the account is over its sending rate or daily quota.
-        if ($code === 454) {
+        if ($code === 454 || ($code >= 500 && self::aboutUs((string) $reply['error'], (string) $reply['detail']))) {
             return self::FAIL_SERVICE;
         }
         if ($code >= 400 && $code < 500) {
@@ -238,6 +239,16 @@ final class Mail
         // No reply code: a dropped connection if we lost it, otherwise PHPMailer
         // refused the message itself (bad address, empty body).
         return $this->mailer->getSMTPInstance()->connected() ? self::FAIL_PERMANENT : self::FAIL_TEMPORARY;
+    }
+
+    /**
+     * Whether a refusal is about our account or From address, so every message would get it.
+     * SES also answers 554 when sending is paused, the sender is not verified or our login may not send.
+     */
+    private static function aboutUs(string $command, string $detail): bool
+    {
+        return str_starts_with($command, 'MAIL FROM')
+            || (!str_starts_with($command, 'RCPT') && preg_match('/\b(paused|suspended|not verified|access denied|not authorized)\b/i', $detail) === 1);
     }
 
     private function fail(string $error, string $failure): void

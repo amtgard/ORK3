@@ -17,10 +17,13 @@ class Model_EmailPreference extends Model
         return Ork3::$Lib->emailpreference->Get($mundaneId);
     }
 
-    /** @param list<string> $on */
-    public function save(int $mundaneId, bool $all, array $on): bool
+    /**
+     * @param list<string> $on
+     * @param list<string> $shown
+     */
+    public function save(int $mundaneId, bool $all, array $on, array $shown): bool
     {
-        return Ork3::$Lib->emailpreference->Save($mundaneId, $all, $on);
+        return Ork3::$Lib->emailpreference->Save($mundaneId, $all, $on, $shown);
     }
 
     public function describe(string $token, string $type): ?array

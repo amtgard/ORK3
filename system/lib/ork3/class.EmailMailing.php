@@ -155,7 +155,7 @@ class EmailMailing
             return null;
         }
 
-        return $this->tally($this->people($audience, $kind, $type, $round + (int) $again));
+        return $this->tally($this->people($audience, $kind, $type, $again ? [$round + 1] : range(1, $round)));
     }
 
     /**
@@ -331,15 +331,21 @@ class EmailMailing
     private function batch(int $id, int $room): int
     {
         $this->db->Clear();
-        $m = $this->db->DataSet('SELECT type, round, design, audience, last_mundane_id FROM ' . DB_PREFIX . 'email_mailing WHERE mailing_id = ' . $id);
+        $m = $this->db->DataSet(
+            'SELECT type, round, design, audience, last_mundane_id, EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'email_mailing e'
+            . ' WHERE e.type = m.type AND e.round = m.round AND e.mailing_id < m.mailing_id) AS joined'
+            . ' FROM ' . DB_PREFIX . 'email_mailing m WHERE mailing_id = ' . $id
+        );
         if (!$m || !$m->Next()) {
             return 0;
         }
         $type = (string) $m->type;
         $round = (int) $m->round;
+        // The first mailing of a round goes to people who had it before, too. Later ones do not.
+        $rounds = (int) $m->joined === 1 ? range(1, $round) : [$round];
         $after = (int) $m->last_mundane_id;
         $design = EmailDesign::Clean((array) json_decode((string) $m->design, true));
-        $people = $this->people(self::Clean((array) json_decode((string) $m->audience, true)), $design['trigger'], $type, $round);
+        $people = $this->people(self::Clean((array) json_decode((string) $m->audience, true)), $design['trigger'], $type, $rounds);
 
         $this->db->Clear();
         $rows = $this->db->DataSet(
@@ -427,8 +433,9 @@ class EmailMailing
      *
      * @param array<string, mixed> $audience Clean()
      * @param string               $kind     'newsletter' or 'announcement'
+     * @param list<int>            $rounds   a copy from any of these counts as having had it
      */
-    private function people(array $audience, string $kind, string $type, int $round): string
+    private function people(array $audience, string $kind, string $type, array $rounds): string
     {
         // For officers, the place is where they hold office, which may not be their home park.
         $of = $audience['role'] === '' ? 'm' : 'o';
@@ -450,6 +457,10 @@ class EmailMailing
             }
         }
         $address = 'LOWER(TRIM(m.email))';
+        $keys = implode(', ', array_map(
+            static fn (int $round): string => "CONCAT('" . self::key($type, $round) . "', LEFT(SHA2(" . $address . ', 256), 40))',
+            $rounds
+        ));
 
         return 'SELECT m.mundane_id, ' . $address . ' AS address, CASE'
             . " WHEN TRIM(m.email) NOT REGEXP '^[^@ ]+@[^@ ]+[.][^@ ]+$' THEN 'none'"
@@ -457,7 +468,7 @@ class EmailMailing
             . ' WHEN EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'mundane s JOIN ' . DB_PREFIX . 'email_optout x ON x.mundane_id = s.mundane_id'
             . " WHERE s.email = m.email AND x.type IN ('" . EmailPreference::ALL . "', '" . $kind . "')) THEN 'off'"
             . ' WHEN EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'email_suppression b WHERE b.address_hash = SHA2(' . $address . ", 256) AND b.lifted_at IS NULL) THEN 'held'"
-            . ' WHEN EXISTS (SELECT 1 FROM ' . DB_PREFIX . "mail_queue q WHERE q.dedupe_key = CONCAT('" . self::key($type, $round) . "', LEFT(SHA2(" . $address . ", 256), 40))) THEN 'had'"
+            . ' WHEN EXISTS (SELECT 1 FROM ' . DB_PREFIX . "mail_queue q WHERE q.dedupe_key IN (" . $keys . ")) THEN 'had'"
             . " ELSE '' END AS why"
             . ' FROM ' . DB_PREFIX . 'mundane m WHERE m.active = 1 AND m.suspended = 0 AND m.penalty_box = 0 AND m.is_legend = 0' . $where;
     }

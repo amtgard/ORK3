@@ -95,6 +95,48 @@ final class PlayerEmailsTest extends TestCase
         $this->assertSame(0, $this->email->Run());
     }
 
+    public function test_skipped_unsent_does_not_count_as_had(): void
+    {
+        $id = $this->newPlayer(200);
+        $this->signIn($id, 22);
+        $this->assertSame(1, $this->email->Run());
+        $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "mail_queue WHERE type <> 'missed_you'");
+        $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . 'mail_queue SET created_at = NOW() - INTERVAL 4 DAY');
+
+        (new MailQueue())->Run();
+
+        $this->assertSame(0, $this->fixture->count('email_once', "type = 'missed_you' AND mundane_id = " . $id));
+        $this->assertSame(1, $this->email->Run(), 'they can still get it');
+    }
+
+    public function test_one_bad_player_does_not_stop_the_rest(): void
+    {
+        $bad = $this->newPlayer(21, 'bad@example.test');
+        $this->newPlayer(21, 'good@example.test');
+        $real = Ork3::$Lib->mailqueue;
+        $broken = new class ($bad) extends MailQueue {
+            public function __construct(private int $bad)
+            {
+                parent::__construct();
+            }
+
+            public function Add(int $mundaneId, string $type, string $subject, string $html, string $text = '', ?string $dedupeKey = null, ?int $mailingId = null): bool
+            {
+                return $mundaneId === $this->bad ? throw new RuntimeException('bad data') : parent::Add($mundaneId, $type, $subject, $html, $text, $dedupeKey, $mailingId);
+            }
+        };
+        $log = ini_set('error_log', '/dev/null');
+        Ork3::$Lib->mailqueue = $broken;
+        try {
+            $this->assertSame(1, $this->email->Run());
+        } finally {
+            Ork3::$Lib->mailqueue = $real;
+            ini_set('error_log', (string) $log);
+        }
+        $this->assertStringContainsString('bad data', (string) $this->fixture->value('email_job', 'error', "job = 'daily'"));
+        $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "email_job WHERE job = 'daily'");
+    }
+
     public function test_long_time_players_are_never_sent_it(): void
     {
         $veteran = $this->fixture->addPlayer($this->park, 'veteran')['mundane_id'];

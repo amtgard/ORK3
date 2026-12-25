@@ -180,14 +180,18 @@ class EmailPreference
      *
      * @param bool         $all false turns off every optional type, present and future
      * @param list<string> $on  the optional types left on
+     * @param list<string>|null $shown the types they were choosing between; others keep their setting. null = every listed one
      */
-    public function Save(int $mundaneId, bool $all, array $on): bool
+    public function Save(int $mundaneId, bool $all, array $on, ?array $shown = null): bool
     {
         if ($mundaneId <= 0) {
             return false;
         }
         $ok = $this->set($mundaneId, self::ALL, $all, 'profile');
-        foreach (array_keys(self::Listed(false)) as $type) {
+        foreach ($shown ?? array_keys(self::Listed(false)) as $type) {
+            if (!self::Known($type) || self::Essential($type)) {
+                continue;
+            }
             $ok = $this->set($mundaneId, $type, in_array($type, $on, true), 'profile') && $ok;
         }
 
@@ -220,22 +224,23 @@ class EmailPreference
         if ($mundaneId === 0) {
             return null;
         }
-        $choices = $this->Get($mundaneId);
+        $off = $this->optOuts($mundaneId);
         $this->db->Clear();
         $row = $this->db->DataSet('SELECT persona FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundaneId);
-        if ($choices === null || !$row || !$row->Next()) {
+        if ($off === null || !$row || !$row->Next()) {
             return null;
         }
-        // A type that has since been retired leaves only "all optional email" to offer.
-        $type = isset($choices['Types'][$type]) ? $type : '';
+        // A type that has since been retired leaves only "all optional email" to offer. One that is
+        // turned off for now is still offered, since it may be turned back on.
+        $type = self::Known($type) && !self::Essential($type) ? $type : '';
 
         return [
             'MundaneId' => $mundaneId,
             'Persona'   => (string) $row->persona,
             'Type'      => $type,
             'Label'     => $type === '' ? '' : (string) (self::type($type)['label'] ?? ''),
-            'All'       => $choices['All'],
-            'On'        => $type !== '' && $choices['Types'][$type],
+            'All'       => !in_array(self::ALL, $off, true),
+            'On'        => $type !== '' && !in_array($type, $off, true),
         ];
     }
 

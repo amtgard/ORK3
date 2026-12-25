@@ -71,7 +71,7 @@ Ork3::$Lib->mailqueue->Add($mundaneId, 'rec_granted', 'Subject', '<p>HTML body</
 - A message that has waited 3 days is dropped, so turning cron back on does not send old news.
 - Players who are suspended, banned, In Memoriam or have no valid address are skipped, both when queuing and when sending.
 
-`bin/send-mail-queue.php` sends the queue, about 5 messages a second and up to 250 a run. A message that is turned away for now is tried 4 times over about 2.5 hours. If the mail server is unreachable, refuses our login or says we are over our limit, the run stops and nobody's attempts are used up.
+`bin/send-mail-queue.php` sends the queue, about 5 messages a second and up to 250 a run. A message that is turned away for now is tried 4 times over about 2.5 hours. If the mail server is unreachable, refuses our login or sender address, or says we are over our limit or paused, the run stops and nobody's attempts are used up.
 
 ## Bounces and complaints
 
@@ -117,7 +117,7 @@ Write one in the Email Designer, then **Choose who gets it** (`EmailDesigner/sen
 - 5 or more people, and over 0.2%, have marked email as spam, or
 - nothing could be sent for 3 days.
 
-**Sending wider later:** the same email can be sent again to more people, and anyone who got it in the last 90 days is skipped unless you say otherwise. That is also how to carry on after a stop.
+**Sending wider later:** the same email can be sent again to more people, and anyone who got it in the last 90 days is skipped unless you say otherwise. That is also how to carry on after a stop, unless it was a repeat to people who already had it: then tick the box again, and everyone chosen gets it once more. A copy that was skipped or refused does not count.
 
 The footer carries Amtgard's registered address, which US law (CAN-SPAM) requires in promotional email. If it moves, change `EmailMailing::POSTAL_ADDRESS`.
 
@@ -175,7 +175,7 @@ Set `custom` in the entry to let admins write their own emails for it, too; thes
 
 ## Who gets the new-player emails
 
-The welcome, "we missed you" and custom emails go only to players who registered on the site, by themselves or through an officer, since this was released (`ork_new_player_email`). Players from the public API or an import do not. Each player gets each email once ever, recorded in `ork_email_once`, which is never cleared.
+The welcome, "we missed you" and custom emails go only to players who registered on the site, by themselves or through an officer, since this was released (`ork_new_player_email`). Players from the public API or an import do not. Each player gets each email once ever, recorded in `ork_email_once`. That is kept for good, unless the queue skipped the message without sending it.
 
 **The welcome** counts as essential because it confirms the account and is only ever sent once, so keep it to getting started. Most new players register at the park on their first visit, so it is written to bring them back, not to recruit them. Its rules come from amtgard.com's Learn the Basics; check them when a new rulebook comes out.
 

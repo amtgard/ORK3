@@ -1070,13 +1070,13 @@ class Controller_PlayerAjax extends Controller
         return $uid;
     }
 
-    // POST All=0|1 and On[]=<type> for each optional email left on.
+    // POST All=0|1, Shown[]=<type> for each optional email in the window, and On[]=<type> for each left on.
     public function save_email_preferences()
     {
         $uid = $this->ownEmailRequest();
         $this->load_model('EmailPreference');
-        $on = array_map('strval', array_filter((array)($_POST['On'] ?? []), 'is_scalar'));
-        $ok = $this->EmailPreference->save($uid, !empty($_POST['All']), array_values($on));
+        $types = static fn (string $key): array => array_values(array_map('strval', array_filter((array)($_POST[$key] ?? []), 'is_scalar')));
+        $ok = $this->EmailPreference->save($uid, !empty($_POST['All']), $types('On'), $types('Shown'));
         echo json_encode($ok ? ['status' => 0] : ['status' => 1, 'error' => 'Your choices could not be saved. Please try again.']);
         exit;
     }

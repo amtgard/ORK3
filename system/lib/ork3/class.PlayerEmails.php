@@ -54,14 +54,20 @@ class PlayerEmails
     public function Run(): int
     {
         $queued = 0;
+        $error = '';
         foreach (['after', 'lapsed'] as $moment) {
             foreach (Ork3::$Lib->emaildesign->Live($moment) as $type => $design) {
                 foreach ($this->due($type, $moment, $design['days']) as $mundaneId => $self) {
-                    $queued += (int) $this->queue($mundaneId, $self, $type, $design);
+                    try {
+                        $queued += (int) $this->queue($mundaneId, $self, $type, $design);
+                    } catch (\Throwable $e) {
+                        $error = 'Email ' . $type . ' for player ' . $mundaneId . ' not queued: ' . $e->getMessage();
+                        error_log($error);
+                    }
                 }
             }
         }
-        Ork3::$Lib->emailstatus->Note('daily');
+        Ork3::$Lib->emailstatus->Note('daily', $error);
 
         return $queued;
     }

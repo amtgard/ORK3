@@ -216,6 +216,34 @@ final class EmailMailingTest extends TestCase
         $this->assertSame($total + 2, $this->mailing->Count($this->type, $this->to(), true)['to']);
         $this->assertSame('', $this->start([], true));
         $this->assertCount(2 * $total + 2, $this->fill());
+
+        // Everyone has had the first or second round, so a third without "again" is only for new people.
+        $this->sql("UPDATE {email_mailing} SET status = 'done'");
+        $this->sql("DELETE FROM {mail_queue} WHERE dedupe_key LIKE '%:2:%'");
+        $this->player('late3@example.test');
+        $count = $this->mailing->Count($this->type, $this->to(), false);
+        $this->assertSame([3, $total], [$count['to'], $count['had']], 'the first round still counts');
+        $this->assertSame('', $this->start());
+        $this->assertCount($total + 3, $this->fill());
+    }
+
+    public function test_copies_that_never_arrived_can_be_sent_again(): void
+    {
+        $this->player('reject@example.test');
+        $this->player('old@example.test');
+        $this->start();
+        $this->fill();
+        $this->sql("UPDATE {mail_queue} q JOIN {mundane} m USING (mundane_id) SET q.created_at = NOW() - INTERVAL 4 DAY WHERE m.email = 'old@example.test'");
+        $smtp = new FakeSmtp();
+        try {
+            (new MailQueue())->Run();
+            (new MailQueue())->Run();
+        } finally {
+            $smtp->stop();
+        }
+        $done = $this->mailing->History($this->type)[0];
+        $this->assertSame(['done', 1, 1], [$done['status'], $done['skipped'], $done['failed']]);
+        $this->assertSame(2, $this->mailing->Count($this->type, $this->to(), false)['to']);
     }
 
     public function test_stopping(): void
