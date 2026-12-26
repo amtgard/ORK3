@@ -833,32 +833,42 @@
     transform-origin: 50% 50%;
 }
 
-/* The flattened artwork (scrollery-print-art.js, print page only): one JPEG of
-   everything under the lettering, standing in for the plates so a print is a fraction
-   of the size. It is a full-sheet picture placed inside the scaled certificate, so it is
-   scaled back up by the same factor. The plates are hidden, not removed: the typeset
-   engine still measures the arms among them, and dropping the attribute brings them back. */
+/* The flattened artwork (scrollery-print-art.js, print page only): everything under the
+   lettering as one picture, or two laid one on the other outside Chromium, standing in
+   for the plates so a print is a fraction of the size. Each is a full-sheet picture
+   placed inside the scaled certificate, so it is scaled back up by the same factor.
+
+   On paper only. The screen keeps the plates, which it has already drawn from their small
+   renditions; showing it these would unpack every sheet at 300 dpi, 32 MB a time. */
 .award-template > .sc-flat {
-    display: block;
+    display: none;
     width: 100%;
     height: 100%;
     transform: scale(calc(1 / var(--sc-paper-scale, 1)));
     transform-origin: 50% 50%;
 }
 
-.sc-paper[data-sc-flat] > .sc-paper-bleed,
-.sc-paper[data-sc-flat] .award-template > :not(.Award):not(.sc-flat):not(svg[width="0"]) {
-    visibility: hidden;
-}
+@media print {
+    .award-template > .sc-flat {
+        display: block;
+    }
 
-/* A hidden element's filter is still run, and rasterised into the print, for nothing. */
-.sc-paper[data-sc-flat] > .sc-paper-bleed *,
-.sc-paper[data-sc-flat] .award-template > :not(.Award):not(.sc-flat):not(svg[width="0"]),
-.sc-paper[data-sc-flat] .award-template > :not(.Award):not(.sc-flat):not(svg[width="0"]) * {
-    filter: none !important;
-    mix-blend-mode: normal !important;
-    -webkit-mask-image: none !important;
-    mask-image: none !important;
+    /* The plates are hidden, not removed: the typeset engine still measures the arms among
+       them, and dropping the attribute brings them back. */
+    .sc-paper[data-sc-flat] > .sc-paper-bleed,
+    .sc-paper[data-sc-flat] .award-template > :not(.Award):not(.sc-flat):not(svg[width="0"]) {
+        visibility: hidden;
+    }
+
+    /* A hidden element's filter is still run, and rasterised into the print, for nothing. */
+    .sc-paper[data-sc-flat] > .sc-paper-bleed *,
+    .sc-paper[data-sc-flat] .award-template > :not(.Award):not(.sc-flat):not(svg[width="0"]),
+    .sc-paper[data-sc-flat] .award-template > :not(.Award):not(.sc-flat):not(svg[width="0"]) * {
+        filter: none !important;
+        mix-blend-mode: normal !important;
+        -webkit-mask-image: none !important;
+        mask-image: none !important;
+    }
 }
 
 /* The two grounds meet 38px (sides) and 50px (top and bottom) in from the paper edge,

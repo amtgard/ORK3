@@ -693,7 +693,7 @@ foreach ($Scrolls as $scrollery_scan) {
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-hand.js?v=<?= filemtime($scrollery_hand) ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-sig-upload.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-sig-upload.js') ?>"></script>
 <?php /* After the autofit, whose first pass it waits for: draws each certificate's artwork
-         once as a small JPEG, so a long run prints light. */ ?>
+         once as a small picture, so a long run prints light. */ ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-print-art.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-print-art.js') ?>"></script>
 <script>
 /*
