@@ -21,19 +21,19 @@ window.AsEntryResults = (function() {
 		}
 		var scores = res.CriterionScores || [];
 		if (scores.length) {
-			out += '<div class="as-er-section-title"><i class="fas fa-list-ol"></i> Average score by criterion</div>';
+			out += '<div class="as-er-section-title"><i class="fas fa-list-ol"></i> Score by criterion</div>';
 			out += '<table class="as-er-score-table"><tbody>';
 			scores.forEach(function(s) {
 				out += '<tr><td>' + esc(s.Name || 'Criterion') + '</td><td class="as-er-num">' + (s.Average == null ? '&mdash;' : esc(two(s.Average))) + '</td></tr>';
 			});
 			out += '</tbody></table>';
 		}
-		// One judge's scores are the averages above, so only list them when there are several.
+		// One judge's scores are the scores above, so only list them when there are several.
 		var perJudge = res.JudgeScores || [];
 		if (perJudge.length > 1) {
 			out += '<div class="as-er-section-title"><i class="fas fa-gavel"></i> Each judge</div>';
 			perJudge.forEach(function(j) {
-				out += '<div class="as-er-judge">' + esc(j.Judge) + '</div><table class="as-er-score-table"><tbody>';
+				out += '<div class="as-er-judge">' + esc(j.Judge) + (j.Partial ? ' (unfinished, not counted)' : '') + '</div><table class="as-er-score-table"><tbody>';
 				(j.Criteria || []).forEach(function(c) {
 					out += '<tr><td>' + esc(c.Name) + '</td><td class="as-er-num">' + esc(two(c.Score)) + '</td></tr>';
 				});

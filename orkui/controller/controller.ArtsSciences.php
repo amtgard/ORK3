@@ -177,9 +177,9 @@ class Controller_ArtsSciences extends Controller
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         $out = fopen('php://output', 'w');
 
-        $header = ['Entry #', 'Title', 'Participant', 'Novice', 'Field/Category', 'Aggregate', 'Judge Count', 'Effective Count'];
+        $header = ['Entry #', 'Title', 'Participant', 'Novice', 'Field/Category', 'Final Score', 'Judges Finished', 'Judges Counted'];
         foreach ($criteria as $c) {
-            $header[] = 'Avg ' . $c['Name'];
+            $header[] = $csvSafe($c['Name']);
         }
         fputcsv($out, $header);
 
@@ -258,22 +258,32 @@ class Controller_ArtsSciences extends Controller
             }
             fputcsv($out, []);
             fputcsv($out, ['--- Award Winners ---']);
-            fputcsv($out, ['Award', 'Entry #', 'Title', 'Participant', 'Aggregate', 'Warnings']);
+            fputcsv($out, ['Award', 'Place', 'Entry #', 'Title', 'Participant', 'Score', 'Status', 'Warnings', 'Officer Note']);
             foreach ($awardResults as $ar) {
                 $a       = $ar['Award'];
                 $winners = $ar['Winners'] ?? [];
+                $decision = $ar['Decision'] ?? [];
+                $note     = $csvSafe($decision['Note'] ?? '');
+                // Results closed before winners were confirmed one by one have no decision to report.
+                $state    = !$decision ? '' : (($decision['Status'] ?? '') === 'confirmed' ? 'Confirmed' : 'Suggested, not confirmed');
                 $warnText = '';
                 foreach ($ar['Warnings'] ?? [] as $wn) {
+                    if ($state === 'Confirmed' && ($wn['kind'] ?? '') === 'unresolved_tie') {
+                        continue; // an officer has settled it
+                    }
                     $warnText .= ($warnText === '' ? '' : ' ') . (string)($wn['message'] ?? '');
                 }
                 if (!$winners) {
                     fputcsv($out, [
                         $csvSafe($a['Name']),
                         '',
-                        $closed ? 'No winner.' : 'No qualifying winner yet.',
+                        '',
+                        $closed || $state === 'Confirmed' ? 'No winner.' : 'No qualifying winner yet.',
                         '',
                         '',
+                        $state,
                         $csvSafe($warnText),
+                        $note,
                     ]);
                     continue;
                 }
@@ -281,12 +291,15 @@ class Controller_ArtsSciences extends Controller
                     $agg = ($win['Aggregate'] === null) ? '' : round((float)$win['Aggregate'], 3);
                     fputcsv($out, [
                         $csvSafe($a['Name']),
+                        $win['Place'] ?? $wi + 1,
                         ($win['EntryId'] !== null) ? ($entryNumberById[$win['EntryId']] ?? '') : '',
                         $csvSafe($win['Title'] ?? ''),
                         $csvSafe($win['Persona'] ?? ''),
                         $agg,
+                        $state,
                         // Warnings are per-award; emit on the first winner row only to avoid repeats.
                         $wi === 0 ? $csvSafe($warnText) : '',
+                        $wi === 0 ? $note : '',
                     ]);
                 }
             }

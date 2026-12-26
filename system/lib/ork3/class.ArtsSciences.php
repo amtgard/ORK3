@@ -354,6 +354,10 @@ class ArtsSciences extends Ork3
     // an out-of-domain value would otherwise be silently coerced/rejected by the ENUM column.
     public const VALID_STATUSES = ['draft', 'open', 'judging', 'closed'];
     public const VALID_AGGREGATION_METHODS = ['average', 'sum', 'median', 'drop_high', 'drop_low', 'drop_both'];
+    // What a competition may be set to. The others are kept for competitions that already use them:
+    // a sum rewards whichever entry more judges reached (and equals the average when all reached it),
+    // and dropping one end only pushes the entries with more judges up or down against the rest.
+    public const OFFERED_AGGREGATION_METHODS = ['average', 'median', 'drop_both'];
     // #40: entrant results-sharing modes (ork_as_competition.share_with_entrants ENUM). Validated
     // against this domain on Create/Update so an out-of-domain value never reaches the ENUM column.
     public const VALID_SHARE_MODES = ['none', 'feedback', 'scores', 'scores_feedback'];
@@ -376,25 +380,48 @@ class ArtsSciences extends Ork3
         return " LIMIT $limit OFFSET $offset";
     }
 
-    // #31: shared scoring-config validator for create + update. Enforces ScoringMin < ScoringMax,
-    // ScoringIncrement > 0, and ScoringDefault within [min, max]. Returns an InvalidParameter
-    // response on violation, or null when the config is valid.
+    // #31: shared scoring-config validator for create + update. Returns an InvalidParameter response
+    // for a scale no judge could use as shown, or null when it is fine. Scores are snapped to the
+    // steps and stored to two decimals, so the maximum and the default have to be reachable.
     private function validate_scoring_config($min, $max, $default, $increment)
     {
-        $min       = (float)$min;
-        $max       = (float)$max;
-        $default   = (float)$default;
-        $increment = (float)$increment;
-        if ($min >= $max) {
+        foreach ([$min, $max, $default, $increment] as $n) {
+            if (!is_numeric($n)) {
+                return InvalidParameter('The scoring settings must be numbers.');
+            }
+        }
+        $on_step = function ($from, $to, $step) {
+            $steps = ((float)$to - (float)$from) / (float)$step;
+            return abs($steps - round($steps)) < 1e-6;
+        };
+        if ((float)$min >= (float)$max) {
             return InvalidParameter('The minimum score must be less than the maximum.');
         }
-        if ($increment <= 0) {
-            return InvalidParameter('The score increment must be more than zero.');
+        if ((float)$increment < 0.01 || !$on_step(0, $increment, 0.01)) {
+            return InvalidParameter('The score increment must be 0.01 or more, with at most two decimals.');
         }
-        if ($default < $min || $default > $max) {
+        if ((float)$default < (float)$min || (float)$default > (float)$max) {
             return InvalidParameter('The default score must be between the minimum and the maximum.');
         }
+        foreach (['maximum' => $max, 'default' => $default] as $what => $score) {
+            if (!$on_step($min, $score, $increment)) {
+                return InvalidParameter('Counting up from ' . (float)$min . ' in steps of ' . (float)$increment . " never reaches the $what score of " . (float)$score . '. Change the increment or the ' . $what . '.');
+            }
+        }
         return null;
+    }
+
+    // How many judges must finish an entry before it can be suggested for an award.
+    private function valid_min_judges($n)
+    {
+        return is_numeric($n) && (int)$n == $n && $n >= 1 && $n <= 20;
+    }
+
+    private function has_scores($competition_id)
+    {
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT s.score_id FROM " . DB_PREFIX . "as_score s INNER JOIN " . DB_PREFIX . "as_entry e ON e.entry_id = s.entry_id WHERE e.competition_id = " . (int)$competition_id . " LIMIT 1");
+        return $rs && $rs->next();
     }
 
     public function CreateCompetition($request)
@@ -415,11 +442,14 @@ class ArtsSciences extends Ork3
         $agg    = $request['AggregationMethod'] ?? 'average';
         $status = $request['Status'] ?? 'draft';
         $share  = $request['ShareWithEntrants'] ?? 'none';
-        if (!in_array($agg, self::VALID_AGGREGATION_METHODS, true)) {
-            return InvalidParameter('Invalid AggregationMethod');
+        if (!in_array($agg, self::OFFERED_AGGREGATION_METHODS, true)) {
+            return InvalidParameter('Choose how the judges’ scores are combined.');
         }
-        if (!in_array($status, self::VALID_STATUSES, true)) {
+        if (!in_array($status, self::VALID_STATUSES, true) || $status === 'closed') {
             return InvalidParameter('Invalid Status');
+        }
+        if (!$this->valid_min_judges($request['MinJudges'] ?? 1)) {
+            return InvalidParameter('The judges each entry needs must be a whole number from 1 to 20.');
         }
         // #40: validate the entrant-sharing mode against its ENUM domain before any write.
         if (!in_array($share, self::VALID_SHARE_MODES, true)) {
@@ -443,10 +473,10 @@ class ArtsSciences extends Ork3
         $this->Competition->start_date_time   = $dt['judging_starts_at'] ?? ($request['StartDateTime'] ?? null);
         $this->Competition->end_date_time     = $dt['judging_ends_at']   ?? ($request['EndDateTime']   ?? null);
         $this->Competition->judging_deadline  = $dt['entries_due_at']    ?? ($request['JudgingDeadline'] ?? null);
-        $this->Competition->scoring_min       = isset($request['ScoringMin']) ? (float)$request['ScoringMin'] : 0;
-        $this->Competition->scoring_max       = isset($request['ScoringMax']) ? (float)$request['ScoringMax'] : 5;
-        $this->Competition->scoring_default   = isset($request['ScoringDefault']) ? (float)$request['ScoringDefault'] : 3;
-        $this->Competition->scoring_increment = isset($request['ScoringIncrement']) ? (float)$request['ScoringIncrement'] : 0.5;
+        $this->Competition->scoring_min       = $request['ScoringMin'] ?? 0;
+        $this->Competition->scoring_max       = $request['ScoringMax'] ?? 5;
+        $this->Competition->scoring_default   = $request['ScoringDefault'] ?? 3;
+        $this->Competition->scoring_increment = $request['ScoringIncrement'] ?? 0.5;
         // #31: reject an inconsistent scoring config before any write.
         if ($err = $this->validate_scoring_config(
             $this->Competition->scoring_min,
@@ -457,6 +487,7 @@ class ArtsSciences extends Ork3
             return $err;
         }
         $this->Competition->aggregation_method = $agg;
+        $this->Competition->min_judges        = (int)($request['MinJudges'] ?? 1);
         $this->Competition->anonymous_judging = !empty($request['AnonymousJudging']) ? 1 : 0;
         $this->Competition->self_entry        = !empty($request['SelfEntry'] ?? 1) ? 1 : 0;
         $this->Competition->reveal_names      = !empty($request['RevealNames']) ? 1 : 0;
@@ -516,8 +547,46 @@ class ArtsSciences extends Ork3
             && !in_array($request['ShareWithEntrants'], self::VALID_SHARE_MODES, true)) {
             return InvalidParameter('Invalid ShareWithEntrants');
         }
+        if (array_key_exists('MinJudges', $request) && !$this->valid_min_judges($request['MinJudges'])) {
+            return InvalidParameter('The judges each entry needs must be a whole number from 1 to 20.');
+        }
+        // Which scoring settings this request really changes. An unchanged one is never questioned, so
+        // a competition set up under older rules can still be saved and closed.
+        $before  = $this->competition_row();
+        $changes = [];
+        foreach (['ScoringMin', 'ScoringMax', 'ScoringDefault', 'ScoringIncrement', 'AggregationMethod', 'MinJudges'] as $k) {
+            if (array_key_exists($k, $request) && (is_numeric($request[$k]) ? abs((float)$request[$k] - (float)$before[$k]) > 1e-9 : (string)$request[$k] !== (string)$before[$k])) {
+                $changes[$k] = true;
+            }
+        }
+        if (isset($changes['AggregationMethod']) && !in_array($request['AggregationMethod'], self::OFFERED_AGGREGATION_METHODS, true)) {
+            return InvalidParameter('That way of combining scores is no longer offered. Choose the average, the median, or the average without the highest and lowest.');
+        }
+        if ((isset($changes['ScoringMin']) || isset($changes['ScoringMax'])) && $this->has_scores($competition_id)) {
+            return InvalidParameter('Judges have already entered scores, so the lowest and highest score can no longer change.');
+        }
+        // Publishing: nothing goes out until a person has confirmed the winners of every award.
+        if ($prev_status !== 'closed' && ($request['Status'] ?? '') === 'closed') {
+            if (isset($changes['AggregationMethod']) || isset($changes['MinJudges'])) {
+                return InvalidParameter('Save the scoring settings first, then check the winners again before you publish.');
+            }
+            $left = 0;
+            foreach ($this->compute_results_live($competition_id)['Awards'] ?? [] as $aw) {
+                $left += $aw['Decision']['Status'] === 'confirmed' ? 0 : 1;
+            }
+            if ($left) {
+                return InvalidParameter('Confirm the winners on the Results tab first: ' . $left . ($left === 1 ? ' award' : ' awards') . ' left.');
+            }
+            // Working out the results reloaded the record; start again from a clean one.
+            $this->Competition->clear();
+            $this->Competition->competition_id = $competition_id;
+            if (!$this->Competition->find()) {
+                return InvalidParameter('Competition not found');
+            }
+        }
 
         $updatable = [
+            'MinJudges'         => 'min_judges',
             'Name'              => 'name',
             'Description'       => 'description',
             'ScoringMin'        => 'scoring_min',
@@ -534,12 +603,13 @@ class ArtsSciences extends Ork3
             }
         }
         // #31: validate the effective (merged request + existing) scoring config before any write.
-        if ($err = $this->validate_scoring_config(
-            $this->Competition->scoring_min,
-            $this->Competition->scoring_max,
-            $this->Competition->scoring_default,
-            $this->Competition->scoring_increment
-        )) {
+        if (array_intersect_key($changes, ['ScoringMin' => 1, 'ScoringMax' => 1, 'ScoringDefault' => 1, 'ScoringIncrement' => 1])
+            && $err = $this->validate_scoring_config(
+                $this->Competition->scoring_min,
+                $this->Competition->scoring_max,
+                $this->Competition->scoring_default,
+                $this->Competition->scoring_increment
+            )) {
             return $err;
         }
         // F9/F27: yapo silently drops null from UPDATE, so a cleared DATETIME/ParkId/EventId never
@@ -607,6 +677,7 @@ class ArtsSciences extends Ork3
             }
         }
         $this->Competition->save();
+        $this->invalidate_results_cache($competition_id); // the check before publishing filled it again
         // F9: persist the intended NULLs (yapo dropped them). Column names come from a fixed
         // whitelist above, so this interpolation is safe.
         if (!empty($datetime_nulls)) {
@@ -636,6 +707,10 @@ class ArtsSciences extends Ork3
                 // Freeze the written feedback too, so what entrants read cannot change after the
                 // close. ComputeResults never returns this key.
                 $detail['EntryFeedback'] = $this->feedback_by_entry($competition_id);
+                // What was suggested stays with each decision; the working lists do not.
+                foreach (array_keys($detail['Awards']) as $i) {
+                    unset($detail['Awards'][$i]['Candidates'], $detail['Awards'][$i]['Suggested']);
+                }
                 $this->write_close_snapshot($competition_id, $closed_by, $detail);
             }
         }
@@ -707,6 +782,7 @@ class ArtsSciences extends Ork3
                 $entry_mundane[$eid] = (int)($e['MundaneId'] ?? 0);
             }
         }
+        $participant_mundane = array_column($detail['Participants'] ?? [], 'MundaneId', 'ParticipantId');
         $payload = json_encode($detail);
 
         if (!$this->db->Begin()) {
@@ -739,10 +815,10 @@ class ArtsSciences extends Ork3
                 $warn     = json_encode($ar['Warnings'] ?? []);
                 $place    = 0;
                 foreach (($ar['Winners'] ?? []) as $w) {
-                    $place++;
+                    $place = (int)($w['Place'] ?? $place + 1);
                     $eid  = (int)($w['EntryId'] ?? 0);
                     $pid  = (int)($w['ParticipantId'] ?? 0);
-                    $mund = ($eid > 0 && isset($entry_mundane[$eid])) ? (int)$entry_mundane[$eid] : 0;
+                    $mund = ($eid > 0 && isset($entry_mundane[$eid])) ? (int)$entry_mundane[$eid] : (int)($participant_mundane[$pid] ?? 0);
                     $win->clear();
                     $win->competition_id = $cid;
                     if ($award_id > 0) {
@@ -816,6 +892,7 @@ class ArtsSciences extends Ork3
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_taxonomy WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_criterion WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_award WHERE competition_id = $cid");
+            $this->db->query("DELETE FROM " . DB_PREFIX . "as_award_decision WHERE competition_id = $cid");
             // #11: drop the frozen results snapshot + flattened winners alongside the competition.
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_winner WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_result_snapshot WHERE competition_id = $cid");
@@ -873,6 +950,7 @@ class ArtsSciences extends Ork3
             'ScoringDefault'    => (float)$this->Competition->scoring_default,
             'ScoringIncrement'  => (float)$this->Competition->scoring_increment,
             'AggregationMethod' => $this->Competition->aggregation_method,
+            'MinJudges'         => max(1, (int)$this->Competition->min_judges),
             'AnonymousJudging'  => (int)$this->Competition->anonymous_judging,
             'SelfEntry'         => (int)$this->Competition->self_entry,
             'RevealNames'       => (int)$this->Competition->reveal_names,
@@ -1436,6 +1514,19 @@ class ArtsSciences extends Ork3
         if (!$this->check_auth($request['Token'], $competition_id)) {
             return NoAuthorization();
         }
+        $weight = $request['Weight'] ?? 1;
+        if (!is_numeric($weight) || $weight < 0 || $weight > 100) {
+            return InvalidParameter('The weight must be a number from 0 to 100. A weight of 0 is scored but does not count.');
+        }
+        if (round((float)$weight, 2) == 0) {
+            $others = 0;
+            foreach ($this->criteria_rows($competition_id) as $c) {
+                $others += $c['CriterionId'] === (int)($request['CriterionId'] ?? 0) ? 0 : $c['Weight'];
+            }
+            if ($others <= 0) {
+                return InvalidParameter('At least one criterion must have a weight above 0.');
+            }
+        }
         $this->invalidate_results_cache($competition_id); // F14
         $this->Criterion->clear();
         if (valid_id($request['CriterionId'] ?? null)) {
@@ -1451,7 +1542,7 @@ class ArtsSciences extends Ork3
         }
         $this->Criterion->name        = trim($request['Name'] ?? 'Criterion');
         $this->Criterion->description = $request['Description'] ?? '';
-        $this->Criterion->weight      = isset($request['Weight']) ? (float)$request['Weight'] : 1.0;
+        $this->Criterion->weight      = round((float)$weight, 2);
         // An edit that sends no order keeps the one it has.
         if (isset($request['SortOrder'])) {
             $this->Criterion->sort_order = (int)$request['SortOrder'];
@@ -2478,7 +2569,10 @@ class ArtsSciences extends Ork3
             $smin = $smax;
             $smax = $t;
         }
-        $score_in = (float)($request['Score'] ?? 0);
+        if (!is_numeric($request['Score'] ?? null)) {
+            return InvalidParameter('Enter a number for the score.');
+        }
+        $score_in = (float)$request['Score'];
         $tol = $sinc > 0 ? $sinc : 1.0;
         if ($score_in < $smin - $tol || $score_in > $smax + $tol) {
             return InvalidParameter('Score is out of the allowed range.');
@@ -3328,6 +3422,7 @@ class ArtsSciences extends Ork3
                     'Judge'    => $label[$jid],
                     'Total'    => round((float)($entry['JudgeScores'][$jid] ?? 0), 2),
                     'Criteria' => $cells,
+                    'Partial'  => in_array($jid, $entry['PartialJudgeIds'] ?? [], true),
                 ];
             }
             $detail['Aggregate']         = isset($entry['Aggregate']) ? round((float)$entry['Aggregate'], 2) : null;
@@ -3502,7 +3597,49 @@ class ArtsSciences extends Ork3
                     break;
             }
         }
+        foreach ((array)($rules['tiebreakers'] ?? []) as $tb) {
+            if (($tb['kind'] ?? '') === 'higher_in_criterion' && !in_array((int)($tb['criterion_id'] ?? 0), $criteria, true)) {
+                return 'Choose the criterion that breaks a tie.';
+            }
+        }
         $ranking = $rules['ranking'] ?? [];
+        if (($ranking['mode'] ?? '') === 'weighted') {
+            $total = 0;
+            foreach ((array)($ranking['weights'] ?? []) as $cid => $w) {
+                if (!is_numeric($w) || $w < 0) {
+                    return 'The weights must be numbers of 0 or more.';
+                }
+                $total += in_array((int)$cid, $criteria, true) ? $w : 0;
+            }
+            if ($total <= 0) {
+                return 'Give at least one criterion a weight above 0.';
+            }
+        }
+        if ($this->ranks_artisans($rules)) {
+            $n = $ranking['mode'] === 'top_n_per_participant' ? (int)($ranking['n'] ?? 5) : PHP_INT_MAX;
+            if ($n < 1 || $n > 50) {
+                return 'Count from 1 to 50 entries per artisan.';
+            }
+            foreach (['min_fields' => ['different fields', 0], 'min_categories' => ['different categories', 1], 'min_subcategories' => ['different subcategories', 2]] as $k => [$what, $depth]) {
+                $want = (int)($rules['diversity'][$k] ?? 0);
+                if ($want > $n) {
+                    return "An artisan’s best $n cannot cover $want $what. Count more entries or ask for fewer.";
+                }
+                $have = count(array_filter($depths, function ($d) use ($depth) {
+                    return $depth === 2 ? $d >= 2 : $d === $depth;
+                }));
+                if ($want > $have) {
+                    return "This competition does not have $want $what.";
+                }
+            }
+        }
+        $win = $rules['winners'] ?? [];
+        if (($win['mode'] ?? '') === 'above_threshold' && !is_numeric($win['threshold'] ?? null)) {
+            return 'Enter the score an entry must reach.';
+        }
+        if (($win['mode'] ?? '') === 'top_n' && (int)($win['n'] ?? 3) < 1) {
+            return 'Enter how many places this award has.';
+        }
         if (($ranking['mode'] ?? '') === 'criterion_only' && ($ranking['criterion_id'] ?? '') !== 'documentation'
             && !in_array((int)($ranking['criterion_id'] ?? 0), $criteria, true)) {
             return 'Choose the criterion to rank on.';
@@ -3520,6 +3657,7 @@ class ArtsSciences extends Ork3
         $this->invalidate_results_cache($competition_id); // F14
         $this->db->Clear();
         $this->db->query("DELETE FROM " . DB_PREFIX . "as_award WHERE award_id = $award_id AND competition_id = $competition_id");
+        $this->db->query("DELETE FROM " . DB_PREFIX . "as_award_decision WHERE award_id = $award_id AND competition_id = $competition_id");
         return Success();
     }
 
@@ -3594,6 +3732,9 @@ class ArtsSciences extends Ork3
         // Feedback is frozen for entrants' own results (GetMyEntryResults) and never leaves here.
         unset($detail['EntryFeedback']);
         $this->add_places($detail);
+        if ($ctx['is_admin'] && $detail['Competition']['Status'] !== 'closed') {
+            $detail['Checks'] = $this->review_checks($detail);
+        }
         $this->redact_detail_for_viewer($detail, $ctx, $competition_id);
         return Success($detail);
     }
@@ -3680,6 +3821,16 @@ class ArtsSciences extends Ork3
         if ($this->scores_hidden_from($ctx, $competition_id)) {
             $this->strip_scores($detail);
         }
+        // What was suggested, how close it was and what the officer noted are for officers and judges.
+        if (empty($ctx['is_judge']) || $this->entrant_fields((int)$ctx['mundane_id'], $competition_id, [])['entries']) {
+            foreach (array_keys($detail['Awards'] ?? []) as $i) {
+                unset($detail['Awards'][$i]['Suggested'], $detail['Awards'][$i]['Candidates'], $detail['Awards'][$i]['Decision']);
+                $detail['Awards'][$i]['Warnings'] = [];
+                foreach (array_keys($detail['Awards'][$i]['Winners'] ?? []) as $n) {
+                    unset($detail['Awards'][$i]['Winners'][$n]['OutsideRules']);
+                }
+            }
+        }
         $blind        = $this->entrant_names_hidden($competition_id);
         $own_judge_id = ($ctx['mundane_id'] > 0) ? $this->judge_id_for_mundane($ctx['mundane_id'], $competition_id) : 0;
         $own_only     = (!$this->competition_is_anonymous($competition_id) && $own_judge_id > 0) ? $own_judge_id : 0;
@@ -3714,22 +3865,25 @@ class ArtsSciences extends Ork3
             if (!isset($aw['Winners']) || !is_array($aw['Winners'])) {
                 $aw['Winners'] = [];
             }
-            foreach ($aw['Winners'] as &$w) {
-                if ($blind) {
-                    $eid = (int)($w['EntryId'] ?? 0);
-                    $w['Persona'] = (($w['Type'] ?? 'entry') === 'participant')
-                        ? ('Artisan #' . ($w['ParticipantId'] ?? ''))
-                        : $this->blind_entry_label($number_by_entry[$eid] ?? '', $eid);
-                }
-                // Per-participant awards nest full entry rows under the winner.
-                if (!empty($w['TopEntries']) && is_array($w['TopEntries'])) {
-                    foreach ($w['TopEntries'] as &$te) {
-                        $this->redact_entry($te, $blind, $own_only);
+            foreach (['Winners', 'Suggested', 'Candidates'] as $list) {
+                foreach (array_keys($aw[$list] ?? []) as $i) {
+                    $w = &$aw[$list][$i];
+                    if ($blind) {
+                        $eid = (int)($w['EntryId'] ?? 0);
+                        $w['Persona'] = (($w['Type'] ?? 'entry') === 'participant')
+                            ? ('Artisan #' . ($w['ParticipantId'] ?? ''))
+                            : $this->blind_entry_label($number_by_entry[$eid] ?? '', $eid);
                     }
-                    unset($te);
+                    // Per-participant awards nest full entry rows under the winner.
+                    if (!empty($w['TopEntries']) && is_array($w['TopEntries'])) {
+                        foreach ($w['TopEntries'] as &$te) {
+                            $this->redact_entry($te, $blind, $own_only);
+                        }
+                        unset($te);
+                    }
+                    unset($w);
                 }
             }
-            unset($w);
         }
         unset($aw);
     }
@@ -3756,20 +3910,22 @@ class ArtsSciences extends Ork3
         }
         unset($e);
         foreach ($detail['Awards'] as &$aw) {
-            foreach ($aw['Winners'] as &$w) {
-                $w['Aggregate'] = null;
-                foreach (array_keys($w['TopEntries'] ?? []) as $i) {
-                    $w['TopEntries'][$i]['Aggregate'] = null;
+            foreach (['Winners', 'Suggested', 'Candidates'] as $list) {
+                foreach (array_keys($aw[$list] ?? []) as $n) {
+                    $aw[$list][$n]['Aggregate'] = null;
+                    foreach (array_keys($aw[$list][$n]['TopEntries'] ?? []) as $i) {
+                        $aw[$list][$n]['TopEntries'][$i]['Aggregate'] = null;
+                    }
                 }
             }
-            unset($w);
         }
         unset($aw);
         $detail['ScoresHidden'] = true;
     }
 
-    // Where each entry and each award winner placed, worked out here so every page agrees and the
-    // order survives when the scores are hidden. Equal scores share a place and the next one skips.
+    // Where each entry placed, worked out here so every page agrees and the order survives when the
+    // scores are hidden. Equal scores share a place and the next one skips. Winners carry the place
+    // they were given; results frozen before they did get one from the scores.
     private function add_places(&$detail)
     {
         $rank = $this->entry_ranks($detail['Entries'] ?? []);
@@ -3782,6 +3938,9 @@ class ArtsSciences extends Ork3
             $place = 0;
             $prev  = null;
             foreach ($aw['Winners'] as $i => &$w) {
+                if (isset($w['Place'])) {
+                    continue;
+                }
                 $agg = isset($w['Aggregate']) ? (float)$w['Aggregate'] : null;
                 $tie = $i > 0 && $agg !== null && $agg === $prev;
                 if (!$tie) {
@@ -3802,7 +3961,7 @@ class ArtsSciences extends Ork3
         $agg = [];
         foreach ($entries as $e) {
             if (isset($e['Aggregate'])) {
-                $agg[(int)$e['EntryId']] = (float)$e['Aggregate'];
+                $agg[(int)$e['EntryId']] = round((float)$e['Aggregate'], 6);
             }
         }
         arsort($agg);
@@ -3839,6 +3998,7 @@ class ArtsSciences extends Ork3
             $e[$k] = ($own_only > 0 && isset($cells[$own_only])) ? [$own_only => $cells[$own_only]] : [];
         }
         $e['DroppedJudgeIds'] = [];
+        $e['PartialJudgeIds'] = array_values(array_intersect($e['PartialJudgeIds'] ?? [], [$own_only]));
         // Per-criterion scores are the entrant's to see (GetMyEntryResults), if the officer shares them.
         $e['CriterionAverages'] = [];
         $e['DocumentationAvg']  = null;
@@ -3860,20 +4020,13 @@ class ArtsSciences extends Ork3
         $entries  = $detail['Entries'];
         $criteria = $detail['Criteria'];
 
-        // F35: competition-level minimum-judge quorum hook. Defaults to 0 (no quorum) — reads a
-        // per-competition MinJudges setting when one is exposed, keeping existing competitions
-        // unchanged until an author opts in.
-        $min_judges = (int)($detail['Competition']['MinJudges'] ?? 0);
+        $min_judges = (int)$detail['Competition']['MinJudges'];
+        $decisions  = $this->award_decisions($competition_id);
 
         $award_results = [];
         foreach ($this->award_rows($competition_id) as $aw) {
-            $warnings = [];
-            $winners  = $this->compute_award_winners($aw, $entries, $criteria, $warnings, $min_judges);
-            $award_results[] = [
-                'Award'    => $aw,
-                'Winners'  => $winners,
-                'Warnings' => $warnings,
-            ];
+            $s = $this->suggest_winners($aw, $entries, $criteria, $min_judges);
+            $award_results[] = ['Award' => $aw] + $this->apply_decision($aw, $s, $decisions[$aw['AwardId']] ?? null, $detail);
         }
         $detail['Awards'] = $award_results;
         return $detail;
@@ -3904,7 +4057,7 @@ class ArtsSciences extends Ork3
         // #39: withdrawn/disqualified entries remain in the raw GetEntries listing (roster/management),
         // but are EXCLUDED here from aggregation/leaderboard/grid/award computation. Filtering them out
         // before entry_results is built keeps them from receiving aggregates or winning awards, and
-        // (since compute_award_winners only sees entry_results) removes them from award consideration too.
+        // (since suggest_winners only sees entry_results) removes them from award consideration too.
         $entries = array_values(array_filter($this->entry_rows($competition_id, false), function ($e) {
             return !in_array(strtolower((string)($e['Status'] ?? '')), self::EXCLUDED_ENTRY_STATUSES, true);
         }));
@@ -3966,75 +4119,48 @@ class ArtsSciences extends Ork3
             ];
         }
 
-        // Aggregate per entry
+        // A criterion with a weight of 0 is scored for the entrant's benefit and never counts. If none
+        // has a weight, they all count the same.
         $crit_weights = [];
         foreach ($criteria as $c) {
-            $crit_weights[$c['CriterionId']] = max(0.0001, (float)$c['Weight']);
+            $crit_weights[$c['CriterionId']] = max(0.0, (float)$c['Weight']);
         }
-        $weight_sum = array_sum($crit_weights) ?: 1.0;
+        if (array_sum($crit_weights) <= 0) {
+            $crit_weights = array_fill_keys(array_keys($crit_weights), 1.0);
+        }
+        $needed = array_filter($crit_weights);
         $method = $comp['AggregationMethod'];
-        $criteria_total = count($criteria);
+        $criteria_total = count($needed);
 
         $entry_results = [];
         foreach ($entries as $e) {
             $rows = $scores_by_entry[$e['EntryId']] ?? [];
-            // Group by judge, average their per-criterion weighted score → judge total
             $by_judge = [];
             foreach ($rows as $r) {
                 $by_judge[$r['judge_id']][$r['criterion_id']] = $r['score'];
             }
+            // Each judge's total is the weighted average of their scores. Only a finished ballot
+            // counts: one high score out of five criteria is not a judge's opinion of the entry, and
+            // would lift it above entries that were scored in full.
             $judge_totals = [];
+            $partial      = [];
             foreach ($by_judge as $jid => $crits) {
                 $sum = 0.0;
                 $wsum = 0.0;
-                foreach ($crits as $cid => $sc) {
-                    $w = $crit_weights[$cid] ?? 1.0;
-                    $sum  += $w * $sc;
-                    $wsum += $w;
+                foreach (array_intersect_key($crits, $needed) as $cid => $sc) {
+                    $sum  += $needed[$cid] * $sc;
+                    $wsum += $needed[$cid];
                 }
-                $judge_totals[$jid] = $wsum > 0 ? $sum / $wsum : 0;
-            }
-            $values = array_values($judge_totals);
-            sort($values);
-            $jcount = count($values);
-
-            $agg_value = 0;
-            $effective_count = $jcount;
-            if ($jcount === 0) {
-                $agg_value = null;
-            } elseif ($method === 'sum') {
-                $agg_value = array_sum($values);
-            } elseif ($method === 'median') {
-                $mid = intdiv($jcount, 2);
-                $agg_value = ($jcount % 2 === 0) ? (($values[$mid - 1] + $values[$mid]) / 2) : $values[$mid];
-            } else {
-                // F22: the 'average' family (plain average + the drop_high/drop_low/drop_both
-                // variants). AggregationMethod is validated against VALID_AGGREGATION_METHODS on
-                // write, so an unrecognized value never reaches here — this branch is explicitly the
-                // 'average' default, not a silent catch-all.
-                $slice = $values;
-                if ($method === 'drop_high'  && $jcount > 1) {
-                    array_pop($slice);
-                }
-                if ($method === 'drop_low'   && $jcount > 1) {
-                    array_shift($slice);
-                }
-                if ($method === 'drop_both'  && $jcount > 2) {
-                    array_pop($slice);
-                    array_shift($slice);
-                }
-                $effective_count = count($slice);
-                $agg_value = $effective_count > 0 ? array_sum($slice) / $effective_count : 0;
-            }
-
-            // F28: per-entry ballot completeness (surfacing only — does NOT touch aggregation).
-            // A ballot is incomplete when that judge scored fewer than the full criteria set.
-            $incomplete_ballots = 0;
-            foreach ($by_judge as $jid => $crits) {
-                if (count($crits) < $criteria_total) {
-                    $incomplete_ballots++;
+                $judge_totals[$jid] = $wsum > 0 ? $sum / $wsum : 0.0;
+                if (array_diff_key($needed, $crits)) {
+                    $partial[] = (int)$jid;
                 }
             }
+            $finished = array_diff_key($judge_totals, array_flip($partial));
+            $jcount   = count($finished);
+            [$agg_value, $dropped_judge_ids] = $this->combine_scores($finished, $method);
+            $effective_count    = $jcount - count($dropped_judge_ids);
+            $incomplete_ballots = count($partial);
 
             $doc_total = 0.0;
             $doc_count = 0;
@@ -4042,7 +4168,7 @@ class ArtsSciences extends Ork3
                 if (stripos($c['Name'], 'documentation') === false) {
                     continue;
                 }
-                foreach ($by_judge as $jid => $crits) {
+                foreach (array_intersect_key($by_judge, $finished) as $crits) {
                     if (isset($crits[$c['CriterionId']])) {
                         $doc_total += $crits[$c['CriterionId']];
                         $doc_count++;
@@ -4050,14 +4176,16 @@ class ArtsSciences extends Ork3
                 }
             }
 
-            // Per-criterion averages across judges (used by criterion_only ranking and tiebreakers).
-            $crit_scores = [];
-            foreach ($rows as $r) {
-                $crit_scores[$r['criterion_id']][] = $r['score'];
-            }
+            // The score for each criterion, from the same judges the final score came from: their
+            // median when the competition uses the median, else their average. So with an average
+            // the criteria add up to the final score.
+            $counted   = array_diff_key($finished, array_flip($dropped_judge_ids));
             $crit_avgs = [];
-            foreach ($crit_scores as $cid => $list) {
-                $crit_avgs[$cid] = count($list) > 0 ? array_sum($list) / count($list) : null;
+            foreach ($criteria as $c) {
+                $list = array_filter(array_column(array_intersect_key($by_judge, $counted), $c['CriterionId']), 'is_numeric');
+                if ($list) {
+                    $crit_avgs[$c['CriterionId']] = $this->combine_scores($list, $method === 'median' ? 'median' : 'average')[0];
+                }
             }
             $field_id = $field_for_tax($e['TaxonomyId']);
             $ladder_id = $field_id && isset($tax_by_id[$field_id]) ? ($tax_by_id[$field_id]['LadderAwardId'] ?? null) : null;
@@ -4080,29 +4208,6 @@ class ArtsSciences extends Ork3
                 }
                 $judge_criterion_scores[$jid] = $cell;
             }
-            // Which judge ids the aggregation method dropped from the final Aggregate. Mirrors the
-            // drop slice used for $agg_value above (same guards, so counts match EffectiveCount) but
-            // tracks ids, so the frontend never re-derives min/max. Ties at an end drop exactly one.
-            $dropped_judge_ids = [];
-            if ($jcount > 0 && ($method === 'drop_high' || $method === 'drop_low' || $method === 'drop_both')) {
-                $pairs = [];
-                foreach ($judge_totals as $jid => $total) {
-                    $pairs[] = ['jid' => (int)$jid, 'total' => $total];
-                }
-                usort($pairs, function ($x, $y) {
-                    return $x['total'] <=> $y['total'];
-                });
-                $last = count($pairs) - 1;
-                if ($method === 'drop_high' && $jcount > 1) {
-                    $dropped_judge_ids[] = $pairs[$last]['jid'];
-                } elseif ($method === 'drop_low' && $jcount > 1) {
-                    $dropped_judge_ids[] = $pairs[0]['jid'];
-                } elseif ($method === 'drop_both' && $jcount > 2) {
-                    $dropped_judge_ids[] = $pairs[0]['jid'];
-                    $dropped_judge_ids[] = $pairs[$last]['jid'];
-                }
-            }
-
             $entry_results[$e['EntryId']] = [
                 'EntryId'             => $e['EntryId'],
                 'EntryNumber'         => $e['EntryNumber'] ?? '',
@@ -4124,11 +4229,13 @@ class ArtsSciences extends Ork3
                 'IncompleteBallots'   => $incomplete_ballots,
                 'Aggregate'           => $agg_value,
                 'DocumentationAvg'    => $doc_count ? $doc_total / $doc_count : null,
-                'DocumentationLength' => strlen((string)($e['Documentation'] ?? '')),
+                'DocumentationLength' => mb_strlen(trim((string)($e['Documentation'] ?? '')), 'UTF-8'),
+                'Status'              => $e['Status'],
                 'CriterionAverages'   => $crit_avgs,
                 'JudgeScores'         => $judge_scores,
                 'JudgeCriterionScores' => $judge_criterion_scores,
                 'DroppedJudgeIds'     => $dropped_judge_ids,
+                'PartialJudgeIds'     => $partial,
             ];
         }
 
@@ -4141,6 +4248,32 @@ class ArtsSciences extends Ork3
         ];
         $this->results_memo[$competition_id] = $bundle;
         return $bundle;
+    }
+
+    // One score out of several judges' (judge_id => score), and which judges were dropped to get it.
+    // Rounded, so entries that scored the same are equal and not a hair apart.
+    private function combine_scores($by_judge, $method)
+    {
+        $n = count($by_judge);
+        if (!$n) {
+            return [null, []];
+        }
+        asort($by_judge);
+        $dropped = [];
+        if ($method === 'median') {
+            $values = array_values($by_judge);
+            $mid    = intdiv($n, 2);
+            return [round($n % 2 ? $values[$mid] : ($values[$mid - 1] + $values[$mid]) / 2, 6), []];
+        }
+        // Dropping both ends takes three judges; with fewer there would be nothing left.
+        if (($method === 'drop_low' && $n > 1) || ($method === 'drop_both' && $n > 2)) {
+            $dropped[] = array_key_first($by_judge);
+        }
+        if (($method === 'drop_high' && $n > 1) || ($method === 'drop_both' && $n > 2)) {
+            $dropped[] = array_key_last($by_judge);
+        }
+        $kept = array_diff_key($by_judge, array_flip($dropped));
+        return [round(array_sum($kept) / ($method === 'sum' ? 1 : count($kept)), 6), $dropped];
     }
 
     // F14: drop the per-request results cache for a competition. Called from every write path so a
@@ -4157,106 +4290,449 @@ class ArtsSciences extends Ork3
     // Legacy enum-typed awards are converted on the fly via legacy_preset_to_rules().
     // ------------------------------------------------------------------
 
-    private function compute_award_winners($award, $entry_results, $criteria, &$warnings = null, $min_judges = 0)
+    // Who an award's own rules point to. This only ever suggests: an officer confirms or changes it
+    // (ConfirmAward) before anything is published.
+    //   Ranked      every contender in order, each with a Place; contenders the scores and the
+    //               tiebreakers leave level share one.
+    //   Suggested   the ones the award would go to, flattened.
+    //   NeedsChoice the rules cannot settle it, so the suggestion cannot be confirmed as it stands.
+    //   Basis       a fingerprint of the suggestion, to notice when it has changed.
+    private function suggest_winners($award, $entry_results, $criteria, $min_judges = 1)
     {
-        if (!is_array($warnings)) {
-            $warnings = [];
-        }
-        $rules     = $this->extract_rules($award);
+        $warnings   = [];
+        $rules      = $this->extract_rules($award);
+        $candidates = $this->apply_eligibility(array_values($entry_results), $rules['eligibility'] ?? []);
 
-        // F35: competition-level minimum-judge quorum, applied as an implicit eligibility rule (the
-        // 'min_judges' kind already exists). Backward-compatible: $min_judges defaults to 0 = no
-        // quorum, so existing competitions with no setting keep ranking every scored entry. When a
-        // quorum IS set, below-quorum entries are excluded from final winners and surfaced as a
-        // warning rather than silently dropped. An award may still carry its own stricter rule.
-        $min_judges = (int)$min_judges;
-        if ($min_judges > 0) {
-            $rules['eligibility'] = $rules['eligibility'] ?? [];
-            $rules['eligibility'][] = ['kind' => 'min_judges', 'value' => $min_judges];
-            $below = 0;
-            foreach ($entry_results as $e) {
-                $jc = (int)($e['JudgeCount'] ?? 0);
-                if (($e['Aggregate'] ?? null) !== null && $jc > 0 && $jc < $min_judges) {
-                    $below++;
-                }
-            }
-            if ($below > 0) {
-                $warnings[] = [
-                    'kind'    => 'insufficient_judges',
-                    'message' => $below . ' ' . ($below === 1 ? 'entry was' : 'entries were')
-                        . ' below the ' . $min_judges . '-judge minimum and excluded from final winners.',
-                ];
-            }
+        // Entries too few judges have finished are left out, and the officer is told.
+        $enough = array_values(array_filter($candidates, function ($e) use ($min_judges) {
+            return ($e['Aggregate'] ?? null) === null || $e['JudgeCount'] >= $min_judges;
+        }));
+        if ($below = count($candidates) - count($enough)) {
+            $warnings[] = [
+                'kind'    => 'insufficient_judges',
+                'message' => ($below === 1 ? '1 entry was scored' : "$below entries were scored") . " by fewer than $min_judges judges and left out.",
+            ];
         }
 
-        $entries   = array_values($entry_results);
-        $candidates = $this->apply_eligibility($entries, $rules['eligibility'] ?? []);
-        $ranking   = $rules['ranking'] ?? ['mode' => 'single_best'];
-
-        // F24: criterion_only awards (e.g. Best Documentation) resolve their criterion by explicit
-        // rules-JSON criterion_id first, then by name match. When neither resolves, surface a
-        // warning instead of silently yielding zero winners.
-        if (($ranking['mode'] ?? '') === 'criterion_only'
-            && $this->resolve_criterion_id($ranking['criterion_id'] ?? null, $criteria) <= 0) {
+        // F24: criterion_only awards resolve their criterion by id, then by name.
+        $ranking = $rules['ranking'] ?? ['mode' => 'single_best'];
+        if (($ranking['mode'] ?? '') === 'criterion_only' && $this->resolve_criterion_id($ranking['criterion_id'] ?? null, $criteria) <= 0) {
             $warnings[] = [
                 'kind'    => 'unresolved_criterion',
-                'message' => 'Ranking criterion could not be resolved; no winner was selected.',
+                'message' => 'The criterion this award is ranked on no longer exists. Edit the award, or choose the winner yourself.',
             ];
         }
 
-        $ranked    = $this->apply_ranking($candidates, $ranking, $criteria);
-        $ranked    = $this->apply_diversity($ranked, $rules['diversity'] ?? []);
-        $ranked    = $this->assign_tiebreak_keys($ranked, $award);
-        $tiebreakers = $rules['tiebreakers'] ?? [];
-        $sorted    = $this->apply_tiebreakers($ranked, $tiebreakers);
-        $winners_cfg = $rules['winners'] ?? ['mode' => 'single'];
-        $winners   = $this->select_winners($sorted, $winners_cfg, !empty($rules['allow_co_winners']));
+        $ranked = $this->apply_ranking($enough, $ranking, $criteria, $rules['diversity'] ?? []);
+        $ranked = $this->assign_tiebreak_keys($ranked, $award);
+        $ranked = $this->apply_tiebreakers($ranked, $rules['tiebreakers'] ?? []);
+        $cfg    = $rules['winners'] ?? ['mode' => 'single'];
+        $n      = $this->winner_count($ranked, $cfg);
+        $needs_choice = false;
 
-        // F30: a 'single' award with co-winners disabled silently picks by array order when the top
-        // two contenders remain exactly tied after every tiebreaker. Flag it so the UI can prompt
-        // for manual resolution rather than presenting an arbitrary pick as final.
-        if (($winners_cfg['mode'] ?? 'single') === 'single'
-            && empty($rules['allow_co_winners'])
-            && count($sorted) > 1
-            && $this->contenders_fully_tied($sorted[0], $sorted[1], $tiebreakers)) {
-            $warnings[] = [
-                'kind'    => 'unresolved_tie',
-                'message' => 'Top entries are tied and unresolved by tiebreakers; winner needs manual resolution.',
-            ];
+        // The cut may fall between contenders who are level. Never pick one by accident of order.
+        $level = 0;
+        if ($n > 0) {
+            $last  = $ranked[$n - 1]['Place'];
+            $level = count(array_filter($ranked, function ($c) use ($last) {
+                return $c['Place'] === $last;
+            }));
+            $through = $last - 1 + $level;
+            if ($through > $n) {
+                $n = $through;
+                if (empty($rules['allow_co_winners'])) {
+                    $needs_choice = true;
+                    $warnings[] = [
+                        'kind'    => 'unresolved_tie',
+                        'message' => "$level are tied for " . $this->ordinal_label($last) . ' and nothing in the rules separates them. Choose one, or give it to them jointly.',
+                    ];
+                }
+            }
+        }
+        if ($n > 0 && $this->draw_decided($ranked, $n, $rules['tiebreakers'] ?? [])) {
+            $warnings[] = ['kind' => 'random_draw', 'message' => 'A random draw separated tied scores.'];
         }
 
-        return array_map([$this, 'flatten_contender'], $winners);
+        $suggested = array_map([$this, 'flatten_contender'], array_slice($ranked, 0, $n));
+        return [
+            'Ranked'      => $ranked,
+            'Suggested'   => $suggested,
+            'Single'      => ($cfg['mode'] ?? 'single') === 'single',
+            'Warnings'    => $warnings,
+            'NeedsChoice' => $needs_choice,
+            'Basis'       => $this->fingerprint([$needs_choice, $suggested]),
+        ];
+    }
+
+    private function winner_count($ranked, $cfg)
+    {
+        switch ($cfg['mode'] ?? 'single') {
+            case 'top_n':
+                return min(count($ranked), max(1, (int)($cfg['n'] ?? 3)));
+            case 'above_threshold':
+                $reach = round((float)($cfg['threshold'] ?? 0), 6);
+                return count(array_filter($ranked, function ($c) use ($reach) {
+                    return $c['Score'] >= $reach;
+                }));
+            default:
+                return min(count($ranked), 1);
+        }
+    }
+
+    // Whether the order of anyone in the first $n came down to the random draw.
+    private function draw_decided($ranked, $n, $tiebreakers)
+    {
+        $before = [];
+        foreach ($tiebreakers as $tb) {
+            if (($tb['kind'] ?? '') === 'random') {
+                for ($i = 0; $i < min($n, count($ranked) - 1); $i++) {
+                    if ($this->compare_contenders($ranked[$i], $ranked[$i + 1], $before) === 0) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            $before[] = $tb;
+        }
+        return false;
+    }
+
+    // Who, in what place and on what score, for each list of flattened contenders in $parts.
+    private function fingerprint($parts)
+    {
+        return hash('sha256', json_encode(array_map(function ($part) {
+            return !is_array($part) ? $part : array_map(function ($w) {
+                return [$w['Key'], (int)($w['Place'] ?? 0), isset($w['Aggregate']) ? sprintf('%.6f', $w['Aggregate']) : null];
+            }, $part);
+        }, $parts)));
+    }
+
+    // ------------------------------------------------------------------
+    // The person in the loop: officers confirm, change or withhold each award.
+    // ------------------------------------------------------------------
+
+    // award_id => the stored decision.
+    private function award_decisions($competition_id)
+    {
+        $this->db->Clear();
+        $rs = $this->db->query(
+            "SELECT d.*, m.persona FROM " . DB_PREFIX . "as_award_decision d "
+            . "LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = d.decided_by WHERE d.competition_id = " . (int)$competition_id
+        );
+        $out = [];
+        while ($rs && $rs->next()) {
+            $out[(int)$rs->award_id] = [
+                'Winners' => json_decode((string)$rs->winners, true) ?: [],
+                'Note'    => (string)$rs->note,
+                'Basis'   => (string)$rs->basis,
+                'By'      => (string)$rs->persona,
+                'At'      => (string)$rs->decided_at,
+            ];
+        }
+        return $out;
+    }
+
+    // Lay a stored decision over the suggestion. Winners is what the award stands at: the confirmed
+    // winners, or the suggestion while nobody has confirmed any. Decision.Status is
+    //   open       nobody has looked at it yet
+    //   stale      somebody did, and the suggestion or a chosen winner's score has changed since
+    //   confirmed  ready to publish
+    private function apply_decision($award, $s, $stored, $detail)
+    {
+        $winners = $s['Suggested'];
+        $status  = 'open';
+        if ($stored) {
+            $winners = $this->chosen_winners($award, $s, $stored['Winners'], $detail);
+            $status  = $winners !== null && $stored['Basis'] === $this->fingerprint([$s['Basis'], $winners]) ? 'confirmed' : 'stale';
+            if ($status === 'stale') {
+                $previous = $winners ?? [];
+                $winners  = $s['Suggested'];
+            }
+        }
+        $slots = function ($list) {
+            return array_map(function ($w) {
+                return ['Key' => $w['Key'], 'Place' => $w['Place']];
+            }, $list);
+        };
+        return [
+            'Winners'    => $winners,
+            'Suggested'  => $s['Suggested'],
+            // Enough to see how close it was; an officer can still pick anyone else.
+            'Candidates' => array_map([$this, 'flatten_contender'], array_slice($s['Ranked'], 0, max(20, count($s['Suggested']) + 3))),
+            'Decision'   => [
+                'Status'      => $status,
+                'NeedsChoice' => $s['NeedsChoice'],
+                'Single'      => $s['Single'],
+                'Basis'       => $s['Basis'],
+                'Suggested'   => $slots($s['Suggested']),
+                'Previous'    => $slots($previous ?? []),
+                'Changed'     => $status === 'confirmed' && $slots($winners) != $slots($s['Suggested']),
+                'Note'        => $stored['Note'] ?? '',
+                'By'          => $stored['By'] ?? '',
+                'At'          => $stored['At'] ?? '',
+            ],
+            'Warnings'   => $s['Warnings'],
+        ];
+    }
+
+    // The contenders behind a list of {Key, Place}, flattened in order, or null when one of them is no
+    // longer in the competition. Anyone still in it can be chosen, whatever the award's rules say.
+    private function chosen_winners($award, $s, $picks, $detail)
+    {
+        $known = [];
+        foreach ($s['Ranked'] as $c) {
+            $known[$this->contender_key($c)] = $c;
+        }
+        $rules = $this->extract_rules($award);
+        $loose = [];
+        foreach ($this->apply_ranking($detail['Entries'], $rules['ranking'] ?? [], $detail['Criteria']) as $c) {
+            $loose[$this->contender_key($c)] = $c;
+        }
+        // Then those with nothing to be ranked on.
+        if ($this->ranks_artisans($rules)) {
+            $by_artisan = [];
+            foreach ($detail['Entries'] as $e) {
+                $by_artisan[$e['ParticipantId']][] = $e;
+            }
+            foreach ($by_artisan as $pid => $items) {
+                $loose += ["p$pid" => ['Type' => 'participant', 'Score' => null, 'Participant' => ['ParticipantId' => $pid, 'Persona' => $items[0]['Persona']], 'Entries' => $items]];
+            }
+        } else {
+            foreach ($detail['Entries'] as $e) {
+                $loose += ['e' . $e['EntryId'] => ['Type' => 'entry', 'Score' => null, 'Entry' => $e, 'Entries' => [$e]]];
+            }
+        }
+        $out = [];
+        foreach ($picks as $p) {
+            $c = $known[$p['Key']] ?? $loose[$p['Key']] ?? null;
+            if (!$c) {
+                return null;
+            }
+            $w = $this->flatten_contender(['Place' => (int)$p['Place']] + $c);
+            if (!isset($known[$p['Key']])) {
+                $w['OutsideRules'] = true;
+            }
+            $out[] = $w;
+        }
+        foreach ($out as &$w) {
+            $w['Tied'] = count(array_keys(array_column($out, 'Place'), $w['Place'])) > 1;
+        }
+        unset($w);
+        return $out;
+    }
+
+    // Confirm who wins an award: {AwardId, Winners: [{Key, Place}], Note, Basis}. An empty list is "no
+    // winner". Basis is the one the officer was looking at; if the scores have moved since, they are
+    // asked to look again instead of confirming something they have not seen.
+    public function ConfirmAward($request)
+    {
+        $competition_id = (int)($request['CompetitionId'] ?? 0);
+        $award_id       = (int)($request['AwardId'] ?? 0);
+        if (!$this->check_auth($request['Token'] ?? '', $competition_id)) {
+            return NoAuthorization();
+        }
+        $detail = $this->build_entry_results($competition_id);
+        $award  = array_column($this->award_rows($competition_id), null, 'AwardId')[$award_id] ?? null;
+        if (!is_array($detail) || !$award) {
+            return InvalidParameter('Award not found');
+        }
+        if ($detail['Competition']['Status'] === 'closed') {
+            return InvalidParameter('The results are published. Reopen judging to change a winner.');
+        }
+        $s = $this->suggest_winners($award, $detail['Entries'], $detail['Criteria'], $detail['Competition']['MinJudges']);
+        if (($request['Basis'] ?? '') !== $s['Basis']) {
+            return InvalidParameter('The scores have changed since this page was loaded. Check the new suggestion and confirm again.');
+        }
+
+        $in = $request['Winners'] ?? [];
+        $in = is_array($in) ? $in : json_decode((string)$in, true);
+        if (!is_array($in)) {
+            return InvalidParameter('Choose the winners again.');
+        }
+        $picks = [];
+        foreach (array_values($in) as $i => $p) {
+            $key = (string)($p['Key'] ?? '');
+            if (isset($picks[$key])) {
+                return InvalidParameter('The same winner was chosen twice.');
+            }
+            $picks[$key] = ['Key' => $key, 'Place' => max(1, (int)($p['Place'] ?? $i + 1))];
+        }
+        // Whatever numbers were typed, places read 1, 2, 3 with ties sharing one: 1, 1, 3.
+        $picks = array_values($picks);
+        usort($picks, function ($a, $b) {
+            return $a['Place'] <=> $b['Place'];
+        });
+        $typed = array_column($picks, 'Place');
+        foreach ($picks as $i => &$p) {
+            $p['Place'] = array_search($typed[$i], $typed, true) + 1;
+        }
+        unset($p);
+        $winners = $this->chosen_winners($award, $s, $picks, $detail);
+        if ($winners === null) {
+            return InvalidParameter('One of those is no longer in the competition. Reload and choose again.');
+        }
+
+        $this->db->Clear();
+        $this->db->query(
+            "REPLACE INTO " . DB_PREFIX . "as_award_decision (award_id, competition_id, winners, note, basis, decided_by, decided_at) "
+            . "VALUES (:aid, :cid, :winners, :note, :basis, :by, :at)",
+            [
+                ':aid'     => $award_id,
+                ':cid'     => $competition_id,
+                ':winners' => json_encode($picks),
+                ':note'    => mb_substr(trim((string)($request['Note'] ?? '')), 0, 500, 'UTF-8'),
+                ':basis'   => $this->fingerprint([$s['Basis'], $winners]),
+                ':by'      => (int)Ork3::$Lib->authorization->IsAuthorized($request['Token']),
+                ':at'      => date('Y-m-d H:i:s'),
+            ]
+        );
+        if (($this->award_decisions($competition_id)[$award_id]['Winners'] ?? null) != $picks) {
+            return ProcessingError('The decision was not saved. Try again.');
+        }
+        return Success($award_id);
+    }
+
+    // Take a decision back: the award shows its suggestion again and waits to be confirmed.
+    public function UnconfirmAward($request)
+    {
+        $competition_id = (int)($request['CompetitionId'] ?? 0);
+        if (!$this->check_auth($request['Token'] ?? '', $competition_id)) {
+            return NoAuthorization();
+        }
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT status FROM " . DB_PREFIX . "as_competition WHERE competition_id = $competition_id");
+        if (!$rs || !$rs->next() || $rs->status === 'closed') {
+            return InvalidParameter('The results are published. Reopen judging to change a winner.');
+        }
+        $this->db->Clear();
+        $this->db->query("DELETE FROM " . DB_PREFIX . "as_award_decision WHERE award_id = " . (int)($request['AwardId'] ?? 0) . " AND competition_id = $competition_id");
+        return Success();
+    }
+
+    // What an officer should know about the scores before publishing them: [{Level, Message}], where
+    // 'warn' may change who wins. Names judges, so it is for officers only.
+    private function review_checks($detail)
+    {
+        $out    = [];
+        $list   = function ($entries) {
+            $names = array_map(function ($e) {
+                return ($e['EntryNumber'] !== '' ? '#' . $e['EntryNumber'] . ' ' : '') . $e['Title'];
+            }, array_slice($entries, 0, 4));
+            return implode(', ', $names) . (count($entries) > 4 ? ' and ' . (count($entries) - 4) . ' more' : '');
+        };
+        $these = function ($n, $one, $many) {
+            return $n === 1 ? "1 $one" : "$n $many";
+        };
+        $judge  = $this->judge_names((int)$detail['Competition']['CompetitionId']);
+        $absent = $unscored = $few = $scored = [];
+        $min    = (int)$detail['Competition']['MinJudges'];
+        foreach ($detail['Entries'] as $e) {
+            if ($e['JudgeCount'] > 0) {
+                $scored[] = $e;
+                if ($e['JudgeCount'] < $min) {
+                    $few[] = $e;
+                }
+            } elseif ($e['Status'] === 'registered' && !$e['JudgeCriterionScores']) {
+                $absent[] = $e;
+            } else {
+                $unscored[] = $e;
+            }
+        }
+        if ($unscored) {
+            $out[] = ['Level' => 'warn', 'Message' => $these(count($unscored), 'entry has', 'entries have') . ' no finished ballot, so no final score: ' . $list($unscored) . '.'];
+        }
+        if ($absent) {
+            $out[] = ['Level' => 'info', 'Message' => $these(count($absent), 'entry was', 'entries were') . ' never checked in: ' . $list($absent) . '.'];
+        }
+        $unfinished = [];
+        foreach ($detail['Entries'] as $e) {
+            foreach ($e['PartialJudgeIds'] as $jid) {
+                $unfinished[$jid][] = $e;
+            }
+        }
+        foreach ($unfinished as $jid => $entries) {
+            $out[] = ['Level' => 'warn', 'Message' => ($judge[$jid] ?? 'A judge') . ' has not scored every criterion for ' . $list($entries) . '. Unfinished ballots do not count.'];
+        }
+        if ($few) {
+            $out[] = ['Level' => 'warn', 'Message' => $these(count($few), 'entry has', 'entries have') . " fewer than $min judges and cannot be suggested for an award: " . $list($few) . '.'];
+        }
+        $counts = array_column($scored, 'JudgeCount');
+        if ($counts && min($counts) !== max($counts)) {
+            $out[] = $detail['Competition']['AggregationMethod'] === 'sum'
+                ? ['Level' => 'warn', 'Message' => 'Entries had from ' . min($counts) . ' to ' . max($counts) . ' judges, and this competition adds the scores up, so entries with more judges score higher. Use the average instead.']
+                : ['Level' => 'info', 'Message' => 'Entries had from ' . min($counts) . ' to ' . max($counts) . ' judges. One judge’s opinion weighs more where there are fewer.'];
+        }
+
+        // How each judge compares with the others on the very same entries.
+        $diffs = [];
+        foreach ($scored as $e) {
+            $totals = array_diff_key($e['JudgeScores'], array_flip($e['PartialJudgeIds']));
+            foreach ($totals as $jid => $t) {
+                if (count($totals) > 1) {
+                    $diffs[$jid][] = $t - (array_sum($totals) - $t) / (count($totals) - 1);
+                }
+            }
+        }
+        $range = (float)$detail['Competition']['ScoringMax'] - (float)$detail['Competition']['ScoringMin'];
+        foreach ($diffs as $jid => $d) {
+            $off = array_sum($d) / count($d);
+            if (count($d) >= 3 && abs($off) >= 0.15 * $range) {
+                $out[] = ['Level' => 'info', 'Message' => ($judge[$jid] ?? 'A judge') . ' scored ' . number_format(abs($off), 1) . ($off > 0 ? ' higher' : ' lower') . ' than the other judges on the same ' . count($d) . ' entries.'];
+            }
+        }
+        // Panels with no judge in common: nothing shows whether one was simply stricter.
+        $panels = [];
+        foreach ($scored as $e) {
+            $panel = array_diff(array_keys($e['JudgeScores']), $e['PartialJudgeIds']);
+            foreach ($panels as $i => $other) {
+                if (array_intersect($panel, $other)) {
+                    $panel = array_unique(array_merge($panel, $other));
+                    unset($panels[$i]);
+                }
+            }
+            $panels[] = $panel;
+        }
+        if (count($panels) > 1) {
+            $out[] = ['Level' => 'info', 'Message' => 'The entries were scored by ' . count($panels) . ' separate groups of judges with nobody in common. An award across all of them also compares how strict each group was.'];
+        }
+        return $out;
+    }
+
+    private function judge_names($competition_id)
+    {
+        $this->db->Clear();
+        $rs  = $this->db->query("SELECT j.judge_id, COALESCE(NULLIF(j.persona, ''), m.persona) AS name FROM " . DB_PREFIX . "as_judge j LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = j.mundane_id WHERE j.competition_id = " . (int)$competition_id);
+        $out = [];
+        while ($rs && $rs->next()) {
+            $out[(int)$rs->judge_id] = (string)$rs->name;
+        }
+        return $out;
     }
 
     // F29: precompute a deterministic per-contender key so the 'random' tiebreaker is a transitive,
-    // refresh-stable comparator (NEVER rand() inside a usort callback). Seeded from the award id +
-    // name so the shuffle is stable across recomputes yet still effectively random across the tied
+    // refresh-stable comparator (NEVER rand() inside a usort callback). Seeded from the award id
+    // so the shuffle is stable across recomputes yet still effectively random across the tied
     // cohort. award_id is a global PK, so it uniquely encodes the competition + award.
     private function assign_tiebreak_keys($contenders, $award)
     {
-        $seed = 'as-tiebreak|' . (int)($award['AwardId'] ?? 0) . '|' . (string)($award['Name'] ?? '');
+        $seed = 'as-tiebreak|' . (int)($award['AwardId'] ?? 0);
         foreach ($contenders as &$c) {
-            $stable_id = (($c['Type'] ?? 'entry') === 'participant')
-                ? 'p' . (int)($c['Participant']['ParticipantId'] ?? 0)
-                : 'e' . (int)($c['Entry']['EntryId'] ?? 0);
-            $c['RandKey'] = hash('sha256', $seed . '|' . $stable_id);
+            $c['RandKey'] = hash('sha256', $seed . '|' . $this->contender_key($c));
         }
         unset($c);
         return $contenders;
     }
 
-    // True when two contenders are tied on Score AND every configured tiebreaker leaves them equal.
-    private function contenders_fully_tied($a, $b, $tiebreakers)
+    // 'e12' for an entry, 'p5' for a participant.
+    private function contender_key($c)
     {
-        if (abs(($a['Score'] ?? 0) - ($b['Score'] ?? 0)) >= 1e-9) {
-            return false;
-        }
-        foreach ($tiebreakers as $tb) {
-            if ($this->tiebreak_compare($a, $b, $tb) !== 0) {
-                return false;
-            }
-        }
-        return true;
+        return $c['Type'] === 'participant' ? 'p' . (int)$c['Participant']['ParticipantId'] : 'e' . (int)$c['Entry']['EntryId'];
+    }
+
+    // Whether an award goes to an artisan for several entries rather than to one entry.
+    private function ranks_artisans($rules)
+    {
+        return in_array($rules['ranking']['mode'] ?? '', ['top_n_per_participant', 'all_per_participant'], true);
     }
 
     private function extract_rules($award)
@@ -4406,7 +4882,7 @@ class ArtsSciences extends Ork3
 
     // --- Stage 2: Ranking (turns entries into "contenders" with a Score) ---
 
-    private function apply_ranking($entries, $ranking, $criteria)
+    private function apply_ranking($entries, $ranking, $criteria, $diversity = [])
     {
         $mode = $ranking['mode'] ?? 'single_best';
 
@@ -4423,7 +4899,9 @@ class ArtsSciences extends Ork3
         }
 
         if ($mode === 'weighted') {
-            $weights = $ranking['weights'] ?? [];
+            $weights = array_filter($ranking['weights'] ?? [], function ($w) {
+                return (float)$w > 0;
+            });
             $out = [];
             foreach ($entries as $e) {
                 $sum = 0.0;
@@ -4434,10 +4912,11 @@ class ArtsSciences extends Ork3
                         $wsum += (float)$w;
                     }
                 }
-                if ($wsum <= 0) {
+                // Without every criterion the weights would mean something else for this entry.
+                if ($wsum <= 0 || array_diff_key($weights, $e['CriterionAverages'])) {
                     continue;
                 }
-                $out[] = ['Type' => 'entry', 'Score' => $sum / $wsum, 'Entry' => $e, 'Entries' => [$e]];
+                $out[] = ['Type' => 'entry', 'Score' => round($sum / $wsum, 6), 'Entry' => $e, 'Entries' => [$e]];
             }
             return $out;
         }
@@ -4455,13 +4934,14 @@ class ArtsSciences extends Ork3
                 usort($items, function ($a, $b) {
                     return $b['Aggregate'] <=> $a['Aggregate'];
                 });
-                if ($mode === 'top_n_per_participant') {
-                    $items = array_slice($items, 0, $n);
+                $items = $this->best_entries($items, $mode === 'top_n_per_participant' ? $n : count($items), $diversity);
+                if (!$items) {
+                    continue;
                 }
                 $total = array_sum(array_column($items, 'Aggregate'));
                 $contenders[] = [
                     'Type'        => 'participant',
-                    'Score'       => $total,
+                    'Score'       => round($total, 6),
                     'Participant' => ['ParticipantId' => $pid, 'Persona' => $items[0]['Persona']],
                     'Entries'     => $items,
                 ];
@@ -4493,63 +4973,123 @@ class ArtsSciences extends Ork3
         return (int)$cid;
     }
 
-    // --- Stage 3: Diversity (only constrains per-participant contenders) ---
+    // --- Stage 3: Diversity ---------------------------------------------
 
-    private function apply_diversity($contenders, $diversity)
+    // An artisan's best-scoring $n entries that together cover the variety the award asks for, best
+    // first, or [] when no choice of theirs does. Not simply their top $n: with two fields asked for,
+    // someone whose two best are both Garber still qualifies with their best Garber and best Owl.
+    //
+    // Works up the category tree. For every node it keeps the best total for each number of entries
+    // taken and each amount of variety reached, so no combination has to be tried one by one.
+    // $items must be sorted, highest score first.
+    private function best_entries($items, $n, $diversity)
     {
-        $minF = (int)($diversity['min_fields']        ?? 0);
-        $minC = (int)($diversity['min_categories']    ?? 0);
-        $minS = (int)($diversity['min_subcategories'] ?? 0);
-        if (!$minF && !$minC && !$minS) {
-            return $contenders;
+        $need = [];
+        foreach (['min_fields', 'min_categories', 'min_subcategories'] as $k) {
+            $need[] = max(0, (int)($diversity[$k] ?? 0));
         }
-        return array_values(array_filter($contenders, function ($c) use ($minF, $minC, $minS) {
-            $fields = [];
-            $cats = [];
-            $subs = [];
-            foreach (($c['Entries'] ?? []) as $e) {
-                if (!empty($e['FieldId'])) {
-                    $fields[$e['FieldId']]    = true;
+        if (!array_sum($need)) {
+            return array_slice($items, 0, $n);
+        }
+        $n    = min($n, count($items));
+        $tree = [];
+        foreach ($items as $e) {
+            $tree[(int)$e['FieldId']][(int)$e['CategoryId']][(int)$e['TaxonomyId']][] = $e;
+        }
+        // state "taken|fields|categories|subcategories" => [total, entries]
+        $none  = ['0|0|0|0' => [0.0, []]];
+        $merge = function ($a, $b) use ($n, $need) {
+            $out = [];
+            foreach ($a as $ka => [$ta, $ea]) {
+                $x = array_map('intval', explode('|', $ka));
+                foreach ($b as $kb => [$tb, $eb]) {
+                    $y = array_map('intval', explode('|', $kb));
+                    if ($x[0] + $y[0] > $n) {
+                        continue;
+                    }
+                    $k = ($x[0] + $y[0]) . '|' . min($need[0], $x[1] + $y[1]) . '|' . min($need[1], $x[2] + $y[2]) . '|' . min($need[2], $x[3] + $y[3]);
+                    if (!isset($out[$k]) || $ta + $tb > $out[$k][0] + 1e-9) {
+                        $out[$k] = [$ta + $tb, array_merge($ea, $eb)];
+                    }
                 }
-                if (!empty($e['CategoryId'])) {
-                    $cats[$e['CategoryId']]   = true;
+            }
+            return $out;
+        };
+        // Taking anything from a node counts it once, in slot 1 (field), 2 (category) or 3 (sub).
+        $count = function ($states, $slot) use ($need) {
+            $out = [];
+            foreach ($states as $key => $state) {
+                $x = explode('|', $key);
+                $x[$slot] = $x[0] > 0 ? min($need[$slot - 1], 1) : 0;
+                $out[implode('|', $x)] = $state;
+            }
+            return $out;
+        };
+        $all = $none;
+        foreach ($tree as $field => $categories) {
+            $in_field = $none;
+            foreach ($categories as $category => $leaves) {
+                $in_category = $none;
+                foreach ($leaves as $leaf => $entries) {
+                    $take = $none;
+                    for ($k = 1; $k <= min($n, count($entries)); $k++) {
+                        $first = array_slice($entries, 0, $k);
+                        $take["$k|0|0|0"] = [array_sum(array_column($first, 'Aggregate')), $first];
+                    }
+                    $in_category = $merge($in_category, $leaf && $leaf !== $field && $leaf !== $category ? $count($take, 3) : $take);
                 }
-                // Treat any taxonomy node deeper than category as a subcategory.
-                if (!empty($e['TaxonomyId']) && $e['TaxonomyId'] !== ($e['FieldId'] ?? null) && $e['TaxonomyId'] !== ($e['CategoryId'] ?? null)) {
-                    $subs[$e['TaxonomyId']] = true;
-                }
+                $in_field = $merge($in_field, $category ? $count($in_category, 2) : $in_category);
             }
-            if ($minF && count($fields) < $minF) {
-                return false;
+            $all = $merge($all, $field ? $count($in_field, 1) : $in_field);
+        }
+        $best = null;
+        foreach ($all as $key => $state) {
+            [$k, $f, $c, $s] = array_map('intval', explode('|', $key));
+            if ($k < 1 || $f < $need[0] || $c < $need[1] || $s < $need[2]) {
+                continue;
             }
-            if ($minC && count($cats)   < $minC) {
-                return false;
+            if (!$best || $state[0] > $best[0] + 1e-9 || (abs($state[0] - $best[0]) <= 1e-9 && $k > count($best[1]))) {
+                $best = $state;
             }
-            if ($minS && count($subs)   < $minS) {
-                return false;
-            }
-            return true;
-        }));
+        }
+        if (!$best) {
+            return [];
+        }
+        usort($best[1], function ($a, $b) {
+            return $b['Aggregate'] <=> $a['Aggregate'];
+        });
+        return $best[1];
     }
 
     // --- Stage 4: Tiebreakers (sorting with cascading comparators) ---
 
+    // Best first, each with the Place they share with anyone the scores and tiebreakers leave level.
     private function apply_tiebreakers($contenders, $tiebreakers)
     {
         usort($contenders, function ($a, $b) use ($tiebreakers) {
-            $cmp = ($b['Score'] ?? -INF) <=> ($a['Score'] ?? -INF);
-            if ($cmp !== 0) {
-                return $cmp;
-            }
-            foreach ($tiebreakers as $tb) {
-                $cmp = $this->tiebreak_compare($a, $b, $tb);
-                if ($cmp !== 0) {
-                    return $cmp;
-                }
-            }
-            return 0;
+            return $this->compare_contenders($a, $b, $tiebreakers);
         });
+        foreach ($contenders as $i => $c) {
+            $same = $i > 0 && $this->compare_contenders($contenders[$i - 1], $c, $tiebreakers) === 0;
+            $contenders[$i]['Place'] = $same ? $contenders[$i - 1]['Place'] : $i + 1;
+            $contenders[$i]['Tied']  = $same;
+            if ($same) {
+                $contenders[$i - 1]['Tied'] = true;
+            }
+        }
         return $contenders;
+    }
+
+    private function compare_contenders($a, $b, $tiebreakers)
+    {
+        $cmp = $b['Score'] <=> $a['Score'];
+        foreach ($tiebreakers as $tb) {
+            if ($cmp !== 0) {
+                break;
+            }
+            $cmp = $this->tiebreak_compare($a, $b, $tb);
+        }
+        return $cmp;
     }
 
     private function tiebreak_compare($a, $b, $tb)
@@ -4585,7 +5125,7 @@ class ArtsSciences extends Ork3
                 $vals[] = (float)$e['CriterionAverages'][$cid];
             }
         }
-        return count($vals) ? array_sum($vals) / count($vals) : -INF;
+        return count($vals) ? round(array_sum($vals) / count($vals), 6) : -INF;
     }
 
     private function max_doc_length($contender)
@@ -4595,36 +5135,6 @@ class ArtsSciences extends Ork3
             $lens[] = (int)($e['DocumentationLength'] ?? 0);
         }
         return $lens ? max($lens) : 0;
-    }
-
-    // --- Stage 5: Winner selection ---
-
-    private function select_winners($sorted, $winners_cfg, $allow_co_winners)
-    {
-        $mode = $winners_cfg['mode'] ?? 'single';
-        if (empty($sorted)) {
-            return [];
-        }
-
-        if ($mode === 'top_n') {
-            $n = max(1, (int)($winners_cfg['n'] ?? 3));
-            return array_slice($sorted, 0, $n);
-        }
-        if ($mode === 'above_threshold') {
-            $thr = (float)($winners_cfg['threshold'] ?? 0);
-            return array_values(array_filter($sorted, function ($c) use ($thr) {
-                return ($c['Score'] ?? -INF) >= $thr;
-            }));
-        }
-        // single
-        $top = $sorted[0];
-        if (!$allow_co_winners) {
-            return [$top];
-        }
-        $ts = $top['Score'];
-        return array_values(array_filter($sorted, function ($c) use ($ts) {
-            return abs(($c['Score'] ?? 0) - $ts) < 1e-9;
-        }));
     }
 
     // Convert internal contender shape into the flat keys the existing template renders.
@@ -4642,7 +5152,10 @@ class ArtsSciences extends Ork3
             }
         }
         return [
+            'Key'                => $this->contender_key($c),
             'Type'               => $c['Type'] ?? 'entry',
+            'Place'              => $c['Place'] ?? null,
+            'Tied'               => !empty($c['Tied']),
             'EntryId'            => $top['EntryId'] ?? null,
             'ParticipantId'      => $c['Type'] === 'participant' ? ($c['Participant']['ParticipantId'] ?? null) : ($top['ParticipantId'] ?? null),
             'Persona'            => $c['Type'] === 'participant' ? ($c['Participant']['Persona']       ?? null) : ($top['Persona']       ?? null),
@@ -4682,21 +5195,18 @@ class ArtsSciences extends Ork3
         $entries  = $bundle['Entries'];
         $criteria = $bundle['Criteria'];
 
-        // F35: mirror ComputeResults' quorum hook so the live preview reflects the same eligibility.
-        $min_judges = (int)($bundle['Competition']['MinJudges'] ?? 0);
         $total      = count($entries);
         $eligible   = count($this->apply_eligibility($entries, $rules['eligibility'] ?? []));
-        $synthetic  = ['Rules' => $rules, 'AwardType' => 'custom', 'Name' => 'Preview'];
-        $warnings   = [];
-        $winners    = $this->compute_award_winners($synthetic, $entries, $criteria, $warnings, $min_judges);
+        $synthetic  = ['Rules' => $rules, 'AwardType' => 'custom', 'AwardId' => (int)($request['AwardId'] ?? 0)];
+        $s = $this->suggest_winners($synthetic, $entries, $criteria, $bundle['Competition']['MinJudges']);
 
-        $shown = ['Entries' => $entries, 'Awards' => [['Winners' => $winners]]];
+        $shown = ['Entries' => $entries, 'Awards' => [['Winners' => $s['Suggested']]]];
         $this->redact_detail_for_viewer($shown, $ctx, $competition_id);
         return Success([
             'TotalEntries'  => $total,
             'EligibleCount' => $eligible,
             'Winners'       => $shown['Awards'][0]['Winners'],
-            'Warnings'      => $warnings,
+            'Warnings'      => $s['Warnings'],
         ]);
     }
 
@@ -5403,6 +5913,7 @@ class ArtsSciences extends Ork3
             // Wipe existing awards.
             $this->db->Clear();
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_award WHERE competition_id = $competition_id");
+            $this->db->query("DELETE FROM " . DB_PREFIX . "as_award_decision WHERE competition_id = $competition_id");
             $this->db->Clear();
             $this->db->query(
                 "INSERT INTO " . DB_PREFIX . "as_award "

@@ -127,6 +127,7 @@ class Controller_ArtsSciencesAjax extends Controller
             'ScoringDefault'    => $_POST['ScoringDefault']   ?? 3,
             'ScoringIncrement'  => $_POST['ScoringIncrement'] ?? 0.5,
             'AggregationMethod' => $_POST['AggregationMethod'] ?? 'average',
+            'MinJudges'         => $_POST['MinJudges'] ?? 1,
             'AnonymousJudging'  => !empty($_POST['AnonymousJudging']) ? 1 : 0,
             'SelfEntry'         => $_POST['SelfEntry'] ?? 1,
             'RevealNames'       => !empty($_POST['RevealNames']) ? 1 : 0,
@@ -256,7 +257,7 @@ class Controller_ArtsSciencesAjax extends Controller
                 foreach (['Name','Description','StartDateTime','EndDateTime','JudgingDeadline',
                           'CompetitionDate','EntriesDueAt','JudgingStartsAt','JudgingEndsAt',
                           'ScoringMin','ScoringMax','ScoringDefault','ScoringIncrement',
-                          'AggregationMethod','Status','ShareWithEntrants','ParkId','EventId','SelfEntry','RevealNames'] as $k) {
+                          'AggregationMethod','MinJudges','Status','ShareWithEntrants','ParkId','EventId','SelfEntry','RevealNames'] as $k) {
                     if (array_key_exists($k, $_POST)) {
                         $req[$k] = $_POST[$k];
                     }
@@ -447,7 +448,18 @@ class Controller_ArtsSciencesAjax extends Controller
                 $req['AwardId'] = $_POST['AwardId'] ?? 0;
                 $this->respond($this->unwrap($this->ArtsSciences->delete_award($req)));
                 return;
+            case 'award.confirm':
+                foreach (['AwardId','Winners','Note','Basis'] as $k) {
+                    $req[$k] = $_POST[$k] ?? '';
+                }
+                $this->respond($this->unwrap($this->ArtsSciences->confirm_award($req)));
+                return;
+            case 'award.unconfirm':
+                $req['AwardId'] = $_POST['AwardId'] ?? 0;
+                $this->respond($this->unwrap($this->ArtsSciences->unconfirm_award($req)));
+                return;
             case 'award.preview':
+                $req['AwardId'] = $_POST['AwardId'] ?? 0;
                 $req['Rules'] = $_POST['Rules'] ?? '[]';
                 $this->respond($this->unwrap($this->ArtsSciences->preview_award($req)));
 

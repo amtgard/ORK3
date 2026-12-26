@@ -185,6 +185,14 @@ class Model_ArtsSciences extends Model
     {
         return $this->AS->ComputeResults($request);
     }
+    public function confirm_award($request)
+    {
+        return $this->AS->ConfirmAward($request);
+    }
+    public function unconfirm_award($request)
+    {
+        return $this->AS->UnconfirmAward($request);
+    }
     public function preview_award($request)
     {
         return $this->AS->PreviewAward($request);

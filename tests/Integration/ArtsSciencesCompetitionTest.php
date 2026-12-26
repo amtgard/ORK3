@@ -33,7 +33,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
             DB_PASSWORD,
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
         );
-        if (!$this->pdo->query("SHOW TABLES LIKE '" . DB_PREFIX . "as_entry_recommendation'")->fetchColumn()) {
+        if (!$this->pdo->query("SHOW TABLES LIKE '" . DB_PREFIX . "as_award_decision'")->fetchColumn()) {
             $this->markTestSkipped('Arts & Sciences migrations are not applied to the test database.');
         }
         $parkId = $this->fixture->firstParkId();
@@ -54,7 +54,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
             foreach ($this->competitionIds as $cid) {
                 $this->pdo->exec("DELETE er FROM {$p}as_entry_recommendation er JOIN {$p}as_entry e ON e.entry_id = er.entry_id WHERE e.competition_id = $cid");
                 $this->pdo->exec("DELETE s FROM {$p}as_score s JOIN {$p}as_entry e ON e.entry_id = s.entry_id WHERE e.competition_id = $cid");
-                foreach (['entry', 'judge', 'participant', 'taxonomy', 'criterion', 'award', 'winner', 'result_snapshot', 'competition'] as $t) {
+                foreach (['entry', 'judge', 'participant', 'taxonomy', 'criterion', 'award', 'award_decision', 'winner', 'result_snapshot', 'competition'] as $t) {
                     $this->pdo->exec("DELETE FROM {$p}as_$t WHERE competition_id = $cid");
                 }
             }
@@ -152,6 +152,38 @@ final class ArtsSciencesCompetitionTest extends TestCase
         }
     }
 
+    /** @return array<string, array<string, mixed>> award name => its results, as $who sees them */
+    private function awards(string $who = 'officer'): array
+    {
+        $out = [];
+        foreach ($this->ok($this->call($who, 'ComputeResults'))['Awards'] as $a) {
+            $out[$a['Award']['Name']] = $a;
+        }
+        return $out;
+    }
+
+    /** Confirm an award as suggested, or for the given key => place. */
+    private function confirm(string $award, ?array $picks = null, string $note = '', string $who = 'officer'): array
+    {
+        $a = $this->awards()[$award];
+        $winners = [];
+        foreach ($picks ?? array_column($a['Suggested'], 'Place', 'Key') as $key => $place) {
+            $winners[] = ['Key' => $key, 'Place' => $place];
+        }
+        return $this->call($who, 'ConfirmAward', ['AwardId' => $a['Award']['AwardId'], 'Winners' => json_encode($winners), 'Note' => $note, 'Basis' => $a['Decision']['Basis']]);
+    }
+
+    /** Confirm whatever is still open, as suggested, and close. */
+    private function publish(): void
+    {
+        foreach ($this->awards() as $name => $a) {
+            if ($a['Decision']['Status'] !== 'confirmed') {
+                $this->ok($this->confirm($name));
+            }
+        }
+        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+    }
+
     // ---- anonymous judging --------------------------------------------
 
     public function testAnonymousResultsNeverNameAnArtisanOrExposeOtherJudges(): void
@@ -167,7 +199,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $live = ['judge1' => $this->ok($this->call('judge1', 'ComputeResults'))];
         $this->refused($this->call('member', 'ComputeResults'));
 
-        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->publish();
         $views = $live + ['closed judge2' => $this->ok($this->call('judge2', 'ComputeResults')), 'closed member' => $this->ok($this->call('member', 'ComputeResults'))];
         $park = (string)$this->one('SELECT name FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $this->people['artisan1']['park_id']);
         foreach ($views as $label => $detail) {
@@ -265,7 +297,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->refused($this->call('judge2', 'SaveScore', $req + ['Score' => 5]));
         $this->refused($this->call('member', 'SaveScore', $req + ['Score' => 5]));
         $this->refused($this->call('judge1', 'SaveScore', $req + ['Score' => 50]), 'range');
-        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->publish();
         $this->refused($this->call('judge1', 'SaveScore', $req + ['Score' => 5]), 'closed');
         $this->ok($this->call('officer', 'SaveScore', $req + ['Score' => 5, 'Override' => 1]));
     }
@@ -307,7 +339,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
     {
         $ids = $this->seedJudging(['ShareWithEntrants' => 'scores_feedback']);
         $this->scoreAll($ids, 'judge1', 'artisan1', 4.0, 'Lovely stitching');
-        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->publish();
         foreach ($this->ok($this->call('officer', 'GetCriteria')) as $c) {
             $this->ok($this->call('officer', 'SaveScore', [
                 'Override' => 1, 'EntryId' => $ids['entry_artisan1'], 'JudgeId' => $ids['judge1'], 'CriterionId' => $c['CriterionId'], 'Score' => 1, 'Feedback' => 'changed',
@@ -342,7 +374,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->assertSame(['N7', 'open', false, null], [$entry['EntryNumber'], $entry['CompetitionStatus'], $entry['Shareable'], $entry['Mode']]);
 
         $this->ok($this->call('officer', 'SaveEntry', ['EntryId' => $ids['entry_artisan2'], 'ParticipantId' => $ids['artisan2'], 'Title' => 'Gone', 'Status' => 'withdrawn']));
-        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->publish();
         $entry = $this->mine('artisan1')[$ids['entry_artisan1']];
         $this->assertSame([true, 'feedback'], [$entry['Shareable'], $entry['Mode']]);
         $this->assertFalse($this->mine('artisan2')[$ids['entry_artisan2']]['Shareable']);
@@ -354,7 +386,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->ok($this->call('officer', 'SaveEntry', ['EntryId' => $ids['entry_artisan1'], 'ParticipantId' => $ids['artisan1'], 'Title' => 'Piece', 'Description' => 'my words', 'Documentation' => 'my sources']));
         $this->scoreAll($ids, 'judge1', 'artisan1', 4.0);
         $this->assertStringContainsString('my sources', json_encode($this->ok($this->call('judge1', 'GetEntries'))));
-        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->publish();
 
         $entries = $this->ok($this->call('member', 'GetEntries'));
         $this->assertStringNotContainsString('my ', json_encode($entries));
@@ -374,7 +406,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->ok($this->call('officer', 'SaveEntry', ['ParticipantId' => $pid, 'Title' => 'Own piece', 'Override' => 1]));
         $this->refused($this->call('judge1', 'ComputeResults'), 'once it closes');
         $this->ok($this->call('judge2', 'ComputeResults'));
-        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->publish();
         $this->ok($this->call('judge1', 'ComputeResults'));
     }
 
@@ -556,7 +588,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->ok($this->call('artisan2', 'WithdrawMyEntry', ['EntryId' => $ids['entry_artisan2']]));
         $this->refused($this->call('judge1', 'CheckInEntry', ['EntryId' => $ids['entry_artisan2']]), 'withdrawn');
         $this->refused($this->call('judge1', 'SaveScore', ['EntryId' => $ids['entry_artisan2']] + $score), 'not judged');
-        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->publish();
         $this->refused($this->call('judge1', 'CheckInEntry', ['EntryId' => $entry]), 'while');
     }
 
@@ -588,7 +620,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->ok($this->call('officer', 'SaveAward', ['Name' => 'Top 2', 'AwardType' => 'custom', 'Rules' => ['ranking' => ['mode' => 'top_n_per_participant', 'n' => 2]]]));
         $this->scoreAll($ids, 'judge1', 'artisan1', 3.5);
         $this->scoreAll($ids, 'judge1', 'artisan2', 4.5);
-        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->publish();
 
         $seen = $this->ok($this->call('member', 'ComputeResults'));
         $this->assertTrue($seen['ScoresHidden']);
@@ -608,7 +640,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->scoreAll($ids, 'judge1', 'artisan1', 4);
         $this->assertStringNotContainsString('Secret', json_encode($this->ok($this->call('judge1', 'GetEntries'))), 'not before the results');
         $this->assertStringNotContainsString('Secret', json_encode($this->ok($this->call('judge1', 'ComputeResults'))));
-        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->publish();
         foreach (['ComputeResults', 'GetEntries', 'GetParticipants'] as $method) {
             $this->assertStringContainsString('Secret artisan1', json_encode($this->ok($this->call('member', $method))), $method);
         }
@@ -623,9 +655,9 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $ids = $this->seedJudging(['ShareWithEntrants' => 'feedback']);
         $this->ok($this->call('artisan2', 'GetMyCompetitionEntries'));
         $this->ok($this->call('officer', 'SaveEntry', ['EntryId' => $ids['entry_artisan2'], 'ParticipantId' => $ids['artisan2'], 'Title' => 'Gone', 'Status' => 'withdrawn']));
-        foreach (['closed', 'judging', 'closed'] as $status) {
-            $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => $status]));
-        }
+        $this->publish();
+        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'judging']));
+        $this->publish();
         $told = fn (string $who): array => Ork3::$Lib->notification->GetForUser($this->people[$who]['mundane_id']);
         $this->assertCount(1, $told('artisan1'));
         $this->assertStringContainsString("AS test are out. See how you placed and read the judges' feedback.", $told('artisan1')[0]['message']);
@@ -642,7 +674,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->assertNull($this->section('artisan1')['Entries'][0]['Place']);
         $this->assertSame([], $profile('artisan1'));
 
-        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->publish();
         $place = $this->section('artisan1')['Entries'][0]['Place'];
         $this->assertSame([1, 2], [$place['Rank'], $place['Of']]);
         $this->assertContains(['Name' => 'Best in Show', 'Place' => 1], $place['Awards']);
@@ -729,5 +761,356 @@ final class ArtsSciencesCompetitionTest extends TestCase
         unset($_SESSION['is_authorized_mundane_id']);
         Ork3::$Lib->player->MergePlayer(['Token' => $this->people['officer']['token'], 'FromMundaneId' => $from, 'ToMundaneId' => $to]);
         $this->assertSame($to, (int)$this->one('SELECT mundane_id FROM ' . DB_PREFIX . "as_participant WHERE participant_id = {$ids['artisan1']}"));
+    }
+
+    // ---- scoring ---------------------------------------------------------
+
+    /** @param array<string, float|int> $scores criterion name => score */
+    private function ballot(array $ids, string $judge, string $entry, array $scores): void
+    {
+        $criteria = array_column($this->ok($this->call('officer', 'GetCriteria')), 'CriterionId', 'Name');
+        foreach ($scores as $name => $score) {
+            $this->ok($this->call($judge, 'SaveScore', ['EntryId' => $ids["entry_$entry"], 'JudgeId' => $ids[$judge], 'CriterionId' => $criteria[$name], 'Score' => $score]));
+        }
+    }
+
+    /** Replace the criteria: name => weight. */
+    private function criteria(array $weights): void
+    {
+        $old = array_column($this->ok($this->call('officer', 'GetCriteria')), 'CriterionId');
+        foreach ($weights as $name => $weight) {
+            $this->ok($this->call('officer', 'SaveCriterion', ['Name' => $name, 'Weight' => $weight]));
+        }
+        foreach ($old as $id) {
+            $this->ok($this->call('officer', 'DeleteCriterion', ['CriterionId' => $id]));
+        }
+    }
+
+    /** A third judge or a further entry, added to the ids from seedJudging. */
+    private function addEntry(array &$ids, string $name, string $artisan, string $field, ?int $taxonomy = null): string
+    {
+        $ids["entry_$name"] = (int)$this->ok($this->call('officer', 'SaveEntry', ['Override' => 1, 'ParticipantId' => $ids[$artisan], 'TaxonomyId' => $taxonomy ?? $this->field($field), 'Title' => $name, 'Status' => 'checked_in']));
+        return 'e' . $ids["entry_$name"];
+    }
+
+    /** @return array<string, mixed> */
+    private function scored(array $ids, string $entry): array
+    {
+        return array_column($this->ok($this->call('officer', 'ComputeResults'))['Entries'], null, 'EntryId')[$ids["entry_$entry"]];
+    }
+
+    private function award(string $name, array $rules): void
+    {
+        $this->ok($this->call('officer', 'SaveAward', ['Name' => $name, 'AwardType' => 'custom', 'Rules' => $rules]));
+    }
+
+    private function engine(string $method, mixed ...$args): mixed
+    {
+        return (new ReflectionMethod(ArtsSciences::class, $method))->invoke($this->as, ...$args);
+    }
+
+    public function testScoresAreCombinedAsTheSettingSays(): void
+    {
+        $five = [1 => 1.0, 2 => 5.0, 3 => 3.0, 4 => 4.0, 5 => 4.0];
+        foreach ([
+            ['average', $five, 3.4, []], ['median', $five, 4.0, []], ['drop_both', $five, 3.666667, [1, 2]],
+            ['median', [7 => 2.0, 8 => 3.0], 2.5, []],
+            ['drop_both', [7 => 2.0, 8 => 4.0], 3.0, []], // nothing to drop with two judges
+            ['drop_both', [7 => 4.0, 8 => 4.0, 9 => 4.0], 4.0, [7, 9]],
+            ['sum', $five, 17.0, []], ['drop_high', $five, 3.0, [2]], ['drop_low', $five, 4.0, [1]],
+            ['average', [], null, []],
+        ] as [$method, $scores, $expected, $dropped]) {
+            $this->assertSame([$expected, $dropped], $this->engine('combine_scores', $scores, $method), "$method of " . json_encode($scores));
+        }
+    }
+
+    public function testAnUnfinishedBallotDoesNotCount(): void
+    {
+        $this->criteria(['Craft' => 1, 'Research' => 1]);
+        $ids = $this->seedJudging();
+        $this->ballot($ids, 'judge1', 'artisan1', ['Craft' => 3, 'Research' => 3]);
+        $this->ballot($ids, 'judge2', 'artisan1', ['Craft' => 5]);
+        $this->ballot($ids, 'judge1', 'artisan2', ['Craft' => 5]);
+        $one = $this->scored($ids, 'artisan1');
+        $this->assertSame([3.0, 1, 1, [$ids['judge2']]], [$one['Aggregate'], $one['JudgeCount'], $one['IncompleteBallots'], $one['PartialJudgeIds']]);
+        $this->assertSame([3.0, 3.0], array_values($one['CriterionAverages']));
+        $this->assertNull($this->scored($ids, 'artisan2')['Aggregate']);
+        $checks = implode("\n", array_column($this->ok($this->call('officer', 'ComputeResults'))['Checks'], 'Message'));
+        $this->assertStringContainsString('Hidden judge2 has not scored every criterion', $checks);
+        $this->assertStringContainsString('1 entry has no finished ballot', $checks);
+        $this->assertArrayNotHasKey('Checks', $this->ok($this->call('judge1', 'ComputeResults')), 'it names judges');
+    }
+
+    public function testWeightsAreSharesAndZeroMeansNotCounted(): void
+    {
+        $this->criteria(['Craft' => 3, 'Research' => 1, 'Just for fun' => 0]);
+        $ids = $this->seedJudging();
+        $this->ballot($ids, 'judge1', 'artisan1', ['Craft' => 4, 'Research' => 2]); // the zero one is not needed
+        $this->ballot($ids, 'judge1', 'artisan2', ['Craft' => 4, 'Research' => 2, 'Just for fun' => 5]);
+        $this->assertSame(3.5, $this->scored($ids, 'artisan1')['Aggregate']);
+        $this->assertSame(3.5, $this->scored($ids, 'artisan2')['Aggregate']);
+
+        $c = array_column($this->ok($this->call('officer', 'GetCriteria')), 'CriterionId', 'Name');
+        foreach ([-1, 'lots', 101] as $bad) {
+            $this->refused($this->call('officer', 'SaveCriterion', ['CriterionId' => $c['Craft'], 'Name' => 'Craft', 'Weight' => $bad]), 'weight');
+        }
+        $this->ok($this->call('officer', 'SaveCriterion', ['CriterionId' => $c['Craft'], 'Name' => 'Craft', 'Weight' => 0]));
+        $this->refused($this->call('officer', 'SaveCriterion', ['CriterionId' => $c['Research'], 'Name' => 'Research', 'Weight' => 0]), 'At least one');
+    }
+
+    public function testCriterionScoresAddUpToTheFinalScore(): void
+    {
+        $this->criteria(['Craft' => 2, 'Research' => 1]);
+        $ids = $this->seedJudging(['AggregationMethod' => 'drop_both']);
+        $this->people['judge3'] = $this->people['member'];
+        $ids['judge3'] = (int)$this->ok($this->call('officer', 'SaveJudge', ['MundaneId' => $this->people['member']['mundane_id'], 'Persona' => 'Hidden judge3']));
+        $this->ballot($ids, 'judge1', 'artisan1', ['Craft' => 1, 'Research' => 5]);
+        $this->ballot($ids, 'judge2', 'artisan1', ['Craft' => 3, 'Research' => 4]);
+        $this->ballot($ids, 'judge3', 'artisan1', ['Craft' => 5, 'Research' => 5]);
+        $e = $this->scored($ids, 'artisan1');
+        $this->assertSame([3.333333, 1], [$e['Aggregate'], $e['EffectiveCount']]);
+        $this->assertSame([3.0, 4.0], array_values($e['CriterionAverages']), 'from the judge who counted');
+    }
+
+    public function testEqualScoresTieHoweverTheyWereAddedUp(): void
+    {
+        $this->criteria(['A' => 0.1, 'B' => 0.2, 'C' => 0.3]);
+        $ids = $this->seedJudging(['ScoringIncrement' => 0.1]);
+        $this->ballot($ids, 'judge1', 'artisan1', ['A' => 3.3, 'B' => 3.3, 'C' => 3.3]);
+        $this->ballot($ids, 'judge1', 'artisan2', ['A' => 3.6, 'B' => 3.6, 'C' => 3]); // 3.3, by another route
+        $this->award('Best', ['ranking' => ['mode' => 'single_best']]);
+        $detail = $this->ok($this->call('officer', 'ComputeResults'));
+        $this->assertSame([1, 1], array_column($detail['Entries'], 'Rank'));
+        $best = $this->awards()['Best'];
+        $this->assertSame([1, 1], array_column($best['Suggested'], 'Place'));
+        $this->assertTrue($best['Decision']['NeedsChoice']);
+        $this->assertStringContainsString('2 are tied for 1st', $best['Warnings'][0]['message']);
+    }
+
+    public function testATiebreakerSettlesPlacesAndJointWinners(): void
+    {
+        $this->criteria(['Craft' => 1, 'Research' => 1]);
+        $ids = $this->seedJudging();
+        $this->addEntry($ids, 'third', 'artisan1', 'Dragon');
+        $this->ballot($ids, 'judge1', 'artisan1', ['Craft' => 5, 'Research' => 3]);
+        $this->ballot($ids, 'judge1', 'artisan2', ['Craft' => 3, 'Research' => 5]);
+        $this->ballot($ids, 'judge1', 'third', ['Craft' => 3, 'Research' => 5]);
+        $research = array_column($this->ok($this->call('officer', 'GetCriteria')), 'CriterionId', 'Name')['Research'];
+        $by = [['kind' => 'higher_in_criterion', 'criterion_id' => $research]];
+        $this->award('Joint', ['tiebreakers' => $by, 'allow_co_winners' => 1]);
+        $this->award('Podium', ['tiebreakers' => $by, 'winners' => ['mode' => 'top_n', 'n' => 3]]);
+        $this->award('One', ['tiebreakers' => $by]);
+        $this->award('Drawn', ['tiebreakers' => array_merge($by, [['kind' => 'random']])]);
+        $a = $this->awards();
+        $this->assertSame([1, 1], array_column($a['Joint']['Suggested'], 'Place'), 'level after the tiebreaker, not just on score');
+        $this->assertFalse($a['Joint']['Decision']['NeedsChoice']);
+        $this->assertSame([1, 1, 3], array_column($a['Podium']['Suggested'], 'Place'));
+        $this->assertFalse($a['Podium']['Decision']['NeedsChoice']);
+        $this->assertTrue($a['One']['Decision']['NeedsChoice']);
+        $this->assertCount(1, $a['Drawn']['Suggested']);
+        $this->assertSame('random_draw', $a['Drawn']['Warnings'][0]['kind']);
+
+        $this->refused($this->call('officer', 'SaveAward', ['Name' => 'X', 'AwardType' => 'custom', 'Rules' => ['tiebreakers' => [['kind' => 'higher_in_criterion']]]]), 'breaks a tie');
+    }
+
+    public function testATieAcrossTheLastPlaceIsLeftToThePerson(): void
+    {
+        $ids = $this->seedJudging();
+        $this->addEntry($ids, 'third', 'artisan1', 'Dragon');
+        $this->scoreAll($ids, 'judge1', 'artisan1', 5);
+        $this->scoreAll($ids, 'judge1', 'artisan2', 4);
+        $this->scoreAll($ids, 'judge1', 'third', 4);
+        $this->award('Top two', ['winners' => ['mode' => 'top_n', 'n' => 2]]);
+        $two = $this->awards()['Top two'];
+        $this->assertSame([1, 2, 2], array_column($two['Suggested'], 'Place'));
+        $this->assertTrue($two['Decision']['NeedsChoice']);
+        $this->assertStringContainsString('tied for 2nd', $two['Warnings'][0]['message']);
+    }
+
+    public function testBestEntriesOfAnArtisanCoverTheVarietyAskedFor(): void
+    {
+        $ids = $this->seedJudging();
+        $this->addEntry($ids, 'a', 'artisan1', 'Garber');
+        $this->addEntry($ids, 'b', 'artisan1', 'Garber');
+        $this->scoreAll($ids, 'judge1', 'a', 5);
+        $this->scoreAll($ids, 'judge1', 'b', 4.5);
+        $this->scoreAll($ids, 'judge1', 'artisan1', 4); // Owl
+        $this->scoreAll($ids, 'judge1', 'artisan2', 5);
+        $rules = ['ranking' => ['mode' => 'top_n_per_participant', 'n' => 2], 'diversity' => ['min_fields' => 2]];
+        $this->award('Champion', $rules);
+        $won = $this->awards()['Champion']['Suggested'];
+        $this->assertSame([9.0], array_column($won, 'Aggregate'));
+        $this->assertSame([$ids['entry_a'], $ids['entry_artisan1']], array_column($won[0]['TopEntries'], 'EntryId'));
+
+        $rules['diversity']['min_fields'] = 3;
+        $this->refused($this->call('officer', 'SaveAward', ['Name' => 'X', 'AwardType' => 'custom', 'Rules' => $rules]), 'cannot cover 3 different fields');
+        $rules = ['ranking' => ['mode' => 'top_n_per_participant', 'n' => 9], 'diversity' => ['min_fields' => 9]];
+        $this->refused($this->call('officer', 'SaveAward', ['Name' => 'X', 'AwardType' => 'custom', 'Rules' => $rules]), 'does not have 9');
+    }
+
+    /** The search for an artisan's best entries, against trying every combination. */
+    public function testBestEntriesMatchesTryingEveryCombination(): void
+    {
+        mt_srand(7);
+        for ($round = 0; $round < 300; $round++) {
+            $items = [];
+            for ($i = 0, $many = mt_rand(1, 8); $i < $many; $i++) {
+                $field = mt_rand(0, 3);
+                $category = $field && mt_rand(0, 3) ? $field * 10 + mt_rand(1, 2) : 0;
+                $sub = $category && mt_rand(0, 1) ? $category * 10 + mt_rand(1, 2) : 0;
+                $items[] = ['EntryId' => $i, 'FieldId' => $field ?: null, 'CategoryId' => $category ?: null, 'TaxonomyId' => $sub ?: $category ?: $field, 'Aggregate' => mt_rand(0, 10) / 2];
+            }
+            usort($items, fn (array $a, array $b): int => $b['Aggregate'] <=> $a['Aggregate']);
+            $n = mt_rand(1, 5);
+            $need = ['min_fields' => mt_rand(0, 3), 'min_categories' => mt_rand(0, 3), 'min_subcategories' => mt_rand(0, 2)];
+            $fits = function (array $set) use ($need): bool {
+                $sub = array_filter($set, fn (array $e): bool => $e['TaxonomyId'] && $e['TaxonomyId'] !== $e['FieldId'] && $e['TaxonomyId'] !== $e['CategoryId']);
+                $count = fn (array $rows, string $k): int => count(array_unique(array_filter(array_column($rows, $k))));
+                return $count($set, 'FieldId') >= $need['min_fields'] && $count($set, 'CategoryId') >= $need['min_categories'] && $count($sub, 'TaxonomyId') >= $need['min_subcategories'];
+            };
+            $best = null;
+            for ($mask = 1; $mask < 1 << $many; $mask++) {
+                $set = array_filter($items, fn (int $i): bool => (bool)($mask >> $i & 1), ARRAY_FILTER_USE_KEY);
+                if (count($set) <= $n && $fits($set)) {
+                    $best = max($best ?? -1.0, (float)array_sum(array_column($set, 'Aggregate')));
+                }
+            }
+            $got = $this->engine('best_entries', $items, $n, $need);
+            $label = json_encode([$n, $need, $items]);
+            $this->assertSame($best, $got ? (float)array_sum(array_column($got, 'Aggregate')) : null, $label);
+            $this->assertTrue(!$got || (count($got) <= $n && $fits($got)), $label);
+        }
+    }
+
+    public function testEntriesNeedEnoughJudgesToBeSuggested(): void
+    {
+        $ids = $this->seedJudging(['MinJudges' => 2]);
+        $this->scoreAll($ids, 'judge1', 'artisan1', 5);
+        $this->scoreAll($ids, 'judge1', 'artisan2', 4);
+        $this->scoreAll($ids, 'judge2', 'artisan2', 4);
+        $this->award('Best', ['ranking' => ['mode' => 'single_best']]);
+        $best = $this->awards()['Best'];
+        $this->assertSame(['e' . $ids['entry_artisan2']], array_column($best['Suggested'], 'Key'));
+        $this->assertSame('insufficient_judges', $best['Warnings'][0]['kind']);
+        $this->ok($this->confirm('Best', ['e' . $ids['entry_artisan1'] => 1]));
+        $this->assertSame(['e' . $ids['entry_artisan1']], array_column($this->awards()['Best']['Winners'], 'Key'), 'an officer may still choose it');
+        $this->refused($this->call('officer', 'UpdateCompetition', ['MinJudges' => 0]), 'from 1 to 20');
+    }
+
+    public function testScoringSettingsHaveToWork(): void
+    {
+        $scale = fn (float $min, float $max, float $default, float $step): array => ['ScoringMin' => $min, 'ScoringMax' => $max, 'ScoringDefault' => $default, 'ScoringIncrement' => $step];
+        $this->refused($this->call('officer', 'UpdateCompetition', $scale(0, 5, 4, 2)), 'maximum score of 5');
+        $this->refused($this->call('officer', 'UpdateCompetition', $scale(0, 6, 3, 2)), 'default score of 3');
+        $this->refused($this->call('officer', 'UpdateCompetition', $scale(0, 5, 3, 0.125)), 'two decimals');
+        $this->refused($this->call('officer', 'UpdateCompetition', ['ScoringMax' => 'ten']), 'numbers');
+        $this->refused($this->call('officer', 'UpdateCompetition', ['AggregationMethod' => 'sum']), 'no longer offered');
+        $this->ok($this->call('officer', 'UpdateCompetition', $scale(1, 10, 5.5, 0.1)));
+        $this->ok($this->call('officer', 'UpdateCompetition', $scale(0, 5, 3, 0.5)));
+
+        // One set up before these rules can still be saved as it is.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "as_competition SET aggregation_method = 'sum', scoring_increment = 2 WHERE competition_id = {$this->cid}");
+        $this->ok($this->call('officer', 'UpdateCompetition', ['Name' => 'Renamed', 'AggregationMethod' => 'sum'] + $scale(0, 5, 3, 2)));
+        $this->ok($this->call('officer', 'UpdateCompetition', ['AggregationMethod' => 'median'] + $scale(0, 5, 3, 0.5)));
+
+        $ids = $this->seedJudging();
+        $this->scoreAll($ids, 'judge1', 'artisan1', 4);
+        $this->refused($this->call('officer', 'UpdateCompetition', ['ScoringMax' => 10]), 'already entered scores');
+        $crit = $this->ok($this->call('officer', 'GetCriteria'))[0]['CriterionId'];
+        $this->refused($this->call('judge1', 'SaveScore', ['EntryId' => $ids['entry_artisan1'], 'JudgeId' => $ids['judge1'], 'CriterionId' => $crit, 'Score' => '']), 'number');
+    }
+
+    // ---- an officer confirms the winners -----------------------------------
+
+    public function testNothingIsPublishedUntilEveryAwardIsConfirmed(): void
+    {
+        $ids = $this->seedJudging();
+        $this->scoreAll($ids, 'judge1', 'artisan1', 5);
+        $this->scoreAll($ids, 'judge1', 'artisan2', 4);
+        $all = count($this->awards());
+        $this->refused($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']), "$all awards left");
+        $this->refused($this->call('officer', 'CreateCompetition', ['KingdomId' => $this->kingdomId, 'Status' => 'closed']));
+        $this->refused($this->confirm(array_key_first($this->awards()), null, '', 'judge1'));
+        $this->refused($this->confirm(array_key_first($this->awards()), null, '', 'member'));
+
+        // A judge sees the same suggestion, and cannot act on it.
+        $this->assertSame(['e' . $ids['entry_artisan1']], array_column($this->awards('judge1')['Best in Show']['Suggested'], 'Key'));
+        foreach (array_keys($this->awards()) as $name) {
+            $this->ok($this->confirm($name));
+        }
+        $this->refused($this->call('officer', 'UpdateCompetition', ['Status' => 'closed', 'AggregationMethod' => 'median']), 'Save the scoring settings first');
+        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->refused($this->confirm('Best in Show', []), 'Reopen judging');
+    }
+
+    public function testAnOfficerCanOverruleTheSuggestion(): void
+    {
+        $ids = $this->seedJudging();
+        $this->scoreAll($ids, 'judge1', 'artisan1', 5);
+        [$one, $two] = ['e' . $ids['entry_artisan1'], 'e' . $ids['entry_artisan2']]; // the second was never scored
+        $this->award('Podium', ['winners' => ['mode' => 'top_n', 'n' => 3]]);
+        $this->award('Withheld', []);
+        $this->ok($this->confirm('Best in Show', [$two => 1], 'Judges conferred'));
+        $this->ok($this->confirm('Podium', [$one => 4, $two => 4]));
+        $this->ok($this->confirm('Withheld', []));
+        $this->refused($this->confirm('Withheld', ['e99999999' => 1]), 'no longer in the competition');
+        $this->refused($this->confirm('Withheld', ['p' . $ids['artisan1'] => 1]), 'no longer in the competition');
+
+        $a = $this->awards();
+        $best = $a['Best in Show'];
+        $this->assertSame([[$two], [$one], true, 'Judges conferred'], [array_column($best['Winners'], 'Key'), array_column($best['Suggested'], 'Key'), $best['Decision']['Changed'], $best['Decision']['Note']]);
+        $this->assertSame([1, 1], array_column($a['Podium']['Winners'], 'Place'));
+        $this->assertSame([[], 'confirmed'], [$a['Withheld']['Winners'], $a['Withheld']['Decision']['Status']]);
+
+        // What everyone reads afterwards is the decision, without the working.
+        $this->publish();
+        $seen = $this->awards('member')['Best in Show'];
+        $this->assertSame([$two], array_column($seen['Winners'], 'Key'));
+        $this->assertSame([], array_intersect_key($seen, ['Decision' => 1, 'Suggested' => 1, 'Candidates' => 1]) + $seen['Warnings']);
+        $this->assertStringNotContainsString('conferred', json_encode($this->ok($this->call('member', 'ComputeResults'))));
+        $this->assertStringNotContainsString('OutsideRules', json_encode($this->ok($this->call('member', 'ComputeResults'))));
+        $this->assertSame('Judges conferred', $this->awards()['Best in Show']['Decision']['Note']);
+        $p = DB_PREFIX;
+        $this->assertSame($ids['entry_artisan2'], (int)$this->one("SELECT entry_id FROM {$p}as_winner WHERE award_id = {$best['Award']['AwardId']}"));
+        $this->assertSame('1st,1st', $this->one("SELECT GROUP_CONCAT(place_label) FROM {$p}as_winner WHERE award_id = {$a['Podium']['Award']['AwardId']}"));
+    }
+
+    public function testAChangedScoreAsksForTheDecisionAgain(): void
+    {
+        $ids = $this->seedJudging();
+        $third = $this->addEntry($ids, 'third', 'artisan1', 'Dragon');
+        $this->scoreAll($ids, 'judge1', 'artisan1', 5);
+        $this->scoreAll($ids, 'judge1', 'artisan2', 4);
+        $this->scoreAll($ids, 'judge1', 'third', 1);
+        $old = $this->awards()['Best in Show'];
+        $this->ok($this->confirm('Best in Show'));
+        $status = fn (): string => $this->awards()['Best in Show']['Decision']['Status'];
+
+        $this->scoreAll($ids, 'judge1', 'third', 2);
+        $this->assertSame('confirmed', $status(), 'nothing it rests on has changed');
+        $this->scoreAll($ids, 'judge2', 'artisan1', 4);
+        $this->assertSame('stale', $status());
+        $this->refused($this->call('officer', 'ConfirmAward', ['AwardId' => $old['Award']['AwardId'], 'Winners' => '[]', 'Basis' => $old['Decision']['Basis']]), 'scores have changed');
+
+        // A winner of the officer's own choosing is checked too, and one who withdraws is dropped.
+        $this->ok($this->confirm('Best in Show', [$third => 1]));
+        $this->assertSame('confirmed', $status());
+        $this->ok($this->call('officer', 'SaveEntry', ['EntryId' => $ids['entry_third'], 'ParticipantId' => $ids['artisan1'], 'Title' => 'third', 'Status' => 'withdrawn']));
+        $this->assertSame('stale', $status());
+
+        $this->ok($this->confirm('Best in Show'));
+        $this->ok($this->call('officer', 'UnconfirmAward', ['AwardId' => $old['Award']['AwardId']]));
+        $this->assertSame('open', $status());
+    }
+
+    public function testBlindJudgesSeeSuggestionsWithoutNames(): void
+    {
+        $ids = $this->seedJudging(['AnonymousJudging' => 1]);
+        $this->award('Top 2', ['ranking' => ['mode' => 'top_n_per_participant', 'n' => 2]]);
+        $this->scoreAll($ids, 'judge1', 'artisan1', 5);
+        $this->scoreAll($ids, 'judge1', 'artisan2', 4);
+        $seen = $this->awards('judge1');
+        $this->assertSame(['Entry #N7', 'Entry #N8'], array_column($seen['Best in Show']['Candidates'], 'Persona'));
+        $this->assertStringNotContainsString('Secret', json_encode($seen));
     }
 }

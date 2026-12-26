@@ -60,14 +60,20 @@
 	$aggMethod   = (string)($competition['AggregationMethod'] ?? 'average');
 
 	$statusLabels = ['draft' => 'Draft', 'open' => 'Open', 'judging' => 'Judging', 'closed' => 'Closed'];
-	$aggLabels = [
-		'average'   => 'Average all judges',
-		'sum'       => 'Sum all judges',
-		'median'    => 'Median',
-		'drop_high' => 'Average, drop highest',
-		'drop_low'  => 'Average, drop lowest',
-		'drop_both' => 'Average, drop high & low',
+	// How the judges' scores become one. The last three are only offered to a competition that already
+	// uses one of them (ArtsSciences::OFFERED_AGGREGATION_METHODS).
+	$aggMethods = [
+		'average'   => ['Average of all judges', 'Every judge counts the same. A good choice for one or two judges.'],
+		'median'    => ['Middle score (median)', 'The middle judge decides, so one unusually high or low score changes little. Best with three or more judges.'],
+		'drop_both' => ['Average without the highest and lowest', 'Needs at least three judges on an entry. With fewer it is the plain average.'],
+		'sum'       => ['All judges added up', 'Entries that more judges scored come out ahead. Choose another method unless every judge scores every entry.'],
+		'drop_high' => ['Average without the highest', 'Lowers entries with two or more judges and not the ones with a single judge. Choose another method.'],
+		'drop_low'  => ['Average without the lowest', 'Raises entries with two or more judges and not the ones with a single judge. Choose another method.'],
 	];
+	$aggOffered = array_filter($aggMethods, function ($m) use ($aggMethod) {
+		return $m === $aggMethod || in_array($m, ['average', 'median', 'drop_both'], true);
+	}, ARRAY_FILTER_USE_KEY);
+	$minJudges  = max(1, (int)($competition['MinJudges'] ?? 1));
 	// Entrants, entries, fields and judges are readable by officers and judges, and by every member
 	// once the competition closes (the lib's can_view_competition). Until then a member's page shows
 	// the basics only, so no tab opens onto a refusal.
@@ -80,40 +86,18 @@
 		return date(date('Y-m-d', $ts) === substr($compDate, 0, 10) ? 'g:i A' : 'M j, g:i A', $ts);
 	};
 
-	// F32/F28: surface uneven judge coverage — decisive when the method SUMS judge scores
-	// (differing counts make totals incomparable) and a general incomplete-ballot heads-up.
+	// Whether any judge has saved a score: from then on the scale is fixed, and a new criterion would
+	// leave every ballot unfinished.
+	$anyScores = (bool)array_filter($entries, function ($e) {
+		return !empty($e['JudgeCriterionScores']) || (int)($e['JudgeCount'] ?? 0) > 0;
+	});
+	// What a reader of the published results should know about how evenly entries were judged. While
+	// judging runs, officers have the fuller list in the review (ArtsSciences::review_checks).
 	$resultsWarnings = [];
-	if ($resultsPublished) {
-		$scored = array_values(array_filter($entries, function ($e) { return (int)($e['JudgeCount'] ?? 0) > 0; }));
-		if ($aggMethod === 'sum' && count($scored) > 1) {
-			$distinctCounts = [];
-			foreach ($scored as $e) { $distinctCounts[(int)($e['JudgeCount'] ?? 0)] = true; }
-			if (count($distinctCounts) > 1) {
-				$resultsWarnings[] = 'Entries were scored by differing numbers of judges. Because this competition sums judge scores, the totals below are not directly comparable.';
-			}
-		}
-		// F56: compute the F28 incomplete-ballot warning server-side too, so first paint (SSR)
-		// agrees with the JS re-render. Both derive the judge total from the union of JudgeScores
-		// keys across scored entries (the judges who have actually participated) — no dependency
-		// on the separately-fetched judge list, which previously raced the client render.
-		$judgeUnion = [];
-		foreach ($scored as $e) {
-			foreach ((array)($e['JudgeScores'] ?? []) as $jid => $_) { $judgeUnion[(string)$jid] = true; }
-		}
-		$totalJudges = count($judgeUnion);
-		if ($totalJudges > 1 && count($scored) > 0) {
-			$under = 0;
-			foreach ($scored as $e) { if ((int)($e['JudgeCount'] ?? 0) < $totalJudges) { $under++; } }
-			if ($under > 0) {
-				if ($isClosed) {
-					$resultsWarnings[] = $under . ' of ' . count($scored) . ' scored entries were not scored by every judge.';
-				} else {
-					$resultsWarnings[] = ($under === count($scored))
-						? 'No entry has been scored by all ' . $totalJudges . ' judges yet — totals are provisional.'
-						: $under . ' of ' . count($scored) . ' scored entries have not yet been seen by every judge (incomplete ballots).';
-				}
-			}
-		}
+	$judgeCounts = array_filter(array_map(function ($e) { return (int)($e['JudgeCount'] ?? 0); }, $isClosed ? $entries : []));
+	if ($judgeCounts && min($judgeCounts) !== max($judgeCounts)) {
+		$resultsWarnings[] = 'Entries were scored by ' . min($judgeCounts) . ' to ' . max($judgeCounts) . ' judges.'
+			. ($aggMethod === 'sum' ? ' This competition adds the scores up, so the totals are not directly comparable.' : '');
 	}
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
@@ -361,7 +345,9 @@ html[data-theme="dark"] .as-pill.as-pill-won { background: rgba(236,201,75,0.20)
 .as-about-tree li { position: relative; padding: 3px 0 3px 14px; border-left: 1px solid var(--ork-border); color: var(--ork-text); overflow-wrap: anywhere; }
 .as-about-tree li:last-child { border-left-color: transparent; }
 .as-about-tree li::before { content: ''; position: absolute; left: -1px; top: 0; width: 10px; height: 0.95em; border-left: 1px solid var(--ork-border); border-bottom: 1px solid var(--ork-border); }
-@media (max-width: 900px) { .as-about-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) {
+	.as-about-cols { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* Check-in on the Judging tab */
 .as-checkin { border: 1px solid var(--ork-border); border-radius: 8px; margin-bottom: 16px; background: var(--ork-bg-secondary); }
@@ -619,6 +605,62 @@ html[data-theme="dark"] .as-results-warn { background: rgba(237,137,54,0.12); bo
 html[data-theme="dark"] .as-results-warn.as-results-warn-error { background: rgba(197,48,48,0.18); border-color: rgba(197,48,48,0.5); color: #feb2b2; }
 
 .as-help { font-size: 0.82em; color: var(--ork-text-muted); margin-top: 4px; }
+.as-field input:disabled { opacity: 0.6; cursor: not-allowed; }
+.as-help.as-help-bad { color: #9b2c2c; font-weight: 600; }
+html[data-theme="dark"] .as-help.as-help-bad { color: #feb2b2; }
+
+/* Review and publish: the award cards beside what is left to do. */
+.as-rev { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; margin-bottom: 28px; }
+.as-rev.as-rev-solo { grid-template-columns: minmax(0, 1fr); }
+.as-rev-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.as-rev-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--ork-border); border-radius: 10px; background: var(--ork-card-bg); text-align: left; }
+.as-rev-card.as-rev-attn { border-color: rgba(214,158,46,0.7); }
+.as-rev-card.as-rev-done { border-color: rgba(56,161,105,0.6); }
+.as-rev-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.as-rev-name { font-weight: 700; color: var(--ork-text); }
+.as-rev-how, .as-rev-by { font-size: 0.8em; color: var(--ork-text-muted); }
+.as-rev-card .as-pill { flex: none; font-size: 11px; }
+.as-pill.as-pill-ok { background: rgba(56,161,105,0.18); color: #276749; }
+.as-pill.as-pill-attn { background: rgba(214,158,46,0.2); color: #975a16; }
+html[data-theme="dark"] .as-pill.as-pill-ok { background: rgba(104,211,145,0.18); color: #9ae6b4; }
+html[data-theme="dark"] .as-pill.as-pill-attn { background: rgba(237,137,54,0.2); color: #fbd38d; }
+.as-rev-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.as-rev-row > div { min-width: 0; overflow-wrap: anywhere; }
+.as-rev-win .as-rev-who { font-weight: 600; color: var(--ork-text); }
+.as-rev-win .as-rev-num { font-weight: 700; font-size: 1.1em; color: #5a67d8; font-variant-numeric: tabular-nums; }
+html[data-theme="dark"] .as-rev-win .as-rev-num { color: #a3bffa; }
+.as-rev-sub { font-size: 0.84em; color: var(--ork-text-muted); }
+.as-rev-next { border-top: 1px dashed var(--ork-border); padding-top: 7px; font-size: 0.84em; color: var(--ork-text-muted); display: grid; gap: 3px; }
+.as-rev-next .as-rev-num { font-variant-numeric: tabular-nums; }
+.as-rev-note { font-size: 0.84em; color: var(--ork-text); }
+.as-rev-warn { font-size: 0.84em; color: #975a16; }
+html[data-theme="dark"] .as-rev-warn { color: #fbd38d; }
+.as-rev-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 2px; }
+.as-rev-side { position: sticky; top: 12px; padding: 14px 16px; border: 1px solid var(--ork-border); border-radius: 10px; background: var(--ork-bg-secondary); text-align: left; }
+.as-rev-count { font-weight: 700; color: var(--ork-text); margin-bottom: 6px; }
+.as-rev-bar { height: 8px; border-radius: 4px; background: var(--ork-border); overflow: hidden; margin-bottom: 12px; }
+.as-rev-bar span { display: block; height: 100%; background: #38a169; }
+.as-rev-side .as-btn { width: 100%; margin-bottom: 8px; }
+.as-rev-side .as-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+.as-rev-checks { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--ork-border); list-style: none; display: grid; gap: 9px; font-size: 0.85em; color: var(--ork-text); }
+.as-rev-checks li { display: flex; gap: 8px; align-items: flex-start; overflow-wrap: anywhere; }
+.as-rev-checks i { margin-top: 3px; flex: none; color: var(--ork-text-muted); }
+.as-rev-checks i.fa-exclamation-triangle { color: #b7791f; }
+.as-rev-checks i.fa-check { color: #38a169; }
+html[data-theme="dark"] .as-rev-checks i.fa-exclamation-triangle { color: #fbd38d; }
+
+/* Choosing winners by hand */
+.as-pick-list { border: 1px solid var(--ork-border); border-radius: 8px; max-height: 340px; overflow-y: auto; }
+.as-pick { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--ork-border); }
+.as-pick:last-child { border-bottom: none; }
+.as-pick label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ork-text); overflow-wrap: anywhere; }
+.as-pick .as-rev-num { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ork-text); }
+.as-pick select { flex: none; width: auto; }
+.as-weight-share { font-weight: 700; color: var(--ork-text); }
+@media (max-width: 900px) {
+	.as-rev { grid-template-columns: minmax(0, 1fr); }
+	.as-rev-side { position: static; order: -1; }
+}
 
 /* Results view toggle (List | Grid) */
 .as-view-toggle { display: inline-flex; }
@@ -1055,6 +1097,9 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	.as-lb-table .as-lb-sub { display: block; margin-top: 2px; font-size: 0.86em; color: var(--ork-text-muted); }
 	.as-lb-table { min-width: 0; width: 100%; }
 	.as-stage-next .as-btn { width: 100%; min-height: 44px; }
+	.as-rev-card .as-btn { flex: 1 1 auto; min-height: 44px; }
+	.as-rev-side .as-btn { min-height: 44px; }
+	.as-pick label { min-height: 36px; }
 
 	/* M5: the 4-across settings rows wrap to 2x2 instead of clipping their own values. */
 	.as-field-row { flex-wrap: wrap; }
@@ -1285,7 +1330,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 				<?php if ($compEntriesDueAt): ?><span><i class="far fa-flag"></i> Entries due <?= htmlspecialchars($fmtWhen($compEntriesDueAt)) ?></span><?php endif; ?>
 				<?php if ($compJudgingStarts || $compJudgingEnds): ?><span><i class="far fa-clock"></i> Judging <?= htmlspecialchars($compJudgingStarts ? $fmtWhen($compJudgingStarts) : '?') ?> – <?= htmlspecialchars($compJudgingEnds ? $fmtWhen($compJudgingEnds) : '?') ?></span><?php endif; ?>
 				<span><i class="fas fa-balance-scale"></i> Scored <?= $scoringMin ?>–<?= $scoringMax ?> · step <?= $scoringIncrement ?></span>
-				<span><i class="fas fa-cogs"></i> Final score: <?= htmlspecialchars(lcfirst($aggLabels[$aggMethod] ?? $aggMethod)) ?></span>
+				<span><i class="fas fa-cogs"></i> Final score: <?= htmlspecialchars(lcfirst($aggMethods[$aggMethod][0] ?? '')) ?></span>
 			</div>
 		</div>
 		<?php if ($canManage): ?>
@@ -1369,6 +1414,17 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 					<?php endif; ?>
 				</div>
 			<?php else: ?>
+			<?php if (!$isClosed && ($canManage || $isJudge)): ?>
+			<!-- JS renderReview() fills this: each award's suggested winner, for officers to confirm. -->
+			<section id="as-review" aria-labelledby="as-review-title" style="display:none;margin-top:20px">
+				<h3 class="as-section-title" id="as-review-title"><?= $canManage ? 'Review and publish' : 'Suggested winners' ?></h3>
+				<div class="as-section-sub" style="margin-bottom:12px"><?= $canManage
+					? 'The scores and each award’s rules suggest the winners. You decide: confirm each one, or change it.'
+					: 'Worked out from the scores and each award’s rules. An officer confirms or changes them before the results are published.' ?></div>
+				<div id="as-review-body"></div>
+			</section>
+			<?php endif; ?>
+
 			<div id="as-leaderboard-wrap">
 			<h3 class="as-section-title">Leaderboard</h3>
 			<div class="as-table-scroll">
@@ -1384,11 +1440,11 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 
 			<div id="as-results-grid" style="display:none">
 				<h3 class="as-section-title" style="margin-top:24px">Results Grid</h3>
-				<div class="as-section-sub"><?= $isJudgeOnly ? 'Your own score for each entry.' : "Each judge's score per entry." ?> Rows sorted by Final Score. <span id="as-grid-method-caption" style="font-style:italic"></span></div>
+				<div class="as-section-sub"><?= $isJudgeOnly ? 'Your own score for each entry.' : "Each judge's score per entry." ?> In order of final score. <span id="as-grid-method-caption" style="font-style:italic"></span></div>
 				<div class="as-grid-legend">
 					<span class="as-grid-legend-item"><span class="as-grid-legend-swatch as-grid-cell-pending">—</span> not yet scored</span>
 					<span class="as-grid-legend-item"><span class="as-grid-legend-swatch as-grid-cell-na">·</span> judge not assigned to this field</span>
-					<span class="as-grid-legend-item"><span class="as-grid-legend-swatch as-grid-cell-dropped">3.50</span> dropped (not counted)</span>
+					<span class="as-grid-legend-item"><span class="as-grid-legend-swatch as-grid-cell-dropped">3.50</span> not counted: dropped by the scoring method, or an unfinished ballot</span>
 					<span class="as-grid-legend-item as-grid-legend-hint"><i class="fas fa-info-circle"></i> Tap or focus a judge column to see its name; tap a score for its per-criterion breakdown</span>
 				</div>
 				<!-- M26: the grid scrolls sideways far past the fold, so the scrollport is a focusable
@@ -1402,12 +1458,13 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 				</div>
 			</div>
 
+			<div id="as-awards-wrap">
 			<h3 class="as-section-title" style="margin-top:28px">Award Winners</h3>
-			<?php if (!$isClosed): ?><div class="as-section-sub">Who would win each award with the scores entered so far.</div><?php endif; ?>
 			<!-- F57: JS renderAwardsList() (fed by INITIAL_RESULTS_BUNDLE on first paint) is the sole
 			     authority for the award-winners table — the duplicated PHP render (including the
 			     empty/"No awards configured" state) was removed to avoid a double render / flash. -->
 			<div id="as-awards-list"></div>
+			</div>
 			<?php endif; /* $resultsPublished */ ?>
 		</div>
 
@@ -1577,8 +1634,8 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			$stageNext  = [
 				'draft'   => ['Only officers and judges can see this competition. Set up fields, criteria, awards and judges, then open it.', 'open', 'Open for entries', 'fa-door-open'],
 				'open'    => ['Entries can be added. Judges cannot save scores until you start judging.', 'judging', 'Start judging', 'fa-gavel'],
-				'judging' => ['Judges can save scores. When they are done, close the competition to fix the results and show them to members.', 'closed', 'Close and publish results', 'fa-flag-checkered'],
-				'closed'  => ['Results are fixed and visible to members. Reopen judging only if a score has to be corrected; results are hidden from members until you close it again.', 'judging', 'Reopen judging', 'fa-undo'],
+				'judging' => ['Judges can save scores. When they are done, check the suggested winners, confirm or change each one, and publish.', 'review', 'Review and publish', 'fa-flag-checkered'],
+				'closed'  => ['Results are fixed and visible to members. Reopen judging only if a score has to be corrected; results are hidden from members until you publish again. The winners you confirmed are kept.', 'judging', 'Reopen judging', 'fa-undo'],
 			][$compStatus] ?? null;
 			?>
 			<?php if ($stageNext): ?>
@@ -1596,43 +1653,39 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			<?php endif; ?>
 			<div class="as-setup-settings">
 			<h3 class="as-section-title">Competition Settings</h3>
-			<div class="as-field"><label for="as-set-name">Name</label><input type="text" id="as-set-name" value="<?= htmlspecialchars($compName) ?>"></div>
-			<div class="as-field"><label for="as-set-desc">Description</label><textarea id="as-set-desc"><?= htmlspecialchars($compDesc) ?></textarea></div>
 			<div class="as-field-row">
+				<div class="as-field" style="flex:3"><label for="as-set-name">Name</label><input type="text" id="as-set-name" value="<?= htmlspecialchars($compName) ?>"></div>
 				<div class="as-field"><label for="as-set-status">Status</label>
 					<select id="as-set-status">
-						<?php foreach ($statusLabels as $s => $slbl): ?>
+						<?php foreach ($statusLabels as $s => $slbl): if ($s === 'closed' && !$isClosed) continue; // published from the review ?>
 							<option value="<?= $s ?>" <?= $s===$compStatus?'selected':'' ?>><?= $slbl ?></option>
 						<?php endforeach; ?>
 					</select>
 				</div>
-				<div class="as-field"><label for="as-set-agg">Final Score Method <span class="as-help-tip" tabindex="0" role="button" aria-label="How the Final Score is computed: Average — mean of all judges' totals. Sum — total points across all judges. Median — middle value of judges' totals. Average, drop highest — discards the top score. Average, drop lowest — discards the bottom score. Average, drop high and low — discards both ends." data-tip="How a single Final Score is computed for each entry from its judges' scores:
-• Average — mean of all judges' totals
-• Sum — total points across all judges
-• Median — middle value of judges' totals
-• Average, drop highest — discards the top score, averages the rest
-• Average, drop lowest — discards the bottom score, averages the rest
-• Average, drop high &amp; low — discards both ends, averages the middle">?</span></label>
-					<select id="as-set-agg">
-						<?php
-						foreach ($aggLabels as $m => $label): ?>
-							<option value="<?= $m ?>" <?= $m===($competition['AggregationMethod']??'')?'selected':'' ?>><?= htmlspecialchars($label) ?></option>
+			<div class="as-field"><label for="as-set-desc">Description</label><textarea id="as-set-desc"><?= htmlspecialchars($compDesc) ?></textarea></div>
+			</div>
+			<div class="as-field-row">
+				<div class="as-field" style="flex:2"><label for="as-set-agg">How judges’ scores are combined</label>
+					<select id="as-set-agg" aria-describedby="as-set-agg-help">
+						<?php foreach ($aggOffered as $m => [$label, $about]): ?>
+							<option value="<?= $m ?>" data-about="<?= htmlspecialchars($about) ?>" <?= $m === $aggMethod ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>
 						<?php endforeach; ?>
 					</select>
+					<div class="as-help" id="as-set-agg-help"><?= htmlspecialchars($aggMethods[$aggMethod][1] ?? '') ?></div>
+				</div>
+				<div class="as-field"><label for="as-set-minjudges">Judges each entry needs</label>
+					<input type="number" id="as-set-minjudges" value="<?= $minJudges ?>" min="1" max="20" step="1" inputmode="numeric" aria-describedby="as-set-minjudges-help">
+					<div class="as-help" id="as-set-minjudges-help">Entries with fewer finished ballots are not suggested for awards. You can still choose them.</div>
 				</div>
 			</div>
 			<div class="as-field-row">
-				<!-- F49: these four ship the scoring config itself. Only the bounds
-				     ArtsSciences::validate_scoring_config() actually enforces are mirrored here —
-				     increment > 0 and default inside [min, max] — so a phone's stepper cannot walk
-				     a value into a range the save will reject. Score Min / Score Max carry NO floor:
-				     the validator only requires min < max, and a competition scored -5..+5 is
-				     legitimate (a min="0" here rendered it :invalid and blocked the stepper). -->
-				<div class="as-field"><label for="as-set-min">Score Min</label><input type="number" id="as-set-min" value="<?= $scoringMin ?>" step="0.1" inputmode="decimal"></div>
-				<div class="as-field"><label for="as-set-max">Score Max</label><input type="number" id="as-set-max" value="<?= $scoringMax ?>" step="0.1" inputmode="decimal"></div>
-				<div class="as-field"><label for="as-set-default">Default</label><input type="number" id="as-set-default" value="<?= $scoringDefault ?>" min="<?= $scoringMin ?>" max="<?= $scoringMax ?>" step="0.1" inputmode="decimal"></div>
-				<div class="as-field"><label for="as-set-incr">Increment</label><input type="number" id="as-set-incr" value="<?= $scoringIncrement ?>" min="0.01" max="<?= max(0.01, $scoringMax - $scoringMin) ?>" step="0.05" inputmode="decimal"></div>
+				<!-- No floor on the lowest score: a competition scored -5 to +5 is legitimate. -->
+				<div class="as-field"><label for="as-set-min">Lowest score</label><input type="number" id="as-set-min" value="<?= $scoringMin ?>" step="any" inputmode="decimal"<?= $anyScores ? ' disabled' : '' ?>></div>
+				<div class="as-field"><label for="as-set-max">Highest score</label><input type="number" id="as-set-max" value="<?= $scoringMax ?>" step="any" inputmode="decimal"<?= $anyScores ? ' disabled' : '' ?>></div>
+				<div class="as-field"><label for="as-set-incr">Steps of</label><input type="number" id="as-set-incr" value="<?= $scoringIncrement ?>" min="0.01" step="any" inputmode="decimal"></div>
+				<div class="as-field"><label for="as-set-default">Form starts at</label><input type="number" id="as-set-default" value="<?= $scoringDefault ?>" step="any" inputmode="decimal"></div>
 			</div>
+			<div class="as-help" id="as-set-scale" role="status" aria-live="polite" style="margin:-6px 0 12px"></div>
 			<div class="as-field"><label for="as-set-event">Tied to Event <span style="color:#a0aec0;font-weight:400;text-transform:none;letter-spacing:0">(optional, future events only)</span></label>
 				<select id="as-set-event"><option value="">— No event (standalone) —</option></select>
 			</div>
@@ -1678,10 +1731,10 @@ Judges are never named.">?</span></label>
 			<hr style="border:none;border-top:1px solid var(--ork-border);margin:24px 0">
 
 			<h3 class="as-section-title">Scoring Criteria</h3>
-			<div class="as-section-sub">Each entry is scored on every criterion. Weight scales the relative contribution.</div>
+			<div class="as-section-sub">Judges score every entry on each criterion. The weights decide how much each one counts.</div>
 			<div class="as-table-scroll">
 			<table class="as-table">
-				<thead><tr><th>Name</th><th>Description</th><th style="width:80px;text-align:right">Weight</th><th><span class="as-sr-only">Actions</span></th></tr></thead>
+				<thead><tr><th>Name</th><th>Description</th><th style="width:150px;text-align:right">Share of the score</th><th><span class="as-sr-only">Actions</span></th></tr></thead>
 				<tbody id="as-criteria-body"><tr><td colspan="4" class="as-empty-mini">Loading…</td></tr></tbody>
 			</table>
 			</div>
@@ -1690,7 +1743,7 @@ Judges are never named.">?</span></label>
 			<hr style="border:none;border-top:1px solid var(--ork-border);margin:24px 0">
 
 			<h3 class="as-section-title">Awards</h3>
-			<div class="as-section-sub">Winners are worked out from the scores. Edit an award to change how it is decided.</div>
+			<div class="as-section-sub">Each award’s rules suggest a winner from the scores. You confirm or change it before the results are published.</div>
 			<div class="as-preset-bar" data-preset-bar="award">
 				<label for="as-preset-select-award"><i class="fas fa-bookmark"></i> Award Preset:</label>
 				<select id="as-preset-select-award" data-preset-select><option value="">— Select a preset —</option></select>
@@ -1825,10 +1878,10 @@ Judges are never named.">?</span></label>
 			<input type="hidden" id="as-crit-id">
 			<div class="as-field-row">
 				<div class="as-field"><label for="as-crit-name">Name <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-crit-name" aria-required="true"></div>
-				<!-- F49: a criterion weight is a non-negative multiplier (0 = criterion does not count);
-				     there is no upper bound in the scoring config, so only min is constrained. -->
-				<div class="as-field" style="max-width:120px"><label for="as-crit-weight">Weight</label><input type="number" id="as-crit-weight" value="1" min="0" step="0.1" inputmode="decimal"></div>
+				<div class="as-field" style="max-width:120px"><label for="as-crit-weight">Weight</label><input type="number" id="as-crit-weight" value="1" min="0" max="100" step="any" inputmode="decimal" aria-describedby="as-crit-share"></div>
 			</div>
+			<div class="as-help" id="as-crit-share" role="status" aria-live="polite" style="margin:-4px 0 10px"></div>
+			<?php if ($anyScores): ?><div class="as-results-warn" id="as-crit-late" style="margin-bottom:10px"><i class="fas fa-exclamation-triangle"></i> <span>Judges have already saved scores. Each ballot counts as unfinished until the judge scores the new criterion too.</span></div><?php endif; ?>
 			<div class="as-field"><label for="as-crit-desc">Description</label><textarea id="as-crit-desc"></textarea></div>
 		</div>
 		<div class="as-modal-footer"><button class="as-btn" data-close>Cancel</button><button class="as-btn as-btn-primary" id="as-crit-save">Save</button></div>
@@ -1925,7 +1978,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					<button type="button" class="as-preset-chip" data-preset="best_in_show">Best in Show</button>
 					<button type="button" class="as-preset-chip" data-preset="best_in_field">Best in Field</button>
 					<button type="button" class="as-preset-chip" data-preset="best_in_category">Best in Category</button>
-					<button type="button" class="as-preset-chip" data-preset="best_x_of_y">Top-N (Dragonmaster)</button>
+					<button type="button" class="as-preset-chip" data-preset="best_x_of_y">Best several (Dragonmaster)</button>
 					<button type="button" class="as-preset-chip" data-preset="best_novice">Best Novice</button>
 					<button type="button" class="as-preset-chip" data-preset="best_documentation">Best Documentation</button>
 					<button type="button" class="as-preset-chip" data-preset="custom">Custom</button>
@@ -1934,62 +1987,79 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			</div>
 
 			<div class="as-formula-section">
-				<h4><span class="as-step-num">1</span> Eligibility — which entries qualify?</h4>
-				<div class="as-section-help">All rules must be true. Empty = every scored entry counts.</div>
+				<h4><span class="as-step-num">1</span> Who can win it?</h4>
+				<div class="as-section-help">An entry has to meet every rule. With no rules, every scored entry can win.</div>
 				<div id="as-elig-list"></div>
-				<button type="button" class="as-btn" id="as-elig-add" style="font-size:0.82em;padding:5px 10px;margin-top:4px"><i class="fas fa-plus"></i> Add eligibility rule</button>
+				<button type="button" class="as-btn" id="as-elig-add" style="font-size:0.82em;padding:5px 10px;margin-top:4px"><i class="fas fa-plus"></i> Add a rule</button>
 			</div>
 
 			<div class="as-formula-section">
-				<h4><span class="as-step-num">2</span> Ranking — how is the score computed?</h4>
+				<h4><span class="as-step-num">2</span> What is compared?</h4>
 				<!-- M23: a wrapping <label> names only its FIRST labelable descendant (the radio), so
 				     every nested number/select here needs its own aria-label. -->
-				<div class="as-radio-group" id="as-rank-group" role="radiogroup" aria-label="Ranking — how is the score computed?">
-					<label><input type="radio" name="as-rank-mode" value="single_best" checked> Single best entry by Final Score</label>
-					<label><input type="radio" name="as-rank-mode" value="top_n_per_participant"> Per participant: sum of top <input type="number" id="as-rank-n" value="5" min="1" inputmode="numeric" aria-label="Number of top entries counted per participant" style="width:60px"> entries</label>
-					<label><input type="radio" name="as-rank-mode" value="all_per_participant"> Per participant: sum of all entries</label>
-					<label><input type="radio" name="as-rank-mode" value="criterion_only"> Score on one criterion: <select id="as-rank-criterion" aria-label="Criterion to rank on"></select></label>
-					<label><input type="radio" name="as-rank-mode" value="weighted"> Custom weighted criteria…</label>
+				<div class="as-radio-group" id="as-rank-group" role="radiogroup" aria-label="What is compared?">
+					<label><input type="radio" name="as-rank-mode" value="single_best" checked> Entries, by final score</label>
+					<label><input type="radio" name="as-rank-mode" value="top_n_per_participant"> Artisans, by the total of their best <input type="number" id="as-rank-n" value="5" min="1" inputmode="numeric" aria-label="Number of top entries counted per participant" style="width:60px"> entries</label>
+					<label><input type="radio" name="as-rank-mode" value="all_per_participant"> Artisans, by the total of all their entries (more entries score higher)</label>
+					<label><input type="radio" name="as-rank-mode" value="criterion_only"> Entries, by one criterion: <select id="as-rank-criterion" aria-label="Criterion to rank on"></select></label>
+					<label><input type="radio" name="as-rank-mode" value="weighted"> Entries, with different criterion weights for this award</label>
 				</div>
 				<div id="as-weight-host" style="display:none;margin-top:10px"></div>
 			</div>
 
 			<div class="as-formula-section" id="as-diversity-host" style="display:none">
-				<h4><span class="as-step-num">3</span> Diversity — must counted entries span multiple buckets?</h4>
-				<div class="as-section-help">Only applies when ranking is per-participant.</div>
+				<h4><span class="as-step-num">3</span> How varied must their entries be?</h4>
+				<div class="as-section-help">Each artisan’s best entries that meet this are the ones counted. Leave at 0 to not ask for it.</div>
 				<div class="as-field-row">
-					<div class="as-field"><label for="as-div-fields">Min distinct fields</label><input type="number" id="as-div-fields" value="0" min="0" inputmode="numeric"></div>
-					<div class="as-field"><label for="as-div-cats">Min distinct categories</label><input type="number" id="as-div-cats" value="0" min="0" inputmode="numeric"></div>
-					<div class="as-field"><label for="as-div-subs">Min distinct subcategories</label><input type="number" id="as-div-subs" value="0" min="0" inputmode="numeric"></div>
+					<div class="as-field"><label for="as-div-fields">Different fields</label><input type="number" id="as-div-fields" value="0" min="0" inputmode="numeric"></div>
+					<div class="as-field"><label for="as-div-cats">Different categories</label><input type="number" id="as-div-cats" value="0" min="0" inputmode="numeric"></div>
+					<div class="as-field"><label for="as-div-subs">Different subcategories</label><input type="number" id="as-div-subs" value="0" min="0" inputmode="numeric"></div>
 				</div>
 			</div>
 
 			<div class="as-formula-section">
-				<h4><span class="as-step-num">4</span> Tiebreakers — applied in order if scores tie</h4>
+				<h4><span class="as-step-num">4</span> What breaks a tie?</h4>
+				<div class="as-section-help">Tried in order. If they are still tied, you choose when you confirm the winners.</div>
 				<div id="as-tb-list"></div>
 				<button type="button" class="as-btn" id="as-tb-add" style="font-size:0.82em;padding:5px 10px;margin-top:4px"><i class="fas fa-plus"></i> Add tiebreaker</button>
-				<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:0.88em"><input type="checkbox" id="as-co-winners"> Allow co-winners on exact score ties</label>
+				<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:0.88em"><input type="checkbox" id="as-co-winners"> If they are still tied, suggest them as joint winners</label>
 			</div>
 
 			<div class="as-formula-section">
-				<h4><span class="as-step-num">5</span> Winners — how many?</h4>
-				<div class="as-radio-group" id="as-win-group" role="radiogroup" aria-label="Winners — how many?">
-					<label><input type="radio" name="as-win-mode" value="single" checked> Single winner</label>
+				<h4><span class="as-step-num">5</span> How many win?</h4>
+				<div class="as-radio-group" id="as-win-group" role="radiogroup" aria-label="How many win?">
+					<label><input type="radio" name="as-win-mode" value="single" checked> One winner</label>
 					<label><input type="radio" name="as-win-mode" value="top_n"> Top <input type="number" id="as-win-n" value="3" min="1" inputmode="numeric" aria-label="Number of winning places" style="width:60px"> places</label>
 					<!-- F49: this threshold is compared against the AGGREGATE final score, which under the
 					     Sum method exceeds ScoringMax, so no upper bound is derivable — min only. -->
-					<label><input type="radio" name="as-win-mode" value="above_threshold"> Everyone scoring ≥ <input type="number" id="as-win-thr" value="4.5" min="0" step="0.1" inputmode="decimal" aria-label="Minimum score to win" style="width:80px"></label>
+					<label><input type="radio" name="as-win-mode" value="above_threshold"> Everyone scoring at least <input type="number" id="as-win-thr" value="4.5" min="0" step="0.1" inputmode="decimal" aria-label="Minimum score to win" style="width:80px"></label>
 				</div>
 			</div>
 
 			<div class="as-preview" id="as-preview-host">
-				<div class="as-preview-header"><i class="fas fa-bolt" style="color:#5a67d8"></i> Live preview</div>
-				<div id="as-preview-body" class="as-preview-empty" role="status" aria-live="polite">— make changes to see preview —</div>
+				<div class="as-preview-header"><i class="fas fa-bolt" style="color:#5a67d8"></i> Who this suggests, with the scores so far</div>
+				<div id="as-preview-body" class="as-preview-empty" role="status" aria-live="polite">Make a change to see who it would suggest.</div>
 			</div>
 		</div>
 		<div class="as-modal-footer"><button class="as-btn" data-close>Cancel</button><button class="as-btn as-btn-primary" id="as-award-save"><i class="fas fa-save"></i> Save Award</button></div>
 	</div>
 </div>
+
+<?php if ($canManage): ?>
+<!-- Choosing an award's winners by hand -->
+<div id="as-pick-modal" class="as-modal-overlay">
+	<div class="as-modal-box" style="width:620px" role="dialog" aria-modal="true" aria-labelledby="as-pick-modal-title">
+		<div class="as-modal-header"><h3 id="as-pick-modal-title">Choose the winner</h3><button type="button" class="as-modal-close-btn" aria-label="Close dialog" data-close>&times;</button></div>
+		<div class="as-modal-body">
+			<div class="as-help" id="as-pick-help" style="margin:0 0 10px"></div>
+			<div class="as-pick-list" id="as-pick-list" role="group" aria-labelledby="as-pick-modal-title"></div>
+			<div class="as-field" id="as-pick-other-row" style="margin-top:12px"><label for="as-pick-other">Add someone who is not on this list</label><select id="as-pick-other"></select></div>
+			<div class="as-field"><label for="as-pick-note">Note <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional, seen by officers and judges)</span></label><input type="text" id="as-pick-note" maxlength="500" placeholder="e.g. The judges conferred on the tie"></div>
+		</div>
+		<div class="as-modal-footer"><button class="as-btn" data-close>Cancel</button><button class="as-btn as-btn-primary" id="as-pick-save">Confirm winner</button></div>
+	</div>
+</div>
+<?php endif; ?>
 
 <!-- Save Preset modal (shared by Taxonomy & Award preset bars) -->
 <div id="as-preset-save-modal" class="as-modal-overlay">
@@ -2026,7 +2096,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	var CAN_VIEW_LISTS = <?= $canViewLists ? 'true' : 'false' ?>;
 	var AWARD_TYPE_LABELS = {
 		best_in_show: 'Best in Show', best_in_field: 'Best in Field', best_in_category: 'Best in Category',
-		best_x_of_y: 'Top-N (Dragonmaster)', best_novice: 'Best Novice', best_documentation: 'Best Documentation', custom: 'Custom'
+		best_x_of_y: 'Best several (Dragonmaster)', best_novice: 'Best Novice', best_documentation: 'Best Documentation', custom: 'Custom'
 	};
 	function awardTypeLabel(t){ return AWARD_TYPE_LABELS[t] || String(t || 'custom').replace(/_/g, ' '); }
 	var selfJudgeId = <?= $selfJudgeId !== null ? (int)$selfJudgeId : 'null' ?>;
@@ -2610,41 +2680,237 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (v >= 11 && v <= 13) return n + 'th';
 		switch (n % 10) { case 1: return n + 'st'; case 2: return n + 'nd'; case 3: return n + 'rd'; default: return n + 'th'; }
 	}
+	// The same line the page was served with ($resultsWarnings).
 	function renderResultsWarning(bundle){
 		var host = document.getElementById('as-results-warning');
 		if (!host) return;
-		var entries = (bundle && bundle.Entries) || [];
-		var scored = entries.filter(function(e){ return (e.JudgeCount | 0) > 0; });
-		var msgs = [];
-		// F32: differing judge counts make SUMMED totals non-comparable.
-		if (AGG_METHOD === 'sum' && scored.length > 1) {
-			var counts = {};
-			scored.forEach(function(e){ counts[e.JudgeCount | 0] = true; });
-			if (Object.keys(counts).length > 1) {
-				msgs.push('Entries were scored by differing numbers of judges. Because this competition sums judge scores, the totals below are not directly comparable.');
-			}
-		}
-		// F28/F56: incomplete ballots — some entries not yet seen by the full judge panel.
-		// Derive the judge total from the union of JudgeScores keys in THIS bundle (the judges who
-		// have actually participated) rather than the separately-fetched JUDGES array, which could
-		// still be empty on first paint (race). This matches the server-side (SSR) computation.
-		var judgeUnion = {};
-		scored.forEach(function(e){ var js = e.JudgeScores || {}; for (var k in js) { if (Object.prototype.hasOwnProperty.call(js, k)) judgeUnion[k] = true; } });
-		var totalJudges = Object.keys(judgeUnion).length;
-		if (totalJudges > 1 && scored.length) {
-			var under = scored.filter(function(e){ return (e.JudgeCount | 0) < totalJudges; }).length;
-			if (under > 0) {
-				// F50: avoid the "N of N" tautology when it applies to every entry.
-				if (COMP_CLOSED) msgs.push(under + ' of ' + scored.length + ' scored entries were not scored by every judge.');
-				else msgs.push(under === scored.length
-					? 'No entry has been scored by all ' + totalJudges + ' judges yet — totals are provisional.'
-					: under + ' of ' + scored.length + ' scored entries have not yet been seen by every judge (incomplete ballots).');
-			}
-		}
-		if (!msgs.length) { host.style.display = 'none'; host.innerHTML = ''; return; }
+		var counts = !COMP_CLOSED ? [] : ((bundle && bundle.Entries) || []).map(function(e){ return e.JudgeCount | 0; }).filter(Boolean);
+		var lo = Math.min.apply(null, counts), hi = Math.max.apply(null, counts);
+		if (!counts.length || lo === hi) { host.style.display = 'none'; host.innerHTML = ''; return; }
 		host.style.display = '';
-		host.innerHTML = msgs.map(function(m){ return '<div class="as-results-warn"><i class="fas fa-exclamation-triangle"></i> ' + escHtml(m) + '</div>'; }).join('');
+		host.innerHTML = '<div class="as-results-warn"><i class="fas fa-exclamation-triangle"></i> Entries were scored by ' + lo + ' to ' + hi + ' judges.'
+			+ (AGG_METHOD === 'sum' ? ' This competition adds the scores up, so the totals are not directly comparable.' : '') + '</div>';
 	}
+
+	// --------- Review and publish ---------
+	// The scores only ever suggest winners. An officer confirms, changes or withholds each award, and
+	// the server refuses to publish until every one is confirmed.
+	var REVIEW = null, REVIEW_FOCUS = null;
+	function reviewIdentity(w){
+		if (HIDE_PERSONA) return { who: w.Type === 'participant' ? (w.Persona || '') : (w.Title || w.Persona || 'Entry'), sub: w.TaxonomyName || '' };
+		var several = w.Type === 'participant';
+		return { who: w.Persona || '—', sub: several ? (w.EntriesCounted | 0) + (w.EntriesCounted == 1 ? ' entry counted' : ' entries counted') : (w.Title || '') + (w.TaxonomyName ? ' · ' + w.TaxonomyName : '') };
+	}
+	// Two decimals, or three where two would make different scores look the same.
+	function reviewScore(w, close){ return w.Aggregate == null ? 'Not scored' : Number(w.Aggregate).toFixed(close ? 3 : 2); }
+	function reviewStatus(aw){
+		var d = aw.Decision;
+		if (d.Status === 'confirmed') return ['ok', d.Changed ? 'Confirmed, changed' : 'Confirmed'];
+		if (d.Status === 'stale')     return ['attn', 'Check again'];
+		if (d.NeedsChoice)            return ['attn', 'Tied'];
+		return aw.Suggested.length ? ['', 'Suggested'] : ['', 'No one qualifies'];
+	}
+	function reviewPlace(w, list){
+		if (list.length < 2) return '';
+		var joint = list.filter(function(x){ return x.Place === w.Place; }).length > 1;
+		return '<span class="as-place' + (w.Place === 1 ? ' as-place-win' : '') + '">' + (joint ? 'Tied ' : '') + asOrdinal(Number(w.Place)) + '</span> ';
+	}
+	function reviewCard(aw){
+		var d = aw.Decision, a = aw.Award, st = reviewStatus(aw), done = d.Status === 'confirmed';
+		var next = aw.Candidates[aw.Suggested.length], last = aw.Suggested[aw.Suggested.length - 1];
+		var gap = next && last ? Number(last.Aggregate) - Number(next.Aggregate) : null;
+		var close = gap !== null && gap > 0 && gap <= 0.02 * (SCORE_MAX - SCORE_MIN);
+		var html = '<div class="as-rev-card' + (done ? ' as-rev-done' : (st[0] === 'attn' ? ' as-rev-attn' : '')) + '" data-rev="' + a.AwardId + '">'
+			+ '<div class="as-rev-top"><div><div class="as-rev-name" role="heading" aria-level="4">' + escHtml(a.Name) + '</div><div class="as-rev-how">' + escHtml(summariseRules(awardRules(a))) + '</div></div>'
+			+ '<span class="as-pill' + (st[0] ? ' as-pill-' + st[0] : '') + '">' + st[1] + '</span></div>';
+		html += aw.Winners.map(function(w){
+			var id = reviewIdentity(w);
+			return '<div class="as-rev-row as-rev-win"><div>' + reviewPlace(w, aw.Winners) + '<span class="as-rev-who">' + escHtml(id.who) + '</span>'
+				+ (id.sub ? '<div class="as-rev-sub">' + escHtml(id.sub) + '</div>' : '')
+				+ (w.TopEntries ? '<div class="as-rev-sub">' + w.TopEntries.map(function(t){ return escHtml(t.Title || '') + (t.Aggregate == null ? '' : ' ' + fmtNum(t.Aggregate, 2)); }).join(', ') + '</div>' : '')
+				+ (w.OutsideRules ? '<div class="as-rev-warn">Does not meet this award’s rules</div>' : '')
+				+ '</div><span class="as-rev-num">' + reviewScore(w, close) + '</span></div>';
+		}).join('');
+		if (!aw.Winners.length) html += '<div class="as-rev-sub">' + (done ? 'No winner.' : 'No entry with a final score meets the rules.') + '</div>';
+		if (done && d.Changed && aw.Suggested.length) {
+			html += '<div class="as-rev-sub">The scores suggested ' + aw.Suggested.map(function(w){ return escHtml(reviewIdentity(w).who) + ' (' + reviewScore(w, close) + ')'; }).join(', ') + '.</div>';
+		}
+		if (d.Status === 'stale') html += '<div class="as-rev-warn">The scores or entries changed after this was confirmed. Look again and confirm.</div>';
+		aw.Warnings.forEach(function(w){ if (!(done && w.kind === 'unresolved_tie')) html += '<div class="as-rev-warn">' + escHtml(w.message) + '</div>'; });
+		if (next && !d.NeedsChoice) {
+			html += '<div class="as-rev-next">' + aw.Candidates.slice(aw.Suggested.length, aw.Suggested.length + 2).map(function(w, i){
+				var id = reviewIdentity(w);
+				return '<div class="as-rev-row"><div>' + (i ? 'Then ' : 'Next: ') + escHtml(id.who) + (w.Type === 'entry' && !HIDE_PERSONA && w.Title ? ', ' + escHtml(w.Title) : '') + '</div><span class="as-rev-num">' + reviewScore(w, close) + '</span></div>';
+			}).join('') + (gap === 0 ? '<div class="as-rev-warn">Same score. A tiebreaker decided it.</div>' : (close ? '<div class="as-rev-warn">Very close: ' + gap.toFixed(3) + ' apart.</div>' : '')) + '</div>';
+		}
+		if (d.Note) html += '<div class="as-rev-note"><i class="fas fa-comment"></i> ' + escHtml(d.Note) + '</div>';
+		if (done && d.By) html += '<div class="as-rev-by">Confirmed by ' + escHtml(d.By) + '</div>';
+		if (canManage) {
+			html += '<div class="as-rev-actions">'
+				+ (done || d.NeedsChoice || d.Status === 'stale' && d.Previous.length ? '' : '<button type="button" class="as-btn as-btn-primary" data-rev-ok>' + (aw.Suggested.length ? 'Confirm' : 'Confirm no winner') + '</button>')
+				+ '<button type="button" class="as-btn' + (!done && (d.NeedsChoice || d.Status === 'stale' && d.Previous.length) ? ' as-btn-primary' : '') + '" data-rev-change>' + (done ? 'Change…' : (d.NeedsChoice || !aw.Suggested.length ? 'Choose the winner…' : (d.Status === 'stale' ? 'Look again…' : 'Change…'))) + '</button>'
+				+ (done ? '<button type="button" class="as-btn" data-rev-undo>Undo</button>' : '')
+				+ '</div>';
+		}
+		return html + '</div>';
+	}
+	// Awards whose suggestion can be taken as it stands, without a second look.
+	function reviewClear(){ return REVIEW.Awards.filter(function(aw){ return aw.Decision.Status === 'open' && !aw.Decision.NeedsChoice && aw.Suggested.length; }); }
+	function renderReview(bundle){
+		var host = document.getElementById('as-review'), table = document.getElementById('as-awards-wrap');
+		if (!host) return;
+		var awards = bundle.Awards || [];
+		var on = COMP_STATUS === 'judging' || (bundle.Entries || []).some(function(e){ return e.JudgeCount | 0; });
+		host.style.display = on ? '' : 'none';
+		if (table) table.style.display = on ? 'none' : '';
+		if (!on) return;
+		REVIEW = bundle;
+		// The rules are described with the names of these.
+		if (!CRITERIA_CACHE.length) CRITERIA_CACHE = bundle.Criteria || [];
+		if (!TAX_FLAT.length) TAX_FLAT = bundle.Taxonomy || [];
+		var html = '<div class="as-rev-cards">' + (awards.map(reviewCard).join('') || '<div class="as-empty-mini">This competition has no awards.' + (canManage ? ' Add them in Setup, or publish the scores alone.' : '') + '</div>') + '</div>';
+		if (canManage) {
+			var done = awards.filter(function(aw){ return aw.Decision.Status === 'confirmed'; }).length, clear = reviewClear().length;
+			var ready = done === awards.length;
+			html += '<aside class="as-rev-side" aria-label="Before you publish">'
+				+ '<div class="as-rev-count" role="status">' + (awards.length ? done + ' of ' + awards.length + ' awards confirmed' : 'No awards to confirm') + '</div>'
+				+ (awards.length ? '<div class="as-rev-bar"><span style="width:' + Math.round(100 * done / awards.length) + '%"></span></div>' : '')
+				+ (clear > 1 ? '<button type="button" class="as-btn" id="as-rev-all">Confirm ' + clear + ' suggestions…</button>' : '')
+				+ '<button type="button" class="as-btn as-btn-primary" id="as-rev-publish"' + (ready ? '' : ' disabled') + '><i class="fas fa-flag-checkered"></i> Publish results</button>'
+				+ (ready ? '' : '<div class="as-help">Confirm every award first.</div>')
+				+ '<ul class="as-rev-checks">' + ((bundle.Checks || []).map(function(c){
+					return '<li><i class="fas ' + (c.Level === 'warn' ? 'fa-exclamation-triangle' : 'fa-info-circle') + '" aria-hidden="true"></i><span>' + escHtml(c.Message) + '</span></li>';
+				}).join('') || '<li><i class="fas fa-check" aria-hidden="true"></i><span>Every entry was scored in full by the same number of judges.</span></li>') + '</ul></aside>';
+		}
+		var body = document.getElementById('as-review-body');
+		body.className = 'as-rev' + (canManage ? '' : ' as-rev-solo');
+		body.innerHTML = html;
+		if (REVIEW_FOCUS) { // the button just pressed is gone: stay on its card
+			var at = body.querySelector('[data-rev="' + REVIEW_FOCUS + '"] button');
+			REVIEW_FOCUS = null;
+			if (at) at.focus({ preventScroll: true });
+		}
+	}
+	<?php if ($canManage): ?>
+	function reviewSend(aw, winners, note){
+		return ASApi.comp('award.confirm', { AwardId: aw.Award.AwardId, Winners: JSON.stringify(winners), Note: note || '', Basis: aw.Decision.Basis });
+	}
+	function reviewSlots(list){ return list.map(function(w){ return { Key: w.Key, Place: w.Place }; }); }
+	function reviewDone(aw, j){
+		if (j.status !== 0) asToast(j.error || 'The winner was not saved.', true);
+		REVIEW_FOCUS = aw.Award.AwardId;
+		loadResults(true);
+		return j.status === 0;
+	}
+	bind('as-review-body', 'click', function(e){
+		var b = e.target.closest('button'); if (!b || b.disabled) return;
+		var card = b.closest('[data-rev]');
+		var aw = card && REVIEW.Awards.find(function(x){ return x.Award.AwardId == card.getAttribute('data-rev'); });
+		if (b.hasAttribute('data-rev-ok')) {
+			b.disabled = true;
+			reviewSend(aw, reviewSlots(aw.Suggested)).then(function(j){ reviewDone(aw, j); });
+		} else if (b.hasAttribute('data-rev-undo')) {
+			b.disabled = true;
+			ASApi.comp('award.unconfirm', { AwardId: aw.Award.AwardId }).then(function(j){ reviewDone(aw, j); });
+		} else if (b.hasAttribute('data-rev-change')) {
+			openPick(aw);
+		} else if (b.id === 'as-rev-all') {
+			var list = reviewClear();
+			tnConfirm({
+				title: 'Confirm these winners?',
+				body: list.map(function(x){ return '• ' + x.Award.Name + ': ' + x.Suggested.map(function(w){ return reviewIdentity(w).who + (w.Type === 'entry' && !HIDE_PERSONA && w.Title ? ' (' + w.Title + ')' : ''); }).join(', '); }).join('\n'),
+				confirmLabel: 'Confirm all ' + list.length,
+				onConfirm: function(){
+					Promise.all(list.map(function(x){ return reviewSend(x, reviewSlots(x.Suggested)); })).then(function(rs){
+						var bad = rs.filter(function(j){ return j.status !== 0; });
+						if (bad.length) asToast(bad.length + ' of ' + rs.length + ' were not confirmed: ' + (bad[0].error || ''), true);
+						loadResults(true);
+					});
+				}
+			});
+		} else if (b.id === 'as-rev-publish') {
+			var warn = (REVIEW.Checks || []).filter(function(c){ return c.Level === 'warn'; });
+			tnConfirm({
+				title: 'Publish the results?',
+				body: (warn.length ? 'Worth checking first:\n' + warn.map(function(c){ return '• ' + c.Message; }).join('\n') + '\n\n' : '')
+					+ 'Scores and entries can no longer be changed, and members can see the winners and leaderboard. Entrants with an ORK account get a notification. You can reopen judging later if something needs correcting.',
+				confirmLabel: 'Publish results',
+				onConfirm: function(){
+					ASApi.comp('update', { Status: 'closed' }).then(function(j){
+						if (j.status === 0) { location.reload(); return; }
+						asToast(j.error || 'The results were not published.', true);
+						loadResults(true);
+					});
+				}
+			});
+		}
+	});
+
+	// Choosing by hand: whoever the scores rank, and anyone else still in the competition.
+	var PICK = null; // { aw, rows: [{Key, who, sub, score, on, place}] }
+	function pickPeople(aw){
+		var rows = {}, add = function(w){ var id = reviewIdentity(w); if (!rows[w.Key]) rows[w.Key] = { Key: w.Key, who: id.who, sub: id.sub, score: w.Aggregate == null ? '' : Number(w.Aggregate).toFixed(3).replace(/0$/, ''), listed: true, on: false, place: 1 }; };
+		aw.Candidates.forEach(add); aw.Winners.forEach(add);
+		var artisans = /_per_participant$/.test((awardRules(aw.Award).ranking || {}).mode || '');
+		REVIEW.Entries.forEach(function(e){
+			var key = artisans ? 'p' + e.ParticipantId : 'e' + e.EntryId;
+			if (rows[key]) return;
+			rows[key] = artisans ? { Key: key, who: e.Persona || '—', sub: '', score: '' }
+				: { Key: key, who: e.Persona || '—', sub: (e.EntryNumber ? '#' + e.EntryNumber + ' ' : '') + (e.Title || '') + (e.TaxonomyName ? ' · ' + e.TaxonomyName : ''), score: e.Aggregate == null ? '' : Number(e.Aggregate).toFixed(2) };
+		});
+		return Object.keys(rows).map(function(k){ return rows[k]; });
+	}
+	function openPick(aw){
+		var d = aw.Decision, start = d.Status === 'confirmed' ? reviewSlots(aw.Winners) : (d.Previous.length ? d.Previous : (d.NeedsChoice ? [] : d.Suggested));
+		PICK = { aw: aw, rows: pickPeople(aw) };
+		start.forEach(function(s){ var r = PICK.rows.find(function(x){ return x.Key === s.Key; }); if (r) { r.on = r.listed = true; r.place = Number(s.Place); } });
+		document.getElementById('as-pick-modal-title').textContent = aw.Award.Name;
+		document.getElementById('as-pick-help').textContent = 'In order of score. Tick who wins, and give two people the same place if they tie. Tick no one if the award is not given.';
+		document.getElementById('as-pick-note').value = d.Note || '';
+		renderPick();
+		openModal('as-pick-modal');
+	}
+	function renderPick(){
+		var on = PICK.rows.filter(function(r){ return r.on; });
+		var most = Math.max.apply(null, [on.length].concat(on.map(function(r){ return r.place; })));
+		document.getElementById('as-pick-list').innerHTML = PICK.rows.filter(function(r){ return r.listed; }).map(function(r){
+			var opts = ''; for (var i = 1; i <= most; i++) opts += '<option value="' + i + '"' + (i === r.place ? ' selected' : '') + '>' + asOrdinal(i) + '</option>';
+			return '<div class="as-pick"><label><input type="checkbox" data-pick="' + r.Key + '"' + (r.on ? ' checked' : '') + '><span><strong>' + escHtml(r.who) + '</strong>' + (r.sub ? '<span class="as-rev-sub" style="display:block">' + escHtml(r.sub) + '</span>' : '') + '</span></label>'
+				+ (r.on && on.length > 1 ? '<select data-pick-place="' + r.Key + '" aria-label="Place for ' + escHtml(r.who) + '">' + opts + '</select>' : '')
+				+ '<span class="as-rev-num">' + (r.score || 'Not ranked') + '</span></div>';
+		}).join('') || '<div class="as-empty-mini">No one is ranked for this award. Add someone below, or confirm that it is not given.</div>';
+		var rest = PICK.rows.filter(function(r){ return !r.listed; });
+		document.getElementById('as-pick-other-row').style.display = rest.length ? '' : 'none';
+		document.getElementById('as-pick-other').innerHTML = '<option value="">Choose…</option>' + rest.map(function(r){
+			return '<option value="' + r.Key + '">' + escHtml(r.who + (r.sub ? ', ' + r.sub : '') + (r.score ? ' (' + r.score + ')' : '')) + '</option>';
+		}).join('');
+		document.getElementById('as-pick-save').textContent = !on.length ? 'Confirm no winner' : (on.length === 1 ? 'Confirm winner' : 'Confirm ' + on.length + ' winners');
+	}
+	function pickSet(key, on){
+		var r = PICK.rows.find(function(x){ return x.Key === key; }); if (!r) return;
+		var others = PICK.rows.filter(function(x){ return x.on && x !== r; });
+		r.on = on; r.listed = true;
+		// One winner: a second name is a joint win. Several places: the next one down.
+		if (on) r.place = PICK.aw.Decision.Single || !others.length ? 1 : Math.max.apply(null, others.map(function(x){ return x.place; })) + 1;
+		renderPick();
+		var box = document.querySelector('[data-pick="' + key + '"]'); if (box) box.focus();
+	}
+	bind('as-pick-list', 'change', function(e){
+		if (e.target.hasAttribute('data-pick')) pickSet(e.target.getAttribute('data-pick'), e.target.checked);
+		else if (e.target.hasAttribute('data-pick-place')) PICK.rows.find(function(x){ return x.Key === e.target.getAttribute('data-pick-place'); }).place = Number(e.target.value);
+	});
+	bind('as-pick-other', 'change', function(){ if (this.value) pickSet(this.value, true); });
+	bind('as-pick-save', 'click', function(){
+		var btn = this, aw = PICK.aw;
+		btn.disabled = true;
+		reviewSend(aw, PICK.rows.filter(function(r){ return r.on; }).map(function(r){ return { Key: r.Key, Place: r.place }; }), document.getElementById('as-pick-note').value.trim()).then(function(j){
+			btn.disabled = false;
+			if (j.status === 0) closeModal('as-pick-modal');
+			reviewDone(aw, j);
+		});
+	});
+	<?php endif; ?>
+
 	// F52: which award gets the gold marquee. Best in Show always wins it; otherwise the
 	// highest-precedence award (lowest Precedence/SortOrder number, if the lib provides one);
 	// otherwise fall back to the first award so the marquee is never dropped entirely.
@@ -2714,15 +2980,15 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				var tie = !!w.Tied, place = Number(w.Place) || i + 1; // ArtsSciences::add_places
 				var placeLabel, placeCls;
 				if (winners.length === 1) { placeLabel = 'Winner';    placeCls = 'as-place as-place-win'; }
-				else if (tie)             { placeLabel = 'Co-winner'; placeCls = 'as-place as-place-co'; }
+				else if (tie)             { placeLabel = place === 1 ? 'Co-winner' : 'Tied ' + asOrdinal(place); placeCls = 'as-place' + (place === 1 ? ' as-place-co' : ''); }
 				else                      { placeLabel = asOrdinal(place) + ' place'; placeCls = 'as-place'; }
 				// F2: under anonymous judging a non-admin judge sees the entry title, not persona.
 				var identity = HIDE_PERSONA ? escHtml(w.Title || 'Entry') : escHtml(w.Persona || '—');
-				var sub = (!HIDE_PERSONA && w.Title)
+				var sub = (!HIDE_PERSONA && w.Title && !w.TopEntries)
 					? '<div class="as-w-sub">for <em>' + escHtml(w.Title) + '</em>' + (w.TaxonomyName ? ' · ' + escHtml(w.TaxonomyName) : '') + '</div>'
 					: '';
 				var counted = '';
-				if (a.AwardType === 'best_x_of_y' && w.TopEntries && w.TopEntries.length) {
+				if (w.TopEntries && w.TopEntries.length) {
 					counted = '<div class="as-w-counted">Counted: '
 						+ w.TopEntries.map(function(te){ return '<span class="as-pill">' + escHtml(te.Title || '') + (te.Aggregate == null ? '' : ' · ' + fmtNum(te.Aggregate, 2)) + '</span>'; }).join('')
 						+ '</div>';
@@ -2768,16 +3034,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	var RESULTS_VIEW = 'list';
 	var GRID_CRITERIA = [];
 	var LAST_RESULTS_ENTRIES = null;
-	function gridMethodLabel(m){
-		switch (m) {
-			case 'sum':       return 'Sum';
-			case 'median':    return 'Median';
-			case 'drop_high': return 'Avg · drop high';
-			case 'drop_low':  return 'Avg · drop low';
-			case 'drop_both': return 'Avg · drop high+low';
-			default:          return 'Avg';
-		}
-	}
+	var AGG_LABELS = <?= json_encode(array_map(function ($m) { return $m[0]; }, $aggMethods)) ?>;
 	function gridNormFieldIds(v){
 		if (Array.isArray(v)) return v.map(Number).filter(function(n){ return !isNaN(n); });
 		if (typeof v === 'string' && v) {
@@ -2800,7 +3057,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var list = (entries || []).slice();
 
 		var cap = document.getElementById('as-grid-method-caption');
-		if (cap) cap.textContent = 'Score method: ' + gridMethodLabel(AGG_METHOD) + '.';
+		if (cap) cap.textContent = 'Final score: ' + (AGG_LABELS[AGG_METHOD] || AGG_LABELS.average).toLowerCase() + '.';
 
 		// Judge columns in JUDGES order, then trailing "former judge" columns for any judge id
 		// that scored an entry but is no longer in the current JUDGES list (so scores aren't dropped).
@@ -2854,8 +3111,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			return;
 		}
 
-		// Same order as the leaderboard: Aggregate desc, unscored last.
-		list.sort(function(a, b){ return (b.Aggregate || 0) - (a.Aggregate || 0); });
+		// Same order as the leaderboard, unscored last.
+		list.sort(function(a, b){ return (a.Rank || Infinity) - (b.Rank || Infinity) || 0; });
 
 		var critNames = {}, critOrder = [];
 		(GRID_CRITERIA || []).forEach(function(c){ critNames[c.CriterionId] = c.Name; critOrder.push(c.CriterionId); });
@@ -2863,7 +3120,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		body.innerHTML = list.map(function(e){
 			var scores = e.JudgeScores || {};
 			var critScores = e.JudgeCriterionScores || {};
-			var dropped = e.DroppedJudgeIds || [];
+			var dropped = e.DroppedJudgeIds || [], partial = e.PartialJudgeIds || [];
 			var entryFieldId = (e.FieldId == null) ? null : Number(e.FieldId);
 			var entryLabel = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Title || '—');
 			var who = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Persona || '—');
@@ -2881,8 +3138,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 						lines.push((critNames[cid] || ('Criterion ' + cid)) + ': ' + Number(cs[cid]));
 					});
 					var tip = lines.join(' · ');
+					var isPartial = partial.indexOf(Number(c.id)) !== -1;
 					if (isDropped) tip = (tip ? tip + ' — ' : '') + '(dropped from score)';
-					var cls = 'as-grid-num' + (isDropped ? ' as-grid-cell-dropped' : '');
+					if (isPartial) tip = (tip ? tip + ' — ' : '') + '(unfinished ballot, not counted)';
+					var cls = 'as-grid-num' + (isDropped || isPartial ? ' as-grid-cell-dropped' : '');
 					// M27: the per-criterion breakdown was hover-only too. Cells that actually HAVE a
 					// breakdown become focusable/tappable and carry it as their accessible name.
 					var tipAttr = tip
@@ -2926,10 +3185,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	bind('as-view-list', 'click', function(){ setResultsView('list'); });
 	bind('as-view-grid', 'click', function(){ setResultsView('grid'); });
 
-	var RESULTS_LOADING = false;
+	var RESULTS_LOADING = false, RESULTS_AGAIN = false; // asked for while one was on its way
 	var RESULTS_INITIAL_RENDERED = false;
 	// Shared render path for a results bundle (server initial paint OR a live refetch).
 	function renderResultsBundle(bundle){
+		renderReview(bundle);
 		renderAwardsList(bundle.Awards || []);
 		renderLeaderboard(bundle.Entries || []);
 		GRID_CRITERIA = bundle.Criteria || [];
@@ -2982,10 +3242,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			return;
 		}
 		RESULTS_INITIAL_RENDERED = true;
-		if (RESULTS_LOADING) return;
+		if (RESULTS_LOADING) { RESULTS_AGAIN = RESULTS_AGAIN || !!force; return; }
 		RESULTS_LOADING = true;
 		ASApi.comp('results', {}).then(function(j){
 			RESULTS_LOADING = false;
+			if (RESULTS_AGAIN) { RESULTS_AGAIN = false; loadResults(true); return; }
 			if (!j || j.status !== 0 || !j.result) { showResultsError(); return; }
 			renderResultsBundle(j.result);
 		}, function(){ RESULTS_LOADING = false; showResultsError(); });
@@ -4363,8 +4624,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (!rules) return '—';
 		var parts = [];
 		var mode = (rules.ranking && rules.ranking.mode) || 'single_best';
-		if (mode === 'top_n_per_participant') parts.push('Each participant’s top ' + (rules.ranking.n || 5) + ' entries');
-		else if (mode === 'all_per_participant') parts.push('All of a participant’s entries');
+		if (mode === 'top_n_per_participant') parts.push('Each artisan’s best ' + (rules.ranking.n || 5) + ' entries');
+		else if (mode === 'all_per_participant') parts.push('All of an artisan’s entries added up');
 		else if (mode === 'criterion_only') parts.push('Highest score for ' + criterionName(rules.ranking.criterion_id));
 		else if (mode === 'weighted') parts.push('Highest score, with its own criterion weights');
 		else parts.push('Highest final score');
@@ -4375,7 +4636,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			else if (e.kind === 'documentation_required') parts.push('documentation required');
 			else if (e.kind === 'min_judges')         parts.push('at least ' + (e.value || 1) + ' judges');
 			else if (e.kind === 'min_criterion')      parts.push('at least ' + (e.threshold != null ? e.threshold : 0) + ' for ' + criterionName(e.criterion_id));
-			else if (e.kind === 'max_ladder_count')   parts.push('at most ' + (e.threshold != null ? e.threshold : 5) + ' ladder awards');
+			else if (e.kind === 'max_ladder_count')   parts.push('at most ' + (e.threshold != null ? e.threshold : 5) + ' orders of the ladder');
 		});
 		var div = rules.diversity || {};
 		if (div.min_fields)        parts.push('from at least ' + div.min_fields + ' fields');
@@ -4416,7 +4677,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var line = function(name, note){ return '<li><strong>' + escHtml(name) + '</strong><span class="as-about-note">' + note + '</span></li>'; };
 			hosts[0].innerHTML = !CRITERIA_CACHE.length ? '<div class="as-empty-mini">The criteria are not set yet.</div>'
 				: '<ul class="as-about-list">' + CRITERIA_CACHE.map(function(c){
-					return line(c.Name, (even ? '' : '<span class="as-pill">' + Math.round(100 * c.Weight / total) + '% of the score</span> ') + escHtml(c.Description || ''));
+					return line(c.Name, (even ? '' : '<span class="as-pill">' + (c.Weight > 0 ? Math.round(100 * c.Weight / total) + '% of the score' : 'Not counted') + '</span> ') + escHtml(c.Description || ''));
 				}).join('') + '</ul>';
 			var awards = rs[1].result || [];
 			hosts[1].innerHTML = !awards.length ? '<div class="as-empty-mini">No awards yet.</div>'
@@ -4441,12 +4702,13 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	<?php if ($canManage): ?>
 	// --------- SETUP tab ---------
-	function saveSettings(status){
+	function saveSettings(status, then){
 		var fd = new FormData();
 		fd.append('Name',              document.getElementById('as-set-name').value.trim());
 		fd.append('Description',       document.getElementById('as-set-desc').value);
 		fd.append('Status',            status);
 		fd.append('AggregationMethod', document.getElementById('as-set-agg').value);
+		fd.append('MinJudges',         document.getElementById('as-set-minjudges').value);
 		fd.append('ScoringMin',        document.getElementById('as-set-min').value);
 		fd.append('ScoringMax',        document.getElementById('as-set-max').value);
 		fd.append('ScoringDefault',    document.getElementById('as-set-default').value);
@@ -4460,25 +4722,36 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		fd.append('RevealNames',       document.getElementById('as-set-reveal').checked ? 1 : 0);
 		fd.append('SelfEntry',         document.getElementById('as-set-self').checked ? 1 : 0);
 		fd.append('ShareWithEntrants', document.getElementById('as-set-share').value);
-		ASApi.comp('update', fd).then(function(j){ if (j.status === 0) location.reload(); else asToast('Error: ' + (j.error || ''), true); });
+		ASApi.comp('update', fd).then(function(j){ if (j.status !== 0) asToast('Error: ' + (j.error || ''), true); else if (then) then(); else location.reload(); });
 	}
-	// Closing fixes the results and shows them to every member, so say so, and count what is missing.
-	function saveSettingsAs(status){
-		if (status !== 'closed' || COMP_CLOSED) { saveSettings(status); return; }
-		ASApi.list('results').then(function(j){
-			var unscored = ((j.result && j.result.Entries) || []).filter(function(e){ return !(e.JudgeCount | 0); }).length;
-			tnConfirm({
-				title: 'Close and publish results?',
-				body: (unscored ? (unscored === 1 ? '1 entry has' : unscored + ' entries have') + ' no scores yet. ' : '')
-					+ 'Scores and entries can no longer be changed, and members can see the winners and leaderboard. Entrants with an ORK account get a notification. You can reopen judging later if something needs correcting.',
-				confirmLabel: 'Close and publish', onConfirm: function(){ saveSettings(status); }
-			});
-		});
+	// The scale in words, or what is wrong with it (ArtsSciences::validate_scoring_config).
+	function showScale(){
+		var val = function(k){ var v = document.getElementById('as-set-' + k).value; return v === '' ? NaN : Number(v); };
+		var min = val('min'), max = val('max'), step = val('incr'), start = val('default'), host = document.getElementById('as-set-scale');
+		var lands = function(x){ var n = (x - min) / step; return Math.abs(n - Math.round(n)) < 1e-6; };
+		var bad = [min, max, step, start].some(isNaN) ? 'Fill in all four numbers.'
+			: min >= max ? 'The highest score must be more than the lowest.'
+			: step < 0.01 ? 'The steps must be 0.01 or more.'
+			: !lands(max) ? 'Counting up from ' + min + ' in steps of ' + step + ' never reaches ' + max + '.'
+			: start < min || start > max || !lands(start) ? 'Judges could not choose ' + start + ' on this scale.' : '';
+		var n = Math.round((max - min) / step) + 1, at = function(i){ return Number((min + i * step).toFixed(2)); };
+		host.classList.toggle('as-help-bad', !!bad);
+		host.textContent = bad || 'Judges choose from ' + (n <= 6 ? Array.apply(null, Array(n)).map(function(_, i){ return at(i); }).join(', ') : at(0) + ', ' + at(1) + ', ' + at(2) + ' … ' + at(n - 1)) + '.'
+			+ (document.getElementById('as-set-min').disabled ? ' The lowest and highest are fixed now that there are scores.' : '');
 	}
+	['min', 'max', 'incr', 'default'].forEach(function(k){ bind('as-set-' + k, 'input', showScale); });
+	showScale();
+	bind('as-set-agg', 'change', function(){ document.getElementById('as-set-agg-help').textContent = this.options[this.selectedIndex].getAttribute('data-about'); });
 	bind('as-set-anon', 'change', function(){ document.getElementById('as-set-reveal-row').style.display = this.checked ? '' : 'none'; });
-	bind('as-set-save', 'click', function(){ saveSettingsAs(document.getElementById('as-set-status').value); });
+	bind('as-set-save', 'click', function(){ saveSettings(document.getElementById('as-set-status').value); });
 	// The stage button saves the whole form, so edits made just before pressing it are kept.
-	bind('as-stage-btn', 'click', function(){ saveSettingsAs(this.getAttribute('data-status')); });
+	bind('as-stage-btn', 'click', function(){
+		var next = this.getAttribute('data-status');
+		// Publishing happens in the review, where the winners are. The page reloads there because the
+		// settings just saved may have changed the scores.
+		if (next === 'review') saveSettings(COMP_STATUS, function(){ activateTab('results', { push: true }); location.reload(); });
+		else saveSettings(next);
+	});
 	// M33/M34: the hero's "Edit Setup" is a user-initiated tab change like any other — push a
 	// history entry and bring the tab bar back into view.
 	bind('as-edit-btn', 'click', function(){ activateTab('setup', { push: true, scroll: true }); });
@@ -4609,10 +4882,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			CRITERIA_CACHE = CRITERIA; // the award builder offers the same list
 			if (!CRITERIA.length) { body.innerHTML = '<tr><td colspan="4" class="as-empty-mini">No criteria yet.</td></tr>'; return; }
 			body.innerHTML = CRITERIA.map(function(c){
+				var share = criterionShare(c.Weight, c.CriterionId);
 				return '<tr>'
 					+ '<td><strong>' + escHtml(c.Name) + '</strong></td>'
 					+ '<td>' + escHtml(c.Description || '') + '</td>'
-					+ '<td style="text-align:right">' + fmtNum(c.Weight, 2) + '</td>'
+					+ '<td style="text-align:right"><span class="as-weight-share">' + share + '</span><div class="as-rev-sub">weight ' + Number(c.Weight) + '</div></td>'
 					+ '<td class="as-row-actions"><button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Edit" aria-label="Edit criterion ' + escHtml(c.Name) + '" data-crit-edit="'+c.CriterionId+'"><i class="fas fa-pen"></i></button><button type="button" class="as-btn-ghost as-btn-danger-ghost as-tip as-tip-right" data-tip="Delete" aria-label="Delete criterion ' + escHtml(c.Name) + '" data-crit-del="'+c.CriterionId+'"><i class="fas fa-trash"></i></button></td>'
 					+ '</tr>';
 			}).join('');
@@ -4625,12 +4899,25 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			}); });
 		}, function(){ showTabError(body, 4, loadCriteria); });
 	}
+	// What part of the final score a criterion with this weight makes up, beside the others.
+	function criterionShare(weight, id){
+		var others = CRITERIA.reduce(function(n, c){ return n + (c.CriterionId == id ? 0 : Number(c.Weight)); }, 0);
+		weight = Number(weight) || 0;
+		return weight > 0 ? Math.round(100 * weight / (others + weight)) + '%' : 'Not counted';
+	}
+	function showCritShare(){
+		var w = document.getElementById('as-crit-weight').value, share = criterionShare(w, document.getElementById('as-crit-id').value);
+		document.getElementById('as-crit-share').textContent = Number(w) > 0 ? 'This makes up ' + share + ' of the score. Twice the weight counts twice as much.' : 'A weight of 0 is scored for the entrant to see, and does not count.';
+	}
+	bind('as-crit-weight', 'input', showCritShare);
 	function openCritModal(id) {
 		var c = id ? CRITERIA.find(function(x){ return x.CriterionId == id; }) : null;
 		document.getElementById('as-crit-id').value     = id || '';
 		document.getElementById('as-crit-name').value   = c ? c.Name : '';
 		document.getElementById('as-crit-desc').value   = c ? (c.Description || '') : '';
 		document.getElementById('as-crit-weight').value = c ? c.Weight : 1;
+		showCritShare();
+		var late = document.getElementById('as-crit-late'); if (late) late.style.display = id ? 'none' : '';
 		openModal('as-crit-modal');
 	}
 	bind('as-add-criterion-btn', 'click', function(){ openCritModal(null); });
@@ -4657,15 +4944,15 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		{ id: 'field',                   label: 'Field is…',             args: ['field_picker']          },
 		{ id: 'category',                label: 'Category is…',          args: ['category_picker']       },
 		{ id: 'documentation_required',  label: 'Has documentation',     args: []                        },
-		{ id: 'min_judges',              label: 'Min judges scored',     args: ['number_value']          },
-		{ id: 'min_criterion',           label: 'Min score on criterion',args: ['criterion_picker','threshold'] },
-		{ id: 'max_ladder_count',        label: 'Max ladder count (Owl/Dragon/Smith/Garber)', args: ['threshold'] }
+		{ id: 'min_judges',              label: 'Judges who finished it',  args: ['number_value']          },
+		{ id: 'min_criterion',           label: 'Score for a criterion…',args: ['criterion_picker','threshold'] },
+		{ id: 'max_ladder_count',        label: 'Not too far up the ladder', args: ['threshold'] }
 	];
 	var TB_KINDS = [
-		{ id: 'higher_in_criterion',  label: 'Higher score in criterion…', args: ['criterion_picker'] },
-		{ id: 'more_entries',         label: 'More entries counted',       args: [] },
-		{ id: 'longer_documentation', label: 'Longer documentation',       args: [] },
-		{ id: 'random',               label: 'Random / coin flip',         args: [] }
+		{ id: 'higher_in_criterion',  label: 'Higher score for…', args: ['criterion_picker'] },
+		{ id: 'more_entries',         label: 'More entries counted',       args: [], artisans: true },
+		{ id: 'longer_documentation', label: 'Longer documentation',       args: [], retired: true }, // rewarded padding
+		{ id: 'random',               label: 'Random draw',                args: [] }
 	];
 
 	function loadAwards() {
@@ -4764,16 +5051,16 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		}
 		if (kind === 'documentation_required') return '<span style="color:var(--ork-text-muted);font-size:0.85em">Entry must include documentation text.</span>';
 		if (kind === 'min_judges') {
-			return '<input type="number" data-arg="value" min="1" inputmode="numeric" aria-label="Minimum number of judges" value="' + (rule.value || 2) + '" style="width:70px"> judges';
+			return '<input type="number" data-arg="value" min="1" inputmode="numeric" aria-label="Minimum number of judges" value="' + (rule.value || 2) + '" style="width:70px"> or more judges';
 		}
 		if (kind === 'min_criterion') {
 			return '<select data-arg="criterion_id" aria-label="Criterion">' + criterionOptions(false).replace('value="' + (rule.criterion_id || '') + '"', 'value="' + (rule.criterion_id || '') + '" selected') + '</select>'
 				// F49: a per-criterion score, so the competition's own scoring bounds apply directly.
-				+ '&nbsp;≥&nbsp;<input type="number" data-arg="threshold" min="' + SCORE_MIN + '" max="' + SCORE_MAX + '" step="0.1" inputmode="decimal" aria-label="Minimum score on this criterion" value="' + (rule.threshold != null ? rule.threshold : 3.5) + '" style="width:70px">';
+				+ '&nbsp;at least&nbsp;<input type="number" data-arg="threshold" min="' + SCORE_MIN + '" max="' + SCORE_MAX + '" step="0.1" inputmode="decimal" aria-label="Minimum score on this criterion" value="' + (rule.threshold != null ? rule.threshold : 3.5) + '" style="width:70px">';
 		}
 		if (kind === 'max_ladder_count') {
-			return '≤&nbsp;<input type="number" data-arg="threshold" min="0" step="1" inputmode="numeric" aria-label="Maximum ladder award count" value="' + (rule.threshold != null ? rule.threshold : 5) + '" style="width:70px">'
-				+ '&nbsp;<span style="color:var(--ork-text-muted);font-size:0.82em">in entry\'s ladder (Master = +11). Custom fields are ignored.</span>';
+			return 'Holds at most&nbsp;<input type="number" data-arg="threshold" min="0" step="1" inputmode="numeric" aria-label="Maximum ladder award count" value="' + (rule.threshold != null ? rule.threshold : 5) + '" style="width:70px">'
+				+ '&nbsp;<span style="color:var(--ork-text-muted);font-size:0.82em">orders of the entry’s own ladder (Owl, Dragon, Smith or Garber). A Master is always past the limit. Other fields are not checked.</span>';
 		}
 		return '';
 	}
@@ -4784,13 +5071,21 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		rule[arg] = val;
 	}
 
+	function ranksArtisans(){ return /_per_participant$/.test((ruleState.ranking && ruleState.ranking.mode) || ''); }
+	// Starts on the criterion that counts most and is not used yet, so the rule works as it stands.
+	function newTiebreaker(kind){
+		if (kind !== 'higher_in_criterion') return { kind: kind };
+		var used = (ruleState.tiebreakers || []).map(function(t){ return Number(t.criterion_id); });
+		var best = CRITERIA_CACHE.filter(function(c){ return used.indexOf(Number(c.CriterionId)) === -1; }).sort(function(a, b){ return b.Weight - a.Weight; })[0] || CRITERIA_CACHE[0];
+		return { kind: kind, criterion_id: best ? best.CriterionId : '' };
+	}
 	function renderTiebreakerList(){
 		var host = document.getElementById('as-tb-list');
 		host.innerHTML = '';
 		(ruleState.tiebreakers || []).forEach(function(tb, idx){
 			var row = document.createElement('div');
 			row.className = 'as-tb-row';
-			var kindSel = '<select class="as-tb-kind" aria-label="Tiebreaker ' + (idx + 1) + ' — rule">' + TB_KINDS.map(function(k){ return '<option value="' + k.id + '"' + (k.id === tb.kind ? ' selected' : '') + '>' + k.label + '</option>'; }).join('') + '</select>';
+			var kindSel = '<select class="as-tb-kind" aria-label="Tiebreaker ' + (idx + 1) + ' — rule">' + TB_KINDS.filter(function(k){ return k.id === tb.kind || !(k.retired || k.artisans && !ranksArtisans()); }).map(function(k){ return '<option value="' + k.id + '"' + (k.id === tb.kind ? ' selected' : '') + '>' + k.label + '</option>'; }).join('') + '</select>';
 			var argsHtml = tb.kind === 'higher_in_criterion'
 				? '<select data-arg="criterion_id" aria-label="Tiebreaker ' + (idx + 1) + ' — criterion">' + criterionOptions(false).replace('value="' + (tb.criterion_id || '') + '"', 'value="' + (tb.criterion_id || '') + '" selected') + '</select>'
 				: '';
@@ -4804,7 +5099,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			host.appendChild(row);
 
 			row.querySelector('.as-tb-kind').addEventListener('change', function(e){
-				ruleState.tiebreakers[idx] = { kind: e.target.value };
+				ruleState.tiebreakers[idx] = newTiebreaker(e.target.value);
 				renderTiebreakerList(); schedulePreview();
 			});
 			row.querySelectorAll('[data-arg]').forEach(function(el){
@@ -4855,7 +5150,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		switch (preset) {
 			case 'best_in_show':
 				ruleState = blankRules(); ruleState.preset = preset;
-				ruleState.tiebreakers = [{ kind: 'higher_in_criterion', criterion_id: '' }];
+				if (CRITERIA_CACHE.length) ruleState.tiebreakers = [newTiebreaker('higher_in_criterion')];
 				break;
 			case 'best_novice':
 				ruleState = blankRules(); ruleState.preset = preset;
@@ -4967,6 +5262,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (mode === 'weighted' && document.getElementById('as-weight-host').innerHTML === '') renderWeightHost();
 		var fd = new FormData();
 		fd.append('Rules', JSON.stringify(ruleState));
+		fd.append('AwardId', document.getElementById('as-award-id').value);
 		var seq = ++previewSeq;
 		ASApi.comp('award.preview', fd).then(function(j){
 			if (seq !== previewSeq) return; // a newer edit is already being worked out
@@ -4978,14 +5274,14 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			}
 			var r = j.result || {};
 			var winners = r.Winners || [];
-			var html = '<div class="as-preview-stats">' + r.EligibleCount + ' of ' + r.TotalEntries + ' entries qualify after eligibility.';
-			if (winners.length === 0) html += ' <strong style="color:#c53030">No winners would be selected.</strong>';
+			var html = '<div class="as-preview-stats">' + r.EligibleCount + ' of ' + r.TotalEntries + ' entries can win it.';
+			if (winners.length === 0) html += ' <strong style="color:#c53030">No one would win.</strong>';
 			html += '</div>';
 			if (winners.length) {
 				winners.slice(0, 5).forEach(function(w, i){
-					var label = winners.length > 1 ? ((i + 1) + '. ') : '';
+					var label = winners.length > 1 ? asOrdinal(Number(w.Place) || i + 1) + ': ' : '';
 					var detail = w.Title ? (' — ' + w.Title) : '';
-					if (w.Type === 'participant') detail = ' — participant top entries';
+					if (w.Type === 'participant') detail = ' — ' + (w.EntriesCounted | 0) + (w.EntriesCounted == 1 ? ' entry' : ' entries');
 					html += '<div class="as-preview-winner">'
 						+ '<span class="as-preview-winner-name">' + label + escHtml(w.Persona || '—') + escHtml(detail) + '</span>'
 						+ '<span class="as-preview-winner-score">' + (w.Aggregate != null ? Number(w.Aggregate).toFixed(2) : '—') + '</span>'
@@ -4993,6 +5289,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				});
 				if (winners.length > 5) html += '<div style="font-size:0.78em;color:var(--ork-text-muted);margin-top:4px">… and ' + (winners.length - 5) + ' more</div>';
 			}
+			(r.Warnings || []).forEach(function(w){ html += '<div class="as-rev-warn" style="margin-top:6px"><i class="fas fa-exclamation-triangle"></i> ' + escHtml(w.message) + '</div>'; });
 			body.className = '';
 			body.innerHTML = html;
 		});
@@ -5022,7 +5319,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		chip.addEventListener('click', function(){ applyPreset(chip.getAttribute('data-preset')); });
 	});
 	document.querySelectorAll('input[name="as-rank-mode"]').forEach(function(r){
-		r.addEventListener('change', function(){ ruleState.ranking = { mode: r.value }; writeStateToForm(); schedulePreview(); });
+		r.addEventListener('change', function(){
+			ruleState.ranking = { mode: r.value };
+			if (!ranksArtisans()) ruleState.tiebreakers = (ruleState.tiebreakers || []).filter(function(t){ return t.kind !== 'more_entries'; });
+			writeStateToForm(); schedulePreview();
+		});
 	});
 	['as-rank-n','as-rank-criterion','as-div-fields','as-div-cats','as-div-subs','as-win-n','as-win-thr','as-co-winners'].forEach(function(id){
 		var el = document.getElementById(id);
@@ -5038,7 +5339,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	});
 	bind('as-tb-add', 'click', function(){
 		ruleState.tiebreakers = ruleState.tiebreakers || [];
-		ruleState.tiebreakers.push({ kind: 'more_entries' });
+		ruleState.tiebreakers.push(newTiebreaker('higher_in_criterion'));
 		renderTiebreakerList(); schedulePreview();
 	});
 	bind('as-add-award-btn', 'click', function(){ openAwardModal(null); });

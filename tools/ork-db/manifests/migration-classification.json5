@@ -142,6 +142,7 @@
     "2026-07-19-arts-sciences-enhancements.sql": { "class": "S", "render": "full", "notes": "A&S entrant sharing, entry status, results snapshot and winner tables; DDL only, idempotent" },
     "2026-07-19-arts-sciences-unique-constraints.sql": { "class": "S", "render": "full", "notes": "A&S unique keys on entry number and ladder field; the cleanup before each only touches A&S rows, a no-op on a rendered DB; idempotent" },
     "2026-12-26-arts-sciences-entry-recommendations.sql": { "class": "S", "render": "full", "notes": "ork_as_entry_recommendation: the A&S entry a recommendation came from; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-26-arts-sciences-self-entry.sql": { "class": "S", "render": "full", "notes": "ork_as_competition.self_entry/reveal_names and ork_mundane_design.show_as_results; DDL only, idempotent" }
+    "2026-12-26-arts-sciences-self-entry.sql": { "class": "S", "render": "full", "notes": "ork_as_competition.self_entry/reveal_names and ork_mundane_design.show_as_results; DDL only, idempotent" },
+    "2026-12-26-arts-sciences-winner-decisions.sql": { "class": "S", "render": "full", "notes": "ork_as_competition.min_judges and ork_as_award_decision (winners an officer confirmed per award); DDL only, idempotent" }
   }
 }

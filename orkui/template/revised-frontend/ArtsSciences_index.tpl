@@ -191,7 +191,6 @@ html[data-theme="dark"] .as-help-tip[data-tip]:hover::before,
 html[data-theme="dark"] .as-help-tip[data-tip]:focus-visible::before,
 html[data-theme="dark"] .as-help-tip[data-tip].as-tip-open::before { border-bottom-color: #718096; }
 /* Screen-reader copy of the tip text (paired with aria-describedby). */
-.as-help-tip-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Inline create-modal feedback (replaces native alert) */
 .as-create-feedback {
@@ -317,27 +316,18 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 			</div>
 			<div class="as-help" style="margin-top:-6px;margin-bottom:10px;font-size:0.78em">Judging window and entries deadline can be set on the Setup tab after creation.</div>
 			<div class="as-field-row">
-				<div class="as-field"><label>Score Min</label><input type="number" id="as-create-min" value="0" step="0.5" min="0" max="1000" inputmode="decimal"></div>
-				<div class="as-field"><label>Score Max</label><input type="number" id="as-create-max" value="5" step="0.5" min="0" max="1000" inputmode="decimal"></div>
-				<div class="as-field"><label>Default</label><input type="number" id="as-create-default" value="3" step="0.5" min="0" max="1000" inputmode="decimal"></div>
-				<div class="as-field"><label>Increment</label><input type="number" id="as-create-incr" value="0.5" step="0.05" min="0.01" max="100" inputmode="decimal"></div>
+				<div class="as-field"><label for="as-create-min">Lowest score</label><input type="number" id="as-create-min" value="0" step="any" inputmode="decimal"></div>
+				<div class="as-field"><label for="as-create-max">Highest score</label><input type="number" id="as-create-max" value="5" step="any" inputmode="decimal"></div>
+				<div class="as-field"><label for="as-create-incr">Steps of</label><input type="number" id="as-create-incr" value="0.5" step="any" min="0.01" inputmode="decimal"></div>
+				<div class="as-field"><label for="as-create-default">Form starts at</label><input type="number" id="as-create-default" value="3" step="any" inputmode="decimal"></div>
 			</div>
-			<div class="as-field"><label>Final Score Method <span class="as-help-tip" tabindex="0" role="button" aria-label="About Final Score Method" aria-describedby="as-agg-help-text" data-tip="How a single Final Score is computed for each entry from its judges' scores:
-• Average — mean of all judges' totals
-• Sum — total points across all judges
-• Median — middle value of judges' totals
-• Average, drop highest — discards the top score, averages the rest
-• Average, drop lowest — discards the bottom score, averages the rest
-• Average, drop high &amp; low — discards both ends, averages the middle">?</span></label>
-				<span id="as-agg-help-text" class="as-help-tip-sr">How a single Final Score is computed for each entry from its judges' scores. Average: mean of all judges' totals. Sum: total points across all judges. Median: middle value of judges' totals. Average, drop highest: discards the top score, averages the rest. Average, drop lowest: discards the bottom score, averages the rest. Average, drop high &amp; low: discards both ends, averages the middle.</span>
+			<div class="as-field"><label for="as-create-agg">How judges’ scores are combined</label>
 				<select id="as-create-agg">
-					<option value="average">Average all judges</option>
-					<option value="sum">Sum all judges</option>
-					<option value="median">Median</option>
-					<option value="drop_high">Average, drop highest</option>
-					<option value="drop_low">Average, drop lowest</option>
-					<option value="drop_both">Average, drop high &amp; low</option>
+					<option value="average">Average of all judges</option>
+					<option value="median">Middle score (median)</option>
+					<option value="drop_both">Average without the highest and lowest (3 or more judges)</option>
 				</select>
+				<div class="as-help" style="font-size:0.78em">The average suits most competitions. The other two keep one unusually high or low score from deciding, and need three or more judges per entry. You can change this in Setup.</div>
 			</div>
 			<div class="as-field"><label><input type="checkbox" id="as-create-anon"> Anonymous judging (hide entrants from judges)</label></div>
 			<div id="as-create-feedback" class="as-create-feedback"></div>
