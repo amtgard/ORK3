@@ -5015,6 +5015,25 @@ html[data-theme="dark"] .ev-buy-tickets-btn:hover { background: rgba(72,187,120,
     margin-bottom: 14px;
     line-height: 1.5;
 }
+.ev-modal-notice-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    background: #fffbea;
+    border: 1px solid #f6c945;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 0 20px 14px;
+    font-size: 13px;
+    color: #744210;
+    line-height: 1.5;
+}
+.ev-modal-notice-box[hidden] { display: none; }
+html[data-theme="dark"] .ev-modal-notice-box {
+    background: #3b3210;
+    border-color: #8a6d1a;
+    color: #f6e3a1;
+}
 .ev-modal-section h4 {
     font-size: 11px;
     font-weight: 700;
@@ -9828,8 +9847,13 @@ html[data-theme="dark"] [data-tip]:not(.kn-officer-pill):not(.pk-officer-pill):n
    !important beats every scoped rule, none of which marks content !important. */
 .dataTables_scrollBody [data-tip]::after,
 .dataTables_scrollBody [data-tip]::before { content: none !important; }
+/* ornTip (revised.js) now renders EVERY data-tip tooltip in one top-layer node, so the
+   per-element CSS bubbles are suppressed whenever that script is running. */
+html.orn-tip-js [data-tip]:not(.pn-acct-help-tip):hover::after,
+html.orn-tip-js [data-tip]:not(.pn-acct-help-tip):focus-visible::after,
+html.orn-tip-js .orkdoc-help-btn[data-tip]::before { content: none !important; }
 .orn-fixed-tip {
-    position: fixed; top: 0; left: 0;
+    position: fixed; top: 0; left: 0; margin: 0; border: 0; inset: auto; overflow: visible;
     background: #1a202c; color: #fff; font-size: 11px; line-height: 1.4; text-align: left;
     padding: 6px 10px; border-radius: 4px; white-space: pre-line;
     width: max-content; max-width: 240px;
@@ -12069,3 +12093,34 @@ html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { background: #fff;
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-error { background: #3b1f1f; color: #feb2b2; border-color: #742a2a; }
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-timer.pn-recovery-timer-low strong { color: #fc8181; }
 /* ===== end Account Helper officer dialog (pn-recovery-) ===== */
+
+/* ── ORK help library button (opens the in-app docs at a matching article) ──
+   Same look as the secondary action buttons (.pn-btn-secondary). Sits inline
+   after a heading; text-shadow/transform reset because it can live inside the
+   global h1–h6 rules in orkui.css. */
+.orkdoc-help-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    margin-left: 8px;
+    padding: 4px 9px;
+    min-height: 26px;
+    border: none;
+    border-radius: 6px;
+    background: #edf2f7;
+    color: #4a5568;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    text-shadow: none;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+.orkdoc-help-btn:hover { background: #e2e8f0; color: #2c5282; }
+.orkdoc-help-btn:focus-visible { outline: none; box-shadow: var(--ork-shadow-focus, 0 0 0 3px rgba(66,153,225,.5)); }
+.orkdoc-help-btn i { font-size: 14px; }
+html[data-theme="dark"] .orkdoc-help-btn { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .orkdoc-help-btn:hover { background: var(--ork-bg-tertiary); color: var(--ork-link-bright); }

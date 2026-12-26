@@ -1551,7 +1551,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 
 		<!-- Dues -->
 		<div class="pn-card">
-			<h4><i class="fas fa-receipt"></i> Dues<?php if ($canEditAdmin): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesModal()" title="Add dues entry"><i class="fas fa-pencil-alt"></i></button><?php elseif (isset($this->__session->user_id)): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesHistoryModal()" title="View dues history"><i class="fas fa-history"></i></button><?php endif; ?></h4>
+			<h4><i class="fas fa-receipt"></i> Dues <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Waivers &amp; Dues in the ORK help library." aria-label="Learn more about Waivers &amp; Dues in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('waivers-dues')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button><?php if ($canEditAdmin): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesModal()" title="Add dues entry"><i class="fas fa-pencil-alt"></i></button><?php elseif (isset($this->__session->user_id)): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesHistoryModal()" title="View dues history"><i class="fas fa-history"></i></button><?php endif; ?></h4>
 			<?php if (is_array($Dues) && count($Dues) > 0): ?>
 				<table class="pn-mini-table">
 					<thead>
@@ -3436,7 +3436,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 <div class="pn-overlay" id="pn-award-overlay">
 	<div class="pn-modal-box" style="width:540px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title" id="pn-award-modal-title"><i class="fas fa-trophy pn-modal-title-icon"></i>Add Award</h3>
+			<div style="display:flex;align-items:center;gap:6px;min-width:0"><h3 class="pn-modal-title" id="pn-award-modal-title"><i class="fas fa-trophy pn-modal-title-icon"></i>Add Award</h3><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Giving Awards in the ORK help library." aria-label="Learn more about Giving Awards in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('giving-awards')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></div>
 			<button class="pn-modal-close-btn" id="pn-award-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-acct-modal-body">
@@ -3744,7 +3744,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 <div class="pn-overlay" id="pn-design-overlay">
 	<div class="pn-modal-box" style="width:720px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-palette pn-modal-title-icon"></i>Design My Profile</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-palette pn-modal-title-icon"></i>Design My Profile <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Customizing Your Profile in the ORK help library." aria-label="Learn more about Customizing Your Profile in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('design-my-profile')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pn-modal-close-btn" id="pn-design-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-design-tabs-wrap">
@@ -4321,7 +4321,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 <div class="pn-overlay" id="pn-rec-overlay">
 	<div class="pn-modal-box">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-award pn-modal-title-icon"></i><?= $isLegend ? 'Recommend Posthumous Award' : 'Recommend an Award' ?></h3>
+			<h3 class="pn-modal-title"><i class="fas fa-award pn-modal-title-icon"></i><?= $isLegend ? 'Recommend Posthumous Award' : 'Recommend an Award' ?> <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Award Recommendations in the ORK help library." aria-label="Learn more about Award Recommendations in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('award-recommendations')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pn-modal-close-btn" id="pn-modal-close-btn" type="button">&times;</button>
 		</div>
 		<div class="pn-modal-body">
@@ -6593,7 +6593,7 @@ html[data-theme="dark"] #pn-quiz-report-thanks { color: #68d391; }
 <div class="pn-overlay" id="pn-qt-chooser-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-qt-chooser-title" aria-hidden="true" inert>
 	<div class="pn-modal-box">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title" id="pn-qt-chooser-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i><?= $_qualOnlyOne ? 'Qualification Test' : 'Which test would you like to take?' ?></h3>
+			<h3 class="pn-modal-title" id="pn-qt-chooser-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i><?= $_qualOnlyOne ? 'Qualification Test' : 'Which test would you like to take?' ?> <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Taking a Qualification Test in the ORK help library." aria-label="Learn more about Taking a Qualification Test in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('qualtests-taking')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pn-modal-close-btn" id="pn-qt-chooser-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
@@ -6816,7 +6816,7 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-quiz-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-quiz-modal-title" aria-hidden="true" inert>
 	<div class="pn-modal-box">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title" id="pn-quiz-modal-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i>Take Test</h3>
+			<div style="display:flex;align-items:center;gap:6px;min-width:0"><h3 class="pn-modal-title" id="pn-quiz-modal-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i>Take Test</h3><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Taking a Qualification Test in the ORK help library." aria-label="Learn more about Taking a Qualification Test in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('qualtests-taking')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></div>
 			<button class="pn-modal-close-btn" id="pn-quiz-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body" id="pn-quiz-body">
@@ -7894,7 +7894,7 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-moveplayer-overlay">
 	<div class="pn-modal-box" style="width:500px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-arrows-alt pn-modal-title-icon"></i>Move Player</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-arrows-alt pn-modal-title-icon"></i>Move Player <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Player Administration in the ORK help library." aria-label="Learn more about Player Administration in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('player-admin')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pn-modal-close-btn" id="pn-moveplayer-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
