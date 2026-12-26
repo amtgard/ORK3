@@ -36,6 +36,7 @@ $eventUrl = UIR . 'Event/detail/' . $ev['EventId'] . '/' . $ev['DetailId'];
 		<div class="rp-header-actions">
 			<a class="rp-btn-ghost" href="<?= $eventUrl ?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back</a>
 			<button type="button" class="rp-btn-ghost" id="gt-newcomer"><i class="fas fa-user-plus" aria-hidden="true"></i> New player</button>
+			<button type="button" class="rp-btn-ghost" data-tip="Learn more about Gate Mode in the ORK help library." aria-label="Learn more about Gate Mode in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('gate-mode')"><i class="fa-brands fa-readme" aria-hidden="true"></i> Help</button>
 		</div>
 	</div>
 	<div class="rp-context" id="gt-context">

@@ -2192,7 +2192,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 <div class="ev-modal-overlay" id="ev-occ-modal" role="dialog" aria-modal="true" aria-labelledby="ev-occ-title">
 	<div class="ev-modal" style="max-width:480px">
 		<div class="ev-modal-header">
-			<h3 id="ev-occ-title"><i class="fas fa-ban" style="margin-right:8px"></i>Cancel or Postpone</h3>
+			<h3 id="ev-occ-title"><i class="fas fa-ban" style="margin-right:8px"></i>Cancel or Postpone <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Creating Events in the ORK help library." aria-label="Learn more about Creating Events in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('creating-events')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="ev-modal-close" type="button" onclick="evCloseOccStatusModal()" aria-label="Close">&times;</button>
 		</div>
 		<form id="ev-occ-form" onsubmit="evSaveOccStatus(); return false;">
@@ -2274,7 +2274,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 <div class="ev-modal-overlay" id="ev-pay-modal" role="dialog" aria-modal="true" aria-labelledby="ev-pay-title">
 	<div class="ev-modal" style="max-width:480px">
 		<div class="ev-modal-header">
-			<h3 id="ev-pay-title">Payments</h3>
+			<h3><span id="ev-pay-title">Payments</span> <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Event Payments &amp; Paid Tickets in the ORK help library." aria-label="Learn more about Event Payments &amp; Paid Tickets in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-payments')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="ev-modal-close" type="button" data-close aria-label="Close">&times;</button>
 		</div>
 		<div class="ev-modal-body" id="ev-pay-body"></div>
