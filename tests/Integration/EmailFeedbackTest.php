@@ -37,6 +37,7 @@ final class EmailFeedbackTest extends TestCase
             openssl_x509_export(openssl_csr_sign($csr, null, self::$key, 1), self::$certificate);
         }
         $this->clear();
+        $this->fixture->turnOnEmail();
         $this->feedback = new EmailFeedback(function (string $url): ?string {
             $this->fetched[] = $url;
 

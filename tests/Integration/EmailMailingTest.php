@@ -35,6 +35,7 @@ final class EmailMailingTest extends TestCase
         }
         $this->clear();
         $this->mailing = new EmailMailing();
+        $this->fixture->turnOnEmail();
         $this->park = $this->fixture->firstParkId();
         $this->kingdom = $this->fixture->kingdomIdForPark($this->park);
         $design = Ork3::$Lib->emaildesign;

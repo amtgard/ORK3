@@ -17,6 +17,8 @@ final class LegendFixture
         'application_auth', 'danger_audit',
     ];
 
+    private bool $emailOn = false;
+
     /** @var list<int> */
     private array $mundaneIds = [];
 
@@ -445,8 +447,21 @@ final class LegendFixture
         Legend::clearMemo();
     }
 
+    /** Turn emails on for every kingdom, as kingdoms start with them off. cleanup() clears every switch. */
+    public function turnOnEmail(string ...$types): void
+    {
+        $this->emailOn = true;
+        foreach ($types ?: array_keys(EmailPreference::Every()) as $type) {
+            $this->pdo->prepare('REPLACE INTO ' . DB_PREFIX . 'email_switch (kingdom_id, type, enabled, changed_by, changed_at)'
+                . ' SELECT kingdom_id, ?, 1, 1, NOW() FROM ' . DB_PREFIX . 'kingdom')->execute([$type]);
+        }
+    }
+
     public function cleanup(): void
     {
+        if ($this->emailOn) {
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'email_switch');
+        }
         foreach ($this->borrowedSeats as $officerId => $seat) {
             $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'officer SET mundane_id = ?, authorization_id = ? WHERE officer_id = ?')
                 ->execute([$seat['mundane_id'], $seat['authorization_id'], $officerId]);

@@ -96,15 +96,16 @@ class EmailStatus
      * Password resets and codes are not queued, so they have no numbers.
      *
      * @param int $kingdomId 0 for the whole ORK. For a kingdom: what it can turn on or off, its own
-     *                       switches, and the numbers for its own players. ork_off: the ORK has it off
+     *                       choices, and the numbers for its own players. ork_off: the ORK has it off.
+     *                       new: the kingdom has not reviewed it
      *
-     * @return list<array{type: string, name: string, detail: string, on: bool, ork_off: bool, edit: string, account: bool, essential: bool, sent: int, skipped: int, failed: int}>|null
+     * @return list<array{type: string, name: string, detail: string, on: bool, ork_off: bool, new: bool, edit: string, account: bool, essential: bool, sent: int, skipped: int, failed: int}>|null
      */
     public function Emails(int $kingdomId = 0): ?array
     {
-        $off = Ork3::$Lib->emailswitch->Off($kingdomId);
-        $ork = $kingdomId === 0 ? [] : Ork3::$Lib->emailswitch->Off();
-        if ($off === null || $ork === null) {
+        $off = Ork3::$Lib->emailswitch->Off();
+        $chosen = $kingdomId === 0 ? [] : Ork3::$Lib->emailswitch->Choices($kingdomId);
+        if ($off === null || $chosen === null) {
             return null;
         }
         $counts = [];
@@ -123,12 +124,14 @@ class EmailStatus
             if ($kingdomId > 0 && in_array($type, EmailSwitch::ACCOUNT, true)) {
                 continue;
             }
+            $orkOff = in_array($type, $off, true) || in_array(EmailSwitch::ALL, $off, true);
             $out[] = [
                 'type'      => $type,
                 'name'      => $t['label'],
                 'detail'    => $t['detail'],
-                'on'        => !in_array($type, $off, true),
-                'ork_off'   => in_array($type, $ork, true) || in_array(EmailSwitch::ALL, $ork, true),
+                'on'        => $kingdomId > 0 ? $chosen[$type] ?? false : !in_array($type, $off, true),
+                'ork_off'   => $orkOff,
+                'new'       => $kingdomId > 0 && !$orkOff && !isset($chosen[$type]),
                 // Newsletters and announcements are many designs.
                 'edit'      => EmailMoment::ALL[$type]['mailing'] ?? false ? '' : $type,
                 'account'   => in_array($type, EmailSwitch::ACCOUNT, true),
@@ -140,16 +143,20 @@ class EmailStatus
     }
 
     /**
-     * Kingdoms that have turned something off for their players, and what.
+     * Every active kingdom: the emails it has turned on, and how many it has not reviewed.
      *
-     * @return list<array{id: int, name: string, off: string}>
+     * @return list<array{id: int, name: string, on: string, new: int}>
      */
     public function Kingdoms(): array
     {
-        $names = EmailPreference::Every();
+        $names = array_map(static fn (array $t): string => $t['label'], EmailPreference::Every());
 
-        return array_map(static fn (array $k): array => ['off' => in_array(EmailSwitch::ALL, $k['off'], true)
-            ? 'Everything' : implode(', ', array_map(static fn (string $t): string => $names[$t]['label'] ?? $t, $k['off']))] + $k, Ork3::$Lib->emailswitch->Kingdoms());
+        return array_map(static fn (array $k): array => [
+            'id'   => $k['id'],
+            'name' => $k['name'],
+            'on'   => implode(', ', array_intersect_key($names, array_flip($k['on']))),
+            'new'  => count($k['new']),
+        ], Ork3::$Lib->emailswitch->Kingdoms());
     }
 
     /**

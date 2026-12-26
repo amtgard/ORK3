@@ -63,10 +63,13 @@ $ecRow = static function (array $e): void { ?>
 
 <section class="ed-card">
 	<h2>Kingdoms</h2>
-	<p class="ed-note"><?= $Kingdoms === [] ? 'No kingdom has turned anything off for its players.' : 'These have turned email off for their own players.' ?> A kingdom does this in Email Settings, on the Admin tab of its page.</p>
+	<p class="ed-note">A kingdom's players get only what their kingdom has turned on, apart from password resets and verification codes. Everything starts off. Kingdoms choose in Email Settings, on the Admin Tasks tab of their page, where a red dot shows until they have reviewed every email.</p>
 <?php foreach ($Kingdoms as $ecK): ?>
 	<a class="es-row ec-link" href="<?= UIR ?>EmailSettings/kingdom/<?= $ecK['id'] ?>">
-		<span class="ed-row-main"><strong><?= htmlspecialchars($ecK['name']) ?></strong><?= htmlspecialchars($ecK['off']) ?></span>
+		<span class="ed-row-main"><strong><?= htmlspecialchars($ecK['name']) ?></strong><?= $ecK['on'] === '' ? 'Nothing on' : 'On: ' . htmlspecialchars($ecK['on']) ?></span>
+<?php if ($ecK['new'] > 0): ?>
+		<span class="ec-counts"><?= $ecK['new'] ?> not reviewed</span>
+<?php endif; ?>
 	</a>
 <?php endforeach; ?>
 </section>

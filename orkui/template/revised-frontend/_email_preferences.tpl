@@ -55,7 +55,7 @@ html[data-theme="dark"] .ep-error{color:#fc8181}
 				</label>
 				<?php endforeach; ?>
 				<?php if (!empty($EmailTypes['kingdom'])): ?>
-				<p class="ep-note" style="margin-top:10px">Your kingdom has turned these off for its players: <?= htmlspecialchars(implode(', ', $EmailTypes['kingdom'])) ?>.</p>
+				<p class="ep-note" style="margin-top:10px">Your kingdom hasn't turned these on for its players: <?= htmlspecialchars(implode(', ', $EmailTypes['kingdom'])) ?>.</p>
 				<?php endif; ?>
 				<div class="dp-section-hdr" style="margin-top:18px">Always sent</div>
 				<p class="ep-note">These are essential to your account, so they can't be turned off.</p>

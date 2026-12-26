@@ -1,9 +1,9 @@
 <?php
 /* A kingdom's Email Settings (controller.EmailSettings::kingdom); script/email-console.js does the work.
    $Emails: EmailStatus::Emails() for the kingdom, or null. $Changes: EmailSwitch::Changes(). */
-$esBy = static fn (string $type): string => isset($Changes[$type])
-	? 'Turned off by ' . ($Changes[$type]['by'] ?: 'someone') . ', ' . date('M j, Y', (int) strtotime($Changes[$type]['at'])) . '.' : '';
-$esAll = !isset($Changes[EmailSwitch::ALL]);
+$esBy = static fn (array $e): string => isset($Changes[$e['type']])
+	? 'Turned ' . ($e['on'] ? 'on' : 'off') . ' by ' . ($Changes[$e['type']]['by'] ?: 'someone') . ', ' . date('M j, Y', (int) strtotime($Changes[$e['type']]['at'])) . '.' : '';
+$esNew = count(array_filter($Emails ?? [], static fn (array $e): bool => $e['new']));
 $esOrkAll = $Emails !== null && $Emails !== [] && array_filter($Emails, static fn (array $e): bool => !$e['ork_off']) === [];
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
@@ -27,20 +27,26 @@ $esOrkAll = $Emails !== null && $Emails !== [] && array_filter($Emails, static f
 <?php if ($Emails === null): ?>
 	<p class="ed-error">The settings could not be read. Try again in a few minutes.</p>
 <?php else: ?>
-	<p class="ed-note">This is for players whose home park is in <?= htmlspecialchars($KingdomName) ?>. Everything starts on. Players can also turn most of these off for themselves, and their choice always counts. Descriptions are the ones players see. Numbers are for the last 30 days.</p>
+	<p class="ed-note">This is for players whose home park is in <?= htmlspecialchars($KingdomName) ?>. Everything starts off, so they get only what you turn on. Players can still turn most of these off for themselves. Descriptions are the ones players see. Numbers are for the last 30 days.</p>
 <?php if ($esOrkAll): ?>
 	<p class="ed-error">All of these are turned off across Amtgard right now, so none is sent whatever you choose here.</p>
 <?php endif; ?>
 	<p class="ed-error" id="ec-error" role="alert" hidden></p>
-	<div class="ec-row ec-all">
-		<label class="ec-main" for="ec-all"><strong>All of these</strong> Off stops everything in this list, and anything added later. Each one keeps its own setting. <span data-by="*"><?= htmlspecialchars($esBy(EmailSwitch::ALL)) ?></span></label>
-		<input type="checkbox" role="switch" class="ec-switch" id="ec-all" data-type="*" data-name="All of these"<?= $esAll ? ' checked' : '' ?>>
+	<div class="ec-review" id="ec-review"<?= $esNew > 0 ? '' : ' hidden' ?>>
+		<p><span class="ork-review-dot" aria-hidden="true"></span> Your players aren't getting the emails marked with a red dot. Turn on the ones you want, then leave the rest off to clear the dots.</p>
+		<button type="button" class="pn-btn pn-btn-secondary" data-bulk="rest">Leave the rest off</button>
 	</div>
-	<div id="ec-list"<?= $esAll ? '' : ' class="ec-off"' ?>>
+<?php if (!$esOrkAll): ?>
+	<div class="ec-bulk">
+		<button type="button" class="pn-btn pn-btn-secondary" data-bulk="on">Turn all on</button>
+		<button type="button" class="pn-btn pn-btn-secondary" data-bulk="off">Turn all off</button>
+	</div>
+<?php endif; ?>
+	<div id="ec-list">
 <?php foreach ($Emails as $esE): $esType = htmlspecialchars($esE['type']); ?>
 		<div class="ec-row">
-			<label class="ec-main" for="ec-<?= $esType ?>"><strong><?= htmlspecialchars($esE['name']) ?></strong> <?= htmlspecialchars($esE['detail']) ?>
-				<?php if ($esE['ork_off']): ?>Turned off across Amtgard, so you can't turn it on.<?php else: ?><span data-by="<?= $esType ?>"><?= htmlspecialchars($esBy($esE['type'])) ?></span><?php endif; ?></label>
+			<label class="ec-main" for="ec-<?= $esType ?>"><strong><?= htmlspecialchars($esE['name']) ?><?php if ($esE['new']): ?> <span class="ork-review-dot" role="img" aria-label="Not reviewed yet" title="Not reviewed yet"></span><?php endif; ?></strong> <?= htmlspecialchars($esE['detail']) ?>
+				<?php if ($esE['ork_off']): ?>Turned off across Amtgard, so you can't turn it on.<?php else: ?><span data-by="<?= $esType ?>"><?= htmlspecialchars($esBy($esE)) ?></span><?php endif; ?></label>
 			<span class="ec-counts"><?= number_format($esE['sent']) ?> sent</span>
 			<input type="checkbox" role="switch" class="ec-switch" id="ec-<?= $esType ?>" data-type="<?= $esType ?>" data-name="<?= htmlspecialchars($esE['name']) ?>"<?= $esE['ork_off'] ? ' disabled' : ($esE['on'] ? ' checked' : '') ?>>
 		</div>
@@ -53,7 +59,7 @@ $esOrkAll = $Emails !== null && $Emails !== [] && array_filter($Emails, static f
 <script>
 window.ecTurn = <?= json_encode(UIR . 'EmailSettings/turn/' . $KingdomId) ?>;
 window.ecWarn = {
-	'*': 'Your players will get nothing from the ORK but password resets and verification codes. New players won\'t get the welcome email.',
+	off: 'Your players will get nothing from the ORK but password resets and verification codes. New players won\'t get the welcome email.',
 	welcome: 'New players in your kingdom will get no email when they register.'
 };
 </script>

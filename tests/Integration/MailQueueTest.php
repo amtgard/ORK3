@@ -27,6 +27,7 @@ final class MailQueueTest extends TestCase
             $this->markTestSkipped('Apply db-migrations/2026-12-24-mail-queue.sql to the test database.');
         }
         $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . 'mail_queue');
+        $this->fixture->turnOnEmail();
         $this->smtp = new FakeSmtp();
         $this->queue = new MailQueue();
     }

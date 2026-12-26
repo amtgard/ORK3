@@ -27,6 +27,7 @@ final class WelcomeEmailTest extends TestCase
         $this->park = $this->fixture->firstParkId();
         $this->parkRow = $this->fixture->pdo()->query('SELECT * FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $this->park)->fetch(PDO::FETCH_ASSOC);
         $this->clear();
+        $this->fixture->turnOnEmail();
     }
 
     private function clear(): void

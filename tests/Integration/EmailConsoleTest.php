@@ -84,23 +84,25 @@ final class EmailConsoleTest extends TestCase
         $this->assertGreaterThan(5, $this->fixture->count('danger_audit', "entity = 'EmailSwitch'"));
     }
 
-    public function test_a_kingdom_can_turn_email_off_for_its_own_players_only(): void
+    public function test_a_kingdom_turns_email_on_for_its_own_players_only(): void
     {
         $k = $this->kingdom;
         $elsewhere = $this->fixture->addPlayer($this->fixture->parkOutsideKingdom($k), 'ec2')['mundane_id'];
         $prefs = new EmailPreference();
-        $this->assertTrue($this->switch->Set($k, 'rec_granted', false, 1));
-        $this->assertSame([false, true, true, true, true], $this->on($k));
-        $this->assertSame([true, true, true, true, true], $this->on($k + 1000));
-        $this->assertSame('their kingdom has turned this email off', $prefs->WhyNot($this->player, 'rec_granted'));
-        $this->assertTrue($prefs->Allows($elsewhere, 'rec_granted'));
+        $this->assertSame([false, false, false, true, true], $this->on($k), 'everything but account mail starts off');
+        $this->assertSame([true, true, true, true, true], $this->on(), 'in no kingdom');
+        $this->assertSame('their kingdom has not turned this email on', $prefs->WhyNot($this->player, 'welcome'));
+        $this->assertFalse((new MailQueue())->Add($this->player, 'welcome', 'S', 'x'));
 
-        $this->switch->Set($k, EmailSwitch::ALL, false, 1);
-        $this->assertSame([false, false, false, true, true], $this->on($k));
-        $this->assertFalse($this->switch->Set($k, 'password_reset', false, 1), 'not theirs to turn off');
+        $this->assertTrue($this->switch->Set($k, 'rec_granted', true, 1));
+        $this->assertSame([true, false, false, true, true], $this->on($k));
+        $this->assertTrue($prefs->Allows($this->player, 'rec_granted'));
+        $this->assertFalse($prefs->Allows($elsewhere, 'rec_granted'));
+        foreach (['password_reset', EmailSwitch::ALL, 'nonsense'] as $type) {
+            $this->assertFalse($this->switch->Set($k, $type, false, 1));
+        }
 
         // Their yes does not undo the ORK's no.
-        $this->switch->Set($k, EmailSwitch::ALL, true, 1);
         $this->switch->Set($k, 'newsletter', true, 1);
         $this->switch->Set(0, 'newsletter', false, 1);
         $this->assertFalse($this->switch->On('newsletter', $k));
@@ -114,6 +116,34 @@ final class EmailConsoleTest extends TestCase
         $this->assertGreaterThan(0, $before['to']);
         $this->assertSame([0, 0], [$count()['to'], $before['kingdom']]);
         $this->assertGreaterThanOrEqual($before['to'], $count()['kingdom']);
+        $this->sql("DELETE FROM {email_switch} WHERE kingdom_id = $k AND type = 'newsletter'");
+        $this->assertSame(0, $count()['to'], 'not reviewed is off too');
+    }
+
+    public function test_what_a_kingdom_has_not_reviewed(): void
+    {
+        $k = $this->kingdom;
+        $all = array_values(array_diff(array_map('strval', array_keys(EmailPreference::Every())), EmailSwitch::ACCOUNT));
+        $this->assertSame($all, $this->switch->Unreviewed($k));
+        $this->assertSame([], $this->switch->Unreviewed(0));
+
+        $this->switch->Set(0, 'newsletter', false, 1);
+        $this->assertNotContains('newsletter', $this->switch->Unreviewed($k), 'nothing to choose while the ORK has it off');
+        $this->switch->Set($k, 'welcome', true, 1);
+        $this->assertTrue($this->switch->SetAll($k, false, 1, true));
+        $this->assertSame([], $this->switch->Unreviewed($k));
+        $this->assertTrue($this->switch->On('welcome', $k), 'what they chose is kept');
+        $this->switch->Set(0, 'newsletter', true, 1);
+        $this->assertSame(['newsletter'], $this->switch->Unreviewed($k));
+
+        $this->assertTrue($this->switch->SetAll($k, true, 1));
+        $this->assertSame([true, true, true, true, true], $this->on($k));
+        $this->assertTrue($this->switch->SetAll($k, false, 1));
+        $this->assertSame([false, false, false, true, true], $this->on($k));
+        $this->assertFalse($this->switch->SetAll(0, false, 1), 'the ORK has a switch of its own');
+        $this->switch->Set(0, EmailSwitch::ALL, false, 1);
+        $this->sql('DELETE FROM {email_switch} WHERE kingdom_id > 0');
+        $this->assertSame([], $this->switch->Unreviewed($k));
     }
 
     public function test_what_a_kingdom_sees_and_what_its_players_see(): void
@@ -124,6 +154,7 @@ final class EmailConsoleTest extends TestCase
             $this->sql('INSERT INTO {mail_queue} (mundane_id, type, subject, html, body_text, status, next_attempt_at, created_at, finished_at)'
                 . " VALUES ($id, 'newsletter', 'S', '', '', 'sent', NOW(), NOW(), NOW())");
         }
+        $this->fixture->turnOnEmail('newsletter', 'announcement', 'second_granted', 'missed_you');
         $this->switch->Set($k, 'rec_granted', false, $this->player);
         $this->switch->Set(0, 'second_granted', false, 1);
         $status = new EmailStatus();
@@ -131,27 +162,28 @@ final class EmailConsoleTest extends TestCase
 
         $this->assertArrayNotHasKey('password_reset', $emails);
         $this->assertArrayNotHasKey('sign_in_code', $emails);
-        $this->assertSame([false, false], [$emails['rec_granted']['on'], $emails['rec_granted']['ork_off']]);
-        $this->assertSame([true, true], [$emails['second_granted']['on'], $emails['second_granted']['ork_off']]);
+        $see = static fn (string $t): array => [$emails[$t]['on'], $emails[$t]['ork_off'], $emails[$t]['new']];
+        $this->assertSame([false, false, false], $see('rec_granted'));
+        $this->assertSame([true, true, false], $see('second_granted'));
+        $this->assertSame([false, false, true], $see('welcome'));
         $this->assertSame(1, $emails['newsletter']['sent'], 'only its own players count');
         $this->assertSame(3, array_column($status->Emails(), 'sent', 'type')['newsletter']);
-        $this->assertSame(['rec_granted'], array_keys($this->switch->Changes($k)));
-        $this->assertSame([[$k, 'Your recommendation was granted']], array_map(static fn (array $r): array => [$r['id'], $r['off']], $status->Kingdoms()));
+        $this->assertArrayHasKey('rec_granted', $this->switch->Changes($k));
+        $row = array_column($status->Kingdoms(), null, 'id')[$k];
+        $this->assertStringContainsString('Newsletters', $row['on']);
+        $this->assertStringNotContainsString('Your recommendation', $row['on']);
+        $this->assertSame(count($this->switch->Unreviewed($k)), $row['new']);
 
         $prefs = new EmailPreference();
         $this->assertArrayNotHasKey('rec_granted', $prefs->Get($this->player)['Types']);
-        $this->assertArrayHasKey('rec_granted', $prefs->Get($elsewhere)['Types']);
+        $this->assertArrayHasKey('newsletter', $prefs->Get($this->player)['Types']);
         $this->assertSame(['Your recommendation was granted'], $prefs->KingdomOff($this->player), 'not what the ORK has off');
-        $this->assertSame([], $prefs->KingdomOff($elsewhere));
-
-        $this->switch->Set($k, EmailSwitch::ALL, false, 1);
-        $this->assertSame('Everything', $status->Kingdoms()[0]['off']);
-        $this->assertSame([], $prefs->ListedFor($this->player, false));
         $this->assertSame(['password_reset', 'sign_in_code'], array_keys($prefs->ListedFor($this->player, true)));
     }
 
     public function test_copies_already_waiting_are_dropped(): void
     {
+        $this->fixture->turnOnEmail();
         $queue = new MailQueue();
         $this->assertTrue($queue->Add($this->player, 'welcome', 'S', 'x'));
         $this->switch->Set(0, 'welcome', false, 1);
@@ -218,6 +250,7 @@ final class EmailConsoleTest extends TestCase
 
     public function test_a_player(): void
     {
+        $this->fixture->turnOnEmail();
         $status = new EmailStatus();
         $why = fn (): array => array_filter(array_column($status->Player($this->player)['would'], 'why', 'name'));
         $this->assertSame([], $why());

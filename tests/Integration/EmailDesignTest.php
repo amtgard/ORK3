@@ -25,6 +25,7 @@ final class EmailDesignTest extends TestCase
         }
         $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . 'email_design');
         $this->designs = new EmailDesign();
+        $this->fixture->turnOnEmail();
     }
 
     protected function tearDown(): void

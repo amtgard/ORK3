@@ -25,6 +25,7 @@ final class PlayerEmailsTest extends TestCase
         }
         $this->clear();
         $this->email = new PlayerEmails();
+        $this->fixture->turnOnEmail();
         $this->park = $this->fixture->firstParkId();
         // Someone still plays here, so the park's sign-ins are being entered.
         $this->regular = $this->fixture->addPlayer($this->park, 'regular')['mundane_id'];
@@ -196,6 +197,9 @@ final class PlayerEmailsTest extends TestCase
         $this->assertArrayNotHasKey($type, $prefs->Get($id)['Types']);
 
         $this->assertSame(3, $designs->Publish($type, 2, $this->regular)['revision']);
+        $this->assertSame(0, $this->email->Run(), 'their kingdom has not turned it on');
+        $this->assertArrayNotHasKey($type, $prefs->Get($id)['Types']);
+        $this->fixture->turnOnEmail($type);
         $this->assertTrue($prefs->Get($id)['Types'][$type], 'on until they turn it off');
         $this->assertSame(1, $this->email->Run());
         $this->assertSame(0, $this->email->Run());
@@ -218,6 +222,7 @@ final class PlayerEmailsTest extends TestCase
         $designs->Save($type, 1, ['trigger' => 'after', 'days' => 14, 'subject' => 'Two weeks!', 'blocks' => [['type' => 'text', 'text' => 'Hi']]]
             + $designs->Load($type)['draft'], 1);
         $this->assertSame([], $designs->Publish($type, 2, 1)['problems']);
+        $this->fixture->turnOnEmail($type);
 
         $this->newPlayer(13);
         $this->newPlayer(21 + 7);

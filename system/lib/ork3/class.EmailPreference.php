@@ -109,7 +109,7 @@ class EmailPreference
     /**
      * The kinds of email players are told about. One that is turned off is left out.
      *
-     * @param int $kingdomId also leave out what this kingdom has turned off
+     * @param int $kingdomId also leave out what this kingdom has not turned on
      *
      * @return array<string, array{label: string, detail: string}>
      */
@@ -129,7 +129,7 @@ class EmailPreference
     }
 
     /**
-     * The optional email a player would get if their kingdom had not turned it off.
+     * The optional email a player could get if their kingdom turned it on.
      *
      * @return list<string> labels
      */
@@ -166,7 +166,7 @@ class EmailPreference
         }
         $kingdomId = $this->kingdomOf($mundaneId);
         if (!Ork3::$Lib->emailswitch->On($type, $kingdomId)) {
-            return Ork3::$Lib->emailswitch->On($type) ? 'their kingdom has turned this email off' : 'this email is turned off';
+            return Ork3::$Lib->emailswitch->On($type) ? 'their kingdom has not turned this email on' : 'this email is turned off';
         }
         if ($known['essential']) {
             return '';

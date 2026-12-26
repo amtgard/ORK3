@@ -487,7 +487,7 @@
 			});
 			return;
 		}
-		window.orkConfirm(moment().who + ' Email already sent does not change.', () => run('Publishing...', async () => {
+		window.orkConfirm(moment().who + (['password_reset', 'sign_in_code'].includes(email.type) ? '' : ' Only players whose kingdom has turned it on get it.') + ' Email already sent does not change.', () => run('Publishing...', async () => {
 			if ((dirty() || email.revision === 0) && !(await save())) { return; }
 			const r = await post('publish', { Type: email.type, Revision: email.revision });
 			if (r.status !== 0) {

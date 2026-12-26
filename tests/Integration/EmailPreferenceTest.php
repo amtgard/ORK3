@@ -30,6 +30,7 @@ final class EmailPreferenceTest extends TestCase
             }
         }
         $this->clear();
+        $this->fixture->turnOnEmail();
         $this->smtp = new FakeSmtp();
         $this->queue = new MailQueue();
         $this->prefs = new EmailPreference();

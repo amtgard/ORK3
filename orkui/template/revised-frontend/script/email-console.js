@@ -1,5 +1,5 @@
 /* Email Console (EmailConsole_index.tpl): the switches and the player lookup.
-   Email Settings of a kingdom (EmailSettings_kingdom.tpl) has only the switches, and sets ecTurn and ecWarn. */
+   Email Settings of a kingdom (EmailSettings_kingdom.tpl) has only the switches and data-bulk buttons, and sets ecTurn and ecWarn. */
 (function () {
 	'use strict';
 	const $ = (id) => document.getElementById(id);
@@ -41,7 +41,10 @@
 		if (r.status !== 0) { return; }
 		box.checked = on;
 		const by = document.querySelector('[data-by="' + box.dataset.type + '"]');
-		if (by) { by.textContent = on ? '' : 'Turned off by you, just now.'; }
+		if (by) { by.textContent = 'Turned ' + (on ? 'on' : 'off') + ' by you, just now.'; }
+		// It has been reviewed now.
+		box.closest('.ec-row').querySelector('.ork-review-dot')?.remove();
+		if ($('ec-review') && !document.querySelector('.ec-row .ork-review-dot')) { $('ec-review').hidden = true; }
 		if (box.dataset.type === '*') { $('ec-list').classList.toggle('ec-off', !on); }
 	}
 
@@ -53,6 +56,19 @@
 			if (on || !WARN[box.dataset.type]) { turn(box, on); return; }
 			window.orkConfirm(WARN[box.dataset.type], () => turn(box, false), { title: 'Turn off "' + box.dataset.name + '"?', okLabel: 'Turn off' });
 		};
+	});
+
+	document.querySelectorAll('[data-bulk]').forEach((button) => {
+		const send = async () => {
+			button.disabled = true;
+			const r = await post('turn', { Type: '*', On: button.dataset.bulk === 'on' ? 1 : 0, Unreviewed: button.dataset.bulk === 'rest' ? 1 : 0 });
+			if (r.status === 0) { location.reload(); return; }
+			button.disabled = false;
+			$('ec-error').hidden = false;
+			$('ec-error').textContent = r.error;
+		};
+		button.onclick = () => button.dataset.bulk === 'off'
+			? window.orkConfirm(WARN.off, send, { title: 'Turn all of these off?', okLabel: 'Turn off' }) : send();
 	});
 
 	// ---- A player ----

@@ -37,7 +37,7 @@ class Controller_EmailSettings extends Controller
         $this->template = '../revised-frontend/EmailSettings_kingdom.tpl';
     }
 
-    /** POST Type and On=0|1. */
+    /** POST Type and On=0|1. Type * is all of them, or with Unreviewed=1 those not reviewed. */
     public function turn($id = null)
     {
         header('Content-Type: application/json');
@@ -54,7 +54,10 @@ class Controller_EmailSettings extends Controller
             $this->reply(5, 'Only those who can manage this kingdom can do this.');
         }
         $type = is_string($_POST['Type'] ?? null) ? $_POST['Type'] : '';
-        $ok = $this->EmailConsole->turn_for_kingdom((int) $id, $type, ($_POST['On'] ?? '') === '1', $uid);
+        $on = ($_POST['On'] ?? '') === '1';
+        $ok = $type === '*'
+            ? $this->EmailConsole->turn_all_for_kingdom((int) $id, $on, $uid, ($_POST['Unreviewed'] ?? '') === '1')
+            : $this->EmailConsole->turn_for_kingdom((int) $id, $type, $on, $uid);
         $this->reply($ok ? 0 : 1, $ok ? '' : 'That could not be saved. Try again.');
     }
 

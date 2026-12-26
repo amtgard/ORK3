@@ -22,7 +22,7 @@ class Model_EmailConsole extends Model
         return Ork3::$Lib->emailstatus->Emails($kingdomId);
     }
 
-    /** @return array<string, array{by: string, at: string}> who turned off what is off; '*' is everything */
+    /** @return array<string, array{by: string, at: string}> who made each choice */
     public function kingdom_changes(int $kingdomId): array
     {
         return Ork3::$Lib->emailswitch->Changes($kingdomId);
@@ -33,7 +33,19 @@ class Model_EmailConsole extends Model
         return $kingdomId > 0 && Ork3::$Lib->emailswitch->Set($kingdomId, $type, $on, $uid);
     }
 
-    /** Kingdoms that have turned something off. */
+    /** @param bool $unreviewed only what the kingdom has not reviewed */
+    public function turn_all_for_kingdom(int $kingdomId, bool $on, int $uid, bool $unreviewed): bool
+    {
+        return Ork3::$Lib->emailswitch->SetAll($kingdomId, $on, $uid, $unreviewed);
+    }
+
+    /** Whether a kingdom has emails it has not reviewed. */
+    public function needs_review(int $kingdomId): bool
+    {
+        return Ork3::$Lib->emailswitch->Unreviewed($kingdomId) !== [];
+    }
+
+    /** Every active kingdom, and what it has turned on. */
     public function kingdoms(): array
     {
         return Ork3::$Lib->emailstatus->Kingdoms();

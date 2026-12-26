@@ -375,6 +375,7 @@
 				<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls)): ?>
 				<li data-kntab="admin">
 					<i class="fas fa-cog"></i><span class="kn-tab-label"> Admin Tasks</span>
+					<?php if (!empty($EmailNeedsReview)): ?><span class="ork-review-dot" role="img" aria-label="Email Settings need a review" title="Email Settings need a review"></span><?php endif; ?>
 				</li>
 				<?php endif; ?>
 			</ul>
@@ -951,7 +952,7 @@
 					<h5><i class="fas fa-cog"></i> Kingdom</h5>
 					<ul>
 						<li><a href="<?= UIR ?>Admin/permissions/Kingdom/<?= $kingdom_id ?>">Roles &amp; Permissions</a></li>
-						<li><a href="<?= UIR ?>EmailSettings/kingdom/<?= $kingdom_id ?>">Email Settings</a></li>
+						<li><a href="<?= UIR ?>EmailSettings/kingdom/<?= $kingdom_id ?>">Email Settings<?php if (!empty($EmailNeedsReview)): ?> <span class="ork-review-dot" role="img" aria-label="Needs a review" title="Needs a review"></span><?php endif; ?></a></li>
 						<li><a href="#" onclick="knOpenClaimParkModal();return false;">Claim Park</a></li>
 					</ul>
 				</div>

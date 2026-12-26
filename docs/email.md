@@ -29,7 +29,9 @@ ORK admins manage all of it at **Admin > Email Console** (`EmailConsole`):
 - With password resets off, the forgot-password page says to ask an officer, whoever asks. With verification codes off, `BeginClaimOrkMail` answers with an error.
 - If the switches cannot be read, only essential mail is sent.
 
-**Kingdoms:** those who can manage a kingdom (the same people as for Roles & Permissions) choose for its own players in **Email Settings**, on the Admin tab of the kingdom's page (`EmailSettings/kingdom/<id>`). It covers players whose home kingdom it is. A kingdom can turn off each email or all of them, except password resets and verification codes. It cannot turn on what the ORK has turned off. Everything starts on. Players see in Email Preferences what their kingdom has turned off, and the Email Console lists the kingdoms that have turned something off.
+**Kingdoms:** every email starts **off** for every kingdom, except password resets and verification codes, which a kingdom cannot turn off. Players get the rest, the welcome included, only once their home kingdom turns it on. Players in no kingdom get what the ORK has on. Those who can manage a kingdom (the same people as for Roles & Permissions) choose in **Email Settings**, on the Admin Tasks tab of the kingdom's page (`EmailSettings/kingdom/<id>`). A principality chooses for itself. A kingdom cannot turn on what the ORK has turned off.
+
+A red dot on the Admin Tasks tab, the Email Settings link and each email leads managers there until each email has been turned on or left off on purpose. A new email published in the designer starts off and brings the dot back. What was not sent while an email was off is not sent later, except that emails some days after registering or lapsing still go out if they are no more than 6 days late. Email Preferences tells players what their kingdom has not turned on, and the Email Console lists what each kingdom has on.
 
 `EmailStatus` works out what the console shows. The jobs and the direct senders call `EmailStatus::Note`, which keeps the last success and failure of each in `ork_email_job`.
 
@@ -38,7 +40,7 @@ ORK admins manage all of it at **Admin > Email Console** (`EmailConsole`):
 Every type is listed in `EmailPreference::TYPES` or comes from the Email Designer, and the queue refuses one that is in neither.
 
 - **Essential** mail (password resets, sign-in codes, the welcome) ignores preferences, has no unsubscribe link, and says so at the foot of the message.
-- **Optional** mail starts on. Players can turn off each type, or all of it, in Email Preferences on their own profile or from the unsubscribe link. "All" also covers types added later. Only the player can change this.
+- **Optional** mail starts on for each player, once their kingdom has turned it on. Players can turn off each type, or all of it, in Email Preferences on their own profile or from the unsubscribe link. "All" also covers types added later. Only the player can change this.
 
 To add an email, see "Adding a kind of email". Never mark a type essential to get around preferences.
 
