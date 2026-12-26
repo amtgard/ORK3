@@ -29,10 +29,10 @@
 	$awards       = $bundle['Awards']       ?? [];
 	$participants = $bundle['Participants'] ?? [];
 
-	// F3: a null bundle means results are not yet published (competition still open and the
+	// A null bundle means results are not yet published (competition still open and the
 	// viewer is neither admin nor judge). The Results tab then shows an empty state.
 	$resultsPublished = ($bundle !== null);
-	// F2 (render side): a non-admin judge under anonymous judging must not see entrant persona.
+	// A non-admin judge under anonymous judging must not see entrant persona.
 	// (ArtsSciences::entrant_names_hidden decides; this only picks the wording and the columns.)
 	$isClosed    = $compStatus === 'closed';
 	$isAnonymous = !empty($competition['AnonymousJudging']);
@@ -94,13 +94,9 @@
 <style>
 .as-page { padding: 8px 0 24px; }
 
-/* M23: visually-hidden text. Gives the empty action-column headers a programmatic name
-   without changing anything that is rendered. Width-agnostic a11y → base rule.
-   The standard clip/clip-path recipe, plus left:0 — with no offset at all the box keeps its
-   STATIC position while its containing block is the initial containing block, so a span sitting
-   in a wide table inside .as-table-scroll landed at document x≈390 and pushed
-   documentElement.scrollWidth past clientWidth. Pinned to the ICB's left edge it can never
-   contribute horizontal overflow, and at 1x1 + overflow:hidden + clip it still renders nothing. */
+/* Text for screen readers only, such as the name of an empty action-column header.
+   left:0 matters: without an offset the box keeps its static position, and inside a wide table that
+   makes the whole page scroll sideways. */
 .as-sr-only {
 	position: absolute; left: 0; width: 1px; height: 1px; padding: 0; margin: -1px;
 	overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
@@ -112,10 +108,8 @@
 	color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 	display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;
 }
-/* F43: the full-brightness purple gradient was carried straight into dark mode, while the
-   identically-named hero on ArtsSciences_index.tpl already resolves to the card surface there.
-   Same treatment (same values) so the two heroes agree; the base rule has no border, so the
-   border is declared in full rather than as border-color alone. Light mode is untouched. */
+/* In dark mode the hero sits on the card surface, as on ArtsSciences_index.tpl. The base rule has
+   no border, so the border is declared in full here. */
 html[data-theme="dark"] .as-hero { background: var(--ork-card-bg); border: 1px solid var(--ork-border); }
 .as-hero h1 { background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: 0 1px 4px rgba(0,0,0,0.4); margin: 0 0 4px; font-size: 1.7em; color: #fff; }
 .as-hero .as-kingdom-link { font-size: 0.85em; opacity: 0.85; }
@@ -130,9 +124,8 @@ html[data-theme="dark"] .as-hero { background: var(--ork-card-bg); border: 1px s
 	font-size: 0.7em; font-weight: 700; text-transform: uppercase;
 	background: rgba(255,255,255,0.20); color: #fff;
 }
-/* F68: per-state colour coding of the hero status pill, mirroring the index
-   status-color scale. Opacities are lifted so the pill stays legible on the
-   purple hero gradient. Light + dark variants below. */
+/* Colour of the hero status pill per state, on the index's status scale. The opacities are higher
+   here so that the pill stays legible on the purple hero gradient. */
 .as-status-pill.as-status-draft   { background: rgba(226,232,240,0.92); color: #4a5568; }
 .as-status-pill.as-status-open    { background: rgba(198,246,213,0.94); color: #276749; }
 .as-status-pill.as-status-judging { background: rgba(250,240,199,0.96); color: #975a16; }
@@ -156,9 +149,8 @@ html[data-theme="dark"] .as-status-pill.as-status-closed  { background: rgba(120
 .as-stat-number { font-size: 1.5em; font-weight: 700; color: var(--ork-text); line-height: 1; }
 .as-stat-label  { font-size: 0.78em; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 
-/* M33: activateTab() scrolls this container back into view on a tab change. The app's fixed
-   #newmenu is 48px tall at EVERY width, so the scroll-margin that keeps the tab bar clear of it
-   is width-agnostic → base rule. */
+/* activateTab() scrolls this back into view. The margin keeps it clear of the app's fixed 48px
+   #newmenu. */
 .as-tabs { background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); scroll-margin-top: 56px; }
 .as-tab-nav {
 	display: flex; flex-wrap: wrap; list-style: none; padding: 0; margin: 0;
@@ -173,10 +165,7 @@ html[data-theme="dark"] .as-status-pill.as-status-closed  { background: rgba(120
 }
 .as-tab-nav .as-tab:hover { color: var(--ork-text); }
 .as-tab-nav .as-tab.as-tab-active { color: #5a67d8; border-bottom-color: #5a67d8; font-weight: 600; }
-/* F39: #5a67d8 is only 2.49:1 on the dark card surface (#2d3748) — the ACTIVE tab, i.e. the one
-   label that has to be readable, was the least readable. #a3bffa (already used by .as-aw-score /
-   .as-grid-col-score in dark) lands at 6.5:1. Colour-contrast only → width-agnostic base-level
-   dark override. */
+/* The brand blue is only 2.49:1 on the dark card; this one is 6.5:1. */
 html[data-theme="dark"] .as-tab-nav .as-tab.as-tab-active { color: #a3bffa; border-bottom-color: #a3bffa; }
 .as-tab-nav .as-tab:focus-visible { outline: 2px solid #5a67d8; outline-offset: -3px; border-radius: 4px; }
 .as-tab-panel { padding: 22px 24px; }
@@ -189,25 +178,20 @@ html[data-theme="dark"] .as-tab-nav .as-tab.as-tab-active { color: #a3bffa; bord
 .as-table th { font-weight: 600; color: var(--ork-text-muted); font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.04em; }
 .as-table tbody tr:hover { background: rgba(90,103,216,0.04); }
 .as-table .as-row-actions { text-align: right; white-space: nowrap; }
-/* F39: the leaderboard's Final Score cell used to carry an INLINE color:#5a67d8 (2.49:1 on the
-   dark card) that no theme override can reach. The declarations moved into a class so dark mode
-   can lighten it to #a3bffa (6.5:1). td.as-lb-score out-specifies `.as-table td`'s text-align. */
+/* td.as-lb-score, because it has to beat the text-align of `.as-table td`. */
 .as-table td.as-lb-score { text-align: right; font-weight: 700; color: #5a67d8; }
 .as-table td.as-lb-score.as-lb-score-none { color: var(--ork-text-muted); }
 html[data-theme="dark"] .as-table td.as-lb-score:not(.as-lb-score-none) { color: #a3bffa; }
-/* M29: adjacent row actions must never touch — Edit sat 0-1px from Delete across five
-   tables and the taxonomy tree. Pure spacing, width-agnostic, so this is a base rule.
-   The five table variants are <td>s and MUST stay table-cells: display:flex on a <td>
-   wraps it in an anonymous cell box, which drops `.as-table td { vertical-align: top }`
-   and un-collapses the row's bottom border. They get the gap from a sibling margin
-   instead; only the taxonomy tree's <span> is flexed. */
+/* Adjacent row actions must never touch. The table variants are <td>s and MUST stay table cells:
+   display:flex on a <td> wraps it in an anonymous cell box, which drops
+   `.as-table td { vertical-align: top }` and un-collapses the row's bottom border. They get the gap
+   from a sibling margin instead; only the taxonomy tree's <span> is flexed. */
 td.as-row-actions > button + button { margin-left: 8px; }
 span.as-row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
 
 .as-btn { padding: 7px 14px; border: 1px solid var(--ork-border); background: var(--ork-card-bg); color: var(--ork-text); border-radius: 6px; cursor: pointer; font-size: 0.88em; }
 .as-btn:hover { background: var(--ork-bg-secondary); }
-/* F47 (WCAG 2.4.7): visible keyboard focus for action buttons and the List/Grid toggle,
-   matching the tab treatment. Without this the reset toggle buttons had no focus indicator. */
+/* Visible keyboard focus (WCAG 2.4.7) for action buttons and the List/Grid toggle, matching the tabs. */
 .as-btn:focus-visible,
 .as-view-toggle .as-view-btn:focus-visible { outline: 2px solid #5a67d8; outline-offset: 2px; }
 .as-btn-primary { background: linear-gradient(135deg, #5a67d8, #805ad5); color: #fff; border: none; }
@@ -216,15 +200,10 @@ span.as-row-actions { display: inline-flex; align-items: center; justify-content
 .as-btn-danger:hover { background: rgba(229,62,62,0.1); }
 html[data-theme="dark"] .as-btn-danger { color: #feb2b2; }
 .as-btn-ghost { background: transparent; border: none; color: var(--ork-text-muted); padding: 4px 8px; cursor: pointer; }
-/* M29: every ghost action used to turn red on hover, so Edit read as destructive as Delete.
-   Neutral hover for ordinary actions; destructive rows carry .as-btn-danger-ghost and stay
-   red at rest. Semantic colour only — width-agnostic, hence a base rule. */
+/* Neutral hover for ordinary actions; destructive ones carry .as-btn-danger-ghost and are red at rest. */
 .as-btn-ghost:hover { color: var(--ork-text); background: rgba(90,103,216,0.10); border-radius: 4px; }
-/* .as-row-tools button.as-row-del (the Remove on an eligibility / tiebreaker rule row) is the
-   module's other destructive ghost. It used to carry its own hover-only red, so after the M29
-   redesign the two destructive families no longer matched — it joins the selector list instead
-   of keeping a private copy of the same colours. Its specificity beats the generic
-   .as-row-tools button rules further down, so source order is irrelevant. */
+/* .as-row-tools button.as-row-del (the Remove on an eligibility / tiebreaker rule row) is the other
+   destructive ghost. Its specificity beats the generic .as-row-tools button rules further down. */
 .as-btn-ghost.as-btn-danger-ghost,
 .as-row-tools button.as-row-del { color: #c53030; }
 .as-btn-ghost.as-btn-danger-ghost:hover,
@@ -237,17 +216,14 @@ html[data-theme="dark"] .as-row-tools button.as-row-del:hover { color: #fc8181; 
 .as-btn-ghost:disabled:hover { background: transparent; color: var(--ork-text-muted); }
 .as-btn-ghost:focus-visible { outline: 2px solid #5a67d8; outline-offset: 1px; border-radius: 4px; }
 .as-btn-row { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 14px; }
-/* M32: the judging Save row's layout used to be an inline style on the generated wrapper, and an
-   inline style beats a media query — it is lifted into CSS verbatim so the phone block can pin
-   the row. Identical rendering to the inline style it replaces (mirrors .as-judging-toolbar). */
+/* The judging Save row. In CSS, not an inline style, so that the phone block can pin it. */
 .as-judging-save-row { display: flex; justify-content: flex-end; margin-top: 12px; }
-/* M32: Prev/Next duplicated into the sticky save bar are a PHONE affordance — hidden by default
-   so desktop is untouched, revealed only inside the 600px block. */
+/* Prev/Next in the sticky save bar are for phones only; the 600px block reveals them. */
 .as-sticky-only { display: none; }
 
 .as-empty-mini { padding: 26px; text-align: center; color: var(--ork-text-muted); font-style: italic; }
 
-/* F62: distinct load-error state (separate from the genuine-empty copy) with a Retry affordance. */
+/* Load error, set apart from the "nothing here yet" text, with a Retry. */
 .as-load-error { font-style: normal; color: var(--ork-text); }
 .as-load-error i { color: #c53030; margin-right: 6px; }
 .as-load-error .as-retry-btn { margin-left: 10px; padding: 4px 12px; font-size: 0.85em; }
@@ -278,9 +254,7 @@ html[data-theme="dark"] .as-row-tools button.as-row-del:hover { color: #fc8181; 
 .as-judging-nav { padding: 6px 10px; vertical-align: middle; }
 .as-judging-nav:disabled { opacity: 0.4; cursor: not-allowed; }
 #as-judging-entry-picker option.as-entry-judged { font-style: italic; color: var(--ork-text-muted); }
-/* M4: the entry picker sizes to its longest option (500px+) and overran the viewport.
-   min-width is lifted off the element's inline style (inline would beat a media query) and
-   max-width caps it to its container at every width. */
+/* The entry picker sizes to its longest option, which can be wider than the screen. */
 #as-judging-entry-picker { min-width: 280px; max-width: 100%; text-overflow: ellipsis; }
 /* Judging toolbar: same declarations that were inline on the wrapper <div>, moved into CSS so
    the narrow-width blocks can restack it (desktop rendering is unchanged). */
@@ -385,28 +359,21 @@ html[data-theme="dark"] .as-tax-badge-inactive { background: rgba(255,255,255,0.
 .as-drop-zone.as-drop-over { background: #5a67d8; }
 
 /* Score sliders */
-/* M3: the slider track is minmax(0, 220px) — a fixed 220px column cannot shrink, so at any
-   width where 1fr + 220px + 1fr exceeds the container the score readout is pushed off-screen. */
+/* The slider track is minmax(0, 220px): a fixed column cannot shrink, and would push the score off
+   the side of a narrow screen. */
 .as-score-grid { display: grid; grid-template-columns: 1fr minmax(0, 220px) 1fr; gap: 8px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--ork-border); }
 .as-score-grid:last-child { border-bottom: none; }
 .as-score-grid label { font-weight: 600; color: var(--ork-text); margin: 0; font-size: 0.92em; }
 .as-score-grid input[type="range"] { width: 100%; }
-/* F44: the judging sliders inherited the browser's LIGHT native track, so a four-criterion entry
-   rendered four bright white bars across the dark form. Same technique .as-rec-toggle input uses
-   (accent-color) plus color-scheme so the UA paints the whole control — track, thumb and focus
-   ring — in its dark palette. Theme-only → dark override, light is untouched. */
+/* Without color-scheme the browser paints its bright light-mode slider track on the dark form. */
 html[data-theme="dark"] .as-score-grid input[type="range"] { color-scheme: dark; accent-color: #a3bffa; }
-/* F39: the entry-documentation disclosure inside the judging form was an inline #5a67d8
-   (2.49:1 on --ork-bg-secondary in dark). Class + dark override → 6.5:1. */
+/* The entry's documentation, folded away inside the judging form. */
 .as-doc-summary { cursor: pointer; color: #5a67d8; }
 html[data-theme="dark"] .as-doc-summary { color: #a3bffa; }
 .as-score-grid .as-score-value { font-weight: 700; color: #5a67d8; font-size: 1.05em; min-width: 36px; text-align: center; }
-/* F39: the judge's own score readout at 2.49:1 on the dark card. #a3bffa is 6.5:1 on the card and
-   5.6:1 inside the number field (--ork-input-bg #374151), which inherits this colour. */
+/* The brand blue is only 2.49:1 on the dark card; this one is 6.5:1. The number field inherits it. */
 html[data-theme="dark"] .as-score-grid .as-score-value { color: #a3bffa; }
-/* M46: the readout is now a real number input two-way bound to the slider, so a score can be
-   TYPED (a 220px drag-only track gave ~22px per 0.5 step). Visual weight is kept close to the
-   old bold readout. Width-agnostic input affordance → base rule. */
+/* The score is a number field as well as a slider, so that it can be typed. */
 .as-score-grid .as-score-value input.as-score-num {
 	width: 4.4em; box-sizing: border-box; padding: 4px 4px;
 	border: 1px solid var(--ork-border); border-radius: 6px;
@@ -416,7 +383,7 @@ html[data-theme="dark"] .as-score-grid .as-score-value { color: #a3bffa; }
 }
 .as-score-grid .as-score-value input.as-score-num:focus-visible { outline: 2px solid #5a67d8; outline-offset: 1px; }
 .as-score-grid textarea { grid-column: 1 / -1; min-height: 50px; padding: 7px 9px; border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-input-bg); color: var(--ork-text); font-size: 0.86em; resize: vertical; }
-/* F53: slider endpoint labels + a distinct treatment for an untouched-default row. */
+/* Slider end labels, and a row the judge has not touched yet. */
 .as-score-slider { display: flex; flex-direction: column; }
 .as-score-ends { display: flex; justify-content: space-between; margin-top: 2px; font-size: 0.72em; color: var(--ork-text-muted); font-variant-numeric: tabular-nums; }
 .as-score-default-tag {
@@ -447,9 +414,8 @@ html[data-theme="dark"] .as-score-default-tag { background: rgba(255,255,255,0.1
 .as-rec-char-count { display: block; margin-top: 4px; font-size: 0.78em; color: var(--ork-text-muted); }
 .as-rec-char-count.as-rec-char-warn { color: #d69e2e; font-weight: 600; }
 .as-rec-rank-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-/* M23b: with the roving tabindex the CONTAINER takes focus, so the ring belongs on the active
-   option rather than around the whole strip — otherwise the keyboard user cannot see which rank
-   the arrow keys are on. */
+/* The container holds the focus here, so the ring goes on the active option: that is the rank the
+   arrow keys are on. */
 .as-rec-rank-pills:focus { outline: none; }
 .as-rec-rank-pills:focus-visible { outline: none; }
 .as-rec-rank-pills:focus-visible .as-rec-rank-pill.as-rec-rank-selected { outline: 2px solid #5a67d8; outline-offset: 2px; }
@@ -465,10 +431,7 @@ html[data-theme="dark"] .as-score-default-tag { background: rgba(255,255,255,0.1
 .as-rec-rank-pill.as-rec-rank-selected { background: #5a67d8; color: #fff; border-color: #5a67d8; }
 .as-rec-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .as-rec-error { color: #c53030; font-size: 0.85em; margin-top: 4px; }
-/* F42: #c53030 is 5.47:1 in light but only 2.19:1 on the dark card — the one message telling a
-   judge their recommendation failed to save was the least readable text on the panel. #feb2b2 is
-   the module's established dark error colour (.as-results-warn-error, .as-btn-danger-ghost) and
-   reads 6.6:1 over the .as-rec-section surface. Colour-contrast only → dark override. */
+/* The error red is only 2.19:1 on the dark card; #feb2b2 is the module's dark error colour. */
 html[data-theme="dark"] .as-rec-error { color: #feb2b2; }
 
 .as-rec-sealed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 4px; }
@@ -482,9 +445,7 @@ html[data-theme="dark"] .as-rec-error { color: #feb2b2; }
 }
 .as-rec-withdraw:hover { color: #9b2c2c; }
 .as-rec-withdraw.as-rec-withdraw-confirm { background: #c53030; color: #fff; text-decoration: none; border-radius: 4px; padding: 4px 8px; }
-/* F42: same 2.19:1 red on the dark card. Mirrors the .as-btn-danger-ghost dark pair already in
-   this file — #feb2b2 at rest (7.0:1), #fc8181 on hover (4.9:1). The confirm state keeps its
-   solid #c53030 fill (white-on-red is 5.5:1 in both themes) and is left alone. */
+/* Same dark reds as .as-btn-danger-ghost. The confirm state's solid fill works in both themes. */
 html[data-theme="dark"] .as-rec-withdraw { color: #feb2b2; }
 html[data-theme="dark"] .as-rec-withdraw:hover { color: #fc8181; }
 html[data-theme="dark"] .as-rec-withdraw.as-rec-withdraw-confirm { color: #fff; }
@@ -497,16 +458,15 @@ html[data-theme="dark"] .as-rec-section { background: rgba(255,255,255,0.03); }
 .as-modal-overlay {
 	position: fixed; inset: 0; background: rgba(0,0,0,0.5);
 	display: flex; align-items: center; justify-content: center;
-	/* M10: the app's fixed nav (#newmenu) sits at z-index 9999 — the overlay has to clear it,
-	   or the nav stays lit and tappable over an open modal. */
+	/* Above the app's fixed nav (#newmenu, z-index 9999), which would otherwise stay tappable over
+	   an open modal. */
 	z-index: 10000;
 	opacity: 0; pointer-events: none; visibility: hidden;
 	transition: opacity 0.2s, visibility 0s 0.2s;
 }
 .as-modal-overlay.as-open { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity 0.2s, visibility 0s 0s; }
-/* M9/M15: the box is a flex column so ONLY the body scrolls — the header ✕ and the
-   footer Save/Cancel stay pinned instead of scrolling out of existence. 100dvh keeps the
-   box clear of mobile browser chrome; the 100vh line above it is the fallback. */
+/* The box is a flex column so ONLY the body scrolls: the header ✕ and the footer Save/Cancel stay
+   pinned. 100dvh keeps the box clear of mobile browser chrome; the 100vh line above it is the fallback. */
 .as-modal-box {
 	background: var(--ork-card-bg, #fff);
 	border: 1px solid var(--ork-border, #e2e8f0);
@@ -524,20 +484,17 @@ html[data-theme="dark"] .as-rec-section { background: rgba(255,255,255,0.03); }
 
 .as-field { margin-bottom: 12px; position: relative; }
 .as-field label { display: block; font-size: 0.82em; font-weight: 600; color: var(--ork-text); margin-bottom: 4px; }
-/* M23: a <label> that names a GROUP of controls (checkbox list, pill picker) is not a valid
-   label — those became <span role=group>+aria-labelledby captions. Same rendering as above. */
+/* A <label> cannot name a GROUP of controls (checkbox list, pill picker), so those have a
+   <span role=group> caption that looks the same. */
 .as-field .as-field-grouplabel { display: block; font-size: 0.82em; font-weight: 600; color: var(--ork-text); margin-bottom: 4px; }
 .as-field input[type="text"], .as-field input[type="number"], .as-field input[type="datetime-local"], .as-field input[type="date"], .as-field input[type="time"], .as-field select, .as-field textarea {
 	width: 100%; box-sizing: border-box;
 	padding: 8px 10px; border: 1px solid var(--ork-border); border-radius: 6px;
 	background: var(--ork-input-bg, #fff); color: var(--ork-text); font-size: 0.92em;
 }
-/* F47: the four Setup date/time fields are flatpickr-enhanced on desktop, but a mobile UA
-   substitutes its NATIVE date/time control — which was never covered by the selector above, so
-   those fields fell back to the UA's auto width, content-box sizing and black-on-white chrome.
-   They are named explicitly now; -webkit-appearance:none stops iOS re-skinning the box, and the
-   38px floor keeps the collapsed native control on the 38px rhythm of the text inputs.
-   Width-agnostic (the swap is UA-driven, not width-driven) → base rule. */
+/* On a phone flatpickr hands these fields to the browser's own date and time controls, which the
+   selector above does not cover. -webkit-appearance:none stops iOS re-skinning the box, and the
+   38px floor keeps an empty one as tall as the text inputs. */
 .as-field input[type="date"], .as-field input[type="time"], .as-field input[type="datetime-local"] {
 	min-width: 0; -webkit-appearance: none; appearance: none; min-height: 38px;
 }
@@ -548,18 +505,12 @@ html[data-theme="dark"] .as-field input[type="datetime-local"] { color-scheme: d
 .as-field textarea { min-height: 60px; resize: vertical; }
 .as-field-row { display: flex; gap: 10px; }
 .as-field-row > .as-field { flex: 1; }
-/* M18: Flatpickr is initialised with static:true so the calendar renders inside the
-   field (scrolling with it) instead of being pinned to the document below the fold.
-   static:true wraps the input in .flatpickr-wrapper, which is inline-block by default —
-   force it back to a full-width block so the Setup grid keeps its layout. */
+/* Flatpickr runs with static:true, so the calendar scrolls with its field. That wraps the input in
+   .flatpickr-wrapper, which is inline-block: make it full width again to keep the Setup grid. */
 .as-field .flatpickr-wrapper { position: relative; display: block; width: 100%; }
-/* An open static calendar has to clear BOTH phone-width sticky layers: .as-sticky-actions
-   (z-index 20 — equal, and later in the DOM, so it used to paint over the calendar's foot) and
-   .as-tab-nav (z-index 30, which covered a calendar opened near the top).
-   In practice flatpickr's own `.flatpickr-calendar.static.open { z-index: 999 }` wins the cascade —
-   same specificity (0,3,0), but the CDN stylesheet loads after this block — so an OPEN calendar
-   actually computes 999, which clears both layers and stays under the modal/nav range (10000+).
-   This 40 is the closed-state/no-CDN fallback; don't raise it expecting to move an open calendar. */
+/* A fallback only. flatpickr's own `.flatpickr-calendar.static.open { z-index: 999 }` loads after this
+   block and wins at the same specificity, so raising this does not move an open calendar. 999 clears
+   both sticky phone layers (20 and 30) and stays under the modals and the nav. */
 .as-field .flatpickr-calendar.static { z-index: 40; }
 
 .as-pill {
@@ -587,8 +538,7 @@ html[data-theme="dark"] .as-pill-warn   { background: rgba(252,129,129,0.20); co
 .as-aw-win .as-w-sub  { margin-top: 2px; font-size: 0.85em; color: var(--ork-text-muted); }
 .as-aw-win .as-w-sub em { font-style: italic; }
 .as-aw-win .as-w-counted { margin-top: 5px; font-size: 0.82em; color: var(--ork-text-muted); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-/* M38: these pills carry CONTENT (entry title + score), not chrome, so they take the 13px
-   content floor rather than the 11px chrome floor. Width-agnostic legibility → base rule. */
+/* These pills carry CONTENT (entry title + score), so they take the 13px content floor, not the 11px one. */
 .as-aw-win .as-w-counted .as-pill { font-size: 13px; }
 .as-aw-none { color: var(--ork-text-muted); font-style: italic; }
 .as-place { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; font-size: 0.68em; font-weight: 700; letter-spacing: 0.02em; vertical-align: middle; background: rgba(90,103,216,0.14); color: #4c51bf; }
@@ -607,7 +557,7 @@ html[data-theme="dark"] .as-aw-score { color: #a3bffa; }
 }
 .as-results-warn i { margin-top: 2px; }
 html[data-theme="dark"] .as-results-warn { background: rgba(237,137,54,0.12); border-color: rgba(237,137,54,0.35); color: #fbd38d; }
-/* F58: red error variant of the results warning banner (results-fetch failure) + inline retry. */
+/* Red variant of the results warning banner for a failed results fetch, with a Retry. */
 .as-results-warn.as-results-warn-error { align-items: center; background: rgba(197,48,48,0.12); border-color: rgba(197,48,48,0.4); color: #9b2c2c; }
 .as-results-warn.as-results-warn-error .as-retry-btn { margin-left: auto; padding: 4px 12px; font-size: 0.85em; }
 html[data-theme="dark"] .as-results-warn.as-results-warn-error { background: rgba(197,48,48,0.18); border-color: rgba(197,48,48,0.5); color: #feb2b2; }
@@ -678,9 +628,8 @@ html[data-theme="dark"] .as-rev-checks i.fa-exclamation-triangle { color: #fbd38
 .as-view-toggle .as-view-btn.as-view-active { background: linear-gradient(135deg, #5a67d8, #805ad5); color: #fff; border-color: #5a67d8; }
 .as-view-toggle .as-view-btn.as-view-active:hover { filter: brightness(1.06); color: #fff; }
 
-/* M2: horizontal-scroll wrapper for the static .as-table tables. Without it an overflowing
-   table is CLIPPED (html/body carry overflow-x:hidden) rather than scrollable, so off-screen
-   columns are unreachable at narrow widths. Mirrors .as-grid-scroll below. */
+/* Sideways scrolling for the .as-table tables. html/body carry overflow-x:hidden, so without it the
+   columns past the edge of a narrow screen cannot be reached. */
 .as-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 /* overflow-x:auto computes overflow-y to auto as well, so this wrapper clips its tips on BOTH
    edges. Flipping only the last row's tip upward left two holes: a single-row table flipped into
@@ -695,12 +644,11 @@ html[data-theme="dark"] .as-rev-checks i.fa-exclamation-triangle { color: #fbd38
    max-height below 900px, so it clips vertically at every row): its tips are lifted to
    position:fixed by asPlaceFixedTip() rather than flipped. The per-criterion breakdown and the
    judge-identity chips live nowhere else, so they must never be cut off. */
-/* M26: the scrollport is keyboard-focusable (tabindex=0 + role=region in the markup) so the
-   238-285px of judge scores past the fold can be reached with the arrow keys, not just a
-   pointer. Focus has to be visible for that to be usable. Width-agnostic a11y → base rule. */
+/* The scrollport takes focus (tabindex=0 + role=region) so that the arrow keys can reach the scores
+   past the fold. */
 .as-grid-scroll:focus-visible { outline: 2px solid #5a67d8; outline-offset: 2px; }
-/* M22: the sticky Entry column's width and the Participant column's left offset are driven by
-   ONE custom property so they can never drift apart (they previously overlapped by 20px). */
+/* The sticky Entry column's width and the Participant column's left offset share ONE custom
+   property, so they cannot drift apart. */
 .as-grid { --as-grid-entry-w: 340px; --as-grid-part-w: 220px; border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.9em; }
 .as-grid th, .as-grid td { padding: 7px 10px; border-bottom: 1px solid var(--ork-border, #e2e8f0); white-space: nowrap; vertical-align: middle; }
 .as-grid thead th {
@@ -716,9 +664,8 @@ html[data-theme="dark"] .as-rev-checks i.fa-exclamation-triangle { color: #fbd38
 .as-grid th.as-grid-jcol, .as-grid td.as-grid-num { padding-left: 4px; padding-right: 8px; }
 .as-grid th.as-grid-jcol { width: 46px; min-width: 46px; }
 
-/* Sticky first two columns (Entry, Participant) — widths come from --as-grid-entry-w /
-   --as-grid-part-w, and box-sizing:border-box makes the declared width the RENDERED width
-   (cell padding used to inflate 340px to 360px, overlapping the participant column by 20px). */
+/* Sticky first two columns (Entry, Participant). box-sizing:border-box makes the declared width the
+   rendered one; with padding on top the columns would overlap. */
 .as-grid .as-grid-col-entry { position: sticky; left: 0; z-index: 2; box-sizing: border-box; background: var(--ork-card-bg, #fff); text-align: left; width: var(--as-grid-entry-w); min-width: var(--as-grid-entry-w); max-width: var(--as-grid-entry-w); white-space: normal; word-break: break-word; }
 .as-grid .as-grid-col-part  { position: sticky; left: var(--as-grid-entry-w); z-index: 2; box-sizing: border-box; background: var(--ork-card-bg, #fff); text-align: left; width: var(--as-grid-part-w); min-width: var(--as-grid-part-w); max-width: var(--as-grid-part-w); white-space: normal; word-break: break-word; color: var(--ork-text-muted); }
 .as-grid thead .as-grid-col-entry { z-index: 4; left: 0; background: var(--ork-bg-secondary, #f7fafc); }
@@ -727,46 +674,24 @@ html[data-theme="dark"] .as-rev-checks i.fa-exclamation-triangle { color: #fbd38
 
 /* Judge header chip + persona subtitle */
 .as-grid-jchip { display: inline-block; padding: 1px 7px; border-radius: 999px; background: rgba(90,103,216,0.14); color: #4c51bf; font-size: 0.92em; font-weight: 700; letter-spacing: 0.02em; }
-/* F48: chips that carry a hover name (wrapped in .as-tip) get a help cursor + dotted
-   underline so the affordance is discoverable; anonymised chips (no tip) stay plain. */
+/* Chips with a hover name get a help cursor and a dotted underline; anonymised ones stay plain. */
 .as-grid-jcol .as-tip .as-grid-jchip { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
 
-/* F44: Grid legend + hover hint under the caption. */
+/* Grid legend and hover hint under the caption. */
 .as-grid-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 6px 0 10px; font-size: 0.78em; color: var(--ork-text-muted); }
 .as-grid-legend-item { display: inline-flex; align-items: center; gap: 5px; }
 .as-grid-legend-swatch { display: inline-block; min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 .as-grid-legend-hint { font-style: italic; }
 
-/* F44: widen the visual distinction between cell states so the glyphs are decipherable.
-   Dropped = struck-through/greyed (still shows its number); pending "—" is muted; N/A "·"
-   recedes further (italic) so "not scored" vs "not assigned" read differently.
-
-   D1: these three used to be single-class selectors (0,1,0) and were silently DEFEATED inside the
-   grid by `.as-grid .as-grid-num { color: var(--ork-text) }` (0,2,0) above — every state cell
-   computed var(--ork-text), i.e. it rendered exactly like a real score, and only the legend
-   swatches (which live OUTSIDE .as-grid) showed the muted colour the legend was documenting.
-   Each state is now declared ONCE for both places it can appear — the grid cell and the legend
-   swatch that documents it — so the two can never drift apart again. `.as-grid .as-grid-cell-*`
-   ties (0,2,0) with .as-grid-num and wins on source order (it is declared after it). */
+/* Cell states: dropped is struck through (and still shows its number), pending is "—", not assigned
+   is an italic "·". Each is declared ONCE for the grid cell and for the legend swatch that explains
+   it. `.as-grid .as-grid-cell-*` ties with `.as-grid .as-grid-num` and wins by coming after it. */
 .as-grid .as-grid-cell-dropped,
 .as-grid-legend .as-grid-cell-dropped { color: var(--ork-text-muted); text-decoration: line-through; }
 .as-grid .as-grid-cell-pending,
 .as-grid-legend .as-grid-cell-pending { color: var(--ork-text-muted); }
-/* F45: opacity 0.4 composited the muted grey down to 2.1:1 in dark (and 1.6:1 in light) on ~38%
-   of the grid's cells; 0.85 still only measured 4.30:1 composited — under the 4.5:1 AA floor at
-   this size. The opacity is gone: the colour alone now carries the state, exactly as the
-   neighbouring .as-grid-cell-dropped does. Re-derived once D1 made the colour actually apply,
-   against the surface the cells truly sit on: a grid cell sets no background of its own, so it
-   inherits .as-tabs = var(--ork-card-bg) = #2d3748 in dark. All three states share one colour and
-   therefore one ratio — #a0aec0 on #2d3748 = 5.32:1, and 4.78:1 on a hovered row (the
-   rgba(90,103,216,0.12) wash composites #2d3748 to #323d59). Both clear the 4.5:1 AA floor. The
-   strike-through, the italic and the glyph carry the rest of the difference; a real score stays
-   distinct at var(--ork-text) #e2e8f0 = 9.73:1.
-   KNOWN, tracked separately: in LIGHT the same token is #718096 on #fff = 4.02:1 (3.76:1 hovered),
-   under AA. That is the value --ork-text-muted has always rendered here — it is what the legend
-   swatches have shown since F44 — so it is a palette-level issue, not something to fork per
-   component; raising it belongs with --ork-text-muted itself.
-   Contrast only, no layout → base rule. */
+/* No opacity on these: it takes the muted grey below the 4.5:1 AA floor in dark (5.32:1 without).
+   In light, --ork-text-muted itself is only 4.02:1; that is for the palette to fix, not this file. */
 .as-grid .as-grid-cell-na,
 .as-grid-legend .as-grid-cell-na { color: var(--ork-text-muted); font-style: italic; }
 
@@ -785,8 +710,8 @@ html[data-theme="dark"] .as-grid .as-grid-col-score { color: #a3bffa; }
 	background: var(--ork-card-bg, #fff);
 	border: 1px solid var(--ork-border, #e2e8f0);
 	border-radius: 6px;
-	/* M13: never overhang the viewport edge; the JS narrows max-height further when the
-	   available band above/below the input is smaller than this. */
+	/* Never overhang the viewport edge; the JS narrows max-height further when there is less room
+	   above or below the input than this. */
 	box-sizing: border-box; max-width: calc(100vw - 16px);
 	max-height: 240px; overflow-y: auto;
 	box-shadow: 0 6px 20px rgba(0,0,0,0.12);
@@ -836,7 +761,7 @@ html[data-theme="dark"] .as-ac-scope-other   { color: #cbd5e0; }
 .as-preset-bar .as-preset-spacer { flex: 1; }
 .as-preset-bar .as-preset-current { font-size: 0.82em; color: var(--ork-text-muted); }
 .as-preset-bar .as-preset-current b { color: #5a67d8; font-weight: 700; }
-/* F39: same 2.49:1 brand blue, here naming the currently-loaded preset. */
+/* The preset that is loaded. The brand blue is only 2.49:1 in dark. */
 html[data-theme="dark"] .as-preset-bar .as-preset-current b { color: #a3bffa; }
 
 .as-pill-picker { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0; }
@@ -912,15 +837,14 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 /* tnConfirm modal (in-product replacement for native confirm) */
 .tnc-overlay {
 	position: fixed; inset: 0; background: rgba(0,0,0,0.5);
-	/* M10: clear the app's fixed nav (#newmenu, z-index 9999) — it sits above the module's
-	   own modal overlay so the confirm has to sit above it too. */
+	/* Above the app's fixed nav (9999) and this module's own modal overlay. */
 	display: flex; align-items: center; justify-content: center; z-index: 10005;
 	opacity: 0; pointer-events: none; visibility: hidden;
 	transition: opacity 0.18s, visibility 0s 0.18s;
 }
 .tnc-overlay.tnc-open { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity 0.18s, visibility 0s 0s; }
-/* M16: same flex-column chrome treatment as .as-modal-box — only .tnc-body scrolls, so the
-   Cancel/Delete footer and the type-to-confirm field stay reachable on a short viewport. */
+/* Only .tnc-body scrolls, as in .as-modal-box, so the footer and the type-to-confirm field stay
+   reachable on a short viewport. */
 .tnc-box {
 	background: var(--ork-card-bg, #fff);
 	border: 1px solid var(--ork-border, #e2e8f0);
@@ -947,8 +871,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 .tnc-confirm-input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-input-bg, #fff); color: var(--ork-text); font-size: 0.92em; }
 
 /* Inline toast — non-blocking replacement for native alert */
-/* M10: above the nav (9999) AND above this module's own overlays (10000/10005), or error
-   toasts render mostly hidden behind the fixed nav bar. */
+/* Above the nav (9999) AND this module's own overlays (10000/10005). */
 .as-toast-wrap { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 10010; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .as-toast {
 	background: var(--ork-card-bg, #fff); color: var(--ork-text);
@@ -970,21 +893,16 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 
 /* ===== Tablet / narrow-desktop ===== */
 @media (max-width: 900px) {
-	/* M19: the two sticky Grid columns rendered 600px wide, leaving no usable score window in
-	   the 600-900 band (Participant is only un-stuck below 600). Shrink both; the left offset
-	   follows --as-grid-entry-w automatically, so the columns cannot overlap. */
+	/* Two 600px-wide sticky columns leave no room for scores between 600 and 900px. Shrink both; the
+	   left offset follows --as-grid-entry-w. */
 	.as-grid { --as-grid-entry-w: 200px; --as-grid-part-w: 140px; }
 
-	/* M20: a scrollport (max-height + overflow-y) is what makes the sticky thead below engage —
-	   with no height constraint the header just scrolls away with the page. Scoped to the narrow
-	   bands: on desktop the grid keeps growing with the document (capping it there would turn the
-	   page into a nested 640px scrollport, which is a desktop layout change, not a mobile fix). */
+	/* The sticky thead below only engages inside a scrollport (max-height + overflow-y). Narrow
+	   screens only: on desktop the grid grows with the page. */
 	.as-grid-scroll { overflow: auto; max-height: min(70vh, 640px); }
 
-	/* M38: the module's smallest chrome compounds em-on-em (.as-table 0.92em > th 0.78em ≈
-	   10.5px; .as-grid 0.9em > thead th 0.76em ≈ 10px; .as-table 0.92em > .as-place 0.68em ≈
-	   9.2px; .as-pill 0.7em ≈ 7.7px three levels deep). Absolute sizes stop the multiplication
-	   and hold an 11px floor. Confined to the narrow bands — desktop keeps its em scale. */
+	/* em sizes multiply here (.as-pill lands near 7.7px three levels deep). Absolute sizes hold an
+	   11px floor on narrow screens. */
 	.as-table th { font-size: 11px; }
 	.as-grid thead th { font-size: 11px; }
 	.as-place { font-size: 11px; }
@@ -994,15 +912,13 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 
 /* ===== Phone ===== */
 @media (max-width: 600px) {
-	/* M19/M22 (was F51): only ~150px stays pinned and Participant scrolls with the grid. */
+	/* Only ~150px stays pinned; Participant scrolls with the grid. */
 	.as-grid { --as-grid-entry-w: 150px; }
 	.as-grid .as-grid-col-part,
 	.as-grid thead .as-grid-col-part  { position: static; left: auto; z-index: auto; width: auto; min-width: 140px; max-width: none; }
 
-	/* M2b/M21: card-stack the roster tables (Participants / Entries / Judges) so their cells
-	   are readable rather than merely reachable. Only tables whose row builders emit
-	   data-label are stacked — the Results/criteria/award tables keep their columns and
-	   rely on .as-table-scroll. */
+	/* Turn the roster tables (Participants / Entries / Judges) into stacked cards. Only tables whose
+	   row builders emit data-label are stacked; the others rely on .as-table-scroll. */
 	.as-table-stack thead { display: none; }
 	.as-table-stack tr { display: block; border-bottom: 1px solid var(--ork-border); }
 	.as-table-stack tbody tr:last-child { border-bottom: none; }
@@ -1016,29 +932,25 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	/* Loading / empty / error rows span the card and stay centred. */
 	.as-table-stack td.as-empty-mini { display: block; text-align: center; }
 
-	/* M21: the four single-letter ladder columns (O/G/D/S) collapse into ONE stacked row —
-	   "Ladder  O 3  G ·  D M  S ·" — instead of four near-empty rows. Desktop keeps all
-	   nine columns. The lead cell carries data-label="Ladder"; each carries data-guild. */
+	/* The four single-letter ladder columns (O/G/D/S) collapse into ONE row, "Ladder  O 3  G ·  D M  S ·".
+	   The first cell carries data-label="Ladder"; each carries data-guild. */
 	.as-table-stack .as-guild-c { display: inline-flex; align-items: baseline; gap: 4px; width: auto; text-align: left !important; padding: 5px 10px 5px 0; }
 	.as-table-stack .as-guild-c::before { content: attr(data-guild); font-weight: 600; color: var(--ork-text-muted); font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.04em; }
 	.as-table-stack .as-guild-c[data-label] { padding-left: 10px; }
 	.as-table-stack .as-guild-c[data-label]::before { content: attr(data-label) "\00a0\00a0" attr(data-guild); }
 
-	/* M3: the score row becomes label / slider+readout / feedback so the value the judge is
-	   setting is always on-screen and the track keeps its full width. */
+	/* The score row becomes label / slider and score / feedback, so the score being set stays on screen. */
 	.as-score-grid { grid-template-columns: 1fr auto; gap: 6px 10px; }
 	.as-score-grid > label { grid-column: 1 / -1; }
 	.as-score-slider { grid-column: 1 / 2; min-width: 0; }
 	.as-score-grid input[type="range"] { width: 100%; }
 	.as-score-grid .as-score-value { grid-column: 2 / 3; justify-self: end; min-width: 3.5em; }
-	/* M46: stack the numeric field over its "default" tag on a phone so the pair does not steal
-	   width from the slider track next to it. */
+	/* The number goes above its "default" tag, so the pair takes no width from the slider. */
 	.as-score-grid .as-score-value { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 	.as-score-grid .as-score-value .as-score-default-tag { margin-left: 0; }
 	.as-score-grid textarea { grid-column: 1 / -1; max-width: 100%; }
 
-	/* M4: chevron / select / chevron on one non-wrapping row, select filling the middle.
-	   The "Entry:" label and the progress readout take their own lines. */
+	/* Chevron / select / chevron on one line. The "Entry:" label and the progress take their own lines. */
 	.as-judging-toolbar { align-items: stretch; }
 	.as-judging-toolbar > div { width: 100%; }
 	.as-judging-entry-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -1046,11 +958,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	.as-judging-entry-nav > .as-judging-nav { flex: 0 0 auto; }
 	.as-judging-entry-nav > #as-judging-entry-picker { flex: 1 1 0; width: auto; min-width: 0; }
 	.as-judging-entry-nav > #as-judging-progress { flex: 0 0 100%; margin-left: 0 !important; }
-	/* M4b: #as-judging-entry-picker was capped but its sibling #as-judge-picker ("Judging as:")
-	   still took its intrinsic width (~327px) and overran a 320px viewport by 37px. Capping
-	   EVERY select in the toolbar with one selector means a third one cannot regress the same
-	   way; the id-specific rule above still wins for the entry picker, so its flex sizing (and
-	   the layout the QA pass verified) is unchanged. */
+	/* Cap EVERY select in the toolbar; the entry picker's own rule above still wins for it. */
 	/* 16px keeps iOS from zooming the page when the picker takes focus. */
 	.as-judging-toolbar select { width: 100%; max-width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
 
@@ -1066,43 +974,25 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	.as-rev-side .as-btn { min-height: 44px; }
 	.as-pick label { min-height: 36px; }
 
-	/* M5: the 4-across settings rows wrap to 2x2 instead of clipping their own values. */
+	/* The 4-across settings rows wrap to 2x2 instead of clipping their values. */
 	.as-field-row { flex-wrap: wrap; }
 	.as-field-row > .as-field { flex: 1 1 45%; min-width: 0; }
-	/* M5b: a 45% basis only wraps when the row has 3+ children, so the TWO-field rows (Status +
-	   Final Score Method; Title + Entry #; Name + Weight) stayed side by side and #as-set-agg got
-	   ~124px for a 131px value. The two-child case is targeted explicitly so the 4-child rows keep
-	   the verified 2x2 layout. */
+	/* A 45% basis only wraps rows of three or more, so the two-field rows need their own rule. */
 	.as-field-row > .as-field:first-child:nth-last-child(2),
 	.as-field-row > .as-field:first-child:nth-last-child(2) ~ .as-field { flex-basis: 100%; }
 
-	/* D2 (part 1 of 2): the Setup date/time row is a FOUR-child .as-field-row, so M5b's
-	   two-child selector never matched it and it kept the 2x2 layout — which left the two
-	   right-column fields (Entries Due By, Judging Ends) starting halfway across the screen.
-	   A static flatpickr calendar is absolutely positioned at left:0 of its field, so from
-	   there the 308px popup ran 153px past a 320px viewport (118px past 390px), putting the
-	   minute stepper and the whole AM/PM toggle in the html/body overflow-x:hidden dead zone —
-	   clipped, and unreachable because a hidden overflow cannot be scrolled to.
-	   Only the row that OWNS the pickers stacks; the other 4-child rows (Score Min / Max /
-	   Default / Increment) keep the 2x2 layout the QA pass verified, which is why this is a
-	   marker class on that one row rather than a :nth-last-child(4) rule. */
+	/* The Setup date/time row stacks instead of going 2x2. A static flatpickr calendar opens at the left
+	   edge of its field, so from a right-hand column the 308px popup runs past a phone's edge, where
+	   overflow-x:hidden makes the minutes and AM/PM unreachable. A marker class, because the other
+	   4-child rows (Score Min / Max / Default / Increment) keep the 2x2 layout. */
 	.as-field-row-dt > .as-field { flex-basis: 100%; }
 
-	/* D2 (part 2 of 2): stacking gets every picker back to the page's left gutter, but the
-	   calendar itself is a hard 307.875px, which still overhangs a 320px viewport by ~19px from
-	   there. Clamp it to the viewport (never wider than its natural 308px, so 390px+ phones are
-	   unchanged) and unlock flatpickr's internal fixed widths so the contents reflow instead of
-	   being clipped by .flatpickr-days' overflow:hidden:
-	     - .flatpickr-days / .dayContainer are 307.875px with a matching min-width; percentage
-	       .flatpickr-day cells resize on their own once those become fluid.
-	     - .flatpickr-time's children are already percentage-width; they only need min-width:0 so
-	       the flex row may shrink below the inputs' intrinsic size, keeping hour, minute AND the
-	       AM/PM toggle on-screen and tappable.
-	   The pickers are static:true on purpose (M18 — a non-static calendar pins itself to the
-	   document and escapes the scroll-locked modal), and .flatpickr-calendar.static keeps the
-	   z-index 40 set at base level; neither is touched here. flatpickr's own stylesheet loads
-	   from a CDN AFTER this style block, so every selector below is deliberately specific enough
-	   to beat it on specificity rather than relying on source order. */
+	/* Stacked, the 307.875px calendar still overhangs a 320px viewport. Clamp it, and unlock
+	   flatpickr's fixed inner widths so the contents reflow instead of being clipped:
+	     - .flatpickr-days / .dayContainer have a matching min-width; their cells are percentages.
+	     - .flatpickr-time's children only need min-width:0 to shrink, which keeps hour, minute AND
+	       AM/PM on screen.
+	   flatpickr's stylesheet loads from a CDN AFTER this block, so these selectors win on specificity. */
 	.as-field .flatpickr-calendar.static { max-width: min(308px, calc(100vw - 32px)); }
 	.as-field .flatpickr-calendar.static .flatpickr-days,
 	.as-field .flatpickr-calendar.static .dayContainer { width: 100%; min-width: 0; max-width: 100%; }
@@ -1110,8 +1000,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	.as-field .flatpickr-calendar.static .flatpickr-time .numInputWrapper,
 	.as-field .flatpickr-calendar.static .flatpickr-time .flatpickr-am-pm { min-width: 0; }
 
-	/* M15: top-align the modal instead of centring it, so an autofocused field is not sitting
-	   where the software keyboard lands. The box keeps its own inner scroll (see .as-modal-box). */
+	/* Top-aligned, so an autofocused field does not sit where the software keyboard lands. */
 	.as-modal-overlay { align-items: flex-start; }
 	.as-modal-box {
 		margin: 12px 0;
@@ -1119,19 +1008,16 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 		max-height: calc(100dvh - 24px);
 	}
 
-	/* M12: at phone width the 200px kind picker gets its own full-width line rather than
-	   competing with its arguments for a ~250px row. */
+	/* The kind picker gets its own line instead of competing with its arguments for ~250px. */
 	.as-elig-row select.as-elig-kind, .as-tb-row select.as-tb-kind { flex: 1 1 100%; }
 	.as-elig-row .as-elig-args, .as-tb-row .as-tb-args { flex: 1 1 100%; }
 
-	/* M11: drop the stickiness entirely on phones — a pinned preview would eat a third of the
-	   already-short scroll port and sit over the Ranking / Tiebreaker controls. */
+	/* Not sticky on phones: a pinned preview would take a third of the scroll area and cover the
+	   Ranking / Tiebreaker controls. */
 	.as-preview { position: static; box-shadow: none; }
 
-	/* M29: 44x44 minimum tap target for every icon-only control. Deliberately scoped to the
-	   phone block rather than applied at base — a 44px floor on desktop would push the five
-	   action tables from ~40px rows to ~62px rows for no benefit to a mouse. The 8px gap that
-	   stops Edit and Delete from touching IS a base rule (.as-row-actions). */
+	/* 44x44 minimum tap target for every icon-only control. Phones only: on desktop it would make the
+	   action tables' rows half as tall again for no benefit to a mouse. */
 	.as-btn-ghost,
 	.as-judging-nav,
 	.as-modal-close-btn,
@@ -1143,9 +1029,8 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	   than the full 44px (which would tower over the 0.82em label text beside it). */
 	.as-help-tip { width: 24px; height: 24px; font-size: 12px; }
 
-	/* M28: the help tip is anchored to the .as-field (position:static drops it out of the
-	   containing block) and stretched edge-to-edge, so a long tip can never run off-screen
-	   no matter where in the row the "?" sits. */
+	/* The help tip is anchored to the .as-field and stretched edge to edge, so it cannot run off
+	   screen wherever in the row the "?" sits. */
 	.as-help-tip { position: static; }
 	.as-help-tip[data-tip]:hover::after,
 	.as-help-tip[data-tip]:focus-visible::after,
@@ -1156,16 +1041,13 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	.as-help-tip[data-tip]:focus-visible::before,
 	.as-help-tip[data-tip].as-tip-open::before { display: none; }
 
-	/* M30: the taxonomy node now carries up to five 44px actions (Add child / Edit / Move up /
-	   Move down / Delete) — they wrap onto their own line under the node name instead of
-	   crushing it. */
+	/* A taxonomy node's 44px actions wrap onto their own line under its name instead of crushing it. */
 	.as-tax-node { flex-wrap: wrap; }
 	.as-tax-node .as-tax-name { flex: 1 1 100%; }
 	.as-tax-node .as-row-actions { flex-wrap: wrap; justify-content: flex-start; }
 
-	/* M31: 666-1001px of hero + stat cards + a wrapped 7-tab bar sat above EVERY panel, so each
-	   tab change was a ~1,000px round trip. Compress the hero, fold the stat cards into a 2x2
-	   grid, and pin the tab bar. */
+	/* A tall hero, the stat cards and a wrapped tab bar would put every panel a screen or more down.
+	   Compress the hero, fold the cards into a 2x2 grid, and pin the tab bar. */
 	.as-hero { padding: 14px 16px; margin-bottom: 12px; gap: 10px; }
 	.as-hero h1 { font-size: 1.22em; }
 	.as-hero .as-kingdom-link { font-size: 0.8em; }
@@ -1216,10 +1098,8 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	.as-tab-nav li { flex: 0 0 auto; }
 	.as-tab-nav .as-tab { white-space: nowrap; padding: 12px 14px; }
 
-	/* M32: Save sat up to ~800px below the field being edited, with no way back but a scroll.
-	   The action row becomes an opaque sticky bottom bar (Save, plus Prev/Next on Judging) that
-	   spans the panel's padding; the panels get bottom padding so it can never cover the last
-	   field. Desktop keeps the plain right-aligned row. */
+	/* The Save row becomes a sticky bottom bar (Save, plus Prev/Next on Judging) across the panel's
+	   padding; the panels get bottom padding so that it never covers the last field. */
 	.as-sticky-actions {
 		position: sticky; bottom: 0; z-index: 20;
 		margin: 12px -24px 0; padding: 10px 16px;
@@ -1247,9 +1127,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	.as-my-actions .as-btn, .as-checkin-row .as-btn { min-height: 44px; }
 	.as-checkin-body > input { max-width: none; font-size: 16px; }
 
-	/* M36: the Award Winners table gave the winner cell ~84px, producing a one-word-per-line
-	   ribbon and 120-167px rows. Stack it instead: award name on its own line, then winner and
-	   score beneath. Desktop keeps the three-column table. */
+	/* Stack the Award Winners table: award name on its own line, then winner and score beneath. */
 	.as-awards-table,
 	.as-awards-table tbody,
 	.as-awards-table tr,
@@ -1274,9 +1152,8 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 		letter-spacing: 0.04em; color: var(--ork-text-muted); margin-right: 4px;
 	}
 	.as-awards-table td.as-aw-win.as-aw-none { padding-bottom: 12px; }
-	/* .as-aw-cell.as-aw-marquee's left rule reads as a stray bar on a full-width block. The gold
-	   bar has to run down EVERY block of the marquee award (the rowspan that used to carry it is
-	   gone), so every row of that award carries .as-aw-marquee-row. */
+	/* The gold bar has to run down EVERY block of the marquee award, so each of its rows carries
+	   .as-aw-marquee-row; the award cell's own left rule would be a stray bar here. */
 	.as-awards-table td.as-aw-cell.as-aw-marquee { border-left: none; }
 	.as-awards-table tbody tr.as-aw-marquee-row td { box-shadow: inset 3px 0 0 #d69e2e; }
 }
@@ -1325,7 +1202,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			<?php else: ?>
 				<li role="presentation"><button type="button" class="as-tab" role="tab" id="as-tabbtn-taxonomy" aria-controls="as-tab-taxonomy" aria-selected="false" tabindex="-1" data-astab="taxonomy"><i class="fas fa-sitemap"></i> Fields &amp; Categories</button></li>
 			<?php endif; ?>
-			<?php if ($canViewLists && !$hidePersona): /* F5: blind judge-only viewers must not browse the entrant roster / entry list under anonymous judging (mirrors the Taxonomy/Judges tab gating). */ ?>
+			<?php if ($canViewLists && !$hidePersona): /* Blind judge-only viewers must not browse the entrant roster / entry list under anonymous judging (mirrors the Taxonomy/Judges tab gating). */ ?>
 				<li role="presentation"><button type="button" class="as-tab" role="tab" id="as-tabbtn-participants" aria-controls="as-tab-participants" aria-selected="false" tabindex="-1" data-astab="participants"><i class="fas fa-users"></i> Participants</button></li>
 				<li role="presentation"><button type="button" class="as-tab" role="tab" id="as-tabbtn-entries" aria-controls="as-tab-entries" aria-selected="false" tabindex="-1" data-astab="entries"><i class="fas fa-scroll"></i> Entries</button></li>
 			<?php endif; ?>
@@ -1392,9 +1269,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			<div class="as-table-scroll">
 			<table class="as-table as-lb-table<?= $scoresHidden ? ' as-no-scores' : '' ?>">
 				<thead><tr><th>Rank</th><th>Title</th><th><?= $hidePersona ? 'Entry #' : 'Participant' ?></th><th>Field/Category</th><th>Judges</th><th style="text-align:right">Final Score</th></tr></thead>
-				<!-- F57: JS renderLeaderboard() (fed by INITIAL_RESULTS_BUNDLE on first paint) is the
-				     sole authority for these rows — the duplicated PHP render was removed to avoid
-				     a double render / flash. -->
+				<!-- renderLeaderboard() draws these rows, from INITIAL_RESULTS_BUNDLE on first paint. -->
 				<tbody id="as-leaderboard-body"></tbody>
 			</table>
 			</div>
@@ -1409,9 +1284,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 					<span class="as-grid-legend-item"><span class="as-grid-legend-swatch as-grid-cell-dropped">3.50</span> not counted: dropped by the scoring method, or an unfinished ballot</span>
 					<span class="as-grid-legend-item as-grid-legend-hint"><i class="fas fa-info-circle"></i> Tap or focus a judge column to see its name; tap a score for its per-criterion breakdown</span>
 				</div>
-				<!-- M26: the grid scrolls sideways far past the fold, so the scrollport is a focusable
-				     region — arrow keys scroll it once focused, which is the only non-pointer way to
-				     reach the far judge columns. -->
+				<!-- Focusable, so that the arrow keys can scroll to the far judge columns. -->
 				<div class="as-grid-scroll" tabindex="0" role="region" aria-label="Results grid — judge scores, scrolls horizontally">
 					<table class="as-grid">
 						<thead id="as-grid-head"></thead>
@@ -1422,9 +1295,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 
 			<div id="as-awards-wrap">
 			<h3 class="as-section-title" style="margin-top:28px">Award Winners</h3>
-			<!-- F57: JS renderAwardsList() (fed by INITIAL_RESULTS_BUNDLE on first paint) is the sole
-			     authority for the award-winners table — the duplicated PHP render (including the
-			     empty/"No awards configured" state) was removed to avoid a double render / flash. -->
+			<!-- renderAwardsList() draws the winners, from INITIAL_RESULTS_BUNDLE on first paint. -->
 			<div id="as-awards-list"></div>
 			</div>
 			<?php endif; /* $resultsPublished */ ?>
@@ -1489,7 +1360,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 		</div>
 		<?php endif; /* taxonomy: officers */ ?>
 
-		<?php if ($canViewLists && !$hidePersona): /* F5: hide the roster/entry management panels from blind judge-only viewers under anonymous judging. */ ?>
+		<?php if ($canViewLists && !$hidePersona): /* Hide the roster/entry management panels from blind judge-only viewers under anonymous judging. */ ?>
 		<!-- ============ PARTICIPANTS ============ -->
 		<div class="as-tab-panel" id="as-tab-participants" style="display:none" role="tabpanel" aria-labelledby="as-tabbtn-participants" tabindex="0">
 			<div class="as-btn-row">
@@ -1497,9 +1368,8 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			</div>
 			<div class="as-table-scroll">
 			<table class="as-table as-table-stack">
-				<!-- M28: the four ladder headers are the only place their meaning is documented, so each
-				     is focusable (keyboard + tap opens the tip) and carries the full name as its
-				     accessible name — the single letter alone tells assistive tech nothing. -->
+				<!-- The ladder headers are the only place their meaning is given, so each can be focused
+				     (keyboard + tap opens the tip) and carries the full name as its accessible name. -->
 				<thead><tr><th>Persona</th><th class="as-guild-h" tabindex="0" data-tip="Owl orders held before the day of the competition (M = Master)" aria-label="Owl — orders held before the day of the competition (M = Master)">Owl</th><th class="as-guild-h" tabindex="0" data-tip="Garber orders held before the day of the competition (M = Master)" aria-label="Garber — orders held before the day of the competition (M = Master)">Garber</th><th class="as-guild-h" tabindex="0" data-tip="Dragon orders held before the day of the competition (M = Master)" aria-label="Dragon — orders held before the day of the competition (M = Master)">Dragon</th><th class="as-guild-h" tabindex="0" data-tip="Smith orders held before the day of the competition (M = Master)" aria-label="Smith — orders held before the day of the competition (M = Master)">Smith</th><th>Park</th><?php if ($canManage): ?><th>Notes</th><th><span class="as-sr-only">Actions</span></th><?php endif; ?></tr></thead>
 				<tbody id="as-participants-body">
 					<tr><td colspan="<?= $canManage ? 8 : 6 ?>" class="as-empty-mini">Loading participants…</td></tr>
@@ -1555,10 +1425,8 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			</details>
 			<div class="as-judging-toolbar">
 				<div>
-					<?php if ($isJudgeOnly): /* M23b: #as-judge-picker is a HIDDEN input in this branch, so a
-					     label pointing at it names nothing and the visible pill was left anonymous. The
-					     caption is a group label and the pill carries aria-labelledby, matching the
-					     .as-field-grouplabel + role="group" pattern used by the Field pill picker. */ ?>
+					<?php if ($isJudgeOnly): /* #as-judge-picker is a hidden input here, so a <label>
+					     would name nothing: the caption names the group and the pill points at it. */ ?>
 						<span class="as-field-grouplabel" id="as-judge-self-caption" style="font-size:0.82em;font-weight:600;color:var(--ork-text);margin-right:6px">Judging as:</span>
 						<span class="as-pill" id="as-judge-self-label" role="group" aria-labelledby="as-judge-self-caption" style="padding:4px 10px;font-size:0.82em"><i class="fas fa-gavel"></i> <span id="as-judge-self-name">…</span></span>
 						<input type="hidden" id="as-judge-picker" value="<?= (int)($selfJudgeId ?? 0) ?>">
@@ -1584,12 +1452,9 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 		<!-- ============ SETUP (admin only) ============ -->
 		<?php if ($canManage): ?>
 		<div class="as-tab-panel" id="as-tab-setup" style="display:none" role="tabpanel" aria-labelledby="as-tabbtn-setup" tabindex="0">
-			<!-- M32: this wrapper exists purely to bound the sticky Save bar below. A sticky element
-			     is constrained by its PARENT's box, and the Save row sits in the middle of this
-			     panel (Criteria, Awards and the danger zone all follow it) — parented to the panel
-			     it would stay glued to the bottom of a phone viewport, covering all of them.
-			     Bounded here, it un-sticks as soon as the settings section has been scrolled past.
-			     Contents are unchanged and un-reindented so the diff stays reviewable. -->
+			<!-- This wrapper only bounds the sticky Save bar below: a sticky element is constrained by its
+			     PARENT's box, and Criteria, Awards and the danger zone follow in this panel. Without it
+			     the bar would stay at the bottom of a phone screen and cover them all. -->
 			<?php
 			$stageKeys  = array_keys($statusLabels);
 			$stageIdx   = array_search($compStatus, $stageKeys, true);
@@ -1651,9 +1516,8 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			<div class="as-field"><label for="as-set-event">Tied to Event <span style="color:#a0aec0;font-weight:400;text-transform:none;letter-spacing:0">(optional, future events only)</span></label>
 				<select id="as-set-event"><option value="">— No event (standalone) —</option></select>
 			</div>
-			<!-- as-field-row-dt marks the one field row whose children open a flatpickr popup: at
-			     <=600px those four stack full-width so the calendar is not positioned from the
-			     middle of the screen (see D2 in the phone block). Desktop is unaffected. -->
+			<!-- as-field-row-dt marks the row whose fields open a flatpickr popup: at <=600px they stack
+			     full-width, so the calendar is not positioned from the middle of the screen. -->
 			<div class="as-field-row as-field-row-dt">
 				<div class="as-field"><label for="as-set-date">Competition Date</label>
 					<input type="date" id="as-set-date" value="<?= htmlspecialchars($compDate ?: '') ?>">
@@ -1763,8 +1627,8 @@ Judges are never named.">?</span></label>
 		<div class="as-modal-header"><h3 id="as-part-modal-title"><i class="fas fa-user-plus"></i> Register Participant</h3><button type="button" class="as-modal-close-btn" aria-label="Close dialog" data-close>&times;</button></div>
 		<div class="as-modal-body">
 			<input type="hidden" id="as-part-id">
-			<!-- M24: house player-search dropdown, now wired as a WAI-ARIA combobox (the input owns
-			     the listbox; the script keeps aria-expanded / aria-activedescendant in sync). -->
+			<!-- House player-search dropdown as a WAI-ARIA combobox: the input owns the listbox, and the
+			     script keeps aria-expanded / aria-activedescendant in sync. -->
 			<div class="as-field" style="position:relative"><label for="as-part-search">Find existing player</label><input type="text" id="as-part-search" autocomplete="off" placeholder="Type 2+ letters of persona…" role="combobox" aria-expanded="false" aria-controls="as-part-results" aria-autocomplete="list" aria-haspopup="listbox" aria-describedby="as-part-search-help"><input type="hidden" id="as-part-mundane"><div class="as-ac-results" id="as-part-results" role="listbox" aria-label="Matching players"></div><div class="as-help" id="as-part-search-help">Optional — leaves Persona below empty if no match found.</div></div>
 			<div class="as-field"><label for="as-part-persona">Persona (display name)</label><input type="text" id="as-part-persona" maxlength="120"></div>
 			<div class="as-field"><label for="as-part-notes">Notes</label><textarea id="as-part-notes"></textarea></div>
@@ -1896,9 +1760,8 @@ html[data-theme="dark"] .as-formula-section { background: rgba(255,255,255,0.025
 .as-preset-chip:hover { border-color: #5a67d8; color: var(--ork-text); }
 .as-preset-chip.as-active { background: linear-gradient(135deg,#5a67d8,#805ad5); color: #fff; border-color: transparent; }
 
-/* M12: the rule rows wrap instead of forcing horizontal scroll inside a modal that is
-   already scrolling vertically; the kind <select> keeps its 200px preferred width but is
-   now allowed to shrink and can never exceed its row. */
+/* The rule rows wrap, so that the modal never scrolls sideways; the kind <select> prefers 200px but
+   may shrink to its row. */
 .as-elig-row, .as-tb-row, .as-weight-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 6px; margin-bottom: 6px; }
 .as-elig-row select, .as-elig-row input, .as-tb-row select { padding: 5px 8px; border: 1px solid var(--ork-border); border-radius: 4px; background: var(--ork-input-bg); color: var(--ork-text); font-size: 0.86em; }
 .as-elig-row select.as-elig-kind, .as-tb-row select.as-tb-kind { flex: 0 1 200px; min-width: 0; max-width: 100%; }
@@ -1906,8 +1769,7 @@ html[data-theme="dark"] .as-formula-section { background: rgba(255,255,255,0.025
 .as-elig-row .as-elig-args select, .as-elig-row .as-elig-args input { min-width: 0; max-width: 100%; }
 .as-tb-row .as-tb-args { flex: 1 1 auto; min-width: 0; }
 .as-tb-row .as-tb-args select { max-width: 100%; }
-/* M29: 8px so the Move up / Move down / Remove trio on each rule row cannot be mis-tapped
-   (they were 4px apart). Spacing only, width-agnostic → base rule. */
+/* 8px, so that Move up / Move down / Remove are not mis-tapped. */
 .as-row-tools { display: flex; gap: 8px; }
 .as-row-tools button { padding: 4px 7px; border: none; background: transparent; color: var(--ork-text-muted); cursor: pointer; border-radius: 4px; font-size: 0.82em; }
 .as-row-tools button:hover { background: rgba(90,103,216,0.1); color: var(--ork-text); }
@@ -1917,21 +1779,16 @@ html[data-theme="dark"] .as-formula-section { background: rgba(255,255,255,0.025
 .as-radio-group { display: flex; flex-direction: column; gap: 6px; }
 .as-radio-group label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-weight: 400; font-size: 0.9em; color: var(--ork-text); margin: 0; }
 .as-radio-group label input[type="number"], .as-radio-group label select { padding: 4px 8px; border: 1px solid var(--ork-border); border-radius: 4px; background: var(--ork-input-bg); color: var(--ork-text); font-size: 0.86em; }
-/* M12: the criterion picker must never push its own row wider than the modal. */
+/* The criterion picker must never push its row wider than the modal. */
 .as-radio-group label select { min-width: 0; max-width: 100%; }
-/* M48: the builder's nine radios/checkboxes were 13x13 in 18-28px rows. Size the controls
-   to 20px and give every wrapping <label> a >=44px hit area — the whole label is the target
-   because the input is nested inside it. Tap-target sizing, so this is width-agnostic. */
+/* 20px controls, and a >=44px hit area on every wrapping <label>: the whole label is the target. */
 .as-formula-section label input[type="radio"],
 .as-formula-section label input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 auto; margin: 0; }
 .as-radio-group label,
 .as-formula-section > label { min-height: 44px; padding: 2px 0; cursor: pointer; }
 
-/* M11: the sticky preview was translucent — the form scrolled straight through it and its
-   pointer surface sat over the Ranking radios / Tiebreaker rows. Layer the accent wash over
-   an OPAQUE card background, add a lift shadow so it reads as a panel, and paint it above
-   the scrolled content. It only ever overlays content that is above it in flow, so scrolling
-   to the end of the body still exposes every control. */
+/* The accent wash goes over an OPAQUE card background, so the form does not show through the sticky
+   preview, and it is painted above the scrolled content. */
 .as-preview {
 	position: sticky; bottom: 0; z-index: 2;
 	margin: 16px -20px -18px;
@@ -1951,8 +1808,7 @@ html[data-theme="dark"] .as-preview {
 html[data-theme="dark"] .as-preview-winner { background: rgba(0,0,0,0.18); }
 .as-preview-winner-name { font-weight: 600; color: var(--ork-text); }
 .as-preview-winner-score { font-weight: 700; color: #5a67d8; }
-/* F39: last of the un-overridden brand blues — the projected winner's score in the sticky Award
-   Formula preview, 2.49:1 in dark. #a3bffa is >=6.5:1 on .as-preview-winner's dark surface. */
+/* The projected winner's score. The brand blue is only 2.49:1 in dark. */
 html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 .as-preview-empty { color: var(--ork-text-muted); font-style: italic; }
 .as-preview-error { color: #c53030; }
@@ -1993,7 +1849,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 			<div class="as-formula-section">
 				<h4><span class="as-step-num">2</span> What is compared?</h4>
-				<!-- M23: a wrapping <label> names only its FIRST labelable descendant (the radio), so
+				<!-- A wrapping <label> names only its FIRST labelable descendant (the radio), so
 				     every nested number/select here needs its own aria-label. -->
 				<div class="as-radio-group" id="as-rank-group" role="radiogroup" aria-label="What is compared?">
 					<label><input type="radio" name="as-rank-mode" value="single_best" checked> Entries, by final score</label>
@@ -2028,7 +1884,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				<div class="as-radio-group" id="as-win-group" role="radiogroup" aria-label="How many win?">
 					<label><input type="radio" name="as-win-mode" value="single" checked> One winner</label>
 					<label><input type="radio" name="as-win-mode" value="top_n"> Top <input type="number" id="as-win-n" value="3" min="1" inputmode="numeric" aria-label="Number of winning places" style="width:60px"> places</label>
-					<!-- F49: this threshold is compared against the AGGREGATE final score, which under the
+					<!-- This threshold is compared against the AGGREGATE final score, which under the
 					     Sum method exceeds ScoringMax, so no upper bound is derivable — min only. -->
 					<label><input type="radio" name="as-win-mode" value="above_threshold"> Everyone scoring at least <input type="number" id="as-win-thr" value="4.5" min="0" step="0.1" inputmode="decimal" aria-label="Minimum score to win" style="width:80px"></label>
 				</div>
@@ -2097,12 +1953,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	};
 	function awardTypeLabel(t){ return AWARD_TYPE_LABELS[t] || String(t || 'custom').replace(/_/g, ' '); }
 	var selfJudgeId = <?= $selfJudgeId !== null ? (int)$selfJudgeId : 'null' ?>;
-	// F15: server-computed results bundle for the initial paint. The FIRST Results-tab
-	// activation renders from this instead of firing a redundant compute_results fetch;
-	// later activations / manual Refresh refetch. (Already viewer-redacted by the lib.)
+	// Server-computed results for the first paint, already redacted for this viewer. The FIRST visit
+	// to the Results tab draws these; later visits and Refresh fetch again.
 	var INITIAL_RESULTS_BUNDLE = <?= json_encode($bundle, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
-	// F2: a non-admin judge under anonymous judging must never see entrant persona —
-	// show the anonymizing Entry # instead (server also redacts, this is defence-in-depth).
+	// The server leaves entrant names out while judging is anonymous; the page then shows the Entry #.
 	var HIDE_PERSONA = <?= $hidePersona ? 'true' : 'false' ?>;
 	// The member's own entries and what they may do with them (GetMyCompetitionEntries).
 	var MY = <?= json_encode($my_entries ?? null, JSON_HEX_TAG | JSON_HEX_AMP) ?> || { Entries: [], CanEnter: false, WhyNot: '', Divisions: [], Mode: 'none' };
@@ -2198,8 +2052,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function fmtNum(n){ return n === null || n === undefined || isNaN(n) ? '—' : Number(n).toFixed(2); }
 	function bind(id, ev, cb){ var el = document.getElementById(id); if (el) el.addEventListener(ev, cb); }
 
-	// F62: distinct load-error state (separate from genuine-empty copy) with a Retry affordance.
-	// tableBody variant renders a spanning row; host variant renders a block. Both wire Retry.
+	// Load error, set apart from the "nothing here yet" text, with a Retry: as a table row or a block.
 	function asErrorInner(retryFn){
 		var wrap = document.createElement('span');
 		wrap.className = 'as-load-error';
@@ -2224,15 +2077,14 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (IS_JUDGE_ONLY && !COMP_CLOSED) return 'judging';
 		return (RESULTS_PUBLISHED || canManage) ? 'results' : 'about'; // no results yet: how to get some
 	}
-	// M34: read the tab out of the CURRENT url (used by the popstate handler below).
+	// Read the tab out of the CURRENT url (used by the popstate handler below).
 	function tabFromUrl(){
 		var m = /[?&]tab=([^&]*)/.exec(window.location.search);
 		if (!m) return defaultTabName();
 		try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
 	}
-	// M33: a tab change used to keep the previous scroll offset, dropping the reader ~1,100px into
-	// the middle of the new panel with neither its header nor the tab bar in sight. Put the tab bar
-	// back on screen (scroll-margin-top clears the fixed #newmenu); honour reduced-motion.
+	// Put the tab bar back on screen after a tab change, which otherwise keeps the old scroll offset
+	// and lands in the middle of the new panel. Honours reduced motion.
 	function scrollTabsIntoView(){
 		var host = document.querySelector('.as-tabs');
 		if (!host || !host.scrollIntoView) return;
@@ -2245,13 +2097,12 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// opts.scroll  — true to bring the tab bar back into view.
 	function activateTab(name, opts) {
 		opts = opts || {};
-		// F64: a deep-linked ?tab= may name a panel this viewer isn't allowed to see (or a
-		// bogus value). Only honour it when the panel actually exists; otherwise fall back.
+		// ?tab= may name a panel this viewer cannot see, or nothing at all: fall back.
 		if (!name || !document.getElementById('as-tab-' + name)) { name = defaultTabName(); }
-		// M34: re-selecting the tab you are already on must not stack duplicate history entries.
+		// Re-selecting the tab you are already on must not stack duplicate history entries.
 		var wasActive = document.querySelector('.as-tab-nav .as-tab.as-tab-active');
 		var sameTab = !!wasActive && wasActive.getAttribute('data-astab') === name;
-		// F61: keep the ARIA tab state (aria-selected + roving tabindex) in sync with the visual state.
+		// Keep the ARIA tab state (aria-selected + roving tabindex) in sync with the visual state.
 		document.querySelectorAll('.as-tab-nav .as-tab').forEach(function(btn){
 			var on = btn.getAttribute('data-astab') === name;
 			btn.classList.toggle('as-tab-active', on);
@@ -2266,10 +2117,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var newSearch = /[?&]tab=/.test(search)
 			? search.replace(/([?&]tab=)[^&]*/, '$1' + enc)
 			: search + (search ? '&' : '?') + 'tab=' + enc;
-		// M34: user-initiated tab changes PUSH, so the phone Back gesture returns to the previous
-		// tab instead of leaving the competition. The initial load still replaces (no bogus entry),
-		// and a popstate-driven activation touches history not at all. Deep links are unaffected —
-		// the URL written here is byte-for-byte what it was before.
+		// A tab the user opens PUSHES, so that Back returns to the previous tab instead of leaving the
+		// competition. The initial load replaces, and Back/Forward itself writes nothing.
 		if (opts.history !== false && !(opts.push && sameTab)) {
 			var url = window.location.pathname + newSearch + window.location.hash;
 			window.history[opts.push ? 'pushState' : 'replaceState']({ asTab: name }, '', url);
@@ -2285,8 +2134,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (name === 'judging')      loadJudging();
 		if (name === 'setup')        { loadCriteria(); loadAwards(); }
 	}
-	// F61: buttons handle Enter/Space natively (they fire click); arrow/Home/End keys move
-	// focus between tabs (roving tabindex) and activate the newly-focused tab.
+	// Buttons fire click on Enter/Space by themselves; the arrow/Home/End keys move between the tabs
+	// (roving tabindex) and open the one they land on.
 	var AS_TAB_BTNS = Array.prototype.slice.call(document.querySelectorAll('.as-tab-nav .as-tab'));
 	AS_TAB_BTNS.forEach(function(btn, i){
 		btn.addEventListener('click', function(){ activateTab(btn.getAttribute('data-astab'), { push: true, scroll: true }); });
@@ -2299,12 +2148,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			if (target) { e.preventDefault(); target.focus(); activateTab(target.getAttribute('data-astab'), { push: true, scroll: true }); }
 		});
 	});
-	// M34: Back / Forward re-activate the tab named by the restored URL. history:false — the entry
-	// we are landing on already carries the right URL, so re-writing it would fight the navigation.
+	// Back / Forward open the tab named by the restored URL, which is already the right one to keep.
 	window.addEventListener('popstate', function(){ activateTab(tabFromUrl(), { history: false }); });
 
 	// --------- modal helpers ---------
-	// F66: dialog a11y — trap Tab within the open modal and restore focus to the trigger on close.
+	// Tab stays inside the open modal, and focus returns to the trigger when it closes.
 	var AS_MODAL_LAST_FOCUS = null;
 	function asFocusables(m){
 		return Array.prototype.slice.call(m.querySelectorAll(
@@ -2327,7 +2175,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function closeModal(id){
 		var m = document.getElementById(id); if (!m) return;
 		m.classList.remove('as-open'); document.body.style.overflow='';
-		// M13: drop any live autocomplete reposition listeners with the modal that owns them.
+		// Drop any live autocomplete reposition listeners with the modal that owns them.
 		m.querySelectorAll('.as-ac-results.as-ac-open').forEach(function(r){ tnAcClose(r); });
 		if (AS_MODAL_LAST_FOCUS && typeof AS_MODAL_LAST_FOCUS.focus === 'function') { AS_MODAL_LAST_FOCUS.focus(); }
 		AS_MODAL_LAST_FOCUS = null;
@@ -2356,7 +2204,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var danger = !!opts.danger;
 		var confirmLabel = opts.confirmLabel || (danger ? 'Delete' : 'Confirm');
 		var box = document.createElement('div'); box.className = 'tnc-box';
-		// F66: dialog semantics for the confirm modal.
+		// Dialog semantics for the confirm modal.
 		box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
 		var hd = document.createElement('div'); hd.className = 'tnc-header';
 		var h3 = document.createElement('h3'); h3.id = 'tnc-title'; h3.textContent = opts.title || 'Confirm'; hd.appendChild(h3);
@@ -2367,8 +2215,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var ok = document.createElement('button'); ok.className = 'tnc-btn ' + (danger ? 'tnc-btn-danger' : 'tnc-btn-confirm'); ok.textContent = confirmLabel;
 		ft.appendChild(cancel); ft.appendChild(ok);
 		box.appendChild(hd); box.appendChild(bd);
-		// F41: for irreversible actions, require the operator to type an exact confirmation
-		// phrase (e.g. the competition or preset name) before the confirm button unlocks.
+		// For irreversible actions the user types an exact phrase (e.g. the competition's name) before
+		// the confirm button unlocks.
 		var requireText = opts.requireText ? String(opts.requireText) : '';
 		var confInput = null;
 		if (requireText) {
@@ -2387,7 +2235,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		box.appendChild(ft);
 		ov.appendChild(box); document.body.appendChild(ov);
 		function matchesConfirm(){ return !requireText || confInput.value.trim().toLowerCase() === requireText.trim().toLowerCase(); }
-		// F66: restore focus to whatever triggered the confirm when it closes.
+		// Focus returns to whatever opened the confirm.
 		var tncLastFocus = document.activeElement;
 		function close(){ ov.classList.remove('tnc-open'); document.removeEventListener('keydown', onKey); setTimeout(function(){ if (ov.parentNode) ov.parentNode.removeChild(ov); }, 200); if (tncLastFocus && typeof tncLastFocus.focus === 'function') tncLastFocus.focus(); }
 		function onKey(e){
@@ -2395,11 +2243,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			trapTab(box, e);
 		}
 		cancel.addEventListener('click', close);
-		// M16: on a PHONE the box fills most of the screen, so the backdrop is a thin mis-tap
-		// target that would silently cancel a destructive confirm — click-outside-to-dismiss is
-		// therefore bound only at pointer-ish widths, where it is the expected behaviour and the
-		// backdrop is a large deliberate target. Escape and the explicit Cancel button remain
-		// the ways out at EVERY width.
+		// On a PHONE the box fills most of the screen and the backdrop is a thin mis-tap target, so a
+		// click outside only cancels at wider widths. Escape and Cancel work at every width.
 		if (window.matchMedia && window.matchMedia('(min-width: 601px)').matches) {
 			ov.addEventListener('click', function(e){ if (e.target === ov) close(); });
 		}
@@ -2412,11 +2257,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		requestAnimationFrame(function(){ ov.classList.add('tnc-open'); (confInput || ok).focus(); });
 	}
 
-	// --------- M27: touch path for data-tip tooltips ---------
-	// A phone has no hover, and judge identity + per-criterion score breakdowns live ONLY in
-	// these tips. Tapping a non-interactive trigger toggles .as-tip-open (the CSS mirrors the
-	// :hover / :focus-visible rules); tapping elsewhere or pressing Escape closes it. Buttons
-	// and links are excluded — they already have their own action and a :focus-visible tip.
+	// --------- data-tip tooltips on touch ---------
+	// A phone has no hover, and per-criterion score breakdowns live ONLY in these tips. Tapping a
+	// non-interactive trigger toggles .as-tip-open; tapping elsewhere or pressing Escape closes it.
+	// Buttons and links are left out: they have their own action, and show their tip on focus.
 	var AS_TIP_TAPPABLE = { SPAN: 1, DIV: 1, TD: 1, TH: 1, I: 1 };
 
 	// .as-table-scroll / .as-grid-scroll are overflow:auto, which computes to auto on BOTH axes,
@@ -2527,8 +2371,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// --------- inline toast (non-blocking replacement for alert) ---------
 	function asToast(msg, isError, ms){
 		var wrap = document.getElementById('as-toast-wrap');
-		// M24: the toast IS the save-feedback surface for every mutation in this module, so the
-		// wrapper is a live region — otherwise a screen-reader user gets no confirmation at all.
+		// A live region: this toast is how every save here reports back.
 		if (!wrap) { wrap = document.createElement('div'); wrap.id = 'as-toast-wrap'; wrap.className = 'as-toast-wrap'; wrap.setAttribute('role', 'status'); wrap.setAttribute('aria-live', 'polite'); document.body.appendChild(wrap); }
 		var t = document.createElement('div');
 		t.className = 'as-toast' + (isError ? ' as-toast-error' : '');
@@ -2541,10 +2384,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function toastError(j){ asToast('Error: ' + (j.error || ''), true); }
 
 	// --------- autocomplete helper ---------
-	// Modal-friendly: position:fixed lets the dropdown escape the modal's stacking context.
-	// M13: clamp to the viewport, flip above the input when there is no room below, and cap
-	// max-height to whatever band is actually available (the panel keeps its own overflow-y).
-	// House rule: this stays the custom .kn-ac-results-style dropdown on position:fixed.
+	// position:fixed lets the dropdown escape the modal's stacking context. Keep it inside the
+	// viewport, flip it above the input when there is no room below, and cap its height to the room
+	// there is.
 	var AS_AC_MAX_H = 240, AS_AC_MIN_H = 120, AS_AC_GAP = 4, AS_AC_EDGE = 8;
 	function tnFixedAcPosition(inputEl, dropdownEl) {
 		var rect = inputEl.getBoundingClientRect();
@@ -2573,8 +2415,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			dropdownEl.style.maxHeight = Math.round(Math.max(AS_AC_MIN_H, Math.min(AS_AC_MAX_H, below))) + 'px';
 		}
 	}
-	// M13: a position:fixed dropdown detaches from its input the moment anything scrolls, so
-	// re-run the placement on scroll/resize while it is open and unbind again on close.
+	// A position:fixed dropdown detaches from its input when anything scrolls, so place it again on
+	// scroll/resize while it is open.
 	function tnAcUntrack(dropdownEl) {
 		if (!dropdownEl._asAcTrack) return;
 		window.removeEventListener('scroll', dropdownEl._asAcTrack, true);
@@ -2583,8 +2425,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 	function tnAcOpen(inputEl, dropdownEl) {
 		dropdownEl.classList.add('as-ac-open');
-		// M24: combobox state. The dropdown remembers its input so tnAcClose (also called from
-		// closeModal, which only has the dropdown) can reset aria-expanded on the right element.
+		// The dropdown remembers its input, because closeModal only has the dropdown and tnAcClose must
+		// reset aria-expanded on the input.
 		dropdownEl._asAcInput = inputEl;
 		inputEl.setAttribute('aria-expanded', 'true');
 		tnFixedAcPosition(inputEl, dropdownEl);
@@ -2607,10 +2449,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var inp = document.getElementById(inputId), hid = document.getElementById(hiddenId), res = document.getElementById(resultsId);
 		if (!inp || !hid || !res) return;
 		var timer;
-		// M24: WAI-ARIA combobox helpers. The listbox rows are real role="option" nodes with ids
-		// so the input can point aria-activedescendant at whichever one is highlighted; the
-		// highlight itself is driven by the arrow keys (previously there was no keyboard path
-		// into the dropdown at all — mouse click only).
+		// WAI-ARIA combobox: the rows are role="option" with ids, so the input can point
+		// aria-activedescendant at the one the arrow keys highlighted.
 		function acOptions(){ return Array.prototype.slice.call(res.querySelectorAll('.as-ac-item[data-id]')); }
 		function acActive(){ return res.querySelector('.as-ac-item.as-ac-selected'); }
 		function acHighlight(item){
@@ -2687,9 +2527,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	bindPlayerAutocomplete('as-part-search',  'as-part-mundane',  'as-part-results',  'as-part-persona');
 	bindPlayerAutocomplete('as-judge-search', 'as-judge-mundane', 'as-judge-results', 'as-judge-persona');
 
-	// --------- RESULTS tab (live refetch) ---------
-	// F23: the Results board is refetched from the server (compute_results bundle) whenever the
-	// tab is opened and after a successful score save, so it stays truly "live".
+	// --------- RESULTS tab ---------
+	// Fetched again whenever the tab is opened and after a score is saved.
 	function asOrdinal(n){
 		var v = n % 100;
 		if (v >= 11 && v <= 13) return n + 'th';
@@ -2969,7 +2808,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				+ (a.AwardType === 'custom' || awardTypeLabel(a.AwardType) === a.Name ? '' : ' <span class="as-pill">' + escHtml(awardTypeLabel(a.AwardType)) + '</span>')
 				+ ((a.Rules && a.Rules.eligibility) || []).map(function(r){ var d = r.kind === 'division' && divisionById(r.division_id); return d ? ' <span class="as-pill as-pill-div">' + escHtml(d.Name) + '</span>' : ''; }).join('')
 				+ '</div>';
-			// F55: house-rule — data-tip tooltip, never native title=.
+			// House rule: data-tip tooltip, never native title=.
 			if (a.Description) awardCell += '<div class="as-aw-desc as-tip" data-tip="' + escHtml(a.Description) + '">' + escHtml(a.Description) + '</div>';
 			var limit = (rules.eligibility || []).filter(function(r){ return r.kind === 'ladder_caps'; }).map(function(r){ return capsText(r.caps); }).join(', ');
 			if (limit) awardCell += '<div class="as-aw-desc">For artisans with ' + limit + '</div>';
@@ -2982,25 +2821,23 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			}
 			awardCell += '</td>';
 
-			// M36: at <=600px the table de-tables (display:block), which kills the rowspan above —
-			// every winner becomes its own block. These two classes are what the phone stylesheet
-			// groups by: .as-aw-group-start marks the row that carries the award name (the divider
-			// falls between AWARDS, not between winners) and .as-aw-marquee-row runs the gold bar
-			// down every block of the marquee award instead of just its first.
+			// At <=600px every winner becomes its own block and the rowspan above is lost. The phone
+			// styles group them by these classes: .as-aw-group-start marks the row with the award's name
+			// (the divider falls between AWARDS), .as-aw-marquee-row runs the gold bar down every block.
 			var trOpen      = '<tr class="as-aw-group-start' + (isMarquee ? ' as-aw-marquee-row' : '') + '">';
 			var trOpenCont  = '<tr' + (isMarquee ? ' class="as-aw-marquee-row"' : '') + '>';
 
 			if (!winners.length) {
 				return trOpen + awardCell + '<td class="as-aw-win as-aw-none" colspan="2">' + (COMP_CLOSED ? 'No winner. No entry qualified.' : 'No qualifying winner yet.') + '</td></tr>';
 			}
-			// F19: render every winner (places + co-winners).
+			// Every winner: places and co-winners.
 			return winners.map(function(w, i){
 				var tie = !!w.Tied, place = Number(w.Place) || i + 1; // ArtsSciences::add_places
 				var placeLabel, placeCls;
 				if (winners.length === 1) { placeLabel = 'Winner';    placeCls = 'as-place as-place-win'; }
 				else if (tie)             { placeLabel = place === 1 ? 'Co-winner' : 'Tied ' + asOrdinal(place); placeCls = 'as-place' + (place === 1 ? ' as-place-co' : ''); }
 				else                      { placeLabel = asOrdinal(place) + ' place'; placeCls = 'as-place'; }
-				// F2: under anonymous judging a non-admin judge sees the entry title, not persona.
+				// While names are hidden the entry's title stands in for the persona.
 				var identity = HIDE_PERSONA ? escHtml(w.Title || 'Entry') : escHtml(w.Persona || '—');
 				var sub = (!HIDE_PERSONA && w.Title && !w.TopEntries)
 					? '<div class="as-w-sub">for <em>' + escHtml(w.Title) + '</em>' + (w.TaxonomyName ? ' · ' + escHtml(w.TaxonomyName) : '') + '</div>'
@@ -3043,7 +2880,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (!body) return;
 		var sortable = (entries || []).filter(inPickedDivision).sort(function(a, b){ return (a.Rank || Infinity) - (b.Rank || Infinity) || 0; });
 		if (!sortable.length) { body.innerHTML = '<tr><td colspan="6" class="as-empty-mini">No entries' + (COMP_CLOSED ? '' : ' yet') + '.</td></tr>'; return; }
-		// F45: equal scores share a rank and the next one skips (ArtsSciences::add_places).
+		// Equal scores share a rank and the next one skips (ArtsSciences::add_places).
 		body.innerHTML = sortable.map(function(e){
 			var mine = isMine(e.EntryId);
 			var who = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Persona || '—');
@@ -3056,8 +2893,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				+ '<td>' + who + '</td>'
 				+ '<td>' + escHtml(e.TaxonomyName || '—') + '</td>'
 				+ '<td>' + (e.JudgeCount | 0) + '</td>'
-				// F39: styling moved off the inline color (which dark mode cannot override) onto
-				// .as-lb-score / .as-lb-score-none — identical rendering in light mode.
 				+ '<td class="as-lb-score' + (e.Aggregate == null ? ' as-lb-score-none' : '') + '">' + fmtNum(e.Aggregate) + '</td>'
 				+ '</tr>';
 		}).join('');
@@ -3113,18 +2948,14 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		cols.forEach(function(c){
 			var inner = '<span class="as-grid-jchip">' + escHtml(c.label) + '</span>';
 			var tipAttr = '';
-			// M27: the judge's identity existed ONLY as a hover tooltip on a non-focusable span,
-			// so it was unreachable by keyboard, by screen reader and on a phone. The trigger is
-			// now focusable (the tip already had a :focus-visible rule), taps open it, and the
-			// name is exposed as the accessible name rather than living in a data attribute.
+			// The chip can be focused and tapped, and says the judge's name: a hover tooltip alone
+			// reaches neither a keyboard, a screen reader nor a phone.
 			if (c.former) {
 				tipAttr = ' class="as-tip" tabindex="0" data-tip="former judge" aria-label="' + escHtml(c.label) + ' — former judge"';
 			} else if (!IS_JUDGE_ONLY && c.persona) {
-				// Judge names are hidden in the header to keep columns narrow; the persona
-				// stays available on hover via the tooltip — but ONLY for managers. #7: a
-				// judge-only viewer (Judges tab hidden from them) must never see other judges'
-				// names, so suppress the persona tip for them regardless of ENTRANT anonymity
-				// (HIDE_PERSONA), which is a different axis.
+				// Names are left out of the header to keep the columns narrow; the tip has them, for
+				// managers only. A judge must not learn the other judges' names, whether or not the
+				// ENTRANTS are anonymous (HIDE_PERSONA).
 				tipAttr = ' class="as-tip" tabindex="0" data-tip="' + escHtml(c.persona) + '" aria-label="' + escHtml(c.label) + ' — ' + escHtml(c.persona) + '"';
 			}
 			thead += '<th class="as-grid-jcol"><span' + tipAttr + '>' + inner + '</span></th>';
@@ -3168,18 +2999,15 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					if (isDropped) tip = (tip ? tip + ' — ' : '') + '(dropped from score)';
 					if (isPartial) tip = (tip ? tip + ' — ' : '') + '(unfinished ballot, not counted)';
 					var cls = 'as-grid-num' + (isDropped || isPartial ? ' as-grid-cell-dropped' : '');
-					// M27: the per-criterion breakdown was hover-only too. Cells that actually HAVE a
-					// breakdown become focusable/tappable and carry it as their accessible name.
+					// Cells with a per-criterion breakdown can be focused and tapped, and say it aloud.
 					var tipAttr = tip
 						? ' class="as-tip" tabindex="0" data-tip="' + escHtml(tip) + '" aria-label="' + escHtml(Number(raw).toFixed(2) + ' — ' + tip) + '"'
 						: '';
 					return '<td class="' + cls + '"><span' + tipAttr + '>' + Number(raw).toFixed(2) + '</span></td>';
 				}
 				var covers = c.atLarge || (entryFieldId != null && c.fields.indexOf(entryFieldId) !== -1);
-				// F44: per-cell hover explains the glyph — pending "—" vs not-assigned "·".
-				// M27: the glyph alone is meaningless to a screen reader, so each carries an
-				// aria-label. Deliberately NOT focusable: these are placeholders, and making every
-				// empty cell a tab stop would bury the real content behind hundreds of stops.
+				// The tip and the aria-label explain the glyph: pending "—" or not assigned "·".
+				// Deliberately NOT focusable: hundreds of placeholder stops would bury the real content.
 				return covers
 					? '<td class="as-grid-num as-grid-cell-pending"><span class="as-tip" data-tip="not yet scored" aria-label="not yet scored" role="img">—</span></td>'
 					: '<td class="as-grid-num as-grid-cell-na"><span class="as-tip" data-tip="judge not assigned to this field" aria-label="judge not assigned to this field" role="img">·</span></td>';
@@ -3228,11 +3056,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		// Reset any prior failure styling from showResultsError() on a successful (re)render.
 		if (stamp) { stamp.style.color = ''; stamp.textContent = COMP_CLOSED ? '' : 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
 	}
-	// F58: a results fetch failure must be surfaced across every results surface — not only the
-	// awards list — and must never leave stale data looking freshly-updated. We stamp the "updated"
-	// line with a failure notice, drop a retry banner into the warnings area, and fill any surface
-	// that is currently EMPTY (leaderboard / grid / awards) with an inline error+retry so an
-	// initial-load failure isn't a silent blank, while preserving last-known data elsewhere.
+	// A failed results fetch must show on every results surface and must never leave old data looking
+	// fresh: mark the "updated" line, put a retry banner in the warnings area, and fill whatever is
+	// still EMPTY with an error. Results that are already on screen stay.
 	function showResultsError(){
 		var retry = function(){ loadResults(true); };
 		var stamp = document.getElementById('as-results-updated');
@@ -3259,8 +3085,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var aw = document.getElementById('as-awards-list');
 		if (aw && !aw.textContent.trim()) showHostError(aw, retry);
 	}
-	// F15: the FIRST Results activation renders the server-provided INITIAL_RESULTS_BUNDLE (no
-	// redundant compute); pass force=true (manual Refresh, post-save) to always refetch fresh.
+	// The FIRST visit draws INITIAL_RESULTS_BUNDLE; force=true (Refresh, after a save) always fetches.
 	function loadResults(force){
 		// If the server never published a bundle (empty state present), there is nothing to refresh.
 		if (document.getElementById('as-results-unpublished')) return;
@@ -3326,12 +3151,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				+ '<span class="as-row-actions">'
 					+ (depth < 2 ? '<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Add child" aria-label="Add a child under ' + escHtml(n.Name) + '" data-tax-add-child="' + n.TaxonomyId + '"><i class="fas fa-plus"></i></button>' : '')
 					+ '<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Edit description" aria-label="Edit ' + escHtml(n.Name) + '" data-tax-edit="' + n.TaxonomyId + '"><i class="fas fa-pen"></i></button>'
-					// M30: explicit Move up / Move down. HTML5 drag-and-drop is impossible on touch and
-					// unreachable by keyboard, so these are the ADDITIVE alternative — drag is untouched.
-					// They reorder among siblings and persist through the SAME serializeTree +
-					// taxonomy.reorder call the drop handler uses (see persistTree / moveNodeSibling).
-					// System nodes have a locked sort_order, so they get no reorder buttons (they are
-					// not draggable either).
+					// Dragging does not work on touch or by keyboard, so each node can also be moved with
+					// buttons. System nodes have a locked order: no buttons, and no dragging.
 					+ (isSystem ? '' : ('<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Move up" aria-label="Move ' + escHtml(n.Name) + ' up" data-tax-move="' + n.TaxonomyId + '" data-parent="' + parentId + '" data-pos="' + (i - 1) + '"' + (i === 0 ? ' disabled' : '') + '><i class="fas fa-arrow-up"></i></button>'
 						+ '<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Move down" aria-label="Move ' + escHtml(n.Name) + ' down" data-tax-move="' + n.TaxonomyId + '" data-parent="' + parentId + '" data-pos="' + (i + 2) + '"' + (i === nodes.length - 1 ? ' disabled' : '') + '><i class="fas fa-arrow-down"></i></button>'))
 					+ (isSystem
@@ -3391,8 +3212,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			});
 		});
 	}
-	// Single persistence path for BOTH the drag-and-drop handler and the Move up / Move down
-	// buttons (M30) — serialise the tree and post it to taxonomy.reorder, then reload.
+	// Saves the order of the whole tree, for dragging and for the Move up / Move down buttons.
 	function persistTree(roots) {
 		return ASApi.comp('taxonomy.reorder', { Tree: JSON.stringify(serializeTree(roots)) }).then(function(j){ loadTaxonomy(); if (j.status !== 0) toastError(j); });
 	}
@@ -3440,7 +3260,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var nameEl = document.getElementById('as-tax-name');
 		nameEl.value    = node ? node.Name : '';
 		nameEl.disabled = isSystem;
-		// F63: convey the locked-name hint via the data-tip pattern on the field wrapper (inputs can't host a ::after tooltip).
+		// The hint for a locked name sits on the wrapper: inputs can't host an ::after tooltip.
 		var nameField = nameEl.closest('.as-field');
 		if (nameField) {
 			nameField.classList.toggle('as-tip', isSystem);
@@ -3470,11 +3290,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			if (!PARTICIPANTS.length) { body.innerHTML = '<tr><td colspan="' + (canManage ? 8 : 6) + '" class="as-empty-mini">No participants registered yet.</td></tr>'; return; }
 			body.innerHTML = PARTICIPANTS.map(function(p){
 				var g = p.Guilds || {};
-				// M21: data-guild carries the ladder name and data-label ("Ladder…", lead cell only)
-				// labels the group — at <=600px the four cells collapse into one stacked row.
-				// The stacked table hides its thead, so the O/G/D/S headers (and their "M = Master"
-				// tooltips) do not exist at that width: the FULL ladder name and the M legend have
-				// to travel on the cells themselves. Desktop never renders these attributes.
+				// At <=600px the four cells collapse into one row, labelled by data-label on the first, and
+				// the thead with its tooltips is hidden. So each cell carries the FULL ladder name and
+				// what M means.
 				function guildCell(v, key, lead) {
 					var at = ' data-guild="' + key + '"' + (lead ? ' data-label="Ladder (M = Master)"' : '');
 					if (v === 'M')                  return '<td class="as-guild-c as-guild-master"' + at + '>M</td>';
@@ -3608,7 +3426,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	// --------- ENTRIES tab ---------
 	var ENTRIES = [];
-	// 'registered' is the ordinary case and gets no label.
 	// A judge or an officer notes that a piece has arrived (or, with undo, that it has not).
 	function checkIn(eid, undo, done) {
 		return ASApi.comp('entry.checkin', { EntryId: eid, Undo: undo ? 1 : null }).then(function(j){
@@ -3619,6 +3436,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		});
 	}
 	var CHECKIN_OPEN = COMP_STATUS === 'open' || COMP_STATUS === 'judging';
+	// 'registered' is the ordinary case and gets no label.
 	var ENTRY_STATUS_LABELS = { checked_in: 'Checked in', withdrawn: 'Withdrawn', disqualified: 'Disqualified' };
 	function entryIsOut(e){ return e.Status === 'withdrawn' || e.Status === 'disqualified'; }
 	function loadEntries() {
@@ -3666,9 +3484,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// Set of EntryIds the currently selected judge has scored at least one criterion on.
 	var JUDGED_ENTRY_IDS = {};
 
-	// F46: a field-restricted judge can only meaningfully score entries whose ROOT field is in
-	// their assignment (at-large judges cover everything). Used to size the progress denominator
-	// and label out-of-field entries so the "N / N scored" goal is actually reachable.
+	// A judge with fields scores only entries whose ROOT field is one of them; a judge without covers
+	// everything. Sets the total in "N / N scored" and labels the entries outside their fields.
 	function rootFieldOf(taxId) {
 		var byId = {}; TAX_FLAT.forEach(function(n){ byId[n.TaxonomyId] = n; });
 		var node = byId[taxId];
@@ -3748,13 +3565,12 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var idx = opts.findIndex(function(o){ return o.value === jSel.value; });
 		prevBtn.disabled = idx <= 0;
 		nextBtn.disabled = idx === -1 || idx >= opts.length - 1;
-		// M32: keep the phone sticky-bar Prev/Next proxies in step with the toolbar pair.
+		// The phone bar's Prev/Next follow the toolbar pair.
 		document.querySelectorAll('[data-judging-nav]').forEach(function(b){
 			b.disabled = b.getAttribute('data-judging-nav') === 'prev' ? prevBtn.disabled : nextBtn.disabled;
 		});
 		if (progress) {
-			// F46: base the denominator on entries the SELECTED judge is eligible to score, so a
-			// field-restricted judge can actually reach N / N (counting all entries made it stick).
+			// Count only what the SELECTED judge may score, so that they can reach N / N.
 			var jFields = currentJudgeFields();
 			var eligible = ENTRIES.filter(function(e){ return judgeEligibleForEntry(jFields, e); });
 			var total = eligible.length;
@@ -4160,22 +3976,18 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (!ENTRIES.some(function(e){ return judgeEligibleForEntry(jFields, e); })) return 'There are no entries for this judge to score yet.';
 		return nextUnscoredEntryId(null) ? 'Pick an entry above to score.' : 'Every entry is scored. Pick one above to look at or change its scores.';
 	}
-	// F54: JUDGING_RENDER always points at the latest render closure; the static picker/nav
-	// listeners (bound once) call through it so they never accumulate across tab activations.
+	// The latest judging render. The picker/nav listeners are bound once and call through it.
 	var JUDGING_RENDER = function(){};
 	var JUDGING_LISTENERS_BOUND = false;
 	// One criterion: its slider, its number and the feedback. prev is the saved score, if any.
 	function scoreRowHtml(c, prev) {
-		// F53: a genuine SAVED score vs an untouched default at the same value must read
-		// differently — the row is flagged .as-score-untouched until the judge moves it.
+		// A SAVED score and an untouched default of the same value must read differently: the row
+		// stays .as-score-untouched until the judge moves it.
 		var saved = !!prev;
 		var val = saved ? prev.Score : SCORE_DEFAULT;
 		var fb  = saved ? (prev.Feedback || '') : '';
-		// M23: unique per-criterion ids so the styled <label> is actually associated with
-		// its slider, and the free-text feedback box gets a name of its own.
-		// M46: the readout is a real <input type="number"> two-way bound to the slider —
-		// see the wiring below. The RANGE stays the single source of truth for the save
-		// payload; the number input writes through to it and never feeds save directly.
+		// Ids per criterion tie the label to its slider. The number field mirrors the slider, and only
+		// the slider is saved (see bindScoreRow).
 		var rid   = 'as-score-range-' + c.CriterionId;
 		var nid   = 'as-score-num-'   + c.CriterionId;
 		var cName = escHtml(c.Name);
@@ -4262,9 +4074,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				else if (!criteria.length) html += '<p class="as-judging-note">There are no scoring criteria yet. An officer adds them in Setup.</p>';
 				html += criteria.map(function(c){ return scoreRowHtml(c, existing[c.CriterionId]); }).join('');
 				html += '<div class="as-rec-section" id="as-rec-section"><div class="as-rec-loading">Loading recommendation hooks…</div></div>';
-				// M32: this row becomes a sticky bottom bar at phone width (see .as-sticky-actions).
-				// The layout moved off an inline style — inline beats a media query — and the two
-				// Prev/Next proxies are hidden (.as-sticky-only) above 600px, so desktop is unchanged.
+				// Becomes a sticky bottom bar on phones (see .as-sticky-actions); the two Prev/Next
+				// buttons (.as-sticky-only) show only there.
 				html += '<div class="as-judging-save-row as-sticky-actions">'
 					+ '<button type="button" class="as-btn as-judging-nav as-sticky-only" data-judging-nav="prev" aria-label="Previous entry"><i class="fas fa-chevron-left"></i></button>'
 					+ '<button type="button" class="as-btn as-btn-primary" id="as-judging-save"' + (open && criteria.length ? '' : ' disabled') + '><i class="fas fa-save"></i> Save Scores</button>'
@@ -4274,8 +4085,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				if (!open) host.querySelectorAll('.as-score-grid input, .as-score-grid textarea').forEach(function(el){ el.disabled = true; });
 				host.querySelectorAll('.as-score-grid').forEach(function(row){ row.addEventListener('input', function(){ shown.dirty = true; }); bindScoreRow(row); });
 				loadRecSection(eid, entry);
-				// M32: sticky-bar Prev/Next proxy the toolbar buttons. host.innerHTML was just
-				// replaced, so these are always fresh nodes — no duplicate-listener risk.
+				// Prev/Next in the sticky bar click the toolbar's buttons.
 				host.querySelectorAll('[data-judging-nav]').forEach(function(b){
 					b.addEventListener('click', function(){ judgingStep(b.getAttribute('data-judging-nav') === 'prev' ? -1 : 1); });
 				});
@@ -4316,7 +4126,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 							asToast((bad.length === rs.length ? 'Scores were not saved: ' : 'Some scores were not saved: ') + (bad[0].error || ''), true);
 							return;
 						}
-						// F23/F15: refetch the live Results board so it reflects the score just saved.
+						// Refresh the Results tab with the score just saved.
 						loadResults(true);
 						if (currentJudgeId() === jid) { JUDGED_ENTRY_IDS[eid] = true; refreshJudgingEntryPicker(); }
 						var done = 'Scores saved for “' + (entry.Title || '') + '”.';
@@ -4337,9 +4147,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				}
 			});
 		}
-		// F54: keep the once-bound listeners pointing at the current render closure, then attach
-		// them EXACTLY ONCE. Previously these were re-added on every Judging-tab activation, so a
-		// single change would fire N duplicate score.list fetches after N visits (stale scores).
+		// Bind the toolbar once only: this runs on every visit to the tab, and each extra listener
+		// would send its own score.list and could draw an old answer.
 		JUDGING_RENDER = render;
 		if (!JUDGING_LISTENERS_BOUND) {
 			JUDGING_LISTENERS_BOUND = true;
@@ -4437,11 +4246,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			+ '<div class="as-rec-panel" id="as-rec-panel" style="display:none">'
 			+   '<div class="as-rec-field"><label for="as-rec-award">Award</label><select id="as-rec-award">' + AS_REC_AWARD_OPTIONS_HTML + '</select></div>'
 			+   '<div class="as-rec-field" id="as-rec-rank-row" style="display:none">'
-			// M23: this names a pill GROUP, not a single control, so it is a caption + role=group.
+			// This names a pill GROUP, not a single control, so it is a caption + role=group.
 			+     '<span class="as-rec-grouplabel" id="as-rec-rank-label">Rank <span style="color:var(--ork-text-muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:0.78em">— click to select; light blue = already held, green border = suggested; dark blue = selected</span></span>'
-			// M23b: ONE tab stop for the whole listbox (roving tabindex). The options are
-			// tabindex="-1" and the arrow keys move the active one — 10-12 pills each being their
-			// own tab stop was a keyboard trap between Award and Reason.
+			// ONE tab stop for the whole listbox: with 10-12 pills each a stop, Reason would be a long
+			// way from Award. The arrow keys move between them.
 			+     '<div class="as-rec-rank-pills" id="as-rec-rank-pills" role="listbox" tabindex="0" aria-labelledby="as-rec-rank-label"></div>'
 			+     '<input type="hidden" id="as-rec-rank-val" value="">'
 			+   '</div>'
@@ -4481,8 +4289,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			pillsWrap.querySelectorAll('.as-rec-rank-pill').forEach(function(x){ x.classList.remove('as-rec-rank-selected'); x.setAttribute('aria-selected', 'false'); });
 			p.classList.add('as-rec-rank-selected');
 			p.setAttribute('aria-selected', 'true');
-			// M23b: the listbox itself holds focus, so the active option is reported through
-			// aria-activedescendant (the same contract the autocomplete combobox uses).
+			// The listbox holds the focus, so aria-activedescendant names the active option.
 			pillsWrap.setAttribute('aria-activedescendant', p.id);
 			rankInp.value = p.dataset.rank;
 		}
@@ -4491,9 +4298,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			if (!p) return;
 			selectRankPill(p);
 		});
-		// M23: the pills are the only way to set Rank and were mouse-only <div>s.
-		// M23b: a single-select listbox with roving tabindex — arrows/Home/End move the active
-		// option (which is also the selection), Enter / Space commit the one under the cursor.
+		// A single-select listbox: arrows/Home/End move the active option, which is also the
+		// selection; Enter / Space commit it.
 		pillsWrap.addEventListener('keydown', function(e){
 			var pills = Array.prototype.slice.call(pillsWrap.querySelectorAll('.as-rec-rank-pill'));
 			if (!pills.length) return;
@@ -4553,9 +4359,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		for (var r = 1; r <= maxRank; r++) {
 			var pill = document.createElement('div');
 			pill.className = 'as-rec-rank-pill';
-			// M23: real listbox options — named, and with a reported selection state.
-			// M23b: tabindex="-1" — the CONTAINER is the tab stop and points
-			// aria-activedescendant at the active option, so the pills are not 10-12 tab stops.
+			// Real listbox options, with a name and a selection state. tabindex="-1" because the
+			// container is the tab stop.
 			pill.id = 'as-rec-rank-opt-' + r;
 			pill.setAttribute('role', 'option');
 			pill.setAttribute('tabindex', '-1');
@@ -4813,8 +4618,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (next === 'review') saveSettings(COMP_STATUS, function(){ activateTab('results', { push: true }); location.reload(); });
 		else saveSettings(next);
 	});
-	// M33/M34: the hero's "Edit Setup" is a user-initiated tab change like any other — push a
-	// history entry and bring the tab bar back into view.
+	// "Edit Setup" in the hero is a tab change like any other: push history, show the tab bar.
 	bind('as-edit-btn', 'click', function(){ activateTab('setup', { push: true, scroll: true }); });
 	bind('as-delete-comp-btn', 'click', function(){
 		tnConfirm({ title: 'Delete Competition', body: 'Permanently delete this competition and ALL its data? This cannot be undone.', danger: true, confirmLabel: 'Delete', requireText: COMP_NAME, onConfirm: function(){
@@ -4843,20 +4647,17 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 	loadEventPicker();
 
-	// F67: house Flatpickr on the Setup date/time fields (human-readable, 12-hour display).
-	// altInput:true keeps the original inputs' machine values (Y-m-d / H:i) untouched, so the
-	// save handler and the smart-default math below still read #id.value directly.
-	// M18: static:true renders the calendar/time picker inside the field itself, so it scrolls
-	// with its container instead of being pinned to the document below the fold.
+	// House Flatpickr on the Setup date/time fields. altInput:true keeps the machine values
+	// (Y-m-d / H:i) in the original inputs, which the save and the defaults below read. static:true
+	// draws the picker inside the field, so it scrolls with it.
 	if (typeof flatpickr === 'function') {
 		flatpickr('#as-set-date', { dateFormat: 'Y-m-d', altInput: true, altFormat: 'F j, Y', static: true });
 		['as-set-entries-due', 'as-set-judge-start', 'as-set-judge-end'].forEach(function(id){
 			var el = document.getElementById(id);
 			if (el) flatpickr(el, { enableTime: true, noCalendar: true, dateFormat: 'H:i', altInput: true, altFormat: 'h:i K', time_24hr: false, minuteIncrement: 5, static: true });
 		});
-		// M23: altInput:true hides the real input (which the <label for=…> points at) behind a
-		// visible proxy that inherits no name at all. Copy the label text onto the proxy so the
-		// four date/time fields keep an accessible name once Flatpickr has enhanced them.
+		// altInput:true hides the input that the <label for=…> points at behind a copy with no name of
+		// its own, so give the copy the label's text.
 		['as-set-date', 'as-set-entries-due', 'as-set-judge-start', 'as-set-judge-end'].forEach(function(id){
 			var el = document.getElementById(id);
 			if (!el || !el._flatpickr || !el._flatpickr.altInput) return;
@@ -5119,8 +4920,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 	function eligArgsHtml(rule){
 		var kind = rule.kind;
-		// M23: every one of these controls was previously nameless — the surrounding text is
-		// bare markup, not a <label>, so each carries its own aria-label.
+		// The text around these controls is not a <label>, so each carries its own aria-label.
 		if (kind === 'field') {
 			return '<select data-arg="field_taxonomy_id" aria-label="Field">' + taxonomyOptions(0, rule.field_taxonomy_id) + '</select>';
 		}
@@ -5133,7 +4933,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		}
 		if (kind === 'min_criterion') {
 			return '<select data-arg="criterion_id" aria-label="Criterion">' + criterionOptions(rule.criterion_id) + '</select>'
-				// F49: a per-criterion score, so the competition's own scoring bounds apply directly.
+				// A score for one criterion, so the competition's own scoring bounds apply.
 				+ '&nbsp;at least&nbsp;<input type="number" data-arg="threshold" min="' + SCORE_MIN + '" max="' + SCORE_MAX + '" step="0.1" inputmode="decimal" aria-label="Minimum score on this criterion" value="' + rule.threshold + '" style="width:70px">';
 		}
 		if (kind === 'max_ladder_count') {

@@ -115,16 +115,15 @@ html[data-theme="dark"] .as-status-closed  { background: rgba(229,62,62,0.18);  
 #as-create-overlay {
 	position: fixed; inset: 0; background: rgba(0,0,0,0.5);
 	display: flex; align-items: center; justify-content: center;
-	/* M10: the app's fixed nav (#newmenu) sits at z-index 9999 — the overlay has to clear it,
-	   or the nav stays lit and tappable over an open modal (and on a short viewport the
-	   vertically-centred box lands right in the nav band). Matches ArtsSciences_competition.tpl. */
+	/* Above the app's fixed nav (#newmenu, z-index 9999), which would otherwise stay tappable over
+	   an open modal. Matches ArtsSciences_competition.tpl. */
 	z-index: 10000;
 	opacity: 0; pointer-events: none; visibility: hidden;
 	transition: opacity 0.2s, visibility 0s 0.2s;
 }
 #as-create-overlay.as-open { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity 0.2s, visibility 0s 0s; }
-/* M9/M15: the box is a flex column so ONLY the body scrolls — the header ✕ and the
-   footer Create/Cancel stay pinned instead of scrolling out of existence. 100dvh keeps the
+/* The box is a flex column so ONLY the body scrolls: the header ✕ and the footer
+   Create/Cancel stay pinned. 100dvh keeps the
    box clear of mobile browser chrome; the 100vh line above it is the fallback. */
 .as-modal-box {
 	background: var(--ork-card-bg, #fff);
@@ -188,7 +187,7 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 		max-height: calc(100vh - 24px);
 		max-height: calc(100dvh - 24px);
 	}
-	/* M29: 44x44 minimum tap target for the icon-only close control. */
+	/* 44x44 minimum tap target for the icon-only close control. */
 	.as-modal-close-btn {
 		min-width: 44px; min-height: 44px;
 		display: inline-flex; align-items: center; justify-content: center;
