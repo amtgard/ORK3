@@ -6,22 +6,6 @@ use PHPUnit\Framework\TestCase;
 
 final class ZodiacMonthTest extends TestCase
 {
-    public function testMonthInitialsSpellJFMAMJJASOND(): void
-    {
-        $initials = '';
-        for ($month = 1; $month <= 12; $month++) {
-            $initials .= Award::MonthInitial($month);
-        }
-        $this->assertSame('JFMAMJJASOND', $initials);
-    }
-
-    public function testMonthInitialIsEmptyOutsideTheYear(): void
-    {
-        $this->assertSame('', Award::MonthInitial(0));
-        $this->assertSame('', Award::MonthInitial(13));
-        $this->assertSame('', Award::MonthInitial(-1));
-    }
-
     public function testMonthNameGivesTheFullName(): void
     {
         $this->assertSame('January', Award::MonthName(1));

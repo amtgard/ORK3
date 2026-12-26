@@ -337,28 +337,6 @@ class ConfigRegistry extends Ork3
     }
 
     /**
-     * Every definition, bucketed by group in render order. This is what the
-     * Configuration modal iterates to draw its sections.
-     *
-     * Groups with no keys are omitted, so adding a group here costs nothing until
-     * a key uses it.
-     *
-     * @return array  ['group_key' => ['label' => string, 'configs' => ['key' => def]]]
-     */
-    public static function GetGrouped()
-    {
-        $result = [];
-        foreach (self::$groups as $group => $label) {
-            $configs = self::GetByGroup($group);
-            if (empty($configs)) {
-                continue;
-            }
-            $result[$group] = ['label' => $label, 'configs' => $configs];
-        }
-        return $result;
-    }
-
-    /**
      * Filter rows as returned by Common::get_configs() down to the editable keys,
      * in registry group order, attaching each row's definition.
      *
@@ -384,16 +362,6 @@ class ConfigRegistry extends Ork3
             }
         }
         return $result;
-    }
-
-    /**
-     * Total count of editable keys.
-     *
-     * @return int
-     */
-    public static function Count()
-    {
-        return count(self::$configs);
     }
 
     /**

@@ -5,10 +5,8 @@
  * Syncs PermissionRegistry (the in-code source of truth) to the ork_permission table,
  * and reports anything that has drifted apart from it.
  *
- * PermissionRegistry has always documented itself as the source of truth and offered
- * SyncToDatabase() to enforce that, but nothing ever called it -- no deploy step, no
- * CLI, no admin action. Parity survived on whoever remembered to hand-write a migration,
- * and the failure mode is quiet and confusing: PermissionRegistry::Exists() passes for a
+ * PermissionRegistry is the source of truth, and drift from it fails quietly:
+ * PermissionRegistry::Exists() passes for a
  * newly-declared key while HasPermission() returns false for everyone except global
  * admins, because the join finds no ork_permission row.
  *
@@ -124,9 +122,7 @@ sort($registry_keys);
 
 $diff = $registry->DiffAgainstDatabase();
 
-// One read of the catalog, reused by the printed count and by the scoped total further
-// down. GetDatabaseKeys() is array_keys(GetDatabaseDefinitions()), so asking for both was
-// two full-catalog SELECTs for the same rows.
+// Reused by the printed count and by the scoped total further down.
 $db_definitions = $registry->GetDatabaseDefinitions();
 
 echo 'Registry: ' . count($registry_keys) . " permissions\n";
@@ -194,8 +190,6 @@ if (count($diff['orphans']) > 0) {
 
 // Permissions exist; nothing here grants them. A key with no crown-role mapping is dead
 // on arrival for every Monarch, Regent and Prime Minister, and only a migration can fix it.
-// The catalog is counted from the single read taken above -- refreshed after a write --
-// not a second COUNT(*).
 $scoped = 0;
 foreach ($db_definitions as $definition) {
     if ($definition['scope_type'] !== 'global') {

@@ -191,12 +191,8 @@ class RBACService extends Ork3
     /**
      * Which kingdom owns ($scope_type, $scope_id)?
      *
-     * The one resolver for the scope hierarchy. CheckPermissionCascade(),
-     * GranterPermissionKeysAtScope(), ScopeBelongsToKingdom() and RevokeRole() each
-     * used to re-derive this with their own queries; ScopeBelongsToKingdom is the
-     * check standing between a scoped grant and cross-kingdom escalation and
-     * RevokeRole's copy gates who may revoke, so drift between them was a silent
-     * security regression. They all read it from here now.
+     * The one resolver for the scope hierarchy: the permission check, the escalation
+     * guard and the grant/revoke gates all depend on agreeing about it.
      *
      * @return int  0 when the scope has no resolvable kingdom.
      */
@@ -237,11 +233,7 @@ class RBACService extends Ork3
             case 'unit':
                 // ork_unit has NEITHER park_id NOR kingdom_id -- a unit's scope is the set
                 // of parks and kingdoms its ROSTER sits in, which is exactly what
-                // Authorization::unit_roster_scopes() resolves for the KPM bypass. This
-                // branch used to JOIN ork_park ON p.park_id = u.park_id: a column that does
-                // not exist, so MariaDB raised "Unknown column 'u.park_id'", DataSet()
-                // swallowed it (PDO ERRMODE_WARNING + YapoDb::handle_errors() returns true)
-                // and every unit-scope resolution silently answered 0.
+                // Authorization::unit_roster_scopes() resolves for the KPM bypass.
                 //
                 // Prefer the ACTIVE roster and fall back to everyone who was ever on it, so
                 // an emptied unit does not drop out of every officer's reach -- the same
@@ -326,42 +318,74 @@ class RBACService extends Ork3
             return false;
         }
 
-        // Event scope has one extra rung below the kingdom: its own park.
+        foreach ($this->ScopesAbove($scope_type, $scope_id) as [$type, $id]) {
+            if ($this->CheckPermissionDirect($mundane_id, $permission_key, $type, $id)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Every scope whose grants also cover ($scope_type, $scope_id), nearest first: an
+     * event's own park, then the owning kingdom and its parent chain. (A parent-kingdom
+     * officer holds authority over a principality and its parks, as HasAuthority() has
+     * always resolved it.) The scope itself is not included.
+     *
+     * The permission check and the escalation guard both walk this list, so a user can
+     * grant exactly what they hold.
+     *
+     * @return list<array{0: string, 1: int}>
+     */
+    private function ScopesAbove($scope_type, $scope_id): array
+    {
+        $scopes = [];
+
         if ($scope_type === 'event') {
             $event = new yapo($this->db, DB_PREFIX . 'event');
             $event->clear();
             $event->event_id = $scope_id;
-            if ($event->find() && valid_id($event->park_id)
-                && $this->CheckPermissionDirect($mundane_id, $permission_key, 'park', $event->park_id)) {
-                return true;
+            if ($event->find() && valid_id($event->park_id)) {
+                $scopes[] = [ 'park', (int) $event->park_id ];
             }
         }
 
         $owning_kingdom_id = $this->ResolveOwningKingdomId($scope_type, $scope_id);
         if ($owning_kingdom_id <= 0) {
             logtrace(
-                'RBACService::CheckPermissionCascade',
+                'RBACService::ScopesAbove',
                 'No owning kingdom for scope ' . $scope_type . ' ' . (int) $scope_id
             );
-            return false;
+            return $scopes;
         }
 
-        // The owning kingdom, then its parent chain: a parent-kingdom officer holds
-        // authority over a principality and its parks, exactly as HasAuthority() has
-        // always resolved it. A check already AT kingdom scope skips the first entry --
-        // HasPermission() ran CheckPermissionDirect() on it before calling the cascade.
         $chain = $this->KingdomAncestry($owning_kingdom_id);
         if ($scope_type === 'kingdom') {
-            array_shift($chain);
+            array_shift($chain); // the scope itself
+        }
+        foreach ($chain as $kingdom_id) {
+            $scopes[] = [ 'kingdom', $kingdom_id ];
         }
 
-        foreach ($chain as $kingdom_id) {
-            if ($this->CheckPermissionDirect($mundane_id, $permission_key, 'kingdom', $kingdom_id)) {
-                return true;
+        return $scopes;
+    }
+
+    /**
+     * The scope an ork_user_role row grants at: its NARROWEST non-zero column, the rule
+     * ScopeMatchClause() applies in SQL. An officer-synced park grant carries both
+     * kingdom_id and park_id, and it is a PARK grant. All zero means global.
+     *
+     * @return array{0: string, 1: int}  [scope type, scope id]
+     */
+    private static function narrowest_scope($kingdom_id, $park_id, $event_id, $unit_id): array
+    {
+        foreach (['unit' => $unit_id, 'event' => $event_id, 'park' => $park_id, 'kingdom' => $kingdom_id] as $type => $id) {
+            if ((int) $id > 0) {
+                return [$type, (int) $id];
             }
         }
-
-        return false;
+        return ['global', 0];
     }
 
     /**
@@ -1153,7 +1177,7 @@ class RBACService extends Ork3
             }
         }
 
-        // Self-appointment guard for officer roles (BUG-2): block self-grant of ANY
+        // Self-appointment guard for officer roles: block self-grant of ANY
         // role bound to a non-retired officer position (system OR kingdom-custom).
         if ($granter_id == $target_id) {
             $officer_bound = $this->RoleIsOfficerBound($role_id);
@@ -1227,7 +1251,6 @@ class RBACService extends Ork3
             'grant_role',
             $target_id,
             $role_id,
-            null,
             $kingdom_id,
             $park_id,
             $event_id,
@@ -1288,26 +1311,12 @@ class RBACService extends Ork3
         $row_event_id   = (int) $row->event_id;
         $row_unit_id    = (int) $row->unit_id;
 
-        // Read the row by its NARROWEST non-zero scope column, the same rule
-        // ScopeMatchClause() applies on the read side: an officer-synced park grant
-        // carries both kingdom_id and park_id, and it is a PARK grant.
-        if ($row_unit_id > 0) {
-            $row_scope_type = 'unit';
-            $row_scope_id = $row_unit_id;
-        } elseif ($row_event_id > 0) {
-            $row_scope_type = 'event';
-            $row_scope_id = $row_event_id;
-        } elseif ($row_park_id > 0) {
-            $row_scope_type = 'park';
-            $row_scope_id = $row_park_id;
-        } elseif ($row_kingdom_id > 0) {
-            $row_scope_type = 'kingdom';
-            $row_scope_id = $row_kingdom_id;
-        } else {
+        [$row_scope_type, $row_scope_id] = self::narrowest_scope($row_kingdom_id, $row_park_id, $row_event_id, $row_unit_id);
+        if ($row_scope_type === 'global') {
             // An all-zero row is a GLOBAL assignment by design -- that is exactly how
-            // GrantRole()'s global branch writes it. Falling through to the kingdom
-            // gate below made ork_admin unrevokable by anyone at all, since
-            // checkPermissionOrAuthority()/HasAuthority() both refuse scope_id = 0.
+            // GrantRole()'s global branch writes it. It cannot go through the
+            // kingdom gate below, because checkPermissionOrAuthority()/HasAuthority()
+            // both refuse scope_id = 0.
             // Mirror the grant side: only a true all-zero-scope admin may undo it.
             if (!$this->IsAdmin($actor_id)) {
                 return NoAuthorization(null, 'Only an ORK Administrator can revoke an installation-wide role.');
@@ -1428,7 +1437,6 @@ class RBACService extends Ork3
             'revoke_role',
             $target_id,
             $role_id,
-            null,
             $ur->kingdom_id,
             $ur->park_id,
             $ur->event_id,
@@ -1538,28 +1546,10 @@ class RBACService extends Ork3
             );
         }
 
-        // Build the list of scopes to match against ur, replicating CheckPermissionCascade
-        // exactly -- same ScopeMatchClause() narrowest-column rule, same event->park rung,
-        // same ResolveOwningKingdomId() + parent chain. This is the escalation guard's
-        // fast path, so any divergence from the cascade is a way to grant a permission the
-        // granter does not actually hold (or to be refused one they do).
-        $scopes = [ [ $scope_type, $scope_id ] ];
-
-        if ($scope_type === 'event') {
-            $event = new yapo($this->db, DB_PREFIX . 'event');
-            $event->clear();
-            $event->event_id = $scope_id;
-            if ($event->find() && valid_id($event->park_id)) {
-                $scopes[] = [ 'park', (int) $event->park_id ];
-            }
-        }
-
-        $owning_kingdom_id = $this->ResolveOwningKingdomId($scope_type, $scope_id);
-        if ($owning_kingdom_id > 0) {
-            foreach ($this->KingdomAncestry($owning_kingdom_id) as $kingdom_id) {
-                $scopes[] = [ 'kingdom', $kingdom_id ];
-            }
-        }
+        // The same scopes CheckPermissionCascade walks. This is the escalation guard, so any
+        // divergence from the cascade would be a way to grant a permission the granter does
+        // not hold.
+        $scopes = array_merge([ [ $scope_type, $scope_id ] ], $this->ScopesAbove($scope_type, $scope_id));
 
         $scope_clauses = [];
         foreach ($scopes as $scope) {
@@ -1760,7 +1750,6 @@ class RBACService extends Ork3
             'create_role',
             null,
             $new_role_id,
-            null,
             $kingdom_id,
             0,
             0,
@@ -1825,11 +1814,9 @@ class RBACService extends Ork3
      * @param array|null $permission_keys  New complete set of permission key strings; null leaves them alone
      * @param string|null $display_name  Optional new display name
      * @param string|null $description   Optional new description
-     * @return array  Standard ORK response
-     */
-    /**
      * @param int $acting_kingdom_id  Kingdom the CALLER was authorized for. The role must
      *                                belong to it. 0 skips the check (admin/CLI callers only).
+     * @return array  Standard ORK response
      */
     public function edit_role_internal($editor_id, $role_id, $permission_keys, $display_name = null, $description = null, $acting_kingdom_id = 0)
     {
@@ -1938,7 +1925,6 @@ class RBACService extends Ork3
             'edit_role',
             null,
             $role_id,
-            null,
             $role->kingdom_id,
             0,
             0,
@@ -2046,7 +2032,6 @@ class RBACService extends Ork3
             'delete_role',
             null,
             $role_id,
-            null,
             $kingdom_id,
             0,
             0,
@@ -2079,11 +2064,9 @@ class RBACService extends Ork3
      * @param int    $new_officer_id  New officer mundane_id (0 if vacating)
      * @param string $role            Officer role display name ('Monarch', 'Regent', etc.)
      * @param int    $changed_by      Who made the change (0 = system)
-     */
-    /**
-     * @deprecated Legacy string-map sync. Used ONLY as a fallback for un-migrated
-     * ork_officer rows with position_id = 0. New code path is sync_officer_role_by_position_id().
-     * TODO: remove once all ork_officer rows have position_id > 0.
+     *
+     * @deprecated Only for a seat with position_id = 0 (Legend conversions can still meet
+     * one). New code calls sync_officer_role_by_position_id().
      */
     public function sync_officer_role($kingdom_id, $park_id, $old_officer_id, $new_officer_id, $role, $changed_by = 0)
     {
@@ -2116,7 +2099,24 @@ class RBACService extends Ork3
         }
         $rbac_role_id = (int) $result->role_id;
 
-        // Remove old officer's role assignment for this position+scope
+        // This path cannot tell an office's own role from a borrowed one, so a grant made by
+        // hand keeps its source.
+        $this->swap_officer_grant($old_officer_id, $new_officer_id, $rbac_role_id, $kingdom_id, $park_id, $changed_by, false);
+    }
+
+    /**
+     * Take an office's role from the outgoing officer and give it to the incoming one;
+     * either id may be 0. The shared write of both officer syncs.
+     *
+     * @param bool $seat_owns_role  The role belongs to the office alone, so even a grant
+     *                              once made by hand becomes the seat's.
+     */
+    private function swap_officer_grant($old_officer_id, $new_officer_id, $rbac_role_id, $kingdom_id, $park_id, $changed_by, bool $seat_owns_role): void
+    {
+        global $DB;
+        $where = ' role:' . $rbac_role_id . ' kingdom:' . $kingdom_id . ' park:' . $park_id
+            . ' -- ork_officer and ork_user_role are now out of sync';
+
         if ($old_officer_id > 0) {
             $DB->Clear();
             $ok = $DB->ExecuteChecked(
@@ -2128,12 +2128,11 @@ class RBACService extends Ork3
 				   AND " . self::unseated_officer_grant_sql()
             );
             if ($ok === false) {
-                logtrace('RBACService::sync_officer_role', 'ERROR: revoke failed for mundane:' . $old_officer_id . ' role:' . $rbac_role_id . ' kingdom:' . $kingdom_id . ' park:' . $park_id . ' -- ork_officer and ork_user_role are now out of sync');
+                logtrace('RBACService::swap_officer_grant', 'ERROR: revoke failed for mundane:' . $old_officer_id . $where);
             }
             $this->IncrementGenerationCounter($old_officer_id);
         }
 
-        // Create new officer's role assignment (skip if vacating, i.e. new_officer_id = 0)
         if ($new_officer_id > 0) {
             $granted_by_sql = ($changed_by > 0) ? $changed_by : 'NULL';
             $DB->Clear();
@@ -2141,10 +2140,10 @@ class RBACService extends Ork3
                 "INSERT INTO " . DB_PREFIX . "user_role
 				 (mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, source, expires_at)
 				 VALUES (" . $new_officer_id . ", " . $rbac_role_id . ", " . $kingdom_id . ", " . $park_id . ", 0, 0, " . $granted_by_sql . ", 'officer', NULL)
-				 ON DUPLICATE KEY UPDATE expires_at = NULL, granted_by = VALUES(granted_by)"
+				 ON DUPLICATE KEY UPDATE expires_at = NULL, granted_by = VALUES(granted_by)" . ($seat_owns_role ? ", source = 'officer'" : '')
             );
             if ($ok === false) {
-                logtrace('RBACService::sync_officer_role', 'ERROR: grant failed for mundane:' . $new_officer_id . ' role:' . $rbac_role_id . ' kingdom:' . $kingdom_id . ' park:' . $park_id . ' -- ork_officer and ork_user_role are now out of sync');
+                logtrace('RBACService::swap_officer_grant', 'ERROR: grant failed for mundane:' . $new_officer_id . $where);
             }
             $this->IncrementGenerationCounter($new_officer_id);
         }
@@ -2204,7 +2203,7 @@ class RBACService extends Ork3
     }
 
     /**
-     * BUG-2 helper: is this role_id bound as the rbac_role_id of any non-retired
+     * Is this role_id bound as the rbac_role_id of any non-retired
      * officer position (system or kingdom-custom)?
      *
      * @param int $role_id
@@ -2217,7 +2216,7 @@ class RBACService extends Ork3
         $DB->rb_role_id = (int) $role_id;
         $r = $DB->DataSet("SELECT 1 AS bound FROM " . DB_PREFIX . "officer_position WHERE rbac_role_id = :rb_role_id AND retired_at IS NULL LIMIT 1");
         // Return null on query failure so callers can distinguish a DB error from a
-        // definitive "not officer-bound" answer (BUG-2 self-appointment guard).
+        // definitive "not officer-bound" answer (self-appointment guard).
         // DataSet() ALWAYS returns a YapoResultSet -- it never returns false -- so a
         // failed statement would otherwise arrive here as size() === 0, i.e. "not
         // bound", failing the guard OPEN. The real signal is the statement's own
@@ -2270,60 +2269,14 @@ class RBACService extends Ork3
             return;
         }
         $rbac_role_id = (int) $pr->rbac_role_id;
-        // An office's own role always belongs to the seat, even over a row once granted by
-        // hand; a borrowed helper role keeps its manual grant when the officer leaves.
-        $own_role_sql = ((int) $pr->own_role_id > 0) ? ", source = 'officer'" : '';
         if ($rbac_role_id <= 0) {
             return;
         }
+        // An office's own role always belongs to the seat; a borrowed helper role keeps its
+        // manual grant when the officer leaves.
+        $seat_owns_role = (int) $pr->own_role_id > 0;
 
-        if ($old_officer_mundane_id > 0) {
-            $DB->Clear();
-            $ok = $DB->ExecuteChecked(
-                "DELETE FROM " . DB_PREFIX . "user_role
-				 WHERE mundane_id = " . $old_officer_mundane_id . "
-				   AND role_id = " . $rbac_role_id . "
-				   AND kingdom_id = " . $kingdom_id . "
-				   AND park_id = " . $park_id . "
-				   AND " . self::unseated_officer_grant_sql()
-            );
-            if ($ok === false) {
-                logtrace('RBACService::sync_officer_role_by_position_id', 'ERROR: revoke failed for mundane:' . $old_officer_mundane_id . ' role:' . $rbac_role_id . ' position:' . $position_id . ' -- ork_officer and ork_user_role are now out of sync');
-            }
-            $this->IncrementGenerationCounter($old_officer_mundane_id);
-        }
-
-        if ($new_officer_mundane_id > 0) {
-            $granted_by_sql = ($changed_by > 0) ? $changed_by : 'NULL';
-            $DB->Clear();
-            $ok = $DB->ExecuteChecked(
-                "INSERT INTO " . DB_PREFIX . "user_role
-				 (mundane_id, role_id, kingdom_id, park_id, event_id, unit_id, granted_by, source, expires_at)
-				 VALUES (" . $new_officer_mundane_id . ", " . $rbac_role_id . ", " . $kingdom_id . ", " . $park_id . ", 0, 0, " . $granted_by_sql . ", 'officer', NULL)
-				 ON DUPLICATE KEY UPDATE expires_at = NULL, granted_by = VALUES(granted_by)" . $own_role_sql
-            );
-            if ($ok === false) {
-                logtrace('RBACService::sync_officer_role_by_position_id', 'ERROR: grant failed for mundane:' . $new_officer_mundane_id . ' role:' . $rbac_role_id . ' position:' . $position_id . ' -- ork_officer and ork_user_role are now out of sync');
-            }
-            $this->IncrementGenerationCounter($new_officer_mundane_id);
-        }
-    }
-
-    /**
-     * Create RBAC role assignments for newly created officer slots.
-     * Called from Common::create_officer() — since new officers start with mundane_id=0,
-     * this is a no-op but exists for completeness and future use.
-     *
-     * @param int    $kingdom_id  Kingdom ID
-     * @param int    $park_id     Park ID (0 for kingdom-level)
-     * @param string $role        Officer role display name
-     */
-    public function sync_new_officer_slot($kingdom_id, $park_id, $role, $position_id = 0)
-    {
-        // New officer slots are created with mundane_id = 0, so there's nothing
-        // to write to ork_user_role. When an actual officer is appointed via
-        // set_officer(), sync_officer_role() will handle the RBAC assignment.
-        logtrace('RBACService::sync_new_officer_slot', 'Slot created for ' . $role . ' at kingdom:' . $kingdom_id . ' park:' . $park_id . ' position:' . (int) $position_id);
+        $this->swap_officer_grant($old_officer_mundane_id, $new_officer_mundane_id, $rbac_role_id, $kingdom_id, $park_id, $changed_by, $seat_owns_role);
     }
 
     // ================================================================
@@ -2603,59 +2556,78 @@ class RBACService extends Ork3
     }
 
     /**
-     * Custom (non-system) roles owned by a kingdom, each with its permission
-     * records plus permission and assignment counts.
-     *
-     * The "custom role" rule (kingdom-owned, is_system = 0) and the per-role
-     * aggregation live here so every consumer -- UI, API -- derives them the
-     * same way, and so the counts cost a fixed number of queries instead of
-     * two per role.
+     * The custom (non-system) roles a kingdom owns, each with its permission records, in
+     * two queries however many roles there are.
      *
      * @param int $kingdom_id
-     * @return array  Array of role records with Permissions / PermCount / UserCount
+     * @return list<array<string, mixed>>  Role records with Permissions
      */
-    public function GetCustomRolesWithCounts($kingdom_id)
+    public function GetCustomRolesWithPermissions($kingdom_id)
     {
-        return $this->RolesWithCounts(
-            "kingdom_id = " . (int) $kingdom_id . " AND is_system = 0",
-            (int) $kingdom_id
-        );
-    }
+        global $DB;
+        $roles = [];
 
-    /**
-     * The built-in starter roles seeded by migrations/rbac-seed.sql -- the five crown
-     * offices plus the five delegable utility roles (Award Manager, Event Coordinator,
-     * Attendance Clerk, Treasurer, Heraldry Manager).
-     *
-     * These live at kingdom_id = 0 / is_system = 1 so every kingdom shares them, which
-     * is exactly why GetCustomRolesWithCounts() cannot return them -- it filters to
-     * is_system = 0. Without this method the Roles & Permissions page could only ever
-     * show them inside a <select>, so a kingdom that had not yet created a custom role
-     * or made an assignment saw three empty cards and no sign the starter set existed.
-     *
-     * Assignment counts are scoped to $kingdom_id: a system role is shared, so an
-     * unscoped count would report every kingdom's assignments on one kingdom's page.
-     *
-     * @param int $kingdom_id  Kingdom whose assignment counts to report.
-     * @return array
-     */
-    public function GetSystemRolesWithCounts($kingdom_id = 0)
-    {
-        return $this->RolesWithCounts("kingdom_id = 0 AND is_system = 1", (int) $kingdom_id);
+        $DB->Clear();
+        $sql = "SELECT role_id, `name`, display_name, description, scope_type, is_system
+			FROM " . DB_PREFIX . "role
+			WHERE kingdom_id = " . (int) $kingdom_id . " AND is_system = 0
+			ORDER BY scope_type DESC, display_name";
+
+        $result = $DB->DataSet($sql);
+        if ($result !== false && $result->size() > 0) {
+            while ($result->Next()) {
+                $roles[ (int) $result->role_id ] = [
+                    'RoleId' => $result->role_id,
+                    'Name' => $result->name,
+                    'DisplayName' => $result->display_name,
+                    'Description' => $result->description,
+                    'ScopeType' => $result->scope_type,
+                    'IsSystem' => (int) $result->is_system,
+                    'Permissions' => [],
+                ];
+            }
+        }
+
+        if (empty($roles)) {
+            return [];
+        }
+
+        $DB->Clear();
+        $sql = "SELECT rp.role_id, p.permission_id, p.`key`, p.display_name, p.description, p.scope_type, p.category
+			FROM " . DB_PREFIX . "role_permission rp
+			JOIN " . DB_PREFIX . "permission p ON p.permission_id = rp.permission_id
+			WHERE rp.role_id IN (" . implode(',', array_keys($roles)) . ")
+			ORDER BY rp.role_id, p.scope_type, p.category, p.`key`";
+
+        $result = $DB->DataSet($sql);
+        if ($result !== false && $result->size() > 0) {
+            while ($result->Next()) {
+                $roles[ (int) $result->role_id ]['Permissions'][] = [
+                    'PermissionId' => $result->permission_id,
+                    'Key' => $result->key,
+                    'DisplayName' => $result->display_name,
+                    'Description' => $result->description,
+                    'ScopeType' => $result->scope_type,
+                    'Category' => $result->category,
+                ];
+            }
+        }
+
+        return array_values($roles);
     }
 
     /**
      * SQL predicate matching every ork_user_role row a kingdom owns, across all four
      * scope columns. kingdom.role.grant covers kingdom, park, event AND unit scope, so a
-     * predicate that only tests kingdom_id/park_id silently drops live event- and
-     * unit-scoped grants -- undercounting the "N users" badge and hiding those rows from
-     * the assignment console. Mirrors ResolveOwningKingdomId()'s ownership rules.
+     * predicate that only tests kingdom_id/park_id silently hides live event- and
+     * unit-scoped grants from the assignment console. Mirrors ResolveOwningKingdomId()'s
+     * ownership rules.
      *
      * @param int    $kingdom_id
-     * @param string $prefix  Column prefix including the dot, e.g. 'ur.' (or '' for none).
+     * @param string $prefix  Column prefix including the dot, e.g. 'ur.'.
      * @return string
      */
-    private function KingdomOwnedScopeClause($kingdom_id, $prefix = '')
+    private function KingdomOwnedScopeClause($kingdom_id, $prefix)
     {
         $kingdom_id = (int) $kingdom_id;
         $parks = "SELECT park_id FROM " . DB_PREFIX . "park WHERE kingdom_id = " . $kingdom_id;
@@ -2665,118 +2637,10 @@ class RBACService extends Ork3
             . " OR " . $prefix . "event_id IN (SELECT event_id FROM " . DB_PREFIX . "event
 					WHERE kingdom_id = " . $kingdom_id . " OR park_id IN (" . $parks . "))"
             // Units resolve through their ROSTER, not a park_id column -- ork_unit has none.
-            // The first version of this clause joined ork_park ON u.park_id, which is a
-            // column that does not exist; DataSet() cannot report the resulting SQL error,
-            // so the whole predicate died and BOTH callers returned zero rows -- blanking
-            // the Roles & Permissions list and zeroing every "N users" badge. That is
-            // strictly worse than the bug this clause was added to fix, so the join is
-            // correct or it is not here at all.
             . " OR " . $prefix . "unit_id IN (SELECT DISTINCT um.unit_id
 					FROM " . DB_PREFIX . "unit_mundane um
 					JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = um.mundane_id
 					WHERE m.kingdom_id = " . $kingdom_id . ") )";
-    }
-
-    /**
-     * Shared body for the two role listings above: roles matching $where_sql, each with
-     * its permission list, a permission count, and a count of live assignments within
-     * $count_kingdom_id.
-     *
-     * @param string $where_sql          Already-safe WHERE fragment on ork_role (ints cast by callers).
-     * @param int    $count_kingdom_id   Kingdom to scope the assignment count to; 0 counts all.
-     * @return array
-     */
-    private function RolesWithCounts($where_sql, $count_kingdom_id)
-    {
-        global $DB;
-        $count_kingdom_id = (int) $count_kingdom_id;
-        $roles = [];
-        $order = [];
-
-        $DB->Clear();
-        $sql = "SELECT role_id, `name`, display_name, description, scope_type, is_system
-			FROM " . DB_PREFIX . "role
-			WHERE " . $where_sql . "
-			ORDER BY scope_type DESC, display_name";
-
-        $result = $DB->DataSet($sql);
-        if ($result !== false && $result->size() > 0) {
-            while ($result->Next()) {
-                $rid = (int) $result->role_id;
-                $roles[ $rid ] = [
-                    'RoleId' => $result->role_id,
-                    'Name' => $result->name,
-                    'DisplayName' => $result->display_name,
-                    'Description' => $result->description,
-                    'ScopeType' => $result->scope_type,
-                    'IsSystem' => (int) $result->is_system,
-                    'Permissions' => [],
-                    'PermCount' => 0,
-                    'UserCount' => 0,
-                ];
-                $order[] = $rid;
-            }
-        }
-
-        if (empty($roles)) {
-            return [];
-        }
-
-        $id_list = implode(',', $order);
-
-        $DB->Clear();
-        $sql = "SELECT rp.role_id, p.permission_id, p.`key`, p.display_name, p.description, p.scope_type, p.category
-			FROM " . DB_PREFIX . "role_permission rp
-			JOIN " . DB_PREFIX . "permission p ON p.permission_id = rp.permission_id
-			WHERE rp.role_id IN (" . $id_list . ")
-			ORDER BY rp.role_id, p.scope_type, p.category, p.`key`";
-
-        $result = $DB->DataSet($sql);
-        if ($result !== false && $result->size() > 0) {
-            while ($result->Next()) {
-                $rid = (int) $result->role_id;
-                if (! isset($roles[ $rid ])) {
-                    continue;
-                }
-                $roles[ $rid ]['Permissions'][] = [
-                    'PermissionId' => $result->permission_id,
-                    'Key' => $result->key,
-                    'DisplayName' => $result->display_name,
-                    'Description' => $result->description,
-                    'ScopeType' => $result->scope_type,
-                    'Category' => $result->category,
-                ];
-                $roles[ $rid ]['PermCount']++;
-            }
-        }
-
-        $DB->Clear();
-        // A park-scoped grant sets park_id = <park>, and its kingdom_id may be either the
-        // park's kingdom (officer-synced rows) or 0 (a hand-written scoped grant), so
-        // scoping the count to kingdom_id alone under-reported park-scoped assignments.
-        // Count the kingdom's whole tree: its own rows plus rows on any of its parks,
-        // events or units -- the same ownership rule GetKingdomRoleAssignments() lists by,
-        // so the badge and the assignment list can never disagree.
-        $scope = $count_kingdom_id > 0
-            ? " AND " . $this->KingdomOwnedScopeClause($count_kingdom_id)
-            : "";
-        $sql = "SELECT role_id, COUNT(*) AS cnt
-			FROM " . DB_PREFIX . "user_role
-			WHERE role_id IN (" . $id_list . ")" . $scope . "
-			  AND ( expires_at IS NULL OR expires_at > NOW() )
-			GROUP BY role_id";
-
-        $result = $DB->DataSet($sql);
-        if ($result !== false && $result->size() > 0) {
-            while ($result->Next()) {
-                $rid = (int) $result->role_id;
-                if (isset($roles[ $rid ])) {
-                    $roles[ $rid ]['UserCount'] = (int) $result->cnt;
-                }
-            }
-        }
-
-        return array_values($roles);
     }
 
     /**
@@ -2791,13 +2655,9 @@ class RBACService extends Ork3
      * ork_user_role -- which holds one row per occupied office across every kingdom.
      *
      * @param int  $kingdom_id
-     * @param bool $with_park_names  Defaults to true: each row also carries a
-     *                               'ParkName' key resolved from ork_park (empty
-     *                               string when the assignment is not park-scoped).
-     *                               Pass false to skip that lookup.
-     * @return array  Array of assignment records
+     * @return array  Assignment records; ParkName is '' when not park-scoped
      */
-    public function GetKingdomRoleAssignments($kingdom_id, $with_park_names = true)
+    public function GetKingdomRoleAssignments($kingdom_id)
     {
         global $DB;
         $kingdom_id = (int) $kingdom_id;
@@ -2837,15 +2697,9 @@ class RBACService extends Ork3
                     'ParkId' => $result->park_id,
                     'EventId' => $result->event_id,
                     'UnitId' => $result->unit_id,
-                    // Narrowest non-zero column wins, the same rule RevokeRole() and
-                    // ScopeMatchClause() read by. Without it a caller that only tests
-                    // ParkId (Admin_roles.tpl does exactly that) files an event- or
-                    // unit-scoped grant under "kingdom-wide", which reads to the operator
-                    // as far more authority than the row actually carries.
-                    'ScopeType' => ((int) $result->unit_id > 0) ? 'unit'
-                        : (((int) $result->event_id > 0) ? 'event'
-                        : (((int) $result->park_id > 0) ? 'park'
-                        : (((int) $result->kingdom_id > 0) ? 'kingdom' : 'global'))),
+                    // Without it a caller that only tests ParkId would file an event- or
+                    // unit-scoped grant under "kingdom-wide", far more than it carries.
+                    'ScopeType' => self::narrowest_scope($result->kingdom_id, $result->park_id, $result->event_id, $result->unit_id)[0],
                     'GrantedBy' => $result->granted_by,
                     'CreatedAt' => $result->created_at,
                     'ExpiresAt' => $result->expires_at,
@@ -2857,15 +2711,8 @@ class RBACService extends Ork3
                     'GranterPersona' => $result->granter_persona,
                     // The office(s) this role comes with, '' for a grant made on its own.
                     'OfficeTitles' => (string) ($result->office_titles ?? ''),
+                    'ParkName' => (string) ($result->park_name ?? ''),
                 ];
-
-                // Park name comes from the LEFT JOIN above. It used to be a per-row
-                // SELECT inside this loop -- an N+1 on every assignment, and worse, it
-                // called $DB->Clear() and re-issued a query on the same connection object
-                // while the OUTER result set was still being iterated.
-                if ($with_park_names) {
-                    $a['ParkName'] = ($result->park_name !== null) ? $result->park_name : '';
-                }
 
                 $assignments[] = $a;
             }
@@ -2906,32 +2753,6 @@ class RBACService extends Ork3
         return PermissionRegistry::GetAll();
     }
 
-    /**
-     * Registry permission definitions whose DECLARED scope type is exactly $scope_type.
-     *
-     * CAVEAT -- NOT "the permissions grantable at this scope", despite the name. A key's
-     * scope_type is only its narrowest direct-check scope, and the cascade lets a grant
-     * at a broader scope satisfy every check beneath it, so filtering a role-permission
-     * builder through this drops every key declared lower down.
-     * OfficerAdminAjax::actionPermissions() did that and offered 23 of 79 keys; it now
-     * builds from GetAllPermissions() and groups by scope for display.
-     *
-     * @deprecated No caller should use this to decide what may be granted.
-     * @see PermissionRegistry::GetByScope()
-     *
-     * @param string $scope_type  One of: 'global', 'kingdom', 'park', 'event', 'unit'
-     * @return array  key => [display_name, description, scope_type, category]
-     */
-    public function GetPermissionsByScope($scope_type)
-    {
-        $out = [];
-        foreach (PermissionRegistry::GetByScope($scope_type) as $key) {
-            $out[ $key ] = PermissionRegistry::Get($key);
-        }
-
-        return $out;
-    }
-
     // ================================================================
     // AUDIT LOGGING
     // ================================================================
@@ -2939,20 +2760,19 @@ class RBACService extends Ork3
     /**
      * Write an audit record to ork_rbac_audit.
      */
-    private function AuditLog($actor_id, $action, $target_id, $role_id, $permission_id, $kingdom_id, $park_id, $event_id, $unit_id, $detail)
+    private function AuditLog($actor_id, $action, $target_id, $role_id, $kingdom_id, $park_id, $event_id, $unit_id, $detail)
     {
         global $DB;
         $DB->Clear();
         $DB->audit_action = $action;
         $DB->audit_detail = $detail;
         $sql = "INSERT INTO " . DB_PREFIX . "rbac_audit
-			(actor_mundane_id, `action`, target_mundane_id, role_id, permission_id,
+			(actor_mundane_id, `action`, target_mundane_id, role_id,
 			 scope_kingdom_id, scope_park_id, scope_event_id, scope_unit_id, detail)
 			VALUES (" .
             (int) $actor_id . ", :audit_action, " .
             ($target_id !== null ? (int) $target_id : 'NULL') . ", " .
             ($role_id !== null ? (int) $role_id : 'NULL') . ", " .
-            ($permission_id !== null ? (int) $permission_id : 'NULL') . ", " .
             (int) $kingdom_id . ", " .
             (int) $park_id . ", " .
             (int) $event_id . ", " .

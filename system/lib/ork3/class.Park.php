@@ -307,7 +307,7 @@ class Park extends Ork3
                      WHERE park_id = :mp_from AND park_id > 0 AND is_current = 1";
             $this->db->Clear();
             $this->db->mp_today = $today;
-            $this->db->mp_eord = OfficerTermPeriod::ordinal(null, null, $today, 'end', null);
+            $this->db->mp_eord = OfficerTermPeriod::dateOrdinal($today);
             $this->db->mp_from = $from_park_id;
             if (!$this->db->ExecuteChecked($sql)) {
                 throw new Exception('statement failed: close merged park officer history');
@@ -1199,7 +1199,7 @@ class Park extends Ork3
             $t->create_accounts($mundane_id, 'park', $new_park_id, $request[ 'KingdomId' ]);
             $c = new Common();
             // Auths for a pricipality's officers travel with the mundane record, so we have to handle that @ the SetOfficer level
-            $c->create_officers($request[ 'KingdomId' ], $new_park_id, 0);
+            $c->create_officers($request[ 'KingdomId' ], $new_park_id);
             $c->create_events($request[ 'KingdomId' ], $new_park_id);
             if (strlen($request[ 'Heraldry' ])) {
                 Ork3::$Lib->heraldry->SetParkHeraldry($request);
@@ -1444,23 +1444,12 @@ class Park extends Ork3
             // Look up the current officer first so we can suppress the audit when
             // the UI re-submits an unchanged assignment (the Bellhollow form fires
             // SetOfficer once per role on every save).
-            $_positionId = Ork3::$Lib->officerposition->ResolvePositionId((int)$kingdomId, $request[ 'Role' ]);
-            $_canonicalKey = Ork3::$Lib->officerposition->ResolveCanonicalKey((int)$kingdomId, $request[ 'Role' ]);
+            [$_positionId, $_canonicalKey, $_priorMundaneId] = Ork3::$Lib->officerposition->seat_for_role((int)$kingdomId, (int)$request[ 'ParkId' ], $request[ 'Role' ]);
 
             $_denial = Ork3::$Lib->officerposition->appointment_denial($mundane_id, $request[ 'MundaneId' ] ?? 0, $_positionId, $kingdomId, $request[ 'ParkId' ]);
             if ($_denial !== null) {
                 return $_denial;
             }
-
-            $_priorOfficer = new yapo($this->db, DB_PREFIX . 'officer');
-            $_priorOfficer->clear();
-            $_priorOfficer->park_id = (int)$request[ 'ParkId' ];
-            if ($_positionId > 0) {
-                $_priorOfficer->position_id = $_positionId;
-            } else {
-                $_priorOfficer->role = $request[ 'Role' ];
-            }
-            $_priorMundaneId = $_priorOfficer->find() ? (int)$_priorOfficer->mundane_id : 0;
 
             $c = new Common();
             $c->set_officer($kingdomId, $request[ 'ParkId' ], $request[ 'MundaneId' ], $_canonicalKey, 0, $mundane_id, $_positionId);
@@ -1495,18 +1484,7 @@ class Park extends Ork3
             && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.officer.vacate', 'park', $request[ 'ParkId' ], AUTH_EDIT)
         ) {
             $kingdomId = $this->GetParkKingdomId($request[ 'ParkId' ]);
-            $_positionId = Ork3::$Lib->officerposition->ResolvePositionId((int)$kingdomId, $request[ 'Role' ]);
-            $_canonicalKey = Ork3::$Lib->officerposition->ResolveCanonicalKey((int)$kingdomId, $request[ 'Role' ]);
-
-            $_priorOfficer = new yapo($this->db, DB_PREFIX . 'officer');
-            $_priorOfficer->clear();
-            $_priorOfficer->park_id = (int)$request[ 'ParkId' ];
-            if ($_positionId > 0) {
-                $_priorOfficer->position_id = $_positionId;
-            } else {
-                $_priorOfficer->role = $request[ 'Role' ];
-            }
-            $_priorMundaneId = $_priorOfficer->find() ? (int)$_priorOfficer->mundane_id : 0;
+            [$_positionId, $_canonicalKey, $_priorMundaneId] = Ork3::$Lib->officerposition->seat_for_role((int)$kingdomId, (int)$request[ 'ParkId' ], $request[ 'Role' ]);
 
             $c = new Common();
             $c->set_officer($kingdomId, $request[ 'ParkId' ], 0, $_canonicalKey, 0, $mundane_id, $_positionId);
@@ -1535,84 +1513,12 @@ class Park extends Ork3
 
     public function GetOfficerHistory($request)
     {
-        $park_id = (int)$request[ 'ParkId' ];
-        $role_filter = isset($request[ 'Role' ]) && strlen(trim($request[ 'Role' ])) > 0 ? trim($request[ 'Role' ]) : null;
-
         // By park alone: park_id is globally unique, and a park keeps its rolls
         // through a transfer (TransferPark moves its history's kingdom_id too).
-        $sql = "SELECT oh.officer_history_id, oh.kingdom_id, oh.park_id, oh.mundane_id, oh.role,
-		                oh.position_id, oh.display_label,
-		                oh.start_date, oh.end_date, oh.is_current, oh.changed_by, oh.notes, oh.created_at,
-		                oh.holder_name, oh.start_season, oh.start_year, oh.end_season, oh.end_year,
-		                oh.start_ordinal, oh.end_ordinal,
-		                m.persona, m.username,
-		                cb.persona AS changed_by_persona,
-		                op.classification AS classification
-		         FROM " . DB_PREFIX . "officer_history oh
-		         LEFT JOIN " . DB_PREFIX . "officer_position op ON op.position_id = oh.position_id
-		         LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = oh.mundane_id
-		         LEFT JOIN " . DB_PREFIX . "mundane cb ON cb.mundane_id = oh.changed_by
-		         WHERE oh.park_id = " . $park_id . " AND oh.park_id > 0";
-
-        if ($role_filter !== null) {
-            // Bound, never interpolated -- mysql_real_escape_string() is a no-op shim here.
-            $sql .= " AND oh.role = :oh_role";
-        }
-
-        global $DB;
-        $DB->Clear();
-        if ($role_filter !== null) {
-            $DB->oh_role = $role_filter;
-        }
-        // The whole list in the rolls sort key (compare_rolls_terms), on the
-        // stored ordinals: readers group rows by office themselves and keep this
-        // order within each group rather than re-sorting.
-        $sql .= ' ORDER BY ' . OfficerPosition::ROLLS_ORDER_SQL;
-        $r = $DB->DataSet($sql);
-        $response = [ 'Status' => Success(), 'History' => [ ] ];
-        if ($r !== false && $r->size() > 0) {
-            while ($r->next()) {
-                $response[ 'History' ][] = [
-                    'OfficerHistoryId' => (int)$r->officer_history_id,
-                    'KingdomId'        => (int)$r->kingdom_id,
-                    'ParkId'           => (int)$r->park_id,
-                    'MundaneId'        => (int)$r->mundane_id,
-                    'Role'             => $r->role,
-                    // Same three keys, same shapes, as Kingdom::GetOfficerHistory() --
-                    // see the notes there. This is a SEPARATE implementation of the same
-                    // read, so the park officer-history surface only gets an office name
-                    // instead of a raw canonical key if it is fixed here too.
-                    //
-                    // PositionId: plain int, 0 (never null) for a row that predates the
-                    // registry, matching ork_officer_history.position_id INT NOT NULL
-                    // DEFAULT 0 and buildOfficerRows().
-                    'PositionId'       => (int)$r->position_id,
-                    // DisplayLabel: the snapshot of what the office was called at the time.
-                    'DisplayLabel'     => $r->display_label ?? '',
-                    // Classification: null, never defaulted, when the position no longer
-                    // exists or the row predates the registry.
-                    'Classification'   => $r->classification,
-                    'StartDate'        => $r->start_date,
-                    'EndDate'          => $r->end_date,
-                    // IsCurrent: the explicit current-term marker. A null EndDate alone
-                    // may be a past term whose end is unknown, so readers use this.
-                    'IsCurrent'        => ((int)$r->is_current === 1),
-                    'ChangedBy'        => (int)$r->changed_by,
-                    'ChangedByPersona' => $r->changed_by_persona ?? '',
-                    'Notes'            => $r->notes ?? '',
-                    'Persona'          => $r->persona ?? '',
-                    'UserName'         => $r->username ?? '',
-                // + HolderName, StartSeason/Year, EndSeason/Year, PeriodLabel: one shared
-                // builder, so both scopes (and the rolls reader) label a term alike.
-                ] + OfficerPosition::history_term_fields([
-                    'holder_name' => $r->holder_name, 'is_current' => $r->is_current,
-                    'start_season' => $r->start_season, 'start_year' => $r->start_year, 'start_date' => $r->start_date,
-                    'end_season' => $r->end_season, 'end_year' => $r->end_year, 'end_date' => $r->end_date,
-                    'start_ordinal' => $r->start_ordinal, 'end_ordinal' => $r->end_ordinal,
-                ]);
-            }
-        }
-        return $response;
+        return OfficerPosition::officer_history_rows(
+            'oh.park_id = ' . (int)$request['ParkId'] . ' AND oh.park_id > 0',
+            $request
+        );
     }
 
     /**
@@ -1628,7 +1534,7 @@ class Park extends Ork3
      */
     public function AddOfficerHistory($request)
     {
-        $request = $this->officerHistoryRequest($request);
+        $request = OfficerPosition::officer_history_request($request);
         if (empty($request['PositionId']) && isset($request['Role']) && trim((string) $request['Role']) !== '') {
             $request['PositionId'] = (int) Ork3::$Lib->officerposition->ResolvePositionId((int) $this->GetParkKingdomId((int) ($request['ParkId'] ?? 0)), $request['Role']);
         }
@@ -1637,22 +1543,12 @@ class Park extends Ork3
 
     public function EditOfficerHistory($request)
     {
-        return Ork3::$Lib->officerposition->EditHistoryTerm($this->officerHistoryRequest($request));
+        return Ork3::$Lib->officerposition->EditHistoryTerm(OfficerPosition::officer_history_request($request));
     }
 
     public function DeleteOfficerHistory($request)
     {
         return Ork3::$Lib->officerposition->DeleteHistoryTerm($request);
-    }
-
-    /** Map the legacy Notes key onto OfficerPosition's Note. */
-    private function officerHistoryRequest($request)
-    {
-        if (!array_key_exists('Note', $request) && array_key_exists('Notes', $request)) {
-            $request['Note'] = $request['Notes'];
-        }
-        unset($request['Notes']);
-        return $request;
     }
 
     /**

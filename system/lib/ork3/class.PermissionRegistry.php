@@ -769,9 +769,7 @@ class PermissionRegistry extends Ork3
      * scope_type is only its NARROWEST direct-check scope; RBACService's cascade lets a
      * grant at a broader scope satisfy it, so the set of permissions meaningfully
      * grantable at, say, kingdom scope is every key at kingdom scope AND every key
-     * below it. OfficerAdminAjax::actionPermissions() built its role-permission grid
-     * from GetPermissionsByScope('kingdom') for exactly this reason and offered 23 of
-     * 79 keys; see the note there. Use GetAll() and group by scope for display.
+     * below it. Use GetAll() and group by scope for display.
      *
      * @deprecated Kept for the category/scope grouping metadata only. No caller should
      *             use it to decide what may be granted.
@@ -784,23 +782,6 @@ class PermissionRegistry extends Ork3
         $result = [];
         foreach (self::$permissions as $key => $def) {
             if ($def[2] === $scope_type) {
-                $result[] = $key;
-            }
-        }
-        return $result;
-    }
-
-    /**
-     * Get all permission keys for a given category.
-     *
-     * @param string $category  One of: 'config', 'award', 'officer', 'heraldry', 'auth', 'event', 'player', 'financial', 'survey', 'system'
-     * @return array  Array of permission key strings
-     */
-    public static function GetByCategory($category)
-    {
-        $result = [];
-        foreach (self::$permissions as $key => $def) {
-            if ($def[3] === $category) {
                 $result[] = $key;
             }
         }
@@ -879,12 +860,25 @@ class PermissionRegistry extends Ork3
     }
 
     /**
+     * OfficerRoleVariants() as the body of a SQL IN() list. ork_officer.role holds
+     * 'Prime Minister' on older rows and 'prime_minister' since the officer position
+     * migration, and a literal matches only one of them.
+     */
+    public static function officer_role_in_sql(array $officer_roles): string
+    {
+        return implode(',', array_map(static function ($role) {
+            return "'" . str_replace("'", "''", (string) $role) . "'";
+        }, self::OfficerRoleVariants($officer_roles)));
+    }
+
+    /**
      * Map an officer role to the RBAC system role name. Accepts either stored form.
      *
      * @param string $officer_role  E.g. 'Monarch', 'Prime Minister', 'prime_minister'
      * @return string|null  RBAC role name (e.g. 'monarch', 'prime_minister') or null if not mapped
+     *
+     * @deprecated Legacy fallback for position_id=0 officer rows; positions now bind via ork_officer_position.rbac_role_id.
      */
-    /** @deprecated Legacy fallback for position_id=0 officer rows; positions now bind via ork_officer_position.rbac_role_id. */
     public static function OfficerRoleToRbacRole($officer_role)
     {
         // The RBAC role name and the canonical officer key are the same vocabulary.
@@ -895,8 +889,9 @@ class PermissionRegistry extends Ork3
      * Get the officer role map (officer display name => RBAC role name).
      *
      * @return array
+     *
+     * @deprecated See OfficerRoleToRbacRole(). Do NOT register new officer roles here — they live in ork_officer_position.
      */
-    /** @deprecated See OfficerRoleToRbacRole(). Do NOT register new officer roles here — they live in ork_officer_position. */
     public static function GetOfficerRoleMap()
     {
         return self::$officerRoleMap;
@@ -1013,9 +1008,8 @@ class PermissionRegistry extends Ork3
      *
      * Call this on deploy or when permissions change.
      *
-     * One transaction for the whole catalog: it is 79-odd single-row upserts, and an
-     * interrupted run used to leave ork_permission half-migrated with nothing to
-     * distinguish that from a run that had not happened.
+     * One transaction for the whole catalog: it is one upsert per permission, and an
+     * interrupted run must not leave ork_permission half-migrated.
      *
      * Never deletes. A row in the table with no registry entry may belong to an
      * undeployed branch, and dropping it would silently revoke it from every role that
@@ -1053,10 +1047,8 @@ class PermissionRegistry extends Ork3
 					`scope_type` = :upd_scope_type,
 					`category` = :upd_category";
 
-            // ExecuteChecked(), not Execute(): Execute() reports nothing, so a failed
-            // statement was indistinguishable from a successful one and the rollback arm
-            // below could never fire -- a half-migrated ork_permission still reported
-            // "synced = 79, errors = []".
+            // ExecuteChecked(), not Execute(): Execute() cannot report a failure, and the
+            // rollback below depends on it.
             if ($DB->ExecuteChecked($sql) === false) {
                 $errors[] = "Failed to sync permission: " . $key;
             } else {

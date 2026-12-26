@@ -762,20 +762,9 @@ final class ParkAdminConsoleTest extends TestCase
      * which accepts a bare park officer (park.details.edit, or a legacy park EDIT row).
      * admin_can_reset_waivers($uid,'park',$id) asks the domain that same question.
      *
-     * It previously ALSO required admin_has_kingdom_standing(), left over from when the
-     * tile linked to Admin::resetwaivers() (which does demand kingdom standing). After
-     * the tile became a modal, that conjunction silently hid the control from 1,609
-     * park-only officers in the production mirror who could do it before this branch.
-     *
-     * WHY THIS COUNTS NOTHING. An earlier revision asserted exactly TWO park-scoped
-     * assignments -- Admin::park() and a copy in Admin::resetwaivers()'s park arm -- which
-     * then had to be kept in step by hand. Admin::resetwaivers() now delegates its whole
-     * render to Admin::park() (it was assembling a half-built console otherwise), so that
-     * second assignment is gone and the count is 1. The count was only ever a proxy for
-     * "every park-scoped site agrees"; one site agrees with itself trivially, and the
-     * refactor is what made that true. So assert the invariant instead: at least one site
-     * exists, and EVERY site derives the flag the same, correct way. That survives both
-     * this refactor and the next one.
+     * Admin::resetwaivers() demands kingdom standing; this modal's endpoint does not, so
+     * requiring it here would hide the control from park-only officers who can use it.
+     * Every park-scoped assignment must derive the flag the same way.
      */
     public function testResetWaiversTileMatchesItsEndpointsAuthority(): void
     {
@@ -805,7 +794,7 @@ final class ParkAdminConsoleTest extends TestCase
                 'the park Reset Waivers flag must come from admin_can_reset_waivers'
             );
             self::assertStringNotContainsString(
-                'admin_has_kingdom_standing',
+                'has_kingdom_admin_standing',
                 $expr,
                 'the park Reset Waivers tile must NOT require kingdom standing -- its endpoint '
                     . '(Player::ResetWaivers via ParkAjax) accepts AUTH_PARK/AUTH_EDIT outright, '

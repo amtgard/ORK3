@@ -881,10 +881,9 @@ class Controller_QualTestAjax extends Controller
     // docs/superpowers/plans/2026-07-13-qual-test-question-sets.md
     // -----------------------------------------------------------------------
 
-    /** Load a set and authorize the caller against ITS kingdom. Exits on failure. */
     /**
      * Resolve a set and authorize against the SET's own kingdom -- never a kingdom id
-     * from the request, or this would reach into another kingdom's bank.
+     * from the request, or this would reach into another kingdom's bank. Exits on failure.
      *
      * @param int    $set_id
      * @param string $capability  Defaults to question authoring; publishset passes CAP_PUBLISH.

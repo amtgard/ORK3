@@ -84,8 +84,7 @@ class AccountRecovery
             || Ork3::$Lib->rbacservice->GetUserRoles($mundaneId, 'global', 0) !== []) {
             return false;
         }
-        return (Ork3::$Lib->authorization->HasAuthority($uid, AUTH_PARK, $parkId, AUTH_EDIT)
-                || Ork3::$Lib->authorizationgate->checkPermission($uid, 'player.recovery.issue', 'park', $parkId))
+        return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'player.recovery.issue', 'park', $parkId, AUTH_EDIT)
             && !Legend::holdsMoreThan($uid, $mundaneId);
     }
 

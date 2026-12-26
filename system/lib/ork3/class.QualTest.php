@@ -66,7 +66,7 @@ class QualTest
             return false;
         }
 
-        if (isset(Ork3::$Lib->authorizationgate) && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
+        if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
             $uid,
             self::$capPermissions[$capability],
             'kingdom',

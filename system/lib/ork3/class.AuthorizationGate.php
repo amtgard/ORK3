@@ -65,6 +65,27 @@ class AuthorizationGate extends Ork3
     }
 
     /**
+     * checkPermissionOrAuthority() for a caller holding a legacy AUTH_* scope type that
+     * came from a request or a stored row. A type or id that names no single park,
+     * kingdom, event or unit is refused, AUTH_ADMIN included.
+     *
+     * @param int|string $mundaneId
+     * @param string     $permissionKey
+     * @param mixed      $type        AUTH_PARK / AUTH_KINGDOM / AUTH_EVENT / AUTH_UNIT
+     * @param mixed      $id
+     * @param string     $legacyRole  AUTH_CREATE or AUTH_EDIT
+     */
+    public function checkPermissionOrAuthorityForType($mundaneId, $permissionKey, $type, $id, $legacyRole): bool
+    {
+        $scopeType = is_string($type) ? ($this->authTypeMap()[$type][1] ?? 'global') : 'global';
+        if ($scopeType === 'global' || !valid_id($id)) {
+            return false;
+        }
+
+        return $this->checkPermissionOrAuthority($mundaneId, $permissionKey, $scopeType, (int) $id, $legacyRole);
+    }
+
+    /**
      * The one scope table in this class: RBAC scope_type → legacy AUTH_* constant
      * and the *.auth.manage permission that governs grants at that scope. Every
      * other AUTH_* to scope translation here derives from it, so the two spellings

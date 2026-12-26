@@ -90,12 +90,10 @@ class Model_Award extends Model
         // Ladder Awards' then 'Kingdom Ladder Awards' (ork_kingdomaward.is_ladder).
         // The Court pickers show ONE 'Ladder Awards' group (CP_AWARD_GROUPS in
         // Court_detail.tpl), so fold both into it here, official first; without
-        // this the group is empty and no ladder award can be picked at all. A
-        // plain 'Ladder Awards' group is still honoured should the lib emit one.
-        $kingdomLadderItems = $byLabel['Kingdom Ladder Awards'] ?? [];
+        // this the group is empty and no ladder award can be picked at all.
+        $kingdomLadderItems = $byLabel[Award::KINGDOM_LADDER_GROUP] ?? [];
         $ladderItems = array_merge(
-            $byLabel['Ladder Awards'] ?? [],
-            $byLabel['Official Ladder Awards'] ?? [],
+            $byLabel[Award::OFFICIAL_LADDER_GROUP] ?? [],
             $kingdomLadderItems
         );
         // A kingdom ladder has no official award behind it (ka.award_id is 0 or the

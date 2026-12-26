@@ -27,8 +27,7 @@ class Model_Kingdom extends Model
                     'ParkId' => $details['ParkId'],
                     'Name' => $details['ParkName'],
                     'Abbreviation' => $details['Abbreviation'],
-                    'ParkTitleId' => $details['ParkTitleId'],
-                    'Active' => $details['Active']
+                    'ParkTitleId' => $details['ParkTitleId']
                 ));
 
         }
@@ -230,19 +229,5 @@ class Model_Kingdom extends Model
         return $this->Kingdom->GetOfficerHistory($request);
     }
 
-    public function add_officer_history($request)
-    {
-        return $this->Kingdom->AddOfficerHistory($request);
-    }
-
-    public function edit_officer_history($request)
-    {
-        return $this->Kingdom->EditOfficerHistory($request);
-    }
-
-    public function delete_officer_history($request)
-    {
-        return $this->Kingdom->DeleteOfficerHistory($request);
-    }
 
 }

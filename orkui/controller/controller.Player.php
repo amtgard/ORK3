@@ -265,32 +265,7 @@ class Controller_Player extends Controller
 
         // Preload Kingdom and Park Monarch/Regent for GivenBy autocomplete
         $this->load_model('Kingdom');
-        $preloadOfficers = array();
-        $kingdomOfficers = $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token);
-        if (is_array($kingdomOfficers)) {
-            foreach ($kingdomOfficers as $officer) {
-                // Match the canonical key, never the display name. ork_officer.role holds
-                // 'Prime Minister' on rows written before the officer position migration
-                // and 'prime_minister' after it, and PHP in_array is case-sensitive -- so a
-                // display-name literal here matched NOTHING once that migration had run,
-                // silently emptying the officer preload list for every kingdom.
-                if (in_array($officer['OfficerRoleKey'] ?? '', ['monarch', 'regent'], true) && $officer['MundaneId'] > 0) {
-                    $preloadOfficers[] = array('MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Kingdom ' . $officer['OfficerRole']);
-                }
-            }
-        }
-        $parkId = $this->data['Player']['ParkId'];
-        if (valid_id($parkId)) {
-            $parkOfficers = $this->Park->get_officers($parkId, $this->session->token);
-            if (is_array($parkOfficers)) {
-                foreach ($parkOfficers as $officer) {
-                    if (in_array($officer['OfficerRoleKey'] ?? '', ['monarch', 'regent'], true) && $officer['MundaneId'] > 0) {
-                        $preloadOfficers[] = array('MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Park ' . $officer['OfficerRole']);
-                    }
-                }
-            }
-        }
-        $this->data['PreloadOfficers'] = $preloadOfficers;
+        $this->data['PreloadOfficers'] = $this->preloadOfficers($this->data['Player']['ParkId']);
 
         $this->data['UpcomingRsvps'] = $this->Event->get_upcoming_rsvps((int)$id);
         $this->data['IsOwnProfile'] = $uid === (int)$id;
@@ -580,27 +555,7 @@ class Controller_Player extends Controller
             }
         }
 
-        $preloadOfficers = [];
-        $kingdomOfficers = $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token);
-        if (is_array($kingdomOfficers)) {
-            foreach ($kingdomOfficers as $officer) {
-                if (in_array($officer['OfficerRoleKey'] ?? '', ['monarch', 'regent'], true) && $officer['MundaneId'] > 0) {
-                    $preloadOfficers[] = ['MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Kingdom ' . $officer['OfficerRole']];
-                }
-            }
-        }
-        $parkId = $this->data['Player']['ParkId'];
-        if (valid_id($parkId)) {
-            $parkOfficers = $this->Park->get_officers($parkId, $this->session->token);
-            if (is_array($parkOfficers)) {
-                foreach ($parkOfficers as $officer) {
-                    if (in_array($officer['OfficerRoleKey'] ?? '', ['monarch', 'regent'], true) && $officer['MundaneId'] > 0) {
-                        $preloadOfficers[] = ['MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Park ' . $officer['OfficerRole']];
-                    }
-                }
-            }
-        }
-        $this->data['PreloadOfficers'] = $preloadOfficers;
+        $this->data['PreloadOfficers'] = $this->preloadOfficers($this->data['Player']['ParkId']);
 
         $this->data['UpcomingRsvps']   = $this->Event->get_upcoming_rsvps((int)$id);
         $this->data['KingdomEvents']   = ($uid === (int)$id) ? $this->Event->get_kingdom_upcoming_events((int)$this->session->kingdom_id, (int)$id) : [];
@@ -772,26 +727,7 @@ class Controller_Player extends Controller
         $this->data['canEditAdmin'] = $canEditAdmin;
 
         $this->load_model('Kingdom');
-        $preloadOfficers = [];
-        $kingdomOfficers = $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token);
-        if (is_array($kingdomOfficers)) {
-            foreach ($kingdomOfficers as $officer) {
-                if (in_array($officer['OfficerRoleKey'] ?? '', ['monarch', 'regent', 'prime_minister'], true) && $officer['MundaneId'] > 0) {
-                    $preloadOfficers[] = ['MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Kingdom ' . $officer['OfficerRole']];
-                }
-            }
-        }
-        if ($playerParkId > 0) {
-            $parkOfficers = $this->Park->get_officers($playerParkId, $this->session->token);
-            if (is_array($parkOfficers)) {
-                foreach ($parkOfficers as $officer) {
-                    if (in_array($officer['OfficerRoleKey'] ?? '', ['monarch', 'regent', 'prime_minister'], true) && $officer['MundaneId'] > 0) {
-                        $preloadOfficers[] = ['MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Park ' . $officer['OfficerRole']];
-                    }
-                }
-            }
-        }
-        $this->data['PreloadOfficers'] = $preloadOfficers;
+        $this->data['PreloadOfficers'] = $this->preloadOfficers($playerParkId, ['monarch', 'regent', 'prime_minister']);
 
         $awards = is_array($this->data['Details']['Awards'] ?? null) ? $this->data['Details']['Awards'] : [];
         $reconcilePage = $this->Player->get_reconcile_page_data([
@@ -819,4 +755,29 @@ class Controller_Player extends Controller
             && $this->Authorization->has_permission_or_authority($uid, 'player.recommendation.manage', 'park', $recipientParkId, AUTH_CREATE);
     }
 
+    /**
+     * Quick picks for "Given By" fields: the seated crown officers of the viewer's kingdom,
+     * then those of $parkId.
+     *
+     * @param list<string> $roleKeys  Canonical office keys, never display names: stored roles
+     *                                hold either form.
+     */
+    private function preloadOfficers($parkId, array $roleKeys = ['monarch', 'regent']): array
+    {
+        $rolls = ['Kingdom ' => $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token)];
+        if (valid_id($parkId)) {
+            $rolls['Park '] = $this->Park->get_officers($parkId, $this->session->token);
+        }
+
+        $picks = [];
+        foreach ($rolls as $prefix => $officers) {
+            foreach (is_array($officers) ? $officers : [] as $officer) {
+                if (in_array($officer['OfficerRoleKey'] ?? '', $roleKeys, true) && $officer['MundaneId'] > 0) {
+                    $picks[] = ['MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => $prefix . $officer['OfficerRole']];
+                }
+            }
+        }
+
+        return $picks;
+    }
 }

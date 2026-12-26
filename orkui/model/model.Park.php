@@ -135,19 +135,5 @@ class Model_Park extends Model
         return $this->Park->GetOfficerHistory($request);
     }
 
-    public function add_officer_history($request)
-    {
-        return $this->Park->AddOfficerHistory($request);
-    }
-
-    public function edit_officer_history($request)
-    {
-        return $this->Park->EditOfficerHistory($request);
-    }
-
-    public function delete_officer_history($request)
-    {
-        return $this->Park->DeleteOfficerHistory($request);
-    }
 
 }

@@ -144,8 +144,7 @@ class Controller_EventAjax extends Controller
         }
 
         $uid = (int)$this->session->user_id;
-        if (!$this->EventPlanning->can_add_attendance($uid, $event_id, $detail_id)
-            && !$this->Authorization->has_permission($uid, 'event.attendance.manage', 'event', $event_id)) {
+        if (!$this->EventPlanning->can_add_attendance($uid, $event_id, $detail_id)) {
             echo json_encode(['status' => 3, 'error' => 'Not authorized.']);
             exit;
         }
@@ -222,8 +221,7 @@ class Controller_EventAjax extends Controller
 
         $uid = (int)$this->session->user_id;
         $this->load_model('EventPlanning');
-        if (!$this->EventPlanning->can_remove_rsvp($uid, $event_id, $detail_id)
-            && !$this->Authorization->has_permission($uid, 'event.rsvp.manage', 'event', $event_id)) {
+        if (!$this->EventPlanning->can_remove_rsvp($uid, $event_id, $detail_id)) {
             echo json_encode(['status' => 3, 'error' => 'Not authorized.']);
             exit;
         }

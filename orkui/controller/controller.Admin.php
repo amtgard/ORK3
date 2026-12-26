@@ -394,8 +394,7 @@ class Controller_Admin extends Controller
                             'ParkId' => $park_id,
                             'ParkName' => trim($this->request->Admin_editparks->ParkName[$park_id]),
                             'ParkTitleId' => $title_id,
-                            'Abbreviation' => trim($this->request->Admin_editparks->Abbreviation[$park_id]),
-                            'Active' => trimlen($this->request->Admin_editparks->Active[$park_id]) > 0 ? 'Active' : 'Retired'
+                            'Abbreviation' => trim($this->request->Admin_editparks->Abbreviation[$park_id])
                         );
                 }
                 $r = $this->Kingdom->update_parks($this->session->token, $request);
@@ -1040,19 +1039,14 @@ class Controller_Admin extends Controller
                                 ));
                         }
                         if ($this->request->Update == 'Update Media') {
-                            // SetHeraldry/SetWaiver/SetImage/one_shot each returned a status
-                            // that was thrown away, so a domain-layer rejection was invisible to
-                            // BOTH $r and data['Error'] and the request reported success having
-                            // written nothing. Record the FIRST failure so a later successful
-                            // file in the same multi-file upload cannot mask an earlier one.
-                            $mediaFailure = null;
+                            // Each upload's result is kept, so that a refusal is reported even
+                            // when a later file in the same request succeeds. An unsupported file
+                            // type is refused by name rather than skipped in silence.
+                            $mediaResults = [];
                             if ($_FILES['Heraldry']['size'] > 0 && !Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                                // Previously skipped in silence: an unsupported type fell through every
-                                // arm, wrote nothing, and the request still reported success.
                                 $this->data['Error'] = 'Upload Error: that file type is not supported for the heraldry.';
-                            }
-                            if ($_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                                if ((int) $_FILES['Heraldry']['size'] / 1.333 > 465000) {
+                            } elseif ($_FILES['Heraldry']['size'] > 0) {
+                                if ((int) $_FILES['Heraldry']['size'] / 1.333 > Common::MAX_IMAGE_BASE64_LENGTH) {
                                     $this->data['Error'] = 'Image Error: File size is too large.';
                                     $r['Status'] = null;
                                 } else {
@@ -1060,15 +1054,12 @@ class Controller_Admin extends Controller
                                         if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("h_%06d", $id))) {
                                             $h_im = file_get_contents(DIR_TMP . sprintf("h_%06d", $id));
                                             $h_imdata = base64_encode($h_im);
-                                            $mediaResult = $this->Player->SetHeraldry(array(
+                                            $mediaResults[] = $this->Player->SetHeraldry(array(
                                                 'MundaneId' => $id,
                                                 'Heraldry' => strlen($h_imdata) > 0 ? $h_imdata : null,
                                                 'HeraldryMimeType' => strlen($h_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
                                                 'Token' => $this->session->token
                                             ));
-                                            if ($mediaFailure === null && is_array($mediaResult) && (int) ($mediaResult['Status'] ?? 0) !== 0) {
-                                                $mediaFailure = $mediaResult;
-                                            }
                                         }
                                     } else {
                                         die('TMP_DIR is not writable.');
@@ -1076,15 +1067,12 @@ class Controller_Admin extends Controller
                                 }
                             }
                             if ($_FILES['Waiver']['size'] > 0 && !Common::supported_mime_types($_FILES['Waiver']['type'])) {
-                                // Previously skipped in silence: an unsupported type fell through every
-                                // arm, wrote nothing, and the request still reported success.
                                 $this->data['Error'] = 'Upload Error: that file type is not supported for the waiver.';
-                            }
-                            if ($_FILES['Waiver']['size'] > 0 && Common::supported_mime_types($_FILES['Waiver']['type'])) {
+                            } elseif ($_FILES['Waiver']['size'] > 0) {
                                 if (move_uploaded_file($_FILES['Waiver']['tmp_name'], DIR_TMP . sprintf("w_%06d", $id))) {
                                     $w_im = file_get_contents(DIR_TMP . sprintf("w_%06d", $id));
                                     $w_imdata = base64_encode($w_im);
-                                    $mediaResult = $this->Player->SetWaiver(array(
+                                    $mediaResults[] = $this->Player->SetWaiver(array(
                                         'MundaneId' => $id,
                                         'HasImage' => strlen($pi_imdata),
                                         'Waivered' => strlen($w_imdata),
@@ -1092,61 +1080,49 @@ class Controller_Admin extends Controller
                                         'WaiverMimeType' => strlen($w_imdata) > 0 ? $_FILES['Waiver']['type'] : '',
                                         'Token' => $this->session->token
                                     ));
-                                    if ($mediaFailure === null && is_array($mediaResult) && (int) ($mediaResult['Status'] ?? 0) !== 0) {
-                                        $mediaFailure = $mediaResult;
-                                    }
                                 }
                             }
                             if ($_FILES['PlayerImage']['size'] > 0 && !Common::supported_mime_types($_FILES['PlayerImage']['type'])) {
-                                // Previously skipped in silence: an unsupported type fell through every
-                                // arm, wrote nothing, and the request still reported success.
                                 $this->data['Error'] = 'Upload Error: that file type is not supported for the player photo.';
-                            }
-                            if ($_FILES['PlayerImage']['size'] > 0 && Common::supported_mime_types($_FILES['PlayerImage']['type'])) {
-                                if ((int) $_FILES['PlayerImage']['size'] * 1.333 > 465000) {
+                            } elseif ($_FILES['PlayerImage']['size'] > 0) {
+                                if ((int) $_FILES['PlayerImage']['size'] * 1.333 > Common::MAX_IMAGE_BASE64_LENGTH) {
                                     $this->data['Error'] = 'Image Error: File size is too large.';
                                     $r['Status'] = null;
                                 } else {
                                     if (move_uploaded_file($_FILES['PlayerImage']['tmp_name'], DIR_TMP . sprintf("pi_%06d", $id))) {
                                         $pi_im = file_get_contents(DIR_TMP . sprintf("pi_%06d", $id));
                                         $pi_imdata = base64_encode($pi_im);
-                                        $mediaResult = $this->Player->SetImage(array(
+                                        $mediaResults[] = $this->Player->SetImage(array(
                                             'MundaneId' => $id,
                                             'HasImage' => strlen($pi_imdata),
                                             'Image' => strlen($pi_imdata) > 0 ? $pi_imdata : null,
                                             'ImageMimeType' => strlen($pi_imdata) > 0 ? $_FILES['PlayerImage']['type'] : '',
                                             'Token' => $this->session->token
                                         ));
-                                        if ($mediaFailure === null && is_array($mediaResult) && (int) ($mediaResult['Status'] ?? 0) !== 0) {
-                                            $mediaFailure = $mediaResult;
-                                        }
                                     }
                                 }
                             }
                             if ($_FILES['PlayerFace']['size'] > 0 && !Common::supported_mime_types($_FILES['PlayerFace']['type'])) {
-                                // Previously skipped in silence: an unsupported type fell through every
-                                // arm, wrote nothing, and the request still reported success.
                                 $this->data['Error'] = 'Upload Error: that file type is not supported for the profile face image.';
-                            }
-                            if ($_FILES['PlayerFace']['size'] > 0 && Common::supported_mime_types($_FILES['PlayerFace']['type'])) {
+                            } elseif ($_FILES['PlayerFace']['size'] > 0) {
                                 if (move_uploaded_file($_FILES['PlayerFace']['tmp_name'], DIR_TMP . sprintf("fi_%06d", $id))) {
                                     $face_im = file_get_contents(DIR_TMP . sprintf("fi_%06d", $id));
                                     $face_imdata = base64_encode($face_im);
-                                    $one = $this->Player->one_shot([
+                                    $mediaResults[] = $this->Player->one_shot([
                                         'Token' => $this->session->token,
                                         'MundaneId' => $id,
                                         'Base64FaceImage' => $face_imdata
                                         ]);
-                                    if ($mediaFailure === null && is_array($one) && (int) ($one['Status'] ?? 0) !== 0) {
-                                        $mediaFailure = $one;
-                                    }
                                     unlink(DIR_TMP . sprintf("fi_%06d", $id));
                                 }
                             }
-                            if ($mediaFailure !== null) {
-                                // The shared post-switch block turns a non-zero $r['Status'] into
-                                // data['Error'], which is what the Ajax envelope reports.
-                                $r = $mediaFailure;
+                            foreach ($mediaResults as $mediaResult) {
+                                if (is_array($mediaResult) && (int) ($mediaResult['Status'] ?? 0) !== 0) {
+                                    // The shared post-switch block turns a non-zero $r['Status'] into
+                                    // data['Error'], which is what the Ajax envelope reports.
+                                    $r = $mediaResult;
+                                    break;
+                                }
                             }
                         }
                         if ($this->request->Update == 'Update Details') {
@@ -2086,7 +2062,7 @@ class Controller_Admin extends Controller
         // standing here. Placed above get_kingdom_details()/get_park_summary() -- the
         // latter is a 26-week attendance aggregate -- so a rejected request does not
         // pay for a page it will never see.
-        if (!$this->admin_has_kingdom_standing((int)($this->session->user_id ?? 0), (int)$id)) {
+        if (!$this->has_kingdom_admin_standing((int)($this->session->user_id ?? 0), (int)$id)) {
             header('Location: ' . UIR);
             exit;
         }
@@ -2148,7 +2124,7 @@ class Controller_Admin extends Controller
         // Bonus Credits, so the tiles that used to ride on "you got in, so you are an
         // officer" need a flag of their own. This is the officer half of the front door,
         // unchanged; the tiles built on the kingdom-details modals keep it.
-        $this->data['HasOfficerStanding'] = $this->admin_has_kingdom_officer_standing($uid, (int)$id);
+        $this->data['HasOfficerStanding'] = $this->has_kingdom_officer_standing($uid, (int)$id);
         // The Officers & Access links land on pages with gates of their own:
         // Admin::roles() opens for whoever may hand roles out here and
         // Admin::permissionsgrid() accepts @AUTH_EDIT or an ORK admin. Same checks here,
@@ -2163,7 +2139,7 @@ class Controller_Admin extends Controller
         // Bonus Credits, the same modal the kingdom profile hosts. BonusCreditAjax::options()
         // opens it at kingdom scope for a definer OR a granter, so the tile asks the same two
         // model questions -- never a re-derived permission check.
-        $this->data['CanBonusCredits'] = $uid > 0 && $this->admin_can_kingdom_bonus_credits($uid, (int)$id);
+        $this->data['CanBonusCredits'] = $uid > 0 && $this->can_open_kingdom_bonus_credits($uid, (int)$id);
         // Court Planner and the Recommendations Manager. Both destinations (the profile's
         // Admin Tasks tab and Recommendations::manage()) gate on Court::can_manage().
         $this->load_model('Court');
@@ -2220,19 +2196,11 @@ class Controller_Admin extends Controller
             ];
         }
         if ($this->data['CanEditConfig']) {
-            // The Configuration modal used to receive ork_configuration rows straight from
-            // the database, filtered only on the user_setting flag. That flag is data, not
-            // contract: it renders whatever key any part of the app has ever written for
-            // this kingdom -- stale keys no code reads any more, and, because
-            // Treasury::create_accounts() stores the kingdom's ledger account ids the same
-            // way, pointer-style rows one flipped flag away from being an editable text box.
-            //
             // ConfigRegistry is the allow-list AND the presentation contract: a key it does
-            // not know is not emitted at all, and every key it does know arrives with a
-            // label, help text, a control type, the values that control may produce, and a
-            // group. That is what lets the template render a typed control instead of
-            // guessing from the value's PHP type, and it is why no label map belongs in the
-            // template.
+            // not know is not emitted at all (ork_configuration also holds stale keys and
+            // internal pointers such as ledger account ids), and every key it does know
+            // arrives with a label, help text, a control type, its allowed values and a
+            // group, so no label map belongs in the template.
             //
             // Emitted as a list rather than a key => row map because the modal iterates it
             // with forEach(); FilterKnown() returns the keys in registry group order and
@@ -2371,7 +2339,7 @@ class Controller_Admin extends Controller
         //
         // Court Planner and Bonus Credits holders are admitted too: each has a tile here and
         // nowhere else to reach it from the console. Kingdom standing is the OFFICER half
-        // (admin_has_kingdom_officer_standing) rather than the whole kingdom front door,
+        // (has_kingdom_officer_standing) rather than the whole kingdom front door,
         // because the rest of that door -- qualification tests, kingdom court, kingdom bonus
         // credits -- has no tile on a park's console.
         $_standingKingdomId = (int)($this->data['ParkInfo']['KingdomId'] ?? 0);
@@ -2382,7 +2350,7 @@ class Controller_Admin extends Controller
             exit;
         }
         $_officerStanding = $this->Authorization->has_permission_or_authority($_uid, 'park.details.edit', 'park', (int)$id, AUTH_EDIT)
-            || $this->admin_has_kingdom_officer_standing($_uid, $_standingKingdomId);
+            || $this->has_kingdom_officer_standing($_uid, $_standingKingdomId);
         $this->load_model('Court');
         $this->load_model('BonusCredit');
         $_canCourt = $_uid > 0 && valid_id($_standingKingdomId) && $this->Court->can_manage($_uid, $_standingKingdomId, (int)$id);
@@ -2444,15 +2412,9 @@ class Controller_Admin extends Controller
         // (park.details.edit, or a legacy park EDIT row). admin_can_reset_waivers() asks
         // the domain that same question, so it is the correct and complete gate.
         //
-        // This previously also required admin_has_kingdom_standing(). That was right
-        // when the tile was a LINK to Admin::resetwaivers(), which really does demand
-        // kingdom standing -- but the rebuild turned the tile into a modal posting to
-        // ParkAjax, and the extra condition was left behind. The result was a silent
-        // capability regression: 1,609 park-only officers in the production mirror
-        // hold park authority with no kingdom row, could reset waivers from the park
-        // profile's old admin pad before this branch, and saw no tile at all after it,
-        // even though the endpoint would have said yes. Do not re-add the conjunction
-        // without also changing where the modal posts.
+        // Do not also require has_kingdom_admin_standing(): that is Admin::resetwaivers()'s
+        // rule, not this modal's, and it would hide the tile from park-only officers whom
+        // the endpoint accepts.
         $this->data['CanResetWaivers'] = $this->admin_can_reset_waivers($_uid, 'park', (int)$id);
         $this->data['CanPrintScrolls'] = $this->admin_can_print_scrolls($_uid, AUTH_PARK, (int) $id);
         $this->template = '../revised-frontend/Admin_park.tpl';
@@ -2705,7 +2667,7 @@ class Controller_Admin extends Controller
             $_pi = $this->Park->get_park_info($id);
             $_standingKingdomId = (int)($_pi['ParkInfo']['KingdomId'] ?? 0);
         }
-        if (!$this->admin_has_kingdom_standing($_uid, $_standingKingdomId)) {
+        if (!$this->has_kingdom_admin_standing($_uid, $_standingKingdomId)) {
             header('Location: ' . UIR);
             exit;
         }
@@ -2735,20 +2697,6 @@ class Controller_Admin extends Controller
 
         // Re-render the console by DELEGATING to the method that owns it, rather than
         // re-assembling a subset of its data here.
-        //
-        // This arm used to hand-roll the render: kingdom_route + get_kingdom_details +
-        // get_park_summary + set_admin_kingdom_auth_flags, then point $this->template at
-        // the revised console. That was correct while the template was the small legacy
-        // Admin_kingdom.tpl, which needed exactly those keys. Once the route was
-        // re-pointed at ../revised-frontend/Admin_kingdom.tpl it stopped being correct
-        // and became a half-built page: AdminDashboard, ActiveParkCount, ActivePlayers,
-        // TotalAttendance, AdminInfo/AdminConfig/AdminParkTitles/AdminAwards,
-        // CanManageKingdom, CanAddPark, IsOrkAdmin, the officer-position flag and every
-        // qualification-test flag are set only by load_kingdom_admin_data(), which this
-        // route never called. Every read is ??-guarded, so it rendered rather than
-        // fataled -- a zeroed hero, four empty work-queue cards, placeholder heraldry,
-        // missing tiles and five modals that open blank. The park arm had the identical
-        // shape, missing ParkAdminDashboard / ParkDetails / ParkDays / ParkHeraldry.
         //
         // Delegating leaves exactly ONE place that assembles each console, so the next
         // key added to either one cannot be missed here. Both delegates re-run their own
@@ -2851,10 +2799,10 @@ class Controller_Admin extends Controller
             'serverhealth_weather_stats'    => 'global.health.view',
         ];
         $ajaxPermKey = $ajaxPermKeys[(string)$action] ?? null;
-        if (
-            (!$ajaxPermKey || !$this->Authorization->has_permission_or_authority($uid, $ajaxPermKey, 'global', 0, AUTH_ADMIN))
-            && !$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)
-        ) {
+        $allowed = $ajaxPermKey !== null
+            ? $this->Authorization->has_permission_or_authority($uid, $ajaxPermKey, 'global', 0, AUTH_ADMIN)
+            : $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+        if (!$allowed) {
             echo json_encode(['status' => 5, 'error' => 'Unauthorized']);
             exit;
         }
@@ -3360,37 +3308,4 @@ class Controller_Admin extends Controller
             header('X-Ork-Court-Lines: ' . $courtLines);
         }
     }
-
-    /**
-     * Does $uid have ANY administrative standing in this kingdom?
-     *
-     * The Admin_kingdom template exposes kingdom details, the park summary and the whole
-     * Reports link list, so the page itself needs a front door even though each card is
-     * separately capability-gated. Every route that renders that template must ask this --
-     * Admin::kingdom() is not the only one (Admin::resetwaivers() renders it too, and was
-     * serving the full page to any logged-in player).
-     *
-     * The qualification-test capabilities count: a non-officer test manager legitimately
-     * reaches this page for the Qualification Tests section. So do the Court Planner
-     * (Court::can_manage) and Bonus Credits (define or grant) capabilities: each has its
-     * own tile, and an officer who holds one only through an RBAC role has no other way
-     * into the console. Every check is the model method the tile's destination uses.
-     */
-    private function admin_has_kingdom_standing(int $uid, int $kingdomId): bool
-    {
-        // The definition lives on the base Controller so the nav's Admin Panel entry
-        // and this front door cannot drift apart.
-        return $this->has_kingdom_admin_standing($uid, $kingdomId);
-    }
-
-    private function admin_has_kingdom_officer_standing(int $uid, int $kingdomId): bool
-    {
-        return $this->has_kingdom_officer_standing($uid, $kingdomId);
-    }
-
-    private function admin_can_kingdom_bonus_credits(int $uid, int $kingdomId): bool
-    {
-        return $this->can_open_kingdom_bonus_credits($uid, $kingdomId);
-    }
-
 }

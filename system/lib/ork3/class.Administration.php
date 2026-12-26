@@ -398,11 +398,11 @@ class Administration
      */
     public function GetScopedAuths(string $type, int $id, $Token = null): array
     {
-        $authTypeMap = ['Kingdom' => AUTH_KINGDOM, 'Park' => AUTH_PARK, 'Event' => AUTH_EVENT];
-        if (!isset($authTypeMap[$type])) {
+        $scopeTypes = ['Kingdom' => 'kingdom', 'Park' => 'park', 'Event' => 'event'];
+        if (!isset($scopeTypes[$type])) {
             return [];
         }
-        if (!$this->isAdminOrScopedCreate($Token, $authTypeMap[$type], (int) $id)) {
+        if (!$this->isAdminOrScopedCreate($Token, $scopeTypes[$type], (int) $id)) {
             return NoAuthorization();
         }
 
@@ -447,7 +447,7 @@ class Administration
      */
     public function GetKingdomParkAuths(int $kingdomId, $Token = null): array
     {
-        if (!$this->isAdminOrScopedCreate($Token, AUTH_KINGDOM, (int) $kingdomId)) {
+        if (!$this->isAdminOrScopedCreate($Token, 'kingdom', (int) $kingdomId)) {
             return NoAuthorization();
         }
 
@@ -501,7 +501,7 @@ class Administration
      */
     public function GetEventInheritedPermissions(int $eventId, $Token = null): array
     {
-        if (!$this->isAdminOrScopedCreate($Token, AUTH_EVENT, (int) $eventId)) {
+        if (!$this->isAdminOrScopedCreate($Token, 'event', (int) $eventId)) {
             return NoAuthorization();
         }
 
@@ -612,8 +612,10 @@ class Administration
      * capability *.auth.manage governs the writes for. An officer who holds that
      * permission through a role, and no legacy authority row, could open the console
      * and manage grants but not see the list they were managing.
+     *
+     * @param string $scopeType  'kingdom', 'park' or 'event'
      */
-    private function isAdminOrScopedCreate($Token, string $authType, int $scopeId): bool
+    private function isAdminOrScopedCreate($Token, string $scopeType, int $scopeId): bool
     {
         $mundaneId = Ork3::$Lib->authorization->IsAuthorized($Token ?? '');
         if ($mundaneId <= 0) {
@@ -623,24 +625,13 @@ class Administration
             return true;
         }
 
-        $permissions = [
-            AUTH_KINGDOM => ['kingdom.auth.manage', 'kingdom'],
-            AUTH_PARK    => ['park.auth.manage', 'park'],
-            AUTH_EVENT   => ['event.auth.manage', 'event'],
-            AUTH_UNIT    => ['unit.auth.manage', 'unit'],
-        ];
-        if (isset($permissions[$authType])) {
-            [$permissionKey, $scopeType] = $permissions[$authType];
-            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-                $mundaneId,
-                $permissionKey,
-                $scopeType,
-                $scopeId,
-                AUTH_CREATE
-            );
-        }
-
-        return (bool) Ork3::$Lib->authorization->HasAuthority($mundaneId, $authType, $scopeId, AUTH_CREATE);
+        return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
+            $mundaneId,
+            $scopeType . '.auth.manage',
+            $scopeType,
+            $scopeId,
+            AUTH_CREATE
+        );
     }
 
     /**

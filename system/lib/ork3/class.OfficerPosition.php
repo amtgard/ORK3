@@ -150,6 +150,92 @@ class OfficerPosition extends Ork3
     }
 
     /**
+     * The one gate for writing a seat: checked at the park when one is named, else at the
+     * kingdom. A park actor was authorized against the park only, so the kingdom is then
+     * derived from it and never taken from the request.
+     *
+     * @param int    $actor_id  Proven actor from the caller's token check
+     * @param array  $request   Needs KingdomId and/or ParkId
+     * @param string $action    'set' or 'vacate', see PermissionKeyFor()
+     * @return array  [int kingdom_id, int park_id, array|null denial]
+     */
+    private function authorizeSeatWrite($actor_id, $request, $action)
+    {
+        $kingdom_id = (int) ($request['KingdomId'] ?? 0);
+        $park_id    = (int) ($request['ParkId'] ?? 0);
+
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
+            $actor_id,
+            self::PermissionKeyFor($action, $park_id),
+            ($park_id > 0) ? 'park' : 'kingdom',
+            ($park_id > 0) ? $park_id : $kingdom_id,
+            AUTH_EDIT
+        )) {
+            return [0, 0, NoAuthorization()];
+        }
+
+        $kingdom_id = $this->resolveActingKingdomId($kingdom_id, $park_id);
+        if (is_array($kingdom_id)) {
+            return [0, 0, $kingdom_id];
+        }
+
+        return [$kingdom_id, $park_id, null];
+    }
+
+    /**
+     * Audit one write against the park when there is one, else the kingdom. The login
+     * token never reaches the audit row.
+     *
+     * @param string $method  The caller's __FUNCTION__
+     */
+    private function auditWrite($method, $request, $kingdom_id, $park_id, $prior_state, $post_state)
+    {
+        unset($request['Token']);
+        Ork3::$Lib->dangeraudit->audit(
+            __CLASS__ . '::' . $method,
+            $request,
+            ($park_id > 0) ? 'Park' : 'Kingdom',
+            ($park_id > 0) ? (int) $park_id : (int) $kingdom_id,
+            $prior_state,
+            $post_state
+        );
+    }
+
+    /**
+     * Serialize writers of one seat. The lock is on the office, not the person: two admins
+     * writing the same seat must not both read the same outgoing holder. GET_LOCK is
+     * re-entrant per session. Pair with releaseSeatLock() in a finally.
+     */
+    private function acquireSeatLock($kingdom_id, $park_id, $position_id): bool
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->lk = self::seatLockName($kingdom_id, $park_id, $position_id);
+        $DB->lt = self::CROWN_LOCK_TIMEOUT;
+        $r = $DB->DataSet('SELECT GET_LOCK(:lk, :lt) AS got');
+        return $r !== false && $r->size() > 0 && $r->Next() && (int) $r->got === 1;
+    }
+
+    private function releaseSeatLock($kingdom_id, $park_id, $position_id): void
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->rk = self::seatLockName($kingdom_id, $park_id, $position_id);
+        $DB->Execute('SELECT RELEASE_LOCK(:rk)');
+    }
+
+    private static function seatLockName($kingdom_id, $park_id, $position_id): string
+    {
+        return 'officer_assign_' . $kingdom_id . '_' . $park_id . '_' . $position_id;
+    }
+
+    /** "Reports To" as the clients send it: 0, '' and null all mean top level (null). */
+    private static function parentIdOrNull($value): ?int
+    {
+        return (int) $value === 0 ? null : (int) $value;
+    }
+
+    /**
      * The effective sort_order resolution rule, as a SQL expression.
      *
      * Sibling to display_title_sql() and written for the same reason. The Core Five
@@ -335,22 +421,8 @@ class OfficerPosition extends Ork3
      */
     public function ResolvePositionId($kingdom_id, $roleOrKey)
     {
-        global $DB;
-        $kingdom_id = (int) $kingdom_id;
-        $key = $this->NormalizeToCanonicalKey($roleOrKey);
-
-        $DB->Clear();
-        $DB->rp_key = $key;
-        $DB->rp_kid = $kingdom_id;
-        $r = $DB->DataSet(
-            "SELECT position_id FROM " . DB_PREFIX . "officer_position
-    		 WHERE canonical_key = :rp_key AND (kingdom_id = 0 OR kingdom_id = :rp_kid)
-    		 ORDER BY kingdom_id DESC LIMIT 1"
-        );
-        if ($r !== false && $r->size() > 0 && $r->Next()) {
-            return (int) $r->position_id;
-        }
-        return 0;
+        $row = $this->findPositionByKey($kingdom_id, $this->NormalizeToCanonicalKey($roleOrKey));
+        return $row === null ? 0 : $row['position_id'];
     }
 
     /**
@@ -363,22 +435,59 @@ class OfficerPosition extends Ork3
      */
     public function ResolveCanonicalKey($kingdom_id, $roleOrKey)
     {
-        global $DB;
-        $kingdom_id = (int) $kingdom_id;
         $key = $this->NormalizeToCanonicalKey($roleOrKey);
+        $row = $this->findPositionByKey($kingdom_id, $key);
+        return $row === null ? $key : $row['canonical_key'];
+    }
 
+    /**
+     * The office this key names for a kingdom: its own row before the shared one.
+     *
+     * @return array{position_id: int, canonical_key: string}|null
+     */
+    private function findPositionByKey($kingdom_id, $canonical_key): ?array
+    {
+        global $DB;
         $DB->Clear();
-        $DB->rc_key = $key;
-        $DB->rc_kid = $kingdom_id;
+        $DB->fp_key = $canonical_key;
+        $DB->fp_kid = (int) $kingdom_id;
         $r = $DB->DataSet(
-            "SELECT canonical_key FROM " . DB_PREFIX . "officer_position
-    		 WHERE canonical_key = :rc_key AND (kingdom_id = 0 OR kingdom_id = :rc_kid)
+            "SELECT position_id, canonical_key FROM " . DB_PREFIX . "officer_position
+    		 WHERE canonical_key = :fp_key AND (kingdom_id = 0 OR kingdom_id = :fp_kid)
     		 ORDER BY kingdom_id DESC LIMIT 1"
         );
-        if ($r !== false && $r->size() > 0 && $r->Next()) {
-            return $r->canonical_key;
+        if ($r === false || $r->size() == 0 || !$r->Next()) {
+            return null;
         }
-        return $key;
+        return ['position_id' => (int) $r->position_id, 'canonical_key' => $r->canonical_key];
+    }
+
+    /**
+     * The seat a legacy role string names in one scope, and who holds it now, for
+     * Kingdom:: and Park::SetOfficer/VacateOfficer. A role with no registered office
+     * (position_id 0) is matched on the role string itself.
+     *
+     * @return array  [int position_id, string canonical_key, int prior_mundane_id]
+     */
+    public function seat_for_role($kingdom_id, $park_id, $role): array
+    {
+        $position_id = $this->ResolvePositionId($kingdom_id, $role);
+        $canonical_key = $this->ResolveCanonicalKey($kingdom_id, $role);
+
+        $seat = new yapo($this->db, DB_PREFIX . 'officer');
+        $seat->clear();
+        if ($park_id > 0) {
+            $seat->park_id = $park_id;
+        } else {
+            $seat->kingdom_id = $kingdom_id;
+            $seat->park_id = 0;
+        }
+        if ($position_id > 0) {
+            $seat->position_id = $position_id;
+        } else {
+            $seat->role = $role;
+        }
+        return [$position_id, $canonical_key, $seat->find() ? (int) $seat->mundane_id : 0];
     }
 
     /**
@@ -432,7 +541,7 @@ class OfficerPosition extends Ork3
      * already at 40, the tie then broken arbitrarily by role name.
      *
      * An EMPTY group yields 10 (MAX over no rows is NULL, and (int) NULL + 10 = 10),
-     * which is the same base ReorderSiblings() renumbers from. The literal 100 is
+     * which is the same base reorderSiblingsInternal() renumbers from. The literal 100 is
      * reached only when the query itself fails.
      *
      * @param int      $kingdom_id           Kingdom whose effective order is measured.
@@ -454,9 +563,10 @@ class OfficerPosition extends Ork3
         // parent_position_id is interpolated, not bound: it is NULL-or-int and yapo
         // drops nulls from bindings. The non-null branch is (int)-cast, as is the
         // exclusion -- mysql_real_escape_string() is a no-op shim in this codebase.
-        $parentScope = ($parent_position_id === null || $parent_position_id === '' || (int) $parent_position_id === 0)
+        $parent_id = self::parentIdOrNull($parent_position_id);
+        $parentScope = $parent_id === null
             ? 'p.parent_position_id IS NULL'
-            : 'p.parent_position_id = ' . (int) $parent_position_id;
+            : 'p.parent_position_id = ' . $parent_id;
         $excludeScope = $exclude_position_id > 0
             ? ' AND p.position_id != ' . $exclude_position_id
             : '';
@@ -511,16 +621,7 @@ class OfficerPosition extends Ork3
         );
 
         if (is_array($r) && (int) ($r['Status'] ?? 1) === 0) {
-            $safe = $request;
-            unset($safe['Token']);
-            Ork3::$Lib->dangeraudit->audit(
-                __CLASS__ . '::' . __FUNCTION__,
-                $safe,
-                'Kingdom',
-                $kingdom_id,
-                null,
-                ['PositionId' => (int) ($r['Detail'] ?? 0)]
-            );
+            $this->auditWrite(__FUNCTION__, $request, $kingdom_id, 0, null, ['PositionId' => (int) ($r['Detail'] ?? 0)]);
         }
 
         return $r;
@@ -575,7 +676,7 @@ class OfficerPosition extends Ork3
 
         // Resolve the RBAC role binding.
         $rbac_role_id = 0;
-        $created_custom_role_id = 0; // C1: set when CreateRole runs in custom mode
+        $created_custom_role_id = 0; // set when this call creates the role
         if (is_array($rbac_choice) && isset($rbac_choice['mode']) && $rbac_choice['mode'] === 'custom') {
             $permission_keys = isset($rbac_choice['permission_keys']) ? $rbac_choice['permission_keys'] : [];
             $keys_err = $this->ValidatePermissionKeys($permission_keys);
@@ -598,7 +699,7 @@ class OfficerPosition extends Ork3
                 return $res;
             }
             $rbac_role_id = (int) $res['Detail'];
-            // C1: remember that THIS call created the role, so we can roll it back if
+            // Remember that THIS call created the role, so we can roll it back if
             // the position INSERT below fails (avoid orphaning a custom role).
             $created_custom_role_id = $rbac_role_id;
         } elseif (is_array($rbac_choice) && isset($rbac_choice['mode']) && $rbac_choice['mode'] === 'existing') {
@@ -621,8 +722,7 @@ class OfficerPosition extends Ork3
         $hide_when_vacant = ($classification === 'crown') ? 0 : (((int) $hide_when_vacant) ? 1 : 0);
 
         // parent_position_id ("Reports To"). 0/''/null = top-level (NULL stored).
-        $parent_position_id = ($parent_position_id === null || $parent_position_id === '' || (int) $parent_position_id === 0)
-            ? null : (int) $parent_position_id;
+        $parent_position_id = self::parentIdOrNull($parent_position_id);
         if ($parent_position_id !== null) {
             $perr = $this->ValidateParent(0, $kingdom_id, $parent_position_id);
             if ($perr !== true) {
@@ -657,7 +757,7 @@ class OfficerPosition extends Ork3
             $position_id = $this->ResolvePositionId($kingdom_id, $slug);
         }
 
-        // C1: the INSERT failed (no usable position_id). If THIS call created a
+        // The INSERT failed (no usable position_id). If THIS call created a
         // custom role, roll it back so it is not orphaned, and never return Success(0).
         if ($position_id <= 0) {
             if ($created_custom_role_id > 0) {
@@ -704,16 +804,7 @@ class OfficerPosition extends Ork3
         $r = $this->editPositionInternal((int) ($request['PositionId'] ?? 0), $fields, $kingdom_id);
 
         if (is_array($r) && (int) ($r['Status'] ?? 1) === 0) {
-            $safe = $request;
-            unset($safe['Token']);
-            Ork3::$Lib->dangeraudit->audit(
-                __CLASS__ . '::' . __FUNCTION__,
-                $safe,
-                'Kingdom',
-                $kingdom_id,
-                null,
-                ['PositionId' => (int) ($request['PositionId'] ?? 0)]
-            );
+            $this->auditWrite(__FUNCTION__, $request, $kingdom_id, 0, null, ['PositionId' => (int) ($request['PositionId'] ?? 0)]);
         }
 
         return $r;
@@ -722,7 +813,7 @@ class OfficerPosition extends Ork3
     /**
      * Edit a position. title / title_alias / sort_order always editable.
      * For non-pinned positions, classification + rbac binding are also editable;
-     * a binding change triggers §4.4 reconciliation for all live occupants.
+     * a binding change moves every live occupant to the new role.
      *
      * @param int   $position_id
      * @param array $fields  title, title_alias, sort_order, classification,
@@ -745,7 +836,7 @@ class OfficerPosition extends Ork3
         $changed_by = isset($fields['changed_by']) ? (int) $fields['changed_by'] : 0;
         $editor_id  = isset($fields['editor_id']) ? (int) $fields['editor_id'] : $changed_by;
 
-        // S1: kingdom-ownership guard. Allow shared system rows (kingdom_id=0) and
+        // Kingdom-ownership guard. Allow shared system rows (kingdom_id=0) and
         // the acting kingdom's own rows; reject a different kingdom's custom row.
         if ($pos_kingdom_id !== 0 && $acting_kingdom_id > 0 && $pos_kingdom_id !== $acting_kingdom_id) {
             return NoAuthorization('Office does not belong to this kingdom.');
@@ -761,12 +852,11 @@ class OfficerPosition extends Ork3
                 || isset($fields['permission_keys'])) {
                 return NoAuthorization('Pinned/system offices cannot have their RBAC binding changed.');
             }
-            // S1b: the Core-Five system rows are SHARED (kingdom_id=0) across every
+            // The Core-Five system rows are SHARED (kingdom_id=0) across every
             // kingdom, so a reparent by one kingdom's admin would corrupt the
             // Reports-To hierarchy (and its hide-when-vacant cascade) for all of them.
             if (array_key_exists('parent_position_id', $fields)) {
-                $raw_parent = $fields['parent_position_id'];
-                $req_parent = ($raw_parent === null || $raw_parent === '' || (int) $raw_parent === 0) ? null : (int) $raw_parent;
+                $req_parent = self::parentIdOrNull($fields['parent_position_id']);
                 $cur_parent = ($position['ParentPositionId'] === null) ? null : (int) $position['ParentPositionId'];
                 if ($req_parent !== $cur_parent) {
                     return NoAuthorization('Pinned/system offices cannot be reparented.');
@@ -847,8 +937,7 @@ class OfficerPosition extends Ork3
         $new_parent = null;
         if (array_key_exists('parent_position_id', $fields)) {
             $apply_parent = true;
-            $raw = $fields['parent_position_id'];
-            $new_parent = ($raw === null || $raw === '' || (int) $raw === 0) ? null : (int) $raw;
+            $new_parent = self::parentIdOrNull($fields['parent_position_id']);
             if ($new_parent !== null) {
                 $perr = $this->ValidateParent($position_id, $pos_kingdom_id, $new_parent);
                 if ($perr !== true) {
@@ -857,7 +946,7 @@ class OfficerPosition extends Ork3
             }
         }
 
-        // S2: resolve + validate an existing-role rebind BEFORE binding the UPDATE
+        // Resolve + validate an existing-role rebind BEFORE binding the UPDATE
         // params. The role-lookup DataSet runs its own $DB->Clear(), which would wipe
         // the UPDATE bindings if interleaved (stale-PDO-binding guard). Only applies
         // to non-pinned positions changing to a different role.
@@ -951,7 +1040,7 @@ class OfficerPosition extends Ork3
             // ExecuteChecked, not Execute: Execute() cannot report failure (PDO runs in
             // ERRMODE_WARNING and handle_errors() only retries a dropped connection), so a
             // rejected UPDATE would otherwise return Success() with the row unchanged --
-            // and the §4.4 reconciliation below would then rewrite occupants' effective
+            // and the reconciliation below would then rewrite occupants' effective
             // permissions to match a binding the row never actually took.
             if (!$DB->ExecuteChecked(
                 "UPDATE " . DB_PREFIX . "officer_position SET " . implode(', ', $sets) . " WHERE position_id = :ep_pid"
@@ -972,7 +1061,7 @@ class OfficerPosition extends Ork3
             Ork3::$Lib->rbacservice->edit_role_internal($editor_id, $old_rbac_role_id, $fields['permission_keys']);
         }
 
-        // §4.4 reconciliation: if the binding changed, revoke old role / grant new
+        // If the binding changed, revoke old role / grant new
         // for every live occupant of this position.
         if ($new_rbac_role_id !== $old_rbac_role_id) {
             $this->ReconcileRoleBinding($position_id, $old_rbac_role_id, $new_rbac_role_id, $changed_by);
@@ -1008,21 +1097,11 @@ class OfficerPosition extends Ork3
         $r = $this->reorderSiblingsInternal(
             $kingdom_id,
             array_key_exists('ParentPositionId', $request) ? $request['ParentPositionId'] : null,
-            is_array($ordered_ids) ? $ordered_ids : [],
-            $actor_id
+            is_array($ordered_ids) ? $ordered_ids : []
         );
 
         if (is_array($r) && (int) ($r['Status'] ?? 1) === 0) {
-            $safe = $request;
-            unset($safe['Token']);
-            Ork3::$Lib->dangeraudit->audit(
-                __CLASS__ . '::' . __FUNCTION__,
-                $safe,
-                'Kingdom',
-                $kingdom_id,
-                null,
-                ['OrderedPositionIds' => $r['Detail'] ?? null]
-            );
+            $this->auditWrite(__FUNCTION__, $request, $kingdom_id, 0, null, ['OrderedPositionIds' => $r['Detail'] ?? null]);
         }
 
         return $r;
@@ -1031,11 +1110,8 @@ class OfficerPosition extends Ork3
     /**
      * Renumber one sibling group's sort_order in a single atomic call.
      *
-     * Reordering used to mean one EditPosition() per row, each writing a single
-     * sort_order. N sequential writes can fail halfway, and there is no way to tell
-     * from the outside how far the list got -- the group is simply left scrambled.
-     * This renumbers the whole group 10, 20, 30, ... in one statement inside one
-     * transaction.
+     * The whole group is renumbered 10, 20, 30, ... in one statement inside one
+     * transaction: row-by-row writes could fail halfway and leave it scrambled.
      *
      * Renumbering (rather than swapping two values) is deliberate: rows created
      * before the sort_order convention existed, or seeded by a migration, routinely
@@ -1064,10 +1140,9 @@ class OfficerPosition extends Ork3
      * @param int      $kingdom_id           Acting kingdom; required (> 0).
      * @param int|null $parent_position_id   0/''/null = the top-level group (parent IS NULL).
      * @param array    $ordered_position_ids Position ids, first = topmost.
-     * @param int      $acting_uid           Actor, for future auditing; not written today.
      * @return array  Success(list of ids in applied order) | InvalidParameter | NoAuthorization | ProcessingError
      */
-    private function reorderSiblingsInternal($kingdom_id, $parent_position_id, array $ordered_position_ids, $acting_uid = 0)
+    private function reorderSiblingsInternal($kingdom_id, $parent_position_id, array $ordered_position_ids)
     {
         global $DB;
         $kingdom_id = (int) $kingdom_id;
@@ -1076,9 +1151,7 @@ class OfficerPosition extends Ork3
             return InvalidParameter(null, 'A valid kingdom is required to reorder offices.');
         }
 
-        // 0 / '' / null all mean "the top-level group" (parent_position_id IS NULL).
-        $parent_position_id = ($parent_position_id === null || $parent_position_id === ''
-            || (int) $parent_position_id === 0) ? null : (int) $parent_position_id;
+        $parent_position_id = self::parentIdOrNull($parent_position_id);
 
         // mysql_real_escape_string() is a no-op shim in this codebase, so every id
         // that reaches SQL below is (int)-cast here and never re-read from input.
@@ -1358,9 +1431,8 @@ class OfficerPosition extends Ork3
      * Walk the parent chain upward from $proposed_parent_id. If we ever reach
      * $position_id, assigning that parent would form a cycle.
      *
-     * P1: load the kingdom's parent map (shared system rows + this kingdom's rows)
-     * in ONE query, then walk the chain in PHP with a visited-set guard, instead of
-     * issuing one query per ancestor hop.
+     * Loads the kingdom's parent map (shared system rows + this kingdom's rows) in one
+     * query, then walks the chain in PHP with a visited-set guard.
      */
     private function WouldCreateCycle($position_id, $proposed_parent_id, $pos_kingdom_id = 0)
     {
@@ -1404,7 +1476,7 @@ class OfficerPosition extends Ork3
     }
 
     /**
-     * §4.4 helper: rebind every live occupant's ork_user_role from the old role
+     * Rebind every live occupant's ork_user_role from the old role
      * to the new role for this position's scopes.
      */
     private function ReconcileRoleBinding($position_id, $old_rbac_role_id, $new_rbac_role_id, $changed_by)
@@ -1440,7 +1512,7 @@ class OfficerPosition extends Ork3
         // Unit::MergeUnits and Park::MergeParks (transactions live on YapoMysql).
         $DB->BeginTrans();
         try {
-            // P2: one batched DELETE for the old role across all occupants, scoped by the
+            // One batched DELETE for the old role across all occupants, scoped by the
             // occupants' (mundane_id, kingdom_id, park_id) tuples. Integer-cast every id.
             if ($old_rbac_role_id > 0) {
                 $tuples = [];
@@ -1458,7 +1530,7 @@ class OfficerPosition extends Ork3
                 }
             }
 
-            // P2: one batched multi-row upsert for the new role grant.
+            // One batched multi-row upsert for the new role grant.
             if ($new_rbac_role_id > 0) {
                 $granted_by_sql = ($changed_by > 0) ? $changed_by : 'NULL';
                 $values = [];
@@ -1516,13 +1588,11 @@ class OfficerPosition extends Ork3
         $r = $this->retirePositionInternal((int) ($request['PositionId'] ?? 0), $actor_id, $kingdom_id);
 
         if (is_array($r) && (int) ($r['Status'] ?? 1) === 0) {
-            $safe = $request;
-            unset($safe['Token']);
-            Ork3::$Lib->dangeraudit->audit(
-                __CLASS__ . '::' . __FUNCTION__,
-                $safe,
-                'Kingdom',
+            $this->auditWrite(
+                __FUNCTION__,
+                $request,
                 $kingdom_id,
+                0,
                 null,
                 ['PositionId' => (int) ($request['PositionId'] ?? 0), 'Vacated' => $r['Detail'] ?? []]
             );
@@ -1551,7 +1621,7 @@ class OfficerPosition extends Ork3
         if ($position === false) {
             return InvalidParameter(null, 'Office not found.');
         }
-        // S1: kingdom-ownership guard (system kingdom_id=0 rows are shared; the
+        // Kingdom-ownership guard (system kingdom_id=0 rows are shared; the
         // is_pinned/is_system check below blocks retiring shared system rows anyway).
         if ((int) $position['KingdomId'] !== 0 && $acting_kingdom_id > 0 && (int) $position['KingdomId'] !== $acting_kingdom_id) {
             return NoAuthorization('Office does not belong to this kingdom.');
@@ -1612,16 +1682,7 @@ class OfficerPosition extends Ork3
         $r = $this->reinstatePositionInternal((int) ($request['PositionId'] ?? 0), $kingdom_id);
 
         if (is_array($r) && (int) ($r['Status'] ?? 1) === 0) {
-            $safe = $request;
-            unset($safe['Token']);
-            Ork3::$Lib->dangeraudit->audit(
-                __CLASS__ . '::' . __FUNCTION__,
-                $safe,
-                'Kingdom',
-                $kingdom_id,
-                null,
-                ['PositionId' => (int) ($request['PositionId'] ?? 0)]
-            );
+            $this->auditWrite(__FUNCTION__, $request, $kingdom_id, 0, null, ['PositionId' => (int) ($request['PositionId'] ?? 0)]);
         }
 
         return $r;
@@ -1632,7 +1693,7 @@ class OfficerPosition extends Ork3
      * (retire never touched it), so no snapshot restore is needed.
      *
      * PLACEMENT. Retire sets only retired_at and never touches sort_order, and the
-     * UI never lists retired siblings -- so ReorderSiblings() renumbers the group
+     * UI never lists retired siblings -- so reorderSiblingsInternal() renumbers the group
      * WITHOUT the retired row, and its stale value drifts to mean nothing. A row
      * retired at 15 out of 10/15/20/30 comes back into a group renumbered to
      * 10/20/30 still holding 15, and reappears wedged between the first and second
@@ -1643,7 +1704,7 @@ class OfficerPosition extends Ork3
      * on where the end is.
      *
      * WHERE that placement is written depends on who owns the row, exactly as in
-     * ReorderSiblings(). A kingdom-owned row keeps its order on the row. A SHARED
+     * reorderSiblingsInternal(). A kingdom-owned row keeps its order on the row. A SHARED
      * row (kingdom_id = 0) is read by every kingdom in the game, so writing
      * officer_position.sort_order would re-order the officer list for all of them
      * on one kingdom's reinstate; the acting kingdom's placement goes into its own
@@ -1668,7 +1729,7 @@ class OfficerPosition extends Ork3
         if ($position === false) {
             return InvalidParameter(null, 'Office not found.');
         }
-        // S1: kingdom-ownership guard (system kingdom_id=0 rows are shared).
+        // Kingdom-ownership guard (system kingdom_id=0 rows are shared).
         if ((int) $position['KingdomId'] !== 0 && $acting_kingdom_id > 0 && (int) $position['KingdomId'] !== $acting_kingdom_id) {
             return NoAuthorization('Office does not belong to this kingdom.');
         }
@@ -1809,6 +1870,105 @@ class OfficerPosition extends Ork3
     // ================================================================
     // OFFICER ROLLS (history reader)
     // ================================================================
+
+    /**
+     * One roll's officer history, for Kingdom:: and Park::GetOfficerHistory, which differ
+     * only in the WHERE that picks the roll.
+     *
+     * @param string $where_sql  Already-safe condition on `oh`
+     * @param array  $request    Role (optional) narrows to one office key
+     */
+    public static function officer_history_rows(string $where_sql, array $request): array
+    {
+        $role_filter = isset($request['Role']) && strlen(trim($request['Role'])) > 0 ? trim($request['Role']) : null;
+
+        $sql = "SELECT oh.officer_history_id, oh.kingdom_id, oh.park_id, oh.mundane_id, oh.role,
+		                oh.position_id, oh.display_label,
+		                oh.start_date, oh.end_date, oh.is_current, oh.changed_by, oh.notes, oh.created_at,
+		                oh.holder_name, oh.start_season, oh.start_year, oh.end_season, oh.end_year,
+		                oh.start_ordinal, oh.end_ordinal,
+		                m.persona, m.username,
+		                cb.persona AS changed_by_persona,
+		                op.classification AS classification
+		         FROM " . DB_PREFIX . "officer_history oh
+		         LEFT JOIN " . DB_PREFIX . "officer_position op ON op.position_id = oh.position_id
+		         LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = oh.mundane_id
+		         LEFT JOIN " . DB_PREFIX . "mundane cb ON cb.mundane_id = oh.changed_by
+		         WHERE " . $where_sql;
+
+        // Bound, never interpolated: mysql_real_escape_string() is a no-op shim here.
+        if ($role_filter !== null) {
+            $sql .= " AND oh.role = :oh_role";
+        }
+
+        global $DB;
+        $DB->Clear();
+        if ($role_filter !== null) {
+            $DB->oh_role = $role_filter;
+        }
+        // The whole list in the rolls sort key (compare_rolls_terms), on the
+        // stored ordinals: readers group rows by office themselves and keep this
+        // order within each group rather than re-sorting.
+        $sql .= ' ORDER BY ' . self::ROLLS_ORDER_SQL;
+        $r = $DB->DataSet($sql);
+        $response = ['Status' => Success(), 'History' => []];
+        if ($r !== false && $r->size() > 0) {
+            while ($r->next()) {
+                $response['History'][] = [
+                    'OfficerHistoryId' => (int)$r->officer_history_id,
+                    'KingdomId'        => (int)$r->kingdom_id,
+                    'ParkId'           => (int)$r->park_id,
+                    'MundaneId'        => (int)$r->mundane_id,
+                    'Role'             => $r->role,
+                    // PositionId is an identity, not a relationship, so it is a plain int
+                    // -- 0, not null, for a row that predates the position registry. That
+                    // is the column's own semantics (ork_officer_history.position_id is
+                    // INT NOT NULL DEFAULT 0, the same shape as ork_officer.position_id)
+                    // and it matches how Kingdom::build_officer_rows() emits it, so a consumer can
+                    // key history rows and current-officer rows the same way.
+                    'PositionId'       => (int)$r->position_id,
+                    // The SNAPSHOT of what the office was CALLED at the time -- the whole
+                    // reason the column exists, since a kingdom can rename an office
+                    // afterwards and a past term must keep the name it was held under.
+                    'DisplayLabel'     => $r->display_label ?? '',
+                    // Null (not 'supporting') when the row's position no longer exists or
+                    // the row predates the registry: an unclassified row is not evidence
+                    // of a classification. The caller sorts crown offices first and needs
+                    // to tell "definitely not crown" from "unknown"; defaulting would
+                    // silently promote an unknown into a group it may not belong to.
+                    'Classification'   => $r->classification,
+                    'StartDate'        => $r->start_date,
+                    'EndDate'          => $r->end_date,
+                    // IsCurrent: the explicit current-term marker. A null EndDate alone
+                    // may be a past term whose end is unknown, so readers use this.
+                    'IsCurrent'        => ((int)$r->is_current === 1),
+                    'ChangedBy'        => (int)$r->changed_by,
+                    'ChangedByPersona' => $r->changed_by_persona ?? '',
+                    'Notes'            => $r->notes ?? '',
+                    'Persona'          => $r->persona ?? '',
+                    'UserName'         => $r->username ?? '',
+                // + HolderName, StartSeason/Year, EndSeason/Year, PeriodLabel: one shared
+                // builder, so both scopes (and the rolls reader) label a term alike.
+                ] + self::history_term_fields([
+                    'holder_name' => $r->holder_name, 'is_current' => $r->is_current,
+                    'start_season' => $r->start_season, 'start_year' => $r->start_year, 'start_date' => $r->start_date,
+                    'end_season' => $r->end_season, 'end_year' => $r->end_year, 'end_date' => $r->end_date,
+                    'start_ordinal' => $r->start_ordinal, 'end_ordinal' => $r->end_ordinal,
+                ]);
+            }
+        }
+        return $response;
+    }
+
+    /** Map the legacy Notes key of Kingdom:: and Park::Add/EditOfficerHistory onto Note. */
+    public static function officer_history_request($request)
+    {
+        if (!array_key_exists('Note', $request) && array_key_exists('Notes', $request)) {
+            $request['Note'] = $request['Notes'];
+        }
+        unset($request['Notes']);
+        return $request;
+    }
 
     /**
      * The holder and season-span keys of one ork_officer_history row, shared by
@@ -2402,30 +2562,13 @@ class OfficerPosition extends Ork3
             return NoAuthorization();
         }
 
-        $kingdom_id  = (int) ($request['KingdomId'] ?? 0);
-        $park_id     = (int) ($request['ParkId'] ?? 0);
+        [$kingdom_id, $park_id, $denial] = $this->authorizeSeatWrite($actor_id, $request, 'set');
+        if ($denial !== null) {
+            return $denial;
+        }
+
         $position_id = (int) ($request['PositionId'] ?? 0);
         $incoming_id = (int) ($request['MundaneId'] ?? 0);
-
-        $scope     = ($park_id > 0) ? 'park' : 'kingdom';
-        $scope_id  = ($park_id > 0) ? $park_id : $kingdom_id;
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-            $actor_id,
-            self::PermissionKeyFor('set', $park_id),
-            $scope,
-            $scope_id,
-            AUTH_EDIT
-        )) {
-            return NoAuthorization();
-        }
-
-        // The gate above authorized this actor against the PARK (scope_id =
-        // $park_id); $kingdom_id itself is still caller-supplied and unverified.
-        $kingdom_id = $this->resolveActingKingdomId($kingdom_id, $park_id);
-        if (is_array($kingdom_id)) {
-            return $kingdom_id;
-        }
-
         if (!valid_id($position_id)) {
             return InvalidParameter(null, 'A valid office is required.');
         }
@@ -2482,18 +2625,10 @@ class OfficerPosition extends Ork3
         // holder that set_officer will overwrite either way. currentHolder()'s
         // ORDER BY (below) still pins which holder is treated as outgoing if a
         // position ever does carry more than one occupant row.
-        $lock_name = 'officer_assign_' . $kingdom_id . '_' . $park_id . '_' . $position_id;
-        $locked = false;
+        if (!$this->acquireSeatLock($kingdom_id, $park_id, $position_id)) {
+            return ProcessingError('Could not acquire the officer assignment lock; please retry.');
+        }
         try {
-            $DB->Clear();
-            $DB->lk = $lock_name;
-            $DB->lt = self::CROWN_LOCK_TIMEOUT;
-            $lr = $DB->DataSet('SELECT GET_LOCK(:lk, :lt) AS got');
-            if ($lr === false || $lr->size() == 0 || !$lr->Next() || (int) $lr->got !== 1) {
-                return ProcessingError('Could not acquire the officer assignment lock; please retry.');
-            }
-            $locked = true;
-
             $outgoing = $this->currentHolder($kingdom_id, $park_id, $position_id);
             if ($outgoing > 0) {
                 // Only meaningful when there IS an outgoing holder -- filling a
@@ -2557,20 +2692,14 @@ class OfficerPosition extends Ork3
                 return ProcessingError(null, 'The office was reassigned, but the new term could not be recorded.');
             }
         } finally {
-            if ($locked) {
-                $DB->Clear();
-                $DB->rk = $lock_name;
-                $DB->Execute('SELECT RELEASE_LOCK(:rk)');
-            }
+            $this->releaseSeatLock($kingdom_id, $park_id, $position_id);
         }
 
-        $safe = $request;
-        unset($safe['Token']);
-        Ork3::$Lib->dangeraudit->audit(
-            __CLASS__ . '::' . __FUNCTION__,
-            $safe,
-            ($park_id > 0) ? 'Park' : 'Kingdom',
-            $scope_id,
+        $this->auditWrite(
+            __FUNCTION__,
+            $request,
+            $kingdom_id,
+            $park_id,
             ['MundaneId' => $outgoing, 'PositionId' => $position_id, 'EndDate' => $end],
             ['MundaneId' => $incoming_id, 'PositionId' => $position_id, 'StartDate' => $start]
         );
@@ -2728,14 +2857,14 @@ class OfficerPosition extends Ork3
         $DB->ct_pos = (int) $position_id;
         $DB->ct_role = $canonical_key;
         $DB->ct_mid = (int) $mundane_id;
-        $DB->ct_eord = OfficerTermPeriod::ordinal(null, null, $end, 'end', null);
+        $DB->ct_eord = OfficerTermPeriod::dateOrdinal($end);
         $start_sql = '';
         if ($backfill_start !== '') {
             // start_ordinal before start_date: MariaDB assigns left to right, so
             // both IFs test the row's start_date as it was. The stored start is
             // otherwise never touched by a close.
             $DB->ct_start = $backfill_start;
-            $DB->ct_sord = OfficerTermPeriod::ordinal(null, null, $backfill_start, 'start', null);
+            $DB->ct_sord = OfficerTermPeriod::dateOrdinal($backfill_start);
             $start_sql = ', start_ordinal = IF(start_date IS NULL, :ct_sord, start_ordinal)'
                 . ', start_date = IF(start_date IS NULL, :ct_start, start_date)';
         }
@@ -2761,7 +2890,7 @@ class OfficerPosition extends Ork3
         $DB->ot_pos = (int) $position_id;
         $DB->ot_label = ($display_label !== '') ? $display_label : $canonical_key;
         $DB->ot_start = $start;
-        $DB->ot_sord = OfficerTermPeriod::ordinal(null, null, $start, 'start', null);
+        $DB->ot_sord = OfficerTermPeriod::dateOrdinal($start);
         $DB->ot_cb = ($actor_id > 0 ? $actor_id : null);
         $DB->ot_notes = $note;
         // end_date is a SQL literal NULL, not a bound param -- kept intentionally
@@ -2790,6 +2919,9 @@ class OfficerPosition extends Ork3
      * written to ork_officer/ork_officer_history must be derived from the
      * park (same rule TransitionOfficer applies), not taken from the request.
      *
+     * TermStart and TermEnd are recorded for non-crown offices only, and Note is accepted
+     * but not stored: TransitionOfficer records all three for every office.
+     *
      * @param array $request Token, KingdomId, ParkId, PositionId, MundaneId, TermStart, TermEnd, Note
      * @return array
      */
@@ -2799,25 +2931,9 @@ class OfficerPosition extends Ork3
             return NoAuthorization();
         }
 
-        $kingdom_id = (int) ($request['KingdomId'] ?? 0);
-        $park_id    = (int) ($request['ParkId'] ?? 0);
-        $scope      = ($park_id > 0) ? 'park' : 'kingdom';
-        $scope_id   = ($park_id > 0) ? $park_id : $kingdom_id;
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-            $actor_id,
-            self::PermissionKeyFor('set', $park_id),
-            $scope,
-            $scope_id,
-            AUTH_EDIT
-        )) {
-            return NoAuthorization();
-        }
-
-        // Derive from the park rather than trust the request -- see
-        // resolveActingKingdomId().
-        $kingdom_id = $this->resolveActingKingdomId($kingdom_id, $park_id);
-        if (is_array($kingdom_id)) {
-            return $kingdom_id;
+        [$kingdom_id, $park_id, $denial] = $this->authorizeSeatWrite($actor_id, $request, 'set');
+        if ($denial !== null) {
+            return $denial;
         }
 
         $r = $this->setOfficerByPosition(
@@ -2827,21 +2943,11 @@ class OfficerPosition extends Ork3
             (int) ($request['MundaneId'] ?? 0),
             (string) ($request['TermStart'] ?? ''),
             (string) ($request['TermEnd'] ?? ''),
-            (string) ($request['Note'] ?? ''),
             $actor_id
         );
 
         if (is_array($r) && (int) ($r['Status'] ?? 1) === 0) {
-            $safe = $request;
-            unset($safe['Token']);
-            Ork3::$Lib->dangeraudit->audit(
-                __CLASS__ . '::' . __FUNCTION__,
-                $safe,
-                ($park_id > 0) ? 'Park' : 'Kingdom',
-                $scope_id,
-                null,
-                ['MundaneId' => (int) ($request['MundaneId'] ?? 0)]
-            );
+            $this->auditWrite(__FUNCTION__, $request, $kingdom_id, $park_id, null, ['MundaneId' => (int) ($request['MundaneId'] ?? 0)]);
         }
 
         return $r;
@@ -2870,25 +2976,9 @@ class OfficerPosition extends Ork3
             return NoAuthorization();
         }
 
-        $kingdom_id = (int) ($request['KingdomId'] ?? 0);
-        $park_id    = (int) ($request['ParkId'] ?? 0);
-        $scope      = ($park_id > 0) ? 'park' : 'kingdom';
-        $scope_id   = ($park_id > 0) ? $park_id : $kingdom_id;
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-            $actor_id,
-            self::PermissionKeyFor('vacate', $park_id),
-            $scope,
-            $scope_id,
-            AUTH_EDIT
-        )) {
-            return NoAuthorization();
-        }
-
-        // Derive from the park rather than trust the request -- see
-        // resolveActingKingdomId().
-        $kingdom_id = $this->resolveActingKingdomId($kingdom_id, $park_id);
-        if (is_array($kingdom_id)) {
-            return $kingdom_id;
+        [$kingdom_id, $park_id, $denial] = $this->authorizeSeatWrite($actor_id, $request, 'vacate');
+        if ($denial !== null) {
+            return $denial;
         }
 
         $mundane_id = (int) ($request['MundaneId'] ?? 0);
@@ -2899,16 +2989,7 @@ class OfficerPosition extends Ork3
         $r = $this->vacateOfficerByPosition($kingdom_id, $park_id, (int) ($request['PositionId'] ?? 0), $actor_id, $mundane_id);
 
         if (is_array($r) && (int) ($r['Status'] ?? 1) === 0) {
-            $safe = $request;
-            unset($safe['Token']);
-            Ork3::$Lib->dangeraudit->audit(
-                __CLASS__ . '::' . __FUNCTION__,
-                $safe,
-                ($park_id > 0) ? 'Park' : 'Kingdom',
-                $scope_id,
-                ['MundaneId' => $mundane_id],
-                ['MundaneId' => 0]
-            );
+            $this->auditWrite(__FUNCTION__, $request, $kingdom_id, $park_id, ['MundaneId' => $mundane_id], ['MundaneId' => 0]);
         }
 
         return $r;
@@ -2967,8 +3048,8 @@ class OfficerPosition extends Ork3
     }
 
     /**
-     * Vacate whoever currently holds this office in THIS scope -- the
-     * "Vacate" button rendered for every crown office in the console
+     * Vacate whoever currently holds this office in THIS scope -- the console's
+     * "Vacate" button for every office
      * (revised-frontend/partials/_manage_officers.tpl), which never carries a
      * MundaneId because scope is determined by the ROUTE, not by a payload
      * field. A stray or dropped MundaneId must never silently widen a
@@ -2989,55 +3070,25 @@ class OfficerPosition extends Ork3
             return NoAuthorization();
         }
 
-        $kingdom_id = (int) ($request['KingdomId'] ?? 0);
-        $park_id    = (int) ($request['ParkId'] ?? 0);
-        $scope      = ($park_id > 0) ? 'park' : 'kingdom';
-        $scope_id   = ($park_id > 0) ? $park_id : $kingdom_id;
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-            $actor_id,
-            self::PermissionKeyFor('vacate', $park_id),
-            $scope,
-            $scope_id,
-            AUTH_EDIT
-        )) {
-            return NoAuthorization();
-        }
-
-        // Derive from the park rather than trust the request -- see
-        // resolveActingKingdomId().
-        $kingdom_id = $this->resolveActingKingdomId($kingdom_id, $park_id);
-        if (is_array($kingdom_id)) {
-            return $kingdom_id;
+        [$kingdom_id, $park_id, $denial] = $this->authorizeSeatWrite($actor_id, $request, 'vacate');
+        if ($denial !== null) {
+            return $denial;
         }
 
         $r = $this->vacateOfficerByPosition($kingdom_id, $park_id, (int) ($request['PositionId'] ?? 0), $actor_id);
 
         if (is_array($r) && (int) ($r['Status'] ?? 1) === 0) {
-            $safe = $request;
-            unset($safe['Token']);
-            Ork3::$Lib->dangeraudit->audit(
-                __CLASS__ . '::' . __FUNCTION__,
-                $safe,
-                ($park_id > 0) ? 'Park' : 'Kingdom',
-                $scope_id,
-                null,
-                ['MundaneId' => 0]
-            );
+            $this->auditWrite(__FUNCTION__, $request, $kingdom_id, $park_id, null, ['MundaneId' => 0]);
         }
 
         return $r;
     }
 
     // ================================================================
-    // HISTORY TERM WRITES (public-profile roll editing, gated)
+    // HISTORY TERM WRITES (correcting the rolls)
     //
-    // The public Kingdom/Park profile modal currently writes these rows
-    // through KingdomAjax|ParkAjax/{add,edit,delete}officerhistory, unchecked
-    // by any permission. A later plan removes those and moves editing into
-    // the admin area; these three give that capability a gated domain home
-    // first, on PermissionKeyFor('history', $park_id) -- the
-    // kingdom.officer_history.manage / park.officer_history.manage keys
-    // PermissionRegistry already defines and, until now, nothing checked.
+    // Gated on PermissionKeyFor('history', $park_id): kingdom.officer_history.manage
+    // or park.officer_history.manage.
     // ================================================================
 
     /**
@@ -3334,7 +3385,7 @@ class OfficerPosition extends Ork3
         $ord = [];
         foreach (['start', 'end'] as $side) {
             $ord[$side] = $cols[$side . '_date'] !== null
-                ? OfficerTermPeriod::ordinal(null, null, $cols[$side . '_date'], $side, null)
+                ? OfficerTermPeriod::dateOrdinal($cols[$side . '_date'])
                 : $seasonOrd[$side];
         }
         if (!$isEdit && $ord['start'] === null) {
@@ -3499,13 +3550,11 @@ class OfficerPosition extends Ork3
         }
         $history_id = (int) $DB->GetLastInsertId();
 
-        $safe = $request;
-        unset($safe['Token']);
-        Ork3::$Lib->dangeraudit->audit(
-            __CLASS__ . '::' . __FUNCTION__,
-            $safe,
-            ($park_id > 0) ? 'Park' : 'Kingdom',
-            ($park_id > 0) ? (int) $park_id : (int) $kingdom_id,
+        $this->auditWrite(
+            __FUNCTION__,
+            $request,
+            $kingdom_id,
+            $park_id,
             null,
             ['PositionId' => $position_id] + self::historyAuditState($history_id, $cols, $note)
         );
@@ -3595,13 +3644,11 @@ class OfficerPosition extends Ork3
             return ProcessingError('The history term could not be updated.');
         }
 
-        $safe = $request;
-        unset($safe['Token']);
-        Ork3::$Lib->dangeraudit->audit(
-            __CLASS__ . '::' . __FUNCTION__,
-            $safe,
-            ($park_id > 0) ? 'Park' : 'Kingdom',
-            ($park_id > 0) ? (int) $park_id : (int) $kingdom_id,
+        $this->auditWrite(
+            __FUNCTION__,
+            $request,
+            $kingdom_id,
+            $park_id,
             self::historyAuditState($history_id, $row, $row['notes']),
             self::historyAuditState($history_id, $cols, $note)
         );
@@ -3658,38 +3705,27 @@ class OfficerPosition extends Ork3
             return ProcessingError('The history term could not be deleted.');
         }
 
-        $safe = $request;
-        unset($safe['Token']);
-        Ork3::$Lib->dangeraudit->audit(
-            __CLASS__ . '::' . __FUNCTION__,
-            $safe,
-            ($park_id > 0) ? 'Park' : 'Kingdom',
-            ($park_id > 0) ? (int) $park_id : (int) $kingdom_id,
-            $row,
-            null
-        );
+        $this->auditWrite(__FUNCTION__, $request, $kingdom_id, $park_id, $row, null);
 
         return Success();
     }
 
     /**
-     * Set an officer occupant by position, enforcing §3.4 occupancy rules.
-     * Occupancy is per-seat, not per-person: the ORK imposes no limit on how
-     * many offices a person holds, so Crown here means single-occupant-per-scope
-     * (vacate existing, then write) under a GET_LOCK on the seat being written.
-     * Supporting: unrestricted, multi-occupant.
+     * Seat a member in an office. One holder per seat, but no limit on how many
+     * offices a person holds. Filling an occupied crown office replaces the holder,
+     * under a lock on the seat; an occupied non-crown office is refused (see
+     * InsertOfficerRow).
      *
      * @param int    $kingdom_id
      * @param int    $park_id
      * @param int    $position_id
      * @param int    $mundane_id
-     * @param string $term_start  (unused placeholder for term metadata)
-     * @param string $term_end    (unused placeholder for term metadata)
-     * @param string $note        (unused placeholder for note metadata)
+     * @param string $term_start  Non-crown offices only; '' = today
+     * @param string $term_end    Non-crown offices only; '' = still serving
      * @param int    $changed_by
      * @return array
      */
-    private function setOfficerByPosition($kingdom_id, $park_id, $position_id, $mundane_id, $term_start, $term_end, $note, $changed_by)
+    private function setOfficerByPosition($kingdom_id, $park_id, $position_id, $mundane_id, $term_start, $term_end, $changed_by)
     {
         global $DB;
         $kingdom_id = (int) $kingdom_id;
@@ -3702,7 +3738,7 @@ class OfficerPosition extends Ork3
         if ($position === false) {
             return InvalidParameter(null, 'Office not found.');
         }
-        // S1: kingdom-ownership guard (system kingdom_id=0 rows are shared; each
+        // Kingdom-ownership guard (system kingdom_id=0 rows are shared; each
         // kingdom legitimately fills its own occupant). Reject a foreign kingdom row.
         if ((int) $position['KingdomId'] !== 0 && $kingdom_id > 0 && (int) $position['KingdomId'] !== $kingdom_id) {
             return NoAuthorization('Office does not belong to this kingdom.');
@@ -3745,22 +3781,10 @@ class OfficerPosition extends Ork3
             return $this->InsertOfficerRow($kingdom_id, $park_id, $position_id, $canonical_key, $mundane_id, $changed_by, $term_start, $term_end, $position['DisplayTitle']);
         }
 
-        // Serialize on the OFFICE being written, not the person. The old key
-        // ('crown_assign_' . $mundane_id) existed only to serialize a cross-scope
-        // uniqueness query that no longer exists; it never guarded the race a
-        // transition actually has, which is two admins writing the same seat.
-        $lock_name = 'officer_assign_' . $kingdom_id . '_' . $park_id . '_' . $position_id;
-        $locked = false;
+        if (!$this->acquireSeatLock($kingdom_id, $park_id, $position_id)) {
+            return ProcessingError('Could not acquire the crown assignment lock; please retry.');
+        }
         try {
-            $DB->Clear();
-            $DB->lk = $lock_name;
-            $DB->lt = self::CROWN_LOCK_TIMEOUT;
-            $lr = $DB->DataSet("SELECT GET_LOCK(:lk, :lt) AS got");
-            if ($lr === false || $lr->size() == 0 || !$lr->Next() || (int) $lr->got !== 1) {
-                return ProcessingError('Could not acquire the crown assignment lock; please retry.');
-            }
-            $locked = true;
-
             // Single-occupant-per-scope: set_officer find() keyed on position_id
             // replaces the occupant of the single crown row in place. For custom
             // crown positions no seeded slot exists yet, so ensure one is present
@@ -3782,11 +3806,7 @@ class OfficerPosition extends Ork3
 
             return Success();
         } finally {
-            if ($locked) {
-                $DB->Clear();
-                $DB->rk = $lock_name;
-                $DB->Execute("SELECT RELEASE_LOCK(:rk)");
-            }
+            $this->releaseSeatLock($kingdom_id, $park_id, $position_id);
         }
     }
 
@@ -3838,7 +3858,7 @@ class OfficerPosition extends Ork3
         if ($position === false) {
             return InvalidParameter(null, 'Office not found.');
         }
-        // S1: kingdom-ownership guard (system kingdom_id=0 rows are shared).
+        // Kingdom-ownership guard (system kingdom_id=0 rows are shared).
         // Another kingdom's office may still be emptied where this scope has a seat in it,
         // left behind by a park that changed kingdom: nobody else could ever remove it.
         if ((int) $position['KingdomId'] !== 0 && $kingdom_id > 0 && (int) $position['KingdomId'] !== $kingdom_id
@@ -4046,10 +4066,6 @@ class OfficerPosition extends Ork3
 
         // Legacy rows written before position_id existed carry position_id = 0 and
         // identify the office by canonical key alone; match those too.
-        $match = self::history_org_sql('ch_kid', 'ch_pid') . " AND mundane_id = :ch_mid
-    		   AND ( position_id = :ch_pos OR ( position_id = 0 AND role = :ch_role ) )
-    		   AND is_current = 1";
-
         $DB->Clear();
         $DB->ch_kid = $kingdom_id;
         $DB->ch_pid = $park_id;
@@ -4058,25 +4074,13 @@ class OfficerPosition extends Ork3
         $DB->ch_role = $canonical_key;
         $open = $DB->DataSet(
             "SELECT officer_history_id FROM " . DB_PREFIX . "officer_history
-    		 WHERE " . $match . " LIMIT 1"
+    		 WHERE " . self::history_org_sql('ch_kid', 'ch_pid') . " AND mundane_id = :ch_mid
+    		   AND ( position_id = :ch_pos OR ( position_id = 0 AND role = :ch_role ) )
+    		   AND is_current = 1 LIMIT 1"
         );
 
         if ($open !== false && $open->size() > 0) {
-            // Execute() reports no row count, so the SELECT above is what tells us an
-            // open term exists; close it with today's date.
-            $DB->Clear();
-            $DB->ch_end = $today;
-            $DB->ch_eord = OfficerTermPeriod::ordinal(null, null, $today, 'end', null);
-            $DB->ch_kid = $kingdom_id;
-            $DB->ch_pid = $park_id;
-            $DB->ch_mid = $mundane_id;
-            $DB->ch_pos = $position_id;
-            $DB->ch_role = $canonical_key;
-            $DB->Execute(
-                "UPDATE " . DB_PREFIX . "officer_history
-    			 SET end_date = :ch_end, end_ordinal = :ch_eord, is_current = 0
-    			 WHERE " . $match
-            );
+            $this->closeTermAt($kingdom_id, $park_id, $position_id, $canonical_key, $mundane_id, $today, '');
             return;
         }
 
@@ -4094,9 +4098,9 @@ class OfficerPosition extends Ork3
         $DB->cb_pos = $position_id;
         $DB->cb_label = $label;
         $DB->cb_start = $start;
-        $DB->cb_sord = OfficerTermPeriod::ordinal(null, null, $start, 'start', null);
+        $DB->cb_sord = OfficerTermPeriod::dateOrdinal($start);
         $DB->cb_end = $today;
-        $DB->cb_eord = OfficerTermPeriod::ordinal(null, null, $today, 'end', null);
+        $DB->cb_eord = OfficerTermPeriod::dateOrdinal($today);
         $DB->cb_cb = ($changed_by > 0 ? $changed_by : null);
         $DB->Execute(
             "INSERT INTO " . DB_PREFIX . "officer_history
@@ -4108,8 +4112,8 @@ class OfficerPosition extends Ork3
     }
 
     /**
-     * Insert a fresh ork_officer row for a multi-occupant (supporting) position,
-     * record history, and sync the RBAC role. Skips a duplicate active occupant.
+     * Insert a fresh ork_officer row for a supporting position, record history, and sync
+     * the RBAC role. Refuses a second holder; seating the current one again is a no-op.
      */
     private function InsertOfficerRow($kingdom_id, $park_id, $position_id, $canonical_key, $mundane_id, $changed_by, $term_start = '', $term_end = '', $display_label = '')
     {
@@ -4165,14 +4169,14 @@ class OfficerPosition extends Ork3
         $DB->ih_pos = $position_id;
         $DB->ih_label = $label;
         $DB->ih_start = $start;
-        $DB->ih_sord = OfficerTermPeriod::ordinal(null, null, $start, 'start', null);
+        $DB->ih_sord = OfficerTermPeriod::dateOrdinal($start);
         $DB->ih_cb = ($changed_by > 0 ? $changed_by : null);
-        // C2: end_date is written as a SQL literal so an open term truly stores NULL.
+        // end_date is written as a SQL literal so an open term truly stores NULL.
         // Binding a PHP null can be skipped by the DB layer (yapo/null-skip rule),
         // leaving a stale value; mirror the parent_position_id = NULL literal pattern.
         if ($has_end) {
             $DB->ih_end = (string) $term_end;
-            $DB->ih_eord = OfficerTermPeriod::ordinal(null, null, (string) $term_end, 'end', null);
+            $DB->ih_eord = OfficerTermPeriod::dateOrdinal((string) $term_end);
             $end_sql = ':ih_end, :ih_eord';
         } else {
             $end_sql = 'NULL, NULL';

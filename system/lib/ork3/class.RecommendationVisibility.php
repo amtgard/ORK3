@@ -299,9 +299,7 @@ class RecommendationVisibility extends Ork3
         $candParks    = [];
         $seatParks    = [];
         // Both stored forms of each crown seat, as Court::canManage matches them.
-        $seatRoles = implode(',', array_map(function ($role) {
-            return "'" . str_replace("'", "''", (string) $role) . "'";
-        }, PermissionRegistry::OfficerRoleVariants(['Monarch', 'Regent', 'Prime Minister'])));
+        $seatRoles = PermissionRegistry::officer_role_in_sql(['Monarch', 'Regent', 'Prime Minister']);
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT a.kingdom_id, a.park_id, 0 AS seat FROM ' . DB_PREFIX . 'authorization a

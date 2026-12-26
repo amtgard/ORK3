@@ -71,43 +71,6 @@ class Report extends Ork3
         return NoAuthorization();
     }
 
-    /**
-     * Does this actor hold $permission_key at the scope named by a caller-supplied
-     * legacy AUTH_* Type / Id pair?
-     *
-     * The three roster/authorization reports below take their scope from the request
-     * rather than from a fixed entity, so the AUTH_* -> scope_type mapping lives here
-     * instead of being spelled at each call. An unrecognized Type resolves to nothing
-     * and the caller falls back to the restricted (public) view, which is what the bare
-     * HasAuthority() call did too.
-     *
-     * @param int    $mundane_id
-     * @param string $permission_key
-     * @param mixed  $type  AUTH_PARK / AUTH_KINGDOM / AUTH_EVENT / AUTH_UNIT
-     * @param mixed  $id
-     * @return bool
-     */
-    private function _hasScopedReportPermission($mundane_id, string $permission_key, $type, $id): bool
-    {
-        $scopes = [
-            AUTH_PARK    => 'park',
-            AUTH_KINGDOM => 'kingdom',
-            AUTH_EVENT   => 'event',
-            AUTH_UNIT    => 'unit',
-        ];
-        if (!is_string($type) || !isset($scopes[$type]) || !valid_id($id)) {
-            return false;
-        }
-
-        return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-            $mundane_id,
-            $permission_key,
-            $scopes[$type],
-            (int) $id,
-            AUTH_EDIT
-        );
-    }
-
     public function HeraldryReport($request)
     {
         // WithMissingHeraldries [No, Yes, Only]
@@ -947,8 +910,8 @@ class Report extends Ork3
 			recs.passed_to_local_by,
 			recs.passed_to_local_at,
 			recs.monarchy_only,
-			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = COALESCE(recs.snoozed_kingdom_id, m.kingdom_id) AND o.park_id = COALESCE(recs.snoozed_park_id, m.park_id) AND o.role IN (" . self::officerRoleInSql('Monarch') . ") ORDER BY o.officer_id DESC LIMIT 1), 0) AS current_monarch_id,
-			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = COALESCE(recs.snoozed_kingdom_id, m.kingdom_id) AND o.park_id = COALESCE(recs.snoozed_park_id, m.park_id) AND o.role IN (" . self::officerRoleInSql('Regent') . ") ORDER BY o.officer_id DESC LIMIT 1), 0) AS current_regent_id,
+			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = COALESCE(recs.snoozed_kingdom_id, m.kingdom_id) AND o.park_id = COALESCE(recs.snoozed_park_id, m.park_id) AND o.role IN (" . PermissionRegistry::officer_role_in_sql(['Monarch']) . ") ORDER BY o.officer_id DESC LIMIT 1), 0) AS current_monarch_id,
+			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = COALESCE(recs.snoozed_kingdom_id, m.kingdom_id) AND o.park_id = COALESCE(recs.snoozed_park_id, m.park_id) AND o.role IN (" . PermissionRegistry::officer_role_in_sql(['Regent']) . ") ORDER BY o.officer_id DESC LIMIT 1), 0) AS current_regent_id,
 			(SELECT COUNT(*) FROM " . DB_PREFIX . "court_award ca WHERE ca.recommendations_id = recs.recommendations_id AND ca.status != 'cancelled') AS on_court_count,
 			ka.award_id as ka_award_id,
 			ka.is_title as ka_is_title,
@@ -1398,7 +1361,7 @@ class Report extends Ork3
             return "COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o"
                 . " WHERE o.kingdom_id = COALESCE(recs.snoozed_kingdom_id, m.kingdom_id)"
                 . " AND o.park_id = COALESCE(recs.snoozed_park_id, m.park_id)"
-                . " AND o.role IN (" . self::officerRoleInSql($role) . ") ORDER BY o.officer_id DESC LIMIT 1), 0)";
+                . " AND o.role IN (" . PermissionRegistry::officer_role_in_sql([$role]) . ") ORDER BY o.officer_id DESC LIMIT 1), 0)";
         };
         $snoozedExpr = "(recs.snoozed_monarch_id IS NOT NULL"
             . " AND recs.snoozed_monarch_id = " . $seatSub('Monarch')
@@ -1636,17 +1599,6 @@ class Report extends Ork3
     // Compute viewer-specific flags on top of a cached (viewer-agnostic) recommendations
     // response. IsMine and ViewerCanEditReason need no DB queries. ViewerCanSecond needs
     // two lightweight IN-list lookups.
-    /**
-     * SQL IN() body matching both stored forms of an officer role ('Monarch' and
-     * 'monarch'): the officer position migration canonicalized ork_officer.role.
-     */
-    private static function officerRoleInSql($role)
-    {
-        return implode(',', array_map(function ($v) {
-            return "'" . str_replace("'", "''", (string)$v) . "'";
-        }, PermissionRegistry::OfficerRoleVariants([$role])));
-    }
-
     /**
      * Hide an anonymous recommender's identity from everyone but an admin.
      *
@@ -2623,7 +2575,7 @@ class Report extends Ork3
 
         if (strlen($request['Token']) > 0
                 && ($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && $this->_hasScopedReportPermission($mundane_id, 'park.report.view', $request['Type'], $request['Id'])) {
+                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthorityForType($mundane_id, 'park.report.view', $request['Type'], $request['Id'], AUTH_EDIT)) {
             $restricted_access = true;
         } else {
             $restricted_access = false;
@@ -2776,7 +2728,7 @@ class Report extends Ork3
         $select_list = array_merge($select_list, array());
         if (strlen($request['Token']) > 0
                 && ($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && $this->_hasScopedReportPermission($mundane_id, 'park.report.view', $request['Type'], $request['Id'])) {
+                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthorityForType($mundane_id, 'park.report.view', $request['Type'], $request['Id'], AUTH_EDIT)) {
             $restricted_access = true;
         } else {
             $restricted_access = false;
@@ -3775,7 +3727,7 @@ class Report extends Ork3
 
         if (strlen($request['Token']) > 0
             && ($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-            && $this->_hasScopedReportPermission($mundane_id, 'park.dues.manage', $request['Type'], $request['Id'])) {
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthorityForType($mundane_id, 'park.dues.manage', $request['Type'], $request['Id'], AUTH_EDIT)) {
             // Unrestrict data when we have an authorized player
             $restrict_access = false;
         } else {
@@ -4562,6 +4514,14 @@ class Report extends Ork3
         // comparison silently blanked every PM column here the moment that migration ran.
         // Normalizing the separator matches both forms; these are select-list aggregates,
         // not WHERE predicates, so no index is affected.
+        $columns = [];
+        foreach (['monarch' => 'monarch', 'regent' => 'regent', 'pm' => 'prime_minister', 'champion' => 'champion', 'gmr' => 'gmr'] as $prefix => $role) {
+            foreach (['persona' => 'persona', 'id' => 'mundane_id', 'given' => 'given_name', 'surname' => 'surname', 'email' => 'email'] as $suffix => $field) {
+                $columns[] = "MAX(CASE WHEN REPLACE(o.role,' ','_') = '{$role}' THEN m.{$field} END) AS {$prefix}_{$suffix}";
+            }
+        }
+        $officerColumns = implode(",\n\t\t\t\t\t\t", $columns);
+
         $kingdom_id = valid_id($request['KingdomId']) ? (int)$request['KingdomId'] : null;
 
         if ($kingdom_id) {
@@ -4569,31 +4529,7 @@ class Report extends Ork3
             $sql = "SELECT
 						p.park_id    AS entity_id,
 						p.name       AS entity_name,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'monarch'        THEN m.persona    END) AS monarch_persona,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'monarch'        THEN m.mundane_id END) AS monarch_id,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'regent'         THEN m.persona    END) AS regent_persona,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'regent'         THEN m.mundane_id END) AS regent_id,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'prime_minister' THEN m.persona    END) AS pm_persona,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'prime_minister' THEN m.mundane_id END) AS pm_id,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'champion'       THEN m.persona    END) AS champion_persona,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'champion'       THEN m.mundane_id END) AS champion_id,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'gmr'            THEN m.persona    END) AS gmr_persona,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'gmr'            THEN m.mundane_id END) AS gmr_id,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'monarch'        THEN m.given_name  END) AS monarch_given,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'monarch'        THEN m.surname     END) AS monarch_surname,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'monarch'        THEN m.email       END) AS monarch_email,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'regent'         THEN m.given_name  END) AS regent_given,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'regent'         THEN m.surname     END) AS regent_surname,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'regent'         THEN m.email       END) AS regent_email,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'prime_minister' THEN m.given_name  END) AS pm_given,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'prime_minister' THEN m.surname     END) AS pm_surname,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'prime_minister' THEN m.email       END) AS pm_email,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'champion'       THEN m.given_name  END) AS champion_given,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'champion'       THEN m.surname     END) AS champion_surname,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'champion'       THEN m.email       END) AS champion_email,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'gmr'            THEN m.given_name  END) AS gmr_given,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'gmr'            THEN m.surname     END) AS gmr_surname,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'gmr'            THEN m.email       END) AS gmr_email
+						" . $officerColumns . "
 					FROM " . DB_PREFIX . "park p
 						LEFT JOIN " . DB_PREFIX . "officer o ON o.park_id = p.park_id
 						LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = o.mundane_id
@@ -4607,31 +4543,7 @@ class Report extends Ork3
             $sql = "SELECT
 						k.kingdom_id AS entity_id,
 						k.name       AS entity_name,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'monarch'        THEN m.persona    END) AS monarch_persona,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'monarch'        THEN m.mundane_id END) AS monarch_id,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'regent'         THEN m.persona    END) AS regent_persona,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'regent'         THEN m.mundane_id END) AS regent_id,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'prime_minister' THEN m.persona    END) AS pm_persona,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'prime_minister' THEN m.mundane_id END) AS pm_id,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'champion'       THEN m.persona    END) AS champion_persona,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'champion'       THEN m.mundane_id END) AS champion_id,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'gmr'            THEN m.persona    END) AS gmr_persona,
-						MAX(CASE WHEN REPLACE(o.role,' ','_') = 'gmr'            THEN m.mundane_id END) AS gmr_id,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'monarch'        THEN m.given_name  END) AS monarch_given,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'monarch'        THEN m.surname     END) AS monarch_surname,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'monarch'        THEN m.email       END) AS monarch_email,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'regent'         THEN m.given_name  END) AS regent_given,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'regent'         THEN m.surname     END) AS regent_surname,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'regent'         THEN m.email       END) AS regent_email,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'prime_minister' THEN m.given_name  END) AS pm_given,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'prime_minister' THEN m.surname     END) AS pm_surname,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'prime_minister' THEN m.email       END) AS pm_email,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'champion'       THEN m.given_name  END) AS champion_given,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'champion'       THEN m.surname     END) AS champion_surname,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'champion'       THEN m.email       END) AS champion_email,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'gmr'            THEN m.given_name  END) AS gmr_given,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'gmr'            THEN m.surname     END) AS gmr_surname,
-					MAX(CASE WHEN REPLACE(o.role,' ','_') = 'gmr'            THEN m.email       END) AS gmr_email
+						" . $officerColumns . "
 					FROM " . DB_PREFIX . "kingdom k
 						LEFT JOIN " . DB_PREFIX . "officer o ON o.kingdom_id = k.kingdom_id AND o.park_id = 0
 						LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = o.mundane_id

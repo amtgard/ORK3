@@ -401,11 +401,6 @@ class Controller_KingdomAjax extends Controller
                     'ParkName'     => trim($park['ParkName'] ?? ''),
                     'ParkTitleId'  => (int)($park['ParkTitle'] ?? 0),
                     'Abbreviation' => strtoupper(trim($park['Abbreviation'] ?? '')),
-                    // Deliberately the STORED value, not the submitted one.
-                    // SetParkDetails ignores Active, and passing what is already on
-                    // the row keeps this request a no-op for that column whichever
-                    // build of the domain answers it. The real change is below.
-                    'Active'       => $storedParks[$park_id]['Active'],
                 ];
 
                 // Only treat Active as a requested change when the caller actually
@@ -519,14 +514,12 @@ class Controller_KingdomAjax extends Controller
             } elseif ($r['Status'] != 0) {
                 echo json_encode(['status' => (int)$r['Status'], 'error' => $this->ka_status_message($r, 'Waivers could not be reset.')]);
             } else {
-                // Prefer a count the domain reports, if it ever starts reporting one.
-                $cleared = isset($r['Count']) ? (int)$r['Count'] : $waiverCount;
                 echo json_encode([
                     'status'  => 0,
-                    'count'   => $cleared,
-                    'message' => $cleared === 1
+                    'count'   => $waiverCount,
+                    'message' => $waiverCount === 1
                         ? 'Waiver reset for 1 player.'
-                        : 'Waivers reset for ' . number_format($cleared) . ' players.',
+                        : 'Waivers reset for ' . number_format($waiverCount) . ' players.',
                 ]);
             }
 
@@ -1087,9 +1080,8 @@ class Controller_KingdomAjax extends Controller
         //   defining what a role MEANS  -> 'kingdom.role.manage'  (Create/Edit/DeleteRole)
         //   handing a role to a person  -> 'kingdom.role.grant'   (Grant/RevokeRole)
         //
-        // The role list and the two read-only lookups serve both consoles, so they take
-        // either. An unrecognised action needs one of the two before it is told it is
-        // unrecognised, hence the union default.
+        // The role list serves both consoles, so it takes either. An unrecognised action
+        // needs one of the two before it is told it is unrecognised, hence the union default.
         $rbac_action_keys = [
             'getroles'                => ['kingdom.role.grant', 'kingdom.role.manage'],
             'getassignments'          => ['kingdom.role.grant'],
@@ -1099,8 +1091,6 @@ class Controller_KingdomAjax extends Controller
             'createrole'              => ['kingdom.role.manage'],
             'editrole'                => ['kingdom.role.manage'],
             'deleterole'              => ['kingdom.role.manage'],
-            'geteffectivepermissions' => ['kingdom.role.grant', 'kingdom.role.manage'],
-            'getrolepermissions'      => ['kingdom.role.grant', 'kingdom.role.manage'],
         ];
 
         // TRANSITION: 'kingdom.auth.manage' is still accepted alongside the split keys
@@ -1135,7 +1125,7 @@ class Controller_KingdomAjax extends Controller
             echo json_encode(['status' => 0, 'roles' => $roles]);
 
         } elseif ($action === 'getassignments') {
-            $assignments = $this->RBACService->GetKingdomRoleAssignments($kingdom_id, true);
+            $assignments = $this->RBACService->GetKingdomRoleAssignments($kingdom_id);
             echo json_encode(['status' => 0, 'assignments' => $assignments]);
 
         } elseif ($action === 'grantrole') {
@@ -1307,49 +1297,6 @@ class Controller_KingdomAjax extends Controller
                 echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
             }
 
-        } elseif ($action === 'geteffectivepermissions') {
-            $target_id  = (int)($_GET['MundaneId'] ?? 0);
-            $scope_type = trim($_GET['ScopeType'] ?? 'kingdom');
-            $scope_id   = (int)($_GET['ScopeId'] ?? $kingdom_id);
-
-            if (!valid_id($target_id)) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid player.']);
-                exit;
-            }
-            // Reading someone's effective permissions is a disclosure, so the scope it is
-            // read at must belong to the kingdom this request was authorized for. Without
-            // this, a holder in Kingdom A could enumerate any player's standing anywhere.
-            if (!$this->rbac_scope_in_kingdom($scope_type, $scope_id, $kingdom_id)) {
-                echo json_encode(['status' => 5, 'error' => 'That scope does not belong to this kingdom.']);
-                exit;
-            }
-
-            $perms = $this->RBACService->GetEffectivePermissions($target_id, $scope_type, $scope_id);
-            echo json_encode(['status' => 0, 'permissions' => $perms]);
-
-        } elseif ($action === 'getrolepermissions') {
-            $role_id = (int)($_GET['RoleId'] ?? 0);
-            if (!valid_id($role_id)) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid role.']);
-                exit;
-            }
-            // A bare RoleId named another kingdom's custom role just as easily as one of
-            // this kingdom's. GetAvailableRoles is exactly "system roles plus this
-            // kingdom's own", so membership in it is the ownership test.
-            $role_visible = false;
-            foreach ((array)$this->RBACService->GetAvailableRoles($kingdom_id) as $available_role) {
-                if ((int)($available_role['RoleId'] ?? 0) === $role_id) {
-                    $role_visible = true;
-                    break;
-                }
-            }
-            if (!$role_visible) {
-                echo json_encode(['status' => 5, 'error' => 'That role does not belong to this kingdom.']);
-                exit;
-            }
-            $perms = $this->RBACService->GetRolePermissions($role_id);
-            echo json_encode(['status' => 0, 'permissions' => $perms]);
-
         } else {
             echo json_encode(['status' => 1, 'error' => 'Unknown action: ' . $action]);
         }
@@ -1361,45 +1308,6 @@ class Controller_KingdomAjax extends Controller
     {
         $detail = is_string($r['Detail'] ?? null) ? trim($r['Detail']) : '';
         return $detail !== '' ? $detail : (string)($r['Error'] ?? 'That could not be done.');
-    }
-
-    /**
-     * Does a caller-supplied RBAC scope belong to the kingdom this request was
-     * authorized against?
-     *
-     * Mirrors the park -> kingdom derivation OfficerAdminAjax::officer() uses: the
-     * owning kingdom is read off the row, never taken from the request. 'event' and
-     * 'unit' return false because no kingdom derivation for them is reachable from
-     * this layer (RBACService::ScopeBelongsToKingdom is private), and the roles
-     * console never sends them -- unverifiable is refused, not trusted.
-     *
-     * Only for the read-only lookups, where the service performs no scope check of
-     * its own. Mutations go through the service's own check rather than this one.
-     *
-     * @param  string $scope_type
-     * @param  int    $scope_id
-     * @param  int    $kingdom_id
-     * @return bool
-     */
-    private function rbac_scope_in_kingdom($scope_type, $scope_id, $kingdom_id)
-    {
-        $scope_id   = (int)$scope_id;
-        $kingdom_id = (int)$kingdom_id;
-
-        if ($scope_id <= 0 || $kingdom_id <= 0) {
-            return false;
-        }
-
-        if ($scope_type === 'kingdom') {
-            return $scope_id === $kingdom_id;
-        }
-
-        if ($scope_type === 'park') {
-            $this->load_model('KingdomProfile');
-            return (int)$this->KingdomProfile->park_kingdom_id($scope_id) === $kingdom_id;
-        }
-
-        return false;
     }
 
     public function calendar($p = null)

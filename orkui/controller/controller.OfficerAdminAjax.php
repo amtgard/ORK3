@@ -3,10 +3,9 @@
 /***
  * Controller_OfficerAdminAjax
  *
- * JSON Ajax endpoint for the Officer Admin Expansion "Manage Officers" UI
- * (Phase 4 + P5 retire/reinstate). Orchestrates the P2 OfficerPosition service
- * (Ork3::$Lib->officerposition / Model_OfficerPosition) and RBAC helpers; all DB
- * logic lives in the lib layer.
+ * JSON Ajax endpoint for the "Manage Officers" UI. Calls the OfficerPosition service
+ * (through Model_OfficerPosition) and the RBAC helpers; all DB logic lives in the lib
+ * layer.
  *
  * Route shape (mirrors KingdomAjax):
  *   index.php?Route=OfficerAdminAjax/officer/{kingdom_id}/{action}
@@ -17,15 +16,12 @@
  * Vacating comes in two explicitly-named flavours so "remove this person" and
  * "clear the whole office" can never be confused at the wire level -- scope is
  * decided by the ROUTE, never by whether a payload field happens to be present:
- *   vacateholder — POST MundaneId required; removes that one holder. Routed to
- *                  OfficerPosition::VacateOfficer, which REQUIRES a MundaneId.
- *   vacate       — legacy entry point; also requires MundaneId now, same as
- *                  vacateholder above.
- *   vacateall    — removes every holder of the position in this scope. This is
- *                  the ONLY vacate control the console renders for crown
- *                  offices (the per-holder button is gated to non-crown
- *                  positions), so it must keep resolving. Routed to
- *                  OfficerPosition::VacateOffice, which takes no MundaneId.
+ *   vacateall    — removes every holder of the position in this scope. The console
+ *                  uses this for every office. Routed to OfficerPosition::VacateOffice,
+ *                  which takes no MundaneId.
+ *   vacateholder, vacate — two names for removing one holder, whose MundaneId is
+ *                  required. Routed to OfficerPosition::VacateOfficer. Nothing in the
+ *                  console calls them.
  *
  * Response envelope: success => {status:0, ...}; failure => {status:N, error:'...'}.
  * Not logged in => {status:5}; invalid kingdom => {status:1}; unauthorized => {status:5}.
@@ -37,7 +33,7 @@ class Controller_OfficerAdminAjax extends Controller
      * Officer-facing group headings for the internal permission-category slugs.
      * The registry's category column is an internal enum ('config', 'auth', ...);
      * showing it raw put headings reading CONFIG / AUTH in front of a kingdom
-     * officer. Keys mirror PermissionRegistry::GetByCategory()'s documented list;
+     * officer. Keys are PermissionRegistry's categories;
      * anything not listed falls back to a title-cased slug rather than vanishing.
      * The order of this map is also the order the catalogue groups are emitted in.
      */
@@ -216,9 +212,8 @@ class Controller_OfficerAdminAjax extends Controller
                 break;
             case 'parseperiod':   $this->actionParsePeriod();
                 break;
-            case 'vacate':       $this->actionVacate($kingdom_id, $park_id, $uid);
-                break;
-            case 'vacateholder': $this->actionVacate($kingdom_id, $park_id, $uid);
+            case 'vacate':
+            case 'vacateholder': $this->actionVacate($kingdom_id, $park_id);
                 break;
             case 'vacateall':    $this->actionVacateAll($kingdom_id, $park_id);
                 break;
@@ -355,7 +350,7 @@ class Controller_OfficerAdminAjax extends Controller
 
     private function actionList($kingdom_id, $park_id, $uid = 0)
     {
-        // P4: two intentionally-separate sources. GetPositions is the full registry
+        // Two intentionally-separate sources. GetPositions is the full registry
         // (drives vacant positions + the retired bucket — rows with no occupancy at
         // all), while get_officers_for_display is scope occupancy (who currently holds
         // each slot). They cannot be safely collapsed into one query without dropping
@@ -409,16 +404,8 @@ class Controller_OfficerAdminAjax extends Controller
             }
 
             if ($pos['Classification'] === 'supporting') {
-                // One office holds one person (Plan 1, Task 8). Take the first
-                // occupied row; insertOfficerRow now refuses a second holder, so
-                // there can only be one.
-                $row = null;
-                foreach (($supportingOcc[$pid] ?? []) as $candidate) {
-                    if ((int)$candidate['MundaneId'] > 0) {
-                        $row = $candidate;
-                        break;
-                    }
-                }
+                // One office holds one person: InsertOfficerRow refuses a second.
+                $row = $supportingOcc[$pid][0] ?? null;
                 $base['Occupant'] = $row ? $this->occupant($row, $terms) : null;
                 $supporting[] = $base;
             } else {
@@ -428,7 +415,7 @@ class Controller_OfficerAdminAjax extends Controller
             }
         }
 
-        // Blocker-2 companion (dead-control cleanup): a park console's $mo_can_manage is
+        // A park console's $mo_can_manage is
         // a page-level "you may open this console" gate -- Admin_park.tpl hardcodes it
         // true because the route already checked park authority -- so a park-ONLY
         // officer can open Manage Officers and see Create/Edit/Reclassify/Retire/reorder
@@ -582,7 +569,7 @@ class Controller_OfficerAdminAjax extends Controller
     /**
      * role_id => ['Name'=>..,'PermissionKeys'=>[..]] for this kingdom's custom roles.
      *
-     * GetCustomRolesWithCounts already returns every kingdom-owned role WITH its
+     * GetCustomRolesWithPermissions already returns every kingdom-owned role WITH its
      * permission records in a fixed number of queries, so the whole list costs the
      * same whether the kingdom has three custom offices or thirty. Shared system
      * roles are deliberately absent: a position bound to one is 'existing' mode, the
@@ -592,7 +579,7 @@ class Controller_OfficerAdminAjax extends Controller
     private function customRoleIndex($kingdom_id)
     {
         $map  = [];
-        $rows = $this->RBACService->GetCustomRolesWithCounts((int)$kingdom_id);
+        $rows = $this->RBACService->GetCustomRolesWithPermissions((int)$kingdom_id);
         if (!is_array($rows)) {
             return $map;
         }
@@ -781,7 +768,7 @@ class Controller_OfficerAdminAjax extends Controller
      * with its own message, which reaches the client through the normal
      * emitServiceResult path.
      */
-    private function actionVacate($kingdom_id, $park_id, $uid)
+    private function actionVacate($kingdom_id, $park_id)
     {
         $position_id = (int)($_POST['PositionId'] ?? 0);
         if (!valid_id($position_id)) {
@@ -811,8 +798,7 @@ class Controller_OfficerAdminAjax extends Controller
 
     /**
      * Clear every holder of an office in this scope. This is the console's
-     * primary Vacate control for crown offices -- the per-holder button is
-     * rendered only for non-crown positions -- so unlike actionVacate() above
+     * Vacate control for every office, so unlike actionVacate() above
      * it takes no MundaneId at all; routed to OfficerPosition::VacateOffice,
      * a separate verb from VacateOfficer precisely so a missing/stray
      * MundaneId can never be what decides whether one person or the whole
@@ -875,18 +861,7 @@ class Controller_OfficerAdminAjax extends Controller
             'ParentPositionId' => $parent_position_id,
             'HideWhenVacant'   => $hide_when_vacant,
         ]);
-        // C1: a "success" carrying a non-positive PositionId means the INSERT failed
-        // (the service rolls back any orphaned custom role); surface it as an error.
-        if (is_array($r) && isset($r['Status']) && (int)$r['Status'] === 0) {
-            $new_pid = (int)($r['Detail'] ?? 0);
-            if ($new_pid <= 0) {
-                echo json_encode(['status' => 1, 'error' => 'The office could not be created. Please try again.']);
-                return;
-            }
-            $this->emitServiceResult($r, ['data' => ['PositionId' => $new_pid]]);
-        } else {
-            $this->emitServiceResult($r);
-        }
+        $this->emitServiceResult($r, ['data' => ['PositionId' => (int)($r['Detail'] ?? 0)]]);
     }
 
     private function actionEditPosition($kingdom_id, $park_id)
@@ -897,8 +872,8 @@ class Controller_OfficerAdminAjax extends Controller
             return;
         }
 
-        // changed_by / editor_id are no longer accepted from the client: the
-        // domain forces them to the token-resolved actor.
+        // changed_by / editor_id are never taken from the client: the domain forces
+        // them to the token-resolved actor.
         $fields = [];
 
         if (isset($_POST['Title'])) {
@@ -946,10 +921,8 @@ class Controller_OfficerAdminAjax extends Controller
     /**
      * Batch reorder one sibling group in a single atomic call.
      *
-     * The drag-and-drop list used to save as one editposition call per row, each
-     * writing a single SortOrder. A failure partway through left the list scrambled
-     * with no way for the client to know how far it got, so the whole group is now
-     * renumbered server-side in one transaction.
+     * The whole group is renumbered server-side in one transaction, so a failure cannot
+     * leave the list half-reordered.
      *
      * POST:
      *   ParentPositionId  int   0 (or absent/'') = the top-level group.
@@ -1033,12 +1006,7 @@ class Controller_OfficerAdminAjax extends Controller
         ]);
         // On success the service returns the list of vacated occupants in Detail so
         // the UI can confirm what was cleared.
-        if (is_array($r) && isset($r['Status']) && (int)$r['Status'] === 0) {
-            $vacated = (isset($r['Detail']) && is_array($r['Detail'])) ? $r['Detail'] : [];
-            $this->emitServiceResult($r, ['data' => ['Vacated' => $vacated]]);
-        } else {
-            $this->emitServiceResult($r);
-        }
+        $this->emitServiceResult($r, ['data' => ['Vacated' => $r['Detail'] ?? []]]);
     }
 
     private function actionReinstate($kingdom_id, $park_id)
@@ -1081,15 +1049,11 @@ class Controller_OfficerAdminAjax extends Controller
         // builder. Each entry is named in plain words ("Can create new players")
         // and has an officer-facing group heading instead of the raw category slug.
         //
-        // This used to offer GetPermissionsByScope('kingdom') only, which is 23 of the 79
-        // keys -- so the whole park scope (where every player.* permission lives), the
-        // event scope, and the unit scope could not be attached to any officer position.
-        // That restriction did not match how grants resolve: an officer position is held
-        // at kingdom scope, and RBACService::CheckPermissionCascade walks park -> kingdom
-        // and event/unit -> kingdom, so a kingdom-scope grant of player.edit or
-        // park.attendance.manage genuinely applies to every park in the kingdom. The
-        // kingdom's own role builder (Admin::roles) already offered all of them, so the
-        // two surfaces disagreed about what a role could contain.
+        // Park, event and unit permissions are offered too: an officer position is held at
+        // kingdom scope, and RBACService::CheckPermissionCascade walks park -> kingdom and
+        // event/unit -> kingdom, so a kingdom-scope grant of player.edit or
+        // park.attendance.manage applies to every park in the kingdom. The kingdom's own
+        // role builder (Admin::roles) offers the same list.
         //
         // Global permissions stay out: they name installation-operator actions with no
         // per-kingdom meaning, and CheckPermissionCascade deliberately does not route a

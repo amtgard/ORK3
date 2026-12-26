@@ -212,7 +212,7 @@ class OfficerTermPeriod
         if ($part['month'] === null) {
             return ['season' => $part['season'], 'year' => $year, 'exact' => null];
         }
-        $ord = self::ordinal(null, null, sprintf('%04d-%02d-01', $year, $part['month']), 'start', null);
+        $ord = self::dateOrdinal(sprintf('%04d-%02d-01', $year, $part['month']));
         return ['season' => self::SEASONS[$ord % 4], 'year' => intdiv($ord, 4), 'exact' => $ord];
     }
 
@@ -274,22 +274,33 @@ class OfficerTermPeriod
         return $yy <= ($todayYear % 100) + 1 ? 2000 + $yy : 1900 + $yy;
     }
 
+    /** Ordinal of the season an exact date falls in; null for a blank or unreadable date. */
+    public static function dateOrdinal(?string $date): ?int
+    {
+        if ($date === null || $date === '' || $date === '0000-00-00') {
+            return null;
+        }
+        $ts = strtotime($date);
+        if ($ts === false) {
+            return null;
+        }
+        $y = (int)date('Y', $ts);
+        $m = (int)date('n', $ts);
+        if ($m === 12) {
+            return ($y + 1) * 4;
+        }
+        if ($m <= 2) {
+            return $y * 4;
+        }
+        return $y * 4 + (int)(($m - 3) / 3) + 1;
+    }
+
     /** Ordinal for one side of a term; an exact date wins over a season. */
     public static function ordinal(?string $season, ?int $year, ?string $exactDate, string $side, ?int $otherOrdinal): ?int
     {
-        if ($exactDate !== null && $exactDate !== '' && $exactDate !== '0000-00-00') {
-            $ts = strtotime($exactDate);
-            if ($ts !== false) {
-                $y = (int)date('Y', $ts);
-                $m = (int)date('n', $ts);
-                if ($m === 12) {
-                    return ($y + 1) * 4;
-                }
-                if ($m <= 2) {
-                    return $y * 4;
-                }
-                return $y * 4 + (int)(($m - 3) / 3) + 1;
-            }
+        $exact = self::dateOrdinal($exactDate);
+        if ($exact !== null) {
+            return $exact;
         }
         if ($season === null || $season === '' || $year === null) {
             return null;
@@ -371,7 +382,7 @@ class OfficerTermPeriod
                     $out[$side] = (int)$v;
                 } else {
                     $date = $term[($side === 'start' ? 'Start' : 'End') . 'Date'] ?? null;
-                    $out[$side] = self::ordinal(null, null, $date, $side, null);
+                    $out[$side] = self::dateOrdinal($date);
                 }
             } else {
                 $resolved ??= self::resolve($term);
@@ -608,6 +619,6 @@ class OfficerTermPeriod
     public static function currentOrdinal(?string $today = null): int
     {
         $ts = strtotime($today ?? 'today');
-        return self::ordinal(null, null, date('Y-m-d', $ts), 'start', null);
+        return self::dateOrdinal(date('Y-m-d', $ts));
     }
 }

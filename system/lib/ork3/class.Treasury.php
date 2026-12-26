@@ -401,8 +401,7 @@ class Treasury extends Ork3
 
     /**
      * park.treasury.manage at the RBAC scope matching a legacy AUTH_* owner type, with
-     * the legacy authority row as the fallback arm. Accounts hang off four different
-     * owner types, so the mapping lives here rather than being spelled at each call.
+     * the legacy authority row as the fallback arm.
      *
      * @param int    $mundane_id
      * @param string $type         AUTH_PARK / AUTH_KINGDOM / AUTH_EVENT / AUTH_UNIT
@@ -412,23 +411,7 @@ class Treasury extends Ork3
      */
     private function treasury_permission_check($mundane_id, $type, $id, $legacy_role)
     {
-        $scopes = [
-            AUTH_PARK    => 'park',
-            AUTH_KINGDOM => 'kingdom',
-            AUTH_EVENT   => 'event',
-            AUTH_UNIT    => 'unit',
-        ];
-        if (!is_string($type) || !isset($scopes[$type]) || !valid_id($id)) {
-            return false;
-        }
-
-        return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
-            $mundane_id,
-            'park.treasury.manage',
-            $scopes[$type],
-            $id,
-            $legacy_role
-        );
+        return Ork3::$Lib->authorizationgate->checkPermissionOrAuthorityForType($mundane_id, 'park.treasury.manage', $type, $id, $legacy_role);
     }
 
     private function DetermineAuthType()

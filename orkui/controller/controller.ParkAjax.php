@@ -635,17 +635,12 @@ class Controller_ParkAjax extends Controller
             // itself accepts. It is NOT 'kingdom.auth.manage', which is the
             // authorization-row key and has nothing to say about park details.
             //
-            // BOTH clauses are required, and they are NOT redundant -- they guard two
-            // different gates inside the domain. Park::SetParkDetails has an outer gate at
-            // class.Park.php:1143 (park scope), but the only fields this endpoint writes --
-            // name, abbreviation, parktitle_id -- sit behind a SECOND, kingdom-scoped gate
-            // at class.Park.php:1164. A park-scope-only holder passes the first and fails
-            // the second, so SetParkDetails returns success having written none of the
-            // three, and this endpoint reported {"status":0} -> "Park updated!" with
-            // nothing saved. Verified live: a park-scope-only user renamed nothing and was
-            // told it worked. Neither the RBAC cascade nor the legacy walk rescues this --
-            // both resolve park -> kingdom, never kingdom -> park, so a park grant cannot
-            // satisfy a kingdom-scope check by any route.
+            // BOTH clauses are required, because Park::SetParkDetails has two gates: a park
+            // scope one to get in, and a kingdom scope one around the only fields written
+            // here (name, abbreviation, title). A park-scope-only holder passes the first
+            // and fails the second, and SetParkDetails then returns success having written
+            // none of the three. A park grant can never satisfy a kingdom-scope check: both
+            // resolvers walk park -> kingdom, never the other way.
             if (!$this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'park', $park_id, AUTH_EDIT)
                 || !$this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'kingdom', $kingdom_id, AUTH_EDIT)) {
                 echo json_encode(['status' => 5, 'error' => 'Not authorized to edit this park.']);
@@ -677,10 +672,6 @@ class Controller_ParkAjax extends Controller
                 'Name'         => $name,
                 'Abbreviation' => $abbr,
                 'ParkTitleId'  => $titleId,
-                // Deliberately the STORED value, not the submitted one. SetParkDetails
-                // ignores Active; passing what is already on the row keeps this request
-                // a no-op for that column. The real change is below.
-                'Active'       => $storedActive,
             ]);
 
             if ($r['Status'] != 0) {

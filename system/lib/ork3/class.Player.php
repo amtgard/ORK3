@@ -413,21 +413,10 @@ class Player extends Ork3
         foreach ($historicalAwards as &$a) {
             $aid = (int)$a['AwardId'];
             $awardsId = (int)$a['AwardsId'];
-            $isLadder = (int)($a['IsLadder'] ?? 0);
-            if (!$isLadder) {
-                $rankSuggestions[$awardsId] = 0;
-                // Dead in practice today ($historicalAwards is already filtered to
-                // IsLadder===1 above), but set defensively so every row carries
-                // these keys regardless of that filter.
-                $a['MaxRank'] = 0;
-                $a['IsBonus'] = false;
-                continue;
-            }
-
             // Resolved in the domain layer so the template never re-derives a
             // ladder's max rank (the ($aid === 30) ? 12 : 10 duplicate this
             // replaces). KaMaxLevel is already on the row -- no new query.
-            $a['MaxRank'] = $maxRankByAwardId[$aid] ?? Award::MaxRankFor($aid, (int)($a['KaMaxLevel'] ?? 0));
+            $a['MaxRank'] = $maxRankByAwardId[$aid];
 
             if (Award::IsMonthlyLadder($aid)) {
                 // There is no "past max" for a monthly award, so the bonus exclusion
@@ -4446,8 +4435,8 @@ class Player extends Ork3
             // the SOAP/JSON API (see the ApiClient carve-out below).
             if (Award::IsMonthlyLadder((int) $request['AwardId'])) {
                 $zodiacMonth = (int) ($request['ZodiacMonth'] ?? 0);
-                if ($zodiacMonth !== 0 && !Award::IsValidZodiacMonth($zodiacMonth)) {
-                    return InvalidParameter('Choose a month between January and December.');
+                if (($_refused = $this->zodiacMonthRefusal($zodiacMonth)) !== null) {
+                    return $_refused;
                 }
                 // yapo drops null from writes; 0 is the "no month recorded" value.
                 $awards->zodiac_month = $zodiacMonth;
@@ -5015,8 +5004,8 @@ class Player extends Ork3
                     $rank_sql = '';
                     if (array_key_exists('ZodiacMonth', $request)) {
                         $zodiacMonth = (int) $request['ZodiacMonth'];
-                        if ($zodiacMonth !== 0 && !Award::IsValidZodiacMonth($zodiacMonth)) {
-                            return InvalidParameter('Choose a month between January and December.');
+                        if (($_refused = $this->zodiacMonthRefusal($zodiacMonth)) !== null) {
+                            return $_refused;
                         }
                         // yapo drops null from writes; 0 is the "no month recorded" value.
                         $extra_sql .= ', zodiac_month=' . $zodiacMonth;
@@ -5152,8 +5141,8 @@ class Player extends Ork3
                     $rank_sql = '';
                     if (array_key_exists('ZodiacMonth', $request)) {
                         $set_zodiac_month = (int) $request['ZodiacMonth'];
-                        if ($set_zodiac_month !== 0 && !Award::IsValidZodiacMonth($set_zodiac_month)) {
-                            return InvalidParameter('Choose a month between January and December.');
+                        if (($_refused = $this->zodiacMonthRefusal($set_zodiac_month)) !== null) {
+                            return $_refused;
                         }
                         // yapo drops null from writes; 0 is the "no month recorded" value.
                         $zodiac_sql = 'zodiac_month=' . $set_zodiac_month . ', ';
@@ -5445,8 +5434,8 @@ class Player extends Ork3
         $zodiacMonth = 0;
         if (Award::IsMonthlyLadder((int) $request['AwardId'])) {
             $zodiacMonth = (int) ($request['ZodiacMonth'] ?? 0);
-            if ($zodiacMonth !== 0 && !Award::IsValidZodiacMonth($zodiacMonth)) {
-                return InvalidParameter('Choose a month between January and December.');
+            if (($_refused = $this->zodiacMonthRefusal($zodiacMonth)) !== null) {
+                return $_refused;
             }
         }
 
@@ -5701,8 +5690,8 @@ class Player extends Ork3
         // and MAX(mundane_id) picked an arbitrary one.
         $this->db->Clear();
         $sql = "SELECT
-			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = {$scopeKingdomId} AND o.park_id = {$scopeParkId} AND o.role IN (" . self::officerRoleInSql('Monarch') . ") ORDER BY o.officer_id DESC LIMIT 1), 0) AS monarch_id,
-			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = {$scopeKingdomId} AND o.park_id = {$scopeParkId} AND o.role IN (" . self::officerRoleInSql('Regent') . ") ORDER BY o.officer_id DESC LIMIT 1), 0) AS regent_id";
+			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = {$scopeKingdomId} AND o.park_id = {$scopeParkId} AND o.role IN (" . PermissionRegistry::officer_role_in_sql(['Monarch']) . ") ORDER BY o.officer_id DESC LIMIT 1), 0) AS monarch_id,
+			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = {$scopeKingdomId} AND o.park_id = {$scopeParkId} AND o.role IN (" . PermissionRegistry::officer_role_in_sql(['Regent']) . ") ORDER BY o.officer_id DESC LIMIT 1), 0) AS regent_id";
         $r = $this->db->query($sql);
         $monarch_id = 0;
         $regent_id = 0;
@@ -5895,15 +5884,12 @@ class Player extends Ork3
         return Success('Recommendation visibility updated.');
     }
 
-    /**
-     * SQL IN() body matching both stored forms of an officer role ('Monarch' and
-     * 'monarch'): the officer position migration canonicalized ork_officer.role.
-     */
-    private static function officerRoleInSql($role)
+    /** Refusal for a month outside January to December, or null. 0 means "no month recorded". */
+    private function zodiacMonthRefusal(int $month): ?array
     {
-        return implode(',', array_map(function ($v) {
-            return "'" . str_replace("'", "''", (string)$v) . "'";
-        }, PermissionRegistry::OfficerRoleVariants([$role])));
+        return $month === 0 || Award::IsValidZodiacMonth($month)
+            ? null
+            : InvalidParameter('Choose a month between January and December.');
     }
 
     /**

@@ -5,6 +5,10 @@ class Award extends Ork3
     /** The ladder kind, as OptionGroupLabelFor() names it. */
     private const LADDER_GROUP = 'Ladder Awards';
 
+    /** The two groups the pickers show for that kind: Amtgard's ladders, then the kingdom's own. */
+    public const OFFICIAL_LADDER_GROUP = 'Official Ladder Awards';
+    public const KINGDOM_LADDER_GROUP = 'Kingdom Ladder Awards';
+
     public function __construct()
     {
         parent::__construct();
@@ -136,17 +140,6 @@ class Award extends Ork3
         'January', 'February', 'March', 'April', 'May', 'June',
         'July', 'August', 'September', 'October', 'November', 'December',
     ];
-
-    /**
-     * Single-letter month label for a Zodiac pill: J F M A M J J A S O N D.
-     * Ambiguous on its own by design — the full name rides along in data-tip.
-     */
-    public static function MonthInitial(int $month): string
-    {
-        $name = self::MonthName($month);
-
-        return $name === '' ? '' : substr($name, 0, 1);
-    }
 
     public static function MonthName(int $month): string
     {
@@ -680,8 +673,8 @@ class Award extends Ork3
                 // a kingdom can never lower an official ladder. The system-award list
                 // (kingdomId == 0) has no kingdom row, so its IsLadder doubles as official.
                 $label = !empty($award['OfficialIsLadder'] ?? $award['IsLadder'] ?? 0)
-                    ? 'Official Ladder Awards'
-                    : 'Kingdom Ladder Awards';
+                    ? self::OFFICIAL_LADDER_GROUP
+                    : self::KINGDOM_LADDER_GROUP;
             }
             $buckets[$label][] = $award;
         }
@@ -691,7 +684,7 @@ class Award extends Ork3
             // Official and kingdom ladders must be visibly distinguishable in every
             // picker, so the one ladder section renders as two groups.
             $sections = $label === self::LADDER_GROUP
-                ? ['Official Ladder Awards', 'Kingdom Ladder Awards']
+                ? [self::OFFICIAL_LADDER_GROUP, self::KINGDOM_LADDER_GROUP]
                 : [$label];
             foreach ($sections as $section) {
                 if (($buckets[$section] ?? []) !== []) {
@@ -807,10 +800,10 @@ class Award extends Ork3
             $options .= "<optgroup label='" . htmlspecialchars($label, ENT_QUOTES) . "'>";
             foreach ($items as $award) {
                 $extra = '';
-                if ($label === 'Kingdom Ladder Awards') {
+                if ($label === self::KINGDOM_LADDER_GROUP) {
                     // No official award backs this rung -- data-award-id stays 0.
                     $extra = " data-is-ladder='1' data-award-id='0'";
-                } elseif ($label === 'Official Ladder Awards') {
+                } elseif ($label === self::OFFICIAL_LADDER_GROUP) {
                     $extra = " data-is-ladder='1' data-award-id='" . htmlspecialchars((int) ($award['AwardId'] ?? 0), ENT_QUOTES) . "'";
                 } elseif ($label === 'Masterhoods') {
                     $extra = " data-award-id='" . htmlspecialchars((int) ($award['AwardId'] ?? 0), ENT_QUOTES) . "' data-peerage='Master'";

@@ -488,7 +488,7 @@ final class KingdomAdminConsoleTest extends TestCase
             'the kingdom Court tiles must gate on Court::can_manage() at kingdom scope'
         );
         self::assertStringContainsString(
-            "\$this->data['CanBonusCredits'] = \$uid > 0 && \$this->admin_can_kingdom_bonus_credits(",
+            "\$this->data['CanBonusCredits'] = \$uid > 0 && \$this->can_open_kingdom_bonus_credits(",
             $src
         );
         $base = self::code('system/lib/system/class.Controller.php');
@@ -509,10 +509,10 @@ final class KingdomAdminConsoleTest extends TestCase
         self::assertStringContainsString('$this->Court->can_manage($uid, $kingdomId, 0)', $body);
         self::assertStringContainsString('can_open_kingdom_bonus_credits($uid, $kingdomId)', $body);
 
-        self::assertStringContainsString(
-            'return $this->has_kingdom_admin_standing($uid, $kingdomId);',
-            self::code(self::CONTROLLER),
-            'Admin must delegate to the base helper so the nav and the console agree'
+        self::assertSame(
+            2,
+            substr_count(self::code(self::CONTROLLER), '!$this->has_kingdom_admin_standing('),
+            'both front doors must ask the base helper, so the nav and the console agree'
         );
     }
 

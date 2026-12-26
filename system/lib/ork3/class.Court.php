@@ -114,7 +114,7 @@ class Court
             return true;
         }
 
-        $roleIn = $this->officerRoleInList(['Monarch', 'Regent', 'Prime Minister']);
+        $roleIn = PermissionRegistry::officer_role_in_sql(['Monarch', 'Regent', 'Prime Minister']);
 
         // Check officer role (kingdom-level)
         $this->db->Clear();
@@ -342,18 +342,6 @@ class Court
     private function esc($v)
     {
         return str_replace(["'", '\\'], ["''", '\\\\'], $v);
-    }
-
-    /**
-     * SQL IN() body matching BOTH stored forms of each crown role. The officer
-     * position migration rewrote 'Prime Minister' to 'prime_minister', which a
-     * literal no longer matches (single words survive only via the ci collation).
-     */
-    private function officerRoleInList(array $roles)
-    {
-        return implode(',', array_map(function ($role) {
-            return "'" . $this->esc((string)$role) . "'";
-        }, PermissionRegistry::OfficerRoleVariants($roles)));
     }
 
     /**
@@ -2612,7 +2600,7 @@ class Court
              LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = o.mundane_id
              WHERE o.kingdom_id = ' . (int)$kingdom_id . '
                AND o.park_id = ' . (int)$park_id . '
-               AND o.role IN (' . $this->officerRoleInList([$role]) . ')
+               AND o.role IN (' . PermissionRegistry::officer_role_in_sql([$role]) . ')
              ORDER BY o.officer_id DESC
              LIMIT 1'
         );
@@ -4448,7 +4436,7 @@ class Court
                FROM ' . DB_PREFIX . 'officer o
               WHERE o.kingdom_id = ' . $kingdom_id . '
                 AND ' . $scope . '
-                AND o.role IN (' . $this->officerRoleInList(['Monarch', 'Regent', 'Prime Minister']) . ')
+                AND o.role IN (' . PermissionRegistry::officer_role_in_sql(['Monarch', 'Regent', 'Prime Minister']) . ')
                 AND o.mundane_id > 0'
         );
 

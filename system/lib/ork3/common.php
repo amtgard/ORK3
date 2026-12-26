@@ -1037,7 +1037,7 @@ class Common
                 }
             }
 
-            // C3: observability — a real change was requested ($new differs from $old)
+            // Observability — a real change was requested ($new differs from $old)
             // but $officer_changed never flipped (e.g. has_auth_role crown position whose
             // ork_authorization row is missing, so find() failed). Leave a diagnosable
             // breadcrumb rather than silently returning as if nothing was wrong.
@@ -1093,9 +1093,9 @@ class Common
         $cb   = (int)$changed_by;
         $today = date('Y-m-d');
 
-        // Resolve the snapshot DisplayTitle for this position at write time (requirement 7).
+        // Resolve the snapshot DisplayTitle for this position at write time.
         // IF(alias != '', alias, title) — never COALESCE.
-        // P3: callers that already resolved the DisplayTitle (e.g. SetOfficerByPosition
+        // Callers that already resolved the DisplayTitle (e.g. SetOfficerByPosition
         // via GetPosition) pass it in $display_label, letting us SKIP the inner SELECT.
         // Backward compatible: when '' is passed (default, as legacy callers do), fall
         // back to $role and re-run the snapshot SELECT exactly as before.
@@ -1134,7 +1134,7 @@ class Common
         if ((int)$old_mundane_id > 0) {
             $DB->Clear();
             $DB->h_today = $today;
-            $DB->h_eord = OfficerTermPeriod::ordinal(null, null, $today, 'end', null);
+            $DB->h_eord = OfficerTermPeriod::dateOrdinal($today);
             $DB->h_kid = $kid;
             $DB->h_pid = $pid;
             $DB->h_role = $role;
@@ -1192,7 +1192,7 @@ class Common
             $DB->i_today = $today;
             // The stored ordinals are a term's meaning (OfficerTermPeriod), written
             // with each side and never re-resolved.
-            $DB->i_sord = OfficerTermPeriod::ordinal(null, null, $today, 'start', null);
+            $DB->i_sord = OfficerTermPeriod::dateOrdinal($today);
             $DB->i_cb = ($cb > 0 ? $cb : null);
             $ok = $DB->ExecuteChecked(
                 "INSERT INTO " . DB_PREFIX . "officer_history
@@ -1210,25 +1210,18 @@ class Common
         }
     }
 
-    public function create_officers($kingdom_id, $park_id, $principality_id = 0)
+    public function create_officers($kingdom_id, $park_id)
     {
         $this->create_officer($kingdom_id, $park_id, 'monarch', 'create');
         $this->create_officer($kingdom_id, $park_id, 'regent', 'create');
         $this->create_officer($kingdom_id, $park_id, 'prime_minister', 'create');
         $this->create_officer($kingdom_id, $park_id, 'champion', null);
         $this->create_officer($kingdom_id, $park_id, 'gmr', null);
-        if (valid_id($principality_id)) {
-            $this->create_officer($kingdom_id, $park_id, 'monarch', 'create', 1, $principality_id);
-            $this->create_officer($kingdom_id, $park_id, 'regent', 'create', 1, $principality_id);
-            $this->create_officer($kingdom_id, $park_id, 'prime_minister', 'create', 1, $principality_id);
-            $this->create_officer($kingdom_id, $park_id, 'champion', null, 1, $principality_id);
-            $this->create_officer($kingdom_id, $park_id, 'gmr', null, 1, $principality_id);
-        }
     }
 
-    private function create_officer($kingdom_id, $park_id, $role, $authorization, $system = 0, $principality_id = 0)
+    private function create_officer($kingdom_id, $park_id, $role, $authorization)
     {
-        // Resolve the system seed position_id for this canonical key (BUG-1).
+        // Resolve the system seed position_id for this canonical key.
         global $DB;
         $DB->Clear();
         $DB->ck_role = $role;
@@ -1240,11 +1233,9 @@ class Common
         $this->officer->park_id = $park_id;
         $this->officer->role = $role;
         $this->officer->position_id = $position_id;
-        $this->officer->system = $system;
+        $this->officer->system = 0;
         // date(), NOT time(). An epoch integer in a TIMESTAMP column is not a valid
-        // datetime literal, so MariaDB coerces it to '0000-00-00 00:00:00' -- which is
-        // why 4,685 of 5,590 ork_officer rows carry a zero date. The event and config
-        // writes in this same file already spell it this way.
+        // datetime literal, so MariaDB coerces it to '0000-00-00 00:00:00'.
         $this->officer->modified = date('Y-m-d H:i:s');
         if (strlen($authorization) > 0) {
             $A = new Authorization();
@@ -1259,11 +1250,6 @@ class Common
             }
         }
         $this->officer->save();
-
-        // RBAC dual-write: notify that a new officer slot was created
-        if (isset(Ork3::$Lib->rbacservice)) {
-            Ork3::$Lib->rbacservice->sync_new_officer_slot($kingdom_id, $park_id, $role, $position_id);
-        }
     }
 
     public static function get_configs($id, $type = CFG_KINGDOM)

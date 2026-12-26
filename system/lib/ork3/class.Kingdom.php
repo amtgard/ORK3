@@ -2,6 +2,8 @@
 
 class Kingdom extends Ork3
 {
+    private const LADDER_TITLE_REFUSAL = 'A ladder award cannot also be a title. Untick "Title?" to keep it a ladder, or untick "Ladder" to make it a title.';
+
     // Per-request memo caches for the principality-rollup helpers. These are read
     // dozens of times per kingdom-scoped report page; the Kingdom lib is a single
     // instance per request (see startup.php), so caching here is safe and avoids
@@ -79,7 +81,6 @@ class Kingdom extends Ork3
             'Queue'    => ['OpenRecommendations' => 0, 'UnwaiveredActive' => 0, 'QuietParks' => 0, 'VacantCrownOffices' => 0, 'WaiveredMembers' => 0],
             'Windows'  => [
                 'QuietParkDays'     => $quietParkDays,
-                'CrownOffices'      => $coreOffices,
                 'CrownOfficeCount'  => count($coreOffices),
                 'VacantCrownOffices' => [],
             ],
@@ -163,33 +164,26 @@ class Kingdom extends Ork3
         // Vacant crown offices. Counts DISTINCT filled offices against the Core
         // Five rather than the position registry, so this answers correctly on a
         // database where officer-position.sql has not been applied yet.
-        $core = PermissionRegistry::OfficerRoleVariants($coreOffices);
-        $quoted = [];
-        foreach ($core as $variant) {
-            $quoted[] = "'" . str_replace("'", "''", (string) $variant) . "'";
-        }
-        if (!empty($quoted)) {
-            $DB->Clear();
-            $r = $DB->DataSet(
-                "SELECT DISTINCT LOWER(REPLACE(o.role, ' ', '_')) AS filled
-                   FROM " . DB_PREFIX . "officer o
-                  WHERE o.kingdom_id = " . $kingdom_id . "
-                    AND o.park_id = 0
-                    AND o.mundane_id > 0
-                    AND o.role IN (" . implode(', ', $quoted) . ")"
-            );
-            if ($r !== false) {
-                $filled = [];
-                while ($r->Next()) {
-                    $filled[] = (string) $r->filled;
-                }
-                $vacant = array_values(array_filter(
-                    $coreOffices,
-                    static fn ($office) => !in_array(PermissionRegistry::CanonicalOfficerRole($office), $filled, true)
-                ));
-                $out['Queue']['VacantCrownOffices'] = count($vacant);
-                $out['Windows']['VacantCrownOffices'] = $vacant;
+        $DB->Clear();
+        $r = $DB->DataSet(
+            "SELECT DISTINCT LOWER(REPLACE(o.role, ' ', '_')) AS filled
+               FROM " . DB_PREFIX . "officer o
+              WHERE o.kingdom_id = " . $kingdom_id . "
+                AND o.park_id = 0
+                AND o.mundane_id > 0
+                AND o.role IN (" . PermissionRegistry::officer_role_in_sql($coreOffices) . ")"
+        );
+        if ($r !== false) {
+            $filled = [];
+            while ($r->Next()) {
+                $filled[] = (string) $r->filled;
             }
+            $vacant = array_values(array_filter(
+                $coreOffices,
+                static fn ($office) => !in_array(PermissionRegistry::CanonicalOfficerRole($office), $filled, true)
+            ));
+            $out['Queue']['VacantCrownOffices'] = count($vacant);
+            $out['Windows']['VacantCrownOffices'] = $vacant;
         }
 
         return $out;
@@ -411,7 +405,7 @@ class Kingdom extends Ork3
             $this->kingdomaward->title_class = $request['TitleClass'];
             $this->kingdomaward->disabled = 0;
 
-            // Same guard as EditAward (requirement 1): an "Add Award Alias" can point
+            // Same guard as EditAward: an "Add Award Alias" can point
             // at one of the 16 official Amtgard ladders, and that award's ladder
             // configuration belongs to Amtgard, not the kingdom. Skip the write and let
             // the column default (0) stand -- never let a kingdom seed a custom
@@ -440,10 +434,9 @@ class Kingdom extends Ork3
             // flat award as a side effect of a rename. Same array_key_exists()
             // discipline Player::UpdateAward/ReconcileAward use for ZodiacMonth.
             //
-            // The flags are also kept in LOCAL variables: the record was clear()ed
-            // above, so reading back a field this request never assigned throws
-            // "There is no active record set." -- which is exactly what every create
-            // that omits IsLadder used to do before it reached save().
+            // The flag is also kept in a LOCAL variable: the record was clear()ed above,
+            // and reading back a field this request never assigned throws
+            // "There is no active record set."
             $ladderFlag = 0;
             if (!$officialLadder && array_key_exists('IsLadder', $request)) {
                 $ladderFlag = (int) $request['IsLadder'] === 1 ? 1 : 0;
@@ -453,16 +446,10 @@ class Kingdom extends Ork3
                 $this->kingdomaward->max_level = min(12, max(0, (int) $request['MaxLevel'])); // Rule 2
             }
 
-            // Same rule as EditAward, and refused the same way: a new award that
-            // arrives with both Ladder and Title? ticked used to be created as a
-            // silent ladder-only row while the modal echoed back the Title? the
-            // officer chose. See the long note on EditAward's copy of this guard.
+            // Same rule as EditAward, and refused the same way.
             $effectiveLadder = $officialLadder || $ladderFlag === 1;
             if ($effectiveLadder && (int) ($request['IsTitle'] ?? 0) === 1) {
-                return InvalidParameter(
-                    null,
-                    'A ladder award cannot also be a title. Untick "Title?" to keep it a ladder, or untick "Ladder" to make it a title.'
-                );
+                return InvalidParameter(null, self::LADDER_TITLE_REFUSAL);
             }
 
             $this->kingdomaward->save();
@@ -514,7 +501,7 @@ class Kingdom extends Ork3
         $this->kingdomaward->title_class = $request['TitleClass'];
 
         // Is this row one of the 16 official Amtgard ladders? If so its ladder
-        // configuration belongs to Amtgard, not to the kingdom (requirement 1).
+        // configuration belongs to Amtgard, not to the kingdom.
         $this->db->Clear();
         $officialRs = $this->db->DataSet(
             'select IFNULL(' . Award::OfficialLadderSql('a') . ', 0) as official_is_ladder
@@ -533,13 +520,9 @@ class Kingdom extends Ork3
 
         // ABSENCE MEANS "LEAVE ALONE", NOT "CLEAR".
         //
-        // Three live editors POST into this method and only one of them (the Manage
-        // Awards modal) sends IsLadder/MaxLevel: Admin/editkingdom's awards tab and
-        // the Kingdom profile Admin > Awards panel both omit them. Reading an absent
-        // field as 0 made a rename or a reign-limit nudge on either of those screens
-        // silently demote a kingdom ladder (is_ladder 1 -> 0, max_level 10 -> 0) with
-        // no warning and no audit trail. Same array_key_exists() discipline
-        // Player::UpdateAward/ReconcileAward already use for ZodiacMonth.
+        // Three editors POST into this method and only the Manage Awards modal sends
+        // IsLadder/MaxLevel, so reading an absent field as 0 would let a rename on the
+        // others silently demote a kingdom ladder.
         if (!$officialLadder && array_key_exists('IsLadder', $request)) {
             // yapo drops null, so write 0 rather than null to clear the flag.
             $this->kingdomaward->is_ladder = (int) $request['IsLadder'] === 1 ? 1 : 0;
@@ -550,31 +533,15 @@ class Kingdom extends Ork3
 
         // Ladder and Title? are mutually exclusive -- REFUSED, never silently dropped.
         //
-        // This used to enforce exclusivity by quietly clearing is_title: the Manage
-        // Awards modal (the only editor that sends IsLadder) forced is_title = 0
-        // whenever its ladder box was ticked -- while its own onSuccess handler wrote
-        // the ticked value back into the row it re-renders, so the screen showed a
-        // Title? the database had refused. An `elseif` then did the same to ANY ladder
-        // row saved from an editor that does not offer the ladder flag, so an officer
-        // on Kingdom profile > Admin > Awards could tick "Title?" on a ladder award,
-        // read "Award saved!", and get is_title = 0 with no explanation -- and an
-        // unrelated rename silently cleared is_title on a pre-existing ladder+title
-        // row as a side effect.
-        //
-        // That is the "reports success, writes something else" pattern this module
-        // just spent four commits removing. Rejecting instead names the conflict and
-        // leaves every field the officer did not touch alone, so absence still means
-        // "leave alone" -- nothing is written on this path at all.
+        // Clearing is_title quietly would report success while writing something other than
+        // what the officer chose. Refusing names the conflict and writes nothing.
         //
         // Effective ladder, not the stored column: Award::LadderSql() is
         // GREATEST(ka.is_ladder, a.is_ladder), and every one of the 16 official
         // Amtgard ladders carries ka.is_ladder = 0 with the flag on the ork_award row.
         $effectiveLadder = $officialLadder || (int) $this->kingdomaward->is_ladder === 1;
         if ($effectiveLadder && (int) $this->kingdomaward->is_title === 1) {
-            return InvalidParameter(
-                null,
-                'A ladder award cannot also be a title. Untick "Title?" to keep it a ladder, or untick "Ladder" to make it a title.'
-            );
+            return InvalidParameter(null, self::LADDER_TITLE_REFUSAL);
         }
 
         $this->kingdomaward->save();
@@ -1302,17 +1269,14 @@ class Kingdom extends Ork3
      * @param bool   $is_authorized    Whether the requester may see private name fields.
      *
      * Underscored deliberately, NOT PascalCase: $db is a Yapo handle, not a token or a
-     * scalar, so it cannot be supplied over HTTP -- but JsonServer::validate_method
-     * whitelists a CLASS, not individual methods, and 'Kingdom' has been registered on
-     * the JSON API all along. A lowercase initial is not a filter (the caller picks the
-     * casing), so a public buildOfficerRows was still ?describe=Kingdom/BuildOfficerRows
-     * -reachable, enumerating $is_authorized (the very flag that gates GivenName/Surname
-     * below) and a raw $whereClause bound for SQL. The underscore is the only lever that
-     * makes it permanently unreachable from the dispatcher.
+     * scalar -- but JsonServer whitelists a CLASS, not individual methods, and a public
+     * PascalCase or camelCase name on Kingdom is reachable from the JSON API, exposing
+     * $is_authorized (the very flag that gates GivenName/Surname below) and a raw
+     * $whereClause bound for SQL. An underscored name is never dispatched.
      */
     /*
      * Ordering carries NO classification sort key, deliberately. Manage Officers presents
-     * crown and supporting offices as ONE list, and ReorderSiblings renumbers across both,
+     * crown and supporting offices as ONE list, and reordering renumbers across both,
      * so sorting by classification here would silently discard a cross-classification move:
      * an admin drags a supporting office above the Monarch, the save reports success, and
      * the kingdom and park pages still list every crown office first. The kingdom's chosen
@@ -1443,24 +1407,12 @@ class Kingdom extends Ork3
                 // Look up prior holder so the audit can show before/after,
                 // and so we can suppress no-op re-saves of the same assignment.
                 // Resolve the position_id for this Role (accepts canonical key or legacy display string).
-                $_positionId = Ork3::$Lib->officerposition->ResolvePositionId((int)$request['KingdomId'], $request['Role']);
-                $_canonicalKey = Ork3::$Lib->officerposition->ResolveCanonicalKey((int)$request['KingdomId'], $request['Role']);
+                [$_positionId, $_canonicalKey, $_priorMundaneId] = Ork3::$Lib->officerposition->seat_for_role((int)$request['KingdomId'], 0, $request['Role']);
 
                 $_denial = Ork3::$Lib->officerposition->appointment_denial($mundane_id, $request['MundaneId'], $_positionId, $request['KingdomId'], 0);
                 if ($_denial !== null) {
                     return $_denial;
                 }
-
-                $_priorOfficer = new yapo($this->db, DB_PREFIX . 'officer');
-                $_priorOfficer->clear();
-                $_priorOfficer->kingdom_id = (int)$request['KingdomId'];
-                $_priorOfficer->park_id    = 0;
-                if ($_positionId > 0) {
-                    $_priorOfficer->position_id = $_positionId;
-                } else {
-                    $_priorOfficer->role = $request['Role'];
-                }
-                $_priorMundaneId = $_priorOfficer->find() ? (int)$_priorOfficer->mundane_id : 0;
 
                 $c = new Common();
                 $c->set_officer($request['KingdomId'], 0, $request['MundaneId'], $_canonicalKey, 0, $mundane_id, $_positionId);
@@ -1497,19 +1449,7 @@ class Kingdom extends Ork3
         if ($mundane_id > 0) {
             if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.officer.vacate', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
                 // Resolve the position_id for this Role (accepts canonical key or legacy display string).
-                $_positionId = Ork3::$Lib->officerposition->ResolvePositionId((int)$request['KingdomId'], $request['Role']);
-                $_canonicalKey = Ork3::$Lib->officerposition->ResolveCanonicalKey((int)$request['KingdomId'], $request['Role']);
-
-                $_priorOfficer = new yapo($this->db, DB_PREFIX . 'officer');
-                $_priorOfficer->clear();
-                $_priorOfficer->kingdom_id = (int)$request['KingdomId'];
-                $_priorOfficer->park_id    = 0;
-                if ($_positionId > 0) {
-                    $_priorOfficer->position_id = $_positionId;
-                } else {
-                    $_priorOfficer->role = $request['Role'];
-                }
-                $_priorMundaneId = $_priorOfficer->find() ? (int)$_priorOfficer->mundane_id : 0;
+                [$_positionId, $_canonicalKey, $_priorMundaneId] = Ork3::$Lib->officerposition->seat_for_role((int)$request['KingdomId'], 0, $request['Role']);
 
                 $c = new Common();
                 $c->set_officer($request['KingdomId'], 0, 0, $_canonicalKey, 0, $mundane_id, $_positionId);
@@ -1540,90 +1480,10 @@ class Kingdom extends Ork3
 
     public function GetOfficerHistory($request)
     {
-        $kingdom_id = (int)$request['KingdomId'];
-        $role_filter = isset($request['Role']) && strlen(trim($request['Role'])) > 0 ? trim($request['Role']) : null;
-
-        $sql = "SELECT oh.officer_history_id, oh.kingdom_id, oh.park_id, oh.mundane_id, oh.role,
-		                oh.position_id, oh.display_label,
-		                oh.start_date, oh.end_date, oh.is_current, oh.changed_by, oh.notes, oh.created_at,
-		                oh.holder_name, oh.start_season, oh.start_year, oh.end_season, oh.end_year,
-		                oh.start_ordinal, oh.end_ordinal,
-		                m.persona, m.username,
-		                cb.persona AS changed_by_persona,
-		                op.classification AS classification
-		         FROM " . DB_PREFIX . "officer_history oh
-		         LEFT JOIN " . DB_PREFIX . "officer_position op ON op.position_id = oh.position_id
-		         LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = oh.mundane_id
-		         LEFT JOIN " . DB_PREFIX . "mundane cb ON cb.mundane_id = oh.changed_by
-		         WHERE oh.kingdom_id = " . $kingdom_id . " AND oh.park_id = 0";
-
-        // Bound, never interpolated. mysql_real_escape_string() in this codebase is a
-        // no-op shim (startup.php: `return $str;`), so the previous concatenation put a
-        // caller-supplied string straight into the WHERE clause.
-        if ($role_filter !== null) {
-            $sql .= " AND oh.role = :oh_role";
-        }
-
-        global $DB;
-        $DB->Clear();
-        if ($role_filter !== null) {
-            $DB->oh_role = $role_filter;
-        }
-        // The whole list in the rolls sort key (compare_rolls_terms), on the
-        // stored ordinals: readers group rows by office themselves and keep this
-        // order within each group rather than re-sorting.
-        $sql .= ' ORDER BY ' . OfficerPosition::ROLLS_ORDER_SQL;
-        $r = $DB->DataSet($sql);
-        $response = ['Status' => Success(), 'History' => []];
-        if ($r !== false && $r->size() > 0) {
-            while ($r->next()) {
-                $response['History'][] = [
-                    'OfficerHistoryId' => (int)$r->officer_history_id,
-                    'KingdomId'        => (int)$r->kingdom_id,
-                    'ParkId'           => (int)$r->park_id,
-                    'MundaneId'        => (int)$r->mundane_id,
-                    'Role'             => $r->role,
-                    // PositionId is an identity, not a relationship, so it is a plain int
-                    // -- 0, not null, for a row that predates the position registry. That
-                    // is the column's own semantics (ork_officer_history.position_id is
-                    // INT NOT NULL DEFAULT 0, the same shape as ork_officer.position_id)
-                    // and it matches how buildOfficerRows() emits it, so a consumer can
-                    // key history rows and current-officer rows the same way.
-                    'PositionId'       => (int)$r->position_id,
-                    // The SNAPSHOT of what the office was CALLED at the time -- the whole
-                    // reason the column exists, since a kingdom can rename an office
-                    // afterwards and a past term must keep the name it was held under.
-                    // Without it, Role (a raw canonical key) was the only office
-                    // identifier reaching the UI, which rendered offices as
-                    // "royal_scribe" where an office name belonged.
-                    'DisplayLabel'     => $r->display_label ?? '',
-                    // Null (not 'supporting') when the row's position no longer exists or
-                    // the row predates the registry: an unclassified row is not evidence
-                    // of a classification. The caller sorts crown offices first and needs
-                    // to tell "definitely not crown" from "unknown"; defaulting would
-                    // silently promote an unknown into a group it may not belong to.
-                    'Classification'   => $r->classification,
-                    'StartDate'        => $r->start_date,
-                    'EndDate'          => $r->end_date,
-                    // IsCurrent: the explicit current-term marker. A null EndDate alone
-                    // may be a past term whose end is unknown, so readers use this.
-                    'IsCurrent'        => ((int)$r->is_current === 1),
-                    'ChangedBy'        => (int)$r->changed_by,
-                    'ChangedByPersona' => $r->changed_by_persona ?? '',
-                    'Notes'            => $r->notes ?? '',
-                    'Persona'          => $r->persona ?? '',
-                    'UserName'         => $r->username ?? '',
-                // + HolderName, StartSeason/Year, EndSeason/Year, PeriodLabel: one shared
-                // builder, so both scopes (and the rolls reader) label a term alike.
-                ] + OfficerPosition::history_term_fields([
-                    'holder_name' => $r->holder_name, 'is_current' => $r->is_current,
-                    'start_season' => $r->start_season, 'start_year' => $r->start_year, 'start_date' => $r->start_date,
-                    'end_season' => $r->end_season, 'end_year' => $r->end_year, 'end_date' => $r->end_date,
-                    'start_ordinal' => $r->start_ordinal, 'end_ordinal' => $r->end_ordinal,
-                ]);
-            }
-        }
-        return $response;
+        return OfficerPosition::officer_history_rows(
+            'oh.kingdom_id = ' . (int)$request['KingdomId'] . ' AND oh.park_id = 0',
+            $request
+        );
     }
 
     /**
@@ -1640,7 +1500,7 @@ class Kingdom extends Ork3
     public function AddOfficerHistory($request)
     {
         $request['ParkId'] = 0;
-        $request = $this->officerHistoryRequest($request);
+        $request = OfficerPosition::officer_history_request($request);
         if (empty($request['PositionId']) && isset($request['Role']) && trim((string) $request['Role']) !== '') {
             $request['PositionId'] = (int) Ork3::$Lib->officerposition->ResolvePositionId((int) ($request['KingdomId'] ?? 0), $request['Role']);
         }
@@ -1649,22 +1509,12 @@ class Kingdom extends Ork3
 
     public function EditOfficerHistory($request)
     {
-        return Ork3::$Lib->officerposition->EditHistoryTerm($this->officerHistoryRequest($request));
+        return Ork3::$Lib->officerposition->EditHistoryTerm(OfficerPosition::officer_history_request($request));
     }
 
     public function DeleteOfficerHistory($request)
     {
         return Ork3::$Lib->officerposition->DeleteHistoryTerm($request);
-    }
-
-    /** Map the legacy Notes key onto OfficerPosition's Note. */
-    private function officerHistoryRequest($request)
-    {
-        if (!array_key_exists('Note', $request) && array_key_exists('Notes', $request)) {
-            $request['Note'] = $request['Notes'];
-        }
-        unset($request['Notes']);
-        return $request;
     }
 
     public function RetireKingdom($request)

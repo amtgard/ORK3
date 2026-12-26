@@ -109,10 +109,10 @@ final class RbacAuthorizationTest extends TestCase
 
     public function testInternalSyncMethodsAreUnreachableByTheDispatcher(): void
     {
-        foreach (['SyncOfficerRole', 'SyncOfficerRoleByPositionId', 'SyncNewOfficerSlot'] as $old) {
+        foreach (['SyncOfficerRole', 'SyncOfficerRoleByPositionId'] as $old) {
             self::assertFalse(method_exists('RBACService', $old), $old . ' must be renamed with underscores');
         }
-        foreach (['sync_officer_role', 'sync_officer_role_by_position_id', 'sync_new_officer_slot'] as $new) {
+        foreach (['sync_officer_role', 'sync_officer_role_by_position_id'] as $new) {
             self::assertTrue(method_exists('RBACService', $new));
         }
     }
