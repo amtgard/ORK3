@@ -552,15 +552,34 @@
 		(menu.querySelector('button') || $('ed-more')).focus();
 	};
 
-	$('ed-test').onclick = () => run('Sending the test...', async () => {
-		const r = await post('test', { Type: email.type, Design: JSON.stringify(design), As: as() });
-		say(r.status === 0 ? 'Test sent to your own email address.' : r.error, r.status !== 0);
-	});
+	$('ed-test').onclick = () => {
+		const form = $('ed-test-form');
+		form.hidden = !form.hidden;
+		$('ed-test').setAttribute('aria-expanded', String(!form.hidden));
+		$('ed-test-result').replaceChildren();
+		if (!form.hidden) { $('ed-test-to').focus(); }
+	};
+
+	$('ed-test-form').onsubmit = (e) => {
+		e.preventDefault();
+		run('Sending the test...', async () => {
+			const out = $('ed-test-result');
+			out.replaceChildren();
+			$('ed-test-send').disabled = true;
+			const r = await post('test', { Type: email.type, Design: JSON.stringify(design), As: as(), To: $('ed-test-to').value });
+			$('ed-test-send').disabled = false;
+			say('');
+			if (r.status !== 0) { out.append(el('p', { className: 'ed-error' }, r.error)); return; }
+			if (r.sent.length) { out.append(el('p', {}, 'Sent to ' + r.sent.join(', ') + '. If it doesn\'t show up, check spam.')); }
+			for (const [to, why] of Object.entries(r.failed)) { out.append(el('p', { className: 'ed-error' }, 'Not sent to ' + to + ': ' + why + '.')); }
+		});
+	};
 
 	// ---- Who it is shown to ----
 
 	$('ed-as').onchange = () => {
 		$('ed-pick').hidden = $('ed-as').value !== 'pick';
+		$('ed-test-who').hidden = $('ed-pick').hidden;
 		if ($('ed-as').value === 'pick') { $('ed-pick-q').focus(); } else { preview(); }
 	};
 	let searching = 0;

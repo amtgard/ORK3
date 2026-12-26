@@ -32,10 +32,11 @@ class Controller_EmailDesignerAjax extends Controller
         $this->reply($result === null ? ['status' => 1, 'error' => 'That player could not be read.'] : ['status' => 0] + $result);
     }
 
+    /** Email the design to the addresses in To, separated by commas. */
     public function test($p = null)
     {
-        $error = $this->EmailDesign->test($this->text('Type'), $this->design(), $this->text('As'), $this->uid);
-        $this->reply($error === '' ? ['status' => 0] : ['status' => 1, 'error' => $error]);
+        $r = $this->EmailDesign->test($this->text('Type'), $this->design(), $this->text('As'), $this->text('To'), $this->uid);
+        $this->reply($r['error'] === '' ? ['status' => 0, 'sent' => $r['sent'], 'failed' => (object) $r['failed']] : ['status' => 1, 'error' => $r['error']]);
     }
 
     public function create($p = null)

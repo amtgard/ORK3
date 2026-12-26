@@ -1,7 +1,7 @@
 <?php
 /* Email Designer editor (controller.EmailDesigner::edit); script/email-designer.js does the work.
    $Email: EmailDesign::Load(). $Options: Model_EmailDesign::options().
-   $Sent: whether it has ever been sent as a mailing. */
+   $OwnAddress: the admin's own, or ''. $Sent: whether it has ever been sent as a mailing. */
 $edJson = static fn ($v): string => (string) json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE);
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
@@ -51,7 +51,15 @@ $edJson = static fn ($v): string => (string) json_encode($v, JSON_HEX_TAG | JSON
 				<button type="button" data-view="phone" aria-pressed="false">Phone</button>
 				<button type="button" data-view="text" aria-pressed="false">Plain text</button>
 			</span>
-			<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" id="ed-test">Send me a test</button>
+			<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" id="ed-test" aria-expanded="false" aria-controls="ed-test-form">Send a test</button>
+			<form class="ed-field ed-test-form" id="ed-test-form" hidden>
+				<label for="ed-test-to">Send this version to</label>
+				<input type="text" id="ed-test-to" inputmode="email" autocomplete="off" spellcheck="false" value="<?= htmlspecialchars($OwnAddress) ?>" placeholder="you@example.com, friend@example.com" aria-describedby="ed-test-hint">
+				<p class="ed-hint" id="ed-test-hint">Up to 10 addresses, with commas between them. These are real emails, sent right away. Nobody sees who else got one.</p>
+				<p class="ed-hint" id="ed-test-who" hidden>It will show the details of the real player you picked.</p>
+				<button type="submit" class="pn-btn pn-btn-primary pn-btn-sm" id="ed-test-send">Send</button>
+				<div class="ed-hint" id="ed-test-result" role="status"></div>
+			</form>
 		</div>
 		<div class="ed-inbox"><strong id="ed-p-subject"></strong> <span id="ed-p-preview"></span></div>
 		<div class="ed-frame" id="ed-frame" data-view="wide">

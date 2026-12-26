@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
+require_once dirname(__DIR__) . '/Support/FakeSmtp.php';
+
 /** The Email Designer: what a design may hold, how it is filled in, and drafts against what is sent. */
 final class EmailDesignTest extends TestCase
 {
@@ -47,6 +49,35 @@ final class EmailDesignTest extends TestCase
     private static function player(array $with = []): array
     {
         return $with + ParkEmail::Sample() + ['self' => true];
+    }
+
+    public function test_a_test_goes_to_each_address_on_its_own(): void
+    {
+        $design = self::design([['type' => 'text', 'text' => 'Hello']]);
+        $send = fn (string $to): array => $this->designs->Test('welcome', $design, 'self', $to, self::ADMIN);
+        $smtp = new FakeSmtp();
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            foreach (['' => 'at least one', 'a@example.test, nonsense' => '"nonsense"', implode(',', array_map(static fn (int $i): string => "t$i@example.test", range(1, 11))) => '10 addresses'] as $to => $error) {
+                $this->assertStringContainsString($error, $send((string) $to)['error']);
+            }
+            $this->assertSame('', $smtp->received(), 'one mistake and nothing goes');
+
+            $this->fixture->pdo()->exec('INSERT INTO ' . DB_PREFIX . "email_suppression (address_hash, reason, reported_at) VALUES (SHA2('held@example.test', 256), 'bounce', NOW())");
+            $r = $send(" a@example.test,b@example.test;\nA@example.test, held@example.test, reject@example.test,");
+            $this->assertSame(['', ['a@example.test', 'b@example.test'], ['held@example.test', 'reject@example.test']], [$r['error'], array_map(strtolower(...), $r['sent']), array_keys($r['failed'])]);
+            $this->assertSame(2, substr_count($smtp->received(), 'Subject: [Test] Hi '));
+            $this->assertSame(1, preg_match_all('/^To: .*b@example/m', $smtp->received()));
+            $this->assertStringNotContainsString('held@', $smtp->received());
+
+            $r = $send('quota@example.test, c@example.test');
+            $this->assertCount(2, $r['failed'], 'it stops when the server takes nothing');
+            $this->assertStringNotContainsString('c@example.test', $smtp->received());
+        } finally {
+            $smtp->stop();
+            ini_set('error_log', (string) $log);
+            $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "email_suppression WHERE address_hash = SHA2('held@example.test', 256)");
+        }
     }
 
     public function test_the_emails_that_come_with_the_ork_can_be_published(): void

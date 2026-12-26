@@ -124,7 +124,7 @@ The footer carries Amtgard's registered address, which US law (CAN-SPAM) require
 ### Before the first one
 1. Set up bounce reports. Nothing can be sent without them.
 2. Check in the SES console that the daily sending limit covers the mailing **and** everyday mail. Once the limit is reached, password resets fail too.
-3. Send to your own park first. Check that the Unsubscribe link in the message starts with `https://`: Gmail and Yahoo require a working one-click unsubscribe from large senders, and the ORK offers it only over https. If it says `http://`, fix `HTTP_UI_REMOTE` in `config.php`.
+3. Send yourself a test from the editor, then send to your own park first. Check that the Unsubscribe link in the message starts with `https://`: Gmail and Yahoo require a working one-click unsubscribe from large senders, and the ORK offers it only over https. If it says `http://`, fix `HTTP_UI_REMOTE` in `config.php`.
 4. Then widen it in steps, most recent players first. The oldest addresses bounce the most.
 
 ## Registering
@@ -144,6 +144,7 @@ ORK admins write the ORK's emails in the Email Designer (`EmailDesigner`, linked
 - **Text** takes `**bold**`, `*italic*`, `[a link](https://...)`, `## ` headings, and `- ` or `1. ` lists. HTML is shown as typed, never run, because there is nothing in the ORK that could make it safe.
 - **Images** are uploaded (shrunk to 1200 pixels wide and stored in `assets/email/`) or linked from an `https://` address. Uploads are kept, since sent emails go on showing them.
 - **Drafts** are not sent. Publishing replaces what is sent from then on, and is refused while there is an unknown tag, a bad link or an empty block. Publishing is in the audit log, with both versions.
+- **Send a test** emails what is on the page, saved or not, to up to 10 addresses. Each gets its own copy, marked [Test] in the subject, at once and whatever the switches say. Addresses that bounce or marked us as spam are left out. The audit log keeps who sent it and how many, not the addresses.
 - **The footer** is added by the ORK and cannot be edited.
 
 Password resets and sign-in codes can't be published without the password or code. If a design fails anyway, `PlayerEmails::Account` sends the original, and failing that the bare details.

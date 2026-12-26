@@ -101,8 +101,14 @@ class Model_EmailDesign extends Model
         return Ork3::$Lib->emaildesign->Preview($type, $design, $as, $uid);
     }
 
-    public function test(string $type, array $design, string $as, int $uid): string
+    /** @return array{error: string, sent: list<string>, failed: array<string, string>} */
+    public function test(string $type, array $design, string $as, string $to, int $uid): array
     {
-        return Ork3::$Lib->emaildesign->Test($type, $design, $as, $uid);
+        return Ork3::$Lib->emaildesign->Test($type, $design, $as, $to, $uid);
+    }
+
+    public function own_address(int $uid): string
+    {
+        return Ork3::$Lib->emaildesign->OwnAddress($uid);
     }
 }

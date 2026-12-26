@@ -54,6 +54,10 @@ class EmailDesign
     ];
 
     private const MAX_WHEN = 5;
+
+    /** How many addresses one test can go to. */
+    private const MAX_TESTS = 10;
+
     public const MAX_ROWS = 20;
 
     /** Widest an uploaded picture is kept: twice the email's width, for sharp screens. */
@@ -631,33 +635,67 @@ class EmailDesign
     }
 
     /**
-     * Send what the editor holds to the admin's own address, as it would look to a player.
+     * Send what the editor holds to a few addresses, as it would look to a player.
+     * Each gets a message of its own, so nobody sees the others.
      *
      * @param array<string, mixed> $input
+     * @param string               $to    addresses with commas between them
      *
-     * @return string '' when it was sent, or what went wrong
+     * @return array{error: string, sent: list<string>, failed: array<string, string>} error is set when
+     *         nothing was tried; failed is address => what went wrong
      */
-    public function Test(string $type, array $input, string $as, int $uid): string
+    public function Test(string $type, array $input, string $as, string $to, int $uid): array
     {
+        $result = ['error' => '', 'sent' => [], 'failed' => []];
+        $addresses = [];
+        foreach (preg_split('/[\s,;]+/', $to, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $address) {
+            if (filter_var($address, FILTER_VALIDATE_EMAIL) === false) {
+                return ['error' => '"' . mb_strimwidth($address, 0, 80, '...') . '" is not an email address. Nothing was sent.'] + $result;
+            }
+            $addresses[strtolower($address)] = $address;
+        }
         $message = $this->Preview($type, $input, $as, $uid);
-        if ($message === null) {
-            return 'That player could not be read.';
+        $result['error'] = match (true) {
+            $addresses === []                     => 'Enter at least one email address.',
+            count($addresses) > self::MAX_TESTS   => 'A test can go to ' . self::MAX_TESTS . ' addresses at most. Nothing was sent.',
+            $message === null                     => 'That player could not be read.',
+            !Mail::configured()                   => 'This server is not set up to send email.',
+            default                               => '',
+        };
+        if ($result['error'] !== '') {
+            return $result;
         }
-        $this->db->Clear();
-        $row = $this->db->DataSet('SELECT email FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $uid);
-        $to = $row && $row->Next() ? trim((string) $row->email) : '';
-        $this->db->Clear();
-        if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
-            return 'Your own account has no email address to send it to.';
-        }
+
         $mail = new Mail();
-        $sent = $mail->send($to, '[Test] ' . $message['subject'], $message['html'], $message['text']);
-        if (!$sent) {
-            error_log('Email Designer test not sent: ' . $mail->error());
+        $down = false;
+        foreach ($addresses as $address) {
+            $held = $down ? null : Ork3::$Lib->emailfeedback->State($address);
+            if ($down) {
+                $result['failed'][$address] = 'the mail server is not taking our mail';
+            } elseif ($held !== null && ($held['bounce'] || $held['complaint'])) {
+                $result['failed'][$address] = $held['bounce'] ? 'mail to this address bounces' : 'mail to this address was marked as spam';
+            } elseif ($mail->send($address, '[Test] ' . $message['subject'], $message['html'], $message['text'])) {
+                $result['sent'][] = $address;
+            } else {
+                error_log('Email Designer test not sent: ' . $mail->error());
+                $down = $mail->failure() === Mail::FAIL_SERVICE;
+                $result['failed'][$address] = $down ? 'the mail server is not taking our mail' : 'the mail server turned it away';
+            }
         }
         $mail->close();
+        // How many, not to whom: the audit log is kept for good.
+        $this->audit(__FUNCTION__, $type, null, ['sent' => count($result['sent']), 'failed' => count($result['failed'])], $uid);
 
-        return $sent ? '' : 'The mail server did not accept it. The details are in the server log.';
+        return $result;
+    }
+
+    /** An admin's own address, to start the list of a test with, or ''. */
+    public function OwnAddress(int $uid): string
+    {
+        $this->db->Clear();
+        $row = $this->db->DataSet('SELECT email FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $uid);
+
+        return $row && $row->Next() ? trim((string) $row->email) : '';
     }
 
     /**

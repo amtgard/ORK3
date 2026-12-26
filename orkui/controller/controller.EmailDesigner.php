@@ -42,6 +42,7 @@ class Controller_EmailDesigner extends Controller
         }
         $this->data['Email'] = $email;
         $this->data['Options'] = $this->EmailDesign->options();
+        $this->data['OwnAddress'] = $this->EmailDesign->own_address((int) $this->session->user_id);
         $this->load_model('EmailMailing');
         $this->data['Sent'] = $this->EmailMailing->history((string) $type) !== [];
         $this->template = '../revised-frontend/EmailDesigner_edit.tpl';

@@ -127,6 +127,9 @@ html[data-theme="dark"] .ec-switch:not(:checked) { background: #4a5568; }
 .ed-preview { position: sticky; top: 124px; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 10px; }
 .ed-preview-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--ork-border); font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
 .ed-preview-bar label { flex: 1 1 220px; }
+.ed-test-form { flex: 1 1 100%; margin-top: 0; }
+.ed-test-form .pn-btn { margin-top: 8px; }
+.ed-test-form p { text-align: left; }
 .ed-pick { position: relative; flex: 1 1 180px; }
 .ed-seg { display: inline-flex; border: 1px solid var(--ork-border-dark); border-radius: 6px; overflow: hidden; }
 .ed-seg button, .ed-tabs button { padding: 7px 11px; border: 0; background: var(--ork-card-bg); color: var(--ork-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
