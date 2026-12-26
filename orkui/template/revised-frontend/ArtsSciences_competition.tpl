@@ -13,16 +13,12 @@
 	$cid       = (int)($competition['CompetitionId'] ?? 0);
 	$compName  = (string)($competition['Name'] ?? 'Competition');
 	$compDesc  = (string)($competition['Description'] ?? '');
-	$compStart = (string)($competition['StartDateTime'] ?? '');
-	$compEnd   = (string)($competition['EndDateTime'] ?? '');
 	$compDate          = (string)($competition['CompetitionDate'] ?? '');
 	$compEntriesDueAt  = (string)($competition['EntriesDueAt']    ?? '');
 	$compJudgingStarts = (string)($competition['JudgingStartsAt'] ?? '');
 	$compJudgingEnds   = (string)($competition['JudgingEndsAt']   ?? '');
 	$compEventId       = (int)($competition['EventId']            ?? 0);
 	$compParkId        = (int)($competition['ParkId']             ?? 0);
-	if ($compStart === '' || strncmp($compStart, '0000', 4) === 0) $compStart = '';
-	if ($compEnd   === '' || strncmp($compEnd,   '0000', 4) === 0) $compEnd   = '';
 	$compStatus = (string)($competition['Status'] ?? 'draft');
 	$scoringMin = (float)($competition['ScoringMin'] ?? 0);
 	$scoringMax = (float)($competition['ScoringMax'] ?? 5);
@@ -32,15 +28,13 @@
 	$entries      = $bundle['Entries']      ?? [];
 	$awards       = $bundle['Awards']       ?? [];
 	$participants = $bundle['Participants'] ?? [];
-	$criteriaList = $bundle['Criteria']     ?? [];
-	$taxonomy     = $bundle['Taxonomy']     ?? [];
 
 	// F3: a null bundle means results are not yet published (competition still open and the
 	// viewer is neither admin nor judge). The Results tab then shows an empty state.
 	$resultsPublished = ($bundle !== null);
 	// F2 (render side): a non-admin judge under anonymous judging must not see entrant persona.
 	// (ArtsSciences::entrant_names_hidden decides; this only picks the wording and the columns.)
-	$isClosed    = strtolower($compStatus) === 'closed';
+	$isClosed    = $compStatus === 'closed';
 	$isAnonymous = !empty($competition['AnonymousJudging']);
 	$revealNames = $isAnonymous && !empty($competition['RevealNames']);
 	$selfEntry   = !empty($competition['SelfEntry']);
@@ -93,14 +87,6 @@
 	$anyScores = (bool)array_filter($entries, function ($e) {
 		return !empty($e['JudgeCriterionScores']) || (int)($e['JudgeCount'] ?? 0) > 0;
 	});
-	// What a reader of the published results should know about how evenly entries were judged. While
-	// judging runs, officers have the fuller list in the review (ArtsSciences::review_checks).
-	$resultsWarnings = [];
-	$judgeCounts = array_filter(array_map(function ($e) { return (int)($e['JudgeCount'] ?? 0); }, $isClosed ? $entries : []));
-	if ($judgeCounts && min($judgeCounts) !== max($judgeCounts)) {
-		$resultsWarnings[] = 'Entries were scored by ' . min($judgeCounts) . ' to ' . max($judgeCounts) . ' judges.'
-			. ($aggMethod === 'sum' ? ' This competition adds the scores up, so the totals are not directly comparable.' : '');
-	}
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/as-entry-results.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/as-entry-results.css') ?>">
@@ -865,86 +851,43 @@ html[data-theme="dark"] .as-preset-bar .as-preset-current b { color: #a3bffa; }
 .as-cascade-sub { margin-top: 10px; }
 
 .as-guild-h { width: 1%; white-space: nowrap; text-align: center !important; position: relative; cursor: help; }
-/* M28: the four ladder-column headers were hover-only, so their meaning ("Current Ladder Rank
-   for Owl", …) was unreachable by keyboard and by touch. They now carry tabindex="0" and an
-   aria-label, and the tip also opens on :focus-visible and on tap (.as-tip-open, toggled by the
-   delegated handler in the script). Width-agnostic a11y → base rule. */
-.as-guild-h[data-tip]:hover::after,
-.as-guild-h[data-tip]:focus-visible::after,
-.as-guild-h[data-tip].as-tip-open::after {
+/* data-tip tooltips. They open on hover, on keyboard focus and on a tap (.as-tip-open, set by the
+   script), because a phone has no hover. */
+.as-tip { position: relative; }
+:is(.as-guild-h, .as-help-tip, .as-tip)[data-tip]:is(:hover, :focus-visible, .as-tip-open)::after {
 	content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
 	background: #2d3748; color: #fff; font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0;
-	white-space: normal; width: max-content; max-width: min(240px, calc(100vw - 32px)); padding: 4px 10px; border-radius: 4px; z-index: 50; pointer-events: none;
+	width: max-content; pointer-events: none;
 }
-/* F40: #2d3748 IS --ork-card-bg in dark mode, so the tip box vanished and its text floated over
-   the row behind it. #4a5568 + a #718096 edge separates it from the card (1.6:1 surface step);
-   white text on #4a5568 is 7.5:1. Same values ArtsSciences_index.tpl uses. Theme-only → dark
-   override; light mode keeps the flat #2d3748 box. */
-html[data-theme="dark"] .as-guild-h[data-tip]:hover::after,
-html[data-theme="dark"] .as-guild-h[data-tip]:focus-visible::after,
-html[data-theme="dark"] .as-guild-h[data-tip].as-tip-open::after {
+/* The light box is the card colour in dark mode, so there it gets a lighter one with an edge. */
+html[data-theme="dark"] :is(.as-guild-h, .as-help-tip, .as-tip)[data-tip]:is(:hover, :focus-visible, .as-tip-open)::after {
 	background: #4a5568; border: 1px solid #718096; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+}
+.as-guild-h[data-tip]:is(:hover, :focus-visible, .as-tip-open)::after {
+	white-space: normal; max-width: min(240px, calc(100vw - 32px)); padding: 4px 10px; border-radius: 4px; z-index: 50;
 }
 .as-guild-h:focus-visible { outline: 2px solid #5a67d8; outline-offset: -2px; }
 .as-guild-c { width: 32px; text-align: center !important; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ork-text); }
 .as-guild-c.as-guild-master { color: #b7791f; font-weight: 800; }
 .as-guild-c.as-guild-empty  { color: var(--ork-text-muted); font-weight: 400; }
 
-/* Help-icon hover tooltip — multi-line, instant. */
+/* The "?" beside a setting. Its tip is a list, so line breaks are kept, and it has a pointer. */
 .as-help-tip { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: rgba(90,103,216,0.18); color: #4c51bf; font-size: 10px; font-weight: 700; cursor: help; margin-left: 4px; position: relative; vertical-align: middle; }
 html[data-theme="dark"] .as-help-tip { background: rgba(165,180,252,0.22); color: #c3dafe; }
-/* M28: this "?" is the module's ONLY documentation of the six Final Score methods and of the
-   entrant-sharing modes, and it was hover-only — unreachable by keyboard or touch — and its
-   fixed 280px box overflowed the viewport. It is now a focusable trigger (tabindex="0" +
-   aria-label in the markup) that opens on hover, :focus-visible and tap (.as-tip-open), and the
-   box is clamped so it can never run off-screen. Width-agnostic a11y → base rule.
-   white-space stays pre-line: the tip is a deliberate bulleted list, not prose. */
-.as-help-tip[data-tip]:hover::after,
-.as-help-tip[data-tip]:focus-visible::after,
-.as-help-tip[data-tip].as-tip-open::after {
-	content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-	background: #2d3748; color: #fff; font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0;
-	white-space: pre-line; padding: 8px 12px; border-radius: 6px; z-index: 1500; pointer-events: none;
-	width: max-content; max-width: min(280px, calc(100vw - 32px)); line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,0.2); text-align: left;
+.as-help-tip[data-tip]:is(:hover, :focus-visible, .as-tip-open)::after {
+	white-space: pre-line; max-width: min(280px, calc(100vw - 32px)); padding: 8px 12px; border-radius: 6px; z-index: 1500;
+	line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,0.2); text-align: left;
 }
-.as-help-tip[data-tip]:hover::before,
-.as-help-tip[data-tip]:focus-visible::before,
-.as-help-tip[data-tip].as-tip-open::before {
+.as-help-tip[data-tip]:is(:hover, :focus-visible, .as-tip-open)::before {
 	content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
 	border: 6px solid transparent; border-bottom-color: #2d3748; z-index: 1501;
 }
-/* F40: as above — the box and its arrow were the dark card colour, so the tip had no edges.
-   The arrow takes the border colour so it reads as the bordered box's point. */
-html[data-theme="dark"] .as-help-tip[data-tip]:hover::after,
-html[data-theme="dark"] .as-help-tip[data-tip]:focus-visible::after,
-html[data-theme="dark"] .as-help-tip[data-tip].as-tip-open::after {
-	background: #4a5568; border: 1px solid #718096; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
-}
-html[data-theme="dark"] .as-help-tip[data-tip]:hover::before,
-html[data-theme="dark"] .as-help-tip[data-tip]:focus-visible::before,
-html[data-theme="dark"] .as-help-tip[data-tip].as-tip-open::before { border-bottom-color: #718096; }
+html[data-theme="dark"] .as-help-tip[data-tip]:is(:hover, :focus-visible, .as-tip-open)::before { border-bottom-color: #718096; }
 .as-help-tip:focus-visible { outline: 2px solid #5a67d8; outline-offset: 2px; }
 
-/* F63: generic data-tip tooltip (replaces native title=). The more-specific
-   .as-guild-h / .as-help-tip rules above still win where they apply. */
-/* M27: .as-tip-open is the TOUCH path — a tap toggles the tip open (delegated handler in the
-   script), because a phone has no hover and judge identity / per-criterion breakdowns live
-   nowhere else. :focus-visible was already handled; the clamp keeps a long tip on-screen. */
-.as-tip { position: relative; }
-.as-tip[data-tip]:hover::after,
-.as-tip[data-tip]:focus-visible::after,
-.as-tip[data-tip].as-tip-open::after {
-	content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-	background: #2d3748; color: #fff; font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0;
-	white-space: normal; width: max-content; max-width: min(240px, calc(100vw - 32px)); padding: 5px 10px; border-radius: 4px;
-	z-index: 1600; pointer-events: none; line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,0.2); text-align: left;
-}
-/* F40: as above — this is the tip that carries judge identity and the per-criterion breakdown,
-   and on the dark card it was invisible chrome with floating text. */
-html[data-theme="dark"] .as-tip[data-tip]:hover::after,
-html[data-theme="dark"] .as-tip[data-tip]:focus-visible::after,
-html[data-theme="dark"] .as-tip[data-tip].as-tip-open::after {
-	background: #4a5568; border: 1px solid #718096; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+.as-tip[data-tip]:is(:hover, :focus-visible, .as-tip-open)::after {
+	white-space: normal; max-width: min(240px, calc(100vw - 32px)); padding: 5px 10px; border-radius: 4px; z-index: 1600;
+	line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,0.2); text-align: left;
 }
 /* Actions-column tips right-anchor so they don't overflow the viewport edge. */
 .as-tip-right[data-tip]:hover::after,
@@ -1343,7 +1286,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	<div class="as-hero">
 		<div>
 			<div class="as-kingdom-link"><a href="<?= UIR ?>ArtsSciences/index/<?= $kingdom_id ?>"><i class="fas fa-arrow-left"></i> All Competitions</a> &nbsp;·&nbsp; <a href="<?= UIR ?>Kingdom/profile/<?= $kingdom_id ?>"><i class="fas fa-crown"></i> <?= htmlspecialchars($kingdom_name) ?></a></div>
-			<h1><i class="fas fa-trophy"></i> <?= htmlspecialchars($compName) ?> &nbsp; <span class="as-status-pill as-status-<?= htmlspecialchars($compStatus) ?>"><?= htmlspecialchars($statusLabels[$compStatus] ?? $compStatus) ?></span></h1>
+			<h1><i class="fas fa-trophy"></i> <?= htmlspecialchars($compName) ?> &nbsp; <span class="as-status-pill as-status-<?= htmlspecialchars($compStatus) ?>"><?= htmlspecialchars($statusLabels[$compStatus]) ?></span></h1>
 			<?php if ($compDesc): ?>
 				<div class="as-comp-desc"><?= htmlspecialchars($compDesc) ?></div>
 			<?php endif; ?>
@@ -1421,18 +1364,14 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 				</div>
 			</div>
 
-			<div id="as-results-warning" class="as-results-warning" role="status" aria-live="polite"<?= empty($resultsWarnings) ? ' style="display:none"' : '' ?>>
-				<?php foreach ($resultsWarnings as $rw): ?>
-					<div class="as-results-warn"><i class="fas fa-exclamation-triangle"></i> <?= htmlspecialchars($rw) ?></div>
-				<?php endforeach; ?>
-			</div>
+			<div id="as-results-warning" class="as-results-warning" role="status" aria-live="polite" style="display:none"></div>
 
 			<?php if (!$resultsPublished): ?>
 				<div class="as-empty-mini" id="as-results-unpublished">
 					<i class="fas fa-hourglass-half" style="font-size:1.4em;display:block;width:auto;text-align:center;margin:0 0 8px;opacity:0.6"></i>
 					<?php if ($isJudgeOnly): ?>You have an entry in this competition, so you can see the results once it closes. You can still score other fields.
 					<?php else: ?>Results are not published yet. Winners and the leaderboard will appear here once the competition closes.
-					<?php if (strtolower($compStatus) === 'open' && !$selfEntry): ?><br>To enter, contact your kingdom’s officers. They add the entries.<?php endif; ?>
+					<?php if ($compStatus === 'open' && !$selfEntry): ?><br>To enter, contact your kingdom’s officers. They add the entries.<?php endif; ?>
 					<?php endif; ?>
 				</div>
 			<?php else: ?>
@@ -1532,13 +1471,10 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 					<h3 class="as-section-title">Fields, Categories &amp; Subcategories</h3>
 					<div class="as-section-sub">Use the <i class="fas fa-arrow-up"></i> / <i class="fas fa-arrow-down"></i> buttons to reorder a node among its siblings, or drag it to move it under a different parent. Max depth: 3 (Field → Category → Subcategory).</div>
 				</div>
-				<?php if ($canManage): ?>
 				<div>
 					<button class="as-btn as-btn-primary" id="as-tax-add-field-btn"><i class="fas fa-plus"></i> Add Field</button>
 				</div>
-				<?php endif; ?>
 			</div>
-			<?php if ($canManage): ?>
 			<div class="as-preset-bar" data-preset-bar="taxonomy">
 				<label for="as-preset-select-taxonomy"><i class="fas fa-bookmark"></i> Taxonomy Preset:</label>
 				<select id="as-preset-select-taxonomy" data-preset-select><option value="">— Select a preset —</option></select>
@@ -1549,7 +1485,6 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 				<div class="as-preset-spacer"></div>
 				<div class="as-preset-current" style="display:none">Active: <b data-preset-active-name></b></div>
 			</div>
-			<?php endif; ?>
 			<div id="as-tax-tree" class="as-tax-tree"></div>
 		</div>
 		<?php endif; /* taxonomy: officers */ ?>
@@ -1610,7 +1545,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 		<!-- ============ JUDGING (judge view: score entries) ============ -->
 		<?php if ($isJudge || $canManage): ?>
 		<div class="as-tab-panel" id="as-tab-judging" style="display:none" role="tabpanel" aria-labelledby="as-tabbtn-judging" tabindex="0">
-			<details class="as-checkin" id="as-checkin" style="display:none"<?= strtolower($compStatus) === 'open' ? ' open' : '' ?>>
+			<details class="as-checkin" id="as-checkin" style="display:none"<?= $compStatus === 'open' ? ' open' : '' ?>>
 				<summary><i class="fas fa-clipboard-check" aria-hidden="true"></i> Check-in <span id="as-checkin-count" role="status" aria-live="polite" style="font-weight:400;color:var(--ork-text-muted)"></span></summary>
 				<div class="as-checkin-body">
 					<div class="as-help" style="margin-bottom:8px">Check an entry in when the piece arrives. Only entries that are checked in can be scored.</div>
@@ -1657,7 +1592,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			     Contents are unchanged and un-reindented so the diff stays reviewable. -->
 			<?php
 			$stageKeys  = array_keys($statusLabels);
-			$stageIdx   = max(0, (int)array_search($compStatus, $stageKeys, true));
+			$stageIdx   = array_search($compStatus, $stageKeys, true);
 			$stageTitle = ['draft' => 'Draft', 'open' => 'Open for entries', 'judging' => 'Judging', 'closed' => 'Closed, results published'];
 			// status => [what it means now, next status, button label, icon]
 			$stageNext  = [
@@ -1665,9 +1600,8 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 				'open'    => ['Entries can be added. Judges cannot save scores until you start judging.', 'judging', 'Start judging', 'fa-gavel'],
 				'judging' => ['Judges can save scores. When they are done, check the suggested winners, confirm or change each one, and publish.', 'review', 'Review and publish', 'fa-flag-checkered'],
 				'closed'  => ['Results are fixed and visible to members. Reopen judging only if a score has to be corrected; results are hidden from members until you publish again. The winners you confirmed are kept.', 'judging', 'Reopen judging', 'fa-undo'],
-			][$compStatus] ?? null;
+			][$compStatus];
 			?>
-			<?php if ($stageNext): ?>
 			<div class="as-stage">
 				<ol class="as-stage-steps" aria-label="Competition stages">
 					<?php foreach ($stageKeys as $_i => $_k): ?>
@@ -1679,7 +1613,6 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 					<button type="button" class="as-btn<?= $compStatus === 'closed' ? '' : ' as-btn-primary' ?>" id="as-stage-btn" data-status="<?= $stageNext[1] ?>"><i class="fas <?= $stageNext[3] ?>"></i> <?= $stageNext[2] ?></button>
 				</div>
 			</div>
-			<?php endif; ?>
 			<div class="as-setup-settings">
 			<h3 class="as-section-title">Competition Settings</h3>
 			<div class="as-field-row">
@@ -1809,7 +1742,8 @@ Judges are never named.">?</span></label>
 
 <!-- ============================== Modals ============================== -->
 
-<!-- Generic edit modal: taxonomy node -->
+<?php if ($canManage): ?>
+<!-- Field, category or subcategory -->
 <div id="as-tax-modal" class="as-modal-overlay">
 	<div class="as-modal-box" role="dialog" aria-modal="true" aria-labelledby="as-tax-modal-title">
 		<div class="as-modal-header"><h3 id="as-tax-modal-title"><i class="fas fa-sitemap"></i> Add Field</h3><button type="button" class="as-modal-close-btn" aria-label="Close dialog" data-close>&times;</button></div>
@@ -1854,6 +1788,8 @@ Judges are never named.">?</span></label>
 		<div class="as-modal-footer"><button class="as-btn" data-close>Cancel</button><button class="as-btn as-btn-primary" id="as-judge-save">Save</button></div>
 	</div>
 </div>
+
+<?php endif; ?>
 
 <!-- Entry modal -->
 <div id="as-entry-modal" class="as-modal-overlay">
@@ -1928,6 +1864,7 @@ Judges are never named.">?</span></label>
 </div>
 <?php endif; ?>
 
+<?php if ($canManage): ?>
 <!-- Criterion modal -->
 <div id="as-crit-modal" class="as-modal-overlay">
 	<div class="as-modal-box" role="dialog" aria-modal="true" aria-labelledby="as-crit-modal-title">
@@ -1982,7 +1919,6 @@ html[data-theme="dark"] .as-formula-section { background: rgba(255,255,255,0.025
 .as-radio-group label input[type="number"], .as-radio-group label select { padding: 4px 8px; border: 1px solid var(--ork-border); border-radius: 4px; background: var(--ork-input-bg); color: var(--ork-text); font-size: 0.86em; }
 /* M12: the criterion picker must never push its own row wider than the modal. */
 .as-radio-group label select { min-width: 0; max-width: 100%; }
-.as-radio-group label[disabled], .as-radio-group label.as-disabled { opacity: 0.5; }
 /* M48: the builder's nine radios/checkboxes were 13x13 in 18-28px rows. Size the controls
    to 20px and give every wrapping <label> a >=44px hit area — the whole label is the target
    because the input is nested inside it. Tap-target sizing, so this is width-agnostic. */
@@ -2107,7 +2043,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	</div>
 </div>
 
-<?php if ($canManage): ?>
 <!-- Choosing an award's winners by hand -->
 <div id="as-pick-modal" class="as-modal-overlay">
 	<div class="as-modal-box" style="width:620px" role="dialog" aria-modal="true" aria-labelledby="as-pick-modal-title">
@@ -2121,8 +2056,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		<div class="as-modal-footer"><button class="as-btn" data-close>Cancel</button><button class="as-btn as-btn-primary" id="as-pick-save">Confirm winner</button></div>
 	</div>
 </div>
-<?php endif; ?>
-
 <!-- Save Preset modal (shared by Taxonomy & Award preset bars) -->
 <div id="as-preset-save-modal" class="as-modal-overlay">
 	<div class="as-modal-box" role="dialog" aria-modal="true" aria-labelledby="as-preset-save-title">
@@ -2137,7 +2070,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	</div>
 </div>
 
-<!-- Edit Setup overlay (just opens the Setup tab) -->
+<?php endif; ?>
+
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/as-entry-results.js?v=<?= filemtime(__DIR__ . '/script/as-entry-results.js') ?>"></script>
@@ -2176,7 +2110,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	var RESULTS_PUBLISHED = <?= $resultsPublished ? 'true' : 'false' ?>;
 	var ENTRIES_DUE = <?= json_encode($compEntriesDueAt ? date('M j', strtotime($compEntriesDueAt)) . ' at ' . date('g:i A', strtotime($compEntriesDueAt)) : '', JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	// The ladders a division or an award can limit. g is the key in a participant's Guilds.
-	var LADDERS = [{ id: 24, name: 'Owl', g: 'O' }, { id: 25, name: 'Dragon', g: 'D' }, { id: 22, name: 'Smith', g: 'S' }, { id: 26, name: 'Garber', g: 'G' }];
+	var LADDERS = <?= json_encode(array_map(function ($f) { return ['id' => $f['ladder'], 'name' => $f['name'], 'g' => $f['letter']]; }, ArtsSciences::SYSTEM_FIELDS), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	var NOVICE_CAPS = <?= json_encode(ArtsSciences::NOVICE_CAPS, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	var DIVISIONS = null;
 	function hasCap(caps, id){ return !!caps && caps[id] != null && caps[id] !== ''; }
@@ -2218,7 +2152,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// Award recommendations (judging form). Inlined kingdom award options + rec context cache.
 	var AS_REC_AWARD_OPTIONS_HTML = <?= json_encode('<option value="">Select award…</option>' . ($rec_award_options_html ?? ''), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	var AS_REC_NOTE_MAX = 400;
-	var AS_REC_CTX_BY_ENTRY = {}; // EntryId -> {HasArtisan, AwardRanks, ExistingRec}
 
 	// Every A&S request goes through here. It always resolves to the {status, error, result} the
 	// server sends; a dropped connection or a reply that is not JSON becomes an error of the same
@@ -2244,7 +2177,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			else { fd = new FormData(); for (var k in data) if (data[k] !== undefined && data[k] !== null) fd.append(k, data[k]); }
 			return asFetchJson(UIR + 'ArtsSciencesAjax/comp/' + COMP_ID + '/' + action, { method: 'POST', body: fd });
 		},
-		list: function(action) { // GET-friendly variants still use POST harness
+		list: function(action) {
 			return this.comp(action, {});
 		}
 	};
@@ -2262,7 +2195,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 
 	function escHtml(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
-	function fmtNum(n, dp){ dp = dp == null ? 2 : dp; if (n === null || n === undefined || isNaN(n)) return '—'; return Number(n).toFixed(dp); }
+	function fmtNum(n){ return n === null || n === undefined || isNaN(n) ? '—' : Number(n).toFixed(2); }
 	function bind(id, ev, cb){ var el = document.getElementById(id); if (el) el.addEventListener(ev, cb); }
 
 	// F62: distinct load-error state (separate from genuine-empty copy) with a Retry affordance.
@@ -2378,18 +2311,17 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 		)).filter(function(el){ return el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement; });
 	}
+	function trapTab(container, e){
+		if (e.key !== 'Tab') return;
+		var f = asFocusables(container); if (!f.length) return;
+		var first = f[0], last = f[f.length - 1];
+		if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+		else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+	}
 	function openModal(id){
 		var m = document.getElementById(id); if (!m) return;
 		AS_MODAL_LAST_FOCUS = document.activeElement;
 		m.classList.add('as-open'); document.body.style.overflow='hidden';
-		m._asTrap = function(e){
-			if (e.key !== 'Tab') return;
-			var f = asFocusables(m); if (!f.length) return;
-			var first = f[0], last = f[f.length - 1];
-			if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-			else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-		};
-		m.addEventListener('keydown', m._asTrap);
 		setTimeout(function(){ var f = m.querySelector('input[type="text"], select, textarea'); if (!f) f = m.querySelector('button:not([data-close])'); if (f) f.focus(); }, 60);
 	}
 	function closeModal(id){
@@ -2397,7 +2329,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		m.classList.remove('as-open'); document.body.style.overflow='';
 		// M13: drop any live autocomplete reposition listeners with the modal that owns them.
 		m.querySelectorAll('.as-ac-results.as-ac-open').forEach(function(r){ tnAcClose(r); });
-		if (m._asTrap) { m.removeEventListener('keydown', m._asTrap); m._asTrap = null; }
 		if (AS_MODAL_LAST_FOCUS && typeof AS_MODAL_LAST_FOCUS.focus === 'function') { AS_MODAL_LAST_FOCUS.focus(); }
 		AS_MODAL_LAST_FOCUS = null;
 	}
@@ -2410,84 +2341,75 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 	document.querySelectorAll('.as-modal-overlay').forEach(function(m){
 		m.addEventListener('click', function(e){ if (e.target === m) dismissModal(m.id); });
+		m.addEventListener('keydown', function(e){ trapTab(m, e); });
 		m.querySelectorAll('[data-close]').forEach(function(b){ b.addEventListener('click', function(){ dismissModal(m.id); }); });
 	});
 	document.addEventListener('keydown', function(e){ if (e.key === 'Escape') document.querySelectorAll('.as-modal-overlay.as-open').forEach(function(m){ dismissModal(m.id); }); });
 
 	// --------- tnConfirm (in-product confirm dialog) ---------
-	// Defined globally + idempotently so other surfaces can reuse it.
-	if (typeof window.tnConfirm !== 'function') {
-		window.tnConfirm = function(opts){
-			opts = opts || {};
-			var prev = document.getElementById('tnc-overlay');
-			if (prev) prev.parentNode.removeChild(prev);
-			var ov = document.createElement('div');
-			ov.id = 'tnc-overlay'; ov.className = 'tnc-overlay';
-			var danger = !!opts.danger;
-			var confirmLabel = opts.confirmLabel || (danger ? 'Delete' : 'Confirm');
-			var box = document.createElement('div'); box.className = 'tnc-box';
-			// F66: dialog semantics for the confirm modal.
-			box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
-			var hd = document.createElement('div'); hd.className = 'tnc-header';
-			var h3 = document.createElement('h3'); h3.id = 'tnc-title'; h3.textContent = opts.title || 'Confirm'; hd.appendChild(h3);
-			box.setAttribute('aria-labelledby', 'tnc-title');
-			var bd = document.createElement('div'); bd.className = 'tnc-body'; bd.textContent = opts.body || '';
-			var ft = document.createElement('div'); ft.className = 'tnc-footer';
-			var cancel = document.createElement('button'); cancel.className = 'tnc-btn'; cancel.textContent = opts.cancelLabel || 'Cancel';
-			var ok = document.createElement('button'); ok.className = 'tnc-btn ' + (danger ? 'tnc-btn-danger' : 'tnc-btn-confirm'); ok.textContent = confirmLabel;
-			ft.appendChild(cancel); ft.appendChild(ok);
-			box.appendChild(hd); box.appendChild(bd);
-			// F41: for irreversible actions, require the operator to type an exact confirmation
-			// phrase (e.g. the competition or preset name) before the confirm button unlocks.
-			var requireText = opts.requireText ? String(opts.requireText) : '';
-			var confInput = null;
-			if (requireText) {
-				var cw = document.createElement('div'); cw.className = 'tnc-confirm-type';
-				var lbl = document.createElement('label'); lbl.className = 'tnc-confirm-label';
-				lbl.appendChild(document.createTextNode('Type '));
-				var strong = document.createElement('strong'); strong.textContent = requireText; lbl.appendChild(strong);
-				lbl.appendChild(document.createTextNode(' to confirm'));
-				confInput = document.createElement('input');
-				confInput.type = 'text'; confInput.className = 'tnc-confirm-input'; confInput.autocomplete = 'off';
-				confInput.setAttribute('aria-label', 'Type ' + requireText + ' to confirm');
-				cw.appendChild(lbl); cw.appendChild(confInput);
-				box.appendChild(cw);
-				ok.disabled = true;
-			}
-			box.appendChild(ft);
-			ov.appendChild(box); document.body.appendChild(ov);
-			function matchesConfirm(){ return !requireText || confInput.value.trim().toLowerCase() === requireText.trim().toLowerCase(); }
-			// F66: restore focus to whatever triggered the confirm when it closes.
-			var tncLastFocus = document.activeElement;
-			function close(){ ov.classList.remove('tnc-open'); document.removeEventListener('keydown', onKey); setTimeout(function(){ if (ov.parentNode) ov.parentNode.removeChild(ov); }, 200); if (tncLastFocus && typeof tncLastFocus.focus === 'function') tncLastFocus.focus(); }
-			function onKey(e){
-				if (e.key === 'Escape') { close(); return; }
-				// F66: trap Tab within the confirm dialog.
-				if (e.key !== 'Tab') return;
-				var f = Array.prototype.slice.call(box.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'))
-					.filter(function(el){ return el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement; });
-				if (!f.length) return;
-				var first = f[0], last = f[f.length - 1];
-				if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-				else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-			}
-			cancel.addEventListener('click', close);
-			// M16: on a PHONE the box fills most of the screen, so the backdrop is a thin mis-tap
-			// target that would silently cancel a destructive confirm — click-outside-to-dismiss is
-			// therefore bound only at pointer-ish widths, where it is the expected behaviour and the
-			// backdrop is a large deliberate target. Escape and the explicit Cancel button remain
-			// the ways out at EVERY width.
-			if (window.matchMedia && window.matchMedia('(min-width: 601px)').matches) {
-				ov.addEventListener('click', function(e){ if (e.target === ov) close(); });
-			}
-			document.addEventListener('keydown', onKey);
-			if (confInput) {
-				confInput.addEventListener('input', function(){ ok.disabled = !matchesConfirm(); });
-				confInput.addEventListener('keydown', function(e){ if (e.key === 'Enter' && matchesConfirm()) { e.preventDefault(); ok.click(); } });
-			}
-			ok.addEventListener('click', function(){ if (ok.disabled || !matchesConfirm()) return; close(); if (typeof opts.onConfirm === 'function') opts.onConfirm(); });
-			requestAnimationFrame(function(){ ov.classList.add('tnc-open'); (confInput || ok).focus(); });
-		};
+	function tnConfirm(opts){
+		opts = opts || {};
+		var prev = document.getElementById('tnc-overlay');
+		if (prev) prev.parentNode.removeChild(prev);
+		var ov = document.createElement('div');
+		ov.id = 'tnc-overlay'; ov.className = 'tnc-overlay';
+		var danger = !!opts.danger;
+		var confirmLabel = opts.confirmLabel || (danger ? 'Delete' : 'Confirm');
+		var box = document.createElement('div'); box.className = 'tnc-box';
+		// F66: dialog semantics for the confirm modal.
+		box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+		var hd = document.createElement('div'); hd.className = 'tnc-header';
+		var h3 = document.createElement('h3'); h3.id = 'tnc-title'; h3.textContent = opts.title || 'Confirm'; hd.appendChild(h3);
+		box.setAttribute('aria-labelledby', 'tnc-title');
+		var bd = document.createElement('div'); bd.className = 'tnc-body'; bd.textContent = opts.body || '';
+		var ft = document.createElement('div'); ft.className = 'tnc-footer';
+		var cancel = document.createElement('button'); cancel.className = 'tnc-btn'; cancel.textContent = opts.cancelLabel || 'Cancel';
+		var ok = document.createElement('button'); ok.className = 'tnc-btn ' + (danger ? 'tnc-btn-danger' : 'tnc-btn-confirm'); ok.textContent = confirmLabel;
+		ft.appendChild(cancel); ft.appendChild(ok);
+		box.appendChild(hd); box.appendChild(bd);
+		// F41: for irreversible actions, require the operator to type an exact confirmation
+		// phrase (e.g. the competition or preset name) before the confirm button unlocks.
+		var requireText = opts.requireText ? String(opts.requireText) : '';
+		var confInput = null;
+		if (requireText) {
+			var cw = document.createElement('div'); cw.className = 'tnc-confirm-type';
+			var lbl = document.createElement('label'); lbl.className = 'tnc-confirm-label';
+			lbl.appendChild(document.createTextNode('Type '));
+			var strong = document.createElement('strong'); strong.textContent = requireText; lbl.appendChild(strong);
+			lbl.appendChild(document.createTextNode(' to confirm'));
+			confInput = document.createElement('input');
+			confInput.type = 'text'; confInput.className = 'tnc-confirm-input'; confInput.autocomplete = 'off';
+			confInput.setAttribute('aria-label', 'Type ' + requireText + ' to confirm');
+			cw.appendChild(lbl); cw.appendChild(confInput);
+			box.appendChild(cw);
+			ok.disabled = true;
+		}
+		box.appendChild(ft);
+		ov.appendChild(box); document.body.appendChild(ov);
+		function matchesConfirm(){ return !requireText || confInput.value.trim().toLowerCase() === requireText.trim().toLowerCase(); }
+		// F66: restore focus to whatever triggered the confirm when it closes.
+		var tncLastFocus = document.activeElement;
+		function close(){ ov.classList.remove('tnc-open'); document.removeEventListener('keydown', onKey); setTimeout(function(){ if (ov.parentNode) ov.parentNode.removeChild(ov); }, 200); if (tncLastFocus && typeof tncLastFocus.focus === 'function') tncLastFocus.focus(); }
+		function onKey(e){
+			if (e.key === 'Escape') { close(); return; }
+			trapTab(box, e);
+		}
+		cancel.addEventListener('click', close);
+		// M16: on a PHONE the box fills most of the screen, so the backdrop is a thin mis-tap
+		// target that would silently cancel a destructive confirm — click-outside-to-dismiss is
+		// therefore bound only at pointer-ish widths, where it is the expected behaviour and the
+		// backdrop is a large deliberate target. Escape and the explicit Cancel button remain
+		// the ways out at EVERY width.
+		if (window.matchMedia && window.matchMedia('(min-width: 601px)').matches) {
+			ov.addEventListener('click', function(e){ if (e.target === ov) close(); });
+		}
+		document.addEventListener('keydown', onKey);
+		if (confInput) {
+			confInput.addEventListener('input', function(){ ok.disabled = !matchesConfirm(); });
+			confInput.addEventListener('keydown', function(e){ if (e.key === 'Enter' && matchesConfirm()) { e.preventDefault(); ok.click(); } });
+		}
+		ok.addEventListener('click', function(){ if (ok.disabled || !matchesConfirm()) return; close(); if (typeof opts.onConfirm === 'function') opts.onConfirm(); });
+		requestAnimationFrame(function(){ ov.classList.add('tnc-open'); (confInput || ok).focus(); });
 	}
 
 	// --------- M27: touch path for data-tip tooltips ---------
@@ -2545,18 +2467,16 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// mouseover/mouseout bubble from the trigger's own children (the <i> inside a button), so both
 	// handlers ignore moves that stay inside the same trigger — otherwise the tip would be cleared
 	// and re-placed on every internal crossing, and re-measured on every pointer move.
-	document.addEventListener('mouseover', function(e){
+	function asShowTip(e){
 		var t = (e.target && e.target.closest) ? e.target.closest('[data-tip]') : null;
 		if (t && !t.classList.contains('as-tip-fixed') && asTipNeedsFixed(t)) asPlaceFixedTip(t);
-	});
+	}
+	document.addEventListener('mouseover', asShowTip);
+	document.addEventListener('focusin', asShowTip);
 	document.addEventListener('mouseout', function(e){
 		var t = (e.target && e.target.closest) ? e.target.closest('[data-tip]') : null;
 		if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return;
 		if (!t.classList.contains('as-tip-open')) asClearFixedTip(t);
-	});
-	document.addEventListener('focusin', function(e){
-		var t = (e.target && e.target.closest) ? e.target.closest('[data-tip]') : null;
-		if (t && !t.classList.contains('as-tip-fixed') && asTipNeedsFixed(t)) asPlaceFixedTip(t);
 	});
 	document.addEventListener('focusout', function(e){
 		var t = (e.target && e.target.closest) ? e.target.closest('[data-tip]') : null;
@@ -2617,6 +2537,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		requestAnimationFrame(function(){ t.classList.add('as-toast-show'); });
 		setTimeout(function(){ t.classList.remove('as-toast-show'); setTimeout(function(){ if (t.parentNode) t.parentNode.removeChild(t); }, 250); }, ms || (isError ? 5000 : 3200));
 	}
+
+	function toastError(j){ asToast('Error: ' + (j.error || ''), true); }
 
 	// --------- autocomplete helper ---------
 	// Modal-friendly: position:fixed lets the dropdown escape the modal's stacking context.
@@ -2773,11 +2695,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (v >= 11 && v <= 13) return n + 'th';
 		switch (n % 10) { case 1: return n + 'st'; case 2: return n + 'nd'; case 3: return n + 'rd'; default: return n + 'th'; }
 	}
-	// The same line the page was served with ($resultsWarnings).
+	// What a reader of the published results should know about how evenly entries were judged. While
+	// judging runs, officers have the fuller list in the review (ArtsSciences::review_checks).
 	function renderResultsWarning(bundle){
 		var host = document.getElementById('as-results-warning');
-		if (!host) return;
-		var counts = !COMP_CLOSED ? [] : ((bundle && bundle.Entries) || []).map(function(e){ return e.JudgeCount | 0; }).filter(Boolean);
+		var counts = !COMP_CLOSED ? [] : (bundle.Entries || []).map(function(e){ return e.JudgeCount | 0; }).filter(Boolean);
 		var lo = Math.min.apply(null, counts), hi = Math.max.apply(null, counts);
 		if (!counts.length || lo === hi) { host.style.display = 'none'; host.innerHTML = ''; return; }
 		host.style.display = '';
@@ -2829,6 +2751,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var caps = limitsOf(awardRules(aw.Award));
 		var d = aw.Decision, a = aw.Award, st = reviewStatus(aw), done = d.Status === 'confirmed';
 		var next = aw.Candidates[aw.Suggested.length], last = aw.Suggested[aw.Suggested.length - 1];
+		var mustChoose = d.NeedsChoice || (d.Status === 'stale' && d.Previous.length > 0);
 		var gap = next && last ? Number(last.Aggregate) - Number(next.Aggregate) : null;
 		var close = gap !== null && gap > 0 && gap <= 0.02 * (SCORE_MAX - SCORE_MIN);
 		var html = '<div class="as-rev-card' + (done ? ' as-rev-done' : (st[0] === 'attn' ? ' as-rev-attn' : '')) + '" data-rev="' + a.AwardId + '">'
@@ -2838,7 +2761,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var id = reviewIdentity(w);
 			return '<div class="as-rev-row as-rev-win"><div>' + reviewPlace(w, aw.Winners) + '<span class="as-rev-who">' + escHtml(id.who) + '</span>'
 				+ (id.sub ? '<div class="as-rev-sub">' + escHtml(id.sub) + '</div>' : '')
-				+ (w.TopEntries ? '<div class="as-rev-sub">' + w.TopEntries.map(function(t){ return escHtml(t.Title || '') + (t.Aggregate == null ? '' : ' ' + fmtNum(t.Aggregate, 2)); }).join(', ') + '</div>' : '')
+				+ (w.TopEntries ? '<div class="as-rev-sub">' + w.TopEntries.map(function(t){ return escHtml(t.Title || '') + (t.Aggregate == null ? '' : ' ' + fmtNum(t.Aggregate)); }).join(', ') + '</div>' : '')
 				+ (heldText(w, caps) ? '<div class="as-rev-sub">Orders held: ' + heldText(w, caps) + '</div>' : '')
 				+ (w.OutsideRules ? '<div class="as-rev-warn">Does not meet this award’s rules</div>' : '')
 				+ '</div><span class="as-rev-num">' + reviewScore(w, close) + '</span></div>';
@@ -2859,8 +2782,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (done && d.By) html += '<div class="as-rev-by">Confirmed by ' + escHtml(d.By) + '</div>';
 		if (canManage) {
 			html += '<div class="as-rev-actions">'
-				+ (done || d.NeedsChoice || d.Status === 'stale' && d.Previous.length ? '' : '<button type="button" class="as-btn as-btn-primary" data-rev-ok>' + (aw.Suggested.length ? 'Confirm' : 'Confirm no winner') + '</button>')
-				+ '<button type="button" class="as-btn' + (!done && (d.NeedsChoice || d.Status === 'stale' && d.Previous.length) ? ' as-btn-primary' : '') + '" data-rev-change>' + (done ? 'Change…' : (d.NeedsChoice || !aw.Suggested.length ? 'Choose the winner…' : (d.Status === 'stale' ? 'Look again…' : 'Change…'))) + '</button>'
+				+ (done || mustChoose ? '' : '<button type="button" class="as-btn as-btn-primary" data-rev-ok>' + (aw.Suggested.length ? 'Confirm' : 'Confirm no winner') + '</button>')
+				+ '<button type="button" class="as-btn' + (!done && mustChoose ? ' as-btn-primary' : '') + '" data-rev-change>' + (done ? 'Change…' : (d.NeedsChoice || !aw.Suggested.length ? 'Choose the winner…' : (d.Status === 'stale' ? 'Look again…' : 'Change…'))) + '</button>'
 				+ (done ? '<button type="button" class="as-btn" data-rev-undo>Undo</button>' : '')
 				+ '</div>';
 		}
@@ -2964,7 +2887,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function pickPeople(aw){
 		var rows = {}, add = function(w){ var id = reviewIdentity(w); if (!rows[w.Key]) rows[w.Key] = { Key: w.Key, who: id.who, sub: id.sub, score: w.Aggregate == null ? '' : Number(w.Aggregate).toFixed(3).replace(/0$/, ''), listed: true, on: false, place: 1 }; };
 		aw.Candidates.forEach(add); aw.Winners.forEach(add);
-		var artisans = /_per_participant$/.test((awardRules(aw.Award).ranking || {}).mode || '');
+		var artisans = ranksArtisans(awardRules(aw.Award));
 		REVIEW.Entries.forEach(function(e){
 			var key = artisans ? 'p' + e.ParticipantId : 'e' + e.EntryId;
 			if (rows[key]) return;
@@ -3024,23 +2947,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	});
 	<?php endif; ?>
 
-	// F52: which award gets the gold marquee. Best in Show always wins it; otherwise the
-	// highest-precedence award (lowest Precedence/SortOrder number, if the lib provides one);
-	// otherwise fall back to the first award so the marquee is never dropped entirely.
-	function marqueeAwardIndex(awards){
-		if (!awards || !awards.length) return -1;
-		for (var i = 0; i < awards.length; i++) {
-			if ((awards[i].Award || {}).AwardType === 'best_in_show') return i;
-		}
-		var best = -1, bestP = Infinity;
-		for (var j = 0; j < awards.length; j++) {
-			var a = awards[j].Award || {};
-			var p = (a.Precedence != null) ? Number(a.Precedence)
-				: (a.SortOrder != null) ? Number(a.SortOrder) : null;
-			if (p != null && !isNaN(p) && p < bestP) { bestP = p; best = j; }
-		}
-		return best !== -1 ? best : 0;
-	}
 	var SCORES_HIDDEN = <?= $scoresHidden ? 'true' : 'false' ?>; // feedback-only competitions, for members
 	function renderAwardsList(awards){
 		var host = document.getElementById('as-awards-list');
@@ -3049,27 +2955,26 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			host.innerHTML = '<div class="as-empty-mini">No awards configured yet.' + (canManage ? ' Add awards in the Setup tab.' : '') + '</div>';
 			return;
 		}
-		var marqueeIdx = marqueeAwardIndex(awards);
+		// The gold bar goes to Best in Show, or to the first award without one.
+		var marqueeIdx = Math.max(0, awards.findIndex(function(aw){ return aw.Award.AwardType === 'best_in_show'; }));
 		var rows = awards.map(function(aw, idx){
 			var a = aw.Award || {};
 			var winners = aw.Winners || [];
 			var n = winners.length || 1;
+			var isMarquee = idx === marqueeIdx;
+			var rules = awardRules(a);
 			// Award cell — rowspans this award's winner rows; emitted on the first row only.
-			// F52: the gold marquee follows award semantics (see marqueeAwardIndex), not array position.
-			var awardCell = '<td class="as-aw-cell' + (idx === marqueeIdx ? ' as-aw-marquee' : '') + '" rowspan="' + n + '">'
+			var awardCell = '<td class="as-aw-cell' + (isMarquee ? ' as-aw-marquee' : '') + '" rowspan="' + n + '">'
 				+ '<div class="as-aw-name"><i class="fas fa-medal"></i> ' + escHtml(a.Name || '')
 				+ (a.AwardType === 'custom' || awardTypeLabel(a.AwardType) === a.Name ? '' : ' <span class="as-pill">' + escHtml(awardTypeLabel(a.AwardType)) + '</span>')
 				+ ((a.Rules && a.Rules.eligibility) || []).map(function(r){ var d = r.kind === 'division' && divisionById(r.division_id); return d ? ' <span class="as-pill as-pill-div">' + escHtml(d.Name) + '</span>' : ''; }).join('')
 				+ '</div>';
 			// F55: house-rule — data-tip tooltip, never native title=.
 			if (a.Description) awardCell += '<div class="as-aw-desc as-tip" data-tip="' + escHtml(a.Description) + '">' + escHtml(a.Description) + '</div>';
-			var limit = (awardRules(a).eligibility || []).filter(function(r){ return r.kind === 'ladder_caps'; }).map(function(r){ return capsText(r.caps); }).join(', ');
+			var limit = (rules.eligibility || []).filter(function(r){ return r.kind === 'ladder_caps'; }).map(function(r){ return capsText(r.caps); }).join(', ');
 			if (limit) awardCell += '<div class="as-aw-desc">For artisans with ' + limit + '</div>';
-			// What counts toward a per-participant award lives in its rules; awards saved before the
-			// rule builder only have the plain columns.
-			var ranking = (a.Rules && a.Rules.ranking) || (a.AwardType === 'best_x_of_y' ? { mode: 'top_n_per_participant', n: a.TopN } : {});
-			if (ranking.mode === 'top_n_per_participant' || ranking.mode === 'all_per_participant') {
-				var div = a.Rules ? (a.Rules.diversity || {}) : { min_fields: a.MinDistinctFields, min_categories: a.MinDistinctCategories };
+			if (ranksArtisans(rules)) {
+				var ranking = rules.ranking, div = rules.diversity || {};
 				awardCell += '<div class="as-aw-desc">' + (ranking.mode === 'all_per_participant' ? 'All of a participant’s entries' : 'Top ' + (Number(ranking.n) || 5) + ' entries')
 					+ (Number(div.min_fields) ? ' · at least ' + Number(div.min_fields) + ' fields' : '')
 					+ (Number(div.min_categories) ? ' · at least ' + Number(div.min_categories) + ' categories' : '')
@@ -3082,7 +2987,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			// groups by: .as-aw-group-start marks the row that carries the award name (the divider
 			// falls between AWARDS, not between winners) and .as-aw-marquee-row runs the gold bar
 			// down every block of the marquee award instead of just its first.
-			var isMarquee = (idx === marqueeIdx);
 			var trOpen      = '<tr class="as-aw-group-start' + (isMarquee ? ' as-aw-marquee-row' : '') + '">';
 			var trOpenCont  = '<tr' + (isMarquee ? ' class="as-aw-marquee-row"' : '') + '>';
 
@@ -3091,7 +2995,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			}
 			// F19: render every winner (places + co-winners).
 			return winners.map(function(w, i){
-				var agg = (w.Aggregate == null) ? null : Number(w.Aggregate);
 				var tie = !!w.Tied, place = Number(w.Place) || i + 1; // ArtsSciences::add_places
 				var placeLabel, placeCls;
 				if (winners.length === 1) { placeLabel = 'Winner';    placeCls = 'as-place as-place-win'; }
@@ -3105,13 +3008,13 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				var counted = '';
 				if (w.TopEntries && w.TopEntries.length) {
 					counted = '<div class="as-w-counted">Counted: '
-						+ w.TopEntries.map(function(te){ return '<span class="as-pill">' + escHtml(te.Title || '') + (te.Aggregate == null ? '' : ' · ' + fmtNum(te.Aggregate, 2)) + '</span>'; }).join('')
+						+ w.TopEntries.map(function(te){ return '<span class="as-pill">' + escHtml(te.Title || '') + (te.Aggregate == null ? '' : ' · ' + fmtNum(te.Aggregate)) + '</span>'; }).join('')
 						+ '</div>';
 				}
 				return (i === 0 ? trOpen : trOpenCont)
 					+ (i === 0 ? awardCell : '')
 					+ '<td class="as-aw-win"><span class="' + placeCls + '">' + escHtml(placeLabel) + '</span> <span class="as-w-name">' + identity + '</span>' + sub + counted + '</td>'
-					+ '<td class="as-aw-score">' + (agg == null ? '—' : agg.toFixed(2)) + '</td>'
+					+ '<td class="as-aw-score">' + fmtNum(w.Aggregate) + '</td>'
 					+ '</tr>';
 			}).join('');
 		}).join('');
@@ -3142,7 +3045,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (!sortable.length) { body.innerHTML = '<tr><td colspan="6" class="as-empty-mini">No entries' + (COMP_CLOSED ? '' : ' yet') + '.</td></tr>'; return; }
 		// F45: equal scores share a rank and the next one skips (ArtsSciences::add_places).
 		body.innerHTML = sortable.map(function(e){
-			var agg = (e.Aggregate == null) ? null : Number(e.Aggregate);
 			var mine = isMine(e.EntryId);
 			var who = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Persona || '—');
 			return '<tr' + (mine ? ' class="as-lb-mine"' : '') + '><td>' + (shownRank(e) || '—') + '</td>'
@@ -3156,7 +3058,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				+ '<td>' + (e.JudgeCount | 0) + '</td>'
 				// F39: styling moved off the inline color (which dark mode cannot override) onto
 				// .as-lb-score / .as-lb-score-none — identical rendering in light mode.
-				+ '<td class="as-lb-score' + (agg == null ? ' as-lb-score-none' : '') + '">' + (agg == null ? '—' : agg.toFixed(2)) + '</td>'
+				+ '<td class="as-lb-score' + (e.Aggregate == null ? ' as-lb-score-none' : '') + '">' + fmtNum(e.Aggregate) + '</td>'
 				+ '</tr>';
 		}).join('');
 	}
@@ -3168,14 +3070,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	var GRID_CRITERIA = [];
 	var LAST_RESULTS_ENTRIES = null;
 	var AGG_LABELS = <?= json_encode(array_map(function ($m) { return $m[0]; }, $aggMethods), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
-	function gridNormFieldIds(v){
-		if (Array.isArray(v)) return v.map(Number).filter(function(n){ return !isNaN(n); });
-		if (typeof v === 'string' && v) {
-			try { var p = JSON.parse(v); return Array.isArray(p) ? p.map(Number).filter(function(n){ return !isNaN(n); }) : []; }
-			catch (e) { return []; }
-		}
-		return [];
-	}
 	function renderGrid(entries, judges){
 		var head = document.getElementById('as-grid-head');
 		var body = document.getElementById('as-grid-body');
@@ -3205,7 +3099,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			}
 		});
 		var cols = judges.map(function(j, i){
-			var f = gridNormFieldIds(j.FieldTaxonomyIds);
+			var f = j.FieldTaxonomyIds;
 			return { id: j.JudgeId, label: IS_JUDGE_ONLY ? 'You' : 'J' + (i + 1), persona: j.Persona, fields: f, atLarge: f.length === 0, former: false };
 		});
 		extraIds.forEach(function(id){
@@ -3257,7 +3151,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var entryFieldId = (e.FieldId == null) ? null : Number(e.FieldId);
 			var entryLabel = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Title || '—');
 			var who = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Persona || '—');
-			var agg = (e.Aggregate == null) ? null : Number(e.Aggregate);
 
 			var cells = cols.map(function(c){
 				var raw = scores[c.id];
@@ -3298,7 +3191,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				+ (e.DivisionName ? ' <span class="as-pill as-pill-div">' + escHtml(e.DivisionName) + '</span>' : '') + '</td>'
 				+ '<td class="as-grid-col-part">' + who + '</td>'
 				+ cells
-				+ '<td class="as-grid-col-score as-grid-num">' + (agg == null ? '—' : agg.toFixed(2)) + '</td>'
+				+ '<td class="as-grid-col-score as-grid-num">' + fmtNum(e.Aggregate) + '</td>'
 				+ '</tr>';
 		}).join('');
 	}
@@ -3382,9 +3275,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		ASApi.comp('results', {}).then(function(j){
 			RESULTS_LOADING = false;
 			if (RESULTS_AGAIN) { RESULTS_AGAIN = false; loadResults(true); return; }
-			if (!j || j.status !== 0 || !j.result) { showResultsError(); return; }
+			if (j.status !== 0 || !j.result) { showResultsError(); return; }
 			renderResultsBundle(j.result);
-		}, function(){ RESULTS_LOADING = false; showResultsError(); });
+		});
 	}
 	bind('as-results-refresh', 'click', function(){ loadResults(true); });
 
@@ -3392,10 +3285,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	var TAX_FLAT = [];
 	function loadTaxonomy() {
 		ASApi.list('taxonomy.list').then(function(j){
-			if (!j || j.status !== 0) { showHostError(document.getElementById('as-tax-tree'), loadTaxonomy); return; }
+			if (j.status !== 0) { showHostError(document.getElementById('as-tax-tree'), loadTaxonomy); return; }
 			TAX_FLAT = (j.result || []);
 			renderTaxTree();
-		}, function(){ showHostError(document.getElementById('as-tax-tree'), loadTaxonomy); });
+		});
 	}
 	function buildTree(flat) {
 		var byId = {}, roots = [];
@@ -3421,7 +3314,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var isSystem = !!n.IsSystem;
 			var isActive = n.Active == null ? true : !!n.Active;
 			// System rows: not draggable (sort_order is locked), no delete; offer activate/deactivate toggle.
-			var dragAttr = canManage && !isSystem ? 'true' : 'false';
+			var dragAttr = isSystem ? 'false' : 'true';
 			var nodeCls  = 'as-tax-node as-tax-depth-' + depth + (isActive ? '' : ' as-tax-inactive') + (isSystem ? ' as-tax-system' : '');
 			html += '<div class="' + nodeCls + '" draggable="' + dragAttr + '" data-id="' + n.TaxonomyId + '" data-depth="' + depth + '">'
 				+ '<span class="as-tax-handle as-tip"' + (isSystem ? ' style="opacity:0.35;cursor:default" data-tip="System field"' : '') + '><i class="fas fa-' + (isSystem ? 'lock' : 'grip-vertical') + '"></i></span>'
@@ -3430,7 +3323,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					+ (!isActive ? ' <span class="as-tax-badge as-tax-badge-inactive">INACTIVE</span>' : '')
 					+ (n.Description ? '<span class="as-tax-desc">' + escHtml(n.Description) + '</span>' : '')
 				+ '</span>'
-				+ (canManage ? ('<span class="as-row-actions">'
+				+ '<span class="as-row-actions">'
 					+ (depth < 2 ? '<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Add child" aria-label="Add a child under ' + escHtml(n.Name) + '" data-tax-add-child="' + n.TaxonomyId + '"><i class="fas fa-plus"></i></button>' : '')
 					+ '<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Edit description" aria-label="Edit ' + escHtml(n.Name) + '" data-tax-edit="' + n.TaxonomyId + '"><i class="fas fa-pen"></i></button>'
 					// M30: explicit Move up / Move down. HTML5 drag-and-drop is impossible on touch and
@@ -3439,16 +3332,16 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					// taxonomy.reorder call the drop handler uses (see persistTree / moveNodeSibling).
 					// System nodes have a locked sort_order, so they get no reorder buttons (they are
 					// not draggable either).
-					+ (isSystem ? '' : ('<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Move up" aria-label="Move ' + escHtml(n.Name) + ' up" data-tax-up="' + n.TaxonomyId + '"' + (i === 0 ? ' disabled' : '') + '><i class="fas fa-arrow-up"></i></button>'
-						+ '<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Move down" aria-label="Move ' + escHtml(n.Name) + ' down" data-tax-down="' + n.TaxonomyId + '"' + (i === nodes.length - 1 ? ' disabled' : '') + '><i class="fas fa-arrow-down"></i></button>'))
+					+ (isSystem ? '' : ('<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Move up" aria-label="Move ' + escHtml(n.Name) + ' up" data-tax-move="' + n.TaxonomyId + '" data-parent="' + parentId + '" data-pos="' + (i - 1) + '"' + (i === 0 ? ' disabled' : '') + '><i class="fas fa-arrow-up"></i></button>'
+						+ '<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Move down" aria-label="Move ' + escHtml(n.Name) + ' down" data-tax-move="' + n.TaxonomyId + '" data-parent="' + parentId + '" data-pos="' + (i + 2) + '"' + (i === nodes.length - 1 ? ' disabled' : '') + '><i class="fas fa-arrow-down"></i></button>'))
 					+ (isSystem
 						? '<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="' + (isActive ? 'Deactivate' : 'Reactivate') + '" aria-label="' + (isActive ? 'Deactivate ' : 'Reactivate ') + escHtml(n.Name) + '" data-tax-toggle="' + n.TaxonomyId + '" data-active="' + (isActive ? '1' : '0') + '"><i class="fas fa-' + (isActive ? 'eye-slash' : 'eye') + '"></i></button>'
 						: '<button type="button" class="as-btn-ghost as-btn-danger-ghost as-tip as-tip-right" data-tip="Delete" aria-label="Delete ' + escHtml(n.Name) + '" data-tax-delete="' + n.TaxonomyId + '"><i class="fas fa-trash"></i></button>')
-					+ '</span>') : '')
+					+ '</span>'
 				+ '</div>';
 			if (n.children && n.children.length) {
 				html += '<div class="as-tax-children">' + renderTaxNodes(n.children, depth + 1, n.TaxonomyId) + '</div>';
-			} else if (depth < 2 && canManage) {
+			} else if (depth < 2) {
 				html += '<div class="as-tax-children">' + taxDropZone(n.TaxonomyId, 0) + '</div>';
 			}
 			html += taxDropZone(parentId, i + 1);
@@ -3458,14 +3351,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function bindTreeEvents() {
 		document.querySelectorAll('[data-tax-add-child]').forEach(function(b){ b.addEventListener('click', function(){ openTaxModal(null, b.getAttribute('data-tax-add-child')); }); });
 		document.querySelectorAll('[data-tax-edit]').forEach(function(b){ b.addEventListener('click', function(){ openTaxModal(b.getAttribute('data-tax-edit'), null); }); });
-		// M30: pointer/keyboard reorder — same persistence path as the drop handler.
-		document.querySelectorAll('[data-tax-up]').forEach(function(b){ b.addEventListener('click', function(){ moveNodeSibling(b.getAttribute('data-tax-up'), -1); }); });
-		document.querySelectorAll('[data-tax-down]').forEach(function(b){ b.addEventListener('click', function(){ moveNodeSibling(b.getAttribute('data-tax-down'), 1); }); });
+		document.querySelectorAll('[data-tax-move]').forEach(function(b){ b.addEventListener('click', function(){ moveNode(b.getAttribute('data-tax-move'), b.getAttribute('data-parent') || null, Number(b.getAttribute('data-pos'))); }); });
 		document.querySelectorAll('[data-tax-delete]').forEach(function(b){
 			b.addEventListener('click', function(){
 				tnConfirm({ title: 'Delete Field', body: 'Delete this taxonomy node and all children? Entries under it will be unassigned.', danger: true, confirmLabel: 'Delete', onConfirm: function(){
-					var fd = new FormData(); fd.append('TaxonomyId', b.getAttribute('data-tax-delete'));
-					ASApi.comp('taxonomy.delete', fd).then(function(j){ if (j.status === 0) loadTaxonomy(); else asToast('Error: ' + (j.error || ''), true); });
+					ASApi.comp('taxonomy.delete', { TaxonomyId: b.getAttribute('data-tax-delete') }).then(function(j){ if (j.status === 0) loadTaxonomy(); else toastError(j); });
 				}});
 			});
 		});
@@ -3475,16 +3365,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				var nowActive = b.getAttribute('data-active') === '1';
 				var node = TAX_FLAT.find(function(n){ return n.TaxonomyId == tid; });
 				if (!node) return;
-				var fd = new FormData();
-				fd.append('TaxonomyId',  tid);
-				fd.append('Name',        node.Name || '');
-				fd.append('Description', node.Description || '');
-				fd.append('Active',      nowActive ? 0 : 1);
-				ASApi.comp('taxonomy.save', fd).then(function(j){ if (j.status === 0) loadTaxonomy(); else asToast('Error: ' + (j.error || ''), true); });
+				ASApi.comp('taxonomy.save', { TaxonomyId: tid, Name: node.Name || '', Description: node.Description || '', Active: nowActive ? 0 : 1 }).then(function(j){ if (j.status === 0) loadTaxonomy(); else toastError(j); });
 			});
 		});
 		// Drag-and-drop
-		if (!canManage) return;
 		var dragId = null;
 		document.querySelectorAll('.as-tax-node').forEach(function(node){
 			node.addEventListener('dragstart', function(e){ dragId = node.getAttribute('data-id'); node.classList.add('as-dragging'); e.dataTransfer.effectAllowed = 'move'; });
@@ -3510,26 +3394,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// Single persistence path for BOTH the drag-and-drop handler and the Move up / Move down
 	// buttons (M30) — serialise the tree and post it to taxonomy.reorder, then reload.
 	function persistTree(roots) {
-		var payload = JSON.stringify(serializeTree(roots));
-		var fd = new FormData(); fd.append('Tree', payload);
-		return ASApi.comp('taxonomy.reorder', fd).then(function(j){ loadTaxonomy(); if (j.status !== 0) asToast('Error: ' + (j.error || ''), true); });
-	}
-	// M30: swap a node with its previous/next sibling. Additive alternative to drag-and-drop —
-	// drag still owns "move under a different parent", this owns "reorder within a parent".
-	function moveNodeSibling(id, delta) {
-		TAX_FLAT.sort(function(a, b){ return (a.SortOrder || 0) - (b.SortOrder || 0); });
-		var roots = buildTree(TAX_FLAT.slice());
-		var byId = {};
-		(function index(list){ list.forEach(function(n){ byId[n.TaxonomyId] = n; index(n.children || []); }); })(roots);
-		var node = byId[id];
-		if (!node) return;
-		var siblings = (node.ParentId && byId[node.ParentId]) ? byId[node.ParentId].children : roots;
-		var i = siblings.indexOf(node);
-		var j = i + delta;
-		if (i === -1 || j < 0 || j >= siblings.length) return;
-		siblings.splice(i, 1);
-		siblings.splice(j, 0, node);
-		persistTree(roots);
+		return ASApi.comp('taxonomy.reorder', { Tree: JSON.stringify(serializeTree(roots)) }).then(function(j){ loadTaxonomy(); if (j.status !== 0) toastError(j); });
 	}
 	// Move a node (with its children) under newParent, null for the top level. pos is its place among
 	// the siblings as they are drawn now; null puts it last.
@@ -3587,12 +3452,12 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 	bind('as-tax-add-field-btn', 'click', function(){ openTaxModal(null, null); });
 	bind('as-tax-save', 'click', function(){
-		var fd = new FormData();
-		fd.append('TaxonomyId',  document.getElementById('as-tax-id').value);
-		fd.append('ParentId',    document.getElementById('as-tax-parent').value);
-		fd.append('Name',        document.getElementById('as-tax-name').value.trim());
-		fd.append('Description', document.getElementById('as-tax-desc').value);
-		ASApi.comp('taxonomy.save', fd).then(function(j){ if (j.status === 0) { closeModal('as-tax-modal'); loadTaxonomy(); } else asToast('Error: ' + (j.error || ''), true); });
+		ASApi.comp('taxonomy.save', {
+			TaxonomyId: document.getElementById('as-tax-id').value,
+			ParentId: document.getElementById('as-tax-parent').value,
+			Name: document.getElementById('as-tax-name').value.trim(),
+			Description: document.getElementById('as-tax-desc').value
+		}).then(function(j){ if (j.status === 0) { closeModal('as-tax-modal'); loadTaxonomy(); } else toastError(j); });
 	});
 
 	// --------- PARTICIPANTS tab ---------
@@ -3600,7 +3465,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function loadParticipants() {
 		var body = document.getElementById('as-participants-body');
 		ASApi.list('participant.list').then(function(j){
-			if (!j || j.status !== 0) { showTabError(body, canManage ? 8 : 6, loadParticipants); return; }
+			if (j.status !== 0) { showTabError(body, canManage ? 8 : 6, loadParticipants); return; }
 			PARTICIPANTS = j.result || [];
 			if (!PARTICIPANTS.length) { body.innerHTML = '<tr><td colspan="' + (canManage ? 8 : 6) + '" class="as-empty-mini">No participants registered yet.</td></tr>'; return; }
 			body.innerHTML = PARTICIPANTS.map(function(p){
@@ -3616,9 +3481,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					if (v && v !== '' && v !== '0') return '<td class="as-guild-c"' + at + '>' + escHtml(v) + '</td>';
 					return '<td class="as-guild-c as-guild-empty"' + at + '>·</td>';
 				}
-				// F5: defence-in-depth — even though the panel is server-gated for blind judge-only
-				// viewers, redact the persona to an anonymised label if HIDE_PERSONA is ever true.
-				var pName = HIDE_PERSONA ? ('Artisan #' + escHtml(p.ParticipantId)) : escHtml(p.Persona);
+				var pName = escHtml(p.Persona);
 				return '<tr>'
 					+ '<td data-label="Persona"><strong>' + pName + '</strong></td>'
 					+ guildCell(g.O, 'Owl', true) + guildCell(g.G, 'Garber') + guildCell(g.D, 'Dragon') + guildCell(g.S, 'Smith')
@@ -3630,13 +3493,12 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			body.querySelectorAll('[data-part-edit]').forEach(function(b){ b.addEventListener('click', function(){ openPartModal(b.getAttribute('data-part-edit')); }); });
 			body.querySelectorAll('[data-part-del]').forEach(function(b){ b.addEventListener('click', function(){
 				tnConfirm({ title: 'Remove Participant', body: 'Remove this participant and all their entries?', danger: true, confirmLabel: 'Remove', onConfirm: function(){
-					var fd = new FormData(); fd.append('ParticipantId', b.getAttribute('data-part-del'));
-					ASApi.comp('participant.delete', fd).then(function(j){ if (j.status === 0) loadParticipants(); else asToast('Error: ' + (j.error || ''), true); });
+					ASApi.comp('participant.delete', { ParticipantId: b.getAttribute('data-part-del') }).then(function(j){ if (j.status === 0) loadParticipants(); else toastError(j); });
 				}});
 			}); });
 			// Refresh entry participant picker
 			refreshEntryPickers();
-		}, function(){ showTabError(body, canManage ? 8 : 6, loadParticipants); });
+		});
 	}
 	function openPartModal(id) {
 		var p = id ? PARTICIPANTS.find(function(x){ return x.ParticipantId == id; }) : null;
@@ -3649,12 +3511,12 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 	bind('as-add-participant-btn', 'click', function(){ openPartModal(null); });
 	bind('as-part-save', 'click', function(){
-		var fd = new FormData();
-		fd.append('ParticipantId', document.getElementById('as-part-id').value);
-		fd.append('MundaneId',     document.getElementById('as-part-mundane').value);
-		fd.append('Persona',       document.getElementById('as-part-persona').value.trim());
-		fd.append('Notes',         document.getElementById('as-part-notes').value);
-		ASApi.comp('participant.save', fd).then(function(j){ if (j.status === 0) { closeModal('as-part-modal'); loadParticipants(); } else asToast('Error: ' + (j.error || ''), true); });
+		ASApi.comp('participant.save', {
+			ParticipantId: document.getElementById('as-part-id').value,
+			MundaneId: document.getElementById('as-part-mundane').value,
+			Persona: document.getElementById('as-part-persona').value.trim(),
+			Notes: document.getElementById('as-part-notes').value
+		}).then(function(j){ if (j.status === 0) { closeModal('as-part-modal'); loadParticipants(); } else toastError(j); });
 	});
 
 	// --------- JUDGES tab ---------
@@ -3663,7 +3525,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function loadJudges() {
 		var body = document.getElementById('as-judges-body');
 		ASApi.list('judge.list').then(function(j){
-			if (!j || j.status !== 0) { showTabError(body, canManage ? 3 : 2, loadJudges); return; }
+			if (j.status !== 0) { showTabError(body, canManage ? 3 : 2, loadJudges); return; }
 			JUDGES = j.result || [];
 			showJudgeCount();
 			if (!JUDGES.length) { if (body) body.innerHTML = '<tr><td colspan="' + (canManage ? 3 : 2) + '" class="as-empty-mini">No judges yet.</td></tr>'; return; }
@@ -3677,15 +3539,14 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					+ (canManage ? '<td class="as-row-actions" data-label="Actions"><button type="button" class="as-btn-ghost as-tip as-tip-right" data-judge-edit="'+j2.JudgeId+'" data-tip="Edit" aria-label="Edit judge ' + escHtml(j2.Persona) + '"><i class="fas fa-pen"></i></button><button type="button" class="as-btn-ghost as-btn-danger-ghost as-tip as-tip-right" data-judge-del="'+j2.JudgeId+'" data-tip="Remove" aria-label="Remove judge ' + escHtml(j2.Persona) + '"><i class="fas fa-trash"></i></button></td>' : '')
 					+ '</tr>';
 			}).join('');
-			body.querySelectorAll('[data-judge-edit]').forEach(function(b){ b.addEventListener('click', function(){ openEditJudgeModal(b.getAttribute('data-judge-edit')); }); });
+			body.querySelectorAll('[data-judge-edit]').forEach(function(b){ b.addEventListener('click', function(){ openJudgeModal(b.getAttribute('data-judge-edit')); }); });
 			body.querySelectorAll('[data-judge-del]').forEach(function(b){ b.addEventListener('click', function(){
 				tnConfirm({ title: 'Remove Judge', body: 'Remove this judge and all their scores?', danger: true, confirmLabel: 'Remove', onConfirm: function(){
-					var fd = new FormData(); fd.append('JudgeId', b.getAttribute('data-judge-del'));
-					ASApi.comp('judge.delete', fd).then(function(jj){ if (jj.status === 0) loadJudges(); else asToast('Error: ' + (jj.error || ''), true); });
+					ASApi.comp('judge.delete', { JudgeId: b.getAttribute('data-judge-del') }).then(function(jj){ if (jj.status === 0) loadJudges(); else toastError(jj); });
 				}});
 			}); });
 			refreshJudgePicker();
-		}, function(){ showTabError(body, canManage ? 3 : 2, loadJudges); });
+		});
 	}
 	function refreshJudgePicker() {
 		var sel = document.getElementById('as-judge-picker'); if (!sel) return;
@@ -3703,7 +3564,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 	function renderJudgeFieldChecklist(selectedIds) {
 		var host = document.getElementById('as-judge-fields'); if (!host) return;
-		var selected = {}; (selectedIds || []).forEach(function(id){ selected[String(id)] = true; });
+		var selected = {}; selectedIds.forEach(function(id){ selected[String(id)] = true; });
 		var roots = TAX_FLAT.filter(function(n){ return !n.ParentId; });
 		if (!roots.length) {
 			host.innerHTML = '<div class="as-help">No fields defined. Add fields under the Fields &amp; Categories tab first.</div>';
@@ -3712,7 +3573,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		host.innerHTML = roots.map(function(r){
 			var id = String(r.TaxonomyId);
 			var checked = !!selected[id];
-			return '<label class="as-judge-field-opt' + (checked ? ' as-checked' : '') + '">'
+			return '<label' + (checked ? ' class="as-checked"' : '') + '>'
 				+ '<input type="checkbox" name="as-judge-fields" value="' + id + '"' + (checked ? ' checked' : '') + '>'
 				+ '<span>' + escHtml(r.Name) + '</span>'
 				+ '</label>';
@@ -3724,36 +3585,25 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		});
 	}
 
-	bind('as-add-judge-btn', 'click', function(){
-		document.getElementById('as-judge-id').value      = '';
+	function openJudgeModal(id) {
+		var j = id ? JUDGES.find(function(x){ return x.JudgeId == id; }) : null;
+		if (id && !j) return;
+		document.getElementById('as-judge-id').value      = id || '';
 		document.getElementById('as-judge-search').value  = '';
-		document.getElementById('as-judge-mundane').value = '';
-		document.getElementById('as-judge-persona').value = '';
-		// Make sure taxonomy is loaded so we can render the checklist.
-		var p = TAX_FLAT.length ? Promise.resolve() : ASApi.list('taxonomy.list').then(function(j){ TAX_FLAT = j.status === 0 ? (j.result || []) : []; });
-		p.then(function(){ renderJudgeFieldChecklist([]); openModal('as-judge-modal'); });
-	});
-
-	function openEditJudgeModal(judgeId) {
-		var j = JUDGES.find(function(x){ return x.JudgeId == judgeId; });
-		if (!j) return;
-		document.getElementById('as-judge-id').value      = j.JudgeId;
-		document.getElementById('as-judge-search').value  = '';
-		document.getElementById('as-judge-mundane').value = j.MundaneId || '';
-		document.getElementById('as-judge-persona').value = j.Persona || '';
-		var p = TAX_FLAT.length ? Promise.resolve() : ASApi.list('taxonomy.list').then(function(jj){ TAX_FLAT = jj.status === 0 ? (jj.result || []) : []; });
-		p.then(function(){ renderJudgeFieldChecklist(j.FieldTaxonomyIds || []); openModal('as-judge-modal'); });
+		document.getElementById('as-judge-mundane').value = j ? (j.MundaneId || '') : '';
+		document.getElementById('as-judge-persona').value = j ? (j.Persona || '') : '';
+		ensureTaxonomyLoaded().then(function(){ renderJudgeFieldChecklist(j ? j.FieldTaxonomyIds : []); openModal('as-judge-modal'); });
 	}
+	bind('as-add-judge-btn', 'click', function(){ openJudgeModal(null); });
 
 	bind('as-judge-save', 'click', function(){
-		var fd = new FormData();
-		var checked = Array.prototype.slice.call(document.querySelectorAll('#as-judge-fields input[type="checkbox"]:checked'))
-			.map(function(c){ return Number(c.value); });
-		fd.append('JudgeId',          document.getElementById('as-judge-id').value);
-		fd.append('MundaneId',        document.getElementById('as-judge-mundane').value);
-		fd.append('Persona',          document.getElementById('as-judge-persona').value.trim());
-		fd.append('FieldTaxonomyIds', JSON.stringify(checked));
-		ASApi.comp('judge.save', fd).then(function(j){ if (j.status === 0) { closeModal('as-judge-modal'); loadJudges(); } else asToast('Error: ' + (j.error || ''), true); });
+		var fields = Array.prototype.map.call(document.querySelectorAll('#as-judge-fields input[type="checkbox"]:checked'), function(c){ return Number(c.value); });
+		ASApi.comp('judge.save', {
+			JudgeId: document.getElementById('as-judge-id').value,
+			MundaneId: document.getElementById('as-judge-mundane').value,
+			Persona: document.getElementById('as-judge-persona').value.trim(),
+			FieldTaxonomyIds: JSON.stringify(fields)
+		}).then(function(j){ if (j.status === 0) { closeModal('as-judge-modal'); loadJudges(); } else toastError(j); });
 	});
 
 	// --------- ENTRIES tab ---------
@@ -3761,8 +3611,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// 'registered' is the ordinary case and gets no label.
 	// A judge or an officer notes that a piece has arrived (or, with undo, that it has not).
 	function checkIn(eid, undo, done) {
-		var fd = new FormData(); fd.append('EntryId', eid); if (undo) fd.append('Undo', 1);
-		return ASApi.comp('entry.checkin', fd).then(function(j){
+		return ASApi.comp('entry.checkin', { EntryId: eid, Undo: undo ? 1 : null }).then(function(j){
 			if (j.status !== 0) { asToast(j.error || 'Could not change the check-in.', true); return false; }
 			ENTRIES.forEach(function(e){ if (e.EntryId == eid) e.Status = undo ? 'registered' : 'checked_in'; });
 			if (done) done();
@@ -3775,27 +3624,24 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function loadEntries() {
 		var body = document.getElementById('as-entries-body');
 		Promise.all([ASApi.list('entry.list'), ASApi.list('taxonomy.list'), ASApi.list('participant.list')]).then(function(rs){
-			if (!rs[0] || rs[0].status !== 0) { showTabError(body, canManage ? 6 : 5, loadEntries); return; }
+			if (rs[0].status !== 0) { showTabError(body, canManage ? 6 : 5, loadEntries); return; }
 			ENTRIES = rs[0].result || [];
-			TAX_FLAT = rs[1] && rs[1].status === 0 ? (rs[1].result || []) : TAX_FLAT;
-			PARTICIPANTS = rs[2] && rs[2].status === 0 ? (rs[2].result || []) : PARTICIPANTS;
+			TAX_FLAT = rs[1].status === 0 ? (rs[1].result || []) : TAX_FLAT;
+			PARTICIPANTS = rs[2].status === 0 ? (rs[2].result || []) : PARTICIPANTS;
 			refreshEntryPickers();
 			renderEntries();
-		}, function(){ showTabError(body, canManage ? 6 : 5, loadEntries); });
+		});
 	}
 	function renderEntries() {
 		var body = document.getElementById('as-entries-body');
 		if (!ENTRIES.length) { body.innerHTML = '<tr><td colspan="' + (canManage ? 6 : 5) + '" class="as-empty-mini">No entries yet.</td></tr>'; return; }
 		body.innerHTML = ENTRIES.map(function(e){
 			var hasDoc = !!e.HasDocumentation;
-			// F5: redact the entrant persona under blind judging (mirror the leaderboard's
-			// entry-number fallback); defence-in-depth behind the server-gated panel.
-			var eWho = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Persona || '—');
 			return '<tr>'
 				+ '<td data-label="#">' + escHtml(e.EntryNumber || '') + '</td>'
 				+ '<td data-label="Title"><strong>' + escHtml(e.Title) + '</strong>' + (e.DivisionName ? ' <span class="as-pill as-pill-div">' + escHtml(e.DivisionName) + '</span>' : '')
 					+ (ENTRY_STATUS_LABELS[e.Status] ? ' <span class="as-pill">' + ENTRY_STATUS_LABELS[e.Status] + '</span>' : '') + '</td>'
-				+ '<td data-label="Participant">' + eWho + '</td>'
+				+ '<td data-label="Participant">' + escHtml(e.Persona || '—') + '</td>'
 				+ '<td data-label="Field/Category">' + escHtml(e.TaxonomyName || '—') + '</td>'
 				+ '<td data-label="Documentation">' + (hasDoc ? '<span class="as-tip" data-tip="Documentation provided"><i class="fas fa-check" style="color:#38a169"></i></span>' : '<span class="as-tip" data-tip="No documentation"><i class="far fa-circle" style="color:var(--ork-text-muted)"></i></span>') + '</td>'
 				+ (canManage ? '<td class="as-row-actions" data-label="Actions">' + (CHECKIN_OPEN && e.Status === 'registered' ? '<button type="button" class="as-btn" aria-label="Check in ' + escHtml(e.Title || '') + '" data-entry-checkin="'+e.EntryId+'">Check in</button> ' : '') + '<button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Edit" aria-label="Edit entry ' + escHtml(e.Title || '') + '" data-entry-edit="'+e.EntryId+'"><i class="fas fa-pen"></i></button><button type="button" class="as-btn-ghost as-btn-danger-ghost as-tip as-tip-right" data-tip="Delete" aria-label="Delete entry ' + escHtml(e.Title || '') + '" data-entry-del="'+e.EntryId+'"><i class="fas fa-trash"></i></button></td>' : '')
@@ -3805,8 +3651,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		body.querySelectorAll('[data-entry-edit]').forEach(function(b){ b.addEventListener('click', function(){ openEntryModal(b.getAttribute('data-entry-edit')); }); });
 		body.querySelectorAll('[data-entry-del]').forEach(function(b){ b.addEventListener('click', function(){
 			tnConfirm({ title: 'Delete Entry', body: 'Delete this entry and all its scores?', danger: true, confirmLabel: 'Delete', onConfirm: function(){
-				var fd = new FormData(); fd.append('EntryId', b.getAttribute('data-entry-del'));
-				ASApi.comp('entry.delete', fd).then(function(j){ if (j.status === 0) loadEntries(); else asToast('Error: ' + (j.error || ''), true); });
+				ASApi.comp('entry.delete', { EntryId: b.getAttribute('data-entry-del') }).then(function(j){ if (j.status === 0) loadEntries(); else toastError(j); });
 			}});
 		}); });
 	}
@@ -3824,32 +3669,32 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// F46: a field-restricted judge can only meaningfully score entries whose ROOT field is in
 	// their assignment (at-large judges cover everything). Used to size the progress denominator
 	// and label out-of-field entries so the "N / N scored" goal is actually reachable.
-	function entryRootFieldId(e) {
-		var taxId = (e && e.FieldId != null) ? e.FieldId : (e ? e.TaxonomyId : null);
-		if (!taxId) return null;
+	function rootFieldOf(taxId) {
 		var byId = {}; TAX_FLAT.forEach(function(n){ byId[n.TaxonomyId] = n; });
 		var node = byId[taxId];
 		while (node && node.ParentId) node = byId[node.ParentId];
-		return node ? Number(node.TaxonomyId) : null;
+		return node || null;
+	}
+	function currentJudgeId() {
+		var jpick = document.getElementById('as-judge-picker');
+		return jpick ? parseInt(jpick.value, 10) || 0 : 0;
 	}
 	function currentJudgeFields() {
-		var jpick = document.getElementById('as-judge-picker');
-		var jid = jpick ? parseInt(jpick.value, 10) : 0;
+		var jid = currentJudgeId();
 		var judge = JUDGES.find(function(j){ return j.JudgeId == jid; });
-		return judge ? gridNormFieldIds(judge.FieldTaxonomyIds) : [];
+		return judge ? judge.FieldTaxonomyIds : [];
 	}
 	// Withdrawn entries are not judged, and the server marks the entries a judge must sit out (their
 	// own, and others in a field they compete in). The mark is about the signed-in judge only.
 	function judgeMayScore(e) {
-		var jpick = document.getElementById('as-judge-picker');
-		return !entryIsOut(e) && !(e.Recused && jpick && jpick.value == selfJudgeId);
+		return !entryIsOut(e) && !(e.Recused && currentJudgeId() === selfJudgeId);
 	}
 	function judgeEligibleForEntry(jFields, e) {
 		if (!judgeMayScore(e)) return false;
-		if (!jFields || !jFields.length) return true;   // at-large judge covers every field
-		var root = entryRootFieldId(e);
-		if (root == null) return true;                  // unknown field → don't restrict
-		return jFields.indexOf(root) !== -1;
+		if (!jFields.length) return true;   // a judge without fields covers them all
+		var root = rootFieldOf(e.TaxonomyId);
+		if (!root) return true;             // unknown field: do not restrict
+		return jFields.indexOf(Number(root.TaxonomyId)) !== -1;
 	}
 
 	// Build the judging entry picker, with judged entries italicized + sorted to the bottom.
@@ -3880,26 +3725,26 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	// Re-fetch the judged-entry set for the selected judge, then refresh the picker.
 	function refreshJudgedSetForCurrentJudge() {
-		var jpick = document.getElementById('as-judge-picker');
-		var jid = jpick ? parseInt(jpick.value, 10) : 0;
+		var jid = currentJudgeId();
 		JUDGED_ENTRY_IDS = {};
 		if (!jid) { refreshJudgingEntryPicker(); return Promise.resolve(); }
-		var fd = new FormData(); fd.append('JudgeId', jid);
-		return ASApi.comp('score.list', fd).then(function(j){
+		return ASApi.comp('score.list', { JudgeId: jid }).then(function(j){
 			if (j.status !== 0) asToast('Could not check which entries are already scored. ' + (j.error || ''), true);
 			(j.result || []).forEach(function(s){ if (s.EntryId) JUDGED_ENTRY_IDS[s.EntryId] = true; });
 			refreshJudgingEntryPicker();
 		});
 	}
 
+	function pickableEntries(jSel) {
+		return Array.prototype.slice.call(jSel.querySelectorAll('option')).filter(function(o){ return o.value && !o.disabled; });
+	}
 	function updateJudgingNavState() {
 		var jSel = document.getElementById('as-judging-entry-picker');
 		var prevBtn = document.getElementById('as-judging-prev');
 		var nextBtn = document.getElementById('as-judging-next');
 		var progress = document.getElementById('as-judging-progress');
 		if (!jSel || !prevBtn || !nextBtn) return;
-		// Build list of real (non-placeholder) options.
-		var opts = Array.prototype.slice.call(jSel.querySelectorAll('option')).filter(function(o){ return o.value && !o.disabled; });
+		var opts = pickableEntries(jSel);
 		var idx = opts.findIndex(function(o){ return o.value === jSel.value; });
 		prevBtn.disabled = idx <= 0;
 		nextBtn.disabled = idx === -1 || idx >= opts.length - 1;
@@ -3933,7 +3778,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function judgingStep(direction) {
 		var jSel = document.getElementById('as-judging-entry-picker');
 		if (!jSel) return;
-		var opts = Array.prototype.slice.call(jSel.querySelectorAll('option')).filter(function(o){ return o.value && !o.disabled; });
+		var opts = pickableEntries(jSel);
 		if (!opts.length) return;
 		var idx = opts.findIndex(function(o){ return o.value === jSel.value; });
 		if (idx === -1) idx = (direction > 0 ? -1 : opts.length);  // step into the list from the placeholder
@@ -4137,7 +3982,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					tnConfirm({ title: 'Entries are closed', body: 'Entries are closed for this competition. Add this one as a late entry?', confirmLabel: 'Add late entry', onConfirm: function(){ fd.append('Override', '1'); send(); } });
 					return;
 				}
-				asToast('Error: ' + (j.error || ''), true);
+				toastError(j);
 			});
 		}
 		send();
@@ -4189,16 +4034,15 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		ensureTaxonomyLoaded().then(function(){ showEntryForm(true, e ? e.EntryId : '', e); });
 	}
 	function saveMyEntry(entryId, taxId, title) {
-		var btn = document.getElementById('as-entry-save'), fd = new FormData();
+		var btn = document.getElementById('as-entry-save');
 		if (btn.disabled) return;
-		fd.append('EntryId',       entryId);
-		fd.append('TaxonomyId',    taxId);
-		fd.append('Title',         title);
-		fd.append('Description',   document.getElementById('as-entry-desc').value);
-		fd.append('Documentation', document.getElementById('as-entry-doc').value);
-		if (MY.Divisions.length) fd.append('DivisionId', document.getElementById('as-entry-division').value);
 		btn.disabled = true;
-		ASApi.comp('mine.save', fd).then(function(j){
+		ASApi.comp('mine.save', {
+			EntryId: entryId, TaxonomyId: taxId, Title: title,
+			Description: document.getElementById('as-entry-desc').value,
+			Documentation: document.getElementById('as-entry-doc').value,
+			DivisionId: MY.Divisions.length ? document.getElementById('as-entry-division').value : null
+		}).then(function(j){
 			btn.disabled = false;
 			if (j.status !== 0) { asToast(j.error || 'Your entry could not be saved.', true); return; }
 			closeModal('as-entry-modal');
@@ -4209,8 +4053,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		});
 	}
 	function moveMyEntry(eid, undo) {
-		var fd = new FormData(); fd.append('EntryId', eid); if (undo) fd.append('Undo', 1);
-		ASApi.comp('mine.withdraw', fd).then(function(j){
+		ASApi.comp('mine.withdraw', { EntryId: eid, Undo: undo ? 1 : null }).then(function(j){
 			if (j.status !== 0) asToast(j.error || 'That did not work.', true);
 			else asToast(undo ? 'Your entry is back in.' : 'Your entry is withdrawn.');
 			reloadMyEntries();
@@ -4253,21 +4096,18 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		// Coming back to the tab must not throw away scores typed before leaving it.
 		if (judgingHasUnsaved()) return;
 		Promise.all([ASApi.list('judge.list'), ASApi.list('entry.list'), ASApi.list('criterion.list'), ASApi.list('taxonomy.list')]).then(function(rs){
-			if (!rs[0] || rs[0].status !== 0 || !rs[1] || rs[1].status !== 0 || !rs[2] || rs[2].status !== 0) { showHostError(document.getElementById('as-judging-form-host'), loadJudging); return; }
+			if (rs[0].status !== 0 || rs[1].status !== 0 || rs[2].status !== 0) { showHostError(document.getElementById('as-judging-form-host'), loadJudging); return; }
 			JUDGES   = rs[0].result || [];
 			ENTRIES  = rs[1].result || [];
 			var crit = rs[2].result || [];
-			if (rs[3] && rs[3].status === 0) TAX_FLAT = rs[3].result || [];
+			if (rs[3].status === 0) TAX_FLAT = rs[3].result || [];
 			refreshJudgePicker();
 			renderCheckin();
-			// Build the participant picker etc., then fetch judged-set for current judge before rendering.
-			var partSel = document.getElementById('as-entry-participant');
-			if (partSel) partSel.innerHTML = PARTICIPANTS.map(function(p){ return '<option value="'+p.ParticipantId+'">'+escHtml(p.Persona)+'</option>'; }).join('');
 			refreshJudgedSetForCurrentJudge().then(function(){
 				selectEntryToJudge();
 				renderJudgingForm(crit);
 			});
-		}, function(){ showHostError(document.getElementById('as-judging-form-host'), loadJudging); });
+		});
 	}
 	// The check-in list: what is expected, what is here. Everyone judging or running the competition can
 	// use it; an entrant who also judges can not check in their own piece.
@@ -4324,6 +4164,60 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// listeners (bound once) call through it so they never accumulate across tab activations.
 	var JUDGING_RENDER = function(){};
 	var JUDGING_LISTENERS_BOUND = false;
+	// One criterion: its slider, its number and the feedback. prev is the saved score, if any.
+	function scoreRowHtml(c, prev) {
+		// F53: a genuine SAVED score vs an untouched default at the same value must read
+		// differently — the row is flagged .as-score-untouched until the judge moves it.
+		var saved = !!prev;
+		var val = saved ? prev.Score : SCORE_DEFAULT;
+		var fb  = saved ? (prev.Feedback || '') : '';
+		// M23: unique per-criterion ids so the styled <label> is actually associated with
+		// its slider, and the free-text feedback box gets a name of its own.
+		// M46: the readout is a real <input type="number"> two-way bound to the slider —
+		// see the wiring below. The RANGE stays the single source of truth for the save
+		// payload; the number input writes through to it and never feeds save directly.
+		var rid   = 'as-score-range-' + c.CriterionId;
+		var nid   = 'as-score-num-'   + c.CriterionId;
+		var cName = escHtml(c.Name);
+		return '<div class="as-score-grid' + (saved ? '' : ' as-score-untouched') + '">'
+			+ '<label for="' + rid + '">' + cName + (c.Description ? ' <span style="font-weight:400;color:var(--ork-text-muted);font-size:0.85em">' + escHtml(c.Description) + '</span>' : '') + '</label>'
+			+ '<div class="as-score-slider">'
+				+ '<input type="range" id="' + rid + '" min="' + SCORE_MIN + '" max="' + SCORE_MAX + '" step="' + SCORE_INCREMENT + '" value="' + val + '" data-cid="' + c.CriterionId + '" class="as-judge-range">'
+				+ '<div class="as-score-ends"><span>' + escHtml(String(SCORE_MIN)) + '</span><span>' + escHtml(String(SCORE_MAX)) + '</span></div>'
+			+ '</div>'
+			+ '<span class="as-score-value">'
+				+ '<input type="number" class="as-score-num" id="' + nid + '" data-cid-val="' + c.CriterionId + '"'
+					+ ' inputmode="decimal" min="' + SCORE_MIN + '" max="' + SCORE_MAX + '" step="' + SCORE_INCREMENT + '"'
+					+ ' value="' + fmtNum(val) + '" aria-label="Score for ' + cName + '">'
+				+ '<span class="as-score-default-tag">default</span>'
+			+ '</span>'
+			+ '<textarea placeholder="Feedback (optional)" aria-label="Feedback for ' + cName + ' (optional)" data-cid-fb="' + c.CriterionId + '">' + escHtml(fb) + '</textarea>'
+			+ '</div>';
+	}
+	// The slider holds the score that is saved. Typing a number moves the slider, which keeps it on the
+	// scale, and the number then shows where the slider landed.
+	function bindScoreRow(row) {
+		var range = row.querySelector('.as-judge-range'), num = row.querySelector('.as-score-num');
+		function touched(){ row.classList.remove('as-score-untouched'); }
+		// Only a value that really moved counts: passing through the field is not a judgement.
+		function moveTo(v){
+			var before = range.value;
+			range.value = v;
+			if (range.value !== before) touched();
+		}
+		function settle(){
+			var v = parseFloat(num.value);
+			if (!isNaN(v)) moveTo(v);
+			num.value = fmtNum(range.value);
+		}
+		range.addEventListener('input', function(){ num.value = fmtNum(range.value); touched(); });
+		num.addEventListener('input', function(){
+			var v = parseFloat(num.value); // nothing yet while "" or "-" is being typed
+			if (!isNaN(v)) moveTo(v);
+		});
+		num.addEventListener('change', settle);
+		num.addEventListener('blur', settle);
+	}
 	function renderJudgingForm(criteria) {
 		var jpick = document.getElementById('as-judge-picker');
 		var epick = document.getElementById('as-judging-entry-picker');
@@ -4337,8 +4231,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var open = COMP_STATUS === 'judging';
 			host.innerHTML = '<div class="as-empty-mini">Loading…</div>';
 			// Pull existing scores for that entry+judge
-			var fd = new FormData(); fd.append('EntryId', eid); fd.append('JudgeId', jid);
-			ASApi.comp('score.list', fd).then(function(j){
+			ASApi.comp('score.list', { EntryId: eid, JudgeId: jid }).then(function(j){
 				if (JUDGING !== shown) return;
 				// Never draw the form without knowing the saved scores: it would offer the defaults
 				// over them.
@@ -4367,36 +4260,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					? 'This competition is closed, so scores can no longer be changed.'
 					: 'Judging has not started. You can look through the entries now, and score them once an officer starts judging.') + '</p>';
 				else if (!criteria.length) html += '<p class="as-judging-note">There are no scoring criteria yet. An officer adds them in Setup.</p>';
-				html += criteria.map(function(c){
-					var prev = existing[c.CriterionId];
-					// F53: a genuine SAVED score vs an untouched default at the same value must read
-					// differently — the row is flagged .as-score-untouched until the judge moves it.
-					var saved = !!prev;
-					var val = saved ? prev.Score : SCORE_DEFAULT;
-					var fb  = saved ? (prev.Feedback || '') : '';
-					// M23: unique per-criterion ids so the styled <label> is actually associated with
-					// its slider, and the free-text feedback box gets a name of its own.
-					// M46: the readout is a real <input type="number"> two-way bound to the slider —
-					// see the wiring below. The RANGE stays the single source of truth for the save
-					// payload; the number input writes through to it and never feeds save directly.
-					var rid   = 'as-score-range-' + c.CriterionId;
-					var nid   = 'as-score-num-'   + c.CriterionId;
-					var cName = escHtml(c.Name);
-					return '<div class="as-score-grid' + (saved ? '' : ' as-score-untouched') + '">'
-						+ '<label for="' + rid + '">' + cName + (c.Description ? ' <span style="font-weight:400;color:var(--ork-text-muted);font-size:0.85em">' + escHtml(c.Description) + '</span>' : '') + '</label>'
-						+ '<div class="as-score-slider">'
-							+ '<input type="range" id="' + rid + '" min="' + SCORE_MIN + '" max="' + SCORE_MAX + '" step="' + SCORE_INCREMENT + '" value="' + val + '" data-cid="' + c.CriterionId + '" class="as-judge-range">'
-							+ '<div class="as-score-ends"><span>' + escHtml(String(SCORE_MIN)) + '</span><span>' + escHtml(String(SCORE_MAX)) + '</span></div>'
-						+ '</div>'
-						+ '<span class="as-score-value">'
-							+ '<input type="number" class="as-score-num" id="' + nid + '" data-cid-val="' + c.CriterionId + '"'
-								+ ' inputmode="decimal" min="' + SCORE_MIN + '" max="' + SCORE_MAX + '" step="' + SCORE_INCREMENT + '"'
-								+ ' value="' + fmtNum(val, 2) + '" aria-label="Score for ' + cName + '">'
-							+ '<span class="as-score-default-tag">default</span>'
-						+ '</span>'
-						+ '<textarea placeholder="Feedback (optional)" aria-label="Feedback for ' + cName + ' (optional)" data-cid-fb="' + c.CriterionId + '">' + escHtml(fb) + '</textarea>'
-						+ '</div>';
-				}).join('');
+				html += criteria.map(function(c){ return scoreRowHtml(c, existing[c.CriterionId]); }).join('');
 				html += '<div class="as-rec-section" id="as-rec-section"><div class="as-rec-loading">Loading recommendation hooks…</div></div>';
 				// M32: this row becomes a sticky bottom bar at phone width (see .as-sticky-actions).
 				// The layout moved off an inline style — inline beats a media query — and the two
@@ -4408,42 +4272,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					+ '</div>';
 				host.innerHTML = html;
 				if (!open) host.querySelectorAll('.as-score-grid input, .as-score-grid textarea').forEach(function(el){ el.disabled = true; });
-				host.querySelectorAll('.as-score-grid').forEach(function(row){ row.addEventListener('input', function(){ shown.dirty = true; }); });
-				// M46: two-way bind slider <-> number field. The RANGE stays the single source of
-				// truth — the save collector below reads r.value and nothing else — so typing writes
-				// through to the range (which clamps to min/max and snaps to step) and the number
-				// field is normalised back from the range on change/blur. Dragging writes the range's
-				// value into the number field. Neither path can drift from the saved payload.
-				host.querySelectorAll('.as-judge-range').forEach(function(r){
-					var num = host.querySelector('input.as-score-num[data-cid-val="' + r.dataset.cid + '"]');
-					function untouch(){ var row = r.closest('.as-score-grid'); if (row) row.classList.remove('as-score-untouched'); }
-					r.addEventListener('input', function(){
-						if (num) num.value = fmtNum(r.value, 2);
-						// F53: once the judge moves the slider the value is no longer an untouched default.
-						untouch();
-					});
-					if (!num) return;
-					num.addEventListener('input', function(){
-						// Don't fight a typist mid-edit ("", "3.", "-"); only push a parseable value.
-						var v = parseFloat(num.value);
-						if (isNaN(v)) return;
-						var before = r.value;
-						r.value = v;
-						// Only a value that actually moved clears the F53 "untouched default" flag —
-						// focusing and leaving the field must not read as a committed score.
-						if (r.value !== before) untouch();
-					});
-					function normalise(){
-						var before = r.value;
-						var v = parseFloat(num.value);
-						// Unparseable / blank input falls back to whatever the slider currently holds.
-						if (!isNaN(v)) r.value = v;
-						num.value = fmtNum(r.value, 2);
-						if (r.value !== before) untouch();
-					}
-					num.addEventListener('change', normalise);
-					num.addEventListener('blur', normalise);
-				});
+				host.querySelectorAll('.as-score-grid').forEach(function(row){ row.addEventListener('input', function(){ shown.dirty = true; }); bindScoreRow(row); });
 				loadRecSection(eid, entry);
 				// M32: sticky-bar Prev/Next proxy the toolbar buttons. host.innerHTML was just
 				// replaced, so these are always fresh nodes — no duplicate-listener risk.
@@ -4460,7 +4289,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					if (!untouched.length) { save(); return; }
 					tnConfirm({
 						title: 'Some scores are still the default',
-						body: 'You have not changed the score for ' + untouched.join(', ') + '. Save ' + (untouched.length === 1 ? 'it' : 'them') + ' as ' + fmtNum(SCORE_DEFAULT, 2) + '?',
+						body: 'You have not changed the score for ' + untouched.join(', ') + '. Save ' + (untouched.length === 1 ? 'it' : 'them') + ' as ' + fmtNum(SCORE_DEFAULT) + '?',
 						confirmLabel: 'Save scores', cancelLabel: 'Go back', onConfirm: save
 					});
 				});
@@ -4469,13 +4298,13 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					if (!btn || btn.disabled) return;
 					btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
 					var saves = Array.prototype.map.call(host.querySelectorAll('.as-judge-range'), function(r){
-						var fd = new FormData();
-						fd.append('EntryId',     eid);
-						fd.append('JudgeId',     jid);
-						fd.append('CriterionId', r.dataset.cid);
-						fd.append('Score',       r.value);
-						fd.append('Feedback',    host.querySelector('[data-cid-fb="' + r.dataset.cid + '"]').value);
-						return ASApi.comp('score.save', fd);
+						return ASApi.comp('score.save', {
+							EntryId: eid,
+							JudgeId: jid,
+							CriterionId: r.dataset.cid,
+							Score: r.value,
+							Feedback: host.querySelector('[data-cid-fb="' + r.dataset.cid + '"]').value
+						});
 					});
 					shown.dirty = false; // anything typed while the save is on its way sets it again
 					Promise.all(saves).then(function(rs){
@@ -4489,7 +4318,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 						}
 						// F23/F15: refetch the live Results board so it reflects the score just saved.
 						loadResults(true);
-						if (parseInt(jpick.value, 10) === jid) { JUDGED_ENTRY_IDS[eid] = true; refreshJudgingEntryPicker(); }
+						if (currentJudgeId() === jid) { JUDGED_ENTRY_IDS[eid] = true; refreshJudgingEntryPicker(); }
 						var done = 'Scores saved for “' + (entry.Title || '') + '”.';
 						if (!here) { asToast(done); return; }
 						host.querySelectorAll('.as-score-untouched').forEach(function(row){ row.classList.remove('as-score-untouched'); });
@@ -4550,26 +4379,15 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 
 	// --------- Award recommendation (inside the judging form) ---------
-	// Walk a taxonomy node up to its depth-0 root and return its LadderAwardId (or null).
-	function findRootLadderAwardId(taxId) {
-		if (!taxId) return null;
-		var byId = {}; TAX_FLAT.forEach(function(n){ byId[n.TaxonomyId] = n; });
-		var node = byId[taxId];
-		while (node && node.ParentId) node = byId[node.ParentId];
-		return node && node.LadderAwardId ? parseInt(node.LadderAwardId, 10) : null;
-	}
-
 	function loadRecSection(eid, entry) {
 		var host = document.getElementById('as-rec-section');
 		if (!host) return;
-		var fd = new FormData(); fd.append('EntryId', eid);
-		ASApi.comp('rec.context', fd).then(function(j){
+		ASApi.comp('rec.context', { EntryId: eid }).then(function(j){
 			if (JUDGING.eid !== eid) return; // the judge has moved on
 			if (j.status !== 0) {
 				host.innerHTML = '<div class="as-rec-no-mid">Award recommendations could not be loaded. ' + escHtml(j.error || '') + '</div>';
 				return;
 			}
-			AS_REC_CTX_BY_ENTRY[eid] = j.result;
 			renderRecSection(eid, entry, j.result);
 		});
 	}
@@ -4605,17 +4423,15 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					return;
 				}
 				clearTimeout(wd._t);
-				var fd2 = new FormData(); fd2.append('RecommendationsId', wd.dataset.rid);
-				ASApi.comp('rec.delete', fd2).then(function(j2){
+				ASApi.comp('rec.delete', { RecommendationsId: wd.dataset.rid }).then(function(j2){
 					if (j2.status !== 0) { asToast('Withdraw failed: ' + (j2.error || ''), true); return; }
-					AS_REC_CTX_BY_ENTRY[eid] = null;
 					loadRecSection(eid, entry);
 				});
 			});
 			return;
 		}
 		// 3) Default — checkbox + collapsed form.
-		var ladderAwardId = findRootLadderAwardId(entry && entry.TaxonomyId);
+		var field = rootFieldOf(entry.TaxonomyId), ladderAwardId = field ? parseInt(field.LadderAwardId, 10) || 0 : 0;
 		host.innerHTML =
 			'<label class="as-rec-toggle"><input type="checkbox" id="as-rec-toggle"> <span><i class="fas fa-award" style="color:#5a67d8"></i> Recommend this artisan for an award?</span></label>'
 			+ '<div class="as-rec-panel" id="as-rec-panel" style="display:none">'
@@ -4707,19 +4523,13 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var rankRow = document.getElementById('as-rec-rank-row');
 			if (rankRow.style.display !== 'none' && !rankInp.value) { errBox.textContent = 'Pick a rank.'; errBox.style.display = ''; return; }
 			sendBtn.disabled = true; sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending…';
-			var fd = new FormData();
-			fd.append('EntryId',        eid);
-			fd.append('KingdomAwardId', awardSel.value);
-			fd.append('Rank',           rankInp.value || 0);
-			fd.append('Reason',         reason.value.trim());
-			ASApi.comp('rec.save', fd).then(function(j){
+			ASApi.comp('rec.save', { EntryId: eid, KingdomAwardId: awardSel.value, Rank: rankInp.value || 0, Reason: reason.value.trim() }).then(function(j){
 				if (j.status !== 0) {
 					sendBtn.disabled = false; sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Recommendation';
 					errBox.textContent = j.error || 'Failed to send recommendation.';
 					errBox.style.display = '';
 					return;
 				}
-				AS_REC_CTX_BY_ENTRY[eid] = null;
 				loadRecSection(eid, entry);
 			});
 		});
@@ -4791,6 +4601,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		}
 		return r;
 	}
+	// Whether an award goes to a person for several entries, not to one entry.
+	function ranksArtisans(rules){ return /_per_participant$/.test((rules.ranking || {}).mode || ''); }
 	function taxonomyName(id){ var n = TAX_FLAT.find(function(x){ return x.TaxonomyId == id; }); return n ? n.Name : 'not chosen'; }
 	function criterionName(id){
 		if (id === 'documentation') return 'Documentation';
@@ -4952,26 +4764,26 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	<?php if ($canManage): ?>
 	// --------- SETUP tab ---------
 	function saveSettings(status, then){
-		var fd = new FormData();
-		fd.append('Name',              document.getElementById('as-set-name').value.trim());
-		fd.append('Description',       document.getElementById('as-set-desc').value);
-		fd.append('Status',            status);
-		fd.append('AggregationMethod', document.getElementById('as-set-agg').value);
-		fd.append('MinJudges',         document.getElementById('as-set-minjudges').value);
-		fd.append('ScoringMin',        document.getElementById('as-set-min').value);
-		fd.append('ScoringMax',        document.getElementById('as-set-max').value);
-		fd.append('ScoringDefault',    document.getElementById('as-set-default').value);
-		fd.append('ScoringIncrement',  document.getElementById('as-set-incr').value);
-		fd.append('CompetitionDate', document.getElementById('as-set-date').value);
-		fd.append('EntriesDueAt',    document.getElementById('as-set-entries-due').value);
-		fd.append('JudgingStartsAt', document.getElementById('as-set-judge-start').value);
-		fd.append('JudgingEndsAt',   document.getElementById('as-set-judge-end').value);
-		fd.append('EventId',         document.getElementById('as-set-event').value);
-		fd.append('AnonymousJudging',  document.getElementById('as-set-anon').checked ? 1 : 0);
-		fd.append('RevealNames',       document.getElementById('as-set-reveal').checked ? 1 : 0);
-		fd.append('SelfEntry',         document.getElementById('as-set-self').checked ? 1 : 0);
-		fd.append('ShareWithEntrants', document.getElementById('as-set-share').value);
-		ASApi.comp('update', fd).then(function(j){ if (j.status !== 0) asToast('Error: ' + (j.error || ''), true); else if (then) then(); else location.reload(); });
+		ASApi.comp('update', {
+			Name: document.getElementById('as-set-name').value.trim(),
+			Description: document.getElementById('as-set-desc').value,
+			Status: status,
+			AggregationMethod: document.getElementById('as-set-agg').value,
+			MinJudges: document.getElementById('as-set-minjudges').value,
+			ScoringMin: document.getElementById('as-set-min').value,
+			ScoringMax: document.getElementById('as-set-max').value,
+			ScoringDefault: document.getElementById('as-set-default').value,
+			ScoringIncrement: document.getElementById('as-set-incr').value,
+			CompetitionDate: document.getElementById('as-set-date').value,
+			EntriesDueAt: document.getElementById('as-set-entries-due').value,
+			JudgingStartsAt: document.getElementById('as-set-judge-start').value,
+			JudgingEndsAt: document.getElementById('as-set-judge-end').value,
+			EventId: document.getElementById('as-set-event').value,
+			AnonymousJudging: document.getElementById('as-set-anon').checked ? 1 : 0,
+			RevealNames: document.getElementById('as-set-reveal').checked ? 1 : 0,
+			SelfEntry: document.getElementById('as-set-self').checked ? 1 : 0,
+			ShareWithEntrants: document.getElementById('as-set-share').value
+		}).then(function(j){ if (j.status !== 0) toastError(j); else if (then) then(); else location.reload(); });
 	}
 	// The scale in words, or what is wrong with it (ArtsSciences::validate_scoring_config).
 	function showScale(){
@@ -5006,35 +4818,30 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	bind('as-edit-btn', 'click', function(){ activateTab('setup', { push: true, scroll: true }); });
 	bind('as-delete-comp-btn', 'click', function(){
 		tnConfirm({ title: 'Delete Competition', body: 'Permanently delete this competition and ALL its data? This cannot be undone.', danger: true, confirmLabel: 'Delete', requireText: COMP_NAME, onConfirm: function(){
-			ASApi.comp('delete', {}).then(function(j){ if (j.status === 0) window.location = UIR + 'ArtsSciences/index/' + KINGDOM_ID; else asToast('Error: ' + (j.error || ''), true); });
+			ASApi.comp('delete', {}).then(function(j){ if (j.status === 0) window.location = UIR + 'ArtsSciences/index/' + KINGDOM_ID; else toastError(j); });
 		}});
 	});
 
 	// ---------- Setup-tab date/time helpers ----------
 	var CURRENT_EVENT_ID = <?= (int)$compEventId ?>;
-	var FUTURE_EVENTS = null;
-	function loadFutureEvents(){
-		if (FUTURE_EVENTS !== null) return Promise.resolve(FUTURE_EVENTS);
-		return asFetchJson(UIR + 'ArtsSciencesAjax/future_events/' + KINGDOM_ID)
-			.then(function(j){ FUTURE_EVENTS = (j && j.status === 0) ? (j.result || []) : []; return FUTURE_EVENTS; });
-	}
-	function populateEventPicker(){
-		var sel = document.getElementById('as-set-event'); if (!sel) return;
-		loadFutureEvents().then(function(events){
-			var hasCurrent = events.some(function(e){ return e.EventId === CURRENT_EVENT_ID; });
+	var FUTURE_EVENTS = [];
+	function loadEventPicker(){
+		asFetchJson(UIR + 'ArtsSciencesAjax/future_events/' + KINGDOM_ID).then(function(j){
+			FUTURE_EVENTS = j.status === 0 ? (j.result || []) : [];
+			var hasCurrent = FUTURE_EVENTS.some(function(e){ return e.EventId === CURRENT_EVENT_ID; });
 			var html = '<option value="">— No event (standalone) —</option>';
 			if (CURRENT_EVENT_ID && !hasCurrent) {
 				html += '<option value="' + CURRENT_EVENT_ID + '" selected>(currently linked event #' + CURRENT_EVENT_ID + ')</option>';
 			}
-			events.forEach(function(e){
+			FUTURE_EVENTS.forEach(function(e){
 				var dateStr = e.NextDate ? new Date(e.NextDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 				html += '<option value="' + e.EventId + '"' + (e.EventId === CURRENT_EVENT_ID ? ' selected' : '') + '>'
 					+ escHtml(e.Name) + (dateStr ? ' · ' + escHtml(dateStr) : '') + '</option>';
 			});
-			sel.innerHTML = html;
+			document.getElementById('as-set-event').innerHTML = html;
 		});
 	}
-	populateEventPicker();
+	loadEventPicker();
 
 	// F67: house Flatpickr on the Setup date/time fields (human-readable, 12-hour display).
 	// altInput:true keeps the original inputs' machine values (Y-m-d / H:i) untouched, so the
@@ -5057,20 +4864,15 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			el._flatpickr.altInput.setAttribute('aria-label', lbl ? lbl.textContent.trim() : id);
 		});
 	}
-	// F49: the Default field's min/max are rendered from the STORED scoring bounds, so retrack them
-	// while Score Min / Score Max are being edited — otherwise a phone's stepper clamps Default
-	// against a range the officer has already replaced. Advisory only: the save handler still reads
-	// .value, and validate_scoring_config() remains the authority.
+	// While the scale is being edited, keep the browser's own limits on the other two fields in step
+	// with it. ArtsSciences::validate_scoring_config decides what is saved.
 	['as-set-min', 'as-set-max'].forEach(function(id){
 		bind(id, 'input', function(){
-			var lo = document.getElementById('as-set-min'), hi = document.getElementById('as-set-max');
-			var def = document.getElementById('as-set-default'), inc = document.getElementById('as-set-incr');
-			if (!lo || !hi || !def) return;
-			if (lo.value !== '') def.min = lo.value;
-			if (hi.value !== '') def.max = hi.value;
-			if (inc && lo.value !== '' && hi.value !== '') {
-				inc.max = String(Math.max(0.01, Number(hi.value) - Number(lo.value)));
-			}
+			var lo = document.getElementById('as-set-min').value, hi = document.getElementById('as-set-max').value;
+			var start = document.getElementById('as-set-default');
+			if (lo !== '') start.min = lo;
+			if (hi !== '') start.max = hi;
+			if (lo !== '' && hi !== '') document.getElementById('as-set-incr').max = String(Math.max(0.01, Number(hi) - Number(lo)));
 		});
 	});
 
@@ -5083,7 +4885,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var sel = document.getElementById('as-set-event');
 		var dateInp = document.getElementById('as-set-date');
 		if (!sel.value) return;
-		(FUTURE_EVENTS || []).some(function(e){
+		FUTURE_EVENTS.some(function(e){
 			if (String(e.EventId) === String(sel.value) && e.NextDate) {
 				asSetFieldValue(dateInp, String(e.NextDate).substring(0, 10));
 				return true;
@@ -5126,7 +4928,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function loadCriteria() {
 		var body = document.getElementById('as-criteria-body');
 		ASApi.list('criterion.list').then(function(j){
-			if (!j || j.status !== 0) { showTabError(body, 4, loadCriteria); return; }
+			if (j.status !== 0) { showTabError(body, 4, loadCriteria); return; }
 			CRITERIA = j.result || [];
 			CRITERIA_CACHE = CRITERIA; // the award builder offers the same list
 			if (!CRITERIA.length) { body.innerHTML = '<tr><td colspan="4" class="as-empty-mini">No criteria yet.</td></tr>'; return; }
@@ -5142,11 +4944,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			body.querySelectorAll('[data-crit-edit]').forEach(function(b){ b.addEventListener('click', function(){ openCritModal(b.getAttribute('data-crit-edit')); }); });
 			body.querySelectorAll('[data-crit-del]').forEach(function(b){ b.addEventListener('click', function(){
 				tnConfirm({ title: 'Delete Criterion', body: 'Delete this criterion (and all scores using it)?', danger: true, confirmLabel: 'Delete', onConfirm: function(){
-					var fd = new FormData(); fd.append('CriterionId', b.getAttribute('data-crit-del'));
-					ASApi.comp('criterion.delete', fd).then(function(j){ if (j.status === 0) loadCriteria(); else asToast('Error: ' + (j.error || ''), true); });
+					ASApi.comp('criterion.delete', { CriterionId: b.getAttribute('data-crit-del') }).then(function(j){ if (j.status === 0) loadCriteria(); else toastError(j); });
 				}});
 			}); });
-		}, function(){ showTabError(body, 4, loadCriteria); });
+		});
 	}
 	// What part of the final score a criterion with this weight makes up, beside the others.
 	function criterionShare(weight, id){
@@ -5171,12 +4972,12 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 	bind('as-add-criterion-btn', 'click', function(){ openCritModal(null); });
 	bind('as-crit-save', 'click', function(){
-		var fd = new FormData();
-		fd.append('CriterionId', document.getElementById('as-crit-id').value);
-		fd.append('Name',        document.getElementById('as-crit-name').value.trim());
-		fd.append('Description', document.getElementById('as-crit-desc').value);
-		fd.append('Weight',      document.getElementById('as-crit-weight').value);
-		ASApi.comp('criterion.save', fd).then(function(j){ if (j.status === 0) { closeModal('as-crit-modal'); loadCriteria(); } else asToast('Error: ' + (j.error || ''), true); });
+		ASApi.comp('criterion.save', {
+			CriterionId: document.getElementById('as-crit-id').value,
+			Name: document.getElementById('as-crit-name').value.trim(),
+			Description: document.getElementById('as-crit-desc').value,
+			Weight: document.getElementById('as-crit-weight').value
+		}).then(function(j){ if (j.status === 0) { closeModal('as-crit-modal'); loadCriteria(); } else toastError(j); });
 	});
 
 	// =========================================================
@@ -5189,18 +4990,18 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	// Available eligibility kinds.
 	var ELIG_KINDS = [
-		{ id: 'field',                   label: 'Field is…',             args: ['field_picker']          },
-		{ id: 'category',                label: 'Category is…',          args: ['category_picker']       },
-		{ id: 'documentation_required',  label: 'Has documentation',     args: []                        },
-		{ id: 'min_judges',              label: 'Judges who finished it',  args: ['number_value']          },
-		{ id: 'min_criterion',           label: 'Score for a criterion…',args: ['criterion_picker','threshold'] },
-		{ id: 'max_ladder_count',        label: 'Rank on the entry’s own ladder', args: ['threshold'] }
+		{ id: 'field', label: 'Field is…' },
+		{ id: 'category', label: 'Category is…' },
+		{ id: 'documentation_required', label: 'Has documentation' },
+		{ id: 'min_judges', label: 'Judges who finished it' },
+		{ id: 'min_criterion', label: 'Score for a criterion…' },
+		{ id: 'max_ladder_count', label: 'Rank on the entry’s own ladder' }
 	];
 	var TB_KINDS = [
-		{ id: 'higher_in_criterion',  label: 'Higher score for…', args: ['criterion_picker'] },
-		{ id: 'more_entries',         label: 'More entries counted',       args: [], artisans: true },
-		{ id: 'longer_documentation', label: 'Longer documentation',       args: [], retired: true }, // rewarded padding
-		{ id: 'random',               label: 'Random draw',                args: [] }
+		{ id: 'higher_in_criterion', label: 'Higher score for…' },
+		{ id: 'more_entries', label: 'More entries counted', artisans: true },
+		{ id: 'longer_documentation', label: 'Longer documentation', retired: true }, // rewarded padding
+		{ id: 'random', label: 'Random draw' }
 	];
 
 	function loadAwards() {
@@ -5208,7 +5009,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		Promise.all([ASApi.list('award.list'), ensureCriteriaLoaded(), ensureTaxonomyLoaded(), loadDivisions()]).then(function(rs){
 			var j = rs[0];
 			renderDivisions();
-			if (!j || j.status !== 0) { showTabError(body, 4, loadAwards); return; }
+			if (j.status !== 0) { showTabError(body, 4, loadAwards); return; }
 			AWARDS = j.result || [];
 			if (!AWARDS.length) { body.innerHTML = '<tr><td colspan="4" class="as-empty-mini">No awards yet.</td></tr>'; return; }
 			body.innerHTML = AWARDS.map(function(a){
@@ -5225,33 +5026,31 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			body.querySelectorAll('[data-award-edit]').forEach(function(b){ b.addEventListener('click', function(){ openAwardModal(b.getAttribute('data-award-edit')); }); });
 			body.querySelectorAll('[data-award-del]').forEach(function(b){ b.addEventListener('click', function(){
 				tnConfirm({ title: 'Delete Award', body: 'Delete this award?', danger: true, confirmLabel: 'Delete', onConfirm: function(){
-					var fd = new FormData(); fd.append('AwardId', b.getAttribute('data-award-del'));
-					ASApi.comp('award.delete', fd).then(function(j){ if (j.status === 0) loadAwards(); else asToast('Error: ' + (j.error || ''), true); });
+					ASApi.comp('award.delete', { AwardId: b.getAttribute('data-award-del') }).then(function(j){ if (j.status === 0) loadAwards(); else toastError(j); });
 				}});
 			}); });
-		}, function(){ showTabError(body, 4, loadAwards); });
+		});
 	}
 
-	function taxonomyOptions(filter) {
-		// filter: 'field' (depth 0), 'category' (depth 1), 'all'
+	// A select's options: [value, label] pairs under "select", with the chosen one marked.
+	function optionsHtml(pairs, chosen) {
+		return '<option value="">— select —</option>' + pairs.map(function(p){
+			return '<option value="' + p[0] + '"' + (String(p[0]) === String(chosen) ? ' selected' : '') + '>' + escHtml(p[1]) + '</option>';
+		}).join('');
+	}
+	// The fields (depth 0) or the categories (depth 1), each with the path to it.
+	function taxonomyOptions(depth, chosen) {
 		var byId = {}; TAX_FLAT.forEach(function(n){ byId[n.TaxonomyId] = n; });
 		function pathOf(n){ var parts=[n.Name]; var p = n.ParentId; while (p) { var pn = byId[p]; if (!pn) break; parts.unshift(pn.Name); p = pn.ParentId; } return parts.join(' › '); }
-		var nodes = TAX_FLAT.slice().sort(function(a,b){ return (a.Depth - b.Depth) || (a.SortOrder - b.SortOrder); });
-		if (filter === 'field')    nodes = nodes.filter(function(n){ return n.Depth === 0; });
-		if (filter === 'category') nodes = nodes.filter(function(n){ return n.Depth === 1; });
-		return '<option value="">— select —</option>' + nodes.map(function(n){ return '<option value="' + n.TaxonomyId + '">' + escHtml(pathOf(n)) + '</option>'; }).join('');
+		var nodes = TAX_FLAT.filter(function(n){ return n.Depth === depth; }).sort(function(a,b){ return a.SortOrder - b.SortOrder; });
+		return optionsHtml(nodes.map(function(n){ return [n.TaxonomyId, pathOf(n)]; }), chosen);
 	}
+	function criterionPairs() { return CRITERIA_CACHE.map(function(c){ return [c.CriterionId, c.Name]; }); }
+	function criterionOptions(chosen) { return optionsHtml(criterionPairs(), chosen); }
 
-	function criterionOptions(includeDoc) {
-		var opts = '<option value="">— select —</option>';
-		if (includeDoc) opts += '<option value="documentation">(Documentation criterion — auto-detect)</option>';
-		opts += CRITERIA_CACHE.map(function(c){ return '<option value="' + c.CriterionId + '">' + escHtml(c.Name) + '</option>'; }).join('');
-		return opts;
-	}
-
-	function ruleOf(kind){ return (ruleState.eligibility || []).find(function(r){ return r.kind === kind; }); }
+	function ruleOf(kind){ return ruleState.eligibility.find(function(r){ return r.kind === kind; }); }
 	function setRule(kind, rule){
-		ruleState.eligibility = (ruleState.eligibility || []).filter(function(r){ return r.kind !== kind; });
+		ruleState.eligibility = ruleState.eligibility.filter(function(r){ return r.kind !== kind; });
 		if (rule) ruleState.eligibility.unshift(rule);
 		schedulePreview();
 	}
@@ -5287,12 +5086,12 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var host = document.getElementById('as-elig-list');
 		host.innerHTML = '';
 		renderEligibilityWho();
-		(ruleState.eligibility || []).forEach(function(rule, idx){
+		ruleState.eligibility.forEach(function(rule, idx){
 			if (rule.kind === 'division' || rule.kind === 'ladder_caps') return; // they have their own controls
 			var row = document.createElement('div');
 			row.className = 'as-elig-row';
 			var kindSel = '<select class="as-elig-kind" aria-label="Eligibility rule ' + (idx + 1) + ' — condition">' + ELIG_KINDS.map(function(k){ return '<option value="' + k.id + '"' + (k.id === rule.kind ? ' selected' : '') + '>' + k.label + '</option>'; }).join('') + '</select>';
-			var argsHtml = elligArgsHtml(rule);
+			var argsHtml = eligArgsHtml(rule);
 			row.innerHTML = kindSel
 				+ '<div class="as-elig-args" role="group" aria-label="Eligibility rule ' + (idx + 1) + ' — settings">' + argsHtml + '</div>'
 				+ '<div class="as-row-tools"><button type="button" class="as-row-del as-tip as-tip-right" data-tip="Remove" aria-label="Remove eligibility rule ' + (idx + 1) + '"><i class="fas fa-times"></i></button></div>';
@@ -5318,22 +5117,22 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			});
 		});
 	}
-	function elligArgsHtml(rule){
+	function eligArgsHtml(rule){
 		var kind = rule.kind;
 		// M23: every one of these controls was previously nameless — the surrounding text is
 		// bare markup, not a <label>, so each carries its own aria-label.
 		if (kind === 'field') {
-			return '<select data-arg="field_taxonomy_id" aria-label="Field">' + taxonomyOptions('field').replace('value="' + (rule.field_taxonomy_id || '') + '"', 'value="' + (rule.field_taxonomy_id || '') + '" selected') + '</select>';
+			return '<select data-arg="field_taxonomy_id" aria-label="Field">' + taxonomyOptions(0, rule.field_taxonomy_id) + '</select>';
 		}
 		if (kind === 'category') {
-			return '<select data-arg="category_taxonomy_id" aria-label="Category">' + taxonomyOptions('category').replace('value="' + (rule.category_taxonomy_id || '') + '"', 'value="' + (rule.category_taxonomy_id || '') + '" selected') + '</select>';
+			return '<select data-arg="category_taxonomy_id" aria-label="Category">' + taxonomyOptions(1, rule.category_taxonomy_id) + '</select>';
 		}
 		if (kind === 'documentation_required') return '<span style="color:var(--ork-text-muted);font-size:0.85em">Entry must include documentation text.</span>';
 		if (kind === 'min_judges') {
 			return '<input type="number" data-arg="value" min="1" inputmode="numeric" aria-label="Minimum number of judges" value="' + rule.value + '" style="width:70px"> or more judges';
 		}
 		if (kind === 'min_criterion') {
-			return '<select data-arg="criterion_id" aria-label="Criterion">' + criterionOptions(false).replace('value="' + (rule.criterion_id || '') + '"', 'value="' + (rule.criterion_id || '') + '" selected') + '</select>'
+			return '<select data-arg="criterion_id" aria-label="Criterion">' + criterionOptions(rule.criterion_id) + '</select>'
 				// F49: a per-criterion score, so the competition's own scoring bounds apply directly.
 				+ '&nbsp;at least&nbsp;<input type="number" data-arg="threshold" min="' + SCORE_MIN + '" max="' + SCORE_MAX + '" step="0.1" inputmode="decimal" aria-label="Minimum score on this criterion" value="' + rule.threshold + '" style="width:70px">';
 		}
@@ -5350,23 +5149,22 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		rule[arg] = val;
 	}
 
-	function ranksArtisans(){ return /_per_participant$/.test((ruleState.ranking && ruleState.ranking.mode) || ''); }
 	// Starts on the criterion that counts most and is not used yet, so the rule works as it stands.
 	function newTiebreaker(kind){
 		if (kind !== 'higher_in_criterion') return { kind: kind };
-		var used = (ruleState.tiebreakers || []).map(function(t){ return Number(t.criterion_id); });
+		var used = ruleState.tiebreakers.map(function(t){ return Number(t.criterion_id); });
 		var best = CRITERIA_CACHE.filter(function(c){ return used.indexOf(Number(c.CriterionId)) === -1; }).sort(function(a, b){ return b.Weight - a.Weight; })[0] || CRITERIA_CACHE[0];
 		return { kind: kind, criterion_id: best ? best.CriterionId : '' };
 	}
 	function renderTiebreakerList(){
 		var host = document.getElementById('as-tb-list');
 		host.innerHTML = '';
-		(ruleState.tiebreakers || []).forEach(function(tb, idx){
+		ruleState.tiebreakers.forEach(function(tb, idx){
 			var row = document.createElement('div');
 			row.className = 'as-tb-row';
-			var kindSel = '<select class="as-tb-kind" aria-label="Tiebreaker ' + (idx + 1) + ' — rule">' + TB_KINDS.filter(function(k){ return k.id === tb.kind || !(k.retired || k.artisans && !ranksArtisans()); }).map(function(k){ return '<option value="' + k.id + '"' + (k.id === tb.kind ? ' selected' : '') + '>' + k.label + '</option>'; }).join('') + '</select>';
+			var kindSel = '<select class="as-tb-kind" aria-label="Tiebreaker ' + (idx + 1) + ' — rule">' + TB_KINDS.filter(function(k){ return k.id === tb.kind || !(k.retired || k.artisans && !ranksArtisans(ruleState)); }).map(function(k){ return '<option value="' + k.id + '"' + (k.id === tb.kind ? ' selected' : '') + '>' + k.label + '</option>'; }).join('') + '</select>';
 			var argsHtml = tb.kind === 'higher_in_criterion'
-				? '<select data-arg="criterion_id" aria-label="Tiebreaker ' + (idx + 1) + ' — criterion">' + criterionOptions(false).replace('value="' + (tb.criterion_id || '') + '"', 'value="' + (tb.criterion_id || '') + '" selected') + '</select>'
+				? '<select data-arg="criterion_id" aria-label="Tiebreaker ' + (idx + 1) + ' — criterion">' + criterionOptions(tb.criterion_id) + '</select>'
 				: '';
 			row.innerHTML = kindSel
 				+ '<div class="as-tb-args">' + argsHtml + '</div>'
@@ -5403,10 +5201,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	function renderWeightHost(){
 		var host = document.getElementById('as-weight-host');
-		var visible = ruleState.ranking && ruleState.ranking.mode === 'weighted';
+		var visible = ruleState.ranking.mode === 'weighted';
 		host.style.display = visible ? '' : 'none';
 		if (!visible) return;
-		var weights = (ruleState.ranking && ruleState.ranking.weights) || {};
+		var weights = ruleState.ranking.weights || {};
 		host.innerHTML = '<div style="font-size:0.82em;color:var(--ork-text-muted);margin-bottom:6px">Set a weight per criterion (0 = ignore).</div>'
 			+ CRITERIA_CACHE.map(function(c){
 				var w = weights[c.CriterionId] != null ? weights[c.CriterionId] : 1;
@@ -5425,43 +5223,36 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 
 	function applyPreset(preset, defaultName){
-		var DOC_TOKEN = 'documentation', division = ruleOf('division');
+		var nameEl = document.getElementById('as-award-name'), division = ruleOf('division');
+		ruleState = blankRules();
+		ruleState.preset = preset;
 		switch (preset) {
 			case 'best_in_show':
-				ruleState = blankRules(); ruleState.preset = preset;
 				if (CRITERIA_CACHE.length) ruleState.tiebreakers = [newTiebreaker('higher_in_criterion')];
 				break;
 			case 'best_novice':
-				ruleState = blankRules(); ruleState.preset = preset;
 				ruleState.eligibility = [{ kind: 'ladder_caps', caps: Object.assign({}, NOVICE_CAPS) }];
-				if (/^(New Award)?$/.test(document.getElementById('as-award-name').value.trim())) document.getElementById('as-award-name').value = 'Best Novice Entry';
+				if (/^(New Award)?$/.test(nameEl.value.trim())) nameEl.value = 'Best Novice Entry';
 				break;
 			case 'best_in_field':
-				ruleState = blankRules(); ruleState.preset = preset;
 				ruleState.eligibility = [{ kind: 'field', field_taxonomy_id: '' }];
 				break;
 			case 'best_in_category':
-				ruleState = blankRules(); ruleState.preset = preset;
 				ruleState.eligibility = [{ kind: 'category', category_taxonomy_id: '' }];
 				break;
 			case 'best_documentation':
-				ruleState = blankRules(); ruleState.preset = preset;
-				ruleState.ranking = { mode: 'criterion_only', criterion_id: DOC_TOKEN };
+				ruleState.ranking = { mode: 'criterion_only', criterion_id: 'documentation' };
 				break;
 			case 'best_x_of_y':
-				ruleState = blankRules(); ruleState.preset = preset;
 				ruleState.ranking = { mode: 'top_n_per_participant', n: 5 };
-				ruleState.diversity = { min_fields: 2, min_categories: 0, min_subcategories: 0 };
+				ruleState.diversity.min_fields = 2;
 				ruleState.tiebreakers = [{ kind: 'more_entries' }];
 				break;
-			case 'custom':
 			default:
-				ruleState = blankRules(); ruleState.preset = 'custom';
+				ruleState.preset = 'custom';
 		}
 		if (division && !defaultName) ruleState.eligibility.unshift(division); // a preset keeps the chosen division
-		if (defaultName && !document.getElementById('as-award-name').value.trim()) {
-			document.getElementById('as-award-name').value = defaultName;
-		}
+		if (defaultName && !nameEl.value.trim()) nameEl.value = defaultName;
 		writeStateToForm();
 		schedulePreview();
 	}
@@ -5471,22 +5262,18 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		// Highlight active preset chip
 		document.querySelectorAll('.as-preset-chip').forEach(function(b){ b.classList.toggle('as-active', b.getAttribute('data-preset') === ruleState.preset); });
 		// Ranking radios + helpers
-		var mode = (ruleState.ranking && ruleState.ranking.mode) || 'single_best';
-		var radios = document.querySelectorAll('input[name="as-rank-mode"]'); radios.forEach(function(r){ r.checked = (r.value === mode); });
-		document.getElementById('as-rank-n').value = (ruleState.ranking && ruleState.ranking.n) || 5;
-		document.getElementById('as-rank-criterion').innerHTML = criterionOptions(true);
-		if (ruleState.ranking && ruleState.ranking.criterion_id != null) document.getElementById('as-rank-criterion').value = ruleState.ranking.criterion_id;
-		// Diversity (visible iff per-participant)
-		var divHost = document.getElementById('as-diversity-host');
-		divHost.style.display = (mode === 'top_n_per_participant' || mode === 'all_per_participant') ? '' : 'none';
-		document.getElementById('as-div-fields').value = (ruleState.diversity && ruleState.diversity.min_fields)        || 0;
-		document.getElementById('as-div-cats').value   = (ruleState.diversity && ruleState.diversity.min_categories)    || 0;
-		document.getElementById('as-div-subs').value   = (ruleState.diversity && ruleState.diversity.min_subcategories) || 0;
+		var ranking = ruleState.ranking, winners = ruleState.winners;
+		document.querySelectorAll('input[name="as-rank-mode"]').forEach(function(r){ r.checked = (r.value === (ranking.mode || 'single_best')); });
+		document.getElementById('as-rank-n').value = ranking.n || 5;
+		document.getElementById('as-rank-criterion').innerHTML = optionsHtml([['documentation', '(Documentation criterion — auto-detect)']].concat(criterionPairs()), ranking.criterion_id);
+		document.getElementById('as-diversity-host').style.display = ranksArtisans(ruleState) ? '' : 'none';
+		document.getElementById('as-div-fields').value = ruleState.diversity.min_fields        || 0;
+		document.getElementById('as-div-cats').value   = ruleState.diversity.min_categories    || 0;
+		document.getElementById('as-div-subs').value   = ruleState.diversity.min_subcategories || 0;
 		// Winners
-		var winMode = (ruleState.winners && ruleState.winners.mode) || 'single';
-		document.querySelectorAll('input[name="as-win-mode"]').forEach(function(r){ r.checked = (r.value === winMode); });
-		document.getElementById('as-win-n').value   = (ruleState.winners && ruleState.winners.n)         || 3;
-		document.getElementById('as-win-thr').value = (ruleState.winners && ruleState.winners.threshold) != null ? ruleState.winners.threshold : 4.5;
+		document.querySelectorAll('input[name="as-win-mode"]').forEach(function(r){ r.checked = (r.value === (winners.mode || 'single')); });
+		document.getElementById('as-win-n').value   = winners.n || 3;
+		document.getElementById('as-win-thr').value = winners.threshold != null ? winners.threshold : 4.5;
 		document.getElementById('as-co-winners').checked = !!ruleState.allow_co_winners;
 		// Lists
 		renderEligibilityList();
@@ -5499,15 +5286,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var mode = document.querySelector('input[name="as-rank-mode"]:checked');
 		mode = mode ? mode.value : 'single_best';
 		ruleState.ranking = { mode: mode };
-		if (mode === 'top_n_per_participant' || mode === 'all_per_participant') {
-			ruleState.ranking.n = Number(document.getElementById('as-rank-n').value) || 5;
-		}
-		if (mode === 'criterion_only') {
-			var v = document.getElementById('as-rank-criterion').value;
-			ruleState.ranking.criterion_id = v;
-		}
+		if (ranksArtisans(ruleState)) ruleState.ranking.n = Number(document.getElementById('as-rank-n').value) || 5;
+		if (mode === 'criterion_only') ruleState.ranking.criterion_id = document.getElementById('as-rank-criterion').value;
 		if (mode === 'weighted') {
-			ruleState.ranking.weights = ruleState.ranking.weights || {};
+			ruleState.ranking.weights = {};
 			document.querySelectorAll('#as-weight-host input[data-cid]').forEach(function(el){
 				ruleState.ranking.weights[el.getAttribute('data-cid')] = Number(el.value);
 			});
@@ -5536,16 +5318,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 	function runPreview(){
 		readStateFromForm();
-		// Re-render the diversity host visibility now that ranking might have changed
-		var mode = ruleState.ranking.mode;
-		document.getElementById('as-diversity-host').style.display = (mode === 'top_n_per_participant' || mode === 'all_per_participant') ? '' : 'none';
-		document.getElementById('as-weight-host').style.display = mode === 'weighted' ? '' : 'none';
-		if (mode === 'weighted' && document.getElementById('as-weight-host').innerHTML === '') renderWeightHost();
-		var fd = new FormData();
-		fd.append('Rules', JSON.stringify(ruleState));
-		fd.append('AwardId', document.getElementById('as-award-id').value);
 		var seq = ++previewSeq;
-		ASApi.comp('award.preview', fd).then(function(j){
+		ASApi.comp('award.preview', { Rules: JSON.stringify(ruleState), AwardId: document.getElementById('as-award-id').value }).then(function(j){
 			if (seq !== previewSeq) return; // a newer edit is already being worked out
 			var body = document.getElementById('as-preview-body');
 			if (j.status !== 0) {
@@ -5565,7 +5339,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					if (w.Type === 'participant') detail = ' — ' + (w.EntriesCounted | 0) + (w.EntriesCounted == 1 ? ' entry' : ' entries');
 					html += '<div class="as-preview-winner">'
 						+ '<span class="as-preview-winner-name">' + label + escHtml(w.Persona || '—') + escHtml(detail) + '</span>'
-						+ '<span class="as-preview-winner-score">' + (w.Aggregate != null ? Number(w.Aggregate).toFixed(2) : '—') + '</span>'
+						+ '<span class="as-preview-winner-score">' + fmtNum(w.Aggregate) + '</span>'
 						+ '</div>';
 				});
 				if (winners.length > 5) html += '<div style="font-size:0.78em;color:var(--ork-text-muted);margin-top:4px">… and ' + (winners.length - 5) + ' more</div>';
@@ -5584,15 +5358,14 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				document.getElementById('as-award-name').value = a ? a.Name : '';
 				document.getElementById('as-award-desc').value = a ? (a.Description || '') : '';
 				if (a) {
-					ruleState = JSON.parse(JSON.stringify(awardRules(a)));
-					if (!ruleState.preset) ruleState.preset = 'custom';
-					(ruleState.eligibility || []).forEach(fillRule);
+					ruleState = Object.assign(blankRules(), { preset: 'custom' }, JSON.parse(JSON.stringify(awardRules(a))));
+					ruleState.eligibility.forEach(fillRule);
+					writeStateToForm();
+					schedulePreview();
 				} else {
 					applyPreset('best_in_show', 'New Award');
 				}
-				writeStateToForm();
 				openModal('as-award-modal');
-				schedulePreview();
 			});
 	}
 
@@ -5603,7 +5376,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	document.querySelectorAll('input[name="as-rank-mode"]').forEach(function(r){
 		r.addEventListener('change', function(){
 			ruleState.ranking = { mode: r.value };
-			if (!ranksArtisans()) ruleState.tiebreakers = (ruleState.tiebreakers || []).filter(function(t){ return t.kind !== 'more_entries'; });
+			if (!ranksArtisans(ruleState)) ruleState.tiebreakers = ruleState.tiebreakers.filter(function(t){ return t.kind !== 'more_entries'; });
 			writeStateToForm(); schedulePreview();
 		});
 	});
@@ -5615,12 +5388,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		r.addEventListener('change', schedulePreview);
 	});
 	bind('as-elig-add', 'click', function(){
-		ruleState.eligibility = ruleState.eligibility || [];
 		ruleState.eligibility.push({ kind: 'field', field_taxonomy_id: '' });
 		renderEligibilityList(); schedulePreview();
 	});
 	bind('as-tb-add', 'click', function(){
-		ruleState.tiebreakers = ruleState.tiebreakers || [];
 		ruleState.tiebreakers.push(newTiebreaker('higher_in_criterion'));
 		renderTiebreakerList(); schedulePreview();
 	});
@@ -5629,21 +5400,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		readStateFromForm();
 		var name = document.getElementById('as-award-name').value.trim();
 		if (!name) { asToast('Award name is required.', true); return; }
-		var fd = new FormData();
-		fd.append('AwardId',   document.getElementById('as-award-id').value);
-		fd.append('Name',      name);
-		fd.append('Description', document.getElementById('as-award-desc').value);
-		fd.append('AwardType', ruleState.preset || 'custom');
-		// Persist a couple of legacy hint columns for backward compat / nicer summaries.
-		var firstField = (ruleState.eligibility || []).find(function(e){ return e.kind === 'field' || e.kind === 'category'; });
-		if (firstField) fd.append('FieldTaxonomyId', firstField.field_taxonomy_id || firstField.category_taxonomy_id || '');
-		if (ruleState.ranking && ruleState.ranking.mode === 'top_n_per_participant') fd.append('TopN', ruleState.ranking.n || 5);
-		if (ruleState.diversity) {
-			if (ruleState.diversity.min_fields)     fd.append('MinDistinctFields',     ruleState.diversity.min_fields);
-			if (ruleState.diversity.min_categories) fd.append('MinDistinctCategories', ruleState.diversity.min_categories);
-		}
-		fd.append('Rules', JSON.stringify(ruleState));
-		ASApi.comp('award.save', fd).then(function(j){ if (j.status === 0) { closeModal('as-award-modal'); loadAwards(); } else asToast('Error: ' + (j.error || ''), true); });
+		ASApi.comp('award.save', {
+			AwardId: document.getElementById('as-award-id').value, Name: name, Description: document.getElementById('as-award-desc').value,
+			AwardType: ruleState.preset, Rules: JSON.stringify(ruleState)
+		}).then(function(j){ if (j.status === 0) { closeModal('as-award-modal'); loadAwards(); } else toastError(j); });
 	});
 	<?php endif; ?>
 
@@ -5692,7 +5452,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function loadPresetList(type) {
 		return asFetchJson(UIR + 'ArtsSciencesAjax/preset/' + KINGDOM_ID + '/list&Type=' + type)
 			.then(function(j){
-				PRESET_STATE[type].list = (j && j.status === 0) ? (j.result || []) : [];
+				PRESET_STATE[type].list = j.status === 0 ? (j.result || []) : [];
 				// If active preset was deleted out-from-under us, drop it
 				if (PRESET_STATE[type].active && !PRESET_STATE[type].list.find(function(p){ return p.PresetId == PRESET_STATE[type].active.PresetId; })) {
 					PRESET_STATE[type].active = null;
@@ -5712,9 +5472,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 		bar.querySelector('[data-preset-load]').addEventListener('click', function(){
 			var pid = sel.value; if (!pid) return;
-			var fd = new FormData(); fd.append('PresetId', pid); fd.append('Type', type);
-			ASApi.comp('preset.preview', fd).then(function(j){
-				if (j.status !== 0) { asToast('Error: ' + (j.error || ''), true); return; }
+			ASApi.comp('preset.preview', { PresetId: pid, Type: type }).then(function(j){
+				if (j.status !== 0) { toastError(j); return; }
 				var info = j.result || {};
 				var name = info.PresetName || '(unnamed)';
 				var msg;
@@ -5733,9 +5492,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					? 'Load Taxonomy Preset "' + name + '"?'
 					: 'Load Award Preset "' + name + '"?';
 				tnConfirm({ title: title, body: msg, danger: true, confirmLabel: 'Load Preset', requireText: name, onConfirm: function(){
-					var fd2 = new FormData(); fd2.append('PresetId', pid);
-					ASApi.comp('preset.load_' + type, fd2).then(function(j2){
-						if (j2.status !== 0) { asToast('Error: ' + (j2.error || ''), true); return; }
+					ASApi.comp('preset.load_' + type, { PresetId: pid }).then(function(j2){
+						if (j2.status !== 0) { toastError(j2); return; }
 						PRESET_STATE[type].active = PRESET_STATE[type].list.find(function(p){ return p.PresetId == pid; }) || null;
 						refreshPresetButtons(type);
 						var left = (j2.result && j2.result.Unmatched) || [];
@@ -5765,13 +5523,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var active = PRESET_STATE[type].active; if (!active) return;
 			var what = type === 'taxonomy' ? 'taxonomy tree' : 'awards';
 			tnConfirm({ title: 'Update Preset', body: 'Update preset "' + active.Name + '" with the current ' + what + '? The previous snapshot will be overwritten.', danger: true, confirmLabel: 'Update', onConfirm: function(){
-				var fd = new FormData();
-				fd.append('KingdomId',   KINGDOM_ID);
-				fd.append('PresetId',    active.PresetId);
-				fd.append('Name',        active.Name);
-				fd.append('Description', active.Description || '');
-				ASApi.comp('preset.save_' + type, fd).then(function(j){
-					if (j.status !== 0) { asToast('Error: ' + (j.error || ''), true); return; }
+				ASApi.comp('preset.save_' + type, { KingdomId: KINGDOM_ID, PresetId: active.PresetId, Name: active.Name, Description: active.Description || '' }).then(function(j){
+					if (j.status !== 0) { toastError(j); return; }
 					loadPresetList(type);
 				});
 			}});
@@ -5783,7 +5536,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				var fd = new FormData(); fd.append('PresetId', active.PresetId); fd.append('Type', type);
 				asFetchJson(UIR + 'ArtsSciencesAjax/preset/' + KINGDOM_ID + '/delete', { method: 'POST', body: fd })
 					.then(function(j){
-						if (j.status !== 0) { asToast('Error: ' + (j.error || ''), true); return; }
+						if (j.status !== 0) { toastError(j); return; }
 						PRESET_STATE[type].active = null;
 						loadPresetList(type);
 					});
@@ -5796,13 +5549,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var name = document.getElementById('as-preset-save-name').value.trim();
 		var desc = document.getElementById('as-preset-save-desc').value;
 		if (!name) { asToast('Name is required.', true); return; }
-		var fd = new FormData();
-		fd.append('KingdomId',   KINGDOM_ID);
-		fd.append('PresetId',    '');
-		fd.append('Name',        name);
-		fd.append('Description', desc);
-		ASApi.comp('preset.save_' + type, fd).then(function(j){
-			if (j.status !== 0) { asToast('Error: ' + (j.error || ''), true); return; }
+		ASApi.comp('preset.save_' + type, { KingdomId: KINGDOM_ID, PresetId: '', Name: name, Description: desc }).then(function(j){
+			if (j.status !== 0) { toastError(j); return; }
 			closeModal('as-preset-save-modal');
 			// Result is either an int (taxonomy) or { PresetId, AwardCount, SkippedFieldScoped } (award)
 			var pid = (j.result && typeof j.result === 'object') ? j.result.PresetId : j.result;
