@@ -261,6 +261,14 @@ class KnightCandidate
             $s = $this->suggestions($kingdomId, 0);
             $out['Suggestions'] = array_values(array_filter($s['Suggestions'] ?? [], fn ($p) => $p['MundaneId'] !== $uid));
         }
+        $lists = $out['Stages'] + ['suggestions' => $out['Suggestions']];
+        $holds = $this->holdings(array_unique(array_column(array_merge(...array_values($lists)), 'MundaneId')));
+        foreach ($lists as $s => $list) {
+            $lists[$s] = array_map(fn ($p) => $p + ['KnightOrders' => self::ordersHeld($holds, $p['MundaneId'])], $list);
+        }
+        $out['Suggestions'] = $lists['suggestions'];
+        unset($lists['suggestions']);
+        $out['Stages'] = $lists;
         return $out;
     }
 
@@ -728,6 +736,7 @@ class KnightCandidate
             return $this->fail('That candidate does not exist.');
         }
         $card = $cards[0];
+        $card['KnightOrders'] = self::ordersHeld($this->holdings([$card['MundaneId']]), $card['MundaneId']);
 
         $history = [];
         $this->db->Clear();
@@ -1026,6 +1035,12 @@ class KnightCandidate
             $by[(int) $orderId][] = (int) $masterId;
         }
         return $by;
+    }
+
+    /** @return int[] the knighthood award ids $mundaneId holds now, in ORDERS order; $holds is from holdings(). */
+    private static function ordersHeld(array $holds, int $mundaneId): array
+    {
+        return array_values(array_filter(array_keys(KnightCircle::ORDERS), fn ($id) => isset($holds[$mundaneId][$id])));
     }
 
     /** @return array<int,array<int,int>> mundane_id => [order_id => awards_id] for the given players. */

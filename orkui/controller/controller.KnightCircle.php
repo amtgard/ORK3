@@ -78,6 +78,7 @@ class Controller_KnightCircle extends Controller
             'urls'        => [
                 'ajax'         => UIR . 'KnightCircleAjax/',
                 'playersearch' => UIR . 'KingdomAjax/playersearch/' . $kid,
+                'images'       => '//' . $_SERVER['HTTP_HOST'] . '/assets/images/',
                 'player'       => UIR . 'Player/profile/',
                 'kingdom'      => UIR . 'Kingdom/profile/' . $kid,
             ],

@@ -146,6 +146,9 @@ asking for the outcome, the votes for, against and abstaining, and a comment. Le
 count was taken. Comments can be read by everyone who sees Candidates; use a note for anything private. Every move is written to the
 candidate's history.
 
+**Already a knight.** A coloured belt beside a name, the same one profiles use, marks each knighthood the
+player already holds. Hover over it for the order. Belts also show on suggested players and in the card's panel.
+
 **One player, several orders.** When a player has more than one candidacy in a column, the cards stack. Drag
 the stack, or use **Move all**, to move every order together. Click it to split it into separate cards, each
 of which drags and moves on its own; **Stack** gathers them again. Closing a vote on a stack records one

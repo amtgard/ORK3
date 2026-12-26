@@ -58,6 +58,14 @@
         if (!o) { return '<span class="kc-ochip kc-o-none">Order not set</span>'; }
         return '<span class="kc-ochip kc-o-' + esc(o.short.toLowerCase()) + '" data-tip="' + esc(o.name) + '">' + esc(o.short) + '</span>';
     }
+    /** The profile's coloured belts, one per knighthood the player already holds. */
+    function belts(p) {
+        var imgs = (p.KnightOrders || []).map(function (id) {
+            var o = ORDER_BY_ID[id];
+            return o ? '<img class="kc-belt" draggable="false" src="' + esc(C.urls.images + 'belt-' + o.short.toLowerCase() + '.png') + '" alt="' + esc(o.name) + '" data-tip="' + esc(o.name) + '">' : '';
+        }).join('');
+        return imgs && ' <span class="kc-belts">' + imgs + '</span>';
+    }
     function playerLink(id, name) {
         return '<a class="kc-link" href="' + esc(C.urls.player + id) + '">' + esc(name || ('Player ' + id)) + '</a>';
     }
@@ -757,7 +765,7 @@
             box.appendChild(under);
         });
         var top = el('div', 'kc-card-c kc-stack-top kc-o-edge-' + orderShort(+own[0].OrderAwardId).toLowerCase(),
-            '<div class="kc-c-top"><span class="kc-c-name">' + esc(name) + '</span><span class="kc-stack-n"><i class="fas fa-layer-group" aria-hidden="true"></i> ' + own.length + '</span></div>'
+            '<div class="kc-c-top"><span class="kc-c-name">' + esc(name) + belts(own[0]) + '</span><span class="kc-stack-n"><i class="fas fa-layer-group" aria-hidden="true"></i> ' + own.length + '</span></div>'
             + '<div class="kc-c-sub">' + esc(pick(own[0], ['ParkName'], '')) + '</div>'
             + '<div class="kc-stack-chips">' + own.map(function (c) { return orderChip(+c.OrderAwardId); }).join('') + '</div>'
             + '<div class="kc-c-foot"></div>');
@@ -803,7 +811,7 @@
         d.tabIndex = 0;
         var src = pick(c, ['Source'], '');
         var srcBadge = src === 'master_auto' ? '<span class="kc-badge kc-b-auto" data-tip="Added automatically because they hold a Master of this order\'s ladder.">Auto</span>' : '';
-        d.innerHTML = '<div class="kc-c-top"><span class="kc-c-name">' + esc(pick(c, ['Persona'], 'Player ' + mid)) + '</span>' + orderChip(oid) + '</div>'
+        d.innerHTML = '<div class="kc-c-top"><span class="kc-c-name">' + esc(pick(c, ['Persona'], 'Player ' + mid)) + belts(c) + '</span>' + orderChip(oid) + '</div>'
             + '<div class="kc-c-sub">' + esc(pick(c, ['ParkName'], '')) + ' ' + srcBadge + '</div>'
             + qualifierLine(c, oid)
             + (c.KnightRevoked ? REVOKED_BADGE : '')
@@ -1052,7 +1060,7 @@
             var lastIn = isoDay(pick(s, ['LastSignIn'], '') || '');
             var seen = s.Recent ? '' : '<div class="kc-c-sub">' + (lastIn ? 'Last signed in ' + esc(niceDate(lastIn)) : 'No sign-ins on record') + '</div>';
             var ladder = pick(s, ['LadderName', 'AwardName', 'Ladder'], '');
-            row.innerHTML = '<div class="kc-sg-main"><span class="kc-c-name">' + playerLink(mid, pick(s, ['Persona'], '')) + '</span> ' + (oid ? orderChip(oid) : '')
+            row.innerHTML = '<div class="kc-sg-main"><span class="kc-c-name">' + playerLink(mid, pick(s, ['Persona'], '')) + belts(s) + '</span> ' + (oid ? orderChip(oid) : '')
                 + '<div class="kc-c-sub">' + esc(pick(s, ['ParkName'], '')) + (ladder ? ' &middot; ' + esc(ladder) : '') + (rank !== '' ? ' <span class="kc-dim">rank ' + esc(rank) + '</span>' : '') + '</div>' + seen + '</div>';
             if (CAN_MANAGE) {
                 var act = el('div', 'kc-sg-act');
@@ -1193,8 +1201,8 @@
             p.focus();
         });
     }
-    function panelHead(title) {
-        var h = el('div', 'kc-panel-head', '<h2 class="kc-panel-title" id="kc-panel-title" tabindex="-1">' + esc(title) + '</h2>');
+    function panelHead(title, after) {
+        var h = el('div', 'kc-panel-head', '<h2 class="kc-panel-title" id="kc-panel-title" tabindex="-1">' + esc(title) + (after || '') + '</h2>');
         var x = el('button', 'kc-x', '<i class="fas fa-times" aria-hidden="true"></i>');
         x.type = 'button';
         x.setAttribute('aria-label', 'Close');
@@ -1252,7 +1260,7 @@
         var oid = +pick(c, ['OrderAwardId', 'AwardId'], 0);
         var stage = pick(c, ['Stage'], '');
         p.innerHTML = '';
-        p.appendChild(panelHead(pick(c, ['Persona'], 'Candidate')));
+        p.appendChild(panelHead(pick(c, ['Persona'], 'Candidate'), belts(c)));
         var sum = el('div', 'kc-panel-sum', playerLink(mid, 'Open player record') + ' ' + orderChip(oid) + ' <span class="kc-badge kc-b-stage">' + esc(STAGE_LABEL[stage] || stage) + '</span>' + (c.KnightRevoked ? REVOKED_BADGE : ''));
         p.appendChild(sum);
         // facts

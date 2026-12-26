@@ -512,6 +512,23 @@ final class KnightCandidateTest extends TestCase
         $this->assertSame(3, $this->kc->candidate($viewer, $own)['Status'], 'own candidacy detail is hidden too');
     }
 
+    public function testCardsListTheKnighthoodsAPlayerHoldsNow(): void
+    {
+        $gmok   = $this->gmok();
+        $knight = $this->player('sitting');
+        $this->knight($knight, 20);
+        $this->knight($knight, 17);
+        $this->knight($knight, 18, 1); // revoked: not held
+        $cid = $this->add($gmok, $knight, 19);
+        $new = $this->add($gmok, $this->player('unbelted'), 19);
+
+        $board = $this->kc->board($gmok, $this->kingdom);
+        $by = array_column($board['Stages']['watchlist'], 'KnightOrders', 'CandidateId');
+        $this->assertSame([17, 20], $by[$cid]);
+        $this->assertSame([], $by[$new]);
+        $this->assertSame([17, 20], $this->kc->candidate($gmok, $cid)['Candidate']['KnightOrders']);
+    }
+
     public function testNotesAreAddedAndSoftDeleted(): void
     {
         $gmok = $this->gmok();
