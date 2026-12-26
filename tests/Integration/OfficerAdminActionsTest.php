@@ -28,7 +28,9 @@ final class OfficerAdminActionsTest extends TestCase
         foreach (['actionTransition', 'actionAddHistory', 'actionEditHistory', 'actionDeleteHistory'] as $m) {
             $start = strpos($src, "function {$m}(");
             self::assertNotFalse($start, "{$m} must exist");
-            $body = substr($src, $start, 1200);
+            $end = strpos($src, "\n    }\n", $start);
+            self::assertNotFalse($end);
+            $body = substr($src, $start, $end - $start);
             self::assertStringContainsString(
                 '$this->session->token',
                 $body,
@@ -44,7 +46,10 @@ final class OfficerAdminActionsTest extends TestCase
         $src = file_get_contents(dirname(__DIR__, 2) . '/orkui/controller/controller.OfficerAdminAjax.php');
         foreach (['actionEditHistory', 'actionDeleteHistory'] as $m) {
             $start = strpos($src, "function {$m}(");
-            $body  = substr($src, $start, 1200);
+            self::assertNotFalse($start, "{$m} must exist");
+            $end = strpos($src, "\n    }\n", $start);
+            self::assertNotFalse($end);
+            $body = substr($src, $start, $end - $start);
             self::assertStringNotContainsString(
                 "'KingdomId'",
                 $body,

@@ -7,16 +7,6 @@ declare(strict_types=1);
  * a throwaway role carrying an exact set of permission keys, an assignment of that role
  * at a scope (with cache invalidation), and legacy ork_authorization rows.
  *
- * Written because RbacGlobalScopeTest, AuthorizationGatePermissionTest and
- * TournamentAuthorizationTest had each hand-rolled the same 14-column ork_mundane
- * INSERT, the same pdoConnection(), and the same "create a role carrying exactly this
- * permission and assign it here" block -- the single most reusable primitive the RBAC
- * work produced, written three times and available to none of the officer suites.
- *
- * Unlike the two copies it replaces, roles are tracked as a LIST: a test that seeds a
- * second role no longer leaks the first one's ork_role / ork_role_permission rows into
- * the shared test database.
- *
  * Every seeded row is removed by cleanup(); call it from tearDown().
  */
 final class RbacRoleFixture

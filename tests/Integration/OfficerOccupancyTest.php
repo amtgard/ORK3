@@ -14,6 +14,7 @@ final class OfficerOccupancyTest extends TestCase
     private const OTHER_KINGDOM = 100015;
 
     private PDO $pdo;
+    private RbacRoleFixture $rbac;
     private OfficerPosition $positions;
     private AuthorizedOfficerFixture $fixture;
     /** @var array<string,int> */
@@ -26,12 +27,8 @@ final class OfficerOccupancyTest extends TestCase
         if (!ork3_test_db_available()) {
             $this->markTestSkipped('Test database is not available.');
         }
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
+        $this->rbac = new RbacRoleFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         $this->positions = new OfficerPosition();
         $this->fixture = new AuthorizedOfficerFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         $this->seedPark(self::PARK_A);
@@ -65,9 +62,7 @@ final class OfficerOccupancyTest extends TestCase
         $this->pdo->exec("DELETE FROM ork_officer_position WHERE canonical_key LIKE '" . self::MARKER . "%'");
         $this->pdo->exec('DELETE FROM ork_park WHERE park_id IN (' . self::PARK_A . ', ' . self::PARK_B . ')');
         $this->pdo->exec('DELETE FROM ork_kingdom WHERE kingdom_id = ' . self::RETIRED_KINGDOM);
-        if ($this->seededMundanes) {
-            $this->pdo->exec('DELETE FROM ork_mundane WHERE mundane_id IN (' . implode(',', $this->seededMundanes) . ')');
-        }
+        $this->rbac->cleanup();
     }
 
     /**
@@ -141,7 +136,6 @@ final class OfficerOccupancyTest extends TestCase
         $positionId = $this->seededPositions['support_a'];
         $first  = $this->seededMundanes[0];
         $second = $this->seedMundane('second');
-        $this->seededMundanes[] = $second;
 
         $token = $this->fixture->createAuthorizedOfficer();
         $base = ['Token' => $token, 'KingdomId' => self::KINGDOM_ID, 'ParkId' => 0,
@@ -263,7 +257,6 @@ final class OfficerOccupancyTest extends TestCase
     {
         $positionId = $this->seedPosition('authgated', 'crown', 1);
         $incoming   = $this->seedMundane('authgated_incoming');
-        $this->seededMundanes[] = $incoming;
         $token = $this->fixture->createAuthorizedOfficer();
 
         $r = $this->positions->SetOccupant([
@@ -297,9 +290,7 @@ final class OfficerOccupancyTest extends TestCase
         $positionId = $this->seededPositions['crown_a'];
         $holderA = $this->seededMundanes[0];
         $holderB = $this->seedMundane('holder_b');
-        $this->seededMundanes[] = $holderB;
         $pastHolder = $this->seedMundane('past');
-        $this->seededMundanes[] = $pastHolder;
         $pastId = $this->seedPastUnknownEndRow($positionId, 'crown_a', $pastHolder);
 
         $token = $this->fixture->createAuthorizedOfficer();
@@ -327,7 +318,6 @@ final class OfficerOccupancyTest extends TestCase
     {
         $positionId = $this->seededPositions['crown_a'];
         $pastHolder = $this->seedMundane('past');
-        $this->seededMundanes[] = $pastHolder;
         $this->seedPastUnknownEndRow($positionId, 'crown_a', $pastHolder);
 
         $token = $this->fixture->createAuthorizedOfficer();
@@ -354,7 +344,6 @@ final class OfficerOccupancyTest extends TestCase
         $role = self::MARKER . '_crown_b';
         $seated = $this->seededMundanes[0];
         $other = $this->seedMundane('other');
-        $this->seededMundanes[] = $other;
 
         $this->pdo->prepare(
             'INSERT INTO ork_officer (kingdom_id, park_id, mundane_id, role, system, authorization_id, position_id, modified)
@@ -381,7 +370,6 @@ final class OfficerOccupancyTest extends TestCase
         $role = self::MARKER . '_support_a';
         $first = $this->seededMundanes[0];
         $second = $this->seedMundane('second');
-        $this->seededMundanes[] = $second;
         $this->seatRaw($positionId, $role, $first);
         $this->seatRaw($positionId, $role, $second);
         $firstRow = $this->insertHistoryRow($positionId, $role, $first, '2021-01-01', 1);
@@ -638,7 +626,6 @@ final class OfficerOccupancyTest extends TestCase
         $support = $this->seededPositions['support_a'];
         $holder = $this->seededMundanes[0];
         $gone = $this->seedMundane('gone');
-        $this->seededMundanes[] = $gone;
 
         $this->seatRaw($crownA, self::MARKER . '_crown_a', $holder);
         $ended = $this->insertHistoryRow($crownA, self::MARKER . '_crown_a', $holder, '2015-01-01', 1);
@@ -671,8 +658,6 @@ final class OfficerOccupancyTest extends TestCase
         $holderA = $this->seededMundanes[0];
         $holderB = $this->seedMundane('holder_b');
         $stale = $this->seedMundane('stale');
-        $this->seededMundanes[] = $holderB;
-        $this->seededMundanes[] = $stale;
 
         $base = $this->historyBase();
         $a = $this->positions->SetOccupant($base + ['MundaneId' => $holderA]);
@@ -793,7 +778,6 @@ final class OfficerOccupancyTest extends TestCase
         $this->seededPositions['global_crown'] = $positionId;
         $holderA = $this->seededMundanes[0];
         $holderB = $this->seedMundane('holder_b');
-        $this->seededMundanes[] = $holderB;
         $token = $this->fixture->createAuthorizedOfficer();
         $this->grantGlobalAdmin($token);
         $base = ['Token' => $token, 'KingdomId' => self::KINGDOM_ID, 'ParkId' => self::PARK_A, 'PositionId' => $positionId];
@@ -854,7 +838,6 @@ final class OfficerOccupancyTest extends TestCase
         $positionId = $this->seededPositions['crown_a'];
         $holderA = $this->seededMundanes[0];
         $holderB = $this->seedMundane('holder_b');
-        $this->seededMundanes[] = $holderB;
         $base = ['Token' => $this->fixture->createAuthorizedOfficer(), 'KingdomId' => self::KINGDOM_ID,
             'ParkId' => self::PARK_A, 'PositionId' => $positionId];
         $a = $this->positions->SetOccupant($base + ['MundaneId' => $holderA]);
@@ -887,7 +870,7 @@ final class OfficerOccupancyTest extends TestCase
     }
 
     // ---------------------------------------------------------------
-    // One set of write rules for officer history (Task 3)
+    // One set of write rules for officer history
     // ---------------------------------------------------------------
 
     private const CURRENT_MANAGED = 'The current term is managed from Crown Officers.';
@@ -1036,7 +1019,6 @@ final class OfficerOccupancyTest extends TestCase
         $id = (int) $current['officer_history_id'];
         $token = $this->fixture->createAuthorizedOfficer();
         $other = $this->seedMundane('edit_other');
-        $this->seededMundanes[] = $other;
 
         foreach ([
             'EndDate' => ['EndDate' => '2026-01-01'],
@@ -1096,7 +1078,6 @@ final class OfficerOccupancyTest extends TestCase
 
             if ($how === 'seat next') {
                 $next = $this->seedMundane('winter_next');
-                $this->seededMundanes[] = $next;
                 $r = $this->positions->SetOccupant($this->historyBase($key) + ['MundaneId' => $next]);
             } else {
                 $r = $this->positions->VacateOfficer($this->historyBase($key) + ['MundaneId' => $this->seededMundanes[0]]);
@@ -1131,7 +1112,6 @@ final class OfficerOccupancyTest extends TestCase
         $id = (int) $current['officer_history_id'];
 
         $next = $this->seedMundane('expect_next');
-        $this->seededMundanes[] = $next;
         $r = $this->positions->SetOccupant($this->historyBase() + ['MundaneId' => $next]);
         self::assertSame(0, (int) $r['Status'], (string) ($r['Error'] ?? ''));
         $closed = $this->historyRow('officer_history_id = ' . $id);
@@ -1240,7 +1220,6 @@ final class OfficerOccupancyTest extends TestCase
 
         // Relinking to another player keeps the recorded name; unlinking replaces it.
         $other = $this->seedMundane('relink');
-        $this->seededMundanes[] = $other;
         $token = $this->fixture->createAuthorizedOfficer();
         $r = $this->positions->EditHistoryTerm(['Token' => $token, 'OfficerHistoryId' => $id, 'MundaneId' => $other]);
         self::assertSame(0, (int) $r['Status'], (string) ($r['Error'] ?? ''));
@@ -1485,40 +1464,11 @@ final class OfficerOccupancyTest extends TestCase
 
     private function seedPosition(string $suffix, string $classification, int $hasAuthRole = 0, int $kingdomId = self::KINGDOM_ID): int
     {
-        $key = self::MARKER . '_' . $suffix;
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_officer_position
-                (kingdom_id, canonical_key, title, title_alias, classification,
-                 is_pinned, is_system, rbac_role_id, has_auth_role, sort_order,
-                 parent_position_id, hide_when_vacant, retired_at, created_by, created_at)
-             VALUES (:kid, :key, :title, "", :cls, 0, 0, 0, :har, 100, NULL, 0, NULL, 0, NOW())'
-        );
-        $stmt->execute([
-            ':kid' => $kingdomId,
-            ':key' => $key,
-            ':title' => 'Test ' . $suffix,
-            ':cls' => $classification,
-            ':har' => $hasAuthRole,
-        ]);
-        return (int) $this->pdo->lastInsertId();
+        return OfficerPositionSeeder::seed($this->pdo, $kingdomId, self::MARKER . '_' . $suffix, 'Test ' . $suffix, ['classification' => $classification, 'has_auth_role' => $hasAuthRole]);
     }
 
     private function seedMundane(string $suffix): int
     {
-        $username = self::MARKER . '_' . $suffix . '_' . bin2hex(random_bytes(4));
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_mundane
-                (given_name, surname, other_name, username, persona, email, park_id, kingdom_id,
-                 token, waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until)
-             VALUES (:g, "Test", "", :u, :p, :e, 0, :kid, "", "", "0000-00-00", "", "", "0000-00-00")'
-        );
-        $stmt->execute([
-            ':g' => self::MARKER,
-            ':u' => $username,
-            ':p' => self::MARKER . ' ' . $suffix,
-            ':e' => $username . '@example.test',
-            ':kid' => self::KINGDOM_ID,
-        ]);
-        return (int) $this->pdo->lastInsertId();
+        return $this->rbac->seedPlayer($suffix)[0];
     }
 }

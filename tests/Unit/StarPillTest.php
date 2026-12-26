@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
  * The star pill: recognition past the top of a ladder. Once a player is at or
  * above an award's max rank, the star offers an unranked (rank = 0) grant
  * instead of extending the ladder past its real max (kingdom-ladder-awards
- * spec, Task 7B).
+ * spec).
  */
 final class StarPillTest extends TestCase
 {

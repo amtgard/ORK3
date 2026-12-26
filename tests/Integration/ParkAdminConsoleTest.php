@@ -26,6 +26,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class ParkAdminConsoleTest extends TestCase
 {
+    use ReadsSourceFiles;
+
     private const PAGE    = 'orkui/template/revised-frontend/Admin_park.tpl';
     private const MODALS  = 'orkui/template/revised-frontend/partials/_park_admin_modals.tpl';
     private const QUEUE   = 'orkui/template/revised-frontend/partials/_ka_queue.tpl';
@@ -35,8 +37,8 @@ final class ParkAdminConsoleTest extends TestCase
     private const PROFILE = 'orkui/template/revised-frontend/Parknew_index.tpl';
     private const REVISED = 'orkui/template/revised-frontend/script/revised.js';
 
-    /** Every modal id fixed by CONTRACT.md section C. */
-    private const CONTRACT_MODAL_IDS = [
+    /** Every modal the park console must render. */
+    private const REQUIRED_MODAL_IDS = [
         'ka-details-overlay',
         'ka-heraldry-overlay',
         'ka-parkdays-overlay',
@@ -70,40 +72,6 @@ final class ParkAdminConsoleTest extends TestCase
         'voting_eligible'              => 'Reports/voting_eligible/Park&amp;id=',
         'waivered'                     => 'Reports/waivered/Park&amp;id=',
     ];
-
-    private static function read(string $rel): string
-    {
-        $path = dirname(__DIR__, 2) . '/' . $rel;
-        self::assertFileExists($path, $rel . ' is missing');
-        return (string)file_get_contents($path);
-    }
-
-    /**
-     * Source with COMMENTS REMOVED -- PHP block/line comments and HTML
-     * comments. Several assertions below are "this file must not mention X",
-     * and this console's own comments explain at length what it deliberately
-     * does NOT read. Scanning the raw text would fail on the explanation
-     * rather than on the mistake.
-     */
-    private static function code(string $rel): string
-    {
-        $src = self::read($rel);
-        $out = '';
-        foreach (token_get_all($src) as $t) {
-            if (is_array($t)) {
-                if ($t[0] === T_COMMENT || $t[0] === T_DOC_COMMENT) {
-                    continue;
-                }
-                $out .= $t[1];
-            } else {
-                $out .= $t;
-            }
-        }
-        // HTML comments, and the /* ... */ blocks inside <style> (both arrive
-        // as T_INLINE_HTML, so the tokenizer leaves them alone).
-        $out = preg_replace('/<!--.*?-->/s', '', $out);
-        return (string)preg_replace('#/\*.*?\*/#s', '', $out);
-    }
 
     /* ───────────────────────── data source ───────────────────────── */
 
@@ -232,36 +200,28 @@ final class ParkAdminConsoleTest extends TestCase
 
     /* ───────────────────────── the modal layer ───────────────────────── */
 
-    /** @dataProvider contractModalIdProvider */
-    public function testContractModalExists(string $id): void
+    /** @dataProvider requiredModalIdProvider */
+    public function testRequiredModalExists(string $id): void
     {
         $this->assertStringContainsString(
             'id="' . $id . '"',
             self::read(self::MODALS),
-            $id . ' is named in CONTRACT.md section C but is not rendered by the park '
+            $id . ' is required but is not rendered by the park '
                 . 'modal partial'
         );
     }
 
-    public static function contractModalIdProvider(): array
+    public static function requiredModalIdProvider(): array
     {
-        return array_map(static fn ($id) => [$id], self::CONTRACT_MODAL_IDS);
+        return array_map(static fn ($id) => [$id], self::REQUIRED_MODAL_IDS);
     }
 
-    /** The park partial CONSUMES the shared engine. This is the assertion that
-     *  fails the moment someone pastes the engine back in. */
-    public static function engineInternalProvider(): array
-    {
-        return array_map(static fn ($n) => [$n], [
-            'kaOpenModal', 'kaCloseModal', 'kaConfirm', 'kaCloseConfirm',
-            'kaFeedback', 'kaClearFeedback', 'kaMarkClean', 'kaIsDirty',
-            'kaSnapshot', 'kaResetFields', 'kaFocusFirst', 'kaFocusables',
-            'kaRestoreFocus', 'kaOpenerNow', 'kaBoxOf', 'kaTop',
-            'kaRegisterModal',
-        ]);
-    }
-
-    /** @dataProvider engineInternalProvider */
+    /**
+     * The console CONSUMES the shared engine: this fails the moment someone
+     * pastes the engine back in.
+     *
+     * @dataProvider engineInternalProvider
+     */
     public function testParkDoesNotRedefineEngine(string $name): void
     {
         $this->assertDoesNotMatchRegularExpression(
@@ -348,15 +308,10 @@ final class ParkAdminConsoleTest extends TestCase
     /** @dataProvider registrationProvider */
     public function testModalRegistration(string $id, string $opts): void
     {
-        $this->assertStringContainsString(
-            "kaRegisterModal('" . $id . "',",
+        $this->assertMatchesRegularExpression(
+            "/kaRegisterModal\('" . preg_quote($id, '/') . "',\s*" . preg_quote($opts, '/') . '\);/',
             self::read(self::MODALS),
-            $id . ' is not registered with the modal engine'
-        );
-        $this->assertStringContainsString(
-            $opts,
-            self::read(self::MODALS),
-            $id . ' lost its ' . $opts . ' registration options'
+            $id . ' is not registered with the modal engine as ' . $opts
         );
     }
 
@@ -734,19 +689,6 @@ final class ParkAdminConsoleTest extends TestCase
         );
     }
 
-    /** House rules for the shared partial. It is NOT in parkFileProvider only
-     *  because that provider is park-console-scoped; every rule it enforces is
-     *  asserted here directly, including the native-title ban.
-     *
-     *  History: the colour swatches arrived carrying title= attributes, copied
-     *  verbatim from the profile's shipped markup, because the extraction that
-     *  created this partial was required to leave the profile's DOM
-     *  byte-identical. That constraint applied to the MOVE, not forever. Once
-     *  the move was proven, the attributes were converted to data-tip -- which
-     *  needs no CSS of its own: revised.css already carries a broad
-     *  `[data-tip]:not(...)` rule supplying both `position: relative` and the
-     *  light/dark tooltip. Both hosts load that stylesheet, so the profile and
-     *  the console pick up the change together and cannot drift. */
     /** The retired tournament builder is not shown: an officer can do nothing with it. */
     public function testNoRetiredTournamentTile(): void
     {
@@ -803,6 +745,8 @@ final class ParkAdminConsoleTest extends TestCase
         }
     }
 
+    /** The shared partial is not in parkFileProvider, which is park-console-scoped,
+     *  so the house rules are asserted here directly. */
     public function testSharedModalHouseRules(): void
     {
         $this->assertDoesNotMatchRegularExpression(

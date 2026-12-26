@@ -9,8 +9,6 @@ use PDO;
 use Player;
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../Support/RbacRoleFixture.php';
-
 /**
  * Dismissing a recommendation is authorized by WHO THE TOKEN BELONGS TO, never by a
  * caller-supplied RequestedBy. Player::DeleteAwardRecommendation is reachable through

@@ -5,9 +5,9 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * The row shape Kingdom::buildOfficerRows() emits.
+ * The row shape Kingdom::build_officer_rows() emits.
  *
- * buildOfficerRows() is the single builder behind BOTH the Kingdom profile
+ * build_officer_rows() is the single builder behind BOTH the Kingdom profile
  * (Kingdom::GetOfficers) and the Park profile (Park::GetOfficers), so its row
  * shape is a contract two surfaces depend on. It emitted ParentPositionId but
  * not the position's own id, so nothing downstream could match a child row to
@@ -48,12 +48,7 @@ final class OfficerRowShapeTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
 
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->purgeMarkerRows();
 
         // A kingdom-owned crown office with one supporting office reporting to it:
@@ -160,7 +155,7 @@ final class OfficerRowShapeTest extends TestCase
     // ============================================================
     // LEGACY-OFFICER ROLE FALLBACK
     //
-    // buildOfficerRows() selects `a.*` -- that is ork_authorization, whose own
+    // build_officer_rows() selects `a.*` -- that is ork_authorization, whose own
     // `role` column is enum('edit','create','admin') -- alongside
     // `o.role as officer_role`. So a bare $r->role inside the row loop is the
     // AUTHORIZATION's role, never the officer's. Role, CanonicalKey and
@@ -434,29 +429,7 @@ final class OfficerRowShapeTest extends TestCase
 
     private function seedPosition(int $kingdomId, string $slug, string $classification, ?int $parent, int $sortOrder): int
     {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_officer_position
-                (kingdom_id, canonical_key, title, title_alias, classification, is_pinned, is_system,
-                 rbac_role_id, has_auth_role, sort_order, parent_position_id, hide_when_vacant,
-                 retired_at, created_by, created_at)
-             VALUES
-                (:kingdom_id, :canonical_key, :title, \'\', :classification, 0, 0,
-                 0, 0, :sort_order, :parent_position_id, 0,
-                 NULL, 0, NOW())'
-        );
-        $stmt->bindValue(':kingdom_id', $kingdomId, PDO::PARAM_INT);
-        $stmt->bindValue(':canonical_key', self::MARKER . '_' . $slug);
-        $stmt->bindValue(':title', 'Row Shape ' . $slug);
-        $stmt->bindValue(':classification', $classification);
-        $stmt->bindValue(':sort_order', $sortOrder, PDO::PARAM_INT);
-        if ($parent === null) {
-            $stmt->bindValue(':parent_position_id', null, PDO::PARAM_NULL);
-        } else {
-            $stmt->bindValue(':parent_position_id', $parent, PDO::PARAM_INT);
-        }
-        $stmt->execute();
-
-        return (int) $this->pdo->lastInsertId();
+        return OfficerPositionSeeder::seed($this->pdo, $kingdomId, self::MARKER . '_' . $slug, 'Row Shape ' . $slug, ['classification' => $classification, 'sort_order' => $sortOrder, 'parent_position_id' => $parent]);
     }
 
     private function seedOfficer(

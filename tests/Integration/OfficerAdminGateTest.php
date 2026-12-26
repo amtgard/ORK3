@@ -3,14 +3,12 @@
 declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../Support/RbacRoleFixture.php';
-
 /**
  * The officer admin's controller gate.
  *
  * It gated every action on ('kingdom.officer.set','kingdom',$kingdom_id), so a
- * park-only officer was refused before reaching the scope-aware domain gate Plan 1
- * built. This test is the regression guard that makes the edit-pad removals safe:
+ * park-only officer was refused before reaching the scope-aware domain gate.
+ * This test is the regression guard that makes the edit-pad removals safe:
  * if it fails, deleting the park pad locks every Sheriff out of their own park.
  *
  * `list` MUST stay gated. actionList's personaLabel falls back to
@@ -50,16 +48,7 @@ final class OfficerAdminGateTest extends TestCase
 
     private function pdoConnection(): PDO
     {
-        if ($this->pdo === null) {
-            $this->pdo = new PDO(
-                sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-                DB_USERNAME,
-                DB_PASSWORD,
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-            );
-        }
-
-        return $this->pdo;
+        return $this->pdo ??= ork3_test_pdo();
     }
 
     private function rbac(): RbacRoleFixture
@@ -82,7 +71,13 @@ final class OfficerAdminGateTest extends TestCase
             'retire' => 'position', 'reinstate' => 'position',
             'roles' => 'position', 'permissions' => 'position',
             'addhistory' => 'history', 'edithistory' => 'history', 'deletehistory' => 'history',
+            'rolls' => 'history', 'parseperiod' => 'history',
         ];
+        $src = (string) file_get_contents(ORK3_ROOT . '/orkui/controller/controller.OfficerAdminAjax.php');
+        self::assertSame(1, preg_match('/\$action_kind\s*=\s*\[(.*?)\n\s*\];/s', $src, $map), 'the $action_kind map has moved');
+        preg_match_all("/'([a-z]+)'\s*=>\s*'([a-z]+)'/", $map[1], $pairs);
+        self::assertEquals($actions, array_combine($pairs[1], $pairs[2]), 'an action changed family, or is not listed here');
+
         foreach ($actions as $action => $kind) {
             foreach ([0, 42] as $parkId) {
                 $key = OfficerPosition::PermissionKeyFor($kind, $parkId);
@@ -143,7 +138,7 @@ final class OfficerAdminGateTest extends TestCase
     }
 
     /**
-     * Companion to the Blocker 2 fix: Admin_park.tpl hardcodes $mo_can_manage = true
+     * Companion to testPositionFamilyResolvesToAKingdomKeyEvenWhenParkScoped: Admin_park.tpl hardcodes $mo_can_manage = true
      * (the route's own authority check already gated the page), so a park-ONLY
      * officer can open Manage Officers and see Create/Edit/Reclassify/Retire/reorder
      * controls that the now-kingdom-scoped 'position' gate will refuse. actionList
@@ -207,7 +202,7 @@ final class OfficerAdminGateTest extends TestCase
     }
 
     /**
-     * Blocker 2 (final whole-branch review): ork_officer_position is a per-KINGDOM
+     * ork_officer_position is a per-KINGDOM
      * registry -- RetirePosition vacates every holder of a position ACROSS EVERY
      * SCOPE in the kingdom. But PermissionKeyFor('position', $park_id) resolves to
      * the PARK key whenever ParkId is present, so gating the 'position' family the
@@ -262,7 +257,7 @@ final class OfficerAdminGateTest extends TestCase
      * The 'set' (list/transition), 'vacate' (vacate/vacateholder/vacateall) and
      * 'history' (addhistory/edithistory/deletehistory) families are genuinely
      * per-scope -- occupancy of a specific office in a specific park -- and must
-     * be unaffected by the Blocker 2 fix above: a park officer must keep
+     * be unaffected by the kingdom scoping above: a park officer must keep
      * transitioning, vacating, and correcting the rolls in their own park.
      */
     public function testOccupancyFamiliesStayParkScopedWhenParkScoped(): void
@@ -287,7 +282,7 @@ final class OfficerAdminGateTest extends TestCase
     }
 
     /**
-     * Blocker 1 (final whole-branch review): $kingdom_id is the URL route segment
+     * $kingdom_id is the URL route segment
      * (attacker-named); $park_id is authorized. When park-scoped, nothing
      * previously validated that the URL's kingdom actually owned that park, so a
      * caller holding legitimate authority over their OWN park could read ANY OTHER
@@ -322,7 +317,7 @@ final class OfficerAdminGateTest extends TestCase
     }
 
     /**
-     * The behavioural half of the Blocker 1 guard above.
+     * The behavioural half of the guard above.
      *
      * The regex tests prove the derivation is SPELLED in the controller; they cannot
      * prove it is WIRED. A refactor that keeps load_model('KingdomProfile') and

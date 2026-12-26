@@ -177,8 +177,11 @@ final class OfficerRollsPageTest extends TestCase
             $fnBody = substr($lib, $at, strpos($lib, "\n    }\n", $at) - $at);
             self::assertStringContainsString('$this->can_edit_history_for(', $fnBody, $fn . ' authorizes through can_edit_history_for');
         }
-        self::assertStringContainsString("'EditMode'", $body);
-        self::assertMatchesRegularExpression('/EditMode.*CanEditRolls|canEdit.*edit/s', $body);
+        self::assertMatchesRegularExpression(
+            '/\$this->data\[\'EditMode\'\]\s*=\s*\$this->data\[\'CanEditRolls\'\]\s*&&\s*!empty\(\$this->request->edit\);/',
+            $body,
+            'the ledger opens only for someone who may edit it'
+        );
         self::assertStringContainsString("'officer_history'", substr($src, 0, (int) strpos($src, 'public function index(')), 'the report is public');
     }
 

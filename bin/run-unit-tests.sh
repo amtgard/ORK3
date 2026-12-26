@@ -30,18 +30,13 @@ fi
 # committed schema does not define, committed catalog hashes, and (when the mirror is up)
 # live-mirror catalog drift. It runs under `set -e`, so a failure here stops PHPUnit.
 #
-# There used to be an --allow-catalog-drift opt-out here. The catalog hashes covered
-# tools/ork-db/extracted/*.sql, a .gitignored directory each developer regenerated from
-# their own mirror, so the check was red for everyone after any prod reload and this whole
-# script never reached PHPUnit. The catalogs are now committed under
-# tools/ork-db/templates/catalogs/, the hash is stable across machines, and the opt-out is
-# gone with the reason for it.
+# The catalogs are committed under tools/ork-db/templates/catalogs/, so the hash is
+# stable across machines.
 echo "== ork-db drift-check --strict =="
 php tools/ork-db/cli.php drift-check --strict
 
 # The ork-db suite (tests/Unit/OrkDb + tests/Integration/OrkDb) is excluded from
-# phpunit.xml.dist and lives in its own config, so until now nothing ran it -- the tests that
-# prove the schema tooling works were themselves ungated. They run here, first, because
+# phpunit.xml.dist and lives in its own config. It runs here, first, because
 # SchemaDiffIntegrationTest bootstraps ork_test and the main suites then run against that
 # freshly built sandbox.
 #
@@ -65,11 +60,10 @@ php tools/ork-db/cli.php drift-check --strict
 echo "== ork-db suite (tests/Unit/OrkDb + tests/Integration/OrkDb) =="
 php vendor/bin/phpunit -c phpunit.ork-db.xml.dist $COVERAGE_FLAG --exclude-group mirror-data
 
-# PermissionRegistry is the declared source of truth for ork_permission, and until this
-# branch nothing ever called SyncToDatabase() -- no deploy step, no CLI, no CI job. That is
-# how the registry and the table drifted: a key declared in code, absent from the table, and
-# HasPermission() quietly false for everyone but global admins. RbacRegistryParityTest is a
-# net only if it runs against a fully migrated database; this forces the check itself.
+# PermissionRegistry is the declared source of truth for ork_permission. A key
+# declared in code but absent from the table leaves HasPermission() quietly false for
+# everyone but global admins. RbacRegistryParityTest is a net only if it runs against a
+# fully migrated database; this forces the check itself.
 # Exit 2 = drift needing a human (missing keys, drifted definitions, orphan rows, or a
 # crown-role grant gap), and set -e stops the run on it.
 echo "== permission registry parity (dry run) =="

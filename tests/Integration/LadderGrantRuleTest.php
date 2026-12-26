@@ -46,17 +46,12 @@ final class LadderGrantRuleTest extends TestCase
         if (!ork3_test_db_available()) {
             $this->markTestSkipped('Test database is not available.');
         }
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->player = new Player();
         $this->officer = new AuthorizedOfficerFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         $this->token = $this->officer->createAuthorizedOfficer();
         $this->officer->grantParkAuthority(self::PARK_ID);
-        $this->recipientId = $this->seedRecipient();
+        $this->recipientId = $this->officer->seedRecipient(self::PARK_ID);
     }
 
     protected function tearDown(): void
@@ -67,41 +62,7 @@ final class LadderGrantRuleTest extends TestCase
         $this->kingdomAwardIdsToClean = [];
 
         $this->pdo->exec("DELETE FROM ork_kingdomaward WHERE name LIKE '" . self::MARKER . "%'");
-        if (isset($this->recipientId)) {
-            $this->pdo->exec('DELETE FROM ork_mundane WHERE mundane_id = ' . $this->recipientId);
-        }
         $this->officer->cleanup();
-    }
-
-    private function seedRecipient(): int
-    {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_mundane
-                (given_name, surname, other_name, username, persona, email, park_id, kingdom_id,
-                 token, waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until)
-             VALUES
-                (:given_name, :surname, :other_name, :username, :persona, :email, :park_id, :kingdom_id,
-                 :token, :waiver_ext, :password_expires, :password_salt, :xtoken, :reeve_qualified_until)'
-        );
-        $username = strtolower(self::MARKER . '_recipient_' . bin2hex(random_bytes(4)));
-        $stmt->execute([
-            ':given_name' => self::MARKER,
-            ':surname' => 'Recipient',
-            ':other_name' => '',
-            ':username' => $username,
-            ':persona' => self::MARKER . ' Recipient',
-            ':email' => $username . '@example.test',
-            ':park_id' => self::PARK_ID,
-            ':kingdom_id' => self::KINGDOM_ID,
-            ':token' => md5($username),
-            ':waiver_ext' => '',
-            ':password_expires' => '2099-01-01 00:00:00',
-            ':password_salt' => '',
-            ':xtoken' => '',
-            ':reeve_qualified_until' => '2000-01-01',
-        ]);
-
-        return (int) $this->pdo->lastInsertId();
     }
 
     /**
@@ -398,7 +359,7 @@ final class LadderGrantRuleTest extends TestCase
     }
 
     // -----------------------------------------------------------------
-    // Task 8A: Rule 1 must also cover UpdateAward() and ReconcileAward().
+    // Rule 1 must also cover UpdateAward() and ReconcileAward().
     // -----------------------------------------------------------------
 
     public function testUpdateAwardRejectsSettingRankZeroForBelowMaxPlayer(): void

@@ -39,16 +39,7 @@ final class RbacAuthorizationTest extends TestCase
 
     private function pdoConnection(): PDO
     {
-        if ($this->pdo === null) {
-            $this->pdo = new PDO(
-                sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-                DB_USERNAME,
-                DB_PASSWORD,
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-            );
-        }
-
-        return $this->pdo;
+        return $this->pdo ??= ork3_test_pdo();
     }
 
     /**
@@ -139,12 +130,7 @@ final class RbacAuthorizationTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
 
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
 
         $token = md5(self::MARKER . bin2hex(random_bytes(8)));
         $username = strtolower(self::MARKER . '_' . substr($token, 0, 12));
@@ -208,7 +194,7 @@ final class RbacAuthorizationTest extends TestCase
             'Fixture bug: the seeded user must genuinely lack kingdom.auth.manage for this test to isolate the gate.'
         );
 
-        // RevokeRole (Task 11) now reads the target row's own scope BEFORE
+        // RevokeRole reads the target row's own scope BEFORE
         // authorizing, mirroring OfficerPosition::EditHistoryTerm -- so it needs a
         // real row to reach the permission gate at all; a bare UserRoleId of 0
         // would correctly short-circuit to InvalidParameter (Status 4) instead,

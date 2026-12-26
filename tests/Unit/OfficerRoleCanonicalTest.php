@@ -53,8 +53,6 @@ final class OfficerRoleCanonicalTest extends TestCase
             PermissionRegistry::CanonicalOfficerRole('prime_minister'),
             'The pre- and post-migration forms of Prime Minister must be the same role'
         );
-        // The literal comparison that used to be spread across the codebase.
-        $this->assertNotSame('Prime Minister', 'prime_minister');
     }
 
     /** Anything user-facing needs the label back, not the raw stored value. */

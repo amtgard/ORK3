@@ -31,12 +31,7 @@ final class LadderPredicateSqlTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
 
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
 
         // award_id 21 (Order of the Rose) is an official ladder: ork_award.is_ladder = 1.
         // award_id 0 stands for a pure kingdom award with no Amtgard parent.

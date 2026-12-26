@@ -3,8 +3,6 @@
 declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../Support/RbacRoleFixture.php';
-
 /**
  * Tournament creation, which until now authorized nothing.
  *
@@ -33,7 +31,6 @@ final class TournamentAuthorizationTest extends TestCase
     private ?PDO $pdo = null;
     private ?AuthorizedOfficerFixture $fixture = null;
     private ?RbacRoleFixture $rbac = null;
-    private ?int $strangerId = null;
     private ?string $strangerToken = null;
 
     /** @var list<int> */
@@ -76,16 +73,7 @@ final class TournamentAuthorizationTest extends TestCase
 
     private function pdoConnection(): PDO
     {
-        if ($this->pdo === null) {
-            $this->pdo = new PDO(
-                sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-                DB_USERNAME,
-                DB_PASSWORD,
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-            );
-        }
-
-        return $this->pdo;
+        return $this->pdo ??= ork3_test_pdo();
     }
 
     private function rbac(): RbacRoleFixture
@@ -151,7 +139,7 @@ final class TournamentAuthorizationTest extends TestCase
     private function strangerToken(): string
     {
         if ($this->strangerToken === null) {
-            [$this->strangerId, $this->strangerToken] = $this->rbac()
+            [, $this->strangerToken] = $this->rbac()
                 ->seedPlayer('stranger', true, 0, self::OTHER_KINGDOM_ID);
         }
 

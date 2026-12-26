@@ -20,6 +20,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class KaModalCoreTest extends TestCase
 {
+    use ReadsSourceFiles;
+
     private const CORE    = 'orkui/template/revised-frontend/partials/_ka_modal_core.tpl';
     private const KINGDOM = 'orkui/template/revised-frontend/partials/_kingdom_admin_modals.tpl';
 
@@ -43,13 +45,6 @@ final class KaModalCoreTest extends TestCase
         // kaOpenModal(), so a registration would be meaningless.
         'ka-confirm-overlay'    => 'driven by kaConfirm, not kaOpenModal',
     ];
-
-    private static function read(string $rel): string
-    {
-        $path = dirname(__DIR__, 2) . '/' . $rel;
-        self::assertFileExists($path, $rel . ' is missing');
-        return (string)file_get_contents($path);
-    }
 
     /** The shared partial exists and is a real script, not a stub. */
     public function testCorePartialExists(): void
@@ -86,7 +81,7 @@ final class KaModalCoreTest extends TestCase
         );
     }
 
-    /** The four documented window exports (CONTRACT.md section B) plus the two
+    /** The four documented window exports plus the two
      *  the console markup calls straight from inline onclick. */
     public static function windowExportProvider(): array
     {
@@ -107,19 +102,12 @@ final class KaModalCoreTest extends TestCase
         );
     }
 
-    /** The kingdom partial must CONSUME the engine, not redefine it. This is the
-     *  assertion that fails the moment someone re-inlines the engine. */
-    public static function engineInternalProvider(): array
-    {
-        return array_map(static fn ($n) => [$n], [
-            'kaOpenModal', 'kaCloseModal', 'kaConfirm', 'kaCloseConfirm',
-            'kaFeedback', 'kaClearFeedback', 'kaMarkClean', 'kaIsDirty',
-            'kaSnapshot', 'kaResetFields', 'kaFocusFirst', 'kaFocusables',
-            'kaRestoreFocus', 'kaOpenerNow', 'kaBoxOf', 'kaTop',
-        ]);
-    }
-
-    /** @dataProvider engineInternalProvider */
+    /**
+     * The console CONSUMES the shared engine: this fails the moment someone
+     * pastes the engine back in.
+     *
+     * @dataProvider engineInternalProvider
+     */
     public function testKingdomDoesNotRedefineEngine(string $name): void
     {
         $kingdom = self::read(self::KINGDOM);

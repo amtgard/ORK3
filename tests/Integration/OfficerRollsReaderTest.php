@@ -21,6 +21,7 @@ final class OfficerRollsReaderTest extends TestCase
     private const PARK_B = 100053;
 
     private PDO $pdo;
+    private RbacRoleFixture $rbac;
     private OfficerPosition $positions;
     /** @var list<int> */
     private array $seededMundanes = [];
@@ -30,12 +31,8 @@ final class OfficerRollsReaderTest extends TestCase
         if (!ork3_test_db_available()) {
             $this->markTestSkipped('Test database is not available.');
         }
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
+        $this->rbac = new RbacRoleFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         $this->purge();
         $this->positions = new OfficerPosition();
         $this->seedPark(self::PARK_A);
@@ -594,40 +591,14 @@ final class OfficerRollsReaderTest extends TestCase
 
     private function seedPosition(string $suffix, string $classification, int $sortOrder, bool $retired = false): int
     {
-        $this->pdo->prepare(
-            'INSERT INTO ork_officer_position
-                (kingdom_id, canonical_key, title, title_alias, classification,
-                 is_pinned, is_system, rbac_role_id, has_auth_role, sort_order,
-                 parent_position_id, hide_when_vacant, retired_at, created_by, created_at)
-             VALUES (:kid, :key, :title, "", :cls, 0, 0, 0, 0, :sort, NULL, 0, '
-            . ($retired ? 'NOW()' : 'NULL') . ', 0, NOW())'
-        )->execute([
-            ':kid' => self::KINGDOM_ID,
-            ':key' => self::MARKER . '_' . $suffix,
-            ':title' => 'Test ' . $suffix,
-            ':cls' => $classification,
-            ':sort' => $sortOrder,
-        ]);
-        return (int) $this->pdo->lastInsertId();
+        return OfficerPositionSeeder::seed($this->pdo, self::KINGDOM_ID, self::MARKER . '_' . $suffix, 'Test ' . $suffix, ['classification' => $classification, 'sort_order' => $sortOrder, 'retired' => $retired]);
     }
 
     private function seedMundane(string $suffix): int
     {
-        $username = self::MARKER . '_' . $suffix . '_' . bin2hex(random_bytes(4));
-        $this->pdo->prepare(
-            'INSERT INTO ork_mundane
-                (given_name, surname, other_name, username, persona, email, park_id, kingdom_id,
-                 token, waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until)
-             VALUES (:g, "Test", "", :u, :p, :e, 0, :kid, "", "", "0000-00-00", "", "", "0000-00-00")'
-        )->execute([
-            ':g' => self::MARKER,
-            ':u' => $username,
-            ':p' => self::MARKER . ' ' . $suffix,
-            ':e' => $username . '@example.test',
-            ':kid' => self::KINGDOM_ID,
-        ]);
-        $id = (int) $this->pdo->lastInsertId();
+        [$id] = $this->rbac->seedPlayer($suffix);
         $this->seededMundanes[] = $id;
+
         return $id;
     }
 }

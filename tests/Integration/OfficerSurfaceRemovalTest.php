@@ -8,12 +8,10 @@ use PHPUnit\Framework\TestCase;
  * frontend still posts to OfficerAdminAjax must resolve to both a permission
  * map entry and a dispatch case.
  *
- * Plan 1 shipped a commit deleting an action the console's only crown Vacate
- * button still called; every test stayed green. testEveryPostedActionHasMapEntry()
- * / testEveryPostedActionHasDispatchCase() below are the checks that would have
- * caught it -- the retired-token blocklist above them cannot: it can only ever
- * catch a token someone remembered to list, never "a future commit deletes a
- * still-called action and forgets to update this file too."
+ * Deleting an action that a button still calls leaves every other test green.
+ * testEveryPostedActionHasMapEntry() / testEveryPostedActionHasDispatchCase()
+ * below are the checks that catch it -- the retired-token blocklist can only
+ * catch a token someone remembered to list.
  */
 final class OfficerSurfaceRemovalTest extends TestCase
 {
@@ -214,6 +212,7 @@ final class OfficerSurfaceRemovalTest extends TestCase
         'orkui/template/revised-frontend/partials/_officer_transition.tpl',
         'orkui/template/revised-frontend/Kingdomnew_index.tpl',
         'orkui/template/revised-frontend/Parknew_index.tpl',
+        'orkui/template/revised-frontend/script/officer-rolls.js',
     ];
 
     private static function officerAdminAjaxSource(): string
@@ -243,7 +242,7 @@ final class OfficerSurfaceRemovalTest extends TestCase
     }
 
     /**
-     * @return list<string> every action literal the five templates post/get
+     * @return list<string> every action literal the scanned files post/get
      *                       to OfficerAdminAjax, deduped.
      */
     private static function templatePostedActions(): array
@@ -254,10 +253,24 @@ final class OfficerSurfaceRemovalTest extends TestCase
         foreach (self::ACTION_TEMPLATES as $rel) {
             $path = $root . '/' . $rel;
             self::assertFileExists($path, "action-coverage template moved/renamed: {$rel}");
-            $stripped = self::stripComments(file_get_contents($path), 'tpl');
+            $stripped = self::stripComments(file_get_contents($path), pathinfo($path, PATHINFO_EXTENSION));
 
             // moPost('x', ...) / window.moPost('x', ...)
             if (preg_match_all("/\\bmoPost\\(\\s*'([a-zA-Z]+)'/", $stripped, $m)) {
+                foreach ($m[1] as $a) {
+                    $actions[$a] = true;
+                }
+            }
+
+            // post('x', ...) -- officer-rolls.js
+            if (str_ends_with($rel, '.js') && preg_match_all("/\\bpost\\(\\s*'([a-zA-Z]+)'/", $stripped, $m)) {
+                foreach ($m[1] as $a) {
+                    $actions[$a] = true;
+                }
+            }
+
+            // $.post(base() + 'x', ...)
+            if (preg_match_all("/\\\$\\.post\\(\\s*base\\(\\)\\s*\\+\\s*'([a-zA-Z]+)'/", $stripped, $m)) {
                 foreach ($m[1] as $a) {
                     $actions[$a] = true;
                 }

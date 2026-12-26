@@ -49,21 +49,10 @@ final class DriftCheck
         $issues += $this->checkTableReferences($lines);
 
         $fingerprints = Json5::decodeFile($this->toolRoot . '/manifests/fingerprints.json5');
-        // Catalog-hash mismatch is a hard failure, and it is now a MEANINGFUL one.
-        //
-        // These hashes cover the `fixed_extract` catalogs (award/class/parktitle/pronoun).
-        // They used to be compared against tools/ork-db/extracted/<table>.sql -- a
-        // .gitignored directory (.gitignore:53) every developer regenerated from their own
-        // mirror -- so the check pitted a committed constant against a local artefact and
-        // any legitimate prod reload turned it red for everybody. It stayed red long enough
-        // that bin/run-unit-tests.sh (which runs this under `set -e` BEFORE PHPUnit) never
-        // reached the tests at all, and a --allow-catalog-drift opt-out had to be invented
-        // to get the suite moving again.
-        //
-        // The catalogs now live in tools/ork-db/templates/catalogs/, which git tracks, so
-        // the hash covers a file that only changes when someone commits a change to it.
-        // That is stable across machines and still fails loudly if committed reference data
-        // is edited without re-recording the hash -- so the opt-out is gone.
+        // Catalog-hash mismatch is a hard failure. These hashes cover the `fixed_extract`
+        // catalogs (award/class/parktitle/pronoun) in tools/ork-db/templates/catalogs/,
+        // which git tracks, so they are stable across machines and fail only when committed
+        // reference data is edited without re-recording the hash.
         $catalogIssues = $this->checkCommittedCatalogHashes($fingerprints);
         if ($catalogIssues !== []) {
             $issues += count($catalogIssues);

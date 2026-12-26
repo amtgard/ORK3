@@ -6,11 +6,9 @@ declare(strict_types=1);
  * Manufactures one Token-authorized officer (mundane + session + authorization
  * rows) for integration tests that exercise a Token-gated domain method.
  *
- * Extracted from EditAwardLadderTest::createAuthorizedOfficer() (Task 4) so every
- * test that needs a usable Token shares one implementation rather than re-deriving
- * it. ork_test ships with zero ork_mundane rows on this branch, so there is no
- * template row to clone from (the pattern used by EventPlanningFixture /
- * AttendanceFixture) -- every NOT NULL column is supplied explicitly instead.
+ * ork_test ships with zero ork_mundane rows, so there is no template row to clone
+ * from (the pattern used by EventPlanningFixture / AttendanceFixture) -- every NOT
+ * NULL column is supplied explicitly instead.
  */
 final class AuthorizedOfficerFixture
 {
@@ -116,19 +114,16 @@ final class AuthorizedOfficerFixture
      * Seeds one plain ork_mundane row (no session, no authorization) to receive
      * awards/recommendations, and returns its mundane_id.
      *
-     * Same INSERT as createAuthorizedOfficer() above -- six test classes had
-     * copy-pasted this ~30-line statement, so a new NOT NULL column on
-     * ork_mundane meant editing six files in lockstep. cleanup() removes every
-     * row seeded here.
+     * cleanup() removes every row seeded here.
      */
-    public function seedRecipient(): int
+    public function seedRecipient(int $parkId = 0): int
     {
         $stmt = $this->pdo->prepare(
             'INSERT INTO ork_mundane
                 (given_name, surname, other_name, username, persona, email, park_id, kingdom_id,
                  token, waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until)
              VALUES
-                (:given_name, :surname, :other_name, :username, :persona, :email, 0, :kingdom_id,
+                (:given_name, :surname, :other_name, :username, :persona, :email, :park_id, :kingdom_id,
                  :token, :waiver_ext, :password_expires, :password_salt, :xtoken, :reeve_qualified_until)'
         );
         $username = strtolower($this->marker . '_recipient_' . bin2hex(random_bytes(4)));
@@ -139,6 +134,7 @@ final class AuthorizedOfficerFixture
             ':username' => $username,
             ':persona' => $this->marker . ' Recipient',
             ':email' => $username . '@example.test',
+            ':park_id' => $parkId,
             ':kingdom_id' => $this->kingdomId,
             ':token' => md5($username),
             ':waiver_ext' => '',

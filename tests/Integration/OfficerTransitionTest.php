@@ -10,6 +10,7 @@ final class OfficerTransitionTest extends TestCase
     private const KINGDOM_ID = 100021;
 
     private PDO $pdo;
+    private RbacRoleFixture $rbac;
     private OfficerPosition $positions;
     private AuthorizedOfficerFixture $fixture;
     /** @var array<string,int> */
@@ -24,12 +25,8 @@ final class OfficerTransitionTest extends TestCase
         if (!ork3_test_db_available()) {
             $this->markTestSkipped('Test database is not available.');
         }
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
+        $this->rbac = new RbacRoleFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         $this->positions = new OfficerPosition();
         $this->fixture = new AuthorizedOfficerFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         $this->seededPositions['crown_a'] = $this->seedPosition('crown_a', 'crown');
@@ -59,9 +56,7 @@ final class OfficerTransitionTest extends TestCase
         if ($this->seededParkIds) {
             $this->pdo->exec('DELETE FROM ork_park WHERE park_id IN (' . implode(',', $this->seededParkIds) . ')');
         }
-        if ($this->seededMundanes) {
-            $this->pdo->exec('DELETE FROM ork_mundane WHERE mundane_id IN (' . implode(',', $this->seededMundanes) . ')');
-        }
+        $this->rbac->cleanup();
     }
 
     public function testSkipHistorySuppressesTheLegacyHistoryWrite(): void
@@ -139,42 +134,13 @@ final class OfficerTransitionTest extends TestCase
 
     private function seedPosition(string $suffix, string $classification, int $hasAuthRole = 0): int
     {
-        $key = self::MARKER . '_' . $suffix;
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_officer_position
-                (kingdom_id, canonical_key, title, title_alias, classification,
-                 is_pinned, is_system, rbac_role_id, has_auth_role, sort_order,
-                 parent_position_id, hide_when_vacant, retired_at, created_by, created_at)
-             VALUES (:kid, :key, :title, "", :cls, 0, 0, 0, :har, 100, NULL, 0, NULL, 0, NOW())'
-        );
-        $stmt->execute([
-            ':kid' => self::KINGDOM_ID,
-            ':key' => $key,
-            ':title' => 'Test ' . $suffix,
-            ':cls' => $classification,
-            ':har' => $hasAuthRole,
-        ]);
-        return (int) $this->pdo->lastInsertId();
+        return OfficerPositionSeeder::seed($this->pdo, self::KINGDOM_ID, self::MARKER . '_' . $suffix, 'Test ' . $suffix, ['classification' => $classification, 'has_auth_role' => $hasAuthRole]);
     }
 
     /** seedPosition(), but in an arbitrary kingdom -- for the park-scoped test. */
     private function seedPositionInKingdom(string $suffix, string $classification, int $kingdomId): int
     {
-        $key = self::MARKER . '_' . $suffix;
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_officer_position
-                (kingdom_id, canonical_key, title, title_alias, classification,
-                 is_pinned, is_system, rbac_role_id, has_auth_role, sort_order,
-                 parent_position_id, hide_when_vacant, retired_at, created_by, created_at)
-             VALUES (:kid, :key, :title, "", :cls, 0, 0, 0, 0, 100, NULL, 0, NULL, 0, NOW())'
-        );
-        $stmt->execute([
-            ':kid' => $kingdomId,
-            ':key' => $key,
-            ':title' => 'Test ' . $suffix,
-            ':cls' => $classification,
-        ]);
-        return (int) $this->pdo->lastInsertId();
+        return OfficerPositionSeeder::seed($this->pdo, $kingdomId, self::MARKER . '_' . $suffix, 'Test ' . $suffix, ['classification' => $classification]);
     }
 
     private function seedPark(int $kingdomId): int
@@ -198,21 +164,7 @@ final class OfficerTransitionTest extends TestCase
 
     private function seedMundane(string $suffix): int
     {
-        $username = self::MARKER . '_' . $suffix . '_' . bin2hex(random_bytes(4));
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_mundane
-                (given_name, surname, other_name, username, persona, email, park_id, kingdom_id,
-                 token, waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until)
-             VALUES (:g, "Test", "", :u, :p, :e, 0, :kid, "", "", "0000-00-00", "", "", "0000-00-00")'
-        );
-        $stmt->execute([
-            ':g' => self::MARKER,
-            ':u' => $username,
-            ':p' => self::MARKER . ' ' . $suffix,
-            ':e' => $username . '@example.test',
-            ':kid' => self::KINGDOM_ID,
-        ]);
-        return (int) $this->pdo->lastInsertId();
+        return $this->rbac->seedPlayer($suffix)[0];
     }
 
     public function testRejectsAnAbsentToken(): void
@@ -230,7 +182,6 @@ final class OfficerTransitionTest extends TestCase
         $positionId = $this->seededPositions['crown_a'];
         $outgoing   = $this->seededMundanes[0];
         $incoming   = $this->seedMundane('incoming');
-        $this->seededMundanes[] = $incoming;
         $token      = $this->fixture->createAuthorizedOfficer();
 
         // Seat the outgoing officer with an open term starting well in the past.
@@ -343,7 +294,6 @@ final class OfficerTransitionTest extends TestCase
     {
         $positionId = $this->seededPositions['crown_b'];
         $incoming   = $this->seedMundane('vacant_incoming');
-        $this->seededMundanes[] = $incoming;
         $token      = $this->fixture->createAuthorizedOfficer();
 
         // Seed the vacant slot set_officer's find() requires.
@@ -378,7 +328,6 @@ final class OfficerTransitionTest extends TestCase
     {
         $positionId = $this->seededPositions['crown_a'];
         $incoming   = $this->seedMundane('audited');
-        $this->seededMundanes[] = $incoming;
         $token      = $this->fixture->createAuthorizedOfficer();
         $actorId    = $this->fixture->officerMundaneId();
         $this->seatWithOpenTerm($positionId, $this->seededMundanes[0], '2026-03-02');
@@ -406,7 +355,6 @@ final class OfficerTransitionTest extends TestCase
         $positionId = $this->seededPositions['crown_a'];
         $token      = $this->fixture->createAuthorizedOfficer();
         $outsider   = $this->seedMundaneInKingdom('outsider', 999999);
-        $this->seededMundanes[] = $outsider;
 
         $r = $this->positions->TransitionOfficer([
             'Token' => $token, 'KingdomId' => self::KINGDOM_ID, 'ParkId' => 0,
@@ -424,7 +372,6 @@ final class OfficerTransitionTest extends TestCase
         $positionId = $this->seededPositions['crown_a'];
         $outgoing   = $this->seededMundanes[0];
         $incoming   = $this->seedMundane('backfill_incoming');
-        $this->seededMundanes[] = $incoming;
         $token      = $this->fixture->createAuthorizedOfficer();
 
         // Appointed before officer history tracked a start date.
@@ -454,7 +401,6 @@ final class OfficerTransitionTest extends TestCase
         $positionId = $this->seededPositions['crown_a'];
         $outgoing   = $this->seededMundanes[0];
         $incoming   = $this->seedMundane('nooverwrite_incoming');
-        $this->seededMundanes[] = $incoming;
         $token      = $this->fixture->createAuthorizedOfficer();
 
         $this->seatWithOpenTerm($positionId, $outgoing, '2026-03-02');
@@ -489,7 +435,6 @@ final class OfficerTransitionTest extends TestCase
     {
         $positionId = $this->seedPosition('authgated', 'crown', 1);
         $incoming   = $this->seedMundane('authgated_incoming');
-        $this->seededMundanes[] = $incoming;
         $token      = $this->fixture->createAuthorizedOfficer();
 
         $r = $this->positions->TransitionOfficer([
@@ -526,8 +471,6 @@ final class OfficerTransitionTest extends TestCase
         $positionId    = $this->seedPositionInKingdom('park_crown', 'crown', $parkKingdomId);
         $outgoing      = $this->seedMundaneInKingdom('park_outgoing', $parkKingdomId);
         $incoming      = $this->seedMundaneInKingdom('park_incoming', $parkKingdomId);
-        $this->seededMundanes[] = $outgoing;
-        $this->seededMundanes[] = $incoming;
 
         $token = $this->fixture->createAuthorizedOfficer();
         $this->fixture->grantParkAuthority($parkId);
@@ -556,18 +499,7 @@ final class OfficerTransitionTest extends TestCase
     /** seedMundane(), but in an arbitrary kingdom. */
     private function seedMundaneInKingdom(string $suffix, int $kingdomId): int
     {
-        $username = self::MARKER . '_' . $suffix . '_' . bin2hex(random_bytes(4));
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_mundane
-                (given_name, surname, other_name, username, persona, email, park_id, kingdom_id,
-                 token, waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until)
-             VALUES (:g, "Test", "", :u, :p, :e, 0, :kid, "", "", "0000-00-00", "", "", "0000-00-00")'
-        );
-        $stmt->execute([
-            ':g' => self::MARKER, ':u' => $username, ':p' => self::MARKER . ' ' . $suffix,
-            ':e' => $username . '@example.test', ':kid' => $kingdomId,
-        ]);
-        return (int) $this->pdo->lastInsertId();
+        return $this->rbac->seedPlayer($suffix, false, 0, $kingdomId)[0];
     }
 
     /** $start = null seats an officer with a NULL start_date, for OutgoingStartDate backfill tests. */

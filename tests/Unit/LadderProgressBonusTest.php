@@ -160,7 +160,7 @@ final class LadderProgressBonusTest extends TestCase
     }
 
     // -----------------------------------------------------------------
-    // Task 10A: BonusCount reaches the tiles; reconcile rows resolve
+    // BonusCount reaches the tiles; reconcile rows resolve
     // MaxRank and IsBonus in the domain.
     // -----------------------------------------------------------------
 

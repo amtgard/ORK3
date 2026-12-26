@@ -5,10 +5,9 @@
  * Syncs PermissionRegistry (the in-code source of truth) to the ork_permission table,
  * and reports anything that has drifted apart from it.
  *
- * PermissionRegistry is the source of truth, and drift from it fails quietly:
- * PermissionRegistry::Exists() passes for a
- * newly-declared key while HasPermission() returns false for everyone except global
- * admins, because the join finds no ork_permission row.
+ * Drift fails quietly: PermissionRegistry::Exists() passes for a newly-declared key
+ * while HasPermission() returns false for everyone except global admins, because the
+ * join finds no ork_permission row.
  *
  * Run on deploy, after any change to the registry:
  *
@@ -42,37 +41,9 @@
 
 // startup.php constructs Ghettocache unconditionally, so without the memcached extension
 // this script fatals before it reads a row -- and CI (bin/run-unit-tests.sh) runs on the
-// host, where that extension is not installed. Same shim, and the same reason for it, as
-// tests/bootstrap.php. Only used when the real extension is absent.
+// host, where that extension is not installed.
 if (!class_exists('Memcached', false)) {
-    class Memcached
-    {
-        public function addServer($host, $port): bool
-        {
-            return true;
-        }
-
-        public function get(string $key): mixed
-        {
-            return false;
-        }
-
-        public function set(string $key, mixed $value, int $expiration = 0): bool
-        {
-            return true;
-        }
-
-        public function delete(string $key): bool
-        {
-            return true;
-        }
-
-        /** @return array<string, array<string, int>> */
-        public function getStats(): array
-        {
-            return ['localhost:11211' => ['time' => time()]];
-        }
-    }
+    require_once dirname(__DIR__) . '/tests/Support/MemcachedShim.php';
 }
 
 $_SERVER['HTTP_HOST'] ??= 'localhost';

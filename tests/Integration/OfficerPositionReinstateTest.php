@@ -53,12 +53,7 @@ final class OfficerPositionReinstateTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
 
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->purgeMarkerRows();
         $this->positions = new OfficerPosition();
         $this->fixture = new AuthorizedOfficerFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
@@ -412,28 +407,7 @@ final class OfficerPositionReinstateTest extends TestCase
 
     private function seedPosition(int $kingdomId, string $slug, ?int $parent, int $sortOrder): int
     {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_officer_position
-                (kingdom_id, canonical_key, title, title_alias, classification, is_pinned, is_system,
-                 rbac_role_id, has_auth_role, sort_order, parent_position_id, hide_when_vacant,
-                 retired_at, created_by, created_at)
-             VALUES
-                (:kingdom_id, :canonical_key, :title, \'\', \'supporting\', 0, 0,
-                 0, 0, :sort_order, :parent_position_id, 0,
-                 NULL, 0, NOW())'
-        );
-        $stmt->bindValue(':kingdom_id', $kingdomId, PDO::PARAM_INT);
-        $stmt->bindValue(':canonical_key', self::MARKER . '_' . $slug);
-        $stmt->bindValue(':title', 'Reinstate ' . $slug);
-        $stmt->bindValue(':sort_order', $sortOrder, PDO::PARAM_INT);
-        if ($parent === null) {
-            $stmt->bindValue(':parent_position_id', null, PDO::PARAM_NULL);
-        } else {
-            $stmt->bindValue(':parent_position_id', $parent, PDO::PARAM_INT);
-        }
-        $stmt->execute();
-
-        return (int) $this->pdo->lastInsertId();
+        return OfficerPositionSeeder::seed($this->pdo, $kingdomId, self::MARKER . '_' . $slug, 'Reinstate ' . $slug, ['sort_order' => $sortOrder, 'parent_position_id' => $parent]);
     }
 
     private function retire(int $positionId): void

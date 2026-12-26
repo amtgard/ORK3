@@ -43,12 +43,7 @@ final class OfficerPositionReorderTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
 
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->purgeMarkerRows();
         $this->positions = new OfficerPosition();
         $this->fixture = new AuthorizedOfficerFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
@@ -444,7 +439,7 @@ final class OfficerPositionReorderTest extends TestCase
 
     public function testKingdomOfficerListHonoursThePerKingdomOverride(): void
     {
-        // Kingdom::buildOfficerRows() is the read the public officer list and the
+        // Kingdom::build_officer_rows() is the read the public officer list and the
         // profile sidebars go through -- a different query from GetPositions(), with
         // its own ORDER BY, so it needs its own proof.
         global $DB;
@@ -587,7 +582,7 @@ final class OfficerPositionReorderTest extends TestCase
         return $decoded;
     }
 
-    /** One vacant ork_officer row so buildOfficerRows() has something to return. */
+    /** One vacant ork_officer row so build_officer_rows() has something to return. */
     private function seedOfficer(int $kingdomId, int $positionId, string $slug): void
     {
         $this->pdo->prepare(
@@ -600,7 +595,7 @@ final class OfficerPositionReorderTest extends TestCase
         ]);
     }
 
-    /** Marker canonical keys in the order Kingdom::buildOfficerRows() returns them. */
+    /** Marker canonical keys in the order Kingdom::build_officer_rows() returns them. */
     private function officerListKeys($db, int $kingdomId): array
     {
         $db->Clear();
@@ -624,29 +619,7 @@ final class OfficerPositionReorderTest extends TestCase
 
     private function seedPosition(int $kingdomId, string $slug, ?int $parent, int $sortOrder): int
     {
-        $key = self::MARKER . '_' . $slug;
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_officer_position
-                (kingdom_id, canonical_key, title, title_alias, classification, is_pinned, is_system,
-                 rbac_role_id, has_auth_role, sort_order, parent_position_id, hide_when_vacant,
-                 retired_at, created_by, created_at)
-             VALUES
-                (:kingdom_id, :canonical_key, :title, \'\', \'supporting\', 0, 0,
-                 0, 0, :sort_order, :parent_position_id, 0,
-                 NULL, 0, NOW())'
-        );
-        $stmt->bindValue(':kingdom_id', $kingdomId, PDO::PARAM_INT);
-        $stmt->bindValue(':canonical_key', $key);
-        $stmt->bindValue(':title', 'Reorder ' . $slug);
-        $stmt->bindValue(':sort_order', $sortOrder, PDO::PARAM_INT);
-        if ($parent === null) {
-            $stmt->bindValue(':parent_position_id', null, PDO::PARAM_NULL);
-        } else {
-            $stmt->bindValue(':parent_position_id', $parent, PDO::PARAM_INT);
-        }
-        $stmt->execute();
-
-        return (int) $this->pdo->lastInsertId();
+        return OfficerPositionSeeder::seed($this->pdo, $kingdomId, self::MARKER . '_' . $slug, 'Reorder ' . $slug, ['sort_order' => $sortOrder, 'parent_position_id' => $parent]);
     }
 
     private function sortOrderOf(int $positionId): int

@@ -26,15 +26,8 @@ final class EditAwardLadderTest extends TestCase
      * Kingdom::EditAward() is Token-gated (IsAuthorized() then
      * checkPermissionOrAuthority('kingdom.award.edit', ...)); a request with no
      * Token resolves mundane_id 0 and is refused before it ever reaches the
-     * ladder-writing code this test exercises. The brief's test body omits
-     * Token, so setUp() here manufactures one officer, authorized on
-     * kingdom_id = 1 (the same kingdom every seed() row belongs to), via the
-     * shared AuthorizedOfficerFixture (Task 8 extracted this out of this file
-     * so LadderGrantRuleTest could share it). ork_test ships with zero
-     * ork_mundane rows on this branch, so there is no template row to clone
-     * from (the fixtures' usual approach) -- every NOT NULL column is
-     * supplied explicitly instead. See task-4-report.md "Concerns" for the
-     * full explanation of this deviation from the brief's literal test code.
+     * ladder-writing code this test exercises. setUp() manufactures one officer,
+     * authorized on kingdom_id = 1 (the same kingdom every seed() row belongs to).
      */
     private string $token;
     private AuthorizedOfficerFixture $officer;
@@ -47,12 +40,7 @@ final class EditAwardLadderTest extends TestCase
         if (!ork3_test_db_available()) {
             $this->markTestSkipped('Test database is not available.');
         }
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->kingdom = new Kingdom();
         $this->officer = new AuthorizedOfficerFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         $this->token = $this->officer->createAuthorizedOfficer();

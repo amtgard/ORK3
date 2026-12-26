@@ -3,8 +3,6 @@
 declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../Support/RbacRoleFixture.php';
-
 /**
  * The *.auth.manage permissions, and the grant-scope check on RBACService::GrantRole().
  *
@@ -68,16 +66,7 @@ final class AuthorizationGatePermissionTest extends TestCase
 
     private function pdoConnection(): PDO
     {
-        if ($this->pdo === null) {
-            $this->pdo = new PDO(
-                sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-                DB_USERNAME,
-                DB_PASSWORD,
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-            );
-        }
-
-        return $this->pdo;
+        return $this->pdo ??= ork3_test_pdo();
     }
 
     private function rbac(): RbacRoleFixture

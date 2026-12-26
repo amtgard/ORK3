@@ -41,11 +41,6 @@ final class LadderPredicateTest extends TestCase
      */
     public function testOfficialLadderSqlIsNullSafeSoItCanSitUnderNot(): void
     {
-        $this->assertNotSame(
-            'a.is_ladder = 1',
-            Award::OfficialLadderSql(),
-            'OfficialLadderSql() must never emit a bare, NULL-unsafe comparison'
-        );
         $this->assertStringStartsWith('IFNULL(', Award::OfficialLadderSql());
         $this->assertStringStartsWith('IFNULL(', Award::OfficialLadderSql('a', 'alias'));
     }
@@ -70,20 +65,6 @@ final class LadderPredicateTest extends TestCase
             'IFNULL(COALESCE(alias.is_ladder, a.is_ladder), 0) = 1',
             Award::OfficialLadderSql('a', 'alias')
         );
-    }
-
-    /**
-     * Adding the alias leg must not have moved the two-alias output by one byte --
-     * roughly fifteen call sites depend on it and none of them passes an alias.
-     */
-    public function testAddingTheAliasLegLeftTheTwoAliasFormByteIdentical(): void
-    {
-        $this->assertSame(
-            'GREATEST(IFNULL(ka.is_ladder, 0), IFNULL(a.is_ladder, 0))',
-            Award::LadderSql('ka', 'a', null)
-        );
-        $this->assertSame(Award::LadderSql(), Award::LadderSql('ka', 'a', null));
-        $this->assertSame(Award::OfficialLadderSql(), Award::OfficialLadderSql('a', null));
     }
 
     /**

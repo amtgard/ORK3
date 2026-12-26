@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../Support/RbacRoleFixture.php';
-
 /**
  * How an ork_user_role row's SCOPE is read, and who that scope reaches.
  *
@@ -69,12 +67,7 @@ final class RbacScopeIsolationTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
 
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->rbac = Ork3::$Lib->rbacservice;
         $this->fixture = new RbacRoleFixture($this->pdo, self::MARKER, self::PARENT_KINGDOM_ID);
 

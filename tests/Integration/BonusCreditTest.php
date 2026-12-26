@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../Support/RbacRoleFixture.php';
-
 use PHPUnit\Framework\TestCase;
 
 /** In-memory ghettocache, so a grant's cache bust is observable without memcached. */

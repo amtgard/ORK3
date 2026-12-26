@@ -87,7 +87,7 @@ final class TableReferenceScan
         ksort($references);
         sort($dynamic, SORT_STRING);
 
-        return [
+        return $this->scanResult = [
             'references' => $references,
             'dynamic' => $dynamic,
             'files_scanned' => $filesScanned,

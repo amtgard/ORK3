@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * Task 9 (2026-08-27-zodiac-monthly-awards): people drive reports and
+ * 2026-08-27-zodiac-monthly-awards spec: people drive reports and
  * spreadsheets off the SOAP and JSON APIs, so Zodiac data must stay usable
  * for a client written before this change, and never be silently
  * reinterpreted for a client written after it.
@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  * Order of the Zodiac and stores it exactly as before. A legacy integration
  * that grants Zodiacs must not start failing -- its grants land monthless,
  * the same state as the 2,024 monthless Zodiacs already in the corpus
- * (reconcilable through Task 7). The carve-out is keyed on an 'ApiClient'
+ * (reconcilable; see ZodiacReconcileTest). The carve-out is keyed on an 'ApiClient'
  * request flag: grep across system/lib/ork3, orkservice and orkui turned up
  * no existing mechanism the domain uses to distinguish an API caller from a
  * UI caller, so this is not a second, competing mechanism -- it is the first.
@@ -24,13 +24,11 @@ use PHPUnit\Framework\TestCase;
  * plain read with no Token. Mirrors ZodiacGrantTest's fixture pattern
  * (AuthorizedOfficerFixture + seedKingdomAward + KingdomAwardId, never a bare
  * AwardId, to sidestep Award::LookupAward's single-row assumption against
- * this branch's drifted local catalog).
+ * a drifted local catalog).
  *
- * The brief's illustrative test bodies omit Token and use RecipientId => 1
- * directly; per the token-gating trap (an untokened call is refused at
- * Status = 5 before ever reaching the code under test, so the test would
- * pass without verifying anything), every write call site below supplies a
- * real Token and a real seeded recipient/kingdomaward instead.
+ * Every write call supplies a real Token and a real seeded recipient/kingdomaward:
+ * an untokened call is refused at Status = 5 before ever reaching the code under
+ * test, so the test would pass without verifying anything.
  */
 final class ZodiacApiCompatTest extends TestCase
 {
@@ -54,17 +52,12 @@ final class ZodiacApiCompatTest extends TestCase
         if (!ork3_test_db_available()) {
             $this->markTestSkipped('Test database is not available.');
         }
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->player = new Player();
         $this->officer = new AuthorizedOfficerFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         $this->token = $this->officer->createAuthorizedOfficer();
         $this->officer->grantParkAuthority(self::PARK_ID);
-        $this->recipientId = $this->seedRecipient();
+        $this->recipientId = $this->officer->seedRecipient(self::PARK_ID);
     }
 
     protected function tearDown(): void
@@ -75,41 +68,7 @@ final class ZodiacApiCompatTest extends TestCase
         $this->kingdomAwardIdsToClean = [];
 
         $this->pdo->exec("DELETE FROM ork_kingdomaward WHERE name LIKE '" . self::MARKER . "%'");
-        if (isset($this->recipientId)) {
-            $this->pdo->exec('DELETE FROM ork_mundane WHERE mundane_id = ' . $this->recipientId);
-        }
         $this->officer->cleanup();
-    }
-
-    private function seedRecipient(): int
-    {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_mundane
-                (given_name, surname, other_name, username, persona, email, park_id, kingdom_id,
-                 token, waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until)
-             VALUES
-                (:given_name, :surname, :other_name, :username, :persona, :email, :park_id, :kingdom_id,
-                 :token, :waiver_ext, :password_expires, :password_salt, :xtoken, :reeve_qualified_until)'
-        );
-        $username = strtolower(self::MARKER . '_recipient_' . bin2hex(random_bytes(4)));
-        $stmt->execute([
-            ':given_name' => self::MARKER,
-            ':surname' => 'Recipient',
-            ':other_name' => '',
-            ':username' => $username,
-            ':persona' => self::MARKER . ' Recipient',
-            ':email' => $username . '@example.test',
-            ':park_id' => self::PARK_ID,
-            ':kingdom_id' => self::KINGDOM_ID,
-            ':token' => md5($username),
-            ':waiver_ext' => '',
-            ':password_expires' => '2099-01-01 00:00:00',
-            ':password_salt' => '',
-            ':xtoken' => '',
-            ':reeve_qualified_until' => '2000-01-01',
-        ]);
-
-        return (int) $this->pdo->lastInsertId();
     }
 
     private function seedKingdomAward(int $awardId): int
@@ -262,9 +221,7 @@ final class ZodiacApiCompatTest extends TestCase
     public function testALegacyClientGrantingAZodiacByRankStillSucceeds(): void
     {
         // The carve-out. An integration written before this change must not break.
-        $this->grantViaApi(['Rank' => 4]);
-        // grantViaApi() already asserts Status === 0; nothing further to check.
-        $this->assertTrue(true);
+        $this->assertGreaterThan(0, $this->grantViaApi(['Rank' => 4]));
     }
 
     public function testALegacyRankIsStoredAsARankAndNeverAsAMonth(): void

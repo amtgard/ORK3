@@ -8,8 +8,6 @@ use CourtFixture;
 use PHPUnit\Framework\TestCase;
 use RecommendationVisibility;
 
-require_once __DIR__ . '/../Support/RbacRoleFixture.php';
-
 final class RecommendationVisibilityTest extends TestCase
 {
     private CourtFixture $fx;

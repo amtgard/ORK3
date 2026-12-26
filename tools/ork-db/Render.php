@@ -426,7 +426,7 @@ final class Render
         }
 
         foreach ($this->fixedEmbeddedTables() as $table) {
-            $path = $this->toolRoot . '/templates/catalogs/' . $table . '.sql';
+            $path = $this->catalogPath($table);
             if (!is_readable($path)) {
                 throw new ValidationException("Missing embedded catalog: {$path}");
             }

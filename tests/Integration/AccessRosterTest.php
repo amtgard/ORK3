@@ -24,12 +24,7 @@ final class AccessRosterTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
         unset($_SESSION['is_authorized_mundane_id']);
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->rbac = new RbacRoleFixture($this->pdo, self::MARKER, self::KINGDOM);
         $this->removeOrg();
         $this->pdo->exec('INSERT INTO ork_kingdom (kingdom_id, name, abbreviation, parent_kingdom_id, active)

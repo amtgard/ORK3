@@ -54,12 +54,7 @@ final class OfficerHistoryRowShapeTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
 
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->purgeMarkerRows();
 
         $this->seeded['crown'] = $this->seedPosition('crown', 'crown');
@@ -107,7 +102,7 @@ final class OfficerHistoryRowShapeTest extends TestCase
     {
         // ork_officer_history.position_id is INT NOT NULL DEFAULT 0, the same shape as
         // ork_officer.position_id, so 0 -- not NULL -- is the database's own "no
-        // registry position" value and buildOfficerRows()' plain-int emission is the
+        // registry position" value and build_officer_rows()' plain-int emission is the
         // convention to match. A consumer can then key history and current-officer
         // rows the same way.
         $rows = $this->kingdomRows();
@@ -331,22 +326,7 @@ final class OfficerHistoryRowShapeTest extends TestCase
 
     private function seedPosition(string $slug, string $classification): int
     {
-        $this->pdo->prepare(
-            'INSERT INTO ork_officer_position
-                (kingdom_id, canonical_key, title, title_alias, classification, is_pinned, is_system,
-                 rbac_role_id, has_auth_role, sort_order, parent_position_id, hide_when_vacant,
-                 retired_at, created_by, created_at)
-             VALUES
-                (:kingdom_id, :canonical_key, :title, \'\', :classification, 0, 0,
-                 0, 0, 100, NULL, 0, NULL, 0, NOW())'
-        )->execute([
-            ':kingdom_id' => self::KINGDOM_ID,
-            ':canonical_key' => self::MARKER . '_' . $slug,
-            ':title' => 'History Shape ' . $slug,
-            ':classification' => $classification,
-        ]);
-
-        return (int) $this->pdo->lastInsertId();
+        return OfficerPositionSeeder::seed($this->pdo, self::KINGDOM_ID, self::MARKER . '_' . $slug, 'History Shape ' . $slug, ['classification' => $classification]);
     }
 
     private function seedHistory(int $parkId, string $slug, int $positionId, string $displayLabel): int

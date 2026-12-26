@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * Task 12 (2026-08-27-kingdom-ladder-awards): Player::AwardsForPlayer()'s
+ * 2026-08-27-kingdom-ladder-awards spec: Player::AwardsForPlayer()'s
  * IsLadder became the EFFECTIVE ladder (kingdom ladders included, see
  * Award::LadderSql()), widened from the pre-existing official-only meaning.
  * That is the point of the ladder feature, but a consumer filtering
@@ -42,12 +42,7 @@ final class AwardApiCompatTest extends TestCase
         if (!ork3_test_db_available()) {
             $this->markTestSkipped('Test database is not available.');
         }
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->player = new Player();
         $this->fixture = new AuthorizedOfficerFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         $this->recipientId = $this->fixture->seedRecipient();

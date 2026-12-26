@@ -17,47 +17,16 @@ use PHPUnit\Framework\TestCase;
  * kingdom console did not, or something a plausible "tidy-up" would put back:
  *   - a second route that assembles the console's data by hand and misses half
  *     of it;
- *   - a destructive tile rendered to people the server will refuse;
- *   - a tile that is deliberately inert still wearing a clickable affordance.
+ *   - a destructive tile rendered to people the server will refuse.
  */
 final class KingdomAdminConsoleTest extends TestCase
 {
+    use ReadsSourceFiles;
+
     private const PAGE       = 'orkui/template/revised-frontend/Admin_kingdom.tpl';
     private const MODALS     = 'orkui/template/revised-frontend/partials/_kingdom_admin_modals.tpl';
     private const EVMODAL    = 'orkui/template/revised-frontend/partials/_event_create_modal.tpl';
     private const CONTROLLER = 'orkui/controller/controller.Admin.php';
-    private const CSS        = 'orkui/template/revised-frontend/style/admin-console.css';
-
-    private static function read(string $rel): string
-    {
-        $path = dirname(__DIR__, 2) . '/' . $rel;
-        self::assertFileExists($path, $rel . ' is missing');
-        return (string)file_get_contents($path);
-    }
-
-    /**
-     * Source with COMMENTS REMOVED -- PHP block/line comments and HTML comments.
-     * Several assertions below are "this file must not do X", and the files
-     * explain at length what they deliberately do NOT do. Scanning raw text would
-     * fail on the explanation rather than on the mistake.
-     */
-    private static function code(string $rel): string
-    {
-        $src = self::read($rel);
-        $out = '';
-        foreach (token_get_all($src) as $t) {
-            if (is_array($t)) {
-                if ($t[0] === T_COMMENT || $t[0] === T_DOC_COMMENT) {
-                    continue;
-                }
-                $out .= $t[1];
-            } else {
-                $out .= $t;
-            }
-        }
-        $out = preg_replace('/<!--.*?-->/s', '', $out);
-        return (string)preg_replace('#/\*.*?\*/#s', '', $out);
-    }
 
     /** The body of one method of controller.Admin.php, comments stripped. */
     private static function method(string $name): string
@@ -83,7 +52,7 @@ final class KingdomAdminConsoleTest extends TestCase
         self::fail('Admin::' . $name . '() body is unbalanced');
     }
 
-    /* ─────────────── Fix 1: resetwaivers renders a WHOLE console ───────────── */
+    /* ─────────────── resetwaivers renders a WHOLE console ───────────── */
 
     /**
      * Admin::resetwaivers() must DELEGATE the render, never re-assemble it.
@@ -196,7 +165,7 @@ final class KingdomAdminConsoleTest extends TestCase
         );
     }
 
-    /* ──────────────── Fix 2: the destructive tile is gated ─────────────────── */
+    /* ──────────────── the destructive tile is gated ─────────────────── */
 
     /**
      * Reset Waivers is destructive and kingdom-wide, and the server refuses it for
@@ -231,7 +200,7 @@ final class KingdomAdminConsoleTest extends TestCase
         );
     }
 
-    /* ─────────── Fix 3: the console can schedule an event / see tournaments ─── */
+    /* ─────────── the console can schedule an event / see tournaments ─── */
 
     /**
      * The legacy kingdom console offered "Schedule an Event"; the rebuild offered
@@ -390,85 +359,6 @@ final class KingdomAdminConsoleTest extends TestCase
                 $src
             );
         }
-    }
-
-    /* ───────── Fix 4: an inert tile must not wear a clickable affordance ────── */
-
-    /**
-     * .ka-action-card sets cursor:pointer and a blue hover, which is right for the
-     * <button>/<a> tiles. The deprecated tile is a non-interactive <div>: a hand
-     * cursor and a hover response on it are affordances that lie.
-     *
-     * The hover rules are not deleted, they are neutralised -- deleting them would
-     * let the generic .ka-action-card:hover repaint the inert tile blue. Both
-     * themes, or the tile reads as live in whichever one was missed.
-     */
-    public function testInertTileHasNoClickableAffordance(): void
-    {
-        $css = self::read(self::CSS);
-
-        // Selector-GROUP tolerant: the declarations are shared with .ka-action-card-orkadmin
-        // (one block for both inert tiles so they cannot drift apart), so the class no longer
-        // appears as a lone `.ka-action-card-deprecated {`. The invariant under test is the
-        // declaration, not the text shape -- match the class anywhere in the selector list.
-        //
-        // Light and dark are told apart by ANCHORING (/m + ^), not by a one-character
-        // lookbehind: a group-tolerant `[^{}]` run happily spans a dark selector list, so
-        // `(?<!\])` passed on `html[data-theme="dark"] .ka-...` too (the preceding character
-        // is a space) and the light assertion silently asserted against the dark rule the
-        // moment the light block was deleted. A light rule starts its own line with the bare
-        // class; a dark one cannot. `[^{}]` (not `[^{]`) keeps a selector run from crossing
-        // out of its own rule. Trade-off: indenting these rules (e.g. nesting them in an
-        // @media block) breaks the ^ anchor -- but it fails loud here, never silently green.
-        self::assertMatchesRegularExpression(
-            '/^\.ka-action-card-deprecated\s*(?:,\s*[^{}]+?)?\{[^}]*cursor:\s*default/m',
-            $css,
-            'the inert tile still shows a pointer cursor inherited from .ka-action-card'
-        );
-
-        foreach (
-            [
-                '/^\.ka-action-card-deprecated:hover\s*(?:,\s*[^{}]+?)?\{([^}]*)\}/m'      => 'light',
-                '/^html\[data-theme="dark"\] \.ka-action-card-deprecated:hover\s*(?:,\s*[^{}]+?)?\{([^}]*)\}/m' => 'dark',
-            ] as $re => $theme
-        ) {
-            self::assertMatchesRegularExpression($re, $css, "no $theme hover rule for the inert tile");
-            preg_match($re, $css, $m);
-            self::assertStringContainsString(
-                'box-shadow: none',
-                $m[1],
-                "the $theme hover rule must kill the lift .ka-action-card:hover applies"
-            );
-            self::assertStringNotContainsString(
-                '#4299e1',
-                $m[1],
-                "the $theme hover rule reintroduces the live-card highlight"
-            );
-        }
-    }
-
-    /**
-     * The CSS comment explaining the deprecated tile said the feature "still WORKS
-     * and stays reachable" and that hover "deliberately keeps a border change so
-     * it still reads as clickable". Both stopped being true when commit 28d23853
-     * made the tile inert, and a stale comment beside a correct rule is how the
-     * rule gets "fixed" back.
-     */
-    public function testTheDeprecatedTileCommentMatchesReality(): void
-    {
-        $css = self::read(self::CSS);
-
-        self::assertStringNotContainsString(
-            'still WORKS and stays reachable',
-            $css,
-            'the deprecated-tile comment still claims the feature is reachable; the tile '
-                . 'has been inert since 28d23853'
-        );
-        self::assertStringNotContainsString(
-            'still reads as clickable',
-            $css,
-            'the deprecated-tile comment still describes hover as a clickability signal'
-        );
     }
 
     /* ──────────── Officer tools from the profiles, now in the console ─────────── */

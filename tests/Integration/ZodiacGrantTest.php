@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * Task 3: Order of the Zodiac (award_id 30) is granted once per calendar month,
+ * Order of the Zodiac (award_id 30) is granted once per calendar month,
  * so its twelve ladder positions are months, not levels. A new zodiac_month
  * column records the month; rank must never be written for Zodiac by any of
  * these three write paths again, and a legacy rank must survive an edit.
@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  * Player::AddAwardRecommendation() only requires IsAuthorized(). Both use the
  * shared AuthorizedOfficerFixture: createAuthorizedOfficer() for a session/
  * authorization row, plus grantParkAuthority() so AddAward's park-scoped check
- * (the legacy HasAuthority() walk needs a real ork_park row this branch's
+ * (the legacy HasAuthority() walk needs a real ork_park row, which
  * ork_test lacks) succeeds directly instead.
  *
  * Every grant/recommend helper below seeds its OWN kingdomaward row (via
@@ -23,17 +23,14 @@ use PHPUnit\Framework\TestCase;
  * AddAward/AddAwardRecommendation -- exactly the pattern LadderGrantRuleTest
  * already uses for the same award_id 30. Resolving via a bare AwardId
  * (Award::LookupAward) depends on kingdom 1's catalog already having exactly
- * one kingdomaward row for that award_id, which this shared, per-branch-drifted
- * local DB does not guarantee (see reference_local_db_state_gotchas.md) --
- * and if a stray pre-existing row happened to match, the write would land on
+ * one kingdomaward row for that award_id, which this shared local DB does
+ * not guarantee -- and if a stray pre-existing row happened to match, the write would land on
  * a real production-catalog kingdomaward_id this test's tearDown() never
  * tracks. KingdomAwardId sidesteps that lookup entirely.
  *
- * The brief's illustrative test bodies omit Token (and use RecipientId => 1,
- * AwardId => 30 directly); per the token-gating trap, an untokened call would
- * be refused at the authorization gate before ever reaching the code under
- * test. Every call site below supplies a real Token and a real seeded
- * recipient/kingdomaward instead.
+ * Every call supplies a real Token and a real seeded recipient/kingdomaward: an
+ * untokened call would be refused at the authorization gate before ever reaching
+ * the code under test.
  */
 final class ZodiacGrantTest extends TestCase
 {
@@ -58,17 +55,12 @@ final class ZodiacGrantTest extends TestCase
         if (!ork3_test_db_available()) {
             $this->markTestSkipped('Test database is not available.');
         }
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
         $this->player = new Player();
         $this->officer = new AuthorizedOfficerFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         $this->token = $this->officer->createAuthorizedOfficer();
         $this->officer->grantParkAuthority(self::PARK_ID);
-        $this->recipientId = $this->seedRecipient();
+        $this->recipientId = $this->officer->seedRecipient(self::PARK_ID);
     }
 
     protected function tearDown(): void
@@ -79,42 +71,7 @@ final class ZodiacGrantTest extends TestCase
         $this->kingdomAwardIdsToClean = [];
 
         $this->pdo->exec("DELETE FROM ork_kingdomaward WHERE name LIKE '" . self::MARKER . "%'");
-        if (isset($this->recipientId)) {
-            $this->pdo->exec('DELETE FROM ork_recommendations WHERE mundane_id = ' . $this->recipientId);
-            $this->pdo->exec('DELETE FROM ork_mundane WHERE mundane_id = ' . $this->recipientId);
-        }
         $this->officer->cleanup();
-    }
-
-    private function seedRecipient(): int
-    {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO ork_mundane
-                (given_name, surname, other_name, username, persona, email, park_id, kingdom_id,
-                 token, waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until)
-             VALUES
-                (:given_name, :surname, :other_name, :username, :persona, :email, :park_id, :kingdom_id,
-                 :token, :waiver_ext, :password_expires, :password_salt, :xtoken, :reeve_qualified_until)'
-        );
-        $username = strtolower(self::MARKER . '_recipient_' . bin2hex(random_bytes(4)));
-        $stmt->execute([
-            ':given_name' => self::MARKER,
-            ':surname' => 'Recipient',
-            ':other_name' => '',
-            ':username' => $username,
-            ':persona' => self::MARKER . ' Recipient',
-            ':email' => $username . '@example.test',
-            ':park_id' => self::PARK_ID,
-            ':kingdom_id' => self::KINGDOM_ID,
-            ':token' => md5($username),
-            ':waiver_ext' => '',
-            ':password_expires' => '2099-01-01 00:00:00',
-            ':password_salt' => '',
-            ':xtoken' => '',
-            ':reeve_qualified_until' => '2000-01-01',
-        ]);
-
-        return (int) $this->pdo->lastInsertId();
     }
 
     /**
@@ -446,7 +403,7 @@ final class ZodiacGrantTest extends TestCase
     }
 
     /**
-     * Task 3A: Zodiac has no top, so the "topped out" recommendation guard
+     * Zodiac has no top, so the "topped out" recommendation guard
      * (Player::AddAwardRecommendation() Case B) must not apply to it. These
      * four tests cover the carve-out's two success cases, prove it does not
      * leak to a real ranked ladder, and prove Case A (direct recommendation

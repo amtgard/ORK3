@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../Support/RbacRoleFixture.php';
-
 /**
  * The ORK Administration dashboard (Admin::index) as the home of the global.* keys.
  *
@@ -45,12 +43,7 @@ final class OrkAdminDashboardAccessTest extends TestCase
     private function rbac(): RbacRoleFixture
     {
         if ($this->rbac === null) {
-            $this->pdo ??= new PDO(
-                sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-                DB_USERNAME,
-                DB_PASSWORD,
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-            );
+            $this->pdo ??= ork3_test_pdo();
             $this->rbac = new RbacRoleFixture($this->pdo, self::MARKER, self::KINGDOM_ID);
         }
 
