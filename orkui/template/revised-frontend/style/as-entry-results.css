@@ -1,0 +1,16 @@
+/* One A&S entry's scores and feedback, as its entrant reads them. Drawn by script/as-entry-results.js. */
+.as-er-feedback b{display:block;font-size:12px;margin-bottom:2px}
+.as-er-judge{font-size:12px;font-weight:600;color:var(--ork-text-muted,#718096);margin:10px 0 4px}
+.as-er-summary{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.as-er-summary span{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#2d3748;background:#f7fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 10px}
+.as-er-summary i{color:#dd6b20}
+.as-er-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#718096;margin:14px 0 8px;display:flex;align-items:center;gap:6px}
+.as-er-score-table{width:100%;border-collapse:collapse}
+.as-er-score-table td{padding:5px 8px;border-bottom:1px solid #edf2f7;font-size:13px;color:#2d3748}
+.as-er-feedback{background:#f7fafc;border:1px solid #e2e8f0;border-left:3px solid #4299e1;border-radius:4px;padding:9px 12px;font-size:13px;line-height:1.5;color:#2d3748;margin-bottom:8px;white-space:pre-wrap}
+html[data-theme="dark"] .as-er-summary span { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text); }
+html[data-theme="dark"] .as-er-section-title { color: var(--ork-text-muted); }
+html[data-theme="dark"] .as-er-score-table td { color: var(--ork-text); border-color: var(--ork-border); }
+html[data-theme="dark"] .as-er-feedback { background: var(--ork-bg-secondary); border-color: var(--ork-border); border-left-color: var(--ork-link); color: var(--ork-text); }
+.as-er-empty{padding:18px;text-align:center;color:var(--ork-text-muted,#718096);font-style:italic}
+.as-er-num{text-align:right;font-variant-numeric:tabular-nums}

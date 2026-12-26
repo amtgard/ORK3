@@ -227,6 +227,17 @@ class ArtsSciences extends Ork3
         return $this->can_view_competition($ctx, $competition);
     }
 
+    // Fields, criteria and awards: for any member once the competition leaves draft.
+    private function authorize_rules($token, $competition_id)
+    {
+        if ($this->authorize_read($token, $competition_id, $ctx)) {
+            return true;
+        }
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT status FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id . " LIMIT 1");
+        return $rs && $rs->next() && $this->can_view_basics($ctx, ['Status' => (string)$rs->status]);
+    }
+
     // Is this competition running blind (anonymous) judging?
     private function competition_is_anonymous($competition_id)
     {
@@ -237,6 +248,21 @@ class ArtsSciences extends Ork3
             return ((int)$rs->anonymous_judging === 1);
         }
         return false;
+    }
+
+    // Are the entrants' names kept from everyone but officers? They are in an anonymous competition,
+    // unless its officers chose to show them once the results are out (reveal_names) and it is closed.
+    // Judges stay anonymous either way, so what is about judges asks competition_is_anonymous.
+    private function entrant_names_hidden($competition_id)
+    {
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT anonymous_judging, reveal_names, status FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id . " LIMIT 1");
+        return $rs && $rs->next() && $this->names_hidden_in((int)$rs->anonymous_judging, (int)$rs->reveal_names, (string)$rs->status);
+    }
+
+    private function names_hidden_in($anonymous_judging, $reveal_names, $status)
+    {
+        return $anonymous_judging && !($reveal_names && strtolower($status) === 'closed');
     }
 
     // The judge_id seated for a given mundane_id on a competition (0 if none).
@@ -432,6 +458,8 @@ class ArtsSciences extends Ork3
         }
         $this->Competition->aggregation_method = $agg;
         $this->Competition->anonymous_judging = !empty($request['AnonymousJudging']) ? 1 : 0;
+        $this->Competition->self_entry        = !empty($request['SelfEntry'] ?? 1) ? 1 : 0;
+        $this->Competition->reveal_names      = !empty($request['RevealNames']) ? 1 : 0;
         $this->Competition->status            = $status;
         $this->Competition->share_with_entrants = $share; // #40
 
@@ -573,8 +601,10 @@ class ArtsSciences extends Ork3
                 }
             }
         }
-        if (array_key_exists('AnonymousJudging', $request)) {
-            $this->Competition->anonymous_judging = !empty($request['AnonymousJudging']) ? 1 : 0;
+        foreach (['AnonymousJudging' => 'anonymous_judging', 'SelfEntry' => 'self_entry', 'RevealNames' => 'reveal_names'] as $req => $col) {
+            if (array_key_exists($req, $request)) {
+                $this->Competition->$col = !empty($request[$req]) ? 1 : 0;
+            }
         }
         $this->Competition->save();
         // F9: persist the intended NULLs (yapo dropped them). Column names come from a fixed
@@ -609,7 +639,37 @@ class ArtsSciences extends Ork3
                 $this->write_close_snapshot($competition_id, $closed_by, $detail);
             }
         }
+        if ($curr_status === 'closed' && $prev_status !== 'closed') {
+            $this->notify_results_released($competition_id);
+        }
         return Success($competition_id);
+    }
+
+    // Tell everyone with an entry in the results that they are out. Entries typed in by an officer
+    // without a linked player have nobody to tell.
+    private function notify_results_released($competition_id)
+    {
+        $cid = (int)$competition_id;
+        $this->db->Clear();
+        $rs = $this->db->query("
+			SELECT DISTINCT p.mundane_id, c.name, c.share_with_entrants
+			FROM " . DB_PREFIX . "as_entry e
+			INNER JOIN " . DB_PREFIX . "as_participant p ON p.participant_id = e.participant_id AND p.competition_id = e.competition_id
+			INNER JOIN " . DB_PREFIX . "as_competition c ON c.competition_id = e.competition_id
+			WHERE e.competition_id = $cid AND p.mundane_id > 0
+			  AND e.status NOT IN ('" . implode("', '", self::EXCLUDED_ENTRY_STATUSES) . "')
+		");
+        $entrants = [];
+        $name = '';
+        $share = 'none';
+        while ($rs && $rs->next()) {
+            $entrants[] = (int)$rs->mundane_id;
+            $name  = (string)$rs->name;
+            $share = (string)($rs->share_with_entrants ?: 'none');
+        }
+        if ($entrants) {
+            Ork3::$Lib->notification->notifyCompetitionResults($cid, $name, $share, $entrants);
+        }
     }
 
     // #11: true when an immutable results snapshot already exists for this competition.
@@ -814,6 +874,8 @@ class ArtsSciences extends Ork3
             'ScoringIncrement'  => (float)$this->Competition->scoring_increment,
             'AggregationMethod' => $this->Competition->aggregation_method,
             'AnonymousJudging'  => (int)$this->Competition->anonymous_judging,
+            'SelfEntry'         => (int)$this->Competition->self_entry,
+            'RevealNames'       => (int)$this->Competition->reveal_names,
             'Status'            => $this->Competition->status,
             'ShareWithEntrants' => $this->Competition->share_with_entrants ?: 'none', // #40
         ];
@@ -1334,8 +1396,8 @@ class ArtsSciences extends Ork3
         if (!valid_id($competition_id)) {
             return InvalidParameter('CompetitionId required');
         }
-        // F2: gate cross-kingdom reads via the lib's single read-authorization authority.
-        if (!$this->authorize_read($request['Token'] ?? '', $competition_id)) {
+        // How it is judged is no secret: entrants plan their work around it.
+        if (!$this->authorize_rules($request['Token'] ?? '', $competition_id)) {
             return NoAuthorization();
         }
         return Success($this->taxonomy_rows($competition_id));
@@ -1436,8 +1498,8 @@ class ArtsSciences extends Ork3
     public function GetCriteria($request)
     {
         $competition_id = (int)($request['CompetitionId'] ?? 0);
-        // F2: gate cross-kingdom reads via the lib's single read-authorization authority.
-        if (!$this->authorize_read($request['Token'] ?? '', $competition_id)) {
+        // How it is judged is no secret: entrants plan their work around it.
+        if (!$this->authorize_rules($request['Token'] ?? '', $competition_id)) {
             return NoAuthorization();
         }
         return Success($this->criteria_rows($competition_id));
@@ -1548,7 +1610,7 @@ class ArtsSciences extends Ork3
         // F5: apply the SAME blind redaction GetEntries uses — any non-admin viewer under anonymous
         // judging sees the roster de-identified (Persona -> 'Artisan #{id}', no MundaneId/park, no
         // guild-ladder columns) so the participant list can't be cross-referenced to unmask entries.
-        $hide_identity = ($this->competition_is_anonymous($competition_id) && !$ctx['is_admin']);
+        $hide_identity = ($this->entrant_names_hidden($competition_id) && !$ctx['is_admin']);
         // Notes are private management data: officers only.
         return Success($this->participant_rows($competition_id, $hide_identity, $ctx['is_admin']));
     }
@@ -1944,6 +2006,12 @@ class ArtsSciences extends Ork3
         if (!$this->check_auth($request['Token'], $competition_id)) {
             return NoAuthorization();
         }
+        return $this->write_entry($competition_id, $request);
+    }
+
+    // The write behind SaveEntry and SaveMyEntry. Callers have already decided who may do it.
+    private function write_entry($competition_id, $request)
+    {
         $this->invalidate_results_cache($competition_id); // F14
         $this->Entry->clear();
         if (valid_id($request['EntryId'] ?? null)) {
@@ -2169,7 +2237,7 @@ class ArtsSciences extends Ork3
         }
         // F5: blind judging hides the artisan from ANY non-admin viewer (not just seated judges),
         // so a member viewing published results can't unmask entries either.
-        $hide_identity = ($this->competition_is_anonymous($competition_id) && !$ctx['is_admin']);
+        $hide_identity = ($this->entrant_names_hidden($competition_id) && !$ctx['is_admin']);
         $rows = $this->entry_rows($competition_id, $hide_identity, $this->build_limit_clause($request)); // #20: optional pagination
         if ($ctx['is_judge']) {
             // Tell a judge which entries they must sit out, by the same rule SaveScore applies, so the
@@ -2288,7 +2356,7 @@ class ArtsSciences extends Ork3
 			       c.judging_starts_at AS judging_starts_at, c.judging_ends_at AS judging_ends_at,
 			       c.scoring_min AS scoring_min, c.scoring_max AS scoring_max, c.scoring_increment AS scoring_increment,
 			       j.judge_id AS jj_id, j.mundane_id AS judge_mundane_id, j.field_taxonomy_ids AS judge_fields,
-			       e.entry_id AS ee_id, e.taxonomy_id AS entry_taxonomy_id, p.mundane_id AS artisan_mundane_id,
+			       e.entry_id AS ee_id, e.status AS entry_status, e.taxonomy_id AS entry_taxonomy_id, p.mundane_id AS artisan_mundane_id,
 			       cr.criterion_id AS cc_id
 			FROM " . DB_PREFIX . "as_competition c
 			LEFT JOIN " . DB_PREFIX . "as_judge       j  ON j.judge_id       = $judge_id     AND j.competition_id  = c.competition_id
@@ -2313,6 +2381,7 @@ class ArtsSciences extends Ork3
         $judge_mid        = $rv->judge_mundane_id ? (int)$rv->judge_mundane_id : 0;
         $judge_field_json = $rv->judge_fields;
         $has_entry        = !empty($rv->ee_id);
+        $entry_status     = (string)$rv->entry_status;
         $entry_tax        = $rv->entry_taxonomy_id ? (int)$rv->entry_taxonomy_id : 0;
         $artisan_mid      = $rv->artisan_mundane_id ? (int)$rv->artisan_mundane_id : 0;
         $has_criterion    = !empty($rv->cc_id);
@@ -2357,6 +2426,13 @@ class ArtsSciences extends Ork3
         }
         if (!$has_criterion) {
             return InvalidParameter('Criterion does not belong to this competition.');
+        }
+
+        // Only an entry that is there can be judged. An officer correcting records may still do it.
+        if (!$override && $entry_status !== 'checked_in') {
+            return InvalidParameter(in_array($entry_status, self::EXCLUDED_ENTRY_STATUSES, true)
+                ? "This entry is $entry_status, so it is not judged."
+                : 'Check this entry in before scoring it.');
         }
 
         // F26 — recusal: a judge may not score their own entry.
@@ -2568,7 +2644,7 @@ class ArtsSciences extends Ork3
     // Is this caller barred from learning who made an entry? (Anonymous judging, not an officer.)
     private function is_blind_for($mundane_id, $competition_id)
     {
-        if (!$this->competition_is_anonymous($competition_id)) {
+        if (!$this->entrant_names_hidden($competition_id)) {
             return false;
         }
         $kid = $this->competition_kingdom_id($competition_id);
@@ -2750,6 +2826,356 @@ class ArtsSciences extends Ork3
                 'Shareable'       => $shareable,
                 'Mode'            => $shareable ? $share : null,
             ];
+        }
+        return Success($out);
+    }
+
+    // How many entries one player may put into one competition themselves. Officers can add more.
+    public const MAX_SELF_ENTRIES = 25;
+
+    // Why this competition takes no entries from its entrants right now ('' = it does). $c is a
+    // competition_row(). Entrants and officers read the same deadline rule: see past_everywhere.
+    private function self_entry_closed_because($c)
+    {
+        if (empty($c['SelfEntry'])) {
+            return 'Officers add the entries for this competition.';
+        }
+        if ($c['Status'] !== 'open' || $this->past_everywhere($c['EntriesDueAt'])) {
+            return 'Entries are closed for this competition.';
+        }
+        return '';
+    }
+
+    // The signed-in caller and the competition they are looking at, or an error response.
+    private function entrant_and_competition($request)
+    {
+        $competition_id = (int)($request['CompetitionId'] ?? 0);
+        $ctx = $this->viewer_context($request['Token'] ?? '', $competition_id);
+        if ($ctx['mundane_id'] <= 0) {
+            return NoAuthorization();
+        }
+        $this->Competition->clear();
+        $this->Competition->competition_id = $competition_id;
+        if (!valid_id($competition_id) || !$this->Competition->find()) {
+            return InvalidParameter('Competition not found');
+        }
+        $competition = $this->competition_row();
+        if (!$this->can_view_basics($ctx, $competition)) {
+            return NoAuthorization();
+        }
+        return ['mundane_id' => (int)$ctx['mundane_id'], 'competition' => $competition];
+    }
+
+    // One of the caller's own entries in this competition: ['status', 'number'], or null.
+    private function own_entry($mundane_id, $competition_id, $entry_id)
+    {
+        $this->db->Clear();
+        $rs = $this->db->query(
+            "SELECT e.status, e.entry_number, e.participant_id FROM " . DB_PREFIX . "as_entry e
+             INNER JOIN " . DB_PREFIX . "as_participant p ON p.participant_id = e.participant_id AND p.competition_id = e.competition_id
+             WHERE e.entry_id = :eid AND e.competition_id = :cid AND p.mundane_id = :mid LIMIT 1",
+            [':eid' => (int)$entry_id, ':cid' => (int)$competition_id, ':mid' => (int)$mundane_id]
+        );
+        if (!$rs || !$rs->next()) {
+            return null;
+        }
+        return ['status' => $rs->status ?: 'registered', 'number' => (string)$rs->entry_number, 'participant_id' => (int)$rs->participant_id];
+    }
+
+    // The "My entries" section of a competition page: the caller's entries as they wrote them, what
+    // they may still do with them, and, once the competition closes, how each one placed.
+    public function GetMyCompetitionEntries($request)
+    {
+        $who = $this->entrant_and_competition($request);
+        if (!isset($who['competition'])) {
+            return $who;
+        }
+        $c   = $who['competition'];
+        $cid = $c['CompetitionId'];
+        $this->db->Clear();
+        $rs = $this->db->query(
+            "SELECT e.entry_id, e.entry_number, e.title, e.description, e.documentation, e.taxonomy_id, e.status, p.is_novice, t.name AS taxonomy_name
+             FROM " . DB_PREFIX . "as_entry e
+             INNER JOIN " . DB_PREFIX . "as_participant p ON p.participant_id = e.participant_id AND p.competition_id = e.competition_id
+             LEFT JOIN  " . DB_PREFIX . "as_taxonomy t ON t.taxonomy_id = e.taxonomy_id AND t.competition_id = e.competition_id
+             WHERE e.competition_id = :cid AND p.mundane_id = :mid ORDER BY e.entry_id",
+            [':cid' => $cid, ':mid' => $who['mundane_id']]
+        );
+        $entries = [];
+        while ($rs && $rs->next()) {
+            $entries[] = [
+                'EntryId'       => (int)$rs->entry_id,
+                'EntryNumber'   => $rs->entry_number,
+                'Title'         => $rs->title,
+                'Description'   => $rs->description,
+                'Documentation' => $rs->documentation,
+                'TaxonomyId'    => $rs->taxonomy_id ? (int)$rs->taxonomy_id : null,
+                'TaxonomyName'  => $rs->taxonomy_name,
+                'IsNovice'      => (int)$rs->is_novice,
+                'Status'        => $rs->status ?: 'registered',
+            ];
+        }
+        $why_not = $this->self_entry_closed_because($c);
+        $closed  = $c['Status'] === 'closed';
+        $places  = ($closed && $entries) ? $this->places_from_detail($this->load_results_detail($cid)) : null;
+        foreach ($entries as &$e) {
+            $registered = $e['Status'] === 'registered';
+            $out        = in_array($e['Status'], self::EXCLUDED_ENTRY_STATUSES, true);
+            $e['CanEdit']     = $why_not === '' && $registered;
+            $e['CanWithdraw'] = $c['SelfEntry'] && !$closed && $registered;
+            $e['CanRestore']  = $why_not === '' && $e['Status'] === 'withdrawn';
+            $e['Shareable']   = $closed && !$out && $c['ShareWithEntrants'] !== 'none';
+            $e['Place']       = $places ? ($places[$e['EntryId']] ?? null) : null;
+        }
+        unset($e);
+        return Success([
+            'CanEnter'    => $why_not === '' && count($entries) < self::MAX_SELF_ENTRIES,
+            'WhyNot'      => $why_not,
+            'IsNovice'    => $entries ? max(array_column($entries, 'IsNovice')) : 0,
+            'Mode'        => $c['ShareWithEntrants'],
+            'Entries'     => $entries,
+        ]);
+    }
+
+    // A member enters the competition, or changes an entry of their own that nobody has checked in.
+    public function SaveMyEntry($request)
+    {
+        $who = $this->entrant_and_competition($request);
+        if (!isset($who['competition'])) {
+            return $who;
+        }
+        $mid = $who['mundane_id'];
+        $cid = $who['competition']['CompetitionId'];
+        $why_not = $this->self_entry_closed_because($who['competition']);
+        if ($why_not !== '') {
+            return InvalidParameter($why_not);
+        }
+        $title         = trim((string)($request['Title'] ?? ''));
+        $description   = trim((string)($request['Description'] ?? ''));
+        $documentation = trim((string)($request['Documentation'] ?? ''));
+        if ($title === '') {
+            return InvalidParameter('Give your entry a title.');
+        }
+        if (mb_strlen($title) > 255) {
+            return InvalidParameter('Titles can be at most 255 characters.');
+        }
+        // Both columns hold 65,535 bytes; anything longer would be cut off without a word.
+        if (strlen($description) > 65000 || strlen($documentation) > 65000) {
+            return InvalidParameter('The description and the documentation can each be about 60,000 characters at most.');
+        }
+        $entry_id = (int)($request['EntryId'] ?? 0);
+        $own = null;
+        if (valid_id($entry_id)) {
+            $own = $this->own_entry($mid, $cid, $entry_id);
+            if (!$own) {
+                return NoAuthorization();
+            }
+            if ($own['status'] !== 'registered') {
+                return InvalidParameter($own['status'] === 'checked_in'
+                    ? 'This entry is already checked in, so it can no longer be changed. Ask an officer if something is wrong.'
+                    : "This entry is {$own['status']}, so it can not be changed.");
+            }
+        }
+        $taxonomy_id = (int)($request['TaxonomyId'] ?? 0);
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT taxonomy_id FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id = $taxonomy_id AND competition_id = $cid AND active = 1 LIMIT 1");
+        if (!$rs || !$rs->next()) {
+            return InvalidParameter('Pick a field for your entry.');
+        }
+        if (!$own) {
+            $this->db->Clear();
+            $rs = $this->db->query("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "as_entry e INNER JOIN " . DB_PREFIX . "as_participant p ON p.participant_id = e.participant_id WHERE e.competition_id = $cid AND p.mundane_id = $mid");
+            if ($rs && $rs->next() && (int)$rs->n >= self::MAX_SELF_ENTRIES) {
+                return InvalidParameter('You can enter ' . self::MAX_SELF_ENTRIES . ' pieces yourself. Ask an officer to add more.');
+            }
+        }
+        $participant_id = $own ? $own['participant_id'] : $this->own_participant_id($mid, $cid);
+        if (!valid_id($participant_id)) {
+            return ProcessingError('Your entry could not be saved.');
+        }
+        if (array_key_exists('IsNovice', $request)) {
+            $this->db->Clear();
+            $this->db->query("UPDATE " . DB_PREFIX . "as_participant SET is_novice = " . (!empty($request['IsNovice']) ? 1 : 0) . " WHERE competition_id = $cid AND mundane_id = $mid");
+        }
+        return $this->write_entry($cid, [
+            'EntryId'       => $own ? $entry_id : 0,
+            'EntryNumber'   => $own ? $own['number'] : '',
+            'ParticipantId' => $participant_id,
+            'TaxonomyId'    => $taxonomy_id,
+            'Title'         => $title,
+            'Description'   => $description,
+            'Documentation' => $documentation,
+        ]);
+    }
+
+    // The caller's roster row in a competition, added the first time they enter it.
+    private function own_participant_id($mundane_id, $competition_id)
+    {
+        $mid  = (int)$mundane_id;
+        $cid  = (int)$competition_id;
+        $find = "SELECT participant_id FROM " . DB_PREFIX . "as_participant WHERE competition_id = $cid AND mundane_id = $mid ORDER BY participant_id LIMIT 1";
+        $this->db->Clear();
+        $rs = $this->db->query($find);
+        if ($rs && $rs->next()) {
+            return (int)$rs->participant_id;
+        }
+        $this->db->Clear();
+        $this->db->query("INSERT INTO " . DB_PREFIX . "as_participant (competition_id, mundane_id, persona, park_id, is_novice) SELECT $cid, mundane_id, persona, NULLIF(park_id, 0), 0 FROM " . DB_PREFIX . "mundane WHERE mundane_id = $mid");
+        $this->db->Clear();
+        $rs = $this->db->query($find);
+        return ($rs && $rs->next()) ? (int)$rs->participant_id : 0;
+    }
+
+    // An entrant withdraws an entry that nobody has checked in, or puts a withdrawn one back.
+    public function WithdrawMyEntry($request)
+    {
+        $who = $this->entrant_and_competition($request);
+        if (!isset($who['competition'])) {
+            return $who;
+        }
+        $c        = $who['competition'];
+        $entry_id = (int)($request['EntryId'] ?? 0);
+        $own      = $this->own_entry($who['mundane_id'], $c['CompetitionId'], $entry_id);
+        if (!$own) {
+            return NoAuthorization();
+        }
+        $restore = !empty($request['Undo']);
+        $why_not = $this->self_entry_closed_because($c);
+        // Pulling out is possible until the results are fixed; coming back is a new entry.
+        if ($restore ? $why_not !== '' : (!$c['SelfEntry'] || $c['Status'] === 'closed')) {
+            return InvalidParameter($why_not);
+        }
+        return $this->move_entry($c['CompetitionId'], $entry_id, $restore ? 'withdrawn' : 'registered', $restore ? 'registered' : 'withdrawn');
+    }
+
+    // Change an entry's status only if it still is what the caller saw, so two people acting at once
+    // can not undo each other. Being there already is a success.
+    private function move_entry($competition_id, $entry_id, $from, $to)
+    {
+        $cid = (int)$competition_id;
+        $eid = (int)$entry_id;
+        $this->invalidate_results_cache($cid);
+        $this->db->Clear();
+        $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET status = '$to' WHERE entry_id = $eid AND competition_id = $cid AND status = '$from'");
+        $this->db->Clear();
+        $rs  = $this->db->query("SELECT status FROM " . DB_PREFIX . "as_entry WHERE entry_id = $eid AND competition_id = $cid LIMIT 1");
+        $now = ($rs && $rs->next()) ? (string)$rs->status : '';
+        if ($now === $to) {
+            return Success($eid);
+        }
+        if ($now === '') {
+            return InvalidParameter('Entry does not belong to this competition.');
+        }
+        return InvalidParameter('This entry is ' . str_replace('_', ' ', $now) . ' now. Reload the page to see where it stands.');
+    }
+
+    // A judge or an officer notes that a piece has arrived. Only then can it be scored.
+    public function CheckInEntry($request)
+    {
+        $cid = (int)($request['CompetitionId'] ?? 0);
+        $eid = (int)($request['EntryId'] ?? 0);
+        $ctx = $this->viewer_context($request['Token'] ?? '', $cid);
+        if (!$ctx['privileged']) {
+            return NoAuthorization();
+        }
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT status FROM " . DB_PREFIX . "as_competition WHERE competition_id = $cid LIMIT 1");
+        if (!$rs || !$rs->next() || !in_array((string)$rs->status, ['open', 'judging'], true)) {
+            return InvalidParameter('Entries are checked in while the competition is open or being judged.');
+        }
+        if (!$ctx['is_admin'] && $this->own_entry($ctx['mundane_id'], $cid, $eid)) {
+            return InvalidParameter('Another judge or an officer has to check in your own entry.');
+        }
+        if (empty($request['Undo'])) {
+            return $this->move_entry($cid, $eid, 'registered', 'checked_in');
+        }
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT s.score_id FROM " . DB_PREFIX . "as_score s WHERE s.entry_id = $eid LIMIT 1");
+        if ($rs && $rs->next()) {
+            return InvalidParameter('This entry already has scores, so it stays checked in.');
+        }
+        return $this->move_entry($cid, $eid, 'checked_in', 'registered');
+    }
+
+    // entry_id => [Rank, Of, Awards] from a full results bundle, for the entries that were scored.
+    // An award for a set of pieces counts for each piece in the set.
+    private function places_from_detail($detail)
+    {
+        if (!is_array($detail)) {
+            return [];
+        }
+        $this->add_places($detail);
+        $out = [];
+        foreach ($detail['Entries'] as $e) {
+            if ($e['Rank'] !== null) {
+                $out[(int)$e['EntryId']] = ['Rank' => $e['Rank'], 'Of' => 0, 'Awards' => []];
+            }
+        }
+        foreach ($detail['Awards'] as $aw) {
+            $several = count($aw['Winners']) > 1;
+            foreach ($aw['Winners'] as $w) {
+                $won = ['Name' => (string)($aw['Award']['Name'] ?? ''), 'Place' => $several ? (int)$w['Place'] : 1];
+                $ids = !empty($w['TopEntries']) ? array_column($w['TopEntries'], 'EntryId') : [$w['EntryId'] ?? 0];
+                foreach ($ids as $eid) {
+                    if (isset($out[(int)$eid])) {
+                        $out[(int)$eid]['Awards'][] = $won;
+                    }
+                }
+            }
+        }
+        foreach ($out as &$o) {
+            $o['Of'] = count($out);
+        }
+        unset($o);
+        return $out;
+    }
+
+    // A player's results for the Awards tab of their profile: their scored entries in closed
+    // competitions, newest first, with places and awards but never scores. The player switches this on
+    // themselves (show_as_results), and the profile controller only asks when they have. An entry whose
+    // entrant is still anonymous is left out for everyone else and marked NamesHidden for the player.
+    public function GetPlayerResults($request)
+    {
+        $player = (int)($request['MundaneId'] ?? 0);
+        if (!valid_id($player)) {
+            return InvalidParameter('MundaneId required');
+        }
+        $viewer = (int) Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
+        $this->db->Clear();
+        $rs = $this->db->query("
+			SELECT e.entry_id, e.title, t.name AS taxonomy_name, c.competition_id, c.name, c.competition_date, c.anonymous_judging, c.reveal_names, c.status
+			FROM " . DB_PREFIX . "as_entry e
+			INNER JOIN " . DB_PREFIX . "as_participant p ON p.participant_id = e.participant_id AND p.competition_id = e.competition_id
+			INNER JOIN " . DB_PREFIX . "as_competition c ON c.competition_id = e.competition_id
+			LEFT JOIN  " . DB_PREFIX . "as_taxonomy    t ON t.taxonomy_id = e.taxonomy_id AND t.competition_id = e.competition_id
+			WHERE p.mundane_id = $player AND c.status = 'closed'
+			  AND e.status NOT IN ('" . implode("', '", self::EXCLUDED_ENTRY_STATUSES) . "')
+			ORDER BY COALESCE(c.competition_date, DATE(c.start_date_time), DATE(c.created_at)) DESC, c.competition_id DESC, e.entry_id
+		");
+        $rows = [];
+        while ($rs && $rs->next()) {
+            $hidden = $this->names_hidden_in((int)$rs->anonymous_judging, (int)$rs->reveal_names, (string)$rs->status);
+            if ($hidden && $viewer !== $player) {
+                continue;
+            }
+            $rows[] = [
+                'EntryId'         => (int)$rs->entry_id,
+                'Title'           => $rs->title,
+                'TaxonomyName'    => $rs->taxonomy_name,
+                'CompetitionId'   => (int)$rs->competition_id,
+                'CompetitionName' => $rs->name,
+                'CompetitionDate' => $rs->competition_date,
+                'NamesHidden'     => $hidden,
+            ];
+        }
+        $places = [];
+        $out    = [];
+        foreach ($rows as $row) {
+            $cid = $row['CompetitionId'];
+            $places[$cid] = $places[$cid] ?? $this->places_from_detail($this->load_results_detail($cid));
+            if (isset($places[$cid][$row['EntryId']])) {
+                $out[] = $row + $places[$cid][$row['EntryId']];
+            }
         }
         return Success($out);
     }
@@ -3100,8 +3526,8 @@ class ArtsSciences extends Ork3
     public function GetAwards($request)
     {
         $competition_id = (int)($request['CompetitionId'] ?? 0);
-        // F2: gate cross-kingdom reads via the lib's single read-authorization authority.
-        if (!$this->authorize_read($request['Token'] ?? '', $competition_id)) {
+        // How it is judged is no secret: entrants plan their work around it.
+        if (!$this->authorize_rules($request['Token'] ?? '', $competition_id)) {
             return NoAuthorization();
         }
         return Success($this->award_rows($competition_id));
@@ -3167,6 +3593,7 @@ class ArtsSciences extends Ork3
         }
         // Feedback is frozen for entrants' own results (GetMyEntryResults) and never leaves here.
         unset($detail['EntryFeedback']);
+        $this->add_places($detail);
         $this->redact_detail_for_viewer($detail, $ctx, $competition_id);
         return Success($detail);
     }
@@ -3243,14 +3670,19 @@ class ArtsSciences extends Ork3
     //   judge   : own scores only, and none of the per-judge matrix under anonymous judging.
     //   member  : no per-judge scores.
     // Under anonymous judging, everyone but an officer sees entry numbers instead of people.
+    // When entrants get feedback only, final scores go to nobody but officers and the judges who gave
+    // them. The order and the winners stay: they are the results.
     private function redact_detail_for_viewer(&$detail, $ctx, $competition_id)
     {
         if (!empty($ctx['is_admin'])) {
             return;
         }
-        $blind        = $this->competition_is_anonymous($competition_id);
+        if ($this->scores_hidden_from($ctx, $competition_id)) {
+            $this->strip_scores($detail);
+        }
+        $blind        = $this->entrant_names_hidden($competition_id);
         $own_judge_id = ($ctx['mundane_id'] > 0) ? $this->judge_id_for_mundane($ctx['mundane_id'], $competition_id) : 0;
-        $own_only     = (!$blind && $own_judge_id > 0) ? $own_judge_id : 0;
+        $own_only     = (!$this->competition_is_anonymous($competition_id) && $own_judge_id > 0) ? $own_judge_id : 0;
 
         // Make sure every list exists, so the loops below work on $detail itself. A by-reference
         // foreach over ($detail['X'] ?? []) walks a temporary copy and changes nothing.
@@ -3300,6 +3732,93 @@ class ArtsSciences extends Ork3
             unset($w);
         }
         unset($aw);
+    }
+
+    private function scores_hidden_from($ctx, $competition_id)
+    {
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT share_with_entrants FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id . " LIMIT 1");
+        if (!$rs || !$rs->next() || (string)$rs->share_with_entrants !== 'feedback') {
+            return false;
+        }
+        return empty($ctx['is_judge']) || $this->entrant_fields((int)$ctx['mundane_id'], $competition_id, [])['entries'];
+    }
+
+    private function strip_scores(&$detail)
+    {
+        // The rows arrive in entry order, so put them in the order of the results before the number
+        // that says so is gone.
+        usort($detail['Entries'], function ($a, $b) {
+            return ($a['Rank'] ?? PHP_INT_MAX) <=> ($b['Rank'] ?? PHP_INT_MAX);
+        });
+        foreach ($detail['Entries'] as &$e) {
+            $e['Aggregate'] = null;
+        }
+        unset($e);
+        foreach ($detail['Awards'] as &$aw) {
+            foreach ($aw['Winners'] as &$w) {
+                $w['Aggregate'] = null;
+                foreach (array_keys($w['TopEntries'] ?? []) as $i) {
+                    $w['TopEntries'][$i]['Aggregate'] = null;
+                }
+            }
+            unset($w);
+        }
+        unset($aw);
+        $detail['ScoresHidden'] = true;
+    }
+
+    // Where each entry and each award winner placed, worked out here so every page agrees and the
+    // order survives when the scores are hidden. Equal scores share a place and the next one skips.
+    private function add_places(&$detail)
+    {
+        $rank = $this->entry_ranks($detail['Entries'] ?? []);
+        $detail['Entries'] = array_map(function ($e) use ($rank) {
+            return $e + ['Rank' => $rank[(int)$e['EntryId']] ?? null];
+        }, $detail['Entries'] ?? []);
+        $detail['Awards'] = $detail['Awards'] ?? [];
+        foreach ($detail['Awards'] as &$aw) {
+            $aw['Winners'] = $aw['Winners'] ?? [];
+            $place = 0;
+            $prev  = null;
+            foreach ($aw['Winners'] as $i => &$w) {
+                $agg = isset($w['Aggregate']) ? (float)$w['Aggregate'] : null;
+                $tie = $i > 0 && $agg !== null && $agg === $prev;
+                if (!$tie) {
+                    $place = $i + 1;
+                }
+                $w['Place'] = $place;
+                $w['Tied']  = $tie;
+                $prev = $agg;
+            }
+            unset($w);
+        }
+        unset($aw);
+    }
+
+    // entry_id => place, for the entries that were scored.
+    private function entry_ranks($entries)
+    {
+        $agg = [];
+        foreach ($entries as $e) {
+            if (isset($e['Aggregate'])) {
+                $agg[(int)$e['EntryId']] = (float)$e['Aggregate'];
+            }
+        }
+        arsort($agg);
+        $out  = [];
+        $rank = 0;
+        $n    = 0;
+        $prev = null;
+        foreach ($agg as $eid => $value) {
+            $n++;
+            if ($value !== $prev) {
+                $rank = $n;
+            }
+            $out[$eid] = $rank;
+            $prev = $value;
+        }
+        return $out;
     }
 
     private function blind_entry_label($entry_number, $entry_id)

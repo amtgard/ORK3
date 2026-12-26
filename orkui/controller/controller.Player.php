@@ -357,6 +357,14 @@ class Controller_Player extends Controller
 
         $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
 
+        // Competition results on the Awards tab, for a player who turned them on in Design My Profile.
+        $this->data['AsResults'] = [];
+        if (!empty($this->data['Player']['ShowAsResults'])) {
+            $this->load_model('ArtsSciences');
+            $as_results = $this->ArtsSciences->get_player_results($this->session->token ?? '', (int)$id);
+            $this->data['AsResults'] = (($as_results['Status'] ?? 1) == 0) ? $as_results['Detail'] : [];
+        }
+
         // My Amtgard dashboard notifications (own profile only). Load the snapshot for
         // this render (unread highlight intact), then mark read so the next visit is clean.
         $this->data['Notifications'] = [];

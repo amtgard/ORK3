@@ -114,6 +114,9 @@ class Controller_ArtsSciences extends Controller
         $this->data['results_bundle']    = $bundle;
         $this->data['anonymous_judging'] = (int)($competition['AnonymousJudging'] ?? 0);
 
+        $mine = $this->ArtsSciences->get_my_competition_entries(['Token' => $this->session->token, 'CompetitionId' => $competition_id]);
+        $this->data['my_entries'] = (isset($mine['Status']) && $mine['Status'] == 0) ? $mine['Detail'] : null;
+
         // CSRF token for A&S mutating fetch() calls.
         $this->data['AsCsrf'] = $this->_csrfToken();
 

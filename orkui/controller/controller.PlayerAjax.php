@@ -747,6 +747,7 @@ class Controller_PlayerAjax extends Controller
                 'PhotoFocusSize' => isset($_POST['PhotoFocusSize']) ? (int)$_POST['PhotoFocusSize'] : null,
                 'ShowBeltline'  => isset($_POST['ShowBeltline']) ? (int)$_POST['ShowBeltline'] : null,
                 'ShowFeastPrefs' => isset($_POST['ShowFeastPrefs']) ? (int)$_POST['ShowFeastPrefs'] : null,
+                'ShowAsResults' => isset($_POST['ShowAsResults']) ? (int)$_POST['ShowAsResults'] : null,
                 'PronunciationGuide' => isset($_POST['PronunciationGuide']) ? trim($_POST['PronunciationGuide']) : null,
                 'ShowMundaneFirst' => isset($_POST['ShowMundaneFirst']) ? (int)$_POST['ShowMundaneFirst'] : null,
                 'ShowMundaneLast'  => isset($_POST['ShowMundaneLast']) ? (int)$_POST['ShowMundaneLast'] : null,

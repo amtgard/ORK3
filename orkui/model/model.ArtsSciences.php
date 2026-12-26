@@ -121,6 +121,26 @@ class Model_ArtsSciences extends Model
     {
         return $this->AS->GetMyEntryResults($token, $entry_id);
     }
+    public function get_my_competition_entries($request)
+    {
+        return $this->AS->GetMyCompetitionEntries($request);
+    }
+    public function save_my_entry($request)
+    {
+        return $this->AS->SaveMyEntry($request);
+    }
+    public function withdraw_my_entry($request)
+    {
+        return $this->AS->WithdrawMyEntry($request);
+    }
+    public function check_in_entry($request)
+    {
+        return $this->AS->CheckInEntry($request);
+    }
+    public function get_player_results($token, $mundane_id)
+    {
+        return $this->AS->GetPlayerResults(['Token' => $token, 'MundaneId' => $mundane_id]);
+    }
     public function save_score($request)
     {
         return $this->AS->SaveScore($request);

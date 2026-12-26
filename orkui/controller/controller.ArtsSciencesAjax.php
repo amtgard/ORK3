@@ -64,7 +64,7 @@ class Controller_ArtsSciencesAjax extends Controller
     // it must be a POST that carries the CSRF token. New actions are protected unless listed here.
     private const READ_ACTIONS = [
         'get', 'taxonomy.list', 'criterion.list', 'participant.list', 'judge.list', 'entry.list',
-        'score.list', 'award.list', 'award.preview', 'rec.context', 'results', 'preset.preview',
+        'score.list', 'award.list', 'award.preview', 'rec.context', 'results', 'preset.preview', 'mine.list',
     ];
     private const PRESET_READ_ACTIONS = ['list', 'get'];
 
@@ -128,6 +128,8 @@ class Controller_ArtsSciencesAjax extends Controller
             'ScoringIncrement'  => $_POST['ScoringIncrement'] ?? 0.5,
             'AggregationMethod' => $_POST['AggregationMethod'] ?? 'average',
             'AnonymousJudging'  => !empty($_POST['AnonymousJudging']) ? 1 : 0,
+            'SelfEntry'         => $_POST['SelfEntry'] ?? 1,
+            'RevealNames'       => !empty($_POST['RevealNames']) ? 1 : 0,
             'Status'            => $_POST['Status'] ?? 'draft',
             'ShareWithEntrants' => $_POST['ShareWithEntrants'] ?? 'none',
         ];
@@ -254,7 +256,7 @@ class Controller_ArtsSciencesAjax extends Controller
                 foreach (['Name','Description','StartDateTime','EndDateTime','JudgingDeadline',
                           'CompetitionDate','EntriesDueAt','JudgingStartsAt','JudgingEndsAt',
                           'ScoringMin','ScoringMax','ScoringDefault','ScoringIncrement',
-                          'AggregationMethod','Status','ShareWithEntrants','ParkId','EventId'] as $k) {
+                          'AggregationMethod','Status','ShareWithEntrants','ParkId','EventId','SelfEntry','RevealNames'] as $k) {
                     if (array_key_exists($k, $_POST)) {
                         $req[$k] = $_POST[$k];
                     }
@@ -373,9 +375,32 @@ class Controller_ArtsSciencesAjax extends Controller
                 }
                 $this->respond($this->unwrap($this->ArtsSciences->save_entry($req)));
                 return;
+            case 'entry.checkin':
+                $req['EntryId'] = $_POST['EntryId'] ?? 0;
+                $req['Undo']    = !empty($_POST['Undo']);
+                $this->respond($this->unwrap($this->ArtsSciences->check_in_entry($req)));
+                return;
             case 'entry.delete':
                 $req['EntryId'] = $_POST['EntryId'] ?? 0;
                 $this->respond($this->unwrap($this->ArtsSciences->delete_entry($req)));
+                return;
+
+                // The caller's own entries
+            case 'mine.list':
+                $this->respond($this->unwrap($this->ArtsSciences->get_my_competition_entries($req)));
+                return;
+            case 'mine.save':
+                foreach (['EntryId','TaxonomyId','Title','Description','Documentation','IsNovice'] as $k) {
+                    if (array_key_exists($k, $_POST)) {
+                        $req[$k] = $_POST[$k];
+                    }
+                }
+                $this->respond($this->unwrap($this->ArtsSciences->save_my_entry($req)));
+                return;
+            case 'mine.withdraw':
+                $req['EntryId'] = $_POST['EntryId'] ?? 0;
+                $req['Undo']    = !empty($_POST['Undo']);
+                $this->respond($this->unwrap($this->ArtsSciences->withdraw_my_entry($req)));
 
                 // Scores
                 return;

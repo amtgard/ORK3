@@ -121,6 +121,40 @@ class Notification
         );
     }
 
+    // Domain helper: tell entrants that the results of an A&S competition are out. Each is told once
+    // per competition, even when it is reopened for a correction and closed again. $share is the
+    // competition's share_with_entrants mode, which decides what there is to read.
+    public function notifyCompetitionResults($competitionId, $name, $share, array $entrantIds)
+    {
+        $competitionId = (int)$competitionId;
+        $entrantIds = array_unique(array_filter(array_map('intval', $entrantIds)));
+        if ($competitionId <= 0 || !$entrantIds) {
+            return 0;
+        }
+        $link = (defined('UIR') ? UIR : '') . 'ArtsComp/' . $competitionId;
+        $also = [
+            'feedback'        => ' and read the judges\' feedback',
+            'scores'          => ' and look at your scores',
+            'scores_feedback' => ' and read your scores and feedback',
+        ][$share] ?? '';
+        $message = 'The results of ' . mb_strimwidth((string)$name, 0, 200, '…') . ' are out. See how you placed' . $also . '.';
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT DISTINCT mundane_id FROM ' . DB_PREFIX . "notification
+              WHERE type = 'as_results_released' AND link LIKE '%ArtsComp/" . $competitionId . "'
+                AND mundane_id IN (" . implode(',', $entrantIds) . ')'
+        );
+        $told = [];
+        while ($rs && $rs->Next()) {
+            $told[] = (int)$rs->mundane_id;
+        }
+        $sent = 0;
+        foreach (array_diff($entrantIds, $told) as $id) {
+            $sent += $this->Add($id, 'as_results_released', $message, $link);
+        }
+        return $sent;
+    }
+
     // Domain helper: notify the recommender + active seconders that a recommendation
     // was granted. MUST be called BEFORE the rec/seconds soft-delete so the seconds
     // query (deleted_at IS NULL) still returns rows. Reads + inserts only.

@@ -424,6 +424,8 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-spark-month-lbl{flex:1;font-size:9px;color:var(--ork-text-hint);text-align:left;white-space:nowrap;overflow:hidden;min-width:0}
 /* Recent Arts & Sciences Entries (own-profile dashboard card + results modal) */
 .pna-as-row{flex-wrap:wrap}
+.pna-as-hint{font-size:12px;color:var(--ork-text-muted,#718096);padding-top:8px}
+.pna-as-hint button{background:none;border:none;padding:0;font:inherit;color:var(--ork-link,#2b6cb0);text-decoration:underline;cursor:pointer}
 .pna-as-row .pna-feed-label{white-space:normal;overflow:visible;line-height:1.35}
 .pna-as-row .pna-as-where{display:block}
 .pna-as-row .pna-as-where a{color:inherit;text-decoration:underline}
@@ -433,15 +435,6 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-as-status-withdrawn{background:#edf2f7;color:#4a5568}
 .pna-as-status-disqualified{background:#fff5f5;color:#c53030}
 .pna-as-view-btn{flex-shrink:0}
-.pna-as-feedback b{display:block;font-size:12px;margin-bottom:2px}
-.pna-as-judge{font-size:12px;font-weight:600;color:var(--ork-text-muted,#718096);margin:10px 0 4px}
-.pna-as-summary{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
-.pna-as-summary span{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#2d3748;background:#f7fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 10px}
-.pna-as-summary i{color:#dd6b20}
-.pna-as-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#718096;margin:14px 0 8px;display:flex;align-items:center;gap:6px}
-.pna-as-score-table{width:100%;border-collapse:collapse}
-.pna-as-score-table td{padding:5px 8px;border-bottom:1px solid #edf2f7;font-size:13px;color:#2d3748}
-.pna-as-feedback{background:#f7fafc;border:1px solid #e2e8f0;border-left:3px solid #4299e1;border-radius:4px;padding:9px 12px;font-size:13px;line-height:1.5;color:#2d3748;margin-bottom:8px;white-space:pre-wrap}
 /* Results overlay header: the entry title is injected into the modal title. min-width:0 is
    width-agnostic (the header is display:flex) and lets the title shrink instead of pushing the
    close button out; the ellipsis clamp and the 44px floor are phone-only -- see below. */
@@ -580,10 +573,6 @@ html[data-theme="dark"] .pna-as-status-registered { background: rgba(66,153,225,
 html[data-theme="dark"] .pna-as-status-checked_in { background: rgba(72,187,120,.15); color: #9ae6b4; }
 html[data-theme="dark"] .pna-as-status-withdrawn { background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pna-as-status-disqualified { background: rgba(229,62,62,.15); color: #feb2b2; }
-html[data-theme="dark"] .pna-as-summary span { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .pna-as-section-title { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pna-as-score-table td { color: var(--ork-text); border-color: var(--ork-border); }
-html[data-theme="dark"] .pna-as-feedback { background: var(--ork-bg-secondary); border-color: var(--ork-border); border-left-color: var(--ork-link); color: var(--ork-text); }
 html[data-theme="dark"] .pna-alert-info { background: var(--ork-alert-info-bg, #1a365d); border-color: var(--ork-alert-info-border, #2a4365); color: var(--ork-alert-info-text, #90cdf4); }
 html[data-theme="dark"] .pna-spark-off,
 html[data-theme="dark"] .pna-spark-swatch-off { background: var(--ork-card-bg); border-color: var(--ork-border); }
@@ -976,6 +965,20 @@ html[data-theme="dark"] .pn-bonus-badge{background:#4a3f12;color:#fbd38d}
 .pn-design-panel.pn-pride-active #pn-color-presets:hover,
 .pn-design-panel.pn-pride-active #pn-gradient-presets:hover{opacity:1}
 /* Shared section heading + checkbox toggle label inside Design panels */
+.pn-asr-section{margin-top:24px}
+.pn-asr-heading{font-size:14px;font-weight:700;color:var(--ork-text,#2d3748);margin:0 0 8px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
+.pn-asr-heading i{color:#805ad5;margin-right:4px}
+.pn-asr-row{display:flex;align-items:center;gap:14px;padding:10px 4px;border-top:1px solid var(--ork-border,#e2e8f0)}
+.pn-asr-place{flex:0 0 74px;font-size:12px;color:var(--ork-text-muted,#718096)}
+.pn-asr-place b{font-size:17px;color:var(--ork-text,#2d3748)}
+.pn-asr-main{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.pn-asr-title{font-weight:600;color:var(--ork-text,#2d3748)}
+.pn-asr-where,.pn-asr-private{font-size:12px;color:var(--ork-text-muted,#718096);margin-top:2px}
+.pn-asr-won{max-width:45%;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.pn-asr-won span{font-size:12px;font-weight:600;padding:2px 9px;border-radius:10px;background:#fefcbf;color:#744210}
+html[data-theme="dark"] .pn-asr-heading{background:transparent}
+html[data-theme="dark"] .pn-asr-won span{background:#744210;color:#fbd38d}
+@media(max-width:600px){.pn-asr-row{flex-wrap:wrap}.pn-asr-main{flex-basis:calc(100% - 100px)}.pn-asr-won{max-width:none;flex-basis:100%;justify-content:flex-start;padding-left:88px}}
 .pn-section-heading{font-size:13px;font-weight:700;color:#2d3748;margin-bottom:12px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
 .pn-section-toggle-label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#4a5568}
 /* Design modal title icon + About → Show Beltline toggle (theme-aware) */
@@ -1245,6 +1248,7 @@ html[data-theme="dark"] .pna-notif-msg { color: #e2e8f0; }
 html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 </style>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/as-entry-results.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/as-entry-results.css') ?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.dataTables.min.css">
 
@@ -1964,7 +1968,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
             $rel    = htmlspecialchars(pnaRelTime($n['created_at']));
         ?>
         <li class="pna-notif-item<?= $unread ? ' pna-notif-unread' : '' ?>" data-nid="<?= $nid ?>">
-            <i class="fas fa-award pna-notif-icon"></i>
+            <i class="fas <?= $n['type'] === 'as_results_released' ? 'fa-palette' : 'fa-award' ?> pna-notif-icon"></i>
             <?php if ($lnk) { ?><a class="pna-notif-msg" href="<?= htmlspecialchars($lnk) ?>"><?= $msg ?></a><?php } else { ?><span class="pna-notif-msg"><?= $msg ?></span><?php } ?>
             <span class="pna-notif-time"><?= $rel ?></span>
             <button type="button" class="pna-notif-x" data-tip="Dismiss" onclick="pnaDismissNotif(<?= $nid ?>)">&times;</button>
@@ -2057,6 +2061,9 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 						<div class="pna-card" id="pna-as-card" style="display:none">
 							<div class="pna-card-title"><i class="fas fa-palette"></i> Recent Arts &amp; Sciences Entries</div>
 							<div id="pna-as-body"></div>
+							<?php if ($isOwnProfile && !(int)($Player['ShowAsResults'] ?? 0)): ?>
+							<div class="pna-as-hint" id="pna-as-hint" style="display:none">You can show how you placed on your Awards tab. <button type="button" onclick="pnOpenDesignModal();document.querySelector('.pn-design-tab[data-panel=about]').click();document.getElementById('pn-design-show-as-results').scrollIntoView({block:'center'})">Turn it on in Design My Profile</button></div>
+							<?php endif; ?>
 						</div>
 
 						<!-- Arts & Sciences competitions this player judges (own profile only; JS-populated) -->
@@ -2667,6 +2674,26 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					</tbody>
 				</table>
 								<?php endif; ?>
+				<?php if (!empty($AsResults)): ?>
+				<!-- Arts & Sciences results: only when the player turned it on in Design My Profile -->
+				<div class="pn-asr-section" id="pn-as-results-section">
+					<h4 class="pn-asr-heading"><i class="fas fa-palette"></i> Arts &amp; Sciences Competition Results</h4>
+					<?php $_asrOrdinal = function ($n) { return $n . (in_array($n % 100, [11, 12, 13], true) ? 'th' : (['th', 'st', 'nd', 'rd'][$n % 10] ?? 'th')); }; ?>
+					<?php foreach ($AsResults as $_asr): ?>
+					<div class="pn-asr-row">
+						<div class="pn-asr-place"><b><?= $_asrOrdinal((int)$_asr['Rank']) ?></b> <span>of <?= (int)$_asr['Of'] ?></span></div>
+						<div class="pn-asr-main">
+							<div class="pn-asr-title"><?= htmlspecialchars($_asr['Title']) ?></div>
+							<div class="pn-asr-where"><a href="<?= UIR ?>ArtsComp/<?= (int)$_asr['CompetitionId'] ?>"><?= htmlspecialchars($_asr['CompetitionName']) ?></a><?= $_asr['TaxonomyName'] ? ' &middot; ' . htmlspecialchars($_asr['TaxonomyName']) : '' ?><?= $_asr['CompetitionDate'] ? ' &middot; ' . date('M j, Y', strtotime($_asr['CompetitionDate'])) : '' ?></div>
+							<?php if ($_asr['NamesHidden']): ?><div class="pn-asr-private"><i class="fas fa-eye-slash"></i> Only you can see this one. The competition keeps its entrants anonymous.</div><?php endif; ?>
+						</div>
+						<div class="pn-asr-won">
+							<?php foreach ($_asr['Awards'] as $_asw): ?><span><i class="fas fa-medal"></i> <?= htmlspecialchars($_asw['Name']) ?><?= $_asw['Place'] > 1 ? ', ' . $_asrOrdinal((int)$_asw['Place']) : '' ?></span><?php endforeach; ?>
+						</div>
+					</div>
+					<?php endforeach; ?>
+				</div>
+				<?php endif; ?>
 				<?php if ($canManageAwards && !empty($RevokedAwards)): ?>
 				<div class="pn-revoked-section">
 					<h4 class="pn-revoked-heading"><i class="fas fa-ban"></i> Revoked Awards</h4>
@@ -4012,6 +4039,13 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					</label>
 					<div class="pn-design-hint" style="margin-top:4px">Display your saved feast preferences (diet, restrictions, allergens) on your About tab. Off by default &mdash; turn on only if you're comfortable making this public.</div>
 				</div>
+				<div class="pn-design-field pn-about-beltline-toggle">
+					<label>
+						<input type="checkbox" id="pn-design-show-as-results" <?= ((int)($Player['ShowAsResults'] ?? 0)) ? 'checked' : '' ?> />
+						Show My Arts &amp; Sciences Results
+					</label>
+					<div class="pn-design-hint" style="margin-top:4px">Add a section to your Awards tab with how your entries placed in Arts &amp; Sciences competitions, and what they won. Scores are never shown, and a competition that keeps entrants anonymous is left out. Off by default.</div>
+				</div>
 			</div>
 
 			<!-- Colors Panel -->
@@ -4938,6 +4972,7 @@ var PnBannerConfig = {
 </div>
 <?php endif; ?>
 
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/as-entry-results.js?v=<?= filemtime(__DIR__ . '/script/as-entry-results.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(__DIR__ . '/script/revised.js') ?>"></script>
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 <script>
@@ -5687,6 +5722,7 @@ var PnBannerConfig = {
 		fd.append('PhotoFocusSize', gid('pn-focus-size') ? gid('pn-focus-size').value : PnConfig.photoFocusSize);
 		fd.append('ShowBeltline', gid('pn-design-show-beltline').checked ? 1 : 0);
 		fd.append('ShowFeastPrefs', gid('pn-design-show-feast-prefs') && gid('pn-design-show-feast-prefs').checked ? 1 : 0);
+		if (gid('pn-design-show-as-results')) fd.append('ShowAsResults', gid('pn-design-show-as-results').checked ? 1 : 0);
 		fd.append('PronunciationGuide', gid('pn-design-pronunciation').value);
 		fd.append('ShowMundaneFirst', gid('pn-design-show-first').checked ? 1 : 0);
 		fd.append('ShowMundaneLast', gid('pn-design-show-last').checked ? 1 : 0);
@@ -8703,7 +8739,7 @@ $(function() {
 	if (PnConfig.isOwnProfile) {
 		(function() {
 			var asEsc = function(s) { return $('<div>').text(s == null ? '' : s).html(); };
-			var asViewLabels = { scores: 'View scores', feedback: 'View feedback', scores_feedback: 'View scores &amp; feedback' };
+			var asViewLabels = AsEntryResults.label;
 			var asStatusLabels = { registered: 'Registered', checked_in: 'Checked In', withdrawn: 'Withdrawn', disqualified: 'Disqualified' };
 
 			function pnRenderAsEntries(entries) {
@@ -8736,54 +8772,8 @@ $(function() {
 				});
 				body.innerHTML = html;
 				card.style.display = '';
-			}
-
-			function pnRenderAsResults(res) {
-				res = res || {};
-				var out = '';
-				var two = function(n) { return Number(n).toFixed(2); };
-				var hasFeedback = (res.Feedback || []).length > 0;
-				if (res.Mode !== 'feedback' && !parseInt(res.JudgeCount) && !hasFeedback) {
-					return '<div class="pn-empty">The judges did not score this entry.</div>';
-				}
-				if (res.Aggregate != null) {
-					var judges = parseInt(res.JudgeCount) || 0;
-					out += '<div class="pna-as-summary"><span><i class="fas fa-star"></i> Final score ' + asEsc(two(res.Aggregate)) + '</span>'
-						+ '<span><i class="fas fa-gavel"></i> ' + judges + (judges === 1 ? ' judge' : ' judges') + '</span></div>';
-				}
-				var scores = res.CriterionScores || [];
-				if (scores.length) {
-					out += '<div class="pna-as-section-title"><i class="fas fa-list-ol"></i> Average score by criterion</div>';
-					out += '<table class="pna-as-score-table"><tbody>';
-					scores.forEach(function(s) {
-						out += '<tr><td>' + asEsc(s.Name || 'Criterion') + '</td><td class="pn-col-numeric">' + (s.Average == null ? '&mdash;' : asEsc(two(s.Average))) + '</td></tr>';
-					});
-					out += '</tbody></table>';
-				}
-				// One judge's scores are the averages above, so only list them when there are several.
-				var perJudge = res.JudgeScores || [];
-				if (perJudge.length > 1) {
-					out += '<div class="pna-as-section-title"><i class="fas fa-gavel"></i> Each judge</div>';
-					perJudge.forEach(function(j) {
-						out += '<div class="pna-as-judge">' + asEsc(j.Judge) + '</div><table class="pna-as-score-table"><tbody>';
-						(j.Criteria || []).forEach(function(c) {
-							out += '<tr><td>' + asEsc(c.Name) + '</td><td class="pn-col-numeric">' + asEsc(two(c.Score)) + '</td></tr>';
-						});
-						out += '</tbody></table>';
-					});
-				}
-				var feedback = res.Feedback || [];
-				if (feedback.length) {
-					out += '<div class="pna-as-section-title"><i class="fas fa-comment-dots"></i> Feedback</div>';
-					feedback.forEach(function(f) {
-						out += '<div class="pna-as-judge">' + asEsc(f.Judge) + '</div>';
-						(f.Feedback || []).forEach(function(n) {
-							out += '<div class="pna-as-feedback"><b>' + asEsc(n.CriterionName || '') + '</b>' + asEsc(n.Feedback || '') + '</div>';
-						});
-					});
-				}
-				if (res.Mode !== 'scores' && !hasFeedback) out += '<div class="pn-empty">The judges left no written feedback on this entry.</div>';
-				return out;
+				var hint = document.getElementById('pna-as-hint');
+				if (hint && entries.some(function(e) { return e.CompetitionStatus === 'closed'; })) hint.style.display = '';
 			}
 
 			var asOverlay = document.getElementById('pn-as-results-overlay');
@@ -8806,7 +8796,7 @@ $(function() {
 						return;
 					}
 					try {
-						body.innerHTML = pnRenderAsResults(r.result || {});
+						body.innerHTML = AsEntryResults.html(r.result || {});
 					} catch (err) {
 						if (window.console) console.error('A&S results', err);
 						body.innerHTML = '<div class="pn-empty">Unable to show scores and feedback.</div>';
