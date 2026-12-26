@@ -1,6 +1,7 @@
 <?php
 	$error           = isset($error)           ? $error           : '';
 	$detail          = isset($detail)          ? $detail          : '';
+	$refusal         = isset($refusal)         ? $refusal         : '';
 	$session_message = isset($session_message) ? $session_message : '';
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
@@ -427,10 +428,17 @@ html[data-theme="dark"] .lg-session-notice { background: #1a365d; border-color: 
 		<div class="lg-links">
 			<a href="<?= UIR ?>Login/forgotpassword"><i class="fas fa-key" style="margin-right:4px;opacity:0.6"></i>Forgot your password?</a>
 		</div>
+		<p class="lg-links" style="margin-top:6px;font-size:12px;line-height:1.5;opacity:0.85">
+			No email on your account, or can't remember your username? Any officer at your park can reset it for you in person from your player profile.
+		</p>
 
 		<?php if (strlen($error) > 0): ?>
 			<div class="lg-error">
-				Login failed. If you cannot remember your password, use the <strong>Forgot your password?</strong> link above.
+				<?php if (strlen($refusal) > 0): ?>
+					<?= htmlspecialchars($refusal) ?>
+				<?php else: ?>
+					Login failed. If you cannot remember your password, use the <strong>Forgot your password?</strong> link above.
+				<?php endif; ?>
 			</div>
 		<?php endif; ?>
 

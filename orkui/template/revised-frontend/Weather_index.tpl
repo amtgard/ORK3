@@ -341,6 +341,9 @@ html[data-theme="dark"] .wx-map .leaflet-popup-tip { background: #2d3748; }
 html[data-theme="dark"] .wx-map .leaflet-popup-close-button { color: #a0aec0; }
 html[data-theme="dark"] .wx-map .leaflet-popup-close-button:hover { color: #e2e8f0; }
 html[data-theme="dark"] .wx-map-popup .wx-pp-meta { color: #a0aec0; }
+/* The map credit (OpenStreetMap / CARTO) in dark mode */
+html[data-theme="dark"] .wx-map .leaflet-control-attribution { background: rgba(26,32,44,0.8); color: #a0aec0; }
+html[data-theme="dark"] .wx-map .leaflet-control-attribution a { color: #63b3ed; }
 html[data-theme="dark"] .wx-map .leaflet-tooltip { background: #2d3748; color: #e2e8f0; border-color: #4a5568; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
 html[data-theme="dark"] .wx-map .leaflet-tooltip-top:before { border-top-color: #2d3748; }
 html[data-theme="dark"] .wx-map .leaflet-tooltip-bottom:before { border-bottom-color: #2d3748; }
@@ -771,17 +774,20 @@ html[data-theme="dark"] .wx-feels { color: #a0aec0; }
 	// CARTO's free tiles now require a key -- mirrored in Live_index.tpl,
 	// update both if this ever changes.
 	var WX_CARTO_KEY = <?= json_encode(CARTO_API_KEY) ?>;
+	// The map data and tiles are licensed on condition of a visible credit.
+	var WX_MAP_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
 	function isDarkTheme() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
 	function wxApplyMapTheme() {
 		if (!wxMap) return;
 		var style = isDarkTheme() ? 'dark_all' : 'light_all';
 		var url = 'https://{s}.basemaps.cartocdn.com/rastertiles/' + style + '/{z}/{x}/{y}{r}.png?key=' + encodeURIComponent(WX_CARTO_KEY);
 		if (wxTileLayer) wxMap.removeLayer(wxTileLayer);
-		wxTileLayer = L.tileLayer(url, { maxZoom: 19, subdomains: 'abcd' }).addTo(wxMap);
+		wxTileLayer = L.tileLayer(url, { maxZoom: 19, subdomains: 'abcd', attribution: WX_MAP_CREDIT }).addTo(wxMap);
 	}
 	function ensureMap() {
 		if (wxMap || typeof L === 'undefined') return wxMap;
-		wxMap = L.map('wx-map', { zoomControl: true, attributionControl: false }).setView([39.5, -98.35], 4);
+		wxMap = L.map('wx-map', { zoomControl: true }).setView([39.5, -98.35], 4);
+		wxMap.attributionControl.setPrefix(false);
 		wxApplyMapTheme();
 		new MutationObserver(wxApplyMapTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 		onMapReady();

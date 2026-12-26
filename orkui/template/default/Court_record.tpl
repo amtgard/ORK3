@@ -245,6 +245,10 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    special case. */
 .cp-rec-cite { flex: 1 1 150px; min-width: 100px; display: flex; align-items: center; }
 .cp-rec-cite:has(.cp-rec-cite-textarea:not(.cp-rec-hidden)) { flex: 1 1 100%; }
+/* The textarea sits in a .cp-fieldbox (court-planner.css): that box is the flex item,
+   and it leaves the row with the collapsed textarea so its icon never lingers. */
+.cp-rec-cite > .cp-fieldbox { flex: 1 1 auto; min-width: 0; }
+.cp-rec-cite > .cp-fieldbox:has(> .cp-rec-hidden) { display: none; }
 .cp-rec-cite-preview { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: none; border-radius: 4px; padding: 3px 6px; box-sizing: border-box; cursor: pointer; text-align: left; font-size: 12px; color: #718096; }
 .cp-rec-cite-preview:hover { background: #f7fafc; }
 /* House convention: a coarse pointer still gets a real ≥44px hit area, added
@@ -656,7 +660,7 @@ html[data-theme="dark"] .cp-rec-cite-status.cp-rec-cite-status-error { color: #f
                 </span>
                 <span class="cp-rec-c cp-rec-c-recip" data-tip="<?= htmlspecialchars($aw['Persona'] ?? '') ?>">
                     <span class="cp-rec-c-label">Recipient</span>
-                    <?= htmlspecialchars($aw['Persona'] ?? '') ?><?php if (!empty($aw['ParkAbbrev'])): ?> <span class="cp-rec-park"><?= htmlspecialchars($aw['ParkAbbrev']) ?></span><?php endif; ?>
+                    <?= htmlspecialchars($aw['Persona'] ?? '') ?><?php if (!empty($aw['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if (!empty($aw['ParkAbbrev'])): ?> <span class="cp-rec-park"><?= htmlspecialchars($aw['ParkAbbrev']) ?></span><?php endif; ?>
                 </span>
                 <span class="cp-rec-c cp-rec-c-award" data-tip="<?= htmlspecialchars($aw['AwardName'] ?? '') ?>">
                     <span class="cp-rec-c-label">Award</span>
@@ -721,7 +725,10 @@ html[data-theme="dark"] .cp-rec-cite-status.cp-rec-cite-status-error { color: #f
                 // unedited textarea as nothing-to-save, so an officer's silence is never
                 // recorded as authorship — see the JS comments below.
                 $citation = (string)($aw['PublicComment'] ?? '');
-                $recReason = (string)($aw['RecReason'] ?? '');
+                // A Monarchy Only rec's reason is never a citation: it is neither shown
+                // as "inherited" nor pre-filled into the box (commitStagedAward will not
+                // publish it either).
+                $recReason = !empty($aw['RecMonarchyOnly']) ? '' : (string)($aw['RecReason'] ?? '');
                 $citationOwn = $citation !== '';
                 $citationInherited = !$citationOwn && $recReason !== '';
                 $citationEmpty = !$citationOwn && !$citationInherited;
@@ -745,14 +752,17 @@ html[data-theme="dark"] .cp-rec-cite-status.cp-rec-cite-status-error { color: #f
                         <span class="cp-rec-cite-preview-text<?= $citationEmpty ? ' cp-rec-cite-empty' : '' ?><?= $citationInherited ? ' cp-rec-cite-inherited' : '' ?>"><?= $citationEmpty ? 'No citation — click to add one' : htmlspecialchars($citationTrunc) ?></span>
                         <i class="fas fa-pen cp-rec-cite-edit-icon" aria-hidden="true"></i>
                     </button>
-                    <textarea class="cp-rec-cite-textarea<?= $citeExpanded ? '' : ' cp-rec-hidden' ?>"
-                              id="cp-rec-cite-textarea-<?= $caid ?>"
-                              data-saved="<?= htmlspecialchars($citation) ?>"
-                              data-prefill="<?= htmlspecialchars($citationDisplay) ?>"
-                              placeholder="Citation for the public record — becomes this award's permanent public note when the court is finalized"
-                              maxlength="1000"
-                              onblur="cpRecCiteBlur(<?= $caid ?>)"
-                              <?= $canMark ? '' : 'readonly' ?>><?= htmlspecialchars($citationDisplay) ?></textarea>
+                    <div class="cp-fieldbox cp-fieldbox-public">
+                        <textarea class="cp-rec-cite-textarea<?= $citeExpanded ? '' : ' cp-rec-hidden' ?>"
+                                  id="cp-rec-cite-textarea-<?= $caid ?>"
+                                  data-saved="<?= htmlspecialchars($citation) ?>"
+                                  data-prefill="<?= htmlspecialchars($citationDisplay) ?>"
+                                  placeholder="Citation for the public record — becomes this award's permanent public note when the court is finalized"
+                                  maxlength="1000"
+                                  onblur="cpRecCiteBlur(<?= $caid ?>)"
+                                  <?= $canMark ? '' : 'readonly' ?>><?= htmlspecialchars($citationDisplay) ?></textarea>
+                        <i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i>
+                    </div>
                     <span class="cp-rec-cite-status" id="cp-rec-cite-status-<?= $caid ?>"></span>
                 </div>
             </div>
@@ -784,7 +794,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
                     <span class="cp-rec-c-label">Recipient</span>
                     <div class="cp-ac-wrap">
                         <input type="text" id="cp-rec-walkon-persona" class="cp-rec-walkon-input" placeholder="Search player name…" autocomplete="off"
-                               oninput="cpAcSearch(this,'cp-rec-walkon-ac','cp-rec-walkon-mundane-id')"
+                               oninput="cpAcSearch(this,'cp-rec-walkon-ac','cp-rec-walkon-mundane-id',null,true)"
                                onkeydown="cpRecWalkOnKeydown(event,'recipient')">
                         <div class="cp-ac-dropdown" id="cp-rec-walkon-ac"></div>
                     </div>
@@ -819,10 +829,13 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
                     </label>
                 </span>
                 <div class="cp-rec-cite" data-caid="walkon">
-                    <textarea class="cp-rec-cite-textarea" id="cp-rec-walkon-cite"
-                              placeholder="Citation for the public record — becomes this award's permanent public note when the court is finalized"
-                              maxlength="1000"
-                              onkeydown="cpRecWalkOnKeydown(event,'cite')"></textarea>
+                    <div class="cp-fieldbox cp-fieldbox-public">
+                        <textarea class="cp-rec-cite-textarea" id="cp-rec-walkon-cite"
+                                  placeholder="Citation for the public record — becomes this award's permanent public note when the court is finalized"
+                                  maxlength="1000"
+                                  onkeydown="cpRecWalkOnKeydown(event,'cite')"></textarea>
+                        <i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i>
+                    </div>
                     <span class="cp-rec-cite-status" id="cp-rec-walkon-status"></span>
                 </div>
             </div>
@@ -912,6 +925,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
     var courtMeta        = window.courtMeta   = {
         name: <?= json_encode($court['Name'] ?? '') ?>,
         date: <?= json_encode($court['CourtDate'] ?? '') ?>,
+        heldBeforeToday: <?= json_encode(!empty($court['HeldBeforeToday'])) ?>,
         eventId: <?= (int)($court['EventCalendarDetailId'] ?? 0) ?>,
         eventName: <?= json_encode($court['EventName'] ?? '') ?>,
         recorderId: <?= (int)($court['RecorderMundaneId'] ?? 0) ?>,
@@ -1098,7 +1112,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
         if (status) { status.textContent = 'Saving…'; status.className = 'cp-rec-strip-status'; }
         post('CourtAjax/update_court', fd, true).then(function(d) {
             if (d.status === 0) {
-                if ('CourtDate' in fields) courtMeta.date = fields.CourtDate;
+                if ('CourtDate' in fields) { courtMeta.date = fields.CourtDate; courtMeta.heldBeforeToday = !!d.heldBeforeToday; }
                 if ('EventCalendarDetailId' in fields) courtMeta.eventId = parseInt(fields.EventCalendarDetailId, 10) || 0;
                 if ('RecorderMundaneId' in fields) courtMeta.recorderId = parseInt(fields.RecorderMundaneId, 10) || 0;
                 if (status) {
@@ -1150,17 +1164,34 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
         'the player\u2019s record. Resolve anything questionable first.</span>';
 
     window.cpOpenCompleteModal = function() {
-        var unresolved = 0, staged = 0;
+        var unresolved = 0, staged = 0, given = 0;
         courtAwards.forEach(function(a) {
             if (a.Status === 'planned' || a.Status === 'announced') unresolved++;
             else if (a.Status === 'staged') staged++;
+            else if (a.Status === 'given') given++;
         });
         var lead = gid('cp-complete-lead');
         var opts = gid('cp-complete-opts');
         var fail = gid('cp-complete-fail');
         fail.style.display = 'none'; fail.innerHTML = '';
         opts.innerHTML = '';
-        if (unresolved > 0) {
+        if (unresolved > 0 && staged === 0 && given === 0) {
+            // Same guard as Court_detail.tpl: nothing marked Given yet, so closing
+            // grants nothing. Offer the bulk mark right here instead.
+            lead.innerHTML = '<strong>Nothing has been recorded yet.</strong> All <strong>' + unresolved + '</strong> award' +
+                (unresolved === 1 ? ' is' : 's are') + ' still planned and none ' + (unresolved === 1 ? 'is' : 'are') +
+                ' marked Given. Completing now closes this court <strong>without granting anything</strong>.' + CP_ONE_WAY_NOTE;
+            opts.innerHTML =
+                '<div class="cp-complete-opt cp-co-primary" onclick="cpCloseCompleteModal(); cpRecMarkAllGiven()"><i class="fas fa-check-double"></i><div>' +
+                    '<div class="cp-co-title">Mark all ' + unresolved + ' Given</div>' +
+                    '<div class="cp-co-desc">Stage every planned award as Given under the court\u2019s default giver. You can still adjust lines before finalizing.</div></div></div>' +
+                '<div class="cp-complete-opt cp-co-danger" onclick="cpDoFinalize(1)"><i class="fas fa-forward"></i><div>' +
+                    '<div class="cp-co-title">Skip All and Close</div>' +
+                    '<div class="cp-co-desc">Mark all ' + unresolved + ' as skipped and complete. Nothing is granted.</div></div></div>' +
+                '<div class="cp-complete-opt cp-co-danger" onclick="cpDoFinalize(0)"><i class="fas fa-times"></i><div>' +
+                    '<div class="cp-co-title">Close Without Granting</div>' +
+                    '<div class="cp-co-desc">Complete with nothing granted. The planned awards resurface on the next court.</div></div></div>';
+        } else if (unresolved > 0) {
             lead.innerHTML = '<strong>' + unresolved + '</strong> award' + (unresolved === 1 ? ' is' : 's are') +
                 ' still unresolved (not granted or skipped)' +
                 (staged > 0 ? ', and <strong>' + staged + '</strong> grant' + (staged === 1 ? ' is' : 's are') + ' staged to finalize' : '') +
@@ -1308,7 +1339,8 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
     // determine/redisplay the inherited (state 2) citation state after an edit.
     function cpRecCiteRecReason(caid) {
         var a = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
-        return a ? (a.RecReason || '') : '';
+        // Monarchy Only: the reason is officer-only and never inherited as a citation.
+        return (a && !a.RecMonarchyOnly) ? (a.RecReason || '') : '';
     }
 
     // caid -> in-flight Promise for a citation save. Exists so cpRecMark (below) can
@@ -1614,7 +1646,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
     window.cpRecGiverPopInput = function(input) {
         cpAcSearch(input, 'cp-rec-giver-pop-ac', 'cp-rec-giver-pop-hidden', function(p) {
             cpRecGiverPopPick(p.MundaneId, p.Persona);
-        });
+        }, courtMeta.heldBeforeToday);
     };
     // "Apply to the rest below" — updates every row below the currently-open one to
     // the giver just picked for THIS row. Deliberately calls cpRecSetGiverChip() only
@@ -1996,7 +2028,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             '<button type="button" class="cp-rec-seg-btn cp-rec-seg-skipped" aria-pressed="false" onclick="cpRecMark(' + caid + ',\'skipped\')">Skipped</button>' +
             '<button type="button" class="cp-rec-seg-btn cp-rec-seg-none" aria-pressed="true" onclick="cpRecMark(' + caid + ',\'none\')" data-tip="Clear this mark">&mdash;</button>' +
             '</span>';
-        html += '<span class="cp-rec-c cp-rec-c-recip" data-tip="' + esc(aw.Persona || '') + '"><span class="cp-rec-c-label">Recipient</span>' + esc(aw.Persona || '') +
+        html += '<span class="cp-rec-c cp-rec-c-recip" data-tip="' + esc(aw.Persona || '') + '"><span class="cp-rec-c-label">Recipient</span>' + esc(aw.Persona || '') + (aw.IsLegend ? ' <span class="legend-pill">Legend</span>' : '') +
             (aw.ParkAbbrev ? ' <span class="cp-rec-park">' + esc(aw.ParkAbbrev) + '</span>' : '') + '</span>';
         html += '<span class="cp-rec-c cp-rec-c-award" data-tip="' + esc(aw.AwardName || '') + '"><span class="cp-rec-c-label">Award</span>' + esc(aw.AwardName || '') + '</span>';
 
@@ -2034,9 +2066,11 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             '<span class="cp-rec-cite-preview-text' + (citation === '' ? ' cp-rec-cite-empty' : '') + '">' +
             esc(citation === '' ? 'No citation — click to add one' : cpRecCiteTruncatePreview(citation, 90)) + '</span>' +
             '<i class="fas fa-pen cp-rec-cite-edit-icon" aria-hidden="true"></i></button>' +
+            '<div class="cp-fieldbox cp-fieldbox-public">' +
             '<textarea class="cp-rec-cite-textarea" id="cp-rec-cite-textarea-' + caid + '" data-saved="' + esc(citation) + '" ' +
             'placeholder="Citation for the public record — becomes this award\'s permanent public note when the court is finalized" maxlength="1000" ' +
             'onblur="cpRecCiteBlur(' + caid + ')">' + esc(citation) + '</textarea>' +
+            '<i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i></div>' +
             '<span class="cp-rec-cite-status" id="cp-rec-cite-status-' + caid + '"></span></div>';
 
         html += '</div>';
@@ -2054,6 +2088,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             CourtAwardId: aw.CourtAwardId,
             MundaneId: aw.MundaneId,
             Persona: aw.Persona,
+            IsLegend: !!aw.IsLegend,
             ParkAbbrev: aw.ParkAbbrev || '',
             KingdomAwardId: aw.KingdomAwardId,
             AwardName: aw.AwardName,

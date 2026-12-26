@@ -202,6 +202,12 @@ class Model_Kingdom extends Model
         return $this->Heraldry->RemoveKingdomHeraldry($request);
     }
 
+    /** Drop every cached value: see Kingdom::FlushAllCaches(). */
+    public function flush_all_caches(): void
+    {
+        $this->_kingdom()->FlushAllCaches();
+    }
+
     private function _kingdom(): Kingdom
     {
         return new Kingdom();

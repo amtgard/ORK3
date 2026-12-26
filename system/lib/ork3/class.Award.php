@@ -389,6 +389,83 @@ class Award extends Ork3
     }
 
     /**
+     * Which section of an award dropdown one catalog row belongs in.
+     *
+     * The buckets themselves are a UI concern, but the RULE is not: it reads
+     * is_ladder / peerage / is_title / title_class off a GetAwardList()-shaped row,
+     * and two surfaces now need the same answer — the grant/recommend pickers (via
+     * GetAwardOptionGroups() below) and the Scrollery composer, whose own printable
+     * list is filtered by Scroll::OrderForAwardRow() long before it gets here.
+     * Restating the ladder in the second caller would be a second opinion that can
+     * drift, so both read this.
+     *
+     * Returns 'Custom' for the two custom entries, which every caller renders
+     * OUTSIDE the groups (they are standalone options, not a section).
+     *
+     * @param array<string, mixed> $award  A GetAwardList() row.
+     * @param list<int>            $pseudoLadderIds  pseudoLadderKingdomAwardIds().
+     */
+    public static function OptionGroupLabelFor(array $award, array $pseudoLadderIds): string
+    {
+        $sysName = $award['AwardName'] ?? $award['KingdomAwardName'] ?? '';
+
+        if (in_array((int) ($award['KingdomAwardId'] ?? 0), $pseudoLadderIds, true)) {
+            return 'Ladder Awards';
+        }
+        if ($sysName === 'Custom Award' || $sysName === 'Custom Title') {
+            return 'Custom';
+        }
+        if (!empty($award['IsLadder'])) {
+            return 'Ladder Awards';
+        }
+        if (in_array($sysName, ['Defender', 'Master'], true)) {
+            return 'Noble Titles';
+        }
+        if ($sysName === 'Weaponmaster') {
+            return 'Other';
+        }
+        if (($award['Peerage'] ?? '') === 'Knight') {
+            return 'Knighthoods';
+        }
+        if (($award['Peerage'] ?? '') === 'Paragon') {
+            return 'Paragons';
+        }
+        if (($award['Peerage'] ?? '') === 'Master'
+            || (!empty($award['IsTitle']) && ($award['TitleClass'] ?? 0) == 10)) {
+            return 'Masterhoods';
+        }
+        if (in_array($award['Peerage'] ?? '', ['Squire', 'Man-At-Arms', 'Page', 'Lords-Page'], true)
+            || $sysName === 'Apprentice') {
+            return 'Associate Titles';
+        }
+        if ((!empty($award['IsTitle']) && ($award['TitleClass'] ?? 0) >= 30)
+            || $sysName === 'Esquire') {
+            return 'Noble Titles';
+        }
+
+        return 'Other';
+    }
+
+    /**
+     * The section order every award dropdown renders in. 'Custom' is deliberately
+     * absent: those entries are standalone options below the groups.
+     *
+     * @return list<string>
+     */
+    public static function OptionGroupOrder(): array
+    {
+        return [
+            'Ladder Awards',
+            'Knighthoods',
+            'Masterhoods',
+            'Paragons',
+            'Noble Titles',
+            'Associate Titles',
+            'Other',
+        ];
+    }
+
+    /**
      * Structured award dropdown groups for UI rendering (T-AWD-01).
      *
      * @return array<string, mixed>
@@ -424,60 +501,26 @@ class Award extends Ork3
         });
 
         $pseudoLadderIds = self::pseudoLadderKingdomAwardIds();
-        $custom = $ladder = $knighthoods = $masterhoods = $paragons = $associates = $nobles = $other = [];
 
+        $buckets = ['Custom' => []];
+        foreach (self::OptionGroupOrder() as $label) {
+            $buckets[$label] = [];
+        }
         foreach ($items as $award) {
-            $sysName = $award['AwardName'] ?? $award['KingdomAwardName'];
-            $isPseudoLadder = in_array((int) ($award['KingdomAwardId'] ?? 0), $pseudoLadderIds, true);
-            if ($isPseudoLadder) {
-                $ladder[] = $award;
-            } elseif ($sysName === 'Custom Award' || $sysName === 'Custom Title') {
-                $custom[] = $award;
-            } elseif (!empty($award['IsLadder'])) {
-                $ladder[] = $award;
-            } elseif (in_array($sysName, ['Defender', 'Master'], true)) {
-                $nobles[] = $award;
-            } elseif ($sysName === 'Weaponmaster') {
-                $other[] = $award;
-            } elseif (($award['Peerage'] ?? '') === 'Knight') {
-                $knighthoods[] = $award;
-            } elseif (($award['Peerage'] ?? '') === 'Paragon') {
-                $paragons[] = $award;
-            } elseif (($award['Peerage'] ?? '') === 'Master'
-                || (!empty($award['IsTitle']) && ($award['TitleClass'] ?? 0) == 10)) {
-                $masterhoods[] = $award;
-            } elseif (in_array($award['Peerage'] ?? '', ['Squire', 'Man-At-Arms', 'Page', 'Lords-Page'], true)
-                || $sysName === 'Apprentice') {
-                $associates[] = $award;
-            } elseif ((!empty($award['IsTitle']) && ($award['TitleClass'] ?? 0) >= 30)
-                || $sysName === 'Esquire') {
-                $nobles[] = $award;
-            } else {
-                $other[] = $award;
-            }
+            $buckets[self::OptionGroupLabelFor($award, $pseudoLadderIds)][] = $award;
         }
 
         $groups = [];
-        if ($ladder !== []) {
-            $groups[] = ['Label' => 'Ladder Awards', 'Items' => $ladder];
-        }
-        foreach ([
-            'Knighthoods' => $knighthoods,
-            'Masterhoods' => $masterhoods,
-            'Paragons' => $paragons,
-            'Noble Titles' => $nobles,
-            'Associate Titles' => $associates,
-            'Other' => $other,
-        ] as $label => $groupItems) {
-            if ($groupItems !== []) {
-                $groups[] = ['Label' => $label, 'Items' => $groupItems];
+        foreach (self::OptionGroupOrder() as $label) {
+            if ($buckets[$label] !== []) {
+                $groups[] = ['Label' => $label, 'Items' => $buckets[$label]];
             }
         }
 
         return [
             'Status' => Success(),
             'Groups' => $groups,
-            'StandaloneOptions' => $custom,
+            'StandaloneOptions' => $buckets['Custom'],
             'PseudoLadderIds' => $pseudoLadderIds,
         ];
     }
@@ -562,6 +605,362 @@ class Award extends Ork3
             6403, 6297, 7273, 7070, 6311, 6310, 7277, 6411, 6771,
             6577, 94, 7084, 6171, 6574, 7254,
             7513, // Hunter (The Painted Skies) -- added 2026-10-04
+            7531, // Order of the Marksman (13 Roads) -- added 2026-11-05
         ];
+    }
+
+    /**
+     * Award names, lower-cased, that a GetAwardList()-shaped row set says are
+     * officer positions — i.e. carry a resolved (non-null, non-'none') OfficerRole.
+     * A row with no OfficerRole key at all is skipped rather than treated as
+     * evidence either way: this is describing what the catalog actually resolved,
+     * not guessing about a malformed row.
+     *
+     * Underscored, like the rest of this dangling-officer group: Award is on the
+     * JSON service whitelist, and none of these take a token.
+     *
+     * @param array<int, array<string, mixed>> $awards
+     * @return array<string, true>
+     */
+    public static function officer_names_from(array $awards): array
+    {
+        $names = [];
+        foreach ($awards as $row) {
+            if (!array_key_exists('OfficerRole', $row)) {
+                continue;
+            }
+
+            $role = strtolower(trim((string) ($row['OfficerRole'] ?? '')));
+            if ($role === '' || $role === 'none') {
+                continue;
+            }
+
+            $name = strtolower(trim((string) ($row['KingdomAwardName'] ?? $row['kingdom_awardname'] ?? '')));
+            if ($name !== '') {
+                $names[$name] = true;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Whether a DANGLING award/kingdomaward row — its own award_id join missed,
+     * so both AwardId and OfficerRole come back NULL (archery's real grants have
+     * this shape on purpose, under base award_id 0/94/131) — is actually an
+     * officer position wearing archery's cover, rather than a genuine archery
+     * grant or an uncovered ladder/title.
+     *
+     * Two signals, either sufficient:
+     * - A RESOLVED SIBLING of the exact same name in $officerNames (built by
+     *   officer_names_from() from the same catalog) — catches a position
+     *   whose own base award went missing while a working copy of the same name
+     *   still resolves elsewhere in the SAME kingdom. Kingdom 28's second
+     *   "Sheriff": kingdomaward_id 5028 points at award_id 163 (no ork_award row);
+     *   sibling kingdomaward_id 4935 resolves to award_id 70, officer_role='park'.
+     * - Kingdom::awardNameLooksLikeOfficer()'s body-prefix + role-suffix pattern —
+     *   catches a position with NO sibling anywhere in its own kingdom at all.
+     *   Kingdom 21's "Shire Champion" (kingdomaward_id 6437, award_id 0) is the
+     *   ONLY "Shire Champion" row that kingdom has — no in-kingdom sibling exists
+     *   to check — but every OTHER kingdom spelling the same position (award_id
+     *   206, officer_role='principality') resolves fine, and the name matches the
+     *   pattern unambiguously.
+     *
+     * Neither signal alone covers both real cases: the pattern alone was already
+     * rejected for GetAwardList()'s own Awards/Officers bucketing (it misses bare
+     * "Sheriff" and bare "Defender"), and the sibling search alone misses a
+     * position with no surviving in-kingdom spelling at all. Combined, they cover
+     * every dangling officer position found in the real data across kingdoms 21
+     * and 28, while still leaving Warlord, Defender and every archery name open —
+     * none of those match the pattern, and none have an officer sibling.
+     *
+     * @param array<string, true> $officerNames
+     */
+    public static function is_dangling_row_an_officer(string $name, array $officerNames): bool
+    {
+        $key = strtolower(trim($name));
+        if ($key === '') {
+            return false;
+        }
+
+        return isset($officerNames[$key]) || Kingdom::awardNameLooksLikeOfficer($name);
+    }
+
+    /**
+     * Officer-position names known for one kingdom's own catalog — see
+     * is_dangling_row_an_officer() for how a dangling row is actually judged
+     * against this map. Cached per request: a player's award history, a bulk run,
+     * or the create dropdown touches at most a handful of distinct kingdoms.
+     *
+     * @return array<string, true>
+     */
+    public static function officer_names_for_kingdom(int $kingdomId): array
+    {
+        static $cache = [];
+        if ($kingdomId <= 0) {
+            return [];
+        }
+
+        if (!array_key_exists($kingdomId, $cache)) {
+            $response          = Ork3::$Lib->kingdom->GetAwardList([
+                'IsLadder'  => 'Both',
+                'IsTitle'   => 'Both',
+                'KingdomId' => $kingdomId,
+            ]);
+            $cache[$kingdomId] = self::officer_names_from($response['Awards'] ?? []);
+        }
+
+        return $cache[$kingdomId];
+    }
+
+    /**
+     * The catalog a granted award's kingdomaward belongs to, from an
+     * AwardsForPlayer()-shaped row (ParkId/KingdomId/KingdomAwardName). A
+     * park-granted award (ParkId set) uses its park's own kingdom, not
+     * at_kingdom_id — most park grants do carry it, but ~1,600 leave it blank, and
+     * the park's own kingdom is the authoritative catalogue either way.
+     */
+    public static function kingdom_for_grant_row(array $row): int
+    {
+        $parkId = (int) ($row['ParkId'] ?? 0);
+        if ($parkId > 0) {
+            static $parkCache = [];
+            if (!array_key_exists($parkId, $parkCache)) {
+                $parkCache[$parkId] = Ork3::$Lib->park->GetParkDetails(['ParkId' => $parkId]);
+            }
+            $park = is_array($parkCache[$parkId]) ? $parkCache[$parkId] : [];
+
+            return (int) ($park['KingdomId'] ?? 0);
+        }
+
+        return (int) ($row['KingdomId'] ?? 0);
+    }
+
+    /**
+     * Corrects one AwardsForPlayer()-shaped row's OfficerRole for the dangling
+     * shape is_dangling_row_an_officer() closes — see that method's docblock. A
+     * resolved AwardId is left untouched: AwardsForPlayer()'s own
+     * COALESCE(alias.officer_role, a.officer_role) already gave it a real answer.
+     */
+    public static function correct_dangling_officer_role(array $row): array
+    {
+        if (($row['AwardId'] ?? null) !== null) {
+            return $row;
+        }
+
+        $name = (string) ($row['KingdomAwardName'] ?? '');
+        if (self::is_dangling_row_an_officer($name, self::officer_names_for_kingdom(self::kingdom_for_grant_row($row)))) {
+            $row['OfficerRole'] = 'other-officer';
+        }
+
+        return $row;
+    }
+
+    /**
+     * THE answer to "is this kingdomaward a ladder?", for PHP callers.
+     *
+     * Three cases, any one of which is sufficient:
+     *   1. the kingdom's own row says so (ork_kingdomaward.is_ladder)
+     *   2. the base catalog row says so (ork_award.is_ladder)
+     *   3. it is a kingdom-original ladder, which has no catalog row at all and
+     *      so can only be recognised by pseudoLadderKingdomAwardIds()
+     *
+     * GREATEST/"either side says so", not COALESCE: both is_ladder columns are
+     * `NOT NULL DEFAULT 0`, so COALESCE never falls through to the catalog.
+     *
+     * Callers previously each guessed instead, and the most common guess was
+     * `Rank > 0` -- "it has a rank, so it must be a ladder". That is circular:
+     * a ladder recommendation saved before its award was recognised has no rank,
+     * so it reads as non-ladder, so the UI hides the rank picker, so the rank can
+     * never be added. Use this, never the rank.
+     */
+    public static function effectiveIsLadder($kingdomaward_id, $kaIsLadder = 0, $awardIsLadder = 0): bool
+    {
+        if ((int) $kaIsLadder === 1 || (int) $awardIsLadder === 1) {
+            return true;
+        }
+        return in_array((int) $kingdomaward_id, self::pseudoLadderKingdomAwardIds(), true);
+    }
+
+    /**
+     * Kingdom-original ladders grouped by the SAME slug rule the State of Amtgard
+     * grid uses: the name with a leading "Order of the" stripped. Returns
+     * kingdomaward_id => ['Slug', 'Name', 'Kingdom'].
+     *
+     * Why this exists: held ranks are keyed "k<kingdomaward_id>" for these awards
+     * (Player::GetAwardMaxRanks), so a principality's own row of a ladder is a
+     * different bucket from its parent kingdom's row -- Painted Skies' "Hunter" and
+     * Northern Lights' "Order of the Hunter" do not see each other. The grid
+     * deliberately merges them ("a principality that splits off keeps running the
+     * parent's ladder"), so the two disagree.
+     *
+     * This is NOT used to merge the buckets. Measured on production: only 2 of the
+     * 5 multi-kingdom slug groups are parent/child, and only 9 players are affected,
+     * so merging would change suggested ranks far more widely than the problem
+     * warrants. It is used to TELL the officer what the recipient holds elsewhere
+     * and let them decide. The one place they ARE merged is a recommendation's
+     * "already has" test -- see pseudoLadderEquivalenceGroups().
+     *
+     * @return array<int, array{Slug: string, Name: string, Kingdom: string}>
+     */
+    public function pseudoLadderSiblings(): array
+    {
+        $ids = array_map('intval', self::pseudoLadderKingdomAwardIds());
+        if (!$ids) {
+            return [];
+        }
+        $out = [];
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT ka.kingdomaward_id, ka.name, k.name AS kingdom_name
+               FROM ' . DB_PREFIX . 'kingdomaward ka
+               LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = ka.kingdom_id
+              WHERE ka.kingdomaward_id IN (' . implode(',', $ids) . ')'
+        );
+        if (!$rs) {
+            return [];
+        }
+        while ($rs->Next()) {
+            $name = (string) $rs->name;
+            // Same expression as Report::StateOfAmtgard's pseudoGroups.
+            $out[(int) $rs->kingdomaward_id] = [
+                'Slug'    => strtolower(trim(preg_replace('/^Order of (?:the )?/i', '', $name))),
+                'Name'    => $name,
+                'Kingdom' => (string) ($rs->kingdom_name ?? ''),
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Kingdom-original ladders that are one award under another kingdom's name.
+     * The Amtgard Rules do not stratify the archery ladder yet, so kingdoms run it
+     * as Hunter, Marksman, Sharpshooter or Archer. Keyed by pseudoLadderSiblings slug.
+     */
+    private const PSEUDO_LADDER_SLUG_ALIASES = [
+        'marksman'     => 'hunter',
+        'sharpshooter' => 'hunter',
+        'archer'       => 'hunter',
+    ];
+
+    /**
+     * Kingdom-original Masters (kingdomaward_id => ladder slug) that cover every
+     * kingdom's row of their ladder, as GetLadderMasterMap's peerages cover theirs.
+     */
+    private const PSEUDO_LADDER_MASTERS = [
+        7250 => 'hunter', // Master Hunter (Crystal Groves)
+    ];
+
+    private static $sharedAwardIds = null;
+
+    /**
+     * Kingdom-original ladders that are the same award across kingdoms: the same
+     * slug (Desert Winds' and Crimson Sands' Roach), or slugs aliased together
+     * (every kingdom's archery ladder). Holding any member at rank N is holding
+     * the award at rank N, and holding the group's Master covers it.
+     *
+     * Their award_id is 0 or Custom Award, shared with unrelated awards, so the
+     * kingdomaward_ids are the only thing that can tie them together. Groups of one
+     * kingdomaward with no Master are left out: a caller's own kingdomaward_id
+     * match already covers those.
+     *
+     * @return list<array{KaIds: list<int>, MasterKaIds: list<int>}>
+     */
+    public function pseudoLadderEquivalenceGroups(): array
+    {
+        $bySlug = [];
+        foreach ($this->pseudoLadderSiblings() as $kaId => $sibling) {
+            $slug = self::PSEUDO_LADDER_SLUG_ALIASES[$sibling['Slug']] ?? $sibling['Slug'];
+            $bySlug[$slug]['KaIds'][] = (int) $kaId;
+        }
+        foreach (self::PSEUDO_LADDER_MASTERS as $kaId => $slug) {
+            if (isset($bySlug[$slug])) {
+                $bySlug[$slug]['MasterKaIds'][] = (int) $kaId;
+            }
+        }
+        $groups = [];
+        foreach ($bySlug as $group) {
+            $group += ['MasterKaIds' => []];
+            if (count($group['KaIds']) > 1 || $group['MasterKaIds']) {
+                $groups[] = $group;
+            }
+        }
+        return $groups;
+    }
+
+    /**
+     * SQL predicate: held award row `$held` is the recommendation's kingdom-original
+     * ladder (kingdomaward alias `$ka`) under any kingdom's name, at rank
+     * `$minRank` or above, or that ladder's Master. With $minRank null it matches
+     * ladder rows at any rank and leaves Masters out, for highest-rank lookups.
+     * '0' when there are no groups.
+     */
+    public function sqlPseudoLadderEquivalentHeld(string $held, string $ka, ?string $minRank = null): string
+    {
+        $parts = [];
+        foreach ($this->pseudoLadderEquivalenceGroups() as $group) {
+            $members = implode(',', $group['KaIds']);
+            $match = $held . '.kingdomaward_id IN (' . $members . ')'
+                . ($minRank !== null ? ' AND ' . $held . '.rank >= ' . $minRank : '');
+            if ($minRank !== null && $group['MasterKaIds']) {
+                $match = '(' . $match . ') OR ' . $held . '.kingdomaward_id IN (' . implode(',', $group['MasterKaIds']) . ')';
+            }
+            $parts[] = '(' . $ka . '.kingdomaward_id IN (' . $members . ') AND (' . $match . '))';
+        }
+        return $parts ? '(' . implode(' OR ', $parts) . ')' : '0';
+    }
+
+    /**
+     * award_ids that many unrelated kingdom awards share: 0 (a kingdom-original
+     * award with no catalog row), Custom Award and Custom Title. Two award rows
+     * agreeing on one of these are not thereby the same award, so an award_id
+     * match must skip them.
+     *
+     * @return list<int>
+     */
+    public function sharedAwardIds(): array
+    {
+        if (self::$sharedAwardIds !== null) {
+            return self::$sharedAwardIds;
+        }
+        $ids = [0];
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            "SELECT award_id FROM " . DB_PREFIX . "award WHERE name IN ('Custom Award', 'Custom Title')"
+        );
+        if ($rs) {
+            while ($rs->Next()) {
+                $ids[] = (int) $rs->award_id;
+            }
+        }
+        return self::$sharedAwardIds = $ids;
+    }
+
+    /**
+     * The same three cases as a SQL fragment, for queries that must filter or
+     * select on it. Expects the kingdomaward and award table aliases.
+     */
+    public static function sqlEffectiveIsLadder(string $ka = 'ka', string $a = 'a'): string
+    {
+        $ids = array_map('intval', self::pseudoLadderKingdomAwardIds());
+        $pseudo = $ids
+            ? ', CASE WHEN ' . $ka . '.kingdomaward_id IN (' . implode(',', $ids) . ') THEN 1 ELSE 0 END'
+            : '';
+        return 'GREATEST(COALESCE(' . $ka . '.is_ladder, 0), COALESCE(' . $a . '.is_ladder, 0)' . $pseudo . ')';
+    }
+
+    /**
+     * Read-through cache for a shaped award-option list (the Court Planner pickers).
+     * The caller names the entry and gives the request it varies by; a miss is false.
+     * Pairs with cacheOptionGroups(): GhettoCache arms the write's lifetime on the read.
+     */
+    public function cachedOptionGroups(string $call, array $request, int $ttl)
+    {
+        return Ork3::$Lib->ghettocache->get($call, Ork3::$Lib->ghettocache->key($request), $ttl);
+    }
+
+    public function cacheOptionGroups(string $call, array $request, $groups)
+    {
+        return Ork3::$Lib->ghettocache->cache($call, Ork3::$Lib->ghettocache->key($request), $groups);
     }
 }
