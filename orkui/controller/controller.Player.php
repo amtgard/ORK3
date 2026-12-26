@@ -417,6 +417,9 @@ class Controller_Player extends Controller
                                     if (isset($_POST['PhotoArtisans'])) {
                                         $photoPost['Artisans'] = $_POST['PhotoArtisans'];
                                     }
+                                    if (isset($_POST['PhotoArtisanNotes'])) {
+                                        $photoPost['ArtisanNotes'] = $_POST['PhotoArtisanNotes'];
+                                    }
                                     $pr = $this->Award->award_photo_upload($photoPost, $upload, $this->session->token ?? '');
                                     if ((int)($pr['Status'] ?? 1) !== 0) {
                                         $photoErr = rtrim((string)($pr['Error'] ?? 'unknown error'), '.');

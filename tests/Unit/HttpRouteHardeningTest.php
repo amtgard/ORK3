@@ -171,7 +171,7 @@ final class HttpRouteHardeningTest extends TestCase
 
         // Every endpoint the client posts to is a public action on PlayerAjax.
         require_once DIR_UI . 'controller/controller.PlayerAjax.php';
-        foreach (['award_photo_edit', 'award_photo_approve_tag', 'award_photo_untag_me', 'portfolio_items'] as $action) {
+        foreach (['award_photo_edit', 'award_photo_approve_tag', 'award_photo_untag_me', 'award_photo_hide', 'portfolio_items'] as $action) {
             $this->assertStringContainsString($action, $photo . $grid);
             $this->assertTrue((new ReflectionMethod(Controller_PlayerAjax::class, $action))->isPublic(), $action);
         }
@@ -198,6 +198,14 @@ final class HttpRouteHardeningTest extends TestCase
         foreach ([$photo, $field] as $source) {
             $this->assertStringContainsString('even if the recommendation is Monarchy Only', $source);
         }
+
+        // Contribution notes: posted under the two agreed names, the profile's plain
+        // form included.
+        $this->assertStringContainsString("'ArtisanNotes'", $photo);
+        $this->assertMatchesRegularExpression('/type="hidden" name="PhotoArtisanNotes" disabled/', $field);
+        $this->assertStringContainsString('notes: photo.notes', $js);
+        // Hidden items are drawn only for who may act for the player.
+        $this->assertStringContainsString("\$_apApprove ? array_values(\$Portfolio['Hidden'] ?? []) : []", $page);
 
         // The portfolio page: shared modal + scripts first, no photo Kind (it would
         // hint where a photo came from), and waiting tags only for who may approve.

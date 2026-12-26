@@ -174,7 +174,7 @@
             gid('pn-award-info-name').textContent = (name || info.AwardName) + ' · Rank ' + info.Rank;
         }
         var who = info.PhotoArtisans && info.PhotoArtisans.Recipient;
-        gid('pn-award-info-body').setAttribute('data-suggest', JSON.stringify(who ? [{ MundaneId: who.MundaneId, Persona: who.Persona, note: 'recipient' }] : []));
+        gid('pn-award-info-body').setAttribute('data-suggest', JSON.stringify(who ? [{ MundaneId: who.MundaneId, Persona: who.Persona, hint: 'recipient' }] : []));
         gid('pn-award-info-body').innerHTML = renderRecs(info) + renderAwardPhotos(info) + renderCourt(info) + renderInternalNote(info) + renderScroll(info);
         setScrollLinks(info);
         syncRowButtons(info);

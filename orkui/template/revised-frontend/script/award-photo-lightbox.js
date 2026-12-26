@@ -42,6 +42,7 @@
             link.textContent = a.Persona;
             if (i) by.appendChild(document.createTextNode(', '));
             by.appendChild(link);
+            if (a.Note) by.appendChild(document.createTextNode(' (' + a.Note + ')'));
         });
     }
     function show() {

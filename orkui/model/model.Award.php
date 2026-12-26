@@ -150,7 +150,8 @@ class Model_Award extends Model
      * ('award') or the uploader's own Artisan Portfolio ('portfolio'). The viewer
      * comes from the session Token, never from the request. $file is the $_FILES
      * entry for the upload. $post['Artisans'] (comma list) is passed on only when
-     * the request had it: absent means "apply the defaults".
+     * the request had it: absent means "apply the defaults". $post['ArtisanNotes']
+     * (JSON object id => note) applies on top.
      *
      * @return array{Status:int,Error:string,Photo?:array}
      */
@@ -174,14 +175,15 @@ class Model_Award extends Model
             // A non-string (Artisans[]=...) reads as an unknown artisan.
             $artisans = is_string($post['Artisans']) ? $post['Artisans'] : '-';
         }
+        $notes = $this->posted_notes($post);
         if ($kind === 'rec') {
-            return Ork3::$Lib->awardphoto->addToRecommendation($viewer, $id, $tmp, $caption, $artisans);
+            return Ork3::$Lib->awardphoto->addToRecommendation($viewer, $id, $tmp, $caption, $artisans, $notes);
         }
         if ($kind === 'award') {
-            return Ork3::$Lib->awardphoto->addToAward($viewer, $id, $tmp, $caption, $artisans);
+            return Ork3::$Lib->awardphoto->addToAward($viewer, $id, $tmp, $caption, $artisans, $notes);
         }
         if ($kind === 'portfolio') {
-            return Ork3::$Lib->awardphoto->addToPortfolio($viewer, $tmp, $caption, $artisans, (int) ($post['MadeForId'] ?? 0));
+            return Ork3::$Lib->awardphoto->addToPortfolio($viewer, $tmp, $caption, $artisans, (int) ($post['MadeForId'] ?? 0), $notes);
         }
 
         return ['Status' => AwardPhoto::STATUS_INVALID, 'Error' => 'Unknown photo target.'];
@@ -203,7 +205,7 @@ class Model_Award extends Model
     }
 
     /**
-     * Edit a photo ($post: PhotoId and any of Artisans, Caption, MadeForId; an
+     * Edit a photo ($post: PhotoId and any of Artisans, ArtisanNotes, Caption, MadeForId; an
      * absent key is left alone). AwardPhoto::edit decides who may.
      *
      * @return array{Status:int,Error:string,Photo?:array}
@@ -229,7 +231,29 @@ class Model_Award extends Model
             $madeFor = ctype_digit($raw) ? (int) $raw : -1;
         }
 
-        return Ork3::$Lib->awardphoto->edit($viewer, (int) ($post['PhotoId'] ?? 0), $artisans, $caption, $madeFor);
+        return Ork3::$Lib->awardphoto->edit($viewer, (int) ($post['PhotoId'] ?? 0), $artisans, $caption, $madeFor, $this->posted_notes($post));
+    }
+
+    /** $post['ArtisanNotes'] as sent, null when absent; a non-string reads as unreadable notes. */
+    private function posted_notes(array $post): ?string
+    {
+        if (!array_key_exists('ArtisanNotes', $post)) {
+            return null;
+        }
+
+        return is_string($post['ArtisanNotes']) ? $post['ArtisanNotes'] : '-';
+    }
+
+    /** Hide or show a portfolio item ($post: PhotoId, Hide '1'|'0', MundaneId 0 = the viewer's). */
+    public function award_photo_hide(array $post, $token)
+    {
+        $viewer = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
+        $hide   = (string) (is_scalar($post['Hide'] ?? null) ? $post['Hide'] : '');
+        if ($viewer > 0 && $hide !== '0' && $hide !== '1') {
+            return ['Status' => AwardPhoto::STATUS_INVALID, 'Error' => 'Say whether to hide or show the photo.'];
+        }
+
+        return Ork3::$Lib->awardphoto->hide($viewer, (int) ($post['PhotoId'] ?? 0), $hide === '1', (int) ($post['MundaneId'] ?? 0));
     }
 
     /** Approve a tag ($post: PhotoId, MundaneId 0 = the viewer). */

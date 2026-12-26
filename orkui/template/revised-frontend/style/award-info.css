@@ -139,6 +139,11 @@ html[data-theme="dark"] .pn-ai-internal-note { background:rgba(250,204,21,.07); 
 }
 .pn-ai-chip > span { overflow-wrap:anywhere; }
 .pn-ai-chip em { font-size:11px; }
+/* A "Made by" person: their chip and, beside it (below when narrow), what they made. */
+.pn-ai-chips.pn-ai-people { flex-direction:column; align-items:stretch; gap:12px; margin-bottom:10px; }
+.pn-ai-person { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:0; }
+.pn-ai-person .pn-ai-chip { flex:0 0 160px; justify-content:space-between; }
+.pn-ai-picker .pn-ai-person input[type="text"], .pn-photo-field .pn-ai-person input[type="text"] { flex:1 1 200px; width:auto; min-width:0; margin:0; }
 .pn-ai-picker-error { margin-top:4px; }
 .pn-ai-chip > span:only-child { padding-right:6px; }
 .pn-ai-chip-x { width:24px; height:24px; padding:0; border:none; border-radius:50%; background:none; color:var(--ork-text-muted); font-size:16px; line-height:1; cursor:pointer; }
@@ -170,9 +175,17 @@ html[data-theme="dark"] .pn-persona.pn-ai-persona { background:transparent; bord
 .pn-ai-portfolio-more { display:flex; justify-content:center; margin-bottom:20px; }
 /* Tags waiting for approval, above the grid. */
 .pn-ai-pending[hidden] { display:none; }
-.pn-ai-pending .pn-ai-note { margin:0 0 10px; }
+.pn-ai-pending .pn-ai-note { margin:0 0 10px; text-align:left; }
 .pn-ai-pending .pn-ai-portfolio { margin:0; }
 .pn-ai-work-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.pn-ai-work-part { margin-top:4px; font-size:12px; font-weight:600; color:var(--ork-text); }
+/* What just happened (hide, show, approve): stays in sight at the foot. */
+.pn-ai-status { position:sticky; bottom:8px; z-index:1; margin:0 0 14px; padding:8px 12px; font-size:13px; color:var(--ork-text); background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:var(--ork-radius-md); }
+.pn-ai-status:empty { margin:0; padding:0; border:0; }
+.pn-ai-hidden[hidden] { display:none; }
+.pn-ai-hidden summary { cursor:pointer; font-weight:700; font-size:13px; min-height:24px; color:var(--ork-text-secondary); }
+.pn-ai-hidden .pn-ai-note { margin:8px 0 10px; text-align:left; }
+.pn-ai-hidden .pn-ai-portfolio { margin:0; }
 .pn-ai-pending-link { margin:0 0 8px; }
 .pn-ai-pending-link .pn-ai-link { font-weight:600; }
 .pn-ai-portfolio-empty[hidden], .pn-ai-portfolio-more button[hidden] { display:none; }

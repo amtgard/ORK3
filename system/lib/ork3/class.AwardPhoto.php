@@ -4,7 +4,8 @@
  * Award photos: up to MAX_PER_TARGET photos (a scroll, a token, a moment from
  * court) attached to a recommendation or to a granted award, and up to
  * MAX_PER_PORTFOLIO an artisan uploads straight to their own Artisan Portfolio.
- * Each photo names up to MAX_ARTISANS artisans who made the thing shown.
+ * Each photo names up to MAX_ARTISANS artisans who made the thing shown, each
+ * with an optional note of what they did.
  *
  * Reachable as Ork3::$Lib->awardphoto. Deliberately NOT in the orkservice/Json
  * whitelist: every public method trusts a $viewer the caller validated from a
@@ -32,8 +33,9 @@
  *   add to portfolio  the owner only; refused when Legend::blocksEdit
  *   delete from       the owner, park AUTH_CREATE over the owner's park or ORK
  *   portfolio         admin; Legend::blocksEdit refuses them all
- *   edit a photo      whoever may delete the photo: its artisan tags; "made
- *                     for" (portfolio uploads only); its caption only by the
+ *   edit a photo      whoever may delete the photo: its artisan tags and their
+ *                     notes; "made for" (portfolio uploads only); its caption
+ *                     only by the
  *                     person who uploaded it, while they may still delete it
  *   acting for a      the artisan themself or, for a Legend, whoever
  *   tagged artisan    Legend::mayManage (mayActFor)
@@ -42,6 +44,9 @@
  *                     canSee), on any kind of photo; never the owner's on their
  *                     own portfolio upload (delete the photo)
  *   approve a tag     the same people
+ *   hide from, or     the same people, for an item that is portfolio-visible
+ *   show in, their    (anything else reads "Photo not found."), own uploads
+ *   portfolio         included; nobody else may, or is told it is hidden
  *
  * A declined tag (removed by whoever may act for its artisan) is skipped when a
  * manager tags them again, unless that manager may act for them.
@@ -50,8 +55,10 @@
  * owner, put there by someone who may not act for them; it shows to nobody but
  * the photo's managers and that artisan until approved. Removing it and adding
  * it again makes it pending again. So does a real change of a direct upload's
- * caption or "made for" (they approved those words): every approved tag but the
- * owner's and those the editor may act for goes back to pending.
+ * caption, "made for" or the owner's own note (they approved those words):
+ * every approved tag but the owner's and those the editor may act for goes back
+ * to pending. A real change of one artisan's note does the same to that artisan
+ * only. Tags and notes on award and recommendation photos need no approval.
  *
  * A photo on a rec the viewer cannot see reads as "Photo not found.".
  *
@@ -79,8 +86,10 @@ class AwardPhoto extends Ork3
     public const CAPTION_MAX    = 140;
     public const MAX_PER_PORTFOLIO = 200; // direct uploads per owner
     public const MAX_ARTISANS      = 6;   // tags per photo
+    public const NOTE_MAX          = 60;  // "what they made"
 
     private const NOT_TAGGED = 'You are not tagged in this photo.';
+    private const BAD_NOTES  = 'Those notes could not be read.';
 
     public const STATUS_OK           = 0;
     public const STATUS_INVALID      = 4;
@@ -198,11 +207,46 @@ class AwardPhoto extends Ork3
     /** Trim, drop control characters, collapse to one line, cap at CAPTION_MAX characters. PURE. */
     public static function cleanCaption(string $caption): string
     {
-        // Scrub invalid UTF-8 first so the /u pattern below cannot fail.
-        $caption = mb_convert_encoding($caption, 'UTF-8', 'UTF-8');
-        $caption = trim((string) preg_replace('/[\x00-\x1F\x7F\s]+/u', ' ', $caption));
+        return self::cleanLine($caption, self::CAPTION_MAX);
+    }
 
-        return trim(mb_substr($caption, 0, self::CAPTION_MAX, 'UTF-8'));
+    /** A contribution note, cleaned like a caption and capped at NOTE_MAX. PURE. */
+    public static function cleanNote(string $note): string
+    {
+        return self::cleanLine($note, self::NOTE_MAX);
+    }
+
+    private static function cleanLine(string $text, int $max): string
+    {
+        // Scrub invalid UTF-8 first so the /u pattern below cannot fail.
+        $text = mb_convert_encoding($text, 'UTF-8', 'UTF-8');
+        $text = trim((string) preg_replace('/[\x00-\x1F\x7F\s]+/u', ' ', $text));
+
+        return trim(mb_substr($text, 0, $max, 'UTF-8'));
+    }
+
+    /**
+     * A request's notes: a JSON object of player id => text, cleaned. Null when
+     * it is anything else. PURE.
+     *
+     * @return array<int, string>|null
+     */
+    public static function parseNotes(string $json): ?array
+    {
+        $object = json_decode($json, false, 2);
+        if (!$object instanceof stdClass) {
+            return null;
+        }
+        $notes = [];
+        foreach (get_object_vars($object) as $id => $note) {
+            $id = (string) $id;
+            if (!ctype_digit($id) || (int) $id <= 0 || !is_string($note)) {
+                return null;
+            }
+            $notes[(int) $id] = self::cleanNote($note);
+        }
+
+        return $notes;
     }
 
     /**
@@ -253,9 +297,10 @@ class AwardPhoto extends Ork3
     /**
      * $artisans on the three add methods: a comma list of ids, or null when the
      * request named none, in which case the defaults apply (rec: the recipient;
-     * award: the court record's artisans; portfolio: the owner).
+     * award: the court record's artisans and what it says they did; portfolio:
+     * the owner). $notes (see parseNotes) then applies on top.
      */
-    public function addToRecommendation(int $viewer, int $recId, string $tmp, string $caption, ?string $artisans = null): array
+    public function addToRecommendation(int $viewer, int $recId, string $tmp, string $caption, ?string $artisans = null, ?string $notes = null): array
     {
         if ($viewer <= 0) {
             return $this->denied('You must be logged in to add a photo.');
@@ -277,7 +322,11 @@ class AwardPhoto extends Ork3
         if (is_string($tags)) {
             return $this->invalid($tags);
         }
-        $result = $this->store($viewer, 'rec', (int) $rec['RecommendationsId'], $tmp, $caption, $tags, 0, (int) $rec['MundaneId'], (int) $rec['ParkId']);
+        $said = $notes === null ? [] : self::parseNotes($notes);
+        if ($said === null) {
+            return $this->invalid(self::BAD_NOTES);
+        }
+        $result = $this->store($viewer, 'rec', (int) $rec['RecommendationsId'], $tmp, $caption, $tags, $said, 0, (int) $rec['MundaneId'], (int) $rec['ParkId']);
         if ($result['Status'] === self::STATUS_OK) {
             $this->bustCaches((int) $rec['MundaneId']);
         }
@@ -285,7 +334,7 @@ class AwardPhoto extends Ork3
         return $result;
     }
 
-    public function addToAward(int $viewer, int $awardsId, string $tmp, string $caption, ?string $artisans = null): array
+    public function addToAward(int $viewer, int $awardsId, string $tmp, string $caption, ?string $artisans = null, ?string $notes = null): array
     {
         if ($viewer <= 0) {
             return $this->denied('You must be logged in to add a photo.');
@@ -300,18 +349,24 @@ class AwardPhoto extends Ork3
         if (!$this->mayManageAward($viewer, $award['MundaneId'], $award['ParkId'])) {
             return $this->denied('You cannot add photos to this award.');
         }
-        $tags = $artisans === null
-            ? $this->knownArtisans(array_column(Ork3::$Lib->awardprovenance->courtArtisans($award['AwardsId']), 'MundaneId'))
+        $record = $artisans === null ? Ork3::$Lib->awardprovenance->courtArtisans($award['AwardsId']) : [];
+        $tags   = $artisans === null
+            ? $this->knownArtisans(array_column($record, 'MundaneId'))
             : $this->requestedArtisans($artisans);
         if (is_string($tags)) {
             return $this->invalid($tags);
         }
+        $said = $notes === null ? [] : self::parseNotes($notes);
+        if ($said === null) {
+            return $this->invalid(self::BAD_NOTES);
+        }
+        $said += array_column($record, 'Note', 'MundaneId');
 
-        return $this->store($viewer, 'award', $award['AwardsId'], $tmp, $caption, $tags, 0, $award['MundaneId'], $award['ParkId']);
+        return $this->store($viewer, 'award', $award['AwardsId'], $tmp, $caption, $tags, $said, 0, $award['MundaneId'], $award['ParkId']);
     }
 
     /** A direct upload to the viewer's own Artisan Portfolio. $madeForId 0 = nobody named. */
-    public function addToPortfolio(int $viewer, string $tmp, string $caption, ?string $artisans = null, int $madeForId = 0): array
+    public function addToPortfolio(int $viewer, string $tmp, string $caption, ?string $artisans = null, int $madeForId = 0, ?string $notes = null): array
     {
         if ($viewer <= 0) {
             return $this->denied('You must be logged in to add a photo.');
@@ -330,8 +385,12 @@ class AwardPhoto extends Ork3
         if (!$this->knownMadeFor($madeForId)) {
             return $this->invalid('That "made for" player was not found.');
         }
+        $said = $notes === null ? [] : self::parseNotes($notes);
+        if ($said === null) {
+            return $this->invalid(self::BAD_NOTES);
+        }
 
-        return $this->store($viewer, 'portfolio', $viewer, $tmp, $caption, $tags, $madeForId, $viewer, $owner['ParkId']);
+        return $this->store($viewer, 'portfolio', $viewer, $tmp, $caption, $tags, $said, $madeForId, $viewer, $owner['ParkId']);
     }
 
     public function delete(int $viewer, int $photoId): array
@@ -362,8 +421,10 @@ class AwardPhoto extends Ork3
      * @param ?string $artisans  comma list: the full wanted set, pending people included
      * @param ?string $caption   only the uploader may send one
      * @param ?int    $madeForId portfolio uploads only; 0 clears
+     * @param ?string $notes     JSON object of id => note (see parseNotes); only
+     *                           the ids in it change, and only if they are tagged
      */
-    public function edit(int $viewer, int $photoId, ?string $artisans = null, ?string $caption = null, ?int $madeForId = null): array
+    public function edit(int $viewer, int $photoId, ?string $artisans = null, ?string $caption = null, ?int $madeForId = null, ?string $notes = null): array
     {
         if ($viewer <= 0) {
             return $this->denied('You must be logged in to edit a photo.');
@@ -400,13 +461,22 @@ class AwardPhoto extends Ork3
             }
         }
 
+        $said = null;
+        if ($notes !== null) {
+            $said = self::parseNotes($notes);
+            if ($said === null) {
+                return $this->invalid(self::BAD_NOTES);
+            }
+        }
+
         $store    = $this->photos();
         $targetId = (int) $row[AwardPhotoStore::column($target['Kind'])];
         if (!$store->lock($target['Kind'], $targetId)) {
             return $this->invalid('Could not save the changes. Please try again.');
         }
-        $asked = [];
-        $again = [];
+        $asked  = [];
+        $again  = [];
+        $renote = [];
         try {
             // Compared under the lock, so a concurrent edit cannot hide a change.
             $now     = $store->find($photoId);
@@ -417,7 +487,10 @@ class AwardPhoto extends Ork3
                 || !$store->begin()
                 || !$store->updateDetails($photoId, $caption, $madeForId)
                 || ($ids !== null && ($asked = $this->writeTagSet($viewer, $photoId, $ids, $ownerId)) === null)
-                || ($changed && ($again = $this->askAgain($viewer, $photoId, $ownerId)) === null)
+                || ($said !== null && ($renote = $this->writeNotes($photoId, $said)) === null)
+                || ($isPortfolio && ($changed || $renote)
+                    // New words for everyone to approve, or only for those whose note changed.
+                    && ($again = $this->askAgain($viewer, $photoId, $ownerId, $changed || in_array($ownerId, $renote, true) ? null : $renote)) === null)
                 || !$store->commit()) {
                 $store->rollback();
                 return $this->invalid('Could not save the changes. Please try again.');
@@ -471,6 +544,34 @@ class AwardPhoto extends Ork3
             return $this->invalid('Could not remove the tag. Please try again.');
         }
         $this->bustCaches($found['BustFor']);
+
+        return $this->ok();
+    }
+
+    /**
+     * Keep an item out of the artisan's own portfolio, or put it back: the
+     * viewer's own, or ($mundaneId) a Legend's the viewer may manage. Only for
+     * an item a portfolio can show, so every kind answers alike. Idempotent.
+     */
+    public function hide(int $viewer, int $photoId, bool $hide, int $mundaneId = 0): array
+    {
+        if ($viewer <= 0) {
+            return $this->denied('You must be logged in to change your portfolio.');
+        }
+        $artisanId = $mundaneId === 0 ? $viewer : $mundaneId;
+        if (!$this->mayActFor($viewer, $artisanId)) {
+            return $this->denied('You cannot change that player\'s portfolio.');
+        }
+        if ($photoId <= 0 || !$this->tags()->isPortfolioVisible($photoId)) {
+            return $this->invalid('Photo not found.');
+        }
+        $tag = $this->tags()->rowsFor($photoId)[$artisanId] ?? null;
+        if ($tag === null || $tag['Declined']) {
+            return $this->invalid(self::NOT_TAGGED);
+        }
+        if (!$this->tags()->setHidden($photoId, $artisanId, $hide)) {
+            return $this->invalid('Could not change your portfolio. Please try again.');
+        }
 
         return $this->ok();
     }
@@ -732,8 +833,9 @@ class AwardPhoto extends Ork3
      * validated; $recipientId/$parkId are the target's, for the reply's flags.
      *
      * @param list<int> $artisans
+     * @param array<int, string> $notes cleaned, by artisan id
      */
-    private function store(int $viewer, string $kind, int $targetId, string $tmpPath, string $caption, array $artisans, int $madeForId, int $recipientId, int $parkId): array
+    private function store(int $viewer, string $kind, int $targetId, string $tmpPath, string $caption, array $artisans, array $notes, int $madeForId, int $recipientId, int $parkId): array
     {
         if (!AwardPhotoStore::hasKind($kind) || $targetId <= 0) {
             return $this->invalid('Photo not found.');
@@ -789,7 +891,7 @@ class AwardPhoto extends Ork3
             return $this->invalid('Could not save the photo. Please try again.');
         }
         try {
-            $result = $this->insertLocked($viewer, $kind, $targetId, $caption, $img, $ext, $width, $height, $artisans, $madeForId);
+            $result = $this->insertLocked($viewer, $kind, $targetId, $caption, $img, $ext, $width, $height, $artisans, $notes, $madeForId);
             if ($result['Status'] === self::STATUS_OK) {
                 $result['Photo'] = $this->replyPayload($viewer, $result['Row'], $kind, $recipientId, $parkId);
                 $asked = $result['Asked'];
@@ -810,7 +912,7 @@ class AwardPhoto extends Ork3
      * lock; consumes $img. Success carries the new row as 'Row' and the newly
      * pending artisans as 'Asked'.
      */
-    private function insertLocked(int $viewer, string $kind, int $targetId, string $caption, $img, string $ext, int $width, int $height, array $artisans, int $madeForId): array
+    private function insertLocked(int $viewer, string $kind, int $targetId, string $caption, $img, string $ext, int $width, int $height, array $artisans, array $notes, int $madeForId): array
     {
         $store = $this->photos();
         $cap   = $kind === AwardPhotoStore::KIND_PORTFOLIO ? self::MAX_PER_PORTFOLIO : self::MAX_PER_TARGET;
@@ -825,7 +927,7 @@ class AwardPhoto extends Ork3
             : 0;
         $ownerId = $kind === AwardPhotoStore::KIND_PORTFOLIO ? $targetId : 0;
         $asked   = $photoId > 0 ? $this->writeTagSet($viewer, $photoId, $artisans, $ownerId) : null;
-        if ($asked === null) {
+        if ($asked === null || $this->writeNotes($photoId, $notes) === null) {
             imagedestroy($img);
             $store->rollback();
             return $this->invalid('Could not save the photo.');
@@ -950,19 +1052,48 @@ class AwardPhoto extends Ork3
     }
 
     /**
+     * Store the notes of the artisans tagged on a photo, inside the caller's
+     * transaction. Ids without a tag, or with a declined one, are ignored.
+     *
+     * @param array<int, string> $notes cleaned, by artisan id
+     * @return list<int>|null the artisans whose note really changed; null = write failed
+     */
+    private function writeNotes(int $photoId, array $notes): ?array
+    {
+        if (!$notes) {
+            return [];
+        }
+        $tags    = $this->tags();
+        $rows    = $tags->rowsFor($photoId);
+        $changed = [];
+        foreach ($notes as $id => $note) {
+            if (!isset($rows[$id]) || $rows[$id]['Declined'] || $rows[$id]['Note'] === $note) {
+                continue;
+            }
+            if (!$tags->setNote($photoId, $id, $note)) {
+                return null;
+            }
+            $changed[] = $id;
+        }
+
+        return $changed;
+    }
+
+    /**
      * The words on a portfolio upload changed: approved tags go back to pending,
      * except the owner's and those the editor may act for. Inside the caller's
      * transaction.
      *
+     * @param ?list<int> $only limit it to these artisans; null = everyone
      * @return list<int>|null the artisans to ask again; null = write failed
      */
-    private function askAgain(int $viewer, int $photoId, int $ownerId): ?array
+    private function askAgain(int $viewer, int $photoId, int $ownerId, ?array $only = null): ?array
     {
         $tags = $this->tags();
         $ids  = [];
         foreach ($tags->tagsFor([$photoId])[$photoId] ?? [] as $artisan) {
             $id = $artisan['MundaneId'];
-            if ($id !== $ownerId && !$this->mayActFor($viewer, $id)) {
+            if ($id !== $ownerId && !$this->mayActFor($viewer, $id) && ($only === null || in_array($id, $only, true))) {
                 $ids[] = $id;
             }
         }

@@ -233,7 +233,7 @@ final class ArtisanPortfolioTest extends TestCase
         $rec = $this->rec($c);
 
         $byDefault = $this->onRec($c, $rec);
-        $this->assertSame([['MundaneId' => $this->id($c['recipient']), 'Persona' => $c['recipient']['persona']]], $byDefault['Artisans']);
+        $this->assertSame([['MundaneId' => $this->id($c['recipient']), 'Persona' => $c['recipient']['persona'], 'Note' => '']], $byDefault['Artisans']);
         $this->assertTrue($byDefault['ViewerCanDelete']);
         $this->assertFalse($byDefault['ViewerIsArtisan']);
 
@@ -494,7 +494,7 @@ final class ArtisanPortfolioTest extends TestCase
         );
         $this->assertEqualsCanonicalizing(
             ['PhotoId', 'Url', 'SmallUrl', 'Width', 'Height', 'Caption', 'Artisans', 'PendingArtisans', 'ViewerCanDelete',
-                'ViewerCanEditCaption', 'ViewerIsArtisan', 'CreatedAt', 'Context', 'MadeFor', 'OwnerId', 'ViewerCanUntagLegend'],
+                'ViewerCanEditCaption', 'ViewerIsArtisan', 'CreatedAt', 'Context', 'MadeFor', 'OwnerId', 'ViewerCanUntagLegend', 'ViewerCanHide'],
             array_keys($item)
         );
         $json = json_encode($item);
@@ -613,7 +613,7 @@ final class ArtisanPortfolioTest extends TestCase
         $pid   = $photo['PhotoId'];
         $this->assertSame($this->ids($c['helper']), $this->pendingIn($pid));
         $this->assertSame([$this->id($c['maker'])], array_column($photo['Artisans'], 'MundaneId'));
-        $this->assertSame([['MundaneId' => $this->id($c['helper']), 'Persona' => $c['helper']['persona']]], $photo['PendingArtisans']);
+        $this->assertSame([['MundaneId' => $this->id($c['helper']), 'Persona' => $c['helper']['persona'], 'Note' => '']], $photo['PendingArtisans']);
         $this->assertTrue($photo['ViewerCanEditCaption']);
 
         foreach ([null, $c['outsider'], $c['maker'], $c['officer'], $c['helper']] as $viewer) {
@@ -898,6 +898,279 @@ final class ArtisanPortfolioTest extends TestCase
         $this->assertSame($this->ids($c['helper'], $c['outsider']), $this->pendingIn($pid));
     }
 
+    // ---- contribution notes ----------------------------------------------------
+
+    /** @param array<int, string> $byId */
+    private function said(array $byId): string
+    {
+        return json_encode((object) $byId, JSON_UNESCAPED_UNICODE);
+    }
+
+    /** @return array<int, string> stored notes of a photo's tags, by mundane id */
+    private function notes(int $photoId): array
+    {
+        // Read the way the app does: its connection's charset is not the fixture's.
+        $out = array_filter(array_column(array_map(
+            fn (int $id, array $row): array => ['id' => $id, 'note' => $row['Note']],
+            array_keys($rows = Ork3::$Lib->artisantagstore->rowsFor($photoId)),
+            $rows
+        ), 'note', 'id'), 'strlen');
+        ksort($out);
+
+        return $out;
+    }
+
+    public function testNotesAreCleanedStoredAndShown(): void
+    {
+        $c    = $this->cast();
+        $me   = $this->id($c['maker']);
+        $help = $this->id($c['helper']);
+        $long = str_repeat('兜', 70);
+        $r    = $this->svc->addToPortfolio($me, $this->image(), '', $this->csv($c['helper']), 0, $this->said([
+            $me                        => "  the \"helmet\"\n\\ it's 兜 ",
+            $help                      => $long,
+            $this->id($c['outsider'])  => 'not tagged',
+        ]));
+        $photo = $this->ok($r);
+        $mine  = 'the "helmet" \\ it\'s 兜';
+        $this->assertEquals([$me => $mine, $help => str_repeat('兜', AwardPhoto::NOTE_MAX)], $this->notes($photo['PhotoId']));
+        $this->assertSame($mine, $photo['Artisans'][0]['Note']);
+        $this->assertSame(str_repeat('兜', AwardPhoto::NOTE_MAX), $photo['PendingArtisans'][0]['Note']);
+        $this->assertSame($mine, $this->portfolio($c['maker'])[$photo['PhotoId']]['Artisans'][0]['Note']);
+
+        $count = $this->photoCount();
+        foreach (['', 'nope', '[]', '["a"]', '{"abc":"x"}', '{"' . $me . '":5}', '{"' . $me . '":null}', '{"' . $me . '":{"a":"b"}}'] as $bad) {
+            $this->assertSame(4, $this->svc->addToPortfolio($me, $this->image(), '', null, 0, $bad)['Status'], $bad);
+            $this->assertSame(4, $this->svc->edit($me, $photo['PhotoId'], '', 'changed', null, $bad)['Status'], $bad);
+        }
+        $this->assertSame($count, $this->photoCount());
+        $this->assertSame($this->ids($c['maker']), array_values(array_diff($this->tagged($photo['PhotoId']), [$help])));
+        $this->assertSame('', $this->portfolio($c['maker'])[$photo['PhotoId']]['Caption']);
+    }
+
+    public function testNoteEditsChangeOnlyWhatTheyName(): void
+    {
+        $c     = $this->cast();
+        $award = $this->award($c);
+        $pid   = $this->onAward($c, $award, $this->csv($c['maker'], $c['helper']))['PhotoId'];
+        $m     = $this->id($c['maker']);
+        $h     = $this->id($c['helper']);
+        $mgr   = $this->id($c['recipient']);
+
+        $this->ok($this->svc->edit($mgr, $pid, null, null, null, $this->said([$m => 'helmet', $h => 'surcoat'])));
+        $this->ok($this->svc->edit($this->id($c['officer']), $pid, null, null, null, $this->said([$m => '', $this->id($c['outsider']) => 'x'])));
+        $this->assertSame([$h => 'surcoat'], $this->notes($pid));
+        $this->assertSame($this->ids($c['maker'], $c['helper']), $this->tagged($pid));
+        $this->assertSame([], $this->pendingIn($pid));
+        // Being tagged is not managing.
+        $this->assertSame(5, $this->svc->edit($m, $pid, null, null, null, $this->said([$m => 'mine']))['Status']);
+
+        // A new tag takes its note in the same save; a removed one comes back bare.
+        $this->ok($this->svc->edit($mgr, $pid, $this->csv($c['maker']), null, null, $this->said([$m => 'belt', $h => 'gone'])));
+        $this->assertSame([$m => 'belt'], $this->notes($pid));
+        $this->ok($this->svc->edit($mgr, $pid, $this->csv($c['maker'], $c['helper'])));
+        $this->assertSame([$m => 'belt'], $this->notes($pid));
+    }
+
+    public function testAChangedNoteOnAnUploadAsksAgain(): void
+    {
+        $c   = $this->cast();
+        $me  = $this->id($c['maker']);
+        $h   = $this->id($c['helper']);
+        $o   = $this->id($c['outsider']);
+        $pid = $this->ok($this->svc->addToPortfolio($me, $this->image(), '', $this->csv($c['helper'], $c['outsider']), 0, $this->said([$h => 'surcoat'])))['PhotoId'];
+        $approve = function () use ($pid, $h, $o): void {
+            $this->ok($this->svc->approveTag($h, $pid));
+            $this->ok($this->svc->approveTag($o, $pid));
+            $this->fx->pdo()->exec('UPDATE ' . DB_PREFIX . "notification SET read_at = NOW() WHERE mundane_id IN ($h, $o)");
+        };
+        $unread = fn (int $id): int => (int) $this->fx->pdo()->query(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . "notification WHERE mundane_id = $id AND type = 'artisan_tag' AND read_at IS NULL"
+        )->fetchColumn();
+        $approve();
+
+        $this->ok($this->svc->edit($me, $pid, null, null, null, $this->said([$h => ' surcoat '])));
+        $this->assertSame([], $this->pendingIn($pid));
+        $this->assertSame(0, $unread($h));
+
+        $this->ok($this->svc->edit($me, $pid, null, null, null, $this->said([$o => 'belt'])));
+        $this->assertSame([$o], $this->pendingIn($pid));
+        $this->assertSame([0, 1], [$unread($h), $unread($o)]);
+
+        $approve();
+        $this->ok($this->svc->edit($this->id($c['officer']), $pid, null, null, null, $this->said([$h => 'tabard'])));
+        $this->assertSame([$h], $this->pendingIn($pid));
+        $this->assertSame([1, 0], [$unread($h), $unread($o)]);
+
+        // The owner's own note is part of what the others approved.
+        $approve();
+        $this->ok($this->svc->edit($me, $pid, null, null, null, $this->said([$me => 'all of it'])));
+        $this->assertSame($this->ids($c['helper'], $c['outsider']), $this->pendingIn($pid));
+        $this->assertContains($me, $this->tagged($pid));
+        $this->assertSame([1, 1], [$unread($h), $unread($o)]);
+
+        // Someone who may act for the artisan does not ask them.
+        $admin = $this->person('admin');
+        $this->fx->insertGlobalAdmin($this->id($admin));
+        $approve();
+        $this->makeLegend($c['helper']);
+        $this->ok($this->svc->edit($this->id($admin), $pid, null, null, null, $this->said([$h => 'hood'])));
+        $this->assertSame([], $this->pendingIn($pid));
+    }
+
+    public function testAwardPhotosDefaultTheirNotesFromTheCourtRecord(): void
+    {
+        $c     = $this->cast();
+        $award = $this->award($c);
+        $court = $this->fx->createCourt(['kingdom_id' => $this->k, 'park_id' => $this->p, 'status' => 'complete']);
+        $line  = $this->fx->createAward($court, $this->id($c['recipient']), [
+            'status'           => 'given',
+            'scroll_maker_id'  => $this->id($c['maker']),
+            'regalia_maker_id' => $this->id($c['maker']),
+        ]);
+        $pdo = $this->fx->pdo();
+        $pdo->exec('UPDATE ' . DB_PREFIX . "court_award SET award_id = $award WHERE court_award_id = $line");
+        foreach ([[$c['maker'], 'gilding'], [$c['helper'], str_repeat('w', 80)], [$c['author'], '']] as [$who, $what]) {
+            $pdo->exec('INSERT INTO ' . DB_PREFIX . "court_award_artisan (court_award_id, mundane_id, contribution)
+                        VALUES ($line, " . $this->id($who) . ", '$what')");
+        }
+        $expected = [
+            $this->id($c['maker'])  => 'Scroll, Regalia, gilding',
+            $this->id($c['helper']) => str_repeat('w', AwardPhoto::NOTE_MAX),
+        ];
+
+        $info = Ork3::$Lib->awardprovenance->award_provenance($award, 0);
+        $this->assertSame(
+            $expected + [$this->id($c['author']) => ''],
+            array_column($info['PhotoArtisans']['Defaults'], 'Note', 'MundaneId')
+        );
+        $this->assertEquals($expected, $this->notes($this->onAward($c, $award)['PhotoId']));
+
+        $rc  = $this->id($c['recipient']);
+        $own = $this->ok($this->svc->addToAward($rc, $award, $this->image(), '', null, $this->said([$this->id($c['maker']) => '', $this->id($c['author']) => 'ink'])));
+        $this->assertEquals([$this->id($c['helper']) => $expected[$this->id($c['helper'])], $this->id($c['author']) => 'ink'], $this->notes($own['PhotoId']));
+        // A named set brings only the notes it names.
+        $this->assertSame([], $this->notes($this->onAward($c, $award, $this->csv($c['maker']))['PhotoId']));
+    }
+
+    // ---- hiding ---------------------------------------------------------------
+
+    public function testAnArtisanHidesAndShowsAnyKindOfItemTheSameWay(): void
+    {
+        $c     = $this->cast();
+        $m     = $this->id($c['maker']);
+        $award = $this->onAward($c, $this->award($c), $this->csv($c['maker'], $c['helper']))['PhotoId'];
+        $rec   = $this->rec($c);
+        $onRec = $this->onRec($c, $rec, $this->csv($c['maker'], $c['helper']))['PhotoId'];
+        $this->resolve($rec, Player::REC_RESOLUTION_GRANTED, $this->id($c['officer']));
+        $own   = $this->direct($c['maker'], $this->csv($c['helper']))['PhotoId'];
+        $this->ok($this->svc->approveTag($this->id($c['helper']), $own));
+
+        $before = $this->portfolio($c['maker'], $c['maker']);
+        $keys   = array_map('array_keys', $before);
+        $this->assertCount(1, array_unique($keys, SORT_REGULAR));
+        $this->assertTrue($before[$onRec]['ViewerCanHide']);
+        $this->assertFalse($this->portfolio($c['maker'], $c['officer'])[$onRec]['ViewerCanHide']);
+        $credit = $this->portfolio($c['helper'])[$onRec]['Artisans'];
+
+        foreach ([$award, $onRec, $own] as $pid) {
+            $this->assertSame(['Status' => 0, 'Error' => ''], $this->svc->hide($m, $pid, true));
+            $this->assertSame(['Status' => 0, 'Error' => ''], $this->svc->hide($m, $pid, true));
+        }
+        foreach ([null, $c['outsider'], $c['officer'], $c['author'], $c['maker']] as $viewer) {
+            $vid  = $viewer ? $this->id($viewer) : 0;
+            $self = $vid === $m;
+            $page = $this->folio->page($m, $vid);
+            $this->assertSame([], $page['Items']);
+            $this->assertSame(0, $page['Total']);
+            $this->assertSame($self ? 3 : 0, $page['HiddenCount']);
+            $this->assertCount($self ? 3 : 0, $page['Hidden']);
+            $this->assertSame(['Total' => 0, 'Latest' => [], 'PendingCount' => 0], $this->folio->summary($m, $vid));
+        }
+        $hidden = $this->folio->page($m, $m)['Hidden'];
+        $this->assertSame([$own, $onRec, $award], array_column($hidden, 'PhotoId'));
+        $this->assertSame($keys[$own], array_keys($hidden[0]));
+        $this->assertSame($credit, $this->portfolio($c['helper'])[$onRec]['Artisans']);
+        $this->assertContains($m, array_column($credit, 'MundaneId'));
+        $this->assertSame($this->ids($c['maker'], $c['helper']), $this->tagged($own));
+
+        foreach ([$award, $onRec, $own] as $pid) {
+            $this->ok($this->svc->hide($m, $pid, false));
+            $this->ok($this->svc->hide($m, $pid, false));
+        }
+        $this->assertSame([$own, $onRec, $award], array_keys($this->portfolio($c['maker'])));
+    }
+
+    public function testOnlyTheArtisanOrALegendsManagerHides(): void
+    {
+        $c    = $this->cast();
+        $pid  = $this->direct($c['maker'], $this->csv($c['helper']))['PhotoId'];
+        $m    = $this->id($c['maker']);
+        $h    = $this->id($c['helper']);
+        foreach (['maker', 'officer', 'outsider'] as $who) {
+            foreach ([true, false] as $hide) {
+                $this->assertSame(5, $this->svc->hide($this->id($c[$who]), $pid, $hide, $h)['Status'], $who);
+            }
+        }
+        $this->assertSame(5, $this->svc->hide(0, $pid, true)['Status']);
+        $this->assertSame(4, $this->svc->hide($this->id($c['outsider']), $pid, true)['Status']);
+        $this->assertSame('Photo not found.', $this->svc->hide($m, 999999999, true)['Error']);
+
+        // Hiding a pending tag changes neither its state nor the approval list.
+        $this->ok($this->svc->hide($h, $pid, true));
+        $this->assertSame([$h], $this->pendingIn($pid));
+        $page = $this->folio->page($h, $h);
+        $this->assertSame([[$pid], []], [array_column($page['Pending'], 'PhotoId'), $page['Hidden']]);
+        $this->assertSame('', $page['Pending'][0]['Note']);
+        // Approving says "show it", so it is shown.
+        $this->ok($this->svc->approveTag($h, $pid));
+        $this->assertSame([], $this->folio->page($h, $h)['Hidden']);
+        $this->assertArrayHasKey($pid, $this->portfolio($c['helper']));
+
+        // Removing and adding again starts over.
+        $this->ok($this->svc->edit($m, $pid, ''));
+        $this->ok($this->svc->edit($m, $pid, $this->csv($c['helper'])));
+        $this->ok($this->svc->approveTag($h, $pid));
+        $this->assertArrayHasKey($pid, $this->portfolio($c['helper']));
+
+        $this->ok($this->svc->hide($h, $pid, true));
+        $this->ok($this->svc->untagMe($h, $pid));
+        $this->assertSame('You are not tagged in this photo.', $this->svc->hide($h, $pid, false)['Error']);
+        $this->assertSame(0, $this->folio->page($h, $h)['HiddenCount']);
+
+        $king = $this->person('king');
+        $this->fx->insertScopedAuth($this->id($king), 0, $this->k, 'edit');
+        $this->makeLegend($c['maker']);
+        $this->ok($this->svc->hide($this->id($king), $pid, true, $m));
+        $this->assertSame([], $this->portfolio($c['maker']));
+        $this->assertSame(1, $this->folio->page($m, $this->id($king))['HiddenCount']);
+        $this->assertSame(0, $this->folio->page($m, $this->id($c['officer']))['HiddenCount']);
+    }
+
+    public function testAnUngrantedRecPhotoCannotBeHiddenOrSeenToBe(): void
+    {
+        $c   = $this->cast();
+        $rec = $this->rec($c);
+        $pid = $this->onRec($c, $rec, $this->csv($c['maker'], $c['author']))['PhotoId'];
+        $all = function () use ($c, $pid): void {
+            foreach (['maker', 'author', 'outsider'] as $who) {
+                foreach ([true, false] as $hide) {
+                    $this->assertSame(['Status' => 4, 'Error' => 'Photo not found.'], $this->svc->hide($this->id($c[$who]), $pid, $hide), $who);
+                }
+            }
+            $this->assertSame(0, $this->folio->page($this->id($c['maker']), $this->id($c['maker']))['HiddenCount']);
+        };
+        $all();
+        $this->resolve($rec, 'dismissed', $this->id($c['officer']));
+        $all();
+
+        // Hidden while granted, then the grant is undone: gone from the hidden list too.
+        $this->resolve($rec, Player::REC_RESOLUTION_GRANTED, $this->id($c['officer']));
+        $this->ok($this->svc->hide($this->id($c['maker']), $pid, true));
+        $this->resolve($rec, Player::REC_RESOLUTION_GRANTED, 0);
+        $all();
+    }
+
     // ---- undone grants ------------------------------------------------------------
 
     public function testRecPhotosFollowTheAwardTheyWereGrantedAs(): void
@@ -1052,6 +1325,62 @@ final class ArtisanPortfolioTest extends TestCase
         $this->assertSame($this->ids($c['maker']), $this->tagged($declined));
     }
 
+    public function testMergeKeepsHiddenFromEitherAndANote(): void
+    {
+        $c     = $this->cast();
+        $admin = $this->person('admin');
+        $this->fx->insertGlobalAdmin($this->id($admin));
+        $from  = $c['helper'];
+        $to    = $c['outsider'];
+        $f     = $this->id($from);
+        $t     = $this->id($to);
+        $award = $this->award($c);
+        $make  = fn (array $notes): int => $this->ok($this->svc->addToAward(
+            $this->id($c['recipient']), $award, $this->image(), '', $this->csv($from, $to), $this->said($notes)
+        ))['PhotoId'];
+        $a = $make([$f => 'from note']);
+        $b = $make([$f => 'from note', $t => 'to note']);
+        $this->ok($this->svc->hide($f, $a, true));
+        $this->ok($this->svc->hide($t, $b, true));
+
+        unset($_SESSION['is_authorized_mundane_id']);
+        $res = Ork3::$Lib->player->MergePlayer(['Token' => $admin['token'], 'FromMundaneId' => $f, 'ToMundaneId' => $t]);
+        $this->assertSame(0, $res['Status'] ?? -1, json_encode($res));
+
+        $this->assertSame([$t => 'from note'], $this->notes($a));
+        $this->assertSame([$t => 'to note'], $this->notes($b));
+        $this->assertSame(2, $this->folio->page($t, $t)['HiddenCount']);
+    }
+
+    public function testModelShimPassesNotesAndHide(): void
+    {
+        $c    = $this->cast();
+        $m    = new Model_Award();
+        $mine = $c['maker']['token'];
+        $me   = $this->id($c['maker']);
+        $call = function (string $method, ...$args) use ($m): array {
+            unset($_SESSION['is_authorized_mundane_id']);
+
+            return $m->{$method}(...$args);
+        };
+        $up    = ['error' => UPLOAD_ERR_OK, 'tmp_name' => $this->image()];
+        $photo = $this->ok($call('award_photo_upload', ['Kind' => 'portfolio', 'ArtisanNotes' => $this->said([$me => 'cloak'])], $up, $mine));
+        $pid   = $photo['PhotoId'];
+        $this->assertSame([$me => 'cloak'], $this->notes($pid));
+        $this->ok($call('award_photo_edit', ['PhotoId' => $pid, 'ArtisanNotes' => $this->said([$me => 'hood'])], $mine));
+        $this->assertSame([$me => 'hood'], $this->notes($pid));
+        $this->assertSame(4, $call('award_photo_edit', ['PhotoId' => $pid, 'ArtisanNotes' => ['x']], $mine)['Status']);
+
+        foreach ([null, '', '2', ['1']] as $hide) {
+            $this->assertSame(4, $call('award_photo_hide', ['PhotoId' => $pid, 'Hide' => $hide], $mine)['Status']);
+        }
+        $this->assertSame(5, $call('award_photo_hide', ['PhotoId' => $pid, 'Hide' => '1'], '')['Status']);
+        $this->assertSame(0, $call('award_photo_hide', ['PhotoId' => $pid, 'Hide' => '1'], $mine)['Status']);
+        $this->assertSame([], $this->portfolio($c['maker']));
+        $this->assertSame(0, $call('award_photo_hide', ['PhotoId' => $pid, 'Hide' => '0'], $mine)['Status']);
+        $this->assertArrayHasKey($pid, $this->portfolio($c['maker']));
+    }
+
     public function testDeleteForRemovesTagsWithTheAward(): void
     {
         $c     = $this->cast();
@@ -1060,5 +1389,15 @@ final class ArtisanPortfolioTest extends TestCase
         $this->assertSame(1, $this->svc->deleteFor('award', $award));
         $left = (int) $this->fx->pdo()->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "award_photo_artisan WHERE award_photo_id = $pid")->fetchColumn();
         $this->assertSame(0, $left);
+    }
+
+    public function testALongMultibyteCaptionSurvivesWhole(): void
+    {
+        $c       = $this->cast();
+        $caption = str_repeat("\u{5146}", AwardPhoto::CAPTION_MAX);
+        $pid     = $this->direct($c['maker'])['PhotoId'];
+        $photo   = $this->ok($this->svc->edit($this->id($c['maker']), $pid, null, $caption));
+        $this->assertSame($caption, $photo['Caption']);
+        $this->assertNotFalse(json_encode($photo));
     }
 }

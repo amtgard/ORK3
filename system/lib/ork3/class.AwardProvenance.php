@@ -96,7 +96,7 @@ class AwardProvenance extends Ork3
      * lookup and rules as the info modal (finalized court, no Scrollery scroll
      * maker). Empty when there is no such line.
      *
-     * @return list<array{MundaneId:int,Persona:string}>
+     * @return list<array{MundaneId:int,Persona:string,Note:string}>
      */
     public function courtArtisans(int $awardsId): array
     {
@@ -107,26 +107,39 @@ class AwardProvenance extends Ork3
 
     /**
      * Makers named on a shaped court line: scroll, regalia, then contributing
-     * artisans, each player once. Pure, for tests.
+     * artisans, each player once, with a note of what the record says they made
+     * ("Scroll", "Regalia", their contribution). Pure, for tests.
      *
-     * @return list<array{MundaneId:int,Persona:string}>
+     * @return list<array{MundaneId:int,Persona:string,Note:string}>
      */
     public static function courtMakers(?array $line): array
     {
         if ($line === null) {
             return [];
         }
-        $out = [];
-        foreach ([$line['Scroll'] ?? null, $line['Regalia'] ?? null] as $made) {
-            if ($made !== null) {
-                $out[(int) $made['MakerId']] ??= ['MundaneId' => (int) $made['MakerId'], 'Persona' => (string) $made['Maker']];
+        $made = [];
+        foreach (['Scroll', 'Regalia'] as $kind) {
+            if (($line[$kind] ?? null) !== null) {
+                $made[] = [(int) $line[$kind]['MakerId'], (string) $line[$kind]['Maker'], $kind];
             }
         }
         foreach ($line['Artisans'] ?? [] as $artisan) {
             if ((int) $artisan['MundaneId'] > 0) {
-                $out[(int) $artisan['MundaneId']] ??= ['MundaneId' => (int) $artisan['MundaneId'], 'Persona' => (string) $artisan['Persona']];
+                $made[] = [(int) $artisan['MundaneId'], (string) $artisan['Persona'], (string) ($artisan['Contribution'] ?? '')];
             }
         }
+        $out   = [];
+        $notes = [];
+        foreach ($made as [$id, $persona, $note]) {
+            $out[$id] ??= ['MundaneId' => $id, 'Persona' => $persona];
+            if (trim($note) !== '') {
+                $notes[$id][] = trim($note);
+            }
+        }
+        foreach ($out as $id => &$maker) {
+            $maker['Note'] = AwardPhoto::cleanNote(implode(', ', $notes[$id] ?? []));
+        }
+        unset($maker);
 
         return array_values($out);
     }

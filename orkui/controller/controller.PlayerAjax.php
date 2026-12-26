@@ -1244,7 +1244,8 @@ class Controller_PlayerAjax extends Controller
      * Award photos: attach a photo to a recommendation, a granted award, or the
      * viewer's own Artisan Portfolio. POST Kind (rec|award|portfolio), Id (unused
      * for portfolio), Caption, file Photo, optional Artisans (comma list of ids;
-     * absent = defaults), MadeForId (portfolio). Replies {status, error, photo}.
+     * absent = defaults), ArtisanNotes (JSON object id => note), MadeForId
+     * (portfolio). Replies {status, error, photo}.
      */
     public function award_photo_upload($p = null)
     {
@@ -1256,8 +1257,10 @@ class Controller_PlayerAjax extends Controller
             'Caption' => (string)($_POST['Caption'] ?? ''),
             'MadeForId' => (int)($_POST['MadeForId'] ?? 0),
         ];
-        if (isset($_POST['Artisans'])) {
-            $post['Artisans'] = $_POST['Artisans'];
+        foreach (['Artisans', 'ArtisanNotes'] as $field) {
+            if (isset($_POST[$field])) {
+                $post[$field] = $_POST[$field];
+            }
         }
         $file = (isset($_FILES['Photo']) && is_array($_FILES['Photo'])) ? $_FILES['Photo'] : [];
         $this->awardPhotoReply(
@@ -1278,7 +1281,7 @@ class Controller_PlayerAjax extends Controller
 
     /**
      * Edit a photo. POST PhotoId and any of Artisans (comma list, the full set),
-     * Caption, MadeForId (0 clears); an absent field is left alone. Replies
+     * ArtisanNotes, Caption, MadeForId (0 clears); an absent field is left alone. Replies
      * {status, error, photo}.
      */
     public function award_photo_edit($p = null)
@@ -1286,7 +1289,7 @@ class Controller_PlayerAjax extends Controller
         $this->awardPhotoGate();
         $this->load_model('Award');
         $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0)];
-        foreach (['Artisans', 'Caption', 'MadeForId'] as $field) {
+        foreach (['Artisans', 'ArtisanNotes', 'Caption', 'MadeForId'] as $field) {
             if (isset($_POST[$field])) {
                 $post[$field] = $_POST[$field];
             }
@@ -1315,6 +1318,17 @@ class Controller_PlayerAjax extends Controller
         $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'MundaneId' => (int)($_POST['MundaneId'] ?? 0)];
         $this->awardPhotoReply(
             $this->Award->award_photo_untag_me($post, $this->session->token ?? '')
+        );
+    }
+
+    /** Hide an item from (or show it in) the viewer's or a Legend's portfolio. POST PhotoId, Hide 1|0, optional MundaneId. Replies {status, error}. */
+    public function award_photo_hide($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'MundaneId' => (int)($_POST['MundaneId'] ?? 0), 'Hide' => $_POST['Hide'] ?? null];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_hide($post, $this->session->token ?? '')
         );
     }
 

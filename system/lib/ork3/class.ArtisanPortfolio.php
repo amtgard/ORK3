@@ -10,8 +10,9 @@
  * What is visible is ArtisanTagStore's one predicate. What a viewer may do with
  * an item is AwardPhoto::markDeletable. A photo that came from a recommendation
  * is published WITHOUT any trace of it: empty Context, and the same keys as any
- * other item. Tags waiting for approval are listed apart, only to the player (or
- * a Legend's manager).
+ * other item. Tags waiting for approval, and items the artisan hid, are listed
+ * apart, only to the player (or a Legend's manager); nothing else says that
+ * anything is hidden.
  *
  * Persona only, never given or surname; never an uploader or a rec's author.
  */
@@ -20,12 +21,13 @@ class ArtisanPortfolio extends Ork3
     public const PAGE_SIZE      = 24;
     public const SUMMARY_LATEST = 4;
     public const PENDING_MAX    = 50;
+    public const HIDDEN_MAX     = 50;
 
     /**
      * One page of $mundaneId's portfolio, newest first. Null when there is no
      * such player.
      *
-     * @return array{MundaneId:int,Persona:string,IsOwn:bool,Items:list<array>,Total:int,HasMore:bool,NextOffset:int,CanApprove:bool,Pending:list<array>}|null
+     * @return array{MundaneId:int,Persona:string,IsOwn:bool,Items:list<array>,Total:int,HasMore:bool,NextOffset:int,CanApprove:bool,Pending:list<array>,Hidden:list<array>,HiddenCount:int}|null
      */
     public function page(int $mundaneId, int $viewer, int $offset = 0): ?array
     {
@@ -53,6 +55,8 @@ class ArtisanPortfolio extends Ork3
             'NextOffset' => $next,
             'CanApprove' => $canApprove,
             'Pending'    => $canApprove ? $this->pending($mundaneId, $viewer) : [],
+            'Hidden'     => $canApprove ? $this->items($mundaneId, $viewer, $tags->hiddenRows($mundaneId, self::HIDDEN_MAX)) : [],
+            'HiddenCount' => $canApprove ? $tags->hiddenCount($mundaneId) : 0,
         ];
     }
 
@@ -69,7 +73,7 @@ class ArtisanPortfolio extends Ork3
         $latest = [];
         if ($total > 0) {
             foreach ($this->items($mundaneId, $viewer, $tags->portfolioRows($mundaneId, self::SUMMARY_LATEST, 0)) as $item) {
-                unset($item['CreatedAt'], $item['Context'], $item['MadeFor'], $item['OwnerId'], $item['ViewerCanUntagLegend']);
+                unset($item['CreatedAt'], $item['Context'], $item['MadeFor'], $item['OwnerId'], $item['ViewerCanUntagLegend'], $item['ViewerCanHide']);
                 $latest[] = $item;
             }
         }
@@ -81,12 +85,13 @@ class ArtisanPortfolio extends Ork3
         ];
     }
 
-    /** Items waiting for approval, each naming the portfolio owner who tagged. @return list<array> */
+    /** Items waiting for approval, each with the player's own note and the portfolio owner who tagged. @return list<array> */
     private function pending(int $mundaneId, int $viewer): array
     {
         $rows  = Ork3::$Lib->artisantagstore->pendingRows($mundaneId, self::PENDING_MAX);
         $items = $this->items($mundaneId, $viewer, $rows);
         foreach ($items as $i => &$item) {
+            $item['Note']     = (string) $rows[$i]['own_note'];
             $item['TaggedBy'] = [
                 'MundaneId' => (int) $rows[$i]['portfolio_mundane_id'],
                 'Persona'   => (string) ($rows[$i]['owner_persona'] ?? ''),
@@ -97,7 +102,7 @@ class ArtisanPortfolio extends Ork3
         return $items;
     }
 
-    /** @return list<array> photo payload + viewer flags + CreatedAt, Context, MadeFor, OwnerId, ViewerCanUntagLegend */
+    /** @return list<array> photo payload + viewer flags + CreatedAt, Context, MadeFor, OwnerId, ViewerCanUntagLegend, ViewerCanHide */
     private function items(int $mundaneId, int $viewer, array $rows): array
     {
         if (!$rows) {
@@ -107,12 +112,16 @@ class ArtisanPortfolio extends Ork3
         $photos = $svc->withPending($svc->withArtisans(array_map([AwardPhoto::class, 'payload'], $rows)));
         $svc->primeUploads($viewer, array_column($photos, 'PhotoId'));
         // A Legend's manager may take their tag off anything but their own upload.
-        $actsForLegend = $viewer !== $mundaneId && $svc->mayActFor($viewer, $mundaneId);
+        $actsFor       = $svc->mayActFor($viewer, $mundaneId);
+        $actsForLegend = $viewer !== $mundaneId && $actsFor;
 
         $items = [];
         foreach ($rows as $i => $row) {
             $items[] = $this->item($mundaneId, $viewer, $row, $photos[$i])
-                + ['ViewerCanUntagLegend' => $actsForLegend && (int) $row['portfolio_mundane_id'] !== $mundaneId];
+                + [
+                    'ViewerCanUntagLegend' => $actsForLegend && (int) $row['portfolio_mundane_id'] !== $mundaneId,
+                    'ViewerCanHide'        => $actsFor,
+                ];
         }
 
         return $items;

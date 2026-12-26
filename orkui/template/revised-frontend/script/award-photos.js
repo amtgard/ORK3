@@ -12,7 +12,7 @@
  * After any change `orn:photos-changed` fires on document with
  * { type: 'upload'|'delete'|'edit'|'untag'|'approve', photoId, photo } (plus
  * madeFor after an edit that changed it, mundaneId after untag / approve) so pages
- * can refresh.
+ * can refresh. The portfolio page adds 'hide' and 'show'.
  *
  * No jQuery. Image lightbox: award-photo-lightbox.js. Styles: style/award-info.css.
  * The server emits the same thumbnail markup as thumbs() in _rec_photos.tpl.
@@ -44,10 +44,12 @@
         return 'pn-btn ' + (primary ? 'pn-btn-primary' : 'pn-btn-secondary');
     }
 
-    // [{MundaneId, Persona}] as links to their Artisan Portfolios, comma separated.
+    // [{MundaneId, Persona, Note}] as links to their Artisan Portfolios, comma
+    // separated, each followed by what they made: "Jennifer (surcoat)".
     function people(list) {
         return list.map(function(a) {
-            return '<a href="' + uir + 'Player/portfolio/' + (+a.MundaneId) + '">' + esc(a.Persona) + '</a>';
+            return '<a href="' + uir + 'Player/portfolio/' + (+a.MundaneId) + '">' + esc(a.Persona) + '</a>'
+                + (a.Note ? ' (' + esc(a.Note) + ')' : '');
         }).join(', ');
     }
     // One photo: thumbnail, controls, caption and credit. Every user string is esc()'d;
@@ -90,17 +92,19 @@
     // What the "Edit photo" dialog starts from. A key is present only for a field
     // this viewer may change: caption (the uploader), madeFor (a direct upload).
     function editData(p) {
-        var d = {
-            artisans: p.Artisans.concat((p.PendingArtisans || []).map(function(a) {
-                return { MundaneId: a.MundaneId, Persona: a.Persona, pending: true };
-            }))
-        };
+        var d = { artisans: everyone(p) };
         if (p.ViewerCanEditCaption) d.caption = p.Caption || '';
         if (p.OwnerId) {
             d.owner = +p.OwnerId;
             d.madeFor = p.MadeFor || null;
         }
         return d;
+    }
+    // Every tag of a payload, the waiting ones marked.
+    function everyone(p) {
+        return (p.Artisans || []).concat((p.PendingArtisans || []).map(function(a) {
+            return { MundaneId: a.MundaneId, Persona: a.Persona, Note: a.Note, pending: true };
+        }));
     }
     function thumbs(photos, group) {
         if (!photos || !photos.length) return '';
@@ -136,14 +140,16 @@
                 cb(null, d);
             }, function() { cb('The request failed. Please check your connection and try again.'); });
     }
-    // extra: { artisans: 'id,id' | null, madeForId }. artisans is sent only when the
-    // user changed the selection; absent, the server applies its defaults.
+    // extra: { artisans: 'id,id' | null, notes: JSON | null, madeForId }. artisans is
+    // sent only when the user changed the selection; absent, the server applies its
+    // defaults.
     function upload(kind, id, blob, caption, cb, extra) {
         var fields = [
             ['Kind', kind], ['Id', id], ['Caption', (caption || '').substring(0, 140)],
             ['Photo', blob, blob.type === 'image/png' ? 'photo.png' : 'photo.jpg']
         ];
         if (extra && typeof extra.artisans === 'string') fields.push(['Artisans', extra.artisans]);
+        if (extra && extra.notes) fields.push(['ArtisanNotes', extra.notes]);
         if (extra && extra.madeForId) fields.push(['MadeForId', extra.madeForId]);
         post('award_photo_upload', fields, function(err, d) {
             cb(err, d);
@@ -185,8 +191,8 @@
             confirmPost(b, 'Delete this photo?', 'award_photo_delete', 'delete');
         } else if (b.classList.contains('pn-ai-photo-untag')) {
             confirmPost(b, b.hasAttribute('data-mundane-id')
-                ? 'Remove this Legend\u2019s tag from the photo? It will stay removed.'
-                : 'Remove your tag from this photo? Nobody else will be able to tag you on it again.', 'award_photo_untag_me', 'untag');
+                ? 'Remove this Legend\u2019s tag? Their name comes off this photo everywhere and stays off. To only keep it out of their portfolio, use Hide there instead.'
+                : 'Remove your tag? Your name comes off this photo everywhere, and nobody else will be able to tag you on it again. To keep the credit but leave it out of your Artisan Portfolio, use Hide there instead.', 'award_photo_untag_me', 'untag');
         } else {
             b.focus();   // the dialog returns focus here (Safari does not focus on click)
             editPhoto(b);
@@ -209,12 +215,13 @@
     }
 
     // ---- Artisan picker ("Made by") -----------------------------------------
-    // Removable chips, one-tap suggestions and a player search. people are
-    // {MundaneId, Persona[, fixed, note, pending]}. opts: label, hint, single (one optional
-    // player), selected, suggestions, onChange.
+    // Removable chips, one-tap suggestions and a player search. Unless single, each
+    // person has an optional box for what they made. people are
+    // {MundaneId, Persona[, Note, fixed, hint, pending]}. opts: label, hint, single
+    // (one optional player), selected, suggestions, onChange.
     var pickerSeq = 0;
     function person(p) {
-        return { MundaneId: +p.MundaneId, Persona: p.Persona || '', fixed: !!p.fixed, note: p.note || '', pending: !!p.pending };
+        return { MundaneId: +p.MundaneId, Persona: p.Persona || '', Note: p.Note || '', fixed: !!p.fixed, hint: p.hint || '', pending: !!p.pending };
     }
     function unique(list) {
         var seen = {};
@@ -229,9 +236,17 @@
         var selected = unique(opts.selected).slice(0, max);
         var suggestions = unique(opts.suggestions);
         var dirty = false, seq = 0, timer = null;
+        // initial: each note as it was handed to us (what the server has or will
+        // default to). memory: the latest one, so removing and re-adding keeps it.
+        var initial = {}, memory = {};
+        function remember(list) {
+            list.forEach(function(p) { initial[p.MundaneId] = memory[p.MundaneId] = p.Note; });
+        }
+        remember(suggestions);
+        remember(selected);
         host.classList.add('pn-ai-picker');
         host.innerHTML = '<label for="' + id + '">' + esc(opts.label) + (opts.hint ? ' <span class="pn-photo-optional">' + esc(opts.hint) + '</span>' : '') + '</label>'
-            + '<ul class="pn-ai-chips"></ul>'
+            + '<ul class="pn-ai-chips' + (opts.single ? '' : ' pn-ai-people') + '"></ul>'
             + '<div class="pn-ai-suggest"></div>'
             + '<input type="text" id="' + id + '" autocomplete="off"' + (rmShell ? ' class="rm-input"' : '')
             + ' placeholder="' + (opts.single ? 'Search for a player' : 'Tag someone else') + '" aria-controls="' + id + '-list">'
@@ -241,7 +256,7 @@
             + '<p class="pn-ai-sr" role="status"></p>';
         var chips = host.querySelector('.pn-ai-chips');
         var sugg = host.querySelector('.pn-ai-suggest');
-        var input = host.querySelector('input');
+        var input = host.querySelector('input');   // the search box, before any note box exists
         var results = host.querySelector('.pn-ac-results');
         var status = host.querySelector('[role="status"]');
         var error = host.querySelector('.pn-ai-picker-error');
@@ -249,16 +264,19 @@
         function has(pid) { return selected.some(function(p) { return p.MundaneId === pid; }); }
         function render() {
             chips.innerHTML = selected.map(function(p) {
-                return '<li class="pn-ai-chip"><span>' + esc(p.Persona)
+                var chip = '<span>' + esc(p.Persona)
                     + (p.pending ? ' <em class="pn-photo-optional">waiting for approval</em>' : '') + '</span>'
-                    + (p.fixed ? '' : '<button type="button" class="pn-ai-chip-x" data-id="' + p.MundaneId + '" aria-label="Remove ' + esc(p.Persona) + '">&times;</button>')
-                    + '</li>';
+                    + (p.fixed ? '' : '<button type="button" class="pn-ai-chip-x" data-id="' + p.MundaneId + '" aria-label="Remove ' + esc(p.Persona) + '">&times;</button>');
+                if (opts.single) return '<li class="pn-ai-chip">' + chip + '</li>';
+                return '<li class="pn-ai-person"><span class="pn-ai-chip">' + chip + '</span>'
+                    + '<input type="text" class="pn-ai-person-note' + (rmShell ? ' rm-input' : '') + '" data-id="' + p.MundaneId + '" maxlength="60" autocomplete="off"'
+                    + ' value="' + esc(p.Note) + '" placeholder="What they made, e.g. surcoat" aria-label="What ' + esc(p.Persona) + ' made"></li>';
             }).join('');
             chips.hidden = !selected.length;
             var full = !opts.single && selected.length >= max;
             sugg.innerHTML = full ? '' : suggestions.filter(function(p) { return !has(p.MundaneId); }).map(function(p) {
                 return '<button type="button" class="pn-ai-chip pn-ai-chip-add" data-id="' + p.MundaneId + '">+ ' + esc(p.Persona)
-                    + (p.note ? ' (' + esc(p.note) + ')' : '') + '</button>';
+                    + (p.hint ? ' (' + esc(p.hint) + ')' : '') + '</button>';
             }).join('');
             sugg.hidden = !sugg.firstChild;
             input.hidden = full;
@@ -281,7 +299,10 @@
         function add(p) {
             if (opts.single) selected = [];
             else if (selected.length >= max) return;
-            if (!has(p.MundaneId)) selected.push(p);
+            if (!has(p.MundaneId)) {
+                if (memory[p.MundaneId] !== undefined) p.Note = memory[p.MundaneId];
+                selected.push(p);
+            }
             input.value = '';
             flag('');
             closeList();
@@ -339,6 +360,18 @@
             timer = setTimeout(search, 250);
         });
         input.addEventListener('change', function(e) { e.stopPropagation(); });
+        // The note boxes: typing changes the person in place (no re-render, so focus
+        // stays), and Enter must not submit the page's form.
+        chips.addEventListener('input', function(e) {
+            e.stopPropagation();
+            var pid = +e.target.getAttribute('data-id');
+            selected.forEach(function(p) { if (p.MundaneId === pid) p.Note = memory[pid] = e.target.value; });
+            if (opts.onChange) opts.onChange(api);
+        });
+        chips.addEventListener('change', function(e) { e.stopPropagation(); });
+        chips.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.target.classList.contains('pn-ai-person-note')) e.preventDefault();
+        });
         input.addEventListener('keydown', function(e) {
             var first = results.querySelector('.pn-ac-item');
             if (e.key === 'Enter') { e.preventDefault(); if (first) first.click(); }
@@ -382,11 +415,32 @@
             ids: function() { return selected.map(function(p) { return p.MundaneId; }); },
             people: function() { return selected.slice(); },
             changed: function() { return dirty; },
+            // {id: note} to post, or null. A note that differs from what was handed
+            // in; with all (an upload), also every one that is filled in.
+            notes: function(all) {
+                var out = {}, any = false;
+                selected.forEach(function(p) {
+                    var note = p.Note.trim();
+                    if (note !== (initial[p.MundaneId] || '') || (all && note)) {
+                        out[p.MundaneId] = note;
+                        any = true;
+                    }
+                });
+                return any ? JSON.stringify(out) : null;
+            },
             check: check,
             closeList: closeList,
             // Programmatic, so it does not count as the user's edit.
             set: function(sel, sug) {
-                if (sel) { selected = unique(sel).slice(0, max); dirty = false; }
+                if (sel) {
+                    selected = unique(sel).slice(0, max);
+                    dirty = false;
+                    selected.forEach(function(p) {
+                        initial[p.MundaneId] = p.Note;
+                        if (p.Note || memory[p.MundaneId] === undefined) memory[p.MundaneId] = p.Note;
+                        else p.Note = memory[p.MundaneId];
+                    });
+                }
                 if (sug) suggestions = unique(sug);
                 render();
             }
@@ -474,7 +528,7 @@
     // Said wherever a direct upload tags somebody who will have to approve it.
     var APPROVAL = '<p class="pn-ai-note" data-role="approval" hidden>People you tag are asked to approve it first.</p>';
     // Editing a direct upload only: new words or a new "made for" ask them again.
-    var REAPPROVAL = '<p class="pn-ai-note" data-role="reapproval" hidden>If you change the caption or who it was made for, the people you tagged are asked to approve it again.</p>';
+    var REAPPROVAL = '<p class="pn-ai-note" data-role="reapproval" hidden>If you change the caption, who it was made for, or what someone made, the people you tagged may be asked to approve it again.</p>';
     function approvalNote(ctx, madeBy, owner) {
         var people = madeBy.people();
         var el = ctx.role('approval');
@@ -513,6 +567,7 @@
                 if (!madeBy.check() || (madeFor && !madeFor.check())) return;
                 var extra = {
                     artisans: madeBy.changed() ? madeBy.ids().join(',') : null,
+                    notes: madeBy.notes(true),
                     madeForId: madeFor ? madeFor.ids()[0] : 0
                 };
                 ctx.busy(true);
@@ -528,7 +583,7 @@
         });
         if (!ctx) return;
         var recipient = opts.recipient && +opts.recipient.MundaneId > 0
-            ? { MundaneId: opts.recipient.MundaneId, Persona: opts.recipient.Persona, note: opts.recipientNote || 'recipient' } : null;
+            ? { MundaneId: opts.recipient.MundaneId, Persona: opts.recipient.Persona, hint: opts.recipientNote || 'recipient' } : null;
         var defaults = portfolio && opts.owner
             ? [{ MundaneId: opts.owner.MundaneId, Persona: opts.owner.Persona, fixed: true }] : (opts.defaults || []);
         madeBy = ctx.picker('madeby', {
@@ -570,7 +625,7 @@
         var direct = data.madeFor !== undefined;
         function chips(list) {
             return list.map(function(a) {
-                return { MundaneId: a.MundaneId, Persona: a.Persona, pending: a.pending, fixed: +a.MundaneId === owner };
+                return { MundaneId: a.MundaneId, Persona: a.Persona, Note: a.Note, pending: a.pending, fixed: +a.MundaneId === owner };
             });
         }
         var current = chips(data.artisans);
@@ -591,6 +646,8 @@
                 var fields = [['PhotoId', photoId]], more = {};
                 var ids = madeBy.changed() ? madeBy.ids() : null;
                 if (ids) fields.push(['Artisans', ids.join(',')]);
+                var notes = madeBy.notes();
+                if (notes) fields.push(['ArtisanNotes', notes]);
                 var caption = hasCaption ? ctx.role('caption').value.trim() : null;
                 if (hasCaption && caption !== data.caption) fields.push(['Caption', caption]);
                 if (madeFor && madeFor.changed()) {
@@ -603,9 +660,7 @@
                 post('award_photo_edit', fields, function(err, d) {
                     if (err) { ctx.fail(err); return; }
                     var photo = d.photo || {};
-                    var saved = (photo.Artisans || []).concat((photo.PendingArtisans || []).map(function(a) {
-                        return { MundaneId: a.MundaneId, Persona: a.Persona, pending: true };
-                    }));
+                    var saved = everyone(photo);
                     var kept = saved.map(function(a) { return +a.MundaneId; });
                     // What was saved is the new starting point if the dialog stays open.
                     if (hasCaption) data.caption = caption;
@@ -655,19 +710,23 @@
         var id = +host.getAttribute('data-recipient-id');
         return id ? { MundaneId: id, Persona: host.getAttribute('data-recipient-name') } : null;
     }
-    // The profile form is a plain POST: PhotoArtisans rides in a hidden input that
-    // is enabled (and so submitted) only when the user changed the selection.
+    // The profile form is a plain POST: PhotoArtisans and PhotoArtisanNotes ride in
+    // hidden inputs, each enabled (and so submitted) only when it says something.
     function syncPosted(wrap) {
-        var out = wrap.querySelector('input[name="PhotoArtisans"]');
-        if (!out) return;
-        var on = !!(wrap.ornPicker && wrap.ornPicker.changed() && wrap.querySelector('input[type="file"]').value);
-        out.disabled = !on;
-        out.value = on ? wrap.ornPicker.ids().join(',') : '';
+        var ids = wrap.querySelector('input[name="PhotoArtisans"]');
+        if (!ids) return;
+        var p = wrap.querySelector('input[type="file"]').value ? wrap.ornPicker : null;
+        function ride(input, value) {
+            input.disabled = value === null;
+            input.value = value || '';
+        }
+        ride(ids, p && p.changed() ? p.ids().join(',') : null);
+        ride(wrap.querySelector('input[name="PhotoArtisanNotes"]'), p ? p.notes(true) : null);
     }
     function follow(wrap) {
         var p = wrap.ornPicker, who = recipientOf(wrap);
         if (!p) return;
-        var list = who ? [{ MundaneId: who.MundaneId, Persona: who.Persona, note: 'recommended' }] : [];
+        var list = who ? [{ MundaneId: who.MundaneId, Persona: who.Persona, hint: 'recommended' }] : [];
         p.set(p.changed() ? null : list, list);
     }
     function showPicker(wrap, on) {
@@ -716,13 +775,13 @@
         var p = input.closest('.pn-photo-field').ornPicker;
         return !p || p.check();
     }
-    // { file, caption, artisans } for the chosen photo, or null.
+    // { file, caption, artisans, notes } for the chosen photo, or null.
     function field(prefix) {
         var input = gid(prefix + '-photo');
         var f = input && input.files && input.files[0];
         if (!f) return null;
         var p = input.closest('.pn-photo-field').ornPicker;
-        return { file: f, caption: gid(prefix + '-photo-caption').value.trim(), artisans: p && p.changed() ? p.ids().join(',') : null };
+        return { file: f, caption: gid(prefix + '-photo-caption').value.trim(), artisans: p && p.changed() ? p.ids().join(',') : null, notes: p ? p.notes(true) : null };
     }
     document.addEventListener('change', function(e) {
         var input = e.target;

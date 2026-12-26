@@ -242,7 +242,20 @@ final class AwardPhotoPureTest extends TestCase
                 ['MundaneId' => 9, 'Persona' => 'Helper', 'Contribution' => 'y'],
             ],
         ]);
-        $this->assertSame([['MundaneId' => 7, 'Persona' => 'Reg'], ['MundaneId' => 9, 'Persona' => 'Helper']], $made);
+        $this->assertSame([
+            ['MundaneId' => 7, 'Persona' => 'Reg', 'Note' => 'Regalia, x'],
+            ['MundaneId' => 9, 'Persona' => 'Helper', 'Note' => 'y'],
+        ], $made);
+    }
+
+    public function testParseNotesTakesOnlyAnObjectOfStrings(): void
+    {
+        $this->assertSame([], AwardPhoto::parseNotes('{}'));
+        $this->assertSame([3 => 'a b', 9 => ''], AwardPhoto::parseNotes('{"3":" a\\n b ","9":""}'));
+        $this->assertSame(AwardPhoto::NOTE_MAX, mb_strlen(AwardPhoto::parseNotes(json_encode([5 => str_repeat('é', 99)], JSON_FORCE_OBJECT))[5]));
+        foreach (['', '[]', '"x"', '5', 'null', '{', '{"0":"x"}', '{"-1":"x"}', '{"a":"x"}', '{"3":1}', '{"3":null}', '{"3":["x"]}', '{"3":{}}'] as $bad) {
+            $this->assertNull(AwardPhoto::parseNotes($bad), $bad);
+        }
     }
 
     public function testSqlLivesOnlyInTheStore(): void

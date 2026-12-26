@@ -2,10 +2,11 @@
 /* =============================================
    Artisan Portfolio (Player/portfolio/{id}): items an artisan made for others or
    themselves. Public. $Portfolio = {MundaneId, Persona, IsOwn, Items[], Total,
-   HasMore, NextOffset, Pending[], CanApprove}. The cards are drawn by
+   HasMore, NextOffset, Pending[], CanApprove, Hidden[], HiddenCount}. The cards are drawn by
    script/artisan-portfolio.js from the JSON below; Items have the same shape
    PlayerAjax/portfolio_items returns for "Show more". Pending (tags waiting for
-   approval) is filled only for the player, or a Legend's manager.
+   approval) and Hidden (items the artisan keeps out of the portfolio) are filled
+   only for the player, or a Legend's manager.
    ============================================= */
 $_apId      = (int) ($Portfolio['MundaneId'] ?? 0);
 $_apPersona = (string) ($Portfolio['Persona'] ?? '');
@@ -13,6 +14,8 @@ $_apOwn     = !empty($Portfolio['IsOwn']);
 $_apTotal   = (int) ($Portfolio['Total'] ?? 0);
 $_apApprove = !empty($Portfolio['CanApprove']);
 $_apPending = $_apApprove ? array_values($Portfolio['Pending'] ?? []) : [];
+$_apHidden  = $_apApprove ? array_values($Portfolio['Hidden'] ?? []) : [];
+$_apHiddenN = $_apApprove ? (int) ($Portfolio['HiddenCount'] ?? 0) : 0;
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 
@@ -46,8 +49,6 @@ $_apPending = $_apApprove ? array_values($Portfolio['Pending'] ?? []) : [];
 	<ul class="pn-ai-portfolio" id="pn-ap-pending-grid"></ul>
 </section>
 <?php endif; ?>
-<p class="pn-ai-sr" role="status" id="pn-ap-status"></p>
-
 <div class="pn-card pn-ai-portfolio-empty" id="pn-ap-empty"<?= $_apTotal ? ' hidden' : '' ?>>
 	<p class="pn-empty">
 		<?php if ($_apOwn): ?>
@@ -61,6 +62,14 @@ $_apPending = $_apApprove ? array_values($Portfolio['Pending'] ?? []) : [];
 <ul class="pn-ai-portfolio" id="pn-ap-grid"></ul>
 <p class="pn-ai-empty pn-ai-error" id="pn-ap-error" role="alert" hidden></p>
 <div class="pn-ai-portfolio-more"><button type="button" class="pn-btn pn-btn-secondary" id="pn-ap-more" hidden>Show more</button></div>
+<p class="pn-ai-status" role="status" id="pn-ap-status"></p>
+<?php if ($_apApprove): ?>
+<details class="pn-card pn-ai-hidden" id="pn-ap-hidden"<?= $_apHiddenN ? '' : ' hidden' ?>>
+	<summary id="pn-ap-hidden-h">Hidden (<?= $_apHiddenN ?>)</summary>
+	<p class="pn-ai-note">Left out of <?= $_apOwn ? 'your' : htmlspecialchars($_apPersona) . '&rsquo;s' ?> portfolio. The credit on awards, recommendations and other portfolios is unchanged.</p>
+	<ul class="pn-ai-portfolio" id="pn-ap-hidden-grid"></ul>
+</details>
+<?php endif; ?>
 
 <?php include __DIR__ . '/_award_info_modal.tpl'; ?>
 <script type="application/json" id="pn-ap-data"><?= json_encode([
@@ -69,6 +78,8 @@ $_apPending = $_apApprove ? array_values($Portfolio['Pending'] ?? []) : [];
 	'IsOwn'      => $_apOwn,
 	'Items'      => array_values($Portfolio['Items'] ?? []),
 	'Pending'    => $_apPending,
+	'Hidden'      => $_apHidden,
+	'HiddenCount' => $_apHiddenN,
 	'Total'      => $_apTotal,
 	'HasMore'    => !empty($Portfolio['HasMore']),
 	'NextOffset' => (int) ($Portfolio['NextOffset'] ?? 0),

@@ -10,7 +10,8 @@
  * A row with declined_at set is a tag its artisan removed. It stays, so nobody
  * else can tag them on that photo again. A row with pending set waits for its
  * artisan's approval. Every public read of "who made this" takes approvedSql(),
- * which skips both.
+ * which skips both. note says what the artisan did. A row with hidden set is
+ * left out of that artisan's own portfolio and nothing else: the credit stays.
  *
  * Transactions and locks are AwardPhotoStore's; both stores share one handle.
  */
@@ -36,7 +37,7 @@ class ArtisanTagStore extends Ork3
      * Approved tags of many photos, in one query.
      *
      * @param int[] $photoIds
-     * @return array<int, list<array{MundaneId:int,Persona:string}>> photo id => artisans, in tagging order
+     * @return array<int, list<array{MundaneId:int,Persona:string,Note:string}>> photo id => artisans, in tagging order
      */
     public function tagsFor(array $photoIds): array
     {
@@ -48,7 +49,7 @@ class ArtisanTagStore extends Ork3
      * the photo's managers: the caller decides who sees it.
      *
      * @param int[] $photoIds
-     * @return array<int, list<array{MundaneId:int,Persona:string}>>
+     * @return array<int, list<array{MundaneId:int,Persona:string,Note:string}>>
      */
     public function pendingFor(array $photoIds): array
     {
@@ -63,7 +64,7 @@ class ArtisanTagStore extends Ork3
         }
         $out = [];
         foreach ($this->fetchAll(
-            'SELECT t.award_photo_id, t.mundane_id, m.persona
+            'SELECT t.award_photo_id, t.mundane_id, t.note, m.persona
                FROM ' . DB_PREFIX . 'award_photo_artisan t
                JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = t.mundane_id
               WHERE t.award_photo_id IN (' . $ids . ') AND ' . $rule . '
@@ -72,6 +73,7 @@ class ArtisanTagStore extends Ork3
             $out[(int) $row['award_photo_id']][] = [
                 'MundaneId' => (int) $row['mundane_id'],
                 'Persona'   => (string) ($row['persona'] ?? ''),
+                'Note'      => (string) ($row['note'] ?? ''),
             ];
         }
 
@@ -81,16 +83,17 @@ class ArtisanTagStore extends Ork3
     /**
      * Every tag row of one photo, declined and pending ones included.
      *
-     * @return array<int, array{Declined:bool,Pending:bool}> by mundane id
+     * @return array<int, array{Declined:bool,Pending:bool,Note:string}> by mundane id
      */
     public function rowsFor(int $photoId): array
     {
         $out = [];
         foreach ($this->fetchAll(
-            'SELECT mundane_id, declined_at, pending FROM ' . DB_PREFIX . 'award_photo_artisan
+            'SELECT mundane_id, declined_at, pending, note FROM ' . DB_PREFIX . 'award_photo_artisan
               WHERE award_photo_id = ' . $photoId
         ) as $row) {
-            $out[(int) $row['mundane_id']] = ['Declined' => !empty($row['declined_at']), 'Pending' => (int) $row['pending'] === 1];
+            $out[(int) $row['mundane_id']] = ['Declined' => !empty($row['declined_at']), 'Pending' => (int) $row['pending'] === 1,
+                'Note' => (string) ($row['note'] ?? '')];
         }
 
         return $out;
@@ -170,10 +173,11 @@ class ArtisanTagStore extends Ork3
                  JOIN ' . DB_PREFIX . 'award_photo p ON p.award_photo_id = t.award_photo_id';
     }
 
-    /** WHERE of one artisan's portfolio. */
-    private function portfolioWhere(int $mundaneId): string
+    /** WHERE of one artisan's portfolio; $hidden for the items they keep out of it. */
+    private function portfolioWhere(int $mundaneId, bool $hidden = false): string
     {
-        return ' WHERE t.mundane_id = ' . $mundaneId . ' AND ' . $this->approvedSql('t') . ' AND ' . $this->visibleSql('p');
+        return ' WHERE t.mundane_id = ' . $mundaneId . ' AND t.hidden = ' . (int) $hidden
+            . ' AND ' . $this->approvedSql('t') . ' AND ' . $this->visibleSql('p');
     }
 
     /** WHERE of the tags waiting for one artisan's approval (only direct uploads carry any). */
@@ -198,6 +202,18 @@ class ArtisanTagStore extends Ork3
         }
         $rows = $this->fetchAll(
             'SELECT COUNT(*) AS n' . $this->portfolioFrom() . $this->portfolioWhere($mundaneId)
+        );
+
+        return (int) ($rows[0]['n'] ?? 0);
+    }
+
+    public function hiddenCount(int $mundaneId): int
+    {
+        if ($mundaneId <= 0) {
+            return 0;
+        }
+        $rows = $this->fetchAll(
+            'SELECT COUNT(*) AS n' . $this->portfolioFrom() . $this->portfolioWhere($mundaneId, true)
         );
 
         return (int) ($rows[0]['n'] ?? 0);
@@ -242,10 +258,20 @@ class ArtisanTagStore extends Ork3
         return $this->itemRows($this->pendingWhere($mundaneId), $limit, 0);
     }
 
+    /** The same rows for what $mundaneId hid, newest first. @return list<array> */
+    public function hiddenRows(int $mundaneId, int $limit): array
+    {
+        if ($mundaneId <= 0 || $limit <= 0) {
+            return [];
+        }
+
+        return $this->itemRows($this->portfolioWhere($mundaneId, true), $limit, 0);
+    }
+
     private function itemRows(string $where, int $limit, int $offset): array
     {
         return $this->fetchAll(
-            'SELECT p.*,
+            'SELECT p.*, t.note AS own_note,
                     aw.mundane_id AS award_recipient_id, aw.date AS award_date,
                     IF(aw.custom_name <> \'\', aw.custom_name, IFNULL(ka.name, a.name)) AS award_name,
                     am.persona AS award_recipient_persona, am.park_id AS award_park_id,
@@ -280,11 +306,29 @@ class ArtisanTagStore extends Ork3
         );
     }
 
-    /** The artisan (or whoever acts for them) accepting a tag. */
+    /** $note is stored as given: the caller cleans it. */
+    public function setNote(int $photoId, int $mundaneId, string $note): bool
+    {
+        return $this->run(
+            'UPDATE ' . DB_PREFIX . 'award_photo_artisan SET note = \'' . mysql_real_escape_string($note) . '\'
+              WHERE award_photo_id = ' . $photoId . ' AND mundane_id = ' . $mundaneId
+        );
+    }
+
+    /** Keep a tag's item out of its artisan's portfolio, or put it back. */
+    public function setHidden(int $photoId, int $mundaneId, bool $hidden): bool
+    {
+        return $this->run(
+            'UPDATE ' . DB_PREFIX . 'award_photo_artisan SET hidden = ' . (int) $hidden . '
+              WHERE award_photo_id = ' . $photoId . ' AND mundane_id = ' . $mundaneId . ' AND declined_at IS NULL'
+        );
+    }
+
+    /** The artisan (or whoever acts for them) accepting a tag, and so showing the item. */
     public function approve(int $photoId, int $mundaneId): bool
     {
         return $this->run(
-            'UPDATE ' . DB_PREFIX . 'award_photo_artisan SET pending = 0
+            'UPDATE ' . DB_PREFIX . 'award_photo_artisan SET pending = 0, hidden = 0
               WHERE award_photo_id = ' . $photoId . ' AND mundane_id = ' . $mundaneId . ' AND declined_at IS NULL'
         );
     }
@@ -327,7 +371,7 @@ class ArtisanTagStore extends Ork3
     {
         return $this->run(
             'UPDATE ' . DB_PREFIX . 'award_photo_artisan
-                SET declined_at = NULL, pending = 0, tagged_by = ' . $taggedBy . ', tagged_at = NOW()
+                SET declined_at = NULL, pending = 0, note = \'\', hidden = 0, tagged_by = ' . $taggedBy . ', tagged_at = NOW()
               WHERE award_photo_id = ' . $photoId . ' AND mundane_id = ' . $mundaneId
         );
     }
@@ -341,7 +385,8 @@ class ArtisanTagStore extends Ork3
     /**
      * Player merge. Run AFTER the photo columns were re-homed. Where both players
      * are tagged on one photo, one row survives: a decline by either wins, else
-     * an approval by either survives. An owner is never pending or declined on
+     * an approval by either survives; hidden by either wins; the survivor's note
+     * is kept, else the other's. An owner is never pending or declined on
      * their own portfolio photo.
      */
     public function mergePlayer(int $from, int $to): bool
@@ -359,6 +404,11 @@ class ArtisanTagStore extends Ork3
             "UPDATE $table k JOIN $table f ON f.award_photo_id = k.award_photo_id AND f.mundane_id = $from
                 SET k.pending = 0
               WHERE k.mundane_id = $to AND f.pending = 0"
+        ) && $ok;
+        $ok = $this->run(
+            "UPDATE $table k JOIN $table f ON f.award_photo_id = k.award_photo_id AND f.mundane_id = $from
+                SET k.hidden = GREATEST(k.hidden, f.hidden), k.note = IF(k.note = '', f.note, k.note)
+              WHERE k.mundane_id = $to"
         ) && $ok;
         $ok = $this->run(
             "DELETE f FROM $table f JOIN $table k ON k.award_photo_id = f.award_photo_id AND k.mundane_id = $to

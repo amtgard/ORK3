@@ -133,6 +133,7 @@
     "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-14-award-photos.sql": { "class": "S", "render": "full", "notes": "ork_award_photo: photos attached to a recommendation or a granted award (recommendations_id/awards_id, ext, token, size, caption, created_by/at); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-25-artisan-portfolio.sql": { "class": "S", "render": "full", "notes": "Artisan Portfolio: ork_award_photo.portfolio_mundane_id/made_for_id + ork_award_photo_artisan tags; ADD COLUMN/INDEX and CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-26-artisan-tag-approval.sql": { "class": "S", "render": "full", "notes": "ork_award_photo_artisan.pending (TINYINT NOT NULL DEFAULT 0): tags awaiting the artisan's approval; ADD COLUMN IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-26-artisan-tag-approval.sql": { "class": "S", "render": "full", "notes": "ork_award_photo_artisan.pending (TINYINT NOT NULL DEFAULT 0): tags awaiting the artisan's approval; ADD COLUMN IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-26b-artisan-notes-hide.sql": { "class": "S", "render": "full", "notes": "ork_award_photo_artisan.note VARCHAR(240) and hidden TINYINT (both NOT NULL with defaults): contribution notes and hiding portfolio items; caption widened to 560; ADD COLUMN IF NOT EXISTS + MODIFY, DDL only, idempotent" }
   }
 }

@@ -1229,7 +1229,7 @@ function ornAttachRecPhoto(prefix, photo, recId, cb) {
     api.prepare(photo.file, function(blob) {
         api.upload('rec', recId, blob, photo.caption, function(err) {
             if (err) fail(err); else cb(true);
-        }, { artisans: photo.artisans });
+        }, { artisans: photo.artisans, notes: photo.notes });
     }, fail);
 }
 

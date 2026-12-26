@@ -1,9 +1,10 @@
 /* ===========================================================
  * Artisan Portfolio page (revised-frontend/Playernew_portfolio.tpl): the card grid,
- * the tags waiting for approval, "Show more" and the owner's "Add photo". The photo
+ * the tags waiting for approval, the items kept hidden, "Show more" and the owner's
+ * "Add photo". The photo
  * itself (thumbnail, credit, delete / edit / untag controls, dialogs) is
  * award-photos.js; this file only adds the "For X" and award lines, Approve /
- * Remove, and keeps both lists in step with changes.
+ * Remove, Hide / Show, and keeps the lists in step with changes.
  * =========================================================== */
 (function() {
     var data = document.getElementById('pn-ap-data');
@@ -14,10 +15,13 @@
     var owner = +state.MundaneId;
     var items = state.Items || [];
     var pending = state.Pending || [];
+    var hidden = state.Hidden || [];
+    var hiddenCount = +state.HiddenCount || 0;
     var esc = api.esc;
     function gid(id) { return document.getElementById(id); }
     var grid = gid('pn-ap-grid'), more = gid('pn-ap-more');
     var waiting = gid('pn-ap-pending-grid');   // absent when nothing waits for this viewer
+    var tucked = gid('pn-ap-hidden-grid');      // absent unless the viewer acts for the player
 
     function date(s) {
         var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || '');
@@ -39,45 +43,94 @@
         if (it.TaggedBy) h += '<div>Tagged by ' + person(it.TaggedBy.MundaneId, it.TaggedBy.Persona) + '</div>';
         return h ? '<div class="pn-ai-work-meta">' + h + '</div>' : '';
     }
+    // What the page's player did: the credit above leaves them out.
+    function part(it) {
+        var mine = (it.Artisans || []).concat(it.PendingArtisans || []).filter(function(a) { return +a.MundaneId === owner; })[0];
+        var note = it.Note || (mine && mine.Note) || '';
+        return note ? '<div class="pn-ai-work-part">' + esc(state.IsOwn ? 'You' : state.Persona) + ': ' + esc(note) + '</div>' : '';
+    }
+    function actions(buttons) {
+        return '<div class="pn-ai-work-actions">' + buttons + '</div>';
+    }
+    function button(act, it, i, text, primary, label) {
+        var what = it.Caption || 'photo ' + (i + 1);
+        return '<button type="button" class="pn-btn pn-btn-' + (primary ? 'primary' : 'secondary') + ' pn-btn-sm" data-act="' + act + '" data-id="' + (+it.PhotoId) + '"'
+            + ' aria-label="' + esc(label + ' ' + what) + '">' + text + '</button>';
+    }
     function card(it, i) {
         return '<li class="pn-card pn-ai-work">'
             + api.figure(it, i, state.Total, 'portfolio', { label: 'With', exclude: owner, legend: owner })
-            + meta(it) + '</li>';
+            + part(it) + meta(it)
+            + (it.ViewerCanHide ? actions(button('hide', it, i, 'Hide', false, 'Hide')) : '')
+            + '</li>';
     }
     function pendingCard(it, i) {
-        var id = +it.PhotoId;
-        var what = esc(it.Caption || 'photo ' + (i + 1));
-        return '<li class="pn-card pn-ai-work" data-pending="' + id + '">'
+        return '<li class="pn-card pn-ai-work">'
             + api.figure(it, i, pending.length, 'pending', { label: 'With', exclude: owner, plain: true })
-            + meta(it)
-            + '<div class="pn-ai-work-actions">'
-            + '<button type="button" class="pn-btn pn-btn-primary pn-btn-sm" data-act="approve" data-id="' + id + '" aria-label="Approve ' + what + '"><i class="fas fa-check" aria-hidden="true"></i> Approve</button>'
-            + '<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" data-act="remove" data-id="' + id + '" aria-label="Remove tag from ' + what + '">Remove</button>'
-            + '</div></li>';
+            + part(it) + meta(it)
+            + actions(button('approve', it, i, '<i class="fas fa-check" aria-hidden="true"></i> Approve', true, 'Approve')
+                + button('remove', it, i, 'Remove', false, 'Remove tag from'))
+            + '</li>';
+    }
+    function hiddenCard(it, i) {
+        return '<li class="pn-card pn-ai-work">'
+            + api.figure(it, i, hidden.length, 'hidden', { label: 'With', exclude: owner, plain: true })
+            + part(it) + meta(it)
+            + actions(button('show', it, i, 'Show', false, 'Show'))
+            + '</li>';
+    }
+    function renderHidden() {
+        if (!tucked) return;
+        tucked.innerHTML = hidden.map(hiddenCard).join('');
+        gid('pn-ap-hidden-h').textContent = 'Hidden (' + hiddenCount + ')';
+        gid('pn-ap-hidden').hidden = !hiddenCount;
+    }
+    // One POST from a card's button. A Legend's manager acts for the Legend.
+    function send(btn, action, fields, done) {
+        var li = btn.closest('li');
+        var buttons = li.querySelectorAll('button[data-act]');
+        if (api.viewer !== owner) fields.push(['MundaneId', owner]);
+        function busy(on) { Array.prototype.forEach.call(buttons, function(b) { b.disabled = on; }); }
+        busy(true);
+        api.post(action, fields, function(err) {
+            if (err) { busy(false); api.showError(li, err); return; }
+            done(li, Array.prototype.indexOf.call(li.parentNode.children, li));
+        });
+    }
+    function say(text) { gid('pn-ap-status').textContent = text; }
+    // Hide from, or show in, the player's own portfolio. The credit stays.
+    function tuck(btn) {
+        var id = +btn.getAttribute('data-id');
+        var hide = btn.getAttribute('data-act') === 'hide';
+        var list = btn.closest('ul');
+        send(btn, 'award_photo_hide', [['PhotoId', id], ['Hide', hide ? 1 : 0]], function(li, at) {
+            api.changed(hide ? 'hide' : 'show', id, null, { mundaneId: owner });
+            say(hide
+                ? 'Hidden from ' + (state.IsOwn ? 'your' : state.Persona + '\u2019s') + ' portfolio. ' + (state.IsOwn ? 'Your' : 'Their') + ' credit elsewhere stays.'
+                : 'Shown in ' + (state.IsOwn ? 'your' : state.Persona + '\u2019s') + ' portfolio again.');
+            // The server lists only the newest few hidden items: fetch the rest.
+            if (!hide && !hidden.length && hiddenCount) { window.location.reload(); return; }
+            var next = list.children[Math.min(at, list.children.length - 1)];
+            var to = next ? next.querySelector('button[data-act]') : gid('pn-ap-hidden-h');
+            if (!to || to.closest('[hidden]')) to = grid.querySelector('a');
+            if (to) to.focus();
+        });
     }
     function renderPending() {
         if (!waiting) return;
         waiting.innerHTML = pending.map(pendingCard).join('');
         gid('pn-ap-pending').hidden = !pending.length;
     }
-    // Approve / Remove on a waiting photo. A Legend's manager acts for the Legend.
+    // Approve / Remove on a waiting photo.
     function answer(btn) {
         var id = +btn.getAttribute('data-id');
         var approve = btn.getAttribute('data-act') === 'approve';
         if (!approve && !window.confirm(state.IsOwn
             ? 'Remove your tag from this photo? Nobody else will be able to tag you on it again.'
             : 'Remove ' + state.Persona + '\u2019s tag from this photo? It will stay removed.')) return;
-        var li = btn.closest('li');
-        var buttons = li.querySelectorAll('button[data-act]');
-        var fields = [['PhotoId', id]];
-        if (api.viewer !== owner) fields.push(['MundaneId', owner]);
-        function busy(on) { Array.prototype.forEach.call(buttons, function(b) { b.disabled = on; }); }
-        busy(true);
-        api.post(approve ? 'award_photo_approve_tag' : 'award_photo_untag_me', fields, function(err) {
-            if (err) { busy(false); api.showError(li, err); return; }
-            var at = Array.prototype.indexOf.call(waiting.children, li);
+        send(btn, approve ? 'award_photo_approve_tag' : 'award_photo_untag_me', [['PhotoId', id]], function(li, at) {
             api.changed(approve ? 'approve' : 'untag', id, null, { mundaneId: owner });
-            gid('pn-ap-status').textContent = approve ? 'Approved. It is now in the portfolio.' : 'Tag removed.';
+            say(approve ? 'Approved. It is now in the portfolio.' : 'Tag removed.');
             var next = waiting.children[Math.min(at, waiting.children.length - 1)];
             var to = next ? next.querySelector('button[data-act="approve"]') : grid.querySelector('a');
             if (to) to.focus();
@@ -86,12 +139,22 @@
     // An approved item takes its place in the grid (newest first).
     function admit(it) {
         delete it.TaggedBy;
-        it.Artisans = (it.Artisans || []).concat({ MundaneId: owner, Persona: state.Persona });
+        var mine = (it.PendingArtisans || []).filter(function(a) { return +a.MundaneId === owner; })[0];
+        it.Artisans = (it.Artisans || []).concat({ MundaneId: owner, Persona: state.Persona, Note: it.Note || (mine && mine.Note) || '' });
         it.PendingArtisans = (it.PendingArtisans || []).filter(function(a) { return +a.MundaneId !== owner; });
         it.ViewerIsArtisan = it.ViewerIsArtisan || api.viewer === owner;
         it.ViewerCanUntagLegend = !state.IsOwn;
+        it.ViewerCanHide = true;
+        insert(it);
+    }
+    // The server's order: newest first, the higher id first within one second.
+    function before(a, b) {
+        var x = String(a.CreatedAt), y = String(b.CreatedAt);
+        return x > y || (x === y && +a.PhotoId > +b.PhotoId);
+    }
+    function insert(it) {
         var at = 0;
-        while (at < items.length && String(items[at].CreatedAt) >= String(it.CreatedAt)) at++;
+        while (at < items.length && before(items[at], it)) at++;
         // Older than everything loaded while more remain: "Show more" still has to
         // fetch from the same place (and skips this one when it meets it).
         if (at < items.length || !state.HasMore) state.NextOffset = +state.NextOffset + 1;
@@ -104,6 +167,7 @@
         gid('pn-ap-empty').hidden = state.Total > 0;
         more.hidden = !state.HasMore;
         renderPending();
+        renderHidden();
     }
     function loadMore() {
         more.disabled = true;
@@ -139,20 +203,24 @@
     }
 
     more.addEventListener('click', loadMore);
-    if (waiting) {
-        waiting.addEventListener('click', function(e) {
+    function onAct(list, run) {
+        if (!list) return;
+        list.addEventListener('click', function(e) {
             var b = e.target.closest('button[data-act]');
-            if (b) answer(b);
+            if (b) run(b);
         });
     }
+    onAct(waiting, answer);
+    onAct(grid, tuck);
+    onAct(tucked, tuck);
     if (gid('pn-ap-add')) {
         gid('pn-ap-add').addEventListener('click', function() {
             this.focus();
             api.dialog('portfolio', 0, function() { window.location.reload(); }, { owner: { MundaneId: owner, Persona: state.Persona } });
         });
     }
-    // Delete / edit / remove tag, from the grid or from the award modal, and the
-    // answers to waiting tags.
+    // Delete / edit / remove tag, from the grid or from the award modal, the answers
+    // to waiting tags, and hide / show.
     document.addEventListener('orn:photos-changed', function(e) {
         var d = e.detail;
         if (d.type === 'upload') return;
@@ -164,10 +232,27 @@
             render();
             return;
         }
+        var kept = hidden.filter(function(x) { return +x.PhotoId === d.photoId; })[0];
+        if (kept) {
+            if (d.type === 'edit' && d.photo) {
+                Object.keys(d.photo).forEach(function(k) { kept[k] = d.photo[k]; });
+            } else if (d.type === 'show' || d.type === 'delete' || (d.type === 'untag' && +d.mundaneId === owner)) {
+                hidden = hidden.filter(function(x) { return x !== kept; });
+                hiddenCount = Math.max(0, hiddenCount - 1);
+                if (d.type === 'show') insert(kept);
+            }
+            render();
+            return;
+        }
         var it = items.filter(function(x) { return +x.PhotoId === d.photoId; })[0];
         if (!it) return;
         if (d.type === 'delete') {
             drop(d.photoId);
+        } else if (d.type === 'hide') {
+            drop(d.photoId);
+            hidden.push(it);
+            hidden.sort(function(a, b) { return before(a, b) ? -1 : 1; });
+            hiddenCount++;
         } else if (d.type === 'untag') {
             if (+d.mundaneId === owner) {
                 drop(d.photoId);

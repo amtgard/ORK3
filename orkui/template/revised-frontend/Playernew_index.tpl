@@ -8558,7 +8558,7 @@ $(function() {
 					var recPhotos = Array.isArray(rec.Photos) ? rec.Photos : [];
 					var canAdd = !!rec.ViewerCanAddPhoto && photoApi.canWrite && recPhotos.length < photoApi.max;
 					if (recPhotos.length || canAdd) {
-						reasonCell += '<div class="pn-rec-photos" data-suggest="' + attr(JSON.stringify([{ MundaneId: mid, Persona: rec.Persona, note: 'recommended' }])) + '">'
+						reasonCell += '<div class="pn-rec-photos" data-suggest="' + attr(JSON.stringify([{ MundaneId: mid, Persona: rec.Persona, hint: 'recommended' }])) + '">'
 							+ photoApi.thumbs(recPhotos, 'prec-' + recId)
 							+ (canAdd ? '<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm pn-rec-photo-add" data-rec="' + recId + '" data-persona="' + attr(rec.Persona) + '"><i class="fas fa-camera"></i> Add photo</button>' : '')
 							+ '</div>';
