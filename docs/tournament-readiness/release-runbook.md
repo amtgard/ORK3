@@ -8,7 +8,7 @@ For the release that ships the tournament module. Production has never run any o
 
 ## 1. What runs
 
-These are 36 files in `db-migrations/`. Run them in this order, which is filename order:
+These are 37 files in `db-migrations/`. Run them in this order, which is filename order:
 
 ```
 2026-03-18-participant-number.sql
@@ -47,11 +47,12 @@ These are 36 files in `db-migrations/`. Run them in this order, which is filenam
 2026-07-22-tournament-innodb-conversion.sql
 2026-10-02-bracket-draw-size.sql
 2026-12-05-participant-mundane-participant-index.sql
+2026-12-25-participant-links-innodb.sql
 ```
 
-These 36 are not the whole deploy. Every migration that production has not run yet goes into **one** list, sorted by filename. That includes non-tournament files in the same release, such as `2026-03-18-event-external-links.sql`, and any master migrations not yet applied. The 36 tournament files are interleaved by date with the others. Section 4 shows how to build that list.
+These 37 are not the whole deploy. Every migration that production has not run yet goes into **one** list, sorted by filename. That includes non-tournament files in the same release, such as `2026-03-18-event-external-links.sql`, and any master migrations not yet applied. The 37 tournament files are interleaved by date with the others. Section 4 shows how to build that list.
 
-**Re-running is safe.** Every file can run a second time without changing data. This was checked by replaying all 36 files into a scratch database seeded with deliberately dirty legacy rows, then replaying them twice more: the data was identical after each extra replay, and the final schema matched dev `ork`. If a run stops part-way, fix the cause and start again from the file that failed.
+**Re-running is safe.** Every file can run a second time without changing data. This was checked by replaying the first 36 files into a scratch database seeded with deliberately dirty legacy rows, then replaying them twice more: the data was identical after each extra replay, and the final schema matched dev `ork`. `2026-12-25-participant-links-innodb.sql` was added later; it was run twice on two development databases, where the second run changed nothing. If a run stops part-way, fix the cause and start again from the file that failed.
 
 ### What changes existing (legacy) rows
 
@@ -66,6 +67,7 @@ These 36 are not the whole deploy. Every migration that production has not run y
 | `07-14-backfill-tiebreaker-bracket-side` | Labels tiebreakers that the module stored as `''` (see below). Production has none, so it changes **0** rows there. |
 | `07-14-tournament-foreign-keys`, `07-22-tournament-innodb-conversion` | Delete orphans only: roster, score, event and seq rows whose parent row is gone. These are all new tables, so production has none. |
 | `07-14-tournament-unique-constraints` | Deletes nothing. It checks for duplicate rows first, and refuses before changing anything if it finds any (see section 5). |
+| `12-25-participant-links-innodb` | Deletes `ork_participant_mundane` rows whose participant row does not exist (P8 counts them). They belong to nobody's entry: every report reaches them through the participant. All other legacy links stay. |
 
 How the tiebreaker backfill avoids legacy matches: a match qualifies only if (1) its bracket has at least one match with `bracket_side` set to `winners`, `losers` or `grand-final`, which only the module writes, and (2) it was created after that bracket's first such match (a higher `match_id`). Legacy brackets fail test 1. A legacy match in a bracket the module later used fails test 2.
 
@@ -104,7 +106,7 @@ SELECT table_name, engine, table_rows,
   FROM information_schema.tables
  WHERE table_schema = DATABASE()
    AND table_name IN ('ork_tournament','ork_bracket','ork_participant','ork_participant_mundane',
-                      'ork_match','ork_seed');
+                      'ork_match','ork_seed','ork_bracket_officiant');
 ```
 - These are the legacy tables that get rewritten. Each `ALTER` on a MyISAM table copies the whole table and blocks writes while it runs.
 - Record the numbers. The window length comes from the rehearsal (P7), not from these sizes.
@@ -145,7 +147,7 @@ SELECT result, COUNT(*) FROM ork_match GROUP BY result;
 Do not schedule the production window until this has passed. Dev data is no guide: dev has no legacy match history, so its timings say nothing about production.
 
 1. Restore last night's full production backup into a scratch database on a server with production's MariaDB version and similar hardware.
-2. Run P1–P6 against it and keep the output.
+2. Run P1–P6 and P8 against it and keep the output.
 3. Build the pending-migration list exactly as in section 4 step 2, and run it with the same loop, wrapped in timing:
    ```sh
    for f in $(cat pending-migrations.txt); do
@@ -157,12 +159,20 @@ Do not schedule the production window until this has passed. Dev data is no guid
 4. Record the following in the release ticket:
    - **Server:** version and `sql_mode`.
    - **Before:** P3 sizes.
-   - **Timings:** seconds for every file, especially the ones that rewrite large legacy tables: `03-18-*`, `03-23-match-bouts`, `03-24-fix-match-score-column`, `03-30-tournament-live-ops`, `05-19-*`, `05-20-*`, `05-31-participant-registration-indexes`, `07-14-tournament-unique-constraints`, `07-22-tournament-indexes`, `07-22-tournament-innodb-conversion` and `12-05-participant-mundane-participant-index`.
+   - **Timings:** seconds for every file, especially the ones that rewrite large legacy tables: `03-18-*`, `03-23-match-bouts`, `03-24-fix-match-score-column`, `03-30-tournament-live-ops`, `05-19-*`, `05-20-*`, `05-31-participant-registration-indexes`, `07-14-tournament-unique-constraints`, `07-22-tournament-indexes`, `07-22-tournament-innodb-conversion`, `12-05-participant-mundane-participant-index` and `12-25-participant-links-innodb`.
    - **Totals:** the backup time (section 4 step 1) and the total migration time.
    - **Reload:** how long the php-fpm reload takes.
    - **Pre-flight:** whether the unique-constraints pre-flight passed. If it refused, record the listed rows and how you fixed them, then repeat the rehearsal from a fresh restore.
    - **After:** the results of the post-checks (section 6).
 5. **Window length:** total migration time + backup time + php-fpm reload + code deploy + post-checks, then add at least 50%.
+
+**P8. Player links without a participant.**
+```sql
+SELECT COUNT(*) FROM ork_participant_mundane pm
+LEFT JOIN ork_participant p ON p.participant_id = pm.participant_id
+WHERE p.participant_id IS NULL;
+```
+- `2026-12-25-participant-links-innodb` deletes exactly these rows. Record the number. If it is more than a handful, look at the rows before the window.
 
 ---
 
@@ -172,7 +182,7 @@ Do not schedule the production window until this has passed. Dev data is no guid
   - Nearly every file `ALTER`s a legacy table: `ork_match`, `ork_participant`, `ork_bracket`, `ork_tournament` and `ork_participant_mundane`.
   - On MyISAM, each `ALTER` copies the table and holds a write lock while it runs.
   - `2026-07-22-tournament-innodb-conversion` rebuilds `ork_tournament`, `ork_bracket`, `ork_participant`, `ork_match` and `ork_seed` as InnoDB, holding a lock the whole time. It is not an online operation.
-  - `ork_participant_mundane` stays MyISAM.
+  - `2026-12-25-participant-links-innodb` does the same for `ork_participant_mundane` and `ork_bracket_officiant`, then deletes player links whose participant row does not exist (P8 counts them).
 - **Stop tournament writes for the duration:**
   - Put the site in maintenance mode, or at least keep everyone out of tournament pages.
   - Do not let the **old** code keep running against the **new** schema for long. For example, old code that creates a `score` bracket stores `method = ''`, because `score` is gone from the enum.
@@ -182,10 +192,11 @@ Do not schedule the production window until this has passed. Dev data is no guid
 
 ## 4. Deploy sequence
 
-1. **Backup** the six legacy tables listed in P3 (plus the nightly full backup):
+1. **Backup** the seven legacy tables listed in P3 (plus the nightly full backup):
    ```sh
    mariadb-dump --lock-tables --add-drop-table ork \
      ork_tournament ork_bracket ork_participant ork_participant_mundane ork_match ork_seed \
+     ork_bracket_officiant \
      > tournament-legacy-pre-release.sql
    ```
 2. **Run every pending migration** in one list, sorted by filename. Do not run only the tournament files.
@@ -199,7 +210,7 @@ Do not schedule the production window until this has passed. Dev data is no guid
      git diff --name-only --diff-filter=A <prod-commit> <release-commit> -- db-migrations/ \
        | xargs -n1 basename | grep -v -- '-rollback' | sort > pending-migrations.txt
      ```
-     Check this list by hand against what production is known to have run: there is no tracking table. It should contain the 36 files of section 1 plus every other new file, for example `2026-03-18-event-external-links.sql`.
+     Check this list by hand against what production is known to have run: there is no tracking table. It should contain the 37 files of section 1 plus every other new file, for example `2026-03-18-event-external-links.sql`.
    - **Run each file once**, without `--force`, and stop at the first error:
      ```sh
      for f in $(cat pending-migrations.txt); do
@@ -259,11 +270,12 @@ When it refuses it has changed nothing. Fix the rows, then run that file again a
 ## 6. Post-checks (after the migrations, before or right after the code)
 
 ```sql
--- Q1 engines: tournament, bracket, participant, match and seed are InnoDB; participant_mundane is MyISAM
+-- Q1 engines: tournament, bracket, participant, match, seed, participant_mundane and
+--    bracket_officiant are InnoDB (expect no MyISAM row)
 SELECT table_name, engine FROM information_schema.tables
  WHERE table_schema = DATABASE()
    AND table_name IN ('ork_tournament','ork_bracket','ork_participant','ork_match','ork_seed',
-                      'ork_participant_mundane','ork_participant_teams','ork_point_score',
+                      'ork_participant_mundane','ork_bracket_officiant','ork_participant_teams','ork_point_score',
                       'ork_tournament_event','ork_tournament_seq','ork_tournament_reeve');
 -- Q2 unique keys present (expect 5 rows)
 SELECT table_name, index_name FROM information_schema.statistics
@@ -302,7 +314,7 @@ SELECT method, COUNT(*) FROM ork_bracket GROUP BY method;
 
 ## 8. Dev and staging databases that ran older versions of these files
 
-Run all 36 files again in order. The 2026-12-05 versions keep four things safe:
+Run all 37 files again in order. The 2026-12-05 versions keep four things safe:
 - A re-run no longer renumbers the module's team rows (`03-18-participant-number` backfills only on the first apply).
 - A re-run no longer blanks `forfeit`/`disqualified` results (`03-18-tournament-module-additions`) or `tiebreaker` sides (`04-06-bracket-side-tiebreaker-enum`).
 - The tiebreaker backfill no longer touches legacy matches.

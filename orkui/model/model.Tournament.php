@@ -167,6 +167,11 @@ class Model_Tournament extends Model
         return $this->Tournament->GenerateMatches($request);
     }
 
+    public function regenerate_matches($request)
+    {
+        return $this->Tournament->RegenerateMatches($request);
+    }
+
     public function post_match_result($request)
     {
         return $this->Tournament->PostMatchResult($request);
@@ -282,9 +287,9 @@ class Model_Tournament extends Model
         return $this->Tournament->SearchParks($query);
     }
 
-    public function search_events($query, $kingdom_id = 0, $recent_days = 0)
+    public function search_events($query, $kingdom_id = 0, $recent_days = 0, $token = '')
     {
-        return $this->Tournament->SearchEvents($query, $kingdom_id, $recent_days);
+        return $this->Tournament->SearchEvents($query, $kingdom_id, $recent_days, $token);
     }
 
     /**
@@ -319,6 +324,11 @@ class Model_Tournament extends Model
             }
         }
         return 0;
+    }
+
+    public function get_tournament_details($request)
+    {
+        return $this->Tournament->GetTournamentDetails($request);
     }
 
     public function get_tournament_event_label($tournament_id)
@@ -374,11 +384,6 @@ class Model_Tournament extends Model
     public function get_point_standings($request)
     {
         return $this->Tournament->GetPointStandings($request);
-    }
-
-    public function get_version($request)
-    {
-        return $this->Tournament->GetVersion($request);
     }
 
     public function get_seq($request)

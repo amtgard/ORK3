@@ -12,6 +12,22 @@
  */
 class TournamentReport extends Ork3
 {
+    /** Matches a Win % counts: really fought, so no byes or automatic walkovers, and no ironman. */
+    private const FOUGHT_SQL = "b.method <> 'ironman' AND m.auto_resolved = 0 AND m.participant_1_id > 0 AND m.participant_2_id > 0";
+
+    /** Longest Activity Over Time chart, in months. */
+    private const TREND_MONTHS = 600;
+
+    /** Bracket methods as the tournament page names them. */
+    private const METHOD_LABELS = [
+        'single'      => 'Single Elimination',
+        'double'      => 'Double Elimination',
+        'swiss'       => 'Swiss',
+        'round-robin' => 'Round Robin',
+        'ironman'     => 'Ironman',
+        'points'      => 'Points',
+    ];
+
     /** Per-request placements memo: bracket_id => GetBracketPlacements result. Lets
      * GetFighterLeaderboard and GetTournamentParkComparison (which resolve the SAME set
      * of completed individual brackets) share one resolution pass within a request. */
@@ -382,7 +398,7 @@ class TournamentReport extends Ork3
 			        COUNT(DISTINCT pm.mundane_id) AS pcount
 			 FROM " . DB_PREFIX . "tournament t
 			 LEFT JOIN " . DB_PREFIX . "participant_mundane pm ON pm.tournament_id = t.tournament_id
-			 WHERE 1 $where GROUP BY ym ORDER BY ym"
+			 WHERE t.date_time >= '1000-01-01' $where GROUP BY ym ORDER BY ym"
         );
         if ($tr !== false) {
             while ($tr->next()) {
@@ -390,20 +406,27 @@ class TournamentReport extends Ork3
             }
         }
 
-        // Range: explicit date filter when set, else span the data's own months.
+        // Range: explicit date filter when set, else span the data's own months (a tournament
+        // with no date has no month, so it is not charted).
         $startYm = !empty($request['DateFrom']) ? substr($request['DateFrom'], 0, 7) : (count($raw) ? min(array_keys($raw)) : null);
         $endYm   = !empty($request['DateTo']) ? substr($request['DateTo'], 0, 7) : (count($raw) ? max(array_keys($raw)) : null);
         $trend = [];
         if ($startYm && $endYm && $startYm <= $endYm) {
             $cur = $startYm . '-01';
             $end = $endYm . '-01';
-            $guard = 0;
-            while ($cur <= $end && $guard++ < 120) {
+            // Never longer than TREND_MONTHS: a longer span keeps its latest months.
+            $cur = max($cur, date('Y-m-d', strtotime($end . ' -' . (self::TREND_MONTHS - 1) . ' months')));
+            while ($cur <= $end) {
                 $ym = substr($cur, 0, 7);
                 $trend[] = ['Month' => $ym, 'Tournaments' => $raw[$ym]['t'] ?? 0, 'Participants' => $raw[$ym]['p'] ?? 0];
                 $cur = date('Y-m-d', strtotime($cur . ' +1 month'));
             }
         }
+
+        foreach ($byMethod as &$m) {
+            $m['Label'] = self::METHOD_LABELS[$m['Key']] ?? $m['Key'];
+        }
+        unset($m);
 
         $response = [
             'Totals' => ['Total' => $total, 'Setup' => $setup, 'Active' => $active, 'Complete' => $complete,
@@ -434,6 +457,7 @@ class TournamentReport extends Ork3
         // Wins and losses are the main record GetStandings shows: tiebreaker fights only order
         // fighters who are still level, so they are left out.
         // Assumes one participant row per mundane per individual bracket (the normal case); duplicate entries in a single bracket would inflate W/L.
+        $fought = self::FOUGHT_SQL;
         $sql = "SELECT pm.mundane_id, mn.persona,
 		           COUNT(DISTINCT p.tournament_id) AS tournaments_entered,
 		           COUNT(DISTINCT p.bracket_id)    AS brackets_entered,
@@ -441,9 +465,9 @@ class TournamentReport extends Ork3
 		             OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w))) AS wins,
 		           SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
 		           OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w)))) AS losses,
-		           SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
+		           SUM($fought AND ((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
 		             OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w)))) AS rated_wins,
-		           SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
+		           SUM($fought AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
 		             OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w)))) AS rated_losses
 FROM " . DB_PREFIX . "participant p
 		         JOIN " . DB_PREFIX . "tournament t ON t.tournament_id = p.tournament_id
@@ -923,6 +947,7 @@ FROM " . DB_PREFIX . "participant p
         //
         // Every tournament in scope is listed (LEFT JOIN onto the top-fighter rows), so
         // alias-only and team-only tournaments still appear with an empty roster.
+        $fought = self::FOUGHT_SQL;
         $sql = "SELECT t.tournament_id, t.name, t.date_time, COALESCE(pk.name,'') AS park_name,
 		              q.mundane_id, q.persona, q.wl, q.wins, q.losses, q.rated_wins, q.rated_losses
 FROM " . DB_PREFIX . "tournament t
@@ -936,9 +961,9 @@ FROM " . DB_PREFIX . "tournament t
 		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w))) AS wins,
 		                  SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
 		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w)))) AS losses,
-		                  SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
+		                  SUM($fought AND ((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
 		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w)))) AS rated_wins,
-		                  SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
+		                  SUM($fought AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
 		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w)))) AS rated_losses
 		           FROM " . DB_PREFIX . "tournament t
 		             JOIN " . DB_PREFIX . "participant p ON p.tournament_id = t.tournament_id

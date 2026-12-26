@@ -582,6 +582,7 @@ class Controller_Event extends Controller
                 'Token'     => (string)($this->session->token ?? ''),
                 'KingdomId' => $tnHostKingdomId,
                 'ParkId'    => $tnHostParkId,
+                'EventCalendarDetailId' => (int)$detail_id,
             ]);
 
         $occurrencePage = $this->Event->get_occurrence_page_data(

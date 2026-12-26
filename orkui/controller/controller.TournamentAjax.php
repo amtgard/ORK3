@@ -59,6 +59,14 @@ class Controller_TournamentAjax extends Controller
         }
     }
 
+    /** Ends the request unless it is a POST: a change must not be made by opening a link. */
+    private function requirePost(): void
+    {
+        if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->fail('This action must be sent as a POST request.');
+        }
+    }
+
     /** Reads a positive integer from POST, or fails with $error. */
     private function requirePostId(string $field, string $error): int
     {
@@ -241,12 +249,7 @@ class Controller_TournamentAjax extends Controller
 
         // ── Public, read-only actions (spectator) — no session required ──
         // These expose read-only data only; no mutation is reachable here.
-        if ($action === 'version') {
-            $r = $this->Tournament->get_version(['TournamentId' => $tournament_id]);
-            $this->respond($r, fn () => ['version' => $r['Detail']['Version'] ?? '']);
-            exit;
-
-        } elseif ($action === 'seq') {
+        if ($action === 'seq') {
             $known = $this->routeId($_GET['known'] ?? '0');
             $r = $this->Tournament->get_seq(['TournamentId' => $tournament_id, 'Known' => $known]);
             $this->respond($r, fn () => [
@@ -257,26 +260,20 @@ class Controller_TournamentAjax extends Controller
 
         } elseif ($action === 'changes') {
             $since = $this->routeId($_GET['since'] ?? '0');
-            $r = $this->Tournament->get_changes(['TournamentId' => $tournament_id, 'Since' => $since]);
+            $r = $this->Tournament->get_changes([
+                'TournamentId' => $tournament_id,
+                'Since'        => $since,
+                'Token'        => $this->session->token ?? '',
+            ]);
             if ($r['Status'] != 0) {
                 echo $this->modelError($r);
                 exit;
-            }
-            $events = $r['Detail']['Events'] ?? [];
-            // Actor attribution (persona) is exposed only to logged-in callers; the
-            // public spectator delta feed stays anonymous.
-            if (!isset($this->session->user_id)) {
-                foreach ($events as &$ev) {
-                    $ev['ActorName'] = '';
-                    $ev['ActorId'] = null;
-                }
-                unset($ev);
             }
             echo json_encode([
                 'status' => 0,
                 'resync' => !empty($r['Detail']['Resync']),
                 'seq'    => (int)($r['Detail']['Seq'] ?? 0),
-                'events' => $events,
+                'events' => $r['Detail']['Events'] ?? [],
             ]);
             exit;
 
@@ -300,6 +297,9 @@ class Controller_TournamentAjax extends Controller
 
         // ── All other tournament actions require a logged-in session ──
         $this->requireLogin();
+        if (!in_array($action, ['reeves', 'registrants', 'registeredteams', 'details'], true)) {
+            $this->requirePost();
+        }
 
         // Ownership cross-check (#3): any BracketId supplied in a tournament-level POST
         // must belong to the tournament named in the route.
@@ -357,6 +357,15 @@ class Controller_TournamentAjax extends Controller
         } elseif ($action === 'generate') {
             $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
             $r = $this->Tournament->generate_matches($this->tokenRequest($tournament_id, [
+                'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => ['bracketId' => (int)($r['Detail'] ?? 0)]);
+
+        } elseif ($action === 'regenerate') {
+            // Clear + Generate in one step: a refusal leaves the current draw and results.
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->regenerate_matches($this->tokenRequest($tournament_id, [
                 'BracketId' => $bracket_id,
                 'ActionId'  => trim($_POST['ActionId'] ?? ''),
             ]));
@@ -534,22 +543,37 @@ class Controller_TournamentAjax extends Controller
             ]));
             $this->respond($r, fn () => ['detail' => $r['Detail'], 'seq' => (int)($r['Detail']['Seq'] ?? 0)]);
 
+        } elseif ($action === 'details') {
+            // The stored details, for an edit form opened on a page that may be out of date.
+            $r = $this->Tournament->get_tournament_details($this->tokenRequest($tournament_id));
+            $this->respond($r, fn () => ['details' => $r['Detail']]);
+
         } elseif ($action === 'updatetournament') {
-            $name = trim($_POST['Name'] ?? '');
-            if (!strlen($name)) {
+            if (isset($_POST['Name']) && trim($_POST['Name']) === '') {
                 $this->fail('Name is required.');
             }
-            $r = $this->Tournament->update_tournament($this->tokenRequest($tournament_id, [
-                'Name'                  => $name,
-                'Description'           => trim($_POST['Description'] ?? ''),
-                'Url'                   => trim($_POST['Url'] ?? ''),
-                'When'                  => trim($_POST['When'] ?? ''),
-                'ParkId'                => (int)($_POST['ParkId'] ?? 0),
-                'KingdomId'             => (int)($_POST['KingdomId'] ?? 0),
-                'EventCalendarDetailId' => (int)($_POST['EventCalendarDetailId'] ?? 0),
-                'ActionId'              => trim($_POST['ActionId'] ?? ''),
-            ]));
-            $this->respond($r, fn () => ['tournamentId' => $tournament_id]);
+            // A field not sent keeps its stored value.
+            $fields = ['ActionId' => trim($_POST['ActionId'] ?? '')];
+            foreach (['Name', 'Description', 'Url', 'When'] as $_k) {
+                if (isset($_POST[$_k])) {
+                    $fields[$_k] = trim($_POST[$_k]);
+                }
+            }
+            foreach (['ParkId', 'KingdomId', 'EventCalendarDetailId'] as $_k) {
+                if (isset($_POST[$_k])) {
+                    $fields[$_k] = (int)$_POST[$_k];
+                }
+            }
+            if (isset($_POST['Seen'])) {
+                $fields['Seen'] = json_decode((string)$_POST['Seen'], true);
+                if (!is_array($fields['Seen'])) {
+                    $this->fail('Seen must be a JSON object.');
+                }
+            }
+            $r = $this->Tournament->update_tournament($this->tokenRequest($tournament_id, $fields));
+            if (!$this->respondStale($r)) {
+                $this->respond($r, fn () => ['tournamentId' => $tournament_id]);
+            }
 
         } elseif ($action === 'copybracket') {
             $source_bid = $this->requirePostId('BracketId', 'Source BracketId required.');
@@ -734,6 +758,7 @@ class Controller_TournamentAjax extends Controller
 
         // ── All other bracket actions require a logged-in session ──
         $this->requireLogin();
+        $this->requirePost();
 
         // Ownership cross-check (#3): the route bracket must belong to the tournament
         // supplied in the POST body (a missing/invalid TournamentId is rejected per-action).
@@ -1045,6 +1070,7 @@ class Controller_TournamentAjax extends Controller
         $action        = $parts[2] ?? '';
 
         $this->requireLogin();
+        $this->requirePost();
 
         if (!valid_id($match_id) || !valid_id($tournament_id)) {
             $this->fail('Invalid match or tournament ID');
@@ -1132,7 +1158,7 @@ class Controller_TournamentAjax extends Controller
             exit;
         }
         $this->load_model('Tournament');
-        $r = $this->Tournament->search_events($q, (int)($_GET['KingdomId'] ?? 0), !empty($_GET['Recent']) ? 60 : 0);
+        $r = $this->Tournament->search_events($q, (int)($_GET['KingdomId'] ?? 0), !empty($_GET['Recent']) ? 60 : 0, $this->session->token ?? '');
         echo json_encode(($r['Status'] == 0) ? ($r['Detail'] ?? []) : []);
         exit;
     }
