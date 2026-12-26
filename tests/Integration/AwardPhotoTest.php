@@ -409,6 +409,76 @@ final class AwardPhotoTest extends TestCase
         $this->assertCount(1, $this->photoRows('awards_id', $a2));
     }
 
+    // ---- failed and contended deletes ---------------------------------------
+
+    private function tagCount(int $photoId): int
+    {
+        return (int) $this->fx->pdo()->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "award_photo_artisan WHERE award_photo_id = $photoId")->fetchColumn();
+    }
+
+    public function testAFailedDeleteSaysSoAndKeepsRowTagsAndFiles(): void
+    {
+        $c     = $this->cast();
+        $me    = $this->id($c['recipient']);
+        $award = $this->award($c);
+        $pid   = $this->svc->addToAward($me, $award, $this->image(500, 500), '', (string) $me)['Photo']['PhotoId'];
+        $row   = $this->photoRows('awards_id', $award)[0];
+        $real  = Ork3::$Lib->awardphotostore;
+        Ork3::$Lib->awardphotostore = new class () extends AwardPhotoStore {
+            public function delete(int $photoId): bool
+            {
+                return false;
+            }
+        };
+        try {
+            $r = $this->svc->delete($me, $pid);
+        } finally {
+            Ork3::$Lib->awardphotostore = $real;
+        }
+
+        $this->assertSame(4, $this->statusOf($r));
+        $this->assertSame('Could not remove the photo. Please try again.', $r['Error']);
+        $this->assertCount(1, $this->photoRows('awards_id', $award));
+        $this->assertSame(1, $this->tagCount($pid));
+        $this->assertFileExists(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
+        $this->assertFileExists(DIR_AWARD_PHOTO . AwardPhoto::smallFileName($row));
+
+        $this->assertSame(0, $this->statusOf($this->svc->delete($me, $pid)));
+        $this->assertCount(0, $this->photoRows('awards_id', $award));
+        $this->assertSame(0, $this->tagCount($pid));
+        $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
+        $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::smallFileName($row));
+    }
+
+    /** Slow on purpose: each refused write waits out the 5 s lock timeout. */
+    public function testABusyTargetRefusesDeleteAndEditButNotTheCascade(): void
+    {
+        $c     = $this->cast();
+        $me    = $this->id($c['recipient']);
+        $award = $this->award($c);
+        $pid   = $this->svc->addToAward($me, $award, $this->image(500, 500), 'before', (string) $me)['Photo']['PhotoId'];
+        $row   = $this->photoRows('awards_id', $award)[0];
+        $other = CourtFixture::create()->pdo();
+        $name  = 'award_photo:' . AwardPhotoStore::column(AwardPhotoStore::KIND_AWARD) . ':' . $award;
+        $this->assertSame(1, (int) $other->query("SELECT GET_LOCK('$name', 0)")->fetchColumn());
+        try {
+            $del = $this->svc->delete($me, $pid);
+            $this->assertSame(4, $this->statusOf($del));
+            $this->assertSame('Could not remove the photo. Please try again.', $del['Error']);
+            $this->assertSame(4, $this->statusOf($this->svc->edit($me, $pid, '', 'after')));
+            $this->assertSame('before', $this->photoRows('awards_id', $award)[0]['caption']);
+            $this->assertSame(1, $this->tagCount($pid));
+            $this->assertFileExists(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
+
+            $this->assertSame(1, $this->svc->deleteFor('award', $award));
+            $this->assertCount(0, $this->photoRows('awards_id', $award));
+            $this->assertSame(0, $this->tagCount($pid));
+            $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
+        } finally {
+            $other->query("SELECT RELEASE_LOCK('$name')");
+        }
+    }
+
     // ---- read paths ---------------------------------------------------------
 
     public function testForRecommendationsAndForAwardGroupAndOrderPhotos(): void
@@ -593,6 +663,20 @@ final class AwardPhotoTest extends TestCase
         unset($_SESSION['is_authorized_mundane_id']);
         $del = $m->award_photo_delete(['PhotoId' => $ok['Photo']['PhotoId']], $c['author']['token']);
         $this->assertSame(0, $del['Status']);
+    }
+
+    public function testAnArrayCaptionIsRefusedOnUpload(): void
+    {
+        $c    = $this->cast();
+        $rec  = $this->rec($c);
+        $file = ['error' => UPLOAD_ERR_OK, 'tmp_name' => $this->image(200, 200)];
+
+        unset($_SESSION['is_authorized_mundane_id']);
+        $r = (new Model_Award())->award_photo_upload(['Kind' => 'rec', 'Id' => $rec, 'Caption' => ['x']], $file, $c['author']['token']);
+
+        $this->assertSame(4, $r['Status']);
+        $this->assertSame('That caption could not be read.', $r['Error']);
+        $this->assertCount(0, $this->photoRows('recommendations_id', $rec));
     }
 
     // ---- data-access store ---------------------------------------------------

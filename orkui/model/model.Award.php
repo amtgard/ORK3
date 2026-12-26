@@ -166,8 +166,12 @@ class Model_Award extends Model
             return ['Status' => AwardPhoto::STATUS_INVALID,
                 'Error' => $tooBig ? 'That image is too large (max 2 MB).' : 'No file was uploaded.'];
         }
+        $bad = $this->bad_caption($post);
+        if ($bad !== null) {
+            return $bad;
+        }
         $id       = (int) ($post['Id'] ?? 0);
-        $caption  = (string) ($post['Caption'] ?? '');
+        $caption  = $post['Caption'] ?? '';
         $tmp      = (string) ($file['tmp_name'] ?? '');
         $kind     = (string) ($post['Kind'] ?? '');
         $artisans = $this->posted_text($post, 'Artisans');
@@ -207,14 +211,12 @@ class Model_Award extends Model
     {
         $viewer   = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
         $artisans = $this->posted_text($post, 'Artisans');
-        $caption  = null;
-        $madeFor  = null;
-        if (array_key_exists('Caption', $post)) {
-            if (!is_string($post['Caption'])) {
-                return ['Status' => AwardPhoto::STATUS_INVALID, 'Error' => 'That caption could not be read.'];
-            }
-            $caption = $post['Caption'];
+        $bad      = $this->bad_caption($post);
+        if ($bad !== null) {
+            return $bad;
         }
+        $caption = $post['Caption'] ?? null;
+        $madeFor = null;
         if (array_key_exists('MadeForId', $post)) {
             // -1 is refused as an unknown player; anything that is not digits reads as that.
             $raw     = is_scalar($post['MadeForId']) ? (string) $post['MadeForId'] : '';
@@ -222,6 +224,16 @@ class Model_Award extends Model
         }
 
         return Ork3::$Lib->awardphoto->edit($viewer, (int) ($post['PhotoId'] ?? 0), $artisans, $caption, $madeFor, $this->posted_text($post, 'ArtisanNotes'));
+    }
+
+    /** The refusal for a Caption[]=... request (a cast would save "Array"), else null. */
+    private function bad_caption(array $post): ?array
+    {
+        if (!array_key_exists('Caption', $post) || is_string($post['Caption'])) {
+            return null;
+        }
+
+        return ['Status' => AwardPhoto::STATUS_INVALID, 'Error' => 'That caption could not be read.'];
     }
 
     /** $post[$field] as sent, null when absent; a non-string (Artisans[]=...) reads as '-', which both parsers refuse. */

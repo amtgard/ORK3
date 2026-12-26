@@ -867,7 +867,7 @@ class Controller_Player extends Controller
         $photoPost = [
             'Kind'    => 'rec',
             'Id'      => $recId,
-            'Caption' => (string)($_POST['PhotoCaption'] ?? ''),
+            'Caption' => $_POST['PhotoCaption'] ?? '',
         ];
         // Sent only when the picker was changed.
         if (isset($_POST['PhotoArtisans'])) {

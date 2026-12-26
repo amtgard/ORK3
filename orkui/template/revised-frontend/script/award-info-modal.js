@@ -199,10 +199,10 @@
             .then(function(d) {
                 if (!d || d.status !== 0 || !d.info) throw new Error((d && d.error) || 'Could not load details');
                 cache[id] = d.info;
-                shown = d.info;
                 // A slow answer for a row the user has since moved off must not
                 // land in (and point the print links of) another award's modal.
                 if (currentId !== id) return;
+                shown = d.info;
                 if (isOpen()) render(d.info, name);
             })
             .catch(function(err) {

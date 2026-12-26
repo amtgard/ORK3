@@ -1328,10 +1328,10 @@ class Controller_PlayerAjax extends Controller
         $post = [
             'Kind'    => strtolower(trim((string)($_POST['Kind'] ?? ''))),
             'Id'      => (int)($_POST['Id'] ?? 0),
-            'Caption' => (string)($_POST['Caption'] ?? ''),
             'MadeForId' => (int)($_POST['MadeForId'] ?? 0),
         ];
-        foreach (['Artisans', 'ArtisanNotes'] as $field) {
+        // Raw, so the model can refuse an array.
+        foreach (['Caption', 'Artisans', 'ArtisanNotes'] as $field) {
             if (isset($_POST[$field])) {
                 $post[$field] = $_POST[$field];
             }

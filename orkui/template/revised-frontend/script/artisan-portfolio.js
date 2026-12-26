@@ -17,6 +17,7 @@
     var pending = state.Pending || [];
     var hidden = state.Hidden || [];
     var hiddenCount = +state.HiddenCount || 0;
+    var sending = {};   // photo ids with a request in flight: a redraw keeps their buttons off
     var esc = api.esc;
     function gid(id) { return document.getElementById(id); }
     var grid = gid('pn-ap-grid'), more = gid('pn-ap-more');
@@ -51,7 +52,7 @@
     }
     function button(act, it, i, text, primary, label) {
         var what = it.Caption || 'photo ' + (i + 1);
-        return '<button type="button" class="pn-btn pn-btn-' + (primary ? 'primary' : 'secondary') + ' pn-btn-sm" data-act="' + act + '" data-id="' + (+it.PhotoId) + '"'
+        return '<button type="button" class="pn-btn pn-btn-' + (primary ? 'primary' : 'secondary') + ' pn-btn-sm" data-act="' + act + '" data-id="' + (+it.PhotoId) + '"' + (sending[+it.PhotoId] ? ' disabled' : '')
             + ' aria-label="' + esc(label + ' ' + what) + '">' + text + '</button>';
     }
     function workCard(it, i, total, group, plain, buttons) {
@@ -79,15 +80,29 @@
         gid('pn-ap-hidden').hidden = !hiddenCount;
     }
     // One POST from a card's button. A Legend's manager acts for the Legend.
-    function send(btn, action, fields, done) {
-        var li = btn.closest('li');
-        var buttons = li.querySelectorAll('button[data-act]');
+    function send(list, id, action, fields, done) {
+        // The list may be redrawn while we wait, so the card is looked up each time.
+        function cardNow() {
+            var b = list.querySelector('button[data-act][data-id="' + id + '"]');
+            return b && b.closest('li');
+        }
+        function place(li) { return Array.prototype.indexOf.call(list.children, li); }
+        function busy(li, on) {
+            if (li) Array.prototype.forEach.call(li.querySelectorAll('button[data-act]'), function(b) { b.disabled = on; });
+        }
+        var li = cardNow();
+        var was = Math.max(0, place(li));
         if (api.viewer !== owner) fields.push(['MundaneId', owner]);
-        function busy(on) { Array.prototype.forEach.call(buttons, function(b) { b.disabled = on; }); }
-        busy(true);
+        sending[id] = true;
+        busy(li, true);
         api.post(action, fields, function(err) {
-            if (err) { busy(false); api.showError(li, err); return; }
-            done(li, Array.prototype.indexOf.call(li.parentNode.children, li));
+            delete sending[id];   // before done(), which redraws
+            var li = cardNow();
+            if (err) {
+                if (li) { busy(li, false); api.showError(li, err); } else say(err);
+                return;
+            }
+            done(li ? place(li) : was);
         });
     }
     function say(text) { gid('pn-ap-status').textContent = text; }
@@ -96,7 +111,7 @@
         var id = +btn.getAttribute('data-id');
         var hide = btn.getAttribute('data-act') === 'hide';
         var list = btn.closest('ul');
-        send(btn, 'award_photo_hide', [['PhotoId', id], ['Hide', hide ? 1 : 0]], function(li, at) {
+        send(list, id, 'award_photo_hide', [['PhotoId', id], ['Hide', hide ? 1 : 0]], function(at) {
             api.changed(hide ? 'hide' : 'show', id, null, { mundaneId: owner });
             say(hide
                 ? 'Hidden from ' + (state.IsOwn ? 'your' : state.Persona + '\u2019s') + ' portfolio. ' + (state.IsOwn ? 'Your' : 'Their') + ' credit elsewhere stays.'
@@ -105,6 +120,7 @@
             if (!hide && !hidden.length && hiddenCount) { window.location.reload(); return; }
             var next = list.children[Math.min(at, list.children.length - 1)];
             var to = next ? next.querySelector('button[data-act]') : gid('pn-ap-hidden-h');
+            if (to && to.disabled) to = next.querySelector('a');   // that card is still waiting
             if (!to || to.closest('[hidden]')) to = grid.querySelector('a');
             if (to) to.focus();
         });
@@ -119,11 +135,12 @@
         var id = +btn.getAttribute('data-id');
         var approve = btn.getAttribute('data-act') === 'approve';
         function post() {
-            send(btn, approve ? 'award_photo_approve_tag' : 'award_photo_untag_me', [['PhotoId', id]], function(li, at) {
+            send(pendingGrid, id, approve ? 'award_photo_approve_tag' : 'award_photo_untag_me', [['PhotoId', id]], function(at) {
                 api.changed(approve ? 'approve' : 'untag', id, null, { mundaneId: owner });
                 say(approve ? 'Approved. It is now in the portfolio.' : 'Tag removed.');
                 var next = pendingGrid.children[Math.min(at, pendingGrid.children.length - 1)];
                 var to = next ? next.querySelector('button[data-act="approve"]') : grid.querySelector('a');
+                if (to && to.disabled) to = next.querySelector('a');
                 if (to) to.focus();
             });
         }
@@ -223,6 +240,13 @@
     function byId(list, id) {
         return list.filter(function(x) { return +x.PhotoId === id; })[0];
     }
+    function ownerTagged(it) {
+        return (it.Artisans || []).some(function(a) { return +a.MundaneId === owner; });
+    }
+    function unhide(it) {
+        hidden = hidden.filter(function(x) { return x !== it; });
+        hiddenCount = Math.max(0, hiddenCount - 1);
+    }
     // One change to an item, by the list it is in.
     function changePending(it, d) {
         // Approve, Remove (untag) and Delete all end the wait.
@@ -232,9 +256,9 @@
     function changeHidden(it, d) {
         if (d.type === 'edit' && d.photo) {
             Object.assign(it, d.photo);
+            if (!ownerTagged(it)) unhide(it);
         } else if (d.type === 'show' || d.type === 'delete' || (d.type === 'untag' && +d.mundaneId === owner)) {
-            hidden = hidden.filter(function(x) { return x !== it; });
-            hiddenCount = Math.max(0, hiddenCount - 1);
+            unhide(it);
             if (d.type === 'show') insert(it);
         }
     }
@@ -263,7 +287,7 @@
                 it.Context.ForId = other ? d.madeFor.MundaneId : 0;
                 it.Context.ForPersona = other ? d.madeFor.Persona : '';
             }
-            if (!(it.Artisans || []).some(function(a) { return +a.MundaneId === owner; })) drop(d.photoId);
+            if (!ownerTagged(it)) drop(d.photoId);
         }
     }
     // Delete / edit / remove tag, from the grid or from the award modal, the answers

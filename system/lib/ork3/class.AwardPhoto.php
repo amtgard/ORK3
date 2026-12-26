@@ -90,6 +90,7 @@ class AwardPhoto extends Ork3
 
     private const NOT_TAGGED = 'You are not tagged in this photo.';
     private const BAD_NOTES  = 'Those notes could not be read.';
+    private const NOT_REMOVED = 'Could not remove the photo. Please try again.';
 
     public const STATUS_OK           = 0;
     public const STATUS_INVALID      = 4;
@@ -410,8 +411,21 @@ class AwardPhoto extends Ork3
         }
         ['Row' => $row, 'Target' => $target] = $found;
 
-        $gone = $this->withArtisans([self::payload($row)])[0];
-        $this->removeRows([$row]);
+        $gone     = $this->withArtisans([self::payload($row)])[0];
+        $store    = $this->photos();
+        $targetId = (int) $row[AwardPhotoStore::column($target['Kind'])];
+        // edit()'s lock, so an edit in flight cannot leave tags on a deleted photo.
+        if (!$store->lock($target['Kind'], $targetId)) {
+            return $this->invalid(self::NOT_REMOVED);
+        }
+        try {
+            $removed = $this->removeRows([$row]);
+        } finally {
+            $store->unlock($target['Kind'], $targetId);
+        }
+        if ($removed === 0) {
+            return $this->invalid(self::NOT_REMOVED);
+        }
         $this->bustCaches($target['BustFor']);
 
         return $this->ok(['Photo' => $gone]);
@@ -807,7 +821,17 @@ class AwardPhoto extends Ork3
             return 0;
         }
 
-        return $this->removeRows($this->photos()->forTarget($kind, $id));
+        // Goes on without the lock: the award is already gone, and its photos must
+        // not outlive it.
+        $store  = $this->photos();
+        $locked = $store->lock($kind, $id);
+        try {
+            return $this->removeRows($store->forTarget($kind, $id));
+        } finally {
+            if ($locked) {
+                $store->unlock($kind, $id);
+            }
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -1373,21 +1397,25 @@ class AwardPhoto extends Ork3
     }
 
     /**
-     * Delete the rows, then unlink the files of each row that is really gone (a
-     * failed delete must not leave a row pointing at missing files).
+     * Delete each photo's tags and row in one transaction, and unlink its files
+     * only after the commit (a failed delete must not leave a row pointing at
+     * missing files). Returns the photos removed.
      *
      * @param list<array> $rows
      */
     private function removeRows(array $rows): int
     {
-        $n = 0;
+        $store = $this->photos();
+        $n     = 0;
         foreach ($rows as $row) {
-            if ($this->photos()->delete((int) $row['award_photo_id'])) {
-                $this->tags()->deleteForPhoto((int) $row['award_photo_id']);
-                @unlink(DIR_AWARD_PHOTO . self::fileName($row));
-                @unlink(DIR_AWARD_PHOTO . self::smallFileName($row));
-                $n++;
+            $id = (int) $row['award_photo_id'];
+            if (!($store->begin() && $this->tags()->deleteForPhoto($id) && $store->delete($id) && $store->commit())) {
+                $store->rollback();
+                continue;
             }
+            @unlink(DIR_AWARD_PHOTO . self::fileName($row));
+            @unlink(DIR_AWARD_PHOTO . self::smallFileName($row));
+            $n++;
         }
 
         return $n;
