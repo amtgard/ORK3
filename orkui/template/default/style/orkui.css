@@ -65,6 +65,9 @@
   --ork-alert-info-bg: #ebf8ff;
   --ork-alert-info-border: #90cdf4;
   --ork-alert-info-text: #2a4365;
+  --ork-alert-success-bg: #f0fff4;
+  --ork-alert-success-border: #9ae6b4;
+  --ork-alert-success-text: #276749;
 }
 
 html[data-theme="dark"] {
@@ -121,6 +124,9 @@ html[data-theme="dark"] {
   --ork-alert-info-bg: #2a4365;
   --ork-alert-info-border: #63b3ed;
   --ork-alert-info-text: #ebf8ff;
+  --ork-alert-success-bg: #1c4532;
+  --ork-alert-success-border: #276749;
+  --ork-alert-success-text: #9ae6b4;
 }
 
 /* Button dark mode overrides */

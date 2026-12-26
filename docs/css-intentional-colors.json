@@ -1,0 +1,595 @@
+{
+  "_about": "Hardcoded colours that are deliberate because the colour itself carries meaning. Read by bin/check-css-colors.js, which ignores these rules. Paths are relative to orkui/template; selectors are regular expressions. docs/css-colors.md describes how to use this file.",
+  "entries": [
+    {
+      "id": "neighborhoods",
+      "group": "Awards and ranks",
+      "name": "Neighborhoods (ladder grid)",
+      "meaning": "The five neighborhoods: battle blue, sword slate, crown gold, flame red, serpent green. Used on column groups, knighted cells, hovers and filter pills.",
+      "files": [
+        "default/Reports_laddergrid.tpl"
+      ],
+      "selectors": [
+        "\\.lg-(group|cell-knight|award-pill)-(battle|sword|crown|flame|serpent)\\b"
+      ],
+      "later": "Each colour is repeated across headers, cells, hovers and pills. One small set per neighborhood would cover them all."
+    },
+    {
+      "id": "ladder-rank-ramp",
+      "group": "Awards and ranks",
+      "name": "Ladder rank pill",
+      "meaning": "Rank 1 to 10 as a teal to gold ramp, M inverted. Deliberately avoids true green and red so a rank never reads as approved or rejected.",
+      "files": [
+        "revised-frontend/style/rank-pill.css"
+      ],
+      "selectors": [
+        "\\.ladder-rank"
+      ],
+      "later": "Already one shared component."
+    },
+    {
+      "id": "rank-picker",
+      "group": "Awards and ranks",
+      "name": "Rank picker circles",
+      "meaning": "Held ranks green, ranks being given or recommended blue, already on this court orange.",
+      "files": [
+        "revised-frontend/style/revised.css",
+        "default/style/court-planner.css",
+        "default/style/recs-manager.css",
+        "revised-frontend/Scrollery_create.tpl"
+      ],
+      "selectors": [
+        "\\.(pn|kn|pk|sc|rm)-rank-(held|forward)\\b",
+        "\\.cp-rank-pill-(held|planned)\\b",
+        "\\.sc-key-(held|fwd)\\b"
+      ],
+      "later": "Three separate versions with different greens and blues."
+    },
+    {
+      "id": "ladder-top",
+      "group": "Awards and ranks",
+      "name": "Ladder maxed and master",
+      "meaning": "Gold for a maxed ladder or a master.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.pn-ladder-(max|master)\\b"
+      ]
+    },
+    {
+      "id": "class-level-badges",
+      "group": "Awards and ranks",
+      "name": "Class level badges",
+      "meaning": "At max level, about to level, just levelled.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.pn-level-badge-(max|soon|up)\\b"
+      ]
+    },
+    {
+      "id": "peerage-court",
+      "group": "Awards and ranks",
+      "name": "Court award types",
+      "meaning": "Award type on a court: ladder, title, award, paragon, masterhood, knighthood, custom, note.",
+      "files": [
+        "default/Court_detail.tpl"
+      ],
+      "selectors": [
+        "\\.cp-type-(ladder|title|award|paragon|masterhood|knighthood|custom|note)\\b",
+        "\\.cp-aw-type-(title|ladder|award)\\b"
+      ],
+      "later": "Peerage colours differ between here and State of Amtgard."
+    },
+    {
+      "id": "peerage-soa",
+      "group": "Awards and ranks",
+      "name": "State of Amtgard peerages",
+      "meaning": "Knight red, paragon purple, master teal.",
+      "files": [
+        "revised-frontend/StateOfAmtgard_index.tpl"
+      ],
+      "selectors": [
+        "\\.sor-awards-peerage-(knight|paragon|master)\\b"
+      ],
+      "later": "See Court award types."
+    },
+    {
+      "id": "beltline-roles",
+      "group": "Awards and ranks",
+      "name": "Beltline roles",
+      "meaning": "Squire, man-at-arms, woman-at-arms, page, lord's page.",
+      "files": [
+        "default/Reports_beltlineexplorer.tpl",
+        "default/style/reports.css"
+      ],
+      "selectors": [
+        "\\.be-badge-(squire|manatarms|womanatarms|page|lordspage)\\b"
+      ]
+    },
+    {
+      "id": "placings",
+      "group": "Awards and ranks",
+      "name": "Top placings",
+      "meaning": "Gold, silver and bronze for first to third.",
+      "files": [
+        "default/Admin_topparks.tpl",
+        "default/style/reports.css",
+        "revised-frontend/StateOfAmtgard_index.tpl"
+      ],
+      "selectors": [
+        "\\.(rp|sor)-rank-[1-5]\\b"
+      ],
+      "later": "Two different sets of gold, silver and bronze."
+    },
+    {
+      "id": "legend-award",
+      "group": "Awards and ranks",
+      "name": "Legend status",
+      "meaning": "Gold treatment reserved for Legends.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.pn-legend-(card|rule)\\b",
+        "\\.pn-lg-(btn|login|form|memory|by|removed)\\b"
+      ]
+    },
+    {
+      "id": "calendar-crowns",
+      "group": "Categories and types",
+      "name": "Calendar crowns",
+      "meaning": "Gold for kingdom monarchy, steel blue for principality monarchy, matching the principality map pins.",
+      "files": [
+        "revised-frontend/Kingdomnew_index.tpl"
+      ],
+      "selectors": [
+        "\\.kn-crown-(km|kr|pm|pr)\\b"
+      ]
+    },
+    {
+      "id": "attendance-key",
+      "group": "Categories and types",
+      "name": "In-person and online attendance",
+      "meaning": "Indigo in person, sky blue online.",
+      "files": [
+        "default/Reports_attendance.tpl"
+      ],
+      "selectors": [
+        "\\.rp-att-key-(ip|on)\\b"
+      ]
+    },
+    {
+      "id": "officer-pills",
+      "group": "Categories and types",
+      "name": "Officer pills",
+      "meaning": "Purple marks officer-only calendar items.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.(kn|pk)-officer-pill\\b"
+      ],
+      "later": "The same class is also styled gold earlier in revised.css, from an older use. One of the two rules is probably left over."
+    },
+    {
+      "id": "schedule-categories",
+      "group": "Categories and types",
+      "name": "Event schedule categories",
+      "meaning": "One bold colour per category with white text in both themes.",
+      "files": [
+        "revised-frontend/style/event-board.css"
+      ],
+      "selectors": [
+        "\\.evb-(cat|chip-category|chip-secondary)\\b"
+      ],
+      "later": "The colours themselves come from the event data and script, so only the white text shows up here."
+    },
+    {
+      "id": "parkday-purpose",
+      "group": "Categories and types",
+      "name": "Park day purpose",
+      "meaning": "Park day green, fighter practice red, arts purple, other gold.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.(pk-schedule-icon\\.icon|pk-schedule-purpose\\.purpose)-(parkday|fighter|arts|other)\\b",
+        "\\.(icon|purpose)-(parkday|fighter|arts|other)\\b"
+      ]
+    },
+    {
+      "id": "unit-types",
+      "group": "Categories and types",
+      "name": "Company, household and event units",
+      "meaning": "Company, household, event, inactive or retired.",
+      "files": [
+        "default/Search_unit.tpl",
+        "default/Unit_unitlist.tpl"
+      ],
+      "selectors": [
+        "\\.(su|ul)-badge-(company|household|event|inactive)\\b",
+        "\\.su-retired-badge\\b"
+      ],
+      "later": "The same badges are defined on two pages."
+    },
+    {
+      "id": "event-scope",
+      "group": "Categories and types",
+      "name": "Park and kingdom events",
+      "meaning": "Tells park events from kingdom events.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.ec-ac-badge-(park|kingdom)\\b",
+        "\\.evpv-kind-(park|pill)\\b"
+      ]
+    },
+    {
+      "id": "meal-tags",
+      "group": "Categories and types",
+      "name": "Feast tags",
+      "meaning": "Dietary green, allergen red.",
+      "files": [
+        "revised-frontend/Eventnew_index.tpl"
+      ],
+      "selectors": [
+        "\\.ev-meal-tag-(dietary|allergen)\\b"
+      ]
+    },
+    {
+      "id": "rec-badges",
+      "group": "Workflow and status",
+      "name": "Recommendation badges",
+      "meaning": "Has it, already master, retired, passed to local, granted, below rank.",
+      "files": [
+        "default/style/recs-manager.css",
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.rm-badge-(has|master|retired|passlocal|granted|below)\\b",
+        "\\.(pk|kn)-rec-(passlocal|snoozed|oncourt)\\b"
+      ]
+    },
+    {
+      "id": "rec-age",
+      "group": "Workflow and status",
+      "name": "Recommendation age",
+      "meaning": "Green to red as a recommendation gets older.",
+      "files": [
+        "revised-frontend/style/revised.css",
+        "default/Court_detail.tpl"
+      ],
+      "selectors": [
+        "\\.(kn-rec|cp)-age-(green|yellow|orange|red)\\b"
+      ],
+      "later": "The same scale with two sets of colours."
+    },
+    {
+      "id": "court-status",
+      "group": "Workflow and status",
+      "name": "Court status",
+      "meaning": "Draft, published, complete, staged, granted, skipped.",
+      "files": [
+        "default/Court_detail.tpl",
+        "default/Court_list.tpl",
+        "default/style/court-planner.css",
+        "revised-frontend/Kingdomnew_index.tpl",
+        "revised-frontend/Parknew_index.tpl"
+      ],
+      "selectors": [
+        "\\.cp-pill-(draft|published|complete|grant|skip)\\b",
+        "\\.((kn|pk)-)?cp-badge-(draft|published|complete|staged)\\b"
+      ],
+      "later": "The same statuses are defined in four or more files."
+    },
+    {
+      "id": "court-line-tracking",
+      "group": "Workflow and status",
+      "name": "Recommendations Manager tracking",
+      "meaning": "Pending, working and done.",
+      "files": [
+        "default/style/recs-manager.css"
+      ],
+      "selectors": [
+        "\\.rm-trk-(pending|working|done)\\b"
+      ],
+      "later": "Court_detail.tpl already has a named --cp-trk-* set for the same idea, so it needs no entry here. This could share it."
+    },
+    {
+      "id": "court-line-flags",
+      "group": "Workflow and status",
+      "name": "Court line flags",
+      "meaning": "Passed from a local group, from a recommendation, monarchy only, cleared.",
+      "files": [
+        "default/Court_detail.tpl"
+      ],
+      "selectors": [
+        "\\.cp-flag-(local|rec)\\b",
+        "\\.cp-pc-(cleared|monarchy)\\b",
+        "\\.cp-rm-(onother|qualified|seconds)\\b"
+      ]
+    },
+    {
+      "id": "court-record-outcomes",
+      "group": "Workflow and status",
+      "name": "Court record outcomes",
+      "meaning": "Given, skipped, walk-on.",
+      "files": [
+        "default/Court_record.tpl"
+      ],
+      "selectors": [
+        "\\.cp-rec-seg-(given|skipped)\\b",
+        "\\.cp-rec-row-(given|skipped|walkon)\\b"
+      ]
+    },
+    {
+      "id": "court-note-visibility",
+      "group": "Workflow and status",
+      "name": "Public and internal notes",
+      "meaning": "Green for text read aloud or shown, yellow for internal notes.",
+      "files": [
+        "default/Court_detail.tpl",
+        "default/style/court-planner.css"
+      ],
+      "selectors": [
+        "\\.cp-fieldbox-(public|internal)\\b",
+        "\\.cp-notes-(area|internal)\\b"
+      ]
+    },
+    {
+      "id": "test-status",
+      "group": "Workflow and status",
+      "name": "Qualification test status",
+      "meaning": "Passed, expired, none, blocked.",
+      "files": [
+        "default/QualTest_take.tpl",
+        "revised-frontend/Playernew_index.tpl"
+      ],
+      "selectors": [
+        "\\.qt-status-pill-(pass|expired|none|blocked)\\b",
+        "\\.pn-qt-status-(pass|expired)\\b"
+      ]
+    },
+    {
+      "id": "test-answers",
+      "group": "Workflow and status",
+      "name": "Quiz answers and results",
+      "meaning": "Correct green, wrong red; passed and failed results.",
+      "files": [
+        "default/QualTest_take.tpl",
+        "default/QualTest_questions.tpl",
+        "revised-frontend/Playernew_index.tpl"
+      ],
+      "selectors": [
+        "\\.(qt|pn-quiz)-(ans-|fb-|review-opt-|review-q-|result-heading-|result-|preview-|vq-|lib-)?(correct|wrong|wrongpick|pass|fail)\\b",
+        "\\.(qt|pn-quiz)-progress-seg-(done|current)\\b"
+      ],
+      "later": "Written once for the test page and again for the profile."
+    },
+    {
+      "id": "test-versions",
+      "group": "Workflow and status",
+      "name": "Question set versions",
+      "meaning": "Live green, draft purple, needs attention orange.",
+      "files": [
+        "default/QualTest_questions.tpl"
+      ],
+      "selectors": [
+        "\\.qt-(ver|mem|preview-setchip|preview-btn)-(live|draft|warn|short|unused)\\b",
+        "\\.qt-success-(green|yellow|red)\\b"
+      ]
+    },
+    {
+      "id": "survey-status",
+      "group": "Workflow and status",
+      "name": "Survey status",
+      "meaning": "Draft, open, closed.",
+      "files": [
+        "default/Survey_index.tpl"
+      ],
+      "selectors": [
+        "\\.sv-status-pill-(draft|open|closed)\\b"
+      ]
+    },
+    {
+      "id": "rsvp",
+      "group": "Workflow and status",
+      "name": "RSVP",
+      "meaning": "Going green, interested gold.",
+      "files": [
+        "revised-frontend/style/revised.css",
+        "default/Search_event.tpl"
+      ],
+      "selectors": [
+        "\\.ev-rsvp-(rsvp|count|mi)-(going|interested|interest)\\b",
+        "\\.se-rsvp-(badge|interested)\\b"
+      ]
+    },
+    {
+      "id": "member-rows",
+      "group": "Workflow and status",
+      "name": "Member report rows",
+      "meaning": "Suspended red, dues for life green, no waiver orange.",
+      "files": [
+        "default/style/reports.css"
+      ],
+      "selectors": [
+        "\\.rp-row-(suspended|duesforlife|unwaivered)\\b"
+      ]
+    },
+    {
+      "id": "voting-eligibility",
+      "group": "Workflow and status",
+      "name": "Voting eligibility",
+      "meaning": "Eligible rows green, active members blue, with check, cross and warning marks.",
+      "files": [
+        "default/Reports_voting_eligible.tpl"
+      ],
+      "selectors": [
+        "\\.rp-row-(eligible|active-member)\\b",
+        "\\.rp-(check|cross|warn)\\b"
+      ]
+    },
+    {
+      "id": "park-activity",
+      "group": "Workflow and status",
+      "name": "Park activity",
+      "meaning": "Overdue gold, never red.",
+      "files": [
+        "default/Admin_parkactivity.tpl"
+      ],
+      "selectors": [
+        "\\.pa-(warn|never)\\b"
+      ]
+    },
+    {
+      "id": "dues",
+      "group": "Workflow and status",
+      "name": "Dues status",
+      "meaning": "Current and dues for life.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.pn-dues-(current|life)\\b"
+      ]
+    },
+    {
+      "id": "audit-actions",
+      "group": "Workflow and status",
+      "name": "Audit log actions",
+      "meaning": "Colour per kind of action, and old, new and changed values.",
+      "files": [
+        "default/Admin_auditlog.tpl"
+      ],
+      "selectors": [
+        "\\.al-badge-(update|award|remove|move|merge|suspend|attend|default)\\b",
+        "\\.al-diff-(old|new|changed)\\b"
+      ]
+    },
+    {
+      "id": "permission-roles",
+      "group": "Workflow and status",
+      "name": "Permission roles",
+      "meaning": "Create green, edit blue, admin red.",
+      "files": [
+        "default/Admin_permissions.tpl",
+        "default/Admin_permissions_global.tpl"
+      ],
+      "selectors": [
+        "\\.ap-role-(create|edit|admin)\\b"
+      ]
+    },
+    {
+      "id": "schedule-save-state",
+      "group": "Workflow and status",
+      "name": "Schedule board save state",
+      "meaning": "Saved, saving, offline.",
+      "files": [
+        "revised-frontend/style/event-board.css"
+      ],
+      "selectors": [
+        "\\.evb-save-(dot|state)\\b"
+      ]
+    },
+    {
+      "id": "dietary-severity",
+      "group": "Ratings, levels and trends",
+      "name": "Dietary severity",
+      "meaning": "Mild gold, severe red.",
+      "files": [
+        "revised-frontend/Eventnew_index.tpl",
+        "revised-frontend/Playernew_index.tpl"
+      ],
+      "selectors": [
+        "\\.ev-ds-pill-(mild|severe)\\b",
+        "\\.dp-sl-(mild|severe)\\b"
+      ],
+      "later": "The same scale is defined on two pages."
+    },
+    {
+      "id": "weather-warnings",
+      "group": "Ratings, levels and trends",
+      "name": "Weather warnings",
+      "meaning": "Caution gold, warning red.",
+      "files": [
+        "revised-frontend/Weather_index.tpl",
+        "revised-frontend/Parknew_index.tpl"
+      ],
+      "selectors": [
+        "\\.wx-event-badge-(caution|warning)\\b",
+        "\\.pk-wx-(caution|warning)\\b"
+      ]
+    },
+    {
+      "id": "trends",
+      "group": "Ratings, levels and trends",
+      "name": "Up and down trends",
+      "meaning": "Growth green, decline red.",
+      "files": [
+        "revised-frontend/style/revised.css",
+        "default/Reports_release_utilization.tpl"
+      ],
+      "selectors": [
+        "\\.kn-trend-(up|dn)\\b",
+        "\\.cp-ts-(up|down)\\b",
+        "\\.rfu-delta-(up|down|flat)\\b"
+      ]
+    },
+    {
+      "id": "park-health",
+      "group": "Ratings, levels and trends",
+      "name": "State of Amtgard park health",
+      "meaning": "New and lost parks, good and bad ratios, risk levels.",
+      "files": [
+        "revised-frontend/StateOfAmtgard_index.tpl"
+      ],
+      "selectors": [
+        "\\.sor-parks-(pill|ratio|risk)-(new|lost|good|bad|high|med|low)\\b"
+      ]
+    },
+    {
+      "id": "timers",
+      "group": "Ratings, levels and trends",
+      "name": "Expiring links",
+      "meaning": "Timer turns gold, then red.",
+      "files": [
+        "revised-frontend/SelfReg_form.tpl"
+      ],
+      "selectors": [
+        "\\.sr-timer-(warning|expired)\\b"
+      ]
+    },
+    {
+      "id": "scrollery-certificates",
+      "group": "Artwork",
+      "name": "Scrollery certificates",
+      "meaning": "Printed parchment and ink. A certificate looks the same in every theme.",
+      "files": [
+        "revised-frontend/style/scrollery.css",
+        "revised-frontend/style/scrollery-hand.css",
+        "revised-frontend/style/scrollery-signature.css",
+        "revised-frontend/scroll/"
+      ],
+      "wholeFile": true
+    }
+  ],
+  "scripts": [
+    {
+      "file": "default/script/survey-results.js",
+      "meaning": "Chart series, sequential and diverging palettes, with light and dark versions."
+    },
+    {
+      "file": "revised-frontend/script/revised.js",
+      "meaning": "Kingdom and principality map pins, and contrast picks for hero colours. It also has ordinary greys that are not deliberate."
+    },
+    {
+      "file": "revised-frontend/script/event-board/evb-image.js",
+      "meaning": "The exported schedule image, always drawn in light colours."
+    }
+  ]
+}

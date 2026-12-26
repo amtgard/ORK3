@@ -2957,7 +2957,7 @@ html[data-theme="dark"] .sor-lon-pct {
   gap: 10px;
   padding: 10px 14px;
   margin: 0 0 16px;
-  background: var(--ork-info-bg, #eef5fb);
+  background: var(--ork-alert-info-bg);
   border: 1px solid var(--ork-border, #cfe2f3);
   border-left: 3px solid #2980b9;
   border-radius: 6px;

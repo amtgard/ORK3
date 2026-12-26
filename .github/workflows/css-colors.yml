@@ -1,0 +1,34 @@
+# Hardcoded colour check: fails a pull request that adds a colour which should be a
+# --ork-* variable. Colours already in the tree do not fail it. See docs/css-colors.md.
+# The same check runs locally from .githooks/pre-commit; this is the half that covers
+# contributors whose hooks are not installed.
+
+name: CSS colours
+
+on:
+  pull_request:
+    paths:
+      - 'orkui/template/**'
+      - 'docs/css-intentional-colors.json'
+      - 'docs/css-colors.md'
+      - 'bin/check-css-colors.js'
+      - 'tests/js/css-colors.test.js'
+      - '.github/workflows/css-colors.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  css-colors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/js/css-colors.test.js
+      - run: node bin/check-css-colors.js --base "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}

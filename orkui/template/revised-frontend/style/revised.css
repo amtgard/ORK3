@@ -1216,7 +1216,7 @@ html[data-theme="dark"] .pn-rec-planned:focus-visible { outline-color: var(--ork
     box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 html[data-theme="dark"] .pn-acct-help-tip { background: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-acct-help-tip:hover { background: var(--ork-hover); color: var(--ork-text); }
+html[data-theme="dark"] .pn-acct-help-tip:hover { background: var(--ork-surface-hover); color: var(--ork-text); }
 .pn-acct-two-col {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -10779,7 +10779,7 @@ html[data-theme="dark"] .pk-img-modal-body #pk-banner-resize-notice,
 html[data-theme="dark"] .pk-img-modal-body small { color: var(--ork-text-muted); }
 /* M-A fix: modal title icon color — CSS class so dark mode can remap */
 .pk-img-modal-title i { color: #2c5282; }
-html[data-theme="dark"] .pk-img-modal-title i { color: var(--ork-accent, #90cdf4); }
+html[data-theme="dark"] .pk-img-modal-title i { color: var(--ork-link-bright); }
 /* "Add / Update Banner Image" pill — only visible on hover for users
    with edit scope. Sits in the top-right corner above the vignette. */
 .kn-banner-edit-btn {
@@ -10904,7 +10904,7 @@ html[data-theme="dark"] .kn-img-modal-body #kn-banner-resize-notice,
 html[data-theme="dark"] .kn-img-modal-body small { color: var(--ork-text-muted); }
 /* M-A fix: modal title icon color — CSS class so dark mode can remap */
 .kn-img-modal-title i { color: #2c5282; }
-html[data-theme="dark"] .kn-img-modal-title i { color: var(--ork-accent, #90cdf4); }
+html[data-theme="dark"] .kn-img-modal-title i { color: var(--ork-link-bright); }
 /* "Add / Update Banner Image" pill — only visible on hover for users
    with edit scope. Sits in the top-right corner above the vignette. */
 .pn-banner-edit-btn {
@@ -11018,7 +11018,7 @@ html[data-theme="dark"] .pn-banner-position-hint i { color: var(--ork-link-brigh
 html[data-theme="dark"] .pn-img-modal { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pn-img-modal-header { background: var(--ork-bg-secondary); border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .pn-img-modal-title { color: var(--ork-text); }
-html[data-theme="dark"] .pn-img-modal-title i { color: var(--ork-accent, #90cdf4); }
+html[data-theme="dark"] .pn-img-modal-title i { color: var(--ork-link-bright); }
 html[data-theme="dark"] .pn-img-close-btn { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-fp-title { background: #1a365d; color: #90cdf4; }
 html[data-theme="dark"] .pn-field-hint { color: var(--ork-text-muted); }
@@ -11156,7 +11156,7 @@ html[data-theme="dark"] .un-banner-position-hint i { color: var(--ork-link-brigh
 html[data-theme="dark"] .un-img-modal { background: var(--ork-card-bg); }
 html[data-theme="dark"] .un-img-modal-header { background: var(--ork-bg-secondary); border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .un-img-modal-title { color: var(--ork-text); }
-html[data-theme="dark"] .un-img-modal-title i { color: var(--ork-accent, #90cdf4); }
+html[data-theme="dark"] .un-img-modal-title i { color: var(--ork-link-bright); }
 html[data-theme="dark"] .un-img-close-btn { color: var(--ork-text-muted); }
 html[data-theme="dark"] .un-upload-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .un-img-modal .un-btn-white { background: var(--ork-bg-secondary); color: var(--ork-text); border-color: var(--ork-border); }

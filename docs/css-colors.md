@@ -1,0 +1,116 @@
+# Colours in the ORK stylesheets
+
+Use a `--ork-*` variable for every ordinary colour. That is what lets dark mode, and any later theme, change the site from one place. A hardcoded colour is right only when the colour itself means something, such as a rank, a status or a neighborhood.
+
+## Which variable to use
+
+All of them have light and dark values. They live in `orkui/template/default/style/tokens.css` and at the top of `orkui.css` in the same folder.
+
+| For | Use |
+|---|---|
+| Page, card, nested panel | `--ork-bg`, `--ork-card-bg`, `--ork-bg-inset` |
+| Header bands, hover | `--ork-bg-secondary`, `--ork-surface-hover` |
+| Text, from strongest to faintest | `--ork-text-strong`, `--ork-text`, `--ork-text-secondary`, `--ork-text-muted`, `--ork-text-lighter` |
+| Text on a filled button or pill | `--ork-text-on-accent` |
+| Outer edge, line inside a card, form field | `--ork-border`, `--ork-divider`, `--ork-input-border` |
+| Links, selected pill, focus outline | `--ork-link`, `--ork-accent`, `--ork-focus-ring` |
+| Buttons | `--ork-btn-primary-bg`, `--ork-btn-secondary-bg`, `--ork-btn-danger-bg`, each with a `-hover-bg` version |
+| Status words and icons on a normal surface | `--ork-status-success`, `-warning`, `-danger`, `-info` |
+| Message boxes | `--ork-alert-success-bg`, `-border`, `-text`, and the same for `warning`, `danger`, `info` |
+| Small badges | `--ork-badge-green-bg`, `-text`, and the other badge colours |
+
+## The check
+
+`node bin/check-css-colors.js` fails when a change adds a hardcoded colour, or uses an `--ork-*` variable that nothing defines. It runs before each commit and on pull requests. Colours that were already there do not fail it.
+
+If it stops you:
+
+1. Use a variable from the table above. This is nearly always the answer.
+2. If the colour means something, add the rule to `docs/css-intentional-colors.json`, then run `node bin/check-css-colors.js --write-docs`.
+3. For a single exception, say why on the same line: `color: #1877f2; /* color-ok: Facebook brand blue */`
+
+`node bin/check-css-colors.js --report` shows how many are left to convert in each file.
+
+The check does not read colours in `.js` files, print styles, or black and white shadows.
+
+## Intentional colours
+
+These are set aside: the cleanup leaves them alone, and themes should not change them. The last column notes where one feature's colours are defined more than once.
+
+Plain success and error messages are not listed. They should use the alert and status variables.
+
+<!-- catalogue: written by bin/check-css-colors.js --write-docs -->
+
+### Awards and ranks
+
+| Feature | What the colours mean | Where | To standardize later |
+|---|---|---|---|
+| Neighborhoods (ladder grid) | The five neighborhoods: battle blue, sword slate, crown gold, flame red, serpent green. Used on column groups, knighted cells, hovers and filter pills. | `Reports_laddergrid.tpl` | Each colour is repeated across headers, cells, hovers and pills. One small set per neighborhood would cover them all. |
+| Ladder rank pill | Rank 1 to 10 as a teal to gold ramp, M inverted. Deliberately avoids true green and red so a rank never reads as approved or rejected. | `rank-pill.css` | Already one shared component. |
+| Rank picker circles | Held ranks green, ranks being given or recommended blue, already on this court orange. | `revised.css`, `court-planner.css`, `recs-manager.css`, `Scrollery_create.tpl` | Three separate versions with different greens and blues. |
+| Ladder maxed and master | Gold for a maxed ladder or a master. | `revised.css` |  |
+| Class level badges | At max level, about to level, just levelled. | `revised.css` |  |
+| Court award types | Award type on a court: ladder, title, award, paragon, masterhood, knighthood, custom, note. | `Court_detail.tpl` | Peerage colours differ between here and State of Amtgard. |
+| State of Amtgard peerages | Knight red, paragon purple, master teal. | `StateOfAmtgard_index.tpl` | See Court award types. |
+| Beltline roles | Squire, man-at-arms, woman-at-arms, page, lord's page. | `Reports_beltlineexplorer.tpl`, `reports.css` |  |
+| Top placings | Gold, silver and bronze for first to third. | `Admin_topparks.tpl`, `reports.css`, `StateOfAmtgard_index.tpl` | Two different sets of gold, silver and bronze. |
+| Legend status | Gold treatment reserved for Legends. | `revised.css` |  |
+
+### Categories and types
+
+| Feature | What the colours mean | Where | To standardize later |
+|---|---|---|---|
+| Calendar crowns | Gold for kingdom monarchy, steel blue for principality monarchy, matching the principality map pins. | `Kingdomnew_index.tpl` |  |
+| In-person and online attendance | Indigo in person, sky blue online. | `Reports_attendance.tpl` |  |
+| Officer pills | Purple marks officer-only calendar items. | `revised.css` | The same class is also styled gold earlier in revised.css, from an older use. One of the two rules is probably left over. |
+| Event schedule categories | One bold colour per category with white text in both themes. | `event-board.css` | The colours themselves come from the event data and script, so only the white text shows up here. |
+| Park day purpose | Park day green, fighter practice red, arts purple, other gold. | `revised.css` |  |
+| Company, household and event units | Company, household, event, inactive or retired. | `Search_unit.tpl`, `Unit_unitlist.tpl` | The same badges are defined on two pages. |
+| Park and kingdom events | Tells park events from kingdom events. | `revised.css` |  |
+| Feast tags | Dietary green, allergen red. | `Eventnew_index.tpl` |  |
+
+### Workflow and status
+
+| Feature | What the colours mean | Where | To standardize later |
+|---|---|---|---|
+| Recommendation badges | Has it, already master, retired, passed to local, granted, below rank. | `recs-manager.css`, `revised.css` |  |
+| Recommendation age | Green to red as a recommendation gets older. | `revised.css`, `Court_detail.tpl` | The same scale with two sets of colours. |
+| Court status | Draft, published, complete, staged, granted, skipped. | `Court_detail.tpl`, `Court_list.tpl`, `court-planner.css`, `Kingdomnew_index.tpl`, `Parknew_index.tpl` | The same statuses are defined in four or more files. |
+| Recommendations Manager tracking | Pending, working and done. | `recs-manager.css` | Court_detail.tpl already has a named --cp-trk-* set for the same idea, so it needs no entry here. This could share it. |
+| Court line flags | Passed from a local group, from a recommendation, monarchy only, cleared. | `Court_detail.tpl` |  |
+| Court record outcomes | Given, skipped, walk-on. | `Court_record.tpl` |  |
+| Public and internal notes | Green for text read aloud or shown, yellow for internal notes. | `Court_detail.tpl`, `court-planner.css` |  |
+| Qualification test status | Passed, expired, none, blocked. | `QualTest_take.tpl`, `Playernew_index.tpl` |  |
+| Quiz answers and results | Correct green, wrong red; passed and failed results. | `QualTest_take.tpl`, `QualTest_questions.tpl`, `Playernew_index.tpl` | Written once for the test page and again for the profile. |
+| Question set versions | Live green, draft purple, needs attention orange. | `QualTest_questions.tpl` |  |
+| Survey status | Draft, open, closed. | `Survey_index.tpl` |  |
+| RSVP | Going green, interested gold. | `revised.css`, `Search_event.tpl` |  |
+| Member report rows | Suspended red, dues for life green, no waiver orange. | `reports.css` |  |
+| Voting eligibility | Eligible rows green, active members blue, with check, cross and warning marks. | `Reports_voting_eligible.tpl` |  |
+| Park activity | Overdue gold, never red. | `Admin_parkactivity.tpl` |  |
+| Dues status | Current and dues for life. | `revised.css` |  |
+| Audit log actions | Colour per kind of action, and old, new and changed values. | `Admin_auditlog.tpl` |  |
+| Permission roles | Create green, edit blue, admin red. | `Admin_permissions.tpl`, `Admin_permissions_global.tpl` |  |
+| Schedule board save state | Saved, saving, offline. | `event-board.css` |  |
+
+### Ratings, levels and trends
+
+| Feature | What the colours mean | Where | To standardize later |
+|---|---|---|---|
+| Dietary severity | Mild gold, severe red. | `Eventnew_index.tpl`, `Playernew_index.tpl` | The same scale is defined on two pages. |
+| Weather warnings | Caution gold, warning red. | `Weather_index.tpl`, `Parknew_index.tpl` |  |
+| Up and down trends | Growth green, decline red. | `revised.css`, `Reports_release_utilization.tpl` |  |
+| State of Amtgard park health | New and lost parks, good and bad ratios, risk levels. | `StateOfAmtgard_index.tpl` |  |
+| Expiring links | Timer turns gold, then red. | `SelfReg_form.tpl` |  |
+
+### Artwork
+
+| Feature | What the colours mean | Where | To standardize later |
+|---|---|---|---|
+| Scrollery certificates | Printed parchment and ink. A certificate looks the same in every theme. | `scrollery.css`, `scrollery-hand.css`, `scrollery-signature.css`, `scroll/` |  |
+
+### Colours in scripts (not checked)
+
+- `survey-results.js`: Chart series, sequential and diverging palettes, with light and dark versions.
+- `revised.js`: Kingdom and principality map pins, and contrast picks for hero colours. It also has ordinary greys that are not deliberate.
+- `evb-image.js`: The exported schedule image, always drawn in light colours.
