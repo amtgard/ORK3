@@ -333,6 +333,26 @@ final class TournamentReviewFixesTest extends TestCase
         $this->assertSame($m, (int) $reeveEvent($this->token)['Payload']['mundane_id']);
     }
 
+    /** One request may log two events: both name who did it, and each has its own ActionId. */
+    public function testEveryLoggedEventNamesItsActorAndAction(): void
+    {
+        [$b] = $this->seeded('single', 2);
+        $m = $this->openMatches($b)[0];
+        $this->win($m, (int) $m['Participant1Id']);
+        $this->ok('CompleteBracket', ['BracketId' => $b, 'ActionId' => 'done-1']);
+        $this->ok('UpdateBracket', ['BracketId' => $b, 'StyleNote' => 'after', 'ActionId' => 'note-1']);
+        $this->ok('ResetMatch', ['BracketId' => $b, 'MatchId' => $m['MatchId'], 'ActionId' => 'reset-1']);
+        $rows = $this->fixture->pdo()->query('SELECT type, action_id, actor_id FROM ' . DB_PREFIX . "tournament_event
+            WHERE bracket_id = $b AND action_id IS NOT NULL ORDER BY seq DESC LIMIT 4")->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertSame([
+            'match_reset' => 'reset-1', 'bracket_reopened' => 'reset-1:reopen',
+            'bracket_updated' => 'note-1', 'bracket_finalized' => 'done-1',
+        ], array_column($rows, 'action_id', 'type'));
+        foreach ($rows as $row) {
+            $this->assertGreaterThan(0, (int) $row['actor_id'], $row['type']);
+        }
+    }
+
     public function testAnActorWithoutAPersonaIsNeverNamedByLegalName(): void
     {
         $m = $this->fixture->addPlayer($this->park, 'rvnoname')['mundane_id'];
