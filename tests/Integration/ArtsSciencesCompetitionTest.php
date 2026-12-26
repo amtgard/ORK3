@@ -372,6 +372,43 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->ok($this->call('officer', 'SaveAward', $rule($this->field('Owl'))));
     }
 
+    public function testAnAwardMarkedNoviceOnlyIgnoresEveryoneElse(): void
+    {
+        $this->ok($this->call('officer', 'SaveAward', ['Name' => 'Novice Owl', 'AwardType' => 'best_in_field', 'FieldTaxonomyId' => $this->field('Owl'), 'NoviceOnly' => 1]));
+        $ids = $this->seedJudging();
+        $this->scoreAll($ids, 'judge1', 'artisan1', 4);
+        foreach ($this->ok($this->call('officer', 'ComputeResults'))['Awards'] as $award) {
+            if ($award['Award']['Name'] === 'Novice Owl') {
+                $this->assertSame([], $award['Winners'], 'neither entrant is a novice');
+                return;
+            }
+        }
+        $this->fail('The award is missing from the results.');
+    }
+
+    // ---- judging screen ------------------------------------------------
+
+    public function testJudgeIsToldWhichEntriesToSitOut(): void
+    {
+        $ids = $this->seedJudging();
+        $pid = (int)$this->ok($this->call('officer', 'SaveParticipant', ['MundaneId' => $this->people['judge1']['mundane_id'], 'Persona' => 'Competing judge']));
+        $own = (int)$this->ok($this->call('officer', 'SaveEntry', ['ParticipantId' => $pid, 'TaxonomyId' => $this->field('Dragon'), 'Title' => 'Own piece', 'Override' => 1]));
+        $recused = array_column($this->ok($this->call('judge1', 'GetEntries')), 'Recused', 'EntryId');
+        $this->assertTrue($recused[$own]);
+        $this->assertFalse($recused[$ids['entry_artisan1']], 'a different field is theirs to judge');
+        $this->assertNotContains(true, array_column($this->ok($this->call('judge2', 'GetEntries')), 'Recused'));
+    }
+
+    // The A&S controllers extend a base class that changes under them; a method that clashes with it is
+    // a fatal error on every request, which no service-level test would notice.
+    public function testControllersLoad(): void
+    {
+        foreach (['ArtsSciences', 'ArtsSciencesAjax'] as $name) {
+            require_once DIR_UI . "controller/controller.$name.php";
+            $this->assertTrue(is_subclass_of("Controller_$name", Controller::class));
+        }
+    }
+
     // ---- presets ------------------------------------------------------
 
     public function testFieldPresetKeepsOneSetOfSystemFieldsAndTheirReferences(): void

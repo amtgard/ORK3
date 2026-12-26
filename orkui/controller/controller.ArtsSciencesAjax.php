@@ -35,7 +35,9 @@ class Controller_ArtsSciencesAjax extends Controller
         $error  = $r['Error'] ?? 'Error';
         $detail = $r['Detail'] ?? null;
         if (is_string($detail) && $detail !== '') {
-            $error .= ': ' . $detail;
+            // The detail is a whole sentence written for the person reading it; the status text
+            // ("You have set a parameter incorrectly.") only stands in when there is none.
+            $error = $detail;
         } elseif ($detail !== null) {
             error_log('AS_AUDIT.detail ' . json_encode(['error' => $r['Error'] ?? 'Error', 'detail' => $detail]));
         }
@@ -47,7 +49,7 @@ class Controller_ArtsSciencesAjax extends Controller
         return $this->session->token ?? '';
     }
 
-    private function require_login()
+    private function require_session()
     {
         if (!isset($this->session->user_id)) {
             $this->bail_unauth();
@@ -101,7 +103,7 @@ class Controller_ArtsSciencesAjax extends Controller
     // Route: ArtsSciencesAjax/create
     public function create()
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_csrf();
         $kingdom_id = (int)($_POST['KingdomId'] ?? 0);
         if (!valid_id($kingdom_id)) {
@@ -149,7 +151,7 @@ class Controller_ArtsSciencesAjax extends Controller
     // Route: ArtsSciencesAjax/kingdom/{kingdom_id}
     public function kingdom($p = null)
     {
-        $this->require_login();
+        $this->require_session();
         $kingdom_id = (int) preg_replace('/[^0-9]/', '', $p ?? '');
         if (!valid_id($kingdom_id)) {
             $this->respond(['status' => 1, 'error' => 'KingdomId required']);
@@ -166,7 +168,7 @@ class Controller_ArtsSciencesAjax extends Controller
     // Returns events for the kingdom with at least one calendar detail dated today or later.
     public function future_events($p = null)
     {
-        $this->require_login();
+        $this->require_session();
         $kingdom_id = (int) preg_replace('/[^0-9]/', '', $p ?? '');
         if (!valid_id($kingdom_id)) {
             $this->respond(['status' => 1, 'error' => 'KingdomId required']);
@@ -185,7 +187,7 @@ class Controller_ArtsSciencesAjax extends Controller
     // Token, so no competition/kingdom auth gate is needed here.
     public function my_entries($p = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->respond($this->unwrap($this->ArtsSciences->get_my_entries($this->token())));
     }
 
@@ -193,7 +195,7 @@ class Controller_ArtsSciencesAjax extends Controller
     // Open competitions the caller is a seated judge for (link on their own profile).
     public function my_judging($p = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->respond($this->unwrap($this->ArtsSciences->get_my_judging($this->token())));
     }
 
@@ -203,7 +205,7 @@ class Controller_ArtsSciencesAjax extends Controller
     // blind; the action just authenticates and forwards.
     public function my_entry_results($p = null)
     {
-        $this->require_login();
+        $this->require_session();
         $entry_id = (int) preg_replace('/[^0-9]/', '', $p ?? '');
         if (!valid_id($entry_id)) {
             $this->respond(['status' => 1, 'error' => 'Invalid entry id']);
@@ -214,7 +216,7 @@ class Controller_ArtsSciencesAjax extends Controller
     // Route: ArtsSciencesAjax/comp/{competition_id}/{action}
     public function comp($p = null)
     {
-        $this->require_login();
+        $this->require_session();
         $parts = explode('/', $p ?? '');
         $competition_id = (int) preg_replace('/[^0-9]/', '', $parts[0] ?? '');
         $action = strtolower(trim($parts[1] ?? ''));
@@ -486,7 +488,7 @@ class Controller_ArtsSciencesAjax extends Controller
     // URL: index.php?Route=ArtsSciencesAjax/playersearch/{kingdom_id}&q=…&park_id=…
     public function playersearch($p = null)
     {
-        $this->require_login();
+        $this->require_session();
         $parts = explode('/', $p ?? '');
         $kingdom_id = (int)preg_replace('/[^0-9]/', '', $parts[0] ?? '');
         $park_id    = (int)preg_replace('/[^0-9]/', '', $_GET['park_id'] ?? '');
@@ -513,7 +515,7 @@ class Controller_ArtsSciencesAjax extends Controller
     //   POST: Type=taxonomy|award, PresetId (for get/delete)
     public function preset($p = null)
     {
-        $this->require_login();
+        $this->require_session();
         $parts = explode('/', $p ?? '');
         $kingdom_id = (int) preg_replace('/[^0-9]/', '', $parts[0] ?? '');
         $action     = strtolower(trim($parts[1] ?? ''));

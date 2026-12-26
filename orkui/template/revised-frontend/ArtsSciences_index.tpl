@@ -275,7 +275,7 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 		<div class="as-empty">
 			<i class="fas fa-palette"></i>
 			<div style="font-size:1.1em;color:var(--ork-text);margin-bottom:6px">No competitions yet.</div>
-			<div>Create the first A&amp;S competition for this kingdom to get started.</div>
+			<?php if ($canManage): ?><div>Create the first A&amp;S competition for this kingdom to get started.</div><?php endif; ?>
 		</div>
 	<?php else: ?>
 		<div class="as-card-grid">
@@ -283,7 +283,7 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 				<a class="as-comp-card" href="<?= UIR ?>ArtsComp/<?= (int)$c['CompetitionId'] ?>">
 					<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
 						<div class="as-comp-title"><?= htmlspecialchars($c['Name']) ?></div>
-						<span class="as-status-pill as-status-<?= htmlspecialchars($c['Status']) ?>"><?= htmlspecialchars($c['Status']) ?></span>
+						<span class="as-status-pill as-status-<?= htmlspecialchars($c['Status']) ?>"><?= htmlspecialchars(['draft' => 'Draft', 'open' => 'Open', 'judging' => 'Judging', 'closed' => 'Closed'][$c['Status']] ?? $c['Status']) ?></span>
 					</div>
 					<div class="as-comp-meta">
 						<?php $cardDate = $c['CompetitionDate'] ?? $c['StartDateTime'] ?? null; ?>

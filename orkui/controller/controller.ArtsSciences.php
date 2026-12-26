@@ -12,11 +12,7 @@ class Controller_ArtsSciences extends Controller
     public function index($kingdom_id = null)
     {
         // F3: require login — kills anonymous kingdom enumeration.
-        $uid = (int)($this->session->user_id ?? 0);
-        if ($uid <= 0) {
-            header('Location: ' . UIR . 'Login/login');
-            exit;
-        }
+        $this->require_login('ArtsSciences/index/' . (int)preg_replace('/[^0-9]/', '', (string)$kingdom_id));
 
         $kingdom_id = (int) preg_replace('/[^0-9]/', '', (string)$kingdom_id);
         if (!$kingdom_id) {
@@ -55,11 +51,7 @@ class Controller_ArtsSciences extends Controller
     public function competition($competition_id = null)
     {
         // F3: require login — kills anonymous competition enumeration.
-        $uid = (int)($this->session->user_id ?? 0);
-        if ($uid <= 0) {
-            header('Location: ' . UIR . 'Login/login');
-            exit;
-        }
+        $this->require_login('ArtsComp/' . (int)preg_replace('/[^0-9]/', '', (string)$competition_id));
 
         $competition_id = (int) preg_replace('/[^0-9]/', '', (string)$competition_id);
         if (!$competition_id) {

@@ -42,6 +42,28 @@
 	$hidePersona = $isJudgeOnly && !empty($competition['AnonymousJudging']);
 	$aggMethod   = (string)($competition['AggregationMethod'] ?? 'average');
 
+	$isClosed   = strtolower($compStatus) === 'closed';
+	$statusLabels = ['draft' => 'Draft', 'open' => 'Open', 'judging' => 'Judging', 'closed' => 'Closed'];
+	$aggLabels = [
+		'average'   => 'Average all judges',
+		'sum'       => 'Sum all judges',
+		'median'    => 'Median',
+		'drop_high' => 'Average, drop highest',
+		'drop_low'  => 'Average, drop lowest',
+		'drop_both' => 'Average, drop high & low',
+	];
+	// Entrants, entries, fields and judges are readable by officers and judges, and by every member
+	// once the competition closes (the lib's can_view_competition). Until then a member's page shows
+	// the basics only, so no tab opens onto a refusal.
+	$canViewLists = $canManage || $isJudge || $isClosed;
+	// Per-judge scores: all of them for an officer, a judge's own under named judging, else none.
+	$canViewGrid  = $resultsPublished && ($canManage || ($isJudgeOnly && empty($competition['AnonymousJudging'])));
+	// A judging window can cross midnight, so name the day whenever it is not the competition's.
+	$fmtWhen = function ($dt) use ($compDate) {
+		$ts = strtotime($dt);
+		return date(date('Y-m-d', $ts) === substr($compDate, 0, 10) ? 'g:i A' : 'M j, g:i A', $ts);
+	};
+
 	// F32/F28: surface uneven judge coverage — decisive when the method SUMS judge scores
 	// (differing counts make totals incomparable) and a general incomplete-ballot heads-up.
 	$resultsWarnings = [];
@@ -67,9 +89,13 @@
 			$under = 0;
 			foreach ($scored as $e) { if ((int)($e['JudgeCount'] ?? 0) < $totalJudges) { $under++; } }
 			if ($under > 0) {
-				$resultsWarnings[] = ($under === count($scored))
-					? 'No entry has been scored by all ' . $totalJudges . ' judges yet — totals are provisional.'
-					: $under . ' of ' . count($scored) . ' scored entries have not yet been seen by every judge (incomplete ballots).';
+				if ($isClosed) {
+					$resultsWarnings[] = $under . ' of ' . count($scored) . ' scored entries were not scored by every judge.';
+				} else {
+					$resultsWarnings[] = ($under === count($scored))
+						? 'No entry has been scored by all ' . $totalJudges . ' judges yet — totals are provisional.'
+						: $under . ' of ' . count($scored) . ' scored entries have not yet been seen by every judge (incomplete ballots).';
+				}
 			}
 		}
 	}
@@ -196,7 +222,10 @@ span.as-row-actions { display: inline-flex; align-items: center; justify-content
 .as-btn:focus-visible,
 .as-view-toggle .as-view-btn:focus-visible { outline: 2px solid #5a67d8; outline-offset: 2px; }
 .as-btn-primary { background: linear-gradient(135deg, #5a67d8, #805ad5); color: #fff; border: none; }
-.as-btn-primary:hover { filter: brightness(1.06); color: #fff; }
+.as-btn-primary:hover { filter: brightness(1.06); background: linear-gradient(135deg, #4c51bf, #6b46c1); color: #fff; }
+.as-btn-danger { background: transparent; color: #c53030; border-color: rgba(229,62,62,0.4); }
+.as-btn-danger:hover { background: rgba(229,62,62,0.1); }
+html[data-theme="dark"] .as-btn-danger { color: #feb2b2; }
 .as-btn-ghost { background: transparent; border: none; color: var(--ork-text-muted); padding: 4px 8px; cursor: pointer; }
 /* M29: every ghost action used to turn red on hover, so Edit read as destructive as Delete.
    Neutral hover for ordinary actions; destructive rows carry .as-btn-danger-ghost and stay
@@ -266,6 +295,18 @@ html[data-theme="dark"] .as-row-tools button.as-row-del:hover { color: #fc8181; 
 #as-judging-entry-picker { min-width: 280px; max-width: 100%; text-overflow: ellipsis; }
 /* Judging toolbar: same declarations that were inline on the wrapper <div>, moved into CSS so
    the narrow-width blocks can restack it (desktop rendering is unchanged). */
+.as-judging-toolbar select { padding: 7px 10px; border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-input-bg); color: var(--ork-text); font-size: 0.9em; }
+.as-judging-note { margin: 0 0 14px; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--ork-border); border-left: 4px solid #5a67d8; background: var(--ork-bg-secondary); color: var(--ork-text); font-size: 0.9em; }
+/* Under the entry title on a phone, where the Participant / Field / Judges columns are hidden. */
+.as-lb-sub { display: none; }
+/* Setup: the competition's three steps, with the one action that comes next. */
+.as-stage { border: 1px solid var(--ork-border); border-radius: 10px; padding: 14px 16px; margin-bottom: 22px; background: var(--ork-bg-secondary); }
+.as-stage-steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0 0 10px; padding: 0; }
+.as-stage-steps li { display: flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--ork-border); background: var(--ork-card-bg); color: var(--ork-text-muted); font-size: 0.84em; margin: 0; }
+.as-stage-steps li.as-stage-done { color: var(--ork-text); }
+.as-stage-steps li.as-stage-now { border-color: transparent; background: linear-gradient(135deg, #5a67d8, #805ad5); color: #fff; font-weight: 700; }
+.as-stage-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.as-stage-next p { margin: 0; text-align: left; flex: 1 1 260px; font-size: 0.9em; color: var(--ork-text); }
 .as-judging-toolbar { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 .as-tax-badge-system   { background: rgba(90,103,216,0.18); color: #4c51bf; }
 .as-tax-badge-inactive { background: rgba(160,174,192,0.25); color: #4a5568; }
@@ -684,7 +725,7 @@ html[data-theme="dark"] .as-preset-bar .as-preset-current b { color: #a3bffa; }
 .as-pill-picker .as-pill-empty { color: var(--ork-text-muted); font-style: italic; padding: 6px 0; font-size: 0.86em; }
 .as-cascade-sub { margin-top: 10px; }
 
-.as-guild-h { width: 32px; text-align: center !important; position: relative; cursor: help; }
+.as-guild-h { width: 1%; white-space: nowrap; text-align: center !important; position: relative; cursor: help; }
 /* M28: the four ladder-column headers were hover-only, so their meaning ("Current Ladder Rank
    for Owl", …) was unreachable by keyboard and by touch. They now carry tabindex="0" and an
    aria-label, and the tip also opens on :focus-visible and on tap (.as-tip-open, toggled by the
@@ -921,14 +962,24 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	.as-judging-entry-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 	.as-judging-entry-nav > label { flex: 0 0 100%; margin-right: 0 !important; }
 	.as-judging-entry-nav > .as-judging-nav { flex: 0 0 auto; }
-	.as-judging-entry-nav > #as-judging-entry-picker { flex: 1 1 auto; width: auto; min-width: 0; }
+	.as-judging-entry-nav > #as-judging-entry-picker { flex: 1 1 0; width: auto; min-width: 0; }
 	.as-judging-entry-nav > #as-judging-progress { flex: 0 0 100%; margin-left: 0 !important; }
 	/* M4b: #as-judging-entry-picker was capped but its sibling #as-judge-picker ("Judging as:")
 	   still took its intrinsic width (~327px) and overran a 320px viewport by 37px. Capping
 	   EVERY select in the toolbar with one selector means a third one cannot regress the same
 	   way; the id-specific rule above still wins for the entry picker, so its flex sizing (and
 	   the layout the QA pass verified) is unchanged. */
-	.as-judging-toolbar select { width: 100%; max-width: 100%; min-width: 0; }
+	/* 16px keeps iOS from zooming the page when the picker takes focus. */
+	.as-judging-toolbar select { width: 100%; max-width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+
+	/* Six columns pushed the final score past the right edge. Participant, field and judge count
+	   move under the title so rank, title and score all fit. */
+	.as-lb-table th:nth-child(3), .as-lb-table td:nth-child(3),
+	.as-lb-table th:nth-child(4), .as-lb-table td:nth-child(4),
+	.as-lb-table th:nth-child(5), .as-lb-table td:nth-child(5) { display: none; }
+	.as-lb-table .as-lb-sub { display: block; margin-top: 2px; font-size: 0.86em; color: var(--ork-text-muted); }
+	.as-lb-table { min-width: 0; width: 100%; }
+	.as-stage-next .as-btn { width: 100%; min-height: 44px; }
 
 	/* M5: the 4-across settings rows wrap to 2x2 instead of clipping their own values. */
 	.as-field-row { flex-wrap: wrap; }
@@ -1142,16 +1193,16 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 	<div class="as-hero">
 		<div>
 			<div class="as-kingdom-link"><a href="<?= UIR ?>ArtsSciences/index/<?= $kingdom_id ?>"><i class="fas fa-arrow-left"></i> All Competitions</a> &nbsp;·&nbsp; <a href="<?= UIR ?>Kingdom/profile/<?= $kingdom_id ?>"><i class="fas fa-crown"></i> <?= htmlspecialchars($kingdom_name) ?></a></div>
-			<h1><i class="fas fa-trophy"></i> <?= htmlspecialchars($compName) ?> &nbsp; <span class="as-status-pill as-status-<?= htmlspecialchars($compStatus) ?>"><?= htmlspecialchars($compStatus) ?></span></h1>
+			<h1><i class="fas fa-trophy"></i> <?= htmlspecialchars($compName) ?> &nbsp; <span class="as-status-pill as-status-<?= htmlspecialchars($compStatus) ?>"><?= htmlspecialchars($statusLabels[$compStatus] ?? $compStatus) ?></span></h1>
 			<?php if ($compDesc): ?>
 				<div class="as-comp-desc"><?= htmlspecialchars($compDesc) ?></div>
 			<?php endif; ?>
 			<div class="as-hero-meta">
 				<?php if ($compDate): ?><span><i class="far fa-calendar"></i> <?= htmlspecialchars(date('M j, Y', strtotime($compDate))) ?></span><?php endif; ?>
-				<?php if ($compEntriesDueAt): ?><span><i class="far fa-flag"></i> Entries due <?= htmlspecialchars(date('g:i A', strtotime($compEntriesDueAt))) ?></span><?php endif; ?>
-				<?php if ($compJudgingStarts || $compJudgingEnds): ?><span><i class="far fa-clock"></i> Judging <?= htmlspecialchars($compJudgingStarts ? date('g:i A', strtotime($compJudgingStarts)) : '?') ?> – <?= htmlspecialchars($compJudgingEnds ? date('g:i A', strtotime($compJudgingEnds)) : '?') ?></span><?php endif; ?>
-				<span><i class="fas fa-balance-scale"></i> <?= $scoringMin ?>–<?= $scoringMax ?> · step <?= $scoringIncrement ?></span>
-				<span><i class="fas fa-cogs"></i> <?= htmlspecialchars($competition['AggregationMethod'] ?? 'average') ?></span>
+				<?php if ($compEntriesDueAt): ?><span><i class="far fa-flag"></i> Entries due <?= htmlspecialchars($fmtWhen($compEntriesDueAt)) ?></span><?php endif; ?>
+				<?php if ($compJudgingStarts || $compJudgingEnds): ?><span><i class="far fa-clock"></i> Judging <?= htmlspecialchars($compJudgingStarts ? $fmtWhen($compJudgingStarts) : '?') ?> – <?= htmlspecialchars($compJudgingEnds ? $fmtWhen($compJudgingEnds) : '?') ?></span><?php endif; ?>
+				<span><i class="fas fa-balance-scale"></i> Scored <?= $scoringMin ?>–<?= $scoringMax ?> · step <?= $scoringIncrement ?></span>
+				<span><i class="fas fa-cogs"></i> Final score: <?= htmlspecialchars(lcfirst($aggLabels[$aggMethod] ?? $aggMethod)) ?></span>
 			</div>
 		</div>
 		<?php if ($canManage): ?>
@@ -1161,24 +1212,26 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 		<?php endif; ?>
 	</div>
 
+	<?php if ($canViewLists): ?>
 	<div class="as-stats-row">
 		<div class="as-stat-card"><div class="as-stat-icon"><i class="fas fa-users"></i></div><div><div class="as-stat-number"><?= count($participants) ?></div><div class="as-stat-label">Participants</div></div></div>
 		<div class="as-stat-card"><div class="as-stat-icon"><i class="fas fa-scroll"></i></div><div><div class="as-stat-number"><?= count($entries) ?></div><div class="as-stat-label">Entries</div></div></div>
 		<div class="as-stat-card"><div class="as-stat-icon"><i class="fas fa-gavel"></i></div><div><div class="as-stat-number" id="as-judge-count">—</div><div class="as-stat-label">Judges</div></div></div>
 		<div class="as-stat-card"><div class="as-stat-icon"><i class="fas fa-medal"></i></div><div><div class="as-stat-number"><?= count($awards) ?></div><div class="as-stat-label">Awards</div></div></div>
 	</div>
+	<?php endif; ?>
 
 	<div class="as-tabs">
 		<ul class="as-tab-nav" role="tablist" aria-label="Competition sections">
 			<li role="presentation"><button type="button" class="as-tab as-tab-active" role="tab" id="as-tabbtn-results" aria-controls="as-tab-results" aria-selected="true" tabindex="0" data-astab="results"><i class="fas fa-medal"></i> Results</button></li>
-			<?php if (!$isJudgeOnly): ?>
+			<?php if ($canViewLists && !$isJudgeOnly): ?>
 				<li role="presentation"><button type="button" class="as-tab" role="tab" id="as-tabbtn-taxonomy" aria-controls="as-tab-taxonomy" aria-selected="false" tabindex="-1" data-astab="taxonomy"><i class="fas fa-sitemap"></i> Fields &amp; Categories</button></li>
 			<?php endif; ?>
-			<?php if (!$hidePersona): /* F5: blind judge-only viewers must not browse the entrant roster / entry list under anonymous judging (mirrors the Taxonomy/Judges tab gating). */ ?>
+			<?php if ($canViewLists && !$hidePersona): /* F5: blind judge-only viewers must not browse the entrant roster / entry list under anonymous judging (mirrors the Taxonomy/Judges tab gating). */ ?>
 				<li role="presentation"><button type="button" class="as-tab" role="tab" id="as-tabbtn-participants" aria-controls="as-tab-participants" aria-selected="false" tabindex="-1" data-astab="participants"><i class="fas fa-users"></i> Participants</button></li>
 				<li role="presentation"><button type="button" class="as-tab" role="tab" id="as-tabbtn-entries" aria-controls="as-tab-entries" aria-selected="false" tabindex="-1" data-astab="entries"><i class="fas fa-scroll"></i> Entries</button></li>
 			<?php endif; ?>
-			<?php if (!$isJudgeOnly): ?>
+			<?php if ($canViewLists && !$isJudgeOnly): ?>
 				<li role="presentation"><button type="button" class="as-tab" role="tab" id="as-tabbtn-judges" aria-controls="as-tab-judges" aria-selected="false" tabindex="-1" data-astab="judges"><i class="fas fa-gavel"></i> Judges</button></li>
 			<?php endif; ?>
 			<?php if ($isJudge || $canManage): ?>
@@ -1193,11 +1246,11 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 		<div class="as-tab-panel" id="as-tab-results" role="tabpanel" aria-labelledby="as-tabbtn-results" tabindex="0">
 			<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
 				<div>
-					<h3 class="as-section-title">Results <span style="font-weight:400;font-size:0.8em;color:var(--ork-text-muted)">(live)</span></h3>
-					<div class="as-section-sub">Computed from current scores using the configured aggregation method. <span id="as-results-updated" role="status" aria-live="polite" style="font-style:italic"></span></div>
+					<h3 class="as-section-title">Results<?php if ($resultsPublished && !$isClosed): ?> <span style="font-weight:400;font-size:0.8em;color:var(--ork-text-muted)">(live)</span><?php endif; ?></h3>
+					<div class="as-section-sub"><?= !$resultsPublished ? '' : ($isClosed ? 'Final results, fixed when the competition closed.' : 'Worked out from the scores entered so far. Members see results once the competition closes.') ?> <span id="as-results-updated" role="status" aria-live="polite" style="font-style:italic"></span></div>
 				</div>
 				<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-					<?php if ($resultsPublished): ?>
+					<?php if ($canViewGrid): ?>
 					<div class="as-view-toggle" role="group" aria-label="Results view">
 						<button type="button" class="as-btn as-view-btn as-view-active" id="as-view-list" aria-pressed="true">List</button>
 						<button type="button" class="as-btn as-view-btn" id="as-view-grid" aria-pressed="false">Grid</button>
@@ -1205,9 +1258,9 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 					<?php endif; ?>
 					<?php if ($canManage): ?>
 					<div style="display:flex;gap:6px;align-items:center">
-						<button type="button" class="as-btn" id="as-results-refresh"><i class="fas fa-sync"></i> Refresh</button>
+						<?php if (!$isClosed): ?><button type="button" class="as-btn" id="as-results-refresh"><i class="fas fa-sync"></i> Refresh</button><?php endif; ?>
 						<a class="as-btn" href="<?= UIR ?>ArtsSciences/csv/<?= $cid ?>"><i class="fas fa-file-csv"></i> Export CSV</a>
-						<a class="as-btn" href="<?= UIR ?>ArtsSciences/csv/<?= $cid ?>?IncludeFeedback=1"><i class="fas fa-comment"></i> Export with Feedback</a>
+						<a class="as-btn" href="<?= UIR ?>ArtsSciences/csv/<?= $cid ?>&amp;IncludeFeedback=1"><i class="fas fa-comment"></i> Export with Feedback</a>
 					</div>
 					<?php endif; ?>
 				</div>
@@ -1222,13 +1275,13 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			<?php if (!$resultsPublished): ?>
 				<div class="as-empty-mini" id="as-results-unpublished">
 					<i class="fas fa-hourglass-half" style="font-size:1.4em;display:block;margin-bottom:8px;opacity:0.6"></i>
-					Results are not yet published. Winners and the leaderboard will appear here once judging closes.
+					Results are not published yet. Winners and the leaderboard will appear here once the competition closes.
 				</div>
 			<?php else: ?>
 			<div id="as-leaderboard-wrap">
-			<h3 class="as-section-title">Live Leaderboard</h3>
+			<h3 class="as-section-title">Leaderboard</h3>
 			<div class="as-table-scroll">
-			<table class="as-table">
+			<table class="as-table as-lb-table">
 				<thead><tr><th>Rank</th><th>Title</th><th><?= $hidePersona ? 'Entry #' : 'Participant' ?></th><th>Field/Category</th><th>Judges</th><th style="text-align:right">Final Score</th></tr></thead>
 				<!-- F57: JS renderLeaderboard() (fed by INITIAL_RESULTS_BUNDLE on first paint) is the
 				     sole authority for these rows — the duplicated PHP render was removed to avoid
@@ -1240,7 +1293,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 
 			<div id="as-results-grid" style="display:none">
 				<h3 class="as-section-title" style="margin-top:24px">Results Grid</h3>
-				<div class="as-section-sub">Each judge's score per entry. Rows sorted by Final Score. <span id="as-grid-method-caption" style="font-style:italic"></span></div>
+				<div class="as-section-sub"><?= $isJudgeOnly ? 'Your own score for each entry.' : "Each judge's score per entry." ?> Rows sorted by Final Score. <span id="as-grid-method-caption" style="font-style:italic"></span></div>
 				<div class="as-grid-legend">
 					<span class="as-grid-legend-item"><span class="as-grid-legend-swatch as-grid-cell-pending">—</span> not yet scored</span>
 					<span class="as-grid-legend-item"><span class="as-grid-legend-swatch as-grid-cell-na">·</span> judge not assigned to this field</span>
@@ -1258,8 +1311,8 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 				</div>
 			</div>
 
-			<h3 class="as-section-title" style="margin-top:28px">Award Winners <span style="font-weight:400;font-size:0.8em;color:var(--ork-text-muted)">(live)</span></h3>
-			<div class="as-section-sub">Winner(s) computed for each award from the current scores.</div>
+			<h3 class="as-section-title" style="margin-top:28px">Award Winners</h3>
+			<?php if (!$isClosed): ?><div class="as-section-sub">Who would win each award with the scores entered so far.</div><?php endif; ?>
 			<!-- F57: JS renderAwardsList() (fed by INITIAL_RESULTS_BUNDLE on first paint) is the sole
 			     authority for the award-winners table — the duplicated PHP render (including the
 			     empty/"No awards configured" state) was removed to avoid a double render / flash. -->
@@ -1267,7 +1320,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			<?php endif; /* $resultsPublished */ ?>
 		</div>
 
-		<?php if (!$isJudgeOnly): ?>
+		<?php if ($canViewLists && !$isJudgeOnly): ?>
 		<!-- ============ TAXONOMY (drag-drop tree) ============ -->
 		<div class="as-tab-panel" id="as-tab-taxonomy" style="display:none" role="tabpanel" aria-labelledby="as-tabbtn-taxonomy" tabindex="0">
 			<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -1297,7 +1350,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 		</div>
 		<?php endif; /* !$isJudgeOnly: taxonomy */ ?>
 
-		<?php if (!$hidePersona): /* F5: hide the roster/entry management panels from blind judge-only viewers under anonymous judging. */ ?>
+		<?php if ($canViewLists && !$hidePersona): /* F5: hide the roster/entry management panels from blind judge-only viewers under anonymous judging. */ ?>
 		<!-- ============ PARTICIPANTS ============ -->
 		<div class="as-tab-panel" id="as-tab-participants" style="display:none" role="tabpanel" aria-labelledby="as-tabbtn-participants" tabindex="0">
 			<div class="as-btn-row">
@@ -1308,7 +1361,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 				<!-- M28: the four ladder headers are the only place their meaning is documented, so each
 				     is focusable (keyboard + tap opens the tip) and carries the full name as its
 				     accessible name — the single letter alone tells assistive tech nothing. -->
-				<thead><tr><th>Persona</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Owl (M = Master)" aria-label="Owl — current ladder rank (M = Master)">O</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Garber (M = Master)" aria-label="Garber — current ladder rank (M = Master)">G</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Dragon (M = Master)" aria-label="Dragon — current ladder rank (M = Master)">D</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Smith (M = Master)" aria-label="Smith — current ladder rank (M = Master)">S</th><th>Park</th><th>Novice</th><th>Notes</th><?php if ($canManage): ?><th><span class="as-sr-only">Actions</span></th><?php endif; ?></tr></thead>
+				<thead><tr><th>Persona</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Owl (M = Master)" aria-label="Owl — current ladder rank (M = Master)">Owl</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Garber (M = Master)" aria-label="Garber — current ladder rank (M = Master)">Garber</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Dragon (M = Master)" aria-label="Dragon — current ladder rank (M = Master)">Dragon</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Smith (M = Master)" aria-label="Smith — current ladder rank (M = Master)">Smith</th><th>Park</th><th>Novice</th><th>Notes</th><?php if ($canManage): ?><th><span class="as-sr-only">Actions</span></th><?php endif; ?></tr></thead>
 				<tbody id="as-participants-body">
 					<tr><td colspan="<?= $canManage ? 9 : 8 ?>" class="as-empty-mini">Loading participants…</td></tr>
 				</tbody>
@@ -1332,7 +1385,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 		</div>
 		<?php endif; /* !$hidePersona: participants + entries panels */ ?>
 
-		<?php if (!$isJudgeOnly): ?>
+		<?php if ($canViewLists && !$isJudgeOnly): ?>
 		<!-- ============ JUDGES ============ -->
 		<div class="as-tab-panel" id="as-tab-judges" style="display:none" role="tabpanel" aria-labelledby="as-tabbtn-judges" tabindex="0">
 			<div class="as-btn-row">
@@ -1376,7 +1429,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 				</div>
 			</div>
 			<div id="as-judging-form-host">
-				<div class="as-empty-mini">Pick an entry above to score.</div>
+				<div class="as-empty-mini">Loading entries…</div>
 			</div>
 		</div>
 		<?php endif; ?>
@@ -1390,6 +1443,31 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			     it would stay glued to the bottom of a phone viewport, covering all of them.
 			     Bounded here, it un-sticks as soon as the settings section has been scrolled past.
 			     Contents are unchanged and un-reindented so the diff stays reviewable. -->
+			<?php
+			$stageKeys  = array_keys($statusLabels);
+			$stageIdx   = max(0, (int)array_search($compStatus, $stageKeys, true));
+			$stageTitle = ['draft' => 'Draft', 'open' => 'Open for entries', 'judging' => 'Judging', 'closed' => 'Closed, results published'];
+			// status => [what it means now, next status, button label, icon]
+			$stageNext  = [
+				'draft'   => ['Only officers and judges can see this competition. Set up fields, criteria, awards and judges, then open it.', 'open', 'Open for entries', 'fa-door-open'],
+				'open'    => ['Entries can be added. Judges cannot save scores until you start judging.', 'judging', 'Start judging', 'fa-gavel'],
+				'judging' => ['Judges can save scores. When they are done, close the competition to fix the results and show them to members.', 'closed', 'Close and publish results', 'fa-flag-checkered'],
+				'closed'  => ['Results are fixed and visible to members. Reopen judging only if a score has to be corrected; results are hidden from members until you close it again.', 'judging', 'Reopen judging', 'fa-undo'],
+			][$compStatus] ?? null;
+			?>
+			<?php if ($stageNext): ?>
+			<div class="as-stage">
+				<ol class="as-stage-steps" aria-label="Competition stages">
+					<?php foreach ($stageKeys as $_i => $_k): ?>
+						<li class="<?= $_i < $stageIdx ? 'as-stage-done' : ($_i === $stageIdx ? 'as-stage-now' : '') ?>"<?= $_i === $stageIdx ? ' aria-current="step"' : '' ?>><?php if ($_i < $stageIdx): ?><i class="fas fa-check"></i> <?php endif; ?><?= $stageTitle[$_k] ?></li>
+					<?php endforeach; ?>
+				</ol>
+				<div class="as-stage-next">
+					<p><?= $stageNext[0] ?></p>
+					<button type="button" class="as-btn<?= $compStatus === 'closed' ? '' : ' as-btn-primary' ?>" id="as-stage-btn" data-status="<?= $stageNext[1] ?>"><i class="fas <?= $stageNext[3] ?>"></i> <?= $stageNext[2] ?></button>
+				</div>
+			</div>
+			<?php endif; ?>
 			<div class="as-setup-settings">
 			<h3 class="as-section-title">Competition Settings</h3>
 			<div class="as-field"><label for="as-set-name">Name</label><input type="text" id="as-set-name" value="<?= htmlspecialchars($compName) ?>"></div>
@@ -1397,8 +1475,8 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			<div class="as-field-row">
 				<div class="as-field"><label for="as-set-status">Status</label>
 					<select id="as-set-status">
-						<?php foreach (['draft','open','judging','closed'] as $s): ?>
-							<option value="<?= $s ?>" <?= $s===$compStatus?'selected':'' ?>><?= $s ?></option>
+						<?php foreach ($statusLabels as $s => $slbl): ?>
+							<option value="<?= $s ?>" <?= $s===$compStatus?'selected':'' ?>><?= $slbl ?></option>
 						<?php endforeach; ?>
 					</select>
 				</div>
@@ -1411,15 +1489,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 • Average, drop high &amp; low — discards both ends, averages the middle">?</span></label>
 					<select id="as-set-agg">
 						<?php
-						$_aggLabels = [
-							'average'   => 'Average all judges',
-							'sum'       => 'Sum all judges',
-							'median'    => 'Median',
-							'drop_high' => 'Average, drop highest',
-							'drop_low'  => 'Average, drop lowest',
-							'drop_both' => 'Average, drop high & low',
-						];
-						foreach ($_aggLabels as $m => $label): ?>
+						foreach ($aggLabels as $m => $label): ?>
 							<option value="<?= $m ?>" <?= $m===($competition['AggregationMethod']??'')?'selected':'' ?>><?= htmlspecialchars($label) ?></option>
 						<?php endforeach; ?>
 					</select>
@@ -1457,7 +1527,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 					<input type="time" id="as-set-judge-end" value="<?= htmlspecialchars($compJudgingEnds ? date('H:i', strtotime($compJudgingEnds)) : '') ?>">
 				</div>
 			</div>
-			<div class="as-help" style="margin:-6px 0 8px;font-size:0.78em">Setting <strong>Judging Starts</strong> auto-fills <strong>Judging Ends</strong> (+3 hours) and <strong>Entries Due By</strong> (–30 minutes) — overwrite either to override.</div>
+			<div class="as-help" style="margin:-6px 0 8px;font-size:0.78em">Setting <strong>Judging Starts</strong> auto-fills <strong>Judging Ends</strong> (+3 hours) and <strong>Entries Due By</strong> (–30 minutes) — overwrite either to override. An end time earlier than the start counts as the next day.</div>
 			<div class="as-field"><label><input type="checkbox" id="as-set-anon" <?= !empty($competition['AnonymousJudging']) ? 'checked' : '' ?>> Anonymous judging</label></div>
 			<div class="as-field"><label for="as-set-share">Share results with entrants <span class="as-help-tip" tabindex="0" role="button" aria-label="Once this competition is closed, entrants can view their own results from their profile. Off — nothing is shared. Feedback only — judges' written feedback, no numbers. Scores only — aggregate and per-criterion scores, no feedback. Scores and feedback — both. Judge identities are always blinded." data-tip="Once this competition is closed, entrants can view their own results from their profile:
 • Off — nothing is shared
@@ -1490,7 +1560,7 @@ Judge identities are always blinded.">?</span></label>
 			<hr style="border:none;border-top:1px solid var(--ork-border);margin:24px 0">
 
 			<h3 class="as-section-title">Awards</h3>
-			<div class="as-section-sub">Each award computes its winner dynamically from current scores.</div>
+			<div class="as-section-sub">Winners are worked out from the scores. Edit an award to change how it is decided.</div>
 			<div class="as-preset-bar" data-preset-bar="award">
 				<label for="as-preset-select-award"><i class="fas fa-bookmark"></i> Award Preset:</label>
 				<select id="as-preset-select-award" data-preset-select><option value="">— Select a preset —</option></select>
@@ -1503,7 +1573,7 @@ Judge identities are always blinded.">?</span></label>
 			</div>
 			<div class="as-table-scroll">
 			<table class="as-table">
-				<thead><tr><th>Name</th><th>Type</th><th>Notes</th><th><span class="as-sr-only">Actions</span></th></tr></thead>
+				<thead><tr><th>Name</th><th>Type</th><th>How it is decided</th><th><span class="as-sr-only">Actions</span></th></tr></thead>
 				<tbody id="as-awards-body"><tr><td colspan="4" class="as-empty-mini">Loading…</td></tr></tbody>
 			</table>
 			</div>
@@ -1590,6 +1660,14 @@ Judge identities are always blinded.">?</span></label>
 			<div class="as-field-row">
 				<div class="as-field"><label for="as-entry-title">Title <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-entry-title" aria-required="true"></div>
 				<div class="as-field" style="max-width:160px"><label for="as-entry-number">Entry # (anonymizing tag)</label><input type="text" id="as-entry-number" placeholder="auto"></div>
+			</div>
+			<div class="as-field" id="as-entry-status-row"><label for="as-entry-status">Status</label>
+				<select id="as-entry-status">
+					<option value="registered">Registered</option>
+					<option value="checked_in">Checked in</option>
+					<option value="withdrawn">Withdrawn (not judged)</option>
+					<option value="disqualified">Disqualified (not judged)</option>
+				</select>
 			</div>
 			<div class="as-field"><label for="as-entry-desc">Description</label><textarea id="as-entry-desc"></textarea></div>
 			<div class="as-field"><label for="as-entry-doc">Documentation</label><textarea id="as-entry-doc" placeholder="Sources, process notes, materials, time invested, historical inspiration…"></textarea></div>
@@ -1802,6 +1880,14 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	var canManage = <?= $canManage ? 'true' : 'false' ?>;
 	var isJudge   = <?= $isJudge ? 'true' : 'false' ?>;
 	var IS_JUDGE_ONLY = <?= !empty($isJudgeOnly) ? 'true' : 'false' ?>;
+	var COMP_STATUS = <?= json_encode($compStatus) ?>;
+	var COMP_CLOSED = <?= $isClosed ? 'true' : 'false' ?>;
+	var CAN_VIEW_LISTS = <?= $canViewLists ? 'true' : 'false' ?>;
+	var AWARD_TYPE_LABELS = {
+		best_in_show: 'Best in Show', best_in_field: 'Best in Field', best_in_category: 'Best in Category',
+		best_x_of_y: 'Top-N (Dragonmaster)', best_novice: 'Best Novice', best_documentation: 'Best Documentation', custom: 'Custom'
+	};
+	function awardTypeLabel(t){ return AWARD_TYPE_LABELS[t] || String(t || 'custom').replace(/_/g, ' '); }
 	var selfJudgeId = <?= $selfJudgeId !== null ? (int)$selfJudgeId : 'null' ?>;
 	// F15: server-computed results bundle for the initial paint. The FIRST Results-tab
 	// activation renders from this instead of firing a redundant compute_results fetch;
@@ -1823,16 +1909,31 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// Award recommendations (judging form). Inlined kingdom award options + rec context cache.
 	var AS_REC_AWARD_OPTIONS_HTML = <?= json_encode('<option value="">Select award…</option>' . ($rec_award_options_html ?? '')) ?>;
 	var AS_REC_NOTE_MAX = 400;
-	var AS_REC_CTX_BY_ENTRY = {}; // EntryId -> {ArtisanMundaneId, AwardRanks, ExistingRec}
+	var AS_REC_CTX_BY_ENTRY = {}; // EntryId -> {HasArtisan, AwardRanks, ExistingRec}
 
+	// Every A&S request goes through here. It always resolves to the {status, error, result} the
+	// server sends; a dropped connection or a reply that is not JSON becomes an error of the same
+	// shape, so each caller's ordinary "status !== 0" branch reports it instead of failing silently.
+	function asFetchJson(url, opts){
+		opts = opts || {};
+		opts.credentials = 'same-origin';
+		opts.headers = { 'X-CSRF-Token': (window.AS_CSRF || '') };
+		return fetch(url, opts).then(function(r){
+			return r.text().then(function(t){
+				var j = null;
+				try { j = JSON.parse(t); } catch (e) { /* reported below */ }
+				return (j && typeof j === 'object') ? j : { status: -1, error: 'The server could not complete that. Try again in a moment.' };
+			});
+		}).catch(function(){
+			return { status: -1, error: 'Could not reach the server. Check your connection and try again.' };
+		});
+	}
 	var ASApi = {
 		comp: function(action, data) {
 			var fd;
 			if (data instanceof FormData) fd = data;
 			else { fd = new FormData(); for (var k in data) if (data[k] !== undefined && data[k] !== null) fd.append(k, data[k]); }
-			return fetch(UIR + 'ArtsSciencesAjax/comp/' + COMP_ID + '/' + action, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF-Token': (window.AS_CSRF || '') } })
-				.then(function(r){ return r.json(); })
-				.then(function(j){ return j; });
+			return asFetchJson(UIR + 'ArtsSciencesAjax/comp/' + COMP_ID + '/' + action, { method: 'POST', body: fd });
 		},
 		list: function(action) { // GET-friendly variants still use POST harness
 			return this.comp(action, {});
@@ -1877,7 +1978,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 
 	// --------- tabs ---------
-	function defaultTabName(){ return IS_JUDGE_ONLY ? 'judging' : 'results'; }
+	function defaultTabName(){ return (IS_JUDGE_ONLY && !COMP_CLOSED) ? 'judging' : 'results'; }
 	// M34: read the tab out of the CURRENT url (used by the popstate handler below).
 	function tabFromUrl(){
 		var m = /[?&]tab=([^&]*)/.exec(window.location.search);
@@ -2184,7 +2285,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	});
 
 	// --------- inline toast (non-blocking replacement for alert) ---------
-	function asToast(msg, isError){
+	function asToast(msg, isError, ms){
 		var wrap = document.getElementById('as-toast-wrap');
 		// M24: the toast IS the save-feedback surface for every mutation in this module, so the
 		// wrapper is a live region — otherwise a screen-reader user gets no confirmation at all.
@@ -2194,7 +2295,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		t.textContent = String(msg == null ? '' : msg);
 		wrap.appendChild(t);
 		requestAnimationFrame(function(){ t.classList.add('as-toast-show'); });
-		setTimeout(function(){ t.classList.remove('as-toast-show'); setTimeout(function(){ if (t.parentNode) t.parentNode.removeChild(t); }, 250); }, isError ? 5000 : 3200);
+		setTimeout(function(){ t.classList.remove('as-toast-show'); setTimeout(function(){ if (t.parentNode) t.parentNode.removeChild(t); }, 250); }, ms || (isError ? 5000 : 3200));
 	}
 
 	// --------- autocomplete helper ---------
@@ -2377,7 +2478,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var under = scored.filter(function(e){ return (e.JudgeCount | 0) < totalJudges; }).length;
 			if (under > 0) {
 				// F50: avoid the "N of N" tautology when it applies to every entry.
-				msgs.push(under === scored.length
+				if (COMP_CLOSED) msgs.push(under + ' of ' + scored.length + ' scored entries were not scored by every judge.');
+				else msgs.push(under === scored.length
 					? 'No entry has been scored by all ' + totalJudges + ' judges yet — totals are provisional.'
 					: under + ' of ' + scored.length + ' scored entries have not yet been seen by every judge (incomplete ballots).');
 			}
@@ -2419,15 +2521,19 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			// F52: the gold marquee follows award semantics (see marqueeAwardIndex), not array position.
 			var awardCell = '<td class="as-aw-cell' + (idx === marqueeIdx ? ' as-aw-marquee' : '') + '" rowspan="' + n + '">'
 				+ '<div class="as-aw-name"><i class="fas fa-medal"></i> ' + escHtml(a.Name || '')
-				+ ' <span class="as-pill">' + escHtml(String(a.AwardType || '').replace(/_/g, ' ')) + '</span>'
-				+ (a.NoviceOnly ? ' <span class="as-pill as-pill-novice">Novice only</span>' : '')
+				+ (awardTypeLabel(a.AwardType) === a.Name ? '' : ' <span class="as-pill">' + escHtml(awardTypeLabel(a.AwardType)) + '</span>')
+				+ (a.NoviceOnly && a.AwardType !== 'best_novice' ? ' <span class="as-pill as-pill-novice">Novice only</span>' : '')
 				+ '</div>';
 			// F55: house-rule — data-tip tooltip, never native title=.
 			if (a.Description) awardCell += '<div class="as-aw-desc as-tip" data-tip="' + escHtml(a.Description) + '">' + escHtml(a.Description) + '</div>';
-			if (a.AwardType === 'best_x_of_y') {
-				awardCell += '<div class="as-aw-desc">Top ' + (a.TopN | 0) + ' entries'
-					+ (a.MinDistinctFields ? ' · min ' + (a.MinDistinctFields | 0) + ' fields' : '')
-					+ (a.MinDistinctCategories ? ' · min ' + (a.MinDistinctCategories | 0) + ' categories' : '')
+			// What counts toward a per-participant award lives in its rules; awards saved before the
+			// rule builder only have the plain columns.
+			var ranking = (a.Rules && a.Rules.ranking) || (a.AwardType === 'best_x_of_y' ? { mode: 'top_n_per_participant', n: a.TopN } : {});
+			if (ranking.mode === 'top_n_per_participant' || ranking.mode === 'all_per_participant') {
+				var div = a.Rules ? (a.Rules.diversity || {}) : { min_fields: a.MinDistinctFields, min_categories: a.MinDistinctCategories };
+				awardCell += '<div class="as-aw-desc">' + (ranking.mode === 'all_per_participant' ? 'All of a participant’s entries' : 'Top ' + (Number(ranking.n) || 5) + ' entries')
+					+ (Number(div.min_fields) ? ' · at least ' + Number(div.min_fields) + ' fields' : '')
+					+ (Number(div.min_categories) ? ' · at least ' + Number(div.min_categories) + ' categories' : '')
 					+ '</div>';
 			}
 			awardCell += '</td>';
@@ -2442,7 +2548,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var trOpenCont  = '<tr' + (isMarquee ? ' class="as-aw-marquee-row"' : '') + '>';
 
 			if (!winners.length) {
-				return trOpen + awardCell + '<td class="as-aw-win as-aw-none" colspan="2">No qualifying winner yet.</td></tr>';
+				return trOpen + awardCell + '<td class="as-aw-win as-aw-none" colspan="2">' + (COMP_CLOSED ? 'No winner. No entry qualified.' : 'No qualifying winner yet.') + '</td></tr>';
 			}
 			// F19: render every winner (places + co-winners).
 			var place = 0, prevAgg = null;
@@ -2479,7 +2585,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var body = document.getElementById('as-leaderboard-body');
 		if (!body) return;
 		var sortable = (entries || []).slice().sort(function(a, b){ return (b.Aggregate || 0) - (a.Aggregate || 0); });
-		if (!sortable.length) { body.innerHTML = '<tr><td colspan="6" class="as-empty-mini">No entries scored yet.</td></tr>'; return; }
+		if (!sortable.length) { body.innerHTML = '<tr><td colspan="6" class="as-empty-mini">No entries' + (COMP_CLOSED ? '' : ' yet') + '.</td></tr>'; return; }
 		// F45: standard competition ranking — equal aggregates share a rank, next rank skips
 		// accordingly (mirrors the PHP first-paint and the award co-winner tie logic).
 		var lbPrevAgg = null, lbRank = 0;
@@ -2489,10 +2595,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			if (!tie) lbRank = i + 1;
 			lbPrevAgg = agg;
 			var who = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Persona || '—');
-			return '<tr><td>' + lbRank + '</td>'
+			return '<tr><td>' + (agg == null ? '—' : lbRank) + '</td>'
 				+ '<td><strong>' + escHtml(e.Title || '') + '</strong>'
 				+ (e.EntryNumber ? ' <span class="as-pill">#' + escHtml(e.EntryNumber) + '</span>' : '')
-				+ (e.IsNovice ? ' <span class="as-pill as-pill-novice">Novice</span>' : '') + '</td>'
+				+ (e.IsNovice ? ' <span class="as-pill as-pill-novice">Novice</span>' : '')
+				+ '<div class="as-lb-sub">' + who + (e.TaxonomyName ? ' · ' + escHtml(e.TaxonomyName) : '') + ' · ' + (e.JudgeCount | 0) + (Number(e.JudgeCount) === 1 ? ' judge' : ' judges') + '</div></td>'
 				+ '<td>' + who + '</td>'
 				+ '<td>' + escHtml(e.TaxonomyName || '—') + '</td>'
 				+ '<td>' + (e.JudgeCount | 0) + '</td>'
@@ -2532,6 +2639,12 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var body = document.getElementById('as-grid-body');
 		if (!head || !body) return;
 		judges = judges || [];
+		// A judge only ever receives their own scores, so other judges' columns would all read
+		// "not yet scored". Show one column, theirs.
+		if (IS_JUDGE_ONLY) {
+			judges = judges.filter(function(j){ return j.JudgeId == selfJudgeId; });
+			if (!judges.length && selfJudgeId) judges = [{ JudgeId: selfJudgeId, FieldTaxonomyIds: [] }];
+		}
 		var list = (entries || []).slice();
 
 		var cap = document.getElementById('as-grid-method-caption');
@@ -2551,7 +2664,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		});
 		var cols = judges.map(function(j, i){
 			var f = gridNormFieldIds(j.FieldTaxonomyIds);
-			return { id: j.JudgeId, label: 'J' + (i + 1), persona: j.Persona, fields: f, atLarge: f.length === 0, former: false };
+			return { id: j.JudgeId, label: IS_JUDGE_ONLY ? 'You' : 'J' + (i + 1), persona: j.Persona, fields: f, atLarge: f.length === 0, former: false };
 		});
 		extraIds.forEach(function(id){
 			cols.push({ id: id, label: 'J?', persona: null, fields: [], atLarge: true, former: true });
@@ -2673,7 +2786,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		renderResultsWarning(bundle);
 		var stamp = document.getElementById('as-results-updated');
 		// Reset any prior failure styling from showResultsError() on a successful (re)render.
-		if (stamp) { stamp.style.color = ''; stamp.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+		if (stamp) { stamp.style.color = ''; stamp.textContent = COMP_CLOSED ? '' : 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
 	}
 	// F58: a results fetch failure must be surfaced across every results surface — not only the
 	// awards list — and must never leave stale data looking freshly-updated. We stamp the "updated"
@@ -2746,11 +2859,15 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var roots = buildTree(TAX_FLAT.slice());
 		var host = document.getElementById('as-tax-tree');
 		if (!roots.length) { host.innerHTML = '<div class="as-empty-mini">No fields yet. Add your first field to get started.</div>'; return; }
-		host.innerHTML = renderTaxNodes(roots, 0);
+		host.innerHTML = renderTaxNodes(roots, 0, '');
 		bindTreeEvents();
 	}
-	function renderTaxNodes(nodes, depth) {
-		var html = '<div class="as-drop-zone" data-parent="" data-depth="0" data-pos="-1"></div>';
+	// Each drop zone names the parent it sits under and the position a dropped node would take there.
+	function taxDropZone(parentId, pos) {
+		return '<div class="as-drop-zone" data-parent="' + parentId + '" data-pos="' + pos + '"></div>';
+	}
+	function renderTaxNodes(nodes, depth, parentId) {
+		var html = taxDropZone(parentId, 0);
 		for (var i = 0; i < nodes.length; i++) {
 			var n = nodes[i];
 			var isSystem = !!n.IsSystem;
@@ -2782,11 +2899,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					+ '</span>') : '')
 				+ '</div>';
 			if (n.children && n.children.length) {
-				html += '<div class="as-tax-children">' + renderTaxNodes(n.children, depth + 1) + '</div>';
+				html += '<div class="as-tax-children">' + renderTaxNodes(n.children, depth + 1, n.TaxonomyId) + '</div>';
 			} else if (depth < 2 && canManage) {
-				html += '<div class="as-tax-children"><div class="as-drop-zone" data-parent="' + n.TaxonomyId + '" data-depth="' + (depth+1) + '" data-pos="0"></div></div>';
+				html += '<div class="as-tax-children">' + taxDropZone(n.TaxonomyId, 0) + '</div>';
 			}
-			html += '<div class="as-drop-zone" data-parent="" data-depth="' + depth + '" data-pos="' + i + '"></div>';
+			html += taxDropZone(parentId, i + 1);
 		}
 		return html;
 	}
@@ -2829,7 +2946,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			node.addEventListener('drop', function(e){
 				e.preventDefault(); node.classList.remove('as-drop-into');
 				if (!dragId || dragId === node.getAttribute('data-id')) return;
-				moveNode(dragId, node.getAttribute('data-id'), null);
+				moveNode(dragId, node.getAttribute('data-id'), null); // into: goes last
 			});
 		});
 		document.querySelectorAll('.as-drop-zone').forEach(function(zone){
@@ -2838,8 +2955,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			zone.addEventListener('drop', function(e){
 				e.preventDefault(); zone.classList.remove('as-drop-over');
 				if (!dragId) return;
-				var parent = zone.getAttribute('data-parent');
-				moveNode(dragId, null, parent || null);
+				moveNode(dragId, zone.getAttribute('data-parent') || null, parseInt(zone.getAttribute('data-pos'), 10));
 			});
 		});
 	}
@@ -2867,22 +2983,28 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		siblings.splice(j, 0, node);
 		persistTree(roots);
 	}
-	function moveNode(dragId, intoNodeId, parentOverride) {
-		// Build new tree from current TAX_FLAT, modifying parent of dragId.
-		var nodeBeingMoved = TAX_FLAT.find(function(n){ return n.TaxonomyId == dragId; });
-		if (!nodeBeingMoved) return;
-		var newParent = parentOverride !== null && parentOverride !== undefined && parentOverride !== ''
-			? parseInt(parentOverride, 10)
-			: (intoNodeId ? parseInt(intoNodeId, 10) : null);
-		// Prevent moving into own descendant
-		if (newParent && isDescendant(newParent, dragId)) return;
-		nodeBeingMoved.ParentId = newParent;
-		// Append at end of new parent's children for simplicity.
-		nodeBeingMoved.SortOrder = 9999;
-		// Reorder by sort_order then name within siblings
-		TAX_FLAT.sort(function(a, b){ return (a.SortOrder || 0) - (b.SortOrder || 0); });
+	// Move a node (with its children) under newParent, null for the top level. pos is its place among
+	// the siblings as they are drawn now; null puts it last.
+	function moveNode(dragId, newParent, pos) {
+		if (newParent && (newParent == dragId || isDescendant(newParent, dragId))) {
+			asToast('A field cannot be moved inside itself.', true); return;
+		}
 		var roots = buildTree(TAX_FLAT.slice());
-		// Submit (shared with the Move up / Move down buttons — see persistTree).
+		var byId = {}, depthOf = {};
+		(function index(list, d){ list.forEach(function(n){ byId[n.TaxonomyId] = n; depthOf[n.TaxonomyId] = d; index(n.children, d + 1); }); })(roots, 0);
+		var node = byId[dragId];
+		if (!node) return;
+		function height(n){ return 1 + n.children.reduce(function(m, c){ return Math.max(m, height(c)); }, 0); }
+		if ((newParent ? depthOf[newParent] + 1 : 0) + height(node) > 3) {
+			asToast('That would be more than three levels deep (Field, Category, Subcategory).', true); return;
+		}
+		var from = (node.ParentId && byId[node.ParentId]) ? byId[node.ParentId].children : roots;
+		var to   = newParent ? byId[newParent].children : roots;
+		var old  = from.indexOf(node);
+		from.splice(old, 1);
+		if (pos === null) pos = to.length;
+		else if (from === to && old < pos) pos--;
+		to.splice(pos, 0, node);
 		persistTree(roots);
 	}
 	function isDescendant(maybeChildId, ancestorId) {
@@ -2992,12 +3114,13 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	// --------- JUDGES tab ---------
 	var JUDGES = [];
+	function showJudgeCount(){ var el = document.getElementById('as-judge-count'); if (el) el.textContent = JUDGES.length; }
 	function loadJudges() {
 		var body = document.getElementById('as-judges-body');
 		ASApi.list('judge.list').then(function(j){
 			if (!j || j.status !== 0) { showTabError(body, canManage ? 3 : 2, loadJudges); return; }
 			JUDGES = j.result || [];
-			document.getElementById('as-judge-count').textContent = JUDGES.length;
+			showJudgeCount();
 			if (!JUDGES.length) { if (body) body.innerHTML = '<tr><td colspan="' + (canManage ? 3 : 2) + '" class="as-empty-mini">No judges yet.</td></tr>'; return; }
 			body.innerHTML = JUDGES.map(function(j2){
 				var fieldList = (j2.FieldNames && j2.FieldNames.length)
@@ -3090,6 +3213,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	// --------- ENTRIES tab ---------
 	var ENTRIES = [];
+	// 'registered' is the ordinary case and gets no label.
+	var ENTRY_STATUS_LABELS = { checked_in: 'Checked in', withdrawn: 'Withdrawn', disqualified: 'Disqualified' };
+	function entryIsOut(e){ return e.Status === 'withdrawn' || e.Status === 'disqualified'; }
 	function loadEntries() {
 		var body = document.getElementById('as-entries-body');
 		Promise.all([ASApi.list('entry.list'), ASApi.list('taxonomy.list'), ASApi.list('participant.list')]).then(function(rs){
@@ -3111,7 +3237,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var eWho = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Persona || '—');
 			return '<tr>'
 				+ '<td data-label="#">' + escHtml(e.EntryNumber || '') + '</td>'
-				+ '<td data-label="Title"><strong>' + escHtml(e.Title) + '</strong>' + (e.IsNovice ? ' <span class="as-pill as-pill-novice">Novice</span>' : '') + '</td>'
+				+ '<td data-label="Title"><strong>' + escHtml(e.Title) + '</strong>' + (e.IsNovice ? ' <span class="as-pill as-pill-novice">Novice</span>' : '')
+					+ (ENTRY_STATUS_LABELS[e.Status] ? ' <span class="as-pill">' + ENTRY_STATUS_LABELS[e.Status] + '</span>' : '') + '</td>'
 				+ '<td data-label="Participant">' + eWho + '</td>'
 				+ '<td data-label="Field/Category">' + escHtml(e.TaxonomyName || '—') + '</td>'
 				+ '<td data-label="Documentation">' + (hasDoc ? '<span class="as-tip" data-tip="Documentation provided"><i class="fas fa-check" style="color:#38a169"></i></span>' : '<span class="as-tip" data-tip="No documentation"><i class="far fa-circle" style="color:var(--ork-text-muted)"></i></span>') + '</td>'
@@ -3154,7 +3281,14 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var judge = JUDGES.find(function(j){ return j.JudgeId == jid; });
 		return judge ? gridNormFieldIds(judge.FieldTaxonomyIds) : [];
 	}
+	// Withdrawn entries are not judged, and the server marks the entries a judge must sit out (their
+	// own, and others in a field they compete in). The mark is about the signed-in judge only.
+	function judgeMayScore(e) {
+		var jpick = document.getElementById('as-judge-picker');
+		return !entryIsOut(e) && !(e.Recused && jpick && jpick.value == selfJudgeId);
+	}
 	function judgeEligibleForEntry(jFields, e) {
+		if (!judgeMayScore(e)) return false;
 		if (!jFields || !jFields.length) return true;   // at-large judge covers every field
 		var root = entryRootFieldId(e);
 		if (root == null) return true;                  // unknown field → don't restrict
@@ -3167,17 +3301,19 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (!jSel) return;
 		var prevValue = jSel.value;
 		var jFields = currentJudgeFields();
-		// Stable sort: unjudged first (in original ENTRIES order), then judged.
-		var unjudged = [], judged = [];
-		ENTRIES.forEach(function(e){ if (JUDGED_ENTRY_IDS[e.EntryId]) judged.push(e); else unjudged.push(e); });
-		var ordered = unjudged.concat(judged);
-		jSel.innerHTML = '<option value="">— select an entry —</option>' + ordered.map(function(e){
-			var done = !!JUDGED_ENTRY_IDS[e.EntryId];
-			// F46: flag entries outside the selected judge's field so they aren't counted against
-			// an unreachable "N / N" and the judge knows why they don't need to score them.
-			var offField = !judgeEligibleForEntry(jFields, e);
-			var label = (done ? '✓ ' : '') + (e.Title || '') + ' · ' + (e.TaxonomyName || '') + ' · ' + entryLabelName(e) + (offField ? ' · (not your field)' : '');
-			return '<option value="' + e.EntryId + '"' + (done ? ' class="as-entry-judged"' : '') + '>' + escHtml(label) + '</option>';
+		// Entries still to score first, then the scored ones; entries this judge cannot score come last
+		// and cannot be picked.
+		var groups = [[], [], []];
+		ENTRIES.forEach(function(e){
+			if (entryIsOut(e)) return;
+			groups[!judgeEligibleForEntry(jFields, e) ? 2 : (JUDGED_ENTRY_IDS[e.EntryId] ? 1 : 0)].push(e);
+		});
+		jSel.innerHTML = '<option value="">— select an entry —</option>' + groups.map(function(list, g){
+			return list.map(function(e){
+				var label = (g === 1 ? '✓ ' : '') + (e.Title || '') + ' · ' + (e.TaxonomyName || '') + ' · ' + entryLabelName(e)
+					+ (g !== 2 ? '' : (judgeMayScore(e) ? ' · (not your field)' : ' · (you compete in this field)'));
+				return '<option value="' + e.EntryId + '"' + (g === 1 ? ' class="as-entry-judged"' : '') + (g === 2 ? ' disabled' : '') + '>' + escHtml(label) + '</option>';
+			}).join('');
 		}).join('');
 		// Preserve current selection if still present.
 		if (prevValue && jSel.querySelector('option[value="' + prevValue + '"]')) jSel.value = prevValue;
@@ -3192,6 +3328,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (!jid) { refreshJudgingEntryPicker(); return Promise.resolve(); }
 		var fd = new FormData(); fd.append('JudgeId', jid);
 		return ASApi.comp('score.list', fd).then(function(j){
+			if (j.status !== 0) asToast('Could not check which entries are already scored. ' + (j.error || ''), true);
 			(j.result || []).forEach(function(s){ if (s.EntryId) JUDGED_ENTRY_IDS[s.EntryId] = true; });
 			refreshJudgingEntryPicker();
 		});
@@ -3204,7 +3341,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var progress = document.getElementById('as-judging-progress');
 		if (!jSel || !prevBtn || !nextBtn) return;
 		// Build list of real (non-placeholder) options.
-		var opts = Array.prototype.slice.call(jSel.querySelectorAll('option')).filter(function(o){ return o.value; });
+		var opts = Array.prototype.slice.call(jSel.querySelectorAll('option')).filter(function(o){ return o.value && !o.disabled; });
 		var idx = opts.findIndex(function(o){ return o.value === jSel.value; });
 		prevBtn.disabled = idx <= 0;
 		nextBtn.disabled = idx === -1 || idx >= opts.length - 1;
@@ -3223,10 +3360,20 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		}
 	}
 
+	// The next entry this judge still has to score, looking onward from afterId and then from the top.
+	function nextUnscoredEntryId(afterId) {
+		var jFields = currentJudgeFields();
+		var at = ENTRIES.findIndex(function(e){ return e.EntryId == afterId; });
+		var next = ENTRIES.slice(at + 1).concat(ENTRIES.slice(0, at + 1)).find(function(e){
+			return e.EntryId != afterId && !JUDGED_ENTRY_IDS[e.EntryId] && judgeEligibleForEntry(jFields, e);
+		});
+		return next ? next.EntryId : null;
+	}
+
 	function judgingStep(direction) {
 		var jSel = document.getElementById('as-judging-entry-picker');
 		if (!jSel) return;
-		var opts = Array.prototype.slice.call(jSel.querySelectorAll('option')).filter(function(o){ return o.value; });
+		var opts = Array.prototype.slice.call(jSel.querySelectorAll('option')).filter(function(o){ return o.value && !o.disabled; });
 		if (!opts.length) return;
 		var idx = opts.findIndex(function(o){ return o.value === jSel.value; });
 		if (idx === -1) idx = (direction > 0 ? -1 : opts.length);  // step into the list from the placeholder
@@ -3333,8 +3480,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		Promise.all([ASApi.list('taxonomy.list'), ASApi.list('participant.list')]).then(function(rs){
 			TAX_FLAT     = rs[0].status === 0 ? (rs[0].result || []) : TAX_FLAT;
 			PARTICIPANTS = rs[1].status === 0 ? (rs[1].result || []) : PARTICIPANTS;
+			if (!PARTICIPANTS.length) { asToast('Register a participant first, on the Participants tab.', true); return; }
 			refreshEntryPickers();
 			document.getElementById('as-entry-id').value          = id || '';
+			document.getElementById('as-entry-status').value      = (e && e.Status) || 'registered';
+			document.getElementById('as-entry-status-row').style.display = e ? '' : 'none';
 			document.getElementById('as-entry-participant').value = e ? e.ParticipantId : '';
 			setEntryTaxonomy(e ? e.TaxonomyId : null);
 			document.getElementById('as-entry-title').value       = e ? e.Title         : '';
@@ -3347,33 +3497,74 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	bind('as-add-entry-btn', 'click', function(){ openEntryModal(null); });
 	bind('as-entry-save', 'click', function(){
 		var taxId = document.getElementById('as-entry-taxonomy').value;
-		if (!taxId) { asToast('Pick a field.', true); return; }
+		var partId = document.getElementById('as-entry-participant').value;
+		var title = document.getElementById('as-entry-title').value.trim();
+		var entryId = document.getElementById('as-entry-id').value;
+		if (!partId) { asToast('Pick a participant.', true); return; }
+		if (!taxId)  { asToast('Pick a field.', true); return; }
+		if (!title)  { asToast('Give the entry a title.', true); return; }
 		var fd = new FormData();
-		fd.append('EntryId',       document.getElementById('as-entry-id').value);
-		fd.append('ParticipantId', document.getElementById('as-entry-participant').value);
+		fd.append('EntryId',       entryId);
+		fd.append('ParticipantId', partId);
 		fd.append('TaxonomyId',    taxId);
-		fd.append('Title',         document.getElementById('as-entry-title').value.trim());
+		fd.append('Title',         title);
 		fd.append('EntryNumber',   document.getElementById('as-entry-number').value);
+		fd.append('Status',        document.getElementById('as-entry-status').value);
 		fd.append('Description',   document.getElementById('as-entry-desc').value);
 		fd.append('Documentation', document.getElementById('as-entry-doc').value);
-		ASApi.comp('entry.save', fd).then(function(j){ if (j.status === 0) { closeModal('as-entry-modal'); loadEntries(); } else asToast('Error: ' + (j.error || ''), true); });
+		function send(){
+			ASApi.comp('entry.save', fd).then(function(j){
+				if (j.status === 0) { closeModal('as-entry-modal'); loadEntries(); return; }
+				// Officers may take a late entry, but only on purpose.
+				if (!entryId && !COMP_CLOSED && !fd.has('Override') && /^Entry submission is closed/.test(j.error || '')) {
+					tnConfirm({ title: 'Entries are closed', body: 'Entries are closed for this competition. Add this one as a late entry?', confirmLabel: 'Add late entry', onConfirm: function(){ fd.append('Override', '1'); send(); } });
+					return;
+				}
+				asToast('Error: ' + (j.error || ''), true);
+			});
+		}
+		send();
 	});
 
 	// --------- JUDGING tab ---------
+	// The entry on screen: who is scoring it, and whether anything typed is not saved yet.
+	var JUDGING = { jid: 0, eid: 0, dirty: false };
+	function judgingHasUnsaved() {
+		var t = document.getElementById('as-rec-toggle'), why = document.getElementById('as-rec-reason');
+		return JUDGING.dirty || !!(t && t.checked && why && why.value.trim());
+	}
+	window.addEventListener('beforeunload', function(e){ if (judgingHasUnsaved()) { e.preventDefault(); e.returnValue = ''; } });
+
 	function loadJudging() {
-		Promise.all([ASApi.list('judge.list'), ASApi.list('entry.list'), ASApi.list('criterion.list')]).then(function(rs){
+		// Coming back to the tab must not throw away scores typed before leaving it.
+		if (judgingHasUnsaved()) return;
+		Promise.all([ASApi.list('judge.list'), ASApi.list('entry.list'), ASApi.list('criterion.list'), ASApi.list('taxonomy.list')]).then(function(rs){
 			if (!rs[0] || rs[0].status !== 0 || !rs[1] || rs[1].status !== 0 || !rs[2] || rs[2].status !== 0) { showHostError(document.getElementById('as-judging-form-host'), loadJudging); return; }
 			JUDGES   = rs[0].result || [];
 			ENTRIES  = rs[1].result || [];
 			var crit = rs[2].result || [];
+			if (rs[3] && rs[3].status === 0) TAX_FLAT = rs[3].result || [];
 			refreshJudgePicker();
 			// Build the participant picker etc., then fetch judged-set for current judge before rendering.
 			var partSel = document.getElementById('as-entry-participant');
 			if (partSel) partSel.innerHTML = PARTICIPANTS.map(function(p){ return '<option value="'+p.ParticipantId+'">'+escHtml(p.Persona)+'</option>'; }).join('');
 			refreshJudgedSetForCurrentJudge().then(function(){
+				selectEntryToJudge();
 				renderJudgingForm(crit);
 			});
 		}, function(){ showHostError(document.getElementById('as-judging-form-host'), loadJudging); });
+	}
+	// Open on work to do: keep the entry already picked, else take the first one still to score.
+	function selectEntryToJudge() {
+		var epick = document.getElementById('as-judging-entry-picker');
+		if (epick && !epick.value) { epick.value = nextUnscoredEntryId(null) || ''; updateJudgingNavState(); }
+	}
+	function judgingEmptyText() {
+		if (!JUDGES.length) return 'No judges yet. ' + (canManage ? 'Add one on the Judges tab.' : '');
+		if (!ENTRIES.length) return 'No entries to score yet.';
+		var jFields = currentJudgeFields();
+		if (!ENTRIES.some(function(e){ return judgeEligibleForEntry(jFields, e); })) return 'There are no entries for this judge to score yet.';
+		return nextUnscoredEntryId(null) ? 'Pick an entry above to score.' : 'Every entry is scored. Pick one above to look at or change its scores.';
 	}
 	// F54: JUDGING_RENDER always points at the latest render closure; the static picker/nav
 	// listeners (bound once) call through it so they never accumulate across tab activations.
@@ -3386,10 +3577,18 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		function render() {
 			var jid = parseInt(jpick.value, 10);
 			var eid = parseInt(epick.value, 10);
-			if (!jid || !eid) { host.innerHTML = '<div class="as-empty-mini">Pick a judge and entry to score.</div>'; return; }
+			JUDGING = { jid: jid || 0, eid: eid || 0, dirty: false };
+			var shown = JUDGING; // a slower reply for an entry already left is dropped
+			if (!jid || !eid) { host.innerHTML = '<div class="as-empty-mini">' + escHtml(judgingEmptyText()) + '</div>'; return; }
+			var open = COMP_STATUS === 'judging';
+			host.innerHTML = '<div class="as-empty-mini">Loading…</div>';
 			// Pull existing scores for that entry+judge
 			var fd = new FormData(); fd.append('EntryId', eid); fd.append('JudgeId', jid);
 			ASApi.comp('score.list', fd).then(function(j){
+				if (JUDGING !== shown) return;
+				// Never draw the form without knowing the saved scores: it would offer the defaults
+				// over them.
+				if (j.status !== 0) { showHostError(host, render); return; }
 				var existing = {};
 				(j.result || []).forEach(function(s){ existing[s.CriterionId] = s; });
 				var entry = ENTRIES.find(function(x){ return x.EntryId == eid; }) || {};
@@ -3399,6 +3598,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					+ (entry.Description ? ('<div style="margin-top:6px;font-size:0.9em">' + escHtml(entry.Description) + '</div>') : '')
 					+ (entry.Documentation ? ('<details style="margin-top:6px"><summary class="as-doc-summary">Documentation</summary><div style="white-space:pre-wrap;font-size:0.88em;margin-top:6px">' + escHtml(entry.Documentation) + '</div></details>') : '')
 					+ '</div>';
+				if (!open) html += '<p class="as-judging-note">' + (COMP_CLOSED
+					? 'This competition is closed, so scores can no longer be changed.'
+					: 'Judging has not started. You can look through the entries now, and score them once an officer starts judging.') + '</p>';
+				else if (!criteria.length) html += '<p class="as-judging-note">There are no scoring criteria yet. An officer adds them in Setup.</p>';
 				html += criteria.map(function(c){
 					var prev = existing[c.CriterionId];
 					// F53: a genuine SAVED score vs an untouched default at the same value must read
@@ -3435,10 +3638,12 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				// Prev/Next proxies are hidden (.as-sticky-only) above 600px, so desktop is unchanged.
 				html += '<div class="as-judging-save-row as-sticky-actions">'
 					+ '<button type="button" class="as-btn as-judging-nav as-sticky-only" data-judging-nav="prev" aria-label="Previous entry"><i class="fas fa-chevron-left"></i></button>'
-					+ '<button class="as-btn as-btn-primary" id="as-judging-save"><i class="fas fa-save"></i> Save Scores</button>'
+					+ '<button type="button" class="as-btn as-btn-primary" id="as-judging-save"' + (open && criteria.length ? '' : ' disabled') + '><i class="fas fa-save"></i> Save Scores</button>'
 					+ '<button type="button" class="as-btn as-judging-nav as-sticky-only" data-judging-nav="next" aria-label="Next entry"><i class="fas fa-chevron-right"></i></button>'
 					+ '</div>';
 				host.innerHTML = html;
+				if (!open) host.querySelectorAll('.as-score-grid input, .as-score-grid textarea').forEach(function(el){ el.disabled = true; });
+				host.querySelectorAll('.as-score-grid').forEach(function(row){ row.addEventListener('input', function(){ shown.dirty = true; }); });
 				// M46: two-way bind slider <-> number field. The RANGE stays the single source of
 				// truth — the save collector below reads r.value and nothing else — so typing writes
 				// through to the range (which clamps to min/max and snaps to step) and the number
@@ -3482,30 +3687,60 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				});
 				updateJudgingNavState();
 				document.getElementById('as-judging-save').addEventListener('click', function(){
-					var ranges = host.querySelectorAll('.as-judge-range');
-					var saves = [];
-					ranges.forEach(function(r){
-						var fb = host.querySelector('[data-cid-fb="' + r.dataset.cid + '"]').value;
+					// A default nobody touched is not yet a judgement: ask before recording it as one.
+					var untouched = Array.prototype.map.call(host.querySelectorAll('.as-score-untouched .as-judge-range'), function(r){
+						var c = criteria.find(function(x){ return x.CriterionId == r.dataset.cid; });
+						return c ? c.Name : '';
+					});
+					if (!untouched.length) { save(); return; }
+					tnConfirm({
+						title: 'Some scores are still the default',
+						body: 'You have not changed the score for ' + untouched.join(', ') + '. Save ' + (untouched.length === 1 ? 'it' : 'them') + ' as ' + fmtNum(SCORE_DEFAULT, 2) + '?',
+						confirmLabel: 'Save scores', cancelLabel: 'Go back', onConfirm: save
+					});
+				});
+				function save(){
+					var btn = document.getElementById('as-judging-save');
+					if (!btn || btn.disabled) return;
+					btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
+					var saves = Array.prototype.map.call(host.querySelectorAll('.as-judge-range'), function(r){
 						var fd = new FormData();
 						fd.append('EntryId',     eid);
 						fd.append('JudgeId',     jid);
 						fd.append('CriterionId', r.dataset.cid);
 						fd.append('Score',       r.value);
-						fd.append('Feedback',    fb);
-						saves.push(ASApi.comp('score.save', fd));
+						fd.append('Feedback',    host.querySelector('[data-cid-fb="' + r.dataset.cid + '"]').value);
+						return ASApi.comp('score.save', fd);
 					});
+					shown.dirty = false; // anything typed while the save is on its way sets it again
 					Promise.all(saves).then(function(rs){
+						var here = JUDGING === shown;
+						if (here) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save Scores'; }
 						var bad = rs.filter(function(j){ return j.status !== 0; });
-						if (bad.length) { asToast('Some scores failed to save: ' + (bad[0].error || ''), true); return; }
-						var btn = document.getElementById('as-judging-save'); btn.innerHTML = '<i class="fas fa-check"></i> Saved!'; setTimeout(function(){ btn.innerHTML = '<i class="fas fa-save"></i> Save Scores'; }, 1400);
-						// Mark this entry as judged + re-order the picker (just-judged drops to bottom, italicized).
-						JUDGED_ENTRY_IDS[eid] = true;
-						refreshJudgingEntryPicker();
-						// F23/F15: refetch the live Results board so it reflects the score just saved
-						// (force=true — never serve the stale initial bundle after a mutation).
+						if (bad.length) {
+							shown.dirty = true;
+							asToast((bad.length === rs.length ? 'Scores were not saved: ' : 'Some scores were not saved: ') + (bad[0].error || ''), true);
+							return;
+						}
+						// F23/F15: refetch the live Results board so it reflects the score just saved.
 						loadResults(true);
+						if (parseInt(jpick.value, 10) === jid) { JUDGED_ENTRY_IDS[eid] = true; refreshJudgingEntryPicker(); }
+						var done = 'Scores saved for “' + (entry.Title || '') + '”.';
+						if (!here) { asToast(done); return; }
+						host.querySelectorAll('.as-score-untouched').forEach(function(row){ row.classList.remove('as-score-untouched'); });
+						if (judgingHasUnsaved()) {
+							asToast(done + (shown.dirty ? '' : ' Your award recommendation has not been sent yet.'));
+							return;
+						}
+						var next = nextUnscoredEntryId(eid);
+						if (!next) { asToast(done + ' That was the last one.'); return; }
+						asToast(done + ' On to the next entry.');
+						epick.value = next;
+						updateJudgingNavState();
+						render();
+						scrollTabsIntoView();
 					});
-				});
+				}
 			});
 		}
 		// F54: keep the once-bound listeners pointing at the current render closure, then attach
@@ -3517,11 +3752,16 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			// Restricted view uses a hidden input rather than a select — no change event needed.
 			if (jpick && jpick.tagName === 'SELECT') {
 				jpick.addEventListener('change', function(){
-					// Different judge → refetch their judged-set, rebuild dropdown, then re-render.
-					refreshJudgedSetForCurrentJudge().then(function(){ JUDGING_RENDER(); });
+					leaveEntry(jpick, JUDGING.jid, function(){
+						// Different judge → refetch their judged-set, rebuild dropdown, then re-render.
+						epick.value = '';
+						refreshJudgedSetForCurrentJudge().then(function(){ selectEntryToJudge(); JUDGING_RENDER(); });
+					});
 				});
 			}
-			epick.addEventListener('change', function(){ updateJudgingNavState(); JUDGING_RENDER(); });
+			epick.addEventListener('change', function(){
+				leaveEntry(epick, JUDGING.eid, function(){ updateJudgingNavState(); JUDGING_RENDER(); });
+			});
 			var prevBtn = document.getElementById('as-judging-prev');
 			var nextBtn = document.getElementById('as-judging-next');
 			if (prevBtn) prevBtn.addEventListener('click', function(){ judgingStep(-1); });
@@ -3529,6 +3769,19 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		}
 		updateJudgingNavState();
 		render();
+	}
+	// A picker just changed. With unsaved scores on screen, put it back and ask first.
+	function leaveEntry(picker, was, go) {
+		if (!judgingHasUnsaved()) { go(); return; }
+		var wanted = picker.value;
+		picker.value = was || '';
+		updateJudgingNavState();
+		tnConfirm({
+			title: 'Unsaved scores', danger: true,
+			body: 'You have changes on this entry that are not saved or sent. Leave it and lose them?',
+			confirmLabel: 'Discard changes', cancelLabel: 'Keep editing',
+			onConfirm: function(){ picker.value = wanted; go(); }
+		});
 	}
 
 	// --------- Award recommendation (inside the judging form) ---------
@@ -3546,8 +3799,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (!host) return;
 		var fd = new FormData(); fd.append('EntryId', eid);
 		ASApi.comp('rec.context', fd).then(function(j){
+			if (JUDGING.eid !== eid) return; // the judge has moved on
 			if (j.status !== 0) {
-				host.innerHTML = '<div class="as-rec-no-mid">Could not load rec context: ' + escHtml(j.error || '') + '</div>';
+				host.innerHTML = '<div class="as-rec-no-mid">Award recommendations could not be loaded. ' + escHtml(j.error || '') + '</div>';
 				return;
 			}
 			AS_REC_CTX_BY_ENTRY[eid] = j.result;
@@ -3559,7 +3813,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var host = document.getElementById('as-rec-section');
 		if (!host) return;
 		// 1) No linked player → can't recommend.
-		if (!ctx.ArtisanMundaneId) {
+		if (!ctx.HasArtisan) {
 			host.innerHTML = '<div class="as-rec-no-mid"><i class="fas fa-info-circle"></i> Award recommendations require a linked player profile. This participant is free-text only.</div>';
 			return;
 		}
@@ -3744,11 +3998,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	<?php if ($canManage): ?>
 	// --------- SETUP tab ---------
-	bind('as-set-save', 'click', function(){
+	function saveSettings(status){
 		var fd = new FormData();
 		fd.append('Name',              document.getElementById('as-set-name').value.trim());
 		fd.append('Description',       document.getElementById('as-set-desc').value);
-		fd.append('Status',            document.getElementById('as-set-status').value);
+		fd.append('Status',            status);
 		fd.append('AggregationMethod', document.getElementById('as-set-agg').value);
 		fd.append('ScoringMin',        document.getElementById('as-set-min').value);
 		fd.append('ScoringMax',        document.getElementById('as-set-max').value);
@@ -3762,7 +4016,23 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		fd.append('AnonymousJudging',  document.getElementById('as-set-anon').checked ? 1 : 0);
 		fd.append('ShareWithEntrants', document.getElementById('as-set-share').value);
 		ASApi.comp('update', fd).then(function(j){ if (j.status === 0) location.reload(); else asToast('Error: ' + (j.error || ''), true); });
-	});
+	}
+	// Closing fixes the results and shows them to every member, so say so, and count what is missing.
+	function saveSettingsAs(status){
+		if (status !== 'closed' || COMP_CLOSED) { saveSettings(status); return; }
+		ASApi.list('results').then(function(j){
+			var unscored = ((j.result && j.result.Entries) || []).filter(function(e){ return !(e.JudgeCount | 0); }).length;
+			tnConfirm({
+				title: 'Close and publish results?',
+				body: (unscored ? (unscored === 1 ? '1 entry has' : unscored + ' entries have') + ' no scores yet. ' : '')
+					+ 'Scores and entries can no longer be changed, and members can see the winners and leaderboard. You can reopen judging later if something needs correcting.',
+				confirmLabel: 'Close and publish', onConfirm: function(){ saveSettings(status); }
+			});
+		});
+	}
+	bind('as-set-save', 'click', function(){ saveSettingsAs(document.getElementById('as-set-status').value); });
+	// The stage button saves the whole form, so edits made just before pressing it are kept.
+	bind('as-stage-btn', 'click', function(){ saveSettingsAs(this.getAttribute('data-status')); });
 	// M33/M34: the hero's "Edit Setup" is a user-initiated tab change like any other — push a
 	// history entry and bring the tab bar back into view.
 	bind('as-edit-btn', 'click', function(){ activateTab('setup', { push: true, scroll: true }); });
@@ -3777,8 +4047,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	var FUTURE_EVENTS = null;
 	function loadFutureEvents(){
 		if (FUTURE_EVENTS !== null) return Promise.resolve(FUTURE_EVENTS);
-		return fetch(UIR + 'ArtsSciencesAjax/future_events/' + KINGDOM_ID, { credentials: 'same-origin', headers: { 'X-CSRF-Token': (window.AS_CSRF || '') } })
-			.then(function(r){ return r.json(); })
+		return asFetchJson(UIR + 'ArtsSciencesAjax/future_events/' + KINGDOM_ID)
 			.then(function(j){ FUTURE_EVENTS = (j && j.status === 0) ? (j.result || []) : []; return FUTURE_EVENTS; });
 	}
 	function populateEventPicker(){
@@ -3886,11 +4155,13 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	// Criteria CRUD
 	var CRITERIA = [];
+	var CRITERIA_CACHE = [];
 	function loadCriteria() {
 		var body = document.getElementById('as-criteria-body');
 		ASApi.list('criterion.list').then(function(j){
 			if (!j || j.status !== 0) { showTabError(body, 4, loadCriteria); return; }
 			CRITERIA = j.result || [];
+			CRITERIA_CACHE = CRITERIA; // the award builder offers the same list
 			if (!CRITERIA.length) { body.innerHTML = '<tr><td colspan="4" class="as-empty-mini">No criteria yet.</td></tr>'; return; }
 			body.innerHTML = CRITERIA.map(function(c){
 				return '<tr>'
@@ -3931,7 +4202,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// Awards — formula builder
 	// =========================================================
 	var AWARDS = [];
-	var CRITERIA_CACHE = [];
 
 	// In-memory rules object the modal edits.
 	var ruleState = blankRules();
@@ -3964,44 +4234,67 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		{ id: 'random',               label: 'Random / coin flip',         args: [] }
 	];
 
+	// Awards saved before the rule builder have no rules, only the plain columns. This is the rule set
+	// the server reads from those columns (ArtsSciences::legacy_preset_to_rules).
+	function awardRules(a){
+		if (a.Rules) return a.Rules;
+		var r = blankRules();
+		r.preset = AWARD_TYPE_LABELS[a.AwardType] ? a.AwardType : 'custom';
+		if (a.AwardType === 'best_novice' || a.NoviceOnly) r.eligibility.push({ kind: 'novice', value: 'only' });
+		if (a.AwardType === 'best_in_field')      r.eligibility.push({ kind: 'field', field_taxonomy_id: a.FieldTaxonomyId || '' });
+		if (a.AwardType === 'best_in_category')   r.eligibility.push({ kind: 'category', category_taxonomy_id: a.FieldTaxonomyId || '' });
+		if (a.AwardType === 'best_documentation') r.ranking = { mode: 'criterion_only', criterion_id: 'documentation' };
+		if (a.AwardType === 'best_x_of_y') {
+			r.ranking = { mode: 'top_n_per_participant', n: Number(a.TopN) || 5 };
+			r.diversity.min_fields     = Number(a.MinDistinctFields) || 0;
+			r.diversity.min_categories = Number(a.MinDistinctCategories) || 0;
+		}
+		return r;
+	}
+	function taxonomyName(id){ var n = TAX_FLAT.find(function(x){ return x.TaxonomyId == id; }); return n ? n.Name : 'not chosen'; }
+	function criterionName(id){
+		if (id === 'documentation') return 'Documentation';
+		var c = CRITERIA_CACHE.find(function(x){ return x.CriterionId == id; }); return c ? c.Name : 'not chosen';
+	}
 	function summariseRules(rules){
 		if (!rules) return '—';
 		var parts = [];
 		var mode = (rules.ranking && rules.ranking.mode) || 'single_best';
-		if (mode === 'top_n_per_participant') parts.push('Top ' + (rules.ranking.n || 5) + ' / participant');
-		else if (mode === 'all_per_participant') parts.push('All entries / participant');
-		else if (mode === 'criterion_only') parts.push('Single criterion');
-		else if (mode === 'weighted') parts.push('Weighted criteria');
-		else parts.push('Best entry');
+		if (mode === 'top_n_per_participant') parts.push('Each participant’s top ' + (rules.ranking.n || 5) + ' entries');
+		else if (mode === 'all_per_participant') parts.push('All of a participant’s entries');
+		else if (mode === 'criterion_only') parts.push('Highest score for ' + criterionName(rules.ranking.criterion_id));
+		else if (mode === 'weighted') parts.push('Highest score, with its own criterion weights');
+		else parts.push('Highest final score');
 		(rules.eligibility || []).forEach(function(e){
-			if (e.kind === 'novice')                  parts.push(e.value === 'only' ? 'novice only' : 'no novices');
-			else if (e.kind === 'field')              parts.push('field-scoped');
-			else if (e.kind === 'category')           parts.push('category-scoped');
-			else if (e.kind === 'documentation_required') parts.push('doc required');
-			else if (e.kind === 'min_judges')         parts.push('≥' + (e.value || 1) + ' judges');
-			else if (e.kind === 'min_criterion')      parts.push('min criterion threshold');
-			else if (e.kind === 'max_ladder_count')   parts.push('≤' + (e.threshold != null ? e.threshold : 5) + ' ladder awards');
+			if (e.kind === 'novice')                  parts.push(e.value === 'exclude' ? 'no novices' : 'novices only');
+			else if (e.kind === 'field')              parts.push('field: ' + taxonomyName(e.field_taxonomy_id));
+			else if (e.kind === 'category')           parts.push('category: ' + taxonomyName(e.category_taxonomy_id));
+			else if (e.kind === 'documentation_required') parts.push('documentation required');
+			else if (e.kind === 'min_judges')         parts.push('at least ' + (e.value || 1) + ' judges');
+			else if (e.kind === 'min_criterion')      parts.push('at least ' + (e.threshold != null ? e.threshold : 0) + ' for ' + criterionName(e.criterion_id));
+			else if (e.kind === 'max_ladder_count')   parts.push('at most ' + (e.threshold != null ? e.threshold : 5) + ' ladder awards');
 		});
 		var div = rules.diversity || {};
-		if (div.min_fields)        parts.push('≥' + div.min_fields + ' fields');
-		if (div.min_categories)    parts.push('≥' + div.min_categories + ' cats');
-		if (div.min_subcategories) parts.push('≥' + div.min_subcategories + ' subs');
+		if (div.min_fields)        parts.push('from at least ' + div.min_fields + ' fields');
+		if (div.min_categories)    parts.push('from at least ' + div.min_categories + ' categories');
+		if (div.min_subcategories) parts.push('from at least ' + div.min_subcategories + ' subcategories');
 		var w = rules.winners || {};
-		if (w.mode === 'top_n') parts.push('top ' + (w.n || 3) + ' winners');
-		else if (w.mode === 'above_threshold') parts.push('≥' + (w.threshold || 0));
+		if (w.mode === 'top_n') parts.push('top ' + (w.n || 3) + ' win');
+		else if (w.mode === 'above_threshold') parts.push('everyone scoring ' + (w.threshold || 0) + ' or more wins');
 		return parts.join(' · ');
 	}
 
 	function loadAwards() {
 		var body = document.getElementById('as-awards-body');
-		ASApi.list('award.list').then(function(j){
+		Promise.all([ASApi.list('award.list'), ensureCriteriaLoaded(), ensureTaxonomyLoaded()]).then(function(rs){
+			var j = rs[0];
 			if (!j || j.status !== 0) { showTabError(body, 4, loadAwards); return; }
 			AWARDS = j.result || [];
 			if (!AWARDS.length) { body.innerHTML = '<tr><td colspan="4" class="as-empty-mini">No awards yet.</td></tr>'; return; }
 			body.innerHTML = AWARDS.map(function(a){
-				var rules = a.Rules || null;
-				var summary = rules ? summariseRules(rules) : (a.AwardType ? a.AwardType.replace(/_/g, ' ') : 'preset');
-				var presetLabel = (rules && rules.preset && rules.preset !== 'custom') ? rules.preset.replace(/_/g, ' ') : (rules ? 'custom' : (a.AwardType || 'preset').replace(/_/g, ' '));
+				var rules = awardRules(a);
+				var summary = summariseRules(rules);
+				var presetLabel = awardTypeLabel(rules.preset || a.AwardType);
 				return '<tr>'
 					+ '<td><strong>' + escHtml(a.Name) + '</strong></td>'
 					+ '<td><span class="as-pill">' + escHtml(presetLabel) + '</span></td>'
@@ -4019,6 +4312,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		}, function(){ showTabError(body, 4, loadAwards); });
 	}
 
+	function ensureTaxonomyLoaded(){
+		if (TAX_FLAT.length) return Promise.resolve();
+		return ASApi.list('taxonomy.list').then(function(j){ TAX_FLAT = j.status === 0 ? (j.result || []) : []; });
+	}
 	function ensureCriteriaLoaded(){
 		if (CRITERIA_CACHE.length) return Promise.resolve(CRITERIA_CACHE);
 		return ASApi.list('criterion.list').then(function(j){
@@ -4281,7 +4578,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 
 	// Debounced live preview.
-	var previewTimer = null;
+	var previewTimer = null, previewSeq = 0;
 	function schedulePreview(){
 		clearTimeout(previewTimer);
 		var body = document.getElementById('as-preview-body');
@@ -4298,7 +4595,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (mode === 'weighted' && document.getElementById('as-weight-host').innerHTML === '') renderWeightHost();
 		var fd = new FormData();
 		fd.append('Rules', JSON.stringify(ruleState));
+		var seq = ++previewSeq;
 		ASApi.comp('award.preview', fd).then(function(j){
+			if (seq !== previewSeq) return; // a newer edit is already being worked out
 			var body = document.getElementById('as-preview-body');
 			if (j.status !== 0) {
 				body.className = 'as-preview-error';
@@ -4328,18 +4627,15 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 
 	function openAwardModal(id){
-		Promise.all([ensureCriteriaLoaded(), TAX_FLAT.length ? Promise.resolve() : ASApi.list('taxonomy.list').then(function(j){ TAX_FLAT = j.status === 0 ? (j.result || []) : []; })])
+		Promise.all([ensureCriteriaLoaded(), ensureTaxonomyLoaded()])
 			.then(function(){
 				var a = id ? AWARDS.find(function(x){ return x.AwardId == id; }) : null;
 				document.getElementById('as-award-id').value   = id || '';
 				document.getElementById('as-award-name').value = a ? a.Name : '';
 				document.getElementById('as-award-desc').value = a ? (a.Description || '') : '';
-				if (a && a.Rules) {
-					ruleState = JSON.parse(JSON.stringify(a.Rules));
+				if (a) {
+					ruleState = JSON.parse(JSON.stringify(awardRules(a)));
 					if (!ruleState.preset) ruleState.preset = 'custom';
-				} else if (a) {
-					// Legacy: derive minimal rules from enum-typed award
-					applyPreset(a.AwardType || 'best_in_show');
 				} else {
 					applyPreset('best_in_show', 'New Award');
 				}
@@ -4441,8 +4737,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 
 	function loadPresetList(type) {
-		return fetch(UIR + 'ArtsSciencesAjax/preset/' + KINGDOM_ID + '/list?Type=' + type, { credentials: 'same-origin', headers: { 'X-CSRF-Token': (window.AS_CSRF || '') } })
-			.then(function(r){ return r.json(); })
+		return asFetchJson(UIR + 'ArtsSciencesAjax/preset/' + KINGDOM_ID + '/list&Type=' + type)
 			.then(function(j){
 				PRESET_STATE[type].list = (j && j.status === 0) ? (j.result || []) : [];
 				// If active preset was deleted out-from-under us, drop it
@@ -4471,13 +4766,13 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				var name = info.PresetName || '(unnamed)';
 				var msg;
 				if (type === 'taxonomy') {
-					msg  = '• ' + info.PresetCount   + ' fields/categories will be inserted.\n';
-					msg += '• ' + info.ExistingCount + ' existing taxonomy items will be REPLACED.';
+					msg  = '• The preset has ' + info.PresetCount + ' fields and categories.\n';
+					msg += '• Fields and categories you added here will be REPLACED. The system fields (Owl, Dragon, Smith, Garber) stay.';
 					if (info.OrphanEntryCount > 0) {
 						msg += '\n• ' + info.OrphanEntryCount + ' existing entries will lose their field assignment and need to be reassigned manually.';
 					}
 				} else {
-					msg  = '• ' + info.PresetCount   + ' awards will be inserted.\n';
+					msg  = '• ' + info.PresetCount   + ' awards will be added. Any that need a field, category or criterion this competition does not have are left out.\n';
 					msg += '• ' + info.ExistingCount + ' existing awards will be REPLACED.';
 				}
 				msg += '\n\nThis cannot be undone.';
@@ -4490,6 +4785,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 						if (j2.status !== 0) { asToast('Error: ' + (j2.error || ''), true); return; }
 						PRESET_STATE[type].active = PRESET_STATE[type].list.find(function(p){ return p.PresetId == pid; }) || null;
 						refreshPresetButtons(type);
+						var left = (j2.result && j2.result.Unmatched) || [];
+						if (left.length) asToast('Left out, because this competition has no matching field, category or criterion: ' + left.join('; ') + '.', true, 12000);
 						if (type === 'taxonomy') {
 							TAX_FLAT = [];
 							loadTaxonomy();
@@ -4531,8 +4828,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var active = PRESET_STATE[type].active; if (!active) return;
 			tnConfirm({ title: 'Delete Preset', body: 'Delete preset "' + active.Name + '"? This only removes the saved template — your competition is unaffected.', danger: true, confirmLabel: 'Delete', onConfirm: function(){
 				var fd = new FormData(); fd.append('PresetId', active.PresetId); fd.append('Type', type);
-				fetch(UIR + 'ArtsSciencesAjax/preset/' + KINGDOM_ID + '/delete', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF-Token': (window.AS_CSRF || '') } })
-					.then(function(r){ return r.json(); })
+				asFetchJson(UIR + 'ArtsSciencesAjax/preset/' + KINGDOM_ID + '/delete', { method: 'POST', body: fd })
 					.then(function(j){
 						if (j.status !== 0) { asToast('Error: ' + (j.error || ''), true); return; }
 						PRESET_STATE[type].active = null;
@@ -4557,9 +4853,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			closeModal('as-preset-save-modal');
 			// Result is either an int (taxonomy) or { PresetId, AwardCount, SkippedFieldScoped } (award)
 			var pid = (j.result && typeof j.result === 'object') ? j.result.PresetId : j.result;
-			if (type === 'award' && j.result && j.result.SkippedFieldScoped > 0) {
-				asToast('Saved — ' + j.result.SkippedFieldScoped + ' field-scoped award(s) were excluded (Award Presets store only portable awards).');
-			}
+			var skipped = (type === 'award' && j.result && j.result.SkippedFieldScoped) || 0;
+			if (skipped) asToast('Preset saved without ' + skipped + (skipped === 1 ? ' award' : ' awards') + ' for a single field or category. Those belong to this competition only.', false, 8000);
 			loadPresetList(type).then(function(){
 				PRESET_STATE[type].active = PRESET_STATE[type].list.find(function(p){ return p.PresetId == pid; }) || null;
 				refreshPresetSelect(type);
@@ -4573,12 +4868,13 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	loadPresetList('award');
 	<?php endif; ?>
 
-	// Eagerly load common reference data
-	ASApi.list('judge.list').then(function(j){ JUDGES = j.status === 0 ? (j.result || []) : []; document.getElementById('as-judge-count').textContent = JUDGES.length; refreshJudgePicker(); });
+	// Eagerly load common reference data (a member may not read it until the competition closes)
+	if (CAN_VIEW_LISTS) {
+	ASApi.list('judge.list').then(function(j){ JUDGES = j.status === 0 ? (j.result || []) : []; showJudgeCount(); refreshJudgePicker(); });
 	ASApi.list('taxonomy.list').then(function(j){ TAX_FLAT = j.status === 0 ? (j.result || []) : []; });
+	}
 
 	// Activate initial tab last so all var declarations above are evaluated first.
-	var initialTab = new URLSearchParams(window.location.search).get('tab') || (IS_JUDGE_ONLY ? 'judging' : 'results');
-	activateTab(initialTab);
+	activateTab(tabFromUrl());
 })();
 </script>

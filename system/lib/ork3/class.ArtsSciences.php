@@ -360,13 +360,13 @@ class ArtsSciences extends Ork3
         $default   = (float)$default;
         $increment = (float)$increment;
         if ($min >= $max) {
-            return InvalidParameter('ScoringMin must be less than ScoringMax');
+            return InvalidParameter('The minimum score must be less than the maximum.');
         }
         if ($increment <= 0) {
-            return InvalidParameter('ScoringIncrement must be greater than zero');
+            return InvalidParameter('The score increment must be more than zero.');
         }
         if ($default < $min || $default > $max) {
-            return InvalidParameter('ScoringDefault must be within [ScoringMin, ScoringMax]');
+            return InvalidParameter('The default score must be between the minimum and the maximum.');
         }
         return null;
     }
@@ -1997,7 +1997,7 @@ class ArtsSciences extends Ork3
         // F6: the participant must belong to this competition (no cross-competition entry).
         $participant_id = (int)($request['ParticipantId'] ?? 0);
         if (!valid_id($participant_id)) {
-            return InvalidParameter('ParticipantId required');
+            return InvalidParameter('Pick a participant.');
         }
         $this->db->Clear();
         $rvp = $this->db->query("SELECT participant_id FROM " . DB_PREFIX . "as_participant WHERE participant_id = $participant_id AND competition_id = $competition_id LIMIT 1");
