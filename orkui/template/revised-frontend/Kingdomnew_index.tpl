@@ -375,6 +375,7 @@
 				<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls)): ?>
 				<li data-kntab="admin">
 					<i class="fas fa-cog"></i><span class="kn-tab-label"> Admin Tasks</span>
+					<?php if (!empty($EmailNeedsReview)): ?><span class="ork-review-dot" role="img" aria-label="Email Settings need a review" title="Email Settings need a review"></span><?php endif; ?>
 				</li>
 				<?php endif; ?>
 			</ul>
@@ -951,6 +952,7 @@
 					<h5><i class="fas fa-cog"></i> Kingdom</h5>
 					<ul>
 						<li><a href="<?= UIR ?>Admin/permissions/Kingdom/<?= $kingdom_id ?>">Roles &amp; Permissions</a></li>
+						<li><a href="<?= UIR ?>EmailSettings/kingdom/<?= $kingdom_id ?>">Email Settings<?php if (!empty($EmailNeedsReview)): ?> <span class="ork-review-dot" role="img" aria-label="Needs a review" title="Needs a review"></span><?php endif; ?></a></li>
 						<li><a href="#" onclick="knOpenClaimParkModal();return false;">Claim Park</a></li>
 					</ul>
 				</div>
@@ -2504,7 +2506,7 @@ var KnBannerConfig = {
 			</div>
 			<div class="plr-field-row">
 				<div class="plr-field plr-field-grow">
-					<label>Email</label>
+					<label>Email <span class="plr-req">*</span></label>
 					<input type="email" id="kn-addplayer-email" placeholder="email@example.com">
 					<div id="kn-addplayer-email-suggestion" class="esc-suggestion" role="alert">
 						<i class="fas fa-magic"></i>
@@ -3577,6 +3579,7 @@ function knEscapeAttr(s) {
 </div>
 <?php endif; ?>
 
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/no-email-confirm.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/no-email-confirm.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(__DIR__ . '/script/revised.js') ?>"></script>
 
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>

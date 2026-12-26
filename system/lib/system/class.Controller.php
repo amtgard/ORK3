@@ -50,6 +50,28 @@ class Controller
         return $s;
     }
 
+    /**
+     * The signed-in player, for a POST made by one of our own pages. Answers with JSON
+     * and stops when it was not, or their session has ended.
+     */
+    protected function ajax_post_uid(): int
+    {
+        header('Content-Type: application/json');
+        // Cross-site forms cannot set this header.
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
+            echo json_encode(['status' => 1, 'error' => 'Bad request']);
+            exit;
+        }
+        $this->load_model('AccountRecovery');
+        $uid = $this->AccountRecovery->session_uid((string)($this->session->token ?? ''));
+        if ($uid <= 0 || $uid !== (int)($this->session->user_id ?? 0)) {
+            echo json_encode(['status' => 5, 'error' => 'Please sign in again.']);
+            exit;
+        }
+
+        return $uid;
+    }
+
     // Status 5 is NoAuthorization -- "you are not allowed to do that". It is NOT
     // "your session expired". Controllers uniformly mapped it to a redirect to
     // Login/login/..., so a still-logged-in officer who hit a permission boundary

@@ -52,6 +52,10 @@ class IdpIntegration extends Ork3
             return NoAuthorization();
         }
 
+        if (!Ork3::$Lib->emailswitch->On('sign_in_code')) {
+            return ProcessingError(null, 'Verification codes are turned off on the ORK right now.');
+        }
+
         return $this->mailClaimCodeForMundane($mundaneId, $idpUserId);
     }
 
@@ -335,44 +339,14 @@ class IdpIntegration extends Ork3
             ? rtrim((string) IDP_BASE_URL, '/') . '/resources/profile'
             : 'https://idp.amtgard.com/resources/profile';
 
-        $from = trim((string) AMAZON_SES_FROM_EMAIL);
-        if ($from === '') {
-            $from = 'ork3@amtgard.com';
-        }
-
-        $host = trim((string) AMAZON_SES_HOST);
-        $username = trim((string) AMAZON_SES_USERNAME);
-        if ($host === '' || $username === '' || trim((string) AMAZON_SES_PASSWORD) === '') {
-            error_log('IdpIntegration sendClaimMail: SES not configured (host/username/password required)');
-
-            return;
-        }
-
-        error_log(json_encode([
-            'event' => 'IdpIntegration sendClaimMail start',
-            'ses_host' => $host,
-            'ses_port' => AMAZON_SES_PORT,
-            'from' => $from,
-            'to_hash' => hash('sha256', strtolower($email)),
-        ], JSON_UNESCAPED_SLASHES));
-
-        $m = new Mail('smtp', $host, AMAZON_SES_USERNAME, AMAZON_SES_PASSWORD, AMAZON_SES_PORT);
-        $m->setTo($email);
-        $m->setFrom($from);
-        $m->setSender($from);
-        $m->setSubject('Your Amtgard verification code');
-        $m->setText(
-            "Your Amtgard verification code is {$code}. It expires in 10 minutes. Enter it in all caps.\n\n"
-            . "Open your Amtgard Sign-In profile and enter the code to link your ORK player record:\n"
-            . "{$profileUrl}\n"
-        );
-
-        ob_start();
-        $m->send();
-        $smtpDiagnostics = trim(strip_tags((string) ob_get_clean()));
-
-        if ($smtpDiagnostics !== '') {
-            error_log('IdpIntegration sendClaimMail: SMTP failure: ' . preg_replace('/\s+/', ' ', $smtpDiagnostics));
+        $message = Ork3::$Lib->playeremails->Account('sign_in_code', 0, ['code' => $code, 'sign_in_profile_link' => $profileUrl]);
+        $m = new Mail();
+        $sent = $m->send($email, $message['subject'], $message['html'], $message['text']);
+        $m->close();
+        Ork3::$Lib->emailstatus->Note('sign_in_code', $sent ? '' : $m->error());
+        if (!$sent) {
+            error_log('IdpIntegration sendClaimMail: not sent to mailbox hash '
+                . hash('sha256', strtolower($email)) . ': ' . $m->error());
 
             return;
         }

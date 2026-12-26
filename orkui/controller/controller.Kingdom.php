@@ -389,6 +389,9 @@ class Controller_Kingdom extends Controller
         $this->data['knCanManageBanner'] = $this->data['CanEditKingdom'];
         $this->data['CanManageKingdom'] = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_KINGDOM, (int)$kingdom_id, AUTH_CREATE);
+        // The red dots that lead to Email Settings until the kingdom has reviewed every email.
+        $this->load_model('EmailConsole');
+        $this->data['EmailNeedsReview'] = $this->data['CanManageKingdom'] && $this->EmailConsole->needs_review((int)$kingdom_id);
         // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
         // Scrollery/create and /bulk enforce, not CanManageKingdom's AUTH_CREATE.
         $this->load_model('Scrollery');

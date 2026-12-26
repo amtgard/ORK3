@@ -2537,7 +2537,7 @@ class Report extends Ork3
                                 'EventName' => $r->event_name,
                                 'UnitName' => $r->unit_name,
                                 'Restricted' => $r->restricted,
-                                'UserName' => $r->username,
+                                'UserName' => $restricted_access ? $r->username : Player::PublicUsername($r->username),
                                 'GivenName' => ($restricted_access && $r->restricted == 0) ? $r->given_name : "",
                                 'Surname' => ($restricted_access && $r->restricted == 0) ? $r->surname : "",
                                 'Persona' => $r->persona,
@@ -5819,7 +5819,7 @@ class Report extends Ork3
     // past that horizon will get null here.
     //
     // Credentials: prefers PHP constants CF_API_TOKEN / CF_ZONE_ID (the established
-    // pattern in config.php, matching SENDGRID_API_KEY etc.); falls back to env
+    // pattern in config.php, matching BEHOLD_KEY etc.); falls back to env
     // vars of the same name when the constants are empty/missing — so dev can
     // pass them via docker `-e` without editing the tracked config.dev.php.
     private function _RecapCloudflareStats($win)

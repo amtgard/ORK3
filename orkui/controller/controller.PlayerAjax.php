@@ -145,6 +145,11 @@ class Controller_PlayerAjax extends Controller
                 echo json_encode(['status' => 1, 'error' => 'Username must be at least 4 characters.']);
                 exit;
             }
+            $emailError = $this->Player->registration_email_error($email, !empty($_POST['EmailDeclined']));
+            if ($emailError !== '') {
+                echo json_encode(['status' => 1, 'error' => $emailError]);
+                exit;
+            }
             $request = [
                 'Token'         => $this->session->token,
                 'ParkId'        => $park_id,
@@ -1042,6 +1047,26 @@ class Controller_PlayerAjax extends Controller
         $this->load_model('Player');
         $r = $this->Player->save_own_email($email);
         echo json_encode(['status' => (int)($r['Status'] ?? 1), 'error' => $r['Error'] ?? '']);
+        exit;
+    }
+
+    // POST All=0|1, Shown[]=<type> for each optional email in the window, and On[]=<type> for each left on.
+    public function save_email_preferences()
+    {
+        $uid = $this->ajax_post_uid();
+        $this->load_model('EmailPreference');
+        $types = static fn (string $key): array => array_values(array_map('strval', array_filter((array)($_POST[$key] ?? []), 'is_scalar')));
+        $ok = $this->EmailPreference->save($uid, !empty($_POST['All']), $types('On'), $types('Shown'));
+        echo json_encode($ok ? ['status' => 0] : ['status' => 1, 'error' => 'Your choices could not be saved. Please try again.']);
+        exit;
+    }
+
+    // Mail their address again after it bounced or a message was marked as spam.
+    public function retry_email()
+    {
+        $uid = $this->ajax_post_uid();
+        $this->load_model('EmailFeedback');
+        echo json_encode($this->EmailFeedback->lift($uid) ? ['status' => 0] : ['status' => 1, 'error' => 'That could not be saved. Please try again.']);
         exit;
     }
 

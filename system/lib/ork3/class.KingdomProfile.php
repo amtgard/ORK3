@@ -1114,7 +1114,7 @@ class KingdomProfile extends Ork3
         return gmdate('Ymd\THis\Z', strtotime($str) + 3600);
     }
 
-    private static function icsEscape(string $str): string
+    public static function icsEscape(string $str): string
     {
         $str = str_replace('\\', '\\\\', $str);
         $str = str_replace(';', '\;', $str);
@@ -1124,7 +1124,7 @@ class KingdomProfile extends Ork3
         return $str;
     }
 
-    private static function icsFold(string $line): string
+    public static function icsFold(string $line): string
     {
         $out = '';
         while (strlen($line) > 75) {

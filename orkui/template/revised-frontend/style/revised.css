@@ -12069,3 +12069,6 @@ html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { background: #fff;
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-error { background: #3b1f1f; color: #feb2b2; border-color: #742a2a; }
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-timer.pn-recovery-timer-low strong { color: #fc8181; }
 /* ===== end Account Helper officer dialog (pn-recovery-) ===== */
+
+/* Leads to something that needs a review, such as a kingdom's Email Settings. */
+.ork-review-dot { display: inline-block; width: 8px; height: 8px; margin: 0 2px 0 4px; border-radius: 50%; background: #e53e3e; vertical-align: middle; flex-shrink: 0; }

@@ -360,6 +360,33 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 		<?php endif; ?>
 
 		<form method="POST" action="<?= UIR ?>SelfReg/form/<?= htmlspecialchars($token) ?>" id="sr-form">
+			<input type="hidden" name="EmailDeclined" id="sr-email-declined" value="">
+			<div class="sr-field">
+				<label for="sr-email">Email <span class="sr-req">*</span></label>
+				<input type="email" name="Email" id="sr-email" placeholder="email@example.com"
+				       value="<?= htmlspecialchars($form['Email'] ?? '') ?>" aria-required="true" autofocus
+				       autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" aria-describedby="sr-email-hint">
+				<div class="sr-field-hint" id="sr-email-hint">For recovering your account and for ORK emails. You can turn optional emails off at any time.</div>
+				<div id="sr-email-suggestion" class="esc-suggestion" role="alert">
+					<i class="fas fa-magic"></i>
+					<span class="esc-suggestion-text">Did you mean <strong></strong>?</span>
+					<button type="button" class="esc-suggestion-use">Use it</button>
+					<button type="button" class="esc-suggestion-dismiss" aria-label="Dismiss">&times;</button>
+				</div>
+				<?php if (!empty($offer_decline)): ?>
+				<noscript>
+					<label style="margin-top:8px;text-transform:none"><input type="checkbox" name="EmailDeclined" value="1"> Continue without an email. I won't be able to reset a forgotten password by email.</label>
+				</noscript>
+				<?php endif; ?>
+			</div>
+			<div class="sr-field">
+				<label for="sr-username">Username <span class="sr-req">*</span></label>
+				<input type="text" name="UserName" id="sr-username" placeholder="min. 4 characters"
+				       value="<?= htmlspecialchars($form['UserName'] ?? '') ?>" required minlength="4"
+				       autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="sr-username-hint">
+				<div class="sr-field-hint" id="sr-username-hint">What you'll sign in with. It starts as your email address, but you can change it.</div>
+				<div class="sr-field-hint" id="sr-username-status" style="display:none"></div>
+			</div>
 			<div class="sr-field">
 				<label>Persona <span class="sr-req">*</span></label>
 				<input type="text" name="Persona" id="sr-persona" placeholder="Your in-game name"
@@ -377,25 +404,6 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 					<input type="text" name="Surname" id="sr-surname" placeholder="Surname"
 					       value="<?= htmlspecialchars($form['Surname'] ?? '') ?>">
 				</div>
-			</div>
-			<div class="sr-field">
-				<label>Email <span class="sr-req">*</span></label>
-				<input type="email" name="Email" id="sr-email" placeholder="email@example.com"
-				       value="<?= htmlspecialchars($form['Email'] ?? '') ?>" required>
-				<div id="sr-email-suggestion" class="esc-suggestion" role="alert">
-					<i class="fas fa-magic"></i>
-					<span class="esc-suggestion-text">Did you mean <strong></strong>?</span>
-					<button type="button" class="esc-suggestion-use">Use it</button>
-					<button type="button" class="esc-suggestion-dismiss" aria-label="Dismiss">&times;</button>
-				</div>
-			</div>
-			<div class="sr-field">
-				<label>Username <span class="sr-req">*</span></label>
-				<input type="text" name="UserName" id="sr-username" placeholder="min. 4 characters"
-				       value="<?= htmlspecialchars($form['UserName'] ?? '') ?>" required minlength="4"
-				       autocomplete="new-password">
-				<div class="sr-field-hint" id="sr-username-hint">Publicly visible on your profile — don't use your email address.</div>
-				<div class="sr-field-hint" id="sr-username-status" style="display:none"></div>
 			</div>
 			<div class="sr-field-row">
 				<div class="sr-field">
@@ -419,35 +427,23 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 </div>
 
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/email-spell-checker.min.js"></script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/no-email-confirm.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/no-email-confirm.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/revised.js') ?>"></script>
 <script>
 (function() {
-	var personaEl  = document.getElementById('sr-persona');
+	var emailEl    = document.getElementById('sr-email');
+	var declinedEl = document.getElementById('sr-email-declined');
 	var usernameEl = document.getElementById('sr-username');
 	var formEl     = document.getElementById('sr-form');
-	var userEdited = false;
+	// After a failed submit the username is theirs if it no longer matches the email.
+	var userEdited = usernameEl.value !== '' && usernameEl.value !== emailEl.value.trim();
 
-	// Track if user has manually edited the username field
-	if (usernameEl) {
-		usernameEl.addEventListener('input', function() {
-			userEdited = true;
-		});
-	}
-
-	// Auto-suggest username from persona (already publicly visible on the
-	// profile, so no new info is leaked). Username gets sanitized to ASCII
-	// alnum lowercase — emails are deliberately NOT used as the default
-	// because the username column is shown on the public profile page.
-	function sanitizeUsername(s) {
-		return String(s || '')
-			.normalize('NFD').replace(/[̀-ͯ]/g, '') // strip diacritics
-			.toLowerCase()
-			.replace(/[^a-z0-9]+/g, '')
-			.slice(0, 32);
-	}
+	usernameEl.addEventListener('input', function() {
+		userEdited = usernameEl.value !== '';
+	});
 
 	// Wire up the shared username-availability helper (defined in revised.js).
-	// triggerRecheck() lets the persona→username auto-fill kick a fresh check
+	// triggerRecheck() lets the email→username auto-fill kick a fresh check
 	// without waiting for a real input/blur event on the username field.
 	var triggerRecheck = window.initUsernameAvailabilityCheck({
 		inputId:     'sr-username',
@@ -456,17 +452,15 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 		endpointUrl: <?= json_encode(UIR . 'SelfReg/check_username/' . $token) ?>
 	});
 
-	if (personaEl && usernameEl) {
-		var syncFromPersona = function() {
-			if (!userEdited || usernameEl.value === '') {
-				usernameEl.value = sanitizeUsername(personaEl.value);
-				userEdited = false;
-				if (triggerRecheck) triggerRecheck();
-			}
-		};
-		personaEl.addEventListener('input', syncFromPersona);
-		personaEl.addEventListener('blur',  syncFromPersona);
-	}
+	// The email is the username until they type one of their own. The ORK does not
+	// show a username that is an email address to other players (Player::PublicUsername).
+	var recheckTimer = null;
+	emailEl.addEventListener('input', function() {
+		if (userEdited) return;
+		usernameEl.value = emailEl.value.trim();
+		clearTimeout(recheckTimer);
+		recheckTimer = setTimeout(triggerRecheck, 350);
+	});
 
 	// Email typo suggestions ("Did you mean adf@me.com?") — same shared helper
 	// the Park/Kingdom Create Player modals use.
@@ -486,6 +480,20 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 				return false;
 			}
 			if (errEl) errEl.style.display = 'none';
+			if (emailEl.value.trim() === '' && !declinedEl.value) {
+				e.preventDefault();
+				orkConfirmNoEmail({
+					self: true,
+					onAdd: function() { emailEl.focus(); },
+					onDecline: function() {
+						declinedEl.value = '1';
+						// They have now said no twice: don't let the site-wide prompt (default.theme) ask again this session.
+						try { sessionStorage.setItem('emp_skipped', '1'); } catch (ignore) {}
+						formEl.requestSubmit();
+					}
+				});
+				return false;
+			}
 			// Disable button to prevent double-submit
 			document.getElementById('sr-submit-btn').disabled = true;
 			// Stop the countdown so it doesn't fire (and disable the submit button)

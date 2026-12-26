@@ -155,6 +155,7 @@ class Notification
         $isLadder      = (int)$rs->is_ladder;
         $awardLabel    = $awardName . (($isLadder && $rank) ? ' (Rank ' . $rank . ')' : '');
         $link          = (defined('UIR') ? UIR : '') . 'Player/profile/' . $recipientId;
+        $emailTags     = ['recipient' => $persona, 'award' => $awardLabel, 'recipient_link' => $link];
 
         // Recommender (anonymous recs still notify the recommender themselves).
         if ($recommenderId > 0 && $recommenderId !== $grantedById && $recommenderId !== $recipientId) {
@@ -164,6 +165,7 @@ class Notification
                 'Your recommendation for ' . $persona . ' (' . $awardLabel . ') was granted.',
                 $link
             );
+            Ork3::$Lib->playeremails->Notify('rec_granted', $recommenderId, $emailTags, (string)$recId);
         }
 
         // Seconders — live only; excludes the recommender, recipient, and granter.
@@ -184,6 +186,7 @@ class Notification
                     $persona . ' received ' . $awardLabel . ' — a recommendation you seconded.',
                     $link
                 );
+                Ork3::$Lib->playeremails->Notify('second_granted', $sid, $emailTags, (string)$recId);
             }
         }
     }

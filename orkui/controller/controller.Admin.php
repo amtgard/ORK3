@@ -1578,6 +1578,12 @@ class Controller_Admin extends Controller
                 $this->data['Error'] = $_FILES["Heraldry"]["error"];
             } elseif ($_FILES["Waiver"]["size"] > 0 && $_FILES["Waiver"]["error"] > 0) {
                 $this->data['Error'] = $_FILES["Waiver"]["error"];
+            } elseif (($emailError = $this->Player->registration_email_error(
+                trim((string)$this->request->Admin_createplayer->Email),
+                !empty($_POST['EmailDeclined'])
+            )) !== '') {
+                $this->data['Error'] = $emailError;
+                $this->data['OfferDecline'] = trim((string)$this->request->Admin_createplayer->Email) === '';
             } else {
                 if ($_FILES["Heraldry"]["size"] > 0) {
                     move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_ASSETS.'tmp/'.basename($_FILES['Heraldry']['tmp_name']));
@@ -1594,7 +1600,7 @@ class Controller_Admin extends Controller
                     $playerimage = $this->encode_image_file(DIR_ASSETS.'tmp/'.basename($_FILES['PlayerImage']['tmp_name']));
                     unlink(DIR_ASSETS.'tmp/'.basename($_FILES['PlayerImage']['tmp_name']));
                 }
-                $r = $this->Player->CreatePlayer(array(
+                $r = $this->Player->create_player(array(
                         'Token' => $this->session->token,
                         'ParkId' => $this->request->Admin_createplayer->ParkId,
                         'GivenName' => $this->request->Admin_createplayer->GivenName,

@@ -987,9 +987,9 @@ endif;
   <div class="emp-modal" role="dialog" aria-modal="true" aria-labelledby="emp-title">
     <div class="emp-header">
       <i class="fas fa-envelope emp-header-icon"></i>
-      <span class="emp-title" id="emp-title">Add a recovery email</span>
+      <span class="emp-title" id="emp-title">Add your email address</span>
     </div>
-    <p class="emp-body">It looks like you don't have a recovery email address on file. If you ever forget your username or password, we can help. Please enter your email address below to continue using the ORK.</p>
+    <p class="emp-body">You don't have an email address on file. We use it to help you recover your account if you forget your password, and to send ORK emails. You can turn optional emails off at any time.</p>
     <div class="emp-field">
       <label for="emp-email">Email address</label>
       <input type="email" id="emp-email" name="emp-email" placeholder="you@example.com" autocomplete="email">

@@ -191,7 +191,12 @@ class Model_Player extends Model
     }
     public function create_player($request)
     {
-        return $this->Player->CreatePlayer($request);
+        $r = $this->Player->CreatePlayer($request);
+        if ($r['Status'] == 0) {
+            Ork3::$Lib->playeremails->Registered((int) $r['Detail'], false);
+        }
+
+        return $r;
     }
     public function create_selfreg_link($request)
     {
@@ -201,9 +206,20 @@ class Model_Player extends Model
     {
         return $this->Player->ValidateSelfRegLink(['SelfRegToken' => $token]);
     }
+    /** Why a new player's email cannot be accepted, or '' when it can. */
+    public function registration_email_error(string $email, bool $declined): string
+    {
+        return Player::RegistrationEmailError($email, $declined);
+    }
+
     public function self_register($request)
     {
-        return $this->Player->SelfRegister($request);
+        $r = $this->Player->SelfRegister($request);
+        if ($r['Status'] == 0) {
+            Ork3::$Lib->playeremails->Registered((int) $r['Detail']['mundane_id'], true);
+        }
+
+        return $r;
     }
     public function move_player($request)
     {

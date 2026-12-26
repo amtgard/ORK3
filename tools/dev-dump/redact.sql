@@ -68,3 +68,29 @@ DELETE FROM ork_idp_auth;
 -- working credentials, so they stay and the dump looks more like a real DB.
 DELETE FROM ork_attendance_link;
 DELETE FROM ork_selfreg_link;
+
+-- Email waiting to be sent, or recently sent: whole messages written to named
+-- people. A developer's copy must never deliver them either.
+-- Skipped when the dump predates the table (2026-12-24-mail-queue.sql).
+SET @mail_queue = IF(
+    (SELECT COUNT(*) FROM information_schema.tables
+      WHERE table_schema = DATABASE() AND table_name = 'ork_mail_queue') > 0,
+    'DELETE FROM ork_mail_queue', 'DO 0');
+EXECUTE IMMEDIATE @mail_queue;
+
+-- Unsubscribe tokens work against production, and which email someone turned off
+-- is theirs. Skipped when the dump predates the tables (2026-12-24-email-preferences.sql).
+SET @email_preferences = (SELECT COUNT(*) FROM information_schema.tables
+      WHERE table_schema = DATABASE() AND table_name IN ('ork_email_unsubscribe', 'ork_email_optout')) = 2;
+SET @email_unsubscribe = IF(@email_preferences, 'DELETE FROM ork_email_unsubscribe', 'DO 0');
+EXECUTE IMMEDIATE @email_unsubscribe;
+SET @email_optout = IF(@email_preferences, 'DELETE FROM ork_email_optout', 'DO 0');
+EXECUTE IMMEDIATE @email_optout;
+
+-- Which addresses bounced or complained: hashes, but anyone who knows an address
+-- could look it up. Skipped when the dump predates 2026-12-24-email-suppression.sql.
+SET @email_suppression = IF(
+    (SELECT COUNT(*) FROM information_schema.tables
+      WHERE table_schema = DATABASE() AND table_name = 'ork_email_suppression') > 0,
+    'DELETE FROM ork_email_suppression', 'DO 0');
+EXECUTE IMMEDIATE @email_suppression;

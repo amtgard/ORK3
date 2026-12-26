@@ -122,9 +122,15 @@
 			<span><input type='file' class='restricted-image-type' name='PlayerImage' /></span>
 		</div>
 		<div>
-			<span>Email:</span>
-			<span><input type='text' class='most-emails-field' value='<?=$Admin_createplayer['Email'] ?>' name='Email' /></span>
+			<span>Email <em style="font-weight:normal;color:#888">(required)</em>:</span>
+			<span><input type='text' class='most-emails-field' aria-required='true' value='<?=$Admin_createplayer['Email'] ?>' name='Email' /></span>
 		</div>
+<?php if (!empty($OfferDecline)) : ?>
+		<div>
+			<span></span>
+			<span><input type='checkbox' value='1' name='EmailDeclined' id='EmailDeclined' /><label for="EmailDeclined">Continue without an email. This player won't be able to reset a forgotten password by email.</label></span>
+		</div>
+<?php endif; ?>
 		<div>
 			<span>UserName:</span>
 			<span><input type='text' class='name-field required-field' value='<?=$Admin_createplayer['UserName'] ?>' name='UserName' /></span>
