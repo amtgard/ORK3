@@ -90,10 +90,8 @@ html[data-theme="dark"] .kc-pill.is-active { color: #1a202c; }
 .kc-pill.kc-o-flame.is-active { background: var(--kc-flame); color: var(--kc-o-text); } .kc-pill.kc-o-crown.is-active { background: var(--kc-crown); color: var(--kc-o-text); }
 .kc-pill.kc-o-serpent.is-active { background: var(--kc-serpent); color: var(--kc-o-text); } .kc-pill.kc-o-sword.is-active { background: var(--kc-sword); color: var(--kc-o-text); }
 .kc-pill.kc-o-battle.is-active { background: var(--kc-battle); color: var(--kc-o-text); }
-.kc-sort { align-items: center; padding-left: 10px; border-left: 1px solid var(--kc-line); }
+.kc-sort { display: inline-flex; align-items: center; gap: 6px; }
 .kc-sort-l { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--kc-muted); margin-right: 2px; }
-.kc-sort-btn { font-size: 12px; padding: 4px 11px; }
-.kc-sort-btn .fas { font-size: 11px; margin-right: 2px; }
 .kc-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .kc-btn { border: 1px solid var(--kc-line); background: var(--kc-surface); color: var(--kc-text); border-radius: 6px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .kc-btn:hover { border-color: var(--kc-accent); }
@@ -107,7 +105,7 @@ html[data-theme="dark"] .kc-link-btn { color: var(--ork-link, #63b3ed); }
 .kc-input { width: 100%; border: 1px solid var(--ork-input-border, #c3ccd7); background: var(--ork-input-bg, #f6f8fa); color: var(--kc-text); border-radius: 6px; padding: 8px 10px; font-size: 14px; font-family: inherit; }
 .kc-input:disabled { opacity: .7; }
 .kc-sel { width: auto; padding: 4px 8px; font-size: 13px; }
-/* phone stand-ins for the pill rows (order filter, sort): hidden on wider screens */
+/* phone stand-in for the order pills: hidden on wider screens */
 .kc-msel { display: none; width: auto; max-width: 100%; }
 
 /* roster */
@@ -187,11 +185,38 @@ html[data-theme="dark"] .kc-root .dataTables_wrapper .dataTables_paginate .pagin
 .kc-lane-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
 .kc-lane-empty { color: var(--kc-muted); font-size: 12px; text-align: center; padding: 14px 0; }
 .kc-card-c { background: var(--kc-surface); border: 1px solid var(--kc-line); border-left: 4px solid var(--kc-line); border-radius: 6px; padding: 8px 10px; cursor: pointer; }
-.kc-card-c:hover, .kc-card-c:focus-visible { border-color: var(--kc-accent); outline: none; }
+.kc-card-c:hover, .kc-card-c:focus-visible { border-top-color: var(--kc-accent); border-right-color: var(--kc-accent); border-bottom-color: var(--kc-accent); outline: none; }
+.kc-card-c:focus-visible { box-shadow: 0 0 0 1px var(--kc-accent); }
 .kc-card-c.is-drag { opacity: .45; }
 .kc-card-c[draggable="true"] { cursor: grab; }
 .kc-o-edge-flame { border-left-color: var(--kc-flame-d); } .kc-o-edge-crown { border-left-color: var(--kc-crown-d); } .kc-o-edge-serpent { border-left-color: var(--kc-serpent-d); }
 .kc-o-edge-sword { border-left-color: var(--kc-sword-d); } .kc-o-edge-battle { border-left-color: var(--kc-battle-d); }
+.kc-c-rev { margin-top: 5px; }
+.kc-away { align-self: center; }
+/* one player, several orders: a stack. Each card behind shows 6px of its order's colour. */
+.kc-stack { position: relative; isolation: isolate; padding-bottom: calc(var(--kc-stack-n) * 6px); border-radius: 6px; cursor: pointer; }
+.kc-stack[draggable="true"], .kc-split-head[draggable="true"] { cursor: grab; }
+.kc-stack:hover, .kc-stack:focus-within { z-index: 2; }   /* its tooltips sit over the next stack */
+.kc-stack-top { position: relative; cursor: inherit; box-shadow: 0 1px 2px rgba(0,0,0,.15); transition: transform .15s ease; }
+.kc-stack:hover .kc-stack-top { border-top-color: var(--kc-accent); border-right-color: var(--kc-accent); border-bottom-color: var(--kc-accent); transform: translateY(-2px); }
+.kc-stack-under { position: absolute; z-index: calc(var(--i) * -1); left: calc(var(--i) * 5px); right: calc(var(--i) * 5px); bottom: calc((var(--kc-stack-n) - var(--i)) * 6px); height: 24px;
+    background: var(--kc-surface); border: 1px solid var(--kc-line); border-bottom-width: 4px; border-radius: 6px; }
+.kc-stack-under.kc-o-edge-flame { border-bottom-color: var(--kc-flame-d); } .kc-stack-under.kc-o-edge-crown { border-bottom-color: var(--kc-crown-d); }
+.kc-stack-under.kc-o-edge-serpent { border-bottom-color: var(--kc-serpent-d); } .kc-stack-under.kc-o-edge-sword { border-bottom-color: var(--kc-sword-d); }
+.kc-stack-under.kc-o-edge-battle { border-bottom-color: var(--kc-battle-d); }
+.kc-stack-under { border-left-color: var(--kc-line) !important; }
+.kc-stack.is-drag { opacity: .45; }
+.kc-stack-n { background: var(--kc-accent-soft); color: var(--kc-accent); border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.kc-stack-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.kc-split { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px dashed var(--kc-accent); border-radius: 8px; }
+.kc-split-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px; border-radius: 4px; }
+.kc-split-head.is-drag { opacity: .45; }
+.kc-restack { background: none; border: 0; padding: 3px 4px; font-size: 12px; font-weight: 700; color: var(--kc-accent); cursor: pointer; border-radius: 4px; }
+.kc-restack:hover { text-decoration: underline; }
+.kc-restack:focus-visible { outline: 2px solid var(--kc-accent); outline-offset: 2px; }
+@keyframes kc-deal { from { transform: translateY(calc(var(--i) * -70px)); opacity: .3; } }
+.kc-split.is-opening .kc-card-c { animation: kc-deal .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { .kc-split.is-opening .kc-card-c { animation: none; } .kc-stack-top { transition: none; } }
 .kc-c-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .kc-c-name { font-weight: 700; font-size: 14px; word-break: break-word; }
 .kc-c-sub { font-size: 12px; color: var(--kc-muted); margin-top: 2px; }
@@ -268,6 +293,8 @@ html[data-theme="dark"] .kc-root .kc-modal-title { border-bottom-color: var(--kc
 .kc-modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; }
 .kc-votes { display: flex; gap: 10px; flex-wrap: wrap; } .kc-votes label { font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
 .kc-num-in { width: 90px; }
+.kc-plain { border: 0; padding: 0; min-width: 0; }
+.kc-more { margin-top: 8px; font-size: 13px; } .kc-more summary { cursor: pointer; color: var(--kc-muted); } .kc-more .kc-radios { margin-top: 6px; }
 .kc-radios { display: flex; flex-direction: column; gap: 6px; } .kc-radio { font-size: 14px; display: flex; gap: 6px; align-items: center; }
 
 /* forms, cards, settings */
@@ -306,7 +333,7 @@ html[data-theme="dark"] .kc-root .kc-modal-title { border-bottom-color: var(--kc
 @media (pointer: coarse), (max-width: 600px) {
     .kc-root .kc-btn, .kc-root .kc-pill, .kc-root .kc-c-move, .kc-root .kc-input, .kc-root .kc-tab,
     .kc-root .kc-menu-item, .kc-root .kc-pick-item, .kc-root .kc-suggest-head, .kc-root .kc-link-btn,
-    .kc-root .kc-lane-fold, .kc-root .kc-x, .kc-root .kc-hold-strip { min-height: 44px; }
+    .kc-root .kc-lane-fold, .kc-root .kc-x, .kc-root .kc-hold-strip, .kc-root .kc-restack, .kc-root .kc-more summary, .kc-root .kc-radio { min-height: 44px; }
     .kc-root .kc-x, .kc-root .kc-lane-fold { min-width: 44px; }
     .kc-root .kc-btn, .kc-root .kc-pill, .kc-root .kc-c-move { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
     .kc-root .kc-check { min-height: 44px; padding-right: 4px; }
@@ -318,8 +345,10 @@ html[data-theme="dark"] .kc-root .kc-modal-title { border-bottom-color: var(--kc
 
 /* phone */
 @media (max-width: 600px) {
-    /* Pill rows become one select each, so the board toolbar is two short rows, not five. */
+    /* The order pills become a select, so the board toolbar is two short rows, not five. */
     .kc-root .kc-pills .kc-pill, .kc-root .kc-sort-l { display: none; }
+    .kc-root .kc-sort { flex: 1 1 140px; }
+    .kc-root .kc-sort .kc-sel { width: 100%; }
     .kc-root .kc-msel { display: block; }
     .kc-root .kc-bar { gap: 8px; }
     .kc-root .kc-pills { flex: 1 1 140px; }
@@ -333,7 +362,12 @@ html[data-theme="dark"] .kc-root .kc-modal-title { border-bottom-color: var(--kc
     .kc-root .kc-tablewrap { padding: 6px; }
     .kc-root .kc-table td, .kc-root .kc-table th { padding: 8px 6px; }
     .kc-root .kc-col-name { width: 48%; }
-    .kc-root .kc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Two short rows of tiles, so the first knight is on screen: four totals, then the five orders. */
+    .kc-root .kc-tiles { grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 6px; }
+    .kc-root .kc-tile { grid-column: span 4; padding: 6px 4px; text-align: center; }
+    .kc-root .kc-tile:nth-child(-n+4) { grid-column: span 5; }
+    .kc-root .kc-tile-n { font-size: 18px; }
+    .kc-root .kc-tile-x { display: none; }
     .kc-root .kc-panel { padding: 12px 16px; }
     .kc-root .kc-fact { grid-template-columns: 1fr; gap: 2px; }
 }
@@ -341,7 +375,6 @@ html[data-theme="dark"] .kc-root .kc-modal-title { border-bottom-color: var(--kc
 @media (max-width: 800px) {
     .kc-root .rp-header { flex-direction: column; align-items: flex-start; padding: 12px 16px; }
     .kc-board { grid-template-columns: 1fr; }
-    .kc-sort { border-left: 0; padding-left: 0; }
     .kc-toast { left: 16px; max-width: none; }
     .kc-side, .kc-root.kc-hold-open .kc-side { border-right: 0; padding-right: 0; border-bottom: 2px dashed var(--kc-line); padding-bottom: 10px; }
     .kc-hold-strip { width: 100%; min-height: 0; flex-direction: row; justify-content: center; }

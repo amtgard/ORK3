@@ -74,6 +74,7 @@ class Controller_KnightCircle extends Controller
             'stages'      => KnightCandidate::STAGES,
             'boardStages' => KnightCandidate::BOARD_STAGES,
             'transitions' => KnightCandidate::TRANSITIONS,
+            'revokedTransitions' => KnightCandidate::REVOKED_TRANSITIONS,
             'urls'        => [
                 'ajax'         => UIR . 'KnightCircleAjax/',
                 'playersearch' => UIR . 'KingdomAjax/playersearch/' . $kid,

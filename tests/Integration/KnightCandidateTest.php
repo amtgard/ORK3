@@ -229,6 +229,112 @@ final class KnightCandidateTest extends TestCase
         $this->assertSame('watchlist', $this->row($cid)['stage']);
     }
 
+    public function testASuggestionCanBeDismissedAndStaysDismissed(): void
+    {
+        $gmok = $this->gmok();
+        $mid  = $this->player('turneddown');
+        $this->fixture->insertLadderAward($mid, $this->park, $this->kingdom, $this->kingdomAward(21, 'KC test rose'), 21, 9);
+        $this->assertContains($mid, array_column($this->kc->suggestions($this->kingdom, 9)['Suggestions'], 'MundaneId'));
+
+        $r = $this->kc->addCandidate($gmok, $this->kingdom, $mid, 17, '', 'dismissed', 'suggested');
+        $this->assertSame(0, $r['Status'], $r['Error'] ?? '');
+        $this->assertSame('dismissed', $this->row($r['CandidateId'])['stage']);
+        $this->assertNotContains($mid, array_column($this->kc->suggestions($this->kingdom, 9)['Suggestions'], 'MundaneId'));
+        $this->assertSame(1, $this->kc->addCandidate($gmok, $this->kingdom, $mid, 17, '', 'dismissed')['Status'], 'already dismissed');
+        $this->assertSame(0, $this->kc->addCandidate($gmok, $this->kingdom, $mid, 17)['Status'], 'and can still be reinstated');
+    }
+
+    public function testARevokedKnighthoodIsFlaggedAndCanBeMovedOrAddedAgain(): void
+    {
+        $gmok = $this->gmok();
+        $mid  = $this->player('mistake');
+        $cid  = $this->add($gmok, $mid, 17);
+        $awardsId = $this->knight($mid, 17);
+        $this->kc->reconcile($this->kingdom);
+        $this->assertSame('knighted', $this->row($cid)['stage']);
+        $this->assertSame(1, $this->kc->moveCandidate($gmok, $cid, 'voting')['Status'], 'still a knight: final');
+
+        $revoke = 'UPDATE ' . DB_PREFIX . 'awards SET revoked = %d WHERE awards_id = ' . $awardsId;
+        $this->pdo->exec(sprintf($revoke, 1));
+        $lane = array_column($this->kc->board($gmok, $this->kingdom)['Stages']['knighted'], null, 'CandidateId');
+        $this->assertTrue($lane[$cid]['KnightRevoked'], 'on the board, flagged, even for a 2020 knighting');
+        $this->assertSame(KnightCandidate::REVOKED_TRANSITIONS, $this->kc->candidate($gmok, $cid)['Transitions']);
+        $this->assertSame(1, $this->kc->moveCandidate($gmok, $cid, 'knighted')['Status']);
+        $this->assertSame(0, $this->kc->moveCandidate($gmok, $cid, 'elect')['Status']);
+        $this->assertNull($this->row($cid)['knighted_awards_id']);
+
+        // The other way back: adding them again.
+        $this->pdo->exec(sprintf($revoke, 0));
+        $this->kc->reconcile($this->kingdom);
+        $this->pdo->exec(sprintf($revoke, 1));
+        $again = $this->kc->addCandidate($gmok, $this->kingdom, $mid, 17);
+        $this->assertSame(0, $again['Status'], $again['Error'] ?? '');
+        $this->assertSame($cid, $again['CandidateId']);
+        $this->assertSame('watchlist', $this->row($cid)['stage']);
+    }
+
+    public function testBlankVotesStoreNoCount(): void
+    {
+        $gmok = $this->gmok();
+        $cid  = $this->add($gmok, $this->player('uncounted'));
+        $this->kc->moveCandidate($gmok, $cid, 'voting');
+        $this->assertSame(0, $this->kc->moveCandidate($gmok, $cid, 'elect', '', ['For' => '', 'Against' => '', 'Abstain' => ''])['Status']);
+        $history = $this->kc->candidate($gmok, $cid)['History'];
+        $this->assertNull(end($history)['Votes']);
+    }
+
+    // ---- suspended players and own candidacies ------------------------------
+
+    public function testSuspendedPlayersAreSuppressedEverywhereUntilTheSuspensionEnds(): void
+    {
+        $gmok = $this->gmok();
+        $card = $this->player('card');
+        $cid  = $this->add($gmok, $card, 17);
+        $master = $this->player('susmaster');
+        $this->master($master, 4);
+        $rose = $this->player('susrose');
+        $this->fixture->insertLadderAward($rose, $this->park, $this->kingdom, $this->kingdomAward(21, 'KC test rose'), 21, 9);
+        $new = $this->player('susknight');
+        $this->fixture->insertAwardOn($new, $this->park, $this->kingdom, $this->kingdomAward(20, 'KC test knight 20'), 20, 0, date('Y-m-d', strtotime('-5 days')));
+        $all = [$card, $master, $rose, $new];
+        foreach ($all as $mid) {
+            $this->fixture->setPlayerState($mid, 1, 1);
+        }
+
+        $onBoard = function () use ($gmok): array {
+            $b = $this->kc->board($gmok, $this->kingdom);
+            return array_column(array_merge($b['Suggestions'], ...array_values($b['Stages'])), 'MundaneId');
+        };
+        $this->assertSame([], array_values(array_intersect($all, $onBoard())), 'no lane and no suggestion');
+        $this->assertNotContains($new, array_column($this->circle->roster($gmok, $this->kingdom)['Knights'], 'MundaneId'));
+        $this->assertSame(1, $this->kc->addCandidate($gmok, $this->kingdom, $rose, 17)['Status']);
+        $this->assertSame(1, $this->kc->moveCandidate($gmok, $cid, 'voting')['Status']);
+        $this->assertSame(1, $this->kc->addNote($gmok, $cid, 'hello')['Status']);
+        $this->assertSame(1, $this->kc->candidate($gmok, $cid)['Status']);
+        $this->assertSame('watchlist', $this->row($cid)['stage'], 'the record is untouched');
+
+        // Past its end date the suspension no longer counts, even with the flag still set.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'mundane SET suspended_until = CURDATE() - INTERVAL 1 DAY WHERE mundane_id IN (' . implode(',', $all) . ')');
+        $this->assertEqualsCanonicalizing($all, array_values(array_unique(array_intersect($onBoard(), $all))));
+    }
+
+    public function testNobodyActsOnTheirOwnCandidacyNotEvenTheGmok(): void
+    {
+        $gmok  = $this->gmok();
+        $admin = $this->player('orkadmin2');
+        $this->fixture->insertGlobalAdmin($admin);
+        $own = $this->add($admin, $gmok, 17);
+        $note = $this->kc->addNote($admin, $own, 'Not for their eyes')['NoteId'];
+
+        $this->assertSame(3, $this->kc->addCandidate($gmok, $this->kingdom, $gmok, 19)['Status']);
+        $this->assertSame(3, $this->kc->moveCandidate($gmok, $own, 'elect')['Status']);
+        $this->assertSame(3, $this->kc->candidate($gmok, $own)['Status']);
+        $this->assertSame(3, $this->kc->addNote($gmok, $own, 'me')['Status']);
+        $this->assertSame(3, $this->kc->deleteNote($gmok, $note)['Status']);
+        $this->assertNotContains($own, array_column($this->kc->board($gmok, $this->kingdom)['Stages']['watchlist'], 'CandidateId'));
+        $this->assertSame(0, $this->kc->moveCandidate($admin, $own, 'elect')['Status'], 'another officer handles it');
+    }
+
     // ---- reconcile --------------------------------------------------------
 
     public function testReconcileKnightsACandidateAndIsIdempotent(): void
@@ -454,7 +560,7 @@ final class KnightCandidateTest extends TestCase
         $this->assertSame(0, $r['Status'], $r['Error'] ?? '');
         $f = $r['Facts'];
         $this->assertSame(
-            ['SignIns', 'WindowMonths', 'SignInMode', 'SignInScope', 'MinSignIns', 'DuesPaid', 'DuesUntil', 'Waivered', 'Suspended', 'Resident', 'Ladders'],
+            ['SignIns', 'WindowMonths', 'SignInMode', 'SignInScope', 'MinSignIns', 'DuesPaid', 'DuesUntil', 'Waivered', 'Resident', 'Ladders'],
             array_keys($f)
         );
         $this->assertSame(4, $f['SignIns'], 'only sign-ins inside the window count');
@@ -465,7 +571,6 @@ final class KnightCandidateTest extends TestCase
         $this->assertTrue($f['DuesPaid']);
         $this->assertSame('2099-01-31', $f['DuesUntil']);
         $this->assertTrue($f['Waivered']);
-        $this->assertFalse($f['Suspended']);
         $this->assertTrue($f['Resident']);
         $this->assertSame([
             ['Name' => $this->fixture->awardGlobalName(21), 'Rank' => 9, 'Master' => true],
@@ -482,11 +587,10 @@ final class KnightCandidateTest extends TestCase
         $this->assertSame($f, $asViewer['Facts']);
     }
 
-    public function testCandidateFactsWithNoDuesNoLaddersAndSuspension(): void
+    public function testCandidateFactsWithNoDuesAndNoLadders(): void
     {
         $gmok = $this->gmok();
         $mid  = $this->player('bare');
-        $this->fixture->setPlayerState($mid, 1, 1);
         $this->pdo->exec('UPDATE ' . DB_PREFIX . 'mundane SET waivered = 0 WHERE mundane_id = ' . $mid);
         $this->fixture->insertDues($mid, $this->park, $this->kingdom, '2001-01-01');
         $cid = $this->add($gmok, $mid, 20);
@@ -496,7 +600,6 @@ final class KnightCandidateTest extends TestCase
         $this->assertFalse($f['DuesPaid']);
         $this->assertNull($f['DuesUntil'], 'lapsed dues are not live dues');
         $this->assertFalse($f['Waivered']);
-        $this->assertTrue($f['Suspended']);
         $this->assertSame([], $f['Ladders']);
     }
 

@@ -70,7 +70,7 @@ $tab     = $Tab;
   <section class="kc-pane<?= $tab === 'pipeline' ? ' is-active' : '' ?>" id="kc-pane-pipeline" data-pane="pipeline" role="tabpanel" aria-labelledby="kc-tab-pipeline">
     <div class="kc-bar">
       <div class="kc-pills" id="kc-board-pills" role="group" aria-label="Order"></div>
-      <div class="kc-pills kc-sort" id="kc-board-sort" role="group" aria-label="Sort cards"></div>
+      <label class="kc-sort"><span class="kc-sort-l">Sort</span> <select class="kc-input kc-sel" id="kc-sort"></select></label>
       <label class="kc-check" data-tip="Dismissed candidates are kept, not deleted. Turn this on to see them and bring one back to the Watchlist."><input type="checkbox" id="kc-show-dismissed"> Show dismissed</label>
       <button type="button" class="kc-btn" id="kc-refresh" aria-label="Refresh" data-tip="Reload the board. Anyone who has since been granted a Master or a knighthood moves along automatically."><i class="fas fa-sync-alt" aria-hidden="true"></i><span class="kc-btn-t"> Refresh</span></button>
       <?php if ($canManage) { ?><button type="button" class="kc-btn kc-btn-primary" id="kc-add-cand"><i class="fas fa-plus" aria-hidden="true"></i> Add candidate</button><?php } ?>

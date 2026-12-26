@@ -20,8 +20,11 @@
  * board() runs reconcile() first.
  *
  * Authority comes from KnightCircle::access(): only a Circle admin (GMoK, deputy,
- * ORK admin) changes anything. Viewers see the pipeline per KnightCircle's matrix,
- * and a viewer who is not a Circle admin never sees their own candidacies.
+ * ORK admin) changes anything. Viewers see the pipeline per KnightCircle's matrix.
+ * Nobody, Circle admins included, sees or acts on their own candidacies.
+ *
+ * A suspended player gets no consideration: their rows stay on record, but they are
+ * left off the board and cannot be added, moved, noted or opened until it ends.
  *
  * Callers reach this through Model_KnightCircle; it must never be added to the
  * class list in orkservice/Json/index.php.
@@ -39,7 +42,8 @@ class KnightCandidate
      * from => allowed to (for a person moving a card). Any stage may jump to any
      * other, so a Circle catching up its records can drag Masterhood straight to
      * Knight-Elect. Only the system enters Knighted (the knighthood being
-     * recorded), and Knighted is final.
+     * recorded), and Knighted is final unless the knighthood is revoked: then the
+     * card may go to any of REVOKED_TRANSITIONS.
      */
     public const TRANSITIONS = [
         'watchlist'  => ['masterhood', 'discussion', 'voting', 'holding', 'elect', 'dismissed'],
@@ -52,14 +56,20 @@ class KnightCandidate
         'dismissed'  => ['watchlist', 'masterhood', 'discussion', 'voting', 'holding', 'elect'],
     ];
 
-    /** Stages a candidate may be created (or reinstated) into. */
-    public const ADD_STAGES = ['watchlist', 'masterhood', 'discussion'];
+    /** Where a Knighted card may go once its knighthood is no longer on record. */
+    public const REVOKED_TRANSITIONS = ['watchlist', 'masterhood', 'discussion', 'voting', 'holding', 'elect', 'dismissed'];
+
+    /** Stages a candidate may be created into. Dismissed is a suggestion being turned down. */
+    public const ADD_STAGES = ['watchlist', 'masterhood', 'discussion', 'dismissed'];
 
     public const SOURCES = ['manual', 'suggested', 'master_auto', 'knighted_auto'];
 
     private const COMMENT_MAX = 500;
     private const NOTE_MAX = 4000;
     private const VOTE_MAX = 9999;
+
+    private const OWN = 'You cannot see or act on your own candidacy. Ask another Circle officer.';
+    private const SUSPENDED = 'That player is currently suspended and cannot be considered until the suspension ends.';
 
     private $db;
 
@@ -95,13 +105,6 @@ class KnightCandidate
     }
 
     /**
-     * Normalise a vote tally. Pure. Accepts keys For/Against/Abstain (any case) or
-     * votes_for/votes_against/votes_abstain; each a whole number 0..9999. null or an
-     * empty array means "no tally".
-     *
-     * @return array{ok: bool, votes: ?array{For:int,Against:int,Abstain:int}, error: string}
-     */
-    /**
      * True when $lastSignIn (Y-m-d...) is on or after $cutoff (Y-m-d). An empty or
      * zero date (never signed in) is not recent.
      */
@@ -125,6 +128,14 @@ class KnightCandidate
         return substr($dates[0], 0, 10);
     }
 
+    /**
+     * Normalise a vote tally. Pure. Accepts keys For/Against/Abstain (any case) or
+     * votes_for/votes_against/votes_abstain; each a whole number 0..9999. null, an
+     * empty array or all three left blank means "no tally"; one left blank beside a
+     * filled one is 0.
+     *
+     * @return array{ok: bool, votes: ?array{For:int,Against:int,Abstain:int}, error: string}
+     */
     public static function normalizeVotes(?array $votes): array
     {
         if ($votes === null || $votes === []) {
@@ -134,24 +145,30 @@ class KnightCandidate
         foreach ($votes as $k => $v) {
             $lower[strtolower((string) $k)] = $v;
         }
-        $out = [];
+        $out   = [];
+        $given = false;
         foreach (['For' => ['for', 'votes_for'], 'Against' => ['against', 'votes_against'], 'Abstain' => ['abstain', 'votes_abstain']] as $label => $keys) {
-            $raw = 0;
+            $raw = '';
             foreach ($keys as $key) {
                 if (array_key_exists($key, $lower)) {
                     $raw = $lower[$key];
                     break;
                 }
             }
+            if (is_string($raw)) {
+                $raw = trim($raw);
+            }
             if ($raw === '' || $raw === null) {
                 $raw = 0;
+            } else {
+                $given = true;
             }
             if (is_bool($raw) || !is_numeric($raw) || (string) (int) $raw !== (string) (0 + $raw) || (int) $raw < 0 || (int) $raw > self::VOTE_MAX) {
                 return ['ok' => false, 'votes' => null, 'error' => 'Votes for, against and abstain must be whole numbers from 0 to ' . self::VOTE_MAX . '.'];
             }
             $out[$label] = (int) $raw;
         }
-        return ['ok' => true, 'votes' => $out, 'error' => ''];
+        return ['ok' => true, 'votes' => $given ? $out : null, 'error' => ''];
     }
 
     /**
@@ -215,10 +232,7 @@ class KnightCandidate
 
         $rec = $this->reconcile($kingdomId);
 
-        $where = 'c.kingdom_id = ' . (int) $kingdomId;
-        if (!$access['CanManage']) {
-            $where .= ' AND c.mundane_id <> ' . (int) $uid;
-        }
+        $where = 'c.kingdom_id = ' . (int) $kingdomId . ' AND c.mundane_id <> ' . (int) $uid . ' AND ' . KnightCircle::notSuspendedSql();
         $family = $this->family($kingdomId, $config);
         $cards  = $this->cards($where, $family, (int) $config['watchlist_min_rank']);
 
@@ -231,7 +245,7 @@ class KnightCandidate
                 $stages[$card['Stage']][] = $card;
             }
         }
-        $stages['knighted'] = $this->knightedLane($cards, $family, $access['CanManage'] ? 0 : $uid);
+        $stages['knighted'] = $this->knightedLane($cards, $family, $uid);
 
         $out = [
             'Status'      => 0,
@@ -245,7 +259,7 @@ class KnightCandidate
         ];
         if ($access['CanManage']) {
             $s = $this->suggestions($kingdomId, 0);
-            $out['Suggestions'] = $s['Suggestions'] ?? [];
+            $out['Suggestions'] = array_values(array_filter($s['Suggestions'] ?? [], fn ($p) => $p['MundaneId'] !== $uid));
         }
         return $out;
     }
@@ -259,24 +273,27 @@ class KnightCandidate
      * newest first. A knighting that closed a candidacy shows that candidate's
      * card; anyone knighted without passing through the pipeline gets a
      * read-only card (CandidateId 0). Older Knighted candidacies drop off the
-     * lane but stay on record.
+     * lane but stay on record. A candidacy whose knighthood was revoked comes first,
+     * whatever its age, until an officer moves it.
      *
      * @param array<int,array<string,mixed>> $cards  this board's candidate cards
      * @param int[] $family
-     * @param int   $hideMundaneId  a viewer's own id to leave out (0 = none)
+     * @param int   $viewerId  the viewer, whose own card is left out
      */
-    private function knightedLane(array $cards, array $family, int $hideMundaneId = 0): array
+    private function knightedLane(array $cards, array $family, int $viewerId): array
     {
         $fam = implode(',', array_map('intval', $family)) ?: '0';
         $since = date('Y-m-d', strtotime('-' . self::KNIGHTED_LANE_MONTHS . ' months'));
         $byKey = [];
+        $lane  = [];
         foreach ($cards as $card) {
-            if ($card['Stage'] === 'knighted') {
+            if ($card['KnightRevoked']) {
+                $lane[] = $card;
+            } elseif ($card['Stage'] === 'knighted') {
                 $byKey[$card['MundaneId'] . ':' . $card['OrderAwardId']] = $card;
             }
         }
 
-        $lane = [];
         $seen = [];
         $this->db->Clear();
         $rs = $this->db->DataSet(
@@ -290,6 +307,7 @@ class KnightCandidate
              WHERE COALESCE(alias.award_id, ka.award_id) IN (' . implode(',', array_keys(KnightCircle::ORDERS)) . ')
                AND (ma.revoked = 0 OR ma.revoked IS NULL)
                AND ma.date >= \'' . $since . '\'
+               AND ' . KnightCircle::notSuspendedSql() . '
                AND (m.kingdom_id IN (' . $fam . ') OR ma.kingdom_id IN (' . $fam . '))
              ORDER BY ma.date DESC, ma.awards_id DESC'
         );
@@ -298,7 +316,7 @@ class KnightCandidate
                 $mid   = (int) $rs->mundane_id;
                 $order = (int) $rs->order_id;
                 $key   = $mid . ':' . $order;
-                if (isset($seen[$key]) || ($hideMundaneId > 0 && $mid === $hideMundaneId)) {
+                if (isset($seen[$key]) || $mid === $viewerId) {
                     continue;
                 }
                 $seen[$key] = true;
@@ -331,7 +349,7 @@ class KnightCandidate
 
     /**
      * Players who look ready for the Watchlist: residents with a ladder at
-     * rank >= $minRank (0 = the kingdom's watchlist_min_rank), not Legends, who do
+     * rank >= $minRank (0 = the kingdom's watchlist_min_rank), not suspended or Legends, who do
      * not already hold the order and have no candidate row for it. A ladder that
      * leads to no knighthood (or one we cannot map) comes back with OrderAwardId 0
      * and the GMoK picks the order on promote. Computed, never stored.
@@ -359,7 +377,7 @@ class KnightCandidate
              LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id
              WHERE a.is_ladder = 1 AND a.award_id <> 31
                AND (ma.revoked = 0 OR ma.revoked IS NULL)
-               AND m.active = 1 AND m.is_legend = 0 AND m.kingdom_id IN (' . $fam . ')
+               AND m.active = 1 AND m.is_legend = 0 AND ' . KnightCircle::notSuspendedSql() . ' AND m.kingdom_id IN (' . $fam . ')
              GROUP BY ma.mundane_id, ma.award_id
              HAVING ladder_rank >= ' . (int) $minRank . '
              ORDER BY ladder_rank DESC, m.persona'
@@ -408,28 +426,10 @@ class KnightCandidate
         }
         $list = array_values($best);
 
-        // Last sign-in anywhere, so the drawer can tuck away players who have not
-        // played in the past year behind "Show older candidates".
-        $lastSeen = [];
-        $listIds  = array_values(array_unique(array_map('intval', array_column($list, 'MundaneId'))));
-        if ($listIds) {
-            $this->db->Clear();
-            $rs = $this->db->DataSet(
-                'SELECT mundane_id, MAX(date) AS last_signin FROM ' . DB_PREFIX . 'attendance
-                 WHERE mundane_id IN (' . implode(',', $listIds) . ')
-                 GROUP BY mundane_id'
-            );
-            if ($rs) {
-                while ($rs->Next()) {
-                    $lastSeen[(int) $rs->mundane_id] = (string) $rs->last_signin;
-                }
-            }
-        }
-        $cutoff = date('Y-m-d', strtotime('-1 year'));
+        // Players who have not played in the past year are tucked away behind "Show older candidates".
+        $seen = $this->lastSignIns(array_column($list, 'MundaneId'));
         foreach ($list as &$item) {
-            $last = $lastSeen[$item['MundaneId']] ?? '';
-            $item['LastSignIn'] = $last;
-            $item['Recent']     = self::isRecentSignIn($last, $cutoff);
+            $item += $seen[$item['MundaneId']];
         }
         unset($item);
 
@@ -437,6 +437,35 @@ class KnightCandidate
             return [$b['Rank'], $a['Persona'], $a['MundaneId']] <=> [$a['Rank'], $b['Persona'], $b['MundaneId']];
         });
         return ['Status' => 0, 'Suggestions' => $list, 'MinRank' => $minRank];
+    }
+
+    /**
+     * Each player's last sign-in anywhere and whether it was within the past year.
+     *
+     * @param int[] $mundaneIds
+     * @return array<int,array{LastSignIn:string, Recent:bool}> one entry per id
+     */
+    private function lastSignIns(array $mundaneIds): array
+    {
+        $ids    = array_values(array_unique(array_map('intval', $mundaneIds)));
+        $cutoff = date('Y-m-d', strtotime('-1 year'));
+        $out    = array_fill_keys($ids, ['LastSignIn' => '', 'Recent' => false]);
+        if (!$ids) {
+            return $out;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT mundane_id, MAX(date) AS last_signin FROM ' . DB_PREFIX . 'attendance
+             WHERE mundane_id IN (' . implode(',', $ids) . ')
+             GROUP BY mundane_id'
+        );
+        if ($rs) {
+            while ($rs->Next()) {
+                $last = (string) $rs->last_signin;
+                $out[(int) $rs->mundane_id] = ['LastSignIn' => $last, 'Recent' => self::isRecentSignIn($last, $cutoff)];
+            }
+        }
+        return $out;
     }
 
     // -----------------------------------------------------------------------
@@ -512,7 +541,7 @@ class KnightCandidate
              JOIN (' . $this->masterMapSql() . ') mm ON mm.master_id = ma.award_id
              JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = ma.mundane_id
              WHERE (ma.revoked = 0 OR ma.revoked IS NULL)
-               AND m.active = 1 AND m.is_legend = 0 AND m.kingdom_id IN (' . $fam . ')
+               AND m.active = 1 AND m.is_legend = 0 AND ' . KnightCircle::notSuspendedSql() . ' AND m.kingdom_id IN (' . $fam . ')
                AND NOT EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'knight_candidate c
                                WHERE c.kingdom_id = ' . $kid . ' AND c.mundane_id = ma.mundane_id AND c.award_id = mm.order_id)
                AND NOT EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'awards hm
@@ -547,8 +576,9 @@ class KnightCandidate
     // -----------------------------------------------------------------------
 
     /**
-     * Put a player on the pipeline for an order. A Dismissed row is reinstated.
-     * Optional trailing params: $stage (watchlist|masterhood|discussion) and
+     * Put a player on the pipeline for an order. A Dismissed row, or a Knighted one
+     * whose knighthood was revoked, is reinstated to the Watchlist (or, with $stage
+     * dismissed, dismissed). Optional trailing params: $stage (one of ADD_STAGES) and
      * $source (manual|suggested).
      */
     public function addCandidate(int $uid, int $kingdomId, int $mundaneId, int $orderAwardId, string $comment = '', string $stage = 'watchlist', string $source = 'manual'): array
@@ -560,6 +590,9 @@ class KnightCandidate
         if (!$access['CanManage']) {
             return $this->denied('Only the Guildmaster of Knights, their deputies or an ORK admin can change the pipeline.');
         }
+        if ($mundaneId === $uid) {
+            return $this->denied(self::OWN);
+        }
         if (Legend::isLegend($mundaneId)) {
             return $this->denied(Legend::REFUSED);
         }
@@ -567,7 +600,7 @@ class KnightCandidate
             return $this->fail('Choose which Order the candidate is being considered for.');
         }
         if (!in_array($stage, self::ADD_STAGES, true)) {
-            return $this->fail('A candidate can only be added to Watchlist, Masterhood or Under Discussion.');
+            return $this->fail('A candidate can only be added to Watchlist, Masterhood or Under Discussion, or dismissed.');
         }
         if (!in_array($source, ['manual', 'suggested'], true)) {
             $source = 'manual';
@@ -577,6 +610,9 @@ class KnightCandidate
         $player = $this->activePlayer($mundaneId);
         if ($player === null) {
             return $this->fail('That player does not exist or is not active.');
+        }
+        if ($player['Suspended']) {
+            return $this->fail(self::SUSPENDED);
         }
         if (!in_array($player['KingdomId'], $fam, true)) {
             return $this->fail('That player is not a resident of this Kingdom.');
@@ -590,14 +626,17 @@ class KnightCandidate
         $existing = $this->findCandidateId($kingdomId, $mundaneId, $orderAwardId);
         if ($existing > 0) {
             $row = $this->loadRow($existing);
-            if ($row === null || $row['Stage'] !== 'dismissed') {
-                return $this->fail($player['Persona'] . ' is already a candidate for ' . KnightCircle::ORDER_NAMES[$orderAwardId] . '.');
+            // Not holding the order was checked above, so a Knighted row here means it was revoked.
+            if ($row === null || !in_array($row['Stage'], ['dismissed', 'knighted'], true) || $row['Stage'] === $stage) {
+                return $this->fail($player['Persona'] . ($stage === 'dismissed' && $row !== null && $row['Stage'] === 'dismissed'
+                    ? ' was already dismissed for ' : ' is already a candidate for ') . KnightCircle::ORDER_NAMES[$orderAwardId] . '.');
             }
-            $stage = 'watchlist';
-            if (!$this->setStage($existing, 'dismissed', $stage, $uid, $comment !== '' ? $comment : 'Reinstated.', null, $now, true)) {
+            $from  = $row['Stage'];
+            $stage = $stage === 'dismissed' ? 'dismissed' : 'watchlist';
+            if (!$this->setStage($existing, $from, $stage, $uid, $comment !== '' ? $comment : ($stage === 'dismissed' ? '' : 'Reinstated.'), null, $now, true)) {
                 return $this->fail('Could not reinstate the candidate.');
             }
-            $this->audit('addCandidate', ['KingdomId' => $kingdomId, 'MundaneId' => $mundaneId, 'OrderAwardId' => $orderAwardId, 'by_whom_id' => $uid], $existing, ['Stage' => 'dismissed'], ['Stage' => $stage, 'Reinstated' => true]);
+            $this->audit('addCandidate', ['KingdomId' => $kingdomId, 'MundaneId' => $mundaneId, 'OrderAwardId' => $orderAwardId, 'by_whom_id' => $uid], $existing, ['Stage' => $from], ['Stage' => $stage, 'Reinstated' => true]);
             return ['Status' => 0, 'CandidateId' => $existing, 'Stage' => $stage, 'Reinstated' => true];
         }
 
@@ -631,13 +670,18 @@ class KnightCandidate
         if (!$access['CanManage']) {
             return $this->denied('Only the Guildmaster of Knights, their deputies or an ORK admin can change the pipeline.');
         }
+        $bar = $this->rowBar($uid, $row);
+        if ($bar !== null) {
+            return $bar;
+        }
         if (Legend::isLegend($row['MundaneId'])) {
             return $this->denied(Legend::REFUSED);
         }
         if (!in_array($toStage, self::STAGES, true)) {
             return $this->fail('Unknown stage.');
         }
-        if (!self::canTransition($row['Stage'], $toStage, false)) {
+        $revoked = $row['Stage'] === 'knighted' && !isset($this->holdings([$row['MundaneId']])[$row['MundaneId']][$row['OrderAwardId']]);
+        if (!($revoked ? in_array($toStage, self::REVOKED_TRANSITIONS, true) : self::canTransition($row['Stage'], $toStage, false))) {
             return $this->fail($toStage === 'knighted'
                 ? 'A candidate becomes Knighted when the knighthood is recorded, not by moving the card.'
                 : 'A candidate cannot move from ' . $row['Stage'] . ' to ' . $toStage . '.');
@@ -660,7 +704,7 @@ class KnightCandidate
 
     /**
      * One candidate with facts, history and notes. Facts: SignIns, WindowMonths,
-     * SignInMode, SignInScope, MinSignIns, DuesPaid, DuesUntil, Waivered, Suspended,
+     * SignInMode, SignInScope, MinSignIns, DuesPaid, DuesUntil, Waivered,
      * Resident, Ladders [{Name, Rank, Master}] (see KnightCircle::playerFacts and
      * orderLadderFacts); null only if the player row is gone.
      */
@@ -675,8 +719,9 @@ class KnightCandidate
             return $gate['error'];
         }
         $access = $gate['access'];
-        if (!$access['CanManage'] && $row['MundaneId'] === $uid) {
-            return $this->denied('You cannot view your own candidacy.');
+        $bar = $this->rowBar($uid, $row);
+        if ($bar !== null) {
+            return $bar;
         }
         $cards = $this->cards('c.candidate_id = ' . (int) $candidateId, $this->family($row['KingdomId'], $gate['config']), (int) $gate['config']['watchlist_min_rank']);
         if (!$cards) {
@@ -732,9 +777,7 @@ class KnightCandidate
 
         $allowed = [];
         if ($access['CanManage']) {
-            foreach (self::TRANSITIONS[$card['Stage']] as $to) {
-                $allowed[] = $to;
-            }
+            $allowed = $card['KnightRevoked'] ? self::REVOKED_TRANSITIONS : self::TRANSITIONS[$card['Stage']];
         }
 
         // The same standing facts the roster shows, counted under this kingdom's rules,
@@ -763,6 +806,10 @@ class KnightCandidate
         }
         if (!$this->circle()->access($uid, $row['KingdomId'])['CanManage']) {
             return $this->denied('Only the Guildmaster of Knights, their deputies or an ORK admin can add notes.');
+        }
+        $bar = $this->rowBar($uid, $row);
+        if ($bar !== null) {
+            return $bar;
         }
         if (Legend::isLegend($row['MundaneId'])) {
             return $this->denied(Legend::REFUSED);
@@ -798,7 +845,7 @@ class KnightCandidate
         }
         $this->db->Clear();
         $rs = $this->db->DataSet(
-            'SELECT n.note_id, n.candidate_id, n.author_id, n.deleted_at, c.kingdom_id
+            'SELECT n.note_id, n.candidate_id, n.author_id, n.deleted_at, c.kingdom_id, c.mundane_id
              FROM ' . DB_PREFIX . 'knight_candidate_note n
              JOIN ' . DB_PREFIX . 'knight_candidate c ON c.candidate_id = n.candidate_id
              WHERE n.note_id = ' . (int) $noteId . ' LIMIT 1'
@@ -809,10 +856,14 @@ class KnightCandidate
         $candidateId = (int) $rs->candidate_id;
         $authorId    = (int) $rs->author_id;
         $kingdomId   = (int) $rs->kingdom_id;
+        $ownCandidacy = (int) $rs->mundane_id === $uid;
         $deleted     = $rs->deleted_at !== null && (string) $rs->deleted_at !== '';
         $access = $this->circle()->access($uid, $kingdomId);
         if (!$access['CanManage'] && !($authorId === $uid && $access['CanView'])) {
             return $this->denied('Only the note\'s author or a Circle officer can delete it.');
+        }
+        if ($ownCandidacy) {
+            return $this->denied(self::OWN);
         }
         if ($deleted) {
             return $this->fail('That note was already deleted.');
@@ -1060,6 +1111,8 @@ class KnightCandidate
                     'NoteCount'      => (int) $rs->note_count,
                     'KnightedAwardsId' => $rs->knighted_awards_id === null ? null : (int) $rs->knighted_awards_id,
                     'KnightRevoked'  => false,
+                    'LastSignIn'     => '',
+                    'Recent'         => false,
                     'LadderRank'     => 0,
                     'Ladders'        => [],
                     'HoldsMaster'    => false,
@@ -1130,7 +1183,9 @@ class KnightCandidate
             }
         }
         $holds = $this->holdings($ids);
+        $seen  = $this->lastSignIns($ids);
         foreach ($cards as &$card) {
+            $card = array_merge($card, $seen[$card['MundaneId']]);
             $mid = $card['MundaneId'];
             $ord = $card['OrderAwardId'];
             foreach ($ranks[$mid] ?? [] as $ladderId => $info) {
@@ -1157,7 +1212,16 @@ class KnightCandidate
         return $cards;
     }
 
-    /** @return array{CandidateId:int,KingdomId:int,MundaneId:int,OrderAwardId:int,Stage:string}|null */
+    /** Why nobody (or not this $uid) may see or act on a loaded row, as an envelope; null when they may. */
+    private function rowBar(int $uid, array $row): ?array
+    {
+        if ($row['MundaneId'] === $uid) {
+            return $this->denied(self::OWN);
+        }
+        return $row['Suspended'] ? $this->fail(self::SUSPENDED) : null;
+    }
+
+    /** @return array{CandidateId:int,KingdomId:int,MundaneId:int,OrderAwardId:int,Stage:string,Suspended:bool}|null */
     private function loadRow(int $candidateId): ?array
     {
         if (!valid_id($candidateId)) {
@@ -1165,8 +1229,10 @@ class KnightCandidate
         }
         $this->db->Clear();
         $rs = $this->db->DataSet(
-            'SELECT candidate_id, kingdom_id, mundane_id, award_id, stage FROM ' . DB_PREFIX . 'knight_candidate
-             WHERE candidate_id = ' . (int) $candidateId . ' LIMIT 1'
+            'SELECT c.candidate_id, c.kingdom_id, c.mundane_id, c.award_id, c.stage, ' . KnightCircle::notSuspendedSql() . ' AS clear_now
+             FROM ' . DB_PREFIX . 'knight_candidate c
+             JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = c.mundane_id
+             WHERE c.candidate_id = ' . (int) $candidateId . ' LIMIT 1'
         );
         if (!$rs || !$rs->Next()) {
             return null;
@@ -1174,6 +1240,7 @@ class KnightCandidate
         return [
             'CandidateId' => (int) $rs->candidate_id, 'KingdomId' => (int) $rs->kingdom_id,
             'MundaneId' => (int) $rs->mundane_id, 'OrderAwardId' => (int) $rs->award_id, 'Stage' => (string) $rs->stage,
+            'Suspended' => (int) $rs->clear_now !== 1,
         ];
     }
 
@@ -1204,16 +1271,16 @@ class KnightCandidate
         return ($rs && $rs->Next()) ? (int) $rs->n : 1;
     }
 
-    /** @return array{MundaneId:int,Persona:string,KingdomId:int}|null */
+    /** @return array{MundaneId:int,Persona:string,KingdomId:int,Suspended:bool}|null */
     private function activePlayer(int $mundaneId): ?array
     {
         $this->db->Clear();
         $rs = $this->db->DataSet(
-            'SELECT mundane_id, persona, kingdom_id FROM ' . DB_PREFIX . 'mundane
-             WHERE mundane_id = ' . (int) $mundaneId . ' AND active = 1 AND is_legend = 0 LIMIT 1'
+            'SELECT m.mundane_id, m.persona, m.kingdom_id, ' . KnightCircle::notSuspendedSql() . ' AS clear_now FROM ' . DB_PREFIX . 'mundane m
+             WHERE m.mundane_id = ' . (int) $mundaneId . ' AND m.active = 1 AND m.is_legend = 0 LIMIT 1'
         );
         return ($rs && $rs->Next())
-            ? ['MundaneId' => (int) $rs->mundane_id, 'Persona' => (string) $rs->persona, 'KingdomId' => (int) $rs->kingdom_id]
+            ? ['MundaneId' => (int) $rs->mundane_id, 'Persona' => (string) $rs->persona, 'KingdomId' => (int) $rs->kingdom_id, 'Suspended' => (int) $rs->clear_now !== 1]
             : null;
     }
 
@@ -1233,7 +1300,7 @@ class KnightCandidate
         $this->db->Clear();
         $ok = $this->db->ExecuteChecked(
             'UPDATE ' . DB_PREFIX . "knight_candidate SET stage = '" . $this->esc($to) . "', stage_changed_at = '" . $now . "',
-               stage_changed_by = " . (int) $actor . $sort . '
+               knighted_awards_id = NULL, stage_changed_by = " . (int) $actor . $sort . '
              WHERE candidate_id = ' . (int) $candidateId . " AND stage = '" . $this->esc($from) . "'"
         );
         if ($ok === false || $this->currentStage($candidateId) !== $to) {

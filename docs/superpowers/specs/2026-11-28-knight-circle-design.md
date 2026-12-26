@@ -40,7 +40,7 @@ watchlist is computed, not stored. Migration is idempotent; restart the app cont
 * Candidate facts (`candidate()['Facts']`): `KnightCircle::playerFacts()` runs the roster's own fact SQL
   (shared `factScope` / `factColumnsSql` / `attendanceJoinSql`, so scoping and config cannot drift) for one
   player: SignIns, WindowMonths, SignInMode, SignInScope, MinSignIns, DuesPaid, DuesUntil, Waivered,
-  Suspended, Resident. `KnightCandidate::orderLadderFacts()` (pure) adds Ladders [{Name, Rank, Master}] for
+  Resident. `KnightCandidate::orderLadderFacts()` (pure) adds Ladders [{Name, Rank, Master}] for
   the ladders that lead to the candidacy's order. No eligibility verdict.
 * Transitions: a person may move a card from any stage to any other (catch-up: Masterhood -> Knight-Elect),
   except into knighted, which the system alone enters; knighted->[]. Revised 2026-11-27 from an
@@ -98,8 +98,23 @@ added to the unreleased block; version constants are not bumped here.
 
 (Moved here from the user guide's Tips, 2026-11-30.)
 
+## Revised 2026-12-26 (code and usability review)
+
+* Suspended players are suppressed everywhere (`KnightCircle::notSuspendedSql()`: flag set and end date not
+  passed). The `exclude_suspended` setting and column are gone.
+* Nobody sees or acts on their own candidacy, Circle admins and ORK admins included.
+* A GMoK or deputy row counts only while its player is active, not suspended, not a Legend and living in the
+  kingdom family (`officeOf`). `admins()` rows carry `Lapsed`.
+* `include_principalities` alone decides the family (`GetFamilyKingdomIds`), not the kingdom's statistics flag.
+* With `use_kingdom_voting_rules`, a resident missing from the voting report fails.
+* A revoked knighthood keeps its card at the top of the Knighted lane, flagged, movable per
+  `REVOKED_TRANSITIONS`; adding the player again reinstates it.
+* `dismissed` is an `ADD_STAGES` value (turning a suggestion down). An all-blank vote tally is stored as none.
+* A player's cards in one column stack; the client moves a stack one card at a time.
+* The What's New item waits in a comment in `orkui/whats_new_content.php` for the next release's version.
+
 ## Decisions on open questions
 
 Fifth order is Battle (245). Roster includes residents plus signed-in non-residents. Own candidacies
 are hidden from non-admin viewers. Officers see the pipeline by default. The GMoK must be a knight.
-Deputies are supported. A knighthood revoked after Knighted stays `knighted`, with a flag.
+Deputies are supported. A knighthood revoked after Knighted stays `knighted`, with a flag, until an officer moves it.

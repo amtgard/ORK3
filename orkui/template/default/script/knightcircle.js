@@ -347,7 +347,6 @@
         if (+c.require_dues) { bits.push('paid dues' + (c.dues_scope === 'anywhere' ? ' anywhere' : ' in this kingdom')); }
         if (+c.require_waiver) { bits.push('a signed waiver'); }
         if (+c.require_residence) { bits.push('living in this kingdom'); }
-        if (+c.exclude_suspended) { bits.push('not suspended'); }
         if (+c.min_knight_months) { bits.push('knighted at least ' + (+c.min_knight_months) + ' months'); }
         if (+c.use_kingdom_voting_rules) { bits.push('meeting the kingdom\'s own voting rules'); }
         return 'A knight is eligible with ' + bits.join('; ') + '.';
@@ -418,7 +417,7 @@
             (C.orders || []).forEach(function (o) {
                 var b = R.summary.ByOrder[o.id];
                 if (!b) { return; }
-                var d = el('div', 'kc-tile kc-o-' + o.short.toLowerCase(), '<div class="kc-tile-n">' + esc(b.Count) + '</div><div class="kc-tile-l">' + esc(o.short) + ' <span class="kc-dim">(' + esc(b.Eligible) + ' eligible)</span></div>');
+                var d = el('div', 'kc-tile kc-o-' + o.short.toLowerCase(), '<div class="kc-tile-n">' + esc(b.Count) + '</div><div class="kc-tile-l">' + esc(o.short) + ' <span class="kc-dim kc-tile-x">(' + esc(b.Eligible) + ' eligible)</span></div>');
                 tiles.appendChild(helpTarget(d, o.name));
             });
         }
@@ -444,7 +443,6 @@
                 status = '<span class="kc-badge kc-b-no">Not eligible</span> <span class="kc-reasons">' + esc(why) + '</span>';
             }
             if (!k.Resident) { status += ' <span class="kc-badge kc-b-away kc-help" tabindex="0" data-tip="Lives in another kingdom, listed because of sign-ins here.">Visiting' + srText('Lives in another kingdom, listed because of sign-ins here.') + '</span>'; }
-            if (k.Suspended) { status += ' <span class="kc-badge kc-b-no">Suspended</span>'; }
             // On a phone only the name and status columns show, so the name cell carries a short summary.
             var sub = '<div class="kc-m-sub">' + orders + (k.ParkName ? ' ' + esc(k.ParkName) : '') + ' &middot; ' + esc(k.SignIns) + (+k.SignIns === 1 ? ' sign-in' : ' sign-ins') + '</div>';
             return {
@@ -490,12 +488,12 @@
         return '"' + s.replace(/"/g, '""') + '"';
     }
     $('kc-csv').addEventListener('click', function () {
-        var head = ['Persona', 'Orders', 'Park', 'Resident', 'Sign-ins', 'Dues paid', 'Dues until', 'Waiver', 'Suspended', 'Months a knight', 'Eligible', 'Reasons'];
+        var head = ['Persona', 'Orders', 'Park', 'Resident', 'Sign-ins', 'Dues paid', 'Dues until', 'Waiver', 'Months a knight', 'Eligible', 'Reasons'];
         var lines = [head.map(csvCell).join(',')];
         visibleKnights().forEach(function (k) {
             lines.push([k.Persona, (k.Orders || []).map(function (o) { return o.Name; }).join('; '), k.ParkName, k.Resident ? 'Yes' : 'No', k.SignIns,
                 k.DuesPaid ? 'Yes' : 'No', k.DuesUntil && k.DuesUntil.indexOf('9999') !== 0 ? isoDay(k.DuesUntil) : (k.DuesUntil ? 'Life' : ''),
-                k.Waivered ? 'Yes' : 'No', k.Suspended ? 'Yes' : 'No', k.KnightMonths == null ? '' : k.KnightMonths,
+                k.Waivered ? 'Yes' : 'No', k.KnightMonths == null ? '' : k.KnightMonths,
                 k.Eligible ? 'Yes' : 'No', reasonsText(k.Reasons)].map(csvCell).join(','));
         });
         var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -508,15 +506,13 @@
     });
 
     /* ═══════════════ CANDIDATES ═══════════════ */
-    var B = { stages: {}, suggestions: [], order: 0, showDismissed: false, drag: null, suggestOpen: false, showOlder: false, holdOpen: false, sort: '', loadedOnce: false };
+    var B = { stages: {}, suggestions: [], order: 0, showDismissed: false, drag: null, suggestOpen: false, showOlder: false, holdOpen: false, sort: '', loadedOnce: false, showAway: false, split: {} };
     try { B.holdOpen = localStorage.getItem('kc-hold-open') === '1'; } catch (x) { /* default: folded */ }
     try { B.sort = localStorage.getItem('kc-sort') || ''; } catch (x) { /* default: board order */ }
     try { B.suggestOpen = localStorage.getItem('kc-suggest-open') === '1'; } catch (x) { /* default: collapsed */ }
     var SORTS = [
-        { k: 'date-asc',  l: 'Oldest first', i: 'fa-arrow-up-1-9',   tip: 'Oldest date first in every column (the date shown on each card).' },
-        { k: 'date-desc', l: 'Newest first', i: 'fa-arrow-down-9-1', tip: 'Newest date first in every column (the date shown on each card).' },
-        { k: 'name-asc',  l: 'Name A to Z',  i: 'fa-arrow-up-a-z',   tip: 'By name, A to Z, in every column.' },
-        { k: 'name-desc', l: 'Name Z to A',  i: 'fa-arrow-down-z-a', tip: 'By name, Z to A, in every column.' }
+        { k: 'date-asc', l: 'Oldest first' }, { k: 'date-desc', l: 'Newest first' },
+        { k: 'name-asc', l: 'Name A to Z' }, { k: 'name-desc', l: 'Name Z to A' }
     ];
     if (!SORTS.some(function (o) { return o.k === B.sort; })) { B.sort = ''; }
 
@@ -542,11 +538,26 @@
         var list = (B.stages[stage] || []).filter(function (c) {
             return !B.order || +pick(c, ['OrderAwardId', 'AwardId'], 0) === B.order;
         });
+        if (stage === 'masterhood' && !B.showAway) { list = list.filter(function (c) { return c.Recent; }); }
         return B.sort ? sortCards(list, stage) : list;
+    }
+    /** Masterhood candidacies of players with no sign-in for a year (most were added automatically). */
+    function awayCount() {
+        return (B.stages.masterhood || []).filter(function (c) { return !c.Recent && (!B.order || +c.OrderAwardId === B.order); }).length;
+    }
+    /** One entry per player, in the order their first card comes: [[card, ...], ...]. A revoked knighthood needs an officer's attention, so its card stands alone. */
+    function byPlayer(cards) {
+        var at = {}, out = [];
+        cards.forEach(function (c) {
+            var mid = c.KnightRevoked ? 'r' + cardId(c) : +c.MundaneId;
+            if (at[mid] === undefined) { at[mid] = out.length; out.push([]); }
+            out[at[mid]].push(c);
+        });
+        return out;
     }
 
     function cardName(c) { return String(pick(c, ['Persona'], '')); }
-    /** Sorts one column by the active Sort button; ties fall back to name, then the board order. */
+    /** Sorts one column by the chosen Sort; ties fall back to name, then the board order. */
     function sortCards(list, stage) {
         var dir = /-desc$/.test(B.sort) ? -1 : 1;
         var byDate = /^date/.test(B.sort);
@@ -568,13 +579,8 @@
             .map(function (x) { return x.c; });
     }
 
-    function renderSortBar() {
-        var bar = $('kc-board-sort');
-        if (!bar) { return; }
-        bar.innerHTML = '<span class="kc-sort-l" aria-hidden="true">Sort</span>';
-        // Phone stand-in for the sort buttons (CSS shows one or the other).
-        var ms = el('select', 'kc-input kc-msel');
-        ms.setAttribute('aria-label', 'Sort cards');
+    (function buildSort() {
+        var ms = $('kc-sort');
         ms.innerHTML = '<option value="">Board order</option>' + SORTS.map(function (o) {
             return '<option value="' + o.k + '"' + (B.sort === o.k ? ' selected' : '') + '>' + esc(o.l) + '</option>';
         }).join('');
@@ -582,27 +588,20 @@
             B.sort = ms.value;
             try { localStorage.setItem('kc-sort', B.sort); } catch (x) { /* per-viewer convenience only */ }
             renderBoard();
-            var again = bar.querySelector('.kc-msel');
-            if (again) { again.focus(); }
         });
-        bar.appendChild(ms);
-        SORTS.forEach(function (o) {
-            var on = B.sort === o.k;
-            var b = el('button', 'kc-pill kc-sort-btn' + (on ? ' is-active' : ''), '<i class="fas ' + o.i + '" aria-hidden="true"></i> ' + esc(o.l));
-            b.type = 'button';
-            b.setAttribute('aria-pressed', on ? 'true' : 'false');
-            b.setAttribute('data-tip', on ? 'Click again to go back to the board order.' : o.tip);
-            b.addEventListener('click', function () {
-                B.sort = on ? '' : o.k;
-                try { localStorage.setItem('kc-sort', B.sort); } catch (x) { /* per-viewer convenience only */ }
-                renderBoard();
-            });
-            bar.appendChild(b);
-        });
-    }
+    })();
     function cardId(c) { return +pick(c, ['CandidateId', 'candidate_id'], 0); }
 
-    function allowedFrom(stage) { return (C.transitions && C.transitions[stage]) || []; }
+    /** Where a card in $stage may go. A Knighted card only moves once its knighthood has been revoked. */
+    function allowedFor(c, stage) {
+        if (stage === 'knighted') { return c.KnightRevoked ? (C.revokedTransitions || []) : []; }
+        return (C.transitions && C.transitions[stage]) || [];
+    }
+    /** Where every one of these cards may go together. */
+    function allowedAll(cards, stage) {
+        return cards.map(function (c) { return allowedFor(c, stage); })
+            .reduce(function (a, b) { return a.filter(function (s) { return b.indexOf(s) > -1; }); });
+    }
 
     function renderBoard() {
         var pills = $('kc-board-pills');
@@ -613,7 +612,6 @@
             pills.appendChild(pill(o.short, o.id, B.order === o.id, setOrder, o));
         });
         pills.appendChild(orderSelect(B.order, setOrder));
-        renderSortBar();
         renderSuggest();
         var board = $('kc-board');
         board.innerHTML = '';
@@ -660,7 +658,7 @@
     function dropTarget(node, stage) {
         node.addEventListener('dragover', function (e) {
             if (!B.drag) { return; }
-            if (B.drag.stage !== stage && allowedFrom(B.drag.stage).indexOf(stage) > -1) { e.preventDefault(); node.classList.add('is-over'); }
+            if (B.drag.stage !== stage && allowedAll(B.drag.cards, B.drag.stage).indexOf(stage) > -1) { e.preventDefault(); node.classList.add('is-over'); }
         });
         node.addEventListener('dragleave', function (e) { if (!node.contains(e.relatedTarget)) { node.classList.remove('is-over'); } });
         node.addEventListener('drop', function (e) {
@@ -668,7 +666,7 @@
             node.classList.remove('is-over');
             var d = B.drag;
             B.drag = null;
-            if (d && d.stage !== stage) { requestMove(d.card, d.stage, stage); }
+            if (d && d.stage !== stage) { requestMove(d.cards, d.stage, stage); }
         });
     }
 
@@ -691,13 +689,111 @@
             ln.classList.add('kc-lane-attached');
         }
         var body = el('div', 'kc-lane-body');
-        if (!cards.length) { body.appendChild(el('div', 'kc-lane-empty', 'Nobody here')); }
-        cards.forEach(function (c) { body.appendChild(card(c, stage)); });
+        var away = stage === 'masterhood' ? awayCount() : 0;
+        if (away) {
+            var tg = el('button', 'kc-btn kc-btn-sm kc-away', (B.showAway ? 'Hide' : 'Show') + ' inactive <span class="kc-lane-n">' + away + '</span>');
+            tg.type = 'button';
+            tg.setAttribute('aria-pressed', B.showAway ? 'true' : 'false');
+            tg.setAttribute('data-tip', 'Players with no sign-in in the past year.');
+            tg.addEventListener('click', function () {
+                B.showAway = !B.showAway;
+                renderBoard();
+                restoreFocus(null, '.kc-away');
+            });
+            body.appendChild(tg);
+        }
+        if (!cards.length) { body.appendChild(el('div', 'kc-lane-empty', away ? 'Nobody active here' : 'Nobody here')); }
+        byPlayer(cards).forEach(function (own) {
+            body.appendChild(own.length === 1 ? card(own[0], stage) : (B.split[splitKey(own, stage)] ? splitStack(own, stage) : stack(own, stage)));
+        });
         ln.appendChild(body);
         if (CAN_MANAGE && stage !== 'knighted') { dropTarget(ln, stage); }
         return ln;
     }
 
+    /* ── one player, several orders: a stack that splits ── */
+    function splitKey(own, stage) { return stage + ':' + own[0].MundaneId; }
+    function setSplit(own, stage, on) {
+        var key = splitKey(own, stage);
+        if (on) { B.split[key] = true; } else { delete B.split[key]; }
+        renderBoard();
+        var box = document.querySelector('[data-stack="' + key + '"]');
+        if (!box) { return; }
+        if (on) { box.classList.add('is-opening'); }
+        restoreFocus(box.querySelector('.kc-restack'));
+    }
+    /** Makes a node drag these cards, and gives it a "Move to" button in foot. */
+    function movable(node, foot, cards, stage) {
+        if (!CAN_MANAGE || !allowedAll(cards, stage).length) { return; }
+        node.draggable = true;
+        node.addEventListener('dragstart', function (e) {
+            e.stopPropagation();
+            B.drag = { cards: cards, stage: stage };
+            node.classList.add('is-drag');
+            try { e.dataTransfer.setData('text/plain', cards.map(cardId).join(',')); e.dataTransfer.effectAllowed = 'move'; } catch (x) { /* ignore */ }
+        });
+        node.addEventListener('dragend', function () {
+            node.classList.remove('is-drag');
+            B.drag = null;
+            document.querySelectorAll('.kc-root .is-over').forEach(function (l) { l.classList.remove('is-over'); });
+        });
+        var mv = el('button', 'kc-c-move', (cards.length > 1 ? 'Move all' : 'Move to') + ' <i class="fas fa-caret-down" aria-hidden="true"></i>');
+        mv.type = 'button';
+        mv.setAttribute('aria-haspopup', 'menu');
+        mv.setAttribute('aria-expanded', 'false');
+        mv.addEventListener('click', function (e) { e.stopPropagation(); moveMenu(mv, cards, stage); });
+        foot.appendChild(mv);
+    }
+    /** The closed stack: one card on top, an edge in each other order's colour behind it. Click splits it; dragging moves them all. */
+    function stack(own, stage) {
+        var box = el('div', 'kc-stack');
+        box.setAttribute('data-stack', splitKey(own, stage));
+        box.style.setProperty('--kc-stack-n', String(own.length - 1));
+        var name = pick(own[0], ['Persona'], 'Player ' + own[0].MundaneId);
+        own.slice(1).forEach(function (c, i) {
+            var under = el('span', 'kc-stack-under kc-o-edge-' + orderShort(+c.OrderAwardId).toLowerCase());
+            under.style.setProperty('--i', String(i + 1));
+            under.setAttribute('aria-hidden', 'true');
+            box.appendChild(under);
+        });
+        var top = el('div', 'kc-card-c kc-stack-top kc-o-edge-' + orderShort(+own[0].OrderAwardId).toLowerCase(),
+            '<div class="kc-c-top"><span class="kc-c-name">' + esc(name) + '</span><span class="kc-stack-n"><i class="fas fa-layer-group" aria-hidden="true"></i> ' + own.length + '</span></div>'
+            + '<div class="kc-c-sub">' + esc(pick(own[0], ['ParkName'], '')) + '</div>'
+            + '<div class="kc-stack-chips">' + own.map(function (c) { return orderChip(+c.OrderAwardId); }).join('') + '</div>'
+            + '<div class="kc-c-foot"></div>');
+        box.appendChild(top);
+        var open = el('button', 'kc-restack', '<i class="fas fa-up-right-and-down-left-from-center" aria-hidden="true"></i> Split');
+        open.type = 'button';
+        open.setAttribute('aria-label', 'Split ' + name + '\'s ' + own.length + ' cards apart');
+        top.querySelector('.kc-c-foot').appendChild(open);
+        box.addEventListener('click', function (e) { if (!e.target.closest('.kc-c-move')) { setSplit(own, stage, true); } });
+        movable(box, top.querySelector('.kc-c-foot'), own, stage);
+        return box;
+    }
+    /** The split stack: a header that restacks or drags them all, then the separate cards. */
+    function splitStack(own, stage) {
+        var box = el('div', 'kc-split');
+        box.setAttribute('data-stack', splitKey(own, stage));
+        box.setAttribute('role', 'group');
+        var name = pick(own[0], ['Persona'], 'Player ' + own[0].MundaneId);
+        box.setAttribute('aria-label', name + ', ' + own.length + ' orders');
+        var head = el('div', 'kc-split-head');
+        var re = el('button', 'kc-restack', '<i class="fas fa-layer-group" aria-hidden="true"></i> Stack ' + own.length);
+        re.type = 'button';
+        re.setAttribute('aria-label', 'Stack ' + name + '\'s ' + own.length + ' cards again');
+        re.addEventListener('click', function () { setSplit(own, stage, false); });
+        head.appendChild(re);
+        movable(head, head, own, stage);
+        box.appendChild(head);
+        own.forEach(function (c, i) {
+            var d = card(c, stage);
+            d.style.setProperty('--i', String(i));
+            box.appendChild(d);
+        });
+        return box;
+    }
+
+    var REVOKED_BADGE = '<div class="kc-c-rev"><span class="kc-badge kc-b-no" data-tip="The knighthood that closed this candidacy is no longer on record. Move the card to carry on, or dismiss it.">Knighthood revoked</span></div>';
     function card(c, stage) {
         var id = cardId(c);
         var mid = +pick(c, ['MundaneId'], 0);
@@ -710,26 +806,13 @@
         d.innerHTML = '<div class="kc-c-top"><span class="kc-c-name">' + esc(pick(c, ['Persona'], 'Player ' + mid)) + '</span>' + orderChip(oid) + '</div>'
             + '<div class="kc-c-sub">' + esc(pick(c, ['ParkName'], '')) + ' ' + srcBadge + '</div>'
             + qualifierLine(c, oid)
+            + (c.KnightRevoked ? REVOKED_BADGE : '')
             + '<div class="kc-c-foot"><span class="kc-dim">' + footNote(c, stage) + '</span></div>';
         // A recent knight who never passed through the pipeline has no candidacy: open their profile instead.
         var open = id ? function () { openPanel(id, d); } : function () { window.location.href = C.urls.player + mid; };
         d.addEventListener('click', function (e) { if (!e.target.closest('.kc-c-move')) { open(); } });
         d.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === d) { open(); } });
-        if (CAN_MANAGE && allowedFrom(stage).length) {
-            d.draggable = true;
-            d.addEventListener('dragstart', function (e) {
-                B.drag = { card: c, stage: stage };
-                d.classList.add('is-drag');
-                try { e.dataTransfer.setData('text/plain', String(id)); e.dataTransfer.effectAllowed = 'move'; } catch (x) { /* ignore */ }
-            });
-            d.addEventListener('dragend', function () { d.classList.remove('is-drag'); B.drag = null; document.querySelectorAll('.kc-lane.is-over').forEach(function (l) { l.classList.remove('is-over'); }); });
-            var mv = el('button', 'kc-c-move', 'Move to <i class="fas fa-caret-down" aria-hidden="true"></i>');
-            mv.type = 'button';
-            mv.setAttribute('aria-haspopup', 'menu');
-            mv.setAttribute('aria-expanded', 'false');
-            mv.addEventListener('click', function (e) { e.stopPropagation(); moveMenu(mv, c, stage); });
-            d.querySelector('.kc-c-foot').appendChild(mv);
-        }
+        movable(d, d.querySelector('.kc-c-foot'), [c], stage);
         return d;
     }
 
@@ -793,19 +876,19 @@
     window.addEventListener('resize', function () { closeMenu(); });
     /** Menu order follows the path; Holding comes after it and Dismissed sits apart at the end. */
     var MENU_ORDER = PATH.concat(['holding', 'dismissed']);
-    function moveMenu(btn, c, from) {
+    function moveMenu(btn, cards, from) {
         closeMenu();
         var m = el('div', 'kc-menu');
         m.setAttribute('role', 'menu');
-        m.setAttribute('aria-label', 'Move ' + pick(c, ['Persona'], 'candidate') + ' to');
-        var targets = allowedFrom(from).slice().sort(function (a, b) { return MENU_ORDER.indexOf(a) - MENU_ORDER.indexOf(b); });
+        m.setAttribute('aria-label', 'Move ' + whoText(cards) + ' to');
+        var targets = allowedAll(cards, from).slice().sort(function (a, b) { return MENU_ORDER.indexOf(a) - MENU_ORDER.indexOf(b); });
         targets.forEach(function (to) {
             if (to === 'dismissed' && m.children.length) { var sep = el('div', 'kc-menu-sep'); sep.setAttribute('role', 'separator'); m.appendChild(sep); }
             var b = el('button', 'kc-menu-item' + (to === 'dismissed' ? ' kc-menu-danger' : ''), esc(STAGE_LABEL[to]));
             b.type = 'button';
             b.setAttribute('role', 'menuitem');
             // Focus goes back to "Move to" first, so a dialog opened by the move returns there when it closes.
-            b.addEventListener('click', function (e) { e.stopPropagation(); closeMenu(true); requestMove(c, from, to); });
+            b.addEventListener('click', function (e) { e.stopPropagation(); closeMenu(true); requestMove(cards, from, to); });
             m.appendChild(b);
         });
         m.addEventListener('keydown', function (e) {
@@ -833,51 +916,83 @@
         setTimeout(function () { document.addEventListener('click', function () { closeMenu(); }, { once: true }); }, 0);
     }
 
-    function requestMove(c, from, to) {
-        if (allowedFrom(from).indexOf(to) < 0) { toast('A candidate cannot move from ' + STAGE_LABEL[from] + ' to ' + STAGE_LABEL[to] + '.', true); return; }
-        if (from === 'voting' || to === 'dismissed') { moveModal(c, from, to); return; }
-        doMove(c, to, '', null).catch(function (e) { toast(e.message, true); });
+    /** "Persona" for one card, "Persona (Flame, Crown)" for a stack. */
+    function whoText(cards) {
+        var name = pick(cards[0], ['Persona'], 'candidate');
+        return cards.length < 2 ? name : name + ' (' + cards.map(function (c) { return orderShort(+c.OrderAwardId); }).join(', ') + ')';
     }
-    function doMove(c, to, comment, votes) {
-        var p = { CandidateId: cardId(c), ToStage: to, Comment: comment || '' };
-        if (votes) { p.VotesFor = votes.f; p.VotesAgainst = votes.a; p.VotesAbstain = votes.b; }
-        return api('candidate_move', p, true).then(function () {
-            toast(pick(c, ['Persona'], 'Candidate') + ' moved to ' + STAGE_LABEL[to] + '.');
+    function requestMove(cards, from, to) {
+        if (allowedAll(cards, from).indexOf(to) < 0) { toast('A candidate cannot move from ' + STAGE_LABEL[from] + ' to ' + STAGE_LABEL[to] + '.', true); return; }
+        if (from === 'voting' || to === 'dismissed') { moveModal(cards, from, to); return; }
+        doMove(cards, to, '', null).catch(function (e) { toast(e.message, true); });
+    }
+    /**
+     * Moves the cards one after another, then reloads the board once. votes: one
+     * {f, a, b} per card, or null. Rejects only when nothing moved; a stack that
+     * moved in part says which cards stayed and why.
+     */
+    function doMove(cards, to, comment, votes) {
+        var moved = 0, failed = [], why = '';
+        return cards.reduce(function (chain, c, i) {
+            return chain.then(function () {
+                var p = { CandidateId: cardId(c), ToStage: to, Comment: comment || '' };
+                if (votes) { p.VotesFor = votes[i].f; p.VotesAgainst = votes[i].a; p.VotesAbstain = votes[i].b; }
+                return api('candidate_move', p, true).then(function () { moved += 1; }, function (e) { failed.push(c); why = e.message; });
+            });
+        }, Promise.resolve()).then(function () {
+            if (!moved) { throw new Error(why); }
+            if (failed.length) { toast(whoText(cards) + ': ' + moved + ' of ' + cards.length + ' moved. ' + failed.map(function (c) { return orderShort(+c.OrderAwardId); }).join(', ') + ' stayed. ' + why, true); }
+            else { toast(whoText(cards) + ' moved to ' + STAGE_LABEL[to] + '.'); }
             return loadBoard();
         });
     }
 
-    /* Leaving Voting records the outcome and the count; dismissing asks for a reason. */
-    function moveModal(c, from, to) {
+    /** Said wherever a comment is typed: the history, comments included, is open to everyone who sees the board. */
+    var COMMENT_HINT = 'Everyone who can see Candidates can read this, resident knights included. For something private, add a note to the card instead.';
+
+    /* Leaving Voting records the outcome and the count (one count per order); dismissing asks for a reason. */
+    function moveModal(cards, from, to) {
         var body = el('div');
         var fromVoting = from === 'voting';
         var html = '';
         if (fromVoting) {
-            html += '<div class="kc-field"><label class="kc-label">Outcome</label><div class="kc-radios">';
-            allowedFrom('voting').forEach(function (s) {
-                var lab = { elect: 'Elected (becomes Knight-Elect)', discussion: 'Back to discussion', holding: 'Not now (Holding)' }[s] || STAGE_LABEL[s];
-                html += '<label class="kc-radio"><input type="radio" name="kc-outcome" value="' + esc(s) + '"' + (s === to ? ' checked' : '') + '> ' + esc(lab) + '</label>';
+            var can = allowedAll(cards, 'voting');
+            var LAB = { elect: 'Elected (becomes Knight-Elect)', holding: 'Not now (Holding)', discussion: 'Back to discussion' };
+            var main = ['elect', 'holding', 'discussion'].filter(function (s) { return can.indexOf(s) > -1; });
+            var rest = can.filter(function (s) { return main.indexOf(s) < 0; });
+            var radio = function (s) {
+                return '<label class="kc-radio"><input type="radio" name="kc-outcome" value="' + esc(s) + '"' + (s === to ? ' checked' : '') + '> ' + esc(LAB[s] || STAGE_LABEL[s]) + '</label>';
+            };
+            html += '<fieldset class="kc-field kc-plain"><legend class="kc-label">Outcome</legend><div class="kc-radios">' + main.map(radio).join('') + '</div>'
+                + '<details class="kc-more"' + (rest.indexOf(to) > -1 ? ' open' : '') + '><summary>Other outcomes</summary><div class="kc-radios">' + rest.map(radio).join('') + '</div></details></fieldset>';
+            cards.forEach(function (c, i) {
+                var num = function (k, l) { return '<label>' + l + ' <input class="kc-input kc-num-in" type="number" min="0" max="9999" step="1" inputmode="numeric" data-v="' + k + i + '"></label>'; };
+                html += '<fieldset class="kc-field kc-plain"><legend class="kc-label">' + (cards.length > 1 ? 'Votes for ' + esc(orderShort(+c.OrderAwardId)) : 'Votes') + ' (optional)</legend><div class="kc-votes">'
+                    + num('f', 'For') + num('a', 'Against') + num('b', 'Abstain') + '</div></fieldset>';
             });
-            html += '</div></div><div class="kc-field"><label class="kc-label">Votes</label><div class="kc-votes">'
-                + '<label>For <input class="kc-input kc-num-in" type="number" min="0" id="kc-v-f" value="0"></label>'
-                + '<label>Against <input class="kc-input kc-num-in" type="number" min="0" id="kc-v-a" value="0"></label>'
-                + '<label>Abstain <input class="kc-input kc-num-in" type="number" min="0" id="kc-v-b" value="0"></label></div></div>';
+            html += '<div class="kc-field-hint kc-field">Leave the counts blank if none was taken.</div>';
         } else {
-            html += '<p>' + esc(pick(c, ['Persona'], 'This candidate')) + ' will be taken off the board. The record is kept, and they will not be suggested again. You can bring them back from Show dismissed.</p>';
+            html += '<p>' + esc(whoText(cards)) + ' will be taken off the board. The record is kept, and they will not be suggested again. You can bring them back from Show dismissed.</p>';
         }
-        html += '<div class="kc-field"><label class="kc-label" for="kc-m-comment">Comment ' + (fromVoting ? '' : '(optional)') + '</label><textarea class="kc-input" id="kc-m-comment" rows="3" maxlength="500"></textarea></div>';
+        html += '<div class="kc-field"><label class="kc-label" for="kc-m-comment">Comment (optional)</label><textarea class="kc-input" id="kc-m-comment" rows="3" maxlength="500" aria-describedby="kc-m-hint"></textarea>'
+            + '<div class="kc-field-hint" id="kc-m-hint">' + esc(COMMENT_HINT) + '</div></div>';
         body.innerHTML = html;
         openModal({
-            title: fromVoting ? 'Close the vote for ' + pick(c, ['Persona'], 'candidate') : 'Dismiss ' + pick(c, ['Persona'], 'candidate'),
+            title: (fromVoting ? 'Close the vote for ' : 'Dismiss ') + whoText(cards),
             body: body, okLabel: fromVoting ? 'Record outcome' : 'Dismiss', danger: !fromVoting,
             onOk: function (done) {
                 var dest = to, votes = null;
                 if (fromVoting) {
+                    var bad = [].filter.call(body.querySelectorAll('.kc-num-in'), function (n) { return !n.validity.valid; })[0];
+                    if (bad) { bad.focus(); done('Votes must be whole numbers from 0 to 9999, or blank.'); return; }
                     var r = body.querySelector('input[name="kc-outcome"]:checked');
                     dest = r ? r.value : to;
-                    votes = { f: Math.max(0, +body.querySelector('#kc-v-f').value || 0), a: Math.max(0, +body.querySelector('#kc-v-a').value || 0), b: Math.max(0, +body.querySelector('#kc-v-b').value || 0) };
+                    votes = cards.map(function (c, i) {
+                        var v = function (k) { return body.querySelector('[data-v="' + k + i + '"]').value; };
+                        return { f: v('f'), a: v('a'), b: v('b') };
+                    });
                 }
-                doMove(c, dest, body.querySelector('#kc-m-comment').value, votes).then(function () { closeModal(); }, function (e) { done(e.message); });
+                doMove(cards, dest, body.querySelector('#kc-m-comment').value, votes).then(function () { closeModal(); }, function (e) { done(e.message); });
             }
         });
     }
@@ -1019,7 +1134,7 @@
             f2.innerHTML = '<label class="kc-label" for="kc-a-order">Order</label><select class="kc-input" id="kc-a-order"><option value="0">Choose order...</option>'
                 + (C.orders || []).map(function (o) { return '<option value="' + o.id + '">' + esc(o.name) + '</option>'; }).join('') + '</select>';
             var f3 = el('div', 'kc-field');
-            f3.innerHTML = '<label class="kc-label" for="kc-a-comment">Why (optional)</label><textarea class="kc-input" id="kc-a-comment" rows="2" maxlength="500"></textarea>';
+            f3.innerHTML = '<label class="kc-label" for="kc-a-comment">Why (optional)</label><textarea class="kc-input" id="kc-a-comment" rows="2" maxlength="500" aria-describedby="kc-a-hint"></textarea><div class="kc-field-hint" id="kc-a-hint">' + esc(COMMENT_HINT) + '</div>';
             body.appendChild(f1); body.appendChild(f2); body.appendChild(f3);
             openModal({
                 title: 'Add candidate', body: body, okLabel: 'Add to Watchlist',
@@ -1092,7 +1207,7 @@
     function plural(n, one, many) { return (+n === 1 ? one : many); }
     /**
      * facts: {SignIns, WindowMonths, SignInMode, SignInScope, MinSignIns, DuesPaid, DuesUntil,
-     *         Waivered, Suspended, Resident, Ladders[{Name, Rank, Master}]}. Any of it may be missing.
+     *         Waivered, Resident, Ladders[{Name, Rank, Master}]}. Any of it may be missing.
      */
     function factsHtml(f) {
         if (!f || typeof f !== 'object' || Array.isArray(f) || !Object.keys(f).length) { return ''; }
@@ -1117,7 +1232,6 @@
         }
         if (has('Waivered')) { rows += factRow('Waiver', yesNo(f.Waivered, 'Signed', 'Not signed')); }
         if (has('Resident')) { rows += factRow('Lives in this kingdom', yesNo(f.Resident, 'Yes', 'No')); }
-        if (has('Suspended')) { rows += factRow('Suspended', f.Suspended ? '<span class="kc-no">Yes</span>' : 'No'); }
         var ladders = Array.isArray(f.Ladders) ? f.Ladders.filter(function (l) { return l && (l.Name || l.Rank); }) : [];
         if (ladders.length) {
             var lv = '<ul class="kc-ladders">' + ladders.map(function (l) {
@@ -1139,7 +1253,7 @@
         var stage = pick(c, ['Stage'], '');
         p.innerHTML = '';
         p.appendChild(panelHead(pick(c, ['Persona'], 'Candidate')));
-        var sum = el('div', 'kc-panel-sum', playerLink(mid, 'Open player record') + ' ' + orderChip(oid) + ' <span class="kc-badge kc-b-stage">' + esc(STAGE_LABEL[stage] || stage) + '</span>');
+        var sum = el('div', 'kc-panel-sum', playerLink(mid, 'Open player record') + ' ' + orderChip(oid) + ' <span class="kc-badge kc-b-stage">' + esc(STAGE_LABEL[stage] || stage) + '</span>' + (c.KnightRevoked ? REVOKED_BADGE : ''));
         p.appendChild(sum);
         // facts
         p.appendChild(el('h3', 'kc-sec', 'Facts'));
@@ -1177,7 +1291,7 @@
             }
             nl.appendChild(d);
         });
-        if (!nl.children.length) { nl.appendChild(el('div', 'kc-dim', 'No notes.')); }
+        if (!nl.children.length) { nl.appendChild(el('div', 'kc-dim', CAN_MANAGE ? 'No notes.' : 'Notes are visible to the Circle\'s officers only.')); }
         p.appendChild(nl);
         if (CAN_MANAGE) {
             var ta = el('textarea', 'kc-input');
@@ -1213,11 +1327,10 @@
         { g: 'standing', k: 'dues_scope', t: 'sel', l: 'Where dues count', o: [['kingdom', 'In this kingdom'], ['anywhere', 'Anywhere']], parent: 'require_dues' },
         { g: 'standing', k: 'require_waiver', t: 'bool', l: 'Require a signed waiver' },
         { g: 'standing', k: 'require_residence', t: 'bool', l: 'Require living in this kingdom', tip: 'Off lets visiting knights who sign in here count as eligible.' },
-        { g: 'standing', k: 'exclude_suspended', t: 'bool', l: 'Exclude suspended players' },
         { g: 'standing', k: 'min_knight_months', t: 'num', l: 'Minimum months as a knight', min: 0, max: 600 },
         { g: 'standing', k: 'use_kingdom_voting_rules', t: 'bool', l: 'Also apply the kingdom\'s voting rules', tip: 'Only has an effect if the kingdom has its own voting rules stored.' },
         { g: 'candidates', k: 'watchlist_min_rank', t: 'num', l: 'Suggest players from ladder rank', min: 1, max: 12, tip: 'Players at or above this rank on a knight ladder are suggested for the Watchlist.' },
-        { g: 'candidates', k: 'officers_see_pipeline', t: 'bool', l: 'Kingdom officers can see Candidates', tip: 'Off keeps the pipeline to the Circle\'s officers.' }
+        { g: 'candidates', k: 'officers_see_pipeline', t: 'bool', l: 'Kingdom officers can see Candidates', tip: 'Off hides it from officers who can only edit the kingdom. The monarchy, resident knights and the Circle\'s officers always see it.' }
     ];
     function cfgControl(fd, c) {
         var id = 'kc-cfg-' + fd.k;
@@ -1288,7 +1401,8 @@
                     btn.disabled = false;
                     if (j.config) { C.config = j.config; }
                     toast('Settings saved.');
-                    loaded.roster = false;     // the roster must be recomputed under the new rules
+                    // Both must be recomputed under the new rules; each reloads when its tab is next opened.
+                    loaded.roster = loaded.pipeline = false;
                     if (document.querySelector('.kc-tab[data-tab="roster"]').classList.contains('is-active')) { loaded.roster = true; loadRoster(); }
                 }).catch(function (er) { btn.disabled = false; st.textContent = er.message; st.className = 'kc-save-st is-error'; toast(er.message, true); });
             };
@@ -1310,7 +1424,8 @@
         var list = el('div', 'kc-officer-list');
         admins.forEach(function (a) {
             var isG = a.Role === 'gmok';
-            var row = el('div', 'kc-officer', '<span class="kc-badge ' + (isG ? 'kc-b-gmok' : 'kc-b-dep') + '">' + (isG ? 'Guildmaster of Knights' : 'Deputy') + '</span> ' + playerLink(a.MundaneId, a.Persona));
+            var row = el('div', 'kc-officer', '<span class="kc-badge ' + (isG ? 'kc-b-gmok' : 'kc-b-dep') + '">' + (isG ? 'Guildmaster of Knights' : 'Deputy') + '</span> ' + playerLink(a.MundaneId, a.Persona)
+                + (a.Lapsed ? ' <span class="kc-badge kc-b-away">No access: ' + esc(a.Lapsed) + '</span>' : ''));
             if (isG ? CAN_APPOINT : CAN_DEPUTIZE) {
                 var rm = el('button', 'kc-link-btn', 'Remove');
                 rm.type = 'button';

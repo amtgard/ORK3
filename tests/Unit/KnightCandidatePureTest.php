@@ -60,6 +60,11 @@ final class KnightCandidatePureTest extends TestCase
         }
     }
 
+    public function testARevokedKnighthoodMayGoAnywhereButKnighted(): void
+    {
+        $this->assertEqualsCanonicalizing(array_diff(KnightCandidate::STAGES, ['knighted']), KnightCandidate::REVOKED_TRANSITIONS);
+    }
+
     public function testNoSelfOrUnknownTransitions(): void
     {
         $this->assertFalse(KnightCandidate::canTransition('voting', 'voting'));
@@ -90,6 +95,9 @@ final class KnightCandidatePureTest extends TestCase
     {
         $this->assertSame(['ok' => true, 'votes' => null, 'error' => ''], KnightCandidate::normalizeVotes(null));
         $this->assertSame(['ok' => true, 'votes' => null, 'error' => ''], KnightCandidate::normalizeVotes([]));
+        $blank = KnightCandidate::normalizeVotes(['For' => '', 'Against' => ' ', 'Abstain' => '']);
+        $this->assertSame(['ok' => true, 'votes' => null, 'error' => ''], $blank, 'a blank form is no count, not 0-0-0');
+        $this->assertSame(['For' => 0, 'Against' => 0, 'Abstain' => 0], KnightCandidate::normalizeVotes(['For' => '0'])['votes'], 'a typed 0 is a count');
     }
 
     public function testNormalizeVotesReadsEitherKeyStyleAndDefaultsToZero(): void

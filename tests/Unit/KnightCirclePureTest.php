@@ -16,7 +16,7 @@ final class KnightCirclePureTest extends TestCase
     {
         return array_merge([
             'SignIns' => 6, 'DuesPaid' => true, 'Waivered' => true, 'Resident' => true,
-            'Suspended' => false, 'KnightMonths' => 24, 'VotingOk' => null,
+            'KnightMonths' => 24, 'VotingOk' => null,
         ], $over);
     }
 
@@ -65,10 +65,6 @@ final class KnightCirclePureTest extends TestCase
         $nonResident = $this->goodFacts(['Resident' => false]);
         $this->assertFalse(KnightCircle::evaluateEligibility($nonResident, KnightCircle::DEFAULTS)['Eligible']);
         $this->assertTrue(KnightCircle::evaluateEligibility($nonResident, array_merge(KnightCircle::DEFAULTS, ['require_residence' => 0]))['Eligible']);
-
-        $suspended = $this->goodFacts(['Suspended' => true]);
-        $this->assertFalse(KnightCircle::evaluateEligibility($suspended, KnightCircle::DEFAULTS)['Eligible']);
-        $this->assertTrue(KnightCircle::evaluateEligibility($suspended, array_merge(KnightCircle::DEFAULTS, ['exclude_suspended' => 0]))['Eligible']);
     }
 
     public function testMinimumKnightMonths(): void
@@ -92,11 +88,11 @@ final class KnightCirclePureTest extends TestCase
 
     public function testEveryFailingRuleIsReported(): void
     {
-        $facts = ['SignIns' => 0, 'DuesPaid' => false, 'Waivered' => false, 'Resident' => false, 'Suspended' => true, 'KnightMonths' => 1, 'VotingOk' => false];
+        $facts = ['SignIns' => 0, 'DuesPaid' => false, 'Waivered' => false, 'Resident' => false, 'KnightMonths' => 1, 'VotingOk' => false];
         $cfg = array_merge(KnightCircle::DEFAULTS, ['require_waiver' => 1, 'min_knight_months' => 12, 'use_kingdom_voting_rules' => 1]);
         $r = KnightCircle::evaluateEligibility($facts, $cfg);
         $this->assertFalse($r['Eligible']);
-        $this->assertCount(7, $r['Reasons']);
+        $this->assertCount(6, $r['Reasons']);
     }
 
     public function testNormalizeConfigAcceptsDefaultsUnchanged(): void
@@ -223,7 +219,7 @@ final class KnightCirclePureTest extends TestCase
     {
         $this->assertSame(
             ['min_signins', 'window_months', 'signin_mode', 'signin_scope', 'online_mode', 'require_dues', 'dues_scope',
-             'require_waiver', 'require_residence', 'include_principalities', 'exclude_suspended', 'min_knight_months',
+             'require_waiver', 'require_residence', 'include_principalities', 'min_knight_months',
              'use_kingdom_voting_rules', 'watchlist_min_rank', 'officers_see_pipeline', 'caveat'],
             array_keys(KnightCircle::DEFAULTS)
         );

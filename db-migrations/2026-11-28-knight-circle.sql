@@ -42,7 +42,6 @@ CREATE TABLE IF NOT EXISTS ork_knight_circle_config (
   require_waiver           TINYINT(1) NOT NULL DEFAULT 0,
   require_residence        TINYINT(1) NOT NULL DEFAULT 1,
   include_principalities   TINYINT(1) NOT NULL DEFAULT 1,
-  exclude_suspended        TINYINT(1) NOT NULL DEFAULT 1,
   min_knight_months        SMALLINT NOT NULL DEFAULT 0,
   use_kingdom_voting_rules TINYINT(1) NOT NULL DEFAULT 0,
   watchlist_min_rank       TINYINT NOT NULL DEFAULT 9,

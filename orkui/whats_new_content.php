@@ -19,6 +19,8 @@ if (!defined('ORK_VERSION')) {
 // An array of releases, each with a version, date, and array of items. Each item has an icon (Font Awesome class), title, and body. Make sure the latest
 // version matches the ORK_VERSION above, and that the date is in YYYY-MM-DD format and matches the WHATS_NEW_VERSION above.
 $WHATS_NEW_ITEMS = [
+    // For the next release: move this item into its block when the version is chosen.
+    // ['icon' => 'fas fa-shield-alt', 'title' => 'Circle of Knights Manager', 'body' => 'Kingdoms can now track their knights and the road to knighthood in one place. A roster shows every knight of the Flame, Crown, Serpent, Sword and Battle with sign-ins, dues and eligibility, and a candidate pipeline carries a player from Watchlist through Masterhood, Discussion and Voting to Knight-Elect. Find it under Reports on your kingdom page if you are a knight or officer; the Guildmaster of Knights sets the rules.'],
     // The 3.5.8 date also lives in WHATS_NEW_VERSION above and in
     // Report::_rfuDragonIIRelease(); keep the three in step.
     ['version' => '3.5.8 Dragon II', 'date' => '2026-12-03', 'items' => [
@@ -40,7 +42,6 @@ $WHATS_NEW_ITEMS = [
         ['icon' => 'fas fa-plus-circle', 'title' => 'Also in Dragon II', 'notes_only' => true, 'body' => 'Award forms require where an award was given, and Enter Awards says when a grant was refused. A Monarchy Only reason never prints. Officers get a Customize button on profile awards that opens the composer filled in, and rank pickers work with screen readers.'],
     ]],
     ['version' => '3.5.7 Garber', 'date' => '2026-11-22', 'items' => [
-        ['icon' => 'fas fa-shield-alt', 'title' => 'Circle of Knights Manager', 'body' => 'Kingdoms can now track their knights and the road to knighthood in one place. A roster shows every knight of the Flame, Crown, Serpent, Sword and Battle with sign-ins, dues and eligibility, and a candidate pipeline carries a player from Watchlist through Masterhood, Discussion and Voting to Knight-Elect. Find it under Reports on your kingdom page if you are a knight or officer; the Guildmaster of Knights sets the rules.'],
         ['icon' => 'fas fa-square-poll-vertical', 'title' => 'Surveys Come to the ORK', 'body' => 'Amtgard, a kingdom or a park can now ask its players a question and hear back. Build a phone-friendly survey in the ORK, open it, and eligible players answer it from My Amtgard. Every survey ends with the respondent choosing how much of their identity travels with their answers.'],
         ['icon' => 'fas fa-award', 'title' => 'Bonus Credit for Answering', 'body' => 'A kingdom or park can reward everyone who completes a survey and links it to their profile with bonus credit(s) toward class levels.'],
         ['icon' => 'fas fa-bullhorn', 'title' => 'Finding Your Surveys', 'body' => 'Open surveys appear in a banner at the top of the site, on My Amtgard, and on your kingdom and park pages. Officers also get a share link that unfurls as a proper card when posted in Discord or Facebook.'],

@@ -362,6 +362,7 @@ final class KnightCircleTest extends TestCase
         }
         $foreign = $this->player('foreigngmok');
         $this->knight($foreign);
+        $this->moveHome($foreign, $otherKingdom);
         $this->makeGmok($foreign, $otherKingdom);
         $this->assertTrue($this->circle->access($foreign, $otherKingdom)['CanDeputize']);
         $this->assertFalse($this->circle->access($foreign, $this->kingdom)['CanDeputize']);
@@ -370,6 +371,82 @@ final class KnightCircleTest extends TestCase
 
         $this->assertTrue($this->circle->isCircleAdmin($deputy, $this->kingdom), 'the deputy survived every refused removal');
         $this->assertFalse($this->circle->isCircleAdmin($target, $this->kingdom));
+    }
+
+    private function moveHome(int $mid, int $kingdomId): void
+    {
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'mundane SET kingdom_id = ' . $kingdomId . ' WHERE mundane_id = ' . $mid);
+    }
+
+    public function testTheFirstOfficeCheckOfARequestSucceeds(): void
+    {
+        $gmok = $this->player('gmok');
+        $this->knight($gmok);
+        $this->makeGmok($gmok);
+        // As on a fresh request: nothing has cached the kingdom's principalities yet.
+        $kingdom = Ork3::$Lib->kingdom;
+        Ork3::$Lib->kingdom = new Kingdom();
+        try {
+            $this->assertTrue($this->circle->access($gmok, $this->kingdom)['CanManage']);
+        } finally {
+            Ork3::$Lib->kingdom = $kingdom;
+        }
+    }
+
+    private function lapsed(int $viewer, int $mid): string
+    {
+        return array_column($this->circle->admins($viewer, $this->kingdom)['Admins'], 'Lapsed', 'MundaneId')[$mid];
+    }
+
+    public function testCircleOfficeLapsesWhileItsHolderIsNotInGoodStanding(): void
+    {
+        $elsewhere = (int) $this->pdo->query(
+            'SELECT kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id <> ' . $this->kingdom . ' AND parent_kingdom_id <> ' . $this->kingdom . ' LIMIT 1'
+        )->fetchColumn();
+        $admin  = $this->orkAdmin();
+        $gmok   = $this->player('gmok');
+        $this->knight($gmok);
+        $this->makeGmok($gmok);
+        $deputy = $this->player('deputy');
+        $this->assertSame(0, $this->circle->addDeputy($gmok, $this->kingdom, $deputy)['Status']);
+
+        foreach ([$gmok, $deputy] as $mid) {
+            $this->assertTrue($this->circle->isCircleAdmin($mid, $this->kingdom));
+            $this->assertSame('', $this->lapsed($admin, $mid));
+
+            $this->fixture->setPlayerState($mid, 1, 1);
+            $this->assertFalse($this->circle->access($mid, $this->kingdom)['CanManage'], 'suspended');
+            $this->assertSame('suspended', $this->lapsed($admin, $mid));
+            $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET suspended_until = CURDATE() - INTERVAL 1 DAY WHERE mundane_id = $mid");
+            $this->assertTrue($this->circle->isCircleAdmin($mid, $this->kingdom), 'the suspension has run out');
+
+            $this->fixture->setPlayerState($mid, 0, 0);
+            $this->assertFalse($this->circle->isCircleAdmin($mid, $this->kingdom), 'inactive');
+            $this->fixture->setPlayerState($mid, 1, 0);
+
+            $this->moveHome($mid, $elsewhere);
+            $this->assertFalse($this->circle->isCircleAdmin($mid, $this->kingdom), 'moved away');
+            $this->assertSame('lives in another kingdom', $this->lapsed($admin, $mid));
+            $this->assertSame(1, $this->circle->addDeputy($admin, $this->kingdom, $mid)['Status'], 'and cannot be appointed from there');
+            $this->moveHome($mid, $this->kingdom);
+            $this->assertTrue($this->circle->isCircleAdmin($mid, $this->kingdom), 'back in force');
+        }
+    }
+
+    public function testPrincipalitiesFollowTheCirclesOwnSetting(): void
+    {
+        $row = $this->pdo->query(
+            'SELECT parent_kingdom_id, kingdom_id FROM ' . DB_PREFIX . "kingdom WHERE parent_kingdom_id > 0 AND active = 'Active' LIMIT 1"
+        )->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            $this->markTestSkipped('The sandbox needs an active principality.');
+        }
+        $this->assertContains((int) $row['kingdom_id'], $this->circle->kingdomFamily((int) $row['parent_kingdom_id'], true));
+        $this->assertSame([(int) $row['parent_kingdom_id']], $this->circle->kingdomFamily((int) $row['parent_kingdom_id'], false));
+        $knight = $this->player('princess');
+        $this->knight($knight);
+        $this->moveHome($knight, (int) $row['kingdom_id']);
+        $this->assertTrue($this->circle->isResidentKnight($knight, (int) $row['parent_kingdom_id']), 'no config row: principalities are included');
     }
 
     // ---- access -----------------------------------------------------------
@@ -471,9 +548,7 @@ final class KnightCircleTest extends TestCase
         $this->assertArrayNotHasKey($revoked, $by, 'a revoked knighthood is not a knighthood');
         $this->assertArrayNotHasKey($notKnight, $by);
 
-        $this->assertArrayHasKey($suspended, $by);
-        $this->assertTrue($by[$suspended]['Suspended']);
-        $this->assertFalse($by[$suspended]['Eligible']);
+        $this->assertArrayNotHasKey($suspended, $by, 'suspended players are suppressed');
     }
 
     public function testRosterOrderFilterAndSummary(): void

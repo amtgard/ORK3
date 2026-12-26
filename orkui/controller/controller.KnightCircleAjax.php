@@ -70,7 +70,6 @@ class Controller_KnightCircleAjax extends Controller
         $uid = $this->requireLogin();
         $this->requirePost();
         $stage = (string) ($_POST['Stage'] ?? 'watchlist');
-        $stage = in_array($stage, ['watchlist', 'dismissed'], true) ? $stage : 'watchlist';
         $source = (string) ($_POST['Source'] ?? 'manual');
         $source = in_array($source, ['manual', 'suggested'], true) ? $source : 'manual';
         $r = $this->KnightCircle->add_candidate(
@@ -84,12 +83,13 @@ class Controller_KnightCircleAjax extends Controller
     {
         $uid = $this->requireLogin();
         $this->requirePost();
+        // Passed on as typed: the domain checks them, and all blank means no count was taken.
         $votes = null;
         if (isset($_POST['VotesFor']) || isset($_POST['VotesAgainst']) || isset($_POST['VotesAbstain'])) {
             $votes = [
-                'For'     => max(0, (int) ($_POST['VotesFor'] ?? 0)),
-                'Against' => max(0, (int) ($_POST['VotesAgainst'] ?? 0)),
-                'Abstain' => max(0, (int) ($_POST['VotesAbstain'] ?? 0)),
+                'For'     => (string) ($_POST['VotesFor'] ?? ''),
+                'Against' => (string) ($_POST['VotesAgainst'] ?? ''),
+                'Abstain' => (string) ($_POST['VotesAbstain'] ?? ''),
             ];
         }
         $r = $this->KnightCircle->move_candidate(
