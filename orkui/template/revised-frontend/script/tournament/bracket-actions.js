@@ -14,8 +14,7 @@ window.tnIronmanRemaining = function(t) {
 	if (t.State !== 'running') return Number(t.RemainingSeconds) || 0;
 	if (window._tnSrvSkew == null && !window._tnSkewBusy) {
 		window._tnSkewBusy = true;
-		fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/brackets', { credentials: 'same-origin' })
-			.then(function(r) { return r.json(); })
+		tnGet('tournament/brackets')
 			.then(function(d) {
 				var arrived = Date.now() / 1000;
 				(d && d.brackets || []).some(function(b) {
@@ -37,14 +36,11 @@ window.tnIronmanRemaining = function(t) {
 // POST one clock operation: start | pause | resume | addtime | reset | end | expire.
 window.tnIronmanTimerOp = function(bid, op, btn, extra, quiet) {
 	if (btn) btn.disabled = true;
-	var fd = new FormData();
-	fd.append('TournamentId', TnConfig.tournamentId);
-	fd.append('Op', op);
-	if (extra && extra.Seconds) fd.append('Seconds', extra.Seconds);
-	if (window.tnTagAction) window.tnTagAction(fd);
+	var fd = { TournamentId: TnConfig.tournamentId, Op: op };
+	if (extra && extra.Seconds) fd.Seconds = extra.Seconds;
+	fd.ActionId = tnOwnAction();
 	if (window.tnCollabNudge) window.tnCollabNudge();
-	return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/ironmantimer', { method: 'POST', body: fd, credentials: 'same-origin' })
-		.then(function(r) { return r.json(); })
+	return tnPost('bracket/' + bid + '/ironmantimer', fd)
 		.then(function(d) {
 			if (btn) btn.disabled = false;
 			if (d && d.status === 0) {
@@ -90,11 +86,7 @@ window.tnReopenBracket = function(bid) {
 				: 'Results can be reset and fighters set back to Active again. Every result is kept; the standings stop being final until the bracket finishes again.',
 		confirmLabel: 'Reopen',
 		onConfirm: function() {
-			var fd = new FormData();
-			fd.append('BracketId', bid);
-			if (window.tnTagAction) window.tnTagAction(fd);
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/reopenbracket', { method: 'POST', body: fd, credentials: 'same-origin' })
-				.then(function(r) { return r.json(); })
+			tnPost('tournament/reopenbracket', { BracketId: bid }, { tag: true })
 				.then(function(d) {
 					if (!d || d.status !== 0) { window.tnToast((d && d.error) || 'Could not reopen the bracket.'); window.tnBracketChanged(bid); return; }
 					window.tnToast('Bracket reopened.');
@@ -139,11 +131,7 @@ window.tnEndSwissEarly = function(bid) {
 		confirmLabel: 'End after round ' + plan.last,
 		danger: true,
 		onConfirm: function() {
-			var fd = new FormData();
-			fd.append('BracketId', bid);
-			if (window.tnTagAction) window.tnTagAction(fd);
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/endswiss', { method: 'POST', body: fd, credentials: 'same-origin' })
-				.then(function(r) { return r.json(); })
+			tnPost('tournament/endswiss', { BracketId: bid }, { tag: true })
 				.then(function(d) {
 					if (!d || d.status !== 0) { window.tnToast((d && d.error) || 'Could not end the Swiss.', 6000); window.tnBracketChanged(bid); return; }
 					if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
@@ -167,11 +155,7 @@ window.tnFinishBracket = function(bid) {
 			+ ' You can reopen the bracket later to correct a result.',
 		confirmLabel: 'Finish',
 		onConfirm: function() {
-			var fd = new FormData();
-			fd.append('BracketId', bid);
-			if (window.tnTagAction) window.tnTagAction(fd);
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/completebracket', { method: 'POST', body: fd, credentials: 'same-origin' })
-				.then(function(r) { return r.json(); })
+			tnPost('tournament/completebracket', { BracketId: bid }, { tag: true })
 				.then(function(d) {
 					if (!d || d.status !== 0) { window.tnToast((d && d.error) || 'Could not finish the bracket.', 5000); window.tnBracketChanged(bid); return; }
 					if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
@@ -220,8 +204,7 @@ window.tnIronmanPad = function() {
 };
 // Reload one bracket's fights (before a ring's next save, after a lost reply).
 window.tnIronmanReloadFights = function(bid) {
-	return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/matches', { credentials: 'same-origin', cache: 'no-store' })
-		.then(function(r) { return r.json(); })
+	return tnGet('bracket/' + bid + '/matches', { cache: 'no-store' })
 		.then(function(d) { if (d && d.status === 0 && TnConfig.bracketData[bid]) TnConfig.bracketData[bid].Matches = d.matches || []; });
 };
 // Record one fight from the pad. Never blocks a tap: it is queued behind the ring's save in
@@ -319,17 +302,17 @@ window.tnIronmanSend = function(bid, ring, winnerId, tapSeen) {
 	}
 	if (window.tnRegisterAction) window.tnRegisterAction(actionId);
 	if (window.tnCollabNudge) window.tnCollabNudge();
-	var fd = new FormData();
-	fd.append('WinnerId', winnerId);
-	fd.append('TournamentId', TnConfig.tournamentId);
-	fd.append('RingNumber', ring);
-	fd.append('LastFightNum', last);
-	fd.append('LastFightId', lastId);
-	fd.append('ActionId', actionId);
+	var fd = {
+		WinnerId: winnerId,
+		TournamentId: TnConfig.tournamentId,
+		RingNumber: ring,
+		LastFightNum: last,
+		LastFightId: lastId,
+		ActionId: actionId
+	};
 	var _ac = new AbortController();
 	var _to = setTimeout(function() { _ac.abort(); }, 9000);
-	return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/ironmanwin', { method: 'POST', body: fd, signal: _ac.signal })
-		.then(function(r) { return r.json(); })
+	return tnPost('bracket/' + bid + '/ironmanwin', fd, { signal: _ac.signal })
 		.then(function(d) {
 			// A definite answer: the lost-reply retry for this fight is resolved.
 			delete window._tnImPendingRetry[key];
@@ -377,18 +360,14 @@ window._tnImUndoPending = window._tnImUndoPending || {};
 // another fight landed since, the server refuses (stale) and the view repaints.
 window.tnIronmanUndo = function(bid, ring, fightNum, btn) {
 	if (btn) btn.disabled = true;
-	var fd = new FormData();
-	fd.append('TournamentId', TnConfig.tournamentId);
-	fd.append('RingNumber', ring);
-	fd.append('FightNum', fightNum);
+	var fd = { TournamentId: TnConfig.tournamentId, RingNumber: ring, FightNum: fightNum };
 	// Same fight retried after a lost reply: same ActionId, so the server answers "already undone".
 	var key = bid + '_' + ring + '_' + fightNum + '_' + window.tnIronmanRingLastFight(bid, ring)[1];
 	var actionId = window._tnImUndoPending[key] || window.tnNewActionId();
 	window.tnRegisterAction(actionId);
-	fd.append('ActionId', actionId);
+	fd.ActionId = actionId;
 	if (window.tnCollabNudge) window.tnCollabNudge();
-	fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/ironmanundo', { method: 'POST', body: fd, credentials: 'same-origin' })
-		.then(function(r) { return r.json(); })
+	tnPost('bracket/' + bid + '/ironmanundo', fd)
 		.then(function(d) {
 			if (btn) btn.disabled = false;
 			delete window._tnImUndoPending[key];
@@ -466,17 +445,17 @@ window.tnIronmanCorrect = function(bid, matchId, winnerId, seenWinnerId, btn) {
 	var actionId = (pend && Date.now() - pend.t < 600000) ? pend.id : window.tnNewActionId();
 	if (pend && pend.id !== actionId) delete window._tnImFixPending[key];
 	window.tnRegisterAction(actionId);
-	var fd = new FormData();
-	fd.append('TournamentId', TnConfig.tournamentId);
-	fd.append('MatchId', matchId);
-	fd.append('WinnerId', winnerId);
-	fd.append('SeenWinnerId', seenWinnerId);
-	fd.append('ActionId', actionId);
+	var fd = {
+		TournamentId: TnConfig.tournamentId,
+		MatchId: matchId,
+		WinnerId: winnerId,
+		SeenWinnerId: seenWinnerId,
+		ActionId: actionId
+	};
 	if (window.tnCollabNudge) window.tnCollabNudge();
 	var _ac = new AbortController();
 	var _to = setTimeout(function() { _ac.abort(); }, 9000);
-	fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/ironmancorrect', { method: 'POST', body: fd, credentials: 'same-origin', signal: _ac.signal })
-		.then(function(r) { return r.json(); })
+	tnPost('bracket/' + bid + '/ironmancorrect', fd, { signal: _ac.signal })
 		.then(function(d) {
 			if (btn) btn.disabled = false;
 			delete window._tnImFixPending[key];

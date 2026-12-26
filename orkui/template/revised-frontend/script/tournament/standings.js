@@ -36,8 +36,7 @@ var _tnLbTimer = null;
 var _tnStdFetch = { started: 0, applied: 0 };
 function tnFetchStandings() {
 	var tok = ++_tnStdFetch.started;
-	return fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/standings', { credentials: 'same-origin' })
-		.then(function(r) { return r.json(); })
+	return tnGet('tournament/standings')
 		.then(function(d) {
 			if (d && d.status === 0) {
 				if (tok < _tnStdFetch.applied) d.superseded = true;
@@ -427,10 +426,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			});
 			if (pts.length !== 8) { tnShowFeedback('tn-cs-feedback','Invalid input.',false); return; }
 			btn.disabled = true;
-			var fd = new FormData();
-			fd.append('Points', JSON.stringify(pts));
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/savestandingspoints', {method:'POST',body:fd})
-				.then(function(r) { return r.json(); })
+			tnPost('tournament/savestandingspoints', { Points: JSON.stringify(pts) })
 				.then(function(d) {
 					btn.disabled = false;
 					if (d && d.status === 0) {
@@ -471,12 +467,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			tb.innerHTML = '<i class="fas fa-medal" aria-hidden="true"></i> Run a tiebreaker for place ' + rank;
 			var runTb = function() {
 				tb.disabled = true;
-				var fd = new FormData();
-				fd.append('BracketId', srcBid);
-				fd.append('ForRank', rank);
-				if (window.tnTagAction) window.tnTagAction(fd);
-				fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/roundrobintiebreaker', { method: 'POST', body: fd, credentials: 'same-origin' })
-					.then(function(r) { return r.json(); })
+				tnPost('tournament/roundrobintiebreaker', { BracketId: srcBid, ForRank: rank }, { tag: true })
 					.then(function(d) {
 						if (!d || d.status !== 0) { tb.disabled = false; tnShowFeedback('tn-p2b-feedback', (d && d.error) || 'Could not start the tiebreaker.', false); return; }
 						if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
@@ -581,13 +572,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			btn.disabled = true;
 			cutTieActions(srcBid, null);
 			tnShowFeedback('tn-p2b-feedback','Creating bracket\u2026',true);
-			var fd = new FormData();
-			fd.append('TournamentId', TnConfig.tournamentId);
-			fd.append('Method', method);
-			fd.append('TopX', topx);
-			fd.append('SeedMethod', seed);
-			fetch(TnConfig.uir + 'TournamentAjax/bracket/' + srcBid + '/poolstobrackets', {method:'POST',body:fd})
-				.then(function(r) { return r.json(); })
+			tnPost('bracket/' + srcBid + '/poolstobrackets', { TournamentId: TnConfig.tournamentId, Method: method, TopX: topx, SeedMethod: seed })
 				.then(function(d) {
 					if (d && d.status === 0) {
 						var lo = (d.leftOut || []).map(function(x) { return (x.Name || '?') + ': ' + (x.Reason || 'left out'); });

@@ -54,8 +54,7 @@
 		tnOpenAsSheet(OVERLAY, {});
 		// The page may be hours old: put the current details in before anything can be saved.
 		if (submitLbl) submitLbl.disabled = true;
-		fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/details', { credentials: 'same-origin' })
-			.then(function(r) { return r.json(); })
+		tnGet('tournament/details')
 			.then(function(d) { if (d && d.status === 0 && d.details) fill(d.details); })
 			.catch(function() { /* offline: keep the page's values; Seen still protects the save */ })
 			.then(function() { if (submitLbl) submitLbl.disabled = false; });
@@ -106,8 +105,7 @@
 			clearTimeout(parkTimer);
 			if (term.length < 2) { tnEtParkAcClose(); return; }
 			parkTimer = setTimeout(function() {
-				fetch(TnConfig.uir + 'TournamentAjax/parksearch&q=' + encodeURIComponent(term))
-					.then(function(r) { return r.json(); })
+				tnGet('parksearch&q=' + encodeURIComponent(term))
 					.then(function(data) { tnEtParkAcRender(Array.isArray(data) ? data : []); })
 					.catch(function() { tnEtParkAcClose(); });
 			}, 280);
@@ -156,8 +154,7 @@
 			clearTimeout(eventTimer);
 			if (term.length < 2) { tnEtEventAcClose(); return; }
 			eventTimer = setTimeout(function() {
-				fetch(TnConfig.uir + 'TournamentAjax/eventsearch&q=' + encodeURIComponent(term) + '&KingdomId=' + (parseInt(TnConfig.searchKingdomId, 10) || 0))
-					.then(function(r) { return r.json(); })
+				tnGet('eventsearch&q=' + encodeURIComponent(term) + '&KingdomId=' + (parseInt(TnConfig.searchKingdomId, 10) || 0))
 					.then(function(data) { tnEtEventAcRender(Array.isArray(data) ? data : []); })
 					.catch(function() { tnEtEventAcClose(); });
 			}, 280);
@@ -186,17 +183,17 @@
 			var name = document.getElementById('tn-et-name').value.trim();
 			if (!name) { tnShowFeedback('tn-edittournament-feedback', 'Name is required.', false); return; }
 			btn.disabled = true;
-			var fd = new FormData();
-			fd.append('Name',                  name);
-			fd.append('Description',           document.getElementById('tn-et-description').value.trim());
-			fd.append('Url',                   document.getElementById('tn-et-url').value.trim());
-			fd.append('When',                  document.getElementById('tn-et-date').value);
-			fd.append('ParkId',                document.getElementById('tn-et-park-id').value   || 0);
-			fd.append('KingdomId',             document.getElementById('tn-et-kingdom-id').value || 0);
-			fd.append('EventCalendarDetailId', document.getElementById('tn-et-ecd-id').value    || 0);
-			if (_seen) fd.append('Seen', JSON.stringify(_seen));
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/updatetournament', { method: 'POST', body: fd })
-				.then(function(r) { return r.json(); })
+			var fd = {
+				Name: name,
+				Description: document.getElementById('tn-et-description').value.trim(),
+				Url: document.getElementById('tn-et-url').value.trim(),
+				When: document.getElementById('tn-et-date').value,
+				ParkId: document.getElementById('tn-et-park-id').value   || 0,
+				KingdomId: document.getElementById('tn-et-kingdom-id').value || 0,
+				EventCalendarDetailId: document.getElementById('tn-et-ecd-id').value    || 0
+			};
+			if (_seen) fd.Seen = JSON.stringify(_seen);
+			tnPost('tournament/updatetournament', fd)
 				.then(function(d) {
 					btn.disabled = false;
 					if (d && d.status === 0) {
@@ -244,10 +241,7 @@
 		delGo.addEventListener('click', function() {
 			if (delGo.disabled || delNorm(delName.value) !== delNorm(TnConfig.tournamentName)) return;
 			delGo.disabled = true;
-			var fd = new FormData();
-			fd.append('Confirm', TnConfig.tournamentId);
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/deletetournament', { method: 'POST', body: fd })
-				.then(function(r) { return r.json(); })
+			tnPost('tournament/deletetournament', { Confirm: TnConfig.tournamentId })
 				.then(function(d) {
 					if (d && d.status === 0) {
 						tnShowFeedback('tn-edittournament-feedback', 'Tournament deleted.', true);

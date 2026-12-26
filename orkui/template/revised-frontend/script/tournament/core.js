@@ -299,14 +299,10 @@ function tnDeleteBracket(bid, tid) {
 		confirmLabel: 'Delete',
 		danger: true,
 		onConfirm: function() {
-			var fd = new FormData();
-			fd.append('BracketId', bid);
-			var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-			if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-			if (window.tnCollabNudge) window.tnCollabNudge();
-			fd.append('ActionId', actionId);
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/deletebracket', { method:'POST', body:fd })
-				.then(function(r) { return r.json(); })
+			var fd = { BracketId: bid };
+			var actionId = tnOwnAction();
+			fd.ActionId = actionId;
+			tnPost('tournament/deletebracket', fd)
 				.then(function(d) {
 					if (d && d.status === 0) {
 						sessionStorage.setItem('tnOpenTab', 'brackets');
@@ -328,14 +324,10 @@ function tnCopyBracket(bid, tid) {
 		confirmLabel: 'Copy',
 		danger: false,
 		onConfirm: function() {
-			var fd = new FormData();
-			fd.append('BracketId', bid);
-			var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-			if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-			if (window.tnCollabNudge) window.tnCollabNudge();
-			fd.append('ActionId', actionId);
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/copybracket', { method:'POST', body:fd })
-				.then(function(r) { return r.json(); })
+			var fd = { BracketId: bid };
+			var actionId = tnOwnAction();
+			fd.ActionId = actionId;
+			tnPost('tournament/copybracket', fd)
 				.then(function(d) {
 					if (d && d.status === 0) {
 						sessionStorage.setItem('tnOpenTab', 'brackets');
@@ -406,11 +398,7 @@ function _tnRemoveParticipantConfirmed(btn) {
 	var pid = btn.dataset.pid;
 	var bid = btn.dataset.bid;
 	var tid = btn.dataset.tid;
-	var fd = new FormData();
-	fd.append('ParticipantId', pid);
-	fd.append('TournamentId',  tid);
-	fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/removeparticipant', {method:'POST', body:fd})
-		.then(function(r){ return r.json(); })
+	tnPost('bracket/' + bid + '/removeparticipant', { ParticipantId: pid, TournamentId: tid })
 		.then(function(r){
 			if (r.status === 0) {
 				var li = btn.closest('li');

@@ -18,7 +18,6 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 (function() {
 	if (!TnConfig.canManage) return;
 	var OVERLAY = 'tn-addbracket-overlay';
-	var ADD_URL = TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/addbracket';
 
 	window.tnOpenAddBracketModal = function() {
 		tnHideFeedback('tn-addbracket-feedback');
@@ -78,25 +77,23 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 
 			tnHideFeedback('tn-addbracket-feedback');   // clear a stale error before resubmitting
 			btn.disabled = true;
-			var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-			if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-			if (window.tnCollabNudge) window.tnCollabNudge();
-			var fd = new FormData();
-			fd.append('Style',        style);
-			fd.append('Method',       method);
-			fd.append('Participants', tnSegGet('tn-addbracket-participants') || 'individual');
-			fd.append('Rings',        document.getElementById('tn-addbracket-rings').value || 1);
-			fd.append('Seeding',      document.getElementById('tn-addbracket-seeding').value);
-			fd.append('StyleNote',    document.getElementById('tn-addbracket-stylenote').value);
-			fd.append('DurationMinutes', document.getElementById('tn-addbracket-duration').value || 0);
-			fd.append('BestOf',       document.getElementById('tn-addbracket-bestof').value || 1);
-			fd.append('ActionId',     actionId);
+			var actionId = tnOwnAction();
+			var fd = {
+				Style: style,
+				Method: method,
+				Participants: tnSegGet('tn-addbracket-participants') || 'individual',
+				Rings: document.getElementById('tn-addbracket-rings').value || 1,
+				Seeding: document.getElementById('tn-addbracket-seeding').value,
+				StyleNote: document.getElementById('tn-addbracket-stylenote').value,
+				DurationMinutes: document.getElementById('tn-addbracket-duration').value || 0,
+				BestOf: document.getElementById('tn-addbracket-bestof').value || 1,
+				ActionId: actionId
+			};
 				if (window.tnAddBracketIsPoints && window.tnAddBracketIsPoints()) {
 					window.tnAddBracketAppendPointsFields(fd);
 				}
 
-			fetch(ADD_URL, { method:'POST', body:fd })
-				.then(function(r) { return r.json(); })
+			tnPost('tournament/addbracket', fd)
 				.then(function(d) {
 					btn.disabled = false;
 					if (d && d.status === 0) {
@@ -195,11 +192,11 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 		return (err && err.textContent) || 'Invalid point scale.';
 	};
 	window.tnAddBracketAppendPointsFields = function(fd){
-		fd.append('PointRounds', (tnPtsById('tn-addbracket-point-rounds') || {}).value || '0');
+		fd.PointRounds = (tnPtsById('tn-addbracket-point-rounds') || {}).value || '0';
 		var mode = (document.querySelector('input[name="tn-addbracket-point-mode"]:checked') || {}).value || 'fixed';
-		fd.append('PointMode', mode);
+		fd.PointMode = mode;
 		if (mode === 'fixed') {
-			fd.append('PointScale', (tnPtsById('tn-addbracket-point-scale') || {}).value || '');
+			fd.PointScale = (tnPtsById('tn-addbracket-point-scale') || {}).value || '';
 		}
 	};
 })();
@@ -210,7 +207,6 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 (function() {
 	if (!TnConfig.canManage) return;
 	var OVERLAY  = 'tn-editbracket-overlay';
-	var EDIT_URL = TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/updatebracket';
 
 	window.tnOpenEditBracketModal = function(bracketId, data) {
 		tnHideFeedback('tn-editbracket-feedback');
@@ -389,32 +385,26 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 			}
 			tnHideFeedback('tn-editbracket-feedback');   // clear a stale error before resubmitting
 			btn.disabled = true;
-			var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-			if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-			if (window.tnCollabNudge) window.tnCollabNudge();
-			var fd = new FormData();
-			fd.append('BracketId',    document.getElementById('tn-editbracket-bid').value);
-			fd.append('Style',        style);
-			fd.append('Method',       method);
+			var actionId = tnOwnAction();
+			var fd = { BracketId: document.getElementById('tn-editbracket-bid').value, Style: style, Method: method };
 			if (!_drawLocked) {
-				fd.append('Participants', tnSegGet('tn-editbracket-participants') || 'individual');
-				fd.append('Seeding',      document.getElementById('tn-editbracket-seeding').value);
+				fd.Participants = tnSegGet('tn-editbracket-participants') || 'individual';
+				fd.Seeding = document.getElementById('tn-editbracket-seeding').value;
 			}
-			if (!_drawLocked || method === 'ironman') fd.append('Rings', document.getElementById('tn-editbracket-rings').value || 1);
-			fd.append('StyleNote',    document.getElementById('tn-editbracket-stylenote').value);
-			fd.append('DurationMinutes', document.getElementById('tn-editbracket-duration').value || 0);
-			fd.append('BestOf',       document.getElementById('tn-editbracket-bestof').value || 1);
-			fd.append('ActionId',     actionId);
+			if (!_drawLocked || method === 'ironman') fd.Rings = document.getElementById('tn-editbracket-rings').value || 1;
+			fd.StyleNote = document.getElementById('tn-editbracket-stylenote').value;
+			fd.DurationMinutes = document.getElementById('tn-editbracket-duration').value || 0;
+			fd.BestOf = document.getElementById('tn-editbracket-bestof').value || 1;
+			fd.ActionId = actionId;
 				if (window.tnEditBracketIsPoints && window.tnEditBracketIsPoints()) {
 					window.tnEditBracketAppendPointsFields(fd);
 				}
 			// Only send FirstRoundMode when the control was actually offered (a segment
 			// is active); otherwise omit it so the server preserves the existing value.
 			var _fr = document.querySelector('#tn-editbracket-firstround .tn-seg-btn.tn-seg-active');
-			if (_fr) fd.append('FirstRoundMode', _fr.getAttribute('data-val'));
+			if (_fr) fd.FirstRoundMode = _fr.getAttribute('data-val');
 
-			fetch(EDIT_URL, { method:'POST', body:fd })
-				.then(function(r) { return r.json(); })
+			tnPost('tournament/updatebracket', fd)
 				.then(function(d) {
 					btn.disabled = false;
 					if (d && d.status === 0) {
@@ -507,11 +497,11 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 		return (err && err.textContent) || 'Invalid point scale.';
 	};
 	window.tnEditBracketAppendPointsFields = function(fd){
-		fd.append('PointRounds', (tnEPtsById('tn-editbracket-point-rounds') || {}).value || '0');
+		fd.PointRounds = (tnEPtsById('tn-editbracket-point-rounds') || {}).value || '0';
 		var mode = (document.querySelector('input[name="tn-editbracket-point-mode"]:checked') || {}).value || 'fixed';
-		fd.append('PointMode', mode);
+		fd.PointMode = mode;
 		if (mode === 'fixed') {
-			fd.append('PointScale', (tnEPtsById('tn-editbracket-point-scale') || {}).value || '');
+			fd.PointScale = (tnEPtsById('tn-editbracket-point-scale') || {}).value || '';
 		}
 	};
 	// Also sync when tnOpenEditBracketModal populates the form

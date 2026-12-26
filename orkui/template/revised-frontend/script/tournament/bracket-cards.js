@@ -189,11 +189,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			setTimeout(function() { list.classList.remove('tn-dnd-error'); list.removeAttribute('data-error'); }, 4000);
 		}
 		// Save new order (same endpoint + payload for desktop & touch).
-		var url = TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/reorder';
-		var fd  = new FormData();
-		fd.append('Order', JSON.stringify(newOrder));
-		fd.append('TournamentId', TnConfig.tournamentId);
-		fetch(url, { method:'POST', body:fd }).then(function(r) { return r.json(); }).then(function(d) {
+		tnPost('bracket/' + bracketId + '/reorder', { Order: JSON.stringify(newOrder), TournamentId: TnConfig.tournamentId }).then(function(d) {
 			if (!d || d.status !== 0) { console.warn('Reorder save failed', d); restoreOrder(); }
 		}).catch(function(e) { console.warn('Reorder error', e); window.tnLost('the new order may or may not have saved', { reload: true }); });
 	}
@@ -458,8 +454,7 @@ document.addEventListener('DOMContentLoaded', function() {
 // left out, byes, rounds and what the organizer should know before generating.
 // Resolves null (after a toast) when it cannot be loaded.
 window.tnDrawPlan = function(bracketId) {
-	return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/drawplan', { credentials: 'same-origin' })
-		.then(function(r) { return r.json(); })
+	return tnGet('bracket/' + bracketId + '/drawplan')
 		.then(function(d) {
 			if (!d || d.status !== 0 || !d.plan) { window.tnToast((d && d.error) || 'Could not load the draw details.'); return null; }
 			var p = d.plan;
@@ -532,16 +527,7 @@ window.tnGenerateMatches = function(bracketId, tournamentId, skipConfirm) {
 		return;
 	}
 
-	var url = TnConfig.uir + 'TournamentAjax/tournament/' + tournamentId + '/generate';
-	var fd  = new FormData();
-	fd.append('BracketId', bracketId);
-	// #30: tag the write so this tab's own generate echoes back as an own-action.
-	var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-	if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-	fd.append('ActionId', actionId);
-
-	fetch(url, { method:'POST', body:fd })
-		.then(function(r) { return r.json(); })
+	tnPost('tournament/generate', { BracketId: bracketId }, { tag: true })
 		.then(function(d) {
 			if (d && d.status === 0) {
 				// Refresh in place so the Run view stays on the bracket we just

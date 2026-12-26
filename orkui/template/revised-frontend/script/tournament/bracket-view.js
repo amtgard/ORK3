@@ -23,20 +23,6 @@
 			|| String(parseInt(m.Participant1Id, 10) || 0) !== String(_openQrBox.dataset.p1 || '')
 			|| String(parseInt(m.Participant2Id, 10) || 0) !== String(_openQrBox.dataset.p2 || '');
 	};
-	// Per-bracket request sequence for the matches/brackets refresh paths
-	// (tnRefreshAndRender, collab refetchBracket, spectator refreshAll): each fetch
-	// takes a token up front and only the newest may write + paint, so an older
-	// response landing late can't overwrite a newer render (e.g. drop the GF reset
-	// banner). A stale response is still applied while Matches has never loaded, so
-	// a failed newer fetch can't strand the bracket on 'Loading bracket…'.
-	var _tnBvReqSeq = {};
-	window.tnBvReqBegin = function(bid) { bid = parseInt(bid, 10) || 0; return (_tnBvReqSeq[bid] = (_tnBvReqSeq[bid] || 0) + 1); };
-	window.tnBvReqCurrent = function(bid, tok) {
-		bid = parseInt(bid, 10) || 0;
-		if (tok === _tnBvReqSeq[bid]) return true;
-		var _rb = TnConfig.bracketData && TnConfig.bracketData[bid];
-		return !!(_rb && _rb.Matches === undefined);
-	};
 	// Find first bracket id with matches, or first bracket
 	function firstBracketId() {
 		var bd = TnConfig.bracketData;
@@ -117,66 +103,38 @@
 	// force: paint even while a Quick Bracket editor is open on this bracket (the editor is
 	// reopened from its snapshot). Otherwise an open editor withholds the paint until it closes.
 	function tnRefreshAndRender(bracketId, lazyLoad, force) {
-		var tid = TnConfig.tournamentId;
-		var _qbHold = function() { return !force && window.TnQuickBracket && window.TnQuickBracket.holdRepaint(bracketId); };
+		function held() { return !force && window.TnQuickBracket && window.TnQuickBracket.holdRepaint(bracketId); }
+		function finish() {
+			// Not the first load of its matches: something changed, so bring the Brackets-tab card,
+			// header stats and standings into step with the Run view.
+			if (lazyLoad) return;
+			tnRefreshBracketCard(bracketId);
+			tnMarkStandingsDirty();
+		}
 		// Invalidate any in-flight ironman fast-path fetch so it can't land after this fuller refresh.
 		if (_tnImInfoSeq) _tnImInfoSeq[bracketId] = (_tnImInfoSeq[bracketId] || 0) + 1;
-		var _reqTok = window.tnBvReqBegin(bracketId);
-		var _rbd = TnConfig.bracketData[bracketId];
-		var _isPtsR = !!(_rbd && _rbd.Bracket && _rbd.Bracket.Method === 'points');
-		Promise.all([
-			fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/matches').then(function(r){ return r.json(); }),
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/brackets').then(function(r){ return r.json(); }),
-			fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/participants').then(function(r){ return r.json(); }),
-			// Points: the grid's scores and statuses live in the point standings.
-			_isPtsR ? fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/pointstandings').then(function(r){ return r.json(); }).catch(function() { return null; }) : Promise.resolve(null)
-		]).then(function(results) {
-			var mData = results[0], bData = results[1], pData = results[2];
-			if (results[3] && results[3].status === 0 && TnConfig.bracketData[bracketId]) TnConfig.bracketData[bracketId].PointStandings = results[3].standings || [];
-			// A newer refresh of this bracket is in flight: let it write and paint the
-			// matches; still keep Participants and the card/standings in step.
-			if (!window.tnBvReqCurrent(bracketId, _reqTok)) {
-				if (pData && pData.status === 0 && TnConfig.bracketData[bracketId]) TnConfig.bracketData[bracketId].Participants = pData.participants || [];
-				if (!lazyLoad) {
-					// The newer response may already have painted with older Participants
-					// (e.g. a fresh WD/DQ): repaint from the store, which holds the newest Matches.
-					var _sbd = TnConfig.bracketData[bracketId];
-					if (_sbd && _sbd.Matches !== undefined && !window.tnQrEntryOpen() && !_qbHold()) tnRenderBracketViz(bracketId);
-					if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(bracketId);
-					if (window.tnMarkStandingsDirty) window.tnMarkStandingsDirty();
-				}
-				return;
+		var settled = false;
+		var b = function() { return TnConfig.bracketData[bracketId] || {}; };
+		tnPullBracket(bracketId, { people: true }).then(function(r) {
+			if (!r.current) {
+				// The newer pull writes and paints the matches, but may already have done so with
+				// the old fighters (e.g. a fresh withdrawal): repaint from what is stored.
+				if (!lazyLoad && b().Matches !== undefined && !tnQrEntryOpen() && !held()) tnRenderBracketViz(bracketId);
+			} else {
+				// Refused on a bracket that never loaded: show the Retry state, not 'Loading bracket…'.
+				if (!r.matches && b().Matches === undefined) b()._matchesLoadError = true;
+				if (!held()) tnRenderBracketViz(bracketId);
 			}
-			if (mData.status === 0 && TnConfig.bracketData[bracketId]) {
-				TnConfig.bracketData[bracketId].Matches = mData.matches || [];
-			} else if (TnConfig.bracketData[bracketId] && TnConfig.bracketData[bracketId].Matches === undefined) {
-				// Server-side get_matches error on a never-loaded bracket: show the #52
-				// Retry state instead of leaving the render guard on 'Loading bracket…'.
-				TnConfig.bracketData[bracketId]._matchesLoadError = true;
-			}
-			if (bData.status === 0 && bData.brackets && TnConfig.bracketData[bracketId]) {
-				var br = bData.brackets.find(function(b) { return parseInt(b.BracketId) === parseInt(bracketId); });
-				if (br) TnConfig.bracketData[bracketId].Bracket = br;
-			}
-			// Keep Participants fresh too (e.g. added in another tab).
-			if (pData && pData.status === 0 && TnConfig.bracketData[bracketId]) {
-				TnConfig.bracketData[bracketId].Participants = pData.participants || [];
-			}
-			if (!_qbHold()) tnRenderBracketViz(bracketId);
-			// A real refresh (not the first lazy match load) follows a mutation: keep
-			// the Brackets-tab card, header stats and standings in step with the Run view.
-			if (!lazyLoad) {
-				if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(bracketId);
-				if (window.tnMarkStandingsDirty) window.tnMarkStandingsDirty();
-			}
-		}).catch(function(err){
+			settled = true;
+			finish();
+		}).catch(function(err) {
 			console.warn('[tn] refresh failed', err);
-			if (!window.tnBvReqCurrent(bracketId, _reqTok)) return;
-			// #52: remember the load failed so the renderer shows an explicit error state
-			// instead of masquerading as an empty bracket (enabled Generate + no wipe warning).
-			if (TnConfig.bracketData[bracketId]) TnConfig.bracketData[bracketId]._matchesLoadError = true;
-			if (!_qbHold()) tnRenderBracketViz(bracketId);
-			if (window.tnShowStaleWarning) tnShowStaleWarning();
+			if (err.tnOvertaken || settled) return;
+			// #52: remember that the load failed, so the renderer says so instead of showing an
+			// empty bracket (Generate enabled, no warning about wiping results).
+			b()._matchesLoadError = true;
+			if (!held()) tnRenderBracketViz(bracketId);
+			tnShowStaleWarning();
 		});
 	}
 
@@ -737,24 +695,6 @@
 				// already exists. Offer to play it out (existing bracket entry) OR waive
 				// the rematch and finalize on the GF1 result (WaiveReset=1 per contract).
 				var tid = TnConfig.tournamentId;
-				var _gfRefresh = function() {
-					var _rt = window.tnBvReqBegin ? window.tnBvReqBegin(bracketId) : 0;
-					Promise.all([
-						fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/matches').then(function(r) { return r.json(); }),
-						fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/brackets').then(function(r) { return r.json(); })
-					]).then(function(results) {
-						var mData = results[0], bData = results[1];
-						var _rtCur = !window.tnBvReqCurrent || window.tnBvReqCurrent(bracketId, _rt); // a newer fetch of this bracket writes + paints
-						if (_rtCur && mData.status === 0 && TnConfig.bracketData[bracketId]) TnConfig.bracketData[bracketId].Matches = mData.matches;
-						if (_rtCur && bData.status === 0 && bData.brackets && TnConfig.bracketData[bracketId]) {
-							var br = bData.brackets.find(function(b) { return parseInt(b.BracketId) === parseInt(bracketId); });
-							if (br) TnConfig.bracketData[bracketId].Bracket = br;
-						}
-						if (_rtCur) tnRenderBracketViz(bracketId);
-						// Brackets-tab card (status, results table) + stats + standings.
-						if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bracketId);
-					}).catch(function(err) { console.warn('[tn] refresh failed', err); window.tnToast('Saved, but the page could not refresh. It updates when the server answers.', 6000); window.tnResync(); });
-				};
 				// Waiving finalizes on the GF1 result, so the GF1 WINNER (the Second-Chance
 				// bracket champion, who took game 1) is crowned — NOT the winners-bracket
 				// champion who lost GF1. Name the actual winner so the reeve isn't misled.
@@ -762,14 +702,9 @@
 				var _win = pMap[_winId] || null;
 				var _winName = _win ? (_win.Alias || _win.Persona || 'the Second Chance champion') : 'the Second Chance champion';
 				var doWaiveReset = function() {
-					var fd = new FormData();
-					fd.append('BracketId', bracketId);
-					fd.append('WaiveReset', '1');
-					if (window.tnTagAction) window.tnTagAction(fd);
-					fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/completebracket', { method:'POST', body:fd })
-						.then(function(r) { return r.json(); })
+					tnPost('tournament/completebracket', { BracketId: bracketId, WaiveReset: '1' }, { tag: true })
 						.then(function(d) {
-							if (d.status === 0) { _gfRefresh(); }
+							if (d.status === 0) { tnRepullAndPaint(bracketId); }
 							else { window.tnToast('Error: ' + (d.error || 'Unknown error')); }
 						}).catch(function(err) { window.tnLost('the bracket may or may not have been finished', { bids: bracketId }); });
 				};
@@ -802,27 +737,10 @@
 				var tid = TnConfig.tournamentId;
 
 				var doConfirmYes = function() {
-					var fd = new FormData();
-					fd.append('BracketId', bracketId);
-					fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/confirmationmatch', { method:'POST', body:fd })
-						.then(function(r) { return r.json(); })
+					tnPost('tournament/confirmationmatch', { BracketId: bracketId })
 						.then(function(d) {
 							if (d.status === 0) {
-								var _rt = window.tnBvReqBegin ? window.tnBvReqBegin(bracketId) : 0;
-								Promise.all([
-									fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/matches').then(function(r) { return r.json(); }),
-									fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/brackets').then(function(r) { return r.json(); }),
-								]).then(function(results) {
-									var mData = results[0], bData = results[1];
-									var _rtCur = !window.tnBvReqCurrent || window.tnBvReqCurrent(bracketId, _rt); // a newer fetch of this bracket writes + paints
-									if (_rtCur && mData.status === 0 && TnConfig.bracketData[bracketId]) TnConfig.bracketData[bracketId].Matches = mData.matches;
-									if (_rtCur && bData.status === 0 && bData.brackets && TnConfig.bracketData[bracketId]) {
-										var br = bData.brackets.find(function(b) { return parseInt(b.BracketId) === parseInt(bracketId); });
-										if (br) TnConfig.bracketData[bracketId].Bracket = br;
-									}
-									if (_rtCur) tnRenderBracketViz(bracketId);
-									if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bracketId);
-								}).catch(function(err) { console.warn('[tn] refresh failed', err); window.tnToast('Saved, but the page could not refresh. It updates when the server answers.', 6000); window.tnResync(); });
+								tnRepullAndPaint(bracketId);
 							} else {
 								window.tnToast('Error: ' + (d.error || 'Unknown error'));
 							}
@@ -830,11 +748,7 @@
 				};
 
 				var doConfirmNo = function() {
-					var fd = new FormData();
-					fd.append('BracketId', bracketId);
-					if (window.tnTagAction) window.tnTagAction(fd);
-					fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/completebracket', { method:'POST', body:fd })
-						.then(function(r) { return r.json(); })
+					tnPost('tournament/completebracket', { BracketId: bracketId }, { tag: true })
 						.then(function(d) {
 							if (d.status === 0) {
 								// The server finalized the bracket; refetch so the Run view, the
@@ -912,28 +826,10 @@
 				var tid2 = TnConfig.tournamentId;
 
 				var doTiebreakerYes = function() {
-					var fd = new FormData();
-					fd.append('BracketId', bracketId);
-					if (window.tnTagAction) window.tnTagAction(fd);
-					fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid2 + '/tiebreakerfor3rd', { method:'POST', body:fd })
-						.then(function(r) { return r.json(); })
+					tnPost('tournament/tiebreakerfor3rd', { BracketId: bracketId }, { tag: true })
 						.then(function(d) {
 							if (d.status === 0) {
-								var _rt = window.tnBvReqBegin ? window.tnBvReqBegin(bracketId) : 0;
-								Promise.all([
-									fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/matches').then(function(r) { return r.json(); }),
-									fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid2 + '/brackets').then(function(r) { return r.json(); }),
-								]).then(function(results) {
-									var mData = results[0], bData = results[1];
-									var _rtCur = !window.tnBvReqCurrent || window.tnBvReqCurrent(bracketId, _rt); // a newer fetch of this bracket writes + paints
-									if (_rtCur && mData.status === 0 && TnConfig.bracketData[bracketId]) TnConfig.bracketData[bracketId].Matches = mData.matches;
-									if (_rtCur && bData.status === 0 && bData.brackets && TnConfig.bracketData[bracketId]) {
-										var br = bData.brackets.find(function(b) { return parseInt(b.BracketId) === parseInt(bracketId); });
-										if (br) TnConfig.bracketData[bracketId].Bracket = br;
-									}
-									if (_rtCur) tnRenderBracketViz(bracketId);
-									if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bracketId);
-								}).catch(function(err) { console.warn('[tn] refresh failed', err); window.tnToast('Saved, but the page could not refresh. It updates when the server answers.', 6000); window.tnResync(); });
+								tnRepullAndPaint(bracketId);
 							} else {
 								window.tnToast(d.error || 'Could not create the 3rd place match.');
 								tnRefreshAndRender(bracketId);
@@ -942,11 +838,7 @@
 							};
 
 							var doTiebreakerNo = function() {
-					var fd = new FormData();
-					fd.append('BracketId', bracketId);
-					if (window.tnTagAction) window.tnTagAction(fd);
-					fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid2 + '/completebracket', { method:'POST', body:fd })
-						.then(function(r) { return r.json(); })
+					tnPost('tournament/completebracket', { BracketId: bracketId }, { tag: true })
 						.then(function(d) {
 							if (d.status === 0) {
 								// The server finalized the bracket; refetch so the Run view, the
@@ -1685,49 +1577,7 @@
 				} else {
 					clearTimeout(tnResetTimer);
 					resetBtn.disabled = true;
-					var tid = TnConfig.tournamentId;
-					var url = TnConfig.uir + 'TournamentAjax/match/' + m.MatchId + '/' + tid + '/reset';
-					// #29: tag the reset so the reeve's own undo echoes back as a
-					// recognized own-action (no spurious "someone reset" toast) and keep
-					// our collab cursor ahead of the returned seq.
-					var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-					if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-					if (window.tnCollabNudge) window.tnCollabNudge();
-					var rfd = new FormData();
-					rfd.append('ActionId', actionId);
-					fetch(url, { method: 'POST', body: rfd })
-						.then(function(res) { return res.json(); })
-						.then(function(d) {
-							if (d && d.status === 0) {
-								if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
-								if (d.redrawnRounds && d.redrawnRounds.length) window.tnToast('Match reset. Round ' + d.redrawnRounds.join(', ') + ' pairings will be redrawn when the corrected result is recorded.', 5000);
-								var sel = document.getElementById('tn-bv-bracket-select');
-								var bid = sel ? parseInt(sel.value) : 0;
-								if (bid && TnConfig.bracketData[bid]) {
-									var _rt = window.tnBvReqBegin ? window.tnBvReqBegin(bid) : 0;
-									Promise.all([
-										fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/matches').then(function(r2) { return r2.json(); }),
-										fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/brackets').then(function(r2) { return r2.json(); })
-									]).then(function(res2) {
-										var md = res2[0], bd2 = res2[1];
-										var _rtCur = !window.tnBvReqCurrent || window.tnBvReqCurrent(bid, _rt); // a newer fetch of this bracket writes + paints
-										if (_rtCur && md && md.status === 0) TnConfig.bracketData[bid].Matches = md.matches;
-										if (_rtCur && bd2 && bd2.status === 0 && bd2.brackets && TnConfig.bracketData[bid]) {
-											var br = bd2.brackets.find(function(b) { return parseInt(b.BracketId) === parseInt(bid); });
-											if (br) TnConfig.bracketData[bid].Bracket = br;
-										}
-										if (_rtCur) tnRenderBracketViz(bid);
-										if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bid);
-									}).catch(function(err) { console.warn('[tn] refresh failed', err); if (window.tnShowStaleWarning) tnShowStaleWarning(); });
-								}
-							} else {
-								window.tnToast((d && d.error) ? d.error : 'Reset failed.');
-								resetBtn.disabled = false;
-								// The board may have moved on another device: show the current state.
-								if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(m.BracketId);
-							}
-						})
-						.catch(function() { window.tnLost('the match may or may not have been reset', { bids: m.BracketId }); resetBtn.disabled = false; });
+					window.tnResetMatchAjax(m.MatchId, m.BracketId).then(function(ok) { if (!ok) resetBtn.disabled = false; });
 				}
 			});
 			box.appendChild(resetBtn);
@@ -1928,8 +1778,7 @@
 		clearTimeout(_tnImInfoTimers[bracketId]);
 		_tnImInfoTimers[bracketId] = setTimeout(function() {
 			var mySeq = _tnImInfoSeq[bracketId] = (_tnImInfoSeq[bracketId] || 0) + 1;
-			fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/matches', { credentials: 'same-origin' })
-				.then(function(r) { return r.json(); })
+			tnGet('bracket/' + bracketId + '/matches')
 				.then(function(mData) {
 					if (mySeq !== _tnImInfoSeq[bracketId]) return;
 					var bd = TnConfig.bracketData[bracketId];
@@ -2066,11 +1915,7 @@
 			if (_isOrg && _fightCount > 0) timerBar.appendChild(_btn('end', '<i class="fas fa-trash-alt"></i> Erase ' + _fightCount + ' fight' + (_fightCount === 1 ? '' : 's') + ' and restart', function(b) {
 				tnConfirm({ title: 'Erase every fight?', body: 'This deletes all <strong>' + _fightCount + '</strong> recorded fight' + (_fightCount === 1 ? '' : 's') + ' in this ironman and resets the clock. It cannot be undone. To keep the fights, use <strong>Reset clock</strong> instead.', confirmLabel: 'Erase ' + _fightCount + ' fight' + (_fightCount === 1 ? '' : 's'), danger: true, onConfirm: function() {
 					b.disabled = true;
-					var fd = new FormData();
-					fd.append('TournamentId', TnConfig.tournamentId);
-					if (window.tnTagAction) window.tnTagAction(fd);
-					fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/clearmatches', { method: 'POST', body: fd })
-						.then(function(r){ return r.json(); })
+					tnPost('bracket/' + bracketId + '/clearmatches', { TournamentId: TnConfig.tournamentId }, { tag: true })
 						.then(function(d){ window.tnIronmanForgetOwn(bracketId, 0); if (!d || d.status !== 0) window.tnToast((d && d.error) || 'Could not erase the fights.'); tnRefreshAndRender(bracketId); })
 						.catch(function(){ b.disabled = false; window.tnLost('the fights may or may not have been erased', { bids: bracketId }); });
 				} });
@@ -3340,37 +3185,14 @@
 					container.insertBefore(tbBanner, container.firstChild);
 
 					var tidRR = TnConfig.tournamentId;
-					var refreshTb = function() {
-						var _rt = window.tnBvReqBegin ? window.tnBvReqBegin(bracketId) : 0;
-						Promise.all([
-							fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/matches').then(function(r) { return r.json(); }),
-							fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tidRR + '/brackets').then(function(r) { return r.json(); })
-						]).then(function(results) {
-							var mData = results[0], bData = results[1];
-							var _rtCur = !window.tnBvReqCurrent || window.tnBvReqCurrent(bracketId, _rt); // a newer fetch of this bracket writes + paints
-							if (_rtCur && mData.status === 0 && TnConfig.bracketData[bracketId]) TnConfig.bracketData[bracketId].Matches = mData.matches || [];
-							if (_rtCur && bData.status === 0 && bData.brackets && TnConfig.bracketData[bracketId]) {
-								var br = bData.brackets.find(function(b) { return parseInt(b.BracketId) === parseInt(bracketId); });
-								if (br) TnConfig.bracketData[bracketId].Bracket = br;
-							}
-							if (_rtCur) tnRenderBracketViz(bracketId);
-							// Brackets-tab card (status badge, results) + stats + standings.
-							if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bracketId);
-						}).catch(function(err) { console.warn('[tn] refresh failed', err); window.tnToast('Saved, but the page could not refresh. It updates when the server answers.', 6000); window.tnResync(); });
-					};
-
 					if (tbBanner.querySelector('.tn-gf-confirm-yes')) tbBanner.querySelector('.tn-gf-confirm-yes').onclick = function() {
 						var _yb = this; _yb.disabled = true;
-						var fd = new FormData();
-						fd.append('BracketId', bracketId);
-						if (window.tnTagAction) window.tnTagAction(fd);
-						fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tidRR + '/roundrobintiebreaker', { method:'POST', body:fd })
-							.then(function(r) { return r.json(); })
+						tnPost('tournament/roundrobintiebreaker', { BracketId: bracketId }, { tag: true })
 							.then(function(d) {
-								if (d.status === 0) { if (d.note) window.tnToast(d.note, 7000); refreshTb(); }
+								if (d.status === 0) { if (d.note) window.tnToast(d.note, 7000); tnRepullAndPaint(bracketId); }
 								// Another reeve may have answered the banner first: show the current state.
 								// (stale: 1 = a tiebreaker or joint winners already exist; the message says which.)
-								else { window.tnToast(d.error || 'Could not start the tiebreaker.', d.stale ? 7000 : 4000); refreshTb(); }
+								else { window.tnToast(d.error || 'Could not start the tiebreaker.', d.stale ? 7000 : 4000); tnRepullAndPaint(bracketId); }
 							}).catch(function() { _yb.disabled = false; window.tnLost('the tiebreaker may or may not have been created', { bids: bracketId }); });
 					};
 
@@ -3381,14 +3203,10 @@
 							confirmLabel: 'Accept',
 							danger: true,
 							onConfirm: function() {
-								var fd = new FormData();
-								fd.append('BracketId', bracketId);
-								if (window.tnTagAction) window.tnTagAction(fd);
-								fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tidRR + '/roundrobindecline', { method:'POST', body:fd })
-									.then(function(r) { return r.json(); })
+								tnPost('tournament/roundrobindecline', { BracketId: bracketId }, { tag: true })
 									.then(function(d) {
-										if (d.status === 0) refreshTb();
-										else { window.tnToast(d.error || 'Could not accept joint winners.', d.stale ? 7000 : 4000); refreshTb(); }
+										if (d.status === 0) tnRepullAndPaint(bracketId);
+										else { window.tnToast(d.error || 'Could not accept joint winners.', d.stale ? 7000 : 4000); tnRepullAndPaint(bracketId); }
 									}).catch(function(err) { window.tnLost('the joint winners may or may not have been accepted', { bids: bracketId }); });
 							}
 						});

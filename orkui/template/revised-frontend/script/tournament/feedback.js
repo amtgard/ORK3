@@ -10,8 +10,7 @@ window.tnResync = (function() {
 	var want = null, timer = null, busy = false, tries = 0, waits = [1500, 3000, 5000, 10000, 20000, 30000];
 	function getJson(path) {
 		var ac = new AbortController(), to = setTimeout(function() { ac.abort(); }, 8000);
-		return fetch(TnConfig.uir + 'TournamentAjax/' + path, { credentials: 'same-origin', cache: 'no-store', signal: ac.signal })
-			.then(function(r) { return r.json(); })
+		return tnGet('' + path, { signal: ac.signal, cache: 'no-store' })
 			.finally(function() { clearTimeout(to); });
 	}
 	function schedule(ms) { clearTimeout(timer); timer = setTimeout(run, ms); }
@@ -127,45 +126,24 @@ window.tnToast = function(msg, ms, opts) {
 	return function() { if (t.parentNode) t.parentNode.removeChild(t); };   // take it down early
 };
 
-// #35: shared match-reset POST used by the "Undo" result toast. Mints + registers a
-// fresh ActionId exactly like the #29 desktop reset handler so the undo echoes back
-// as a recognized own-action (no spurious "someone reset" toast), keeps the collab
-// cursor ahead of the returned seq, and refetches the affected bracket.
+// Reset a match (the "Undo" on a result, and Reset on its card): post it, then reload the
+// bracket. Resolves to whether it was reset; says why when it was not.
 window.tnResetMatchAjax = function(matchId, bid) {
-	var tid = TnConfig.tournamentId;
-	var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-	if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-	if (window.tnCollabNudge) window.tnCollabNudge();
-	var rfd = new FormData();
-	rfd.append('ActionId', actionId);
-	return fetch(TnConfig.uir + 'TournamentAjax/match/' + matchId + '/' + tid + '/reset', { method: 'POST', body: rfd })
-		.then(function(r) { return r.json(); })
-		.then(function(d) {
-			if (d && d.status === 0) {
-				if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
-				var sel = document.getElementById('tn-bv-bracket-select');
-				var cur = parseInt(bid) || (sel ? parseInt(sel.value) : 0);
-				if (cur && TnConfig.bracketData[cur]) {
-					var _rt = window.tnBvReqBegin ? window.tnBvReqBegin(cur) : 0;
-					return Promise.all([
-						fetch(TnConfig.uir + 'TournamentAjax/bracket/' + cur + '/matches').then(function(r) { return r.json(); }),
-						fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/brackets').then(function(r) { return r.json(); })
-					]).then(function(res) {
-						var md = res[0], bd2 = res[1];
-						var _rtCur = !window.tnBvReqCurrent || window.tnBvReqCurrent(cur, _rt); // a newer fetch of this bracket writes + paints
-						if (_rtCur && md && md.status === 0) TnConfig.bracketData[cur].Matches = md.matches;
-						if (_rtCur && bd2 && bd2.status === 0 && bd2.brackets) {
-							var br = bd2.brackets.find(function(b) { return parseInt(b.BracketId) === parseInt(cur); });
-							if (br) TnConfig.bracketData[cur].Bracket = br;
-						}
-						if (_rtCur && typeof window.tnRenderBracketViz === 'function') window.tnRenderBracketViz(cur);
-					}).catch(function(err) { console.warn('[tn] undo refresh failed', err); if (window.tnShowStaleWarning) tnShowStaleWarning(); });
-				}
-			} else if (window.tnToast) {
-				window.tnToast((d && d.error) ? d.error : 'Undo failed.');
-			}
-		})
-		.catch(function() { window.tnLost('the result may or may not have been undone', { bids: bid }); });
+	bid = parseInt(bid, 10) || tnRunBid();
+	return tnPost('match/' + matchId + '/' + TnConfig.tournamentId + '/reset', {}, { tag: true }).then(function(d) {
+		if (!d || d.status !== 0) {
+			tnToast((d && d.error) || 'Reset failed.');
+			// The board may have moved on another device: show the current state.
+			tnRefreshAndRender(bid);
+			return false;
+		}
+		if (window.tnCollabBumpSeq) tnCollabBumpSeq(d.seq);
+		if (d.redrawnRounds && d.redrawnRounds.length) tnToast('Match reset. Round ' + d.redrawnRounds.join(', ') + ' pairings will be redrawn when the corrected result is recorded.', 5000);
+		return tnRepullAndPaint(bid).then(function() { return true; });
+	}).catch(function() {
+		tnLost('the match may or may not have been reset', { bids: bid });
+		return false;
+	});
 };
 
 // #35: one helper every record-result success path shares — shows "Result recorded"
@@ -220,11 +198,12 @@ window.tnPruneOwnActions = function(cursorSeq) {
 window.tnNewActionId = function() {
 	return 'a-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 };
-// Mint + register a fresh ActionId and append it to a write's FormData (#30).
-window.tnTagAction = function(fd) {
-	var id = window.tnNewActionId();
-	window.tnRegisterAction(id);
-	fd.append('ActionId', id);
+// A registered ActionId for a change about to be sent; the live sync then polls faster for a
+// moment, to bring in whatever else changed with it.
+window.tnOwnAction = function() {
+	var id = tnNewActionId();
+	tnRegisterAction(id);
+	if (window.tnCollabNudge) tnCollabNudge();
 	return id;
 };
 // Drop a previously-registered own-action id (e.g. after a local write failed/aborted)
@@ -236,15 +215,6 @@ window.tnUnregisterAction = function(id) { if (id && window.TnOwnActions) delete
 // Ties are legitimate only where they don't strand advancement: round-robin, swiss
 // (half-point standings, re-paired each round) and points. Single/double/ironman
 // elimination MUST have a winner, so a tie there would leave nobody to advance.
-// Live sync: a bracket's fighters, fetched when they can have changed (null otherwise / on
-// failure). A bracket in setup always can; a running one when the change says so (a late
-// entrant, a withdrawal, a new draw), so a result alone costs no extra request.
-window.tnSyncParticipants = function(bid, rosterChanged) {
-	var b = TnConfig.bracketData[bid] && TnConfig.bracketData[bid].Bracket;
-	if (!rosterChanged && b && b.Status && b.Status !== 'setup') return Promise.resolve(null);
-	return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/participants')
-		.then(function(r) { return r.json(); }).catch(function() { return null; });
-};
 // Someone else changed these brackets: refresh their Brackets-tab cards now if that tab is
 // open, else the next time it opens.
 window.tnCardsChanged = function(bids) {

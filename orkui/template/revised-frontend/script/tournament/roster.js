@@ -97,12 +97,7 @@
 		if (!alias) return;
 		var qBtn = rowEl.querySelector('button');
 		if (qBtn) qBtn.disabled = true;
-		var fd = new FormData();
-		fd.append('Alias', alias);
-		fd.append('MundaneId', mundaneId);
-		fd.append('TournamentId', tournamentId);
-		fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/addparticipant', {method:'POST', body:fd})
-			.then(function(r){ return r.json(); })
+		tnPost('bracket/' + bracketId + '/addparticipant', { Alias: alias, MundaneId: mundaneId, TournamentId: tournamentId })
 			.then(function(d){
 				if (d && d.status === 0) {
 					_addedCount++;
@@ -308,15 +303,8 @@
 
 			if (!alias) { tnShowFeedback('tn-addparticipant-feedback', 'Alias is required.', false); return; }
 
-			var ADD_URL = TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/addparticipant';
 			btn.disabled = true;
-			var fd = new FormData();
-			fd.append('Alias',        alias);
-			fd.append('MundaneId',    mundaneId);
-			fd.append('TournamentId', tournamentId);
-
-			fetch(ADD_URL, { method:'POST', body:fd })
-				.then(function(r) { return r.json(); })
+			tnPost('bracket/' + bracketId + '/addparticipant', { Alias: alias, MundaneId: mundaneId, TournamentId: tournamentId })
 				.then(function(d) {
 					btn.disabled = false;
 					if (d && d.status === 0) {
@@ -708,8 +696,7 @@ function tnRenderTeamActions() {
 			if (term.length < 2) { ctAcClose(); return; }
 			_ctTimer = setTimeout(function() {
 				if (!(TnConfig.searchKingdomId > 0)) { ctAcClose(); return; }
-				fetch(TnConfig.uir + 'KingdomAjax/playersearch/' + TnConfig.searchKingdomId + '&q=' + encodeURIComponent(term))
-					.then(function(r) { return r.json(); })
+				tnGet('KingdomAjax/playersearch/' + TnConfig.searchKingdomId + '&q=' + encodeURIComponent(term))
 					.then(function(data) { ctAcRender(data); })
 					.catch(function() { ctAcClose(); });
 			}, 280);
@@ -763,14 +750,11 @@ function tnRenderTeamActions() {
 		if (_ctMembers.length === 0) { tnShowFeedback('tn-createteam-feedback', 'Add at least one member to the team.', false); return; }
 
 		if (submitBtn) submitBtn.disabled = true;
-		var fd = new FormData();
-		fd.append('Name', name);
-		fd.append('Members', JSON.stringify(_ctMembers.map(function(m) { return {MundaneId: m.MundaneId}; })));
+		var fd = { Name: name, Members: JSON.stringify(_ctMembers.map(function(m) { return {MundaneId: m.MundaneId}; })) };
 		var action = teamNumber > 0 ? 'updateteam' : 'createteam';
-		if (teamNumber > 0) fd.append('TeamNumber', teamNumber);
+		if (teamNumber > 0) fd.TeamNumber = teamNumber;
 
-		fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/' + action, {method:'POST', body:fd})
-			.then(function(r) { return r.json(); })
+		tnPost('tournament/' + action, fd)
 			.then(function(d) {
 				if (submitBtn) submitBtn.disabled = false;
 				if (d && d.status === 0) {
@@ -778,8 +762,7 @@ function tnRenderTeamActions() {
 						? ('Team "' + name + '" updated.' + (d.RosterLocked ? ' (Roster locked — only the name was changed.)' : ''))
 						: ('Team "' + name + '" created.');
 					// Re-fetch the teams roster and re-render in place.
-					fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/registeredteams')
-						.then(function(r) { return r.json(); })
+					tnGet('tournament/registeredteams')
 						.then(function(resp) {
 							if (resp && resp.status === 0 && resp.teams) {
 								TnConfig.registeredTeams = resp.teams;
@@ -831,8 +814,7 @@ window.tnRefreshRoster = (function() {
 		if (!TnConfig.canManage) return; // the registrants endpoint needs a manager session
 		clearTimeout(timer);
 		timer = setTimeout(function() {
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/registrants')
-				.then(function(r) { return r.json(); })
+			tnGet('tournament/registrants')
 				.then(function(rd) {
 					if (rd && rd.status === 0) {
 						TnConfig.registrants = rd.registrants || [];
@@ -1081,8 +1063,7 @@ function tnInitRosterTable() {
 		regAcClose();
 	}
 	function regRefreshRoster() {
-		return fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/registrants')
-			.then(function(r) { return r.json(); })
+		return tnGet('tournament/registrants')
 			.then(function(rd) {
 				if (rd && rd.status === 0) {
 					TnConfig.registrants = rd.registrants || [];
@@ -1100,11 +1081,7 @@ function tnInitRosterTable() {
 		var errors = [], chain = Promise.resolve();
 		picks.forEach(function(bid) {
 			chain = chain.then(function() {
-				var fd = new FormData();
-				fd.append('TournamentId', TnConfig.tournamentId);
-				fd.append('ParticipantNumbers', JSON.stringify([pnum]));
-				return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/assign', { method: 'POST', body: fd })
-					.then(function(r) { return r.json(); })
+				return tnPost('bracket/' + bid + '/assign', { TournamentId: TnConfig.tournamentId, ParticipantNumbers: JSON.stringify([pnum]) })
 					.then(function(d) { if (!d || d.status !== 0) errors.push((d && d.error) || ('Could not add to bracket #' + bid)); })
 					.catch(function() { errors.push('No reply for bracket #' + bid + ': they may or may not have been added to it.'); window.tnResync({ bids: bid }); });
 			});
@@ -1146,17 +1123,11 @@ function tnInitRosterTable() {
 			return;
 		}
 
-		var REG_URL = TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/register';
 		var myVisit = visit;
 		var picks = window.tnRegisterBracketPicks ? window.tnRegisterBracketPicks() : [];
 		tnHideFeedback('tn-register-feedback');
 		regSetBusy(true);
-		var fd = new FormData();
-		fd.append('Alias',     alias);
-		fd.append('MundaneId', mundaneId);
-
-		fetch(REG_URL, { method: 'POST', body: fd })
-			.then(function(r) { return r.json(); })
+		tnPost('tournament/register', { Alias: alias, MundaneId: mundaneId })
 			.then(function(d) {
 				if (!d || d.status !== 0) {
 					console.error('[Register] server error:', d);
@@ -1303,11 +1274,7 @@ function tnInitRosterTable() {
 			if (!mid) { tnShowFeedback('tn-linkplayer-feedback', 'Search and pick a player from the list.', false); input.focus(); return; }
 			var myVisit = visit;
 			submit.disabled = true;
-			var fd = new FormData();
-			fd.append('ParticipantNumber', linkPnum);
-			fd.append('MundaneId', mid);
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/linkregistrant', { method: 'POST', body: fd })
-				.then(function(r) { return r.json(); })
+			tnPost('tournament/linkregistrant', { ParticipantNumber: linkPnum, MundaneId: mid })
 				.then(function(d) {
 					if (myVisit !== visit) return;
 					submit.disabled = false;
@@ -1373,8 +1340,7 @@ function tnInitRosterTable() {
 	// Re-fetch the roster from the server, update TnConfig, re-render. Returns a
 	// promise so callers can chain UI updates (close modal, etc.).
 	function refreshRoster() {
-		return fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/registrants')
-			.then(function(r) { return r.json(); })
+		return tnGet('tournament/registrants')
 			.then(function(rd) {
 				if (rd && rd.status === 0) {
 					TnConfig.registrants = rd.registrants || [];
@@ -1466,11 +1432,7 @@ function tnInitRosterTable() {
 		btn.disabled = true;
 
 		function callBracket(action, bid) {
-			var fd = new FormData();
-			fd.append('TournamentId', TnConfig.tournamentId);
-			fd.append('ParticipantNumbers', JSON.stringify([pnum]));
-			return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/' + action, { method: 'POST', body: fd })
-				.then(function(res) { return res.json(); })
+			return tnPost('bracket/' + bid + '/' + action, { TournamentId: TnConfig.tournamentId, ParticipantNumbers: JSON.stringify([pnum]) })
 				.then(function(d) { return { bid: bid, action: action, d: d }; });
 		}
 
@@ -1571,14 +1533,11 @@ function tnInitRosterTable() {
 			onConfirm: function() {
 				var modeEl = document.querySelector('input[name="tn-regwd-mode"]:checked');
 				if (btn) btn.disabled = true;
-				var fd = new FormData();
-				fd.append('ParticipantNumber', pnum);
-				fd.append('Status', newStatus);
-				if (modeEl) fd.append('Mode', modeEl.value);
-				if (window.tnTagAction) window.tnTagAction(fd);
+				var fd = { ParticipantNumber: pnum, Status: newStatus };
+				if (modeEl) fd.Mode = modeEl.value;
+				fd.ActionId = tnOwnAction();
 				if (window.tnCollabNudge) window.tnCollabNudge();
-				fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/registrationstatus', { method: 'POST', body: fd })
-					.then(function(res) { return res.json(); })
+				tnPost('tournament/registrationstatus', fd)
 					.then(function(d) {
 						if (btn) btn.disabled = false;
 						if (!d || d.status !== 0) { window.tnToast((d && d.error) || 'Could not update the participant.', 6000); return; }
@@ -1620,10 +1579,7 @@ function tnInitRosterTable() {
 			confirmLabel: 'Remove',
 			cancelLabel: 'Cancel',
 			onConfirm: function() {
-				var fd = new FormData();
-				fd.append('ParticipantNumber', pnum);
-				fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/removeregistrant', { method: 'POST', body: fd })
-					.then(function(res) { return res.json(); })
+				tnPost('tournament/removeregistrant', { ParticipantNumber: pnum })
 					.then(function(d) {
 						if (d && d.status === 0) {
 							TnConfig.registrants = (TnConfig.registrants || []).filter(function(x) {

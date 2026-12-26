@@ -203,10 +203,7 @@
 				: 'This match already has a result. To change it, reset it' + (match.ResetAlso ? ' (this ' + String(match.ResetAlso) + ')' : '') + ', then record the correct result.';
 			_rsBtn.onclick = function() {
 				_rsBtn.disabled = true;
-				var rfd = new FormData();
-				if (window.tnTagAction) window.tnTagAction(rfd);
-				fetch(TnConfig.uir + 'TournamentAjax/match/' + match.MatchId + '/' + TnConfig.tournamentId + '/reset', { method: 'POST', body: rfd })
-					.then(function(r) { return r.json(); })
+				tnPost('match/' + match.MatchId + '/' + TnConfig.tournamentId + '/reset', {}, { tag: true })
 					.then(function(d) {
 						if (!d || d.status !== 0) { _rsBtn.disabled = false; tnShowFeedback('tn-recordresult-feedback', (d && d.error) ? d.error : 'Reset failed.', false); return; }
 						if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
@@ -273,21 +270,18 @@
 			}
 			if (_bwMsg) { tnShowFeedback('tn-recordresult-feedback', _bwMsg, false); return; }
 
-			var url = TnConfig.uir + 'TournamentAjax/match/' + matchId + '/' + tid;
 			btn.disabled = true;
-			var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-			if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-			if (window.tnCollabNudge) window.tnCollabNudge();
-			var fd = new FormData();
-			fd.append('Result', result);
-			fd.append('Score',  score);
-			fd.append('Bouts',  JSON.stringify(bouts.filter(function(b) { return b !== null; })));
-			fd.append('ActionId', actionId);
+			var actionId = tnOwnAction();
+			var fd = {
+				Result: result,
+				Score: score,
+				Bouts: JSON.stringify(bouts.filter(function(b) { return b !== null; })),
+				ActionId: actionId
+			};
 			var _ovP = document.getElementById(OVERLAY);
-			if (_ovP && _ovP.hasAttribute('data-p1')) { fd.append('Participant1Id', _ovP.getAttribute('data-p1')); fd.append('Participant2Id', _ovP.getAttribute('data-p2')); }
+			if (_ovP && _ovP.hasAttribute('data-p1')) { fd.Participant1Id = _ovP.getAttribute('data-p1'); fd.Participant2Id = _ovP.getAttribute('data-p2'); }
 
-			fetch(url, { method:'POST', body:fd })
-				.then(function(r) { return r.json(); })
+			tnPost('match/' + matchId + '/' + tid, fd)
 				.then(function(d) {
 					btn.disabled = false;
 					if (d && d.status === 0) {
@@ -300,22 +294,8 @@
 							var sel = document.getElementById('tn-bv-bracket-select');
 							var bid = sel ? parseInt(sel.value) : 0;
 							if (bid && TnConfig.bracketData[bid]) {
-								var _rt = window.tnBvReqBegin ? window.tnBvReqBegin(bid) : 0;
-								Promise.all([
-									fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/matches').then(function(r) { return r.json(); }),
-									fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/brackets').then(function(r) { return r.json(); })
-								]).then(function(res2) {
-									var md = res2[0], bd2 = res2[1];
-									var _rtCur = !window.tnBvReqCurrent || window.tnBvReqCurrent(bid, _rt); // a newer fetch of this bracket writes + paints
-									if (_rtCur && md && md.status === 0) TnConfig.bracketData[bid].Matches = md.matches;
-									if (_rtCur && bd2 && bd2.status === 0 && bd2.brackets && TnConfig.bracketData[bid]) {
-										var br = bd2.brackets.find(function(b) { return parseInt(b.BracketId) === parseInt(bid); });
-										if (br) TnConfig.bracketData[bid].Bracket = br;
-									}
-									if (_rtCur) tnRenderBracketViz(bid);
-									// #35: offer a tap-to-undo now that downstream state is fresh.
-									if (window.tnResultRecordedToast) window.tnResultRecordedToast(matchId, bid);
-								}).catch(function(err) { console.warn('[tn] refresh failed', err); if (window.tnShowStaleWarning) tnShowStaleWarning(); });
+								// #35: offer a tap-to-undo now that downstream state is fresh.
+								tnRepullAndPaint(bid, function() { window.tnResultRecordedToast(matchId, bid); });
 							}
 						}, 400);
 					} else {
@@ -434,14 +414,11 @@ window.tnEditAlias = function(btn){
 				if (done) return; done = true;
 				var val = input.value.trim();
 				if (!save || !val || val === current){ span.innerHTML = originalHTML; delete span.dataset.editing; return; }
-				var fd = new FormData();
-				fd.append('ParticipantId', pid); fd.append('TournamentId', TnConfig.tournamentId); fd.append('Alias', val);
+				var fd = { ParticipantId: pid, TournamentId: TnConfig.tournamentId, Alias: val };
 				// #30: tag the rename so its echo is recognized as this tab's own change.
-				var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-				if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-				fd.append('ActionId', actionId);
-				fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/updatealias', {method:'POST', body:fd})
-					.then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+				var actionId = tnOwnAction();
+				fd.ActionId = actionId;
+				tnPost('bracket/' + bid + '/updatealias', fd)
 					.then(function(d){
 						span.innerHTML = originalHTML; delete span.dataset.editing;
 						if (d && d.status === 0){
@@ -596,8 +573,7 @@ window.tnEditAlias = function(btn){
 		if (cached && cached.length) {
 			openModal(defaultFrom(cached));
 		} else {
-			fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/matches')
-				.then(function(r) { return r.json(); })
+			tnGet('bracket/' + bid + '/matches')
 				.then(function(d) { openModal(defaultFrom(d && d.status === 0 ? d.matches : [])); })
 				.catch(function() { openModal('forfeit'); });
 		}
@@ -609,17 +585,11 @@ window.tnEditAlias = function(btn){
 				if (_om) window.tnCloseStatusMenu(_om, true);
 				return;
 			}
-			var fd = new FormData();
-	fd.append('ParticipantId', pid);
-	fd.append('Status', status);
-	fd.append('TournamentId', TnConfig.tournamentId);
-	if (mode) fd.append('Mode', mode);
-	var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-	if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-	if (window.tnCollabNudge) window.tnCollabNudge();
-	fd.append('ActionId', actionId);
-	fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/updateparticipantstatus', {method:'POST', body:fd})
-		.then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+			var fd = { ParticipantId: pid, Status: status, TournamentId: TnConfig.tournamentId };
+	if (mode) fd.Mode = mode;
+	var actionId = tnOwnAction();
+	fd.ActionId = actionId;
+	tnPost('bracket/' + bid + '/updateparticipantstatus', fd)
 		.then(function(d) {
 			if (d && d.status === 0) {
 				if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
@@ -716,8 +686,7 @@ window.tnSubmitQuickResult = function(matchId, result, event, p1Id, p2Id) {
 	if (btn) btn.disabled = true;
 	var tid = TnConfig.tournamentId;
 
-	var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-	if (window.tnRegisterAction) window.tnRegisterAction(actionId);
+	var actionId = tnOwnAction();
 
 	// Optimistic: mark the match result locally + show a pending state immediately.
 	var sel = document.getElementById('tn-bv-bracket-select');
@@ -736,40 +705,21 @@ window.tnSubmitQuickResult = function(matchId, result, event, p1Id, p2Id) {
 	}
 	if (window.tnCollabNudge) window.tnCollabNudge();
 
-	var fd = new FormData();
-	fd.append('Result', result);
-	fd.append('Score', '');
-	fd.append('Bouts', '[]');
-	fd.append('ActionId', actionId);
+	var fd = { Result: result, Score: '', Bouts: '[]', ActionId: actionId };
 	// The two fighters the reeve was looking at: the server refuses the result if the
 	// match changed since (another device reset or re-recorded a feeder).
 	if (p1Id == null && matchObj) { p1Id = matchObj.Participant1Id; p2Id = matchObj.Participant2Id; }
-	if (p1Id != null) { fd.append('Participant1Id', parseInt(p1Id, 10) || 0); fd.append('Participant2Id', parseInt(p2Id, 10) || 0); }
+	if (p1Id != null) { fd.Participant1Id = parseInt(p1Id, 10) || 0; fd.Participant2Id = parseInt(p2Id, 10) || 0; }
 
-	fetch(TnConfig.uir + 'TournamentAjax/match/' + matchId + '/' + tid, {method:'POST', body:fd})
-		.then(function(r) { return r.json(); })
+	tnPost('match/' + matchId + '/' + tid, fd)
 		.then(function(d) {
 			if (d && d.status === 0) {
 				if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
 				// settled: a fighter here had withdrawn; the server settled the match itself.
 				if (d.settled) window.tnToast(d.settled, 8000);
 				if (bid && TnConfig.bracketData[bid]) {
-					var _rt = window.tnBvReqBegin ? window.tnBvReqBegin(bid) : 0;
-					Promise.all([
-						fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/matches').then(function(r) { return r.json(); }),
-						fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/brackets').then(function(r) { return r.json(); })
-					]).then(function(results) {
-						var md = results[0], bd = results[1];
-						var _rtCur = !window.tnBvReqCurrent || window.tnBvReqCurrent(bid, _rt); // a newer fetch of this bracket writes + paints
-						if (_rtCur && md && md.status === 0) TnConfig.bracketData[bid].Matches = md.matches;
-						if (_rtCur && bd && bd.status === 0 && bd.brackets && TnConfig.bracketData[bid]) {
-							var br = bd.brackets.find(function(b) { return parseInt(b.BracketId) === parseInt(bid); });
-							if (br) TnConfig.bracketData[bid].Bracket = br;
-						}
-						if (_rtCur) tnRenderBracketViz(bid);
-						// #35: offer a tap-to-undo now that downstream state is fresh.
-						if (!d.settled && window.tnResultRecordedToast) window.tnResultRecordedToast(matchId, bid);
-					}).catch(function(err) { console.warn('[tn] refresh failed', err); tnShowStaleWarning(); });
+					// #35: offer a tap-to-undo now that downstream state is fresh.
+					tnRepullAndPaint(bid, function() { if (!d.settled) window.tnResultRecordedToast(matchId, bid); });
 				}
 			} else {
 				// Reject — roll back the optimistic change and tell the reeve why.

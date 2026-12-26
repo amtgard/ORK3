@@ -1804,6 +1804,7 @@ var TnConfig = {
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/tournament-ironman.js?v=<?= filemtime(__DIR__ . '/script/tournament-ironman.js') ?>"></script>
 <?php foreach ([
+	'requests',
 	'core',
 	'standings',
 	'bracket-forms',

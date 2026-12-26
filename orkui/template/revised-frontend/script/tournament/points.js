@@ -185,20 +185,13 @@
 		// The value this screen showed before the scorer changed it: a different stored
 		// value means another device changed the cell meanwhile (conflict, status 4).
 		if (previous === undefined) previous = cellEl.dataset.value || '';
-		var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-		if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-		if (window.tnCollabNudge) window.tnCollabNudge();
-		var fd = new FormData();
-		fd.append('BracketId', bid);
-		fd.append('ParticipantId', pid);
-		fd.append('Round', round);
-		if (value !== null && value !== undefined) fd.append('Points', value);
-		fd.append('ActionId', actionId);
-		fd.append('Previous', previous);
+		var actionId = tnOwnAction();
+		var fd = { BracketId: bid, ParticipantId: pid, Round: round };
+		if (value !== null && value !== undefined) fd.Points = value;
+		fd.ActionId = actionId;
+		fd.Previous = previous;
 
-		var url = TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/savepointscore';
-		fetch(url, { method:'POST', body:fd, credentials:'same-origin' })
-			.then(function(r){ return r.json(); })
+		tnPost('tournament/savepointscore', fd)
 			.then(function(j){
 				// #31: release the in-flight guard now that the request resolved.
 				cellEl.dataset.tnSaving = ''; cellEl.style.pointerEvents = '';
@@ -444,16 +437,9 @@ window.tnPointsAddRound = function(bid, srcBtn) {
 	var btn = srcBtn;
 	if (btn) btn.disabled = true;
 
-	var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-	if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-	if (window.tnCollabNudge) window.tnCollabNudge();
-	var fd = new FormData();
-	fd.append('BracketId', bid);
-	fd.append('ActionId', actionId);
-	var url = TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/addpointsround';
-
-	fetch(url, { method:'POST', body:fd, credentials:'same-origin' })
-		.then(function(r){ return r.json(); })
+	var actionId = tnOwnAction();
+	var fd = { BracketId: bid, ActionId: actionId };
+	tnPost('tournament/addpointsround', fd)
 		.then(function(j){
 			if (j.status !== 0) { var _re = new Error(j.error || 'Add round failed'); _re.tnServer = true; throw _re; }
 			if (typeof j.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(j.seq);
@@ -484,12 +470,10 @@ window.tnPointsAddRound = function(bid, srcBtn) {
 window.tnPointsRemoveRound = function(bid, srcBtn) {
 	bid = parseInt(bid, 10) || 0;
 	if (srcBtn) srcBtn.disabled = true;
-	var fd = new FormData();
-	fd.append('BracketId', bid);
-	if (window.tnTagAction) window.tnTagAction(fd);
+	var fd = { BracketId: bid };
+	fd.ActionId = tnOwnAction();
 	if (window.tnCollabNudge) window.tnCollabNudge();
-	fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/removepointsround', { method: 'POST', body: fd, credentials: 'same-origin' })
-		.then(function(r) { return r.json(); })
+	tnPost('tournament/removepointsround', fd)
 		.then(function(j) {
 			if (srcBtn) srcBtn.disabled = false;
 			if (!j || j.status !== 0) { window.tnToast((j && j.error) || 'Could not remove the round.'); return; }
@@ -517,11 +501,7 @@ window.tnFinalizePointsBracket = function(bid) {
 		confirmLabel: _gap.empty > 0 ? 'Finalize anyway' : 'Finalize',
 		danger: _gap.empty > 0,
 		onConfirm: function() {
-			var fd = new FormData();
-			fd.append('BracketId', bid);
-			if (window.tnTagAction) window.tnTagAction(fd);
-			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/completebracket', { method:'POST', body:fd, credentials:'same-origin' })
-				.then(function(r) { return r.json(); })
+			tnPost('tournament/completebracket', { BracketId: bid }, { tag: true })
 				.then(function(d) {
 					if (d.status !== 0) { window.tnToast('Error: ' + (d.error || 'Could not finalize bracket.')); return; }
 					window.tnToast('Bracket finalized.');

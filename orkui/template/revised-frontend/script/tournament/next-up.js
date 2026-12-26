@@ -681,18 +681,12 @@
 			// confirms — a failed save would otherwise lose the bout pips.
 			var savedBouts = bouts.slice();
 			var compact = bouts.filter(function(b){ return b !== null; });
-			var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-			if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-			if (window.tnCollabNudge) window.tnCollabNudge();
-			var fd = new FormData();
-			fd.append('Result', result);
-			fd.append('Score', '');
-			fd.append('Bouts', JSON.stringify(compact));
-			fd.append('ActionId', actionId);
+			var actionId = tnOwnAction();
+			var fd = { Result: result, Score: '', Bouts: JSON.stringify(compact), ActionId: actionId };
 			// The fighters on the card: refused (stale) if the match changed on another device.
 			var _dkBid = forBid || shownBid();
 			var _dkM = (_dkBid && TnConfig.bracketData[_dkBid] && TnConfig.bracketData[_dkBid].Matches || []).find(function(mm){ return String(mm.MatchId) === String(matchId); });
-			if (_dkM) { fd.append('Participant1Id', parseInt(_dkM.Participant1Id, 10) || 0); fd.append('Participant2Id', parseInt(_dkM.Participant2Id, 10) || 0); }
+			if (_dkM) { fd.Participant1Id = parseInt(_dkM.Participant1Id, 10) || 0; fd.Participant2Id = parseInt(_dkM.Participant2Id, 10) || 0; }
 			// #32: surface WHY the save failed. Pass the server's error (or the
 			// desktop concurrent-edit copy) so the organizer isn't left with only a
 			// red flash and no reason.
@@ -705,8 +699,7 @@
 				}
 				if (window.tnToast) window.tnToast(reason || 'Not saved — it may have just been recorded by someone else.');
 			}
-			fetch(TnConfig.uir + 'TournamentAjax/match/' + matchId + '/' + TnConfig.tournamentId, { method:'POST', body: fd })
-				.then(function(r){ return r.json(); })
+			tnPost('match/' + matchId + '/' + TnConfig.tournamentId, fd)
 				.then(function(d){
 					if (d && d.status === 0){
 						if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
@@ -731,27 +724,7 @@
 
 		function refreshBracket(bid){
 			if (!bid || !TnConfig.bracketData[bid]) return;
-			var tid = TnConfig.tournamentId;
-			var _rt = window.tnBvReqBegin ? window.tnBvReqBegin(bid) : 0;
-			Promise.all([
-				fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/matches').then(function(r){ return r.json(); }),
-				fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/brackets').then(function(r){ return r.json(); })
-			]).then(function(results){
-				var md = results[0], bd = results[1];
-				var _rtCur = !window.tnBvReqCurrent || window.tnBvReqCurrent(bid, _rt); // a newer fetch of this bracket writes + paints
-				if (_rtCur && md && md.status === 0) TnConfig.bracketData[bid].Matches = md.matches;
-				if (_rtCur && bd && bd.status === 0 && bd.brackets && TnConfig.bracketData[bid]){
-					var br = bd.brackets.find(function(b){ return parseInt(b.BracketId) === parseInt(bid); });
-					if (br) TnConfig.bracketData[bid].Bracket = br;
-				}
-				if (!_rtCur || bid !== shownBid()){
-					// superseded (the newer fetch paints), or the reeve is on another bracket now
-				} else if (typeof window.tnRenderBracketViz === 'function'){
-					window.tnRenderBracketViz(bid);
-				} else {
-					window.tnRenderNextUp(bid);
-				}
-			}).catch(function(err){ console.warn('[tn] refresh failed', err); if (window.tnShowStaleWarning) tnShowStaleWarning(); });
+			tnRepullAndPaint(bid, function() {});
 		}
 
 		function handlePipClick(ev){
@@ -1173,12 +1146,9 @@
 	// leaves the recorded results as they were. `onError` runs before the message (lets
 	// the caller re-enable its armed button).
 	window.tnRegenFetch = function(bid, tid, onError){
-		var fd = new FormData();
-		fd.append('BracketId', bid);
-		var actionId = window.tnTagAction(fd);
-		if (window.tnCollabNudge) window.tnCollabNudge();
-		fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/regenerate', { method: 'POST', body: fd })
-			.then(function(r){ return r.json(); })
+		var fd = { BracketId: bid };
+		var actionId = fd.ActionId = tnOwnAction();
+		tnPost('tournament/regenerate', fd)
 			.then(function(d){
 				if (!d || d.status !== 0) { var _ge = new Error((d && d.error) || 'please try again.'); _ge.tnServer = true; throw _ge; }
 				window.location.reload();
@@ -1302,11 +1272,7 @@
 		var total = lines.length;
 		var failed = [];   // [{alias, error}] — kept for retry + per-line reasons
 		function addOne(alias){
-			var fd = new FormData();
-			fd.append('Alias', alias);
-			fd.append('TournamentId', tid);
-			return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/addparticipant', { method:'POST', body: fd })
-				.then(function(r){ return r.json(); })
+			return tnPost('bracket/' + bid + '/addparticipant', { Alias: alias, TournamentId: tid })
 				.then(function(d){
 					if (d && d.status === 0) ok++;
 					else { fail++; failed.push({ alias: alias, error: (d && d.error) || 'Unknown error.' }); }

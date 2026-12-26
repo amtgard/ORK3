@@ -166,11 +166,7 @@
 		var persona = playerInput ? playerInput.value.trim() : '';
 		if (mid <= 0) { tnShowFeedback('tn-addreeve-feedback', 'Please select a player.', false); return; }
 		submitBtn.disabled = true;
-		var fd = new FormData();
-		fd.append('MundaneId', mid);
-		fd.append('Role', role);
-		fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/addreeve', { method:'POST', body:fd })
-			.then(function(r) { return r.json(); })
+		tnPost('tournament/addreeve', { MundaneId: mid, Role: role })
 			.then(function(d) {
 				submitBtn.disabled = false;
 				if (d && d.status === 0) {
@@ -200,10 +196,7 @@
 		}
 		if (btn._tnRevert) clearTimeout(btn._tnRevert);
 		btn.disabled = true;
-		var fd = new FormData();
-		fd.append('MundaneId', mid);
-		fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/removereeve', { method:'POST', body:fd })
-			.then(function(r) { return r.json(); })
+		tnPost('tournament/removereeve', { MundaneId: mid })
 			.then(function(d) {
 				if (d && d.status === 0) {
 					// Removed yourself: your manage rights may be gone, so reload to
@@ -330,8 +323,7 @@
 		// Look up the recipient's current ladder rank and pre-select the nearest one up.
 		var who = persona || ('Player #' + mundaneId);
 		var openSeq = recOpenSeq;
-		fetch(TnConfig.uir + 'PlayerAjax/ladderstanding&MundaneId=' + mundaneId + '&AwardId=' + awardId, { credentials: 'same-origin' })
-			.then(function(r) { return r.json(); })
+		tnGet('PlayerAjax/ladderstanding&MundaneId=' + mundaneId + '&AwardId=' + awardId)
 			.then(function(d) {
 				if (openSeq !== recOpenSeq) return; // modal reopened for someone else
 				if (!d || d.status !== 0) { if (standingEl) standingEl.textContent = ''; return; }
@@ -380,16 +372,12 @@
 		var kid = parseInt(TnConfig.searchKingdomId || TnConfig.kingdomId) || 0;
 		if (!recMundaneId || !kid) { tnShowFeedback('tn-rec-feedback', 'Could not determine the kingdom for this recommendation.', false); return; }
 		tnHideFeedback('tn-rec-feedback');
-		var fd = new FormData();
-		fd.append('MundaneId', recMundaneId);
-		fd.append('AwardId',   awardIdEl ? awardIdEl.value : '');
-		fd.append('Reason',    reason);
-		if (rankVal && rankVal.value) fd.append('Rank', rankVal.value);
+		var fd = { MundaneId: recMundaneId, AwardId: awardIdEl ? awardIdEl.value : '', Reason: reason };
+		if (rankVal && rankVal.value) fd.Rank = rankVal.value;
 		var seq = recOpenSeq;
 		submitBtn.disabled = true;
 		submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting…';
-		fetch(TnConfig.uir + 'KingdomAjax/kingdom/' + kid + '/addrecommendation', { method: 'POST', body: fd, credentials: 'same-origin' })
-			.then(function(r) { return r.json(); })
+		tnPost('KingdomAjax/kingdom/' + kid + '/addrecommendation', fd)
 			.then(function(d) {
 				if (d && d.status === 0) {
 					tnShowFeedback('tn-rec-feedback', 'Recommendation submitted!', true);

@@ -99,11 +99,7 @@
 
 		// assign/unassign are PER-BRACKET endpoints (bid in URL), so loop brackets.
 		function callBracket(action, bid) {
-			var fd = new FormData();
-			fd.append('TournamentId', TnConfig.tournamentId);
-			fd.append('TeamNumbers', JSON.stringify([tn]));
-			return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/' + action, { method: 'POST', body: fd })
-				.then(function(res) { return res.json(); })
+			return tnPost('bracket/' + bid + '/' + action, { TournamentId: TnConfig.tournamentId, TeamNumbers: JSON.stringify([tn]) })
 				.then(function(d) { return { bid: bid, action: action, d: d }; });
 		}
 
@@ -162,10 +158,7 @@
 			confirmLabel: 'Remove',
 			cancelLabel: 'Cancel',
 			onConfirm: function() {
-				var fd = new FormData();
-				fd.append('TeamNumber', tnum);
-				fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/removeteam', { method: 'POST', body: fd })
-					.then(function(res) { return res.json(); })
+				tnPost('tournament/removeteam', { TeamNumber: tnum })
 					.then(function(d) {
 						if (d && d.status === 0) {
 							TnConfig.registeredTeams = (TnConfig.registeredTeams || []).filter(function(x) {
@@ -307,19 +300,14 @@
 		}
 
 		if (btn) btn.disabled = true;
-		var base = TnConfig.uir + 'TournamentAjax/bracket/' + _bid + '/';
-
 		var errors = [];
 		// Assign and unassign are independent operations — run them in parallel and
 		// collect failures from each, so a failure in one does not silently drop the
 		// other (e.g. an unchecked-bracket removal isn't lost when an add fails).
 		function call(action, arr, failMsg) {
 			if (!arr.length) return Promise.resolve(null);
-			var fd = new FormData();
-			fd.append('TournamentId', TnConfig.tournamentId);
-			fd.append('ParticipantNumbers', JSON.stringify(arr));
-			return fetch(base + action, { method: 'POST', body: fd })
-				.then(function(res) { return res.json(); })
+			var fd = { TournamentId: TnConfig.tournamentId, ParticipantNumbers: JSON.stringify(arr) };
+			return tnPost('bracket/' + _bid + '/' + action, fd)
 				.then(function(d) { if (!d || d.status !== 0) errors.push((d && d.error) ? d.error : failMsg); })
 				.catch(function() { errors.push('No reply from the server: this change may or may not have saved. Close this and reload the page to check.'); window.tnResync({ bids: _bid }); });
 		}
@@ -474,18 +462,13 @@
 		}
 
 		if (btn) btn.disabled = true;
-		var base = TnConfig.uir + 'TournamentAjax/bracket/' + _bid + '/';
-
 		var errors = [];
 		// Assign and unassign are independent operations — run them in parallel and
 		// collect failures from each, so a failure in one does not silently drop the other.
 		function call(action, arr, failMsg) {
 			if (!arr.length) return Promise.resolve(null);
-			var fd = new FormData();
-			fd.append('TournamentId', TnConfig.tournamentId);
-			fd.append('TeamNumbers', JSON.stringify(arr));
-			return fetch(base + action, { method: 'POST', body: fd })
-				.then(function(res) { return res.json(); })
+			var fd = { TournamentId: TnConfig.tournamentId, TeamNumbers: JSON.stringify(arr) };
+			return tnPost('bracket/' + _bid + '/' + action, fd)
 				.then(function(d) { if (!d || d.status !== 0) errors.push((d && d.error) ? d.error : failMsg); })
 				.catch(function() { errors.push('No reply from the server: this change may or may not have saved. Close this and reload the page to check.'); window.tnResync({ bids: _bid }); });
 		}
@@ -741,8 +724,7 @@
 			if (term.length < 2) { tnTeamAcClose(); return; }
 			_teamTimer = setTimeout(function() {
 				if (!(TnConfig.searchKingdomId > 0)) { tnTeamAcClose(); return; }
-				fetch(TnConfig.uir + 'KingdomAjax/playersearch/' + TnConfig.searchKingdomId + '&q=' + encodeURIComponent(term))
-					.then(function(r) { return r.json(); })
+				tnGet('KingdomAjax/playersearch/' + TnConfig.searchKingdomId + '&q=' + encodeURIComponent(term))
 					.then(function(data) { tnTeamAcRender(data); })
 					.catch(function() { tnTeamAcClose(); });
 			}, 280);
@@ -777,14 +759,7 @@
 		if (_teamMembers.length === 0) { tnShowFeedback('tn-addteam-feedback', 'Add at least one member to the team.', false); return; }
 
 		btn.disabled = true;
-		var fd = new FormData();
-		fd.append('Alias', teamName);
-		fd.append('MundaneId', 0);
-		fd.append('TournamentId', tournamentId);
-		fd.append('Members', JSON.stringify(_teamMembers));
-
-		fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/addparticipant', {method:'POST', body:fd})
-			.then(function(r){ return r.json(); })
+		tnPost('bracket/' + bracketId + '/addparticipant', { Alias: teamName, MundaneId: 0, TournamentId: tournamentId, Members: JSON.stringify(_teamMembers) })
 			.then(function(d){
 				btn.disabled = false;
 				if (d && d.status === 0) {
