@@ -513,6 +513,100 @@ function ork_session_client_label($ua)
     return $os !== '' ? "$browser on $os" : $browser;
 }
 
+/**
+ * Where each schedule day lands when an event's date window moves.
+ *
+ * Schedule items hang off the occurrence's calendar days, so editing the
+ * occurrence's start/end must carry them along. Rules, in order:
+ *   1. A day whose weekday also appears in the new window lands on that
+ *      weekday (Saturday stays Saturday). With several such days (windows
+ *      over a week long) the one closest to the plain start-date shift wins,
+ *      earlier on a tie.
+ *   2. A weekday the new window no longer covers (Thu-Sun became Fri-Sun)
+ *      moves to the nearest day that is in it, by weekday distance around the
+ *      week, later on a tie ("next nearest").
+ *
+ * Pure date math: takes and returns Y-m-d strings.
+ *
+ * @param list<string> $oldDays distinct Y-m-d days the items currently start on
+ * @return array<string,string>|null old day => new day; null when nothing
+ *         should move (window unchanged, or either window is unusable)
+ */
+function ork_schedule_day_map($oldStart, $oldEnd, $newStart, $newEnd, array $oldDays)
+{
+    $day = static function ($v) {
+        $ts = strtotime((string) $v);
+        return $ts ? new DateTimeImmutable(date('Y-m-d', $ts)) : null;
+    };
+    $os = $day($oldStart);
+    $oe = $day($oldEnd);
+    $ns = $day($newStart);
+    $ne = $day($newEnd);
+    if (!$os || !$ns || !$ne || $ne < $ns) {
+        return null;
+    }
+    $oe = ($oe && $oe >= $os) ? $oe : $os;
+    if ($os == $ns && $oe == $ne) {
+        return null;
+    }
+    $span = (int) $ns->diff($ne)->days;
+    $shift = (int) $os->diff($ns)->format('%r%a');
+
+    $newByDow = [];
+    for ($i = 0; $i <= $span; $i++) {
+        $d = $ns->modify('+' . $i . ' days');
+        $newByDow[(int) $d->format('w')][] = $d;
+    }
+
+    $map = [];
+    foreach ($oldDays as $oldDay) {
+        $od = $day($oldDay);
+        if (!$od) {
+            continue;
+        }
+        $dow = (int) $od->format('w');
+        $ideal = $od->modify(($shift >= 0 ? '+' : '') . $shift . ' days');
+        if (isset($newByDow[$dow])) {
+            $candidates = $newByDow[$dow];
+        } else {
+            $best = 8;
+            $candidates = [];
+            foreach ($newByDow as $w => $days) {
+                $fwd = ($w - $dow + 7) % 7;
+                $dist = min($fwd, 7 - $fwd);
+                if ($dist < $best) {
+                    $best = $dist;
+                    $candidates = [];
+                }
+                if ($dist === $best) {
+                    $candidates = array_merge($candidates, $days);
+                }
+            }
+            // Tie between a day before and a day after: prefer the later one.
+            $forward = [];
+            foreach ($candidates as $c) {
+                if ((((int) $c->format('w') - $dow + 7) % 7) <= 3) {
+                    $forward[] = $c;
+                }
+            }
+            if ($forward) {
+                $candidates = $forward;
+            }
+        }
+        $pick = null;
+        $pickDist = null;
+        foreach ($candidates as $c) {
+            $dist = abs((int) $ideal->diff($c)->format('%r%a'));
+            if ($pick === null || $dist < $pickDist) {
+                $pick = $c;
+                $pickDist = $dist;
+            }
+        }
+        $map[$od->format('Y-m-d')] = $pick->format('Y-m-d');
+    }
+    return $map;
+}
+
 function signUrl($myUrlToSign, $privateKey)
 {
     return $myUrlToSign;
