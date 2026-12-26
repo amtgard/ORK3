@@ -188,10 +188,8 @@
 
 	// However the dialog closes (button, backdrop, Escape, swipe): sync what was added.
 	var ov = document.getElementById(OVERLAY);
-	if (ov) {
-		ov._tnOnClose = tnAfterParticipantsAdded;
-		ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
-	}
+	if (ov) ov._tnOnClose = tnAfterParticipantsAdded;
+	tnWireDialog(OVERLAY, 'tn-addparticipant');
 
 	// Player search
 	var playerInput = document.getElementById('tn-addparticipant-player-text');
@@ -225,15 +223,6 @@
 		playerSearch.close();
 		if (playerInput) { setTimeout(function() { playerInput.focus(); }, 50); }
 	}
-
-	// Sync viz on close if participants were added
-	['tn-addparticipant-close','tn-addparticipant-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() {
-			tnCloseModal(OVERLAY);
-			tnAfterParticipantsAdded();
-		});
-	});
 
 	// Submit
 	var submitBtn = document.getElementById('tn-addparticipant-submit');
@@ -686,14 +675,7 @@ function tnRenderTeamActions() {
 	if (submitBtn) submitBtn.addEventListener('click', tnSubmitTeam);
 
 	// Close / cancel / overlay-click / Escape
-	var ov = document.getElementById(OVERLAY);
-	if (ov) {
-		ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
-	}
-	['tn-createteam-close','tn-createteam-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() { tnCloseModal(OVERLAY); });
-	});
+	tnWireDialog(OVERLAY, 'tn-createteam');
 
 	// Wire the server-rendered team rows' Edit buttons on load.
 	tnRenderTeamActions();
@@ -903,10 +885,7 @@ function tnInitRosterTable() {
 		if (playerInput) setTimeout(function() { playerInput.focus(); }, 50);
 	};
 
-	var closeBtn = document.getElementById('tn-register-close');
-	if (closeBtn) closeBtn.addEventListener('click', function() { tnCloseModal(OVERLAY); });
-	var ov = document.getElementById(OVERLAY);
-	if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
+	tnWireDialog(OVERLAY, 'tn-register');
 
 	window.tnSubmitRegister = function(addAnother) {
 		var submitEl  = document.getElementById('tn-register-submit');
@@ -1003,12 +982,7 @@ function tnInitRosterTable() {
 		var linkPnum = 0, visit = 0;
 		var playerSearch = tnPlayerSearch({ input: input, list: res, idEl: idEl, pick: function() {} });
 		function close() { playerSearch.close(); tnCloseModal(OV); }
-		['tn-linkplayer-close', 'tn-linkplayer-cancel'].forEach(function(id) {
-			var b = document.getElementById(id);
-			if (b) b.addEventListener('click', close);
-		});
-		var ov = document.getElementById(OV);
-		if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) close(); });
+		tnWireDialog(OV, 'tn-linkplayer', close);
 
 		window.tnOpenLinkPlayer = function(pnum) {
 			var r = regByPnum(pnum);
@@ -1227,12 +1201,7 @@ function tnInitRosterTable() {
 		});
 	};
 
-	['tn-assign-close', 'tn-assign-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() { tnCloseModal(ASSIGN_OVERLAY); });
-	});
-	var assignOv = document.getElementById(ASSIGN_OVERLAY);
-	if (assignOv) assignOv.addEventListener('click', function(e) { if (e.target === assignOv) tnCloseModal(ASSIGN_OVERLAY); });
+	tnWireDialog(ASSIGN_OVERLAY, 'tn-assign');
 	var assignSubmit = document.getElementById('tn-assign-submit');
 	if (assignSubmit) assignSubmit.addEventListener('click', tnSubmitAssign);
 

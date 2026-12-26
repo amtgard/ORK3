@@ -231,13 +231,7 @@
 		tnOpenAsSheet(OVERLAY, {});
 	};
 
-	['tn-recordresult-close','tn-recordresult-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() { tnCloseModal(OVERLAY); });
-	});
-
-	var ov = document.getElementById(OVERLAY);
-	if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
+	tnWireDialog(OVERLAY, 'tn-recordresult');
 
 	var submitBtn = document.getElementById('tn-recordresult-submit');
 	if (submitBtn) {

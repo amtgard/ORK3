@@ -137,12 +137,7 @@
 		});
 	};
 
-	['tn-teamassign-close', 'tn-teamassign-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() { tnCloseModal(TEAMASSIGN_OVERLAY); });
-	});
-	var taOv = document.getElementById(TEAMASSIGN_OVERLAY);
-	if (taOv) taOv.addEventListener('click', function(e) { if (e.target === taOv) tnCloseModal(TEAMASSIGN_OVERLAY); });
+	tnWireDialog(TEAMASSIGN_OVERLAY, 'tn-teamassign');
 	var taSubmit = document.getElementById('tn-teamassign-submit');
 	if (taSubmit) taSubmit.addEventListener('click', function() { tnSubmitTeamAssign(_teamAssignTnum); });
 
@@ -351,12 +346,7 @@
 		list.querySelectorAll('.tn-assignparts-row:not(.tn-assignparts-hidden) input[type=checkbox]').forEach(function(cb) { cb.checked = false; });
 	});
 
-	['tn-assignparts-close', 'tn-assignparts-cancel'].forEach(function(id) {
-		var e = el(id);
-		if (e) e.addEventListener('click', function() { tnCloseModal(OVERLAY); });
-	});
-	var ov = el(OVERLAY);
-	if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
+	tnWireDialog(OVERLAY, 'tn-assignparts');
 	var submit = el('tn-assignparts-submit');
 	if (submit) submit.addEventListener('click', tnSubmitAssignParticipants);
 })();
@@ -512,12 +502,7 @@
 		list.querySelectorAll('.tn-assignparts-row:not(.tn-assignparts-hidden) input[type=checkbox]').forEach(function(cb) { cb.checked = false; });
 	});
 
-	['tn-assignteams-close', 'tn-assignteams-cancel'].forEach(function(id) {
-		var e = el(id);
-		if (e) e.addEventListener('click', function() { tnCloseModal(OVERLAY); });
-	});
-	var ov = el(OVERLAY);
-	if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
+	tnWireDialog(OVERLAY, 'tn-assignteams');
 	var submit = el('tn-assignteams-submit');
 	if (submit) submit.addEventListener('click', tnSubmitAssignTeams);
 })();
@@ -754,21 +739,10 @@
 			});
 	});
 
-	// Close/cancel handlers — reload if teams were added
+	// However the dialog closes, reload if teams were added.
 	var teamOv = document.getElementById(OVERLAY);
-	if (teamOv) {
-		teamOv.addEventListener('click', function(e) {
-			if (e.target === teamOv) {
-				tnCloseModal(OVERLAY);
-				if (_addedTeams > 0) { _addedTeams = 0; window.location.reload(); }
-			}
-		});
-	}
-	['tn-addteam-close','tn-addteam-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() {
-			tnCloseModal(OVERLAY);
-			if (_addedTeams > 0) { _addedTeams = 0; window.location.reload(); }
-		});
-	});
+	if (teamOv) teamOv._tnOnClose = function() {
+		if (_addedTeams > 0) { _addedTeams = 0; window.location.reload(); }
+	};
+	tnWireDialog(OVERLAY, 'tn-addteam');
 })();

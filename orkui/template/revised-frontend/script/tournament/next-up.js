@@ -46,11 +46,8 @@
 	};
 	var _bulkTa = $('tn-bulkadd-text');
 	if (_bulkTa) _bulkTa.addEventListener('input', window.tnUpdateBulkCount);
-	['tn-bulkadd-close','tn-bulkadd-cancel'].forEach(function(id){
-		var el = $(id); if (el) el.addEventListener('click', closeBulkAdd);
-	});
+	tnWireDialog('tn-bulkadd-overlay', 'tn-bulkadd', closeBulkAdd);
 	var _bulkOv = $('tn-bulkadd-overlay');
-	if (_bulkOv) _bulkOv.addEventListener('click', function(e){ if (e.target === _bulkOv) closeBulkAdd(); });
 	if (_bulkOv && window.MutationObserver) new MutationObserver(function(){
 		if (_bulkReloadOnClose && !_bulkOv.classList.contains('tn-open')) tnBulkReload();
 	}).observe(_bulkOv, { attributes: true, attributeFilter: ['class'] });

@@ -162,11 +162,11 @@ $styleLabelMap = [
 	'Sword and Shield'=> 'Sword & Shield',
 	'Great Weapon'    => 'Great Weapon',
 	'Missile'         => 'Missile',
-	'Other'           => 'Other',
-	'Open Weapons'    => 'Open Weapons',
 	'Jugging'         => 'Jugging',
 	'Battlegame'      => 'Battlegame',
 	'Quest'           => 'Quest',
+	'Open Weapons'    => 'Open Weapons',
+	'Other'           => 'Other',
 ];
 $methodLabelMap = [
 	'single'      => 'Single Elimination',
@@ -795,124 +795,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <!-- =============================================
      Add Bracket Modal
      ============================================= -->
-<div class="tn-overlay" id="tn-addbracket-overlay">
-	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
-		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-sitemap tn-mt-icon" aria-hidden="true"></i>Add Bracket</h3>
-			<button class="tn-modal-close" aria-label="Close" id="tn-addbracket-close">&times;</button>
-		</div>
-		<div class="tn-modal-body">
-			<div id="tn-addbracket-feedback" class="tn-feedback"></div>
-			<div class="tn-field-row">
-				<div class="tn-field">
-					<label for="tn-addbracket-style">Weapon Style <span style="color:#e53e3e">*</span></label>
-					<select id="tn-addbracket-style">
-						<option value="Single Sword">Single Sword</option>
-						<option value="Florentine">Florentine</option>
-						<option value="Sword and Shield">Sword &amp; Shield</option>
-						<option value="Great Weapon">Great Weapon</option>
-						<option value="Missile">Missile</option>
-						<option value="Jugging">Jugging</option>
-						<option value="Battlegame">Battlegame</option>
-						<option value="Quest">Quest</option>
-						<option value="Open Weapons">Open Weapons</option>
-						<option value="Other">Other</option>
-					</select>
-				</div>
-				<div class="tn-field">
-					<label for="tn-addbracket-method">Format <span style="color:#e53e3e">*</span></label>
-					<select id="tn-addbracket-method">
-						<option value="single">Single Elimination</option>
-						<option value="double">Double Elimination</option>
-						<option value="swiss">Swiss</option>
-						<option value="round-robin">Round Robin</option>
-						<option value="ironman">Ironman</option>
-						<option value="points">Points</option>
-					</select>
-					<div class="tn-field-hint tn-hint" id="tn-addbracket-method-hint" aria-live="polite"></div>
-				</div>
-			</div>
-			<div id="tn-addbracket-points-config" class="tn-field-row" style="display:none">
-				<div class="tn-field">
-					<label for="tn-addbracket-point-rounds">Rounds <span style="color:#e53e3e">*</span></label>
-					<input type="number" id="tn-addbracket-point-rounds" value="3" min="1" max="32">
-				</div>
-				<div class="tn-field">
-					<label>Point Mode <span style="color:#e53e3e">*</span></label>
-					<div style="display:flex;gap:12px;align-items:center;padding-top:6px">
-						<label style="display:flex;gap:4px;align-items:center;font-weight:400;cursor:pointer">
-							<input type="radio" name="tn-addbracket-point-mode" value="fixed" checked> Fixed Points
-						</label>
-						<label style="display:flex;gap:4px;align-items:center;font-weight:400;cursor:pointer">
-							<input type="radio" name="tn-addbracket-point-mode" value="open"> Open Points
-						</label>
-					</div>
-				</div>
-			</div>
-			<div id="tn-addbracket-point-scale-row" class="tn-field-row" style="display:none">
-				<div class="tn-field" style="flex:1">
-					<label for="tn-addbracket-point-scale">Point Scale <span style="color:#e53e3e">*</span></label>
-					<input type="text" id="tn-addbracket-point-scale" value="5,3,1,0" placeholder="e.g. 5,3,1,0">
-					<div class="tn-muted" style="font-size:12px;margin-top:4px">Comma-separated values shown as clickable pips. First value is highest.</div>
-					<div id="tn-addbracket-point-scale-preview" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"></div>
-					<div id="tn-addbracket-point-scale-err" style="display:none;color:#e53e3e;font-size:12px;margin-top:4px"></div>
-				</div>
-			</div>
-			<div id="tn-addbracket-advanced">
-				<div class="tn-field-row">
-					<div class="tn-field">
-						<label for="tn-addbracket-participants">Participants</label>
-						<div class="tn-seg" id="tn-addbracket-participants">
-							<button type="button" class="tn-seg-btn tn-seg-active" data-val="individual">Individual</button>
-							<button type="button" class="tn-seg-btn" data-val="team">Team</button>
-						</div>
-					</div>
-					<div class="tn-field" id="tn-addbracket-rings-field">
-						<label for="tn-addbracket-rings" id="tn-addbracket-rings-label">Matches at once</label>
-						<input type="number" id="tn-addbracket-rings" value="1" min="1" max="20">
-						<div class="tn-field-hint tn-hint" id="tn-addbracket-rings-hint"></div>
-					</div>
-				</div>
-				<div class="tn-field-row">
-					<div class="tn-field">
-						<label for="tn-addbracket-seeding">Seeding</label>
-						<select id="tn-addbracket-seeding">
-							<option value="random">Random</option>
-							<option value="manual">Manual</option>
-							<option value="warrior">Orders of the Warrior</option>
-							<option value="random-manual">Random + Manual Adjust</option>
-						</select>
-						<div class="tn-field-hint tn-hint" id="tn-addbracket-seeding-hint" aria-live="polite"></div>
-					</div>
-					<div class="tn-field" id="tn-addbracket-bestof-field">
-						<label for="tn-addbracket-bestof">Bouts per match</label>
-						<select id="tn-addbracket-bestof">
-							<option value="1" selected>Single bout</option>
-							<option value="3">Best of 3</option>
-							<option value="5">Best of 5</option>
-							<option value="7">Best of 7</option>
-							<option value="9">Best of 9</option>
-						</select>
-					</div>
-				</div>
-				<div class="tn-field" id="tn-addbracket-duration-field" style="display:none">
-					<label for="tn-addbracket-duration">Max Duration <span class="tn-muted" style="font-size:12px;font-weight:400">(minutes, 0 = unlimited)</span></label>
-					<input type="number" id="tn-addbracket-duration" value="0" min="0" max="480">
-				</div>
-				<div class="tn-field">
-					<label for="tn-addbracket-stylenote">Style Note <span class="tn-muted" style="font-size:12px;font-weight:400">(optional)</span></label>
-					<input type="text" id="tn-addbracket-stylenote" placeholder="e.g. No shields allowed, florentine only…" maxlength="255">
-				</div>
-			</div>
-		</div>
-		<div class="tn-modal-footer">
-			<button class="tn-btn tn-btn-ghost" id="tn-addbracket-cancel">Cancel</button>
-			<button class="tn-btn tn-btn-primary" id="tn-addbracket-submit">
-				<i class="fas fa-plus"></i> Add Bracket
-			</button>
-		</div>
-	</div>
-</div>
+<?php $_bfEdit = false; include __DIR__ . '/tournament/bracket_form.tpl'; ?>
 
 <?php if ($canManage): ?>
 <!-- =============================================
@@ -962,138 +845,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <!-- =============================================
      Edit Bracket Modal
      ============================================= -->
-<div class="tn-overlay" id="tn-editbracket-overlay">
-	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
-		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-pencil-alt tn-mt-icon" aria-hidden="true"></i>Edit Bracket</h3>
-			<button class="tn-modal-close" aria-label="Close" id="tn-editbracket-close">&times;</button>
-		</div>
-		<div class="tn-modal-body">
-			<div id="tn-editbracket-feedback" class="tn-feedback"></div>
-			<input type="hidden" id="tn-editbracket-bid">
-			<div class="tn-field-row">
-				<div class="tn-field">
-					<label for="tn-editbracket-style">Weapon Style <span style="color:#e53e3e">*</span></label>
-					<select id="tn-editbracket-style">
-						<option value="Single Sword">Single Sword</option>
-						<option value="Florentine">Florentine</option>
-						<option value="Sword and Shield">Sword &amp; Shield</option>
-						<option value="Great Weapon">Great Weapon</option>
-						<option value="Missile">Missile</option>
-						<option value="Jugging">Jugging</option>
-						<option value="Battlegame">Battlegame</option>
-						<option value="Quest">Quest</option>
-						<option value="Open Weapons">Open Weapons</option>
-						<option value="Other">Other</option>
-					</select>
-				</div>
-				<div class="tn-field">
-					<label for="tn-editbracket-method">Format <span style="color:#e53e3e">*</span></label>
-					<select id="tn-editbracket-method">
-						<option value="single">Single Elimination</option>
-						<option value="double">Double Elimination</option>
-						<option value="swiss">Swiss</option>
-						<option value="round-robin">Round Robin</option>
-						<option value="ironman">Ironman</option>
-						<option value="points">Points</option>
-					</select>
-					<div class="tn-field-hint tn-hint" id="tn-editbracket-method-hint" aria-live="polite"></div>
-				</div>
-			</div>
-			<div id="tn-editbracket-points-config" class="tn-field-row" style="display:none">
-				<div class="tn-field">
-					<label for="tn-editbracket-point-rounds">Rounds <span style="color:#e53e3e">*</span></label>
-					<input type="number" id="tn-editbracket-point-rounds" value="3" min="1" max="32">
-				</div>
-				<div class="tn-field">
-					<label>Point Mode <span style="color:#e53e3e">*</span></label>
-					<div style="display:flex;gap:12px;align-items:center;padding-top:6px">
-						<label style="display:flex;gap:4px;align-items:center;font-weight:400;cursor:pointer">
-							<input type="radio" name="tn-editbracket-point-mode" value="fixed" checked> Fixed Points
-						</label>
-						<label style="display:flex;gap:4px;align-items:center;font-weight:400;cursor:pointer">
-							<input type="radio" name="tn-editbracket-point-mode" value="open"> Open Points
-						</label>
-					</div>
-				</div>
-			</div>
-			<p id="tn-editbracket-points-lock" class="tn-points-lock-note" hidden></p>
-			<div id="tn-editbracket-point-scale-row" class="tn-field-row" style="display:none">
-				<div class="tn-field" style="flex:1">
-					<label for="tn-editbracket-point-scale">Point Scale <span style="color:#e53e3e">*</span></label>
-					<input type="text" id="tn-editbracket-point-scale" value="5,3,1,0" placeholder="e.g. 5,3,1,0">
-					<div class="tn-muted" style="font-size:12px;margin-top:4px">Comma-separated values shown as clickable pips. First value is highest.</div>
-					<div id="tn-editbracket-point-scale-preview" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"></div>
-					<div id="tn-editbracket-point-scale-err" style="display:none;color:#e53e3e;font-size:12px;margin-top:4px"></div>
-				</div>
-			</div>
-			<p id="tn-editbracket-draw-lock" class="tn-points-lock-note" hidden></p>
-			<div id="tn-editbracket-advanced">
-				<div class="tn-field-row">
-					<div class="tn-field">
-						<label for="tn-editbracket-participants">Participants</label>
-						<div class="tn-seg" id="tn-editbracket-participants">
-							<button type="button" class="tn-seg-btn tn-seg-active" data-val="individual">Individual</button>
-							<button type="button" class="tn-seg-btn" data-val="team">Team</button>
-						</div>
-					</div>
-					<div class="tn-field" id="tn-editbracket-rings-field">
-						<label for="tn-editbracket-rings" id="tn-editbracket-rings-label">Matches at once</label>
-						<input type="number" id="tn-editbracket-rings" value="1" min="1" max="20">
-						<div class="tn-field-hint tn-hint" id="tn-editbracket-rings-hint"></div>
-					</div>
-				</div>
-				<div class="tn-field-row">
-					<div class="tn-field">
-						<label for="tn-editbracket-seeding">Seeding</label>
-						<select id="tn-editbracket-seeding">
-							<option value="random">Random</option>
-							<option value="manual">Manual</option>
-							<option value="warrior">Orders of the Warrior</option>
-							<option value="random-manual">Random + Manual Adjust</option>
-							<?php /* Performance Score is no longer offered (no ratings exist); shown only for a bracket already set to it. */ ?>
-							<option value="glicko2" data-tn-legacy hidden disabled>Entry order (was Performance Score)</option>
-							<option value="glicko2-manual" data-tn-legacy hidden disabled>Entry order + Manual Adjust (was Performance Score)</option>
-						</select>
-						<div class="tn-field-hint tn-hint" id="tn-editbracket-seeding-hint" aria-live="polite"></div>
-					</div>
-					<div class="tn-field" id="tn-editbracket-bestof-field">
-						<label for="tn-editbracket-bestof">Bouts per match</label>
-						<select id="tn-editbracket-bestof">
-							<option value="1">Single bout</option>
-							<option value="3">Best of 3</option>
-							<option value="5">Best of 5</option>
-							<option value="7">Best of 7</option>
-							<option value="9">Best of 9</option>
-						</select>
-					</div>
-				</div>
-				<div class="tn-field" id="tn-editbracket-duration-field" style="display:none">
-					<label for="tn-editbracket-duration">Max Duration <span class="tn-muted" style="font-size:12px;font-weight:400">(minutes, 0 = unlimited)</span></label>
-					<input type="number" id="tn-editbracket-duration" value="0" min="0" max="480">
-				</div>
-				<div class="tn-field">
-					<label for="tn-editbracket-stylenote">Style Note <span class="tn-muted" style="font-size:12px;font-weight:400">(optional)</span></label>
-					<input type="text" id="tn-editbracket-stylenote" placeholder="e.g. No shields allowed, florentine only…" maxlength="255">
-				</div>
-				<div class="tn-field" id="tn-editbracket-firstround-field" style="display:none">
-					<label>How to handle the first round?</label>
-					<div class="tn-seg" id="tn-editbracket-firstround">
-						<button type="button" class="tn-seg-btn" data-val="play-in">Play-In for First Round Position</button>
-						<button type="button" class="tn-seg-btn" data-val="byes">Assign Byes for First Round</button>
-					</div>
-					<div class="tn-field-hint" id="tn-editbracket-firstround-hint"></div>
-				</div>
-			</div>
-		</div>
-		<div class="tn-modal-footer">
-			<button class="tn-btn tn-btn-ghost" id="tn-editbracket-cancel">Cancel</button>
-			<button class="tn-btn tn-btn-primary" id="tn-editbracket-submit">
-				<i class="fas fa-save"></i> Save Changes
-			</button>
-		</div>
-	</div>
-</div>
+<?php $_bfEdit = true; include __DIR__ . '/tournament/bracket_form.tpl'; ?>
 
 <!-- =============================================
      Add Participant Modal

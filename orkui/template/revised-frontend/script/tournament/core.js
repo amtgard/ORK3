@@ -511,6 +511,16 @@ function tnBracketMarkers(br) {
 	if ((parseInt(br.DrawSize, 10) || 0) > 0) { m.push('Quick'); if (!br.Status || br.Status === 'setup') m.push('Draft'); }
 	return m;
 }
+// A dialog's X, Cancel and backdrop: ids <prefix>-close and <prefix>-cancel.
+function tnWireDialog(overlayId, prefix, close) {
+	var ov = document.getElementById(overlayId);
+	close = close || function() { tnCloseModal(overlayId); };
+	['-close', '-cancel'].forEach(function(suffix) {
+		var b = document.getElementById(prefix + suffix);
+		if (b) b.addEventListener('click', function() { close(); });
+	});
+	if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) close(); });
+}
 function tnHideFeedback(elId) {
 	var el = document.getElementById(elId);
 	if (el) el.style.display = 'none';

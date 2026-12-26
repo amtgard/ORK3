@@ -409,12 +409,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		tnOpenAsSheet(OVERLAY, {});
 	};
 
-	['tn-cs-close','tn-cs-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() { tnCloseModal(OVERLAY); });
-	});
-	var ov = document.getElementById(OVERLAY);
-	if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
+	tnWireDialog(OVERLAY, 'tn-cs');
 
 	var submitBtn = document.getElementById('tn-cs-submit');
 	if (submitBtn) {
@@ -551,12 +546,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		tnOpenAsSheet(OVERLAY, {});
 	};
 
-	['tn-p2b-close','tn-p2b-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() { tnCloseModal(OVERLAY); });
-	});
-	var ov = document.getElementById(OVERLAY);
-	if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
+	tnWireDialog(OVERLAY, 'tn-p2b');
 
 	var submitBtn = document.getElementById('tn-p2b-submit');
 	if (submitBtn) {

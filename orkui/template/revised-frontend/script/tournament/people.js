@@ -40,12 +40,7 @@
 		tnOpenModal(OVERLAY);
 		setTimeout(function() { if (playerInput) playerInput.focus(); }, 60);
 	});
-	['tn-addreeve-close','tn-addreeve-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() { tnCloseModal(OVERLAY); });
-	});
-	var ov = document.getElementById(OVERLAY);
-	if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
+	tnWireDialog(OVERLAY, 'tn-addreeve');
 
 	function renderReeveRow(mid, persona, role) {
 		var li = document.createElement('li');
@@ -257,12 +252,7 @@
 			.catch(function() { if (openSeq === recOpenSeq && standingEl) standingEl.textContent = ''; });
 	};
 
-	['tn-rec-close','tn-rec-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() { tnCloseModal(OVERLAY); });
-	});
-	var ov = document.getElementById(OVERLAY);
-	if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
+	tnWireDialog(OVERLAY, 'tn-rec');
 
 	function resetSubmitBtn() {
 		if (!submitBtn) return;
