@@ -235,6 +235,9 @@
 	// Past-event check (date only, ignoring time)
 	$_refDateStr  = $eventEnd ?: $eventStart;
 	$isPastEvent  = $_refDateStr && (strtotime(date('Y-m-d', strtotime($_refDateStr))) < strtotime(date('Y-m-d')));
+	// Sign-in date for every check-in path on this page (Attendance tab form,
+	// RSVP quick check-in, RSVP check-in modal): today during the event, else day one.
+	$evAttendanceDate = Event::DefaultAttendanceDate($eventStart, $eventEnd);
 	// 24-hour check-in window
 	$checkinOpenTs    = $eventStart ? strtotime($eventStart) - 86400 : 0;
 	$checkinOpen      = !$isUpcoming || !$checkinOpenTs || time() >= $checkinOpenTs;
@@ -1609,7 +1612,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 							</div>
 						</div>
 						<input type="hidden" id="ev-AttendanceDate" name="AttendanceDate"
-							value="<?= $eventStart ? date('Y-m-d', strtotime($eventStart)) : date('Y-m-d') ?>">
+							value="<?= htmlspecialchars($evAttendanceDate) ?>">
 					</form>
 				</div>
 				<?php endif; // $checkinOpen ?>
@@ -2104,7 +2107,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 			action="<?= UIR ?>EventAjax/add_attendance/<?= $eventId ?>/<?= $detailId ?>"
 			onsubmit="evHandleCheckinSubmit(this); return false;">
 			<input type="hidden" name="MundaneId" id="ev-checkin-mundane-id">
-			<input type="hidden" name="AttendanceDate" value="<?= date('Y-m-d') ?>">
+			<input type="hidden" name="AttendanceDate" value="<?= htmlspecialchars($evAttendanceDate) ?>">
 			<div class="ev-modal-body">
 				<div class="ev-modal-row">
 					<div class="ev-modal-field">
@@ -2369,6 +2372,7 @@ var EvConfig = {
 	canManageStaff:    <?= !empty($canManageStaff) ? 'true' : 'false' ?>,
 	canManageAttendance: <?= !empty($canManageAttendance) ? 'true' : 'false' ?>,
 	checkinOpen:       <?= !empty($checkinOpen) ? 'true' : 'false' ?>,
+	attendanceDate:    '<?= htmlspecialchars($evAttendanceDate) ?>',
 	isPastEvent:       <?= !empty($isPastEvent) ? 'true' : 'false' ?>,
 	eventId:    <?= $eventId ?>,
 	detailId:   <?= $detailId ?>,

@@ -120,7 +120,10 @@ class Controller_AdminAjax extends Controller
         // In-Person / Online / All; anything else (or an array) is All.
         $attendance_type = is_string($_GET['AttendanceType'] ?? null) ? $_GET['AttendanceType'] : 'all';
 
-        $payload = $this->AdminDashboard->state_of_amtgard_chart_section(trim($section ?? ''), $start, $end, $kingdom_ids, $attendance_type);
+        // Compare toggle: the cheap sections also return the same dates one year earlier.
+        $compare = (($_GET['compare'] ?? '') === '1');
+
+        $payload = $this->AdminDashboard->state_of_amtgard_chart_section(trim($section ?? ''), $start, $end, $kingdom_ids, $attendance_type, $compare);
         if ($payload === null) {
             echo json_encode(['error' => 'Unknown section.']);
         } else {

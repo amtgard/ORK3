@@ -59,6 +59,14 @@
 .ladder-rank[data-lvl="9"]  { background:#c2410c; color:#ffffff; }  /* orange  */
 .ladder-rank[data-lvl="10"] { background:#f5b30b; color:#3f2d00; }  /* gold    */
 
+/* ── Master award (.ladder-rank-master) ───────────────────────
+   The "M" stop above rank 10: a Master peerage is a single award, not
+   a rung, so the pill reads "M" and the rank ramp is inverted (gold on
+   dark) to sit visibly above the gold 10 without being confused for it.
+   Carries no data-lvl so it stays off the ramp. */
+.ladder-rank-master { background:#3f2d00; color:#f5b30b; border-color:#f5b30b; }
+html[data-theme="dark"] .ladder-rank-master { border-color:#f5b30b; }
+
 /* ── Dark mode: same fills, just brighten the hairline border ── */
 html[data-theme="dark"] .ladder-rank { border-color: rgba(255, 255, 255, 0.18); }
 

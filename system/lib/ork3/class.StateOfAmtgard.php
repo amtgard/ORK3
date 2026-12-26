@@ -40,10 +40,13 @@ class StateOfAmtgard
         global $DB;
 
         $type = Attendance::NormalizeType($attendanceType);
-        // 30-min cache: deterministic on (start, end, kingdom_ids, type)
+        // 30-min cache: deterministic on (start, end, kingdom_ids, type).
+        // The name carries a version: the prior-period columns changed shape
+        // (nulls when there is no prior period), so entries cached by the old
+        // code must not be served.
         sort($kingdom_ids);
         $cacheKey = self::sectionCacheKey($start . '|' . $end . '|' . implode(',', $kingdom_ids), $type);
-        $cached = Ork3::$Lib->ghettocache->get('StateOfAmtgard.getKingdomSignIns', $cacheKey, 1800);
+        $cached = Ork3::$Lib->ghettocache->get('StateOfAmtgard.getKingdomSignIns.v2', $cacheKey, 1800);
         if ($cached !== false && $cached !== null) {
             return $cached;
         }
@@ -60,26 +63,17 @@ class StateOfAmtgard
             $kingdomClause = ' AND a.kingdom_id IN (' . implode(',', $ids) . ')';
         }
 
-        // Compute the prior period: same length, ending the day before $start
-        // e.g. if range is 2024-01-01 → 2024-12-31 (365 days), prior = 2023-01-01 → 2023-12-31
-        // PHP DateTime arithmetic — no DB round-trip needed.
-        $prior_start = '';
-        $prior_end   = '';
-        try {
-            $startDt = new DateTime($start);
-            $endDt   = new DateTime($end);
-            $days    = $endDt->diff($startDt)->days + 1;
-            $prior_end_dt   = (clone $startDt)->modify('-1 day');
-            $prior_start_dt = (clone $prior_end_dt)->modify('-' . ($days - 1) . ' days');
-            $prior_start = $prior_start_dt->format('Y-m-d');
-            $prior_end   = $prior_end_dt->format('Y-m-d');
-        } catch (Exception $e) {
-            // leave prior_* empty on malformed input — caller handles
-        }
+        // Prior period: same length, ending the day before $start. An all-time
+        // range puts that window before the ORK has any data, so the columns
+        // are blanked rather than compared against a handful of stray rows.
+        $win = self::PriorWindow($start, $end);
+        $prior_available = $win !== null && self::PriorWindowHasData($win, $this->FirstAttendanceDate());
+        $prior_start = $prior_available ? $win['start'] : '';
+        $prior_end   = $prior_available ? $win['end'] : '';
 
         // Prior-period sign-in counts keyed by kingdom_id
         $prior_counts = [];
-        if ($prior_start !== '' && $prior_end !== '') {
+        if ($prior_available) {
             $DB->Clear();
             $rs = $DB->DataSet(
                 "SELECT a.kingdom_id, COUNT(a.attendance_id) AS prior_count" .
@@ -134,23 +128,19 @@ class StateOfAmtgard
         $rank   = 1;
         foreach ($rows as $row) {
             $kid          = $row['kingdom_id'];
-            $prior        = $prior_counts[$kid] ?? 0;
-            $yoy_change   = $row['sign_in_count'] - $prior;
-            $yoy_pct      = $prior > 0
-                ? round(($yoy_change / $prior) * 100, 1)
-                : null;
+            $change       = self::PriorChange($row['sign_in_count'], $prior_available ? ($prior_counts[$kid] ?? 0) : null);
 
             $row['percentage']          = $total > 0
                 ? round(($row['sign_in_count'] / $total) * 100, 1)
                 : 0.0;
             $row['rank']                = $rank++;
-            $row['prior_period_count']  = $prior;
-            $row['yoy_change']          = $yoy_change;
-            $row['yoy_pct_change']      = $yoy_pct;
+            $row['prior_period_count']  = $change['prior'];
+            $row['yoy_change']          = $change['change'];
+            $row['yoy_pct_change']      = $change['pct'];
             $result[]                   = $row;
         }
 
-        Ork3::$Lib->ghettocache->cache('StateOfAmtgard.getKingdomSignIns', $cacheKey, $result);
+        Ork3::$Lib->ghettocache->cache('StateOfAmtgard.getKingdomSignIns.v2', $cacheKey, $result);
         return $result;
     }
 
@@ -1682,12 +1672,149 @@ class StateOfAmtgard
      * @param list<int> $kingdomIds
      * @return array<string, mixed>|null
      */
-    public function DispatchChartSection(string $section, string $start, string $end, array $kingdomIds, string $attendanceType = 'all'): ?array
+    /**
+     * The same dates one year earlier, for the "compare to last year" toggle.
+     * A season compares with the same season, not with the months just before
+     * it. Feb 29 falls back to Feb 28 so the window never slides into March.
+     *
+     * @return array{start: string, end: string}
+     */
+    public static function CompareWindow(string $start, string $end): array
+    {
+        $back = static function (string $ymd): string {
+            [$y, $m, $d] = array_map('intval', explode('-', $ymd));
+            $y--;
+            $d = min($d, (int)date('t', mktime(0, 0, 0, $m, 1, $y)));
+            return sprintf('%04d-%02d-%02d', $y, $m, $d);
+        };
+        return ['start' => $back($start), 'end' => $back($end)];
+    }
+
+    /** Sections cheap enough to run twice when the compare toggle is on. */
+    public const COMPARE_SECTIONS = ['kingdoms', 'classes', 'longevity', 'awards', 'players'];
+
+    /**
+     * The "prior period": the same number of days ending the day before $start.
+     * 2024-01-01..2024-12-31 (366 days) gives 2023-01-01..2023-12-31. Null on
+     * dates PHP cannot parse.
+     *
+     * @return array{start: string, end: string, days: int}|null
+     */
+    public static function PriorWindow(string $start, string $end): ?array
+    {
+        try {
+            $startDt = new DateTime($start);
+            $endDt   = new DateTime($end);
+        } catch (Exception $e) {
+            return null;
+        }
+        if ($endDt < $startDt) {
+            return null;
+        }
+        $days  = $endDt->diff($startDt)->days + 1;
+        $pEnd  = (clone $startDt)->modify('-1 day');
+        $pStart = (clone $pEnd)->modify('-' . ($days - 1) . ' days');
+        return ['start' => $pStart->format('Y-m-d'), 'end' => $pEnd->format('Y-m-d'), 'days' => $days];
+    }
+
+    /**
+     * Is the prior window comparable, i.e. does it lie entirely inside the span
+     * the ORK has data for? An all-time range (or one starting in the 1980s)
+     * puts the window before the first record, where only a few stray rows
+     * exist; comparing against those gives deltas equal to the whole count and
+     * six-figure percentages, so the columns are blanked instead.
+     *
+     * @param array{start: string, end: string} $win
+     */
+    public static function PriorWindowHasData(array $win, ?string $firstDate): bool
+    {
+        if ($firstDate === null || $firstDate === '') {
+            return false;
+        }
+        return $win['start'] >= $firstDate;
+    }
+
+    /**
+     * Change against the prior period for one row. A null $prior means there is
+     * no prior period: every figure is null and the table shows dashes. With
+     * fewer than ten prior sign-ins the count and delta are kept but the
+     * percentage is dropped, since "+15,680,300%" against two rows says nothing.
+     *
+     * @return array{prior: int|null, change: int|null, pct: float|null}
+     */
+    public static function PriorChange(int $count, ?int $prior): array
+    {
+        if ($prior === null) {
+            return ['prior' => null, 'change' => null, 'pct' => null];
+        }
+        $change = $count - $prior;
+        $pct    = $prior >= self::PRIOR_PCT_MIN ? round(($change / $prior) * 100, 1) : null;
+        return ['prior' => $prior, 'change' => $change, 'pct' => $pct];
+    }
+
+    /** Fewest prior-period sign-ins for which a percentage change is shown. */
+    public const PRIOR_PCT_MIN = 10;
+
+    /** Earliest plausible attendance date (the game started in 1983). */
+    public const DATA_FLOOR = '1983-01-01';
+
+    /**
+     * Date of the first real attendance record, cached for a day. The date
+     * index makes the MIN cheap, but the section cache would hide a change for
+     * 30 minutes anyway.
+     */
+    public function FirstAttendanceDate(): ?string
+    {
+        global $DB;
+        $cached = Ork3::$Lib->ghettocache->get('StateOfAmtgard.FirstAttendanceDate', 'all', 86400);
+        if (is_string($cached) && $cached !== '') {
+            return $cached;
+        }
+        $DB->Clear();
+        $rs = $DB->DataSet(
+            "SELECT MIN(date) AS first_date FROM " . DB_PREFIX . "attendance" .
+            " WHERE date >= '" . self::DATA_FLOOR . "' AND mundane_id > 0"
+        );
+        $first = ($rs && $rs->Next() && !empty($rs->first_date)) ? (string)$rs->first_date : null;
+        if ($first !== null) {
+            Ork3::$Lib->ghettocache->cache('StateOfAmtgard.FirstAttendanceDate', 'all', $first);
+        }
+        return $first;
+    }
+
+    public function DispatchChartSection(string $section, string $start, string $end, array $kingdomIds, string $attendanceType = 'all', bool $compare = false): ?array
     {
         $type = Attendance::NormalizeType($attendanceType);
-        switch (trim($section)) {
+        $section = trim($section);
+        $payload = $this->sectionPayload($section, $start, $end, $kingdomIds, $type);
+        if ($payload === null) {
+            return null;
+        }
+        if ($compare && in_array($section, self::COMPARE_SECTIONS, true)) {
+            $win = self::CompareWindow($start, $end);
+            $payload['compare'] = $win + ($this->sectionPayload($section, $win['start'], $win['end'], $kingdomIds, $type) ?? []);
+        }
+        return $payload;
+    }
+
+    private function sectionPayload(string $section, string $start, string $end, array $kingdomIds, string $type): ?array
+    {
+        switch ($section) {
             case 'kingdoms':
-                return ['kingdoms' => $this->getKingdomSignIns($start, $end, $kingdomIds, $type)];
+                // Rows first: the section cache key must be the first cache lookup.
+                $rows  = $this->getKingdomSignIns($start, $end, $kingdomIds, $type);
+                $win   = self::PriorWindow($start, $end);
+                $first = $this->FirstAttendanceDate();
+                return [
+                    'kingdoms'     => $rows,
+                    'prior_window' => [
+                        'start'      => $win['start'] ?? null,
+                        'end'        => $win['end'] ?? null,
+                        'available'  => $win !== null && self::PriorWindowHasData($win, $first),
+                        'first_date' => $first,
+                        'pct_min'    => self::PRIOR_PCT_MIN,
+                    ],
+                ];
             case 'classes':
                 return ['classes' => $this->getClassSignIns($start, $end, $kingdomIds, $type)];
             case 'parks':
