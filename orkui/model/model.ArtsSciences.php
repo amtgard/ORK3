@@ -139,6 +139,15 @@ class Model_ArtsSciences extends Model
         return $this->AS->DeleteAward($request);
     }
 
+    public function get_my_judging($token)
+    {
+        return $this->AS->GetMyJudging($token);
+    }
+    public function can_manage_kingdom($token, $kingdom_id)
+    {
+        return !empty($this->AS->CanManageKingdom(['Token' => $token, 'KingdomId' => $kingdom_id])['Detail']);
+    }
+
     public function get_rec_context($request)
     {
         return $this->AS->GetRecContext($request);

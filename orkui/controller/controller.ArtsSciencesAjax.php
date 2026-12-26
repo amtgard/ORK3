@@ -58,16 +58,29 @@ class Controller_ArtsSciencesAjax extends Controller
     // (Controller_ArtsSciences / Kingdomnew A&S section -> window.AS_CSRF) and this
     // validation side read the exact same per-session token. Mirrors the CMS pattern.
 
-    // POST-only CSRF gate. Reads the token from the X-CSRF-Token header (preferred) or a
-    // csrf_token POST field and compares with hash_equals. GET reads never call this.
-    private function require_csrf()
+    // Actions that only read. These may be fetched with GET; every other action changes something, so
+    // it must be a POST that carries the CSRF token. New actions are protected unless listed here.
+    private const READ_ACTIONS = [
+        'get', 'taxonomy.list', 'criterion.list', 'participant.list', 'judge.list', 'entry.list',
+        'score.list', 'award.list', 'award.preview', 'rec.context', 'results', 'preset.preview',
+    ];
+    private const PRESET_READ_ACTIONS = ['list', 'get'];
+
+    // Reads the token from the X-CSRF-Token header (preferred) or a csrf_token POST field and
+    // compares with hash_equals.
+    private function require_csrf($is_read = false)
     {
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-            return;
+            if ($is_read) {
+                return;
+            }
+            http_response_code(405);
+            header('Allow: POST');
+            $this->respond(['status' => 1, 'error' => 'This action must be sent as a POST request']);
         }
         $sent = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? $_POST['csrf_token'] ?? '';
         if (!is_string($sent) || !hash_equals($this->_csrfToken(), $sent)) {
-            $this->respond(['status' => 9, 'error' => 'Invalid or expired request token']);
+            $this->respond(['status' => 9, 'error' => 'This page has expired. Reload it and try again.']);
         }
     }
 
@@ -114,6 +127,7 @@ class Controller_ArtsSciencesAjax extends Controller
             'AggregationMethod' => $_POST['AggregationMethod'] ?? 'average',
             'AnonymousJudging'  => !empty($_POST['AnonymousJudging']) ? 1 : 0,
             'Status'            => $_POST['Status'] ?? 'draft',
+            'ShareWithEntrants' => $_POST['ShareWithEntrants'] ?? 'none',
         ];
         // F40: idempotency guard — a rapid duplicate submit of the same
         // (KingdomId, Name, CompetitionDate) within a few seconds returns the prior
@@ -175,6 +189,14 @@ class Controller_ArtsSciencesAjax extends Controller
         $this->respond($this->unwrap($this->ArtsSciences->get_my_entries($this->token())));
     }
 
+    // Route: ArtsSciencesAjax/my_judging
+    // Open competitions the caller is a seated judge for (link on their own profile).
+    public function my_judging($p = null)
+    {
+        $this->require_login();
+        $this->respond($this->unwrap($this->ArtsSciences->get_my_judging($this->token())));
+    }
+
     // Route: ArtsSciencesAjax/my_entry_results/{entry_id}
     // Opt-in results view for one of the caller's OWN entries. The lib enforces ownership +
     // closed status + the competition's share_with_entrants setting and keeps judge identity
@@ -193,10 +215,10 @@ class Controller_ArtsSciencesAjax extends Controller
     public function comp($p = null)
     {
         $this->require_login();
-        $this->require_csrf();
         $parts = explode('/', $p ?? '');
         $competition_id = (int) preg_replace('/[^0-9]/', '', $parts[0] ?? '');
         $action = strtolower(trim($parts[1] ?? ''));
+        $this->require_csrf(in_array($action, self::READ_ACTIONS, true));
         if (!valid_id($competition_id)) {
             $this->respond(['status' => 1, 'error' => 'Invalid competition id']);
         }
@@ -230,7 +252,7 @@ class Controller_ArtsSciencesAjax extends Controller
                 foreach (['Name','Description','StartDateTime','EndDateTime','JudgingDeadline',
                           'CompetitionDate','EntriesDueAt','JudgingStartsAt','JudgingEndsAt',
                           'ScoringMin','ScoringMax','ScoringDefault','ScoringIncrement',
-                          'AggregationMethod','Status','ParkId','EventId'] as $k) {
+                          'AggregationMethod','Status','ShareWithEntrants','ParkId','EventId'] as $k) {
                     if (array_key_exists($k, $_POST)) {
                         $req[$k] = $_POST[$k];
                     }
@@ -253,7 +275,9 @@ class Controller_ArtsSciencesAjax extends Controller
                 return;
             case 'taxonomy.save':
                 $req['TaxonomyId']  = $_POST['TaxonomyId']  ?? null;
-                $req['ParentId']    = $_POST['ParentId']    ?? null;
+                if (array_key_exists('ParentId', $_POST)) {
+                    $req['ParentId'] = $_POST['ParentId'];
+                }
                 $req['Name']        = $_POST['Name']        ?? '';
                 $req['Description'] = $_POST['Description'] ?? '';
                 if (array_key_exists('Active', $_POST)) {
@@ -340,7 +364,7 @@ class Controller_ArtsSciencesAjax extends Controller
                 $this->respond($this->unwrap($this->ArtsSciences->get_entries($req)));
                 return;
             case 'entry.save':
-                foreach (['EntryId','ParticipantId','TaxonomyId','Title','Description','Documentation','EntryNumber'] as $k) {
+                foreach (['EntryId','ParticipantId','TaxonomyId','Title','Description','Documentation','EntryNumber','Status','Override'] as $k) {
                     if (array_key_exists($k, $_POST)) {
                         $req[$k] = $_POST[$k];
                     }
@@ -369,7 +393,7 @@ class Controller_ArtsSciencesAjax extends Controller
                 $this->respond($this->unwrap($this->ArtsSciences->get_scores($req)));
                 return;
             case 'score.save':
-                foreach (['EntryId','JudgeId','CriterionId','Score','Feedback'] as $k) {
+                foreach (['EntryId','JudgeId','CriterionId','Score','Feedback','Override'] as $k) {
                     if (array_key_exists($k, $_POST)) {
                         $req[$k] = $_POST[$k];
                     }
@@ -490,10 +514,10 @@ class Controller_ArtsSciencesAjax extends Controller
     public function preset($p = null)
     {
         $this->require_login();
-        $this->require_csrf();
         $parts = explode('/', $p ?? '');
         $kingdom_id = (int) preg_replace('/[^0-9]/', '', $parts[0] ?? '');
         $action     = strtolower(trim($parts[1] ?? ''));
+        $this->require_csrf(in_array($action, self::PRESET_READ_ACTIONS, true));
         if (!valid_id($kingdom_id)) {
             $this->respond(['status' => 1, 'error' => 'KingdomId required']);
         }

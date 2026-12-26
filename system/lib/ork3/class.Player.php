@@ -2842,6 +2842,11 @@ class Player extends Ork3
             $this->db->query($sql);
             $sql = "UPDATE " . DB_PREFIX . "selfreg_link SET created_by = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE created_by = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
+            // Arts & Sciences: a merged player keeps their entries, judge seats and published wins.
+            foreach (['as_participant', 'as_judge', 'as_winner'] as $_as_table) {
+                $this->db->Clear();
+                $this->db->query("UPDATE " . DB_PREFIX . $_as_table . " SET mundane_id = $_rc_to WHERE mundane_id = $_rc_from");
+            }
             // Bust the merged-into player's class cache; the source row is gone.
             $_ck = Ork3::$Lib->ghettocache->key(['MundaneId' => (int)$toMundane['id']]);
             Ork3::$Lib->ghettocache->bust('Player.GetPlayerClasses', $_ck);

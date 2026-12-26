@@ -43,7 +43,7 @@ class Controller_ArtsSciences extends Controller
         $this->data['menu']['kingdom'] = ['url' => UIR . 'Kingdom/profile/' . $kingdom_id, 'display' => $kn];
         $this->data['menu']['as']     = ['url' => UIR . 'ArtsSciences/index/' . $kingdom_id, 'display' => 'Arts &amp; Sciences'];
 
-        $this->data['can_manage'] = $uid > 0 && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_EDIT);
+        $this->data['can_manage'] = $this->ArtsSciences->can_manage_kingdom($this->session->token, $kingdom_id);
 
         // CSRF token for A&S mutating fetch() calls.
         $this->data['AsCsrf'] = $this->_csrfToken();
@@ -96,7 +96,7 @@ class Controller_ArtsSciences extends Controller
         $this->data['menu']['as']          = ['url' => UIR . 'ArtsSciences/index/' . $kingdom_id, 'display' => 'Arts &amp; Sciences'];
         $this->data['menu']['competition'] = ['url' => UIR . 'ArtsComp/' . $competition_id, 'display' => htmlspecialchars($competition['Name'], ENT_QUOTES)];
 
-        $isAdmin = $uid > 0 && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_EDIT);
+        $isAdmin = $this->ArtsSciences->can_manage_kingdom($this->session->token, $kingdom_id);
 
         // F6: resolve the caller's OWN judge_id via the lib (mundane_id -> judge_id), which is
         // never redacted even under anonymous judging. Scanning get_judges() for a MundaneId
@@ -150,8 +150,7 @@ class Controller_ArtsSciences extends Controller
         $competition = $comp['Detail'];
         $kingdom_id  = (int)$competition['KingdomId'];
 
-        $uid = (int)($this->session->user_id ?? 0);
-        if (!Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_EDIT)) {
+        if (!$this->ArtsSciences->can_manage_kingdom($this->session->token, $kingdom_id)) {
             http_response_code(403);
             echo 'Forbidden';
             exit;
@@ -166,6 +165,7 @@ class Controller_ArtsSciences extends Controller
 
         $criteria = $bundle['Criteria'];
         $entries  = $bundle['Entries'];
+        $closed   = strtolower((string)$competition['Status']) === 'closed';
 
         // F43: neutralize CSV formula / DDE injection — prefix any cell that begins with
         // a formula trigger (= + - @) or a control char (tab/CR/LF) with a single quote.
@@ -275,7 +275,7 @@ class Controller_ArtsSciences extends Controller
                     fputcsv($out, [
                         $csvSafe($a['Name']),
                         '',
-                        'No qualifying winner yet.',
+                        $closed ? 'No winner.' : 'No qualifying winner yet.',
                         '',
                         '',
                         $csvSafe($warnText),
@@ -318,8 +318,7 @@ class Controller_ArtsSciences extends Controller
         }
         $competition = $comp['Detail'];
         $kingdom_id  = (int)$competition['KingdomId'];
-        $uid = (int)($this->session->user_id ?? 0);
-        if (!Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_EDIT)) {
+        if (!$this->ArtsSciences->can_manage_kingdom($this->session->token, $kingdom_id)) {
             http_response_code(403);
             echo 'Forbidden';
             exit;
