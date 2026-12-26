@@ -45,7 +45,7 @@ class EmailMailing
     public static function Missing(): array
     {
         return EmailFeedback::Topic() !== '' ? []
-            : ['Bounce reports. Without them, dead addresses could get the ORK\'s email shut off. Set AMAZON_SES_FEEDBACK_TOPIC in config.php: see docs/email.md.'];
+            : ['Bounce reports. Without them, dead addresses could get the ORK\'s email shut off. Set AMAZON_SES_FEEDBACK_TOPIC to the ARN of the topic: see docs/email.md.'];
     }
 
     /**
@@ -186,7 +186,11 @@ class EmailMailing
         if ($problem !== '') {
             return $problem;
         }
-        foreach ($this->History($type) ?? [] as $before) {
+        $history = $this->History($type);
+        if ($history === null) {
+            return 'The ORK could not check whether this email is still being sent. Try again.';
+        }
+        foreach ($history as $before) {
             if ($before['status'] === 'sending') {
                 return 'This email is still being sent. Wait for it to finish, or stop it.';
             }

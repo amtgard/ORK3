@@ -204,7 +204,7 @@ Constants in `config.php`, or environment variables of the same name in dev:
 | `AMAZON_SES_FROM_EMAIL` | `ork3@amtgard.com` |
 | `AMAZON_SES_PORT` | `587` |
 | `AMAZON_SES_ENCRYPTION` | TLS is required. `none` is for Mailpit only |
-| `AMAZON_SES_FEEDBACK_TOPIC` | bounces and complaints are not received, and newsletters and announcements can't be sent |
+| `AMAZON_SES_FEEDBACK_TOPIC` (with the real SES, anything but an ARN counts as empty) | bounces and complaints are not received, and newsletters and announcements can't be sent |
 
 ## Local development
 

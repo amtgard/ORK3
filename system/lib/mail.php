@@ -178,6 +178,12 @@ final class Mail
         ];
     }
 
+    /** Whether mail goes out through the real Amazon SES, not a local catcher. */
+    public static function usesSes(): bool
+    {
+        return str_ends_with(strtolower(self::config()['host']), '.amazonaws.com');
+    }
+
     /** The config constant, else the environment variable of the same name, else ''. */
     public static function setting(string $name): string
     {

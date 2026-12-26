@@ -336,6 +336,53 @@ final class EmailMailingTest extends TestCase
         $this->assertSame(0, $this->fixture->count('email_mailing', '1 = 1'));
     }
 
+    public function test_it_does_not_start_when_it_cannot_tell_whether_it_is_being_sent(): void
+    {
+        $this->player('x@example.test');
+        global $DB;
+        $real = $DB;
+        // Everything works but reading the history.
+        $DB = new class ($real) {
+            public function __construct(private object $real)
+            {
+            }
+
+            public function __set(string $name, mixed $value): void
+            {
+                $this->real->$name = $value;
+            }
+
+            public function __call(string $method, array $args): mixed
+            {
+                return str_starts_with((string) ($args[0] ?? ''), 'SELECT c.n,') ? false : $this->real->$method(...$args);
+            }
+        };
+        try {
+            $mailing = new EmailMailing();
+        } finally {
+            $DB = $real;
+        }
+        $this->assertNull($mailing->History($this->type));
+        $this->assertStringContainsString('could not check', $mailing->Start($this->type, 2, $this->to(), false, 1));
+        $this->assertSame(0, $this->fixture->count('email_mailing', '1 = 1'));
+        $this->assertSame('', $this->start());
+    }
+
+    public function test_the_real_ses_needs_a_real_topic(): void
+    {
+        try {
+            foreach (['email-smtp.us-east-1.amazonaws.com' => false, 'ork3-php8-mail' => true] as $host => $ready) {
+                Mail::useConfig(['host' => $host]);
+                putenv('AMAZON_SES_FEEDBACK_TOPIC=dev');
+                $this->assertSame($ready, EmailMailing::Missing() === [], $host);
+                putenv('AMAZON_SES_FEEDBACK_TOPIC=arn:aws:sns:us-east-1:123456789012:ses');
+                $this->assertSame([], EmailMailing::Missing(), $host);
+            }
+        } finally {
+            Mail::useConfig(null);
+        }
+    }
+
     public function test_other_mail_goes_first(): void
     {
         $this->player('m1@example.test');

@@ -38,10 +38,15 @@ class EmailFeedback
         $this->fetch = $fetch ?? self::get(...);
     }
 
-    /** The one SNS topic we listen to, or '' when this server is not set up for it. */
+    /**
+     * The one SNS topic we listen to, or '' when this server is not set up for it.
+     * With the real SES it has to be an ARN: .dev.env has a placeholder for Mailpit.
+     */
     public static function Topic(): string
     {
-        return Mail::setting('AMAZON_SES_FEEDBACK_TOPIC');
+        $topic = Mail::setting('AMAZON_SES_FEEDBACK_TOPIC');
+
+        return Mail::usesSes() && !str_starts_with($topic, 'arn:aws') ? '' : $topic;
     }
 
     /**
