@@ -9,6 +9,12 @@ class BallotRefusal extends RuntimeException
     {
         return new self($message, self::NOT_ALLOWED);
     }
+
+    /** A row could not be held because someone else kept it too long. */
+    public static function busy(): self
+    {
+        return new self('Someone else is changing this right now. Try again in a moment.');
+    }
 }
 
 /**
@@ -19,18 +25,60 @@ class BallotStore extends Ork3
 {
     // -- SQL -------------------------------------------------------------------
 
+    private static bool $wide = false;
+
+    /**
+     * Runs $work with the connection speaking utf8mb4, as this module's tables do. The
+     * site's own connection is three-byte utf8, which turns an emoji into question
+     * marks, and it is put back afterwards so nothing else on it changes.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    private function wide(callable $work)
+    {
+        static $names = null;
+        if (self::$wide) {
+            return $work();
+        }
+        $this->db->Clear();
+        if ($names === null) {
+            $rs    = $this->db->DataSet('SELECT @@character_set_client AS cs, @@collation_connection AS co');
+            $prior = $rs && $rs->Next() ? $rs->CurrentFieldSet() : [];
+            $names = preg_match('/^\w+$/', (string) ($prior['cs'] ?? '')) && preg_match('/^\w+$/', (string) ($prior['co'] ?? '')) ? $prior['cs'] . ' COLLATE ' . $prior['co'] : '';
+        }
+        if ($names === '') {
+            return $work();
+        }
+        $this->db->Execute('SET NAMES utf8mb4');
+        self::$wide = true;
+        try {
+            return $work();
+        } finally {
+            self::$wide = false;
+            $this->db->Clear();
+            $this->db->Execute('SET NAMES ' . $names);
+            $this->db->Clear();
+        }
+    }
+
     /** @return list<array<string, mixed>> */
     protected function rows(string $sql, array $params = []): array
     {
-        $this->db->Clear();
-        $this->bind($params);
-        $rs  = $this->db->DataSet($sql);
-        $out = [];
-        while ($rs && $rs->Next()) {
-            $out[] = $rs->CurrentFieldSet();
-        }
-        $this->db->Clear();
-        return $out;
+        $read = function () use ($sql, $params) {
+            $this->db->Clear();
+            $this->bind($params);
+            $rs  = $this->db->DataSet($sql);
+            $out = [];
+            while ($rs && $rs->Next()) {
+                $out[] = $rs->CurrentFieldSet();
+            }
+            $this->db->Clear();
+            return $out;
+        };
+        // Only these tables hold four-byte characters.
+        return preg_match('/' . DB_PREFIX . '(ballot|corpora_)/', $sql) ? $this->wide($read) : $read();
     }
 
     protected function row(string $sql, array $params = []): ?array
@@ -41,10 +89,13 @@ class BallotStore extends Ork3
     /** Runs a write; a failed one throws, so a transaction around it rolls back. */
     protected function run(string $sql, array $params = []): void
     {
-        $this->db->Clear();
-        $this->bind($params);
-        $ok = $this->db->ExecuteChecked($sql);
-        $this->db->Clear();
+        $ok = $this->wide(function () use ($sql, $params) {
+            $this->db->Clear();
+            $this->bind($params);
+            $ok = $this->db->ExecuteChecked($sql);
+            $this->db->Clear();
+            return $ok;
+        });
         if (!$ok) {
             throw new RuntimeException('A ballot write failed.');
         }
@@ -54,11 +105,11 @@ class BallotStore extends Ork3
     protected function insert(string $table, array $values): int
     {
         $cols = array_keys($values);
-        $this->run(
-            'INSERT INTO ' . DB_PREFIX . $table . ' (' . implode(', ', $cols) . ') VALUES (:' . implode(', :', $cols) . ')',
-            $values
-        );
-        return (int) $this->db->GetLastInsertId();
+        // The id has to be read before anything else runs on the connection.
+        return $this->wide(function () use ($table, $cols, $values) {
+            $this->run('INSERT INTO ' . DB_PREFIX . $table . ' (' . implode(', ', $cols) . ') VALUES (:' . implode(', :', $cols) . ')', $values);
+            return (int) $this->db->GetLastInsertId();
+        });
     }
 
     /** @param array<string, mixed> $values column => value */
@@ -92,6 +143,25 @@ class BallotStore extends Ork3
             $this->db->RollbackTrans();
             throw $e;
         }
+    }
+
+    /**
+     * Runs $work in a transaction that holds a row from the start, so what $work reads
+     * and checks stays true until it is done. Do every check inside $work.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    protected function holding(string $table, string $key, int $id, callable $work)
+    {
+        return $this->atomically(function () use ($table, $key, $id, $work) {
+            $sql = 'SELECT ' . $key . ' FROM ' . DB_PREFIX . $table . ' WHERE ' . $key . ' = :id';
+            if ($this->row($sql . ' FOR UPDATE', ['id' => $id]) === null && $this->row($sql, ['id' => $id]) !== null) {
+                throw BallotRefusal::busy();
+            }
+            return $work();
+        });
     }
 
     private function bind(array $params): void

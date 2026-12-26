@@ -220,7 +220,7 @@ class Controller_BallotAjax extends Controller
 
     public function proposal_review()
     {
-        $this->act(fn ($uid, $in) => $this->Ballot->corpora()->review($uid, (int) $in['proposal_id'], (string) ($in['verdict'] ?? ''), (string) ($in['comment'] ?? '')));
+        $this->act(fn ($uid, $in) => $this->Ballot->corpora()->review($uid, (int) $in['proposal_id'], (string) ($in['verdict'] ?? ''), (string) ($in['comment'] ?? ''), (string) ($in['revision'] ?? '')));
     }
 
     public function corpora_import()

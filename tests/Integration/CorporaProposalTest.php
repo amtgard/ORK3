@@ -239,6 +239,94 @@ final class CorporaProposalTest extends TestCase
         $this->refused('Only kingdom officers', fn () => $this->c->importDocument($this->voter('ann'), 17, ['label' => 'x', 'blocks' => '[]']));
     }
 
+    private function text(int $doc, string $cite): string
+    {
+        return array_column($this->c->document($doc)['nodes'], 'text', 'cite')[$cite] ?? '';
+    }
+
+    public function testADraftOfAnEarlierVersionNamesWhatItDropsAndPutsItBack(): void
+    {
+        $id = $this->forwarded('Attend more', [$this->amend('I.1.2', 'Voting members should attend ten times.')]);
+        $this->c->setVoteStatus($id, 'passed');
+        $v2 = $this->c->integrate($this->pm, 17, [$id], 'v2', $this->c->tracked(17)['document']['revision'], true);
+
+        $old = $this->c->startDraft($this->pm, 17, 'v3', $this->doc);
+        $doc = $this->c->document($old);
+        $this->assertSame($v2, (int) $this->c->overtaken($doc)['document_id']);
+        $this->assertSame([$id => 'Attend more'], $this->c->dropped($doc));
+        $this->refused('not made from v2', fn () => $this->c->makeCurrent($this->pm, $old));
+        $this->c->makeCurrent($this->pm, $old, true);
+        $this->assertSame([$id], array_map('intval', array_column($this->c->awaitingIncorporation(17), 'proposal_id')));
+
+        // A draft of the version that has it needs no warning about it, and takes it off the list again.
+        $next = $this->c->startDraft($this->pm, 17, 'v4', $v2);
+        $copy = $this->c->startDraft($this->pm, 17, 'v4b', $next);
+        $this->assertSame([], $this->c->dropped($this->c->document($copy)), 'a copy of a draft counts from where that draft came from');
+        $this->c->makeCurrent($this->pm, $next, true);
+        $this->assertSame([], $this->c->awaitingIncorporation(17));
+        $this->assertNull($this->c->overtaken($this->c->document($this->c->startDraft($this->pm, 17, 'v5', $next))));
+    }
+
+    public function testNothingChangesWhileSomeoneElseHoldsIt(): void
+    {
+        $draft = $this->c->startDraft($this->pm, 17, 'v2', $this->doc);
+        $held  = fn (callable $do) => $this->whileHeld('corpora_document', 'document_id', $draft, $do);
+        $held(fn () => $this->c->deleteDraftDocument($this->pm, $draft));
+        $this->assertSame('draft', $this->c->document($draft)['status']);
+        $held(fn () => $this->c->makeCurrent($this->pm, $draft));
+        $this->assertSame($this->doc, (int) $this->c->currentDocument(17)['document_id']);
+        $this->c->makeCurrent($this->pm, $draft);
+        $this->refused('Only a draft', fn () => $this->c->deleteDraftDocument($this->pm, $draft));
+
+        $a  = $this->voter('author');
+        $id = $this->draft($a, 'Attend more', [$this->amend('I.1.2', 'Voting members should attend ten times.')]);
+        $this->whileHeld('corpora_proposal', 'proposal_id', $id, fn () => $this->c->submitProposal($a, $id));
+        $this->whileHeld('corpora_proposal', 'proposal_id', $id, fn () => $this->c->withdrawProposal($a, $id));
+        $this->c->submitProposal($a, $id);
+        $this->assertSame('submitted', $this->c->proposal($id, $a)['status']);
+    }
+
+    public function testAVoteOnWordingThatHasChangedIsRefused(): void
+    {
+        $m = $this->voter('member');
+        $this->c->setCommitteeMember($this->pm, 17, $m, true);
+        $a  = $this->voter('author');
+        $id = $this->draft($a, 'Attend more', [$this->amend('I.1.2', 'Voting members should attend ten times.')]);
+        $this->c->submitProposal($a, $id);
+        $seen = $this->c->proposal($id, $m)['revision'];
+        $now  = $this->c->saveProposal($this->pm, $id, ['changes' => [$this->amend('I.1.2', 'Voting members should attend twelve times.')]])['revision'];
+        $this->refused('has changed since you opened it', fn () => $this->c->review($m, $id, 'forward', '', $seen));
+        $this->c->review($m, $id, 'comment', 'Why ten?', $seen);
+        $this->c->review($m, $id, 'forward', '', $now);
+        $this->assertSame(1, $this->c->proposal($id, $m)['tally']['forward']);
+    }
+
+    public function testATypoFixReachesAProposalWrittenIntoADraftButNotTheRecord(): void
+    {
+        $this->c->makeCurrent($this->pm, $typo = $this->c->importDocument($this->pm, 17, ['label' => 'v1a', 'text' => str_replace('should attend', 'shuold attend', self::CORPORA)])['document_id'], true);
+        $change = ['op' => 'amend', 'cite' => 'I.1.2', 'original' => 'Voting members shuold attend six times.', 'text' => 'Voting members should attend ten times.'];
+        $in     = $this->forwarded('Attend more', [$change]);
+        $lost   = $this->forwarded('Voted down', [$change]);
+        $this->c->setVoteStatus($in, 'passed');
+        $this->c->setVoteStatus($lost, 'failed');
+        $draft = $this->c->integrate($this->pm, 17, [$in], 'v2', $this->c->tracked(17)['document']['revision'], false);
+        $this->c->fix($this->pm, $typo, 'I.1.2', $change['original'], 'Voting members should attend six times.', 'Spelling');
+        $this->c->deleteDraftDocument($this->pm, $draft);
+        $this->assertSame('', $this->c->tracked(17)['proposals'][0]['held']);
+        $this->assertSame($change['original'], $this->c->proposal($lost, 0)['changes'][0]['original']);
+    }
+
+    public function testEmojiInADraftSurviveAndDoNotLookLikeAnotherEdit(): void
+    {
+        $draft = $this->c->startDraft($this->pm, 17, 'v2', $this->doc);
+        $doc   = $this->c->document($draft);
+        $doc['nodes'][2]['text'] = "Dues \u{1F409} are owed.";
+        $r = $this->c->saveOutline($this->pm, $draft, $doc['revision'], $doc['nodes']);
+        $this->assertSame("Dues \u{1F409} are owed.", $this->text($draft, 'I.1.1'));
+        $this->assertSame($this->c->document($draft)['revision'], $r['revision']);
+        $this->c->saveOutline($this->pm, $draft, $r['revision'], $doc['nodes']);
+    }
+
     public function testAStaleQuoteStopsSubmission(): void
     {
         $a  = $this->voter('author');

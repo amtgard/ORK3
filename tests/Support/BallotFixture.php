@@ -128,6 +128,23 @@ trait BallotFixture
         $this->set($ballotId, ['vote_close_at' => date('Y-m-d H:i:s', time() - 1)]);
     }
 
+    /** Runs $do while another connection holds a row, as when someone else is partway through changing it. */
+    private function whileHeld(string $table, string $key, int $id, callable $do): void
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->Execute('SET SESSION innodb_lock_wait_timeout = 1');
+        $this->pdo->beginTransaction();
+        $this->pdo->query('SELECT 1 FROM ' . DB_PREFIX . "$table WHERE $key = $id FOR UPDATE")->fetchAll();
+        try {
+            $this->refused('Someone else is changing this', $do);
+        } finally {
+            $this->pdo->rollBack();
+            $DB->Clear();
+            $DB->Execute('SET SESSION innodb_lock_wait_timeout = 50');
+        }
+    }
+
     private static function in(string $when): string
     {
         return date('Y-m-d H:i:s', strtotime($when));

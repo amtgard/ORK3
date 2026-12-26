@@ -43,6 +43,49 @@ final class BallotTest extends TestCase
         return $c;
     }
 
+    /** Voting could open between checking the stage and making the change, and a rebuilt roll forgets who has voted. */
+    public function testNothingChangesWhileSomeoneElseHoldsTheBallot(): void
+    {
+        [$id, $item] = $this->election();
+        $c = $this->stand($item, $this->voter('ann'));
+        $this->whileHeld('ballot', 'ballot_id', $id, fn () => $this->b->refreshRoll($this->pm, $id));
+        $this->whileHeld('ballot', 'ballot_id', $id, fn () => $this->b->decideCandidate($this->pm, $c, false, 'No'));
+        $this->assertSame('qualified', $this->items($id)[0]['candidates'][0]['status']);
+        $this->b->refreshRoll($this->pm, $id);
+        $this->b->decideCandidate($this->pm, $c, false, 'No');
+        $this->assertSame('disqualified', $this->items($id)[0]['candidates'][0]['status']);
+    }
+
+    public function testARefreshKeepsWhoHasVotedOnceTheOpeningTimeHasCome(): void
+    {
+        [$id, $item] = $this->election();
+        $a = $this->voter('ann');
+        $this->stand($item, $a);
+        $this->openNow($id);
+        $this->b->refreshRoll($this->pm, $id);
+        $this->b->cast($a, $id, [$item => 'yes']);
+        $this->b->refreshRoll($this->pm, $id);
+        $this->assertSame(1, $this->b->turnout($id)['voted']);
+        $this->refused('already voted', fn () => $this->b->cast($a, $id, [$item => 'yes']));
+    }
+
+    public function testEmojiAreStoredWholeAndTheSharedConnectionIsPutBack(): void
+    {
+        global $DB;
+        $speaks = function () use ($DB) {
+            $DB->Clear();
+            $rs = $DB->DataSet('SELECT @@character_set_client AS cs, @@collation_connection AS co');
+            $rs->Next();
+            return $rs->cs . ' ' . $rs->co;
+        };
+        $before = $speaks();
+        [$id]   = $this->election();
+        $this->b->update($this->pm, $id, ['title' => "É \u{1F451}"]);
+        $this->assertSame("É \u{1F451}", $this->b->load($id)['title']);
+        $this->assertSame('C38920F09F9191', $this->pdo->query('SELECT HEX(title) FROM ' . DB_PREFIX . "ballot WHERE ballot_id = $id")->fetchColumn());
+        $this->assertSame($before, $speaks());
+    }
+
     public function testAnElectionFromDeclarationToSeating(): void
     {
         [$id, $item] = $this->election();

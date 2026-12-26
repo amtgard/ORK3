@@ -250,6 +250,7 @@
 		saved.textContent = 'Saving';
 		return send('proposal_save').then(function (d) {
 			revision = d.revision;
+			document.querySelectorAll('form[data-bl=proposal_review] [name=revision]').forEach(function (i) { i.value = revision; });
 			dirty = edits !== at;
 			saved.textContent = dirty ? 'Not saved' : 'Saved';
 			window.BlSay(msg, '');

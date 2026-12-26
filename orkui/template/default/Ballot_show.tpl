@@ -141,7 +141,7 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 </article>
 <?php endforeach; ?>
 <?php if ($_canIds): ?>
-	<div class="bl-castbar"><div><strong data-bl-tally>0 of <?=count($_canIds)?> answered</strong><span class="bl-sub">Your vote is secret. Officers can see that you voted, not how. The officer running this can see running totals.</span></div>
+	<div class="bl-castbar"><div><strong data-bl-tally>0 of <?=count($_canIds)?> answered</strong><span class="bl-sub">Your choices are stored without your name. Only officers can see who has voted, and only the officer running this can see totals before voting closes.</span></div>
 		<button class="bl-btn bl-btn-go" type="submit">Review and cast</button></div>
 	<p class="bl-msg" role="alert" hidden></p>
 </form>

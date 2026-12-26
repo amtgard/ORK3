@@ -49,7 +49,7 @@ Mark people who vote on paper under **Voters**. They cannot then vote online, an
 
 ## Secrecy
 
-The ORK records who voted and, separately, what was voted, with nothing joining the two. While voting is open, only the officer running it sees the running totals, so they can help if something goes wrong. That is the kingdom's Prime Minister on a kingdom vote and the park's on a park vote, or the next officer in line when the Prime Minister is on the ballot. Totals never say who cast a vote, but an officer who watches both the totals and the list of who has voted could work out some votes as they come in. In a very small vote, or one where everyone agrees, the result itself can still reveal how someone voted. A ballot cannot be changed once cast.
+The ORK records who voted and, separately, what was voted, with nothing joining the two. Only officers can see who has voted. While voting is open, only the officer running it sees the running totals, so they can help if something goes wrong. That is the kingdom's Prime Minister on a kingdom vote and the park's on a park vote, or the next officer in line when the Prime Minister is on the ballot. Totals never say who cast a vote, but an officer who watches both the totals and the list of who has voted could work out some votes as they come in. In a very small vote, or one where everyone agrees, the result itself can still reveal how someone voted. A ballot cannot be changed once cast.
 
 ## Vote on a corpora change
 
@@ -69,7 +69,7 @@ On the **Corpora** page, officers can:
 - **Bring in a Word file or PDF** (from Google Docs, download it as Word). The ORK sorts it into articles, sections, numbered items and tables, and shows what it found and what to check before you save. You can also paste the text.
 - **Write a new version** in the editor, from a blank page or a copy of the current one.
 
-Either makes a draft that only officers see. It lists what differs from the current version. **Make current** publishes it, and warns you if a newer version took effect after the draft was begun. Earlier versions stay readable. Restoring one names the passed changes it does not have and puts them back on the list to be written in.
+Either makes a draft that only officers see. It lists what differs from the current version. **Make current** publishes it, and warns you if the draft was not made from the current version. Earlier versions stay readable. Restoring one, or publishing a draft made from one, names the passed changes it does not have and puts them back on the list to be written in.
 
 **Download PDF** gives anyone the version they are reading as a finished document, with a cover, linked contents and page numbers.
 
