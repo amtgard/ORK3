@@ -118,6 +118,11 @@ class Model_ArtsSciences extends Model
         return $this->AS->DeleteEntry($request);
     }
 
+    public function get_result_scores($request)
+    {
+        return $this->AS->GetResultScores($request);
+    }
+
     public function get_scores($request)
     {
         return $this->AS->GetScores($request);

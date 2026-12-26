@@ -309,7 +309,7 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 			<button type="button" class="as-modal-close-btn" id="as-create-close" aria-label="Close">&times;</button>
 		</div>
 		<div class="as-modal-body">
-			<div class="as-field"><label>Name <span style="color:#e53e3e">*</span></label><input type="text" id="as-create-name" placeholder="e.g. Crown Qualifications A&amp;S 2026"></div>
+			<div class="as-field"><label>Name <span style="color:#e53e3e">*</span></label><input type="text" id="as-create-name" maxlength="255" placeholder="e.g. Crown Qualifications A&amp;S 2026"></div>
 			<div class="as-field"><label>Description</label><textarea id="as-create-desc"></textarea></div>
 			<div class="as-field-row">
 				<div class="as-field"><label>Competition Date</label><input type="text" id="as-create-date" placeholder="Select a date"></div>

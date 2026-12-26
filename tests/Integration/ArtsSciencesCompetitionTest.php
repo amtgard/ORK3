@@ -768,6 +768,9 @@ final class ArtsSciencesCompetitionTest extends TestCase
         foreach ($weights as $name => $weight) {
             $this->ok($this->call('officer', 'SaveCriterion', ['Name' => $name, 'Weight' => $weight]));
         }
+        if (!preg_grep('/documentation/i', array_keys($weights))) { // the award that needs it is in the way
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "as_award WHERE competition_id = {$this->cid} AND award_type = 'best_documentation'");
+        }
         foreach ($old as $id) {
             $this->ok($this->call('officer', 'DeleteCriterion', ['CriterionId' => $id]));
         }
@@ -1282,5 +1285,99 @@ final class ArtsSciencesCompetitionTest extends TestCase
             $this->assertStringContainsString('"division_id":' . $divisions['Master'], str_replace(' ', '', json_encode($awards['Best Master Entry']['Rules'])));
             $this->assertArrayHasKey('Best Novice Entry', $awards);
         }
+    }
+
+    // ---- code review ---------------------------------------------------
+
+    public function testWhatAnAwardNeedsCannotBeDeleted(): void
+    {
+        $brewing = (int)$this->ok($this->call('officer', 'SaveTaxonomy', ['Name' => 'Brewing']));
+        $mead    = (int)$this->ok($this->call('officer', 'SaveTaxonomy', ['Name' => 'Mead', 'ParentId' => $brewing]));
+        $award   = fn (array $rules): int => (int)$this->ok($this->call('officer', 'SaveAward', ['Name' => 'Needs it', 'AwardType' => 'custom', 'Rules' => $rules]));
+        $id = $award(['eligibility' => [['kind' => 'category', 'category_taxonomy_id' => $mead]]]);
+        $this->refused($this->call('officer', 'DeleteTaxonomy', ['TaxonomyId' => $mead]), 'Needs it');
+        $this->refused($this->call('officer', 'DeleteTaxonomy', ['TaxonomyId' => $brewing]), 'something inside it');
+        $preset = (int)$this->ok($this->call('officer', 'SaveTaxonomyPreset', ['KingdomId' => $this->kingdomId, 'Name' => 'AS test tax']));
+        $this->refused($this->call('officer', 'PreviewLoadPreset', ['PresetId' => $preset, 'Type' => 'taxonomy']), 'Needs it');
+        $this->refused($this->call('officer', 'LoadTaxonomyPreset', ['PresetId' => $preset]), 'Needs it');
+        $this->assertSame($mead, $this->field('Mead'));
+        $this->ok($this->call('officer', 'DeleteAward', ['AwardId' => $id]));
+        $this->ok($this->call('officer', 'DeleteTaxonomy', ['TaxonomyId' => $brewing]));
+
+        $crit = array_column($this->ok($this->call('officer', 'GetCriteria')), 'CriterionId', 'Name');
+        $this->refused($this->call('officer', 'DeleteCriterion', ['CriterionId' => $crit['Documentation']]), 'Best Documentation');
+        foreach ([
+            ['eligibility' => [['kind' => 'min_criterion', 'criterion_id' => $crit['Complexity'], 'threshold' => 3]]],
+            ['tiebreakers' => [['kind' => 'higher_in_criterion', 'criterion_id' => $crit['Complexity']]]],
+            ['ranking' => ['mode' => 'criterion_only', 'criterion_id' => $crit['Complexity']]],
+            ['ranking' => ['mode' => 'weighted', 'weights' => [$crit['Complexity'] => 2, $crit['Craftsmanship'] => 0]]],
+        ] as $rules) {
+            $id = $award($rules);
+            $this->refused($this->call('officer', 'DeleteCriterion', ['CriterionId' => $crit['Complexity']]), 'Needs it');
+            $this->ok($this->call('officer', 'DeleteAward', ['AwardId' => $id]));
+        }
+        $award(['ranking' => ['mode' => 'weighted', 'weights' => [$crit['Complexity'] => 2, $crit['Craftsmanship'] => 1]]]);
+        $this->ok($this->call('officer', 'DeleteCriterion', ['CriterionId' => $crit['Complexity']]));
+    }
+
+    public function testARuleWithoutItsNumberIsRefused(): void
+    {
+        $crit = $this->ok($this->call('officer', 'GetCriteria'))[0]['CriterionId'];
+        foreach ([['kind' => 'min_judges'], ['kind' => 'min_judges', 'value' => ''], ['kind' => 'min_criterion', 'criterion_id' => $crit], ['kind' => 'max_ladder_count', 'threshold' => '']] as $rule) {
+            $this->refused($this->call('officer', 'SaveAward', ['Name' => 'X', 'AwardType' => 'custom', 'Rules' => ['eligibility' => [$rule]]]), 'Enter');
+        }
+    }
+
+    public function testACompetingJudgeCannotPreviewTheStandings(): void
+    {
+        $ids = $this->seedJudging();
+        $this->scoreAll($ids, 'judge1', 'artisan1', 4);
+        $ask = ['Rules' => ['ranking' => ['mode' => 'single_best']]];
+        $this->ok($this->call('judge2', 'PreviewAward', $ask));
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "as_participant SET mundane_id = {$this->people['judge2']['mundane_id']} WHERE participant_id = {$ids['artisan2']}");
+        $this->refused($this->call('judge2', 'PreviewAward', $ask), 'once it closes');
+        $this->ok($this->call('officer', 'PreviewAward', $ask));
+    }
+
+    public function testHiddenNamesAreNotGivenAwayByTheirOrder(): void
+    {
+        $ids = $this->seedJudging(['AnonymousJudging' => 1]);
+        foreach (['artisan1' => 'Zed', 'artisan2' => 'Abe'] as $who => $name) {
+            $this->pdo->exec('UPDATE ' . DB_PREFIX . "as_participant SET persona = '$name' WHERE participant_id = {$ids[$who]}");
+        }
+        $order = [$ids['artisan1'], $ids['artisan2']];
+        $this->assertSame($order, array_column($this->ok($this->call('judge1', 'GetParticipants')), 'ParticipantId'));
+        $this->assertSame($order, array_column($this->ok($this->call('judge1', 'ComputeResults'))['Participants'], 'ParticipantId'));
+        $this->assertSame(array_reverse($order), array_column($this->ok($this->call('officer', 'GetParticipants')), 'ParticipantId'), 'officers still get them by name');
+
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "as_judge SET persona = 'Aaa', field_taxonomy_ids = '[" . $this->field('Smith') . "]' WHERE judge_id = {$ids['judge1']}");
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "as_judge SET persona = 'Zzz', field_taxonomy_ids = '[" . $this->field('Dragon') . "]' WHERE judge_id = {$ids['judge2']}");
+        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'open']));
+        foreach ($this->ok($this->call('judge1', 'GetJudges')) as $n => $j) {
+            $this->assertSame($n ? ['Judge (name hidden)', null, 'Dragon'] : ['Aaa', $ids['judge1'], 'Smith'], [$j['Persona'], $j['JudgeId'], $j['FieldName']]);
+        }
+    }
+
+    public function testNamesTooLongForTheirColumnAreRefused(): void
+    {
+        $long = str_repeat('é', 121);
+        foreach (['SaveTaxonomy' => 'Name', 'SaveCriterion' => 'Name', 'SaveParticipant' => 'Persona', 'SaveJudge' => 'Persona', 'SaveAward' => 'Name'] as $method => $key) {
+            $this->refused($this->call('officer', $method, [$key => $long]), 'too long');
+        }
+        $this->refused($this->call('officer', 'UpdateCompetition', ['Name' => str_repeat('x', 256)]), 'too long');
+        $this->ok($this->call('officer', 'SaveCriterion', ['Name' => str_repeat('é', 120)]));
+    }
+
+    public function testTheExportedScoresStayAsPublished(): void
+    {
+        $ids = $this->seedJudging();
+        $this->scoreAll($ids, 'judge1', 'artisan1', 4, 'Lovely');
+        $before = $this->ok($this->call('officer', 'GetResultScores'));
+        $this->assertSame([4.0, 'Lovely'], [$before[0]['Score'], $before[0]['Feedback']]);
+        $this->publish();
+        $this->ok($this->call('officer', 'SaveScore', ['EntryId' => $ids['entry_artisan1'], 'JudgeId' => $ids['judge1'], 'CriterionId' => $before[0]['CriterionId'], 'Score' => 1, 'Feedback' => 'Changed', 'Override' => 1]));
+        $this->as = new ArtsSciences();
+        $this->assertEquals($before, $this->ok($this->call('officer', 'GetResultScores')));
+        $this->refused($this->call('judge1', 'GetResultScores'));
     }
 }

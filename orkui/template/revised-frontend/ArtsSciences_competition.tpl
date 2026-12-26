@@ -1683,7 +1683,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			<div class="as-setup-settings">
 			<h3 class="as-section-title">Competition Settings</h3>
 			<div class="as-field-row">
-				<div class="as-field" style="flex:3"><label for="as-set-name">Name</label><input type="text" id="as-set-name" value="<?= htmlspecialchars($compName) ?>"></div>
+				<div class="as-field" style="flex:3"><label for="as-set-name">Name</label><input type="text" id="as-set-name" maxlength="255" value="<?= htmlspecialchars($compName) ?>"></div>
 				<div class="as-field"><label for="as-set-status">Status</label>
 					<select id="as-set-status">
 						<?php foreach ($statusLabels as $s => $slbl): if ($s === 'closed' && !$isClosed) continue; // published from the review ?>
@@ -1816,7 +1816,7 @@ Judges are never named.">?</span></label>
 		<div class="as-modal-body">
 			<input type="hidden" id="as-tax-id">
 			<input type="hidden" id="as-tax-parent">
-			<div class="as-field"><label for="as-tax-name">Name <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-tax-name" aria-required="true"></div>
+			<div class="as-field"><label for="as-tax-name">Name <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-tax-name" maxlength="120" aria-required="true"></div>
 			<div class="as-field"><label for="as-tax-desc">Description</label><textarea id="as-tax-desc"></textarea></div>
 		</div>
 		<div class="as-modal-footer"><button class="as-btn" data-close>Cancel</button><button class="as-btn as-btn-primary" id="as-tax-save">Save</button></div>
@@ -1832,7 +1832,7 @@ Judges are never named.">?</span></label>
 			<!-- M24: house player-search dropdown, now wired as a WAI-ARIA combobox (the input owns
 			     the listbox; the script keeps aria-expanded / aria-activedescendant in sync). -->
 			<div class="as-field" style="position:relative"><label for="as-part-search">Find existing player</label><input type="text" id="as-part-search" autocomplete="off" placeholder="Type 2+ letters of persona…" role="combobox" aria-expanded="false" aria-controls="as-part-results" aria-autocomplete="list" aria-haspopup="listbox" aria-describedby="as-part-search-help"><input type="hidden" id="as-part-mundane"><div class="as-ac-results" id="as-part-results" role="listbox" aria-label="Matching players"></div><div class="as-help" id="as-part-search-help">Optional — leaves Persona below empty if no match found.</div></div>
-			<div class="as-field"><label for="as-part-persona">Persona (display name)</label><input type="text" id="as-part-persona"></div>
+			<div class="as-field"><label for="as-part-persona">Persona (display name)</label><input type="text" id="as-part-persona" maxlength="120"></div>
 			<div class="as-field"><label for="as-part-notes">Notes</label><textarea id="as-part-notes"></textarea></div>
 		</div>
 		<div class="as-modal-footer"><button class="as-btn" data-close>Cancel</button><button class="as-btn as-btn-primary" id="as-part-save">Save</button></div>
@@ -1846,7 +1846,7 @@ Judges are never named.">?</span></label>
 		<div class="as-modal-body">
 			<input type="hidden" id="as-judge-id">
 			<div class="as-field" style="position:relative"><label for="as-judge-search">Find player</label><input type="text" id="as-judge-search" autocomplete="off" placeholder="Type 2+ letters…" role="combobox" aria-expanded="false" aria-controls="as-judge-results" aria-autocomplete="list" aria-haspopup="listbox" aria-describedby="as-judge-search-help"><input type="hidden" id="as-judge-mundane"><div class="as-ac-results" id="as-judge-results" role="listbox" aria-label="Matching players"></div><div class="as-help" id="as-judge-search-help">Search prioritises this competition's park, then kingdom, then everyone.</div></div>
-			<div class="as-field"><label for="as-judge-persona">Persona</label><input type="text" id="as-judge-persona"></div>
+			<div class="as-field"><label for="as-judge-persona">Persona</label><input type="text" id="as-judge-persona" maxlength="120"></div>
 			<div class="as-field"><span class="as-field-grouplabel" id="as-judge-fields-label">Field assignments <span style="color:#a0aec0;font-weight:400;text-transform:none;letter-spacing:0">(check zero or more — empty means any field)</span></span>
 				<div id="as-judge-fields" class="as-judge-fields" role="group" aria-labelledby="as-judge-fields-label"><div class="as-help">Loading fields…</div></div>
 			</div>
@@ -1881,8 +1881,8 @@ Judges are never named.">?</span></label>
 				<div class="as-help" id="as-entry-division-help" role="status" aria-live="polite"></div>
 			</div>
 			<div class="as-field-row">
-				<div class="as-field"><label for="as-entry-title">Title <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-entry-title" aria-required="true"></div>
-				<div class="as-field" data-entry-for="officer" style="max-width:160px"><label for="as-entry-number">Entry # (anonymizing tag)</label><input type="text" id="as-entry-number" placeholder="auto"></div>
+				<div class="as-field"><label for="as-entry-title">Title <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-entry-title" maxlength="255" aria-required="true"></div>
+				<div class="as-field" data-entry-for="officer" style="max-width:160px"><label for="as-entry-number">Entry # (anonymizing tag)</label><input type="text" id="as-entry-number" maxlength="40" placeholder="auto"></div>
 			</div>
 			<div class="as-field" id="as-entry-status-row"><label for="as-entry-status">Status</label>
 				<select id="as-entry-status">
@@ -1935,7 +1935,7 @@ Judges are never named.">?</span></label>
 		<div class="as-modal-body">
 			<input type="hidden" id="as-crit-id">
 			<div class="as-field-row">
-				<div class="as-field"><label for="as-crit-name">Name <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-crit-name" aria-required="true"></div>
+				<div class="as-field"><label for="as-crit-name">Name <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-crit-name" maxlength="120" aria-required="true"></div>
 				<div class="as-field" style="max-width:120px"><label for="as-crit-weight">Weight</label><input type="number" id="as-crit-weight" value="1" min="0" max="100" step="any" inputmode="decimal" aria-describedby="as-crit-share"></div>
 			</div>
 			<div class="as-help" id="as-crit-share" role="status" aria-live="polite" style="margin:-4px 0 10px"></div>
@@ -2027,7 +2027,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		<div class="as-modal-body">
 			<input type="hidden" id="as-award-id">
 			<div class="as-field-row">
-				<div class="as-field"><label for="as-award-name">Name <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-award-name" placeholder="e.g. Dragonmaster" aria-required="true"></div>
+				<div class="as-field"><label for="as-award-name">Name <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-award-name" maxlength="120" placeholder="e.g. Dragonmaster" aria-required="true"></div>
 			</div>
 			<div class="as-field"><label for="as-award-desc">Description</label><textarea id="as-award-desc" placeholder="What this award recognizes…"></textarea></div>
 
@@ -2144,16 +2144,17 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 <script>window.AS_CSRF = "<?= htmlspecialchars($AsCsrf ?? '', ENT_QUOTES) ?>";</script>
 <script>
 (function(){
-	var UIR = <?= json_encode(UIR) ?>;
-	var COMP_NAME = <?= json_encode($compName) ?>;
-	var AGG_METHOD = <?= json_encode((string)($competition['AggregationMethod'] ?? 'average')) ?>;
+	<?php /* JSON_HEX_TAG: an entry titled "<!--<script>" would keep the browser from ending this script. */ ?>
+	var UIR = <?= json_encode(UIR, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+	var COMP_NAME = <?= json_encode($compName, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+	var AGG_METHOD = <?= json_encode((string)($competition['AggregationMethod'] ?? 'average'), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	var COMP_ID = <?= (int)$cid ?>;
 	var KINGDOM_ID = <?= (int)$kingdom_id ?>;
 	var PARK_ID = <?= (int)$compParkId ?>;
 	var canManage = <?= $canManage ? 'true' : 'false' ?>;
 	var isJudge   = <?= $isJudge ? 'true' : 'false' ?>;
 	var IS_JUDGE_ONLY = <?= !empty($isJudgeOnly) ? 'true' : 'false' ?>;
-	var COMP_STATUS = <?= json_encode($compStatus) ?>;
+	var COMP_STATUS = <?= json_encode($compStatus, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	var COMP_CLOSED = <?= $isClosed ? 'true' : 'false' ?>;
 	var CAN_VIEW_LISTS = <?= $canViewLists ? 'true' : 'false' ?>;
 	var AWARD_TYPE_LABELS = {
@@ -2165,18 +2166,18 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// F15: server-computed results bundle for the initial paint. The FIRST Results-tab
 	// activation renders from this instead of firing a redundant compute_results fetch;
 	// later activations / manual Refresh refetch. (Already viewer-redacted by the lib.)
-	var INITIAL_RESULTS_BUNDLE = <?= json_encode($bundle) ?>;
+	var INITIAL_RESULTS_BUNDLE = <?= json_encode($bundle, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	// F2: a non-admin judge under anonymous judging must never see entrant persona —
 	// show the anonymizing Entry # instead (server also redacts, this is defence-in-depth).
 	var HIDE_PERSONA = <?= $hidePersona ? 'true' : 'false' ?>;
 	// The member's own entries and what they may do with them (GetMyCompetitionEntries).
-	var MY = <?= json_encode($my_entries ?? null) ?> || { Entries: [], CanEnter: false, WhyNot: '', Divisions: [], Mode: 'none' };
+	var MY = <?= json_encode($my_entries ?? null, JSON_HEX_TAG | JSON_HEX_AMP) ?> || { Entries: [], CanEnter: false, WhyNot: '', Divisions: [], Mode: 'none' };
 	var CAN_DIVIDE = <?= $canDivide ? 'true' : 'false' ?>;
 	var RESULTS_PUBLISHED = <?= $resultsPublished ? 'true' : 'false' ?>;
-	var ENTRIES_DUE = <?= json_encode($compEntriesDueAt ? date('M j', strtotime($compEntriesDueAt)) . ' at ' . date('g:i A', strtotime($compEntriesDueAt)) : '') ?>;
+	var ENTRIES_DUE = <?= json_encode($compEntriesDueAt ? date('M j', strtotime($compEntriesDueAt)) . ' at ' . date('g:i A', strtotime($compEntriesDueAt)) : '', JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	// The ladders a division or an award can limit. g is the key in a participant's Guilds.
 	var LADDERS = [{ id: 24, name: 'Owl', g: 'O' }, { id: 25, name: 'Dragon', g: 'D' }, { id: 22, name: 'Smith', g: 'S' }, { id: 26, name: 'Garber', g: 'G' }];
-	var NOVICE_CAPS = <?= json_encode(ArtsSciences::NOVICE_CAPS) ?>;
+	var NOVICE_CAPS = <?= json_encode(ArtsSciences::NOVICE_CAPS, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	var DIVISIONS = null;
 	function hasCap(caps, id){ return !!caps && caps[id] != null && caps[id] !== ''; }
 	// "5 and under on Owl, Dragon and Garber", or '' without limits.
@@ -2215,7 +2216,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	var SCORE_INCREMENT = <?= $scoringIncrement ?>;
 
 	// Award recommendations (judging form). Inlined kingdom award options + rec context cache.
-	var AS_REC_AWARD_OPTIONS_HTML = <?= json_encode('<option value="">Select award…</option>' . ($rec_award_options_html ?? '')) ?>;
+	var AS_REC_AWARD_OPTIONS_HTML = <?= json_encode('<option value="">Select award…</option>' . ($rec_award_options_html ?? ''), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	var AS_REC_NOTE_MAX = 400;
 	var AS_REC_CTX_BY_ENTRY = {}; // EntryId -> {HasArtisan, AwardRanks, ExistingRec}
 
@@ -3166,7 +3167,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	var RESULTS_VIEW = 'list';
 	var GRID_CRITERIA = [];
 	var LAST_RESULTS_ENTRIES = null;
-	var AGG_LABELS = <?= json_encode(array_map(function ($m) { return $m[0]; }, $aggMethods)) ?>;
+	var AGG_LABELS = <?= json_encode(array_map(function ($m) { return $m[0]; }, $aggMethods), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 	function gridNormFieldIds(v){
 		if (Array.isArray(v)) return v.map(Number).filter(function(n){ return !isNaN(n); });
 		if (typeof v === 'string' && v) {
@@ -5269,6 +5270,19 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var caps = readCaps(this);
 		setRule('ladder_caps', Object.keys(caps).length ? { kind: 'ladder_caps', caps: caps } : null);
 	});
+	// A new rule holds the number its box shows, so leaving the box alone saves what is on screen.
+	function newRule(kind){
+		if (kind === 'min_judges')       return { kind: kind, value: 2 };
+		if (kind === 'min_criterion')    return { kind: kind, criterion_id: '', threshold: Math.round((SCORE_MIN + 0.7 * (SCORE_MAX - SCORE_MIN)) * 10) / 10 };
+		if (kind === 'max_ladder_count') return { kind: kind, threshold: 5 };
+		return { kind: kind };
+	}
+	// Rules saved without their number: show what they have really been doing (matches_eligibility).
+	function fillRule(rule){
+		if (rule.kind === 'min_judges'       && rule.value == null)     rule.value = 1;
+		if (rule.kind === 'min_criterion'    && rule.threshold == null) rule.threshold = 0;
+		if (rule.kind === 'max_ladder_count' && rule.threshold == null) rule.threshold = 5;
+	}
 	function renderEligibilityList(){
 		var host = document.getElementById('as-elig-list');
 		host.innerHTML = '';
@@ -5285,7 +5299,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			host.appendChild(row);
 
 			row.querySelector('.as-elig-kind').addEventListener('change', function(e){
-				ruleState.eligibility[idx] = { kind: e.target.value };
+				ruleState.eligibility[idx] = newRule(e.target.value);
 				renderEligibilityList(); schedulePreview();
 			});
 			row.querySelectorAll('[data-arg]').forEach(function(el){
@@ -5316,15 +5330,15 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		}
 		if (kind === 'documentation_required') return '<span style="color:var(--ork-text-muted);font-size:0.85em">Entry must include documentation text.</span>';
 		if (kind === 'min_judges') {
-			return '<input type="number" data-arg="value" min="1" inputmode="numeric" aria-label="Minimum number of judges" value="' + (rule.value || 2) + '" style="width:70px"> or more judges';
+			return '<input type="number" data-arg="value" min="1" inputmode="numeric" aria-label="Minimum number of judges" value="' + rule.value + '" style="width:70px"> or more judges';
 		}
 		if (kind === 'min_criterion') {
 			return '<select data-arg="criterion_id" aria-label="Criterion">' + criterionOptions(false).replace('value="' + (rule.criterion_id || '') + '"', 'value="' + (rule.criterion_id || '') + '" selected') + '</select>'
 				// F49: a per-criterion score, so the competition's own scoring bounds apply directly.
-				+ '&nbsp;at least&nbsp;<input type="number" data-arg="threshold" min="' + SCORE_MIN + '" max="' + SCORE_MAX + '" step="0.1" inputmode="decimal" aria-label="Minimum score on this criterion" value="' + (rule.threshold != null ? rule.threshold : 3.5) + '" style="width:70px">';
+				+ '&nbsp;at least&nbsp;<input type="number" data-arg="threshold" min="' + SCORE_MIN + '" max="' + SCORE_MAX + '" step="0.1" inputmode="decimal" aria-label="Minimum score on this criterion" value="' + rule.threshold + '" style="width:70px">';
 		}
 		if (kind === 'max_ladder_count') {
-			return 'Holds at most&nbsp;<input type="number" data-arg="threshold" min="0" step="1" inputmode="numeric" aria-label="Maximum ladder award count" value="' + (rule.threshold != null ? rule.threshold : 5) + '" style="width:70px">'
+			return 'Holds at most&nbsp;<input type="number" data-arg="threshold" min="0" step="1" inputmode="numeric" aria-label="Maximum ladder award count" value="' + rule.threshold + '" style="width:70px">'
 				+ '&nbsp;<span style="color:var(--ork-text-muted);font-size:0.82em">orders of the entry’s own ladder (Owl, Dragon, Smith or Garber). A Master is always past the limit. Other fields are not checked.</span>';
 		}
 		return '';
@@ -5572,6 +5586,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				if (a) {
 					ruleState = JSON.parse(JSON.stringify(awardRules(a)));
 					if (!ruleState.preset) ruleState.preset = 'custom';
+					(ruleState.eligibility || []).forEach(fillRule);
 				} else {
 					applyPreset('best_in_show', 'New Award');
 				}

@@ -32,17 +32,23 @@ SET `rules` = REPLACE(REPLACE(`rules`,
         '{"kind":"novice","value":"exclude"}', '{"kind":"has_score"}')
 WHERE `rules` LIKE '%"kind":"novice"%';
 
--- Awards older than the rules column keep the rule their type stood for. best_novice needs nothing here:
--- without rules it already means the limits above.
+-- Awards older than the rules column keep the rule their type stood for (legacy_preset_to_rules).
+-- best_novice needs nothing here: without rules it already means the limits above.
 UPDATE `ork_as_award`
 SET `rules` = CONCAT('{"preset":"', `award_type`, '","eligibility":[',
         CASE `award_type`
-            WHEN 'best_in_field' THEN CONCAT('{"kind":"field","field_taxonomy_id":', `field_taxonomy_id`, '}')
-            WHEN 'best_in_category' THEN CONCAT('{"kind":"category","category_taxonomy_id":', `field_taxonomy_id`, '}')
+            WHEN 'best_in_field' THEN CONCAT('{"kind":"field","field_taxonomy_id":', COALESCE(`field_taxonomy_id`, 0), '}')
+            WHEN 'best_in_category' THEN CONCAT('{"kind":"category","category_taxonomy_id":', COALESCE(`field_taxonomy_id`, 0), '}')
             ELSE '' END,
-        '],"ranking":{"mode":"single_best"},"tiebreakers":[],"winners":{"mode":"single"}}')
-WHERE `novice_only` = 1 AND `rules` IS NULL
-    AND (`award_type` = 'best_in_show' OR (`award_type` IN ('best_in_field', 'best_in_category') AND `field_taxonomy_id` > 0));
+        '],"ranking":',
+        CASE `award_type`
+            WHEN 'best_documentation' THEN '{"mode":"criterion_only","criterion_id":"documentation"}'
+            WHEN 'best_x_of_y' THEN CONCAT('{"mode":"top_n_per_participant","n":', GREATEST(1, COALESCE(`top_n`, 5)), '}')
+            ELSE '{"mode":"single_best"}' END,
+        IF(`award_type` = 'best_x_of_y', CONCAT(',"diversity":{"min_fields":', COALESCE(`min_distinct_fields`, 0),
+            ',"min_categories":', COALESCE(`min_distinct_categories`, 0), '}'), ''),
+        ',"tiebreakers":[],"winners":{"mode":"single"}}')
+WHERE `novice_only` = 1 AND `rules` IS NULL AND `award_type` <> 'best_novice';
 
 UPDATE `ork_as_award`
 SET `rules` = JSON_ARRAY_APPEND(JSON_INSERT(`rules`, '$.eligibility', JSON_ARRAY()),

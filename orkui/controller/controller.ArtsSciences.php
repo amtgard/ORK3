@@ -187,7 +187,7 @@ class Controller_ArtsSciences extends Controller
         // of a separate get_scores() round trip for the main results table.
         foreach ($entries as $e) {
             $row = [
-                $e['EntryNumber'] ?? '',
+                $csvSafe($e['EntryNumber'] ?? ''),
                 $csvSafe($e['Title']),
                 $csvSafe($e['Persona']),
                 $csvSafe($e['DivisionName'] ?? ''),
@@ -205,22 +205,15 @@ class Controller_ArtsSciences extends Controller
         }
 
         if ($includeFeedback) {
-            // Raw per-judge scores + judge identities are only needed for the feedback
-            // section, so fetch them lazily here (F45).
-            $scoresResp = $this->ArtsSciences->get_scores(['Token' => $this->session->token, 'CompetitionId' => $competition_id]);
+            // From the same results as the table above, so the two agree after a late correction.
+            $scoresResp = $this->ArtsSciences->get_result_scores(['Token' => $this->session->token, 'CompetitionId' => $competition_id]);
             $rawScores  = (isset($scoresResp['Status']) && $scoresResp['Status'] == 0) ? ($scoresResp['Detail'] ?? []) : [];
             $judgesResp = $this->ArtsSciences->get_judges(['Token' => $this->session->token, 'CompetitionId' => $competition_id]);
             $judges     = (isset($judgesResp['Status']) && $judgesResp['Status'] == 0) ? ($judgesResp['Detail'] ?? []) : [];
 
-            // F44: pre-group scores by entry and index judges/criteria by id ONCE, then
-            // iterate linearly (was O(entries × scores × criteria)).
             $judgeById = [];
             foreach ($judges as $j) {
                 $judgeById[$j['JudgeId']] = $j;
-            }
-            $critById = [];
-            foreach ($criteria as $c) {
-                $critById[$c['CriterionId']] = $c;
             }
             $scoresByEntry = [];
             foreach ($rawScores as $s) {
@@ -232,14 +225,13 @@ class Controller_ArtsSciences extends Controller
             fputcsv($out, ['Entry #', 'Title', 'Participant', 'Judge', 'Criterion', 'Score', 'Feedback']);
             foreach ($entries as $e) {
                 foreach ($scoresByEntry[$e['EntryId']] ?? [] as $s) {
-                    $crit = $critById[$s['CriterionId']] ?? null;
-                    $j    = $judgeById[$s['JudgeId']] ?? null;
+                    $j = $judgeById[$s['JudgeId']] ?? null;
                     fputcsv($out, [
-                        $e['EntryNumber'] ?? '',
+                        $csvSafe($e['EntryNumber'] ?? ''),
                         $csvSafe($e['Title']),
                         $csvSafe($e['Persona']),
                         $csvSafe($j['Persona'] ?? ('Judge #' . $s['JudgeId'])),
-                        $crit['Name'] ?? ('Criterion #' . $s['CriterionId']),
+                        $csvSafe($s['CriterionName'] !== '' ? $s['CriterionName'] : 'Criterion #' . $s['CriterionId']),
                         $s['Score'],
                         $csvSafe($s['Feedback'] ?? ''),
                     ]);
@@ -254,7 +246,7 @@ class Controller_ArtsSciences extends Controller
         if ($awardResults) {
             $entryNumberById = [];
             foreach ($entries as $e) {
-                $entryNumberById[$e['EntryId']] = $e['EntryNumber'] ?? '';
+                $entryNumberById[$e['EntryId']] = $csvSafe($e['EntryNumber'] ?? '');
             }
             fputcsv($out, []);
             fputcsv($out, ['--- Award Winners ---']);
