@@ -435,21 +435,16 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-as-status-withdrawn{background:#edf2f7;color:#4a5568}
 .pna-as-status-disqualified{background:#fff5f5;color:#c53030}
 .pna-as-view-btn{flex-shrink:0}
-/* Results overlay header: the entry title is injected into the modal title. min-width:0 is
-   width-agnostic (the header is display:flex) and lets the title shrink instead of pushing the
-   close button out; the ellipsis clamp and the 44px floor are phone-only -- see below. */
+/* The entry title goes in the modal title: let it shrink before it pushes the close button out. */
 #pn-as-results-overlay .pn-modal-title{min-width:0}
 #pn-as-results-overlay .pn-modal-close-btn{flex-shrink:0}
 /* Narrow screens: stack the A&S entry row so the title gets a full-width wrapping line
    and the competition name, category, date, status and action stay visible. */
 @media(max-width:600px){
-/* Only here does the injected title actually crowd the close button out: on a wide screen the
-   title should keep wrapping inside the 560px box rather than truncating, and the close button
-   should keep the shared 30px circle every other pn modal on this page uses. */
 #pn-as-results-overlay .pn-modal-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pn-as-results-overlay .pn-modal-close-btn{min-width:44px;min-height:44px}
 .pna-as-row{flex-direction:column;align-items:stretch;gap:4px}
-.pna-as-row .pna-feed-label{order:1;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+.pna-as-row .pna-feed-label{order:1}
 .pna-as-row .pna-feed-sub{display:block}
 .pna-as-row .pna-feed-date{order:2;min-width:0}
 .pna-as-row .pna-as-status{order:3;align-self:flex-start}
@@ -964,7 +959,7 @@ html[data-theme="dark"] .pn-bonus-badge{background:#4a3f12;color:#fbd38d}
 /* Presets remain clickable: clicking one removes the pride flag and applies that color/gradient. Brighten on hover to signal it. */
 .pn-design-panel.pn-pride-active #pn-color-presets:hover,
 .pn-design-panel.pn-pride-active #pn-gradient-presets:hover{opacity:1}
-/* Shared section heading + checkbox toggle label inside Design panels */
+/* Arts & Sciences results on the Awards tab */
 .pn-asr-section{margin-top:24px}
 .pn-asr-heading{font-size:14px;font-weight:700;color:var(--ork-text,#2d3748);margin:0 0 8px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
 .pn-asr-heading i{color:#805ad5;margin-right:4px}
@@ -979,6 +974,7 @@ html[data-theme="dark"] .pn-bonus-badge{background:#4a3f12;color:#fbd38d}
 html[data-theme="dark"] .pn-asr-heading{background:transparent}
 html[data-theme="dark"] .pn-asr-won span{background:#744210;color:#fbd38d}
 @media(max-width:600px){.pn-asr-row{flex-wrap:wrap}.pn-asr-main{flex-basis:calc(100% - 100px)}.pn-asr-won{max-width:none;flex-basis:100%;justify-content:flex-start;padding-left:88px}}
+/* Shared section heading + checkbox toggle label inside Design panels */
 .pn-section-heading{font-size:13px;font-weight:700;color:#2d3748;margin-bottom:12px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
 .pn-section-toggle-label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#4a5568}
 /* Design modal title icon + About → Show Beltline toggle (theme-aware) */
@@ -2061,7 +2057,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 						<div class="pna-card" id="pna-as-card" style="display:none">
 							<div class="pna-card-title"><i class="fas fa-palette"></i> Recent Arts &amp; Sciences Entries</div>
 							<div id="pna-as-body"></div>
-							<?php if ($isOwnProfile && !(int)($Player['ShowAsResults'] ?? 0)): ?>
+							<?php if (!(int)($Player['ShowAsResults'] ?? 0)): ?>
 							<div class="pna-as-hint" id="pna-as-hint" style="display:none">You can show how you placed on your Awards tab. <button type="button" onclick="pnOpenDesignModal();document.querySelector('.pn-design-tab[data-panel=about]').click();document.getElementById('pn-design-show-as-results').scrollIntoView({block:'center'})">Turn it on in Design My Profile</button></div>
 							<?php endif; ?>
 						</div>
@@ -2678,17 +2674,16 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<!-- Arts & Sciences results: only when the player turned it on in Design My Profile -->
 				<div class="pn-asr-section" id="pn-as-results-section">
 					<h4 class="pn-asr-heading"><i class="fas fa-palette"></i> Arts &amp; Sciences Competition Results</h4>
-					<?php $_asrOrdinal = function ($n) { return $n . (in_array($n % 100, [11, 12, 13], true) ? 'th' : (['th', 'st', 'nd', 'rd'][$n % 10] ?? 'th')); }; ?>
 					<?php foreach ($AsResults as $_asr): ?>
 					<div class="pn-asr-row">
-						<div class="pn-asr-place"><b><?= $_asrOrdinal((int)$_asr['Rank']) ?></b> <span>of <?= (int)$_asr['Of'] ?></span><?php if (!empty($_asr['Division'])): ?><div class="pn-asr-where"><?= htmlspecialchars($_asr['Division']) ?></div><?php endif; ?></div>
+						<div class="pn-asr-place"><b><?= ArtsSciences::OrdinalLabel((int)$_asr['Rank']) ?></b> <span>of <?= (int)$_asr['Of'] ?></span><?php if (!empty($_asr['Division'])): ?><div class="pn-asr-where"><?= htmlspecialchars($_asr['Division']) ?></div><?php endif; ?></div>
 						<div class="pn-asr-main">
 							<div class="pn-asr-title"><?= htmlspecialchars($_asr['Title']) ?></div>
 							<div class="pn-asr-where"><a href="<?= UIR ?>ArtsComp/<?= (int)$_asr['CompetitionId'] ?>"><?= htmlspecialchars($_asr['CompetitionName']) ?></a><?= $_asr['TaxonomyName'] ? ' &middot; ' . htmlspecialchars($_asr['TaxonomyName']) : '' ?><?= $_asr['CompetitionDate'] ? ' &middot; ' . date('M j, Y', strtotime($_asr['CompetitionDate'])) : '' ?></div>
 							<?php if ($_asr['NamesHidden']): ?><div class="pn-asr-private"><i class="fas fa-eye-slash"></i> Only you can see this one. The competition keeps its entrants anonymous.</div><?php endif; ?>
 						</div>
 						<div class="pn-asr-won">
-							<?php foreach ($_asr['Awards'] as $_asw): ?><span><i class="fas fa-medal"></i> <?= htmlspecialchars($_asw['Name']) ?><?= $_asw['Place'] > 1 ? ', ' . $_asrOrdinal((int)$_asw['Place']) : '' ?></span><?php endforeach; ?>
+							<?php foreach ($_asr['Awards'] as $_asw): ?><span><i class="fas fa-medal"></i> <?= htmlspecialchars($_asw['Name']) ?><?= $_asw['Place'] > 1 ? ', ' . ArtsSciences::OrdinalLabel((int)$_asw['Place']) : '' ?></span><?php endforeach; ?>
 						</div>
 					</div>
 					<?php endforeach; ?>
@@ -8738,23 +8733,21 @@ $(function() {
 	// Judge identity is never surfaced (the lib returns blind scores/feedback).
 	if (PnConfig.isOwnProfile) {
 		(function() {
-			var asEsc = function(s) { return $('<div>').text(s == null ? '' : s).html(); };
 			var asViewLabels = AsEntryResults.label;
 			var asStatusLabels = { registered: 'Registered', checked_in: 'Checked In', withdrawn: 'Withdrawn', disqualified: 'Disqualified' };
 
 			function pnRenderAsEntries(entries) {
 				var card = document.getElementById('pna-as-card');
 				var body = document.getElementById('pna-as-body');
-				if (!card || !body) return;
 				if (!entries || !entries.length) { card.style.display = 'none'; return; }
 				var html = '';
 				entries.forEach(function(e) {
 					var eid   = parseInt(e.EntryId) || 0;
-					var title = asEsc(e.Title || 'Untitled entry');
-					var comp  = e.CompetitionName ? '<a href="' + PnConfig.uir + 'ArtsComp/' + (parseInt(e.CompetitionId) || 0) + '">' + asEsc(e.CompetitionName) + '</a>' : '';
-					var num   = e.EntryNumber ? 'entry #' + asEsc(e.EntryNumber) : '';
-					var tax   = e.TaxonomyName ? asEsc(e.TaxonomyName) : '';
-					var dt    = e.CompetitionDate ? asEsc(e.CompetitionDate) : '';
+					var title = escHtml(e.Title || 'Untitled entry');
+					var comp  = e.CompetitionName ? '<a href="' + PnConfig.uir + 'ArtsComp/' + (parseInt(e.CompetitionId) || 0) + '">' + escHtml(e.CompetitionName) + '</a>' : '';
+					var num   = e.EntryNumber ? 'entry #' + escHtml(e.EntryNumber) : '';
+					var tax   = e.TaxonomyName ? escHtml(e.TaxonomyName) : '';
+					var dt    = e.CompetitionDate ? escHtml(e.CompetitionDate) : '';
 					var st    = String(e.Status || '').toLowerCase();
 					var stLbl = asStatusLabels[st] || (e.Status || '');
 					// Once judging starts, where the competition stands says more than "Registered".
@@ -8764,9 +8757,9 @@ $(function() {
 						+ '<span class="pna-feed-label">' + title
 						+ ' <span class="pna-feed-sub pna-as-where">' + [comp, tax, num].filter(Boolean).join(' &middot; ') + '</span>'
 						+ '</span>';
-					if (stLbl) html += '<span class="pna-as-status pna-as-status-' + asEsc(st) + '">' + asEsc(stLbl) + '</span>';
+					if (stLbl) html += '<span class="pna-as-status pna-as-status-' + escHtml(st) + '">' + escHtml(stLbl) + '</span>';
 					if (e.Shareable) {
-						html += ' <button type="button" class="pn-btn pn-btn-ghost pn-btn-sm pna-as-view-btn" data-eid="' + eid + '" data-title="' + asEsc(e.Title || '').replace(/"/g, '&quot;') + '"><i class="fas fa-clipboard-check"></i> ' + (asViewLabels[e.Mode] || asViewLabels.scores_feedback) + '</button>';
+						html += ' <button type="button" class="pn-btn pn-btn-ghost pn-btn-sm pna-as-view-btn" data-eid="' + eid + '" data-title="' + escHtml(e.Title) + '"><i class="fas fa-clipboard-check"></i> ' + (asViewLabels[e.Mode] || asViewLabels.scores_feedback) + '</button>';
 					}
 					html += '</div>';
 				});
@@ -8778,21 +8771,19 @@ $(function() {
 
 			var asOverlay = document.getElementById('pn-as-results-overlay');
 			function pnCloseAsResults() {
-				if (asOverlay) asOverlay.classList.remove('pn-open');
+				asOverlay.classList.remove('pn-open');
 				document.body.style.overflow = '';
 			}
 			function pnOpenAsResults(eid, title) {
-				if (!asOverlay || !(parseInt(eid) > 0)) return;
+				if (!(parseInt(eid) > 0)) return;
 				var body    = document.getElementById('pn-as-results-body');
-				var titleEl = asOverlay.querySelector('.pn-modal-title');
-				if (titleEl) titleEl.innerHTML = '<i class="fas fa-clipboard-check pn-modal-title-icon"></i>' + (title ? asEsc(title) : 'Scores &amp; Feedback');
-				if (body) body.innerHTML = '<div class="pn-empty"><i class="fas fa-spinner fa-spin"></i> Loading&hellip;</div>';
+				asOverlay.querySelector('.pn-modal-title').innerHTML = '<i class="fas fa-clipboard-check pn-modal-title-icon"></i>' + (title ? escHtml(title) : 'Scores &amp; Feedback');
+				body.innerHTML = '<div class="pn-empty"><i class="fas fa-spinner fa-spin"></i> Loading&hellip;</div>';
 				asOverlay.classList.add('pn-open');
 				document.body.style.overflow = 'hidden';
 				$.getJSON(PnConfig.uir + 'ArtsSciencesAjax/my_entry_results/' + parseInt(eid), function(r) {
-					if (!body) return;
 					if (!r || r.status !== 0) {
-						body.innerHTML = '<div class="pn-empty">' + asEsc((r && r.error) || 'Scores and feedback are not available for this entry.') + '</div>';
+						body.innerHTML = '<div class="pn-empty">' + escHtml((r && r.error) || 'Scores and feedback are not available for this entry.') + '</div>';
 						return;
 					}
 					try {
@@ -8802,7 +8793,7 @@ $(function() {
 						body.innerHTML = '<div class="pn-empty">Unable to show scores and feedback.</div>';
 					}
 				}).fail(function() {
-					if (body) body.innerHTML = '<div class="pn-empty">Unable to load scores and feedback.</div>';
+					body.innerHTML = '<div class="pn-empty">Unable to load scores and feedback.</div>';
 				});
 			}
 
@@ -8814,13 +8805,13 @@ $(function() {
 			$.getJSON(PnConfig.uir + 'ArtsSciencesAjax/my_judging', function(r) {
 				var list = (r && r.status === 0) ? (r.result || []) : [];
 				var card = document.getElementById('pna-as-judge-card');
-				if (!card || !list.length) return;
+				if (!list.length) return;
 				document.getElementById('pna-as-judge-body').innerHTML = list.map(function(c) {
 					var live = c.Status === 'judging';
 					return '<div class="pna-feed-row pna-as-row">'
-						+ '<span class="pna-feed-date">' + asEsc(c.CompetitionDate || '') + '</span>'
-						+ '<span class="pna-feed-label">' + asEsc(c.Name) + ' <span class="pna-feed-sub">' + (live ? 'Judging is open' : 'Judging has not started') + '</span></span>'
-						+ ' <a class="pn-btn pn-btn-ghost pn-btn-sm pna-as-view-btn-link" href="' + PnConfig.uir + 'ArtsComp/' + parseInt(c.CompetitionId) + '&tab=judging"><i class="fas fa-gavel"></i> ' + (live ? 'Score entries' : 'View entries') + '</a>'
+						+ '<span class="pna-feed-date">' + escHtml(c.CompetitionDate) + '</span>'
+						+ '<span class="pna-feed-label">' + escHtml(c.Name) + ' <span class="pna-feed-sub">' + (live ? 'Judging is open' : 'Judging has not started') + '</span></span>'
+						+ ' <a class="pn-btn pn-btn-ghost pn-btn-sm" href="' + PnConfig.uir + 'ArtsComp/' + parseInt(c.CompetitionId) + '&tab=judging"><i class="fas fa-gavel"></i> ' + (live ? 'Score entries' : 'View entries') + '</a>'
 						+ '</div>';
 				}).join('');
 				card.style.display = '';
@@ -8829,13 +8820,11 @@ $(function() {
 			$(document).on('click', '.pna-as-view-btn', function() {
 				pnOpenAsResults(this.getAttribute('data-eid'), this.getAttribute('data-title') || '');
 			});
-			var asCloseBtn  = document.getElementById('pn-as-results-close-btn');
-			var asCancelBtn = document.getElementById('pn-as-results-cancel');
-			if (asCloseBtn)  asCloseBtn.addEventListener('click', pnCloseAsResults);
-			if (asCancelBtn) asCancelBtn.addEventListener('click', pnCloseAsResults);
-			if (asOverlay)   asOverlay.addEventListener('click', function(e) { if (e.target === asOverlay) pnCloseAsResults(); });
+			document.getElementById('pn-as-results-close-btn').addEventListener('click', pnCloseAsResults);
+			document.getElementById('pn-as-results-cancel').addEventListener('click', pnCloseAsResults);
+			asOverlay.addEventListener('click', function(e) { if (e.target === asOverlay) pnCloseAsResults(); });
 			document.addEventListener('keydown', function(e) {
-				if ((e.key === 'Escape' || e.keyCode === 27) && asOverlay && asOverlay.classList.contains('pn-open')) pnCloseAsResults();
+				if ((e.key === 'Escape' || e.keyCode === 27) && asOverlay.classList.contains('pn-open')) pnCloseAsResults();
 			});
 		})();
 	}

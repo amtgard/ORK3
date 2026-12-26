@@ -4,7 +4,7 @@
 --   judging_starts_at  -- judges start scoring
 --   judging_ends_at    -- judging window closes
 -- Legacy start_date_time/end_date_time/judging_deadline stay for backward compat
--- and are kept in sync by SaveCompetition.
+-- and are kept in sync by CreateCompetition and UpdateCompetition.
 
 ALTER TABLE ork_as_competition
   ADD COLUMN IF NOT EXISTS competition_date  DATE     DEFAULT NULL AFTER event_id,

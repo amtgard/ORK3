@@ -799,14 +799,13 @@
 				#kn-as-modal .kn-emod-header,
 				#kn-as-modal .kn-emod-footer{flex:0 0 auto}
 				#kn-as-modal .kn-emod-body{flex:1 1 auto;min-height:0;overflow-y:auto}
-				/* --- A&S competition card + status pill (classes, not JS-inlined colours) --- */
+				/* --- A&S competition card + status pill; the base colours are those of a draft --- */
 				.kn-as-card{border:1px solid var(--ork-border,#e2e8f0);border-left:4px solid #a0aec0}
+				.kn-as-card:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,0.08)}
 				.kn-as-pill{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;padding:2px 8px;border-radius:999px;white-space:nowrap;background:rgba(226,232,240,0.92);color:#4a5568}
-				.kn-as-status-draft{border-left-color:#a0aec0}
 				.kn-as-status-open{border-left-color:#38a169}
 				.kn-as-status-judging{border-left-color:#d69e2e}
 				.kn-as-status-closed{border-left-color:#e53e3e}
-				.kn-as-status-draft   .kn-as-pill{background:rgba(226,232,240,0.92);color:#4a5568}
 				.kn-as-status-open    .kn-as-pill{background:rgba(198,246,213,0.94);color:#22543d}
 				.kn-as-status-judging .kn-as-pill{background:rgba(250,240,199,0.96);color:#975a16}
 				.kn-as-status-closed  .kn-as-pill{background:rgba(254,215,215,0.96);color:#9b2c2c}
@@ -814,15 +813,9 @@
 				html[data-theme="dark"] .kn-as-status-open    .kn-as-pill{background:rgba(34,84,61,0.90);color:#9ae6b4}
 				html[data-theme="dark"] .kn-as-status-judging .kn-as-pill{background:rgba(116,66,16,0.92);color:#fbd38d}
 				html[data-theme="dark"] .kn-as-status-closed  .kn-as-pill{background:rgba(120,30,30,0.92);color:#feb2b2}
-				/* --- A&S icon-only workspace link: sizing parity with its button siblings ---
-				   This one is an <a>, which does NOT inherit the border-box sizing the
-				   <button> siblings get, so revised.css's 30x30 + 1px border rendered larger.
-				   Border-box makes the anchor measure exactly 30x30 like every sibling. */
+				/* A link, unlike the buttons beside it, adds its border to the 30px. */
 				.kn-as-section .kn-view-btn{box-sizing:border-box}
-				/* --- A&S icon-only workspace link: 44px minimum tap target ---
-				   Scoped to phones ONLY. min-width/min-height beat the width/height in
-				   revised.css, so as a base rule this grew the one A&S .kn-view-btn to 44px on
-				   desktop while every other .kn-view-btn on the page stayed 30px. */
+				/* Phones only: elsewhere it matches the other 30px buttons on the page. */
 				@media (max-width: 600px) {
 				.kn-as-section .kn-view-btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 				}
@@ -3759,8 +3752,6 @@ window.AS_CSRF = <?= json_encode($AsCsrf ?? '') ?>;
 	var KINGDOM_ID = <?= (int)$kingdom_id ?>;
 	var canManage = <?= !empty($CanManageKingdom) ? 'true' : 'false' ?>;
 
-	function escHtml(s){ return String(s == null ? '' : s).replace(/[&<>\"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c];}); }
-
 	function loadAsCompetitions(){
 		var host = document.getElementById('kn-as-list');
 		if (!host) return;
@@ -3769,34 +3760,29 @@ window.AS_CSRF = <?= json_encode($AsCsrf ?? '') ?>;
 			.then(function(j){
 				var list = (j && j.status === 0 && Array.isArray(j.result)) ? j.result : [];
 				if (!list.length) {
-					host.innerHTML = '<div class=\"kn-empty\" style=\"grid-column:1/-1\">No A&amp;S competitions yet'
+					host.innerHTML = '<div class="kn-empty" style="grid-column:1/-1">No A&amp;S competitions yet'
 						+ (canManage ? '. Click <strong>+ Add A&amp;S Competition</strong> to create one.' : '.')
 						+ '</div>';
 					return;
 				}
-				// Label map, not the raw value: the card CLASS is coerced to a known status, so
-				// printing escHtml(c.Status) let an unknown/empty status show its own literal
-				// text inside a draft-grey pill -- label and colour disagreeing.
 				var statusLabels = { draft:'Draft', open:'Open', judging:'Judging', closed:'Closed' };
 				host.innerHTML = list.map(function(c){
 					var status = statusLabels[c.Status] ? c.Status : 'draft';
 					var dateStr = c.StartDateTime ? new Date(c.StartDateTime).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
-					return '<a class=\"kn-as-card kn-as-status-' + status + '\" href=\"' + UIR + 'ArtsComp/' + c.CompetitionId + '\" '
-						+ 'style=\"display:flex;flex-direction:column;gap:6px;padding:12px 14px;background:var(--ork-card-bg,#fff);border-radius:8px;text-decoration:none;color:inherit;transition:transform 0.15s,box-shadow 0.15s\" '
-						+ 'onmouseover=\"this.style.transform=\'translateY(-2px)\';this.style.boxShadow=\'0 4px 12px rgba(0,0,0,0.08)\'\" '
-						+ 'onmouseout=\"this.style.transform=\'\';this.style.boxShadow=\'\'\">'
-						+ '<div style=\"display:flex;justify-content:space-between;align-items:flex-start;gap:8px\">'
-						+ '<div style=\"font-weight:600;font-size:13px\">' + escHtml(c.Name) + '</div>'
-						+ '<span class=\"kn-as-pill\">' + escHtml(statusLabels[status]) + '</span>'
+					return '<a class="kn-as-card kn-as-status-' + status + '" href="' + UIR + 'ArtsComp/' + c.CompetitionId + '" '
+						+ 'style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;background:var(--ork-card-bg,#fff);border-radius:8px;text-decoration:none;color:inherit;transition:transform 0.15s,box-shadow 0.15s">'
+						+ '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">'
+						+ '<div style="font-weight:600;font-size:13px">' + escHtml(c.Name) + '</div>'
+						+ '<span class="kn-as-pill">' + escHtml(statusLabels[status]) + '</span>'
 						+ '</div>'
-						+ '<div style=\"font-size:11px;color:var(--ork-text-muted,#718096);display:flex;gap:10px;flex-wrap:wrap\">'
-						+ (dateStr ? '<span><i class=\"far fa-calendar\"></i> ' + escHtml(dateStr) + '</span>' : '')
-						+ '<span><i class=\"fas fa-users\"></i> ' + (c.ParticipantCount || 0) + '</span>'
-						+ '<span><i class=\"fas fa-scroll\"></i> ' + (c.EntryCount || 0) + '</span>'
+						+ '<div style="font-size:11px;color:var(--ork-text-muted,#718096);display:flex;gap:10px;flex-wrap:wrap">'
+						+ (dateStr ? '<span><i class="far fa-calendar"></i> ' + escHtml(dateStr) + '</span>' : '')
+						+ '<span><i class="fas fa-users"></i> ' + (c.ParticipantCount || 0) + '</span>'
+						+ '<span><i class="fas fa-scroll"></i> ' + (c.EntryCount || 0) + '</span>'
 						+ '</div></a>';
 				}).join('');
 			})
-			.catch(function(err){ console.error('[KN A&S list] failed', err); host.innerHTML = '<div class=\"kn-empty\" style=\"grid-column:1/-1\">Failed to load competitions.</div>'; });
+			.catch(function(err){ console.error('[KN A&S list] failed', err); host.innerHTML = '<div class="kn-empty" style="grid-column:1/-1">Failed to load competitions.</div>'; });
 	}
 
 	window.knOpenAsModal = function(){
@@ -3843,31 +3829,16 @@ window.AS_CSRF = <?= json_encode($AsCsrf ?? '') ?>;
 	if (mEl) mEl.addEventListener('click', function(e){ if (e.target === mEl) knCloseAsModal(); });
 	document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { var m = document.getElementById('kn-as-modal'); if (m && m.classList.contains('kn-emod-open')) knCloseAsModal(); } });
 
-	// Lazy-load the A&S competition list the first time the Events tab is
-	// activated, matching how the Recommendations/Players tabs defer heavy work.
-	// Fetching on every kingdom-profile load was needless work for the many
-	// visitors who never open the Events tab.
+	// Loaded when the Events tab is first opened: knActivateTab (revised.js) calls this.
 	var asListLoaded = false;
-	function knMaybeLoadAsCompetitions(){
+	window.knLoadAsCompetitions = function(){
 		if (asListLoaded) return;
 		asListLoaded = true;
 		loadAsCompetitions();
-	}
-	// Hook the page's tab-activation so any path that opens Events (tab click,
-	// stat-card shortcut, deep-link) triggers the fetch exactly once. revised.js
-	// (loaded above) defines knActivateTab synchronously; its jQuery-ready
-	// deep-link handler runs after this inline block, so the wrapper is in place.
-	if (typeof window.knActivateTab === 'function') {
-		var knOrigActivateTab = window.knActivateTab;
-		window.knActivateTab = function(tab){
-			var r = knOrigActivateTab.apply(this, arguments);
-			if (tab === 'events') knMaybeLoadAsCompetitions();
-			return r;
-		};
-	}
-	// Safety net: if the Events panel is already visible at this point, load now.
+	};
+	// The tab may have been opened while the scripts above were still loading.
 	var knEventsPanel = document.getElementById('kn-tab-events');
-	if (knEventsPanel && knEventsPanel.style.display !== 'none') knMaybeLoadAsCompetitions();
+	if (knEventsPanel && knEventsPanel.style.display !== 'none') knLoadAsCompetitions();
 })();
 </script>
 

@@ -9,18 +9,9 @@ class Controller_ArtsSciences extends Controller
         $this->load_model('Award');
     }
 
-    public function index($kingdom_id = null)
+    // Make this the kingdom the session is in, as Controller_Kingdom does. Returns its name.
+    private function enter_kingdom($kingdom_id)
     {
-        // F3: require login — kills anonymous kingdom enumeration.
-        $this->require_login('ArtsSciences/index/' . (int)preg_replace('/[^0-9]/', '', (string)$kingdom_id));
-
-        $kingdom_id = (int) preg_replace('/[^0-9]/', '', (string)$kingdom_id);
-        if (!$kingdom_id) {
-            header('Location: ' . UIR);
-            exit;
-        }
-
-        // F34: drop stale cached kingdom identity when switching kingdoms (mirror Controller_Kingdom).
         if (($this->session->kingdom_id ?? null) != $kingdom_id) {
             unset($this->session->kingdom_name);
             unset($this->session->park_id);
@@ -30,7 +21,46 @@ class Controller_ArtsSciences extends Controller
         if (!isset($this->session->kingdom_name)) {
             $this->session->kingdom_name = $this->Kingdom->get_kingdom_name($kingdom_id);
         }
-        $kn = $this->session->kingdom_name;
+        return $this->session->kingdom_name;
+    }
+
+    // The competition and its results for a download only officers may have, or the end of the request.
+    private function officer_results($competition_id)
+    {
+        $competition_id = (int) preg_replace('/[^0-9]/', '', (string)$competition_id);
+        if (!$competition_id) {
+            http_response_code(404);
+            exit;
+        }
+        $ask  = ['CompetitionId' => $competition_id, 'Token' => $this->session->token];
+        $comp = $this->ArtsSciences->get_competition($ask);
+        if (!isset($comp['Status']) || $comp['Status'] != 0) {
+            http_response_code(404);
+            exit;
+        }
+        if (!$this->ArtsSciences->can_manage_kingdom($this->session->token, (int)$comp['Detail']['KingdomId'])) {
+            http_response_code(403);
+            echo 'Forbidden';
+            exit;
+        }
+        $results = $this->ArtsSciences->compute_results($ask);
+        if (!isset($results['Status']) || $results['Status'] != 0) {
+            http_response_code(500);
+            exit;
+        }
+        return [$comp['Detail'], $results['Detail']];
+    }
+
+    public function index($kingdom_id = null)
+    {
+        $kingdom_id = (int) preg_replace('/[^0-9]/', '', (string)$kingdom_id);
+        $this->require_login('ArtsSciences/index/' . $kingdom_id);
+        if (!$kingdom_id) {
+            header('Location: ' . UIR);
+            exit;
+        }
+
+        $kn = $this->enter_kingdom($kingdom_id);
 
         $this->template = '../revised-frontend/ArtsSciences_index.tpl';
         $this->data['page_title']     = 'A&S Competitions — ' . $kn;
@@ -41,7 +71,6 @@ class Controller_ArtsSciences extends Controller
 
         $this->data['can_manage'] = $this->ArtsSciences->can_manage_kingdom($this->session->token, $kingdom_id);
 
-        // CSRF token for A&S mutating fetch() calls.
         $this->data['AsCsrf'] = $this->_csrfToken();
 
         $resp = $this->ArtsSciences->list_competitions(['KingdomId' => $kingdom_id, 'Token' => $this->session->token]);
@@ -50,10 +79,8 @@ class Controller_ArtsSciences extends Controller
 
     public function competition($competition_id = null)
     {
-        // F3: require login — kills anonymous competition enumeration.
-        $this->require_login('ArtsComp/' . (int)preg_replace('/[^0-9]/', '', (string)$competition_id));
-
         $competition_id = (int) preg_replace('/[^0-9]/', '', (string)$competition_id);
+        $this->require_login('ArtsComp/' . $competition_id);
         if (!$competition_id) {
             header('Location: ' . UIR);
             exit;
@@ -67,20 +94,10 @@ class Controller_ArtsSciences extends Controller
         $competition = $comp['Detail'];
         $kingdom_id = (int)$competition['KingdomId'];
 
-        // F34: drop stale cached kingdom identity when switching kingdoms (mirror Controller_Kingdom).
-        if (($this->session->kingdom_id ?? null) != $kingdom_id) {
-            unset($this->session->kingdom_name);
-            unset($this->session->park_id);
-            unset($this->session->park_name);
-        }
-        $this->session->kingdom_id = $kingdom_id;
-        if (!isset($this->session->kingdom_name)) {
-            $this->session->kingdom_name = $this->Kingdom->get_kingdom_name($kingdom_id);
-        }
-        $kn = $this->session->kingdom_name;
+        $kn = $this->enter_kingdom($kingdom_id);
 
         $this->template = '../revised-frontend/ArtsSciences_competition.tpl';
-        // F36: escape competition name used as the page <title> (stored XSS vector).
+        // The layout prints page_title as it is.
         $this->data['page_title']    = htmlspecialchars($competition['Name'], ENT_QUOTES);
         $this->data['kingdom_id']    = $kingdom_id;
         $this->data['kingdom_name']  = $kn;
@@ -90,34 +107,23 @@ class Controller_ArtsSciences extends Controller
 
         $isAdmin = $this->ArtsSciences->can_manage_kingdom($this->session->token, $kingdom_id);
 
-        // F6: resolve the caller's OWN judge_id via the lib (mundane_id -> judge_id), which is
-        // never redacted even under anonymous judging. Scanning get_judges() for a MundaneId
-        // match misdetected real judges because that column is null when scores are blind.
+        // Asked of the library, because the list of judges hides who they are when judging is anonymous.
         $selfJudgeId = (int)$this->ArtsSciences->self_judge_id($this->session->token, $competition_id);
         $isJudge     = $selfJudgeId > 0;
 
-        // F3: publish results ONLY when the competition is closed OR the viewer is an
-        // admin/judge; otherwise the template renders a "not yet published" state.
-        $status = strtolower((string)($competition['Status'] ?? ''));
-        $bundle = null;
-        if ($status === 'closed' || $isAdmin || $isJudge) {
-            $results = $this->ArtsSciences->compute_results(['Token' => $this->session->token, 'CompetitionId' => $competition_id]);
-            $bundle  = (isset($results['Status']) && $results['Status'] == 0) ? ($results['Detail'] ?? null) : null;
-        }
+        // The library decides who may see them; anyone else gets the "not yet published" state.
+        $results = $this->ArtsSciences->compute_results(['Token' => $this->session->token, 'CompetitionId' => $competition_id]);
+        $bundle  = (isset($results['Status']) && $results['Status'] == 0) ? ($results['Detail'] ?? null) : null;
 
         $this->data['competition']       = $competition;
         $this->data['can_manage']        = $isAdmin;
         $this->data['is_judge']          = $isJudge;
         $this->data['self_judge_id']     = $isJudge ? $selfJudgeId : null;
-        // F15: this server-computed bundle also seeds the JS global INITIAL_RESULTS_BUNDLE so the
-        // first Results-tab activation renders without a second (client-side) compute round-trip.
         $this->data['results_bundle']    = $bundle;
-        $this->data['anonymous_judging'] = (int)($competition['AnonymousJudging'] ?? 0);
 
         $mine = $this->ArtsSciences->get_my_competition_entries(['Token' => $this->session->token, 'CompetitionId' => $competition_id]);
         $this->data['my_entries'] = (isset($mine['Status']) && $mine['Status'] == 0) ? $mine['Detail'] : null;
 
-        // CSRF token for A&S mutating fetch() calls.
         $this->data['AsCsrf'] = $this->_csrfToken();
 
         // Award option HTML for the in-judging recommendation form (only fetched when
@@ -129,41 +135,15 @@ class Controller_ArtsSciences extends Controller
 
     public function csv($competition_id = null)
     {
-        $competition_id = (int) preg_replace('/[^0-9]/', '', (string)$competition_id);
-        if (!$competition_id) {
-            http_response_code(404);
-            exit;
-        }
-
+        [$competition, $bundle] = $this->officer_results($competition_id);
+        $competition_id  = (int)$competition['CompetitionId'];
         $includeFeedback = !empty($this->request->IncludeFeedback);
-
-        $comp = $this->ArtsSciences->get_competition(['CompetitionId' => $competition_id, 'Token' => $this->session->token]);
-        if (!isset($comp['Status']) || $comp['Status'] != 0) {
-            http_response_code(404);
-            exit;
-        }
-        $competition = $comp['Detail'];
-        $kingdom_id  = (int)$competition['KingdomId'];
-
-        if (!$this->ArtsSciences->can_manage_kingdom($this->session->token, $kingdom_id)) {
-            http_response_code(403);
-            echo 'Forbidden';
-            exit;
-        }
-
-        $results = $this->ArtsSciences->compute_results(['Token' => $this->session->token, 'CompetitionId' => $competition_id]);
-        if (!isset($results['Status']) || $results['Status'] != 0) {
-            http_response_code(500);
-            exit;
-        }
-        $bundle = $results['Detail'];
 
         $criteria = $bundle['Criteria'];
         $entries  = $bundle['Entries'];
         $closed   = strtolower((string)$competition['Status']) === 'closed';
 
-        // F43: neutralize CSV formula / DDE injection — prefix any cell that begins with
-        // a formula trigger (= + - @) or a control char (tab/CR/LF) with a single quote.
+        // A cell starting with one of these would run as a formula in a spreadsheet.
         $csvSafe = function ($v) {
             $s = (string)$v;
             if ($s !== '' && preg_match('/^[=+\-@\t\r\n]/', $s)) {
@@ -183,8 +163,6 @@ class Controller_ArtsSciences extends Controller
         }
         fputcsv($out, $header);
 
-        // F45: reuse the per-criterion averages ComputeResults already computed instead
-        // of a separate get_scores() round trip for the main results table.
         foreach ($entries as $e) {
             $row = [
                 $csvSafe($e['EntryNumber'] ?? ''),
@@ -239,9 +217,6 @@ class Controller_ArtsSciences extends Controller
             }
         }
 
-        // F9: award winners section — export the winners compute_results already produced so the
-        // CSV agrees with the on-screen award table. This is an admin export (HasAuthority gate
-        // above), so identities are unredacted; reuse the $csvSafe formula-injection guard.
         $awardResults = $bundle['Awards'] ?? [];
         if ($awardResults) {
             $entryNumberById = [];
@@ -301,36 +276,11 @@ class Controller_ArtsSciences extends Controller
         exit;
     }
 
-    // #41: printable per-entry judge score sheet — a blank paper rubric for judging at the table.
-    // Self-contained print HTML (no layout chrome), built and echoed like csv(). Officer-gated;
-    // the artisan is hidden when the competition runs blind (anonymous judging).
+    // A blank score sheet for every entry, to print and judge with on paper. Officers get the entries
+    // with names, so an anonymous competition leaves them off here.
     public function sheet($competition_id = null)
     {
-        $competition_id = (int) preg_replace('/[^0-9]/', '', (string)$competition_id);
-        if (!$competition_id) {
-            http_response_code(404);
-            exit;
-        }
-        $comp = $this->ArtsSciences->get_competition(['CompetitionId' => $competition_id, 'Token' => $this->session->token]);
-        if (!isset($comp['Status']) || $comp['Status'] != 0) {
-            http_response_code(404);
-            exit;
-        }
-        $competition = $comp['Detail'];
-        $kingdom_id  = (int)$competition['KingdomId'];
-        if (!$this->ArtsSciences->can_manage_kingdom($this->session->token, $kingdom_id)) {
-            http_response_code(403);
-            echo 'Forbidden';
-            exit;
-        }
-        // Reuse the computed bundle: entries are already blind-redacted + status-filtered (#39),
-        // and criteria carry the rubric. We ignore any scores — this is a blank sheet.
-        $results = $this->ArtsSciences->compute_results(['Token' => $this->session->token, 'CompetitionId' => $competition_id]);
-        if (!isset($results['Status']) || $results['Status'] != 0) {
-            http_response_code(500);
-            exit;
-        }
-        $bundle   = $results['Detail'];
+        [$competition, $bundle] = $this->officer_results($competition_id);
         $criteria = $bundle['Criteria'] ?? [];
         $entries  = $bundle['Entries'] ?? [];
         $anon     = !empty($competition['AnonymousJudging']);

@@ -187,10 +187,8 @@ class Controller
                 unset($_SESSION['is_authorized_mundane_id']);
                 session_unset();
                 session_destroy();
-                // The A&S Ajax controller is served over XHR, where a header() redirect
-                // would be swallowed as an opaque cross-origin response and the stale
-                // session would silently keep writing. Emit a JSON 401 instead so the
-                // client can detect the replacement and stop.
+                // fetch() would follow the redirect below and hand the page the login form
+                // where it expects JSON.
                 if (get_class($this) === 'Controller_ArtsSciencesAjax') {
                     header('Content-Type: application/json', true, 401);
                     echo json_encode(['error' => 'session_replaced']);
@@ -312,11 +310,8 @@ class Controller
         return base64_encode($imgbinary);
     }
 
-    // Per-session CSRF token, lazily minted and stored in shared session state so every
-    // controller that emits it (window.AS_CSRF etc.) and every Ajax controller that
-    // validates it read the exact same value. Mirrors the CMS X-CSRF-Token pattern; lives
-    // on the base controller so unrelated controllers (ArtsSciences, ArtsSciencesAjax,
-    // Kingdom) can all agree on one token without duplicating the mint/read logic.
+    // The session's CSRF token for Arts & Sciences. Here because three controllers need the same one:
+    // two put it on a page and ArtsSciencesAjax checks it.
     protected function _csrfToken()
     {
         if (empty($this->session->as_csrf)) {

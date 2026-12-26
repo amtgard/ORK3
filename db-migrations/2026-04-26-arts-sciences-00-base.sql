@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS ork_as_competition (
     name                VARCHAR(255) NOT NULL,
     description         TEXT,
     -- LEGACY (app-synced duplicates, slated for removal): start_date_time,
-    -- end_date_time and judging_deadline are kept in sync by SaveCompetition with
+    -- end_date_time and judging_deadline are kept in sync by CreateCompetition and UpdateCompetition with
     -- the newer competition_date / entries_due_at / judging_starts_at /
     -- judging_ends_at columns added by 2026-04-26-arts-sciences-competition-dates.sql.
     -- New code should read/write the newer columns; these remain only for backward compat.

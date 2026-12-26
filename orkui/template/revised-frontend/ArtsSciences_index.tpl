@@ -111,8 +111,6 @@ html[data-theme="dark"] .as-status-closed  { background: rgba(229,62,62,0.18);  
 .as-btn:hover { background: var(--ork-bg-secondary); }
 .as-btn-primary { background: linear-gradient(135deg, #5a67d8, #805ad5); color: #fff; border: none; }
 .as-btn-primary:hover { filter: brightness(1.06); background: linear-gradient(135deg, #4c51bf, #6b46c1); color: #fff; }
-.as-btn-danger { background: transparent; color: #c53030; border: 1px solid rgba(229,62,62,0.3); }
-.as-btn-danger:hover { background: rgba(229,62,62,0.1); }
 
 #as-create-overlay {
 	position: fixed; inset: 0; background: rgba(0,0,0,0.5);
@@ -157,42 +155,6 @@ html[data-theme="dark"] .as-status-closed  { background: rgba(229,62,62,0.18);  
 .as-field .flatpickr-wrapper { position: relative; display: block; width: 100%; }
 .as-modal-body .flatpickr-calendar.static { z-index: 1200; }
 
-.as-help-tip { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: rgba(90,103,216,0.18); color: #4c51bf; font-size: 10px; font-weight: 700; cursor: help; margin-left: 4px; position: relative; vertical-align: middle; }
-html[data-theme="dark"] .as-help-tip { background: rgba(165,180,252,0.22); color: #c3dafe; }
-.as-help-tip:focus-visible { outline: 2px solid #5a67d8; outline-offset: 2px; }
-/* M28: .as-tip-open is the TOUCH path. :focus-visible does NOT match on tap for a
-   non-editable <span tabindex="0"> (the UA reserves it for keyboard focus), and a phone has
-   no hover — so without this selector the tip is unreachable on the very device the fixed
-   phone layout below was written for. The delegated handler in the script toggles the class.
-   Mirrors ArtsSciences_competition.tpl. */
-.as-help-tip[data-tip]:hover::after,
-.as-help-tip[data-tip]:focus-visible::after,
-.as-help-tip[data-tip].as-tip-open::after {
-	content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-	background: #2d3748; color: #fff; font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0;
-	white-space: pre-line; padding: 8px 12px; border-radius: 6px; z-index: 1500; pointer-events: none;
-	width: max-content; max-width: min(240px, calc(100vw - 32px));
-	line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,0.2); text-align: left;
-	border: 1px solid transparent;
-}
-.as-help-tip[data-tip]:hover::before,
-.as-help-tip[data-tip]:focus-visible::before,
-.as-help-tip[data-tip].as-tip-open::before {
-	content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
-	border: 6px solid transparent; border-bottom-color: #2d3748; z-index: 1501;
-}
-/* Dark mode: #2d3748 is the dark card colour, so the tip loses its edges. */
-html[data-theme="dark"] .as-help-tip[data-tip]:hover::after,
-html[data-theme="dark"] .as-help-tip[data-tip]:focus-visible::after,
-html[data-theme="dark"] .as-help-tip[data-tip].as-tip-open::after {
-	background: #4a5568; border-color: #718096; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
-}
-html[data-theme="dark"] .as-help-tip[data-tip]:hover::before,
-html[data-theme="dark"] .as-help-tip[data-tip]:focus-visible::before,
-html[data-theme="dark"] .as-help-tip[data-tip].as-tip-open::before { border-bottom-color: #718096; }
-/* Screen-reader copy of the tip text (paired with aria-describedby). */
-
-/* Inline create-modal feedback (replaces native alert) */
 .as-create-feedback {
 	display: none; margin-top: 6px;
 	padding: 8px 12px; border-radius: 6px;
@@ -218,22 +180,7 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 	.as-field-row { flex-wrap: wrap; }
 	.as-field-row > .as-field { flex: 1 1 45%; min-width: 0; }
 
-	/* M29: 16x16 is not a tappable trigger — give the "?" a proportionate bump (the full 44px
-	   would tower over the 0.82em label text beside it). Same value competition.tpl uses. */
-	.as-help-tip { width: 24px; height: 24px; font-size: 12px; }
-
-	/* Pin the help tip to the viewport so it can never run off an edge. */
-	.as-help-tip[data-tip]:hover::after,
-	.as-help-tip[data-tip]:focus-visible::after,
-	.as-help-tip[data-tip].as-tip-open::after {
-		position: fixed; top: auto; bottom: 16px; left: 16px; right: 16px;
-		transform: none; width: auto; max-width: none;
-	}
-	.as-help-tip[data-tip]:hover::before,
-	.as-help-tip[data-tip]:focus-visible::before,
-	.as-help-tip[data-tip].as-tip-open::before { display: none; }
-
-	/* M15: top-align the modal instead of centring it, so an autofocused field is not sitting
+	/* Top-align the modal instead of centring it, so an autofocused field is not sitting
 	   where the software keyboard lands. The box keeps its own inner scroll. */
 	#as-create-overlay { align-items: flex-start; }
 	.as-modal-box {
@@ -349,43 +296,13 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 	var KINGDOM_ID = <?= (int)$kingdom_id ?>;
 	var canManage = <?= $canManage ? 'true' : 'false' ?>;
 
-	// --------- M28: touch path for the "?" help tip ---------
-	// A phone has no hover, and :focus-visible does not match on tap for a non-editable
-	// <span tabindex="0">, so the tip's CSS alone is unreachable there. Tapping the trigger
-	// toggles .as-tip-open (the CSS mirrors the :hover / :focus-visible rules); tapping
-	// elsewhere or pressing Escape closes it. Ported from ArtsSciences_competition.tpl.
-	function asCloseTips(except) {
-		document.querySelectorAll('.as-tip-open').forEach(function(el){ if (el !== except) el.classList.remove('as-tip-open'); });
-	}
-	function asTipTrigger(target) {
-		return (target && target.closest) ? target.closest('.as-help-tip[data-tip]') : null;
-	}
-	document.addEventListener('click', function(e){
-		var t = asTipTrigger(e.target);
-		asCloseTips(t);
-		if (!t) return;
-		// The "?" lives INSIDE a <label>, so an un-prevented click would be forwarded to that
-		// label's control — opening the very select the tip is explaining.
-		if (t.closest('label')) e.preventDefault();
-		t.classList.toggle('as-tip-open');
-	});
-	document.addEventListener('keydown', function(e){
-		if (e.key === 'Escape') { asCloseTips(null); return; }
-		if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
-		// Enter / Space on the focusable trigger toggles it, matching the tap behaviour.
-		var t = asTipTrigger(e.target);
-		if (!t || !t.hasAttribute('tabindex')) return;
-		e.preventDefault();
-		asCloseTips(t);
-		t.classList.toggle('as-tip-open');
-	});
-
 	if (!canManage) return;
 
 	var overlay = document.getElementById('as-create-overlay');
 	var openBtn = document.getElementById('as-create-btn');
-	function showFeedback(msg){ var fb = document.getElementById('as-create-feedback'); if (fb) { fb.textContent = msg; fb.style.display = 'block'; } }
-	function clearFeedback(){ var fb = document.getElementById('as-create-feedback'); if (fb) { fb.textContent = ''; fb.style.display = 'none'; } }
+	var feedback = document.getElementById('as-create-feedback');
+	function showFeedback(msg){ feedback.textContent = msg; feedback.style.display = 'block'; }
+	function clearFeedback(){ feedback.textContent = ''; feedback.style.display = 'none'; }
 
 	// Dialog a11y: trap Tab within the open modal and restore focus to the trigger on close.
 	var AS_MODAL_LAST_FOCUS = null;
@@ -394,9 +311,7 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 			'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 		)).filter(function(el){ return el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement; });
 	}
-	// Created ONCE. A per-open closure would be re-assigned by a second open() before its
-	// close(), orphaning the first listener and double-intercepting Tab; with a stable
-	// reference addEventListener de-dupes, so the trap can never be bound twice.
+	// One function for every opening, so adding it twice cannot trap Tab twice.
 	function asTrap(e){
 		if (e.key !== 'Tab') return;
 		var f = asFocusables(overlay); if (!f.length) return;
@@ -409,16 +324,14 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 		AS_MODAL_LAST_FOCUS = document.activeElement;
 		overlay.classList.add('as-open'); document.body.style.overflow='hidden';
 		overlay.addEventListener('keydown', asTrap);
-		setTimeout(function(){ var n=document.getElementById('as-create-name'); if(n)n.focus(); }, 60);
+		setTimeout(function(){ document.getElementById('as-create-name').focus(); }, 60);
 	}
 	function close(){
 		overlay.classList.remove('as-open'); document.body.style.overflow='';
 		overlay.removeEventListener('keydown', asTrap);
-		var back = AS_MODAL_LAST_FOCUS && typeof AS_MODAL_LAST_FOCUS.focus === 'function' ? AS_MODAL_LAST_FOCUS : openBtn;
-		if (back && typeof back.focus === 'function') back.focus();
-		AS_MODAL_LAST_FOCUS = null;
+		AS_MODAL_LAST_FOCUS.focus();
 	}
-	if (openBtn) openBtn.addEventListener('click', open);
+	openBtn.addEventListener('click', open);
 	document.getElementById('as-create-close').addEventListener('click', close);
 	document.getElementById('as-create-cancel').addEventListener('click', close);
 	overlay.addEventListener('click', function(e){ if (e.target === overlay) close(); });
@@ -437,9 +350,9 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 	}
 
 	var submitBtn = document.getElementById('as-create-submit');
-	var submitBtnHtml = submitBtn ? submitBtn.innerHTML : '';
-	function lockSubmit(){ if (!submitBtn) return; submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> &nbsp;Creating…'; }
-	function unlockSubmit(){ if (!submitBtn) return; submitBtn.disabled = false; submitBtn.innerHTML = submitBtnHtml; }
+	var submitBtnHtml = submitBtn.innerHTML;
+	function lockSubmit(){ submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> &nbsp;Creating…'; }
+	function unlockSubmit(){ submitBtn.disabled = false; submitBtn.innerHTML = submitBtnHtml; }
 
 	submitBtn.addEventListener('click', function(){
 		if (submitBtn.disabled) return;

@@ -3367,6 +3367,9 @@ function knActivateTab(tab) {
     if (tab === 'events' && knCalendar) {
         knCalendar.updateSize();
     }
+    if (tab === 'events' && window.knLoadAsCompetitions) {
+        window.knLoadAsCompetitions();
+    }
     if (tab === 'recommendations') {
         knLazyLoadRecs();
     }

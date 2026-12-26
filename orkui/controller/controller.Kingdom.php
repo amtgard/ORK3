@@ -228,8 +228,7 @@ class Controller_Kingdom extends Controller
         $this->load_model('Recap');
         $this->data['week_recap'] = $this->Recap->get();
 
-        // CSRF token for the A&S section's mutating fetch() calls (window.AS_CSRF).
-        // Must match the token Controller_ArtsSciencesAjax validates on POST.
+        // For the Arts & Sciences section, which creates competitions from this page.
         $this->data['AsCsrf'] = $this->_csrfToken();
 
         $this->data['menu']['kingdom'] = [

@@ -725,7 +725,7 @@ class ArtsSciences extends Ork3
                         $win->aggregate = (float)$w['Aggregate'];
                     }
                     $win->rank        = $place;
-                    $win->place_label = $this->ordinal_label($place);
+                    $win->place_label = self::OrdinalLabel($place);
                     $win->warnings    = $warn;
                     $this->db->Clear();
                     $win->save();
@@ -735,7 +735,7 @@ class ArtsSciences extends Ork3
     }
 
     // "1st", "2nd", "3rd", "4th"; '' for anything below 1.
-    private function ordinal_label($n)
+    public static function OrdinalLabel($n)
     {
         $n = (int)$n;
         if ($n <= 0) {
@@ -4244,7 +4244,7 @@ class ArtsSciences extends Ork3
                     $needs_choice = true;
                     $warnings[] = [
                         'kind'    => 'unresolved_tie',
-                        'message' => "$level are tied for " . $this->ordinal_label($last) . ' and nothing in the rules separates them. Choose one, or give it to them jointly.',
+                        'message' => "$level are tied for " . self::OrdinalLabel($last) . ' and nothing in the rules separates them. Choose one, or give it to them jointly.',
                     ];
                 }
             }
