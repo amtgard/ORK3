@@ -236,9 +236,8 @@ class ArtsSciences extends Ork3
         return ($rs && $rs->next()) ? (int)$rs->judge_id : 0;
     }
 
-    // F6: the CALLER'S OWN seated judge_id (resolved via their mundane_id), NEVER redacted even
-    // under anonymous judging — so the page can identify a judge's own row/scores. 0 if the caller
-    // is not authenticated or not seated as a judge on this competition.
+    // The caller's own judge_id, or 0. Not hidden from them under anonymous judging, so the page can
+    // find their own row and scores.
     public function self_judge_id($token, $competition_id)
     {
         $mid = (int) Ork3::$Lib->authorization->IsAuthorized($token);
@@ -248,9 +247,7 @@ class ArtsSciences extends Ork3
         return $this->judge_id_for_mundane($mid, (int)$competition_id);
     }
 
-    // F13: load a competition's taxonomy id -> parent_id map in one query so field-root resolution
-    // (field_root_from_map) can walk the tree in memory instead of one SELECT per level. parent_id
-    // is normalized to 0 for roots. Returns [ taxonomy_id => parent_id_or_0 ].
+    // [taxonomy_id => parent_id, 0 for a root] for a whole competition, for field_root_from_map.
     private function taxonomy_parent_map($competition_id)
     {
         $cid = (int)$competition_id;
@@ -285,27 +282,22 @@ class ArtsSciences extends Ork3
     // Competition
     // ------------------------------------------------------------------
 
-    // F22: the ENUM domains for the status and aggregation_method columns. A shared const so
-    // CreateCompetition and UpdateCompetition validate against the same list before writing —
-    // an out-of-domain value would otherwise be silently coerced/rejected by the ENUM column.
+    // The ENUM domains of the status and aggregation_method columns. Checked before writing, since the
+    // column would turn an unknown value into '' without a word.
     public const VALID_STATUSES = ['draft', 'open', 'judging', 'closed'];
     public const VALID_AGGREGATION_METHODS = ['average', 'sum', 'median', 'drop_high', 'drop_low', 'drop_both'];
     // What a competition may be set to. The others are kept for competitions that already use them:
     // a sum rewards whichever entry more judges reached (and equals the average when all reached it),
     // and dropping one end only pushes the entries with more judges up or down against the rest.
     public const OFFERED_AGGREGATION_METHODS = ['average', 'median', 'drop_both'];
-    // #40: entrant results-sharing modes (ork_as_competition.share_with_entrants ENUM). Validated
-    // against this domain on Create/Update so an out-of-domain value never reaches the ENUM column.
+    // The share_with_entrants ENUM: what entrants see of their own results.
     public const VALID_SHARE_MODES = ['none', 'feedback', 'scores', 'scores_feedback'];
-    // #39: entry lifecycle statuses (ork_as_entry.status ENUM). 'withdrawn'/'disqualified' are
-    // EXCLUDED from aggregation/leaderboard/grid/award computation (kept in raw entry lists).
+    // The entry status ENUM.
     public const VALID_ENTRY_STATUSES = ['registered', 'checked_in', 'withdrawn', 'disqualified'];
-    // #39: entry statuses removed from results computation (but still listed in GetEntries).
+    // Left out of the results, but still listed among the entries.
     public const EXCLUDED_ENTRY_STATUSES = ['withdrawn', 'disqualified'];
 
-    // #20: build an optional trailing " LIMIT n OFFSET m" clause from request Limit/Offset (both
-    // optional integers). Returns '' when no Limit is supplied so existing unpaginated callers are
-    // unchanged. Values are cast to int, so the interpolation is injection-safe.
+    // " LIMIT n OFFSET m" from the optional Limit and Offset, or '' for everything.
     private function build_limit_clause($request)
     {
         if (!isset($request['Limit']) || $request['Limit'] === '' || $request['Limit'] === null) {
@@ -316,9 +308,9 @@ class ArtsSciences extends Ork3
         return " LIMIT $limit OFFSET $offset";
     }
 
-    // #31: shared scoring-config validator for create + update. Returns an InvalidParameter response
-    // for a scale no judge could use as shown, or null when it is fine. Scores are snapped to the
-    // steps and stored to two decimals, so the maximum and the default have to be reachable.
+    // Why judges could not use this scale, as an InvalidParameter response, or null when it is fine.
+    // Scores are snapped to the steps and stored to two decimals, so the maximum and the default have to
+    // be reachable.
     private function validate_scoring_config($min, $max, $default, $increment)
     {
         foreach ([$min, $max, $default, $increment] as $n) {
@@ -374,7 +366,6 @@ class ArtsSciences extends Ork3
             return NoAuthorization();
         }
 
-        // F22: validate the ENUM-column inputs against their domains before any write.
         $agg    = $request['AggregationMethod'] ?? 'average';
         $status = $request['Status'] ?? 'draft';
         $share  = $request['ShareWithEntrants'] ?? 'none';
@@ -387,7 +378,6 @@ class ArtsSciences extends Ork3
         if (!$this->valid_min_judges($request['MinJudges'] ?? 1)) {
             return InvalidParameter('The judges each entry needs must be a whole number from 1 to 20.');
         }
-        // #40: validate the entrant-sharing mode against its ENUM domain before any write.
         if (!in_array($share, self::VALID_SHARE_MODES, true)) {
             return InvalidParameter('Invalid ShareWithEntrants');
         }
@@ -416,7 +406,6 @@ class ArtsSciences extends Ork3
         $this->Competition->scoring_max       = $request['ScoringMax'] ?? 5;
         $this->Competition->scoring_default   = $request['ScoringDefault'] ?? 3;
         $this->Competition->scoring_increment = $request['ScoringIncrement'] ?? 0.5;
-        // #31: reject an inconsistent scoring config before any write.
         if ($err = $this->validate_scoring_config(
             $this->Competition->scoring_min,
             $this->Competition->scoring_max,
@@ -431,7 +420,7 @@ class ArtsSciences extends Ork3
         $this->Competition->self_entry        = !empty($request['SelfEntry'] ?? 1) ? 1 : 0;
         $this->Competition->reveal_names      = !empty($request['RevealNames']) ? 1 : 0;
         $this->Competition->status            = $status;
-        $this->Competition->share_with_entrants = $share; // #40
+        $this->Competition->share_with_entrants = $share;
 
         // A competition without its starting fields and awards is unusable, so it is all or nothing.
         $competition_id = 0;
@@ -458,14 +447,11 @@ class ArtsSciences extends Ork3
         if (!$this->Competition->find()) {
             return InvalidParameter('Competition not found');
         }
-        // #11: remember the status BEFORE this update so we can detect a transition into 'closed'
-        // (which freezes an immutable results snapshot) after the save.
         $prev_status = strtolower((string)$this->Competition->status);
 
         if ($long = $this->name_too_long($request['Name'] ?? '', 255)) {
             return InvalidParameter($long);
         }
-        // F22: validate the ENUM-column inputs against their domains before any write.
         if (array_key_exists('AggregationMethod', $request)
             && !in_array($request['AggregationMethod'], self::VALID_AGGREGATION_METHODS, true)) {
             return InvalidParameter('Invalid AggregationMethod');
@@ -474,7 +460,6 @@ class ArtsSciences extends Ork3
             && !in_array($request['Status'], self::VALID_STATUSES, true)) {
             return InvalidParameter('Invalid Status');
         }
-        // #40: validate the entrant-sharing mode against its ENUM domain before any write.
         if (array_key_exists('ShareWithEntrants', $request)
             && !in_array($request['ShareWithEntrants'], self::VALID_SHARE_MODES, true)) {
             return InvalidParameter('Invalid ShareWithEntrants');
@@ -524,14 +509,14 @@ class ArtsSciences extends Ork3
             'ScoringIncrement'  => 'scoring_increment',
             'AggregationMethod' => 'aggregation_method',
             'Status'            => 'status',
-            'ShareWithEntrants' => 'share_with_entrants', // #40
+            'ShareWithEntrants' => 'share_with_entrants',
         ];
         foreach ($updatable as $req => $col) {
             if (array_key_exists($req, $request)) {
                 $this->Competition->$col = $request[$req];
             }
         }
-        // #31: validate the effective (merged request + existing) scoring config before any write.
+        // The scale as it will be after this update.
         if (array_intersect_key($changes, ['ScoringMin' => 1, 'ScoringMax' => 1, 'ScoringDefault' => 1, 'ScoringIncrement' => 1])
             && $err = $this->validate_scoring_config(
                 $this->Competition->scoring_min,
@@ -666,7 +651,6 @@ class ArtsSciences extends Ork3
         }
     }
 
-    // #11: true when an immutable results snapshot already exists for this competition.
     private function snapshot_exists($competition_id)
     {
         $this->db->Clear();
@@ -750,7 +734,7 @@ class ArtsSciences extends Ork3
         });
     }
 
-    // #11: human-facing placement label for a 1-based rank ("1st", "2nd", "3rd", "4th"...).
+    // "1st", "2nd", "3rd", "4th"; '' for anything below 1.
     private function ordinal_label($n)
     {
         $n = (int)$n;
@@ -785,7 +769,6 @@ class ArtsSciences extends Ork3
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_award WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_award_decision WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_division WHERE competition_id = $cid");
-            // #11: drop the frozen results snapshot + flattened winners alongside the competition.
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_winner WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_result_snapshot WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_competition WHERE competition_id = $cid");
@@ -798,7 +781,6 @@ class ArtsSciences extends Ork3
         if (!valid_id($competition_id)) {
             return InvalidParameter('CompetitionId required');
         }
-        // F2: read-authorization is the lib's responsibility — resolve the caller's roles up front.
         $ctx = $this->viewer_context($request['Token'] ?? '', $competition_id);
         if ($ctx['mundane_id'] <= 0) {
             return NoAuthorization();
@@ -842,7 +824,7 @@ class ArtsSciences extends Ork3
             'SelfEntry'         => (int)$this->Competition->self_entry,
             'RevealNames'       => (int)$this->Competition->reveal_names,
             'Status'            => $this->Competition->status,
-            'ShareWithEntrants' => $this->Competition->share_with_entrants ?: 'none', // #40
+            'ShareWithEntrants' => $this->Competition->share_with_entrants ?: 'none',
         ];
     }
 
@@ -856,12 +838,11 @@ class ArtsSciences extends Ork3
         if (!valid_id($kingdom_id)) {
             return InvalidParameter('KingdomId required');
         }
-        // F2: only kingdom officers may see draft (unpublished) competitions; members see the rest.
+        // Members see a competition once it leaves draft.
         $is_officer = Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_KINGDOM, $kingdom_id, AUTH_EDIT);
         $this->db->Clear();
-        // F48: correlated per-row subqueries scoped to c.competition_id (was two derived tables
-        // that grouped EVERY competition's participants/entries). Correlated form lets the
-        // idx_as_part_comp / idx_as_entry_comp (competition_id) indexes drive each count.
+        // Counted per row, so the indexes on competition_id do the work instead of grouping every
+        // competition's entries.
         $rs = $this->db->query("
 			SELECT c.*,
 			       (SELECT COUNT(*) FROM " . DB_PREFIX . "as_participant p WHERE p.competition_id = c.competition_id) AS participant_count,
@@ -926,7 +907,6 @@ class ArtsSciences extends Ork3
             $this->Criterion->weight         = 1.0;
             $this->Criterion->sort_order     = $sort++;
             $this->Criterion->save();
-            // F13: a failed seed insert must abort the enclosing CreateCompetition transaction.
             if (!valid_id($this->Criterion->criterion_id ?? null)) {
                 throw new \RuntimeException('failed to seed default criterion');
             }
@@ -998,7 +978,6 @@ class ArtsSciences extends Ork3
                         || in_array($parent_id, $this->collect_taxonomy_descendants((int)$request['TaxonomyId']), true))) {
                         return InvalidParameter('A field cannot be moved inside itself.');
                     }
-                    // F7: the parent must exist within this same competition (no cross-competition reparent).
                     if (!$this->taxonomy_in_competition([$parent_id], $competition_id)) {
                         return InvalidParameter('Parent field does not belong to this competition.');
                     }
@@ -1019,8 +998,7 @@ class ArtsSciences extends Ork3
         if (array_key_exists('Active', $request)) {
             $this->Taxonomy->active = !empty($request['Active']) ? 1 : 0;
         }
-        // F21: clear stale PDO bindings left by the parent-validation query above before save(),
-        // matching the SaveEntry guard — otherwise the INSERT can silently fail.
+        // Stale bindings from the query above make save() fail without a word.
         $this->db->Clear();
         $this->Taxonomy->save();
         if (!valid_id($this->Taxonomy->taxonomy_id ?? null)) {
@@ -1042,9 +1020,7 @@ class ArtsSciences extends Ork3
             return;
         }
         $this->db->Clear();
-        // F12: dedupe by the system-field signal regardless of depth, so a system row that was
-        // somehow re-parented to depth>0 can't trigger a duplicate insert. is_system=1 is the
-        // canonical lock signal; ladder_award_id IS NOT NULL is the defensive fallback.
+        // At any depth: a system row that was once moved must not be added a second time.
         $rs = $this->db->query("SELECT ladder_award_id FROM " . DB_PREFIX . "as_taxonomy WHERE competition_id = $cid AND (is_system = 1 OR ladder_award_id IS NOT NULL)");
         $present = [];
         while ($rs && $rs->next()) {
@@ -1070,11 +1046,8 @@ class ArtsSciences extends Ork3
             $this->db->Clear();
             $this->Taxonomy->save();
             if (!valid_id($this->Taxonomy->taxonomy_id ?? null)) {
-                // F24: idempotent against UNIQUE(competition_id, ladder_award_id) — a concurrent
-                // create or migration re-run may have inserted this system row already, tripping the
-                // dup-key constraint (yapo swallows the error into no-id). Treat an existing row as
-                // 'already present' rather than aborting the enclosing transaction (F13); only a
-                // genuinely-absent row is a real failure.
+                // Another request may have added this row at the same moment: the duplicate key then leaves us
+                // without an id. That is fine. Only a row that is really missing is a failure.
                 $this->db->Clear();
                 $ex = $this->db->query("SELECT taxonomy_id FROM " . DB_PREFIX . "as_taxonomy WHERE competition_id = $cid AND ladder_award_id = " . (int)$f['ladder'] . " LIMIT 1");
                 if ($ex && $ex->next()) {
@@ -1092,8 +1065,6 @@ class ArtsSciences extends Ork3
         }
         $pid = (int)$parent_id;
         $cid = (int)$competition_id;
-        // F7: scope the parent lookup to the competition so a parent from another competition
-        // can never seed a depth (the SaveTaxonomy caller already rejects an absent parent).
         $this->db->Clear();
         $rs = $this->db->query("SELECT depth FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id = $pid AND competition_id = $cid LIMIT 1");
         if ($rs && $rs->next()) {
@@ -1113,9 +1084,7 @@ class ArtsSciences extends Ork3
             return InvalidParameter('TaxonomyId required');
         }
 
-        // F26: the taxonomy must exist AND belong to this competition. Without this branch a bad or
-        // foreign id fell through, ran an unscoped descendant walk, and returned Success having
-        // deleted nothing — masking the error. Resolve the row once, then apply the system-field lock.
+        // An id from another competition would delete nothing and still report success.
         $this->db->Clear();
         $rs = $this->db->query("SELECT is_system, ladder_award_id FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id = $taxonomy_id AND competition_id = $competition_id LIMIT 1");
         if (!$rs || !$rs->next()) {
@@ -1135,9 +1104,7 @@ class ArtsSciences extends Ork3
         }
 
         return $this->in_transaction('delete field', function () use ($competition_id, $id_list, $ids) {
-            // F60: detached entries use taxonomy_id = NULL (the unassigned sentinel), not 0.
             $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET taxonomy_id = NULL WHERE taxonomy_id IN ($id_list) AND competition_id = $competition_id");
-            // F15: NULL any award pinned to a deleted field, and prune the ids from judge assignments.
             $this->db->query("UPDATE " . DB_PREFIX . "as_award SET field_taxonomy_id = NULL WHERE field_taxonomy_id IN ($id_list) AND competition_id = $competition_id");
             $this->prune_taxonomy_from_judges($competition_id, $ids);
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id IN ($id_list) AND competition_id = $competition_id");
@@ -1170,9 +1137,8 @@ class ArtsSciences extends Ork3
         })) : [];
     }
 
-    // F15: remove a set of (deleted) taxonomy ids from every judge's field assignment on a
-    // competition, keeping the legacy scalar field_taxonomy_id in sync with the pruned JSON list.
-    // Caller is responsible for the surrounding transaction.
+    // Take deleted taxonomy ids out of every judge's fields, in the JSON list and in the older single
+    // column. Runs inside the caller's transaction.
     private function prune_taxonomy_from_judges($competition_id, $deleted_ids)
     {
         $cid = (int)$competition_id;
@@ -1186,7 +1152,7 @@ class ArtsSciences extends Ork3
         if (empty($del) || !valid_id($cid)) {
             return;
         }
-        // Collect the rewrites first, then apply — don't issue UPDATEs while walking the DataSet.
+        // Collect the changes first: an UPDATE would end the result being read.
         $this->db->Clear();
         $rs = $this->db->query("SELECT judge_id, field_taxonomy_ids FROM " . DB_PREFIX . "as_judge WHERE competition_id = $cid");
         $pending = [];
@@ -1201,8 +1167,7 @@ class ArtsSciences extends Ork3
             }
         }
         foreach ($pending as $jid => $kept) {
-            // #65: parameterized instead of addslashes()-interpolated. A null scalar binds as SQL
-            // NULL (clears the legacy field_taxonomy_id when no fields remain).
+            // A null here clears the older column when no fields remain.
             $this->db->Clear();
             $this->db->query(
                 "UPDATE " . DB_PREFIX . "as_judge SET field_taxonomy_ids = :ids, field_taxonomy_id = :scalar "
@@ -1228,16 +1193,14 @@ class ArtsSciences extends Ork3
             return InvalidParameter('Tree array required');
         }
 
-        // Flatten the client tree into (taxonomy_id, parent_id, depth, sort_order) tuples,
-        // then apply all moves in a single batched UPDATE (was one round-trip per node).
+        // Flatten the tree into rows, then move everything in one UPDATE.
         $rows = [];
         $this->apply_tree_reorder($tree, null, 0, $rows);
         if (empty($rows)) {
             return Success();
         }
 
-        // F7: every taxonomy id and every referenced parent id must belong to this competition
-        // before we build the UPDATE — a foreign id would otherwise be silently re-parented.
+        // An id from another competition would otherwise be moved into this tree.
         $referenced = [];
         foreach ($rows as $r) {
             $referenced[(int)$r['tid']] = true;
@@ -1249,9 +1212,7 @@ class ArtsSciences extends Ork3
             return InvalidParameter('Reorder references a field outside this competition.');
         }
 
-        // F12: locked system fields (is_system=1 / ladder-linked) must stay at the tree root —
-        // a client reorder must never re-parent or re-depth them. Pin them to parent_id=NULL,
-        // depth=0 regardless of what the tree says (sort_order may still follow the client order).
+        // The locked system fields stay at the root whatever the tree says. Only their order may change.
         $system_ids = [];
         $tid_csv = implode(',', array_map(function ($r) {
             return (int)$r['tid'];
@@ -1308,8 +1269,7 @@ class ArtsSciences extends Ork3
                 'sort'  => $sort,
             ];
             $sort++;
-            // #34: 3-level model (depth 0/1/2). Stop descending once children would land at
-            // depth 3 — don't just clamp the stored depth, actually prune the deeper subtree.
+            // Three levels: leave out anything deeper rather than storing it at the wrong depth.
             if ($depth < 2 && !empty($node['Children']) && is_array($node['Children'])) {
                 $this->apply_tree_reorder($node['Children'], $tid, $depth + 1, $rows);
             }
@@ -1758,8 +1718,7 @@ class ArtsSciences extends Ork3
         } else {
             $this->Participant->competition_id = $competition_id;
         }
-        // F9: yapo drops null from UPDATE, so clearing a linked mundane/park would never persist.
-        // House rule: assign '' (not null) to clear a nullable INT column via the active record.
+        // yapo drops null from an UPDATE, so '' is what clears a nullable INT column.
         $mid = valid_id($request['MundaneId'] ?? null) ? (int)$request['MundaneId'] : 0;
         $this->Participant->mundane_id = $mid > 0 ? $mid : '';
         $this->Participant->persona    = trim($request['Persona'] ?? '');
@@ -1777,8 +1736,7 @@ class ArtsSciences extends Ork3
         if (array_key_exists('Notes', $request)) {
             $this->Participant->notes = (string)$request['Notes'];
         }
-        // F21: clear stale PDO bindings left by the home-park lookup above before save(), matching
-        // the SaveEntry guard — otherwise the INSERT can silently fail.
+        // Stale bindings from the query above make save() fail without a word.
         $this->db->Clear();
         $this->Participant->save();
         return Success((int)$this->Participant->participant_id);
@@ -1800,13 +1758,11 @@ class ArtsSciences extends Ork3
     public function GetParticipants($request)
     {
         $competition_id = (int)($request['CompetitionId'] ?? 0);
-        // F2: gate cross-kingdom reads via the lib's single read-authorization authority.
         if (!$this->authorize_read($request['Token'] ?? '', $competition_id, $ctx)) {
             return NoAuthorization();
         }
-        // F5: apply the SAME blind redaction GetEntries uses — any non-admin viewer under anonymous
-        // judging sees the roster de-identified (Persona -> 'Artisan #{id}', no MundaneId/park, no
-        // guild-ladder columns) so the participant list can't be cross-referenced to unmask entries.
+        // Hidden names cover the whole roster row (park and guild ranks too), or it could be matched
+        // against the entries.
         $hide_identity = ($this->entrant_names_hidden($competition_id) && !$ctx['is_admin']);
         // Notes are private management data: officers only.
         return Success($this->participant_rows($competition_id, $hide_identity, $ctx['is_admin']));
@@ -1881,10 +1837,8 @@ class ArtsSciences extends Ork3
         return $specs;
     }
 
-    // F22/F49/F53: a single canonical pass over the cohort's ladder/master award history, shared by
-    // both ladder readers (annotate_guild_ladders and compute_ladder_counts_for_participants) so we
-    // don't run two overlapping queries. Uses the canonical ork_kingdomaward (ka.award_id) join path.
-    // Returns: [ mundane_id => [ ladder_award_id => ['rank'=>int (max held), 'master'=>bool] ] ].
+    // What these players hold on the four A&S ladders:
+    // [mundane_id => [ladder_award_id => ['rank' => highest held, 'master' => bool]]].
     // $before (Y-m-d or '') leaves out awards given on or after that day.
     private function read_guild_ladder_history($mundane_ids, $specs, $before)
     {
@@ -1904,11 +1858,7 @@ class ArtsSciences extends Ork3
         $award_csv = implode(',', array_map('intval', $all_award_ids));
         $mids_csv  = implode(',', array_map('intval', $mundane_ids));
 
-        // F16: memoize per request. build_entry_results resolves the SAME cohort's ladder history
-        // twice — GetParticipants -> annotate_guild_ladders, then compute_ladder_counts_for_participants
-        // -> here — running the identical JOIN each time. Caching by the exact (mundane-id set,
-        // award-id set) collapses it to one query with a byte-identical result. Keyed on sorted sets
-        // so call-order/dedup differences can never produce a false cache hit.
+        // One results computation asks for the same players twice (the roster and the limits).
         $mids_sorted   = array_map('intval', $mundane_ids);
         sort($mids_sorted);
         $awards_sorted = array_map('intval', $all_award_ids);
@@ -2042,13 +1992,10 @@ class ArtsSciences extends Ork3
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids), function ($v) {
             return $v > 0;
         })));
-        // F25: every supplied field id must belong to THIS competition — a foreign/stale id would
-        // silently break the judge's field restriction (and eligibility gating downstream).
         if (!$this->taxonomy_in_competition($ids, $competition_id)) {
             return InvalidParameter('A judge field does not belong to this competition.');
         }
-        // F9: keep scalar + JSON in sync, and clear with '' / '[]' (not null, which yapo drops on
-        // UPDATE) so removing a judge's field assignments actually persists.
+        // '' and '[]', not null, which yapo drops from an UPDATE.
         $this->Judge->field_taxonomy_ids = $ids ? json_encode($ids) : '[]';
         $this->Judge->field_taxonomy_id  = $ids ? $ids[0] : '';
         $this->Judge->save();
@@ -2071,14 +2018,12 @@ class ArtsSciences extends Ork3
     public function GetJudges($request)
     {
         $competition_id = (int)($request['CompetitionId'] ?? 0);
-        // F2: gate cross-kingdom reads via the lib's single read-authorization authority.
         if (!$this->authorize_read($request['Token'] ?? '', $competition_id, $ctx)) {
             return NoAuthorization();
         }
         // Under blind judging, non-admins must not learn who the judges are.
         $hide_identity = ($this->competition_is_anonymous($competition_id) && !$ctx['is_admin']);
-        // F6: the caller's OWN judge row stays un-redacted even under blind judging so a judge can
-        // still identify themselves; every OTHER judge is masked.
+        // Judges can always tell which row is theirs.
         $own_judge_id = ($ctx['mundane_id'] > 0) ? $this->judge_id_for_mundane($ctx['mundane_id'], $competition_id) : 0;
         $this->db->Clear();
         $rs = $this->db->query("
@@ -2119,7 +2064,6 @@ class ArtsSciences extends Ork3
             $names = array_values(array_filter(array_map(function ($id) use ($names_by_id) {
                 return $names_by_id[$id] ?? null;
             }, $ids)));
-            // F6: never redact the viewer's own row.
             $redact = $hide_identity && !($own_judge_id > 0 && (int)$r['judge_id'] === (int)$own_judge_id);
             $out[] = [
                 // Entrants read their scores as "Judge 1", "Judge 2" in judge_id order, so the ids of
@@ -2173,9 +2117,7 @@ class ArtsSciences extends Ork3
         }
         $is_new = !valid_id($request['EntryId'] ?? null);
 
-        // #39: optional entry lifecycle status, validated against the ENUM domain. Left unset on a
-        // new entry defaults to 'registered' at the column. 'withdrawn'/'disqualified' entries are
-        // excluded from results computation downstream (build_entry_results) but stay in listings.
+        // Left out, a new entry gets the column's default and an existing one keeps its status.
         $entry_status = null;
         if (array_key_exists('Status', $request)) {
             $st = (string)$request['Status'];
@@ -2185,10 +2127,8 @@ class ArtsSciences extends Ork3
             $entry_status = $st;
         }
 
-        // F8 — lifecycle: no entry writes once a competition is closed, and no NEW entries once the
-        // entry window has passed (status advanced beyond draft/open, or entries_due_at elapsed).
-        // check_auth already confirmed AUTH_EDIT, so an officer may correct records with an explicit
-        // Override flag.
+        // Nothing changes once the competition is closed, and nothing new is entered once entries are due or
+        // judging has started. An officer can override both to correct a record.
         if (empty($request['Override'])) {
             $c       = $this->competition_fields($competition_id);
             $lstatus = (string)($c['status'] ?? '');
@@ -2204,7 +2144,6 @@ class ArtsSciences extends Ork3
             }
         }
 
-        // F6: the participant must belong to this competition (no cross-competition entry).
         $participant_id = (int)($request['ParticipantId'] ?? 0);
         if (!valid_id($participant_id)) {
             return InvalidParameter('Pick a participant.');
@@ -2215,7 +2154,6 @@ class ArtsSciences extends Ork3
             return InvalidParameter('Participant does not belong to this competition.');
         }
 
-        // F6/F60: a supplied TaxonomyId must belong to this competition; unassigned = NULL.
         $taxonomy_id = (int)($request['TaxonomyId'] ?? 0);
         if (valid_id($taxonomy_id) && !$this->taxonomy_in_competition([$taxonomy_id], $competition_id)) {
             return InvalidParameter('Taxonomy does not belong to this competition.');
@@ -2227,12 +2165,9 @@ class ArtsSciences extends Ork3
             return InvalidParameter('This division no longer exists. Reload the page.');
         }
 
-        // F23: entry_number uses a single clear-path sentinel — NULL, never '' — to match the new
-        // UNIQUE(competition_id, entry_number) constraint (the migration normalizes '' -> NULL, and
-        // multiple NULLs never collide, so unnumbered entries stay legal while '' would dup-collide).
+        // No number is stored as NULL: numbers are unique in a competition, and '' would count as one.
         $entry_number_in = isset($request['EntryNumber']) ? trim((string)$request['EntryNumber']) : '';
-        // yapo swallows the duplicate-key error, so a taken number used to report success and save
-        // nothing. Check it first and say which entry has it.
+        // yapo swallows the duplicate-key error, so look first and say which entry has the number.
         if (mb_strlen($entry_number_in) > 40) {
             return InvalidParameter('Entry numbers can be at most 40 characters.');
         }
@@ -2320,14 +2255,11 @@ class ArtsSciences extends Ork3
     public function GetEntries($request)
     {
         $competition_id = (int)($request['CompetitionId'] ?? 0);
-        // F2: gate cross-kingdom reads via the lib's single read-authorization authority.
         if (!$this->authorize_read($request['Token'] ?? '', $competition_id, $ctx)) {
             return NoAuthorization();
         }
-        // F5: blind judging hides the artisan from ANY non-admin viewer (not just seated judges),
-        // so a member viewing published results can't unmask entries either.
         $hide_identity = ($this->entrant_names_hidden($competition_id) && !$ctx['is_admin']);
-        $rows = $this->entry_rows($competition_id, $hide_identity, $this->build_limit_clause($request)); // #20: optional pagination
+        $rows = $this->entry_rows($competition_id, $hide_identity, $this->build_limit_clause($request));
         if ($ctx['is_judge']) {
             // Tell a judge which entries they must sit out, by the same rule SaveScore applies, so the
             // judging screen does not offer them. It only reveals the judge's own fields.
@@ -2422,7 +2354,7 @@ class ArtsSciences extends Ork3
                 'Documentation' => $rs->documentation,
                 'HasDocumentation' => trim((string)$rs->documentation) !== '',
                 'EntryNumber'   => $rs->entry_number,
-                'Status'        => $rs->status ?? 'registered', // #39
+                'Status'        => $rs->status ?? 'registered',
             ];
         }
         return $out;
@@ -2447,11 +2379,8 @@ class ArtsSciences extends Ork3
             return InvalidParameter();
         }
 
-        // F13: collapse the competition/judge/entry/criterion ownership + lifecycle + scoring-config
-        // lookups (previously ~7 sequential round-trips) into ONE JOIN. LEFT JOINs let each missing
-        // relation surface as a NULL, so the SAME validation outcomes/messages are produced in the
-        // SAME order. The participant join is unscoped-by-competition, mirroring entry_artisan_mundane_id.
-        // Every needed field is read into a local immediately (the shared cursor is reused below).
+        // Everything the checks below need, in one query. Whatever is missing comes back as NULL.
+        // Read it all now: the shared cursor is reused below.
         $this->db->Clear();
         $rv = $this->db->query("
 			SELECT c.kingdom_id AS kingdom_id, c.status AS status,
@@ -2469,7 +2398,6 @@ class ArtsSciences extends Ork3
 			LIMIT 1
 		");
         if (!$rv || !$rv->next()) {
-            // No competition row — competition_kingdom_id would have returned 0 → NoAuthorization.
             return NoAuthorization();
         }
         $kid              = (int)$rv->kingdom_id;
@@ -2493,9 +2421,8 @@ class ArtsSciences extends Ork3
         }
         $is_admin = Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_KINGDOM, $kid, AUTH_EDIT);
 
-        // F8 — lifecycle: scoring is only open while the competition is in 'judging' and, if a
-        // judging window is set, within it. A kingdom admin may bypass with an explicit Override to
-        // correct records; everyone else is rejected once judging is closed or not yet open.
+        // Scores are taken while the competition is being judged and inside its judging times. An officer can
+        // override both to correct a record.
         $override = $is_admin && !empty($request['Override']);
         if (!$override) {
             if ($c_status === 'closed') {
@@ -2521,8 +2448,7 @@ class ArtsSciences extends Ork3
             return NoAuthorization();
         }
 
-        // F5 — cross-competition integrity: the entry and criterion (and, above, the judge) must all
-        // belong to THIS competition. Without this a caller could splice a score across competitions.
+        // The entry, the criterion and the judge must all belong to this competition.
         if (!$has_entry) {
             return InvalidParameter('Entry does not belong to this competition.');
         }
@@ -2537,27 +2463,20 @@ class ArtsSciences extends Ork3
                 : 'Check this entry in before scoring it.');
         }
 
-        // F26 — recusal: a judge may not score their own entry.
         if (valid_id($judge_mid) && $judge_mid === $artisan_mid) {
             return InvalidParameter('A judge may not score their own entry.');
         }
 
-        // F13: resolve the entry's root field via an in-memory walk over a once-loaded taxonomy map
-        // (was a per-level query loop). Reused by F27 (field restriction) and F36 (field recusal),
-        // so the map also serves the recusal loop below without a query per own-entry.
         $tax_parent_map = $this->taxonomy_parent_map($competition_id);
         $entry_root = $this->field_root_from_map($entry_tax, $tax_parent_map);
 
-        // F27 — field restriction: a judge with explicit field assignments may only score
-        // entries whose root field is among them. A judge with no assignments is at-large.
+        // A judge limited to certain fields scores only those.
         $field_ids = $this->judge_field_ids($judge_field_json);
         if ($field_ids && $entry_root && !in_array($entry_root, $field_ids, true)) {
             return InvalidParameter("This judge is not assigned to the entry's field.");
         }
 
-        // F36 — field-level recusal: a judge who is themselves an entrant in the SAME root field as
-        // the entry being scored has a conflict of interest for that whole field, not just their own
-        // entry. Block scoring other entries in it (admins may bypass to correct records).
+        // A judge competing in a field has a stake in every entry in it. Officers may still correct records.
         if (!$is_admin && valid_id($judge_mid) && $entry_root) {
             $conflict = in_array($entry_root, $this->entrant_fields($judge_mid, $competition_id, $tax_parent_map)['fields'], true);
             if ($conflict) {
@@ -2565,10 +2484,8 @@ class ArtsSciences extends Ork3
             }
         }
 
-        // F8 — clamp the incoming score into the competition's [min, max] band and snap it to the
-        // configured increment. Reject values grossly outside the band (more than one step past an
-        // edge) rather than silently clamping a clearly-bogus submission. F13: the config was read in
-        // the single JOIN above, so no extra round-trip here.
+        // Fit the score to the scale and its steps. More than one step past the end is a mistake to report,
+        // not to round.
         $smin = $cfg_min;
         $smax = $cfg_max;
         $sinc = $cfg_inc;
@@ -2591,10 +2508,7 @@ class ArtsSciences extends Ork3
             $score = max($smin, min($smax, $score));
         }
 
-        // F14 — safe upsert against uniq_as_score(entry_id, judge_id, criterion_id). The old
-        // find-then-save could swallow a concurrent duplicate and return Success(0); an
-        // INSERT ... ON DUPLICATE KEY UPDATE plus a read-back guarantees a real score_id.
-        // #65: parameterized upsert (was addslashes()-interpolated feedback).
+        // Two saves of the same score may meet: the second updates the first. Then read the id back.
         $this->db->Clear();
         $this->db->query(
             "INSERT INTO " . DB_PREFIX . "as_score (entry_id, judge_id, criterion_id, score, feedback) "
@@ -2737,8 +2651,6 @@ class ArtsSciences extends Ork3
         if (!valid_id($artisan)) {
             return InvalidParameter('Entry has no linked player.');
         }
-        // F10 — recusal: when the caller acts as a seated judge (not a kingdom admin officer), they
-        // may not recommend an award for their own entry. Mirrors the SaveScore own-entry recusal.
         if (!$ctx['is_admin'] && $mid === $artisan) {
             return InvalidParameter('A judge may not recommend an award for their own entry.');
         }
@@ -2818,8 +2730,7 @@ class ArtsSciences extends Ork3
         // Under blind judging a non-admin must not see which judge produced a score.
         $hide_judge = ($this->competition_is_anonymous($competition_id) && !$ctx['is_admin']);
         $wsql = implode(' AND ', $where);
-        // #20: paginate only the broad (unscoped) query — a single-entry or single-judge fetch is
-        // already narrow and must return its full set unchanged.
+        // Only the broad list is paged. One entry's or one judge's scores always come whole.
         $limit_sql = (!$entry_id && !$judge_id) ? $this->build_limit_clause($request) : '';
         $this->db->Clear();
         $rs = $this->db->query("
@@ -2843,11 +2754,8 @@ class ArtsSciences extends Ork3
     }
 
     // ------------------------------------------------------------------
-    // #40: Entrant self-service results sharing.
-    // An artisan can see their OWN entries across every competition, and — once a competition is
-    // closed AND its share_with_entrants mode is not 'none' — the results for an entry they own.
-    // Judge identity is ALWAYS blinded to 'Judge 1/2/...' here (never persona/mundane), regardless
-    // of the competition's anonymous_judging flag, so entrant-facing results never unmask a judge.
+    // What entrants see: their own entries, and once a competition is closed and shares them, their results.
+    // Judges are always 'Judge 1', 'Judge 2' here, whatever anonymous_judging says.
     // ------------------------------------------------------------------
 
     // The caller's OWN A&S entries across all competitions. Shareable = the competition is closed
@@ -3304,8 +3212,7 @@ class ArtsSciences extends Ork3
     //   'feedback'        => judges' written feedback only (no score numbers).
     //   'scores'          => aggregate + per-criterion + per-judge scores (no feedback).
     //   'scores_feedback' => both.
-    // Judge identity is ALWAYS blinded to 'Judge 1/2/...'. Returns NoAuthorization when the entry
-    // is not owned by the caller or the competition is not in a shareable state.
+    // Judges are always 'Judge 1', 'Judge 2'.
     public function GetMyEntryResults($token, $entry_id)
     {
         $mundane_id = (int) Ork3::$Lib->authorization->IsAuthorized($token);
@@ -3478,9 +3385,8 @@ class ArtsSciences extends Ork3
             return InvalidParameter($long);
         }
         $this->Award->clear();
-        // F28: whether this award already carries a rules JSON. Captured inside the edit branch,
-        // right after find() populates the active record (reading a yapo field on a fresh/new,
-        // never-found record throws "no active record set").
+        // Whether the award already has rules. Reading a yapo field of a new record throws, so this is set
+        // after find() below.
         $existing_rules_present = false;
         if (valid_id($request['AwardId'] ?? null)) {
             $this->Award->award_id = (int)$request['AwardId'];
@@ -3498,10 +3404,8 @@ class ArtsSciences extends Ork3
         $this->Award->description             = $request['Description'] ?? '';
         $this->Award->award_type              = $request['AwardType'] ?? 'best_in_show';
 
-        // F28: the rules JSON is CANONICAL. When an award has (or is receiving) a rules JSON, the
-        // results/preset compute path (extract_rules) reads it and IGNORES the structured columns
-        // (field_taxonomy_id / top_n / min_distinct_fields / min_distinct_categories), so we STOP
-        // persisting those columns to avoid storing stale, contradictory data.
+        // An award with rules ignores the older columns (field_taxonomy_id, top_n, min_distinct_*), so they
+        // are emptied rather than kept with other values.
         $clearRules = false;
         $has_rules  = $existing_rules_present;
         if (array_key_exists('Rules', $request)) {
@@ -3522,16 +3426,12 @@ class ArtsSciences extends Ork3
         }
 
         if ($has_rules) {
-            // F28: structured columns are ignored under rules precedence — clear them so a later
-            // edit or preset snapshot can't resurrect stale values. '' clears the nullable INT
-            // columns (yapo drops a literal null on UPDATE).
+            // '' clears a nullable INT column; yapo drops null from an UPDATE.
             $this->Award->field_taxonomy_id       = '';
             $this->Award->top_n                   = '';
             $this->Award->min_distinct_fields     = '';
             $this->Award->min_distinct_categories = '';
         } else {
-            // F25: a supplied field id must belong to THIS competition, else a field-scoped award
-            // silently targets a foreign/stale field.
             $field_tax = valid_id($request['FieldTaxonomyId'] ?? null) ? (int)$request['FieldTaxonomyId'] : 0;
             if ($field_tax > 0) {
                 if (!$this->taxonomy_in_competition([$field_tax], $competition_id)) {
@@ -3551,7 +3451,7 @@ class ArtsSciences extends Ork3
         } elseif (!valid_id($request['AwardId'] ?? null)) {
             $this->Award->sort_order = $this->next_sort_order('as_award', $competition_id);
         }
-        // F25: clear stale bindings from the field-ownership check before save().
+        // Stale bindings from the queries above make save() fail without a word.
         $this->db->Clear();
         $this->Award->save();
         $award_id = (int)$this->Award->award_id;
@@ -3722,16 +3622,15 @@ class ArtsSciences extends Ork3
     // Results computation
     // ------------------------------------------------------------------
 
-    // #11/#17: public results entry point. The bundle is always built (or read) in full and then
-    // redacted once for the viewer, so live and closed results cannot disagree about what is hidden,
-    // and a rule that needs the artisan's record picks the same winner whoever is looking.
+    // The results as this viewer may see them. They are always built (or read) in full and then redacted
+    // once, so live and closed results cannot disagree about what is hidden, and a rule that needs the
+    // artisan's record picks the same winner whoever is looking.
     public function ComputeResults($request)
     {
         $competition_id = (int)($request['CompetitionId'] ?? 0);
         if (!valid_id($competition_id)) {
             return InvalidParameter('CompetitionId required');
         }
-        // F2: officers and seated judges, or any member once the competition is closed.
         if (!$this->authorize_read($request['Token'] ?? '', $competition_id, $ctx)) {
             return NoAuthorization();
         }
@@ -3819,11 +3718,8 @@ class ArtsSciences extends Ork3
         }
 
         if ($c_status === 'closed' && $snapshot_id > 0) {
-            // #17: SHORT-TTL cross-request cache of the immutable snapshot payload, keyed by the
-            // snapshot_id — a natural, never-reused version stamp (a reopen->reclose writes a NEW
-            // AUTO_INCREMENT snapshot_id, so the old key is orphaned; closed data is otherwise
-            // immutable, so this layer can NEVER serve a stale bundle after a write). The cached
-            // value is the viewer-INDEPENDENT master bundle; per-viewer redaction runs AFTER the read.
+            // A snapshot never changes and a new close writes a new id, so the cached copy cannot go stale.
+            // It is unredacted: every reader gets their own redaction afterwards.
             $detail = $this->snapshot_cache_get($competition_id, $snapshot_id);
             if (!is_array($detail)) {
                 $this->db->Clear();
@@ -3845,8 +3741,7 @@ class ArtsSciences extends Ork3
         return $this->compute_results_live($competition_id);
     }
 
-    // #17: fetch a cached immutable snapshot bundle, or false on miss / no cache backend. Keyed by
-    // (competition_id, snapshot_id); the snapshot_id is the immutable version stamp.
+    // A cached snapshot, or false when there is none or no cache to look in.
     private function snapshot_cache_get($competition_id, $snapshot_id)
     {
         if (!isset(Ork3::$Lib->ghettocache) || !isset(Ork3::$Lib->ghettocache->memcache)) {
@@ -3855,7 +3750,6 @@ class ArtsSciences extends Ork3
         return Ork3::$Lib->ghettocache->get('ArtsSciences.snapshot', (int)$competition_id . '.' . (int)$snapshot_id, 60);
     }
 
-    // #17: store an immutable snapshot bundle in the short-TTL cross-request cache.
     private function snapshot_cache_put($competition_id, $snapshot_id, $detail)
     {
         if (!isset(Ork3::$Lib->ghettocache) || !isset(Ork3::$Lib->ghettocache->memcache)) {
@@ -4075,8 +3969,6 @@ class ArtsSciences extends Ork3
     // as if it came after.
     private function compute_results_live($competition_id)
     {
-        // F46: the entry/criteria/ladder aggregation is shared with PreviewAward via
-        // build_entry_results; this layers the per-award winner engine on top.
         $detail = $this->build_entry_results($competition_id);
         if (!is_array($detail)) {
             return null;
@@ -4096,10 +3988,9 @@ class ArtsSciences extends Ork3
         return $detail;
     }
 
-    // F46: entry/criteria/ladder AGGREGATION shared by the results and PreviewAward, WITHOUT the
-    // per-award winner-selection engine (so a live preview keystroke does not recompute every saved
-    // award's winners). Private and unredacted: every public caller authorizes first and passes what
-    // it returns through redact_detail_for_viewer.
+    // Everything about the results but the awards, so a preview need not work out every award's winners.
+    // Private and unredacted: callers authorize first and pass what they return through
+    // redact_detail_for_viewer.
     private function build_entry_results($competition_id)
     {
         $competition_id = (int)$competition_id;
@@ -4114,10 +4005,7 @@ class ArtsSciences extends Ork3
         }
         $comp = $this->competition_row();
 
-        // #39: withdrawn/disqualified entries remain in the raw GetEntries listing (roster/management),
-        // but are EXCLUDED here from aggregation/leaderboard/grid/award computation. Filtering them out
-        // before entry_results is built keeps them from receiving aggregates or winning awards, and
-        // (since suggest_winners only sees entry_results) removes them from award consideration too.
+        // Withdrawn and disqualified entries stay in the list of entries but take no part in the results.
         $entries = array_values(array_filter($this->entry_rows($competition_id, false), function ($e) {
             return !in_array(strtolower((string)($e['Status'] ?? '')), self::EXCLUDED_ENTRY_STATUSES, true);
         }));
@@ -4145,9 +4033,7 @@ class ArtsSciences extends Ork3
             return $category_for_tax($node['ParentId']);
         };
 
-        // Pre-compute ladder award values for every participant in this competition.
-        // Map: { mundane_id => { ladder_award_id => effective_count } }, where effective_count is
-        // the artisan's RANK on that ladder (Master overrides to max_rank + 1) — see F20.
+        // [mundane_id => [ladder_award_id => rank]], see compute_ladder_counts_for_participants.
         $ladder_counts_by_mundane = $this->compute_ladder_counts_for_participants($participants, $this->ladder_cutoff($competition_id));
         $divisions = $this->division_rows($competition_id);
         $caps_of   = array_column($divisions, 'Caps', 'DivisionId');
@@ -4301,10 +4187,8 @@ class ArtsSciences extends Ork3
     }
 
     // ------------------------------------------------------------------
-    // Rule-based award evaluator.
-    // Awards now have an optional `rules` JSON column describing a 5-stage
-    // formula (eligibility → ranking → diversity → tiebreakers → winners).
-    // Legacy enum-typed awards are converted on the fly via legacy_preset_to_rules().
+    // Award rules: who may win, how they are ranked, the variety asked for, tiebreakers, how many win.
+    // Awards saved before there were rules get the ones their type stands for (legacy_preset_to_rules).
     // ------------------------------------------------------------------
 
     // Who an award's own rules point to. This only ever suggests: an officer confirms or changes it
@@ -4331,7 +4215,6 @@ class ArtsSciences extends Ork3
             ];
         }
 
-        // F24: criterion_only awards resolve their criterion by id, then by name.
         $ranking = $rules['ranking'] ?? ['mode' => 'single_best'];
         if (($ranking['mode'] ?? '') === 'criterion_only' && $this->resolve_criterion_id($ranking['criterion_id'] ?? null, $criteria) <= 0) {
             $warnings[] = [
@@ -4777,10 +4660,8 @@ class ArtsSciences extends Ork3
         return $out;
     }
 
-    // F29: precompute a deterministic per-contender key so the 'random' tiebreaker is a transitive,
-    // refresh-stable comparator (NEVER rand() inside a usort callback). Seeded from the award id
-    // so the shuffle is stable across recomputes yet still effectively random across the tied
-    // cohort. award_id is a global PK, so it uniquely encodes the competition + award.
+    // A key for the random draw that is the same on every recount, so the order does not change when the
+    // page is reloaded. The award id seeds it, so each award has a draw of its own.
     private function assign_tiebreak_keys($contenders, $award)
     {
         $seed = 'as-tiebreak|' . (int)($award['AwardId'] ?? 0);
@@ -4856,7 +4737,7 @@ class ArtsSciences extends Ork3
     private function matches_eligibility($entry, $rule)
     {
         switch ($rule['kind'] ?? '') {
-            // A rule with no field or category chosen matches nothing (0 used to match unassigned entries).
+            // A rule with no field or category chosen matches nothing, not the entries without one.
             case 'field':                 return valid_id($rule['field_taxonomy_id'] ?? null) && (int)$entry['FieldId'] === (int)$rule['field_taxonomy_id'];
             case 'category':              return valid_id($rule['category_taxonomy_id'] ?? null) && (int)($entry['CategoryId'] ?? 0) === (int)$rule['category_taxonomy_id'];
             case 'taxonomy':              return ((int)$entry['TaxonomyId']) === (int)($rule['taxonomy_id']           ?? 0);
@@ -4885,11 +4766,8 @@ class ArtsSciences extends Ork3
         }
     }
 
-    // Returns: { mundane_id => { ladder_award_id => effective_count } } for every A&S system field.
-    // F20: the effective count is the artisan's RANK on that ladder (capped at the ladder max),
-    // NOT one-per-award-row — matching annotate_guild_ladders and the rec pills. Holding the
-    // Master peerage overrides to max_rank + 1 so any "at most N" gate (N <= max_rank) excludes a
-    // Master. F22/F49/F53: reads the cohort's history via the shared canonical ka.award_id pass.
+    // [mundane_id => [ladder_award_id => rank]]. A Master counts as one above the top rank, so every
+    // "at most" limit leaves them out.
     private function compute_ladder_counts_for_participants($participants, $before)
     {
         $out = [];
@@ -5156,8 +5034,6 @@ class ArtsSciences extends Ork3
                 return $bv <=> $av;
             }
             case 'random':
-                // F29: deterministic AND transitive — compare precomputed seeded hashes
-                // (assign_tiebreak_keys). NEVER rand()/mt_rand() inside a usort comparator.
                 return strcmp($a['RandKey'], $b['RandKey']);
             default:
                 return 0;
@@ -5224,7 +5100,6 @@ class ArtsSciences extends Ork3
             $rules = [];
         }
 
-        // F46: preview needs only the entry/criteria aggregation, NOT every saved award's winners.
         $bundle = $this->build_entry_results($competition_id);
         if (!is_array($bundle)) {
             return InvalidParameter('Competition not found');
@@ -5381,11 +5256,8 @@ class ArtsSciences extends Ork3
         foreach ($rows as $r) {
             $parent_path = $r['parent_id'] ? $path_of($r['parent_id']) : [];
             $nodes[] = [
-                // F29: carry an explicit, stable per-node id (the source taxonomy_id) plus its parent
-                // id so the load can resolve lineage UNAMBIGUOUSLY — two siblings with the same name
-                // used to collapse to one (parent_id|name) key and mis-attach/skip their children.
-                // parent_path is retained purely for backward-compat with older payloads that lack
-                // local_id (the load falls back to it only then).
+                // The load finds a node's parent by these ids, since two categories may share a name.
+                // parent_path is what older presets have instead.
                 'local_id'    => $r['taxonomy_id'],
                 'parent_local' => $r['parent_id'],
                 'name'        => $r['name'],
@@ -5523,8 +5395,7 @@ class ArtsSciences extends Ork3
         return $rules;
     }
 
-    // Preset names are unique in a kingdom, and yapo swallows the duplicate-key error: saving under a
-    // taken name used to report success and store nothing.
+    // Preset names are unique in a kingdom, and yapo swallows the duplicate-key error, so look first.
     private function preset_name_problem($table, $kingdom_id, $preset_id, $name)
     {
         if ($name === '') {
@@ -5915,8 +5786,7 @@ class ArtsSciences extends Ork3
     }
 
     // ------------------------------------------------------------------
-    // Kingdom-scoped lookups for the competition editor (moved out of the
-    // Ajax controller — F35 — so no raw $DB lives in a controller).
+    // Kingdom-scoped lookups for the competition editor
     // ------------------------------------------------------------------
 
     // Future events for a kingdom: those with at least one calendar detail dated today or later.
@@ -5950,9 +5820,8 @@ class ArtsSciences extends Ork3
         return Success($out);
     }
 
-    // Player search with proximity ranking, scoped to the competition kingdom's family (F47):
-    // the kingdom itself, its parent (one level up), and any child principalities — never a
-    // global full-table scan. Rows matching the park surface first, then the kingdom, then the rest.
+    // Active players in the kingdom, its parent and its principalities whose persona contains Query: first
+    // those of the park, then the kingdom, then the rest.
     // {Token, KingdomId, ParkId, Query} -> Success([{MundaneId, Persona, KingdomId, ParkId, ParkName, KingdomName, Scope}])
     public function PlayerSearch($request)
     {
