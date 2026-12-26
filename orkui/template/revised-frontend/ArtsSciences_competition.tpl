@@ -78,6 +78,8 @@
 	// once the competition closes (the lib's can_view_competition). Until then a member's page shows
 	// the basics only, so no tab opens onto a refusal.
 	$canViewLists = $canManage || $isJudge || $isClosed;
+	// A judge who also entered does not set the divisions (ArtsSciences::may_edit_divisions).
+	$canDivide    = !$isClosed && ($canManage || ($isJudge && empty($my_entries['Entries'])));
 	// Per-judge scores: all of them for an officer, a judge's own under named judging, else none.
 	$canViewGrid  = $resultsPublished && ($canManage || ($isJudgeOnly && empty($competition['AnonymousJudging'])));
 	// A judging window can cross midnight, so name the day whenever it is not the competition's.
@@ -334,6 +336,26 @@ html[data-theme="dark"] .as-pill.as-pill-won { background: rgba(236,201,75,0.20)
 .as-about-list li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2px 14px; padding: 7px 0; border-top: 1px solid var(--ork-border); font-size: 0.92em; }
 .as-about-list strong { color: var(--ork-text); overflow-wrap: anywhere; }
 .as-about-note { color: var(--ork-text-muted); overflow-wrap: anywhere; }
+/* Divisions: the list on this tab, and the four ladder limits in the division and award forms. */
+.as-about-list li.as-div-row { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; align-items: center; }
+.as-div-row .as-row-actions { white-space: nowrap; }
+.as-caps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.as-caps label { display: block; margin: 0 0 3px; font-size: 0.86em; font-weight: 600; color: var(--ork-text); text-transform: none; letter-spacing: 0; }
+.as-caps input { width: 100%; box-sizing: border-box; }
+.as-elig-who { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 6px 18px; margin-bottom: 12px; align-items: end; }
+.as-elig-who .as-field { margin: 0; }
+.as-elig-who.as-no-div { grid-template-columns: minmax(0, 1fr); }
+.as-lb-pick { float: right; display: flex; align-items: center; gap: 8px; font-size: 0.88em; color: var(--ork-text-muted); }
+.as-lb-pick select { padding: 6px 10px; border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-card-bg); color: var(--ork-text); font: inherit; }
+#as-leaderboard-wrap .as-table-scroll, #as-results-grid .as-section-sub { clear: both; }
+@media (max-width: 600px) {
+	.as-about-list li.as-div-row { grid-template-columns: minmax(0, 1fr) auto; }
+	.as-div-row .as-about-note { grid-column: 1; }
+	.as-div-row .as-row-actions { grid-column: 2; grid-row: 1 / span 2; }
+	.as-elig-who { grid-template-columns: minmax(0, 1fr); }
+	.as-caps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.as-caps input, .as-lb-pick select { min-height: 44px; }
+}
 /* The whole field > category > subcategory tree, open to start with. */
 .as-about-field { border: 1px solid var(--ork-border); border-radius: 8px; margin-bottom: 8px; background: var(--ork-bg-secondary); font-size: 0.92em; }
 .as-about-field > summary, .as-about-field > .as-about-leaf { padding: 8px 12px; color: var(--ork-text); }
@@ -558,10 +580,10 @@ html[data-theme="dark"] .as-field input[type="datetime-local"] { color-scheme: d
 	display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7em; font-weight: 600; letter-spacing: 0.02em;
 	background: rgba(90,103,216,0.14); color: #4c51bf;
 }
-.as-pill-novice { background: rgba(214,158,46,0.18); color: #975a16; }
+.as-pill-div { background: rgba(214,158,46,0.18); color: #975a16; }
 .as-pill-warn   { background: rgba(229,62,62,0.18); color: #9b2c2c; }
 html[data-theme="dark"] .as-pill        { background: rgba(165,180,252,0.18); color: #c3dafe; }
-html[data-theme="dark"] .as-pill-novice { background: rgba(237,137,54,0.20);  color: #fbd38d; }
+html[data-theme="dark"] .as-pill-div { background: rgba(237,137,54,0.20);  color: #fbd38d; }
 html[data-theme="dark"] .as-pill-warn   { background: rgba(252,129,129,0.20); color: #feb2b2; }
 
 /* Award Winners — one dense table (builds on the shared .as-table on this tab) */
@@ -1425,6 +1447,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 			</section>
 			<?php endif; ?>
 
+			<label class="as-lb-pick" id="as-lb-division-row" style="display:none">Division <select id="as-lb-division"></select></label>
 			<div id="as-leaderboard-wrap">
 			<h3 class="as-section-title">Leaderboard</h3>
 			<div class="as-table-scroll">
@@ -1484,6 +1507,12 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 					</section>
 				</div>
 				<div>
+					<section class="as-about-block" id="as-about-divisions" style="display:none">
+						<h3 class="as-section-title">Divisions</h3>
+						<p class="as-about-lead">Each piece is entered in one of these.<?php if ($canDivide): ?> As a judge you can set them up. Ladder limits decide who may enter.<?php endif; ?></p>
+						<div data-divisions><div class="as-empty-mini">Loading…</div></div>
+						<?php if ($canDivide): ?><div class="as-btn-row"><button type="button" class="as-btn" data-div-add><i class="fas fa-plus"></i> Add Division</button></div><?php endif; ?>
+					</section>
 					<section class="as-about-block">
 						<h3 class="as-section-title">Fields and categories</h3>
 						<div id="as-about-fields"><div class="as-empty-mini">Loading…</div></div>
@@ -1536,9 +1565,9 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 				<!-- M28: the four ladder headers are the only place their meaning is documented, so each
 				     is focusable (keyboard + tap opens the tip) and carries the full name as its
 				     accessible name — the single letter alone tells assistive tech nothing. -->
-				<thead><tr><th>Persona</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Owl (M = Master)" aria-label="Owl — current ladder rank (M = Master)">Owl</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Garber (M = Master)" aria-label="Garber — current ladder rank (M = Master)">Garber</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Dragon (M = Master)" aria-label="Dragon — current ladder rank (M = Master)">Dragon</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Smith (M = Master)" aria-label="Smith — current ladder rank (M = Master)">Smith</th><th>Park</th><th>Novice</th><?php if ($canManage): ?><th>Notes</th><th><span class="as-sr-only">Actions</span></th><?php endif; ?></tr></thead>
+				<thead><tr><th>Persona</th><th class="as-guild-h" tabindex="0" data-tip="Owl orders held before the day of the competition (M = Master)" aria-label="Owl — orders held before the day of the competition (M = Master)">Owl</th><th class="as-guild-h" tabindex="0" data-tip="Garber orders held before the day of the competition (M = Master)" aria-label="Garber — orders held before the day of the competition (M = Master)">Garber</th><th class="as-guild-h" tabindex="0" data-tip="Dragon orders held before the day of the competition (M = Master)" aria-label="Dragon — orders held before the day of the competition (M = Master)">Dragon</th><th class="as-guild-h" tabindex="0" data-tip="Smith orders held before the day of the competition (M = Master)" aria-label="Smith — orders held before the day of the competition (M = Master)">Smith</th><th>Park</th><?php if ($canManage): ?><th>Notes</th><th><span class="as-sr-only">Actions</span></th><?php endif; ?></tr></thead>
 				<tbody id="as-participants-body">
-					<tr><td colspan="<?= $canManage ? 9 : 7 ?>" class="as-empty-mini">Loading participants…</td></tr>
+					<tr><td colspan="<?= $canManage ? 8 : 6 ?>" class="as-empty-mini">Loading participants…</td></tr>
 				</tbody>
 			</table>
 			</div>
@@ -1742,6 +1771,13 @@ Judges are never named.">?</span></label>
 
 			<hr style="border:none;border-top:1px solid var(--ork-border);margin:24px 0">
 
+			<h3 class="as-section-title">Divisions</h3>
+			<div class="as-section-sub">Split the competition into tiers, such as Novice and Dragonmaster. Ladder limits decide who may enter each one. Optional: without divisions everyone competes together.</div>
+			<div data-divisions><div class="as-empty-mini">Loading…</div></div>
+			<?php if ($canDivide): ?><div class="as-btn-row"><button type="button" class="as-btn" data-div-add><i class="fas fa-plus"></i> Add Division</button></div><?php endif; ?>
+
+			<hr style="border:none;border-top:1px solid var(--ork-border);margin:24px 0">
+
 			<h3 class="as-section-title">Awards</h3>
 			<div class="as-section-sub">Each award’s rules suggest a winner from the scores. You confirm or change it before the results are published.</div>
 			<div class="as-preset-bar" data-preset-bar="award">
@@ -1797,7 +1833,6 @@ Judges are never named.">?</span></label>
 			     the listbox; the script keeps aria-expanded / aria-activedescendant in sync). -->
 			<div class="as-field" style="position:relative"><label for="as-part-search">Find existing player</label><input type="text" id="as-part-search" autocomplete="off" placeholder="Type 2+ letters of persona…" role="combobox" aria-expanded="false" aria-controls="as-part-results" aria-autocomplete="list" aria-haspopup="listbox" aria-describedby="as-part-search-help"><input type="hidden" id="as-part-mundane"><div class="as-ac-results" id="as-part-results" role="listbox" aria-label="Matching players"></div><div class="as-help" id="as-part-search-help">Optional — leaves Persona below empty if no match found.</div></div>
 			<div class="as-field"><label for="as-part-persona">Persona (display name)</label><input type="text" id="as-part-persona"></div>
-			<div class="as-field"><label><input type="checkbox" id="as-part-novice"> First-time entrant (eligible for Best Novice)</label></div>
 			<div class="as-field"><label for="as-part-notes">Notes</label><textarea id="as-part-notes"></textarea></div>
 		</div>
 		<div class="as-modal-footer"><button class="as-btn" data-close>Cancel</button><button class="as-btn as-btn-primary" id="as-part-save">Save</button></div>
@@ -1841,6 +1876,10 @@ Judges are never named.">?</span></label>
 				</div>
 				<input type="hidden" id="as-entry-taxonomy">
 			</div>
+			<div class="as-field" id="as-entry-division-row" style="display:none"><label for="as-entry-division">Division</label>
+				<select id="as-entry-division" aria-describedby="as-entry-division-help"></select>
+				<div class="as-help" id="as-entry-division-help" role="status" aria-live="polite"></div>
+			</div>
 			<div class="as-field-row">
 				<div class="as-field"><label for="as-entry-title">Title <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-entry-title" aria-required="true"></div>
 				<div class="as-field" data-entry-for="officer" style="max-width:160px"><label for="as-entry-number">Entry # (anonymizing tag)</label><input type="text" id="as-entry-number" placeholder="auto"></div>
@@ -1855,7 +1894,6 @@ Judges are never named.">?</span></label>
 			</div>
 			<div class="as-field"><label for="as-entry-desc">Description</label><textarea id="as-entry-desc" aria-describedby="as-entry-desc-help"></textarea><div class="as-help" id="as-entry-desc-help">Only judges and officers can read the description and the documentation.</div></div>
 			<div class="as-field"><label for="as-entry-doc">Documentation</label><textarea id="as-entry-doc" placeholder="Sources, process notes, materials, time invested, historical inspiration…"></textarea></div>
-			<div class="as-field" data-entry-for="mine"><label><input type="checkbox" id="as-entry-novice"> I am entering as a novice</label><div class="as-help">This counts for all of your entries here. If you are not sure who counts as a novice, ask the officers running the competition.</div></div>
 		</div>
 		<div class="as-modal-footer"><button class="as-btn" data-close>Cancel</button><button class="as-btn as-btn-primary" id="as-entry-save">Save</button></div>
 	</div>
@@ -1869,6 +1907,26 @@ Judges are never named.">?</span></label>
 		<div class="as-modal-footer"><button class="as-btn" data-close>Close</button></div>
 	</div>
 </div>
+
+<?php if ($canDivide): ?>
+<!-- Division modal -->
+<div id="as-div-modal" class="as-modal-overlay">
+	<div class="as-modal-box" role="dialog" aria-modal="true" aria-labelledby="as-div-modal-title">
+		<div class="as-modal-header"><h3 id="as-div-modal-title"></h3><button type="button" class="as-modal-close-btn" aria-label="Close dialog" data-close>&times;</button></div>
+		<div class="as-modal-body">
+			<input type="hidden" id="as-div-id">
+			<div class="as-field"><label for="as-div-name">Name <span style="color:#e53e3e" aria-hidden="true">*</span> <span class="as-sr-only">(required)</span></label><input type="text" id="as-div-name" maxlength="80" placeholder="e.g. Novice or Dragonmaster" aria-required="true"></div>
+			<div class="as-field"><span class="as-field-grouplabel" id="as-div-caps-label">Most orders an entrant may hold</span>
+				<div class="as-caps" id="as-div-caps" role="group" aria-labelledby="as-div-caps-label"></div>
+				<div class="as-help">Leave a ladder blank for no limit. An entrant has to be at or under every limit you set, and Masters are always over. Orders given on the day of the competition do not count.</div>
+			</div>
+			<div class="as-field"><label for="as-div-desc">Description</label><textarea id="as-div-desc" maxlength="500"></textarea></div>
+			<?php if ($canManage): ?><div class="as-field" id="as-div-award-row"><label><input type="checkbox" id="as-div-award" checked> Also give it an award: <span id="as-div-award-name"></span></label></div><?php endif; ?>
+		</div>
+		<div class="as-modal-footer"><button class="as-btn" data-close>Cancel</button><button class="as-btn as-btn-primary" id="as-div-save">Save</button></div>
+	</div>
+</div>
+<?php endif; ?>
 
 <!-- Criterion modal -->
 <div id="as-crit-modal" class="as-modal-overlay">
@@ -1979,7 +2037,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					<button type="button" class="as-preset-chip" data-preset="best_in_field">Best in Field</button>
 					<button type="button" class="as-preset-chip" data-preset="best_in_category">Best in Category</button>
 					<button type="button" class="as-preset-chip" data-preset="best_x_of_y">Best several (Dragonmaster)</button>
-					<button type="button" class="as-preset-chip" data-preset="best_novice">Best Novice</button>
+					<button type="button" class="as-preset-chip" data-preset="best_novice">Best Novice Entry</button>
 					<button type="button" class="as-preset-chip" data-preset="best_documentation">Best Documentation</button>
 					<button type="button" class="as-preset-chip" data-preset="custom">Custom</button>
 				</div>
@@ -1988,9 +2046,13 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 			<div class="as-formula-section">
 				<h4><span class="as-step-num">1</span> Who can win it?</h4>
-				<div class="as-section-help">An entry has to meet every rule. With no rules, every scored entry can win.</div>
+				<div class="as-section-help">An entry has to meet everything set here. With nothing set, every scored entry can win.</div>
+				<div class="as-elig-who" id="as-elig-who">
+					<div class="as-field" id="as-elig-div-row"><label for="as-elig-division">Division</label><select id="as-elig-division"></select></div>
+					<div class="as-field"><span class="as-field-grouplabel" id="as-elig-caps-label">Most orders held (blank = no limit)</span><div class="as-caps" id="as-elig-caps" role="group" aria-labelledby="as-elig-caps-label"></div></div>
+				</div>
 				<div id="as-elig-list"></div>
-				<button type="button" class="as-btn" id="as-elig-add" style="font-size:0.82em;padding:5px 10px;margin-top:4px"><i class="fas fa-plus"></i> Add a rule</button>
+				<button type="button" class="as-btn" id="as-elig-add" style="font-size:0.82em;padding:5px 10px;margin-top:4px"><i class="fas fa-plus"></i> Add another rule</button>
 			</div>
 
 			<div class="as-formula-section">
@@ -2108,9 +2170,39 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// show the anonymizing Entry # instead (server also redacts, this is defence-in-depth).
 	var HIDE_PERSONA = <?= $hidePersona ? 'true' : 'false' ?>;
 	// The member's own entries and what they may do with them (GetMyCompetitionEntries).
-	var MY = <?= json_encode($my_entries ?? null) ?> || { Entries: [], CanEnter: false, WhyNot: '', IsNovice: 0, Mode: 'none' };
+	var MY = <?= json_encode($my_entries ?? null) ?> || { Entries: [], CanEnter: false, WhyNot: '', Divisions: [], Mode: 'none' };
+	var CAN_DIVIDE = <?= $canDivide ? 'true' : 'false' ?>;
 	var RESULTS_PUBLISHED = <?= $resultsPublished ? 'true' : 'false' ?>;
 	var ENTRIES_DUE = <?= json_encode($compEntriesDueAt ? date('M j', strtotime($compEntriesDueAt)) . ' at ' . date('g:i A', strtotime($compEntriesDueAt)) : '') ?>;
+	// The ladders a division or an award can limit. g is the key in a participant's Guilds.
+	var LADDERS = [{ id: 24, name: 'Owl', g: 'O' }, { id: 25, name: 'Dragon', g: 'D' }, { id: 22, name: 'Smith', g: 'S' }, { id: 26, name: 'Garber', g: 'G' }];
+	var NOVICE_CAPS = <?= json_encode(ArtsSciences::NOVICE_CAPS) ?>;
+	var DIVISIONS = null;
+	function hasCap(caps, id){ return !!caps && caps[id] != null && caps[id] !== ''; }
+	// "5 and under on Owl, Dragon and Garber", or '' without limits.
+	function capsText(caps){
+		var by = [];
+		LADDERS.forEach(function(l){
+			if (!hasCap(caps, l.id)) return;
+			var max = Number(caps[l.id]), at = by.find(function(b){ return b.max === max; });
+			if (at) at.on.push(l.name); else by.push({ max: max, on: [l.name] });
+		});
+		return by.map(function(b){
+			var on = b.on.length > 1 ? b.on.slice(0, -1).join(', ') + ' and ' + b.on[b.on.length - 1] : b.on[0];
+			return b.max ? b.max + ' and under on ' + on : 'no orders on ' + on;
+		}).join(', ');
+	}
+	function capInputs(host, prefix, caps){
+		host.innerHTML = LADDERS.map(function(l){
+			return '<div><label for="' + prefix + l.id + '">' + l.name + '</label><input type="number" id="' + prefix + l.id + '" data-cap="' + l.id + '" min="0" max="10" step="1" inputmode="numeric" placeholder="Any" value="' + (hasCap(caps, l.id) ? Number(caps[l.id]) : '') + '"></div>';
+		}).join('');
+	}
+	function readCaps(host){
+		var caps = {};
+		host.querySelectorAll('[data-cap]').forEach(function(el){ if (el.value !== '') caps[el.getAttribute('data-cap')] = Number(el.value); });
+		return caps;
+	}
+	function divisionById(id){ return (DIVISIONS || []).find(function(d){ return d.DivisionId == id; }); }
 	function isMine(eid){ return MY.Entries.some(function(m){ return m.EntryId == eid; }); }
 	function entryLabelName(e){
 		if (!e) return '';
@@ -2699,7 +2791,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function reviewIdentity(w){
 		if (HIDE_PERSONA) return { who: w.Type === 'participant' ? (w.Persona || '') : (w.Title || w.Persona || 'Entry'), sub: w.TaxonomyName || '' };
 		var several = w.Type === 'participant';
-		return { who: w.Persona || '—', sub: several ? (w.EntriesCounted | 0) + (w.EntriesCounted == 1 ? ' entry counted' : ' entries counted') : (w.Title || '') + (w.TaxonomyName ? ' · ' + w.TaxonomyName : '') };
+		return { who: w.Persona || '—', sub: several ? (w.EntriesCounted | 0) + (w.EntriesCounted == 1 ? ' entry counted' : ' entries counted') : (w.Title || '') + (w.TaxonomyName ? ' · ' + w.TaxonomyName : '') + (w.DivisionName ? ' · ' + w.DivisionName : '') };
 	}
 	// Two decimals, or three where two would make different scores look the same.
 	function reviewScore(w, close){ return w.Aggregate == null ? 'Not scored' : Number(w.Aggregate).toFixed(close ? 3 : 2); }
@@ -2715,7 +2807,25 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var joint = list.filter(function(x){ return x.Place === w.Place; }).length > 1;
 		return '<span class="as-place' + (w.Place === 1 ? ' as-place-win' : '') + '">' + (joint ? 'Tied ' : '') + asOrdinal(Number(w.Place)) + '</span> ';
 	}
+	// The ladder limits an award is held to: its own, and those of its division.
+	function limitsOf(rules){
+		var caps = {};
+		(rules.eligibility || []).forEach(function(r){
+			var d = r.kind === 'division' ? divisionById(r.division_id) : null, from = r.kind === 'ladder_caps' ? r.caps : d && d.Caps;
+			LADDERS.forEach(function(l){ if (hasCap(from, l.id)) caps[l.id] = hasCap(caps, l.id) ? Math.min(caps[l.id], from[l.id]) : from[l.id]; });
+		});
+		return caps;
+	}
+	// What a winner holds on those ladders, for officers: the server sends it to nobody else.
+	function heldText(w, caps){
+		if (!w.LadderCounts || !w.Linked) return '';
+		return LADDERS.filter(function(l){ return hasCap(caps, l.id); }).map(function(l){
+			var n = Number(w.LadderCounts[l.id]) || 0;
+			return n > 10 ? 'Master ' + l.name : l.name + ' ' + n;
+		}).join(', ');
+	}
 	function reviewCard(aw){
+		var caps = limitsOf(awardRules(aw.Award));
 		var d = aw.Decision, a = aw.Award, st = reviewStatus(aw), done = d.Status === 'confirmed';
 		var next = aw.Candidates[aw.Suggested.length], last = aw.Suggested[aw.Suggested.length - 1];
 		var gap = next && last ? Number(last.Aggregate) - Number(next.Aggregate) : null;
@@ -2728,6 +2838,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			return '<div class="as-rev-row as-rev-win"><div>' + reviewPlace(w, aw.Winners) + '<span class="as-rev-who">' + escHtml(id.who) + '</span>'
 				+ (id.sub ? '<div class="as-rev-sub">' + escHtml(id.sub) + '</div>' : '')
 				+ (w.TopEntries ? '<div class="as-rev-sub">' + w.TopEntries.map(function(t){ return escHtml(t.Title || '') + (t.Aggregate == null ? '' : ' ' + fmtNum(t.Aggregate, 2)); }).join(', ') + '</div>' : '')
+				+ (heldText(w, caps) ? '<div class="as-rev-sub">Orders held: ' + heldText(w, caps) + '</div>' : '')
 				+ (w.OutsideRules ? '<div class="as-rev-warn">Does not meet this award’s rules</div>' : '')
 				+ '</div><span class="as-rev-num">' + reviewScore(w, close) + '</span></div>';
 		}).join('');
@@ -2755,7 +2866,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		return html + '</div>';
 	}
 	// Awards whose suggestion can be taken as it stands, without a second look.
-	function reviewClear(){ return REVIEW.Awards.filter(function(aw){ return aw.Decision.Status === 'open' && !aw.Decision.NeedsChoice && aw.Suggested.length; }); }
+	function reviewClear(){ return REVIEW.Awards.filter(function(aw){ return aw.Decision.Status === 'open' && !aw.Decision.NeedsChoice && aw.Suggested.length && !aw.Warnings.some(function(w){ return w.officers; }); }); }
 	function renderReview(bundle){
 		var host = document.getElementById('as-review'), table = document.getElementById('as-awards-wrap');
 		if (!host) return;
@@ -2765,6 +2876,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (table) table.style.display = on ? 'none' : '';
 		if (!on) return;
 		REVIEW = bundle;
+		DIVISIONS = bundle.Divisions || [];
 		// The rules are described with the names of these.
 		if (!CRITERIA_CACHE.length) CRITERIA_CACHE = bundle.Criteria || [];
 		if (!TAX_FLAT.length) TAX_FLAT = bundle.Taxonomy || [];
@@ -2945,11 +3057,13 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			// F52: the gold marquee follows award semantics (see marqueeAwardIndex), not array position.
 			var awardCell = '<td class="as-aw-cell' + (idx === marqueeIdx ? ' as-aw-marquee' : '') + '" rowspan="' + n + '">'
 				+ '<div class="as-aw-name"><i class="fas fa-medal"></i> ' + escHtml(a.Name || '')
-				+ (awardTypeLabel(a.AwardType) === a.Name ? '' : ' <span class="as-pill">' + escHtml(awardTypeLabel(a.AwardType)) + '</span>')
-				+ (a.NoviceOnly && a.AwardType !== 'best_novice' ? ' <span class="as-pill as-pill-novice">Novice only</span>' : '')
+				+ (a.AwardType === 'custom' || awardTypeLabel(a.AwardType) === a.Name ? '' : ' <span class="as-pill">' + escHtml(awardTypeLabel(a.AwardType)) + '</span>')
+				+ ((a.Rules && a.Rules.eligibility) || []).map(function(r){ var d = r.kind === 'division' && divisionById(r.division_id); return d ? ' <span class="as-pill as-pill-div">' + escHtml(d.Name) + '</span>' : ''; }).join('')
 				+ '</div>';
 			// F55: house-rule — data-tip tooltip, never native title=.
 			if (a.Description) awardCell += '<div class="as-aw-desc as-tip" data-tip="' + escHtml(a.Description) + '">' + escHtml(a.Description) + '</div>';
+			var limit = (awardRules(a).eligibility || []).filter(function(r){ return r.kind === 'ladder_caps'; }).map(function(r){ return capsText(r.caps); }).join(', ');
+			if (limit) awardCell += '<div class="as-aw-desc">For artisans with ' + limit + '</div>';
 			// What counts toward a per-participant award lives in its rules; awards saved before the
 			// rule builder only have the plain columns.
 			var ranking = (a.Rules && a.Rules.ranking) || (a.AwardType === 'best_x_of_y' ? { mode: 'top_n_per_participant', n: a.TopN } : {});
@@ -3002,20 +3116,38 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		}).join('');
 		host.innerHTML = '<div class="as-table-scroll"><table class="as-table as-awards-table' + (SCORES_HIDDEN ? ' as-no-scores' : '') + '"><thead><tr><th>Award</th><th>Winner</th><th class="as-aw-scoreh">Score</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 	}
+	// Everyone together, or one division with the places inside it.
+	var LB_DIVISION = 0;
+	function renderDivisionPick(bundle){
+		var row = document.getElementById('as-lb-division-row'), sel = document.getElementById('as-lb-division');
+		if (!row) return;
+		var used = (bundle.Divisions || []).filter(function(d){ return (bundle.Entries || []).some(function(e){ return e.DivisionId == d.DivisionId; }); });
+		if (!used.some(function(d){ return d.DivisionId == LB_DIVISION; })) LB_DIVISION = 0;
+		row.style.display = used.length ? '' : 'none';
+		sel.innerHTML = '<option value="0">Everyone</option>' + used.map(function(d){ return '<option value="' + d.DivisionId + '">' + escHtml(d.Name) + '</option>'; }).join('');
+		sel.value = LB_DIVISION;
+	}
+	bind('as-lb-division', 'change', function(){
+		LB_DIVISION = Number(this.value);
+		renderLeaderboard(LAST_RESULTS_ENTRIES || []);
+		renderGrid(LAST_RESULTS_ENTRIES || [], JUDGES);
+	});
+	function inPickedDivision(e){ return !LB_DIVISION || e.DivisionId == LB_DIVISION; }
+	function shownRank(e){ return LB_DIVISION ? e.DivisionRank : e.Rank; }
 	function renderLeaderboard(entries){
 		var body = document.getElementById('as-leaderboard-body');
 		if (!body) return;
-		var sortable = (entries || []).slice().sort(function(a, b){ return (a.Rank || Infinity) - (b.Rank || Infinity) || 0; });
+		var sortable = (entries || []).filter(inPickedDivision).sort(function(a, b){ return (a.Rank || Infinity) - (b.Rank || Infinity) || 0; });
 		if (!sortable.length) { body.innerHTML = '<tr><td colspan="6" class="as-empty-mini">No entries' + (COMP_CLOSED ? '' : ' yet') + '.</td></tr>'; return; }
 		// F45: equal scores share a rank and the next one skips (ArtsSciences::add_places).
 		body.innerHTML = sortable.map(function(e){
 			var agg = (e.Aggregate == null) ? null : Number(e.Aggregate);
 			var mine = isMine(e.EntryId);
 			var who = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Persona || '—');
-			return '<tr' + (mine ? ' class="as-lb-mine"' : '') + '><td>' + (e.Rank || '—') + '</td>'
+			return '<tr' + (mine ? ' class="as-lb-mine"' : '') + '><td>' + (shownRank(e) || '—') + '</td>'
 				+ '<td><strong>' + escHtml(e.Title || '') + '</strong>'
 				+ (e.EntryNumber ? ' <span class="as-pill">#' + escHtml(e.EntryNumber) + '</span>' : '')
-				+ (e.IsNovice ? ' <span class="as-pill as-pill-novice">Novice</span>' : '')
+				+ (e.DivisionName ? ' <span class="as-pill as-pill-div">' + escHtml(e.DivisionName) + '</span>' : '')
 				+ (mine ? ' <span class="as-pill">Yours</span>' : '')
 				+ '<div class="as-lb-sub">' + who + (e.TaxonomyName ? ' · ' + escHtml(e.TaxonomyName) : '') + ' · ' + (e.JudgeCount | 0) + (Number(e.JudgeCount) === 1 ? ' judge' : ' judges') + '</div></td>'
 				+ '<td>' + who + '</td>'
@@ -3054,7 +3186,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			judges = judges.filter(function(j){ return j.JudgeId == selfJudgeId; });
 			if (!judges.length && selfJudgeId) judges = [{ JudgeId: selfJudgeId, FieldTaxonomyIds: [] }];
 		}
-		var list = (entries || []).slice();
+		var list = (entries || []).filter(inPickedDivision);
 
 		var cap = document.getElementById('as-grid-method-caption');
 		if (cap) cap.textContent = 'Final score: ' + (AGG_LABELS[AGG_METHOD] || AGG_LABELS.average).toLowerCase() + '.';
@@ -3162,7 +3294,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			return '<tr>'
 				+ '<td class="as-grid-col-entry"><strong>' + entryLabel + '</strong>'
 				+ (e.EntryNumber && !HIDE_PERSONA ? ' <span class="as-pill">#' + escHtml(e.EntryNumber) + '</span>' : '')
-				+ (e.IsNovice ? ' <span class="as-pill as-pill-novice">Novice</span>' : '') + '</td>'
+				+ (e.DivisionName ? ' <span class="as-pill as-pill-div">' + escHtml(e.DivisionName) + '</span>' : '') + '</td>'
 				+ '<td class="as-grid-col-part">' + who + '</td>'
 				+ cells
 				+ '<td class="as-grid-col-score as-grid-num">' + (agg == null ? '—' : agg.toFixed(2)) + '</td>'
@@ -3189,8 +3321,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	var RESULTS_INITIAL_RENDERED = false;
 	// Shared render path for a results bundle (server initial paint OR a live refetch).
 	function renderResultsBundle(bundle){
+		if (bundle.Divisions) DIVISIONS = bundle.Divisions; // the awards are described with their names
 		renderReview(bundle);
 		renderAwardsList(bundle.Awards || []);
+		renderDivisionPick(bundle);
 		renderLeaderboard(bundle.Entries || []);
 		GRID_CRITERIA = bundle.Criteria || [];
 		LAST_RESULTS_ENTRIES = bundle.Entries || [];
@@ -3465,9 +3599,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function loadParticipants() {
 		var body = document.getElementById('as-participants-body');
 		ASApi.list('participant.list').then(function(j){
-			if (!j || j.status !== 0) { showTabError(body, canManage ? 9 : 7, loadParticipants); return; }
+			if (!j || j.status !== 0) { showTabError(body, canManage ? 8 : 6, loadParticipants); return; }
 			PARTICIPANTS = j.result || [];
-			if (!PARTICIPANTS.length) { body.innerHTML = '<tr><td colspan="' + (canManage ? 9 : 7) + '" class="as-empty-mini">No participants registered yet.</td></tr>'; return; }
+			if (!PARTICIPANTS.length) { body.innerHTML = '<tr><td colspan="' + (canManage ? 8 : 6) + '" class="as-empty-mini">No participants registered yet.</td></tr>'; return; }
 			body.innerHTML = PARTICIPANTS.map(function(p){
 				var g = p.Guilds || {};
 				// M21: data-guild carries the ladder name and data-label ("Ladder…", lead cell only)
@@ -3488,7 +3622,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					+ '<td data-label="Persona"><strong>' + pName + '</strong></td>'
 					+ guildCell(g.O, 'Owl', true) + guildCell(g.G, 'Garber') + guildCell(g.D, 'Dragon') + guildCell(g.S, 'Smith')
 					+ '<td data-label="Park">' + escHtml(p.ParkName || '—') + '</td>'
-					+ '<td data-label="Novice">' + (p.IsNovice ? '<span class="as-pill as-pill-novice">Novice</span>' : '') + '</td>'
 					+ (canManage ? '<td data-label="Notes">' + escHtml(p.Notes || '') + '</td>' : '')
 					+ (canManage ? '<td class="as-row-actions" data-label="Actions"><button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Edit" aria-label="Edit participant ' + pName + '" data-part-edit="'+p.ParticipantId+'"><i class="fas fa-pen"></i></button><button type="button" class="as-btn-ghost as-btn-danger-ghost as-tip as-tip-right" data-tip="Remove" aria-label="Remove participant ' + pName + '" data-part-del="'+p.ParticipantId+'"><i class="fas fa-trash"></i></button></td>' : '')
 					+ '</tr>';
@@ -3502,7 +3635,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			}); });
 			// Refresh entry participant picker
 			refreshEntryPickers();
-		}, function(){ showTabError(body, canManage ? 9 : 7, loadParticipants); });
+		}, function(){ showTabError(body, canManage ? 8 : 6, loadParticipants); });
 	}
 	function openPartModal(id) {
 		var p = id ? PARTICIPANTS.find(function(x){ return x.ParticipantId == id; }) : null;
@@ -3510,7 +3643,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		document.getElementById('as-part-search').value  = '';
 		document.getElementById('as-part-mundane').value = p ? (p.MundaneId || '') : '';
 		document.getElementById('as-part-persona').value = p ? p.Persona : '';
-		document.getElementById('as-part-novice').checked = p ? !!p.IsNovice : false;
 		document.getElementById('as-part-notes').value   = p ? (p.Notes || '') : '';
 		openModal('as-part-modal');
 	}
@@ -3520,7 +3652,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		fd.append('ParticipantId', document.getElementById('as-part-id').value);
 		fd.append('MundaneId',     document.getElementById('as-part-mundane').value);
 		fd.append('Persona',       document.getElementById('as-part-persona').value.trim());
-		fd.append('IsNovice',      document.getElementById('as-part-novice').checked ? 1 : 0);
 		fd.append('Notes',         document.getElementById('as-part-notes').value);
 		ASApi.comp('participant.save', fd).then(function(j){ if (j.status === 0) { closeModal('as-part-modal'); loadParticipants(); } else asToast('Error: ' + (j.error || ''), true); });
 	});
@@ -3661,7 +3792,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			var eWho = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Persona || '—');
 			return '<tr>'
 				+ '<td data-label="#">' + escHtml(e.EntryNumber || '') + '</td>'
-				+ '<td data-label="Title"><strong>' + escHtml(e.Title) + '</strong>' + (e.IsNovice ? ' <span class="as-pill as-pill-novice">Novice</span>' : '')
+				+ '<td data-label="Title"><strong>' + escHtml(e.Title) + '</strong>' + (e.DivisionName ? ' <span class="as-pill as-pill-div">' + escHtml(e.DivisionName) + '</span>' : '')
 					+ (ENTRY_STATUS_LABELS[e.Status] ? ' <span class="as-pill">' + ENTRY_STATUS_LABELS[e.Status] + '</span>' : '') + '</td>'
 				+ '<td data-label="Participant">' + eWho + '</td>'
 				+ '<td data-label="Field/Category">' + escHtml(e.TaxonomyName || '—') + '</td>'
@@ -3903,9 +4034,49 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	// The one entry form serves an officer adding anyone's entry and a member entering for themselves.
 	var ENTRY_FORM_MINE = false, ENTRY_FORM_SAVED = '';
 	function entryFormValues(){
-		return JSON.stringify(['as-entry-participant', 'as-entry-taxonomy', 'as-entry-title', 'as-entry-number', 'as-entry-status', 'as-entry-desc', 'as-entry-doc'].map(function(id){ return document.getElementById(id).value; })
-			.concat(document.getElementById('as-entry-novice').checked));
+		return JSON.stringify(['as-entry-participant', 'as-entry-taxonomy', 'as-entry-title', 'as-entry-number', 'as-entry-status', 'as-entry-desc', 'as-entry-doc', 'as-entry-division'].map(function(id){ return document.getElementById(id).value; }));
 	}
+	// What puts a participant past a division's limits ("Dragon 7, limit 5"), or ''. The server decides
+	// for a member's own entry (MY.Divisions); this is the same answer for an officer adding anyone.
+	function overCaps(guilds, caps){
+		return LADDERS.filter(function(l){ return hasCap(caps, l.id) && guilds && (guilds[l.g] === 'M' || Number(guilds[l.g]) > Number(caps[l.id])); })
+			.map(function(l){ return (guilds[l.g] === 'M' ? 'Master ' + l.name : l.name + ' ' + guilds[l.g]) + ', limit ' + caps[l.id]; }).join('; ');
+	}
+	var ENTRY_DIVISION = null; // { mine, now: the entry's own division, isNew, touched }
+	function entryDivisions(){
+		if (ENTRY_DIVISION.mine) return MY.Divisions;
+		var p = PARTICIPANTS.find(function(x){ return x.ParticipantId == document.getElementById('as-entry-participant').value; });
+		return (DIVISIONS || []).map(function(d){ return Object.assign({ Over: overCaps(p && p.Guilds, d.Caps) }, d); });
+	}
+	// Their earlier piece's division, or the only one open to them.
+	function likelyDivision(list){
+		var mine = ENTRY_DIVISION.mine, who = document.getElementById('as-entry-participant').value;
+		var before = (mine ? MY.Entries : ENTRIES).filter(function(x){ return x.DivisionId && (mine || x.ParticipantId == who); }).pop();
+		var open = list.filter(function(d){ return !d.Over; });
+		if (before && open.some(function(d){ return d.DivisionId == before.DivisionId; })) return before.DivisionId;
+		return open.length === 1 ? open[0].DivisionId : '';
+	}
+	function renderEntryDivision(){
+		var st = ENTRY_DIVISION, list = entryDivisions(), sel = document.getElementById('as-entry-division');
+		var value = st.touched ? sel.value : (st.isNew ? likelyDivision(list) : (st.now || ''));
+		document.getElementById('as-entry-division-row').style.display = list.length ? '' : 'none';
+		sel.innerHTML = '<option value="">' + (st.mine ? 'Choose…' : 'No division') + '</option>' + list.map(function(d){
+			var note = d.Over ? (st.mine ? ' (you have ' : ' (they have ') + d.Over + ')' : '';
+			return '<option value="' + d.DivisionId + '"' + (st.mine && d.Over && d.DivisionId != st.now ? ' disabled' : '') + '>' + escHtml(d.Name + note) + '</option>';
+		}).join('');
+		sel.value = value;
+		showDivisionHelp();
+	}
+	function showDivisionHelp(){
+		var help = document.getElementById('as-entry-division-help'), v = document.getElementById('as-entry-division').value;
+		var d = entryDivisions().find(function(x){ return x.DivisionId == v; });
+		help.className = d && d.Over && !ENTRY_DIVISION.mine ? 'as-rev-warn' : 'as-help';
+		help.textContent = !d ? (ENTRY_DIVISION.mine ? '' : 'An entry in no division cannot win a division’s award.')
+			: (d.Over && !ENTRY_DIVISION.mine ? 'Past the limit for this division: ' + d.Over + '. You can still place them here.'
+				: (d.Description ? d.Description + ' ' : '') + (capsText(d.Caps) ? 'For artisans with ' + capsText(d.Caps) + '.' : 'Open to everyone.'));
+	}
+	bind('as-entry-division', 'change', function(){ ENTRY_DIVISION.touched = true; showDivisionHelp(); });
+	bind('as-entry-participant', 'change', function(){ renderEntryDivision(); });
 	function showEntryForm(mine, id, e) {
 		ENTRY_FORM_MINE = mine;
 		document.querySelectorAll('#as-entry-modal [data-entry-for]').forEach(function(el){ el.style.display = el.getAttribute('data-entry-for') === (mine ? 'mine' : 'officer') ? '' : 'none'; });
@@ -3915,19 +4086,20 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		document.getElementById('as-entry-status').value      = (e && e.Status) || 'registered';
 		document.getElementById('as-entry-status-row').style.display = e && !mine ? '' : 'none';
 		document.getElementById('as-entry-participant').value = e && !mine ? e.ParticipantId : '';
+		ENTRY_DIVISION = { mine: mine, now: e && e.DivisionId, isNew: !id, touched: false };
+		renderEntryDivision();
 		setEntryTaxonomy(e ? e.TaxonomyId : null);
 		document.getElementById('as-entry-title').value       = e ? e.Title         : '';
 		document.getElementById('as-entry-number').value      = e ? (e.EntryNumber || '') : '';
 		document.getElementById('as-entry-desc').value        = e ? (e.Description || '') : '';
 		document.getElementById('as-entry-doc').value         = e ? (e.Documentation || '') : '';
-		document.getElementById('as-entry-novice').checked    = !!MY.IsNovice;
 		ENTRY_FORM_SAVED = entryFormValues();
 		openModal('as-entry-modal');
 	}
 	function openEntryModal(id) {
 		var e = id ? ENTRIES.find(function(x){ return x.EntryId == id; }) : null;
 		// Make sure the pickers are populated.
-		Promise.all([ASApi.list('taxonomy.list'), ASApi.list('participant.list')]).then(function(rs){
+		Promise.all([ASApi.list('taxonomy.list'), ASApi.list('participant.list'), loadDivisions()]).then(function(rs){
 			TAX_FLAT     = rs[0].status === 0 ? (rs[0].result || []) : TAX_FLAT;
 			PARTICIPANTS = rs[1].status === 0 ? (rs[1].result || []) : PARTICIPANTS;
 			if (!PARTICIPANTS.length) { asToast('Register a participant first, on the Participants tab.', true); return; }
@@ -3944,6 +4116,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (!ENTRY_FORM_MINE && !partId) { asToast('Pick a participant.', true); return; }
 		if (!taxId)  { asToast('Pick a field.', true); return; }
 		if (!title)  { asToast('Give the entry a title.', true); return; }
+		if (ENTRY_FORM_MINE && MY.Divisions.length && !document.getElementById('as-entry-division').value) { asToast('Pick a division.', true); return; }
 		if (ENTRY_FORM_MINE) { saveMyEntry(entryId, taxId, title); return; }
 		var fd = new FormData();
 		fd.append('EntryId',       entryId);
@@ -3951,6 +4124,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		fd.append('TaxonomyId',    taxId);
 		fd.append('Title',         title);
 		fd.append('EntryNumber',   document.getElementById('as-entry-number').value);
+		fd.append('DivisionId',    document.getElementById('as-entry-division').value);
 		fd.append('Status',        document.getElementById('as-entry-status').value);
 		fd.append('Description',   document.getElementById('as-entry-desc').value);
 		fd.append('Documentation', document.getElementById('as-entry-doc').value);
@@ -3977,7 +4151,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	};
 	function renderMyEntries() {
 		var host = document.getElementById('as-my'), list = MY.Entries;
-		host.style.display = (list.length || MY.CanEnter) ? '' : 'none';
+		var shutOut = COMP_STATUS === 'open' && MY.Divisions.length && MY.Divisions.every(function(d){ return d.Over; });
+		host.style.display = (list.length || MY.CanEnter || shutOut) ? '' : 'none';
 		if (host.style.display) return;
 		var sub = '';
 		if (MY.CanEnter) sub = (list.length ? 'You can change or add entries until they are due' : 'Entries are open') + (ENTRIES_DUE ? (list.length ? ', ' : ' until ') + ENTRIES_DUE : '') + '.';
@@ -3988,11 +4163,11 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			+ list.map(function(e){
 				var st = MY_STATUS[e.Status] || MY_STATUS.registered, title = escHtml(e.Title || ''), p = e.Place, at = '" data-eid="' + e.EntryId + '"';
 				var pills = COMP_CLOSED && (p || e.Status === 'registered' || e.Status === 'checked_in')
-					? '<span class="as-pill">' + (p ? asOrdinal(p.Rank) + ' of ' + p.Of : 'Not scored') + '</span>'
+					? '<span class="as-pill">' + (p ? asOrdinal(p.Rank) + ' of ' + p.Of + (p.Division ? ' in ' + escHtml(p.Division) : '') : 'Not scored') + '</span>'
 						+ (p ? p.Awards.map(function(a){ return ' <span class="as-pill as-pill-won"><i class="fas fa-medal"></i> ' + escHtml(a.Name) + (a.Place > 1 ? ', ' + asOrdinal(a.Place) : '') + '</span>'; }).join('') : '')
 					: '<span class="as-pill' + st.cls + '">' + st.label + '</span>';
 				return '<div class="as-my-row' + (entryIsOut(e) ? ' as-my-out' : '') + '"><div class="as-my-num">' + (e.EntryNumber ? '#' + escHtml(e.EntryNumber) : '—') + '</div>'
-					+ '<div class="as-my-main"><div class="as-my-title">' + title + '</div><div class="as-my-meta">' + pills + (e.TaxonomyName ? ' ' + escHtml(e.TaxonomyName) : '') + (e.IsNovice ? ' · Novice' : '') + '</div></div>'
+					+ '<div class="as-my-main"><div class="as-my-title">' + title + '</div><div class="as-my-meta">' + pills + (e.TaxonomyName ? ' ' + escHtml(e.TaxonomyName) : '') + (e.DivisionName ? ' · ' + escHtml(e.DivisionName) : '') + '</div></div>'
 					+ '<div class="as-my-actions">'
 					+ (e.CanEdit     ? '<button type="button" class="as-btn" data-my="edit' + at + ' aria-label="Change ' + title + '">Change</button>' : '')
 					+ (e.CanWithdraw ? '<button type="button" class="as-btn" data-my="withdraw' + at + ' aria-label="Withdraw ' + title + '">Withdraw</button>' : '')
@@ -4020,7 +4195,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		fd.append('Title',         title);
 		fd.append('Description',   document.getElementById('as-entry-desc').value);
 		fd.append('Documentation', document.getElementById('as-entry-doc').value);
-		fd.append('IsNovice',      document.getElementById('as-entry-novice').checked ? 1 : 0);
+		if (MY.Divisions.length) fd.append('DivisionId', document.getElementById('as-entry-division').value);
 		btn.disabled = true;
 		ASApi.comp('mine.save', fd).then(function(j){
 			btn.disabled = false;
@@ -4604,7 +4779,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		if (a.Rules) return a.Rules;
 		var r = blankRules();
 		r.preset = AWARD_TYPE_LABELS[a.AwardType] ? a.AwardType : 'custom';
-		if (a.AwardType === 'best_novice' || a.NoviceOnly) r.eligibility.push({ kind: 'novice', value: 'only' });
+		if (a.AwardType === 'best_novice')        r.eligibility.push({ kind: 'ladder_caps', caps: NOVICE_CAPS });
 		if (a.AwardType === 'best_in_field')      r.eligibility.push({ kind: 'field', field_taxonomy_id: a.FieldTaxonomyId || '' });
 		if (a.AwardType === 'best_in_category')   r.eligibility.push({ kind: 'category', category_taxonomy_id: a.FieldTaxonomyId || '' });
 		if (a.AwardType === 'best_documentation') r.ranking = { mode: 'criterion_only', criterion_id: 'documentation' };
@@ -4630,13 +4805,14 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		else if (mode === 'weighted') parts.push('Highest score, with its own criterion weights');
 		else parts.push('Highest final score');
 		(rules.eligibility || []).forEach(function(e){
-			if (e.kind === 'novice')                  parts.push(e.value === 'exclude' ? 'no novices' : 'novices only');
+			if (e.kind === 'division')                parts.push((divisionById(e.division_id) || { Name: 'missing' }).Name + ' division');
+			else if (e.kind === 'ladder_caps')        parts.push(capsText(e.caps));
 			else if (e.kind === 'field')              parts.push('field: ' + taxonomyName(e.field_taxonomy_id));
 			else if (e.kind === 'category')           parts.push('category: ' + taxonomyName(e.category_taxonomy_id));
 			else if (e.kind === 'documentation_required') parts.push('documentation required');
 			else if (e.kind === 'min_judges')         parts.push('at least ' + (e.value || 1) + ' judges');
 			else if (e.kind === 'min_criterion')      parts.push('at least ' + (e.threshold != null ? e.threshold : 0) + ' for ' + criterionName(e.criterion_id));
-			else if (e.kind === 'max_ladder_count')   parts.push('at most ' + (e.threshold != null ? e.threshold : 5) + ' orders of the ladder');
+			else if (e.kind === 'max_ladder_count')   parts.push('at most ' + (e.threshold != null ? e.threshold : 5) + ' orders of the entry’s own ladder');
 		});
 		var div = rules.diversity || {};
 		if (div.min_fields)        parts.push('from at least ' + div.min_fields + ' fields');
@@ -4647,6 +4823,77 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		else if (w.mode === 'above_threshold') parts.push('everyone scoring ' + (w.threshold || 0) + ' or more wins');
 		return parts.join(' · ');
 	}
+
+	function loadDivisions(){
+		return ASApi.list('division.list').then(function(j){ if (j.status === 0) DIVISIONS = j.result || []; else DIVISIONS = DIVISIONS || []; return j; });
+	}
+	// The list in Setup and in How it's judged.
+	function renderDivisions(){
+		var box = document.getElementById('as-about-divisions');
+		if (box) box.style.display = DIVISIONS.length || CAN_DIVIDE ? '' : 'none';
+		document.querySelectorAll('[data-divisions]').forEach(function(host){
+			host.innerHTML = !DIVISIONS.length ? '<div class="as-empty-mini">No divisions. Everyone competes together.</div>'
+				: '<ul class="as-about-list">' + DIVISIONS.map(function(d){
+					var id = '="' + d.DivisionId + '"', name = escHtml(d.Name);
+					return '<li class="as-div-row"><strong>' + name + '</strong><span class="as-about-note">' + (capsText(d.Caps) ? 'For artisans with ' + capsText(d.Caps) : 'Open to everyone')
+						+ (d.Description ? '<br>' + escHtml(d.Description) : '') + '</span>'
+						+ (CAN_DIVIDE ? '<span class="as-row-actions"><button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Edit" aria-label="Edit division ' + name + '" data-div-edit' + id + '><i class="fas fa-pen"></i></button><button type="button" class="as-btn-ghost as-btn-danger-ghost as-tip as-tip-right" data-tip="Delete" aria-label="Delete division ' + name + '" data-div-del' + id + '><i class="fas fa-trash"></i></button></span>' : '')
+						+ '</li>';
+				}).join('') + '</ul>';
+		});
+	}
+	<?php if ($canDivide): ?>
+	function divisionsChanged(){
+		ABOUT_LOADED = false;
+		reloadMyEntries();
+		return loadDivisions().then(function(){
+			renderDivisions();
+			if (document.getElementById('as-awards-body')) loadAwards();
+			else loadAbout();
+		});
+	}
+	function showDivAwardName(){
+		var el = document.getElementById('as-div-award-name');
+		if (el) el.textContent = 'Best ' + (document.getElementById('as-div-name').value.trim() || '…') + ' Entry';
+	}
+	function openDivModal(id){
+		var d = id ? divisionById(id) : null, award = document.getElementById('as-div-award-row');
+		document.getElementById('as-div-modal-title').textContent = d ? 'Edit Division' : 'Add Division';
+		document.getElementById('as-div-id').value   = id || '';
+		document.getElementById('as-div-name').value = d ? d.Name : '';
+		document.getElementById('as-div-desc').value = d ? d.Description : '';
+		capInputs(document.getElementById('as-div-caps'), 'as-div-cap-', d && d.Caps);
+		if (award) { award.style.display = d ? 'none' : ''; document.getElementById('as-div-award').checked = !d; showDivAwardName(); }
+		openModal('as-div-modal');
+	}
+	bind('as-div-name', 'input', showDivAwardName);
+	document.addEventListener('click', function(ev){
+		var b = ev.target.closest('[data-div-add], [data-div-edit], [data-div-del]');
+		if (!b) return;
+		if (!b.hasAttribute('data-div-del')) { openDivModal(b.getAttribute('data-div-edit')); return; }
+		var d = divisionById(b.getAttribute('data-div-del'));
+		tnConfirm({ title: 'Delete the division ' + d.Name + '?', body: 'Its entries stay in the competition, in no division.', danger: true, confirmLabel: 'Delete', onConfirm: function(){
+			ASApi.comp('division.delete', { DivisionId: d.DivisionId }).then(function(j){ if (j.status === 0) divisionsChanged(); else asToast(j.error || 'The division was not deleted.', true); });
+		}});
+	});
+	bind('as-div-save', 'click', function(){
+		var btn = this, id = document.getElementById('as-div-id').value, award = document.getElementById('as-div-award');
+		var bad = document.querySelector('#as-div-caps input:invalid');
+		if (!document.getElementById('as-div-name').value.trim()) { asToast('Give the division a name.', true); return; }
+		if (bad) { asToast('Ladder limits are whole numbers from 0 to 10.', true); bad.focus(); return; }
+		btn.disabled = true;
+		ASApi.comp('division.save', {
+			DivisionId: id, Name: document.getElementById('as-div-name').value.trim(), Description: document.getElementById('as-div-desc').value,
+			Caps: JSON.stringify(readCaps(document.getElementById('as-div-caps'))), AddAward: !id && award && award.checked ? 1 : 0
+		}).then(function(j){
+			btn.disabled = false;
+			if (j.status !== 0) { asToast(j.error || 'The division was not saved.', true); return; }
+			closeModal('as-div-modal');
+			if (j.result.Award) asToast('The award ' + j.result.Award + ' goes to this division.');
+			divisionsChanged();
+		});
+	});
+	<?php endif; ?>
 
 	function ensureTaxonomyLoaded(){
 		if (TAX_FLAT.length) return Promise.resolve();
@@ -4665,9 +4912,10 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function loadAbout() {
 		if (ABOUT_LOADED) return;
 		var hosts = ['criteria', 'awards', 'fields'].map(function(k){ return document.getElementById('as-about-' + k); });
-		Promise.all([ASApi.list('criterion.list'), ASApi.list('award.list'), ASApi.list('taxonomy.list')]).then(function(rs){
+		Promise.all([ASApi.list('criterion.list'), ASApi.list('award.list'), ASApi.list('taxonomy.list'), loadDivisions()]).then(function(rs){
 			if (rs.some(function(j){ return j.status !== 0; })) { hosts.forEach(function(h){ showHostError(h, loadAbout); }); return; }
 			ABOUT_LOADED = true;
+			renderDivisions();
 			CRITERIA_CACHE = rs[0].result || [];
 			TAX_FLAT = rs[2].result || [];
 			// Say what share of the score each one carries, unless they all count the same.
@@ -4940,13 +5188,12 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	// Available eligibility kinds.
 	var ELIG_KINDS = [
-		{ id: 'novice',                  label: 'Novice status',         args: ['novice_value']          },
 		{ id: 'field',                   label: 'Field is…',             args: ['field_picker']          },
 		{ id: 'category',                label: 'Category is…',          args: ['category_picker']       },
 		{ id: 'documentation_required',  label: 'Has documentation',     args: []                        },
 		{ id: 'min_judges',              label: 'Judges who finished it',  args: ['number_value']          },
 		{ id: 'min_criterion',           label: 'Score for a criterion…',args: ['criterion_picker','threshold'] },
-		{ id: 'max_ladder_count',        label: 'Not too far up the ladder', args: ['threshold'] }
+		{ id: 'max_ladder_count',        label: 'Rank on the entry’s own ladder', args: ['threshold'] }
 	];
 	var TB_KINDS = [
 		{ id: 'higher_in_criterion',  label: 'Higher score for…', args: ['criterion_picker'] },
@@ -4957,8 +5204,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 
 	function loadAwards() {
 		var body = document.getElementById('as-awards-body');
-		Promise.all([ASApi.list('award.list'), ensureCriteriaLoaded(), ensureTaxonomyLoaded()]).then(function(rs){
+		Promise.all([ASApi.list('award.list'), ensureCriteriaLoaded(), ensureTaxonomyLoaded(), loadDivisions()]).then(function(rs){
 			var j = rs[0];
+			renderDivisions();
 			if (!j || j.status !== 0) { showTabError(body, 4, loadAwards); return; }
 			AWARDS = j.result || [];
 			if (!AWARDS.length) { body.innerHTML = '<tr><td colspan="4" class="as-empty-mini">No awards yet.</td></tr>'; return; }
@@ -5000,10 +5248,33 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		return opts;
 	}
 
+	function ruleOf(kind){ return (ruleState.eligibility || []).find(function(r){ return r.kind === kind; }); }
+	function setRule(kind, rule){
+		ruleState.eligibility = (ruleState.eligibility || []).filter(function(r){ return r.kind !== kind; });
+		if (rule) ruleState.eligibility.unshift(rule);
+		schedulePreview();
+	}
+	// The division and the ladder limits, always in view above the other rules.
+	function renderEligibilityWho(){
+		var div = ruleOf('division'), caps = ruleOf('ladder_caps'), sel = document.getElementById('as-elig-division');
+		var show = (DIVISIONS || []).length || div;
+		document.getElementById('as-elig-div-row').style.display = show ? '' : 'none';
+		document.getElementById('as-elig-who').classList.toggle('as-no-div', !show);
+		sel.innerHTML = '<option value="">Any division</option>' + (DIVISIONS || []).map(function(d){ return '<option value="' + d.DivisionId + '">' + escHtml(d.Name) + '</option>'; }).join('');
+		sel.value = div ? div.division_id : '';
+		capInputs(document.getElementById('as-elig-caps'), 'as-elig-cap-', caps && caps.caps);
+	}
+	bind('as-elig-division', 'change', function(){ setRule('division', this.value ? { kind: 'division', division_id: Number(this.value) } : null); });
+	bind('as-elig-caps', 'input', function(){
+		var caps = readCaps(this);
+		setRule('ladder_caps', Object.keys(caps).length ? { kind: 'ladder_caps', caps: caps } : null);
+	});
 	function renderEligibilityList(){
 		var host = document.getElementById('as-elig-list');
 		host.innerHTML = '';
+		renderEligibilityWho();
 		(ruleState.eligibility || []).forEach(function(rule, idx){
+			if (rule.kind === 'division' || rule.kind === 'ladder_caps') return; // they have their own controls
 			var row = document.createElement('div');
 			row.className = 'as-elig-row';
 			var kindSel = '<select class="as-elig-kind" aria-label="Eligibility rule ' + (idx + 1) + ' — condition">' + ELIG_KINDS.map(function(k){ return '<option value="' + k.id + '"' + (k.id === rule.kind ? ' selected' : '') + '>' + k.label + '</option>'; }).join('') + '</select>';
@@ -5034,15 +5305,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		});
 	}
 	function elligArgsHtml(rule){
-		var kind = rule.kind || 'novice';
+		var kind = rule.kind;
 		// M23: every one of these controls was previously nameless — the surrounding text is
 		// bare markup, not a <label>, so each carries its own aria-label.
-		if (kind === 'novice') {
-			return '<select data-arg="value" aria-label="Novice status">'
-				+ '<option value="only"'    + (rule.value === 'only' ? ' selected' : '')    + '>Novice only</option>'
-				+ '<option value="exclude"' + (rule.value === 'exclude' ? ' selected' : '') + '>Exclude novices</option>'
-				+ '</select>';
-		}
 		if (kind === 'field') {
 			return '<select data-arg="field_taxonomy_id" aria-label="Field">' + taxonomyOptions('field').replace('value="' + (rule.field_taxonomy_id || '') + '"', 'value="' + (rule.field_taxonomy_id || '') + '" selected') + '</select>';
 		}
@@ -5146,7 +5411,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	}
 
 	function applyPreset(preset, defaultName){
-		var DOC_TOKEN = 'documentation';
+		var DOC_TOKEN = 'documentation', division = ruleOf('division');
 		switch (preset) {
 			case 'best_in_show':
 				ruleState = blankRules(); ruleState.preset = preset;
@@ -5154,7 +5419,8 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 				break;
 			case 'best_novice':
 				ruleState = blankRules(); ruleState.preset = preset;
-				ruleState.eligibility = [{ kind: 'novice', value: 'only' }];
+				ruleState.eligibility = [{ kind: 'ladder_caps', caps: Object.assign({}, NOVICE_CAPS) }];
+				if (/^(New Award)?$/.test(document.getElementById('as-award-name').value.trim())) document.getElementById('as-award-name').value = 'Best Novice Entry';
 				break;
 			case 'best_in_field':
 				ruleState = blankRules(); ruleState.preset = preset;
@@ -5178,6 +5444,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			default:
 				ruleState = blankRules(); ruleState.preset = 'custom';
 		}
+		if (division && !defaultName) ruleState.eligibility.unshift(division); // a preset keeps the chosen division
 		if (defaultName && !document.getElementById('as-award-name').value.trim()) {
 			document.getElementById('as-award-name').value = defaultName;
 		}
@@ -5334,7 +5601,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	});
 	bind('as-elig-add', 'click', function(){
 		ruleState.eligibility = ruleState.eligibility || [];
-		ruleState.eligibility.push({ kind: 'novice', value: 'only' });
+		ruleState.eligibility.push({ kind: 'field', field_taxonomy_id: '' });
 		renderEligibilityList(); schedulePreview();
 	});
 	bind('as-tb-add', 'click', function(){
@@ -5360,8 +5627,6 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			if (ruleState.diversity.min_fields)     fd.append('MinDistinctFields',     ruleState.diversity.min_fields);
 			if (ruleState.diversity.min_categories) fd.append('MinDistinctCategories', ruleState.diversity.min_categories);
 		}
-		var noviceRule = (ruleState.eligibility || []).find(function(e){ return e.kind === 'novice' && e.value === 'only'; });
-		fd.append('NoviceOnly', noviceRule ? 1 : 0);
 		fd.append('Rules', JSON.stringify(ruleState));
 		ASApi.comp('award.save', fd).then(function(j){ if (j.status === 0) { closeModal('as-award-modal'); loadAwards(); } else asToast('Error: ' + (j.error || ''), true); });
 	});
@@ -5445,7 +5710,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 						msg += '\n• ' + info.OrphanEntryCount + ' existing entries will lose their field assignment and need to be reassigned manually.';
 					}
 				} else {
-					msg  = '• ' + info.PresetCount   + ' awards will be added. Any that need a field, category or criterion this competition does not have are left out.\n';
+					msg  = '• ' + info.PresetCount   + ' awards will be added, with the divisions they are for. Any that need a field, category or criterion this competition does not have are left out.\n';
 					msg += '• ' + info.ExistingCount + ' existing awards will be REPLACED.';
 				}
 				msg += '\n\nThis cannot be undone.';
@@ -5459,7 +5724,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 						PRESET_STATE[type].active = PRESET_STATE[type].list.find(function(p){ return p.PresetId == pid; }) || null;
 						refreshPresetButtons(type);
 						var left = (j2.result && j2.result.Unmatched) || [];
-						if (left.length) asToast('Left out, because this competition has no matching field, category or criterion: ' + left.join('; ') + '.', true, 12000);
+						if (left.length) asToast('Left out, because this competition has no matching field, category, criterion or division: ' + left.join('; ') + '.', true, 12000);
 						if (type === 'taxonomy') {
 							TAX_FLAT = [];
 							loadTaxonomy();

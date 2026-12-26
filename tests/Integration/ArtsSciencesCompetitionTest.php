@@ -54,12 +54,13 @@ final class ArtsSciencesCompetitionTest extends TestCase
             foreach ($this->competitionIds as $cid) {
                 $this->pdo->exec("DELETE er FROM {$p}as_entry_recommendation er JOIN {$p}as_entry e ON e.entry_id = er.entry_id WHERE e.competition_id = $cid");
                 $this->pdo->exec("DELETE s FROM {$p}as_score s JOIN {$p}as_entry e ON e.entry_id = s.entry_id WHERE e.competition_id = $cid");
-                foreach (['entry', 'judge', 'participant', 'taxonomy', 'criterion', 'award', 'award_decision', 'winner', 'result_snapshot', 'competition'] as $t) {
+                foreach (['entry', 'judge', 'participant', 'taxonomy', 'criterion', 'award', 'award_decision', 'winner', 'result_snapshot', 'division', 'competition'] as $t) {
                     $this->pdo->exec("DELETE FROM {$p}as_$t WHERE competition_id = $cid");
                 }
             }
             foreach ($this->people as $m) {
                 $id = $m['mundane_id'];
+                $this->pdo->exec("DELETE FROM {$p}awards WHERE mundane_id = $id");
                 $this->pdo->exec("DELETE FROM {$p}notification WHERE mundane_id = $id");
                 $this->pdo->exec("DELETE FROM {$p}mundane_design WHERE mundane_id = $id");
                 $this->pdo->exec("DELETE FROM {$p}recommendations WHERE mundane_id = $id OR recommended_by_id = $id");
@@ -462,20 +463,6 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->ok($this->call('officer', 'SaveAward', $rule($this->field('Owl'))));
     }
 
-    public function testAnAwardMarkedNoviceOnlyIgnoresEveryoneElse(): void
-    {
-        $this->ok($this->call('officer', 'SaveAward', ['Name' => 'Novice Owl', 'AwardType' => 'best_in_field', 'FieldTaxonomyId' => $this->field('Owl'), 'NoviceOnly' => 1]));
-        $ids = $this->seedJudging();
-        $this->scoreAll($ids, 'judge1', 'artisan1', 4);
-        foreach ($this->ok($this->call('officer', 'ComputeResults'))['Awards'] as $award) {
-            if ($award['Award']['Name'] === 'Novice Owl') {
-                $this->assertSame([], $award['Winners'], 'neither entrant is a novice');
-                return;
-            }
-        }
-        $this->fail('The award is missing from the results.');
-    }
-
     // ---- judging screen ------------------------------------------------
 
     public function testJudgeIsToldWhichEntriesToSitOut(): void
@@ -515,12 +502,12 @@ final class ArtsSciencesCompetitionTest extends TestCase
     public function testAMemberEntersEditsAndWithdraws(): void
     {
         $this->assertSame([true, []], [$this->section('member')['CanEnter'], $this->section('member')['Entries']]);
-        $a = (int)$this->ok($this->enter('member', ['IsNovice' => 1]));
+        $a = (int)$this->ok($this->enter('member'));
         $b = (int)$this->ok($this->enter('member', ['Title' => 'Another']));
         $this->assertSame(1, (int)$this->one('SELECT COUNT(*) FROM ' . DB_PREFIX . "as_participant WHERE competition_id = {$this->cid}"), 'one roster row for both');
         $this->ok($this->enter('member', ['EntryId' => $a, 'Title' => 'Renamed', 'TaxonomyId' => $this->field('Garber')]));
         $mine = array_column($this->section('member')['Entries'], null, 'EntryId');
-        $this->assertSame(['1', 'Renamed', 'Garber', 1, true, true], [$mine[$a]['EntryNumber'], $mine[$a]['Title'], $mine[$a]['TaxonomyName'], $mine[$a]['IsNovice'], $mine[$a]['CanEdit'], $mine[$a]['CanWithdraw']]);
+        $this->assertSame(['1', 'Renamed', 'Garber', true, true], [$mine[$a]['EntryNumber'], $mine[$a]['Title'], $mine[$a]['TaxonomyName'], $mine[$a]['CanEdit'], $mine[$a]['CanWithdraw']]);
         $this->assertSame('2', $mine[$b]['EntryNumber']);
 
         $this->ok($this->call('member', 'WithdrawMyEntry', ['EntryId' => $a]));
@@ -1112,5 +1099,188 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $seen = $this->awards('judge1');
         $this->assertSame(['Entry #N7', 'Entry #N8'], array_column($seen['Best in Show']['Candidates'], 'Persona'));
         $this->assertStringNotContainsString('Secret', json_encode($seen));
+    }
+
+    // ---- divisions -----------------------------------------------------
+
+    /** Give somebody a ladder award: Owl 24, Dragon 25, Smith 22, Garber 26, or a masterhood (Dragon 5). */
+    private function hold(string $who, int $awardId, int $rank, string $date = '2020-01-01'): void
+    {
+        $p = DB_PREFIX;
+        $m = $this->people[$who];
+        $ka = $this->one("SELECT kingdomaward_id FROM {$p}kingdomaward WHERE award_id = $awardId ORDER BY kingdom_id = {$this->kingdomId} DESC LIMIT 1");
+        if (!$ka) {
+            $this->pdo->exec("INSERT INTO {$p}kingdomaward SET kingdom_id = {$this->kingdomId}, award_id = $awardId, name = 'AS test award'");
+            $ka = $this->pdo->lastInsertId();
+        }
+        $this->pdo->exec("INSERT INTO {$p}awards (kingdomaward_id, award_id, mundane_id, `rank`, date, given_by_id, park_id, kingdom_id, at_park_id, at_kingdom_id, at_event_id, note, custom_name, by_whom_id, entered_at)
+            VALUES ($ka, $awardId, {$m['mundane_id']}, $rank, '$date', 0, {$m['park_id']}, {$m['kingdom_id']}, 0, 0, 0, '', '', 0, NOW())");
+    }
+
+    private function division(string $name, array $caps = [], array $more = []): int
+    {
+        return (int)$this->ok($this->call('officer', 'SaveDivision', $more + ['Name' => $name, 'Caps' => $caps]))['DivisionId'];
+    }
+
+    private function capped(string $name, array $caps): int
+    {
+        return (int)$this->ok($this->call('officer', 'SaveAward', ['Name' => $name, 'AwardType' => 'custom', 'Rules' => ['eligibility' => [['kind' => 'ladder_caps', 'caps' => $caps]]]]));
+    }
+
+    private function resultOf(string $who, string $award): array
+    {
+        foreach ($this->ok($this->call($who, 'ComputeResults'))['Awards'] as $a) {
+            if ($a['Award']['Name'] === $award) {
+                return $a;
+            }
+        }
+        $this->fail("No award named $award");
+    }
+
+    public function testOfficersAndJudgesSetUpDivisions(): void
+    {
+        $this->refused($this->call('member', 'SaveDivision', ['Name' => 'Novice']));
+        $this->refused($this->call('officer', 'SaveDivision', ['Name' => ' ']), 'name');
+        foreach ([[25 => 11], [25 => -1], [25 => 1.5], [25 => 'x'], [999 => 3]] as $caps) {
+            $this->refused($this->call('officer', 'SaveDivision', ['Name' => 'Novice', 'Caps' => $caps]), 'whole numbers');
+        }
+        $id = $this->division('Novice', [25 => 5, 24 => '', 26 => 0]);
+        $this->assertSame([25 => 5, 26 => 0], $this->ok($this->call('member', 'GetDivisions'))[0]['Caps'], 'a blank ladder has no limit, 0 is a limit');
+        $this->refused($this->call('officer', 'SaveDivision', ['Name' => 'novice']), 'already');
+
+        $this->ok($this->call('officer', 'SaveJudge', ['MundaneId' => $this->people['judge1']['mundane_id'], 'Persona' => 'J']));
+        $made = $this->ok($this->call('judge1', 'SaveDivision', ['Name' => 'Dragonmaster', 'Caps' => '{}', 'AddAward' => 1]));
+        $this->assertSame('', $made['Award'], 'awards stay with the officers');
+        $this->ok($this->call('judge1', 'SaveDivision', ['DivisionId' => $id, 'Name' => 'Novice', 'Caps' => [25 => 4]]));
+        $this->ok($this->call('judge1', 'DeleteDivision', ['DivisionId' => $made['DivisionId']]));
+        $this->assertSame([[$id, [25 => 4]]], array_map(fn ($d) => [$d['DivisionId'], $d['Caps']], $this->ok($this->call('judge1', 'GetDivisions'))));
+
+        // Nobody draws the line they are measured against, or moves it once the results are out.
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "as_participant (competition_id, mundane_id, persona) VALUES ({$this->cid}, {$this->people['judge1']['mundane_id']}, 'J')");
+        $pid = (int)$this->pdo->lastInsertId();
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "as_entry (competition_id, participant_id, title, status) VALUES ({$this->cid}, $pid, 'Mine', 'registered')");
+        $this->refused($this->call('judge1', 'SaveDivision', ['Name' => 'Mine']));
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "as_competition SET status = 'closed' WHERE competition_id = {$this->cid}");
+        $this->refused($this->call('officer', 'SaveDivision', ['Name' => 'Late']), 'Reopen');
+        $this->refused($this->call('officer', 'DeleteDivision', ['DivisionId' => $id]), 'Reopen');
+    }
+
+    public function testAnEntrantPicksADivisionTheyQualifyFor(): void
+    {
+        $this->hold('member', 25, 6);
+        $this->hold('member', 24, 2);
+        $this->ok($this->enter('member')); // no divisions, nothing to pick
+        $novice = $this->division('Novice', [24 => 5, 25 => 5]);
+        $this->assertStringContainsString('every division', $this->section('member')['WhyNot'], 'nowhere to enter');
+        $open = $this->division('Open');
+
+        $offered = array_column($this->section('member')['Divisions'], 'Over', 'Name');
+        $this->assertSame(['Novice' => 'Dragon 6, limit 5', 'Open' => ''], $offered);
+        $this->assertSame('', $this->section('artisan1')['Divisions'][0]['Over'], 'nothing held is under every limit');
+        $this->refused($this->enter('member'), 'Pick a division');
+        $this->refused($this->enter('member', ['DivisionId' => $novice]), 'Dragon 6, limit 5');
+        $this->refused($this->enter('member', ['DivisionId' => 99999999]), 'Pick a division');
+        $id = (int)$this->ok($this->enter('member', ['DivisionId' => $open]));
+
+        // An officer may place them anyway, and then they can still edit the entry.
+        $pid = (int)$this->one('SELECT participant_id FROM ' . DB_PREFIX . "as_entry WHERE entry_id = $id");
+        $this->ok($this->call('officer', 'SaveEntry', ['EntryId' => $id, 'ParticipantId' => $pid, 'Title' => 'My piece', 'TaxonomyId' => $this->field('Owl'), 'DivisionId' => $novice]));
+        $this->ok($this->enter('member', ['EntryId' => $id, 'Title' => 'Renamed', 'DivisionId' => $novice]));
+        $mine = array_column($this->section('member')['Entries'], 'DivisionName', 'EntryId');
+        $this->assertSame('Novice', $mine[$id]);
+        $this->ok($this->call('officer', 'SaveEntry', ['EntryId' => $id, 'ParticipantId' => $pid, 'Title' => 'My piece', 'TaxonomyId' => $this->field('Owl')]));
+        $this->assertSame($novice, (int)$this->one('SELECT division_id FROM ' . DB_PREFIX . "as_entry WHERE entry_id = $id"), 'not mentioned, not changed');
+        $this->ok($this->call('officer', 'SaveEntry', ['EntryId' => $id, 'ParticipantId' => $pid, 'Title' => 'My piece', 'TaxonomyId' => $this->field('Owl'), 'DivisionId' => '']));
+        $this->assertNull($this->one('SELECT division_id FROM ' . DB_PREFIX . "as_entry WHERE entry_id = $id"));
+    }
+
+    public function testMastersArePastEveryLimitAndOrdersGivenAtTheEventDoNotCount(): void
+    {
+        $this->ok($this->call('officer', 'UpdateCompetition', ['CompetitionDate' => date('Y-m-d', strtotime('+5 days'))]));
+        $this->division('Novice', [25 => 10]);
+        $this->hold('artisan1', 5, 0);
+        $this->assertSame('Master Dragon, limit 10', $this->section('artisan1')['Divisions'][0]['Over']);
+
+        $this->division('Low', [25 => 5]);
+        $this->hold('member', 25, 5);
+        $this->hold('member', 25, 6, date('Y-m-d', strtotime('+5 days')));
+        $this->assertSame('', $this->section('member')['Divisions'][1]['Over'], 'the sixth came on the day');
+        $this->ok($this->call('officer', 'UpdateCompetition', ['CompetitionDate' => date('Y-m-d', strtotime('+6 days'))]));
+        $this->as = new ArtsSciences();
+        $this->assertSame('Dragon 6, limit 5', $this->section('member')['Divisions'][1]['Over']);
+    }
+
+    public function testALadderLimitSuggestsTheBestNoviceInASingleDivision(): void
+    {
+        $this->hold('artisan1', 25, 7); // the best entry, an Owl, by somebody well up the Dragon ladder
+        $id = $this->capped('Newcomer', [24 => 5, 25 => 5, 26 => 5]);
+        $this->refused($this->call('officer', 'SaveAward', ['Name' => 'X', 'AwardType' => 'custom', 'Rules' => ['eligibility' => [['kind' => 'ladder_caps', 'caps' => []]]]]), 'at least one ladder');
+        $ids = $this->seedJudging();
+        $this->scoreAll($ids, 'judge1', 'artisan1', 5);
+        $this->scoreAll($ids, 'judge1', 'artisan2', 3);
+        $this->assertSame($ids['entry_artisan1'], $this->resultOf('officer', 'Best in Show')['Suggested'][0]['EntryId']);
+        foreach (['Newcomer', 'Best Novice Entry'] as $award) {
+            $a = $this->resultOf('officer', $award);
+            $this->assertSame([$ids['entry_artisan2']], array_column($a['Candidates'], 'EntryId'), $award);
+            $this->assertSame([], $a['Warnings']);
+        }
+        // Without an ORK account there is nothing to check, and the officer is told, not the judge.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "as_participant SET mundane_id = NULL WHERE participant_id = {$ids['artisan2']}");
+        $this->as = new ArtsSciences();
+        $this->assertSame(['unknown_ladder'], array_column($this->resultOf('officer', 'Newcomer')['Warnings'], 'kind'));
+        $this->as = new ArtsSciences();
+        $judge = $this->resultOf('judge1', 'Newcomer');
+        $this->assertSame([], $judge['Warnings']);
+        $this->assertArrayNotHasKey('LadderCounts', $judge['Suggested'][0]);
+        $this->assertGreaterThan(0, $id);
+    }
+
+    public function testAnAwardForADivisionLooksOnlyInsideIt(): void
+    {
+        $novice = $this->division('Novice', [25 => 5], ['AddAward' => 1]);
+        $this->assertSame(1, (int)$this->one('SELECT COUNT(*) FROM ' . DB_PREFIX . "as_award WHERE competition_id = {$this->cid} AND name LIKE 'Best Novice%'"), 'the starting award is taken over, not doubled');
+        $open   = $this->division('Open');
+        $this->refused($this->call('officer', 'SaveAward', ['Name' => 'X', 'AwardType' => 'custom', 'Rules' => ['eligibility' => [['kind' => 'division', 'division_id' => 99999999]]]]), 'which division');
+        $this->hold('artisan2', 25, 7);
+        $ids = $this->seedJudging();
+        $place = function (string $who, int $division) use ($ids): void {
+            $this->ok($this->call('officer', 'SaveEntry', ['EntryId' => $ids["entry_$who"], 'ParticipantId' => $ids[$who], 'Title' => "Piece $who", 'TaxonomyId' => $this->field('Owl'), 'DivisionId' => $division]));
+        };
+        $place('artisan1', $open);
+        $this->scoreAll($ids, 'judge1', 'artisan1', 5);
+        $this->scoreAll($ids, 'judge1', 'artisan2', 3);
+        $this->assertSame([], $this->resultOf('officer', 'Best Novice Entry')['Suggested'], 'an entry in no division is in none');
+        $checks = json_encode($this->ok($this->call('officer', 'ComputeResults'))['Checks'], JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('in no division', $checks);
+
+        $place('artisan2', $novice);
+        $bundle = $this->ok($this->call('officer', 'ComputeResults'));
+        $this->assertStringContainsString('Dragon 7, limit 5', json_encode($bundle['Checks'], JSON_UNESCAPED_UNICODE));
+        $a = $this->resultOf('officer', 'Best Novice Entry');
+        $this->assertSame([[$ids['entry_artisan2']], ['past_division']], [array_column($a['Suggested'], 'EntryId'), array_column($a['Warnings'], 'kind')]);
+        $rows = array_column($bundle['Entries'], null, 'EntryId');
+        $this->assertSame([2, 1, 'Novice'], [$rows[$ids['entry_artisan2']]['Rank'], $rows[$ids['entry_artisan2']]['DivisionRank'], $rows[$ids['entry_artisan2']]['DivisionName']]);
+        $judge = array_column($this->ok($this->call('judge1', 'ComputeResults'))['Entries'], null, 'EntryId');
+        $this->assertArrayNotHasKey('DivisionOver', $judge[$ids['entry_artisan2']], 'would say who it is under blind judging');
+
+        $this->refused($this->call('officer', 'DeleteDivision', ['DivisionId' => $novice]), 'Best Novice Entry');
+        $this->ok($this->call('officer', 'DeleteDivision', ['DivisionId' => $open]));
+        $this->assertNull($this->one('SELECT division_id FROM ' . DB_PREFIX . "as_entry WHERE entry_id = {$ids['entry_artisan1']}"));
+    }
+
+    public function testAnAwardPresetBringsItsDivisionsAlong(): void
+    {
+        $this->division('Master', [], ['AddAward' => 1]);
+        $this->division('Novice', [25 => 5]);
+        $preset = (int)$this->ok($this->call('officer', 'SaveAwardPreset', ['KingdomId' => $this->kingdomId, 'Name' => 'AS test preset']))['PresetId'];
+        $this->cid = $this->newCompetition();
+        foreach ([1, 2] as $round) {
+            $this->assertSame([], $this->ok($this->call('officer', 'LoadAwardPreset', ['PresetId' => $preset]))['Unmatched']);
+            $divisions = array_column($this->ok($this->call('officer', 'GetDivisions')), 'DivisionId', 'Name');
+            $this->assertSame(['Master'], array_keys($divisions), "round $round: only the division an award needs, once");
+            $awards = array_column($this->ok($this->call('officer', 'GetAwards')), null, 'Name');
+            $this->assertStringContainsString('"division_id":' . $divisions['Master'], str_replace(' ', '', json_encode($awards['Best Master Entry']['Rules'])));
+            $this->assertArrayHasKey('Best Novice Entry', $awards);
+        }
     }
 }

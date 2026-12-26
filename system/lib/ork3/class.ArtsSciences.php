@@ -893,6 +893,7 @@ class ArtsSciences extends Ork3
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_criterion WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_award WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_award_decision WHERE competition_id = $cid");
+            $this->db->query("DELETE FROM " . DB_PREFIX . "as_division WHERE competition_id = $cid");
             // #11: drop the frozen results snapshot + flattened winners alongside the competition.
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_winner WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_result_snapshot WHERE competition_id = $cid");
@@ -1013,6 +1014,9 @@ class ArtsSciences extends Ork3
         ['name' => 'Garber', 'ladder' => 26, 'master' => 6, 'desc' => 'Functional textile and garb (court garb, field garb, accessories).'],
     ];
 
+    // Ladder limits (ladder award_id => highest rank) a novice award starts with. Officers change them.
+    public const NOVICE_CAPS = [24 => 5, 25 => 5, 26 => 5];
+
     private function seed_default_taxonomy_and_criteria($competition_id)
     {
         $cid = (int)$competition_id;
@@ -1039,7 +1043,7 @@ class ArtsSciences extends Ork3
             }
         }
 
-        // Default awards: Best in Show, Best Novice, Best Documentation, plus a per-field
+        // Default awards: Best in Show, Best Novice Entry, Best Documentation, plus a per-field
         // Champion (best_in_field) for each locked system field (F25).
         $this->Award->clear();
         $this->Award->competition_id = $cid;
@@ -1053,9 +1057,9 @@ class ArtsSciences extends Ork3
 
         $this->Award->clear();
         $this->Award->competition_id = $cid;
-        $this->Award->name = 'Best Novice';
+        $this->Award->name = 'Best Novice Entry';
         $this->Award->award_type = 'best_novice';
-        $this->Award->novice_only = 1;
+        $this->Award->rules = json_encode($this->legacy_preset_to_rules(['AwardType' => 'best_novice']));
         $this->Award->sort_order = 1;
         $this->Award->save();
         if (!valid_id($this->Award->award_id ?? null)) {
@@ -1615,6 +1619,176 @@ class ArtsSciences extends Ork3
     }
 
     // ------------------------------------------------------------------
+    // Divisions: the tiers of a competition (Novice, Dragonmaster, ...). A division can ask that an
+    // artisan holds no more than a given rank on some of the ladders.
+    // ------------------------------------------------------------------
+
+    public function GetDivisions($request)
+    {
+        $competition_id = (int)($request['CompetitionId'] ?? 0);
+        if (!$this->authorize_rules($request['Token'] ?? '', $competition_id)) {
+            return NoAuthorization();
+        }
+        return Success($this->division_rows($competition_id));
+    }
+
+    private function division_rows($competition_id)
+    {
+        $this->db->Clear();
+        $rs  = $this->db->query("SELECT * FROM " . DB_PREFIX . "as_division WHERE competition_id = " . (int)$competition_id . " ORDER BY sort_order, division_id");
+        $out = [];
+        while ($rs && $rs->next()) {
+            $out[] = [
+                'DivisionId'  => (int)$rs->division_id,
+                'Name'        => (string)$rs->name,
+                'Description' => (string)$rs->description,
+                'Caps'        => json_decode((string)$rs->caps, true) ?: [],
+            ];
+        }
+        return $out;
+    }
+
+    // Officers and the seated judges set up the divisions, until the results are out. A judge with an
+    // entry of their own does not: they would be drawing the line they are measured against.
+    private function may_edit_divisions($token, $competition_id)
+    {
+        $ctx = $this->viewer_context($token, $competition_id);
+        return $ctx['is_admin'] || ($ctx['is_judge'] && !$this->entrant_fields((int)$ctx['mundane_id'], $competition_id, [])['entries']);
+    }
+
+    private function competition_is_closed($competition_id)
+    {
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT status FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id);
+        return $rs && $rs->next() && (string)$rs->status === 'closed';
+    }
+
+    // Ladder limits as they are stored (ladder award_id => rank, blanks left out), or a message.
+    private function clean_caps($caps)
+    {
+        $caps = is_array($caps) ? $caps : json_decode((string)$caps, true);
+        $out  = [];
+        foreach (is_array($caps) ? $caps : [] as $ladder => $max) {
+            if ($max === '' || $max === null) {
+                continue;
+            }
+            if (!in_array((int)$ladder, array_column(self::SYSTEM_FIELDS, 'ladder'), true) || !is_numeric($max) || $max != (int)$max || $max < 0 || $max > 10) {
+                return 'Ladder limits are whole numbers from 0 to 10. Leave a ladder blank for no limit.';
+            }
+            $out[(int)$ladder] = (int)$max;
+        }
+        ksort($out);
+        return $out;
+    }
+
+    // Which limits an artisan is past, in words ("Dragon 7, limit 5"), or ''. $held is ladder award_id
+    // => rank, as compute_ladder_counts_for_participants gives it: a Master is one above the top rank.
+    private function over_caps($held, $caps)
+    {
+        $over = [];
+        foreach (self::SYSTEM_FIELDS as $f) {
+            $has = (int)($held[$f['ladder']] ?? 0);
+            if (is_numeric($caps[$f['ladder']] ?? null) && $has > (int)$caps[$f['ladder']]) {
+                $over[] = ($has > 10 ? 'Master ' . $f['name'] : $f['name'] . ' ' . $has) . ', limit ' . (int)$caps[$f['ladder']];
+            }
+        }
+        return implode('; ', $over);
+    }
+
+    // {DivisionId?, Name, Description, Caps, AddAward?} -> {DivisionId, Award}. AddAward gives a new
+    // division an award of its own; awards are for officers, so it is ignored for a judge.
+    public function SaveDivision($request)
+    {
+        $competition_id = (int)($request['CompetitionId'] ?? 0);
+        $division_id    = (int)($request['DivisionId'] ?? 0);
+        if (!$this->may_edit_divisions($request['Token'] ?? '', $competition_id)) {
+            return NoAuthorization();
+        }
+        if ($this->competition_is_closed($competition_id)) {
+            return InvalidParameter('The results are published. Reopen judging to change the divisions.');
+        }
+        $name = trim((string)($request['Name'] ?? ''));
+        if ($name === '' || mb_strlen($name) > 80) {
+            return InvalidParameter('Give the division a name of at most 80 characters.');
+        }
+        $caps = $this->clean_caps($request['Caps'] ?? []);
+        if (is_string($caps)) {
+            return InvalidParameter($caps);
+        }
+        $have = array_column($this->division_rows($competition_id), 'Name', 'DivisionId');
+        if ($division_id > 0 && !isset($have[$division_id])) {
+            return InvalidParameter('This division no longer exists. Reload the page.');
+        }
+        foreach ($have as $id => $taken) {
+            if ($id !== $division_id && mb_strtolower($taken) === mb_strtolower($name)) {
+                return InvalidParameter('There is already a division called ' . $taken . '.');
+            }
+        }
+        $this->invalidate_results_cache($competition_id);
+        $sort = $this->next_sort_order('as_division', $competition_id);
+        $bind = [':name' => $name, ':descr' => mb_substr(trim((string)($request['Description'] ?? '')), 0, 500), ':caps' => json_encode((object)$caps)];
+        $this->db->Clear();
+        if ($division_id > 0) {
+            $this->db->query("UPDATE " . DB_PREFIX . "as_division SET name = :name, description = :descr, caps = :caps WHERE division_id = $division_id AND competition_id = $competition_id", $bind);
+        } else {
+            $this->db->query("INSERT INTO " . DB_PREFIX . "as_division (competition_id, name, description, caps, sort_order) VALUES ($competition_id, :name, :descr, :caps, $sort)", $bind);
+        }
+        $saved = array_column($this->division_rows($competition_id), null, 'Name')[$name] ?? null;
+        if (!$saved || $saved['Caps'] != $caps) {
+            return ProcessingError('The division was not saved. Try again.');
+        }
+        $award = '';
+        if ($division_id === 0 && !empty($request['AddAward']) && $this->check_auth($request['Token'], $competition_id)) {
+            $award = "Best $name Entry";
+            $rules = ['preset' => 'custom', 'eligibility' => [['kind' => 'division', 'division_id' => $saved['DivisionId']]], 'ranking' => ['mode' => 'single_best'], 'tiebreakers' => [], 'winners' => ['mode' => 'single']];
+            $there = null;
+            foreach ($this->award_rows($competition_id) as $a) {
+                // The starting novice award used to be called Best Novice.
+                if (mb_strtolower($a['Name']) === mb_strtolower($award) || ($a['AwardType'] === 'best_novice' && mb_strtolower($a['Name']) === mb_strtolower("Best $name"))) {
+                    $there = $a;
+                }
+            }
+            if (!$there) {
+                $made  = $this->SaveAward(['Token' => $request['Token'], 'CompetitionId' => $competition_id, 'Name' => $award, 'AwardType' => 'custom', 'Rules' => $rules]);
+                $award = $made['Status'] == 0 ? $award : '';
+            } elseif ($there['AwardType'] === 'best_novice') {
+                // The novice award every competition starts with: it is for this division now.
+                $award = $there['Name'];
+                $this->db->Clear();
+                $this->db->query("UPDATE " . DB_PREFIX . "as_award SET award_type = 'custom', rules = :rules WHERE award_id = " . (int)$there['AwardId'], [':rules' => json_encode($rules)]);
+            } else {
+                $award = '';
+            }
+        }
+        return Success(['DivisionId' => $saved['DivisionId'], 'Award' => $award]);
+    }
+
+    // Its entries stay in the competition without a division, and the review lists them.
+    public function DeleteDivision($request)
+    {
+        $competition_id = (int)($request['CompetitionId'] ?? 0);
+        $division_id    = (int)($request['DivisionId'] ?? 0);
+        if (!$this->may_edit_divisions($request['Token'] ?? '', $competition_id)) {
+            return NoAuthorization();
+        }
+        if ($this->competition_is_closed($competition_id)) {
+            return InvalidParameter('The results are published. Reopen judging to change the divisions.');
+        }
+        foreach ($this->award_rows($competition_id) as $a) {
+            foreach ($this->extract_rules($a)['eligibility'] ?? [] as $rule) {
+                if (($rule['kind'] ?? '') === 'division' && (int)($rule['division_id'] ?? 0) === $division_id) {
+                    return InvalidParameter('The award ' . $a['Name'] . ' is for this division. An officer has to change or delete that award first.');
+                }
+            }
+        }
+        $this->invalidate_results_cache($competition_id);
+        $this->db->Clear();
+        $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET division_id = NULL WHERE division_id = $division_id AND competition_id = $competition_id");
+        $this->db->query("DELETE FROM " . DB_PREFIX . "as_division WHERE division_id = $division_id AND competition_id = $competition_id");
+        return Success();
+    }
+
+    // ------------------------------------------------------------------
     // Participants
     // ------------------------------------------------------------------
 
@@ -1653,7 +1827,6 @@ class ArtsSciences extends Ork3
         } else {
             $this->Participant->park_id = '';
         }
-        $this->Participant->is_novice  = !empty($request['IsNovice']) ? 1 : 0;
         // Notes are only changed by a caller that sends them.
         if (array_key_exists('Notes', $request)) {
             $this->Participant->notes = (string)$request['Notes'];
@@ -1731,7 +1904,6 @@ class ArtsSciences extends Ork3
                     'Persona'       => 'Artisan #' . (int)$rs->participant_id,
                     'ParkId'        => null,
                     'ParkName'      => null,
-                    'IsNovice'      => (int)$rs->is_novice,
                     'Guilds'        => ['O' => '', 'G' => '', 'D' => '', 'S' => ''],
                 ];
                 continue;
@@ -1745,7 +1917,6 @@ class ArtsSciences extends Ork3
                 'Persona'       => $display_persona,
                 'ParkId'        => $rs->park_id ? (int)$rs->park_id : null,
                 'ParkName'      => $rs->park_name,
-                'IsNovice'      => (int)$rs->is_novice,
                 'Guilds'        => ['O' => '', 'G' => '', 'D' => '', 'S' => ''],
             ];
             if ($with_notes) {
@@ -1755,7 +1926,7 @@ class ArtsSciences extends Ork3
         }
         // Guild-ladder columns are suppressed under blind redaction (no mundane ids collected).
         if (!$hide_identity) {
-            $this->annotate_guild_ladders($out, array_keys($mids));
+            $this->annotate_guild_ladders($out, array_keys($mids), $this->ladder_cutoff($competition_id));
         }
         return $out;
     }
@@ -1804,7 +1975,8 @@ class ArtsSciences extends Ork3
     // both ladder readers (annotate_guild_ladders and compute_ladder_counts_for_participants) so we
     // don't run two overlapping queries. Uses the canonical ork_kingdomaward (ka.award_id) join path.
     // Returns: [ mundane_id => [ ladder_award_id => ['rank'=>int (max held), 'master'=>bool] ] ].
-    private function read_guild_ladder_history($mundane_ids, $specs)
+    // $before (Y-m-d or '') leaves out awards given on or after that day.
+    private function read_guild_ladder_history($mundane_ids, $specs, $before)
     {
         $out = [];
         if (empty($mundane_ids) || empty($specs)) {
@@ -1834,7 +2006,7 @@ class ArtsSciences extends Ork3
         sort($mids_sorted);
         $awards_sorted = array_map('intval', $all_award_ids);
         sort($awards_sorted);
-        $memo_key = implode(',', $mids_sorted) . '|' . implode(',', $awards_sorted);
+        $memo_key = implode(',', $mids_sorted) . '|' . implode(',', $awards_sorted) . '|' . $before;
         if (isset($this->ladder_history_memo[$memo_key])) {
             return $this->ladder_history_memo[$memo_key];
         }
@@ -1847,6 +2019,7 @@ class ArtsSciences extends Ork3
 			WHERE a.mundane_id IN ($mids_csv)
 			  AND ka.award_id IN ($award_csv)
 			  AND a.revoked = 0
+			  AND ('$before' = '' OR a.date IS NULL OR a.date < '$before')
 			GROUP BY a.mundane_id, ka.award_id
 		");
         while ($rs && $rs->next()) {
@@ -1875,17 +2048,27 @@ class ArtsSciences extends Ork3
         return $out;
     }
 
+    // The day a competition starts ('' without a date). Ladder ranks count as they stood before it, so
+    // an order handed out at the event does not move somebody out of the division they entered.
+    private function ladder_cutoff($competition_id)
+    {
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT competition_date FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id);
+        $day = ($rs && $rs->next()) ? substr((string)$rs->competition_date, 0, 10) : '';
+        return preg_match('/^[1-9]\d{3}-\d\d-\d\d$/', $day) ? $day : '';
+    }
+
     // Add per-guild ladder values to each participant in $out (keyed by their MundaneId).
     // For each of the four Amtgard A&S guilds, value is 'M' if the player holds the Master
     // title, otherwise the highest non-revoked rank held on that guild's Order ladder award
     // (as a string), or '' if the player has nothing on that ladder.
-    private function annotate_guild_ladders(&$participants, $mundane_ids)
+    private function annotate_guild_ladders(&$participants, $mundane_ids, $before)
     {
         if (empty($mundane_ids) || empty($participants)) {
             return;
         }
         $specs   = $this->guild_ladder_specs();
-        $history = $this->read_guild_ladder_history($mundane_ids, $specs);
+        $history = $this->read_guild_ladder_history($mundane_ids, $specs, $before);
         if (empty($history)) {
             return;
         }
@@ -2184,6 +2367,12 @@ class ArtsSciences extends Ork3
             $detach_taxonomy = true;
         }
 
+        // A caller that does not mention the division leaves it as it is.
+        $division_id = (int)($request['DivisionId'] ?? 0);
+        if ($division_id > 0 && !in_array($division_id, array_column($this->division_rows($competition_id), 'DivisionId'), true)) {
+            return InvalidParameter('This division no longer exists. Reload the page.');
+        }
+
         $this->Entry->title          = trim($request['Title'] ?? 'Untitled Entry');
         $this->Entry->description    = $request['Description'] ?? '';
         $this->Entry->documentation  = $request['Documentation'] ?? '';
@@ -2280,6 +2469,10 @@ class ArtsSciences extends Ork3
             || (int)$this->Entry->competition_id !== $competition_id
             || ($expected_number !== '' && strcasecmp((string)$this->Entry->entry_number, $expected_number) !== 0)) {
             return ProcessingError('Failed to save entry.');
+        }
+        if (array_key_exists('DivisionId', $request)) {
+            $this->db->Clear();
+            $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET division_id = " . ($division_id > 0 ? $division_id : 'NULL') . " WHERE entry_id = " . (int)$this->Entry->entry_id . " AND competition_id = $competition_id");
         }
         if ($detach_taxonomy) {
             // F60: yapo can't write NULL on UPDATE — clear the detach sentinel explicitly.
@@ -2381,13 +2574,14 @@ class ArtsSciences extends Ork3
 			SELECT e.*,
 			       COALESCE(NULLIF(p.persona,''), m.persona) AS participant_persona,
 			       p.mundane_id AS participant_mundane_id,
-			       p.is_novice,
+			       v.name AS division_name,
 			       t.name AS taxonomy_name,
 			       t.parent_id AS taxonomy_parent_id
 			FROM " . DB_PREFIX . "as_entry e
 			LEFT JOIN " . DB_PREFIX . "as_participant p ON p.participant_id = e.participant_id AND p.competition_id = e.competition_id
 			LEFT JOIN " . DB_PREFIX . "mundane         m ON m.mundane_id     = p.mundane_id
 			LEFT JOIN " . DB_PREFIX . "as_taxonomy     t ON t.taxonomy_id    = e.taxonomy_id    AND t.competition_id = e.competition_id
+			LEFT JOIN " . DB_PREFIX . "as_division     v ON v.division_id    = e.division_id    AND v.competition_id = e.competition_id
 			WHERE e.competition_id = $competition_id
 			ORDER BY t.sort_order, e.entry_id
 		" . $limit_sql);
@@ -2402,7 +2596,8 @@ class ArtsSciences extends Ork3
                 'ParticipantId' => (int)$rs->participant_id,
                 'MundaneId'     => $hide_identity ? null : ($rs->participant_mundane_id ? (int)$rs->participant_mundane_id : null),
                 'Persona'       => $display_persona,
-                'IsNovice'      => (int)$rs->is_novice,
+                'DivisionId'    => $rs->division_name !== null ? (int)$rs->division_id : null,
+                'DivisionName'  => $rs->division_name,
                 'TaxonomyId'    => (int)$rs->taxonomy_id,
                 'TaxonomyName'  => $rs->taxonomy_name,
                 'Title'         => $rs->title,
@@ -2965,7 +3160,7 @@ class ArtsSciences extends Ork3
     {
         $this->db->Clear();
         $rs = $this->db->query(
-            "SELECT e.status, e.entry_number, e.participant_id FROM " . DB_PREFIX . "as_entry e
+            "SELECT e.status, e.entry_number, e.participant_id, e.division_id FROM " . DB_PREFIX . "as_entry e
              INNER JOIN " . DB_PREFIX . "as_participant p ON p.participant_id = e.participant_id AND p.competition_id = e.competition_id
              WHERE e.entry_id = :eid AND e.competition_id = :cid AND p.mundane_id = :mid LIMIT 1",
             [':eid' => (int)$entry_id, ':cid' => (int)$competition_id, ':mid' => (int)$mundane_id]
@@ -2973,7 +3168,7 @@ class ArtsSciences extends Ork3
         if (!$rs || !$rs->next()) {
             return null;
         }
-        return ['status' => $rs->status ?: 'registered', 'number' => (string)$rs->entry_number, 'participant_id' => (int)$rs->participant_id];
+        return ['status' => $rs->status ?: 'registered', 'number' => (string)$rs->entry_number, 'participant_id' => (int)$rs->participant_id, 'division_id' => (int)$rs->division_id];
     }
 
     // The "My entries" section of a competition page: the caller's entries as they wrote them, what
@@ -2988,10 +3183,11 @@ class ArtsSciences extends Ork3
         $cid = $c['CompetitionId'];
         $this->db->Clear();
         $rs = $this->db->query(
-            "SELECT e.entry_id, e.entry_number, e.title, e.description, e.documentation, e.taxonomy_id, e.status, p.is_novice, t.name AS taxonomy_name
+            "SELECT e.entry_id, e.entry_number, e.title, e.description, e.documentation, e.taxonomy_id, e.status, v.division_id, v.name AS division_name, t.name AS taxonomy_name
              FROM " . DB_PREFIX . "as_entry e
              INNER JOIN " . DB_PREFIX . "as_participant p ON p.participant_id = e.participant_id AND p.competition_id = e.competition_id
              LEFT JOIN  " . DB_PREFIX . "as_taxonomy t ON t.taxonomy_id = e.taxonomy_id AND t.competition_id = e.competition_id
+             LEFT JOIN  " . DB_PREFIX . "as_division v ON v.division_id = e.division_id AND v.competition_id = e.competition_id
              WHERE e.competition_id = :cid AND p.mundane_id = :mid ORDER BY e.entry_id",
             [':cid' => $cid, ':mid' => $who['mundane_id']]
         );
@@ -3005,12 +3201,14 @@ class ArtsSciences extends Ork3
                 'Documentation' => $rs->documentation,
                 'TaxonomyId'    => $rs->taxonomy_id ? (int)$rs->taxonomy_id : null,
                 'TaxonomyName'  => $rs->taxonomy_name,
-                'IsNovice'      => (int)$rs->is_novice,
+                'DivisionId'    => $rs->division_id ? (int)$rs->division_id : null,
+                'DivisionName'  => $rs->division_name,
                 'Status'        => $rs->status ?: 'registered',
             ];
         }
-        $why_not = $this->self_entry_closed_because($c);
-        $closed  = $c['Status'] === 'closed';
+        $why_not   = $this->self_entry_closed_because($c);
+        $divisions = $this->divisions_for($who['mundane_id'], $cid);
+        $closed    = $c['Status'] === 'closed';
         $places  = ($closed && $entries) ? $this->places_from_detail($this->load_results_detail($cid)) : null;
         foreach ($entries as &$e) {
             $registered = $e['Status'] === 'registered';
@@ -3022,13 +3220,27 @@ class ArtsSciences extends Ork3
             $e['Place']       = $places ? ($places[$e['EntryId']] ?? null) : null;
         }
         unset($e);
+        // Nowhere to enter: say so before they fill in the form.
+        if ($why_not === '' && $divisions && !in_array('', array_column($divisions, 'Over'), true)) {
+            $why_not = 'You are past the ladder limits of every division. Ask the officers running the competition.';
+        }
         return Success([
             'CanEnter'    => $why_not === '' && count($entries) < self::MAX_SELF_ENTRIES,
             'WhyNot'      => $why_not,
-            'IsNovice'    => $entries ? max(array_column($entries, 'IsNovice')) : 0,
+            'Divisions'   => $divisions,
             'Mode'        => $c['ShareWithEntrants'],
             'Entries'     => $entries,
         ]);
+    }
+
+    // The divisions, each with what puts this player past its limits (Over, '' when they may enter it).
+    private function divisions_for($mundane_id, $competition_id)
+    {
+        $rows = $this->division_rows($competition_id);
+        $held = $rows ? $this->compute_ladder_counts_for_participants([['MundaneId' => $mundane_id]], $this->ladder_cutoff($competition_id))[$mundane_id] ?? [] : [];
+        return array_map(function ($d) use ($held) {
+            return $d + ['Over' => $this->over_caps($held, $d['Caps'])];
+        }, $rows);
     }
 
     // A member enters the competition, or changes an entry of their own that nobody has checked in.
@@ -3076,6 +3288,15 @@ class ArtsSciences extends Ork3
         if (!$rs || !$rs->next()) {
             return InvalidParameter('Pick a field for your entry.');
         }
+        // An entry stays where an officer put it, even past a limit; moving it is held to the limits.
+        $division_id = (int)($request['DivisionId'] ?? $own['division_id'] ?? 0);
+        $divisions   = array_column($this->divisions_for($mid, $cid), null, 'DivisionId');
+        if ($divisions && !isset($divisions[$division_id])) {
+            return InvalidParameter('Pick a division for your entry.');
+        }
+        if ($divisions && $division_id !== ($own['division_id'] ?? 0) && $divisions[$division_id]['Over'] !== '') {
+            return InvalidParameter('You are past the limit for ' . $divisions[$division_id]['Name'] . ' (' . $divisions[$division_id]['Over'] . '). Pick another division, or ask the officers.');
+        }
         if (!$own) {
             $this->db->Clear();
             $rs = $this->db->query("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "as_entry e INNER JOIN " . DB_PREFIX . "as_participant p ON p.participant_id = e.participant_id WHERE e.competition_id = $cid AND p.mundane_id = $mid");
@@ -3087,15 +3308,12 @@ class ArtsSciences extends Ork3
         if (!valid_id($participant_id)) {
             return ProcessingError('Your entry could not be saved.');
         }
-        if (array_key_exists('IsNovice', $request)) {
-            $this->db->Clear();
-            $this->db->query("UPDATE " . DB_PREFIX . "as_participant SET is_novice = " . (!empty($request['IsNovice']) ? 1 : 0) . " WHERE competition_id = $cid AND mundane_id = $mid");
-        }
         return $this->write_entry($cid, [
             'EntryId'       => $own ? $entry_id : 0,
             'EntryNumber'   => $own ? $own['number'] : '',
             'ParticipantId' => $participant_id,
             'TaxonomyId'    => $taxonomy_id,
+            'DivisionId'    => $divisions ? $division_id : 0,
             'Title'         => $title,
             'Description'   => $description,
             'Documentation' => $documentation,
@@ -3114,7 +3332,7 @@ class ArtsSciences extends Ork3
             return (int)$rs->participant_id;
         }
         $this->db->Clear();
-        $this->db->query("INSERT INTO " . DB_PREFIX . "as_participant (competition_id, mundane_id, persona, park_id, is_novice) SELECT $cid, mundane_id, persona, NULLIF(park_id, 0), 0 FROM " . DB_PREFIX . "mundane WHERE mundane_id = $mid");
+        $this->db->query("INSERT INTO " . DB_PREFIX . "as_participant (competition_id, mundane_id, persona, park_id) SELECT $cid, mundane_id, persona, NULLIF(park_id, 0) FROM " . DB_PREFIX . "mundane WHERE mundane_id = $mid");
         $this->db->Clear();
         $rs = $this->db->query($find);
         return ($rs && $rs->next()) ? (int)$rs->participant_id : 0;
@@ -3191,7 +3409,8 @@ class ArtsSciences extends Ork3
         return $this->move_entry($cid, $eid, 'checked_in', 'registered');
     }
 
-    // entry_id => [Rank, Of, Awards] from a full results bundle, for the entries that were scored.
+    // entry_id => [Rank, Of, Division, Awards] from a full results bundle, for the entries that were
+    // scored. With divisions, an entry placed among the entries of its own.
     // An award for a set of pieces counts for each piece in the set.
     private function places_from_detail($detail)
     {
@@ -3199,10 +3418,13 @@ class ArtsSciences extends Ork3
             return [];
         }
         $this->add_places($detail);
-        $out = [];
+        $out  = [];
+        $size = [];
         foreach ($detail['Entries'] as $e) {
             if ($e['Rank'] !== null) {
-                $out[(int)$e['EntryId']] = ['Rank' => $e['Rank'], 'Of' => 0, 'Awards' => []];
+                $in = (int)($e['DivisionId'] ?? 0);
+                $size[$in] = ($size[$in] ?? 0) + 1;
+                $out[(int)$e['EntryId']] = ['Rank' => $in ? $e['DivisionRank'] : $e['Rank'], 'Of' => $in, 'Division' => $in ? $e['DivisionName'] : null, 'Awards' => []];
             }
         }
         foreach ($detail['Awards'] as $aw) {
@@ -3218,7 +3440,7 @@ class ArtsSciences extends Ork3
             }
         }
         foreach ($out as &$o) {
-            $o['Of'] = count($out);
+            $o['Of'] = $o['Of'] ? $size[$o['Of']] : count($out);
         }
         unset($o);
         return $out;
@@ -3503,9 +3725,7 @@ class ArtsSciences extends Ork3
         // F28: the rules JSON is CANONICAL. When an award has (or is receiving) a rules JSON, the
         // results/preset compute path (extract_rules) reads it and IGNORES the structured columns
         // (field_taxonomy_id / top_n / min_distinct_fields / min_distinct_categories), so we STOP
-        // persisting those columns to avoid storing stale, contradictory data. novice_only is the
-        // one structured flag still honored under rules (F30 folds it into eligibility), so it is
-        // always persisted.
+        // persisting those columns to avoid storing stale, contradictory data.
         $clearRules = false;
         $has_rules  = $existing_rules_present;
         if (array_key_exists('Rules', $request)) {
@@ -3525,7 +3745,6 @@ class ArtsSciences extends Ork3
             }
         }
 
-        $this->Award->novice_only = !empty($request['NoviceOnly']) ? 1 : 0;
         if ($has_rules) {
             // F28: structured columns are ignored under rules precedence — clear them so a later
             // edit or preset snapshot can't resurrect stale values. '' clears the nullable INT
@@ -3578,8 +3797,20 @@ class ArtsSciences extends Ork3
             $depths[$t['TaxonomyId']] = $t['Depth'];
         }
         $criteria = array_column($this->criteria_rows($competition_id), 'CriterionId');
+        $divisions = array_column($this->division_rows($competition_id), 'DivisionId');
         foreach ((array)($rules['eligibility'] ?? []) as $rule) {
             switch ($rule['kind'] ?? '') {
+                case 'division':
+                    if (!in_array((int)($rule['division_id'] ?? 0), $divisions, true)) {
+                        return 'Choose which division this award is for.';
+                    }
+                    break;
+                case 'ladder_caps':
+                    $caps = $this->clean_caps($rule['caps'] ?? []);
+                    if (!$caps || is_string($caps)) {
+                        return $caps ?: 'Set a limit for at least one ladder.';
+                    }
+                    break;
                 case 'field':
                     if (($depths[(int)($rule['field_taxonomy_id'] ?? 0)] ?? null) !== 0) {
                         return 'Choose which field this award is for.';
@@ -3694,7 +3925,6 @@ class ArtsSciences extends Ork3
                 'TopN'                  => $rs->top_n !== null ? (int)$rs->top_n : null,
                 'MinDistinctFields'     => $rs->min_distinct_fields !== null ? (int)$rs->min_distinct_fields : null,
                 'MinDistinctCategories' => $rs->min_distinct_categories !== null ? (int)$rs->min_distinct_categories : null,
-                'NoviceOnly'            => (int)$rs->novice_only,
                 'Rules'                 => $rs->rules ? json_decode($rs->rules, true) : null,
                 'SortOrder'             => (int)$rs->sort_order,
             ];
@@ -3831,6 +4061,11 @@ class ArtsSciences extends Ork3
                 }
             }
         }
+        foreach (array_keys($detail['Awards'] ?? []) as $i) {
+            $detail['Awards'][$i]['Warnings'] = array_values(array_filter($detail['Awards'][$i]['Warnings'] ?? [], function ($w) {
+                return empty($w['officers']);
+            }));
+        }
         $blind        = $this->entrant_names_hidden($competition_id);
         $own_judge_id = ($ctx['mundane_id'] > 0) ? $this->judge_id_for_mundane($ctx['mundane_id'], $competition_id) : 0;
         $own_only     = (!$this->competition_is_anonymous($competition_id) && $own_judge_id > 0) ? $own_judge_id : 0;
@@ -3868,6 +4103,7 @@ class ArtsSciences extends Ork3
             foreach (['Winners', 'Suggested', 'Candidates'] as $list) {
                 foreach (array_keys($aw[$list] ?? []) as $i) {
                     $w = &$aw[$list][$i];
+                    unset($w['LadderCounts'], $w['Linked']);
                     if ($blind) {
                         $eid = (int)($w['EntryId'] ?? 0);
                         $w['Persona'] = (($w['Type'] ?? 'entry') === 'participant')
@@ -3929,8 +4165,17 @@ class ArtsSciences extends Ork3
     private function add_places(&$detail)
     {
         $rank = $this->entry_ranks($detail['Entries'] ?? []);
-        $detail['Entries'] = array_map(function ($e) use ($rank) {
-            return $e + ['Rank' => $rank[(int)$e['EntryId']] ?? null];
+        $by_division = [];
+        foreach ($detail['Entries'] ?? [] as $e) {
+            $by_division[(int)($e['DivisionId'] ?? 0)][] = $e;
+        }
+        unset($by_division[0]);
+        $within = [];
+        foreach ($by_division as $entries) {
+            $within += $this->entry_ranks($entries);
+        }
+        $detail['Entries'] = array_map(function ($e) use ($rank, $within) {
+            return $e + ['Rank' => $rank[(int)$e['EntryId']] ?? null, 'DivisionRank' => $within[(int)$e['EntryId']] ?? null];
         }, $detail['Entries'] ?? []);
         $detail['Awards'] = $detail['Awards'] ?? [];
         foreach ($detail['Awards'] as &$aw) {
@@ -3997,6 +4242,7 @@ class ArtsSciences extends Ork3
             $cells = $e[$k] ?? [];
             $e[$k] = ($own_only > 0 && isset($cells[$own_only])) ? [$own_only => $cells[$own_only]] : [];
         }
+        unset($e['DivisionOver']);
         $e['DroppedJudgeIds'] = [];
         $e['PartialJudgeIds'] = array_values(array_intersect($e['PartialJudgeIds'] ?? [], [$own_only]));
         // Per-criterion scores are the entrant's to see (GetMyEntryResults), if the officer shares them.
@@ -4100,7 +4346,9 @@ class ArtsSciences extends Ork3
         // Pre-compute ladder award values for every participant in this competition.
         // Map: { mundane_id => { ladder_award_id => effective_count } }, where effective_count is
         // the artisan's RANK on that ladder (Master overrides to max_rank + 1) — see F20.
-        $ladder_counts_by_mundane = $this->compute_ladder_counts_for_participants($participants);
+        $ladder_counts_by_mundane = $this->compute_ladder_counts_for_participants($participants, $this->ladder_cutoff($competition_id));
+        $divisions = $this->division_rows($competition_id);
+        $caps_of   = array_column($divisions, 'Caps', 'DivisionId');
 
         // Pull all scores
         $this->db->Clear();
@@ -4214,7 +4462,9 @@ class ArtsSciences extends Ork3
                 'ParticipantId'       => $e['ParticipantId'],
                 'MundaneId'           => $mid,
                 'Persona'             => $e['Persona'],
-                'IsNovice'            => $e['IsNovice'],
+                'DivisionId'          => $e['DivisionId'],
+                'DivisionName'        => $e['DivisionName'],
+                'DivisionOver'        => $this->over_caps($ladder_counts_by_mundane[$mid] ?? [], $caps_of[$e['DivisionId']] ?? []),
                 'TaxonomyId'          => $e['TaxonomyId'],
                 'TaxonomyName'        => $e['TaxonomyName'],
                 'FieldId'             => $field_id,
@@ -4245,6 +4495,7 @@ class ArtsSciences extends Ork3
             'Entries'      => array_values($entry_results),
             'Participants' => $participants,
             'Taxonomy'     => $taxonomy,
+            'Divisions'    => $divisions,
         ];
         $this->results_memo[$competition_id] = $bundle;
         return $bundle;
@@ -4354,6 +4605,21 @@ class ArtsSciences extends Ork3
         }
 
         $suggested = array_map([$this, 'flatten_contender'], array_slice($ranked, 0, $n));
+
+        // Limits can only be checked against an ORK record, and an officer may have placed an entry in
+        // a division its maker is past. These name people, so they are for officers (redact_detail_for_viewer).
+        $limited = in_array('ladder_caps', array_column($rules['eligibility'] ?? [], 'kind'), true);
+        $by_division = in_array('division', array_column($rules['eligibility'] ?? [], 'kind'), true);
+        $told = [];
+        foreach (array_slice($ranked, 0, $n) as $c) {
+            $e = $c['Entries'][0];
+            if ($limited && !$e['MundaneId']) {
+                $told[] = ['kind' => 'unknown_ladder', 'officers' => true, 'message' => $e['Persona'] . ' has no linked ORK account, so their ladder ranks could not be checked.'];
+            } elseif ($by_division && ($e['DivisionOver'] ?? '') !== '') {
+                $told[] = ['kind' => 'past_division', 'officers' => true, 'message' => $e['Persona'] . ' is past the limit for ' . $e['DivisionName'] . ' (' . $e['DivisionOver'] . ').'];
+            }
+        }
+        $warnings = array_merge($warnings, array_values(array_unique($told, SORT_REGULAR)));
         return [
             'Ranked'      => $ranked,
             'Suggested'   => $suggested,
@@ -4644,6 +4910,29 @@ class ArtsSciences extends Ork3
         if ($absent) {
             $out[] = ['Level' => 'info', 'Message' => $these(count($absent), 'entry was', 'entries were') . ' never checked in: ' . $list($absent) . '.'];
         }
+        if (!empty($detail['Divisions'])) {
+            $caps  = array_column($detail['Divisions'], 'Caps', 'DivisionId');
+            $loose = array_values(array_filter($detail['Entries'], function ($e) {
+                return !$e['DivisionId'];
+            }));
+            if ($loose) {
+                $out[] = ['Level' => 'warn', 'Message' => $these(count($loose), 'entry is', 'entries are') . ' in no division, so no division’s award can go to ' . (count($loose) === 1 ? 'it' : 'them') . ': ' . $list($loose) . '.'];
+            }
+            $past = $unknown = [];
+            foreach ($detail['Entries'] as $e) {
+                if ($e['DivisionOver'] !== '') {
+                    $past[$e['Persona'] . ' is past the limit for ' . $e['DivisionName'] . ' (' . $e['DivisionOver'] . '), entered with '][] = $e;
+                } elseif (!empty($caps[$e['DivisionId']]) && !$e['MundaneId']) {
+                    $unknown[$e['Persona']] = true;
+                }
+            }
+            foreach ($past as $what => $entries) {
+                $out[] = ['Level' => 'warn', 'Message' => $what . $list($entries) . '.'];
+            }
+            if ($unknown) {
+                $out[] = ['Level' => 'info', 'Message' => 'No linked ORK account, so the division’s ladder limits could not be checked: ' . implode(', ', array_keys($unknown)) . '.'];
+            }
+        }
         $unfinished = [];
         foreach ($detail['Entries'] as $e) {
             foreach ($e['PartialJudgeIds'] as $jid) {
@@ -4740,25 +5029,10 @@ class ArtsSciences extends Ork3
         if (!empty($award['Rules'])) {
             $r = is_array($award['Rules']) ? $award['Rules'] : json_decode((string)$award['Rules'], true);
             if (is_array($r)) {
-                return $this->with_novice_flag($r, $award);
+                return $r;
             }
         }
-        return $this->with_novice_flag($this->legacy_preset_to_rules($award), $award);
-    }
-
-    // F30: the structured novice_only flag is honored whatever the rules say. Append a novice 'only'
-    // eligibility rule when the flag is set and no novice rule is already present.
-    private function with_novice_flag($rules, $award)
-    {
-        if (!empty($award['NoviceOnly'])) {
-            foreach (($rules['eligibility'] ?? []) as $rule) {
-                if (($rule['kind'] ?? '') === 'novice') {
-                    return $rules;
-                }
-            }
-            $rules['eligibility'][] = ['kind' => 'novice', 'value' => 'only'];
-        }
-        return $rules;
+        return $this->legacy_preset_to_rules($award);
     }
 
     private function legacy_preset_to_rules($award)
@@ -4767,7 +5041,7 @@ class ArtsSciences extends Ork3
         $r = ['preset' => $preset, 'eligibility' => [], 'ranking' => ['mode' => 'single_best'], 'tiebreakers' => [], 'winners' => ['mode' => 'single']];
         switch ($preset) {
             case 'best_in_show':       break;
-            case 'best_novice':        $r['eligibility'][] = ['kind' => 'novice', 'value' => 'only'];
+            case 'best_novice':        $r['eligibility'][] = ['kind' => 'ladder_caps', 'caps' => self::NOVICE_CAPS];
                 break;
             case 'best_documentation': $r['ranking'] = ['mode' => 'criterion_only', 'criterion_id' => 'documentation'];
                 break;
@@ -4813,15 +5087,9 @@ class ArtsSciences extends Ork3
             case 'field':                 return valid_id($rule['field_taxonomy_id'] ?? null) && (int)$entry['FieldId'] === (int)$rule['field_taxonomy_id'];
             case 'category':              return valid_id($rule['category_taxonomy_id'] ?? null) && (int)($entry['CategoryId'] ?? 0) === (int)$rule['category_taxonomy_id'];
             case 'taxonomy':              return ((int)$entry['TaxonomyId']) === (int)($rule['taxonomy_id']           ?? 0);
-            case 'novice':
-                $v = $rule['value'] ?? 'only';
-                if ($v === 'only') {
-                    return !empty($entry['IsNovice']);
-                }
-                if ($v === 'exclude') {
-                    return empty($entry['IsNovice']);
-                }
-                return true;
+            case 'division':              return valid_id($rule['division_id'] ?? null) && (int)($entry['DivisionId'] ?? 0) === (int)$rule['division_id'];
+                // The limits hold for the artisan, whatever ladder this entry belongs to.
+            case 'ladder_caps':           return $this->over_caps($entry['LadderCounts'] ?? [], $rule['caps'] ?? []) === '';
             case 'documentation_required': return ((int)($entry['DocumentationLength'] ?? 0)) > 0;
             case 'min_judges':             return ((int)($entry['JudgeCount'] ?? 0)) >= (int)($rule['value'] ?? 1);
             case 'min_criterion':
@@ -4849,7 +5117,7 @@ class ArtsSciences extends Ork3
     // NOT one-per-award-row — matching annotate_guild_ladders and the rec pills. Holding the
     // Master peerage overrides to max_rank + 1 so any "at most N" gate (N <= max_rank) excludes a
     // Master. F22/F49/F53: reads the cohort's history via the shared canonical ka.award_id pass.
-    private function compute_ladder_counts_for_participants($participants)
+    private function compute_ladder_counts_for_participants($participants, $before)
     {
         $out = [];
         $mids = [];
@@ -4863,7 +5131,7 @@ class ArtsSciences extends Ork3
             return $out;
         }
         $specs   = $this->guild_ladder_specs();
-        $history = $this->read_guild_ladder_history(array_keys($mids), $specs);
+        $history = $this->read_guild_ladder_history(array_keys($mids), $specs, $before);
         foreach ($history as $mid => $ladders) {
             foreach ($ladders as $lid => $h) {
                 $max_rank = (int)($specs[$lid]['max_rank'] ?? 10);
@@ -5161,7 +5429,9 @@ class ArtsSciences extends Ork3
             'Persona'            => $c['Type'] === 'participant' ? ($c['Participant']['Persona']       ?? null) : ($top['Persona']       ?? null),
             'Title'              => $top['Title']        ?? null,
             'TaxonomyName'       => $top['TaxonomyName'] ?? null,
-            'IsNovice'           => $top['IsNovice']     ?? 0,
+            'DivisionName'       => $top['DivisionName'] ?? null,
+            'LadderCounts'       => $top['LadderCounts'] ?? [],
+            'Linked'             => !empty($top['MundaneId']),
             'Aggregate'          => $c['Score']          ?? null,
             'TopEntries'         => count($c['Entries'] ?? []) > 1 ? $c['Entries'] : null,
             'EntriesCounted'     => count($c['Entries'] ?? []),
@@ -5200,13 +5470,13 @@ class ArtsSciences extends Ork3
         $synthetic  = ['Rules' => $rules, 'AwardType' => 'custom', 'AwardId' => (int)($request['AwardId'] ?? 0)];
         $s = $this->suggest_winners($synthetic, $entries, $criteria, $bundle['Competition']['MinJudges']);
 
-        $shown = ['Entries' => $entries, 'Awards' => [['Winners' => $s['Suggested']]]];
+        $shown = ['Entries' => $entries, 'Awards' => [['Winners' => $s['Suggested'], 'Warnings' => $s['Warnings']]]];
         $this->redact_detail_for_viewer($shown, $ctx, $competition_id);
         return Success([
             'TotalEntries'  => $total,
             'EligibleCount' => $eligible,
             'Winners'       => $shown['Awards'][0]['Winners'],
-            'Warnings'      => $s['Warnings'],
+            'Warnings'      => $shown['Awards'][0]['Warnings'],
         ]);
     }
 
@@ -5369,7 +5639,6 @@ class ArtsSciences extends Ork3
                 'top_n'                   => $rs->top_n !== null ? (int)$rs->top_n : null,
                 'min_distinct_fields'     => $rs->min_distinct_fields !== null ? (int)$rs->min_distinct_fields : null,
                 'min_distinct_categories' => $rs->min_distinct_categories !== null ? (int)$rs->min_distinct_categories : null,
-                'novice_only'             => (int)$rs->novice_only,
                 'sort_order'              => (int)$rs->sort_order,
                 'rules'                   => $rs->rules ? json_decode($rs->rules, true) : null,
             ];
@@ -5392,7 +5661,8 @@ class ArtsSciences extends Ork3
             }
             $awards[] = $row;
         }
-        return ['awards' => $awards, 'skipped_field_scoped' => $skipped];
+        // The divisions go along, so awards made for one still fit in the next competition.
+        return ['awards' => $awards, 'divisions' => $this->division_rows($cid), 'skipped_field_scoped' => $skipped];
     }
 
     // id => name for everything an award formula can refer to in this competition. A category's name
@@ -5403,7 +5673,7 @@ class ArtsSciences extends Ork3
         foreach ($this->taxonomy_rows($competition_id) as $t) {
             $tax[$t['TaxonomyId']] = $t;
         }
-        $names = ['taxonomy' => [], 'criterion' => []];
+        $names = ['taxonomy' => [], 'criterion' => [], 'division' => array_column($this->division_rows($competition_id), 'Name', 'DivisionId')];
         foreach ($tax as $id => $t) {
             $path = $t['Name'];
             $up   = $t['ParentId'];
@@ -5428,6 +5698,7 @@ class ArtsSciences extends Ork3
             'category_taxonomy_id' => 'taxonomy',
             'taxonomy_id'          => 'taxonomy',
             'criterion_id'         => 'criterion',
+            'division_id'          => 'division',
         ];
         $apply = function (array $node) use ($keys, $map) {
             foreach ($keys as $key => $kind) {
@@ -5826,6 +6097,22 @@ class ArtsSciences extends Ork3
         return Success(['Inserted' => $inserted, 'Skipped' => $skipped]);
     }
 
+    private function copy_division($competition_id, $d)
+    {
+        $caps = $this->clean_caps($d['Caps'] ?? []);
+        $sort = $this->next_sort_order('as_division', $competition_id);
+        $this->db->Clear();
+        $this->db->query(
+            "INSERT INTO " . DB_PREFIX . "as_division (competition_id, name, description, caps, sort_order) VALUES (" . (int)$competition_id . ", :name, :descr, :caps, $sort)",
+            [':name' => $d['Name'], ':descr' => (string)($d['Description'] ?? ''), ':caps' => json_encode((object)(is_array($caps) ? $caps : []))]
+        );
+        $id = array_search($d['Name'], array_column($this->division_rows($competition_id), 'Name', 'DivisionId'), true);
+        if (!$id) {
+            throw new \RuntimeException('failed to add the division');
+        }
+        return $id;
+    }
+
     public function LoadAwardPreset($request)
     {
         $competition_id = (int)($request['CompetitionId'] ?? 0);
@@ -5851,6 +6138,15 @@ class ArtsSciences extends Ork3
         // via the yapo object, then addslashes()-interpolated). Awards have no parent-child
         // dependency, so batching is safe; per-row placeholders keep quotes/unicode round-tripping.
         $names     = $this->rule_reference_names($competition_id);
+        // Divisions this competition lacks get a stand-in id below 0 until an award turns out to need them.
+        $new_divisions = [];
+        foreach ($payload['divisions'] ?? [] as $i => $d) {
+            if (!in_array(mb_strtolower($d['Name']), array_map('mb_strtolower', $names['division']), true)) {
+                $new_divisions[-1 - $i] = $d;
+                $names['division'][-1 - $i] = $d['Name'];
+            }
+        }
+        $rules_at  = []; // bind name => rules
         $unmatched = []; // "Award name (missing thing)" for each award that cannot work here
         $value_rows = [];
         $bind       = [];
@@ -5869,7 +6165,7 @@ class ArtsSciences extends Ork3
                         if (isset($names[$kind][(int)$id])) {
                             return [(int)$id, null];
                         }
-                        $missing[] = $kind === 'criterion' ? 'a criterion' : 'a field or category';
+                        $missing[] = ['criterion' => 'a criterion', 'division' => 'a division'][$kind] ?? 'a field or category';
                         return [null, null];
                     }
                     foreach ($names[$kind] as $here_id => $here_name) {
@@ -5887,7 +6183,7 @@ class ArtsSciences extends Ork3
             }
             $p = ":a{$i}_";
             $value_rows[] = "({$p}cid, {$p}name, {$p}desc, {$p}type, NULL, "
-                . "{$p}topn, {$p}mdf, {$p}mdc, {$p}novice, {$p}sort, {$p}rules)";
+                . "{$p}topn, {$p}mdf, {$p}mdc, {$p}sort, {$p}rules)";
             $bind["{$p}cid"]    = (int)$competition_id;
             $bind["{$p}name"]   = (string)($a['name'] ?? 'Award');
             $bind["{$p}desc"]   = (string)($a['description'] ?? '');
@@ -5895,9 +6191,8 @@ class ArtsSciences extends Ork3
             $bind["{$p}topn"]   = isset($a['top_n']) && $a['top_n'] !== null ? (int)$a['top_n'] : null;
             $bind["{$p}mdf"]    = isset($a['min_distinct_fields']) && $a['min_distinct_fields'] !== null ? (int)$a['min_distinct_fields'] : null;
             $bind["{$p}mdc"]    = isset($a['min_distinct_categories']) && $a['min_distinct_categories'] !== null ? (int)$a['min_distinct_categories'] : null;
-            $bind["{$p}novice"] = !empty($a['novice_only']) ? 1 : 0;
             $bind["{$p}sort"]   = (int)($a['sort_order'] ?? 0);
-            $bind["{$p}rules"]  = !empty($a['rules']) ? json_encode($a['rules']) : null;
+            $rules_at["{$p}rules"] = !empty($a['rules']) ? $a['rules'] : null;
             $i++;
         }
         $inserted = count($value_rows);
@@ -5910,6 +6205,17 @@ class ArtsSciences extends Ork3
             return ProcessingError('Could not start a transaction to load award preset');
         }
         try {
+            $copied = []; // stand-in id => the division made for it
+            foreach ($rules_at as $key => $rules) {
+                foreach ($rules['eligibility'] ?? [] as $n => $rule) {
+                    $id = (int)($rule['division_id'] ?? 0);
+                    if ($id < 0) {
+                        $copied[$id] = $copied[$id] ?? $this->copy_division($competition_id, $new_divisions[$id]);
+                        $rules['eligibility'][$n]['division_id'] = $copied[$id];
+                    }
+                }
+                $bind[$key] = $rules ? json_encode($rules) : null;
+            }
             // Wipe existing awards.
             $this->db->Clear();
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_award WHERE competition_id = $competition_id");
@@ -5918,7 +6224,7 @@ class ArtsSciences extends Ork3
             $this->db->query(
                 "INSERT INTO " . DB_PREFIX . "as_award "
                 . "(competition_id, name, description, award_type, field_taxonomy_id, "
-                . "top_n, min_distinct_fields, min_distinct_categories, novice_only, sort_order, rules) "
+                . "top_n, min_distinct_fields, min_distinct_categories, sort_order, rules) "
                 . "VALUES " . implode(', ', $value_rows),
                 $bind
             );

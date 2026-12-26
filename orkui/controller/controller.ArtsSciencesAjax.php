@@ -63,7 +63,7 @@ class Controller_ArtsSciencesAjax extends Controller
     // Actions that only read. These may be fetched with GET; every other action changes something, so
     // it must be a POST that carries the CSRF token. New actions are protected unless listed here.
     private const READ_ACTIONS = [
-        'get', 'taxonomy.list', 'criterion.list', 'participant.list', 'judge.list', 'entry.list',
+        'get', 'taxonomy.list', 'criterion.list', 'division.list', 'participant.list', 'judge.list', 'entry.list',
         'score.list', 'award.list', 'award.preview', 'rec.context', 'results', 'preset.preview', 'mine.list',
     ];
     private const PRESET_READ_ACTIONS = ['list', 'get'];
@@ -318,11 +318,26 @@ class Controller_ArtsSciencesAjax extends Controller
 
                 // Participants
                 return;
+            case 'division.list':
+                $this->respond($this->unwrap($this->ArtsSciences->get_divisions($req)));
+                return;
+            case 'division.save':
+                foreach (['DivisionId','Name','Description','Caps','AddAward'] as $k) {
+                    if (array_key_exists($k, $_POST)) {
+                        $req[$k] = $_POST[$k];
+                    }
+                }
+                $this->respond($this->unwrap($this->ArtsSciences->save_division($req)));
+                return;
+            case 'division.delete':
+                $req['DivisionId'] = $_POST['DivisionId'] ?? 0;
+                $this->respond($this->unwrap($this->ArtsSciences->delete_division($req)));
+                return;
             case 'participant.list':
                 $this->respond($this->unwrap($this->ArtsSciences->get_participants($req)));
                 return;
             case 'participant.save':
-                foreach (['ParticipantId','MundaneId','Persona','ParkId','IsNovice','Notes'] as $k) {
+                foreach (['ParticipantId','MundaneId','Persona','ParkId','Notes'] as $k) {
                     if (array_key_exists($k, $_POST)) {
                         $req[$k] = $_POST[$k];
                     }
@@ -369,7 +384,7 @@ class Controller_ArtsSciencesAjax extends Controller
                 $this->respond($this->unwrap($this->ArtsSciences->get_entries($req)));
                 return;
             case 'entry.save':
-                foreach (['EntryId','ParticipantId','TaxonomyId','Title','Description','Documentation','EntryNumber','Status','Override'] as $k) {
+                foreach (['EntryId','ParticipantId','TaxonomyId','Title','Description','Documentation','EntryNumber','Status','Override','DivisionId'] as $k) {
                     if (array_key_exists($k, $_POST)) {
                         $req[$k] = $_POST[$k];
                     }
@@ -391,7 +406,7 @@ class Controller_ArtsSciencesAjax extends Controller
                 $this->respond($this->unwrap($this->ArtsSciences->get_my_competition_entries($req)));
                 return;
             case 'mine.save':
-                foreach (['EntryId','TaxonomyId','Title','Description','Documentation','IsNovice'] as $k) {
+                foreach (['EntryId','TaxonomyId','Title','Description','Documentation','DivisionId'] as $k) {
                     if (array_key_exists($k, $_POST)) {
                         $req[$k] = $_POST[$k];
                     }
@@ -434,7 +449,7 @@ class Controller_ArtsSciencesAjax extends Controller
                 $this->respond($this->unwrap($this->ArtsSciences->get_awards($req)));
                 return;
             case 'award.save':
-                foreach (['AwardId','Name','Description','AwardType','FieldTaxonomyId','TopN','MinDistinctFields','MinDistinctCategories','NoviceOnly','SortOrder'] as $k) {
+                foreach (['AwardId','Name','Description','AwardType','FieldTaxonomyId','TopN','MinDistinctFields','MinDistinctCategories','SortOrder'] as $k) {
                     if (array_key_exists($k, $_POST)) {
                         $req[$k] = $_POST[$k];
                     }

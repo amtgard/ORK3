@@ -59,6 +59,19 @@ class Model_ArtsSciences extends Model
         return $this->AS->DeleteCriterion($request);
     }
 
+    public function get_divisions($request)
+    {
+        return $this->AS->GetDivisions($request);
+    }
+    public function save_division($request)
+    {
+        return $this->AS->SaveDivision($request);
+    }
+    public function delete_division($request)
+    {
+        return $this->AS->DeleteDivision($request);
+    }
+
     public function get_participants($request)
     {
         return $this->AS->GetParticipants($request);

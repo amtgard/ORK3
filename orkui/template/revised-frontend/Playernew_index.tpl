@@ -2681,7 +2681,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					<?php $_asrOrdinal = function ($n) { return $n . (in_array($n % 100, [11, 12, 13], true) ? 'th' : (['th', 'st', 'nd', 'rd'][$n % 10] ?? 'th')); }; ?>
 					<?php foreach ($AsResults as $_asr): ?>
 					<div class="pn-asr-row">
-						<div class="pn-asr-place"><b><?= $_asrOrdinal((int)$_asr['Rank']) ?></b> <span>of <?= (int)$_asr['Of'] ?></span></div>
+						<div class="pn-asr-place"><b><?= $_asrOrdinal((int)$_asr['Rank']) ?></b> <span>of <?= (int)$_asr['Of'] ?></span><?php if (!empty($_asr['Division'])): ?><div class="pn-asr-where"><?= htmlspecialchars($_asr['Division']) ?></div><?php endif; ?></div>
 						<div class="pn-asr-main">
 							<div class="pn-asr-title"><?= htmlspecialchars($_asr['Title']) ?></div>
 							<div class="pn-asr-where"><a href="<?= UIR ?>ArtsComp/<?= (int)$_asr['CompetitionId'] ?>"><?= htmlspecialchars($_asr['CompetitionName']) ?></a><?= $_asr['TaxonomyName'] ? ' &middot; ' . htmlspecialchars($_asr['TaxonomyName']) : '' ?><?= $_asr['CompetitionDate'] ? ' &middot; ' . date('M j, Y', strtotime($_asr['CompetitionDate'])) : '' ?></div>

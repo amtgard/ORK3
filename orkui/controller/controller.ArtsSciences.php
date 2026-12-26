@@ -177,7 +177,7 @@ class Controller_ArtsSciences extends Controller
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         $out = fopen('php://output', 'w');
 
-        $header = ['Entry #', 'Title', 'Participant', 'Novice', 'Field/Category', 'Final Score', 'Judges Finished', 'Judges Counted'];
+        $header = ['Entry #', 'Title', 'Participant', 'Division', 'Field/Category', 'Final Score', 'Judges Finished', 'Judges Counted'];
         foreach ($criteria as $c) {
             $header[] = $csvSafe($c['Name']);
         }
@@ -190,7 +190,7 @@ class Controller_ArtsSciences extends Controller
                 $e['EntryNumber'] ?? '',
                 $csvSafe($e['Title']),
                 $csvSafe($e['Persona']),
-                $e['IsNovice'] ? 'Yes' : 'No',
+                $csvSafe($e['DivisionName'] ?? ''),
                 $csvSafe($e['TaxonomyName']),
                 $e['Aggregate'] !== null ? round((float)$e['Aggregate'], 3) : '',
                 $e['JudgeCount'],
