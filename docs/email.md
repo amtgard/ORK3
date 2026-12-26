@@ -29,7 +29,7 @@ ORK admins manage all of it at **Admin > Email Console** (`EmailConsole`):
 - With password resets off, the forgot-password page says to ask an officer, whoever asks. With verification codes off, `BeginClaimOrkMail` answers with an error.
 - If the switches cannot be read, only essential mail is sent.
 
-**Kingdoms:** the switches already work per kingdom, for that kingdom's own players, but there is no page for it yet. Such a page needs only `EmailSwitch::Off($kingdomId)` and `Set($kingdomId, $type, $on, $uid)`, and its own check that the person may do it. A kingdom can turn off each email or all of them, except password resets and verification codes. It cannot turn on what the ORK has turned off. As it stands, a kingdom starts with everything on.
+**Kingdoms:** those who can manage a kingdom (the same people as for Roles & Permissions) choose for its own players in **Email Settings**, on the Admin tab of the kingdom's page (`EmailSettings/kingdom/<id>`). It covers players whose home kingdom it is. A kingdom can turn off each email or all of them, except password resets and verification codes. It cannot turn on what the ORK has turned off. Everything starts on. Players see in Email Preferences what their kingdom has turned off, and the Email Console lists the kingdoms that have turned something off.
 
 `EmailStatus` works out what the console shows. The jobs and the direct senders call `EmailStatus::Note`, which keeps the last success and failure of each in `ork_email_job`.
 

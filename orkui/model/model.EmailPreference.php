@@ -6,10 +6,16 @@
  */
 class Model_EmailPreference extends Model
 {
-    /** The kinds of email, for display. */
-    public function listed(bool $essential): array
+    /** The kinds of email a player can get, for display. */
+    public function listed(int $mundaneId, bool $essential): array
     {
-        return EmailPreference::Listed($essential);
+        return Ork3::$Lib->emailpreference->ListedFor($mundaneId, $essential);
+    }
+
+    /** @return list<string> the names of what their kingdom has turned off */
+    public function kingdom_off(int $mundaneId): array
+    {
+        return Ork3::$Lib->emailpreference->KingdomOff($mundaneId);
     }
 
     public function get(int $mundaneId): ?array

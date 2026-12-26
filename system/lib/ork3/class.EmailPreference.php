@@ -109,15 +109,43 @@ class EmailPreference
     /**
      * The kinds of email players are told about. One that is turned off is left out.
      *
+     * @param int $kingdomId also leave out what this kingdom has turned off
+     *
      * @return array<string, array{label: string, detail: string}>
      */
-    public static function Listed(bool $essential): array
+    public static function Listed(bool $essential, int $kingdomId = 0): array
     {
         return array_filter(
             self::Every(),
-            static fn (array $t, string $type): bool => $t['essential'] === $essential && Ork3::$Lib->emailswitch->On($type),
+            static fn (array $t, string $type): bool => $t['essential'] === $essential && Ork3::$Lib->emailswitch->On($type, $kingdomId),
             ARRAY_FILTER_USE_BOTH
         );
+    }
+
+    /** Listed(), for one player. */
+    public function ListedFor(int $mundaneId, bool $essential): array
+    {
+        return self::Listed($essential, $this->kingdomOf($mundaneId));
+    }
+
+    /**
+     * The optional email a player would get if their kingdom had not turned it off.
+     *
+     * @return list<string> labels
+     */
+    public function KingdomOff(int $mundaneId): array
+    {
+        return array_column(array_diff_key(self::Listed(false), $this->ListedFor($mundaneId, false)), 'label');
+    }
+
+    private function kingdomOf(int $mundaneId): int
+    {
+        $this->db->Clear();
+        $row = $this->db->DataSet('SELECT kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundaneId);
+        $kingdomId = $row && $row->Next() ? (int) $row->kingdom_id : 0;
+        $this->db->Clear();
+
+        return $kingdomId;
     }
 
     /** Whether a player may be sent this type. */
@@ -136,10 +164,7 @@ class EmailPreference
         if ($known === null) {
             return 'there is no such email';
         }
-        $this->db->Clear();
-        $row = $this->db->DataSet('SELECT kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundaneId);
-        $kingdomId = $row && $row->Next() ? (int) $row->kingdom_id : 0;
-        $this->db->Clear();
+        $kingdomId = $this->kingdomOf($mundaneId);
         if (!Ork3::$Lib->emailswitch->On($type, $kingdomId)) {
             return Ork3::$Lib->emailswitch->On($type) ? 'their kingdom has turned this email off' : 'this email is turned off';
         }
@@ -168,7 +193,7 @@ class EmailPreference
             return null;
         }
         $types = [];
-        foreach (array_keys(self::Listed(false)) as $type) {
+        foreach (array_keys($this->ListedFor($mundaneId, false)) as $type) {
             $types[$type] = !in_array($type, $off, true);
         }
 

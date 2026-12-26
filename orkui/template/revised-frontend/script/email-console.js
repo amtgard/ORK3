@@ -1,9 +1,10 @@
-/* Email Console (EmailConsole_index.tpl): the switches and the player lookup. */
+/* Email Console (EmailConsole_index.tpl): the switches and the player lookup.
+   Email Settings of a kingdom (EmailSettings_kingdom.tpl) has only the switches, and sets ecTurn and ecWarn. */
 (function () {
 	'use strict';
 	const $ = (id) => document.getElementById(id);
 	/** What to say before turning off something people rely on. */
-	const WARN = {
+	const WARN = window.ecWarn || {
 		password_reset: 'Players who forget their password won\'t be able to reset it themselves. They will be told to ask an officer at their park.',
 		sign_in_code: 'Players won\'t be able to link their ORK record to Amtgard Sign-In.',
 		welcome: 'New players will get no email when they register.',
@@ -17,7 +18,7 @@
 		const body = new FormData();
 		for (const [k, v] of Object.entries(data)) { body.append(k, v); }
 		try {
-			return await (await fetch(window.ecUir + 'EmailDesignerAjax/' + action, { method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })).json();
+			return await (await fetch(action === 'turn' && window.ecTurn || window.ecUir + 'EmailDesignerAjax/' + action, { method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })).json();
 		} catch (e) {
 			return { status: 1, error: 'The ORK could not be reached. Try again.' };
 		}
@@ -39,6 +40,8 @@
 		$('ec-error').textContent = r.error || '';
 		if (r.status !== 0) { return; }
 		box.checked = on;
+		const by = document.querySelector('[data-by="' + box.dataset.type + '"]');
+		if (by) { by.textContent = on ? '' : 'Turned off by you, just now.'; }
 		if (box.dataset.type === '*') { $('ec-list').classList.toggle('ec-off', !on); }
 	}
 
@@ -53,6 +56,8 @@
 	});
 
 	// ---- A player ----
+
+	if (!$('ec-q')) { return; }
 
 	const day = (at) => new Date(at.replace(' ', 'T')).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 	const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

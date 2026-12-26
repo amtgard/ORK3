@@ -43,6 +43,6 @@ class Controller_Unsubscribe extends Controller
         $this->template = '../revised-frontend/Unsubscribe_index.tpl';
         $this->data['link'] = $this->EmailPreference->describe($token, $type);
         $this->data['action'] = UIR . 'Unsubscribe/index/' . $token . '/' . $type;
-        $this->data['essential'] = $this->EmailPreference->listed(true);
+        $this->data['essential'] = $this->EmailPreference->listed((int) ($this->data['link']['MundaneId'] ?? 0), true);
     }
 }

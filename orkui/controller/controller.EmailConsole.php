@@ -26,6 +26,7 @@ class Controller_EmailConsole extends Controller
         $this->data['Health'] = $this->EmailConsole->health();
         $this->data['Emails'] = $this->EmailConsole->emails();
         $this->data['AllOn'] = $this->EmailConsole->all_on();
+        $this->data['Kingdoms'] = $this->EmailConsole->kingdoms();
         $this->data['Failures'] = $this->EmailConsole->failures();
         $this->data['Delivery'] = $this->EmailFeedback->summary();
         $this->data['Mailings'] = $this->EmailMailing->recent();

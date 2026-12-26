@@ -116,6 +116,40 @@ final class EmailConsoleTest extends TestCase
         $this->assertGreaterThanOrEqual($before['to'], $count()['kingdom']);
     }
 
+    public function test_what_a_kingdom_sees_and_what_its_players_see(): void
+    {
+        $k = $this->kingdom;
+        $elsewhere = $this->fixture->addPlayer($this->fixture->parkOutsideKingdom($k), 'ec3')['mundane_id'];
+        foreach ([$this->player, $elsewhere, $elsewhere] as $id) {
+            $this->sql('INSERT INTO {mail_queue} (mundane_id, type, subject, html, body_text, status, next_attempt_at, created_at, finished_at)'
+                . " VALUES ($id, 'newsletter', 'S', '', '', 'sent', NOW(), NOW(), NOW())");
+        }
+        $this->switch->Set($k, 'rec_granted', false, $this->player);
+        $this->switch->Set(0, 'second_granted', false, 1);
+        $status = new EmailStatus();
+        $emails = array_column($status->Emails($k), null, 'type');
+
+        $this->assertArrayNotHasKey('password_reset', $emails);
+        $this->assertArrayNotHasKey('sign_in_code', $emails);
+        $this->assertSame([false, false], [$emails['rec_granted']['on'], $emails['rec_granted']['ork_off']]);
+        $this->assertSame([true, true], [$emails['second_granted']['on'], $emails['second_granted']['ork_off']]);
+        $this->assertSame(1, $emails['newsletter']['sent'], 'only its own players count');
+        $this->assertSame(3, array_column($status->Emails(), 'sent', 'type')['newsletter']);
+        $this->assertSame(['rec_granted'], array_keys($this->switch->Changes($k)));
+        $this->assertSame([[$k, 'Your recommendation was granted']], array_map(static fn (array $r): array => [$r['id'], $r['off']], $status->Kingdoms()));
+
+        $prefs = new EmailPreference();
+        $this->assertArrayNotHasKey('rec_granted', $prefs->Get($this->player)['Types']);
+        $this->assertArrayHasKey('rec_granted', $prefs->Get($elsewhere)['Types']);
+        $this->assertSame(['Your recommendation was granted'], $prefs->KingdomOff($this->player), 'not what the ORK has off');
+        $this->assertSame([], $prefs->KingdomOff($elsewhere));
+
+        $this->switch->Set($k, EmailSwitch::ALL, false, 1);
+        $this->assertSame('Everything', $status->Kingdoms()[0]['off']);
+        $this->assertSame([], $prefs->ListedFor($this->player, false));
+        $this->assertSame(['password_reset', 'sign_in_code'], array_keys($prefs->ListedFor($this->player, true)));
+    }
+
     public function test_copies_already_waiting_are_dropped(): void
     {
         $queue = new MailQueue();

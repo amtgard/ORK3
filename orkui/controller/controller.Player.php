@@ -369,8 +369,9 @@ class Controller_Player extends Controller
             $this->load_model('EmailFeedback');
             $this->data['EmailProblem'] = $this->EmailFeedback->problem($uid);
             $this->data['EmailTypes'] = [
-                'essential' => $this->EmailPreference->listed(true),
-                'optional'  => $this->EmailPreference->listed(false),
+                'essential' => $this->EmailPreference->listed($uid, true),
+                'optional'  => $this->EmailPreference->listed($uid, false),
+                'kingdom'   => $this->EmailPreference->kingdom_off($uid),
             ];
         }
 

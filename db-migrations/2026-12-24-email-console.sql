@@ -1,5 +1,5 @@
--- Which emails are turned on or off (EmailSwitch). No row means on. Kingdoms can
--- have rows of their own, for when they are given the choice.
+-- Which emails are turned on or off (EmailSwitch). No row means on. Kingdoms
+-- have rows of their own, for their own players.
 CREATE TABLE IF NOT EXISTS ork_email_switch (
     kingdom_id  INT UNSIGNED NOT NULL,             -- 0 = the whole ORK
     type        VARCHAR(40)  NOT NULL,             -- as in EmailPreference, or '*' for all but password resets and codes

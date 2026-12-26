@@ -1,7 +1,7 @@
 <?php
 /* Email Console (controller.EmailConsole::index); script/email-console.js does the work.
    $Health: EmailStatus::Health(). $Emails: EmailStatus::Emails(), or null. $AllOn: the switch for everything.
-   $Failures: EmailStatus::Failures(). $Delivery: EmailFeedback::Summary(), or null. $Mailings: EmailMailing::Recent(). */
+   $Kingdoms: EmailStatus::Kingdoms(). $Failures: EmailStatus::Failures(). $Delivery: EmailFeedback::Summary(), or null. $Mailings: EmailMailing::Recent(). */
 $ecDate = static fn (string $d): string => date('M j, Y', (int) strtotime($d));
 $ecState = ['ok' => 'OK', 'warn' => 'Check this', 'bad' => 'Not working'];
 $ecBad = count(array_filter($Health, static fn (array $h): bool => $h['state'] !== 'ok'));
@@ -59,6 +59,16 @@ $ecRow = static function (array $e): void { ?>
 	<h3 class="ec-sub">Getting into an account</h3>
 <?php array_map($ecRow, array_filter($Emails, static fn (array $e): bool => $e['account'])); ?>
 <?php endif; ?>
+</section>
+
+<section class="ed-card">
+	<h2>Kingdoms</h2>
+	<p class="ed-note"><?= $Kingdoms === [] ? 'No kingdom has turned anything off for its players.' : 'These have turned email off for their own players.' ?> A kingdom does this in Email Settings, on the Admin tab of its page.</p>
+<?php foreach ($Kingdoms as $ecK): ?>
+	<a class="es-row ec-link" href="<?= UIR ?>EmailSettings/kingdom/<?= $ecK['id'] ?>">
+		<span class="ed-row-main"><strong><?= htmlspecialchars($ecK['name']) ?></strong><?= htmlspecialchars($ecK['off']) ?></span>
+	</a>
+<?php endforeach; ?>
 </section>
 
 <section class="ed-card">

@@ -95,30 +95,40 @@ class EmailStatus
      * Every email that can be turned on or off, and how it did in the last 30 days.
      * Password resets and codes are not queued, so they have no numbers.
      *
-     * @return list<array{type: string, name: string, detail: string, on: bool, edit: string, account: bool, essential: bool, sent: int, skipped: int, failed: int}>|null
+     * @param int $kingdomId 0 for the whole ORK. For a kingdom: what it can turn on or off, its own
+     *                       switches, and the numbers for its own players. ork_off: the ORK has it off
+     *
+     * @return list<array{type: string, name: string, detail: string, on: bool, ork_off: bool, edit: string, account: bool, essential: bool, sent: int, skipped: int, failed: int}>|null
      */
-    public function Emails(): ?array
+    public function Emails(int $kingdomId = 0): ?array
     {
-        $off = Ork3::$Lib->emailswitch->Off();
-        if ($off === null) {
+        $off = Ork3::$Lib->emailswitch->Off($kingdomId);
+        $ork = $kingdomId === 0 ? [] : Ork3::$Lib->emailswitch->Off();
+        if ($off === null || $ork === null) {
             return null;
         }
         $counts = [];
         $this->db->Clear();
         $rows = $this->db->DataSet(
-            "SELECT type, SUM(status = 'sent') AS sent, SUM(status = 'skipped') AS skipped, SUM(status = 'failed') AS failed"
-            . ' FROM ' . DB_PREFIX . 'mail_queue WHERE finished_at > NOW() - INTERVAL 30 DAY GROUP BY type'
+            "SELECT q.type, SUM(q.status = 'sent') AS sent, SUM(q.status = 'skipped') AS skipped, SUM(q.status = 'failed') AS failed"
+            . ' FROM ' . DB_PREFIX . 'mail_queue q'
+            . ($kingdomId === 0 ? '' : ' JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = q.mundane_id AND m.kingdom_id = ' . $kingdomId)
+            . ' WHERE q.finished_at > NOW() - INTERVAL 30 DAY GROUP BY q.type'
         );
         while ($rows && $rows->Next()) {
             $counts[(string) $rows->type] = ['sent' => (int) $rows->sent, 'skipped' => (int) $rows->skipped, 'failed' => (int) $rows->failed];
         }
         $out = [];
         foreach (EmailPreference::Every() as $type => $t) {
+            if ($kingdomId > 0 && in_array($type, EmailSwitch::ACCOUNT, true)) {
+                continue;
+            }
             $out[] = [
                 'type'      => $type,
                 'name'      => $t['label'],
                 'detail'    => $t['detail'],
                 'on'        => !in_array($type, $off, true),
+                'ork_off'   => in_array($type, $ork, true) || in_array(EmailSwitch::ALL, $ork, true),
                 // Newsletters and announcements are many designs.
                 'edit'      => EmailMoment::ALL[$type]['mailing'] ?? false ? '' : $type,
                 'account'   => in_array($type, EmailSwitch::ACCOUNT, true),
@@ -127,6 +137,19 @@ class EmailStatus
         }
 
         return $out;
+    }
+
+    /**
+     * Kingdoms that have turned something off for their players, and what.
+     *
+     * @return list<array{id: int, name: string, off: string}>
+     */
+    public function Kingdoms(): array
+    {
+        $names = EmailPreference::Every();
+
+        return array_map(static fn (array $k): array => ['off' => in_array(EmailSwitch::ALL, $k['off'], true)
+            ? 'Everything' : implode(', ', array_map(static fn (string $t): string => $names[$t]['label'] ?? $t, $k['off']))] + $k, Ork3::$Lib->emailswitch->Kingdoms());
     }
 
     /**

@@ -2,7 +2,7 @@
 
 /**
  * Which emails are turned on: for the whole ORK (kingdom 0), set in the Email
- * Console, and for one kingdom's players, which nothing sets yet.
+ * Console, and for one kingdom's players, set by its officers in Email Settings.
  *
  * Both have to be on, so a kingdom can turn an email off for its own players but
  * not turn on one the ORK has turned off. This is separate from what a player
@@ -57,6 +57,48 @@ class EmailSwitch
         $off = $this->read($kingdomId);
 
         return $off === null ? null : array_map('strval', array_keys($off[$kingdomId] ?? []));
+    }
+
+    /**
+     * Who turned off what a kingdom has turned off, and when.
+     *
+     * @return array<string, array{by: string, at: string}> type => persona and time
+     */
+    public function Changes(int $kingdomId): array
+    {
+        $this->db->Clear();
+        $rows = $this->db->DataSet(
+            'SELECT s.type, s.changed_at, m.persona FROM ' . DB_PREFIX . 'email_switch s LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = s.changed_by'
+            . ' WHERE s.enabled = 0 AND s.kingdom_id = ' . $kingdomId
+        );
+        $out = [];
+        while ($rows && $rows->Next()) {
+            $out[(string) $rows->type] = ['by' => (string) $rows->persona, 'at' => (string) $rows->changed_at];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Kingdoms that have turned something off, by name.
+     *
+     * @return list<array{id: int, name: string, off: list<string>}>
+     */
+    public function Kingdoms(): array
+    {
+        $this->db->Clear();
+        $rows = $this->db->DataSet(
+            'SELECT k.kingdom_id, k.name, s.type FROM ' . DB_PREFIX . 'email_switch s JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = s.kingdom_id'
+            . ' WHERE s.enabled = 0 ORDER BY k.name, k.kingdom_id, s.type'
+        );
+        $out = [];
+        while ($rows && $rows->Next()) {
+            $id = (int) $rows->kingdom_id;
+            $out[$id] ??= ['id' => $id, 'name' => (string) $rows->name, 'off' => []];
+            $out[$id]['off'][] = (string) $rows->type;
+        }
+
+        return array_values($out);
     }
 
     /**
