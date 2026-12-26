@@ -2954,6 +2954,16 @@ class OfficerPosition extends Ork3
                 logtrace('Park move: a seat in the old kingdom\'s own office NOT ended', ['park_id' => $park_id, 'position_id' => $position_id, 'mundane_id' => $mundane_id]);
             }
         }
+        // An emptied seat stays behind as a blank row, which would follow the park and show
+        // as a vacancy in an office its new kingdom does not have.
+        $DB->Clear();
+        $DB->Execute(
+            'DELETE o FROM ' . DB_PREFIX . 'officer o
+               JOIN ' . DB_PREFIX . 'officer_position p ON p.position_id = o.position_id
+              WHERE o.park_id = ' . $park_id . ' AND o.park_id > 0 AND o.mundane_id = 0
+                AND p.kingdom_id NOT IN (0, ' . $new_kingdom_id . ')'
+        );
+        $DB->Clear();
     }
 
     /**

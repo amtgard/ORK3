@@ -62,8 +62,8 @@ class ConfigRegistry extends Ork3
      * Master list of editable kingdom configuration keys.
      *
      * Keys match exactly what Kingdom::create_kingdom() seeds per kingdom (see
-     * class.Kingdom.php) plus the two keys backfilled by db-migrations
-     * (AwardRecsPublic, IncludePrincipalityInStatistics). Nothing else is editable.
+     * class.Kingdom.php), which db-migrations backfilled for older kingdoms. Nothing else
+     * is editable, and saving any other key is refused.
      *
      * Common fields:
      *   'label'   string  Officer-facing name. NEVER show the raw key.
@@ -83,7 +83,7 @@ class ConfigRegistry extends Ork3
     private static $configs = [
 
         // ========================================
-        // Attendance & Activity (5)
+        // Attendance & Activity (6)
         // ========================================
         'AveragePeriod' => [
             'label'   => 'Activity Window',
@@ -148,6 +148,13 @@ class ConfigRegistry extends Ork3
             'max'         => 1000,
             'integer'     => true,
             'allow_blank' => true,
+        ],
+
+        'CountOnlineAttendance' => [
+            'label'   => 'Count Online Attendance',
+            'help'    => 'Count sign-ins marked Online toward voting eligibility. Credits, active status and other reports are not affected.',
+            'control' => self::CONTROL_BOOLEAN,
+            'group'   => 'attendance',
         ],
 
         // ========================================

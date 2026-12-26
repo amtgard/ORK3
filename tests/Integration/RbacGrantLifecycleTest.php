@@ -249,7 +249,7 @@ final class RbacGrantLifecycleTest extends TestCase
         self::assertSame(0, $this->code(Ork3::$Lib->park->TransferPark(['Token' => $token, 'ParkId' => self::PARK, 'KingdomId' => self::KINGDOM_B])));
         self::assertSame(self::KINGDOM_B, (int) $this->grants($old, $role)[0]['kingdom_id']);
         self::assertSame([], $this->grants($left, $ownRole), 'the old kingdom\'s own office ended');
-        self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM ork_officer WHERE mundane_id = $left")->fetchColumn());
+        self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM ork_officer WHERE mundane_id = $left OR position_id = $own")->fetchColumn(), 'and left no vacant seat behind');
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM ork_officer_history WHERE mundane_id = $left AND is_current = 1")->fetchColumn());
         Ork3::$Lib->rbacservice->sync_officer_role_by_position_id($old, 0, $office, self::KINGDOM_B, self::PARK, 0);
         self::assertCount(1, $this->grants($old, $role), 'still in the seat');

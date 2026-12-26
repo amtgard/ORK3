@@ -937,9 +937,6 @@ class Legend
      *
      * Authority over a seat or role is legacy EDIT at its scope, or both keys that let
      * someone take it away by hand (*.officer.vacate and *.auth.manage).
-     *
-     * AccountRecovery::mayIssue() and Player::MergePlayer() ask this too, with AUTH_CREATE:
-     * both hand over what the player holds, so being able to edit there is not enough.
      */
     public static function holdsRoleBeyond(int $uid, int $mundaneId, string $tier = AUTH_EDIT): bool
     {
@@ -952,7 +949,7 @@ class Legend
              WHERE mundane_id = ' . $mundaneId . ' AND event_id = 0 AND unit_id = 0 AND (kingdom_id > 0 OR park_id > 0)
              UNION
              SELECT kingdom_id, park_id FROM ' . DB_PREFIX . 'user_role
-             WHERE mundane_id = ' . $mundaneId . ' AND event_id = 0 AND unit_id = 0'
+             WHERE mundane_id = ' . $mundaneId . ' AND event_id = 0 AND unit_id = 0 AND (expires_at IS NULL OR expires_at > NOW())'
         );
         foreach (array_merge(self::seats($mundaneId), $scoped) as $held) {
             // A role assigned with no scope at all is ORK-wide.
@@ -966,6 +963,37 @@ class Legend
             $id   = (int) $held[$type . '_id'];
             if (!$gate->checkPermissionOrAuthority($uid, $type . '.officer.vacate', $type, $id, $tier)
                 || !$gate->checkPermissionOrAuthority($uid, $type . '.auth.manage', $type, $id, $tier)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Would taking over this player's account give $uid something they could not hand out
+     * themselves? For AccountRecovery::mayIssue() and Player::MergePlayer(), which pass on
+     * everything the player holds: editing at the scope is not enough, and events (run by a
+     * grant or as the event's owner) and units count too.
+     */
+    public static function holdsMoreThan(int $uid, int $mundaneId): bool
+    {
+        if (self::holdsRoleBeyond($uid, $mundaneId, AUTH_CREATE)) {
+            return true;
+        }
+        // Joined to the event or unit, so a grant on a deleted one blocks nobody.
+        $held = self::rows(
+            "SELECT 'event' AS type, e.event_id AS id FROM " . DB_PREFIX . 'authorization a JOIN ' . DB_PREFIX . 'event e ON e.event_id = a.event_id
+              WHERE a.mundane_id = ' . $mundaneId . "
+             UNION SELECT 'event', event_id FROM " . DB_PREFIX . 'event WHERE mundane_id = ' . $mundaneId . "
+             UNION SELECT 'event', e.event_id FROM " . DB_PREFIX . 'user_role r JOIN ' . DB_PREFIX . 'event e ON e.event_id = r.event_id
+              WHERE r.mundane_id = ' . $mundaneId . " AND (r.expires_at IS NULL OR r.expires_at > NOW())
+             UNION SELECT 'unit', u.unit_id FROM " . DB_PREFIX . 'authorization a JOIN ' . DB_PREFIX . 'unit u ON u.unit_id = a.unit_id
+              WHERE a.mundane_id = ' . $mundaneId . "
+             UNION SELECT 'unit', u.unit_id FROM " . DB_PREFIX . 'user_role r JOIN ' . DB_PREFIX . 'unit u ON u.unit_id = r.unit_id
+              WHERE r.mundane_id = ' . $mundaneId . ' AND (r.expires_at IS NULL OR r.expires_at > NOW())'
+        );
+        foreach ($held as $row) {
+            if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, $row['type'] . '.auth.manage', $row['type'], (int) $row['id'], AUTH_CREATE)) {
                 return true;
             }
         }

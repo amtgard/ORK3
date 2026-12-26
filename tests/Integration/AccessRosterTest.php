@@ -340,6 +340,45 @@ final class AccessRosterTest extends TestCase
         self::assertSame(0, $this->code($r), json_encode($r));
     }
 
+    public function testMergeAndRecoveryAlsoRespectEventsAndUnitsButNotExpiredRoles(): void
+    {
+        [$park, $token] = $this->directActor('parkfull', 0, self::PARK, 'create');
+        $clerk = $this->roleId('attendance_clerk');
+        $member = $this->rbac->seedUnprivilegedPlayer('runner', self::PARK);
+        $row = $this->rbac->assignRole($member, $clerk, ['kingdom_id' => self::KINGDOM]);
+        self::assertFalse(AccountRecovery::mayIssue($park, $member));
+        $this->pdo->exec("UPDATE ork_user_role SET expires_at = '2020-01-01' WHERE user_role_id = $row");
+        self::assertTrue(AccountRecovery::mayIssue($park, $member), 'an expired role gives nothing away');
+
+        $event = 101914;
+        $unit = 101915;
+        $clean = static fn (PDO $pdo) => $pdo->exec("DELETE FROM ork_event WHERE event_id = $event") . $pdo->exec("DELETE FROM ork_unit WHERE unit_id = $unit");
+        $clean($this->pdo);
+        try {
+            $this->pdo->exec("INSERT INTO ork_event (event_id, kingdom_id, park_id, mundane_id, name) VALUES ($event, " . self::KINGDOM . ', 0, 0, "zzroster")');
+            $this->pdo->exec("INSERT INTO ork_unit (unit_id, name) VALUES ($unit, 'zzroster')");
+            $refused = function (string $why) use ($park, $token, $member): void {
+                self::assertFalse(AccountRecovery::mayIssue($park, $member), $why);
+                $r = (new Player())->MergePlayer(['Token' => $token, 'FromMundaneId' => $member, 'ToMundaneId' => $park]);
+                self::assertSame(5, $this->code($r), $why . json_encode($r));
+                self::assertStringContainsString('cannot give out', $r['Error']);
+            };
+            foreach (['event_id' => $event, 'unit_id' => $unit] as $column => $id) {
+                $grant = $this->rbac->grantLegacyAuthorization($member, [$column => $id], 'create');
+                $refused($column);
+                $this->pdo->exec("UPDATE ork_authorization SET $column = 999999983 WHERE authorization_id = $grant");
+                self::assertTrue(AccountRecovery::mayIssue($park, $member), 'a grant on something deleted blocks nobody');
+            }
+            $this->pdo->exec("UPDATE ork_event SET mundane_id = $member WHERE event_id = $event");
+            $refused('the owner of a kingdom event');
+            // An event of the officer's own park is theirs to hand over.
+            $this->pdo->exec("UPDATE ork_event SET kingdom_id = 0, park_id = " . self::PARK . " WHERE event_id = $event");
+            self::assertTrue(AccountRecovery::mayIssue($park, $member));
+        } finally {
+            $clean($this->pdo);
+        }
+    }
+
     public function testASecondCrownOfficeIsNoticed(): void
     {
         [, $token] = $this->admin();

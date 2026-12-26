@@ -1547,7 +1547,7 @@ class Controller_Admin extends Controller
                 if ($r['Status'] == 0) {
                     $this->data['Message'] = "Player created. <a href='".UIR."Player/profile/{$this->request->Admin_mergeplayer->ToMundaneId}'>View your abomination here.</a>";
                     $this->request->clear('Admin_mergeplayer');
-                } elseif ($r['Status'] == 5) {
+                } elseif ($r['Status'] == 5 && empty($r['Detail']) && $r['Error'] === ServiceErrorMessages::NoAuthorization) {
                     header('Location: '.UIR.'Login');
                     exit;
                 } else {
@@ -2238,9 +2238,13 @@ class Controller_Admin extends Controller
             // with forEach(); FilterKnown() returns the keys in registry group order and
             // array_values() preserves that order.
             $this->load_model('ConfigRegistry');
-            $this->data['AdminConfig']     = array_values(
-                $this->ConfigRegistry->filter_known($kd['KingdomConfiguration'] ?? [])
-            );
+            $settings = $this->ConfigRegistry->filter_known($kd['KingdomConfiguration'] ?? []);
+            // It only affects Voting Eligibility, so it is hidden where there are no voting rules.
+            $this->load_model('Reports');
+            if (!in_array((int)$id, $this->Reports->supported_voting_kingdom_ids(), true)) {
+                unset($settings['CountOnlineAttendance']);
+            }
+            $this->data['AdminConfig']     = array_values($settings);
         }
         if ($this->data['CanManageParkTitles']) {
             $this->data['AdminParkTitles'] = array_values($kd['ParkTitles'] ?? []);

@@ -86,7 +86,7 @@ class AccountRecovery
         }
         return (Ork3::$Lib->authorization->HasAuthority($uid, AUTH_PARK, $parkId, AUTH_EDIT)
                 || Ork3::$Lib->authorizationgate->checkPermission($uid, 'player.recovery.issue', 'park', $parkId))
-            && !Legend::holdsRoleBeyond($uid, $mundaneId, AUTH_CREATE);
+            && !Legend::holdsMoreThan($uid, $mundaneId);
     }
 
     /**

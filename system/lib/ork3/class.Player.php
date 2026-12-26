@@ -3118,7 +3118,7 @@ class Player extends Ork3
 
             // The survivor takes over every office, role and grant of the merged player,
             // so that may not be more than this person could hand out themselves.
-            if (!Legend::isOrkAdmin((int)$mundane_id) && Legend::holdsRoleBeyond((int)$mundane_id, (int)$fromMundane['id'], AUTH_CREATE)) {
+            if (!Legend::isOrkAdmin((int)$mundane_id) && Legend::holdsMoreThan((int)$mundane_id, (int)$fromMundane['id'])) {
                 return NoAuthorization(null, 'The player being merged away holds an office or access that you cannot give out. Ask someone who can to do the merge, or have it removed first.');
             }
 

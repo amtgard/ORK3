@@ -447,8 +447,9 @@ foreach ($AcRoles as $r) {
 			hidden.value = '';
 			refresh();
 			clearTimeout(timer);
+			close(); // the old names are not answers to the new text: Enter must not pick one
 			var q = input.value.trim(), mine = ++asked;
-			if (q.length < 2) { close(); return; }
+			if (q.length < 2) return;
 			timer = setTimeout(function() {
 				var url = J.uir + 'KingdomAjax/playersearch/' + J.kid + '&q=' + encodeURIComponent(q) + '&scope=';
 				var search = function(scope) { return fetch(url + scope).then(function(r) { return r.json(); }); };
