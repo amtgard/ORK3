@@ -2126,6 +2126,18 @@ window.ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>On a court held at a park, <strong>Edit Details</strong> sets the <strong>Court Type</strong>. A <strong>Kingdom Court</strong> stays at its park and event, but its awards are given by the kingdom and it appears on the kingdom\'s court list. Only kingdom officers can change it or record its grants &mdash; the host park\'s officers can still plan the court, but cannot grant or complete it.</p>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Who can plan a court:</strong> kingdom or park editors, and the Monarch, Regent or Prime Minister of the kingdom (or of the park, for a park court). <strong>Yes, a park Monarch can use the Court Planner</strong> for their own park: it appears in the <strong>Admin Tasks</strong> tab of your park page and plans park (Local) courts. A park Monarch cannot plan courts for the kingdom or for another park, and only kingdom officers can change a court&rsquo;s type or record a Kingdom Court&rsquo;s grants. Other officers (Champion, GMR) will not see the planner.</blockquote>' +
+		        '<h3>Moving an Award to Another Court</h3>' +
+		        '<p>Planned an award for the wrong court, or the recipient cannot make it? Move the line instead of removing it and adding it again:</p>' +
+		        '<ol>' +
+		        '<li>Expand the award&rsquo;s row and click <strong>Move to Another Court</strong>.</li>' +
+		        '<li>Pick the <strong>Destination court</strong> and click <strong>Move</strong>.</li>' +
+		        '</ol>' +
+		        '<p>The award leaves this court and goes to the end of the other court&rsquo;s running order. It keeps its artisans, comments, notes, and scroll and regalia tracking. If you were just typing in the row, wait for its button to read <strong>Saved</strong> before you move it.</p>' +
+		        '<ul>' +
+		        '<li>Only an award that has not been granted or skipped can move.</li>' +
+		        '<li>The list shows courts in the same kingdom that you can manage and that are not Complete. If there are none, the button does not appear.</li>' +
+		        '<li>The move is refused if the other court already has that award for that person, or already carries the same recommendation.</li>' +
+		        '</ul>' +
 		        '<h3>Scrolls &amp; Regalia</h3>' +
 		        '<p>Each row has two status chips, one for its scroll and one for its regalia. Click a chip to set its state. The <strong>Resource Planning</strong> tab lists every scroll and piece of regalia the court needs, with status bars and a place to assign who makes each one.</p>' +
 		        '<h3>Run at Court or Lock as Plan?</h3>' +
@@ -4666,6 +4678,7 @@ window.ORKDOC_TASKS = [
 	{label: 'Make a sign-in QR code', article: 'event-signin-links', audience: 'officer'},
 	{label: 'Give an award', article: 'giving-awards', audience: 'officer'},
 	{label: 'Run a court', article: 'court-planner', audience: 'officer'},
+	{label: 'Move an award to a different court', article: 'court-planner', audience: 'officer'},
 	{label: 'Work the recommendations queue', article: 'recommendations-manager', audience: 'officer'},
 	{label: 'Print scrolls for a court or event', article: 'officer-scroll-printing', audience: 'officer'},
 	{label: 'Create an event', article: 'creating-events', audience: 'officer'},
