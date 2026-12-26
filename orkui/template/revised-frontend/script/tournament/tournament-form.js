@@ -5,7 +5,6 @@
 (function() {
 	if (!TnConfig.canManage) return;
 	var OVERLAY   = 'tn-edittournament-overlay';
-	var parkTimer, eventTimer;
 
 	// The details as this dialog loaded them: sent back on save, so the server can refuse to
 	// undo a change someone else made meanwhile.
@@ -49,8 +48,8 @@
 		tnHideFeedback('tn-edittournament-feedback');
 		fill({ Name: TnConfig.tournamentName, Description: TnConfig.tournamentDescription, Url: TnConfig.tournamentUrl, When: TnConfig.tournamentDate,
 			ParkId: TnConfig.parkId, ParkName: TnConfig.parkName, KingdomId: TnConfig.kingdomId, EventCalendarDetailId: TnConfig.ecdId, EventLabel: TnConfig.eventLabel });
-		tnEtParkAcClose();
-		tnEtEventAcClose();
+		parkSearch.close();
+		eventSearch.close();
 		tnOpenAsSheet(OVERLAY, {});
 		// The page may be hours old: put the current details in before anything can be saved.
 		if (submitLbl) submitLbl.disabled = true;
@@ -67,51 +66,17 @@
 	var kDispEl    = document.getElementById('tn-et-kingdom-display');
 	var parkAcEl   = document.getElementById('tn-et-park-results');
 
-	function tnEtParkAcClose() {
-		if (parkAcEl) { parkAcEl.innerHTML = ''; parkAcEl.classList.remove('kn-ac-open'); }
-	}
-	function tnEtParkAcRender(parks) {
-		if (!parkAcEl) return;
-		parkAcEl.innerHTML = '';
-		if (!parks || !parks.length) {
-			parkAcEl.innerHTML = '<div class="kn-ac-item kn-ac-empty">No parks found</div>';
-			if (parkInput) tnFixedAcPosition(parkInput, parkAcEl);
-			parkAcEl.classList.add('kn-ac-open');
-			return;
+	var parkSearch = tnSearchBox({
+		input: parkInput, list: parkAcEl, idEl: parkIdEl, empty: 'No parks found',
+		search: function(term) { return tnGet('parksearch&q=' + encodeURIComponent(term)); },
+		html: function(pk) { return tnEsc(pk.ParkName) + (pk.KingdomName ? ' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pk.KingdomName) + ')</span>' : ''); },
+		pick: function(pk) {
+			parkInput.value = pk.ParkName || '';
+			parkIdEl.value  = pk.ParkId || 0;
+			if (kIdEl)   kIdEl.value = pk.KingdomId || 0;
+			if (kDispEl) kDispEl.textContent = pk.KingdomName ? 'Kingdom: ' + pk.KingdomName : '';
 		}
-		parks.forEach(function(pk) {
-			var item = document.createElement('div');
-			item.className = 'kn-ac-item';
-			item.tabIndex = -1;
-			var sub = pk.KingdomName ? ' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pk.KingdomName) + ')</span>' : '';
-			item.innerHTML = tnEsc(pk.ParkName) + sub;
-			item.addEventListener('mousedown', function(e) {
-				e.preventDefault();
-				if (parkInput) parkInput.value = pk.ParkName    || '';
-				if (parkIdEl)  parkIdEl.value  = pk.ParkId      || 0;
-				if (kIdEl)     kIdEl.value     = pk.KingdomId   || 0;
-				if (kDispEl)   kDispEl.textContent = pk.KingdomName ? 'Kingdom: ' + pk.KingdomName : '';
-				tnEtParkAcClose();
-			});
-			parkAcEl.appendChild(item);
-		});
-		if (parkInput) tnFixedAcPosition(parkInput, parkAcEl);
-		parkAcEl.classList.add('kn-ac-open');
-	}
-	if (parkInput && parkAcEl) {
-		parkInput.addEventListener('input', function() {
-			var term = this.value.trim();
-			if (parkIdEl) parkIdEl.value = '0';
-			clearTimeout(parkTimer);
-			if (term.length < 2) { tnEtParkAcClose(); return; }
-			parkTimer = setTimeout(function() {
-				tnGet('parksearch&q=' + encodeURIComponent(term))
-					.then(function(data) { tnEtParkAcRender(Array.isArray(data) ? data : []); })
-					.catch(function() { tnEtParkAcClose(); });
-			}, 280);
-		});
-		parkInput.addEventListener('blur', function() { setTimeout(tnEtParkAcClose, 200); });
-	}
+	});
 
 	// ---- Event autocomplete ----
 	var evInput  = document.getElementById('tn-et-event-text');
@@ -119,53 +84,20 @@
 	var evAcEl   = document.getElementById('tn-et-event-results');
 	var evClear  = document.getElementById('tn-et-event-clear');
 
-	function tnEtEventAcClose() {
-		if (evAcEl) { evAcEl.innerHTML = ''; evAcEl.classList.remove('kn-ac-open'); }
-	}
-	function tnEtEventAcRender(events) {
-		if (!evAcEl) return;
-		evAcEl.innerHTML = '';
-		if (!events || !events.length) {
-			evAcEl.innerHTML = '<div class="kn-ac-item kn-ac-empty">No events found</div>';
-			if (evInput) tnFixedAcPosition(evInput, evAcEl);
-			evAcEl.classList.add('kn-ac-open');
-			return;
+	var eventSearch = tnSearchBox({
+		input: evInput, list: evAcEl, idEl: evEcdEl, empty: 'No events found',
+		search: function(term) { return tnGet('eventsearch&q=' + encodeURIComponent(term) + '&KingdomId=' + (parseInt(TnConfig.searchKingdomId, 10) || 0)); },
+		html: function(ev) { return tnEsc(ev.Label || ev.EventName || ''); },
+		pick: function(ev) {
+			evInput.value = ev.Label || ev.EventName || '';
+			evEcdEl.value = ev.EcdId || 0;
 		}
-		events.forEach(function(ev) {
-			var item = document.createElement('div');
-			item.className = 'kn-ac-item';
-			item.tabIndex = -1;
-			item.textContent = ev.Label || ev.EventName || '';
-			item.addEventListener('mousedown', function(e) {
-				e.preventDefault();
-				if (evInput) evInput.value = ev.Label || ev.EventName || '';
-				if (evEcdEl) evEcdEl.value = ev.EcdId || 0;
-				tnEtEventAcClose();
-			});
-			evAcEl.appendChild(item);
-		});
-		if (evInput) tnFixedAcPosition(evInput, evAcEl);
-		evAcEl.classList.add('kn-ac-open');
-	}
-	if (evInput && evAcEl) {
-		evInput.addEventListener('input', function() {
-			var term = this.value.trim();
-			if (evEcdEl) evEcdEl.value = '0';
-			clearTimeout(eventTimer);
-			if (term.length < 2) { tnEtEventAcClose(); return; }
-			eventTimer = setTimeout(function() {
-				tnGet('eventsearch&q=' + encodeURIComponent(term) + '&KingdomId=' + (parseInt(TnConfig.searchKingdomId, 10) || 0))
-					.then(function(data) { tnEtEventAcRender(Array.isArray(data) ? data : []); })
-					.catch(function() { tnEtEventAcClose(); });
-			}, 280);
-		});
-		evInput.addEventListener('blur', function() { setTimeout(tnEtEventAcClose, 200); });
-	}
+	});
 	if (evClear) {
 		evClear.addEventListener('click', function() {
 			if (evInput)  evInput.value  = '';
 			if (evEcdEl)  evEcdEl.value  = '0';
-			tnEtEventAcClose();
+			eventSearch.close();
 		});
 	}
 

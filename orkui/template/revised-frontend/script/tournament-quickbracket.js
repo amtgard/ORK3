@@ -1,8 +1,8 @@
 /*
  * Tournament Quick Bracket (spec docs/superpowers/specs/2026-10-02-tournament-quick-bracket-design.md).
- * Loaded by Tournametnew_index.tpl after its inline scripts; exposes window.TnQuickBracket.
+ * Loaded by Tournametnew_index.tpl after script/tournament/*.js; exposes window.TnQuickBracket.
  * Page globals used: TnConfig, tnOpenAsSheet, tnCloseModal, tnShowFeedback, tnFixedAcPosition,
- * tnToast, tnNewActionId, tnRegisterAction, tnCollabNudge, tnRefreshAndRender,
+ * tnFindPlayers, tnPost, tnToast, tnRefreshAndRender,
  * tnRenderBracketViz, tnOpenEditBracketModal.
  */
 (function () {
@@ -58,14 +58,7 @@
 
     // POST helper: own-action id (echo dedup), collab nudge, FormData body, JSON reply.
     function post(path, fields) {
-        var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-        if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-        if (window.tnCollabNudge) window.tnCollabNudge();
-        var fd = new FormData();
-        Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
-        fd.append('ActionId', actionId);
-        return fetch(TnConfig.uir + path, { method: 'POST', body: fd, credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
+        return window.tnPost(path, fields, { tag: true })
             .catch(function () {
                 // No reply: the change may or may not have saved. Repaint from the server.
                 var m = path.match(/bracket\/(\d+)\//);
@@ -612,10 +605,7 @@
         if (term.length < 2 || !(TnConfig.searchKingdomId > 0)) return;
         ed.searching = true;
         ed.timer = setTimeout(function () {
-            var url = TnConfig.uir + 'KingdomAjax/playersearch/' + TnConfig.searchKingdomId
-                + '&scope=tiered' + (TnConfig.parkId > 0 ? '&ParkId=' + TnConfig.parkId : '')
-                + '&q=' + encodeURIComponent(term);
-            fetch(url).then(function (r) { return r.json(); }).then(function (data) {
+            window.tnFindPlayers(term).then(function (data) {
                 if (_ed !== ed || ed.req !== req) return;   // stale response
                 ed.searching = false;
                 setItems(term, Array.isArray(data) ? data : []);

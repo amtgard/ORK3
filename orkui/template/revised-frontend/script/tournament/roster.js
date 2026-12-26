@@ -4,7 +4,6 @@
 // ---- Add Participant Modal ----
 (function() {
 	var OVERLAY      = 'tn-addparticipant-overlay';
-	var playerTimer;
 	var _addedCount  = 0;
 
 	window.tnOpenAddParticipantModal = function(bracketId, tournamentId) {
@@ -15,7 +14,7 @@
 		tnApAliasWarn();
 		document.getElementById('tn-addparticipant-player-text').value   = '';
 		document.getElementById('tn-addparticipant-player-id').value     = '0';
-		tnAcClose();
+		playerSearch.close();
 		tnHideFeedback('tn-addparticipant-feedback');
 		tnBuildQuickAddList(bracketId, tournamentId);
 		// Mobile: present as a bottom sheet (swipe-down dismiss, sticky footer,
@@ -194,74 +193,19 @@
 		ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
 	}
 
-	// Player autocomplete — kingdom-scoped first, global SOAP fallback
+	// Player search
 	var playerInput = document.getElementById('tn-addparticipant-player-text');
 	var playerIdEl  = document.getElementById('tn-addparticipant-player-id');
 	var resultsEl   = document.getElementById('tn-addparticipant-player-results');
 
-	function tnAcClose() {
-		if (!resultsEl) return;
-		resultsEl.classList.remove('kn-ac-open');
-		resultsEl.innerHTML = '';
-	}
-
-	function tnAcRender(players) {
-		resultsEl.innerHTML = '';
-		if (!players || !players.length) {
-			resultsEl.innerHTML = '<div class="kn-ac-item kn-ac-empty">No players found</div>';
-			if (playerInput) tnFixedAcPosition(playerInput, resultsEl);
-			resultsEl.classList.add('kn-ac-open');
-			return;
+	var playerSearch = tnPlayerSearch({
+		input: playerInput, list: resultsEl, idEl: playerIdEl,
+		pick: function(mid, name) {
+			// Always auto-fill alias (user can adjust)
+			document.getElementById('tn-addparticipant-alias').value = name;
+			tnApAliasWarn();
 		}
-		players.forEach(function(pl) {
-			var item = document.createElement('div');
-			item.className = 'kn-ac-item';
-			item.tabIndex = -1;
-			var label = tnEsc(pl.Persona || pl.Name || '');
-			var sub   = pl.KAbbr ? (' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
-			item.innerHTML = label + sub;
-			item.addEventListener('mousedown', function(e) {
-				e.preventDefault();
-				var name = pl.Persona || pl.Name || '';
-				playerInput.value = name;
-				playerIdEl.value  = pl.MundaneId || pl.mundane_id || 0;
-				// Always auto-fill alias (user can adjust)
-				var aliasEl = document.getElementById('tn-addparticipant-alias');
-				if (aliasEl) { aliasEl.value = name; tnApAliasWarn(); }
-				tnAcClose();
-			});
-			resultsEl.appendChild(item);
-		});
-		if (playerInput) tnFixedAcPosition(playerInput, resultsEl);
-		resultsEl.classList.add('kn-ac-open');
-	}
-
-	if (playerInput && resultsEl) {
-		playerInput.addEventListener('input', function() {
-			var term = this.value.trim();
-			playerIdEl.value = '0';
-			clearTimeout(playerTimer);
-			if (term.length < 2) { tnAcClose(); return; }
-			playerTimer = setTimeout(function() {
-				if (!(TnConfig.searchKingdomId > 0)) { tnAcClose(); return; }
-				// Tiered, non-exclusionary search: same-park -> same-kingdom -> everyone.
-				var url = TnConfig.uir + 'KingdomAjax/playersearch/' + TnConfig.searchKingdomId
-					+ '&scope=tiered'
-					+ (TnConfig.parkId > 0 ? '&ParkId=' + TnConfig.parkId : '')
-					+ '&q=' + encodeURIComponent(term);
-				fetch(url)
-					.then(function(r) { return r.json(); })
-					.then(function(data) { tnAcRender(data); })
-					.catch(function(err) {
-						console.error('[AddParticipant] tiered search failed:', err);
-						tnAcClose();
-					});
-			}, 280);
-		});
-		playerInput.addEventListener('blur', function() {
-			setTimeout(tnAcClose, 200);
-		});
-	}
+	});
 
 	// Long-alias advisory: ORK personas can be long; a >20-char alias renders
 	// poorly in brackets/standings. Warn (non-blocking) so the marshal can shorten it.
@@ -278,7 +222,7 @@
 		tnApAliasWarn();
 		document.getElementById('tn-addparticipant-player-text').value = '';
 		document.getElementById('tn-addparticipant-player-id').value   = '0';
-		tnAcClose();
+		playerSearch.close();
 		if (playerInput) { setTimeout(function() { playerInput.focus(); }, 50); }
 	}
 
@@ -538,7 +482,6 @@ function tnRenderTeamActions() {
 	}
 	var OVERLAY = 'tn-createteam-overlay';
 	var _ctMembers = [];   // [{MundaneId, Persona}]
-	var _ctTimer;
 
 	var nameEl    = document.getElementById('tn-createteam-name');
 	var numberEl  = document.getElementById('tn-createteam-number');
@@ -648,61 +591,14 @@ function tnRenderTeamActions() {
 	}
 
 	// ---- kingdom-scoped player search (mirror Add Team exactly) ----
-	function ctAcClose() {
-		if (!resultsEl) return;
-		resultsEl.classList.remove('kn-ac-open');
-		resultsEl.innerHTML = '';
-	}
-
-	function ctAcRender(players) {
-		resultsEl.innerHTML = '';
-		var otherSet = ctOtherTeamMemberSet();
-		var filtered = (players || []).filter(function(pl) {
-			var mid = pl.MundaneId || pl.mundane_id || 0;
-			return mid > 0 && !ctMemberHas(mid) && !otherSet[mid];
-		});
-		if (!filtered.length) {
-			resultsEl.innerHTML = '<div class="kn-ac-item kn-ac-empty">No players found</div>';
-			if (playerInput) tnFixedAcPosition(playerInput, resultsEl);
-			resultsEl.classList.add('kn-ac-open');
-			return;
+	var playerSearch = tnPlayerSearch({
+		input: playerInput, list: resultsEl,
+		pick: function(mid, name) {
+			tnAddCreateTeamMember(mid, name);
+			playerInput.value = '';
+			playerInput.focus();
 		}
-		filtered.forEach(function(pl) {
-			var item = document.createElement('div');
-			item.className = 'kn-ac-item';
-			item.tabIndex = -1;
-			var label = tnEsc(pl.Persona || pl.Name || '');
-			var sub   = pl.KAbbr ? (' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
-			item.innerHTML = label + sub;
-			item.addEventListener('mousedown', function(e) {
-				e.preventDefault();
-				var mid  = pl.MundaneId || pl.mundane_id || 0;
-				var name = pl.Persona || pl.Name || '';
-				tnAddCreateTeamMember(mid, name);
-				playerInput.value = '';
-				ctAcClose();
-				playerInput.focus();
-			});
-			resultsEl.appendChild(item);
-		});
-		if (playerInput) tnFixedAcPosition(playerInput, resultsEl);
-		resultsEl.classList.add('kn-ac-open');
-	}
-
-	if (playerInput && resultsEl) {
-		playerInput.addEventListener('input', function() {
-			var term = this.value.trim();
-			clearTimeout(_ctTimer);
-			if (term.length < 2) { ctAcClose(); return; }
-			_ctTimer = setTimeout(function() {
-				if (!(TnConfig.searchKingdomId > 0)) { ctAcClose(); return; }
-				tnGet('KingdomAjax/playersearch/' + TnConfig.searchKingdomId + '&q=' + encodeURIComponent(term))
-					.then(function(data) { ctAcRender(data); })
-					.catch(function() { ctAcClose(); });
-			}, 280);
-		});
-		playerInput.addEventListener('blur', function() { setTimeout(ctAcClose, 200); });
-	}
+	});
 
 	function ctReset() {
 		_ctMembers = [];
@@ -710,7 +606,7 @@ function tnRenderTeamActions() {
 		if (nameEl)    nameEl.value = '';
 		if (playerInput) playerInput.value = '';
 		tnHideFeedback('tn-createteam-feedback');
-		ctAcClose();
+		playerSearch.close();
 		tnRenderCreateTeamMembers();
 		tnRenderCreateTeamRegList();
 		if (submitBtn) submitBtn.disabled = false;
@@ -930,112 +826,16 @@ function tnInitRosterTable() {
 (function() {
 	if (!TnConfig.canManage) return;
 	var OVERLAY = 'tn-register-overlay';
-	var playerTimer;
 
 	var playerInput = document.getElementById('tn-register-player-text');
 	var playerIdEl  = document.getElementById('tn-register-player-id');
 	var resultsEl   = document.getElementById('tn-register-player-results');
 
-	function regAcClose() {
-		if (!resultsEl) return;
-		clearTimeout(playerTimer);
-		resultsEl.classList.remove('kn-ac-open');
-		resultsEl.innerHTML = '';
-	}
+	var playerSearch = tnPlayerSearch({
+		input: playerInput, list: resultsEl, idEl: playerIdEl,
+		pick: function(mid, name) { document.getElementById('tn-register-alias').value = name; }
+	});
 
-	// Anchor under the input and cap the height so the list stops above the
-	// modal footer (it must never cover the save buttons). Also used by the
-	// tnFixedAcPosition re-anchor loop via _tnAcPlace.
-	function regAcPlace() {
-		if (!playerInput || !resultsEl) return;
-		var r = playerInput.getBoundingClientRect();
-		var top = r.bottom + 4;
-		resultsEl.style.left  = r.left + 'px';
-		resultsEl.style.width = r.width + 'px';
-		resultsEl.style.top   = top + 'px';
-		var foot = document.querySelector('#' + OVERLAY + ' .tn-modal-footer');
-		var limit = foot ? foot.getBoundingClientRect().top : window.innerHeight;
-		var room = Math.max(60, Math.floor(limit - top - 6));
-		// Never grow past the stylesheet cap (220px / 150px / mobile min(50vh,320px)).
-		resultsEl.style.maxHeight = '';
-		var cssCap = parseFloat(getComputedStyle(resultsEl).maxHeight);
-		resultsEl.style.maxHeight = (cssCap > 0 ? Math.min(room, cssCap) : room) + 'px';
-		resultsEl.style.overflowY = 'auto';
-	}
-	if (resultsEl) {
-		resultsEl._tnAcPlace = regAcPlace;
-		// Pressing the list's scrollbar/padding must not blur the input (the blur-close would shut it mid-scroll).
-		resultsEl.addEventListener('mousedown', function(e) { e.preventDefault(); });
-	}
-
-	function regAcRender(players) {
-		resultsEl.innerHTML = '';
-		if (!players || !players.length) {
-			resultsEl.innerHTML = '<div class="kn-ac-item kn-ac-empty">No players found</div>';
-			if (playerInput) { tnFixedAcPosition(playerInput, resultsEl); regAcPlace(); }
-			resultsEl.classList.add('kn-ac-open');
-			return;
-		}
-		players.forEach(function(pl) {
-			var item = document.createElement('div');
-			item.className = 'kn-ac-item';
-			item.tabIndex = -1;
-			var label = tnEsc(pl.Persona || pl.Name || '');
-			var sub   = pl.KAbbr ? (' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
-			item.innerHTML = label + sub;
-			item.addEventListener('mousedown', function(e) {
-				e.preventDefault();
-				var name = pl.Persona || pl.Name || '';
-				playerInput.value = name;
-				playerIdEl.value  = pl.MundaneId || pl.mundane_id || 0;
-				var aliasEl = document.getElementById('tn-register-alias');
-				if (aliasEl) aliasEl.value = name;
-				regAcClose();
-			});
-			resultsEl.appendChild(item);
-		});
-		if (playerInput) { tnFixedAcPosition(playerInput, resultsEl); regAcPlace(); }
-		resultsEl.classList.add('kn-ac-open');
-	}
-
-	if (playerInput && resultsEl) {
-		playerInput.addEventListener('input', function() {
-			var term = this.value.trim();
-			playerIdEl.value = '0';
-			clearTimeout(playerTimer);
-			if (term.length < 2) { regAcClose(); return; }
-			playerTimer = setTimeout(function() {
-				if (!(TnConfig.searchKingdomId > 0)) { regAcClose(); return; }
-				var url = TnConfig.uir + 'KingdomAjax/playersearch/' + TnConfig.searchKingdomId + '&q=' + encodeURIComponent(term);
-				fetch(url)
-					.then(function(r) { return r.json(); })
-					.then(function(data) {
-						// A response landing after blur/Esc must not re-open the list over the footer.
-						if (document.activeElement !== playerInput) return;
-						regAcRender(data);
-					})
-					.catch(function(err) { console.error('[Register] kingdom search failed:', err); regAcClose(); });
-			}, 280);
-		});
-		playerInput.addEventListener('blur', function() {
-			setTimeout(regAcClose, 200);
-		});
-		// Esc closes just the dropdown; preventDefault keeps the modal's Esc handler from closing the modal.
-		playerInput.addEventListener('keydown', function(e) {
-			if ((e.key === 'Escape' || e.key === 'Esc') && resultsEl.classList.contains('kn-ac-open')) {
-				e.preventDefault();
-				e.stopPropagation();
-				regAcClose();
-			}
-		});
-		// Close on any pointerdown outside the input/dropdown before the click lands.
-		// Item selection runs on the item's own mousedown, so presses inside the list are left alone.
-		document.addEventListener('pointerdown', function(e) {
-			if (!resultsEl.classList.contains('kn-ac-open')) return;
-			if (resultsEl.contains(e.target) || e.target === playerInput) return;
-			regAcClose();
-		}, true);
-	}
 
 	// One "visit" per opening of the dialog: a reply that lands after the reeve closed
 	// and reopened it must not clear or close the new one.
@@ -1060,7 +860,7 @@ function tnInitRosterTable() {
 		if (playerIdEl)  playerIdEl.value = '0';
 		var aliasEl = document.getElementById('tn-register-alias');
 		if (aliasEl) aliasEl.value = '';
-		regAcClose();
+		playerSearch.close();
 	}
 	function regRefreshRoster() {
 		return tnGet('tournament/registrants')
@@ -1193,8 +993,6 @@ function tnInitRosterTable() {
 	}
 
 	// ---- Link a name-only entrant to their ORK player (TD-F13) ----
-	// Player search: the house kn-ac-results dropdown, tiered (this park, this kingdom,
-	// then everyone) exactly as the Add Participant search.
 	(function() {
 		var OV = 'tn-linkplayer-overlay';
 		var input = document.getElementById('tn-linkplayer-text');
@@ -1202,51 +1000,9 @@ function tnInitRosterTable() {
 		var res = document.getElementById('tn-linkplayer-results');
 		var submit = document.getElementById('tn-linkplayer-submit');
 		if (!input || !idEl || !res || !submit) return;
-		var linkPnum = 0, timer = null, visit = 0;
-		function acClose() { clearTimeout(timer); res.classList.remove('kn-ac-open'); res.innerHTML = ''; }
-		function acRender(players) {
-			res.innerHTML = '';
-			if (!players || !players.length) {
-				res.innerHTML = '<div class="kn-ac-item kn-ac-empty">No players found</div>';
-			} else {
-				players.forEach(function(pl) {
-					var item = document.createElement('div');
-					item.className = 'kn-ac-item';
-					item.tabIndex = -1;
-					item.innerHTML = tnEsc(pl.Persona || pl.Name || '') + (pl.KAbbr ? ' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>' : '');
-					item.addEventListener('mousedown', function(e) {
-						e.preventDefault();
-						input.value = pl.Persona || pl.Name || '';
-						idEl.value = pl.MundaneId || pl.mundane_id || 0;
-						acClose();
-					});
-					res.appendChild(item);
-				});
-			}
-			tnFixedAcPosition(input, res);
-			res.classList.add('kn-ac-open');
-		}
-		res.addEventListener('mousedown', function(e) { e.preventDefault(); });
-		input.addEventListener('input', function() {
-			var term = this.value.trim();
-			idEl.value = '0';
-			clearTimeout(timer);
-			if (term.length < 2 || !(TnConfig.searchKingdomId > 0)) { acClose(); return; }
-			timer = setTimeout(function() {
-				var url = TnConfig.uir + 'KingdomAjax/playersearch/' + TnConfig.searchKingdomId
-					+ '&scope=tiered'
-					+ (TnConfig.parkId > 0 ? '&ParkId=' + TnConfig.parkId : '')
-					+ '&q=' + encodeURIComponent(term);
-				fetch(url).then(function(r) { return r.json(); })
-					.then(function(data) { if (document.activeElement === input) acRender(data); })
-					.catch(function() { acClose(); });
-			}, 280);
-		});
-		input.addEventListener('blur', function() { setTimeout(acClose, 200); });
-		input.addEventListener('keydown', function(e) {
-			if ((e.key === 'Escape' || e.key === 'Esc') && res.classList.contains('kn-ac-open')) { e.preventDefault(); e.stopPropagation(); acClose(); }
-		});
-		function close() { acClose(); tnCloseModal(OV); }
+		var linkPnum = 0, visit = 0;
+		var playerSearch = tnPlayerSearch({ input: input, list: res, idEl: idEl, pick: function() {} });
+		function close() { playerSearch.close(); tnCloseModal(OV); }
 		['tn-linkplayer-close', 'tn-linkplayer-cancel'].forEach(function(id) {
 			var b = document.getElementById(id);
 			if (b) b.addEventListener('click', close);
@@ -1262,7 +1018,7 @@ function tnInitRosterTable() {
 			input.value = '';
 			idEl.value = '0';
 			submit.disabled = false;
-			acClose();
+			playerSearch.close();
 			tnHideFeedback('tn-linkplayer-feedback');
 			var sub = document.getElementById('tn-linkplayer-sub');
 			if (sub) sub.innerHTML = 'Link <strong>' + tnEsc(r.Alias || ('#' + linkPnum)) + '</strong> (#' + linkPnum + ') to their ORK player. Their results in this tournament then show on the player’s profile; the name in the brackets stays as it is.';

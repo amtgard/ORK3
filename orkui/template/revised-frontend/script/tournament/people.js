@@ -15,115 +15,23 @@
 	var roleSel     = document.getElementById('tn-addreeve-role');
 	var resultsEl   = document.getElementById('tn-addreeve-results');
 	var submitBtn   = document.getElementById('tn-addreeve-submit');
-	var searchTimer = null;
 
 	var ROLE_LABELS = { organizer: 'Organizer', bracket_runner: 'Bracket Runner' };
-
-	function acClose() {
-		if (!resultsEl) return;
-		resultsEl.classList.remove('kn-ac-open');
-		resultsEl.innerHTML = '';
-	}
 
 	function syncSubmitState() {
 		if (submitBtn) submitBtn.disabled = !(parseInt(playerIdEl.value) > 0);
 	}
 
-	// Keep the fixed dropdown off the modal footer so a Cancel/Add click can never
-	// land on a result row: cap it above the footer, or flip it above the input
-	// when there is too little room below.
-	function acPlace() {
-		tnFixedAcPosition(playerInput, resultsEl);
-		var ov = document.getElementById(OVERLAY);
-		var footer = ov ? ov.querySelector('.tn-modal-footer') : null;
-		if (!footer) return;
-		var r = playerInput.getBoundingClientRect();
-		var below = footer.getBoundingClientRect().top - (r.bottom + 4) - 6;
-		if (below >= 120) {
-			resultsEl.style.maxHeight = Math.min(220, below) + 'px';
-			return;
-		}
-		resultsEl.style.maxHeight = Math.max(80, Math.min(220, r.top - 12)) + 'px';
-		resultsEl.style.top = Math.max(4, r.top - 4 - resultsEl.offsetHeight) + 'px';
-	}
-	// Let tnFixedAcPosition's scroll/resize re-anchor reuse this placement.
-	if (resultsEl) resultsEl._tnAcPlace = acPlace;
-
-	function acRender(players) {
-		resultsEl.innerHTML = '';
-		if (!players || !players.length) {
-			resultsEl.innerHTML = '<div class="kn-ac-item kn-ac-empty">No players found</div>';
-			resultsEl.classList.add('kn-ac-open');
-			acPlace();
-			return;
-		}
-		players.forEach(function(pl) {
-			var item = document.createElement('div');
-			item.className = 'kn-ac-item';
-			item.tabIndex = -1;
-			var label = tnEsc(pl.Persona || pl.Name || '');
-			var sub   = pl.KAbbr ? (' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
-			item.innerHTML = label + sub;
-			item.addEventListener('mousedown', function(e) {
-				e.preventDefault();
-				playerInput.value = pl.Persona || pl.Name || '';
-				playerIdEl.value  = pl.MundaneId || pl.mundane_id || 0;
-				syncSubmitState();
-				acClose();
-			});
-			resultsEl.appendChild(item);
-		});
-		resultsEl.classList.add('kn-ac-open');
-		acPlace();
-	}
-
-	// Merge own + exclude scope, dedupe by MundaneId (project player-search rule)
-	function search(term) {
-		if (!(TnConfig.searchKingdomId > 0)) { acClose(); return; }
-		var base = TnConfig.uir + 'KingdomAjax/playersearch/' + TnConfig.searchKingdomId;
-		Promise.all([
-			fetch(base + '&scope=own&q='     + encodeURIComponent(term)).then(function(r){ return r.json(); }).catch(function(){ return []; }),
-			fetch(base + '&scope=exclude&q=' + encodeURIComponent(term)).then(function(r){ return r.json(); }).catch(function(){ return []; })
-		]).then(function(res) {
-			var seen = {}, merged = [];
-			[].concat(res[0] || [], res[1] || []).forEach(function(pl) {
-				var mid = pl.MundaneId || pl.mundane_id || 0;
-				if (mid && !seen[mid]) { seen[mid] = true; merged.push(pl); }
-			});
-			acRender(merged);
-		}).catch(function(err) { console.warn('[tn-reeve] search failed', err); acClose(); });
-	}
-
-	if (playerInput) {
-		playerInput.addEventListener('input', function() {
-			var term = this.value.trim();
-			playerIdEl.value = '0';
-			syncSubmitState();
-			clearTimeout(searchTimer);
-			if (term.length < 2) { acClose(); return; }
-			searchTimer = setTimeout(function() { search(term); }, 280);
-		});
-		playerInput.addEventListener('blur', function() { setTimeout(acClose, 200); });
-		playerInput.addEventListener('keydown', function(e) {
-			if (e.key === 'Escape' && resultsEl && resultsEl.classList.contains('kn-ac-open')) {
-				e.stopPropagation();
-				acClose();
-			}
-		});
-		// Close on any pointerdown outside the input/dropdown before the click lands.
-		document.addEventListener('pointerdown', function(e) {
-			if (!resultsEl || !resultsEl.classList.contains('kn-ac-open')) return;
-			if (resultsEl.contains(e.target) || e.target === playerInput) return;
-			acClose();
-		}, true);
-	}
+	var playerSearch = tnPlayerSearch({
+		input: playerInput, list: resultsEl, idEl: playerIdEl, onEdit: syncSubmitState, pick: syncSubmitState
+	});
 
 	function resetForm() {
 		if (playerInput) playerInput.value = '';
 		if (playerIdEl)  playerIdEl.value = '0';
 		if (roleSel)     roleSel.value = 'bracket_runner';
 		tnHideFeedback('tn-addreeve-feedback');
-		acClose();
+		playerSearch.close();
 		syncSubmitState();
 	}
 

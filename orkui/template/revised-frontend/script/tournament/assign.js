@@ -528,7 +528,6 @@
 	var OVERLAY = 'tn-addteam-overlay';
 	var _teamMembers = [];   // [{MundaneId, Persona}]
 	var _addedTeams  = 0;
-	var _teamTimer;
 
 	window.tnOpenAddTeamModal = function(bracketId, tournamentId) {
 		_teamMembers = [];
@@ -544,7 +543,7 @@
 		document.getElementById('tn-addteam-next').style.display   = '';
 		document.getElementById('tn-addteam-submit').style.display = 'none';
 		document.getElementById('tn-teamquickadd-section').style.display = 'none';
-		tnTeamAcClose();
+		playerSearch.close();
 		// Mobile: bottom sheet; desktop: legacy centered overlay (unchanged).
 		tnOpenAsSheet(OVERLAY, {});
 		setTimeout(function(){ document.getElementById('tn-addteam-name').focus(); }, 50);
@@ -672,65 +671,18 @@
 	var teamPlayerInput = document.getElementById('tn-addteam-player-text');
 	var teamResultsEl   = document.getElementById('tn-addteam-player-results');
 
-	function tnTeamAcClose() {
-		if (!teamResultsEl) return;
-		teamResultsEl.classList.remove('kn-ac-open');
-		teamResultsEl.innerHTML = '';
-	}
-
-	function tnTeamAcRender(players) {
-		teamResultsEl.innerHTML = '';
-		var bracketId = document.getElementById('tn-addteam-bracket-id').value;
-		var assigned = tnGetAssignedMundaneIds(bracketId);
-		_teamMembers.forEach(function(m) { assigned[m.MundaneId] = true; });
-
-		var filtered = (players || []).filter(function(pl) {
-			var mid = pl.MundaneId || pl.mundane_id || 0;
-			return mid > 0 && !assigned[mid];
-		});
-
-		if (!filtered.length) {
-			teamResultsEl.innerHTML = '<div class="kn-ac-item kn-ac-empty">No players found</div>';
-			if (teamPlayerInput) tnFixedAcPosition(teamPlayerInput, teamResultsEl);
-			teamResultsEl.classList.add('kn-ac-open');
-			return;
+	var playerSearch = tnPlayerSearch({
+		input: teamPlayerInput, list: teamResultsEl,
+		skip: function(mid) {
+			return tnGetAssignedMundaneIds(document.getElementById('tn-addteam-bracket-id').value)[mid]
+				|| _teamMembers.some(function(m) { return +m.MundaneId === +mid; });
+		},
+		pick: function(mid, name) {
+			tnAddTeamMember(mid, name);
+			teamPlayerInput.value = '';
+			teamPlayerInput.focus();
 		}
-		filtered.forEach(function(pl) {
-			var item = document.createElement('div');
-			item.className = 'kn-ac-item';
-			item.tabIndex = -1;
-			var label = tnEsc(pl.Persona || pl.Name || '');
-			var sub   = pl.KAbbr ? (' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
-			item.innerHTML = label + sub;
-			item.addEventListener('mousedown', function(e) {
-				e.preventDefault();
-				var mid  = pl.MundaneId || pl.mundane_id || 0;
-				var name = pl.Persona || pl.Name || '';
-				tnAddTeamMember(mid, name);
-				teamPlayerInput.value = '';
-				tnTeamAcClose();
-				teamPlayerInput.focus();
-			});
-			teamResultsEl.appendChild(item);
-		});
-		if (teamPlayerInput) tnFixedAcPosition(teamPlayerInput, teamResultsEl);
-		teamResultsEl.classList.add('kn-ac-open');
-	}
-
-	if (teamPlayerInput && teamResultsEl) {
-		teamPlayerInput.addEventListener('input', function() {
-			var term = this.value.trim();
-			clearTimeout(_teamTimer);
-			if (term.length < 2) { tnTeamAcClose(); return; }
-			_teamTimer = setTimeout(function() {
-				if (!(TnConfig.searchKingdomId > 0)) { tnTeamAcClose(); return; }
-				tnGet('KingdomAjax/playersearch/' + TnConfig.searchKingdomId + '&q=' + encodeURIComponent(term))
-					.then(function(data) { tnTeamAcRender(data); })
-					.catch(function() { tnTeamAcClose(); });
-			}, 280);
-		});
-		teamPlayerInput.addEventListener('blur', function() { setTimeout(tnTeamAcClose, 200); });
-	}
+	});
 
 	// Next button: advance from step 1 (team name) to step 2 (add members)
 	document.getElementById('tn-addteam-next').addEventListener('click', function() {
