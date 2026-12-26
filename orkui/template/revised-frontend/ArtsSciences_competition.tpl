@@ -1212,7 +1212,7 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 		<?php endif; ?>
 	</div>
 
-	<?php if ($canViewLists): ?>
+	<?php if ($canViewLists && $resultsPublished): ?>
 	<div class="as-stats-row">
 		<div class="as-stat-card"><div class="as-stat-icon"><i class="fas fa-users"></i></div><div><div class="as-stat-number"><?= count($participants) ?></div><div class="as-stat-label">Participants</div></div></div>
 		<div class="as-stat-card"><div class="as-stat-icon"><i class="fas fa-scroll"></i></div><div><div class="as-stat-number"><?= count($entries) ?></div><div class="as-stat-label">Entries</div></div></div>
@@ -1274,8 +1274,11 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 
 			<?php if (!$resultsPublished): ?>
 				<div class="as-empty-mini" id="as-results-unpublished">
-					<i class="fas fa-hourglass-half" style="font-size:1.4em;display:block;margin-bottom:8px;opacity:0.6"></i>
-					Results are not published yet. Winners and the leaderboard will appear here once the competition closes.
+					<i class="fas fa-hourglass-half" style="font-size:1.4em;display:block;width:auto;text-align:center;margin:0 0 8px;opacity:0.6"></i>
+					<?php if ($isJudgeOnly): ?>You have an entry in this competition, so you can see the results once it closes. You can still score other fields.
+					<?php else: ?>Results are not published yet. Winners and the leaderboard will appear here once the competition closes.
+					<?php if (strtolower($compStatus) === 'open'): ?><br>To enter, contact your kingdom’s officers. They add the entries.<?php endif; ?>
+					<?php endif; ?>
 				</div>
 			<?php else: ?>
 			<div id="as-leaderboard-wrap">
@@ -1361,9 +1364,9 @@ span.as-tip[tabindex]:focus-visible { outline: 2px solid #5a67d8; outline-offset
 				<!-- M28: the four ladder headers are the only place their meaning is documented, so each
 				     is focusable (keyboard + tap opens the tip) and carries the full name as its
 				     accessible name — the single letter alone tells assistive tech nothing. -->
-				<thead><tr><th>Persona</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Owl (M = Master)" aria-label="Owl — current ladder rank (M = Master)">Owl</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Garber (M = Master)" aria-label="Garber — current ladder rank (M = Master)">Garber</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Dragon (M = Master)" aria-label="Dragon — current ladder rank (M = Master)">Dragon</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Smith (M = Master)" aria-label="Smith — current ladder rank (M = Master)">Smith</th><th>Park</th><th>Novice</th><th>Notes</th><?php if ($canManage): ?><th><span class="as-sr-only">Actions</span></th><?php endif; ?></tr></thead>
+				<thead><tr><th>Persona</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Owl (M = Master)" aria-label="Owl — current ladder rank (M = Master)">Owl</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Garber (M = Master)" aria-label="Garber — current ladder rank (M = Master)">Garber</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Dragon (M = Master)" aria-label="Dragon — current ladder rank (M = Master)">Dragon</th><th class="as-guild-h" tabindex="0" data-tip="Current Ladder Rank for Smith (M = Master)" aria-label="Smith — current ladder rank (M = Master)">Smith</th><th>Park</th><th>Novice</th><?php if ($canManage): ?><th>Notes</th><th><span class="as-sr-only">Actions</span></th><?php endif; ?></tr></thead>
 				<tbody id="as-participants-body">
-					<tr><td colspan="<?= $canManage ? 9 : 8 ?>" class="as-empty-mini">Loading participants…</td></tr>
+					<tr><td colspan="<?= $canManage ? 9 : 7 ?>" class="as-empty-mini">Loading participants…</td></tr>
 				</tbody>
 			</table>
 			</div>
@@ -3052,9 +3055,9 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 	function loadParticipants() {
 		var body = document.getElementById('as-participants-body');
 		ASApi.list('participant.list').then(function(j){
-			if (!j || j.status !== 0) { showTabError(body, canManage ? 9 : 8, loadParticipants); return; }
+			if (!j || j.status !== 0) { showTabError(body, canManage ? 9 : 7, loadParticipants); return; }
 			PARTICIPANTS = j.result || [];
-			if (!PARTICIPANTS.length) { body.innerHTML = '<tr><td colspan="' + (canManage ? 9 : 8) + '" class="as-empty-mini">No participants registered yet.</td></tr>'; return; }
+			if (!PARTICIPANTS.length) { body.innerHTML = '<tr><td colspan="' + (canManage ? 9 : 7) + '" class="as-empty-mini">No participants registered yet.</td></tr>'; return; }
 			body.innerHTML = PARTICIPANTS.map(function(p){
 				var g = p.Guilds || {};
 				// M21: data-guild carries the ladder name and data-label ("Ladder…", lead cell only)
@@ -3076,7 +3079,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 					+ guildCell(g.O, 'Owl', true) + guildCell(g.G, 'Garber') + guildCell(g.D, 'Dragon') + guildCell(g.S, 'Smith')
 					+ '<td data-label="Park">' + escHtml(p.ParkName || '—') + '</td>'
 					+ '<td data-label="Novice">' + (p.IsNovice ? '<span class="as-pill as-pill-novice">Novice</span>' : '') + '</td>'
-					+ '<td data-label="Notes">' + escHtml(p.Notes || '') + '</td>'
+					+ (canManage ? '<td data-label="Notes">' + escHtml(p.Notes || '') + '</td>' : '')
 					+ (canManage ? '<td class="as-row-actions" data-label="Actions"><button type="button" class="as-btn-ghost as-tip as-tip-right" data-tip="Edit" aria-label="Edit participant ' + pName + '" data-part-edit="'+p.ParticipantId+'"><i class="fas fa-pen"></i></button><button type="button" class="as-btn-ghost as-btn-danger-ghost as-tip as-tip-right" data-tip="Remove" aria-label="Remove participant ' + pName + '" data-part-del="'+p.ParticipantId+'"><i class="fas fa-trash"></i></button></td>' : '')
 					+ '</tr>';
 			}).join('');
@@ -3089,7 +3092,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 			}); });
 			// Refresh entry participant picker
 			refreshEntryPickers();
-		}, function(){ showTabError(body, canManage ? 9 : 8, loadParticipants); });
+		}, function(){ showTabError(body, canManage ? 9 : 7, loadParticipants); });
 	}
 	function openPartModal(id) {
 		var p = id ? PARTICIPANTS.find(function(x){ return x.ParticipantId == id; }) : null;
@@ -3231,7 +3234,7 @@ html[data-theme="dark"] .as-preview-winner-score { color: #a3bffa; }
 		var body = document.getElementById('as-entries-body');
 		if (!ENTRIES.length) { body.innerHTML = '<tr><td colspan="' + (canManage ? 6 : 5) + '" class="as-empty-mini">No entries yet.</td></tr>'; return; }
 		body.innerHTML = ENTRIES.map(function(e){
-			var hasDoc = !!(e.Documentation && e.Documentation.length);
+			var hasDoc = !!e.HasDocumentation;
 			// F5: redact the entrant persona under blind judging (mirror the leaderboard's
 			// entry-number fallback); defence-in-depth behind the server-gated panel.
 			var eWho = HIDE_PERSONA ? ('#' + escHtml(e.EntryNumber || e.EntryId || '')) : escHtml(e.Persona || '—');

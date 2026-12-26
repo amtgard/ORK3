@@ -1920,7 +1920,9 @@ class ArtsSciences extends Ork3
             // F6: never redact the viewer's own row.
             $redact = $hide_identity && !($own_judge_id > 0 && (int)$r['judge_id'] === (int)$own_judge_id);
             $out[] = [
-                'JudgeId'          => $r['judge_id'],
+                // Entrants read their scores as "Judge 1", "Judge 2" in judge_id order, so the ids of
+                // other judges would put names to them.
+                'JudgeId'          => ($ctx['is_admin'] || (int)$r['judge_id'] === (int)$own_judge_id) ? $r['judge_id'] : null,
                 'MundaneId'        => $redact ? null : $r['mundane_id'],
                 'Persona'          => $redact ? ('Judge #' . $r['judge_id']) : $display_persona,
                 'FieldTaxonomyId'  => $r['field_taxonomy_id'],
@@ -2181,6 +2183,14 @@ class ArtsSciences extends Ork3
             }
             unset($row);
         }
+        if (!$ctx['privileged']) {
+            // An entrant writes these for the judges; members only learn whether there is documentation.
+            foreach ($rows as &$row) {
+                $row['Description']   = null;
+                $row['Documentation'] = null;
+            }
+            unset($row);
+        }
         return Success($rows);
     }
 
@@ -2239,6 +2249,7 @@ class ArtsSciences extends Ork3
                 'Title'         => $rs->title,
                 'Description'   => $rs->description,
                 'Documentation' => $rs->documentation,
+                'HasDocumentation' => trim((string)$rs->documentation) !== '',
                 'EntryNumber'   => $rs->entry_number,
                 'Status'        => $rs->status ?? 'registered', // #39
             ];
@@ -2705,7 +2716,7 @@ class ArtsSciences extends Ork3
         }
         $this->db->Clear();
         $rs = $this->db->query(
-            "SELECT e.entry_id, e.title, e.status,
+            "SELECT e.entry_id, e.title, e.status, e.entry_number,
                     c.competition_id, c.name AS competition_name, c.competition_date,
                     c.status AS competition_status, c.share_with_entrants,
                     t.name AS taxonomy_name
@@ -2715,7 +2726,7 @@ class ArtsSciences extends Ork3
              INNER JOIN " . DB_PREFIX . "as_competition c ON c.competition_id = e.competition_id
              LEFT JOIN  " . DB_PREFIX . "as_taxonomy    t
                     ON t.taxonomy_id = e.taxonomy_id AND t.competition_id = e.competition_id
-             WHERE p.mundane_id = :mid
+             WHERE p.mundane_id = :mid AND c.status <> 'draft'
              ORDER BY COALESCE(c.competition_date, DATE(c.start_date_time), DATE(c.created_at)) DESC, e.entry_id DESC",
             [':mid' => $mundane_id]
         );
@@ -2723,15 +2734,21 @@ class ArtsSciences extends Ork3
         while ($rs && $rs->next()) {
             $comp_status = strtolower((string)$rs->competition_status);
             $share       = strtolower((string)($rs->share_with_entrants ?: 'none'));
+            $status      = $rs->status ?: 'registered';
+            // Withdrawn and disqualified entries are left out of the results, so there is nothing to share.
+            $shareable   = $comp_status === 'closed' && $share !== 'none' && !in_array($status, ['withdrawn', 'disqualified'], true);
             $out[] = [
                 'EntryId'         => (int)$rs->entry_id,
+                'EntryNumber'     => $rs->entry_number,
                 'CompetitionId'   => (int)$rs->competition_id,
                 'CompetitionName' => $rs->competition_name,
                 'CompetitionDate' => $rs->competition_date,
-                'Status'          => $rs->status ?: 'registered',
+                'CompetitionStatus' => $comp_status,
+                'Status'          => $status,
                 'Title'           => $rs->title,
                 'TaxonomyName'    => $rs->taxonomy_name,
-                'Shareable'       => ($comp_status === 'closed' && $share !== 'none'),
+                'Shareable'       => $shareable,
+                'Mode'            => $shareable ? $share : null,
             ];
         }
         return Success($out);
@@ -3142,6 +3159,12 @@ class ArtsSciences extends Ork3
         if (!is_array($detail)) {
             return InvalidParameter('Competition not found');
         }
+        // A judge who is also competing waits for the close like every other entrant. They can still
+        // score the fields they are not in.
+        if (!$ctx['is_admin'] && strtolower((string)$detail['Competition']['Status']) !== 'closed'
+            && $this->entrant_fields((int)$ctx['mundane_id'], $competition_id, [])['entries']) {
+            return InvalidParameter('You have an entry in this competition, so you can see the results once it closes.');
+        }
         // Feedback is frozen for entrants' own results (GetMyEntryResults) and never leaves here.
         unset($detail['EntryFeedback']);
         $this->redact_detail_for_viewer($detail, $ctx, $competition_id);
@@ -3297,6 +3320,9 @@ class ArtsSciences extends Ork3
             $e[$k] = ($own_only > 0 && isset($cells[$own_only])) ? [$own_only => $cells[$own_only]] : [];
         }
         $e['DroppedJudgeIds'] = [];
+        // Per-criterion scores are the entrant's to see (GetMyEntryResults), if the officer shares them.
+        $e['CriterionAverages'] = [];
+        $e['DocumentationAvg']  = null;
     }
 
     // #11/#17: the LIVE results computation for a draft/open/judging competition (also used to build

@@ -424,7 +424,9 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-spark-month-lbl{flex:1;font-size:9px;color:var(--ork-text-hint);text-align:left;white-space:nowrap;overflow:hidden;min-width:0}
 /* Recent Arts & Sciences Entries (own-profile dashboard card + results modal) */
 .pna-as-row{flex-wrap:wrap}
-.pna-as-tax{color:#718096;font-size:11px;font-weight:500}
+.pna-as-row .pna-feed-label{white-space:normal;overflow:visible;line-height:1.35}
+.pna-as-row .pna-as-where{display:block}
+.pna-as-row .pna-as-where a{color:inherit;text-decoration:underline}
 .pna-as-status{flex-shrink:0;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;border-radius:10px;padding:1px 8px}
 .pna-as-status-registered{background:#ebf8ff;color:#2b6cb0}
 .pna-as-status-checked_in{background:#f0fff4;color:#276749}
@@ -455,8 +457,7 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 #pn-as-results-overlay .pn-modal-close-btn{min-width:44px;min-height:44px}
 .pna-as-row{flex-direction:column;align-items:stretch;gap:4px}
 .pna-as-row .pna-feed-label{order:1;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
-.pna-as-row .pna-feed-sub,
-.pna-as-row .pna-as-tax{display:block}
+.pna-as-row .pna-feed-sub{display:block}
 .pna-as-row .pna-feed-date{order:2;min-width:0}
 .pna-as-row .pna-as-status{order:3;align-self:flex-start}
 .pna-as-row .pna-as-view-btn{order:4;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px}
@@ -575,7 +576,6 @@ html[data-theme="dark"] .pna-ev-park { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pna-assoc-group { color: var(--ork-text-muted); border-color: var(--ork-border); }
 html[data-theme="dark"] .pna-alert-warning { background: var(--ork-alert-warning-bg, #744210); border-color: var(--ork-alert-warning-border, #975a16); color: var(--ork-alert-warning-text, #fbd38d); }
 html[data-theme="dark"] .pna-alert-danger { background: var(--ork-alert-danger-bg, #742a2a); border-color: var(--ork-alert-danger-border, #9b2c2c); color: var(--ork-alert-danger-text, #feb2b2); }
-html[data-theme="dark"] .pna-as-tax { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pna-as-status-registered { background: rgba(66,153,225,.15); color: #90cdf4; }
 html[data-theme="dark"] .pna-as-status-checked_in { background: rgba(72,187,120,.15); color: #9ae6b4; }
 html[data-theme="dark"] .pna-as-status-withdrawn { background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
@@ -8703,6 +8703,7 @@ $(function() {
 	if (PnConfig.isOwnProfile) {
 		(function() {
 			var asEsc = function(s) { return $('<div>').text(s == null ? '' : s).html(); };
+			var asViewLabels = { scores: 'View scores', feedback: 'View feedback', scores_feedback: 'View scores &amp; feedback' };
 			var asStatusLabels = { registered: 'Registered', checked_in: 'Checked In', withdrawn: 'Withdrawn', disqualified: 'Disqualified' };
 
 			function pnRenderAsEntries(entries) {
@@ -8714,20 +8715,22 @@ $(function() {
 				entries.forEach(function(e) {
 					var eid   = parseInt(e.EntryId) || 0;
 					var title = asEsc(e.Title || 'Untitled entry');
-					var comp  = e.CompetitionName ? asEsc(e.CompetitionName) : '';
+					var comp  = e.CompetitionName ? '<a href="' + PnConfig.uir + 'ArtsComp/' + (parseInt(e.CompetitionId) || 0) + '">' + asEsc(e.CompetitionName) + '</a>' : '';
+					var num   = e.EntryNumber ? 'entry #' + asEsc(e.EntryNumber) : '';
 					var tax   = e.TaxonomyName ? asEsc(e.TaxonomyName) : '';
 					var dt    = e.CompetitionDate ? asEsc(e.CompetitionDate) : '';
 					var st    = String(e.Status || '').toLowerCase();
 					var stLbl = asStatusLabels[st] || (e.Status || '');
+					// Once judging starts, where the competition stands says more than "Registered".
+					if (st === 'registered' || st === 'checked_in') stLbl = { judging: 'Judging', closed: 'Closed' }[e.CompetitionStatus] || stLbl;
 					html += '<div class="pna-feed-row pna-as-row">'
 						+ '<span class="pna-feed-date">' + dt + '</span>'
 						+ '<span class="pna-feed-label">' + title
-						+ (comp ? ' <span class="pna-feed-sub">' + comp + '</span>' : '')
-						+ (tax ? ' <span class="pna-as-tax">' + tax + '</span>' : '')
+						+ ' <span class="pna-feed-sub pna-as-where">' + [comp, tax, num].filter(Boolean).join(' &middot; ') + '</span>'
 						+ '</span>';
 					if (stLbl) html += '<span class="pna-as-status pna-as-status-' + asEsc(st) + '">' + asEsc(stLbl) + '</span>';
 					if (e.Shareable) {
-						html += ' <button type="button" class="pn-btn pn-btn-ghost pn-btn-sm pna-as-view-btn" data-eid="' + eid + '" data-title="' + asEsc(e.Title || '').replace(/"/g, '&quot;') + '"><i class="fas fa-clipboard-check"></i> View scores &amp; feedback</button>';
+						html += ' <button type="button" class="pn-btn pn-btn-ghost pn-btn-sm pna-as-view-btn" data-eid="' + eid + '" data-title="' + asEsc(e.Title || '').replace(/"/g, '&quot;') + '"><i class="fas fa-clipboard-check"></i> ' + (asViewLabels[e.Mode] || asViewLabels.scores_feedback) + '</button>';
 					}
 					html += '</div>';
 				});
@@ -8739,6 +8742,10 @@ $(function() {
 				res = res || {};
 				var out = '';
 				var two = function(n) { return Number(n).toFixed(2); };
+				var hasFeedback = (res.Feedback || []).length > 0;
+				if (res.Mode !== 'feedback' && !parseInt(res.JudgeCount) && !hasFeedback) {
+					return '<div class="pn-empty">The judges did not score this entry.</div>';
+				}
 				if (res.Aggregate != null) {
 					var judges = parseInt(res.JudgeCount) || 0;
 					out += '<div class="pna-as-summary"><span><i class="fas fa-star"></i> Final score ' + asEsc(two(res.Aggregate)) + '</span>'
@@ -8775,7 +8782,7 @@ $(function() {
 						});
 					});
 				}
-				if (!out) out = '<div class="pn-empty">No scores or feedback have been shared for this entry.</div>';
+				if (res.Mode !== 'scores' && !hasFeedback) out += '<div class="pn-empty">The judges left no written feedback on this entry.</div>';
 				return out;
 			}
 

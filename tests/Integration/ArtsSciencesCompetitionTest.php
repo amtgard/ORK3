@@ -320,6 +320,57 @@ final class ArtsSciencesCompetitionTest extends TestCase
 
     // ---- edits that used to be lost -----------------------------------
 
+    private function mine(string $who): array
+    {
+        unset($_SESSION['is_authorized_mundane_id']);
+        return array_column($this->ok($this->as->GetMyEntries($this->people[$who]['token'])), null, 'EntryId');
+    }
+
+    public function testEntrantSeesTheirEntryFromOpeningUntilTheResults(): void
+    {
+        $ids = $this->seedJudging(['Status' => 'draft', 'ShareWithEntrants' => 'feedback']);
+        $this->assertSame([], $this->mine('artisan1'), 'a draft is still private');
+        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'open']));
+        $entry = $this->mine('artisan1')[$ids['entry_artisan1']];
+        $this->assertSame(['N7', 'open', false, null], [$entry['EntryNumber'], $entry['CompetitionStatus'], $entry['Shareable'], $entry['Mode']]);
+
+        $this->ok($this->call('officer', 'SaveEntry', ['EntryId' => $ids['entry_artisan2'], 'ParticipantId' => $ids['artisan2'], 'Title' => 'Gone', 'Status' => 'withdrawn']));
+        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $entry = $this->mine('artisan1')[$ids['entry_artisan1']];
+        $this->assertSame([true, 'feedback'], [$entry['Shareable'], $entry['Mode']]);
+        $this->assertFalse($this->mine('artisan2')[$ids['entry_artisan2']]['Shareable']);
+    }
+
+    public function testMembersDoNotReceiveWhatEntrantsWroteOrHowTheyScored(): void
+    {
+        $ids = $this->seedJudging();
+        $this->ok($this->call('officer', 'SaveEntry', ['EntryId' => $ids['entry_artisan1'], 'ParticipantId' => $ids['artisan1'], 'Title' => 'Piece', 'Description' => 'my words', 'Documentation' => 'my sources']));
+        $this->scoreAll($ids, 'judge1', 'artisan1', 4.0);
+        $this->assertStringContainsString('my sources', json_encode($this->ok($this->call('judge1', 'GetEntries'))));
+        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+
+        $entries = $this->ok($this->call('member', 'GetEntries'));
+        $this->assertStringNotContainsString('my ', json_encode($entries));
+        $this->assertTrue(array_column($entries, 'HasDocumentation', 'EntryId')[$ids['entry_artisan1']]);
+        foreach ($this->ok($this->call('member', 'ComputeResults'))['Entries'] as $e) {
+            $this->assertSame([], $e['CriterionAverages']);
+        }
+        $this->assertSame([null, null], array_column($this->ok($this->call('member', 'GetJudges')), 'JudgeId'));
+        $this->assertNotContains(null, array_column($this->ok($this->call('officer', 'GetJudges')), 'JudgeId'));
+    }
+
+    public function testACompetingJudgeWaitsForTheResults(): void
+    {
+        $this->seedJudging();
+        $this->ok($this->call('judge1', 'ComputeResults'));
+        $pid = (int)$this->ok($this->call('officer', 'SaveParticipant', ['MundaneId' => $this->people['judge1']['mundane_id'], 'Persona' => 'Competing judge']));
+        $this->ok($this->call('officer', 'SaveEntry', ['ParticipantId' => $pid, 'Title' => 'Own piece', 'Override' => 1]));
+        $this->refused($this->call('judge1', 'ComputeResults'), 'once it closes');
+        $this->ok($this->call('judge2', 'ComputeResults'));
+        $this->ok($this->call('officer', 'UpdateCompetition', ['Status' => 'closed']));
+        $this->ok($this->call('judge1', 'ComputeResults'));
+    }
+
     public function testParticipantNotesSurviveAnEditAndAreOfficerOnly(): void
     {
         $ids = $this->seedJudging();

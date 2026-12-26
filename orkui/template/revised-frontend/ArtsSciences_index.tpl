@@ -255,7 +255,7 @@ html[data-theme="dark"] .as-create-feedback { background: rgba(229,62,62,0.16); 
 		<div>
 			<div class="as-kingdom-link"><a href="<?= UIR ?>Kingdom/profile/<?= $kingdom_id ?>"><i class="fas fa-crown"></i> <?= htmlspecialchars($kingdom_name) ?></a></div>
 			<h1><i class="fas fa-palette"></i> Arts &amp; Sciences Competitions</h1>
-			<div class="as-hero-sub">Create, run, and judge A&amp;S competitions for <?= htmlspecialchars($kingdom_name) ?>.</div>
+			<div class="as-hero-sub"><?= $canManage ? 'Create, run, and judge A&amp;S competitions' : 'Upcoming A&amp;S competitions and past results' ?> for <?= htmlspecialchars($kingdom_name) ?>.</div>
 		</div>
 		<?php if ($canManage): ?>
 		<button class="as-btn as-btn-primary" id="as-create-btn"><i class="fas fa-plus"></i> &nbsp; New Competition</button>
