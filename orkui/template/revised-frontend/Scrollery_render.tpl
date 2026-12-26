@@ -692,6 +692,9 @@ foreach ($Scrolls as $scrollery_scan) {
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-autofit.js?v=<?= filemtime($scrollery_fit) ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-hand.js?v=<?= filemtime($scrollery_hand) ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-sig-upload.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-sig-upload.js') ?>"></script>
+<?php /* After the autofit, whose first pass it waits for: draws each certificate's artwork
+         once as a small JPEG, so a long run prints light. */ ?>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-print-art.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-print-art.js') ?>"></script>
 <script>
 /*
  * The hand picker's behaviour, on the surface that OWNS the choice.
@@ -1012,8 +1015,13 @@ foreach ($Scrolls as $scrollery_scan) {
  * scPrintWhenReady — the one gated print, for the toolbar's Print and the options
  * sheet's. It waits on what ?print=1 waits on (minus `load`, which a person who can
  * see the preview has already had): the fonts and autofit pass, and any hand or
- * signature-face refit still in flight. A failsafe ends at the dialog regardless,
- * so a hanging font can never leave Print doing nothing.
+ * signature-face refit still in flight. A failsafe ends that wait regardless, so a
+ * hanging font can never leave Print doing nothing.
+ *
+ * Then the artwork is flattened (scrollery-print-art.js), which usually finished while
+ * the officer was looking at the preview. It has its own time limits and never rejects,
+ * so it is outside the failsafe: cutting it short would send a long run's remaining
+ * pages to the printer at full weight.
  *
  * While it waits the toolbar's Print reads "Preparing…", is aria-disabled and carries
  * aria-busy, so a second click cannot queue a second dialog and a screen reader
@@ -1051,13 +1059,20 @@ foreach ($Scrolls as $scrollery_scan) {
         pending = true;
         busy(true);
         var fired = false;
-        function go() {
-            if (fired) { return; }
-            fired = true;
+        function print() {
             busy(false);
             pending = false;
             if (window.scLogPrint) { window.scLogPrint(); }
             window.print();
+        }
+        function go() {
+            if (fired) { return; }
+            fired = true;
+            var Art = window.ScrolleryPrintArt;
+            if (!Art) { print(); return; }
+            Art.prepare(function (done, total) {
+                if (btn && total > 1) { btn.textContent = 'Preparing ' + done + ' of ' + total + '…'; }
+            }).then(print, print);
         }
         var A = window.ScrolleryAutofit, Hand = window.ScrolleryHand, Sig = Hand && Hand.sig;
         Promise.all([
