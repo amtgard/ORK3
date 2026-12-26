@@ -389,6 +389,18 @@ class Controller_Kingdom extends Controller
         $this->data['knCanManageBanner'] = $this->data['CanEditKingdom'];
         $this->data['CanManageKingdom'] = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_KINGDOM, (int)$kingdom_id, AUTH_CREATE);
+        // Circle of Knights link: shown only to people the module lets in. Never
+        // allowed to break the kingdom page.
+        $this->data['CanViewKnightCircle'] = false;
+        if ($uid > 0) {
+            try {
+                $this->load_model('KnightCircle');
+                $_kcAccess = $this->KnightCircle->access($uid, (int)$kingdom_id);
+                $this->data['CanViewKnightCircle'] = !empty($_kcAccess['CanView']);
+            } catch (\Throwable $e) {
+                $this->data['CanViewKnightCircle'] = false;
+            }
+        }
         // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
         // Scrollery/create and /bulk enforce, not CanManageKingdom's AUTH_CREATE.
         $this->load_model('Scrollery');
