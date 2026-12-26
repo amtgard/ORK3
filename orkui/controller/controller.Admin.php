@@ -1046,7 +1046,7 @@ class Controller_Admin extends Controller
                             if ($_FILES['Heraldry']['size'] > 0 && !Common::supported_mime_types($_FILES['Heraldry']['type'])) {
                                 $this->data['Error'] = 'Upload Error: that file type is not supported for the heraldry.';
                             } elseif ($_FILES['Heraldry']['size'] > 0) {
-                                if ((int) $_FILES['Heraldry']['size'] / 1.333 > Common::MAX_IMAGE_BASE64_LENGTH) {
+                                if ((int) $_FILES['Heraldry']['size'] * 1.333 > Common::MAX_IMAGE_BASE64_LENGTH) {
                                     $this->data['Error'] = 'Image Error: File size is too large.';
                                     $r['Status'] = null;
                                 } else {
@@ -1074,7 +1074,6 @@ class Controller_Admin extends Controller
                                     $w_imdata = base64_encode($w_im);
                                     $mediaResults[] = $this->Player->SetWaiver(array(
                                         'MundaneId' => $id,
-                                        'HasImage' => strlen($pi_imdata),
                                         'Waivered' => strlen($w_imdata),
                                         'Waiver' => strlen($w_imdata) > 0 ? $w_imdata : null,
                                         'WaiverMimeType' => strlen($w_imdata) > 0 ? $_FILES['Waiver']['type'] : '',
@@ -2094,6 +2093,8 @@ class Controller_Admin extends Controller
         // CanAddPark so the two stay in step if the policy ever changes.
         $this->data['CanClaimPark']     = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_CREATE);
         $this->data['IsOrkAdmin']       = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+        // Active status and sponsor kingdom: KingdomAjax setstatus/setparent ask this too.
+        $this->data['CanManageLifecycle'] = $this->can_manage_kingdom_lifecycle($uid);
         $this->data['can_manage_officer_positions'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.officer.position.manage', 'kingdom', (int)$id, AUTH_EDIT);
         // Manage Officers' Correct the Rolls tab and its "Start date unknown" nudge:
         // the history-write gate itself (key, scope and legacy role), via the model,
@@ -2178,7 +2179,7 @@ class Controller_Admin extends Controller
         $this->data['AdminConfig']     = [];
         $this->data['AdminParkTitles'] = [];
         $this->data['AdminAwards']     = [];
-        if ($this->data['CanEditKingdom'] || $this->data['IsOrkAdmin']) {
+        if ($this->data['CanEditKingdom'] || $this->data['CanManageLifecycle']) {
             $parentKingdomId   = (int)($kd['KingdomInfo']['ParentKingdomId'] ?? 0);
             $parentKingdomName = '';
             if ($parentKingdomId > 0) {

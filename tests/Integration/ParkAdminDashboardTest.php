@@ -90,6 +90,27 @@ final class ParkAdminDashboardTest extends TestCase
         }
     }
 
+    /** The Reset Waivers count matches what the reset clears: it leaves Legends alone. */
+    public function testWaiverCountLeavesLegendsOut(): void
+    {
+        $member = $this->pdo->query('SELECT mundane_id, park_id, kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE waivered = 1 AND is_legend = 0 AND park_id > 0 LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+        if ($member === false) {
+            $this->markTestSkipped('No player with a waiver in this database.');
+        }
+        $count = fn (): array => [
+            $this->parkDomain->GetAdminDashboard((int) $member['park_id'])['Queue']['WaiveredMembers'],
+            (new Kingdom())->GetAdminDashboard((int) $member['kingdom_id'])['Queue']['WaiveredMembers'],
+        ];
+        $before = $count();
+        $flag = $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET is_legend = ? WHERE mundane_id = ?');
+        try {
+            $flag->execute([1, $member['mundane_id']]);
+            self::assertSame([$before[0] - 1, $before[1] - 1], $count());
+        } finally {
+            $flag->execute([0, $member['mundane_id']]);
+        }
+    }
+
     /**
      * @return list<array{0: int}>
      */

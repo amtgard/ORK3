@@ -130,13 +130,13 @@ class Kingdom extends Ork3
                     AND m.waivered = 0 AND m.active = 1) AS unwaivered_active,
                 (SELECT COUNT(*) FROM " . DB_PREFIX . "mundane m
                   WHERE m.kingdom_id = " . $kingdom_id . "
-                    AND m.waivered = 1) AS waivered_members"
+                    AND m.waivered = 1 AND m.is_legend = 0) AS waivered_members"
         );
         if ($r !== false && $r->Next()) {
             $out['Queue']['OpenRecommendations'] = (int) $r->open_recs;
             $out['Queue']['UnwaiveredActive']    = (int) $r->unwaivered_active;
             // Blast radius for Reset Waivers. Player::ResetWaivers scopes its
-            // UPDATE to kingdom_id + waivered = 1 with NO active filter, so this
+            // UPDATE to kingdom_id, skipping Legends, with NO active filter, so this
             // count deliberately omits `active` too -- adding one here would
             // under-report what the reset is about to clear.
             $out['Queue']['WaiveredMembers']     = (int) $r->waivered_members;
@@ -1396,7 +1396,7 @@ class Kingdom extends Ork3
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
                 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.officer.set', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
             if (Legend::isLegend((int)$request['MundaneId'])) {
-                return NoAuthorization(Legend::REFUSED);
+                return NoAuthorization(null, Legend::REFUSED);
             }
             // A principality is part of its kingdom, so its members may hold the
             // kingdom's seats. GetFamilyKingdomIds walks downward only: a kingdom

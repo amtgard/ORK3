@@ -374,8 +374,8 @@ class Controller
      * every capability that has a console tile of its own counts: the qualification
      * tests (a non-officer test manager reaches the console for that section), the
      * Court Planner / Recommendations Manager (Court::can_manage), Bonus Credits
-     * (define or grant), Scrollery, Surveys, and the everyday jobs in
-     * daily_capabilities(). Each is the check the tile's destination makes.
+     * (define or grant), Scrollery, Surveys, kingdom status and sponsor, and the everyday
+     * jobs in daily_capabilities(). Each is the check the tile's destination makes.
      */
     protected function has_kingdom_admin_standing(int $uid, int $kingdomId): bool
     {
@@ -395,7 +395,16 @@ class Controller
             return true;
         }
         return $this->can_open_kingdom_bonus_credits($uid, $kingdomId)
-            || $this->can_open_scrolls_or_surveys($uid, 'kingdom', $kingdomId);
+            || $this->can_open_scrolls_or_surveys($uid, 'kingdom', $kingdomId)
+            || $this->can_manage_kingdom_lifecycle($uid);
+    }
+
+    /** May $uid retire, restore or re-sponsor kingdoms? The console has controls for these. */
+    protected function can_manage_kingdom_lifecycle(int $uid): bool
+    {
+        $this->load_model('Authorization');
+        return $uid > 0
+            && (bool)$this->Authorization->has_permission_or_authority($uid, 'global.kingdom.manage', 'global', 0, AUTH_ADMIN);
     }
 
     /**

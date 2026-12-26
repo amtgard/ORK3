@@ -22,7 +22,7 @@
    ----------------------------------------------------------------------- */
 
 /* Blast radius for Reset Waivers. Park::GetAdminDashboard() counts ork_mundane
-   rows with park_id = this park AND waivered = 1, with NO active filter --
+   rows with park_id = this park AND waivered = 1, Legends skipped, with NO active filter --
    exactly the scope of the UPDATE Player::ResetWaivers runs -- so this is the
    true number of players the button clears, not an estimate.
 

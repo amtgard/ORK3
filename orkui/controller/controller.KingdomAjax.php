@@ -498,7 +498,7 @@ class Controller_KingdomAjax extends Controller
 
             // How many players are about to be cleared, read BEFORE the reset runs --
             // afterwards the answer is always zero. 'WaiveredMembers' is scoped to
-            // exactly what the UPDATE touches (kingdom_id + waivered = 1, no active
+            // exactly what the UPDATE touches (kingdom_id, Legends skipped, no active
             // filter), so it is the true count and not an approximation.
             $dash = $this->Kingdom->get_admin_dashboard($kingdom_id);
             $waiverCount = (int)($dash['Queue']['WaiveredMembers'] ?? 0);

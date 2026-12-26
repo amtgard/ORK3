@@ -416,8 +416,8 @@ _ka_queue(
 			<!-- Operations. Same tile set and same order as the Park console's
 			     Operations section, so an officer who administers both surfaces
 			     finds the same things in the same place. -->
-			<?php $_kaPrinzTile = !empty($IsOrkAdmin) && !empty($AdminInfo['IsPrincipality']); ?>
-			<?php if (!empty($CanEnterAttendance) || !empty($CanCreateEvent) || !empty($CanManageDues) || !empty($CanResetWaivers) || $_kaPrinzTile): ?>
+			<?php $_kaPrinzTile = !empty($CanManageLifecycle) && !empty($AdminInfo['IsPrincipality']); ?>
+			<?php if (!empty($CanEnterAttendance) || !empty($CanCreateEvent) || !empty($CanManageDues) || !empty($CanResetWaivers) || !empty($CanManageLifecycle)): ?>
 			<div class="ka-section">
 				<div class="ka-section-title"><i class="fas fa-tools"></i> Operations</div>
 				<div class="ka-action-tiles">
@@ -461,6 +461,12 @@ _ka_queue(
 						<div class="ka-action-icon ka-action-icon-red"><i class="fas fa-undo"></i></div>
 						<div class="ka-action-label">Reset Waivers &amp; Status</div>
 						<div class="ka-action-desc">Clear waivers or active flags <?= strtolower($entityLabel) ?>-wide</div>
+					</button>
+					<?php elseif (!empty($CanManageLifecycle)): ?>
+					<button class="ka-action-card" onclick="kaOpenModal('ka-ops-overlay')">
+						<div class="ka-action-icon ka-action-icon-red"><i class="fas fa-ban"></i></div>
+						<div class="ka-action-label">Active Status</div>
+						<div class="ka-action-desc">Retire or restore this <?= strtolower($entityLabel) ?></div>
 					</button>
 					<?php endif; ?>
 					<?php if ($_kaPrinzTile): ?>

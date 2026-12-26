@@ -1148,7 +1148,7 @@ class RBACService extends Ork3
         }
         // Same refusal as Authorization::AddAuthorization.
         if (Legend::isLegend($target_id)) {
-            return NoAuthorization(Legend::REFUSED);
+            return NoAuthorization(null, Legend::REFUSED);
         }
 
         // Load the role

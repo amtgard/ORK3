@@ -8,7 +8,7 @@
    ----------------------------------------------------------------------- */
 
 /* Blast radius for Reset Waivers. Kingdom::GetAdminDashboard() counts
-   ork_mundane rows with kingdom_id = this org AND waivered = 1 and applies NO
+   ork_mundane rows with kingdom_id = this org AND waivered = 1, skips Legends and applies NO
    active filter -- which is exactly the scope of the UPDATE that
    Player::ResetWaivers runs, so this is the true number of players the button
    clears, not an estimate.
@@ -676,11 +676,12 @@ include __DIR__ . '/_ka_modal_chrome.tpl';
 	<div class="ka-modal-box" style="width:520px">
 		<div class="ka-modal-header">
 			<!-- Same title as the console tile that opens it. -->
-			<h3 class="ka-modal-title"><i class="fas fa-cogs ka-icon-warn" style="margin-right:8px"></i>Reset Waivers &amp; Status</h3>
+			<h3 class="ka-modal-title"><i class="fas fa-cogs ka-icon-warn" style="margin-right:8px"></i><?= !empty($CanResetWaivers) ? 'Reset Waivers &amp; Status' : 'Active Status' ?></h3>
 			<button class="ka-modal-close" onclick="kaCloseModal('ka-ops-overlay')">&times;</button>
 		</div>
 		<div class="ka-modal-body">
 			<div class="ka-feedback" id="ka-ops-feedback"></div>
+			<?php if (!empty($CanResetWaivers)): ?>
 			<div class="ka-ops-row">
 				<div class="ka-ops-info">
 					<strong>Reset Waivers</strong>
@@ -705,7 +706,8 @@ include __DIR__ . '/_ka_modal_chrome.tpl';
 					<i class="fas fa-eraser" aria-hidden="true"></i> Reset Waivers
 				</button>
 			</div>
-			<?php if (!empty($IsOrkAdmin)):
+			<?php endif; ?>
+			<?php if (!empty($CanManageLifecycle)):
 				$isActive = ($AdminInfo['Active'] ?? 'Active') === 'Active'; ?>
 			<div class="ka-ops-row">
 				<div class="ka-ops-info">
@@ -729,8 +731,8 @@ include __DIR__ . '/_ka_modal_chrome.tpl';
 	</div>
 </div>
 
-<!-- ---- Principality Status (ORK Admins only) ---- -->
-<?php if (!empty($IsOrkAdmin) && !empty($AdminInfo['IsPrincipality'])): ?>
+<!-- ---- Principality Status ---- -->
+<?php if (!empty($CanManageLifecycle) && !empty($AdminInfo['IsPrincipality'])): ?>
 <div class="ka-overlay" id="ka-prinz-overlay">
 	<div class="ka-modal-box" style="width:520px">
 		<div class="ka-modal-header">
@@ -888,7 +890,6 @@ var KaConfig = {
 	   string may hardcode either word. */
 	entityLabelLc:    <?= json_encode(strtolower($entityLabel), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	canManage:        true,
-	isOrkAdmin:       <?= !empty($IsOrkAdmin) ? 'true' : 'false' ?>,
 	parkTitleOptions: <?= json_encode($ParkTitleId_options ?? [], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	parkEditLookup:   <?= json_encode(array_values($park_edit_lookup ?? []), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	adminConfig:      <?= json_encode($AdminConfig ?? [], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
@@ -3097,7 +3098,7 @@ var KaConfig = {
 	   PRINCIPALITY STATUS
 	   ══════════════════════════════════════════════ */
 	(function() {
-		if (!KaConfig.isOrkAdmin) return;
+		if (!gid('ka-prinz-overlay')) return;
 
 		kaAc({ inputId:'ka-prinz-parent-name', hiddenId:'ka-prinz-parent-id', resultsId:'ka-prinz-parent-results',
 			fetchFn: kaSearchKingdoms });

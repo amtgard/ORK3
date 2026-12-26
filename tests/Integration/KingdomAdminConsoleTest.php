@@ -398,12 +398,23 @@ final class KingdomAdminConsoleTest extends TestCase
         $body = substr($base, $at, (int)strpos($base, 'function has_kingdom_officer_standing(') - $at);
         self::assertStringContainsString('$this->Court->can_manage($uid, $kingdomId, 0)', $body);
         self::assertStringContainsString('can_open_kingdom_bonus_credits($uid, $kingdomId)', $body);
+        self::assertStringContainsString('can_manage_kingdom_lifecycle($uid)', $body, 'whoever may retire kingdoms must reach the controls');
 
         self::assertSame(
             2,
             substr_count(self::code(self::CONTROLLER), '!$this->has_kingdom_admin_standing('),
             'both front doors must ask the base helper, so the nav and the console agree'
         );
+    }
+
+    /** Status and sponsor controls ask what KingdomAjax setstatus/setparent ask. */
+    public function testLifecycleControlsFollowTheirOwnPermission(): void
+    {
+        self::assertStringContainsString("'global.kingdom.manage', 'global', 0, AUTH_ADMIN", self::code('system/lib/system/class.Controller.php'));
+        $modals = self::code('orkui/template/revised-frontend/partials/_kingdom_admin_modals.tpl');
+        self::assertMatchesRegularExpression('/if \(!empty\(\$CanManageLifecycle\)\):\s*\$isActive/', $modals);
+        self::assertStringContainsString("!empty(\$CanManageLifecycle) && !empty(\$AdminInfo['IsPrincipality'])", $modals);
+        self::assertStringContainsString("!empty(\$CanManageLifecycle) && !empty(\$AdminInfo['IsPrincipality'])", self::code(self::PAGE));
     }
 
     public function testCourtAndBonusTilesAreGatedAndWired(): void

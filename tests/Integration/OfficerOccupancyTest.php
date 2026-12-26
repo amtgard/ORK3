@@ -59,6 +59,7 @@ final class OfficerOccupancyTest extends TestCase
         );
         $this->pdo->exec("DELETE FROM ork_officer_history WHERE role LIKE '" . self::MARKER . "%'");
         $this->pdo->exec("DELETE FROM ork_officer WHERE role LIKE '" . self::MARKER . "%'");
+        $this->pdo->exec("DELETE rp, r FROM ork_role r LEFT JOIN ork_role_permission rp ON rp.role_id = r.role_id WHERE r.name LIKE 'officer:" . self::MARKER . "%'");
         $this->pdo->exec("DELETE FROM ork_officer_position WHERE canonical_key LIKE '" . self::MARKER . "%'");
         $this->pdo->exec('DELETE FROM ork_park WHERE park_id IN (' . self::PARK_A . ', ' . self::PARK_B . ')');
         $this->pdo->exec('DELETE FROM ork_kingdom WHERE kingdom_id = ' . self::RETIRED_KINGDOM);
@@ -210,6 +211,87 @@ final class OfficerOccupancyTest extends TestCase
             (int) $stmt->fetchColumn(),
             'retire is cross-scope; one-seat is per-scope. Collapsing them breaks retirement.'
         );
+    }
+
+    /** A holder who cannot be removed stops the retirement, and nobody else is removed either. */
+    public function testRetireStopsWhenAHolderCannotBeRemoved(): void
+    {
+        $positionId = $this->seedPosition('stuck', 'crown', 1);
+        $role = self::MARKER . '_stuck';
+        // No ork_authorization row behind the seat, so Common::set_officer() does nothing.
+        $this->seatRaw($positionId, $role, $this->seededMundanes[0]);
+
+        $r = $this->positions->RetirePosition([
+            'Token' => $this->fixture->createAuthorizedOfficer(), 'KingdomId' => self::KINGDOM_ID, 'ParkId' => 0,
+            'PositionId' => $positionId,
+        ]);
+        self::assertSame(3, (int) $r['Status']);
+        self::assertStringContainsString('was not retired', (string) $r['Error']);
+        self::assertNull($this->pdo->query("SELECT retired_at FROM ork_officer_position WHERE position_id = $positionId")->fetchColumn());
+        self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM ork_officer WHERE position_id = $positionId AND mundane_id > 0")->fetchColumn());
+    }
+
+    /** Permissions the editor may not give refuse the whole edit, with the reason shown. */
+    public function testARefusedPermissionChangeUndoesTheWholeEdit(): void
+    {
+        $positionId = $this->seededPositions['support_a'];
+        [$actor, $token] = $this->rbac->seedPlayer('positioneditor', true);
+        $this->rbac->assignRole($actor, $this->rbac->seedRoleWith('kingdom.officer.position.manage', 'kingdom'), ['kingdom_id' => self::KINGDOM_ID]);
+        $edit = fn (array $keys): array => $this->positions->EditPosition([
+            'Token' => $token, 'KingdomId' => self::KINGDOM_ID, 'ParkId' => 0, 'PositionId' => $positionId,
+            'Fields' => ['title' => 'Renamed', 'permission_keys' => $keys],
+        ]);
+        $office = fn (): array => $this->pdo->query("SELECT title, rbac_role_id FROM ork_officer_position WHERE position_id = $positionId")->fetch(PDO::FETCH_ASSOC);
+        $before = $office();
+
+        $r = $edit(['kingdom.config.edit']);
+        self::assertSame(5, (int) $r['Status']);
+        self::assertStringNotContainsString('Not authorized', (string) $r['Error']);
+        self::assertSame($before, $office());
+        self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM ork_role WHERE name = 'officer:" . self::MARKER . "_support_a'")->fetchColumn());
+    }
+
+    /** An office with no role gets its own when permissions are chosen; its holder gets them. */
+    public function testChoosingPermissionsGivesTheOfficeItsOwnRole(): void
+    {
+        $positionId = $this->seededPositions['support_a'];
+        $base = ['Token' => $this->fixture->createAuthorizedOfficer(), 'KingdomId' => self::KINGDOM_ID, 'ParkId' => 0, 'PositionId' => $positionId];
+        self::assertSame(0, (int) $this->positions->SetOccupant($base + ['MundaneId' => $this->seededMundanes[0]])['Status']);
+
+        $r = $this->positions->EditPosition($base + ['Fields' => ['permission_keys' => ['kingdom.details.edit']]]);
+        self::assertSame(0, (int) $r['Status'], (string) ($r['Error'] ?? ''));
+
+        $keys = $this->pdo->query(
+            "SELECT perm.`key` FROM ork_officer_position p
+               JOIN ork_role r ON r.role_id = p.rbac_role_id AND r.name = CONCAT('officer:', p.canonical_key)
+               JOIN ork_role_permission rp ON rp.role_id = r.role_id
+               JOIN ork_permission perm ON perm.permission_id = rp.permission_id
+               JOIN ork_user_role ur ON ur.role_id = r.role_id AND ur.mundane_id = " . $this->seededMundanes[0] . "
+              WHERE p.position_id = $positionId"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        self::assertSame(['kingdom.details.edit'], $keys);
+    }
+
+    /** Dates and note land on the term of either kind of office. */
+    public function testSetOccupantRecordsDatesAndNote(): void
+    {
+        $next = $this->seedMundane('next');
+        foreach (['crown_a', 'support_a'] as $office) {
+            $r = $this->positions->SetOccupant($this->historyBase($office) + [
+                'MundaneId' => $this->seededMundanes[0], 'TermStart' => '2024-01-05', 'Note' => 'Elected at Althing',
+            ]);
+            self::assertSame(0, (int) $r['Status'], (string) ($r['Error'] ?? ''));
+            $row = $this->historyRow('position_id = ' . $this->seededPositions[$office]);
+            self::assertSame(['2024-01-05', null, 1, 'Elected at Althing'], [$row['start_date'], $row['end_date'], (int) $row['is_current'], $row['notes']]);
+        }
+
+        // A successor's backdated start ends the outgoing term that day; one before it is refused.
+        $crown = $this->historyBase() + ['MundaneId' => $next];
+        self::assertSame(4, (int) $this->positions->SetOccupant($crown + ['TermStart' => '2023-12-01'])['Status']);
+        self::assertSame(0, (int) $this->positions->SetOccupant($crown + ['TermStart' => '2024-07-01'])['Status']);
+        $terms = $this->pdo->query('SELECT mundane_id, start_date, end_date FROM ork_officer_history WHERE position_id = '
+            . $this->seededPositions['crown_a'] . ' ORDER BY start_date')->fetchAll(PDO::FETCH_NUM);
+        self::assertEquals([[$this->seededMundanes[0], '2024-01-05', '2024-07-01'], [$next, '2024-07-01', null]], $terms);
     }
 
     /**

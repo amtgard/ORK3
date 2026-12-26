@@ -83,7 +83,7 @@ class Park extends Ork3
      * One Queue member is not a work queue at all: 'WaiveredMembers' is the
      * blast radius for the Reset Waivers action, so the confirm modal can say
      * how many players are about to be cleared. It is scoped exactly like that
-     * UPDATE -- park_id + waivered = 1, with NO active filter. Adding one here
+     * UPDATE -- park_id + waivered = 1, Legends skipped, with NO active filter. Adding one here
      * would under-report what the reset is about to clear.
      *
      * QuietDays is NULL, never 0 and never an absurd number, when the park has
@@ -157,7 +157,7 @@ class Park extends Ork3
                     AND m.waivered = 0 AND m.active = 1) AS unwaivered_active,
                 (SELECT COUNT(*) FROM " . DB_PREFIX . "mundane m
                   WHERE m.park_id = " . $park_id . "
-                    AND m.waivered = 1) AS waivered_members,
+                    AND m.waivered = 1 AND m.is_legend = 0) AS waivered_members,
                 (SELECT COUNT(*) FROM " . DB_PREFIX . "recommendations rc
                     JOIN " . DB_PREFIX . "mundane rm ON rm.mundane_id = rc.mundane_id
                   WHERE rm.park_id = " . $park_id . "
@@ -1431,7 +1431,7 @@ class Park extends Ork3
             && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.officer.set', 'park', $request[ 'ParkId' ], AUTH_EDIT)
         ) {
             if (Legend::isLegend((int)($request['MundaneId'] ?? 0))) {
-                return NoAuthorization(Legend::REFUSED);
+                return NoAuthorization(null, Legend::REFUSED);
             }
             if (!isset($request['KingdomId'])) {
                 if (!isset($request['ParkId'])) {
