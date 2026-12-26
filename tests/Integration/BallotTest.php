@@ -74,6 +74,55 @@ final class BallotTest extends TestCase
         $this->refused('already voted', fn () => $this->b->cast($a, $id, [$item => 'yes']));
     }
 
+    /** A double click, or two tabs: the vote that waited must see the one that went through. */
+    public function testVotingTwiceAtOnceCountsOnce(): void
+    {
+        [$id, $item] = $this->election();
+        $a = $this->voter('ann');
+        $this->stand($item, $a);
+        $this->openNow($id);
+        $this->b->load($id);
+        $row = DB_PREFIX . "ballot_roll WHERE ballot_id = $id AND mundane_id = $a";
+        $this->whileAnotherWrites(
+            "SELECT 1 FROM $row FOR UPDATE",
+            'UPDATE ' . str_replace(' WHERE', " SET voted_method = 'online' WHERE", $row),
+            fn () => $this->refused('already voted', fn () => $this->b->cast($a, $id, [$item => 'yes']))
+        );
+        $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "ballot_cast WHERE item_id = $item")->fetchColumn(), 'only the first counts');
+    }
+
+    public function testABusyBallotSaysSoAndNothingElse(): void
+    {
+        [$id, $item] = $this->election();
+        $a = $this->voter('ann');
+        $this->stand($item, $a);
+        $this->openNow($id);
+        $this->b->load($id);
+        $this->whileHeld('ballot', 'ballot_id', $id, fn () => $this->b->cast($a, $id, [$item => 'yes']));
+        $this->whileHeld('ballot', 'ballot_id', $id, fn () => $this->b->paperVoter($this->pm, $id, $a, true));
+        $this->b->cast($a, $id, [$item => 'yes']);
+        $this->closeNow($id);
+        $this->b->load($id);
+        $this->whileHeld('ballot', 'ballot_id', $id, fn () => $this->b->certify($this->pm, $id));
+        $this->b->certify($this->pm, $id);
+        $this->assertSame('certified', $this->b->load($id)['status']);
+    }
+
+    public function testCarryingSeesWhatWasJustPutOnTheOtherAgenda(): void
+    {
+        $althing = fn () => $this->b->create($this->pm, ['kind' => 'althing', 'scope_type' => 'kingdom', 'scope_id' => 17]);
+        [$talk, $next] = [$althing(), $althing()];
+        $item = $this->b->saveItem($this->pm, $talk, ['item_type' => 'discussion', 'title' => 'Later start']);
+        $this->b->update($this->pm, $talk, ['meeting_at' => self::in('+40 days'), 'override_note' => 'x']);
+        $this->b->post($this->pm, $talk);
+        $this->whileAnotherWrites(
+            'SELECT 1 FROM ' . DB_PREFIX . "ballot WHERE ballot_id = $next FOR UPDATE",
+            'INSERT INTO ' . DB_PREFIX . "ballot_item (ballot_id, sort_order, item_type, title) VALUES ($next, 0, 'motion', 'Later start')",
+            fn () => $this->refused('already on', fn () => $this->b->carry($this->pm, $item, $next))
+        );
+        $this->assertCount(1, $this->items($next));
+    }
+
     public function testEmojiAreStoredWholeAndTheSharedConnectionIsPutBack(): void
     {
         global $DB;

@@ -97,6 +97,55 @@ final class CorporaOutlineTest extends TestCase
         $this->assertSame([], $r['moved']);
     }
 
+    /** Items a and b, then a note belonging to the section, then c: the editor lets a list go on past a note. */
+    private function interrupted(): array
+    {
+        $block = fn ($kind, $depth, $text) => ['kind' => $kind, 'depth' => $depth, 'text' => $text];
+        return CorporaOutline::number([
+            $block('article', 0, 'One'), $block('section', 1, 'S'), $block('item', 2, 'Zero'), $block('item', 2, 'First'),
+            $block('item', 3, 'A'), $block('item', 3, 'B'), $block('para', 2, 'Note'), $block('item', 3, 'C'), $block('item', 2, 'Last'),
+        ]);
+    }
+
+    public function testANoteInTheMiddleOfAListDoesNotEndIt(): void
+    {
+        $nodes = $this->interrupted();
+        $this->assertSame(['I', 'I.1', 'I.1.1', 'I.1.2', 'I.1.2.a', 'I.1.2.b', 'I.1 ¶1', 'I.1.2.c', 'I.1.3'], array_column($nodes, 'cite'));
+        $same = CorporaOutline::apply($nodes, []);
+        $this->assertSame([], $same['moved']);
+        $this->assertSame($nodes, $same['nodes']);
+
+        $closed = CorporaOutline::apply($nodes, [['op' => 'strike', 'cite' => 'I.1.2.a']]);
+        $this->assertSame(['I.1.2.b' => 'I.1.2.a', 'I.1.2.c' => 'I.1.2.b'], $closed['moved']);
+
+        $added = CorporaOutline::apply($nodes, [['op' => 'insert_under', 'cite' => 'I.1.2', 'text' => 'D']]);
+        $this->assertSame(['I.1.2.d'], $added['added']);
+        $this->assertSame([], $added['moved']);
+    }
+
+    public function testStrikingTakesWhatIsUnderAnItemAndNothingElse(): void
+    {
+        $nodes = $this->interrupted();
+        $note  = CorporaOutline::apply($nodes, [['op' => 'strike', 'cite' => 'I.1 ¶1']]);
+        $this->assertSame(['I.1 ¶1'], $note['struck']);
+        $this->assertSame([], $note['moved']);
+
+        $item = CorporaOutline::apply($nodes, [['op' => 'strike', 'cite' => 'I.1.2']]);
+        $this->assertSame(['I.1.2', 'I.1.2.a', 'I.1.2.b', 'I.1.2.c'], $item['struck']);
+        $this->assertSame(['I.1.3' => 'I.1.2'], $item['moved']);
+        $shown = CorporaOutline::describe($nodes, [['op' => 'strike', 'cite' => 'I.1.2']]);
+        $this->assertSame(['I.1.2.a', 'I.1.2.b', 'I.1.2.c'], array_column($shown[0]['children'], 'cite'), 'voters are shown just what goes');
+    }
+
+    public function testTextUnderAVeryDeepItemIsMarkedLikeOtherListsThere(): void
+    {
+        $block = fn ($kind, $depth) => ['kind' => $kind, 'depth' => $depth, 'text' => 'Words'];
+        $nodes = CorporaOutline::number([$block('article', 0), $block('section', 1), $block('item', 2), $block('item', 3), $block('item', 4), $block('item', 5), $block('item', 6)]);
+        $deep  = $nodes[6]['cite'];
+        $this->assertSame('I.1.1.a.i.1.a', $deep);
+        $this->assertSame([$deep . '.i'], CorporaOutline::apply($nodes, [['op' => 'insert_under', 'cite' => $deep, 'text' => 'New']])['added']);
+    }
+
     public function testDiffGivesBackBothTexts(): void
     {
         foreach ([['a b c d', 'a x c d e'], ['', 'new words'], ['same', 'same'], ['held no earlier than 15 days', 'held no earlier than one week (7 calendar days)']] as [$a, $b]) {

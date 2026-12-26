@@ -510,7 +510,7 @@ class Ballot extends BallotStore
     /** A proposal leaves an agenda undecided: it can go on another, unless it is on one already. */
     private function releaseProposal(int $proposalId, int $fromBallot): void
     {
-        $r = $this->row('SELECT status FROM ' . DB_PREFIX . 'corpora_proposal WHERE proposal_id = :p FOR UPDATE', ['p' => $proposalId]);
+        $r = $this->locked('SELECT status FROM ' . DB_PREFIX . 'corpora_proposal WHERE proposal_id = :p', ['p' => $proposalId])[0] ?? null;
         if (($r['status'] ?? '') === 'scheduled' && $this->agendaWith($proposalId, $fromBallot) === '') {
             Ork3::$Lib->corpora->setVoteStatus($proposalId, 'finalized');
         }
@@ -669,6 +669,10 @@ class Ballot extends BallotStore
     public function carry(int $uid, int $itemId, int $toBallotId = 0): int
     {
         return $this->settled($this->item($itemId)['ballot_id'], function () use ($uid, $itemId, $toBallotId) {
+            if ($toBallotId) {
+                // Before anything is read, or what someone else just put on that agenda would not be seen.
+                $this->hold($toBallotId, ['draft'], 'Choose a draft Althing of the same group.');
+            }
             $item = $this->item($itemId);
             $b    = $this->requireManage($uid, $item['ballot_id'], ['posted', 'closed', 'certified']);
             if ($item['item_type'] !== 'discussion') {
@@ -678,7 +682,6 @@ class Ballot extends BallotStore
                 throw new BallotRefusal($block);
             }
             if ($toBallotId) {
-                $this->hold($toBallotId, ['draft'], 'Choose a draft Althing of the same group.');
                 $to = $this->requireManage($uid, $toBallotId, ['draft']);
                 if ($to['kind'] !== 'althing' || $to['scope_type'] !== $b['scope_type'] || $to['scope_id'] !== $b['scope_id']) {
                     throw new BallotRefusal('Choose a draft Althing of the same group.');
@@ -1006,7 +1009,7 @@ class Ballot extends BallotStore
             if ($to !== 'clear' && $note === '') {
                 throw new BallotRefusal('Say why. The reason is kept with the roll.');
             }
-            $r = $this->row('SELECT * FROM ' . DB_PREFIX . 'ballot_roll WHERE ballot_id = :b AND mundane_id = :m FOR UPDATE', ['b' => $ballotId, 'm' => $mundaneId]);
+            $r = $this->locked('SELECT * FROM ' . DB_PREFIX . 'ballot_roll WHERE ballot_id = :b AND mundane_id = :m', ['b' => $ballotId, 'm' => $mundaneId])[0] ?? null;
             if (($r['voted_method'] ?? null) !== null) {
                 throw new BallotRefusal($p['persona'] . ' has already voted, and a secret ballot cannot be taken back.');
             }
@@ -1157,13 +1160,15 @@ class Ballot extends BallotStore
         $park = (int) ($this->player($uid)['park_id'] ?? 0);
 
         $this->atomically(function () use ($uid, $ballotId, $votes, $park) {
-            $lock = $this->row('SELECT status, vote_close_at FROM ' . DB_PREFIX . 'ballot WHERE ballot_id = :b LOCK IN SHARE MODE', ['b' => $ballotId]);
-            if ($lock['status'] !== 'open' || $lock['vote_close_at'] <= self::now()) {
+            $lock = $this->locked('SELECT status, vote_close_at FROM ' . DB_PREFIX . 'ballot WHERE ballot_id = :b', ['b' => $ballotId], 'LOCK IN SHARE MODE')[0] ?? null;
+            if ($lock === null || $lock['status'] !== 'open' || $lock['vote_close_at'] <= self::now()) {
                 throw new BallotRefusal('Voting has closed.');
             }
-            // Someone who became eligible after voting opened is not on the roll yet.
-            $this->run('INSERT IGNORE INTO ' . DB_PREFIX . 'ballot_roll (ballot_id, mundane_id, park_id, eligible) VALUES (' . $ballotId . ', ' . $uid . ', ' . $park . ', 1)');
-            $r = $this->row('SELECT voted_method, override FROM ' . DB_PREFIX . 'ballot_roll WHERE ballot_id = :b AND mundane_id = :m FOR UPDATE', ['b' => $ballotId, 'm' => $uid]);
+            // Someone who became eligible after voting opened is not on the roll yet. A row already there is held
+            // for writing at once: INSERT IGNORE would share it, and a double click would deadlock with itself.
+            $this->run('INSERT INTO ' . DB_PREFIX . 'ballot_roll (ballot_id, mundane_id, park_id, eligible) VALUES (' . $ballotId . ', ' . $uid . ', ' . $park . ', 1)
+                        ON DUPLICATE KEY UPDATE mundane_id = VALUES(mundane_id)');
+            $r = $this->locked('SELECT voted_method, override FROM ' . DB_PREFIX . 'ballot_roll WHERE ballot_id = :b AND mundane_id = :m', ['b' => $ballotId, 'm' => $uid])[0] ?? throw BallotRefusal::busy();
             if ($r['voted_method'] !== null || $r['override'] === 'removed') {
                 throw new BallotRefusal('You have already voted.');
             }
@@ -1182,7 +1187,7 @@ class Ballot extends BallotStore
     /** Holds the ballot for the rest of the transaction. Call it first, so everything read after it is settled. */
     private function hold(int $ballotId, array $statuses, string $refusal): void
     {
-        $lock = $this->row('SELECT status FROM ' . DB_PREFIX . 'ballot WHERE ballot_id = :b FOR UPDATE', ['b' => $ballotId]);
+        $lock = $this->locked('SELECT status FROM ' . DB_PREFIX . 'ballot WHERE ballot_id = :b', ['b' => $ballotId])[0] ?? null;
         if (!in_array($lock['status'] ?? '', $statuses, true)) {
             throw new BallotRefusal($refusal);
         }
@@ -1197,7 +1202,7 @@ class Ballot extends BallotStore
         $b = $this->requireManage($uid, $ballotId, ['open', 'closed']);
         $cleared = $this->atomically(function () use ($ballotId, $mundaneId, $voted) {
             $this->hold($ballotId, ['open', 'closed'], 'It has already been certified.');
-            $r = $this->row('SELECT voted_method, ' . self::onRollSql('r') . ' AS on_roll FROM ' . DB_PREFIX . 'ballot_roll r WHERE r.ballot_id = :b AND r.mundane_id = :m FOR UPDATE', ['b' => $ballotId, 'm' => $mundaneId]);
+            $r = $this->locked('SELECT voted_method, ' . self::onRollSql('r') . ' AS on_roll FROM ' . DB_PREFIX . 'ballot_roll r WHERE r.ballot_id = :b AND r.mundane_id = :m', ['b' => $ballotId, 'm' => $mundaneId])[0] ?? null;
             if ($r === null || !$r['on_roll']) {
                 throw new BallotRefusal('They are not on the roll. Add them first.');
             }

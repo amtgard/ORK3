@@ -393,13 +393,13 @@
 		var moved = problems.filter(function (p) { return p.level === 'moved'; }), said = {}, ids = [];
 		moved.forEach(function (p) { if (!said[p.id]) { said[p.id] = []; ids.push(p.id); } said[p.id].push(p.text); });
 		window.BlAsk('Update these references? Untick any you have already corrected by hand.', ids.map(function (id) { return moved.filter(function (p) { return p.id === id; })[0].cite + ': ' + said[id].join(' '); }), 'Update them', true).then(function (on) {
-			if (on) { save({ follow: 1, keep: ids.filter(function (id, i) { return on.indexOf(i) < 0; }).map(indexOf) }).catch(function () { /* said on the page */ }); }
+			if (on) { save({ follow: 1, keep: ids.filter(function (id, i) { return on.indexOf(i) < 0; }) }).catch(function () { /* said on the page */ }); }
 		});
 	};
 
 	/* -- saving --------------------------------------------------------------------------------------------- */
 	function note(text) { $('ce-note').textContent = text; }
-	var edits = 0;
+	var edits = 0, waiting = null; // what was asked of save() while it was busy
 	function touched() {
 		dirty = true;
 		edits++;
@@ -408,19 +408,21 @@
 		clearTimeout(timer);
 		timer = setTimeout(save, 1500);
 	}
+	/** o.follow also updates references to what was renumbered, but for the blocks (by id) in o.keep. */
 	function save(o) {
-		o = o || {};
+		o = o || waiting || {};
 		clearTimeout(timer);
 		if (stopped && !o.force) { return Promise.reject(new Error('stopped')); }
-		if (saving) { timer = setTimeout(save, 500); return Promise.reject(new Error('busy')); }
+		if (saving) { waiting = o; timer = setTimeout(save, 500); return Promise.reject(new Error('busy')); }
 		saving = true;
+		waiting = null;
 		var sent = blocks, at = edits, d = new FormData();
 		status.textContent = 'Saving';
 		d.append('document_id', E.id);
 		d.append('revision', revision);
 		d.append('blocks', JSON.stringify(O.pack(sent)));
 		if (o.force) { d.append('force', '1'); }
-		if (o.follow) { d.append('follow', '1'); (o.keep || []).forEach(function (i) { d.append('keep[]', i); }); }
+		if (o.follow) { d.append('follow', '1'); o.keep.map(indexOf).forEach(function (i) { if (i >= 0) { d.append('keep[]', i); } }); }
 		return window.BlSend('outline_save', d).then(function (r) {
 			saving = false;
 			stopped = false;
@@ -444,7 +446,7 @@
 			if (err.code === 9) { // BallotRefusal::CONFLICT
 				stopped = true;
 				return window.BlAsk('Someone else changed this draft since you opened it. Replace their version with yours?', ['Go back keeps both for now: copy what you need, then reload to see theirs.'], 'Replace theirs').then(function (yes) {
-					if (yes) { return save({ force: 1 }); }
+					if (yes) { return save(Object.assign({}, o, { force: 1 })); }
 					note('Saving is off until you reload.');
 				});
 			}

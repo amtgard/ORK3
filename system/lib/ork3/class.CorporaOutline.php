@@ -554,21 +554,39 @@ class CorporaOutline
         return -1;
     }
 
-    /** First index after $i that is not below it. */
-    public static function endOf(array $nodes, int $i): int
+    /**
+     * Indexes of everything under node $i. A list goes on past unnumbered text that
+     * belongs higher up, so that text is passed over; nothing is under it.
+     *
+     * @return list<int>
+     */
+    public static function under(array $nodes, int $i): array
     {
-        $j = $i + 1;
-        while ($j < count($nodes) && $nodes[$j]['depth'] > $nodes[$i]['depth']) {
-            $j++;
+        $out = [];
+        if ($i < 0 || self::isLoose($nodes[$i]['kind'])) {
+            return $out;
         }
-        return $j;
+        for ($j = $i + 1; $j < count($nodes); $j++) {
+            if ($nodes[$j]['depth'] > $nodes[$i]['depth']) {
+                $out[] = $j;
+            } elseif (!self::isLoose($nodes[$j]['kind'])) {
+                break;
+            }
+        }
+        return $out;
+    }
+
+    /** The index just past node $i and everything under it. */
+    private static function endOf(array $nodes, int $i): int
+    {
+        return max([$i, ...self::under($nodes, $i)]) + 1;
     }
 
     /** Index of the node's parent, or -1. */
     private static function parentOf(array $nodes, int $i): int
     {
         for ($j = $i - 1; $j >= 0; $j--) {
-            if ($nodes[$j]['depth'] < $nodes[$i]['depth']) {
+            if ($nodes[$j]['depth'] < $nodes[$i]['depth'] && !self::isLoose($nodes[$j]['kind'])) {
                 return $j;
             }
         }
@@ -739,7 +757,7 @@ class CorporaOutline
                 }
                 continue;
             }
-            if (in_array($n['kind'], ['article', 'section'], true) && self::endOf($nodes, $i) === $i + 1) {
+            if (in_array($n['kind'], ['article', 'section'], true) && !self::under($nodes, $i)) {
                 $say($i, 'info', 'Nothing is under this heading.');
             }
             $words = self::plain($text);
@@ -992,7 +1010,7 @@ class CorporaOutline
                     }
                     break;
                 case 'strike':
-                    for ($j = $i, $end = self::endOf($nodes, $i); $j < $end; $j++) {
+                    foreach ([$i, ...self::under($nodes, $i)] as $j) {
                         $drop[$j] = true;
                         $by[$j]   = $from['by'];
                     }
@@ -1052,14 +1070,16 @@ class CorporaOutline
         $loose = [];     // parent => how much unnumbered text and how many tables it has
         foreach ($out as $n) {
             $d = $n['depth'];
-            foreach ([&$shift, &$prev, &$path] as &$levels) {
-                foreach (array_keys($levels) as $k) {
-                    if ($k > $d) {
-                        unset($levels[$k]);
+            if (!self::isLoose($n['kind'])) {
+                foreach ([&$shift, &$prev, &$path] as &$levels) {
+                    foreach (array_keys($levels) as $k) {
+                        if ($k > $d) {
+                            unset($levels[$k]);
+                        }
                     }
                 }
+                unset($levels);
             }
-            unset($levels);
             $under = '';
             for ($p = $d - 1; $p >= 0 && $under === ''; $p--) {
                 $under = $path[$p] ?? '';
@@ -1114,14 +1134,13 @@ class CorporaOutline
     /** Depth, style and kind of a new last child of node $i. */
     private static function childShape(array $nodes, int $i): array
     {
-        for ($j = $i + 1, $end = self::endOf($nodes, $i); $j < $end; $j++) {
+        foreach (self::under($nodes, $i) as $j) {
             if ($nodes[$j]['depth'] === $nodes[$i]['depth'] + 1 && $nodes[$j]['style'] !== '') {
                 return ['depth' => $nodes[$j]['depth'], 'style' => $nodes[$j]['style'], 'kind' => $nodes[$j]['kind']];
             }
         }
-        $styles = [0 => 'num', 1 => 'num', 2 => 'alpha', 3 => 'roman', 4 => 'num', 5 => 'alpha'];
-        $depth  = $nodes[$i]['depth'];
-        return ['depth' => $depth + 1, 'style' => $styles[$depth] ?? 'num', 'kind' => $depth === 0 ? 'section' : 'item'];
+        $depth = $nodes[$i]['depth'];
+        return ['depth' => $depth + 1, 'style' => self::styleAt($depth + 1), 'kind' => $depth === 0 ? 'section' : 'item'];
     }
 
     /** Typed text on one line, or a table with its rows squared up. */
@@ -1175,7 +1194,7 @@ class CorporaOutline
                         break;
                     case 'strike':
                         $row['instruction'] = 'STRIKE ' . $cite . ($range !== '' ? ' and RENUMBER the current ' . $range : '') . '.';
-                        for ($j = $i + 1, $end = self::endOf($nodes, $i); $j < $end; $j++) {
+                        foreach (self::under($nodes, $i) as $j) {
                             $row['children'][] = ['cite' => $nodes[$j]['cite'], 'marker' => $nodes[$j]['marker'], 'depth' => $nodes[$j]['depth'] - $node['depth'], 'text' => $nodes[$j]['text']];
                         }
                         break;
@@ -1388,7 +1407,7 @@ class CorporaOutline
                 $say('block', $cite . ' is not the provision this was written to follow. The corpora may have been renumbered. Remove this change and add it again in the right place.');
             }
             if ($op === 'strike') {
-                $under = self::endOf($nodes, $i) - $i - 1;
+                $under = count(self::under($nodes, $i));
                 if ($under > 0) {
                     $say('warn', 'Striking ' . $cite . ' also removes the ' . $under . ' item' . ($under === 1 ? '' : 's') . ' under it.');
                 }

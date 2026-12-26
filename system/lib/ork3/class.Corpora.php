@@ -456,7 +456,7 @@ class Corpora extends BallotStore
     /** @return list<string> */
     private static function textsUnder(array $nodes, int $i): array
     {
-        return array_map([CorporaOutline::class, 'cleanInput'], array_column(array_slice($nodes, $i + 1, CorporaOutline::endOf($nodes, $i) - $i - 1), 'text'));
+        return array_map([CorporaOutline::class, 'cleanInput'], array_column(array_intersect_key($nodes, array_flip(CorporaOutline::under($nodes, $i))), 'text'));
     }
 
     private function track(array $doc, array $proposals, ?array $only): array
@@ -493,7 +493,7 @@ class Corpora extends BallotStore
                         $mine[$cite] = $p['title'];
                     }
                     if ($c['op'] === 'strike') {
-                        for ($j = $i, $end = CorporaOutline::endOf($nodes, $i); $j < $end; $j++) {
+                        foreach ([$i, ...CorporaOutline::under($nodes, $i)] as $j) {
                             $under = $nodes[$j]['cite'];
                             if (isset($touched[$under])) {
                                 $why = 'It strikes ' . $under . ', which is also changed by "' . $touched[$under] . '".';
@@ -564,7 +564,7 @@ class Corpora extends BallotStore
         }
         return $this->atomically(function () use ($uid, $kingdomId, $ids, $label, $revision, $publish) {
             // Holding the current version keeps a second reviewer from writing the same proposals in twice.
-            $this->row('SELECT document_id FROM ' . DB_PREFIX . 'corpora_document WHERE kingdom_id = :k AND status = \'current\' FOR UPDATE', ['k' => $kingdomId]);
+            $this->locked('SELECT document_id FROM ' . DB_PREFIX . 'corpora_document WHERE kingdom_id = :k AND status = \'current\'', ['k' => $kingdomId]);
             $t = $this->tracked($kingdomId, $ids) ?? throw new BallotRefusal('There is no current version to build on.');
             if (!hash_equals($t['document']['revision'], $revision)) {
                 throw new BallotRefusal('The corpora changed while you were looking at this. Reload and check it again.');
@@ -696,8 +696,7 @@ class Corpora extends BallotStore
     /** Changes words in the current version, and in every draft and proposal quoting them. */
     private function replaceText(int $uid, int $documentId, string $cite, string $old, string $new, array $log): void
     {
-        $this->atomically(function () use ($uid, $documentId, $cite, $old, $new, $log) {
-            $this->row('SELECT document_id FROM ' . DB_PREFIX . 'corpora_document WHERE document_id = :d FOR UPDATE', ['d' => $documentId]);
+        $this->holding('corpora_document', 'document_id', $documentId, function () use ($uid, $documentId, $cite, $old, $new, $log) {
             $doc = $this->document($documentId);
             $i   = CorporaOutline::indexOf($doc['nodes'] ?? [], $cite);
             if ($doc === null || $doc['status'] !== 'current' || $i < 0 || $doc['nodes'][$i]['text'] !== $old) {
@@ -706,7 +705,7 @@ class Corpora extends BallotStore
             $kid                      = (int) $doc['kingdom_id'];
             $doc['nodes'][$i]['text'] = $new;
             $this->patch('corpora_document', 'document_id', $documentId, ['nodes_json' => self::encode($doc['nodes'])]);
-            foreach ($this->rows('SELECT document_id, nodes_json FROM ' . DB_PREFIX . 'corpora_document WHERE kingdom_id = :k AND status = \'draft\' FOR UPDATE', ['k' => $kid]) as $d) {
+            foreach ($this->locked('SELECT document_id, nodes_json FROM ' . DB_PREFIX . 'corpora_document WHERE kingdom_id = :k AND status = \'draft\'', ['k' => $kid]) as $d) {
                 $nodes = json_decode((string) $d['nodes_json'], true) ?: [];
                 $same  = array_keys(array_column($nodes, 'text'), $old, true);
                 if (count($same) === 1) {
@@ -715,8 +714,8 @@ class Corpora extends BallotStore
                 }
             }
             // Those still to be decided or written in, or only in a draft, which could be deleted. The rest are the record.
-            foreach ($this->rows('SELECT p.proposal_id, p.changes_json FROM ' . DB_PREFIX . 'corpora_proposal p LEFT JOIN ' . DB_PREFIX . 'corpora_document d ON d.document_id = p.incorporated_in
-                                  WHERE p.kingdom_id = :k AND p.document_id > 0 AND p.status NOT IN (\'failed\', \'withdrawn\') AND (p.incorporated_in IS NULL OR d.status = \'draft\') FOR UPDATE', ['k' => $kid]) as $p) {
+            foreach ($this->locked('SELECT p.proposal_id, p.changes_json FROM ' . DB_PREFIX . 'corpora_proposal p LEFT JOIN ' . DB_PREFIX . 'corpora_document d ON d.document_id = p.incorporated_in
+                                  WHERE p.kingdom_id = :k AND p.document_id > 0 AND p.status NOT IN (\'failed\', \'withdrawn\') AND (p.incorporated_in IS NULL OR d.status = \'draft\')', ['k' => $kid]) as $p) {
                 $changes = json_decode((string) $p['changes_json'], true) ?: [];
                 $hit     = false;
                 foreach ($changes as &$c) {
@@ -906,8 +905,8 @@ class Corpora extends BallotStore
         }
         $seen = empty($in['force']) ? (string) ($in['revision'] ?? '') : '';
         $this->atomically(function () use ($proposalId, $set, $p, $seen) {
-            $now = $this->row('SELECT * FROM ' . DB_PREFIX . 'corpora_proposal WHERE proposal_id = :p FOR UPDATE', ['p' => $proposalId]);
-            if ($now['status'] !== $p['status']) {
+            $now = $this->locked('SELECT * FROM ' . DB_PREFIX . 'corpora_proposal WHERE proposal_id = :p', ['p' => $proposalId])[0] ?? null;
+            if ($now === null || $now['status'] !== $p['status']) {
                 throw new BallotRefusal('This proposal has moved on since you opened it. Reload the page.');
             }
             if ($seen !== '' && !hash_equals(self::proposalRevision($now), $seen)) {
@@ -1045,7 +1044,7 @@ class Corpora extends BallotStore
     /** Exactly what voters will read, fixed when the proposal goes on an agenda. */
     public function snapshot(int $kingdomId, int $proposalId): array
     {
-        $r = $this->row('SELECT * FROM ' . DB_PREFIX . 'corpora_proposal WHERE proposal_id = :p AND kingdom_id = :k FOR UPDATE', ['p' => $proposalId, 'k' => $kingdomId])
+        $r = $this->locked('SELECT * FROM ' . DB_PREFIX . 'corpora_proposal WHERE proposal_id = :p AND kingdom_id = :k', ['p' => $proposalId, 'k' => $kingdomId])[0]
             ?? throw new BallotRefusal('That proposal was not found.');
         if ($r['status'] !== 'finalized') {
             throw new BallotRefusal('Only a proposal the committee has forwarded can go on an agenda.');

@@ -32,9 +32,9 @@ final class CorporaProposalTest extends TestCase
         return $id;
     }
 
-    private function original(string $cite): string
+    private function original(string $cite, ?int $document = null): string
     {
-        $n = $this->c->document($this->doc)['nodes'];
+        $n = $this->c->document($document ?? $this->doc)['nodes'];
         return $n[CorporaOutline::indexOf($n, $cite)]['text'];
     }
 
@@ -282,8 +282,17 @@ final class CorporaProposalTest extends TestCase
         $id = $this->draft($a, 'Attend more', [$this->amend('I.1.2', 'Voting members should attend ten times.')]);
         $this->whileHeld('corpora_proposal', 'proposal_id', $id, fn () => $this->c->submitProposal($a, $id));
         $this->whileHeld('corpora_proposal', 'proposal_id', $id, fn () => $this->c->withdrawProposal($a, $id));
+        $this->whileHeld('corpora_proposal', 'proposal_id', $id, fn () => $this->c->saveProposal($a, $id, ['title' => 'Other']));
         $this->c->submitProposal($a, $id);
         $this->assertSame('submitted', $this->c->proposal($id, $a)['status']);
+
+        $now = $this->c->startDraft($this->pm, 17, 'v3', $draft);
+        $fix = fn () => $this->c->fix($this->pm, $draft, 'I.1.2.b', 'Online events count.', 'On-line events count.', 'Spelling');
+        foreach (['corpora_document' => $draft, 'corpora_proposal' => $id] as $table => $row) {
+            $this->whileHeld($table, $table === 'corpora_document' ? 'document_id' : 'proposal_id', $row, $fix);
+        }
+        $this->whileHeld('corpora_document', 'document_id', $now, $fix);
+        $this->assertStringContainsString('Online events', $this->original('I.1.2.b', $draft), 'all of it waits, or a draft would bring the old words back');
     }
 
     public function testAVoteOnWordingThatHasChangedIsRefused(): void

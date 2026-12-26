@@ -145,6 +145,21 @@ trait BallotFixture
         }
     }
 
+    /** Runs $do while another connection has $lock and, half a second later, writes $write and lets go. */
+    private function whileAnotherWrites(string $lock, string $write, callable $do): void
+    {
+        $other = new mysqli(DB_HOSTNAME, DB_USERNAME, DB_PASSWORD, DB_DATABASE, (int) DB_PORT);
+        $other->begin_transaction();
+        $other->query($lock)->free();
+        $other->query('BEGIN NOT ATOMIC DO SLEEP(0.5); ' . $write . '; COMMIT; END', MYSQLI_ASYNC);
+        try {
+            $do();
+        } finally {
+            $other->reap_async_query();
+            $other->close();
+        }
+    }
+
     private static function in(string $when): string
     {
         return date('Y-m-d H:i:s', strtotime($when));

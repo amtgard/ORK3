@@ -89,6 +89,22 @@ class BallotStore extends Ork3
         return $this->rows($sql, $params)[0] ?? null;
     }
 
+    /**
+     * Reads rows and holds them for the rest of the transaction. The database layer
+     * reports a lock it could not get as no rows, so none is checked for that:
+     * carrying on would change things on the strength of a lock nobody has.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function locked(string $sql, array $params, string $how = 'FOR UPDATE'): array
+    {
+        $rows = $this->rows($sql . ' ' . $how, $params);
+        if (!$rows && $this->rows($sql, $params)) {
+            throw BallotRefusal::busy();
+        }
+        return $rows;
+    }
+
     /** Runs a write; a failed one throws, so a transaction around it rolls back. */
     protected function run(string $sql, array $params = []): void
     {
@@ -159,10 +175,7 @@ class BallotStore extends Ork3
     protected function holding(string $table, string $key, int $id, callable $work)
     {
         return $this->atomically(function () use ($table, $key, $id, $work) {
-            $sql = 'SELECT ' . $key . ' FROM ' . DB_PREFIX . $table . ' WHERE ' . $key . ' = :id';
-            if ($this->row($sql . ' FOR UPDATE', ['id' => $id]) === null && $this->row($sql, ['id' => $id]) !== null) {
-                throw BallotRefusal::busy();
-            }
+            $this->locked('SELECT ' . $key . ' FROM ' . DB_PREFIX . $table . ' WHERE ' . $key . ' = :id', ['id' => $id]);
             return $work();
         });
     }
