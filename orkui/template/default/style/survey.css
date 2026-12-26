@@ -531,20 +531,6 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
     padding-right: 10px;
 }
 
-.sv-input:focus,
-.sv-textarea:focus,
-.sv-select:focus {
-    outline: none;
-    border-color: var(--sv-accent);
-    box-shadow: var(--ork-shadow-focus);
-}
-/* orkui.css repaints every text control inside #theme_container in dark mode
-   at (1,2,2), which beats the focus border above; without this the only focus
-   cue left in dark is a 12%-alpha ring. */
-html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select):focus {
-    border-color: var(--sv-accent);
-}
-
 /* Scope picker (survey-scope-picker.js): the filter box sits tight above its
    select, and a search input drops the browser's own rounded search chrome so
    it matches the other text controls. */

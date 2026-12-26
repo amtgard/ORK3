@@ -1,0 +1,68 @@
+/* ==========================================================================
+   Form-field focus highlight — the only one in the app
+   ==========================================================================
+   Every text input, dropdown and textarea gets the same stroke from the rule
+   below. Modules do not write their own :focus highlights; they set one of two
+   properties on a scope, and the fields inside follow:
+
+     --ork-focus-color   stroke colour (page accent; blue when there is none)
+     --ork-focus-width   2px; 0 for an inline editor that must not be stroked
+
+   A bordered box that wraps a borderless input and reads as one field takes the
+   class "ork-field-group": the box gets the stroke and the inner field none.
+
+   tests/js/form-focus.test.js fails when a field highlight appears elsewhere.
+   ========================================================================== */
+
+:root {
+    --ork-focus-color: #2b6cb0;
+    --ork-focus-width: 2px;
+}
+html[data-theme="dark"] {
+    --ork-focus-color: #63b3ed;
+}
+
+/* ---- The rule --------------------------------------------------------------
+   An outline, so nothing shifts and borderless fields still show it. The offset
+   lays it over a field's 1px border. !important because the global dark-theme
+   input border is keyed on #theme_container.                                  */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), select, textarea):focus,
+.ork-field-group:focus-within,
+.ork-field-group.is-open {
+    outline: var(--ork-focus-width) solid var(--ork-focus-color) !important;
+    outline-offset: -1px !important;
+}
+.ork-field-group :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus {
+    outline: none !important;
+}
+
+/* ---- Page accents ---------------------------------------------------------- */
+html:has(.kn-hero) { --ork-focus-color: var(--kn-accent); }
+html:has(.pk-hero) { --ork-focus-color: var(--pk-accent); }
+html:has(.ev-hero) { --ork-focus-color: var(--ev-accent); }
+html[data-theme="dark"]:has(.ev-hero) { --ork-focus-color: color-mix(in srgb, var(--ev-accent) 70%, #fff); }
+/* A player picks any colour. Keep its hue, but cap its lightness in light mode and
+   put a floor under it in dark, so the stroke never vanishes. The color-mix pair is
+   for browsers without relative colour syntax. */
+html:has(.pn-hero) { --ork-focus-color: color-mix(in srgb, var(--pn-accent, #2b6cb0) 80%, #000); }
+html[data-theme="dark"]:has(.pn-hero) { --ork-focus-color: color-mix(in srgb, var(--pn-accent, #63b3ed) 55%, #fff); }
+@supports (color: oklch(from red l c h)) {
+    html:has(.pn-hero) { --ork-focus-color: oklch(from var(--pn-accent, #2b6cb0) min(l, 0.58) c h); }
+    html[data-theme="dark"]:has(.pn-hero) { --ork-focus-color: oklch(from var(--pn-accent, #63b3ed) max(l, 0.75) c h); }
+}
+
+.rp-root { --ork-focus-color: var(--rp-accent); }
+.pe-root, .pe-help-overlay { --ork-focus-color: var(--pe-accent); }
+.rm-wrap, .rm-modal-overlay { --ork-focus-color: var(--rm-accent); }
+.sv-root, .sv-scope { --ork-focus-color: var(--sv-accent); }
+html[data-theme="dark"] :is(.sv-root, .sv-scope) { --ork-focus-color: color-mix(in srgb, var(--sv-accent) 55%, #fff); }
+
+/* ---- Fields with their own needs ------------------------------------------- */
+/* On a dark header band or the dark top bar. */
+:is(#newmenu, .att-qa-modal-header, .rp-header, .kn-hero, .pk-hero, .pn-hero, .ev-hero, .tn-hero) { --ork-focus-color: #fff; }
+/* The tournament report's date picker stays white in dark mode. */
+html[data-theme="dark"]:has(#tnr-report) .flatpickr-calendar { --ork-focus-color: #2b6cb0; }
+/* A rejected entry keeps saying so while it has focus. */
+.evb-entry-invalid { --ork-focus-color: var(--ork-red-danger); }
+/* Typing straight onto a coloured schedule block. */
+.evb-block-editing .evb-entry { --ork-focus-width: 0px; }

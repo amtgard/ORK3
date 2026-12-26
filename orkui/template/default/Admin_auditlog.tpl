@@ -1525,7 +1525,7 @@ function _auditPageUrl($page, $start, $end, $method, $bywhom, $entity, $entityTy
 .al-form-group label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); }
 .al-form-input    { border:1px solid var(--ork-input-border); border-radius:5px; padding:6px 8px; font-size:13px;
                     color:var(--rp-text); background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
-.al-form-input:focus { outline:none; border-color:#6366f1; background:var(--ork-card-bg); }
+.al-form-input:focus { background:var(--ork-card-bg); }
 .al-btn-run       { width:100%; padding:8px 0; background:#4338ca; color:#fff; border:none; border-radius:6px;
                     font-size:13px; font-weight:700; cursor:pointer; margin-top:4px; }
 .al-btn-run:hover { background:#3730a3; }

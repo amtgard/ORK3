@@ -32,7 +32,6 @@ $_type_note = ork_attendance_type_note($AttendanceType ?? 'all');
 .rp-form-group { display: flex; flex-direction: column; gap: 3px; }
 .rp-form-group label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
 .rp-form-input { width: 100%; border: 1px solid var(--rp-border); border-radius: 5px; padding: 6px 8px; font-size: 13px; color: var(--rp-text); box-sizing: border-box; }
-.rp-form-input:focus { outline: none; border-color: #6366f1; }
 .rp-form-check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--rp-text-body); cursor: pointer; }
 .rp-btn-run { width: 100%; padding: 8px 0; background: #4338ca; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; transition: background 0.15s; }
 .rp-btn-run:hover { background: #3730a3; }

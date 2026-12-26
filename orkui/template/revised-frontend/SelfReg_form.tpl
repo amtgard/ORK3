@@ -121,9 +121,6 @@
 }
 .sr-field input:focus {
 	background: var(--ork-card-bg);
-	border-color: #276749;
-	outline: none;
-	box-shadow: 0 0 0 3px rgba(39,103,73,0.1);
 }
 .sr-field-hint {
 	font-size: 11px;
@@ -242,10 +239,6 @@ html[data-theme="dark"] .sr-field input[type=password] {
 	border-color: var(--ork-input-border, #4a5568);
 	color: var(--ork-text, #e2e8f0);
 }
-html[data-theme="dark"] .sr-field input:focus {
-	border-color: #38a169;
-	box-shadow: 0 0 0 3px rgba(56,161,105,0.2);
-}
 html[data-theme="dark"] .sr-field-hint { color: var(--ork-text-lighter, #718096); }
 html[data-theme="dark"] .sr-btn-primary { background: #38a169; color: #fff; }
 html[data-theme="dark"] .sr-btn-primary:hover:not(:disabled) { background: #48bb78; }
@@ -274,9 +267,6 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 	html:not([data-theme="light"]) .sr-field input[type=email],
 	html:not([data-theme="light"]) .sr-field input[type=password] {
 		background: #374151; border-color: #4a5568; color: #e2e8f0;
-	}
-	html:not([data-theme="light"]) .sr-field input:focus {
-		border-color: #38a169; box-shadow: 0 0 0 3px rgba(56,161,105,0.2);
 	}
 	html:not([data-theme="light"]) .sr-field-hint { color: #718096; }
 	html:not([data-theme="light"]) .sr-btn-primary:hover:not(:disabled) { background: #48bb78; }

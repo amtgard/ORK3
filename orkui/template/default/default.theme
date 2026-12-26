@@ -59,6 +59,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 <?php endif; ?>
 		<link type="text/css" href="<?=HTTP_TEMPLATE;?>default/style/tokens.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/tokens.css')?>" rel="stylesheet" />
 		<link type="text/css" href="<?=HTTP_TEMPLATE;?>default/style/orkui.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/orkui.css')?>" rel="stylesheet" />
+		<link type="text/css" href="<?=HTTP_TEMPLATE;?>default/style/form-focus.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/form-focus.css')?>" rel="stylesheet" />
 
 		<link rel="preconnect" href="https://fonts.googleapis.com">
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -86,7 +87,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 
 	<style>
 	/* Offline banner */
-	#ork-offline-banner { display:none; position:fixed; bottom:0; left:0; right:0; z-index:99999; background:#92400e; color:#fff; text-align:center; padding:10px 16px; font-size:0.85rem; font-weight:600; box-shadow:0 -2px 8px rgba(0,0,0,0.25); }
+	#ork-offline-banner { display:none; position:fixed; bottom:0; left:0; right:0; z-index:1050; /* above page content, below modal/sheet overlays (.tn-overlay at --z-modal-backdrop) and toasts */ background:#92400e; color:#fff; text-align:center; padding:10px 16px; font-size:0.85rem; font-weight:600; box-shadow:0 -2px 8px rgba(0,0,0,0.25); }
 	html[data-theme="dark"] #ork-offline-banner { background:#78350f; }
 
 	/* Dues expiry banner (Controller::$data['DuesNotice'], class.DuesNotice.php) */
@@ -965,7 +966,6 @@ endif;
 .emp-field { margin-bottom:12px; }
 .emp-field label { display:block; font-size:12px; font-weight:600; color:#4a5568; margin-bottom:4px; }
 .emp-field input[type="email"] { width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #e2e8f0; border-radius:5px; font-size:14px; color:#2d3748; }
-.emp-field input[type="email"]:focus { outline:none; border-color:#4299e1; box-shadow:0 0 0 3px rgba(66,153,225,.15); }
 .emp-error { display:none; color:#e53e3e; font-size:12px; margin-top:4px; }
 .emp-actions { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:4px; }
 .emp-skip { background:none; border:none; color:#a0aec0; font-size:13px; cursor:pointer; padding:4px 8px; }
@@ -1247,9 +1247,18 @@ function orkCloseEpPopover() {
 (function() {
   var banner = document.getElementById('ork-offline-banner');
   if (!banner) return;
-  function update() { banner.style.display = navigator.onLine ? 'none' : 'block'; }
+  // navigator.onLine can report false while requests still succeed, so confirm
+  // with a same-origin ping (path only, so it can never be cross-origin) first.
+  var pingUrl = <?= json_encode(HTTP_TEMPLATE . 'default/style/tokens.css') ?>;
+  try { pingUrl = new URL(pingUrl, location.href).pathname; } catch (e) {}
+  function show(on) { banner.style.display = on ? 'block' : 'none'; }
+  function update() {
+    if (navigator.onLine) { show(false); return; }
+    if (!window.fetch) { show(true); return; }
+    fetch(pingUrl, { method: 'HEAD', cache: 'no-store' }).then(function() { show(false); }, function() { if (!navigator.onLine) show(true); });
+  }
   window.addEventListener('offline', update);
-  window.addEventListener('online',  update);
+  window.addEventListener('online',  function() { show(false); });
   update();
 })();
 

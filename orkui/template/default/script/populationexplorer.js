@@ -771,7 +771,7 @@
     function chipSelect(r, def, single) {
         var opts = optionsFor(def);
         if (!Array.isArray(r.v)) { r.v = []; }
-        var box = el('div', 'pe-chips' + (single ? ' pe-chips-single' : ''));
+        var box = el('div', 'pe-chips ork-field-group' + (single ? ' pe-chips-single' : ''));
         var chipWrap = el('span', 'pe-chip-wrap');
         var input = el('input', 'pe-chip-input');
         input.type = 'text';
