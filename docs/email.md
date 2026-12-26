@@ -24,7 +24,7 @@ ORK admins manage all of it at **Admin > Email Console** (`EmailConsole`):
 
 ### Switches
 
-`EmailSwitch` keeps them in `ork_email_switch`; no row means on. The queue asks again just before sending, so copies already waiting are dropped, and a newsletter going out stops partway. Changes are in the audit log. Publishing an email in the designer turns it on.
+`EmailSwitch` keeps them in `ork_email_switch`. For the ORK no row means on; for a kingdom it means off. The queue asks again just before sending, so copies already waiting are dropped, and a newsletter going out stops partway. Changes are in the audit log. Publishing an email in the designer turns it on.
 
 - With password resets off, the forgot-password page says to ask an officer, whoever asks. With verification codes off, `BeginClaimOrkMail` answers with an error.
 - If the switches cannot be read, only essential mail is sent.
