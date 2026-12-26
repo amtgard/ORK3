@@ -3071,7 +3071,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-sort-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-sort-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-sort-modal-title"><i class="fas fa-sort-amount-down-alt" style="margin-right:8px" aria-hidden="true"></i>Sort this Court</h3>
+            <h3 id="cp-sort-modal-title"><i class="fas fa-sort-amount-down-alt" style="margin-right:8px" aria-hidden="true"></i>Sort this Court <button type="button" class="orkdoc-help-btn" data-tip="Learn more about the Court Planner in the ORK help library." aria-label="Learn more about the Court Planner in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('court-planner')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
             <button type="button" class="cp-modal-close" onclick="cpCloseSortModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
@@ -3089,7 +3089,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-grantor-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-grantor-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-grantor-modal-title"><i class="fas fa-hand-holding-heart" style="color:#b83280;margin-right:8px"></i><span id="cp-grantor-title-text"></span></h3>
+            <h3 id="cp-grantor-modal-title"><i class="fas fa-hand-holding-heart" style="color:#b83280;margin-right:8px"></i><span id="cp-grantor-title-text"></span> <button type="button" class="orkdoc-help-btn" data-tip="Learn more about the Court Planner in the ORK help library." aria-label="Learn more about the Court Planner in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('court-planner')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
             <button class="cp-modal-close" onclick="cpCloseGrantorModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">

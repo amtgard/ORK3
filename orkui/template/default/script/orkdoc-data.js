@@ -2115,7 +2115,25 @@ window.ORKDOC_DATA = {
 		        '<li><strong>+ Award</strong> and <strong>+ Title</strong> &mdash; add an award or title for anyone, recommended or not.</li>' +
 		        '<li><strong>+ Note</strong> &mdash; put non-award business on the order of court, such as announcements or an officer changeover. A note can name the people it is about.</li>' +
 		        '</ul>' +
-		        '<p>The <strong>Sort Order</strong> buttons arrange the list in one click: <strong>By Precedence</strong>, <strong>By Type</strong> or <strong>By Recipient</strong>. Then fine-tune by dragging a row by its grip handle or using its up and down arrows.</p>' +
+		        '<p>Use <strong>Sort this Court</strong> (below) to arrange the list, then fine-tune by dragging a row by its grip handle or using its up and down arrows.</p>' +
+		        '<h3>Sort this Court</h3>' +
+		        '<p>While the court is a Draft, click <strong>Sort this Court</strong> under <strong>Sort Order</strong> in the side column. Choose what to sort by first, then add more levels under <strong>Then sort by&hellip;</strong> Each later level only settles ties left by the ones above it. Click <strong>Sort</strong> to apply.</p>' +
+		        '<ul>' +
+		        '<li><strong>Persona Name</strong> and <strong>Park</strong> &mdash; alphabetical, A to Z or Z to A.</li>' +
+		        '<li><strong>Award Precedence</strong> &mdash; by type of award. Unless you change it, the order is Ladder, Paragon, Master, Noble, Knight. To set your own, click types to move them into <strong>Sorted Award Types</strong> in the order you want them called; any you leave follow after. <strong>Ladder Rank</strong> runs ladder awards from low to high (1 &rarr; 10) or high to low. Other and custom awards count as Ladder, and associate titles as Noble.</li>' +
+		        '<li><strong>Granting Officer</strong> &mdash; by who gives the award, built the same way with <strong>Sorted Grantors</strong>. Awards whose grantor is not an officer go last.</li>' +
+		        '</ul>' +
+		        '<p>Tick <strong>Group by Recipient</strong> to keep each person&rsquo;s awards together so they are called up once. With Award Precedence, a person is placed by the highest type they receive. Notes keep their place in the order, except that a note that would split a grouped person&rsquo;s awards moves to just after them.</p>' +
+		        '<p><em>Example:</em> to have each officer hand out their awards in turn, from small to large, sort by <strong>Granting Officer</strong>, then by <strong>Award Precedence</strong>.</p>' +
+		        '<h3>The Grantor</h3>' +
+		        '<p>The <strong>grantor</strong> is the person who gives an award. It shows as a small pill under the court&rsquo;s name and on every award: a crown marks a kingdom officer, a tree marks a park officer.</p>' +
+		        '<ul>' +
+		        '<li><strong>For the whole court</strong> &mdash; click the pill under the court&rsquo;s name. It starts as the Monarch of whoever is giving the awards: the park&rsquo;s for a Local Court, the kingdom&rsquo;s for a Kingdom Court. You can change it until the court is Complete.</li>' +
+		        '<li><strong>For one award</strong> &mdash; click the pill on that award. Choose <strong>Same as the court</strong> to go back. You can change it until the award is granted.</li>' +
+		        '</ul>' +
+		        '<p>Pick one of the listed officers, or search for anyone else under <strong>Other</strong>, such as a Knight who is taking a Squire. Then click <strong>Save</strong>. The list offers the court&rsquo;s own officers; a Kingdom Court held at a park lists both the kingdom&rsquo;s and the park&rsquo;s, and a Local Court also offers the kingdom Monarch and Regent.</p>' +
+		        '<p>The grantor is printed on the court documents and scrolls, is filled in when you press <strong>Grant</strong>, is used by <strong>Mark all remaining Given</strong>, and is recorded as the giver on the player&rsquo;s award.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Changing a court&rsquo;s <strong>Court Type</strong> puts its grantor back to the Monarch, so set the type first. A Legend can be the grantor only for a court whose date has already passed.</blockquote>' +
 		        '<h3>Row Details &amp; Court Notes</h3>' +
 		        '<p>Expand a row, or click <strong>Expand all</strong>, to fill in its details. Changes save themselves a few seconds after you stop typing.</p>' +
 		        '<ul>' +
@@ -2132,7 +2150,7 @@ window.ORKDOC_DATA = {
 		        '<li>Expand the award&rsquo;s row and click <strong>Move to Another Court</strong>.</li>' +
 		        '<li>Pick the <strong>Destination court</strong> and click <strong>Move</strong>.</li>' +
 		        '</ol>' +
-		        '<p>The award leaves this court and goes to the end of the other court&rsquo;s running order. It keeps its artisans, comments, notes, and scroll and regalia tracking. If you were just typing in the row, wait for its button to read <strong>Saved</strong> before you move it.</p>' +
+		        '<p>The award leaves this court and goes to the end of the other court&rsquo;s running order. It keeps its artisans, comments, notes, and scroll and regalia tracking. If you had picked an officer as its grantor and the other court is given by a different park or kingdom, it takes that court&rsquo;s grantor instead; check the pill after you move it. If you were just typing in the row, wait for its button to read <strong>Saved</strong> before you move it.</p>' +
 		        '<ul>' +
 		        '<li>Only an award that has not been granted or skipped can move.</li>' +
 		        '<li>The list shows courts in the same kingdom that you can manage and that are not Complete. If there are none, the button does not appear.</li>' +
@@ -2180,14 +2198,14 @@ window.ORKDOC_DATA = {
 		        '<p>After the court is held:</p>' +
 		        '<ol>' +
 		        '<li><strong>Record Court</strong> &mdash; if you worked from paper, open it and enter what happened to each line.</li>' +
-		        '<li><strong>Mark all remaining Given</strong> &mdash; optionally record every line still outstanding in one click.</li>' +
+		        '<li><strong>Mark all remaining Given</strong> &mdash; optionally record every line still outstanding in one click, each under its own grantor.</li>' +
 		        '<li><strong>Complete Court</strong> &mdash; press it to write the grants to players\' records.</li>' +
 		        '</ol>' +
 		        '<p><strong>Nothing reaches a player\'s record until you press Complete Court.</strong> Completing writes the grants to the player registry, links any recommendations to the awards they produced, and publishes the court on the public <strong>Court Report</strong> under Reports on the kingdom and park pages. If nothing has been recorded yet, the Complete Court window says so and offers <strong>Record Court first</strong>.</p>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Completing is final. A complete court cannot be reopened, edited or re-recorded, and a grant written to the registry can only be corrected by revoking the award on the player\'s record. Resolve anything questionable first.</blockquote>' +
 		        '<h3>What Complete Court Does, Line by Line</h3>' +
 		        '<ul>' +
-		        '<li><strong>Granted lines</strong> become real awards on each player&rsquo;s record, dated the court date and credited to the giver chosen for the line.</li>' +
+		        '<li><strong>Granted lines</strong> become real awards on each player&rsquo;s record, dated the court date and credited to the line&rsquo;s grantor.</li>' +
 		        '<li><strong>The citation</strong> (the line&rsquo;s Public Comment, or if that is empty the recommendation&rsquo;s reason) becomes the award&rsquo;s <strong>Note</strong> on the player&rsquo;s profile, where others can read it. A <strong>Monarchy Only</strong> recommendation&rsquo;s reason is never used. Internal Notes are never published.</li>' +
 		        '<li><strong>Recommendations</strong> behind granted lines are cleaned up and linked to the award they produced.</li>' +
 		        '<li><strong>Skipped lines</strong> write nothing.</li>' +
@@ -2198,7 +2216,7 @@ window.ORKDOC_DATA = {
 		        '<ol>' +
 		        '<li>Every line is either <strong>Given</strong> or <strong>Skipped</strong>: no one left on &ldquo;planned&rdquo;.</li>' +
 		        '<li>Each recipient, award and <strong>rank</strong> is right. Compare against the printed Court Record.</li>' +
-		        '<li>The giver on each line is the person who actually conferred it.</li>' +
+		        '<li>The grantor on each line is the person who actually conferred it.</li>' +
 		        '<li>Read each <strong>Public Comment</strong> as if it were printed on the profile, because it will be. Move anything private into Internal Notes.</li>' +
 		        '<li>The court date is correct: it becomes the date of every award.</li>' +
 		        '<li>Nothing is still waiting to be recorded: if you worked from paper, you have run <strong>Record Court</strong> and its lines match what happened.</li>' +
@@ -4679,6 +4697,8 @@ window.ORKDOC_TASKS = [
 	{label: 'Give an award', article: 'giving-awards', audience: 'officer'},
 	{label: 'Run a court', article: 'court-planner', audience: 'officer'},
 	{label: 'Move an award to a different court', article: 'court-planner', audience: 'officer'},
+	{label: 'Choose who gives an award at court', article: 'court-planner', audience: 'officer'},
+	{label: 'Put a court in order', article: 'court-planner', audience: 'officer'},
 	{label: 'Work the recommendations queue', article: 'recommendations-manager', audience: 'officer'},
 	{label: 'Print scrolls for a court or event', article: 'officer-scroll-printing', audience: 'officer'},
 	{label: 'Create an event', article: 'creating-events', audience: 'officer'},
