@@ -42,7 +42,7 @@ final class ImpSuiteModuleDocsTest extends TestCase
     public function testEachGuideCoversTheSpecificsItsInterfaceNames(): void
     {
         $want = [
-            'planner' => ['in-app', 'The ORK never posts for you', 'Post now', 'Mark posted', 'calendar link', 'Private'],
+            'planner' => ['in-app', 'The ORK never posts by itself', 'Connecting a channel', 'Post now', 'Mark posted', 'calendar link', 'Private'],
             'print'   => ['At home or the office', 'At a print shop', 'Test this code', 'Ready to print?', 'Photos may never show anyone under 18.'],
             'press'   => ['Public', 'Players', 'Marketing team', 'Download with credit on it', 'Stop news media using it'],
             'brand'   => ['your own value wins; nothing is ever forced on you', 'Public brand page', 'This is not a photograph of people.'],

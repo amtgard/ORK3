@@ -98,6 +98,44 @@ class Model_ImpPlan extends Model
     }
 
     // -----------------------------------------------------------------------
+    // Connected channels (ImpPlanConnection)
+    // -----------------------------------------------------------------------
+
+    /** Managers. → Ready, Connections {channelId: {Kind, Label}}. */
+    public function connection_list(int $k, int $p): array
+    {
+        return $this->connections()->listing($k, $p);
+    }
+
+    /** Managers. → Kind, Label, SigningSecret (a webhook's, shown once). */
+    public function connection_connect(int $k, int $p, int $channelId, string $url): array
+    {
+        return $this->connections()->connect($k, $p, $channelId, $url);
+    }
+
+    public function connection_disconnect(int $k, int $p, int $channelId): array
+    {
+        return $this->connections()->disconnect($k, $p, $channelId);
+    }
+
+    public function connection_test(int $k, int $p, int $channelId): array
+    {
+        return $this->connections()->test($k, $p, $channelId);
+    }
+
+    /** → State, Kind, Posted, PostUrl; Status 1 with Confirm when it needs a second yes ($again). */
+    public function item_send(int $itemId, int $channelId, int $version, bool $again = false): array
+    {
+        return $this->connections()->send($itemId, $channelId, $version, $again);
+    }
+
+    /** The image behind a webhook's signed link: Path, Mime, Name; null when the link no longer works. */
+    public function send_image(string $token): ?array
+    {
+        return $this->connections()->sharedImage($token);
+    }
+
+    // -----------------------------------------------------------------------
     // Items (ImpPlanItem)
     // -----------------------------------------------------------------------
 
@@ -770,6 +808,13 @@ class Model_ImpPlan extends Model
     private function channels(): ImpPlanChannel
     {
         $o = Ork3::$Lib->impplanchannel;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function connections(): ImpPlanConnection
+    {
+        $o = Ork3::$Lib->impplanconnection;
         $o->setActor($this->uid());
         return $o;
     }

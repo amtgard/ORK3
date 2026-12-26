@@ -136,3 +136,6 @@ define('IDP_CLIENT_SECRET', 'test-secret');
 
 // Survey edit links (see config.dist.php). Test-only value.
 define('SURVEY_EDIT_SECRET', 'test-only-survey-edit-secret-0123456789abcdef');
+
+// Marketing connected channels (see config.dist.php). Test-only value.
+define('IMP_SECRET_KEY', '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff');

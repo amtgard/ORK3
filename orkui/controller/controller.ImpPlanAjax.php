@@ -27,6 +27,8 @@ require_once __DIR__ . '/imp_ajax.php';
  *   itemquick         scope, title, date, time, tz, channel_ids   -> item_id, chip
  *   itemstatus        item_id, to, unlock, via                    -> item_status, awaiting_ok
  *   itemchannel       item_id, channel_id, state, url, via        -> item_status, channel_state
+ *   itemsend          item_id, channel_id, version, again         -> kind, posted, post_url; a refusal that a second
+ *                                                                    yes can pass carries confirm: true
  *   itemmove          item_id, date, time (absent = keep), tz     -> item_id
  *   itemassign        item_id, assignee_id                        -> assignee_persona
  *   itemduplicate     item_id, shift_days                         -> item_id
@@ -49,6 +51,9 @@ require_once __DIR__ . '/imp_ajax.php';
  *   channelstarters   scope, rows (JSON)                          -> created
  *   channelarchive    scope, channel_id, archived                 -> {}
  *   channelremove     scope, channel_id                           -> {}
+ *   channelconnect    scope, channel_id, url                      -> kind, label, signing_secret
+ *   channeldisconnect scope, channel_id                           -> {}
+ *   channeltest       scope, channel_id                           -> {}
  *   settingssave      scope, default_post_time, needs_ok          -> settings
  *   onboardingdismiss scope                                       -> {}
  *   campaigns         scope                                       -> campaigns
@@ -271,6 +276,22 @@ class Controller_ImpPlanAjax extends Controller
             $via !== '' ? $via : 'item'
         ));
         $this->jsonOut(['status' => 0, 'item_status' => (string) $r['ItemStatus'], 'channel_state' => (string) $r['ChannelState']]);
+    }
+
+    public function itemsend($a = null)
+    {
+        $this->requireLogin();
+        // The other end may take seconds: don't hold the session, and finish even if the person leaves.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        ignore_user_abort(true);
+        $r = $this->ImpPlan->item_send($this->intPost('item_id'), $this->intPost('channel_id'), $this->intPost('version'), $this->boolPost('again'));
+        if ((int) $r['Status'] !== 0 && !empty($r['Confirm'])) {
+            $this->jsonOut(['status' => 1, 'confirm' => true, 'error' => (string) $r['Error']]);
+        }
+        $this->ok($r);
+        $this->jsonOut(['status' => 0, 'kind' => (string) $r['Kind'], 'posted' => (bool) $r['Posted'], 'post_url' => (string) $r['PostUrl']]);
     }
 
     public function itemmove($a = null)
@@ -550,6 +571,30 @@ class Controller_ImpPlanAjax extends Controller
         $uid = $this->requireLogin();
         [$k, $p] = $this->kp($uid, 'manage');
         $this->ok($this->ImpPlan->channel_remove($k, $p, $this->intPost('channel_id')));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    public function channelconnect($a = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $p] = $this->kp($uid, 'manage');
+        $r = $this->ok($this->ImpPlan->connection_connect($k, $p, $this->intPost('channel_id'), $this->strPost('url')));
+        $this->jsonOut(['status' => 0, 'kind' => (string) $r['Kind'], 'label' => (string) $r['Label'], 'signing_secret' => (string) $r['SigningSecret']]);
+    }
+
+    public function channeldisconnect($a = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $p] = $this->kp($uid, 'manage');
+        $this->ok($this->ImpPlan->connection_disconnect($k, $p, $this->intPost('channel_id')));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    public function channeltest($a = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $p] = $this->kp($uid, 'manage');
+        $this->ok($this->ImpPlan->connection_test($k, $p, $this->intPost('channel_id')));
         $this->jsonOut(['status' => 0]);
     }
 

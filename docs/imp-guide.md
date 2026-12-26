@@ -109,8 +109,9 @@ photos, Plan something, Get our logo & colors, Press kit), **Needs your decision
 The Planner is your group's marketing calendar: social posts, campaigns, flyers to put up,
 newspapers to contact and event listings on one calendar, with suggested timelines for your ORK events. A
 post goes from an idea to an image made in Posts to a post-now kit that copies the
-caption and shares the image. Reminders appear inside the ORK only, and the ORK never posts for
-you or needs your account password. Open Help inside Planner for the full guide.
+caption and shares the image. Reminders appear inside the ORK only, and the ORK never posts
+by itself or needs your account password. An officer can connect a channel, so a post goes to
+Discord, Zapier or Make when you press Send. Open Help inside Planner for the full guide.
 
 ### Photos
 

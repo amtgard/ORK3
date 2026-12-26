@@ -128,9 +128,29 @@
                 defaultSize: pick('DefaultSize'),
                 caption: own.trim() !== '' ? own : caption,
                 openUrl: shaped ? str(c.OpenUrl != null ? c.OpenUrl : known.OpenUrl) : str(known.OpenUrl),
-                state: str(shaped ? c.State : c.state) || 'pending'
+                state: str(shaped ? c.State : c.state) || 'pending',
+                connection: str(c.Connection),
+                lastSend: isObj(c.LastSend) ? c.LastSend : null
             };
         });
+    }
+
+    var CONNECTED_TO = { discord: 'Discord', webhook: 'Zapier or Make' };
+
+    /** The row's Send button: '' when its channel is not connected or no longer waits. */
+    function sendLabel(row) {
+        var to = row && row.state === 'pending' && hasOwn.call(CONNECTED_TO, str(row.connection)) ? CONNECTED_TO[row.connection] : '';
+        return to ? 'Send to ' + to : '';
+    }
+
+    /** What a pending row says about its last send: '' when nothing went out. */
+    function sendNote(row) {
+        var s = row && row.state === 'pending' ? row.lastSend : null;
+        if (!s) return '';
+        if (s.State === 'sending') return 'Being sent now.';
+        if (s.State === 'unknown') return 'The last try may have gone out. Look at ' + row.name + ' before you send it again.';
+        if (s.State !== 'sent') return '';
+        return 'Sent' + (s.By ? ' by ' + s.By : '') + '. Check that it went out, then tap Mark posted.';
     }
 
     function usable(a) { return !!a && a.Kind === 'image' && !truthy(a.Blocked) && !truthy(a.Gone); }
@@ -442,6 +462,8 @@
             case 'status':
                 return 'Moved it from ' + statusWord(d.from) + ' to ' + statusWord(d.to) + (d.via === 'kit' ? ', from Post now' : '');
             case 'channel_posted': return 'Marked it posted on ' + str(d.channel);
+            case 'channel_sent': return 'Sent it to ' + str(d.channel);
+            case 'channel_send_failed': return 'Tried to send it to ' + str(d.channel) + (d.state === 'unknown' ? '; no clear answer came back' : '; it did not go out');
             case 'channel_skipped': return 'Skipped ' + str(d.channel);
             case 'channel_reset': return 'Opened ' + str(d.channel) + ' again';
             case 'assign': {
@@ -510,6 +532,8 @@
         historyText: historyText,
         historyWhen: historyWhen,
         kitRows: kitRows,
+        sendLabel: sendLabel,
+        sendNote: sendNote,
         kitImage: kitImage,
         usableImages: usableImages,
         canPostNow: canPostNow,
@@ -1855,11 +1879,18 @@
             var extra = el('div', 'impl-kit-actions');
             more.appendChild(extra);
             var pending = r.state === 'pending';
+            var sendTo = canEdit ? Core.sendLabel(r) : '';
+            if (sendTo) {
+                var again = Core.sendNote(r) !== '';
+                var sendBtn = btn('imp-btn ' + (again ? 'imp-btn-secondary' : 'imp-btn-primary') + ' impl-kit-send', 'fas fa-paper-plane', sendTo);
+                sendBtn.addEventListener('click', function () { sendRow(r, sendBtn, li, false); });
+                acts.appendChild(sendBtn);
+            }
             var copyBtn = btn('imp-btn ' + (asset ? 'imp-btn-secondary' : 'imp-btn-primary') + ' impl-kit-btn', 'fas fa-copy', 'Copy caption');
             copyBtn.disabled = r.caption.trim() === '';
             copyBtn.addEventListener('click', function () { copied(copyBtn, r.caption, 'Caption copied'); });
             if (asset) {
-                if (pending) acts.appendChild(bothButton(r, asset));
+                if (pending) (sendTo ? extra : acts).appendChild(bothButton(r, asset, !!sendTo));
                 extra.appendChild(copyBtn);
                 extra.appendChild(shareButton(r, asset));
                 if (String(asset.AltText || '').trim() !== '') {
@@ -1868,6 +1899,7 @@
                     extra.appendChild(altBtn);
                 }
             } else {
+                if (sendTo) { copyBtn.classList.remove('imp-btn-primary'); copyBtn.classList.add('imp-btn-secondary'); }
                 acts.appendChild(copyBtn);
             }
             if (r.openUrl) {
@@ -1906,8 +1938,10 @@
                 more.appendChild(linkBox);
                 var mark = el('div', 'impl-kit-mark');
                 var row2 = el('div', 'impl-kit-actions');
+                var note = Core.sendNote(r);
+                if (note) mark.appendChild(el('p', 'impl-kit-tip', note));
                 // Copying comes first; Mark posted takes the lead once that is done.
-                var markBtn = btn('imp-btn imp-btn-secondary impl-kit-btn', 'fas fa-check-double', 'Mark posted');
+                var markBtn = btn('imp-btn ' + (note ? 'imp-btn-primary' : 'imp-btn-secondary') + ' impl-kit-btn', 'fas fa-check-double', 'Mark posted');
                 if (r.channelId) markBtn.setAttribute('aria-label', 'Mark posted on ' + r.name);
                 markBtn.addEventListener('click', function () { markRow(r, 'posted', url.value, markBtn); });
                 row2.appendChild(markBtn);
@@ -1932,7 +1966,46 @@
             }
             kitRowsEl.appendChild(li);
         });
+        // The three do-it-yourself steps don't apply when every channel left can be sent to.
+        var lede = kitEl.querySelector('.impl-kit-lede');
+        var left = rows.filter(function (r) { return r.state === 'pending'; });
+        if (lede) lede.hidden = canEdit && left.length > 0 && left.every(function (r) { return Core.sendLabel(r) !== ''; });
         paintKitFoot(rows);
+    }
+
+    /** Send one channel's post, as saved. A send that may repeat one asks first, inside the row. */
+    function sendRow(r, b, li, again) {
+        if (isDirty()) { fail('Save your changes first, then send it.'); return; }
+        busy(b, true);
+        Api.post('ImpPlanAjax/itemsend', { item_id: itemId, channel_id: r.channelId, version: Number(item.Version) || 0, again: again }).then(function (res) {
+            say(res.posted ? 'Posted on ' + r.name + '.' : 'Sent. Check that it went out on ' + r.name + ', then tap Mark posted.');
+            announce('Sent');
+            return reloadQuiet();
+        }, function (e) {
+            busy(b, false);
+            if (e.data && e.data.confirm) { askAgain(r, b, li, e.message); return; }
+            fail(errText(e));
+            reloadQuiet();
+        });
+    }
+
+    function askAgain(r, b, li, question) {
+        var old = li.querySelector('.impl-kit-again');
+        if (old) old.parentNode.removeChild(old);
+        var box = el('div', 'imp-confirm impl-kit-again');
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-label', 'Send it again?');
+        box.appendChild(el('p', '', question));
+        var acts = el('div', 'impl-kit-actions');
+        var yes = btn('imp-btn imp-btn-primary', 'fas fa-paper-plane', 'Send it again');
+        var no = btn('imp-btn imp-btn-secondary', 'fas fa-xmark', 'Don’t send');
+        yes.addEventListener('click', function () { sendRow(r, yes, li, true); });
+        no.addEventListener('click', function () { li.removeChild(box); b.focus(); });
+        acts.appendChild(yes);
+        acts.appendChild(no);
+        box.appendChild(acts);
+        li.appendChild(box);
+        no.focus();
     }
 
     /** Under the rows: Mark all posted, and where to schedule for real when there is still time. */
@@ -1963,9 +2036,9 @@
     }
 
     /** Copy the caption and hand over the image in one tap: the share sheet on a phone, a download elsewhere. */
-    function bothButton(row, asset) {
+    function bothButton(row, asset, second) {
         var slot = prefetch(asset);
-        var b = btn('imp-btn imp-btn-primary impl-kit-btn', 'fas fa-copy', '');
+        var b = btn('imp-btn ' + (second ? 'imp-btn-secondary' : 'imp-btn-primary') + ' impl-kit-btn', 'fas fa-copy', '');
         function paint() {
             var state = Core.shareState(slot, root.navigator);
             b.disabled = state === 'preparing';

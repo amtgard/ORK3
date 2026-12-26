@@ -85,6 +85,10 @@
 
 .impla-chname { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
 .impla-chname i { width: 16px; text-align: center; color: var(--ork-text-secondary); }
+.impla-chconn { display: block; font-size: 12px; color: var(--ork-text-muted); overflow-wrap: anywhere; }
+#impla-channels .imp-col-name { min-width: 130px; }
+#impla-channels .impla-col-platform { min-width: 105px; }
+#impla-channels th { white-space: normal; overflow-wrap: normal; word-break: normal; }
 .impla-chlink { display: block; margin-top: 2px; padding-left: 24px; font-size: 12px; color: var(--ork-text-muted); }
 a.impla-chlink { color: var(--ork-link); }
 .impla-archived .impla-chname { color: var(--ork-text-muted); }

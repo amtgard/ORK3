@@ -17,7 +17,7 @@ final class ImpPlanAdminTplTest extends TestCase
 {
     use ImpTplRender;
 
-    private const NEVER = 'The ORK never posts for you and never needs your account password.';
+    private const NEVER = 'The ORK never posts by itself and never needs your account password.';
 
     // -----------------------------------------------------------------------
     // Fixture data
@@ -259,6 +259,26 @@ final class ImpPlanAdminTplTest extends TestCase
         $this->assertStringContainsString('data-act="remove"', $archived[0]);
         $this->assertStringNotContainsString('id="impla-starters"', $html, 'the starter list is for a group with no channels');
         $this->assertStringNotContainsString(' title="', $html, 'tooltips use data-tip');
+    }
+
+    public function testConnectIsOfferedOnlyWhenTheServerCanStoreConnections(): void
+    {
+        $row = static fn (string $html, int $id): string => preg_match('#<tr[^>]*data-id="' . $id . '"[^>]*>.*?</tr>#s', $html, $m) === 1 ? $m[0] : '';
+        $off = $this->impRender('ImpPlan_channels.tpl', $this->channelsData());
+        $this->assertStringNotContainsString('data-act="connect"', $off);
+        $this->assertStringNotContainsString('Zapier', $this->visibleText(explode('<template', $off)[0]));
+
+        $on = $this->impRender('ImpPlan_channels.tpl', ['CanConnect' => true] + $this->channelsData());
+        $this->assertStringContainsString('<span>Connect</span>', $row($on, 1));
+        $this->assertStringNotContainsString('data-act="connect"', $row($on, 2), 'an archived channel');
+        $this->assertStringContainsString('<template id="impla-chconnect-tpl">', $on);
+
+        $conn = [1 => ['Kind' => 'webhook', 'Label' => 'Zapier']];
+        $html = $this->impRender('ImpPlan_channels.tpl', ['CanConnect' => true, 'Connections' => $conn] + $this->channelsData());
+        $this->assertStringContainsString('Through Zapier', $row($html, 1));
+        $this->assertStringContainsString('<span>Connection</span>', $row($html, 1));
+        $this->assertSame($conn, $this->impConfig($html)['planner']['connections']);
+        $this->assertStringNotContainsString('token', strtolower($this->visibleText($html)));
     }
 
     public function testTheAddFormOffersEveryPlatformAndSize(): void

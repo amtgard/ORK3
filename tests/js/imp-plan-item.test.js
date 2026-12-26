@@ -391,3 +391,26 @@ test('historyWhen shows a UTC log time in the given zone', () => {
   assert.equal(I.historyWhen('2026-12-02 18:05:00', 'America/Chicago'), 'Wed, Dec 2 · 12:05 PM');
   assert.equal(I.historyWhen('garbage', 'UTC'), '');
 });
+
+// ---------------------------------------------------------------------------
+// Sending to a connected channel
+// ---------------------------------------------------------------------------
+
+test('Send is offered only for a pending row on a connected channel', () => {
+  const ch = over => I.kitRows({ Caption: 'x', Status: 'ready', Channels: [{ ChannelId: 7, Name: 'Park Discord', State: 'pending', Connection: 'discord', ...over }] }, chans)[0];
+  assert.equal(I.sendLabel(ch({})), 'Send to Discord');
+  assert.equal(I.sendLabel(ch({ Connection: 'webhook' })), 'Send to Zapier or Make');
+  assert.equal(I.sendLabel(ch({ Connection: '' })), '');
+  assert.equal(I.sendLabel(ch({ Connection: 'constructor' })), '');
+  assert.equal(I.sendLabel(ch({ State: 'posted' })), '');
+  assert.equal(I.sendLabel(I.kitRows({ Caption: 'x', Status: 'ready', Channels: [] }, chans)[0]), '');
+});
+
+test('sendNote tells a person what is left to check', () => {
+  const row = (State, state) => ({ name: 'Park Discord', state: state || 'pending', lastSend: State ? { State, By: 'Sir Bob' } : null });
+  assert.equal(I.sendNote(row('')), '');
+  assert.equal(I.sendNote(row('failed')), '');
+  assert.match(I.sendNote(row('sent')), /^Sent by Sir Bob\. Check that it went out/);
+  assert.match(I.sendNote(row('unknown')), /may have gone out/);
+  assert.equal(I.sendNote(row('sent', 'posted')), '');
+});

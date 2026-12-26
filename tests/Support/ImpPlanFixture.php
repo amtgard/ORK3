@@ -52,6 +52,7 @@ trait ImpPlanFixture
         }
         $this->pdo->exec("DELETE FROM {$p}imp_plan_asset_photo WHERE imp_plan_asset_id IN ({$assets})");
         $this->pdo->exec("DELETE FROM {$p}imp_plan_asset WHERE imp_plan_asset_id IN ({$assets})");
+        $this->pdo->exec("DELETE FROM {$p}imp_plan_send WHERE imp_plan_item_id IN ({$items}) OR sent_by IN ({$m})");
         $this->pdo->exec("DELETE FROM {$p}imp_plan_item_channel WHERE imp_plan_item_id IN ({$items})");
         $this->pdo->exec("DELETE FROM {$p}imp_plan_item_kit WHERE imp_plan_item_id IN ({$items}) OR added_by IN ({$m})");
         $this->pdo->exec("DELETE FROM {$p}imp_plan_notice WHERE imp_plan_item_id IN ({$items}) OR mundane_id IN ({$m})");
@@ -70,6 +71,8 @@ trait ImpPlanFixture
         $this->pdo->exec("DELETE FROM {$p}imp_plan_campaign WHERE imp_plan_campaign_id IN ({$campaigns})");
 
         // Scope-level rows.
+        $channels = $col("SELECT imp_plan_channel_id FROM {$p}imp_plan_channel WHERE {$scope} OR created_by IN ({$m})");
+        $this->pdo->exec("DELETE FROM {$p}imp_plan_connection WHERE imp_plan_channel_id IN ({$channels})");
         $this->pdo->exec("DELETE FROM {$p}imp_plan_channel WHERE {$scope} OR created_by IN ({$m})");
         $this->pdo->exec("DELETE FROM {$p}imp_plan_setting WHERE {$scope}");
         $this->pdo->exec("DELETE FROM {$p}imp_plan_log WHERE {$scope} OR actor_id IN ({$m})");

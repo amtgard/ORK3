@@ -7,9 +7,10 @@ see what goes out, when, where and who is doing it.
 Items belong to the group, not to one person. Anyone on your Marketing team can add and change
 them, so the plan keeps working when someone steps down.
 
-**The ORK never posts for you and never needs your account password.** The Planner tells you
+**The ORK never posts by itself and never needs your account password.** The Planner tells you
 what to post and hands you everything you need; you post it yourself, then tell the plan it
-went out.
+went out. If an officer has connected a channel to Discord, Zapier or Make, you can press
+**Send** instead.
 
 ---
 
@@ -33,6 +34,22 @@ The Planner has up to four pages: **Plan**, **Campaigns**, **My items** and, for
 A channel is one place your group posts: a Facebook page and a Facebook group are two
 channels. Officers set them up on the **Channels & settings** page. Until there are some, the calendar says
 "No channels yet — ask an officer to add your group's accounts. You can still plan."
+
+### Connecting a channel
+
+An officer can connect a channel so that anyone on the team can send a post with one button. On
+**Channels & settings**, tap **Connect** on the channel and paste its webhook link:
+
+- **Discord:** open the Discord channel's settings, then **Integrations**, then **Webhooks**. Make
+  one and copy its link.
+- **Zapier or Make:** use this for Facebook Pages, Instagram and most other sites. In Zapier, start
+  a Zap with **Webhooks by Zapier** and pick **Catch Hook**; in Make, add a **Custom webhook**. Paste
+  the link here and tap **Send a test**, so Zapier or Make has a sample to set up with. Then add the
+  step there that posts to your account.
+
+Anyone with a webhook link can post with it, so the ORK keeps it encrypted and never shows it
+again. **Disconnect** makes the ORK forget it. Changing a channel to a different site or app also
+disconnects it. If there is no **Connect** button, an ORK admin has not turned this on.
 
 ## Adding a post
 
@@ -91,6 +108,18 @@ When it's time, tap **Post now** on the item (or on Marketing home). For each ch
 1. Tap **Copy caption and share** on a phone, or **Copy caption and download image** on a computer.
 2. **Open** the channel, and post it there.
 3. Come back and tap **Mark posted**, or **Mark all posted** once it's up everywhere.
+
+**On a connected channel,** tap **Send to Discord** or **Send to Zapier or Make**. What goes out is
+the saved caption and image you see there.
+
+- Discord posts it right away, and the Planner marks it posted with a link to the message. Nobody
+  is pinged, even if the caption says @everyone.
+- Zapier and Make only tell the ORK that they received it. Check that it went out, then tap **Mark
+  posted**.
+- If no clear answer comes back, the post may have gone out. Look at the channel before you send it
+  again.
+
+If your officers check posts first, a post can't be sent until it has its OK.
 
 **More** has the image or caption alone, the picture description (alt text), a place to paste the link to the live post,
 and **Skip this channel**.
@@ -157,7 +186,7 @@ combined view, and the calendar link shows only "Private item".
 Every member of the team can add and change any item or campaign, change status, mark posted,
 move items, choose who they're assigned to and attach images. Officers (and ORK admins) also can:
 
-- Set up and archive channels, and set the usual posting time.
+- Set up, connect and archive channels, and set the usual posting time.
 - Turn on **An officer must OK each post before it goes out**, then give the OK or send posts back.
 - Delete other people's items and campaigns (members delete only their own).
 - **Give someone's items to someone else** in one step when a person steps down.
@@ -174,7 +203,7 @@ A credit-required photo keeps its credit on the image. When you attach an image 
 library photo, the Planner adds the photographer's credit line, such as `Photo: @JennaPhotos`,
 to the caption for you, and shows it under the image.
 
-If a library photo used in an image is taken down, the image stops being offered: the item says
+If a library photo used in an image is taken down, the image can't be sent and stops being offered: the item says
 "The photo in this image was taken down. Make a new image." If that post already went out, the
 person who marked it posted gets a reminder asking them to remove the post.
 

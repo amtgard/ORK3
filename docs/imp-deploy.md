@@ -74,6 +74,7 @@ mariadb -u<user> -p <database> < db-migrations/2026-12-26e-imp-press-first-publi
 mariadb -u<user> -p <database> < db-migrations/2026-12-26f-imp-donation.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-26g-imp-photographer.sql
 mariadb -u<user> -p <database> < db-migrations/2026-12-26h-imp-lead.sql
+mariadb -u<user> -p <database> < db-migrations/2026-12-27a-imp-plan-connection.sql
 ```
 
 **Reload php-fpm after each one** (step 2), or once after the last if you run them together
@@ -103,6 +104,7 @@ table and `2026-12-26h` the member table (the foundation file). Otherwise the or
 | `2026-12-26f-imp-donation.sql` | Photos | `ork_imp_donation`, `ork_imp_photo_player`; adds `pending` to `ork_imp_photo.status` (run after the foundation file) |
 | `2026-12-26g-imp-photographer.sql` | Photos | adds `photographer_url` to `ork_imp_photo` (run after the foundation file) |
 | `2026-12-26h-imp-lead.sql` | Team | adds the `lead` role to `ork_imp_member` (run after the foundation file) |
+| `2026-12-27a-imp-plan-connection.sql` | Planner | `ork_imp_plan_connection`, `ork_imp_plan_send` (connected channels, section 6a) |
 
 ## 2. Reload php-fpm after each migration
 
@@ -290,6 +292,27 @@ define('IMP_TAKEDOWN_CONTACT', 'takedowns@example.org');   // the real role addr
   release link. It isn't a secret, but it is shown publicly, so use a role address, not a
   person's own mailbox.
 
+### 6a. Connected channels (optional): `IMP_SECRET_KEY` and `IMP_WEBHOOK_HOSTS`
+
+Officers can connect a Planner channel to Discord, Zapier or Make, and the team then sends a post
+with one button. It stays off, with no Connect button anywhere, until `IMP_SECRET_KEY` is set:
+
+```php
+define('IMP_SECRET_KEY', '<64 hex characters>');     // openssl rand -hex 32
+// define('IMP_WEBHOOK_HOSTS', 'hooks.example.org'); // more webhook hosts, comma-separated
+```
+
+- **Keep the key out of the repository and back it up apart from the database.** It encrypts the
+  stored webhook links. If it is lost or changed, every connected channel has to be connected again.
+- The app container must be able to make outbound HTTPS requests to `discord.com`,
+  `hooks.zapier.com` and `*.make.com`.
+- `IMP_PUBLIC_URL` must be right: Zapier and Make fetch the post's image from it, through a signed
+  link (`ImpPlan/sendimage/…`) that works for three days and stops at once if a photo is taken down.
+- Webhook links are accepted only for Zapier, Make and the exact hosts in `IMP_WEBHOOK_HOSTS`, so
+  the server can't be pointed at an address inside its own network. Add only public hosts you trust.
+- After the deploy, connect a test Discord channel and send one post with an image, then one
+  through Zapier or Make.
+
 ## 7. After the deploy
 
 1. Check a kingdom page. With IMP off, officers see **Admin Tasks → Turn on Marketing tools** and
@@ -324,10 +347,13 @@ define('IMP_TAKEDOWN_CONTACT', 'takedowns@example.org');   // the real role addr
 - [ ] The five suite migrations run after it, in order (`2026-12-08a` … `2026-12-08e`), then
       `2026-12-26a-imp-album.sql`, `2026-12-26c-imp-link.sql`,
       `2026-12-26e-imp-press-first-public.sql`, `2026-12-26f-imp-donation.sql`,
-      `2026-12-26g-imp-photographer.sql` and `2026-12-26h-imp-lead.sql`, before the new code is served
+      `2026-12-26g-imp-photographer.sql`, `2026-12-26h-imp-lead.sql` and
+      `2026-12-27a-imp-plan-connection.sql`, before the new code is served
 - [ ] App image rebuilt and container recreated (nginx config and php.ini baked in)
 - [ ] php-fpm reloaded after each migration (or the container recreated afterwards)
 - [ ] `IMP_PUBLIC_URL` defined in production `config.php`
+- [ ] For connected channels only: `IMP_SECRET_KEY` defined and backed up, outbound HTTPS open, and
+      one test post sent to Discord and one through Zapier or Make (6a)
 - [ ] `/assets/imp/` answers 404; fpm `upload_max_filesize` 8M and `post_max_size` 10M
 - [ ] Upstream proxy body limit ≥ 10 MB
 - [ ] `DIR_IMP` defined in production `config.php`; `assets/imp/` writable by uid 33

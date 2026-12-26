@@ -23,6 +23,8 @@ require_once __DIR__ . '/imp_page.php';
  * Route=ImpPlan/file/{assetId}.{thumb|full}[&dl=1]   an attachment's bytes
  * Route=ImpPlan/feed/{token40}.ics         a private calendar feed; no login (the token is the key);
  *                                          every refusal is the same bare 404
+ * Route=ImpPlan/sendimage/{signed}.jpg     a sent post's image, for the webhook it went to; no login, the
+ *                                          link is signed and expires; every refusal is the same bare 404
  *
  * {s} is one route segment: 'a' (Amtgard), 'k{id}' or 'p{id}'. Every page
  * goes through the shared ImpPage::impGate(); this controller has no gate of
@@ -353,6 +355,9 @@ class Controller_ImpPlan extends Controller
         $this->data['Platforms'] = $this->ImpPlan->channel_platforms();
         $this->data['SizeKeys']  = $this->ImpPlan->channel_size_keys();
         $this->data['People']    = $this->peopleRows($k, $p);
+        $connected = $this->ImpPlan->connection_list($k, $p);
+        $this->data['CanConnect']  = (int) $connected['Status'] === 0 && $connected['Ready'];
+        $this->data['Connections'] = (int) $connected['Status'] === 0 ? $connected['Connections'] : [];
         $series = $this->ImpPlan->series_list($k, $p);
         $this->data['Series']    = (int) $series['Status'] === 0 ? $series['Series'] : [];
     }
@@ -463,6 +468,25 @@ class Controller_ImpPlan extends Controller
             $headers[] = 'Content-Disposition: attachment; filename="' . self::safeName((string) $f['Name']) . '"';
         }
         $this->sendFile($headers, (string) $f['Path']);
+    }
+
+    // -----------------------------------------------------------------------
+    // sendimage — {token}.jpg: the image of a sent post, for Zapier or Make to fetch (no session)
+    // -----------------------------------------------------------------------
+    public function sendimage($arg = null)
+    {
+        $f = $this->ImpPlan->send_image((string) preg_replace('/\.jpg$/D', '', trim((string) $arg, '/')));
+        if ($f === null || !is_readable((string) $f['Path'])) {
+            $this->notFound();
+            return;
+        }
+        $this->sendFile([
+            'Content-Type: ' . (string) $f['Mime'],
+            'Content-Length: ' . (int) filesize((string) $f['Path']),
+            'Cache-Control: private, no-store',
+            'X-Content-Type-Options: nosniff',
+            'X-Robots-Tag: noindex',
+        ], (string) $f['Path']);
     }
 
     /** [assetId, variant] when $arg is {assetId}.{thumb|full}, else null. */

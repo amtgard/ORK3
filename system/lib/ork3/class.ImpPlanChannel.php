@@ -180,6 +180,10 @@ class ImpPlanChannel
         if (!$ok) {
             return $this->fail("The channel couldn't be saved. Please try again.");
         }
+        if (in_array('platform', $changed, true)) {
+            // A connection posts to one place; a channel that is now for another site must not keep it.
+            (new ImpPlanConnection())->forget($id);
+        }
         $this->planLog('channel', $id, 'channel_update', ['title' => $clean['name'], 'fields' => $changed], $k, $p);
         return $this->ok(['ChannelId' => $id]);
     }
@@ -319,6 +323,7 @@ class ImpPlanChannel
         if ($this->channelAt($k, $p, $channelId) !== null) {
             return $this->fail('This channel is on past items. Archive it instead.');
         }
+        (new ImpPlanConnection())->forget($channelId);
         $this->planLog('channel', $channelId, 'channel_remove', ['title' => (string) $row['name']], $k, $p);
         return $this->ok();
     }

@@ -1,7 +1,7 @@
 /*
  * Planner channels (ImpPlan_channels.tpl, managers): the accounts a group
  * posts to, and the scope's default post time (spec PL-M3; planner-design
- * §8.1). The ORK never posts and never stores a password or a token.
+ * §8.1). The ORK never posts by itself and never stores a password.
  *
  * Two parts in one file:
  *
@@ -85,7 +85,16 @@
         return '';
     }
 
+    /** What to paste for a channel, and where to find it; conn = its connection now, or null. */
+    function connectHow(platform, conn) {
+        var how = platform === 'discord'
+            ? 'In Discord, open the channel’s settings, then Integrations, then Webhooks. Make one and copy its link. A webhook link from Zapier or Make works too.'
+            : 'In Zapier, start a Zap with “Webhooks by Zapier” and pick Catch Hook. In Make, add a “Custom webhook”. Copy the link it gives you.';
+        return (conn ? 'Connected to ' + str(conn.Label) + '. To change it, paste a new link. ' : '') + how;
+    }
+
     return {
+        connectHow: connectHow,
         startersFromBrand: startersFromBrand,
         starterRows: starterRows,
         channelError: channelError
@@ -429,6 +438,73 @@
         });
     }
 
+    /**
+     * Connect a channel to Discord, or to Zapier or Make, by its webhook link.
+     * A new webhook connection stays open to show its signing secret and offer
+     * a test; the page reloads when the panel closes.
+     */
+    function startConnect(tr, btn, c) {
+        var form = formRow.open(tr, btn, 'impla-chconnect-tpl');
+        if (!form) return;
+        var conn = isObj(P.connections) && isObj(P.connections[c.ChannelId]) ? P.connections[c.ChannelId] : null;
+        function part(sel) { return form.querySelector(sel); }
+        var url = part('[data-field="url"]'), submit = part('[type="submit"]');
+        var testBtn = part('[data-act="test"]'), dropBtn = part('[data-act="disconnect"]'), okMsg = part('.imp-msg-ok');
+        var changed = false;
+        url.id = 'impla-ch' + c.ChannelId + '-hook';
+        part('label[data-for="url"]').setAttribute('for', url.id);
+        part('[data-fill="how"]').textContent = CC.connectHow(c.Platform, conn);
+        function paint() {
+            submit.textContent = conn ? 'Replace connection' : 'Connect';
+            testBtn.hidden = !conn || conn.Kind !== 'webhook';
+            dropBtn.hidden = !conn;
+        }
+        paint();
+        watch(form);
+        url.focus();
+        function run(b, label, route, data, done) {
+            formError(form, '');
+            say(okMsg, '');
+            busy(b, true, label);
+            Api.post(route, data).then(function (r) { busy(b, false); done(r); }, function (e) {
+                busy(b, false);
+                formError(form, e.message);
+            });
+        }
+        form.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var link = url.value.trim();
+            if (!link) { formError(form, 'Paste the webhook link first.'); return; }
+            run(submit, 'Connecting…', 'ImpPlanAjax/channelconnect', { scope: SCOPE, channel_id: c.ChannelId, url: link }, function (r) {
+                url.value = '';
+                settle(form);
+                if (r.kind !== 'webhook') { reload(); return; }
+                changed = true;
+                conn = { Kind: r.kind, Label: r.label };
+                part('[data-part="link"]').hidden = true;
+                part('[data-part="secret"]').hidden = false;
+                part('[data-fill="secret"]').textContent = r.signing_secret;
+                paint();
+                submit.hidden = true;
+                testBtn.focus();
+            });
+        });
+        form.addEventListener('click', function (ev) {
+            var b = ev.target.closest ? ev.target.closest('button[data-act]') : null;
+            if (!b) return;
+            var act = b.getAttribute('data-act');
+            if (act === 'test') {
+                run(b, 'Sending…', 'ImpPlanAjax/channeltest', { scope: SCOPE, channel_id: c.ChannelId }, function () {
+                    say(okMsg, 'Test sent. Zapier or Make now has a sample post to set up with.');
+                });
+            } else if (act === 'disconnect') {
+                run(b, 'Disconnecting…', 'ImpPlanAjax/channeldisconnect', { scope: SCOPE, channel_id: c.ChannelId }, function () { settle(form); reload(); });
+            } else if (act === 'cancel') {
+                if (changed) reload(); else formRow.close(true);
+            }
+        });
+    }
+
     function setArchived(btn, c, archived) {
         say(errorEl, '');
         busy(btn, true, archived ? 'Archiving…' : 'Bringing back…');
@@ -446,8 +522,9 @@
             var c = tr && channels[+tr.getAttribute('data-id')];
             if (!c) return;
             var act = btn.getAttribute('data-act');
-            if ((act === 'edit' || act === 'remove') && formRow.isOpen(tr, btn)) { formRow.close(true); return; }
+            if ((act === 'edit' || act === 'remove' || act === 'connect') && formRow.isOpen(tr, btn)) { formRow.close(true); return; }
             if (act === 'edit') startEdit(tr, btn, c);
+            else if (act === 'connect') startConnect(tr, btn, c);
             else if (act === 'remove') {
                 confirmRow(tr, btn, 'impla-chremove-tpl', 'Remove “' + String(c.Name || '') + '”? It was never on an item, so nothing else changes.',
                     'Removing…', 'ImpPlanAjax/channelremove', { scope: SCOPE, channel_id: c.ChannelId });

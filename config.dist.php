@@ -67,6 +67,14 @@ define('DIR_IMP', DIR_ASSETS . 'imp/');
 // the Amtgard Media Release); public press pages show it in their footer.
 // define('IMP_PUBLIC_URL', 'https://ork.amtgard.com/orkui/');
 // define('IMP_TAKEDOWN_CONTACT', '');
+// IMP_SECRET_KEY turns on connected channels (Planner: Send to Discord, Zapier or Make). It
+// encrypts the stored webhook links and signs image links. Exactly 64 hex characters:
+//   php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
+// Unset (and no environment variable of the same name) = nothing can be connected or sent.
+// Changing it later disconnects every channel.
+// define('IMP_SECRET_KEY', '');
+// Webhook hosts accepted besides Zapier and Make: exact host names, comma separated.
+// define('IMP_WEBHOOK_HOSTS', '');
 define('DIR_CACHE', DIR_BASENAME . 'cache/');
 
 // System

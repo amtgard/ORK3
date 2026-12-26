@@ -56,6 +56,10 @@
 .impl-kit-thumb { grid-area: thumb; width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--rp-border); background: var(--ork-card-bg); }
 .impl-kit-caption { grid-area: caption; margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9.5em; overflow-y: auto; color: var(--ork-text); }
 .impl-kit-row > .impl-kit-actions { grid-area: acts; }
+.impl-kit-row { align-content: start; }
+.impl-kit-lede[hidden] { display: none; }
+.impl-kit-send { min-height: var(--imp-ctl); font-size: 13px; }
+.impl-kit-again { grid-column: 1 / -1; }
 .impl-kit-tip { margin: 0; font-size: 13px; color: var(--ork-text-secondary); }
 .impl-kit-more { grid-column: 1 / -1; font-size: 14px; }
 .impl-kit-more[open] { display: flex; flex-direction: column; }

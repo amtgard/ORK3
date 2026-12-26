@@ -17,8 +17,12 @@
  *   #impla-chform     Add a channel: name, platform, link or handle, default
  *                     image size, posts a week (open at once when the group
  *                     has no channels).
- *   the Channels lede says "The ORK never posts for you and never needs your
- *                     account password." No password or token field exists.
+ *   #impla-chconnect-tpl  Connect / Connection on an active channel's row, only
+ *                     when the server can store connections ($CanConnect): paste a
+ *                     webhook link, send a test, disconnect. The stored link is
+ *                     never printed back.
+ *   the Channels lede says "The ORK never posts by itself and never needs your
+ *                     account password." No password field exists.
  *   Layout: Channels and Recurring items are the main column; Settings and
  *                     Hand over are the rail (.imp-cols / .imp-rail).
  *   #impla-settings   the scope's default post time (Flatpickr, altInput) and
@@ -36,7 +40,8 @@
  * Data: the shell data of ImpPage::impGate() and $Channels (ImpPlanChannel::
  * listing with archived rows), $Settings {DefaultPostTime, NeedsOk,
  * OnboardingDismissed} | null, $Platforms (ImpPlanChannel::PLATFORMS),
- * $SizeKeys, $People, $Series (ImpPlanSeries::listing).
+ * $SizeKeys, $People, $Series (ImpPlanSeries::listing), $CanConnect and
+ * $Connections {channelId: {Kind, Label}} (ImpPlanConnection::listing).
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, planner: {page:
  * 'channels', channels, settings, platforms, sizeKeys, starters, series,
@@ -71,6 +76,8 @@ $chStarters = array_values(array_filter(
     static fn (string $k): bool => isset($chPlatforms[$k])
 ));
 $chActive = count(array_filter($chChannels, static fn (array $c): bool => !empty($c['Active'])));
+$chCanConnect = !empty($CanConnect);
+$chConnections = is_array($Connections ?? null) ? $Connections : [];
 $chNeedsOk = !empty($chSettings['NeedsOk']);
 $chSeries = is_array($Series ?? null) ? array_values(array_filter($Series, static fn ($r): bool => is_array($r) && (int) ($r['SeriesId'] ?? 0) > 0)) : [];
 $chPeople = [];
@@ -163,6 +170,7 @@ $chConfig = [
         'starters' => $chStarters,
         'series' => $chSeries,
         'people' => $chPeople,
+        'connections' => (object) $chConnections,
     ],
 ];
 ?>
@@ -180,7 +188,7 @@ $chConfig = [
         <section class="imp-section" aria-labelledby="impla-ch-title">
             <div class="imp-section-head">
                 <h2 id="impla-ch-title">Channels <span class="imp-count-pill"><?= $chActive ?></span></h2>
-                <p>The accounts <?= $chH($chScope['name'] ?? '') ?> posts to. Each page, group or account is one channel, so a Facebook page and a Facebook group are two. When it's time to post, the Planner opens each one for you. The ORK never posts for you and never needs your account password.</p>
+                <p>The accounts <?= $chH($chScope['name'] ?? '') ?> posts to. Each page, group or account is one channel, so a Facebook page and a Facebook group are two. When it's time to post, the Planner opens each one for you.<?= $chCanConnect ? ' Connect a channel to send posts to Discord, Zapier or Make with one button.' : '' ?> The ORK never posts by itself and never needs your account password.</p>
                 <button type="button" class="imp-btn imp-btn-primary" id="impla-ch-new" aria-expanded="<?= $chChannels === [] ? 'true' : 'false' ?>" aria-controls="impla-chform"><i class="fas fa-plus" aria-hidden="true"></i><span>Add channel</span></button>
             </div>
 
@@ -230,6 +238,7 @@ $chConfig = [
                             $chCad = (int) ($chRow['CadencePerWeek'] ?? 0);
                             $chOpen = (string) ($chRow['OpenUrl'] ?? '');
                             $chLink = (string) ($chRow['Link'] ?? '');
+                            $chConn = is_array($chConnections[$chId] ?? null) ? $chConnections[$chId] : null;
                             ?>
                             <tr data-id="<?= $chId ?>"<?= $chOn ? '' : ' class="impla-archived"' ?>>
                                 <td class="imp-col-name" data-label="Channel" data-order="<?= $chH($chRow['Name'] ?? '') ?>">
@@ -240,7 +249,7 @@ $chConfig = [
                                         <span class="impla-chlink"><?= $chH($chLink) ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="impla-col-platform" data-label="Site or app"><?= $chH($chRow['PlatformLabel'] ?? $chPlatformLabel($chPlatform)) ?></td>
+                                <td class="impla-col-platform" data-label="Site or app"><span><?= $chH($chRow['PlatformLabel'] ?? $chPlatformLabel($chPlatform)) ?><?php if ($chConn !== null) : ?><span class="impla-chconn"><?= ($chConn['Kind'] ?? '') === 'discord' ? 'Connected' : 'Through ' . $chH($chConn['Label'] ?? '') ?></span><?php endif; ?></span></td>
                                 <td class="impla-col-size" data-label="Image shape"><span data-size-cell="<?= $chH($chSize) ?>"><?= $chH($chSizeWords($chSize)) ?></span></td>
                                 <td class="impla-col-cadence" data-label="Posts wanted a week" data-order="<?= $chCad ?>"><?= $chCad > 0 ? $chCad : '<span class="imp-muted">Not set</span>' ?></td>
                                 <td class="impla-col-state" data-label="Status">
@@ -253,6 +262,9 @@ $chConfig = [
                                 <td class="imp-col-actions">
                                     <div class="imp-row-actions">
                                         <button type="button" class="imp-btn imp-btn-secondary" data-act="edit" aria-expanded="false" data-tip="Change the name, link, size or posts a week"><i class="fas fa-pen" aria-hidden="true"></i><span>Edit</span></button>
+                                        <?php if ($chConn !== null || ($chOn && $chCanConnect)) : ?>
+                                            <button type="button" class="imp-btn imp-btn-secondary" data-act="connect" aria-expanded="false"><i class="fas fa-plug" aria-hidden="true"></i><span><?= $chConn !== null ? 'Connection' : 'Connect' ?></span></button>
+                                        <?php endif; ?>
                                         <?php if ($chOn) : ?>
                                             <button type="button" class="imp-btn imp-btn-secondary" data-act="archive" data-tip="Hide it from new items; past items keep it"><i class="fas fa-box-archive" aria-hidden="true"></i><span>Archive</span></button>
                                         <?php else : ?>
@@ -428,6 +440,30 @@ $chConfig = [
                 <div class="imp-form-actions">
                     <button type="submit" class="imp-btn imp-btn-save">Save channel</button>
                     <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button>
+                </div>
+            </form>
+        </template>
+        <template id="impla-chconnect-tpl">
+            <form class="imp-inline-form imp-child-form" data-form="connect" novalidate>
+                <div data-part="link">
+                    <p class="imp-hint" data-fill="how"></p>
+                    <div class="imp-field">
+                        <label class="imp-label" data-for="url">Webhook link</label>
+                        <input type="url" class="imp-input" data-field="url" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://">
+                        <p class="imp-hint">Anyone with this link can post to the channel, so the ORK stores it encrypted and never shows it again.</p>
+                    </div>
+                </div>
+                <div data-part="secret" hidden>
+                    <p><strong>Connected.</strong> Signing secret, shown only this once. You need it only if your own system checks that posts really come from the ORK.</p>
+                    <p><code data-fill="secret"></code></p>
+                </div>
+                <div class="imp-msg imp-msg-ok" role="status" hidden></div>
+                <div class="imp-msg imp-msg-error" role="alert" hidden></div>
+                <div class="imp-form-actions">
+                    <button type="submit" class="imp-btn imp-btn-primary">Connect</button>
+                    <button type="button" class="imp-btn imp-btn-secondary" data-act="test" hidden>Send a test</button>
+                    <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="disconnect" hidden>Disconnect</button>
+                    <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Close</button>
                 </div>
             </form>
         </template>

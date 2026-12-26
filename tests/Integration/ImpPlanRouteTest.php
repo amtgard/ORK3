@@ -498,6 +498,46 @@ final class ImpPlanRouteTest extends TestCase
         $this->planPageAs(0)->feed($token);
     }
 
+    public function testConnectedChannelActionsAnswerLowercaseKeysAndAskBeforeASecondSend(): void
+    {
+        $http = new class () extends ImpHttp {
+            public int $calls = 0;
+
+            public function request(string $method, string $url, array $headers = [], string $body = ''): array
+            {
+                $this->calls++;
+                return ['Code' => 200, 'Body' => 'ok', 'Reached' => true];
+            }
+        };
+        Ork3::$Lib->impplanconnection->setHttp($http);
+        try {
+            $site = $this->planChannel($this->K, $this->Y, 'website', 'Our site');
+            $id = $this->createItem(['Type' => 'social', 'Title' => 'News', 'Caption' => 'Hello', 'ChannelIds' => [$site]]);
+            $in = ['scope' => 'p' . $this->Y, 'channel_id' => (string) $site, 'url' => 'https://hooks.zapier.com/hooks/catch/1/2/'];
+            $this->assertSame(3, $this->reply($this->ajaxAs($this->memberY, $in), 'channelconnect')['status']);
+            $r = $this->reply($this->ajaxAs($this->yOfficer, $in), 'channelconnect');
+            $this->assertSame([0, 'webhook', 'Zapier', 48], [$r['status'], $r['kind'], $r['label'], strlen($r['signing_secret'])]);
+            $this->assertSame(0, $this->reply($this->ajaxAs($this->yOfficer, $in), 'channeltest')['status']);
+
+            $send = ['item_id' => (string) $id, 'channel_id' => (string) $site, 'version' => '1', 'again' => ''];
+            $this->assertSame(5, $this->reply($this->ajaxAs(0, $send), 'itemsend')['status'], 'signed out');
+            $r = $this->reply($this->ajaxAs($this->memberY, $send), 'itemsend');
+            $this->assertSame([0, 'webhook', false], [$r['status'], $r['kind'], $r['posted']]);
+            foreach (['', '0', 'false'] as $no) {
+                $r = $this->reply($this->ajaxAs($this->memberY, ['again' => $no] + $send), 'itemsend');
+                $this->assertSame([1, true], [$r['status'], $r['confirm'] ?? false], 'again=' . $no);
+            }
+            $this->assertSame(2, $http->calls, 'the test and one send');
+            $this->assertSame(0, $this->reply($this->ajaxAs($this->memberY, ['again' => '1'] + $send), 'itemsend')['status']);
+            $this->assertSame(0, $this->reply($this->ajaxAs($this->yOfficer, $in), 'channeldisconnect')['status']);
+            $this->assertSame(1, $this->reply($this->ajaxAs($this->memberY, ['again' => '1'] + $send), 'itemsend')['status']);
+        } finally {
+            Ork3::$Lib->impplanconnection->setHttp(null);
+        }
+        $this->expectException(ImpPlanRouteNotFound::class);
+        $this->planPageAs(0)->sendimage('1-1999999999-' . str_repeat('a', 40) . '.jpg');
+    }
+
     public function testCsvNeutralizesFormulaCells(): void
     {
         $date = gmdate('Y-m-d', time() + 7 * 86400);

@@ -7,7 +7,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Marketing Planner channels and per-scope settings (ImpPlanChannel,
  * planner-design §5.2, spec PL-M3). Channels are the group's own accounts,
- * named by a manager; the ORK never holds a password or token for them.
+ * named by a manager; the ORK never holds a password for them (a
+ * connected channel's webhook link: ImpPlanConnectionTest).
  *
  * Org tree: kingdom K (IMP on) with parks Y and Z; kingdom D (IMP off) with
  * park W. A K officer, a Y officer, a member at Y, an ORK admin, an outsider

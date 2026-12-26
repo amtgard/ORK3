@@ -630,6 +630,7 @@ class ImpPlanItem
             $gone = $assets->deleteForItem($itemId);
             $ok = (int) $gone['Status'] === 0
                 && $this->exec("DELETE FROM {$px}imp_plan_item_channel WHERE imp_plan_item_id = :id", $bind)
+                && $this->exec("DELETE FROM {$px}imp_plan_send WHERE imp_plan_item_id = :id", $bind)
                 && $this->exec("DELETE FROM {$px}imp_plan_item_kit WHERE imp_plan_item_id = :id", $bind)
                 && $this->exec("DELETE FROM {$px}imp_plan_notice WHERE imp_plan_item_id = :id", $bind)
                 && $this->exec("DELETE FROM {$px}imp_plan_dismissal WHERE source_item_id = :id", $bind)
@@ -1248,6 +1249,87 @@ class ImpPlanItem
         return $this->ok(['ItemId' => $itemId, 'Version' => $version, 'ItemStatus' => $to, 'ChannelState' => $state]);
     }
 
+    /**
+     * What Send delivers for one channel of a post, as saved at $version, when
+     * the actor could mark that channel posted: the item is open and theirs to
+     * edit, the channel is still pending, and an officer's OK was given where
+     * one is needed. The image is the one the post-now kit offers (kitImage in
+     * imp-plan-item.js): the channel's usual size, else the first usable one.
+     * → ItemId, ChannelId, KingdomId, ParkId, Title, Caption, Date, Time, Tz,
+     * ChannelName, Platform, Link, Image (an asset row | null), ImageProblem
+     * (why the image can't go; '' = nothing wrong).
+     */
+    public function outgoing(int $itemId, int $channelId, int $version): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        $status = (string) $row['status'];
+        if ((string) $row['type'] !== 'social') {
+            return $this->fail('Only a social post can be sent.');
+        }
+        if (in_array($status, self::CLOSED, true)) {
+            return $this->fail('This item is done. Reopen it to send it.');
+        }
+        if ((int) $row['version'] !== $version) {
+            return $this->fail('This item changed since you opened it. Reload the page and check it before you send it.');
+        }
+        if (!in_array($status, self::OK_GIVEN, true) && !$this->isManagerHere($k, $p) && $this->needsOk($k, $p)) {
+            return $this->fail(self::NEEDS_OK_FIRST);
+        }
+        $px = DB_PREFIX;
+        $ch = $this->row(
+            "SELECT ic.state, ic.caption_override, c.name, c.platform, c.link, c.default_size, c.active
+               FROM {$px}imp_plan_item_channel ic
+               JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
+              WHERE ic.imp_plan_item_id = :id AND ic.imp_plan_channel_id = :c",
+            ['id' => $itemId, 'c' => $channelId]
+        );
+        if ($ch === null) {
+            return $this->fail('That channel is not on this item.');
+        }
+        if ((string) $ch['state'] !== 'pending') {
+            return $this->fail('This post is already marked ' . $ch['state'] . ' on ' . $ch['name'] . '.');
+        }
+        if ((int) $ch['active'] !== 1) {
+            return $this->fail($ch['name'] . ' is archived. An officer can bring it back.');
+        }
+        $images = array_values(array_filter((new ImpPlanAsset())->forItem($itemId), static fn (array $a): bool => $a['Kind'] === 'image'));
+        $usable = array_values(array_filter($images, static fn (array $a): bool => !$a['Blocked']));
+        $sized = array_values(array_filter($usable, static fn (array $a): bool => $a['SizeKey'] !== '' && $a['SizeKey'] === (string) $ch['default_size']));
+        $image = $sized[0] ?? $usable[0] ?? null;
+        $problem = '';
+        if ($image === null) {
+            if ($images !== []) {
+                $problem = 'The photo in this image was taken down. Make a new image.';
+            } elseif ((int) $row['image_elsewhere'] === 1) {
+                $problem = "This post's image is somewhere else, so the ORK can't send it. Attach the image, or post it yourself.";
+            } elseif (!empty(ImpPlanChannel::PLATFORMS[(string) $ch['platform']]['needs_image'])) {
+                $problem = $ch['name'] . ' needs an image. Make one first.';
+            }
+        }
+        $own = (string) $ch['caption_override'];
+        return $this->ok([
+            'ItemId' => $itemId,
+            'ChannelId' => $channelId,
+            'KingdomId' => $k,
+            'ParkId' => $p,
+            'Title' => (string) $row['title'],
+            'Caption' => trim($own) !== '' ? $own : (string) $row['caption'],
+            'Date' => (string) $row['plan_date'],
+            'Time' => (int) $row['has_time'] === 1 ? substr((string) $row['plan_time'], 0, 5) : '',
+            'Tz' => (string) $row['tz'],
+            'ChannelName' => (string) $ch['name'],
+            'Platform' => (string) $ch['platform'],
+            'Link' => ImpPlanChannel::openUrl((string) $ch['platform'], (string) $ch['link']),
+            'Image' => $image,
+            'ImageProblem' => $problem,
+        ]);
+    }
+
     /** The label of a status key (§4.1); '' for an unknown key. */
     public static function statusLabel(string $status): string
     {
@@ -1373,11 +1455,11 @@ class ImpPlanItem
         return $r !== null && (int) $r['needs_ok'] === 1;
     }
 
-    /** The log's surface name: item | chip | list | kit | hub; anything else is item. */
+    /** The log's surface name: item | chip | list | kit | hub | send; anything else is item. */
     private static function via(string $via): string
     {
         $via = trim($via);
-        return in_array($via, ['item', 'chip', 'list', 'kit', 'hub'], true) ? $via : 'item';
+        return in_array($via, ['item', 'chip', 'list', 'kit', 'hub', 'send'], true) ? $via : 'item';
     }
 
     // -----------------------------------------------------------------------
@@ -2799,6 +2881,7 @@ class ImpPlanItem
             }
         }
         $channels = [];
+        $sends = (new ImpPlanConnection())->forItem($id);
         foreach ($this->rows(
             "SELECT ic.imp_plan_channel_id, ic.caption_override, ic.state, ic.posted_by, ic.posted_at, ic.post_url,
                     c.name, c.platform, c.link, c.default_size, c.active
@@ -2825,6 +2908,8 @@ class ImpPlanItem
                 'PostedByPersona' => $this->personaOf((int) $c['posted_by']),
                 'PostedAt' => (string) ($c['posted_at'] ?? ''),
                 'PostUrl' => (string) $c['post_url'],
+                'Connection' => $sends[(int) $c['imp_plan_channel_id']]['Kind'] ?? '',
+                'LastSend' => $sends[(int) $c['imp_plan_channel_id']]['LastSend'] ?? null,
             ];
         }
         $campaign = (int) $row['imp_plan_campaign_id'] > 0
