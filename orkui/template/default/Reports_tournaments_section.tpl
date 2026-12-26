@@ -33,7 +33,7 @@
 		</div>
 		<div class="tnr-card"><h4 class="tnr-h">By Method</h4>
 <?php foreach (($ProgramStats['ByMethod']??[]) as $s): ?>
-			<div class="tnr-bar-row"><span><?=htmlspecialchars($s['Key'])?></span><b><?=(int)$s['Count']?></b></div>
+			<div class="tnr-bar-row"><span><?=htmlspecialchars($s['Label'] ?? $s['Key'])?></span><b><?=(int)$s['Count']?></b></div>
 <?php endforeach; ?>
 <?php if (empty($ProgramStats['ByMethod'])): ?><div class="tnr-empty">No tournaments in range.</div><?php endif; ?>
 		</div>

@@ -11889,12 +11889,6 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   border-radius: 6px;
   transition: border-color 0.15s;
 }
-.acr-field input:focus {
-  outline: none;
-  background: var(--ork-card-bg);
-  border-color: var(--ork-link);
-  box-shadow: 0 0 0 3px rgba(43,108,176,0.15);
-}
 .acr-hint {
   font-size: 12px;
   color: var(--ork-text-muted);
@@ -11985,7 +11979,6 @@ html[data-theme="dark"] .acr-req,
 html[data-theme="dark"] .acr-field-error,
 html[data-theme="dark"] .acr-state-bad .acr-state-icon { color: #fc8181; }
 html[data-theme="dark"] .acr-state-ok .acr-state-icon { color: #68d391; }
-html[data-theme="dark"] .acr-field input:focus { box-shadow: 0 0 0 3px rgba(99,179,237,0.25); }
 html[data-theme="dark"] .acr-btn { background: #3182ce; }
 html[data-theme="dark"] .acr-btn:hover:not(:disabled) { background: #4299e1; }
 /* orkui.css colours every dark-mode link via #theme_container a (an ID), so

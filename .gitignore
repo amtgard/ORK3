@@ -52,7 +52,6 @@ config.tmpprod.php
 .DS_Store
 .vscode/
 map/amtgard_kingdoms.html
-system/lib/ork3/class.Authorization.php
 .ork3-db.local
 tools/ork-db/extracted/
 tools/ork-db/rendered/

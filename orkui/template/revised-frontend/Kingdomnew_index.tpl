@@ -2943,7 +2943,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 			<div id="kn-addtournament-feedback" style="display:none;margin-bottom:12px;font-size:13px;font-weight:600;"></div>
 			<div class="kn-acct-field">
 				<label for="kn-addtournament-name">Name <span style="color:#e53e3e">*</span></label>
-				<input type="text" id="kn-addtournament-name" placeholder="e.g. Bear Pit" maxlength="128" />
+				<input type="text" id="kn-addtournament-name" placeholder="e.g. Bear Pit" maxlength="50" />
 			</div>
 			<div class="kn-acct-field">
 				<label for="kn-addtournament-when">Date <span style="color:#e53e3e">*</span></label>

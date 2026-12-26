@@ -17045,7 +17045,7 @@ function initAddTournamentModal(opts) {
             }, 'json'
         ).fail(function() {
             btn.disabled = false;
-            showFb('Request failed. Please try again.', false);
+            showFb('No reply from the server, so the tournament may already exist. Creating it again is safe: a second one with the same name and date is refused.', false);
         });
     });
 }
@@ -17927,6 +17927,13 @@ function recsCellText(td) {
     $c.find('button, .pk-rec-notes-ellipsis').remove();
     return $c.text().replace(/\s+/g, ' ').trim();
 }
+// One CSV cell. Text that a spreadsheet would run as a formula (a persona can start with =)
+// gets a leading apostrophe; plain numbers, -3 included, stay numbers.
+window.orkCsvCell = function(v) {
+    v = String(v);
+    if (/^[=+\-@\t\r]/.test(v) && !/^[+\-]?\d+(\.\d+)?$/.test(v)) v = "'" + v;
+    return '"' + v.replace(/"/g, '""') + '"';
+};
 // ---- Shared DataTables helpers (ORK standard toolbar + CSV) ----
 // CSV: data columns only (skip <th class="no-export">), current filtered+sorted view, ALL rows.
 window.orkExportDataTableCsv = function(dt, filename) {
@@ -17943,7 +17950,7 @@ window.orkExportDataTableCsv = function(dt, filename) {
         rows.push(keep.map(function(ci) { return $tds.eq(ci).text().trim().replace(/\s+/g, ' '); }));
     });
     var csv = rows.map(function(r) {
-        return r.map(function(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
+        return r.map(window.orkCsvCell).join(',');
     }).join('\r\n');
     var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
@@ -18024,7 +18031,7 @@ window.recsExportCsv = function(dt, filename) {
         rows.push(cells);
     });
     var csv = rows.map(function(r) {
-        return r.map(function(v) { return '"' + v.replace(/"/g, '""') + '"'; }).join(',');
+        return r.map(window.orkCsvCell).join(',');
     }).join('\r\n');
     var blob = new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8;'});
     var url = URL.createObjectURL(blob);

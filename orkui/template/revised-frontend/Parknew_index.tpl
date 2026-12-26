@@ -3722,7 +3722,7 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 			<div id="pk-addtournament-feedback" style="display:none;margin-bottom:12px;font-size:13px;font-weight:600;"></div>
 			<div class="pk-addday-field">
 				<label for="pk-addtournament-name">Name <span style="color:#e53e3e">*</span></label>
-				<input type="text" id="pk-addtournament-name" placeholder="e.g. Bear Pit" maxlength="128" />
+				<input type="text" id="pk-addtournament-name" placeholder="e.g. Bear Pit" maxlength="50" />
 			</div>
 			<div class="pk-addday-field">
 				<label for="pk-addtournament-when">Date <span style="color:#e53e3e">*</span></label>

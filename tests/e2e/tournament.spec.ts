@@ -9,6 +9,9 @@
  *     Standings key and order (wins, then best streak).
  *  3. Phone (375px): the Standings table scrolls sideways and its last column can be reached.
  *  4. Phone (375px): the Points grid shows every score button of a round without hunting.
+ *  5. Dialogs and keyboard: Enter does not confirm a destructive dialog, two dialogs queue,
+ *     a player is picked with the arrow keys, a cancelled Track Fights result is not saved.
+ *  6. Phone (375px): the Add Bracket steps set a Points bracket's rounds and scale.
  *
  * Set ORK3_E2E_TN_USERNAME / ORK3_E2E_TN_PASSWORD to a dedicated test account that can run
  * tournaments in park ORK3_E2E_TN_PARK (e.g. trassess_td, park 917 on the local mirror).
@@ -382,4 +385,82 @@ test('phone 375px: the Points grid shows every score button of a round', async (
   await p2.goto(`index.php?Route=Park/profile/${PARK}`);
   ok(await deleteTournament(p2, tid), 'delete');
   await c2.close();
+});
+
+// ---- 5. Dialogs and keyboard ----
+
+test('dialogs and keyboard: safe confirms, arrow-key player pick, cancelled result', async ({ browser }, testInfo) => {
+  needSetup(testInfo);
+  const { ctx, page } = await signIn(browser, { width: 1280, height: 900 });
+  const tid = await apiTournament(page, `${PREFIX} dialogs`);
+  const bid = await apiBracket(page, tid, { Method: 'single', BestOf: 3 }, ['Ash', 'Birch', 'Cedar', 'Dale']);
+  await openTournament(page, tid, 'bracketviz');
+
+  // Enter on a destructive dialog cancels; two dialogs at once are asked one after the other.
+  await page.evaluate(() => {
+    const w = window as any; w.__log = [];
+    w.tnConfirm({ title: 'Delete it?', danger: true, onConfirm: () => w.__log.push('deleted') });
+    w.tnConfirm({ title: 'Second?', onConfirm: () => w.__log.push('second') });
+  });
+  await expect(page.locator('#tn-confirm-cancel')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#tn-confirm-overlay')).toContainText('Second?');
+  await page.locator('#tn-confirm-ok').click();
+  expect(await page.evaluate(() => (window as any).__log)).toEqual(['second']);
+
+  // Track Fights: taking the deciding fight back stops the save it had started.
+  await page.locator('.tn-nu-toggle-btn[data-mode="track"]').click();
+  const pips = page.locator('.tn-nu-card-track').first().locator('.tn-nu-track-pips[data-side="1"] .tn-bout-pip');
+  await pips.nth(0).click();
+  await pips.nth(1).click();
+  await expect(page.locator('.tn-toast', { hasText: 'Recording' })).toBeVisible();
+  await pips.nth(1).click();
+  await expect(page.locator('.tn-toast', { hasText: 'Recording' })).toHaveCount(0);
+  await page.waitForTimeout(3000);
+  const ms = ok(await get(page, `TournamentAjax/bracket/${bid}/matches`), 'matches').matches as any[];
+  expect(ms.filter((m) => m.Result).length).toBe(0);
+
+  // A player is found and picked without the mouse.
+  await page.evaluate(() => { const w = window as any; w.tnActivateTab('participants'); w.tnOpenRegisterModal(); });
+  await page.locator('#tn-register-player-text').fill(USER.split('_')[0]);
+  await expect(page.locator('#tn-register-player-results .kn-ac-item').first()).toBeVisible({ timeout: 10_000 });
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#tn-register-player-id')).not.toHaveValue(/^0?$/);
+
+  ok(await deleteTournament(page, tid), 'delete');
+  await ctx.close();
+});
+
+// ---- 6. Points bracket from the phone steps ----
+
+test('phone 375px: the Add Bracket steps set up a Points bracket', async ({ browser }, testInfo) => {
+  needSetup(testInfo);
+  const { ctx, page } = await signIn(browser, { width: 375, height: 812, touch: true });
+  const tid = await apiTournament(page, `${PREFIX} phone wizard`);
+  await openTournament(page, tid, 'brackets');
+  await page.evaluate(() => (window as any).tnOpenAddBracketModal());
+  const dlg = page.locator('#tn-addbracket-overlay');
+  const step = dlg.locator('.tn-wiz-step--active');
+  const next = dlg.locator('.tn-wiz-next');
+  await step.locator('.tn-wiz-opt').first().click();
+  await next.click();
+  await step.locator('.tn-wiz-opt[data-val="points"]').click();
+  await next.click();
+  await next.click();
+  await expect(step).toContainText('Rounds and scoring');
+  await step.locator('.tn-wiz-stepper-btn').last().click();
+  await step.locator('input').fill('5,5');
+  await next.click();
+  await expect(step.locator('.tn-wiz-pts-err')).toContainText('Duplicate');
+  await step.locator('input').fill('4,2,0');
+  await next.click();
+  await expect(step).toContainText('4 rounds');
+  await next.click();
+  await expect.poll(async () => {
+    const b = await page.evaluate(() => Object.values((window as any).TnConfig?.bracketData ?? {})[0] as any).catch(() => null);
+    return b ? [b.Bracket.Method, Number(b.Bracket.PointRounds), String(b.Bracket.PointScale)] : null;
+  }, { timeout: 15_000 }).toEqual(['points', 4, '4,2,0']);
+  ok(await deleteTournament(page, tid), 'delete');
+  await ctx.close();
 });

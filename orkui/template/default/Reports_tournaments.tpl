@@ -87,10 +87,10 @@
 			<div class="rp-stat-label">Tournaments</div>
 		</div>
 		<div class="rp-stat-card">
-			<div class="rp-stat-tip"><span class="rp-stat-tip-icon" data-tip="Distinct linked players entered in an individual bracket (matches the Fighters list).">?</span></div>
+			<div class="rp-stat-tip"><span class="rp-stat-tip-icon" data-tip="Distinct linked players entered in an individual bracket (matches the Fighters list). Fighters entered by name only are not counted.">?</span></div>
 			<div class="rp-stat-icon"><i class="fas fa-users"></i></div>
 			<div class="rp-stat-number"><?=number_format((int)($T['UniqueParticipants']??0))?></div>
-			<div class="rp-stat-label">Unique Fighters</div>
+			<div class="rp-stat-label">Linked Fighters</div>
 		</div>
 		<div class="rp-stat-card">
 			<div class="rp-stat-tip"><span class="rp-stat-tip-icon" data-tip="Share of tournaments marked complete.">?</span></div>
