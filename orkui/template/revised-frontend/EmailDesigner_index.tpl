@@ -20,7 +20,7 @@ $edDate = static fn (string $d): string => $d === '' ? '' : date('M j, Y', (int)
 </div>
 
 <div class="ed-list">
-<?php foreach ($Emails as $edType => $edEmail): 
+<?php foreach ($Emails as $edType => $edEmail):
 	$edSent = $Mailings[$edType] ?? null;
 	$edState = match (true) {
 		$edSent !== null               => ['sending' => 'Going out now', 'done' => 'Sent', 'stopped' => 'Stopped partway'][$edSent['status']],
