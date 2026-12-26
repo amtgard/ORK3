@@ -366,8 +366,8 @@ responses*.
   many were shown the question ("n = 42 of 60"), which matters for optional and skip-logic
   questions. Percentages are of those who answered.
 - **Filters:** kingdom (only kingdoms that actually appear in the responses, with counts; the
-  filter is hidden when there's only one), consent level (the data gate choice), date range, test
-  responses, and one **cross-tab** question (a Multiple choice, Dropdown or Yes / No question) that
+  filter is hidden when there's only one), **Privacy choice** (the data gate choice), date range, test
+  responses, and **Split results by**: one Multiple choice, Dropdown or Yes / No question that
   splits every chart by that question's answer. Press **Apply** to use them. The filters you apply are kept in the page address, so a
   reload keeps them and you can send the link to a co-officer. They still need survey-manager
   access to open it.
@@ -375,8 +375,8 @@ responses*.
   answered, so nobody can work out who wrote what from where it sits. Responses that didn't choose
   Any ORK Data show the day they were submitted but not the time. Click a row to read that whole
   response as question-and-answer pairs, and step through with Prev/Next.
-- **Export CSV** downloads exactly the rows your filters show, with the same protections.
-- **Analysis CSV** and **Codebook** are for statistics tools: the same rows, one coded column per answer (a 0/1 column per multi-select option, one per matrix row, ranking position, pairwise wins), `-99` where skip logic never showed the question and blank where it was skipped; the codebook explains every column code and option value.
+- **Export → CSV** downloads exactly the rows your filters show, with the same protections.
+- **Export → Analysis CSV** and **Export → Codebook** are for statistics tools: the same rows, one coded column per answer (a 0/1 column per multi-select option, one per matrix row, ranking position, pairwise wins), `-99` where skip logic never showed the question and blank where it was skipped; the codebook explains every column code and option value.
 
 ### Why a number shows "—"
 
@@ -384,7 +384,7 @@ Completion and response rate show **—** when they can't be measured honestly:
 
 - **A kingdom, consent level or date filter is applied.** The ORK knows who *opened* a survey,
   but not their kingdom, choice or date, so there's nothing to divide a filtered count by. (Test
-  responses and the cross-tab don't count as filters here.)
+  responses and Split results by don't count as filters here.)
 - **The survey collected responses before the ORK started counting openings.** Completion would
   come out over 100%.
 - **Nobody has opened it yet**, or no one currently fits the audience.
@@ -396,7 +396,7 @@ of them said. So the results page won't show a group smaller than **5**:
 
 - If your filters leave **fewer than 5 responses**, every chart says *Too few responses to show*.
   Widen the date range or remove a filter.
-- In a **cross-tab**, any group with 1–4 answers gets no bar, is marked "(fewer than 5)",
+- When you **split results by** a question, any group with 1–4 answers gets no bar, is marked "(fewer than 5)",
   and listed under *Too few responses to show* in the note below the chart. (A group nobody
   answered is marked "(no responses)" instead; that isn't hiding anything.) Because the
   question's overall chart sits right beside the groups, a hidden group could be worked out by
@@ -430,7 +430,7 @@ Press **Summary for sharing** at the top of the results page, then **Print**:
 
 Printing without Summary for sharing prints the charts, the written comments and the "Other"
 answers, names included. The responses table never prints: it is far too wide for paper, so
-the printout carries a note instead and the full table is in **Export CSV** or **Analysis CSV**.
+the printout carries a note instead and the full table is in **Export → CSV** or **Export → Analysis CSV**.
 
 Keep the responses table, the individual-response view and exported spreadsheets off shared
 screens and out of group chats. They can carry players' names beside their answers, and

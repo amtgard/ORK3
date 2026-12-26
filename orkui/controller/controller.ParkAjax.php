@@ -344,7 +344,8 @@ class Controller_ParkAjax extends Controller
                 'Token'             => $this->session->token,
                 'RecommendationsId' => $rec_id,
                 'RequestedBy'       => $this->session->user_id,
-                'Granted'           => !empty($_POST['Granted']) ? 1 : 0,
+                // Always a dismissal: "granted" is recorded only by the lib when an
+                // award backs it (Admin addaward -> Player::AddAward), never from POST.
             ]);
             echo ($r['Status'] == 0)
                 ? json_encode(['status' => 0])
@@ -383,6 +384,9 @@ class Controller_ParkAjax extends Controller
             $offset = max(0, (int)($_POST['Offset'] ?? $_GET['Offset'] ?? 0));
             $recs = $this->Reports->deleted_recommended_awards(['ParkId' => $park_id, 'KingdomId' => 0, 'PlayerId' => 0, 'Limit' => $limit, 'Offset' => $offset, 'Token' => $this->session->token]);
             $recs = is_array($recs) ? array_values($recs) : [];
+            // Granted rows offer View/Print scroll only where this viewer may print it.
+            $this->load_model('Scrollery');
+            $recs = $this->Scrollery->flag_printable_granted_recs($recs, $uid);
             echo json_encode([
                 'status'          => 0,
                 'recommendations' => $recs,

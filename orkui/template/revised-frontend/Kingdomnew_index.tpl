@@ -109,6 +109,7 @@
 
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-pill.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-pill.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-filter.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-filter.css') ?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/ork-datatables.css?v=<?= filemtime(__DIR__ . '/style/ork-datatables.css') ?>">
 
@@ -371,7 +372,7 @@
 					<span class="kn-tab-count" id="kn-tab-count-recs"<?= $_recsN > 0 ? '' : ' style="display:none"' ?>><?= $_recsN > 0 ? '(' . $_recsN . ')' : '' ?></span>
 				</li>
 				<?php endif; ?>
-				<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false)): ?>
+				<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls)): ?>
 				<li data-kntab="admin">
 					<i class="fas fa-cog"></i><span class="kn-tab-label"> Admin Tasks</span>
 				</li>
@@ -643,10 +644,10 @@
 						</div>
 						<div class="kn-sub-wrap" id="kn-sub-wrap" style="position:relative">
 							<button class="kn-view-btn" id="kn-sub-btn" title="Subscribe to calendar"
-								onclick="(function(btn){var p=document.getElementById('kn-sub-pop');var r=btn.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.right=(window.innerWidth-r.right)+'px';var show=p.style.display==='none';p.style.setProperty('display',show?'block':'none','important');event.stopPropagation();})(this)">
+								onclick="(function(btn){var p=document.getElementById('kn-sub-pop');var r=btn.getBoundingClientRect();var show=p.style.display==='none';p.style.setProperty('display',show?'block':'none','important');var w=p.offsetWidth||280;p.style.top=(r.bottom+6)+'px';p.style.right='auto';p.style.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';event.stopPropagation();})(this)">
 								<i class="fas fa-rss"></i>
 							</button>
-							<div class="kn-sub-pop" id="kn-sub-pop" style="display:none;position:fixed;z-index:9000;background:var(--ork-card-bg,#fff);border:1px solid var(--ork-input-border,#c3ccd7);border-radius:8px;box-shadow:var(--ork-shadow-dropdown);padding:12px 14px;width:280px;font-size:13px;color:var(--ork-text,#2d3748)">
+							<div class="kn-sub-pop" id="kn-sub-pop" style="display:none;position:fixed;z-index:9000;background:var(--ork-card-bg,#fff);border:1px solid var(--ork-input-border,#c3ccd7);border-radius:8px;box-shadow:var(--ork-shadow-dropdown);padding:12px 14px;width:min(280px,calc(100vw - 16px));font-size:13px;color:var(--ork-text,#2d3748)">
 								<div class="kn-sub-pop-title"><i class="fas fa-calendar-check" style="margin-right:5px"></i>Subscribe to Events</div>
 								<div class="kn-sub-pop-row">
 									<input class="kn-sub-url-input" id="kn-sub-url-input" type="text"
@@ -893,7 +894,10 @@
 							<li><a href="<?= UIR ?>Reports/attendance/Kingdom/<?= $kingdom_id ?>/Months/6">Past 6 Months</a></li>
 							<?php if ($IsLoggedIn): ?>
 							<li><a href="<?= UIR ?>Reports/attendance/Kingdom/<?= $kingdom_id ?>/Months/12">Past 12 Months</a></li>
-							<li><a href="<?= UIR ?>Reports/attendance/Kingdom/<?= $kingdom_id ?>/All">All Time</a></li>
+							<li><a href="<?= UIR ?>Reports/attendance/Kingdom/<?= $kingdom_id ?>/All"
+								data-slow-title="All-time attendance is a big report"
+								data-slow-confirm="It reads every sign-in this kingdom has ever recorded and can take 30 seconds or more to load. The shorter periods above load right away. Continue?"
+								data-slow-busy="Building the full attendance history. This can take up to a minute. Please leave this page open and do not click again.">All Time</a></li>
 							<?php endif; ?>
 							<li><a href="<?= UIR ?>Reports/event_attendance/Kingdom/<?= $kingdom_id ?>"><i class="fas fa-calendar-alt"></i> Event Attendance</a></li>
 							<?php if ($IsLoggedIn): ?>
@@ -933,7 +937,7 @@
 			</div>
 
 		<!-- Admin Tab (now also hosts Court Planner as a collapsible subsection) -->
-		<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false)): ?>
+		<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls)): ?>
 		<div class="kn-tab-panel" id="kn-tab-admin" style="display:none">
 			<div class="kn-report-cols">
 				<?php if ($CanManageKingdom ?? false): ?>
@@ -963,6 +967,18 @@
 					<h5><i class="fas fa-shield-alt"></i> Knights</h5>
 					<ul>
 						<li><a href="<?= UIR ?>KnightCircle/index/<?= $kingdom_id ?>&tab=settings">Circle of Knights: Guildmaster</a></li>
+					</ul>
+				</div>
+				<?php endif; ?>
+				<?php /* Scrollery. Gated on CanIssueScrolls — Scrollery's own AUTH_EDIT
+				         issuing check, the one create/bulk enforce — not the AUTH_CREATE
+				         column above, so an officer who may issue always sees the links. */ ?>
+				<?php if (!empty($CanIssueScrolls)): ?>
+				<div class="kn-report-group">
+					<h5><i class="fas fa-scroll"></i> Scrolls</h5>
+					<ul>
+						<li><a href="<?= UIR ?>Scrollery/create/kingdom/<?= $kingdom_id ?>">Print a Scroll</a></li>
+						<li><a href="<?= UIR ?>Scrollery/bulk/kingdom/<?= $kingdom_id ?>">Print Scrolls in Bulk</a></li>
 					</ul>
 				</div>
 				<?php endif; ?>
@@ -1429,6 +1445,10 @@ var KnBannerConfig = {
 			<div class="kn-award-success" id="kn-award-success" style="display:none">
 				<i class="fas fa-check-circle"></i> Award saved!
 			</div>
+			<?php /* Not on the success banner's timer: the court note and the print run stay
+			         put while the modal is open (revised.js knDoSave / knNotePrintable). */ ?>
+			<div class="ork-award-court-note" id="kn-award-court-note" role="status" style="display:none"></div>
+			<div class="ork-award-print-run" id="kn-award-print-run" style="display:none"></div>
 			<div class="kn-form-error" id="kn-award-error"></div>
 
 			<!-- Award Type Toggle -->
@@ -1496,8 +1516,16 @@ var KnBannerConfig = {
 
 			<!-- Rank Picker -->
 			<div class="kn-acct-field" id="kn-award-rank-row" style="display:none">
-				<label>Rank <span id="kn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
-				<div class="kn-rank-pills-wrap" id="kn-rank-pills"></div>
+				<label><span id="kn-rank-label">Rank</span> <span id="kn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select the rank that was given. Green ranks have already been awarded.</span></label>
+				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+				         so this bare <label> named nothing and the pill group had no accessible
+				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+				         through aria-labelledby is the shape that works, with aria-describedby
+				         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+				         The label text is split into its own span so the hint is a DESCRIPTION and
+				         not swallowed into the group's NAME. */ ?>
+				<div class="kn-rank-pills-wrap" id="kn-rank-pills" role="group"
+				     aria-labelledby="kn-rank-label" aria-describedby="kn-rank-hint"></div>
 				<input type="hidden" id="kn-award-rank-val" value="" />
 			</div>
 
@@ -1529,7 +1557,7 @@ var KnBannerConfig = {
 
 			<!-- Given At -->
 			<div class="kn-acct-field">
-				<label>Given At <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label>Given At <span style="color:#e53e3e">*</span></label>
 				<input type="text" id="kn-award-givenat-text"
 				       placeholder="Search park, kingdom, or event..."
 				       autocomplete="off"
@@ -1549,17 +1577,28 @@ var KnBannerConfig = {
 		</div>
 		<div class="kn-modal-footer">
 			<button class="kn-btn-ghost" id="kn-award-cancel">Close</button>
-			<div style="display:flex;gap:8px" id="kn-award-footer-normal">
-				<button class="kn-btn kn-btn-secondary" id="kn-award-save-same" disabled>
-					<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player
-				</button>
-				<button class="kn-btn kn-btn-primary" id="kn-award-save-new" disabled>
-					<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>New Player
+			<div style="display:flex;gap:8px;align-items:center">
+				<?php /* Scrollery: the last printable award granted in this sitting, as on the
+				         profile's Add Award modal. Shown only when the server said THIS officer
+				         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
+				<a href="#" id="kn-award-print-link" class="pn-award-print-icon" style="display:none"
+				   target="_blank" rel="noopener"
+				   data-tip="Print the scroll for the award you just granted"
+				   aria-label="Print the scroll for the award you just granted">
+					<i class="fas fa-print"></i>
+				</a>
+				<div style="display:flex;gap:8px" id="kn-award-footer-normal">
+					<button class="kn-btn kn-btn-secondary" id="kn-award-save-same" disabled>
+						<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player
+					</button>
+					<button class="kn-btn kn-btn-primary" id="kn-award-save-new" disabled>
+						<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>New Player
+					</button>
+				</div>
+				<button class="kn-btn kn-btn-primary" id="kn-award-save-next" disabled style="display:none">
+					<i class="fas fa-arrow-right"></i> Add and Next
 				</button>
 			</div>
-			<button class="kn-btn kn-btn-primary" id="kn-award-save-next" disabled style="display:none">
-				<i class="fas fa-arrow-right"></i> Add and Next
-			</button>
 		</div>
 	</div>
 </div>
@@ -1591,8 +1630,16 @@ var KnBannerConfig = {
 				<div id="kn-rec-award-desc" class="pn-rec-award-desc" style="display:none"></div>
 			</div>
 			<div class="pk-acct-field" id="kn-rec-rank-row" style="display:none">
-				<label>Rank <span id="kn-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
-				<div class="kn-rank-pills-wrap" id="kn-rec-rank-pills"></div>
+				<label><span id="kn-rec-rank-label">Rank</span> <span id="kn-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+				         so this bare <label> named nothing and the pill group had no accessible
+				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+				         through aria-labelledby is the shape that works, with aria-describedby
+				         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+				         The label text is split into its own span so the hint is a DESCRIPTION and
+				         not swallowed into the group's NAME. */ ?>
+				<div class="kn-rank-pills-wrap" id="kn-rec-rank-pills" role="group"
+				     aria-labelledby="kn-rec-rank-label" aria-describedby="kn-rec-rank-hint"></div>
 				<input type="hidden" id="kn-rec-rank-val" value="" />
 			</div>
 			<div class="pk-acct-field">
@@ -2038,7 +2085,7 @@ var KnBannerConfig = {
 					<div class="kn-admin-field kn-admin-recs-visibility-row" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--ork-divider,#e2e8f0);margin-bottom:12px">
 						<div>
 							<div style="font-size:13px;font-weight:600;color:var(--ork-text,#2d3748)">Recommendation Visibility</div>
-							<div style="font-size:12px;color:var(--ork-text-muted,#718096);margin-top:3px">When Private, besides the monarchy, only the submitter can see their own recommendations.</div>
+							<div style="font-size:12px;color:var(--ork-text-muted,#718096);margin-top:3px">Public: any logged-in player can see them (never visitors who are not logged in). Private: besides the monarchy, only the submitter can see their own recommendations.</div>
 						</div>
 						<select id="kn-admin-recs-public" style="font-size:13px;border-radius:6px;padding:5px 8px;flex-shrink:0">
 							<option value="1" <?= !empty($AwardRecsPublic) ? 'selected' : '' ?>>Public</option>
@@ -3550,6 +3597,10 @@ $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
 	if (filter === 'all') return true;
 	var row = settings.aoData[dataIndex].nTr;
 	var rowFilter = row ? row.getAttribute('data-filter') : '';
+	// Snoozed (officers only see the attribute): its own bucket, excluded from the rest.
+	var snoozed = row && row.getAttribute('data-snoozed') === '1';
+	if (filter === 'snoozed') return snoozed;
+	if (snoozed) return false;
 	if (filter === 'open') return rowFilter !== 'already';
 	if (filter === 'mycircles') {
 		if (rowFilter === 'already') return false;
@@ -3647,3 +3698,5 @@ window.OrkBcCfg = {
 </script>
 <?php include __DIR__ . '/_bonus_credit_assets.tpl'; ?>
 <?php endif; ?>
+<?php /* Award Info modal for the closed-recs panel's granted rows ((i) button). */ ?>
+<?php include __DIR__ . '/_award_info_modal.tpl'; ?>
