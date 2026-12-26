@@ -37,12 +37,29 @@ if (!function_exists('bl_h')) {
 		}
 		return $out . '</ul>';
 	}
+	/** What a candidate must meet. $after (state => HTML) is said after each requirement in that state. */
+	function bl_reqs($checks, $after) {
+		$icon = ['yes' => 'fa-check', 'no' => 'fa-times', 'ask' => 'fa-user-check'];
+		$out  = '<ul class="bl-reqs">';
+		foreach ($checks as $c) {
+			$out .= '<li class="is-' . $c['state'] . '"><i class="fas ' . $icon[$c['state']] . '" aria-hidden="true"></i> ' . bl_h($c['text']) . bl_cite($c['cite']) . ($after[$c['state']] ?? '') . '</li>';
+		}
+		return $out . '</ul>';
+	}
+	function bl_item_type($type) {
+		return ['corpora' => 'Corpora change', 'motion' => 'Vote', 'confidence' => 'Vote of confidence', 'removal' => 'Removal from office', 'poll' => 'Choose one', 'discussion' => 'Discussion', 'office' => 'Office'][$type];
+	}
+	/** Where script/ballot.js says what went wrong with the form around it. */
+	function bl_msg() { return '<p class="bl-msg" role="alert" hidden></p>'; }
+	/** A search box for one player; script/ballot.js fills the list. */
+	function bl_player($name, $label) {
+		return '<div class="bl-field bl-player" data-bl-player="' . $name . '"><span>' . bl_h($label) . '</span><input type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-label="' . bl_h($label) . '" placeholder="Search by persona"><input type="hidden" name="' . $name . '"><ul role="listbox" hidden></ul></div>';
+	}
 	/** Where a provision sits on the page. */
 	function bl_anchor($cite) { return bl_h(str_replace([' ', '¶'], ['-', 'p'], $cite)); }
 	/** Bold, italic and links in corpora text; the rest escaped. Outline.inline() in script/corpora-outline.js is the live twin. $cites (cite => any) links citations found there. */
 	function bl_inline($text, $cites = null) {
-		$h = preg_replace(['/\[([^\]]+)\]\((https?:[^)\s]+)\)/u', '/\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)/u', '/(?<!\*)\*(?=[^\s*])([^*]+?)(?<=\S)\*(?!\*)/u'],
-			['<a href="$2" rel="noopener nofollow">$1</a>', '<strong>$1</strong>', '<em>$1</em>'], bl_h($text));
+		$h = preg_replace(CorporaOutline::MARKUP, ['<a href="$2" rel="noopener nofollow">$1</a>', '<strong>$1</strong>', '<em>$1</em>'], bl_h($text));
 		if ($cites === null) { return $h; }
 		$parts = preg_split('/(<[^>]*>)/', $h, -1, PREG_SPLIT_DELIM_CAPTURE);
 		$in    = false;

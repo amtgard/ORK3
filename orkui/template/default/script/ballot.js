@@ -60,7 +60,7 @@
 				x.type = 'button';
 				x.textContent = b[0];
 				x.className = 'bl-btn' + (b[1] ? ' bl-btn-go' : '');
-				x.onclick = function () { d.returnValue = b[1] ? 'yes' : ''; d.close(d.returnValue); };
+				x.onclick = function () { d.close(b[1] ? 'yes' : ''); };
 				row.appendChild(x);
 			});
 			d.appendChild(row);
@@ -104,8 +104,8 @@
 			if (t.disabled) { return; }
 			t.value.split('\n').forEach(function (l) { if (l.trim()) { data.append(t.dataset.lines + '[]', l.trim()); } });
 		});
-		var before = Promise.resolve(true);
-		if (f.dataset.bl === 'cast') { before = review(f); } else if ((e.submitter && e.submitter.dataset.confirm) || f.dataset.confirm) { before = ask((e.submitter && e.submitter.dataset.confirm) || f.dataset.confirm); }
+		var question = (e.submitter && e.submitter.dataset.confirm) || f.dataset.confirm, before = Promise.resolve(true);
+		if (f.dataset.bl === 'cast') { before = review(f); } else if (question) { before = ask(question); }
 		if (!f.dataset.done || f.dataset.bl === 'update') { before = before.then(function (yes) { return yes && leave([f]); }); } // the rest reload the page
 		before.then(function (yes) {
 			if (!yes) { return; }

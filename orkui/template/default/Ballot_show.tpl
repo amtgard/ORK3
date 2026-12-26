@@ -60,7 +60,7 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 	<input type="hidden" name="item_id" value="<?=$_iid?>">
 	<div class="bl-choices"><?php foreach ($_r['leaders'] as $_k): ?><label class="bl-choice"><input type="radio" name="choice" value="<?=bl_h($_k)?>" required><span><?=bl_h($_ch[$_k])?></span></label><?php endforeach; ?></div>
 	<label class="bl-field"><span>Reason <em>optional, public</em></span><input type="text" name="note" maxlength="300"></label>
-	<p class="bl-msg" role="alert" hidden></p><button class="bl-btn bl-btn-go">Break the tie</button>
+	<?=bl_msg()?><button class="bl-btn bl-btn-go">Break the tie</button>
 </form>
 <?php endforeach; ?>
 
@@ -71,7 +71,7 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 	$_voting = in_array($_iid, $_canIds, true);
 	$_mine   = current(array_filter($_it['candidates'], function ($c) use ($Uid) { return $Uid > 0 && $c['mundane_id'] === $Uid; })) ?: null;
 	$_shown  = array_filter($_it['candidates'], function ($c) use ($_status) { return $c['status'] === 'qualified' || ($c['status'] === 'declared' && $_status === 'posted'); });
-	$_kind   = ['corpora' => 'Corpora change', 'motion' => 'Vote', 'confidence' => 'Vote of confidence', 'removal' => 'Removal from office', 'poll' => 'Choose one', 'discussion' => 'Discussion', 'office' => ''][$_it['item_type']];
+	$_kind   = $_office ? '' : bl_item_type($_it['item_type']);
 	?>
 <article class="bl-card bl-item" id="item-<?=$_iid?>">
 	<header><h2><?=$_office ? '' : ($_n + 1) . '. '?><?=bl_h($_it['title'])?></h2><?php if ($_kind): ?><span class="bl-tag"><?=$_kind?></span><?php endif; ?>
@@ -97,7 +97,7 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 			<div class="bl-cand"><p class="bl-cand-name"><a href="<?=UIR?>Player/profile/<?=$_c['mundane_id']?>"><?=bl_h($_c['persona'])?></a> <small><?=bl_h($_c['park'])?></small><?php if ($_c['status'] === 'declared'): ?> <span class="bl-tag">Not yet confirmed</span><?php endif; ?></p>
 			<?php if ($_c['statement_md']): ?><div class="bl-md"><?=Ballot::markdown($_c['statement_md'])?></div><?php endif; ?></div>
 			<?php endforeach; ?>
-			<?php if (count($_it['standing']) === 1 && in_array($_status, ['open'], true)): ?><p>Only one person is standing. Vote yes to put them in office, or no to turn them down.<?=bl_cite($Rules['Cites']['confidence'] ?? '')?></p><?php endif; ?>
+			<?php if (count($_it['standing']) === 1 && $_status === 'open'): ?><p>Only one person is standing. Vote yes to put them in office, or no to turn them down.<?=bl_cite($Rules['Cites']['confidence'] ?? '')?></p><?php endif; ?>
 		<?php endif; ?>
 		<?php if ($_voting): ?>
 		<fieldset class="bl-choices bl-choices-row"><legend class="bl-hide"><?=bl_h($_it['title'])?></legend>
@@ -115,10 +115,10 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 			<?php if ($_mine['status'] === 'disqualified'): ?><div class="bl-note bl-note-bad">You did not qualify. <?=bl_h($_mine['decision_note'])?></div>
 			<?php else: ?>
 			<?php if ($_mine['status'] === 'qualified'): ?><p class="bl-sub"><i class="fas fa-check" aria-hidden="true"></i> You are on the ballot.</p>
-			<?php else: ?><ul class="bl-reqs"><?php foreach ($MyChecks[$_iid] ?? [] as $_k): ?><li class="is-<?=$_k['state']?>"><i class="fas <?=['yes' => 'fa-check', 'no' => 'fa-times', 'ask' => 'fa-user-check'][$_k['state']]?>" aria-hidden="true"></i> <?=bl_h($_k['text'])?><?=bl_cite($_k['cite'])?><span class="bl-hide"><?=['yes' => ' met', 'no' => ' not met', 'ask' => ' an officer will confirm'][$_k['state']]?></span></li><?php endforeach; ?></ul><?php endif; ?>
+			<?php else: ?><?=bl_reqs($MyChecks[$_iid] ?? [], ['yes' => '<span class="bl-hide"> met</span>', 'no' => '<span class="bl-hide"> not met</span>', 'ask' => '<span class="bl-hide"> an officer will confirm</span>'])?><?php endif; ?>
 			<form data-bl="declare_for" data-done="Saved."><input type="hidden" name="item_id" value="<?=$_iid?>">
 				<label class="bl-field"><span>Statement</span><textarea name="statement" rows="5" maxlength="6000"><?=bl_h($_mine['statement_md'])?></textarea></label>
-				<p class="bl-msg" role="alert" hidden></p>
+				<?=bl_msg()?>
 				<button class="bl-btn">Save statement</button>
 				<button class="bl-btn bl-btn-quiet" type="button" data-bl-do="withdraw" data-candidate_id="<?=$_mine['candidate_id']?>" data-confirm="Withdraw from <?=bl_h($_it['title'])?>? You can declare again until declarations close.">Withdraw</button>
 			</form>
@@ -135,7 +135,7 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 						$Rules['TwoTermLimit'] ? 'I have not already served two full terms in a row' : '']);
 					echo bl_h($_req ? ucfirst(implode(', ', $_req)) . '.' : 'I meet my group\'s requirements for this office.'); ?></label>
 				<p class="bl-sub">While you are a candidate you cannot run this election.</p>
-				<p class="bl-msg" role="alert" hidden></p><button class="bl-btn bl-btn-go">Declare</button>
+				<?=bl_msg()?><button class="bl-btn bl-btn-go">Declare</button>
 			</form></details>
 	<?php endif; ?>
 </article>
@@ -143,7 +143,7 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 <?php if ($_canIds): ?>
 	<div class="bl-castbar"><div><strong data-bl-tally>0 of <?=count($_canIds)?> answered</strong><span class="bl-sub">Your choices are stored without your name. Only officers can see who has voted, and only the officer running this can see totals before voting closes.</span></div>
 		<button class="bl-btn bl-btn-go" type="submit">Review and cast</button></div>
-	<p class="bl-msg" role="alert" hidden></p>
+	<?=bl_msg()?>
 </form>
 <?=$_facts?>
 <?php endif; ?>

@@ -103,7 +103,6 @@
 		return j;
 	}
 	function above(blocks, i) { for (i--; i >= 0; i--) { if (!loose(blocks[i])) { return i; } } return -1; }
-	function parentOf(blocks, i) { var d = blocks[i].depth; for (i--; i >= 0; i--) { if (!loose(blocks[i]) && blocks[i].depth < d) { return i; } } return -1; }
 	/** Indexes of the numbered blocks in the same list, this one included. */
 	function siblings(blocks, i) {
 		var d = blocks[i].depth, out = [i], j;
@@ -344,6 +343,12 @@
 		var line = function (cells) { return '| ' + cells.map(function (c) { return c.replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|'); }).join(' | ') + ' |'; };
 		return [line(t.head), '|' + t.head.map(function () { return '---|'; }).join('')].concat(t.rows.map(line)).join('\n');
 	}
+	/** Rows read from a document, the first as headings, as a table's text. Short rows are filled out. */
+	function rowsText(rows) {
+		var wide = Math.max.apply(null, rows.map(function (r) { return r.length; }));
+		rows.forEach(function (r) { while (r.length < wide) { r.push(''); } });
+		return tableText({ head: rows[0].map(function (c) { return plain(c); }), rows: rows.slice(1) });
+	}
 
 	/* -- reading a page's HTML: a field being typed in, or a paste from Word or Google Docs ------- */
 	/** Runs of like formatting below a node, as { s, b, i, href }. */
@@ -430,18 +435,15 @@
 			}).filter(function (r) { return r.length; });
 			if (!rows.length) { return; }
 			if (rows[0].length < 2) { rows.forEach(function (r) { if (r[0]) { out.push('', r[0]); } }); return; }
-			var wide = Math.max.apply(null, rows.map(function (r) { return r.length; }));
-			rows.forEach(function (r) { while (r.length < wide) { r.push(''); } });
-			rows[0] = rows[0].map(function (c) { return plain(c); });
-			out.push('', tableText({ head: rows[0], rows: rows.slice(1) }), '');
+			out.push('', rowsText(rows), '');
 		}
 		walk(rootNode, 0);
 		return out.join('\n').trim();
 	}
 
 	return {
-		block: block, change: change, loose: loose, marker: marker, value: value, number: number, load: load, pack: pack, endOf: endOf, cover: cover, siblings: siblings, parentOf: parentOf,
+		block: block, change: change, loose: loose, marker: marker, value: value, number: number, load: load, pack: pack, endOf: endOf, cover: cover,
 		enter: enter, addText: addText, backspace: backspace, shift: shift, move: move, place: place, remove: remove, become: become, restyle: restyle, renumber: renumber, setNumber: setNumber,
-		typed: typed, insert: insert, esc: esc, inline: inline, plain: plain, table: table, tableText: tableText, fromHtml: fromHtml, mark: mark, lines: lines
+		typed: typed, insert: insert, esc: esc, inline: inline, plain: plain, table: table, tableText: tableText, rowsText: rowsText, fromHtml: fromHtml, mark: mark, lines: lines
 	};
 });

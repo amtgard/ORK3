@@ -9,7 +9,7 @@ if (!empty($Error)) { return; }
 $_groups = ['Being written' => ['draft', 'returned'], 'With the committee' => ['submitted'], 'Ready for an Althing' => ['finalized', 'scheduled'], 'Decided' => ['passed', 'failed', 'withdrawn']];
 ?>
 <div class="bl-body">
-	<?php if ($CanPropose): ?><div class="bl-card bl-head-row"><button class="bl-btn bl-btn-go" data-bl-do="propose" data-kingdom_id="<?=$Org['id']?>">Propose a change</button><span class="bl-sub"><?=$Document ? 'Written against ' . bl_h($Document['label']) . '.' : 'You paste the current wording and write the new.'?> Only you can see it until you submit it.</span><p class="bl-msg" role="alert" hidden></p></div>
+	<?php if ($CanPropose): ?><div class="bl-card bl-head-row"><button class="bl-btn bl-btn-go" data-bl-do="propose" data-kingdom_id="<?=$Org['id']?>">Propose a change</button><span class="bl-sub"><?=$Document ? 'Written against ' . bl_h($Document['label']) . '.' : 'You paste the current wording and write the new.'?> Only you can see it until you submit it.</span><?=bl_msg()?></div>
 	<?php if (!$Document && $CanRun): ?><p class="bl-sub">You can also <a href="<?=UIR?>Ballot/corpora/<?=$Org['id']?>">keep your corpora here</a>. Proposals then find the wording, renumber, and can be written in after a vote. Voting works either way.</p><?php endif; ?>
 	<?php endif; ?>
 	<?php $_any = false; foreach ($_groups as $_name => $_in): $_rows = array_filter($Proposals, function ($p) use ($_in) { return in_array($p['status'], $_in, true); }); if (!$_rows) { continue; } $_any = true; ?>

@@ -72,7 +72,7 @@
 			i.value = value || '';
 			no.type = 'button';
 			no.onclick = function () { d.close(); };
-			f.onsubmit = function (e) { e.preventDefault(); d.returnValue = 'set'; d.close('set'); };
+			f.onsubmit = function (e) { e.preventDefault(); d.close('set'); };
 			l.appendChild(i);
 			row.append(no, yes);
 			f.append(l, row);
@@ -150,7 +150,6 @@
 						many: function (v) { fill(r, c, v); }
 					});
 					d.addEventListener('focus', function () { at = [r, c]; });
-					d.addEventListener('paste', function () { /* handled by rich() */ });
 					d.addEventListener('keydown', function (e) {
 						var wide = t.head.length, n = r * wide + c + (e.shiftKey ? -1 : 1);
 						if (e.key === 'Tab') {
@@ -205,20 +204,33 @@
 	/* -- showing a comparison; bl_diff() in _ballot_head.tpl is the twin ----------------- */
 	function words(runs) {
 		return runs.map(function (r) {
-			var s = O.table(r.s) ? grid(O.table(r.s)) : O.esc(r.s);
+			var s = O.table(r.s) ? show(r.s) : O.esc(r.s);
 			return r.t === '=' ? s : (r.t === '-' ? '<del>' + s + '</del>' : '<ins>' + s + '</ins>');
 		}).join('');
 	}
-	function grid(t) {
-		var row = function (c, tag) { return '<tr>' + c.map(function (x) { return '<' + tag + '>' + O.inline(x) + '</' + tag + '>'; }).join('') + '</tr>'; };
-		return '<div class="bl-scroll"><table class="bl-grid-table"><thead>' + row(t.head, 'th') + '</thead><tbody>' + t.rows.map(function (r) { return row(r, 'td'); }).join('') + '</tbody></table></div>';
+	/** Cells already in HTML. */
+	function grid(head, rows) {
+		var row = function (cells, tag) { return '<tr>' + cells.map(function (x) { return '<' + tag + '>' + x + '</' + tag + '>'; }).join('') + '</tr>'; };
+		return '<div class="bl-scroll"><table class="bl-grid-table"><thead>' + row(head, 'th') + '</thead><tbody>' + rows.map(function (r) { return row(r, 'td'); }).join('') + '</tbody></table></div>';
 	}
 	function diff(d) {
-		if (!d.table) { return words(d.diff); }
-		var row = function (c, tag) { return '<tr>' + c.map(function (x) { return '<' + tag + '>' + words(x) + '</' + tag + '>'; }).join('') + '</tr>'; };
-		return '<div class="bl-scroll"><table class="bl-grid-table"><thead>' + row(d.table.head, 'th') + '</thead><tbody>' + d.table.rows.map(function (r) { return row(r.cells, 'td'); }).join('') + '</tbody></table></div>';
+		return d.table ? grid(d.table.head.map(words), d.table.rows.map(function (r) { return r.cells.map(words); })) : words(d.diff);
 	}
-	function show(text) { var t = O.table(text); return t ? grid(t) : O.inline(text); }
+	function show(text) {
+		var t = O.table(text), cells = function (r) { return r.map(function (c) { return O.inline(c); }); };
+		return t ? grid(cells(t.head), t.rows.map(cells)) : O.inline(text);
+	}
 
-	window.CorporaField = { el: el, read: read, caretAt: caretAt, setCaret: setCaret, around: around, format: format, askFor: askFor, pasted: pasted, rich: rich, table: table, diff: diff, show: show };
+	/** Adds bold, italic and link buttons to bar. target() is the field they act on, or null. */
+	function formatButtons(bar, target) {
+		[['bold', 'Bold'], ['italic', 'Italic'], ['link', 'Link']].forEach(function (x) {
+			var b = el('button', 'bl-btn bl-btn-small', x[1]);
+			b.type = 'button';
+			b.onmousedown = function (e) { e.preventDefault(); };
+			b.onclick = function () { var host = target(); if (host) { format(host, x[0]); } };
+			bar.appendChild(b);
+		});
+	}
+
+	window.CorporaField = { el: el, caretAt: caretAt, setCaret: setCaret, around: around, format: format, formatButtons: formatButtons, rich: rich, table: table, diff: diff, show: show };
 })();

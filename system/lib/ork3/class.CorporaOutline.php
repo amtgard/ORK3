@@ -26,6 +26,36 @@ class CorporaOutline
 {
     public const OPS = ['amend', 'strike', 'insert_after', 'insert_under'];
 
+    /** The marks text may carry: [words](address), **bold**, *italic*, in the order to read them. $1 is the words. */
+    public const MARKUP = ['/\[([^\]]+)\]\((https?:[^)\s]+)\)/u', '/\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)/u', '/(?<!\*)\*(?=[^\s*])([^*]+?)(?<=\S)\*(?!\*)/u'];
+
+    /** Text without a number of its own. */
+    public static function isLoose(string $kind): bool
+    {
+        return $kind === 'para' || $kind === 'table';
+    }
+
+    /** The published text can use a number twice; the later one is told apart as "I.2 (2)". */
+    private static function unusedCite(string $base, array $used): string
+    {
+        $cite = $base;
+        for ($n = 2; isset($used[$cite]); $n++) {
+            $cite = $base . ' (' . $n . ')';
+        }
+        return $cite;
+    }
+
+    /** The first free "I.2 ¶1" or "I.2 Table 1" under a provision. */
+    private static function looseCite(string $under, string $kind, array $used): string
+    {
+        $label = $under . ($kind === 'table' ? ' Table ' : ' ¶');
+        $n     = 1;
+        while (isset($used[$label . $n])) {
+            $n++;
+        }
+        return $label . $n;
+    }
+
     // -- reading -----------------------------------------------------------
 
     /** @return array{nodes: list<array<string, mixed>>, warnings: list<string>} */
@@ -41,9 +71,7 @@ class CorporaOutline
 
         $push = function (string $kind, string $cite, string $marker, string $style, int $depth, string $text) use (&$nodes, &$used, &$warnings) {
             $base = $cite;
-            for ($n = 2; isset($used[$cite]); $n++) {
-                $cite = $base . ' (' . $n . ')';
-            }
+            $cite = self::unusedCite($base, $used);
             if ($cite !== $base && $kind !== 'para') {
                 $warnings[] = 'The number ' . $base . ' appears more than once; the later one is listed as ' . $cite . '.';
             }
@@ -80,10 +108,7 @@ class CorporaOutline
             if ($article !== null && ($rows = self::tableAt($lines, $at)) !== null) {
                 [$table, $skip] = $rows;
                 [$parent, $depth] = self::openParent($article, $section, $stack);
-                for ($n = 1; isset($used[$parent . ' Table ' . $n]);) {
-                    $n++;
-                }
-                $push('table', $parent . ' Table ' . $n, '', '', $depth, $table);
+                $push('table', self::looseCite($parent, 'table', $used), '', '', $depth, $table);
                 $blank = true;
                 continue;
             }
@@ -183,11 +208,7 @@ class CorporaOutline
                 continue;
             }
             [$parent, $depth] = self::openParent($article, $section, $stack);
-            $n = 1;
-            while (isset($used[$parent . ' ¶' . $n])) {
-                $n++;
-            }
-            $push('para', $parent . ' ¶' . $n, '', '', $depth, $text);
+            $push('para', self::looseCite($parent, 'para', $used), '', '', $depth, $text);
             $blank = $heading;
         }
         if ($cut) {
@@ -384,9 +405,7 @@ class CorporaOutline
     /** The words alone, without bold, italic or link marks. */
     public static function plain(string $text): string
     {
-        $text = preg_replace('/\[([^\]]+)\]\(https?:[^)\s]+\)/u', '$1', $text);
-        $text = preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)/u', '$1', $text);
-        return preg_replace('/(?<!\*)\*(?=[^\s*])([^*]+?)(?<=\S)\*(?!\*)/u', '$1', $text);
+        return preg_replace(self::MARKUP, '$1', $text) ?? '';
     }
 
     /** A heading typed without a # is short and does not read as a sentence. */
@@ -584,7 +603,7 @@ class CorporaOutline
         $last  = -1;       // depth of the last numbered node
         foreach ($blocks as $b) {
             $kind  = in_array($b['kind'] ?? '', ['article', 'section', 'item', 'para', 'table'], true) ? $b['kind'] : 'para';
-            $loose = $kind === 'para' || $kind === 'table';
+            $loose = self::isLoose($kind);
             $depth = $kind === 'article' ? 0 : ($kind === 'section' ? 1 : max($loose ? 1 : 2, min((int) ($b['depth'] ?? 2), max($last, $loose ? 0 : 1) + 1)));
             $under = '';
             for ($p = $depth - 1; $p >= 0 && $under === ''; $p--) {
@@ -592,10 +611,7 @@ class CorporaOutline
             }
             $marker = $style = '';
             if ($loose) {
-                for ($n = 1; isset($used[$under . ($kind === 'table' ? ' Table ' : ' ¶') . $n]);) {
-                    $n++;
-                }
-                $cite = $under . ($kind === 'table' ? ' Table ' : ' ¶') . $n;
+                $cite = self::looseCite($under, $kind, $used);
             } else {
                 foreach (array_keys($path + $prev) as $k) {
                     if ($k > $depth) {
@@ -612,10 +628,7 @@ class CorporaOutline
                     $marker       = self::marker($value, $style);
                     $cite         = $under === '' ? $marker : $under . '.' . $marker;
                 }
-                $base = $cite;
-                for ($n = 2; isset($used[$cite]); $n++) {
-                    $cite = $base . ' (' . $n . ')';
-                }
+                $cite         = self::unusedCite($cite, $used);
                 $path[$depth] = $cite;
                 $last         = $depth;
             }
@@ -699,7 +712,7 @@ class CorporaOutline
         $prev  = [];
         foreach ($nodes as $i => $n) {
             $d     = $n['depth'];
-            $loose = in_array($n['kind'], ['para', 'table'], true);
+            $loose = self::isLoose($n['kind']);
             $text  = $n['text'];
             if (!$loose) {
                 foreach (array_keys($prev) as $k) {
@@ -962,7 +975,7 @@ class CorporaOutline
             }
             $text  = self::cleanInput((string) ($c['text'] ?? ''));
             $table = self::table($text) !== null;
-            $loose = in_array($nodes[$i]['kind'], ['para', 'table'], true);
+            $loose = self::isLoose($nodes[$i]['kind']);
             $from  = ['by' => $c['by'] ?? null];
             switch ($c['op'] ?? '') {
                 case 'amend':
@@ -1071,15 +1084,12 @@ class CorporaOutline
                 $prev[$d]    = $value;
                 $n['marker'] = self::marker($value, $n['style']);
                 $n['cite']   = $under === '' ? $n['marker'] : $under . '.' . $n['marker'];
-            } elseif (in_array($n['kind'], ['para', 'table'], true)) {
+            } elseif (self::isLoose($n['kind'])) {
                 $label     = $under . ($n['kind'] === 'table' ? ' Table ' : ' ¶');
                 $n['cite'] = $label . ($loose[$label] = ($loose[$label] ?? 0) + 1);
             }
-if (!in_array($n['kind'], ['para', 'table'], true)) {
-                // The published text can use a number twice; number() marks the second the same way.
-                for ($base = $n['cite'], $k = 2; isset($used[$n['cite']]); $k++) {
-                    $n['cite'] = $base . ' (' . $k . ')';
-                }
+            if (!self::isLoose($n['kind'])) {
+                $n['cite']        = self::unusedCite($n['cite'], $used);
                 $used[$n['cite']] = true;
                 $path[$d]         = $n['cite'];
             }
@@ -1354,7 +1364,7 @@ if (!in_array($n['kind'], ['para', 'table'], true)) {
                 } elseif ($op === 'amend' && $old === $new) {
                     $say('block', 'The new wording for ' . $cite . ' is the same as the current wording.');
                 } elseif ($op === 'amend' && ($modal = self::modalShift($old, $new)) !== '') {
-                    $say('warn', $cite . ' ' . $modal . ' That changes how binding the rule is, so say so in the rationale.');
+                    $say('warn', $cite . ' ' . $modal);
                 }
                 $words .= ' ' . $new;
                 continue;
@@ -1401,7 +1411,7 @@ if (!in_array($n['kind'], ['para', 'table'], true)) {
                 }
                 $modal = self::modalShift($node['text'], $text);
                 if ($modal !== '') {
-                    $say('warn', $cite . ' ' . $modal . ' That changes how binding the rule is, so say so in the rationale.');
+                    $say('warn', $cite . ' ' . $modal);
                 }
                 foreach (self::lookalikes($nodes, $i) as $twin) {
                     $say('warn', $twin . ' has nearly the same wording as ' . $cite . '. Should it change too?');
@@ -1446,7 +1456,7 @@ if (!in_array($n['kind'], ['para', 'table'], true)) {
         return $pct >= 60;
     }
 
-    /** 'moves from "should" to "shall".' or ''. */
+    /** What to say, after the cite, when "should" becomes "shall" or the like; or ''. */
     private static function modalShift(string $old, string $new): string
     {
         $force = ['must' => 3, 'shall' => 3, 'required' => 3, 'should' => 2, 'encouraged' => 1, 'may' => 1];
@@ -1461,7 +1471,7 @@ if (!in_array($n['kind'], ['para', 'table'], true)) {
         foreach ($lost as $l) {
             foreach ($won as $w) {
                 if ($force[$l] !== $force[$w]) {
-                    return 'moves from "' . $l . '" to "' . $w . '".';
+                    return 'moves from "' . $l . '" to "' . $w . '". That changes how binding the rule is, so say so in the rationale.';
                 }
             }
         }

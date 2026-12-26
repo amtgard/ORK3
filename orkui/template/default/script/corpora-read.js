@@ -22,13 +22,7 @@
 		if (O.table(was)) { host.className = ''; F.table(host, { value: was, fixed: true, input: function (v) { now = v; } }); } else { F.rich(host, { value: was, label: cite, input: function (v) { now = v; } }); }
 		f.appendChild(host);
 		var bar = el('div', 'bl-head-row');
-		[['bold', 'Bold'], ['italic', 'Italic'], ['link', 'Link']].forEach(function (x) {
-			var b = el('button', 'bl-btn bl-btn-small', x[1]);
-			b.type = 'button';
-			b.onmousedown = function (e) { e.preventDefault(); };
-			b.onclick = function () { var c = document.activeElement.closest('[contenteditable]'); if (c && f.contains(c)) { F.format(c, x[0]); } };
-			bar.appendChild(b);
-		});
+		F.formatButtons(bar, function () { var c = document.activeElement.closest('[contenteditable]'); return c && f.contains(c) ? c : null; });
 		if (!O.table(was)) { f.appendChild(bar); }
 		why.appendChild(el('span', '', 'Reason'));
 		box.type = 'text';
@@ -54,7 +48,7 @@
 			yes.disabled = true;
 			window.BlSend('corpora_fix', data).then(function () { window.location.reload(); }).catch(function (err) {
 				yes.disabled = false;
-				if (err.code === 8) { why.hidden = false; box.focus(); }
+				if (err.code === 8 /* BallotRefusal::NEEDS_REASON */) { why.hidden = false; box.focus(); }
 				window.BlSay(msg, err.message);
 			});
 		};

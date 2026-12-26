@@ -14,9 +14,9 @@ class BallotRules
     public const CHAIRS = ['Prime Minister', 'Regent', 'Monarch', 'GMR', 'Champion'];
 
     private const DEFAULTS = [
-        'Corpora' => '', 'AlthingNoticeDays' => 0, 'AgendaByFirst' => false, 'ElectionMinDays' => 0, 'AgendaMonarchyOnly' => false,
+        'Corpora' => '', 'AlthingNoticeDays' => 0, 'AgendaByFirst' => false, 'ElectionMinDays' => 0,
         'TwoTermLimit' => false, 'CandidateMinAge' => 0, 'CandidateTests' => [], 'CandidateVoter' => false, 'VoterMinAge' => 0,
-        'PetitionPercent' => 0, 'EmergencyBases' => ['called' => 'Called by the officers'], 'Cites' => [],
+        'EmergencyBases' => ['called' => 'Called by the officers'], 'Cites' => [],
     ];
 
     private const KINGDOMS = [
@@ -25,24 +25,21 @@ class BallotRules
             'Corpora'            => 'KCG Corpora',
             'AlthingNoticeDays'  => 15,
             'AgendaByFirst'      => true,
-            'AgendaMonarchyOnly' => true,
             'ElectionMinDays'    => 14,
             'TwoTermLimit'       => true,
             'CandidateMinAge'    => 18,
             'CandidateTests'     => ['reeve', 'corpora'],
             'CandidateVoter'     => true,
             'VoterMinAge'        => 14,
-            'PetitionPercent'    => 20,
             'EmergencyBases'     => [
                 'crown_pm'  => 'Kingdom Monarch and Kingdom Prime Minister agree',
                 'provinces' => 'A majority of Provincial Monarchs agree',
                 'petition'  => 'Petition of 20% of the Kingdom voting members',
             ],
             'Cites' => [
-                'notice' => 'II.2.6', 'agenda' => 'II.2.6', 'discussion' => 'II.2.7', 'emergency' => 'II.2.8', 'sponsor' => 'II.2.5',
-                'length' => 'VI.2.3.a', 'conduct' => 'II.3.1', 'majority' => 'II.3.5', 'tie' => 'II.3.6', 'one_vote' => 'II.3.7',
-                'proxy' => 'II.3.9', 'candidate' => 'VI.1.1', 'limits' => 'VI.1.2', 'confidence' => 'VI.2.4', 'removal' => 'II.4.2',
-                'voter' => 'I.1.2', 'lists' => 'II.3.2',
+                'notice' => 'II.2.6', 'agenda' => 'II.2.6', 'discussion' => 'II.2.7', 'emergency' => 'II.2.8',
+                'length' => 'VI.2.3.a', 'tie' => 'II.3.6', 'candidate' => 'VI.1.1', 'limits' => 'VI.1.2', 'confidence' => 'VI.2.4',
+                'voter' => 'I.1.2', 'guild_level' => 'IV.2.6.c',
             ],
         ],
     ];
@@ -51,7 +48,7 @@ class BallotRules
     private const MIDREIGN = ['prime_minister', 'gmr'];
 
     private const GUILDS = [
-        // office key => [label, class name as ork_class prints it]
+        // office key => class name as ork_class prints it
         'guild_antipaladin' => 'Anti-Paladin', 'guild_archer' => 'Archer', 'guild_assassin' => 'Assassin', 'guild_barbarian' => 'Barbarian',
         'guild_bard' => 'Bard', 'guild_druid' => 'Druid', 'guild_healer' => 'Healer', 'guild_monk' => 'Monk', 'guild_paladin' => 'Paladin',
         'guild_scout' => 'Scout', 'guild_warrior' => 'Warrior', 'guild_wizard' => 'Wizard',
@@ -185,21 +182,21 @@ class BallotRules
      */
     public static function conductor(array $officers, array $onBallot): ?array
     {
-        foreach (self::CHAIRS as $role) {
-            $id = (int) ($officers[$role] ?? 0);
-            if ($id > 0 && !in_array($id, $onBallot, true)) {
-                return ['role' => $role, 'mundane_id' => $id];
-            }
-        }
-        return null;
+        return self::firstFree(self::CHAIRS, $officers, $onBallot);
     }
 
     /** Who breaks a tie: the Monarch unless the vote is about them, then the Prime Minister (KCG II.3.6). */
     public static function tieBreaker(array $officers, array $subjects): ?array
     {
-        foreach (['Monarch', 'Prime Minister', 'Regent', 'GMR', 'Champion'] as $role) {
+        return self::firstFree(['Monarch', 'Prime Minister', 'Regent', 'GMR', 'Champion'], $officers, $subjects);
+    }
+
+    /** The first officer, in the order of $roles, who is not one of $involved. */
+    private static function firstFree(array $roles, array $officers, array $involved): ?array
+    {
+        foreach ($roles as $role) {
             $id = (int) ($officers[$role] ?? 0);
-            if ($id > 0 && !in_array($id, $subjects, true)) {
+            if ($id > 0 && !in_array($id, $involved, true)) {
                 return ['role' => $role, 'mundane_id' => $id];
             }
         }

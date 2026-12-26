@@ -39,6 +39,15 @@ final class CorporaOutlineTest extends TestCase
         return $i < 0 ? null : $nodes[$i]['text'];
     }
 
+    /** The editor numbers the same outline as you type; corpora-outline.test.js runs the same cases. */
+    public function testNumbersAsTheEditorDoes(): void
+    {
+        $cases = json_decode((string) file_get_contents(__DIR__ . '/../fixtures/corpora-numbering.json'), true, 512, JSON_THROW_ON_ERROR);
+        $nodes = CorporaOutline::number(array_column($cases, 'block'));
+        $keys  = ['cite' => 1, 'marker' => 1, 'style' => 1, 'depth' => 1];
+        $this->assertSame(array_column($cases, 'expect'), array_map(fn ($n) => array_intersect_key($n, $keys), $nodes));
+    }
+
     public function testReadsPlainPastedText(): void
     {
         $r = CorporaOutline::parse(self::TEXT);

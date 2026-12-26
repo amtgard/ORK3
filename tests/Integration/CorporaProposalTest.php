@@ -383,7 +383,7 @@ final class CorporaProposalTest extends TestCase
         $this->assertSame('finalized', $this->statusOf($id));
 
         $this->c->setVoteStatus($id, 'passed');
-        [$talk, $item] = [$talk, $b->items($b->load($talk))[0]];
+        $item = $b->items($b->load($talk))[0];
         $this->assertSame('This proposal has passed.', $b->carryBlock($item));
     }
 

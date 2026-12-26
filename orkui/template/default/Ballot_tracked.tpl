@@ -12,7 +12,6 @@ $_t      = $Tracked;
 $_nodes  = $_t['nodes'];
 $_titles = array_column($_t['proposals'], 'title', 'proposal_id');
 $_on     = array_column(array_filter($_t['proposals'], function ($p) { return $p['on']; }), 'proposal_id');
-$_msg    = '<p class="bl-msg" role="alert" hidden></p>';
 $_url    = function ($ids) use ($Org) { sort($ids); return UIR . 'Ballot/integrate/' . $Org['id'] . '/' . ($ids ? implode('-', $ids) : '0'); };
 // What to show when only the changes are wanted: each one, the headings above it, and a neighbour each side.
 $_near = [];
@@ -35,7 +34,7 @@ $_seg = function ($class, $off, $on, $checked) { return '<fieldset class="bl-seg
 	<article class="bl-card bl-doc is-brief" id="bl-tracked">
 		<?php $_by = null; foreach ($_nodes as $_i => $_n):
 			$_c     = $_n['change'] ?? '';
-			$_loose = in_array($_n['kind'], ['para', 'table'], true);
+			$_loose = CorporaOutline::isLoose($_n['kind']);
 			$_moved = !$_loose && $_n['cite'] !== '' && $_n['was'] !== '' && $_n['was'] !== $_n['cite'];
 			$_from  = isset($_n['by'], $_titles[$_n['by']]) ? $_titles[$_n['by']] : '';
 		?>
@@ -57,13 +56,13 @@ $_seg = function ($class, $off, $on, $checked) { return '<fieldset class="bl-seg
 	<?php if ($_t['proposals']): ?><section class="bl-card"><h2>Proposals</h2><ul class="bl-list"><?php foreach ($_t['proposals'] as $_p): $_pid = (int) $_p['proposal_id']; ?>
 		<li class="bl-pick"><a href="<?=UIR?>Ballot/proposal/<?=$_pid?>"><?=bl_h($_p['title'])?></a>
 			<?php if ($_p['held'] !== ''): ?><p class="bl-sub"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?=$Mode === 'pending' ? 'Clash: ' : 'Held back: '?><?=bl_h($_p['held'])?></p>
-				<?php if ($Mode === 'passed' && $CanIntegrate): ?><details><summary>Settle it by hand</summary><form data-bl="settle" data-confirm="Take this off the list? Your note is public."><input type="hidden" name="kingdom_id" value="<?=$Org['id']?>"><input type="hidden" name="proposal_id" value="<?=$_pid?>"><label class="bl-field"><span>How was it handled?</span><input type="text" name="note" maxlength="300" required placeholder="A later vote replaced it"></label><?=$_msg?><button class="bl-btn bl-btn-small">Settle</button></form></details><?php endif; ?>
+				<?php if ($Mode === 'passed' && $CanIntegrate): ?><details><summary>Settle it by hand</summary><form data-bl="settle" data-confirm="Take this off the list? Your note is public."><input type="hidden" name="kingdom_id" value="<?=$Org['id']?>"><input type="hidden" name="proposal_id" value="<?=$_pid?>"><label class="bl-field"><span>How was it handled?</span><input type="text" name="note" maxlength="300" required placeholder="A later vote replaced it"></label><?=bl_msg()?><button class="bl-btn bl-btn-small">Settle</button></form></details><?php endif; ?>
 			<?php elseif ($Mode === 'passed' && $CanIntegrate && count($_t['proposals']) > 1): ?><a class="bl-btn bl-btn-small" href="<?=$_url($_p['on'] ? array_diff($_on, [$_pid]) : array_merge($_on, [$_pid]))?>"><?=$_p['on'] ? 'Leave out' : 'Put in'?></a><?php endif; ?></li>
 	<?php endforeach; ?></ul></section><?php endif; ?>
 	<?php if ($Mode === 'passed' && $CanIntegrate && $_on): ?><form class="bl-card" data-bl="integrate"><h2>Write in <?=count($_on) === 1 ? 'one change' : count($_on) . ' proposals'?></h2>
 		<input type="hidden" name="kingdom_id" value="<?=$Org['id']?>"><input type="hidden" name="revision" value="<?=bl_h($_t['document']['revision'])?>"><?php foreach ($_on as $_o): ?><input type="hidden" name="proposal_ids[]" value="<?=(int) $_o?>"><?php endforeach; ?>
 		<p class="bl-sub">Builds on <?=bl_h($_t['document']['label'])?>, which stays readable. <?=count($_t['moved']) ? count($_t['moved']) . (count($_t['moved']) === 1 ? ' provision is' : ' provisions are') . ' renumbered' . ($_t['references'] ? ' and ' . $_t['references'] . ($_t['references'] === 1 ? ' reference follows' : ' references follow') : '') . '.' : 'Nothing is renumbered.'?></p>
-		<label class="bl-field"><span>New version</span><input type="text" name="label" maxlength="80" required value="<?=bl_h(bl_next_label($_t['document']['label']))?>"></label><?=$_msg?>
+		<label class="bl-field"><span>New version</span><input type="text" name="label" maxlength="80" required value="<?=bl_h(bl_next_label($_t['document']['label']))?>"></label><?=bl_msg()?>
 		<div class="bl-head-row"><button class="bl-btn bl-btn-go" name="publish" value="1" data-confirm="Write this in and publish it as the current corpora? It takes effect now, and the change is recorded under your name.">Write in and publish</button>
 		<?php if ($CanRun): ?><button class="bl-btn">Write in as a draft</button><?php endif; ?></div></form><?php endif; ?>
 </aside><?php endif; ?>

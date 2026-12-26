@@ -17,7 +17,8 @@
 	var problems = E.problems.map(function (p) { return { id: blocks[p.index].id, cite: p.cite, level: p.level, text: p.text }; });
 	var status = $('ce-status'), leaveTab = false;
 
-	function indexOf(id) { for (var i = 0; i < blocks.length; i++) { if (blocks[i].id === id) { return i; } } return -1; }
+	function indexIn(list, id) { for (var i = 0; i < list.length; i++) { if (list[i].id === id) { return i; } } return -1; }
+	function indexOf(id) { return indexIn(blocks, id); }
 	function name(n) {
 		if (n.kind === 'article') { return n.marker ? 'Article ' + n.marker : n.label; }
 		if (n.kind === 'section') { return 'Section ' + n.marker; }
@@ -82,15 +83,16 @@
 	}
 
 	/* -- history: lists of unchanged blocks, so a step costs little ----------------- */
+	function keep(stack, caret) { stack.push({ blocks: blocks, here: here, caret: caret }); }
 	function remember() {
 		var i = indexOf(here), r = rows[here], c = r && i >= 0 && blocks[i].kind !== 'table' ? F.caretAt(r.text) : null;
-		past.push({ blocks: blocks, here: here, caret: c ? c.from : -1 });
+		keep(past, c ? c.from : -1);
 		if (past.length > 300) { past.shift(); }
 		future = [];
 	}
 	function step(from, to) {
 		if (!from.length) { return; }
-		remember2(to);
+		keep(to, -1);
 		var s = from.pop();
 		blocks = s.blocks;
 		typing = null;
@@ -99,7 +101,6 @@
 		focus(Math.max(0, indexOf(s.here)), s.caret);
 		touched();
 	}
-	function remember2(stack) { stack.push({ blocks: blocks, here: here, caret: -1 }); }
 	function undo() { step(past, future); }
 	function redo() { step(future, past); }
 
@@ -440,7 +441,7 @@
 		}).catch(function (err) {
 			saving = false;
 			status.textContent = 'Not saved';
-			if (err.code === 9) {
+			if (err.code === 9) { // BallotRefusal::CONFLICT
 				stopped = true;
 				return window.BlAsk('Someone else changed this draft since you opened it. Replace their version with yours?', ['Go back keeps both for now: copy what you need, then reload to see theirs.'], 'Replace theirs').then(function (yes) {
 					if (yes) { return save({ force: 1 }); }
@@ -451,7 +452,6 @@
 			throw err;
 		});
 	}
-	function indexIn(l, id) { for (var i = 0; i < l.length; i++) { if (l[i].id === id) { return i; } } return -1; }
 	$('ce-save').onclick = function () { save().catch(function () { /* said on the page */ }); };
 	$('ce-review').onclick = function () { save().then(function () { if (dirty) { return; } window.location.href = window.BlConfig.uir + 'Ballot/corpora/' + E.kingdom + '/' + E.id; }).catch(function () { /* said on the page */ }); };
 	window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); } });

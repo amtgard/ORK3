@@ -72,7 +72,7 @@ $_list = function ($rows) use ($_line, $Todo) {
 				</div>
 			</div>
 			<label class="bl-field"><span>Title <em>optional</em></span><input type="text" name="title" maxlength="160" placeholder="We will name it for you"></label>
-			<p class="bl-msg" role="alert" hidden></p>
+			<?=bl_msg()?>
 			<button class="bl-btn bl-btn-go" type="submit">Continue</button>
 			<p class="bl-sub">Nothing is public until you post it.</p>
 		</form>

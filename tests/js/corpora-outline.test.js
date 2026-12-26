@@ -18,6 +18,12 @@ test('numbers articles, sections and lists at any depth', () => {
   assert.equal(O.value('iiii', 'roman'), 0);
 });
 
+test('numbers as the server does; CorporaOutlineTest runs the same cases', () => {
+  const cases = require('../fixtures/corpora-numbering.json');
+  const got = O.number(cases.map(c => O.block(c.block))).map(({ cite, marker, style, depth }) => ({ cite, marker, style, depth }));
+  assert.deepEqual(got, cases.map(c => c.expect));
+});
+
 test('Enter continues, goes in after a colon, and steps out on an empty line', () => {
   let [b, at] = O.enter(base(), 5, 'Second', '');
   assert.equal(show(b)[at], 'I.1.3');

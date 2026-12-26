@@ -7,7 +7,6 @@ $_blActions = !empty($Document['nodes']) ? '<a class="rp-btn-ghost" rel="nofollo
 $_blActions .= !empty($CanPropose) && !empty($Document) ? '<button class="rp-btn-ghost" data-bl-do="propose" data-kingdom_id="' . $Org['id'] . '"><i class="fas fa-pen"></i> Propose a change</button>' : '';
 include __DIR__ . '/_ballot_head.tpl';
 if (!empty($Error)) { return; }
-$_msg = '<p class="bl-msg" role="alert" hidden></p>';
 ?>
 <div class="bl-body bl-two">
 <main>
@@ -15,7 +14,7 @@ $_msg = '<p class="bl-msg" role="alert" hidden></p>';
 	<?php $_doc = (int) $Document['document_id']; $_draft = $Document['status'] === 'draft'; ?>
 	<?php if ($Document['status'] !== 'current'): ?><div class="bl-note"><?=$_draft ? 'A draft only officers can see. Check what differs, then make it current.' : 'This is an earlier version.'?><?php if (!empty($Overtaken)): ?> <strong>This draft was not made from <?=bl_h($Overtaken['label'])?>, the current version.</strong> Publishing this draft would undo what <?=bl_h($Overtaken['label'])?> changed, unless you have copied it in.<?php endif; ?><?php if ($CanRun && $Dropped): ?> <strong>It does not have: <?=bl_h(implode(', ', $Dropped))?>.</strong> If you make it current, what passed goes back on the list to be written in.<?php endif; ?>
 		<?php if ($CanRun): ?><div class="bl-head-row"><?php if ($_draft): ?><a class="bl-btn" href="<?=UIR?>Ballot/outline/<?=$_doc?>">Edit it</a><?php endif; ?><button class="bl-btn bl-btn-go" data-bl-do="corpora_current" data-document_id="<?=$_doc?>"<?=!empty($Overtaken) || $Dropped ? ' data-replace="1"' : ''?> data-confirm="<?=(!empty($Overtaken) ? 'Replace ' . bl_h($Overtaken['label']) . ' with this older draft? Changes made in ' . bl_h($Overtaken['label']) . ' that are not in this draft are lost from the current corpora.' : 'Make ' . bl_h($Document['label']) . ' the current corpora? Proposals still being written will be checked against it.') . ($Dropped ? ' This takes out ' . (count($Dropped) === 1 ? 'a change' : count($Dropped) . ' changes') . ' that passed: ' . bl_h(implode(', ', $Dropped)) . '.' : '')?>"><?=!empty($Overtaken) ? 'Make current anyway' : 'Make current'?></button>
-		<?php if ($_draft): ?><button class="bl-btn bl-btn-quiet" data-bl-do="corpora_delete" data-document_id="<?=$_doc?>" data-kingdom_id="<?=$Org['id']?>" data-confirm="Delete this draft version?">Delete draft</button><?php endif; ?></div><?=$_msg?><?php endif; ?></div><?php endif; ?>
+		<?php if ($_draft): ?><button class="bl-btn bl-btn-quiet" data-bl-do="corpora_delete" data-document_id="<?=$_doc?>" data-kingdom_id="<?=$Org['id']?>" data-confirm="Delete this draft version?">Delete draft</button><?php endif; ?></div><?=bl_msg()?><?php endif; ?></div><?php endif; ?>
 	<?php $_look = array_values(array_filter($Problems, function ($p) { return $p['level'] !== 'info'; })); if ($_look): ?>
 	<section class="bl-card"><h2>Look at these first</h2><?=bl_checks(array_map(function ($p) { return ['level' => $p['level'] === 'moved' ? 'warn' : $p['level'], 'text' => $p['cite'] . ': ' . $p['text']]; }, array_slice($_look, 0, 30)))?></section><?php endif; ?>
 	<?php if ($Against): $_c = $Against['changes']; ?>
@@ -25,7 +24,7 @@ $_msg = '<p class="bl-msg" role="alert" hidden></p>';
 	<article class="bl-card bl-doc">
 		<label class="bl-field"><span>Find</span><input type="search" data-bl-filter="#bl-doc-text" placeholder="Words, or a citation"></label>
 		<div id="bl-doc-text">
-		<?php $_cites = array_flip(array_column($Document['nodes'], 'cite')); foreach ($Document['nodes'] as $_n): $_loose = in_array($_n['kind'], ['para', 'table'], true); ?>
+		<?php $_cites = array_flip(array_column($Document['nodes'], 'cite')); foreach ($Document['nodes'] as $_n): $_loose = CorporaOutline::isLoose($_n['kind']); ?>
 		<div class="bl-node bl-node-<?=$_n['kind']?>" id="<?=bl_anchor($_n['cite'])?>" style="--d:<?=max(0, (int) $_n['depth'] - 2)?>"><span class="bl-cite"><?=$_loose ? '' : bl_h($_n['cite'])?></span><div><?=bl_text($_n['text'], $_cites)?><?php if ($CanFix && $_n['text'] !== ''): ?> <button type="button" class="bl-fix" data-fix="<?=bl_h($_n['cite'])?>" aria-label="Fix a typo in <?=bl_h($_n['cite'])?>"><i class="fas fa-pen" aria-hidden="true"></i></button><?php endif; ?></div></div>
 		<?php endforeach; ?>
 		</div>
@@ -48,10 +47,10 @@ $_msg = '<p class="bl-msg" role="alert" hidden></p>';
 	<?php if ($Committee || $CanRun): ?><section class="bl-card"><h2>Corpora committee</h2>
 		<?php if (!$Committee): ?><p class="bl-empty">No one is listed.</p><?php endif; ?>
 		<ul class="bl-plain"><?php foreach ($Committee as $_m): ?><li class="bl-item-row"><span><a href="<?=UIR?>Player/profile/<?=$_m['mundane_id']?>"><?=bl_h($_m['persona'])?></a><?=$_m['is_chair'] ? ' <span class="bl-tag">Chair</span>' : ''?><?=$_m['sits'] ? '' : ' <span class="bl-tag">Moved away or suspended: cannot act</span>'?><br><small><?=bl_h($_m['park'])?></small></span><?php if ($CanRun): ?><button class="bl-icon" data-bl-do="committee" data-kingdom_id="<?=$Org['id']?>" data-mundane_id="<?=$_m['mundane_id']?>" data-remove="1" data-confirm="Take <?=bl_h($_m['persona'])?> off the committee?" aria-label="Remove <?=bl_h($_m['persona'])?>"><i class="fas fa-times"></i></button><?php endif; ?></li><?php endforeach; ?></ul>
-		<?php if ($CanRun): ?><form data-bl="committee"><input type="hidden" name="kingdom_id" value="<?=$Org['id']?>"><div class="bl-field bl-player" data-bl-player="mundane_id"><span>Add a member</span><input type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-label="Add a member" placeholder="Search by persona"><input type="hidden" name="mundane_id"><ul role="listbox" hidden></ul></div><label class="bl-tick"><input type="checkbox" name="chair" value="1"> Chair</label><?=$_msg?><button class="bl-btn">Add</button></form><?php endif; ?></section><?php endif; ?>
+		<?php if ($CanRun): ?><form data-bl="committee"><input type="hidden" name="kingdom_id" value="<?=$Org['id']?>"><?=bl_player('mundane_id', 'Add a member')?><label class="bl-tick"><input type="checkbox" name="chair" value="1"> Chair</label><?=bl_msg()?><button class="bl-btn">Add</button></form><?php endif; ?></section><?php endif; ?>
 	<?php if ($CanRun): ?><form class="bl-card" data-bl="corpora_start"><h2>Write a new version</h2><input type="hidden" name="kingdom_id" value="<?=$Org['id']?>">
 		<label class="bl-field"><span>Name</span><input type="text" name="label" maxlength="80" placeholder="<?=$Document ? bl_h(bl_next_label($Document['label'])) : 'v1.0'?>" required></label>
-		<label class="bl-field"><span>Start from</span><select name="from"><?php if ($Document): ?><option value="<?=(int) $Document['document_id']?>">A copy of <?=bl_h($Document['label'])?></option><?php endif; ?><option value="0">A blank page</option></select></label><?=$_msg?><button class="bl-btn bl-btn-go">Open the editor</button></form>
+		<label class="bl-field"><span>Start from</span><select name="from"><?php if ($Document): ?><option value="<?=(int) $Document['document_id']?>">A copy of <?=bl_h($Document['label'])?></option><?php endif; ?><option value="0">A blank page</option></select></label><?=bl_msg()?><button class="bl-btn bl-btn-go">Open the editor</button></form>
 	<form class="bl-card" data-bl="corpora_import"><details<?=$Document ? '' : ' open'?>><summary>Bring in a Word file or PDF</summary><input type="hidden" name="kingdom_id" value="<?=$Org['id']?>"><input type="hidden" name="blocks">
 		<label class="bl-field"><span>Corpora file</span><input type="file" accept=".docx,.pdf" data-bl-corpora data-pdfjs="<?=HTTP_TEMPLATE?>default/script/js/pdfjs/"></label>
 		<p class="bl-sub">The ORK sorts it into articles, sections and numbered items, and shows you what it found before anything is saved.</p>
@@ -59,7 +58,7 @@ $_msg = '<p class="bl-msg" role="alert" hidden></p>';
 		<details><summary>Paste the text instead</summary><label class="bl-field"><span>Text</span><textarea name="text" rows="8" data-bl-outline placeholder="Article I: Membership&#10;Section 1: Voting&#10;1. ..."></textarea></label></details>
 		<label class="bl-field"><span>Name</span><input type="text" name="label" maxlength="80" placeholder="v5.3" required></label>
 		<label class="bl-field"><span>In effect from <em>optional</em></span><input type="date" name="effective_on"></label>
-		<label class="bl-field"><span>Link to the official copy <em>optional</em></span><input type="url" name="source_url" maxlength="300" placeholder="https://"></label><?=$_msg?><button class="bl-btn bl-btn-go">Save as a draft</button></details></form><?php endif; ?>
+		<label class="bl-field"><span>Link to the official copy <em>optional</em></span><input type="url" name="source_url" maxlength="300" placeholder="https://"></label><?=bl_msg()?><button class="bl-btn bl-btn-go">Save as a draft</button></details></form><?php endif; ?>
 </aside>
 </div>
 </div>

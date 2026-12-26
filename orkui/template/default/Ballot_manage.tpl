@@ -26,8 +26,6 @@ $_steps    = $_election ? ['setup' => 'Set it up', 'declare' => 'Members declare
 $_step     = ['draft' => 'setup', 'open' => 'vote', 'closed' => 'count', 'certified' => 'done'][$_status] ?? ($_election ? ($_declared ? 'decide' : 'declare') : 'notice');
 $_first    = $_votes && in_array($_status, ['closed', 'certified'], true) ? 'results' : ($_pending && $_setup ? 'candidates' : ($_status === 'open' ? ($Results !== null ? 'results' : 'voters') : 'setup'));
 $_hid      = '<input type="hidden" name="ballot_id" value="' . $_id . '">';
-$_msg      = '<p class="bl-msg" role="alert" hidden></p>';
-$_types    = ['corpora' => 'Corpora change', 'motion' => 'Vote', 'confidence' => 'Vote of confidence', 'removal' => 'Removal from office', 'poll' => 'Choose one', 'discussion' => 'Discussion', 'office' => 'Office'];
 $_tabs     = ['setup' => $_election ? 'Setup' : 'Agenda'];
 if ($_election) { $_tabs['candidates'] = 'Candidates' . ($_pending ? ' (' . $_pending . ')' : ''); }
 if ($_votes) { $_tabs['voters'] = 'Voters'; }
@@ -35,9 +33,6 @@ if ($_votes && in_array($_status, ['closed', 'certified', 'cancelled'], true)) {
 $_live     = $_status === 'open' && $Results !== null; // running counts, for the officer running it
 if ($_live) { $_tabs['results'] = 'Votes so far'; }
 $_tabs['history'] = 'History';
-$_player = function ($name, $label) { ?>
-	<div class="bl-field bl-player" data-bl-player="<?=$name?>"><span id="lbl-<?=$name?>"><?=bl_h($label)?></span><input type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-label="<?=bl_h($label)?>" placeholder="Search by persona"><input type="hidden" name="<?=$name?>"><ul role="listbox" hidden></ul></div>
-<?php };
 $_threshold = function ($v, $office = false) { ?>
 	<label class="bl-field"><span>Needed to win</span><select name="threshold">
 		<option value="majority"<?=$v === 'majority' ? ' selected' : ''?>>Simple majority</option>
@@ -72,8 +67,8 @@ $_threshold = function ($v, $office = false) { ?>
 	<?php if ($CertifyBlocks): ?><?=bl_checks(array_map(function ($t) { return ['level' => 'block', 'text' => $t]; }, $CertifyBlocks))?><?php endif; ?>
 	<?php if ($_status === 'draft' && !$_blocks): ?>
 		<?php if ($_warns && !$Ballot['override_note']): ?>
-		<form data-bl="update" class="bl-inline"><?=$_hid?><label class="bl-field"><span>To go ahead anyway, say why. Members will see this.</span><input type="text" name="override_note" maxlength="500" required></label><button class="bl-btn">Save reason</button><?=$_msg?></form>
-		<?php else: ?><div class="bl-head-row"><button class="bl-btn bl-btn-go" data-bl-do="post" data-bl-save="#bl-dates" data-ballot_id="<?=$_id?>" data-confirm="Post it for everyone to see? You can still change things, and changes are listed in its history.">Post it</button><p class="bl-msg" role="alert" hidden></p></div><?php endif; ?>
+		<form data-bl="update" class="bl-inline"><?=$_hid?><label class="bl-field"><span>To go ahead anyway, say why. Members will see this.</span><input type="text" name="override_note" maxlength="500" required></label><button class="bl-btn">Save reason</button><?=bl_msg()?></form>
+		<?php else: ?><div class="bl-head-row"><button class="bl-btn bl-btn-go" data-bl-do="post" data-bl-save="#bl-dates" data-ballot_id="<?=$_id?>" data-confirm="Post it for everyone to see? You can still change things, and changes are listed in its history.">Post it</button><?=bl_msg()?></div><?php endif; ?>
 	<?php elseif ($_status === 'posted' && $_pending): ?><a class="bl-btn bl-btn-go" href="#candidates">Look over candidates</a>
 	<?php elseif ($_status === 'posted' && $Waiting !== '' && $_votes): ?><?php if ($_declared && $_empty): ?><a class="bl-btn bl-btn-go" href="#candidates">Enter a candidate</a><?php elseif (!$AutoRoll && !$Roll['rows']): ?><a class="bl-btn bl-btn-go" href="#voters">Add voters</a><?php endif; ?>
 	<?php elseif ($_status === 'closed' && !$CertifyBlocks): ?>
@@ -89,7 +84,7 @@ $_threshold = function ($v, $office = false) { ?>
 	<?php ob_start(); /* The schedule form: first for an election, after the items for an Althing. */ ?>
 	<form class="bl-card" data-bl="update" data-done="Saved." id="bl-dates"><?=$_hid?>
 		<h2>Dates and details</h2>
-		<?php if ($_status === 'draft'): ?><p class="bl-sub"><?='These dates are a suggestion' . ($Rules['Corpora'] !== '' && $Org['type'] === 'kingdom' ? ' that fits your corpora' : '') . '. '?>Times are <?=bl_h(date('T'))?>.</p><?php elseif ($_setup): ?><p class="bl-sub">Times are <?=bl_h(date('T'))?>.</p><?php endif; ?>
+		<?php if ($_status === 'draft'): ?><p class="bl-sub">These dates are a suggestion<?=$Rules['Corpora'] !== '' && $Org['type'] === 'kingdom' ? ' that fits your corpora' : ''?>. Times are <?=bl_h(date('T'))?>.</p><?php elseif ($_setup): ?><p class="bl-sub">Times are <?=bl_h(date('T'))?>.</p><?php endif; ?>
 		<?php if (!$_setup): ?><fieldset disabled><?php endif; ?>
 		<label class="bl-field"><span>Title</span><input type="text" name="title" maxlength="160" value="<?=bl_h($Ballot['title'])?>" required></label>
 		<div class="bl-grid">
@@ -116,7 +111,7 @@ $_threshold = function ($v, $office = false) { ?>
 		<label class="bl-field"><span>Discussion link <em>optional</em></span><input type="url" name="discussion_url" maxlength="300" placeholder="https://" value="<?=bl_h($Ballot['discussion_url'])?>"></label>
 		<label class="bl-field"><span>Introduction <em>optional, Markdown</em></span><textarea name="description_md" rows="4" maxlength="8000"><?=bl_h($Ballot['description_md'])?></textarea></label>
 		<?php if ($_setup): ?></details><?php endif; ?>
-		<?=$_msg?>
+		<?=bl_msg()?>
 		<?php if (!$_setup): ?></fieldset><?php else: ?><button class="bl-btn bl-btn-go">Save</button><?php endif; ?>
 	</form>
 	<?php $_schedule = ob_get_clean(); if ($_election) { echo $_schedule; } ?>
@@ -127,7 +122,7 @@ $_threshold = function ($v, $office = false) { ?>
 		<ol class="bl-items" data-bl-sort="<?=$_id?>">
 		<?php foreach ($Items as $_it): ?>
 			<li data-id="<?=$_it['item_id']?>">
-				<div class="bl-item-row"><div><strong><?=bl_h($_it['title'])?></strong><?php if (!$_election): ?> <span class="bl-tag"><?=$_types[$_it['item_type']]?></span><?php endif; ?></div>
+				<div class="bl-item-row"><div><strong><?=bl_h($_it['title'])?></strong><?php if (!$_election): ?> <span class="bl-tag"><?=bl_item_type($_it['item_type'])?></span><?php endif; ?></div>
 				<span class="bl-item-tools">
 				<?php if ($_setup): ?>
 					<?php if (count($Items) > 1): ?><button type="button" class="bl-icon" data-bl-move="-1" aria-label="Move <?=bl_h($_it['title'])?> up"><i class="fas fa-arrow-up"></i></button><button type="button" class="bl-icon" data-bl-move="1" aria-label="Move <?=bl_h($_it['title'])?> down"><i class="fas fa-arrow-down"></i></button><?php endif; ?>
@@ -137,7 +132,7 @@ $_threshold = function ($v, $office = false) { ?>
 				<?php elseif ($_it['item_type'] === 'discussion' && in_array($_status, ['posted', 'closed', 'certified'], true)): ?>
 					<form data-bl="carry" class="bl-inline"><input type="hidden" name="item_id" value="<?=$_it['item_id']?>">
 						<?php if ($DraftAlthings): ?><select name="to" aria-label="Althing to carry it to"><?php foreach ($DraftAlthings as $_d): ?><option value="<?=$_d['ballot_id']?>"><?=bl_h($_d['title'])?></option><?php endforeach; ?><option value="0">A new Althing</option></select><?php endif; ?>
-						<button class="bl-btn">Carry to a vote</button><?=$_msg?></form>
+						<button class="bl-btn">Carry to a vote</button><?=bl_msg()?></form>
 				<?php endif; ?></span></div>
 				<?php if ($_setup && $_it['item_type'] !== 'discussion' || $_setup && !$_it['proposal_id']): ?>
 				<details><summary><?=$_election ? 'Options' : 'Edit'?></summary><form data-bl="item"><?=$_hid?><input type="hidden" name="item_id" value="<?=$_it['item_id']?>">
@@ -146,14 +141,14 @@ $_threshold = function ($v, $office = false) { ?>
 					<label class="bl-field"><span>Details <em>optional, Markdown</em></span><textarea name="body_md" rows="4" maxlength="12000"><?=bl_h($_it['body_md'])?></textarea></label>
 					<?php if ($_it['item_type'] === 'poll'): ?><label class="bl-field"><span>Choices, one per line</span><textarea data-lines="options" rows="4"><?=bl_h(implode("\n", $_it['options']))?></textarea></label><input type="hidden" name="threshold" value="plurality">
 					<?php elseif ($_it['item_type'] !== 'discussion'): $_threshold($_it['threshold'], $_it['item_type'] === 'office'); endif; ?>
-					<?=$_msg?><button class="bl-btn">Save item</button>
+					<?=bl_msg()?><button class="bl-btn">Save item</button>
 				</form></details>
 				<?php endif; ?>
 			</li>
 		<?php endforeach; ?>
 		</ol>
 		<?php if ($_setup && $_election): $_left = array_diff_key($Offices, array_flip(array_column($Items, 'office_key'))); if ($_left): ?>
-		<form data-bl="item" class="bl-inline"><?=$_hid?><input type="hidden" name="item_type" value="office"><label class="bl-field"><span>Add an office</span><select name="office_key"><?php foreach ($_left as $_k => $_o): ?><option value="<?=$_k?>"><?=bl_h($_o['label'])?></option><?php endforeach; ?></select></label><button class="bl-btn">Add</button><?=$_msg?></form>
+		<form data-bl="item" class="bl-inline"><?=$_hid?><input type="hidden" name="item_type" value="office"><label class="bl-field"><span>Add an office</span><select name="office_key"><?php foreach ($_left as $_k => $_o): ?><option value="<?=$_k?>"><?=bl_h($_o['label'])?></option><?php endforeach; ?></select></label><button class="bl-btn">Add</button><?=bl_msg()?></form>
 		<?php endif; endif; ?>
 	</section>
 
@@ -170,24 +165,24 @@ $_threshold = function ($v, $office = false) { ?>
 			<div<?=$Proposals ? ' data-bl-when="proposal_id="' : ''?>><label class="bl-field"><span>Title</span><input type="text" name="title" maxlength="200" placeholder="What will be true if it passes"></label><?=bl_quoted_fields()?></div>
 		</div>
 		<?php if ($Proposals): ?><div data-bl-when="item_type=discussion"><label class="bl-field"><span>About a corpora proposal <em>optional</em></span><select name="about_id"><option value="">No</option><?php foreach ($Proposals as $_p): ?><option value="<?=(int) $_p['proposal_id']?>"><?=bl_h($_p['title'])?></option><?php endforeach; ?></select></label></div><?php endif; ?>
-		<div data-bl-when="item_type=confidence,removal"><?php $_player('subject_id', 'Player'); ?>
+		<div data-bl-when="item_type=confidence,removal"><?=bl_player('subject_id', 'Player')?>
 			<label class="bl-field"><span>Office</span><select name="office_key"><?php foreach ($Offices as $_k => $_o): ?><option value="<?=$_k?>"><?=bl_h($_o['label'])?></option><?php endforeach; ?></select></label></div>
 		<div data-bl-when="item_type=motion,discussion,poll"><label class="bl-field"><span>Title</span><input type="text" name="title" maxlength="200" placeholder="What will be true if it passes"></label></div>
 		<div data-bl-when="item_type=poll"><label class="bl-field"><span>Choices, one per line</span><textarea data-lines="options" rows="4"></textarea></label></div>
 		<label class="bl-field"><span>Details <em>optional, Markdown</em></span><textarea name="body_md" rows="4" maxlength="12000"></textarea></label>
 		<div data-bl-when="item_type=motion,corpora,confidence,removal"><?php $_threshold('majority'); ?></div>
-		<?=$_msg?><button class="bl-btn bl-btn-go">Add item</button>
+		<?=bl_msg()?><button class="bl-btn bl-btn-go">Add item</button>
 	</form>
 	<?php endif; ?>
 	<?php if (!$_election) { echo $_schedule; } ?>
 
 	<?php if ($_status === 'open'): ?>
-	<form class="bl-card" data-bl="extend"><h2>Extend voting</h2><?=$_hid?><div class="bl-inline"><label class="bl-field"><span>New closing time</span><input type="datetime-local" name="vote_close_at" value="<?=bl_field_time($Ballot['vote_close_at'])?>" required></label><button class="bl-btn">Extend</button></div><?=$_msg?></form>
+	<form class="bl-card" data-bl="extend"><h2>Extend voting</h2><?=$_hid?><div class="bl-inline"><label class="bl-field"><span>New closing time</span><input type="datetime-local" name="vote_close_at" value="<?=bl_field_time($Ballot['vote_close_at'])?>" required></label><button class="bl-btn">Extend</button></div><?=bl_msg()?></form>
 	<?php endif; ?>
 	<?php if (!in_array($_status, ['certified', 'cancelled'], true)): ?>
 	<form class="bl-card bl-quiet" data-bl="cancel" data-confirm="<?=$_status === 'draft' ? 'Delete this draft?' : 'Cancel this? Votes already cast will not be counted.'?>"><?=$_hid?>
 		<?php if ($_status === 'draft'): ?><button class="bl-btn bl-btn-bad">Delete this draft</button>
-		<?php else: ?><div class="bl-inline"><label class="bl-field"><span>Cancel, with a reason members will see</span><input type="text" name="why" maxlength="400" required></label><button class="bl-btn bl-btn-bad">Cancel it</button></div><?php endif; ?><?=$_msg?></form>
+		<?php else: ?><div class="bl-inline"><label class="bl-field"><span>Cancel, with a reason members will see</span><input type="text" name="why" maxlength="400" required></label><button class="bl-btn bl-btn-bad">Cancel it</button></div><?php endif; ?><?=bl_msg()?></form>
 	<?php endif; ?>
 </div>
 
@@ -201,23 +196,23 @@ $_threshold = function ($v, $office = false) { ?>
 			<p class="bl-cand-name"><a href="<?=UIR?>Player/profile/<?=$_c['mundane_id']?>"><?=bl_h($_c['persona'])?></a> <small><?=bl_h($_c['park'])?></small>
 				<span class="bl-pill bl-pill-<?=['declared' => 'posted', 'qualified' => 'passed', 'disqualified' => 'failed', 'withdrawn' => 'draft'][$_c['status']]?>"><?=['declared' => 'Needs a decision', 'qualified' => 'On the ballot', 'disqualified' => 'Did not qualify', 'withdrawn' => 'Withdrew'][$_c['status']]?></span></p>
 			<?php if ($_c['status'] !== 'withdrawn'): ?>
-			<ul class="bl-reqs"><?php foreach ($CandChecks[$_c['candidate_id']] as $_k): ?><li class="is-<?=$_k['state']?>"><i class="fas <?=['yes' => 'fa-check', 'no' => 'fa-times', 'ask' => 'fa-user-check'][$_k['state']]?>" aria-hidden="true"></i> <?=bl_h($_k['text'])?><?=bl_cite($_k['cite'])?><?=$_k['state'] === 'ask' ? ' <small>check this yourself</small>' : ''?></li><?php endforeach; ?></ul>
+			<?=bl_reqs($CandChecks[$_c['candidate_id']], ['ask' => ' <small>check this yourself</small>'])?>
 			<?php if ($_c['decision_note']): ?><p class="bl-sub"><?=bl_h($_c['decision_note'])?></p><?php endif; ?>
 			<?php if ($_setup): $_unmet = array_filter($CandChecks[$_c['candidate_id']], function ($k) { return $k['state'] === 'no'; }); ?>
 			<?php /* Each reason sits in the form it belongs to, so Enter can only do the one thing. */ ?>
 			<div class="bl-decide">
-			<?php if ($_c['status'] !== 'qualified' && !$_unmet): ?><form data-bl="decide"><input type="hidden" name="candidate_id" value="<?=$_c['candidate_id']?>"><input type="hidden" name="as" value="qualified"><button class="bl-btn bl-btn-go">Put on the ballot</button><?=$_msg?></form><?php endif; ?>
+			<?php if ($_c['status'] !== 'qualified' && !$_unmet): ?><form data-bl="decide"><input type="hidden" name="candidate_id" value="<?=$_c['candidate_id']?>"><input type="hidden" name="as" value="qualified"><button class="bl-btn bl-btn-go">Put on the ballot</button><?=bl_msg()?></form><?php endif; ?>
 			<?php if ($_c['status'] !== 'disqualified'): ?><details><summary><?=$_c['status'] === 'qualified' ? 'Take off the ballot' : 'Does not qualify'?></summary><form data-bl="decide" class="bl-inline"><input type="hidden" name="candidate_id" value="<?=$_c['candidate_id']?>"><input type="hidden" name="as" value="disqualified">
-				<label class="bl-field"><span>Why <em>they will see this</em></span><input type="text" name="note" maxlength="300" required value="<?=bl_h(implode('. ', array_column($_unmet, 'text')))?>"></label><button class="bl-btn">Keep off the ballot</button><?=$_msg?></form></details><?php endif; ?>
+				<label class="bl-field"><span>Why <em>they will see this</em></span><input type="text" name="note" maxlength="300" required value="<?=bl_h(implode('. ', array_column($_unmet, 'text')))?>"></label><button class="bl-btn">Keep off the ballot</button><?=bl_msg()?></form></details><?php endif; ?>
 			<?php if ($_c['status'] !== 'qualified' && $_unmet): ?><details><summary>Qualifies anyway</summary><form data-bl="decide" class="bl-inline"><input type="hidden" name="candidate_id" value="<?=$_c['candidate_id']?>"><input type="hidden" name="as" value="qualified">
-				<label class="bl-field"><span>Why, when the ORK shows otherwise</span><input type="text" name="note" maxlength="300" required placeholder="Passed the test on paper, not entered yet"></label><button class="bl-btn">Put on the ballot</button><?=$_msg?></form></details><?php endif; ?>
+				<label class="bl-field"><span>Why, when the ORK shows otherwise</span><input type="text" name="note" maxlength="300" required placeholder="Passed the test on paper, not entered yet"></label><button class="bl-btn">Put on the ballot</button><?=bl_msg()?></form></details><?php endif; ?>
 			<?php if ($_c['status'] !== 'disqualified'): ?><button class="bl-btn bl-btn-quiet" type="button" data-bl-do="withdraw" data-candidate_id="<?=$_c['candidate_id']?>" data-confirm="Record that <?=bl_h($_c['persona'])?> withdrew?">They withdrew</button><?php endif; ?>
 			</div>
 			<?php endif; endif; ?>
 		</div>
 		<?php endforeach; ?>
-		<?php if ($_setup): ?><details><summary>Enter a declaration made in person</summary><form data-bl="candidate"><input type="hidden" name="item_id" value="<?=$_it['item_id']?>"><?php $_player('mundane_id', 'Player'); ?>
-			<label class="bl-field"><span>Statement <em>optional</em></span><textarea name="statement" rows="3" maxlength="6000"></textarea></label><?=$_msg?><button class="bl-btn">Add candidate</button></form></details><?php endif; ?>
+		<?php if ($_setup): ?><details><summary>Enter a declaration made in person</summary><form data-bl="candidate"><input type="hidden" name="item_id" value="<?=$_it['item_id']?>"><?=bl_player('mundane_id', 'Player')?>
+			<label class="bl-field"><span>Statement <em>optional</em></span><textarea name="statement" rows="3" maxlength="6000"></textarea></label><?=bl_msg()?><button class="bl-btn">Add candidate</button></form></details><?php endif; ?>
 	</section>
 	<?php endforeach; ?>
 </div>
@@ -229,16 +224,16 @@ $_threshold = function ($v, $office = false) { ?>
 		<?php if ($AutoRoll): ?>
 		<p><?=$_setup ? 'The roll is built from the ORK\'s voting-eligibility report when voting opens. You can look at it now and correct it.' : 'Built from the ORK\'s voting-eligibility report when voting opened. Anyone who becomes eligible while voting is open can vote.'?><?=bl_cite($Rules['Cites']['voter'] ?? '')?></p>
 		<?php if ($Rules['VoterMinAge']): ?><p class="bl-sub">The ORK does not hold birth dates. Take anyone under <?=$Rules['VoterMinAge']?> off the roll.</p><?php endif; ?>
-		<?php if ($_setup || $_status === 'open'): ?><button class="bl-btn" data-bl-do="roll_refresh" data-ballot_id="<?=$_id?>"><?=$_onroll ? 'Check eligibility again' : 'Show who is eligible today'?></button><p class="bl-msg" role="alert" hidden></p><?php endif; ?>
+		<?php if ($_setup || $_status === 'open'): ?><button class="bl-btn" data-bl-do="roll_refresh" data-ballot_id="<?=$_id?>"><?=$_onroll ? 'Check eligibility again' : 'Show who is eligible today'?></button><?=bl_msg()?><?php endif; ?>
 		<?php else: ?><p>The ORK has no voting-eligibility rule for this kingdom, so you keep the roll. Members not on it cannot vote.</p>
-		<?php if ($_setup): ?><button class="bl-btn" data-bl-do="roll_seed" data-ballot_id="<?=$_id?>">Add everyone who signed in within six months</button><p class="bl-msg" role="alert" hidden></p><?php endif; ?>
+		<?php if ($_setup): ?><button class="bl-btn" data-bl-do="roll_seed" data-ballot_id="<?=$_id?>">Add everyone who signed in within six months</button><?=bl_msg()?><?php endif; ?>
 		<?php endif; ?>
 	</section>
 	<?php if (in_array($_status, ['draft', 'posted', 'open'], true)): ?>
 	<form class="bl-card" data-bl="roll_override"><h2>Correct the roll</h2><?=$_hid?>
-		<div class="bl-grid"><?php $_player('mundane_id', 'Player'); ?>
+		<div class="bl-grid"><?=bl_player('mundane_id', 'Player')?>
 		<label class="bl-field"><span>Do what</span><select name="to"><option value="added">Add to the roll</option><option value="removed">Take off the roll</option></select></label></div>
-		<label class="bl-field"><span>Reason <em>kept with the roll</em></span><input type="text" name="note" maxlength="300" required></label><?=$_msg?><button class="bl-btn">Save correction</button></form>
+		<label class="bl-field"><span>Reason <em>kept with the roll</em></span><input type="text" name="note" maxlength="300" required></label><?=bl_msg()?><button class="bl-btn">Save correction</button></form>
 	<?php endif; ?>
 	<?php if ($Roll['rows']): ?>
 	<section class="bl-card"><h2><?=count($_onroll)?> on the roll<?=$Turnout['voted'] ? ', ' . $Turnout['voted'] . ' voted' : ''?></h2>
@@ -263,19 +258,19 @@ $_threshold = function ($v, $office = false) { ?>
 	<form class="bl-card" data-bl="paper_counts"><h2>Paper counts</h2><?=$_hid?><p><?=$Turnout['paper']?> <?=$Turnout['paper'] === 1 ? 'person is' : 'people are'?> marked as voting on paper. Blank or spoiled answers can be left out.</p>
 		<?php foreach ($Items as $_it): if ($_it['format'] === 'none') { continue; } ?><fieldset class="bl-paper"><legend><?=bl_h($_it['title'])?></legend>
 		<?php foreach (Ballot::choices($_it) as $_k => $_l): ?><label><span><?=bl_h($_l)?></span><input type="number" min="0" max="<?=$Turnout['paper']?>" inputmode="numeric" name="counts[<?=$_it['item_id']?>][<?=bl_h($_k)?>]" value="<?=(int) ($Results[$_it['item_id']]['paper'][$_k] ?? 0)?>"></label><?php endforeach; ?></fieldset><?php endforeach; ?>
-		<?=$_msg?><button class="bl-btn bl-btn-go">Save paper counts</button></form>
+		<?=bl_msg()?><button class="bl-btn bl-btn-go">Save paper counts</button></form>
 	<?php endif; ?>
 	<?php foreach ($Items as $_it): $_r = $Results[$_it['item_id']] ?? null; if (!$_r) { continue; } $_ch = Ballot::choices($_it); $_seat = $_status === 'certified' ? Ballot::seating($_it) : null; ?>
 	<section class="bl-card"><h2><?=bl_h($_it['title'])?></h2><?=bl_result($_it, $_r, $_live)?>
 		<?php if ($_status === 'closed' && $PaperBlock === '' && ($_r['outcome'] === 'tied' || !empty($_r['broken']))): ?>
 		<form data-bl="tie"><input type="hidden" name="item_id" value="<?=$_it['item_id']?>"><p><?=$_r['breaker'] ? bl_h($_r['breaker']['persona']) . ' (' . bl_h($_r['breaker']['role']) . ') breaks the tie.' : 'No seated officer can break this tie.'?><?=bl_cite($Rules['Cites']['tie'] ?? '')?> They can do it from the member view, or you can record what they decided.</p>
 			<div class="bl-choices bl-choices-row"><?php foreach ($_r['leaders'] as $_k): ?><label class="bl-choice"><input type="radio" name="choice" value="<?=bl_h($_k)?>" required<?=(string) $_it['winner_choice'] === (string) $_k ? ' checked' : ''?>><span><?=bl_h($_ch[$_k])?></span></label><?php endforeach; ?></div>
-			<label class="bl-field"><span>Who decided, and when</span><input type="text" name="note" maxlength="300"></label><?=$_msg?><button class="bl-btn">Record the decision</button></form>
+			<label class="bl-field"><span>Who decided, and when</span><input type="text" name="note" maxlength="300"></label><?=bl_msg()?><button class="bl-btn">Record the decision</button></form>
 		<?php endif; ?>
-		<?php if ($_status === 'certified' && $_it['outcome'] === 'runoff' && $_it['item_type'] === 'office'): $_again = in_array($_it['title'], $_begun, true); ?><?php if ($_again): ?><p>The run-off is under <a href="<?=UIR?>Ballot/index/<?=ucfirst($Org['type'])?>/<?=(int) $Org['id']?>">all elections and Althings</a>.</p><?php endif; ?><button class="bl-btn<?=$_again ? ' bl-btn-quiet' : ' bl-btn-go'?>" data-bl-do="runoff" data-item_id="<?=$_it['item_id']?>" data-confirm="Set up a run-off between the leaders? It starts as a draft with dates filled in, for you to post."><?=$_again ? 'Set up another' : 'Set up a run-off'?></button><p class="bl-msg" role="alert" hidden></p><?php endif; ?>
+		<?php if ($_status === 'certified' && $_it['outcome'] === 'runoff' && $_it['item_type'] === 'office'): $_again = in_array($_it['title'], $_begun, true); ?><?php if ($_again): ?><p>The run-off is under <a href="<?=UIR?>Ballot/index/<?=ucfirst($Org['type'])?>/<?=(int) $Org['id']?>">all elections and Althings</a>.</p><?php endif; ?><button class="bl-btn<?=$_again ? ' bl-btn-quiet' : ' bl-btn-go'?>" data-bl-do="runoff" data-item_id="<?=$_it['item_id']?>" data-confirm="Set up a run-off between the leaders? It starts as a draft with dates filled in, for you to post."><?=$_again ? 'Set up another' : 'Set up a run-off'?></button><?=bl_msg()?><?php endif; ?>
 		<?php if ($_it['seated_at']): ?><p class="bl-sub"><i class="fas fa-check" aria-hidden="true"></i> Seated <?=bl_when($_it['seated_at'], 'M j, Y')?>.</p>
 		<?php elseif ($_seat && !$Standing['authority']): ?><p class="bl-sub">An officer with ORK access seats them when they take office.</p>
-		<?php elseif ($_seat): ?><button class="bl-btn" data-bl-do="seat" data-item_id="<?=$_it['item_id']?>" data-confirm="Make <?=bl_h($_seat['persona'] ?: 'them')?> <?=bl_h($_seat['role'])?> of <?=bl_h($Org['name'])?> now? This replaces the current officer and their access.">Seat <?=bl_h($_seat['persona'] ?: 'them')?> as <?=bl_h($_seat['role'])?></button><p class="bl-msg" role="alert" hidden></p><p class="bl-sub">Do this when they take office.</p>
+		<?php elseif ($_seat): ?><button class="bl-btn" data-bl-do="seat" data-item_id="<?=$_it['item_id']?>" data-confirm="Make <?=bl_h($_seat['persona'] ?: 'them')?> <?=bl_h($_seat['role'])?> of <?=bl_h($Org['name'])?> now? This replaces the current officer and their access.">Seat <?=bl_h($_seat['persona'] ?: 'them')?> as <?=bl_h($_seat['role'])?></button><?=bl_msg()?><p class="bl-sub">Do this when they take office.</p>
 		<?php elseif ($_status === 'certified' && $_it['item_type'] === 'removal' && $_it['outcome'] === 'passed'): ?><p class="bl-sub">Vacate the office from the <?=$Org['type']?>'s officer list.</p><?php endif; ?>
 	</section>
 	<?php endforeach; ?>

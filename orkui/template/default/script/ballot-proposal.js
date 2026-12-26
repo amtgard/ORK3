@@ -141,7 +141,7 @@
 						}
 						document.execCommand('insertHTML', false, O.inline(v.replace(/\s+/g, ' ').trim()));
 					} });
-					field.appendChild(marks(host, c, said));
+					field.appendChild(marks(host, c));
 				}
 				wrap.appendChild(field);
 			}
@@ -155,15 +155,9 @@
 		rows.forEach(function (x) { while (x.length < wide) { x.push(''); } });
 		return { head: rows[0], rows: rows.slice(1) };
 	}
-	function marks(host, c, said) {
+	function marks(host, c) {
 		var bar = el('div', 'bl-head-row bl-grid-tools');
-		[['bold', 'Bold'], ['italic', 'Italic'], ['link', 'Link']].forEach(function (x) {
-			var b = el('button', 'bl-btn bl-btn-small', x[1]);
-			b.type = 'button';
-			b.onmousedown = function (e) { e.preventDefault(); };
-			b.onclick = function () { if (document.activeElement !== host) { host.focus(); } F.format(host, x[0]); };
-			bar.appendChild(b);
-		});
+		F.formatButtons(bar, function () { if (document.activeElement !== host) { host.focus(); } return host; });
 		if (c.op !== 'amend') {
 			var t = el('button', 'bl-btn bl-btn-small', 'Add a table instead');
 			t.type = 'button';
@@ -238,7 +232,7 @@
 		var d = body();
 		if (force) { d.append('force', '1'); }
 		return window.BlSend(action, d).catch(function (err) {
-			if (err.code !== 9) { throw err; }
+			if (err.code !== 9) { throw err; } // BallotRefusal::CONFLICT
 			return window.BlAsk('Someone else changed this proposal since you opened it. Replace their version with yours?', ['Go back keeps both for now: copy what you need, then reload to see theirs.'], 'Replace theirs').then(function (yes) {
 				if (!yes) { throw err; }
 				return send(action, true);

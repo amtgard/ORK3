@@ -74,7 +74,6 @@ class Controller_Ballot extends Controller
         $this->data['CanCreate']  = $b->canCreate($this->uid(), $type, $id);
         $this->data['Offices']    = BallotRules::offices($org['kingdom_id'], $type);
         $this->data['OfficeSets'] = BallotRules::officeSets($org['kingdom_id'], $type);
-        $this->data['Rules']      = BallotRules::forKingdom($org['kingdom_id']);
         $todo                     = [];
         foreach ($b->forPlayer($this->uid()) as $t) {
             $todo[(int) $t['ballot_id']] ??= $t['todo'];
@@ -99,8 +98,8 @@ class Controller_Ballot extends Controller
                 // Changes this vote passed that are not in the corpora yet.
                 $passed                 = $row['status'] === 'certified' ? array_filter($this->data['Items'], fn ($i) => $i['item_type'] === 'corpora' && $i['outcome'] === 'passed') : [];
                 $c                      = $this->Ballot->corpora();
-                $this->data['ToWrite']  = $passed ? count(array_intersect(array_column($passed, 'proposal_id'), array_map('intval', array_column($c->awaitingIncorporation($row['scope_id']), 'proposal_id')))) : 0;
-                $this->data['MayWrite'] = $passed && $c->canIntegrate($this->uid(), $row['scope_id']);
+                $this->data['ToWrite']  = $passed ? $c->countAwaiting($row['scope_id'], array_column($passed, 'proposal_id')) : 0;
+                $this->data['MayWrite'] = $passed && $c->canReview($this->uid(), $row['scope_id']);
                 return $row;
             }
         }
@@ -120,11 +119,11 @@ class Controller_Ballot extends Controller
         $this->data['Voter']     = $b->voterState($uid, $row);
         $this->data['Turnout']   = $b->turnout($row['ballot_id']);
         $this->data['Waiting']   = $row['status'] === 'posted' && $row['vote_open_at'] !== null && $row['vote_open_at'] <= $now ? $b->waitingOn($row) : '';
-        $this->data['Declaring'] = $row['kind'] === 'election' && $row['status'] === 'posted' && (string) $row['declare_open_at'] <= $now && $row['declare_close_at'] > $now;
+        $this->data['Declaring'] = $b->declaring($row);
         $this->data['Results']   = $b->results($row, false);
         $this->data['Cancelled'] = $row['status'] === 'cancelled' ? (string) ($b->logEntries($row['ballot_id'])[0]['detail'] ?? '') : '';
         $me                      = $uid ? $b->player($uid) : null;
-        $this->data['IsMember']  = $me !== null && ($row['scope_type'] === 'park' ? $me['park_id'] : $me['kingdom_id']) === $row['scope_id'];
+        $this->data['IsMember']  = $me !== null && $b->isMember($me, $row);
 
         // The officer who breaks a tie may not run the ballot, so they decide it here.
         $ties = [];
@@ -203,7 +202,7 @@ class Controller_Ballot extends Controller
         $this->data['Document']   = $c->currentDocument($org['id']);
         $this->data['CanRun']     = $c->canRun($this->uid(), $org['id']);
         $this->data['Awaiting']     = count($c->awaitingIncorporation($org['id']));
-        $this->data['CanIntegrate'] = $c->canIntegrate($this->uid(), $org['id']);
+        $this->data['CanIntegrate'] = $c->canReview($this->uid(), $org['id']);
     }
 
     public function proposal($id = null)
@@ -284,7 +283,7 @@ class Controller_Ballot extends Controller
         $this->data['Committee']  = $c->committee($org['id']);
         $this->data['CanRun']     = $run;
         $this->data['CanPropose'] = $c->canPropose($this->uid(), $org['id']);
-        $this->data['CanFix']     = $doc !== null && $doc['status'] === 'current' && $c->canIntegrate($this->uid(), $org['id']);
+        $this->data['CanFix']     = $doc !== null && $doc['status'] === 'current' && $c->canReview($this->uid(), $org['id']);
         $this->data['Awaiting']   = $c->awaitingIncorporation($org['id']);
         $this->data['Log']        = $c->changeLog($org['id']);
         $this->data['Against']    = null;
@@ -359,7 +358,7 @@ class Controller_Ballot extends Controller
         $this->data['Org']          = $org;
         $this->data['Tracked']      = $t;
         $this->data['Mode']         = $mode;
-        $this->data['CanIntegrate'] = $mode === 'passed' && $c->canIntegrate($this->uid(), $org['id']);
+        $this->data['CanIntegrate'] = $mode === 'passed' && $c->canReview($this->uid(), $org['id']);
         $this->data['CanRun']       = $c->canRun($this->uid(), $org['id']);
         $this->template             = 'Ballot_tracked.tpl';
     }

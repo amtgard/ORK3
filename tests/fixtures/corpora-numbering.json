@@ -1,0 +1,19 @@
+[
+  { "block": {"kind": "article", "depth": 0, "text": "Words"}, "expect": {"cite": "I", "marker": "I", "style": "roman_upper", "depth": 0} },
+  { "block": {"kind": "section", "depth": 1, "text": "Words"}, "expect": {"cite": "I.1", "marker": "1", "style": "num", "depth": 1} },
+  { "block": {"kind": "item", "depth": 2, "text": "Words"}, "expect": {"cite": "I.1.1", "marker": "1", "style": "num", "depth": 2} },
+  { "block": {"kind": "item", "depth": 3, "text": "Words"}, "expect": {"cite": "I.1.1.a", "marker": "a", "style": "alpha", "depth": 3} },
+  { "block": {"kind": "item", "depth": 4, "text": "Words"}, "expect": {"cite": "I.1.1.a.i", "marker": "i", "style": "roman", "depth": 4} },
+  { "block": {"kind": "item", "depth": 3, "text": "Words", "num": 8}, "expect": {"cite": "I.1.1.h", "marker": "h", "style": "alpha", "depth": 3} },
+  { "block": {"kind": "item", "depth": 3, "text": "Words"}, "expect": {"cite": "I.1.1.i", "marker": "i", "style": "alpha", "depth": 3} },
+  { "block": {"kind": "para", "depth": 3, "text": "Words"}, "expect": {"cite": "I.1.1 ¶1", "marker": "", "style": "", "depth": 3} },
+  { "block": {"kind": "para", "depth": 3, "text": "Words"}, "expect": {"cite": "I.1.1 ¶2", "marker": "", "style": "", "depth": 3} },
+  { "block": {"kind": "table", "depth": 3, "text": "Words"}, "expect": {"cite": "I.1.1 Table 1", "marker": "", "style": "", "depth": 3} },
+  { "block": {"kind": "item", "depth": 2, "text": "Words", "num": 1}, "expect": {"cite": "I.1.1 (2)", "marker": "1", "style": "num", "depth": 2} },
+  { "block": {"kind": "item", "depth": 3, "text": "Words"}, "expect": {"cite": "I.1.1 (2).a", "marker": "a", "style": "alpha", "depth": 3} },
+  { "block": {"kind": "item", "depth": 9, "text": "Words"}, "expect": {"cite": "I.1.1 (2).a.i", "marker": "i", "style": "roman", "depth": 4} },
+  { "block": {"kind": "item", "depth": 2, "text": "Words", "style": "roman"}, "expect": {"cite": "I.1.ii", "marker": "ii", "style": "roman", "depth": 2} },
+  { "block": {"kind": "article", "depth": 0, "text": "Words", "label": "Preamble"}, "expect": {"cite": "Preamble", "marker": "", "style": "", "depth": 0} },
+  { "block": {"kind": "section", "depth": 1, "text": "Words"}, "expect": {"cite": "Preamble.1", "marker": "1", "style": "num", "depth": 1} },
+  { "block": {"kind": "article", "depth": 0, "text": "Words"}, "expect": {"cite": "II", "marker": "II", "style": "roman_upper", "depth": 0} }
+]

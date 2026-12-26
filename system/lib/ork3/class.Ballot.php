@@ -13,15 +13,13 @@ require_once __DIR__ . '/class.Corpora.php';
  *
  * SECRECY. ork_ballot_roll says who voted; ork_ballot_cast says what was voted.
  * Nothing may join them: no shared key, no time finer than a day, no log entry
- * per vote, no error text naming a choice. Counts are withheld from everyone,
- * officers included, until voting has closed.
+ * per vote, no error text naming a choice. Before the results are certified, only
+ * whoever runs the vote sees totals, and whoever breaks a tie sees the tied item.
  *
  * A player on the ballot cannot run it, whatever authority they hold.
  */
 class Ballot extends BallotStore
 {
-    private const LIVE = ['posted', 'open', 'closed', 'certified'];
-
     // -- who may do what -----------------------------------------------------------
 
     public function canCreate(int $uid, string $scopeType, int $scopeId): bool
@@ -103,7 +101,7 @@ class Ballot extends BallotStore
         $rows  = $this->rows('SELECT by_id, action, detail, created_at FROM ' . DB_PREFIX . 'ballot_log WHERE ballot_id = :b ORDER BY log_id DESC LIMIT 200', ['b' => $ballotId]);
         $names = $this->players(array_column($rows, 'by_id'));
         foreach ($rows as &$r) {
-            $r['by'] = (int) $r['by_id'] === 0 ? 'Schedule' : ($names[(int) $r['by_id']]['persona'] ?? 'Former player');
+            $r['by'] = (int) $r['by_id'] === 0 ? 'Schedule' : self::personaIn($names, $r['by_id']);
         }
         return $rows;
     }
@@ -231,7 +229,7 @@ class Ballot extends BallotStore
         $offices = BallotRules::offices($this->kingdomOf($b['scope_type'], (int) $b['scope_id']), $b['scope_type']);
         $by      = [];
         foreach ($cands as $c) {
-            $c['persona'] = $names[(int) $c['mundane_id']]['persona'] ?? 'Former player';
+            $c['persona'] = self::personaIn($names, $c['mundane_id']);
             $c['park']    = $names[(int) $c['mundane_id']]['park'] ?? '';
             foreach (['candidate_id', 'item_id', 'mundane_id', 'attested'] as $k) {
                 $c[$k] = (int) $c[$k];
@@ -251,8 +249,8 @@ class Ballot extends BallotStore
             $r['options']    = json_decode((string) $r['options_json'], true) ?: [];
             $r['snapshot']   = json_decode((string) $r['snapshot_json'], true) ?: null;
             $r['office']     = $offices[$r['office_key'] ?? ''] ?? null;
-            $r['subject']    = $r['subject_id'] ? ($names[$r['subject_id']]['persona'] ?? 'Former player') : '';
-            $r['tiebreaker'] = $r['tiebreak_by'] ? ($names[$r['tiebreak_by']]['persona'] ?? 'Former player') : '';
+            $r['subject']    = $r['subject_id'] ? self::personaIn($names, $r['subject_id']) : '';
+            $r['tiebreaker'] = $r['tiebreak_by'] ? self::personaIn($names, $r['tiebreak_by']) : '';
             $r['format']     = BallotRules::voteFormat($r['item_type'], count($r['standing']));
             unset($r['options_json'], $r['snapshot_json']);
             $out[] = $r;
@@ -456,11 +454,9 @@ class Ballot extends BallotStore
             $b = $this->requireManage($uid, $ballotId, ['draft']);
             $this->refuseUnfit($b);
             $now = self::now();
-            $this->atomically(function () use ($b, $uid, $ballotId, $now) {
-                $unused = $this->hasVotes($ballotId) ? [] : ['vote_open_at' => null]; // vote_close_at is when discussion ends
-                $this->patch('ballot', 'ballot_id', $ballotId, ['status' => 'posted', 'posted_at' => $now, 'updated_at' => $now] + $unused);
-                $this->log($ballotId, $uid, 'Posted', trim((string) $b['override_note']) !== '' ? 'Timing note: ' . $b['override_note'] : '');
-            });
+            $unused = $this->hasVotes($ballotId) ? [] : ['vote_open_at' => null]; // vote_close_at is when discussion ends
+            $this->patch('ballot', 'ballot_id', $ballotId, ['status' => 'posted', 'posted_at' => $now, 'updated_at' => $now] + $unused);
+            $this->log($ballotId, $uid, 'Posted', trim((string) $b['override_note']) !== '' ? 'Timing note: ' . $b['override_note'] : '');
         });
     }
 
@@ -486,20 +482,18 @@ class Ballot extends BallotStore
             if ($b['status'] !== 'draft' && $why === '') {
                 throw new BallotRefusal('Say why it is being cancelled.');
             }
-            $this->atomically(function () use ($b, $uid, $ballotId, $why) {
-                foreach ($this->rows('SELECT DISTINCT i.proposal_id FROM ' . DB_PREFIX . 'ballot_item i WHERE i.ballot_id = :b AND i.proposal_id > 0', ['b' => $ballotId]) as $r) {
-                    $this->releaseProposal((int) $r['proposal_id'], $ballotId);
-                }
-                if ($b['status'] !== 'draft') {
-                    $this->patch('ballot', 'ballot_id', $ballotId, ['status' => 'cancelled', 'updated_at' => self::now()]);
-                    $this->log($ballotId, $uid, 'Cancelled', $why);
-                    return;
-                }
-                $this->run('DELETE c FROM ' . DB_PREFIX . 'ballot_candidate c JOIN ' . DB_PREFIX . 'ballot_item i ON i.item_id = c.item_id WHERE i.ballot_id = :b', ['b' => $ballotId]);
-                foreach (['ballot_item', 'ballot_roll', 'ballot_log', 'ballot'] as $t) {
-                    $this->run('DELETE FROM ' . DB_PREFIX . $t . ' WHERE ballot_id = :b', ['b' => $ballotId]);
-                }
-            });
+            foreach ($this->rows('SELECT DISTINCT i.proposal_id FROM ' . DB_PREFIX . 'ballot_item i WHERE i.ballot_id = :b AND i.proposal_id > 0', ['b' => $ballotId]) as $r) {
+                $this->releaseProposal((int) $r['proposal_id'], $ballotId);
+            }
+            if ($b['status'] !== 'draft') {
+                $this->patch('ballot', 'ballot_id', $ballotId, ['status' => 'cancelled', 'updated_at' => self::now()]);
+                $this->log($ballotId, $uid, 'Cancelled', $why);
+                return;
+            }
+            $this->run('DELETE c FROM ' . DB_PREFIX . 'ballot_candidate c JOIN ' . DB_PREFIX . 'ballot_item i ON i.item_id = c.item_id WHERE i.ballot_id = :b', ['b' => $ballotId]);
+            foreach (['ballot_item', 'ballot_roll', 'ballot_log', 'ballot'] as $t) {
+                $this->run('DELETE FROM ' . DB_PREFIX . $t . ' WHERE ballot_id = :b', ['b' => $ballotId]);
+            }
         });
     }
 
@@ -590,36 +584,42 @@ class Ballot extends BallotStore
                 if (count($options) < 2 || count($options) > 12 || count(array_unique($options)) !== count($options)) {
                     throw new BallotRefusal('Give two to twelve different choices.');
                 }
-                $set['options_json'] = json_encode($options, JSON_UNESCAPED_UNICODE);
+                $set['options_json'] = self::encode($options);
             }
-            return $this->atomically(function () use ($b, $uid, $ballotId, $kid, $old, $type, $set, $proposal) {
-                if ($proposal) {
-                    $snap                 = Ork3::$Lib->corpora->snapshot($kid, $proposal);
-                    $set['proposal_id']   = $proposal;
-                    $set['snapshot_json'] = json_encode($snap, JSON_UNESCAPED_UNICODE);
-                    $set['title']         = self::clip($snap['title'], 200);
-                    Ork3::$Lib->corpora->setVoteStatus($proposal, 'scheduled');
-                } elseif (($old['proposal_id'] ?? 0) > 0) {
-                    $set['title'] = $old['title'];
-                }
-                if ($set['title'] === '') {
-                    throw new BallotRefusal('Give the item a title.');
-                }
-                if ($old !== null) {
-                    $this->patch('ballot_item', 'item_id', $old['item_id'], $set);
-                    $id = $old['item_id'];
-                } else {
-                    $n  = $this->row('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM ' . DB_PREFIX . 'ballot_item WHERE ballot_id = :b', ['b' => $ballotId]);
-                    $id = $this->insert('ballot_item', $set + ['ballot_id' => $ballotId, 'item_type' => $type, 'sort_order' => (int) $n['n']]);
-                }
-                if ($b['status'] === 'posted') {
-                    // An item added now has had notice only from now.
-                    $this->refuseUnfit($old === null ? ['posted_at' => null] + $b : $b);
-                    $this->log($ballotId, $uid, $old ? 'Item changed after posting' : 'Item added after posting', $set['title']);
-                }
-                return $id;
-            });
+            if ($proposal) {
+                $set = array_merge($set, ['proposal_id' => $proposal], $this->schedule($kid, $proposal));
+            } elseif (($old['proposal_id'] ?? 0) > 0) {
+                $set['title'] = $old['title'];
+            }
+            if ($set['title'] === '') {
+                throw new BallotRefusal('Give the item a title.');
+            }
+            if ($old !== null) {
+                $this->patch('ballot_item', 'item_id', $old['item_id'], $set);
+                $id = $old['item_id'];
+            } else {
+                $id = $this->insert('ballot_item', $set + ['ballot_id' => $ballotId, 'item_type' => $type, 'sort_order' => $this->nextSort($ballotId)]);
+            }
+            if ($b['status'] === 'posted') {
+                // An item added now has had notice only from now.
+                $this->refuseUnfit($old === null ? ['posted_at' => null] + $b : $b);
+                $this->log($ballotId, $uid, $old ? 'Item changed after posting' : 'Item added after posting', $set['title']);
+            }
+            return $id;
         });
+    }
+
+    private function nextSort(int $ballotId): int
+    {
+        return (int) $this->row('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM ' . DB_PREFIX . 'ballot_item WHERE ballot_id = :b', ['b' => $ballotId])['n'];
+    }
+
+    /** Puts a finalized proposal on an agenda. Returns the item columns that fix what voters will read. */
+    private function schedule(int $kingdomId, int $proposalId): array
+    {
+        $snap = Ork3::$Lib->corpora->snapshot($kingdomId, $proposalId);
+        Ork3::$Lib->corpora->setVoteStatus($proposalId, 'scheduled');
+        return ['snapshot_json' => self::encode($snap), 'title' => self::clip($snap['title'], 200)];
     }
 
     /**
@@ -635,7 +635,7 @@ class Ballot extends BallotStore
         if (!$words && $c['cite'] === '' && $link === null) {
             return null;
         }
-        return json_encode(['quoted' => $c, 'link' => $link, 'described' => $words ? CorporaOutline::describe([], [$c]) : []], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        return self::encode(['quoted' => $c, 'link' => $link, 'described' => $words ? CorporaOutline::describe([], [$c]) : []]);
     }
 
     public function removeItem(int $uid, int $itemId): void
@@ -643,17 +643,15 @@ class Ballot extends BallotStore
         $this->settled($this->item($itemId)['ballot_id'], function () use ($uid, $itemId) {
             $item = $this->item($itemId);
             $b    = $this->requireManage($uid, $item['ballot_id'], ['draft', 'posted']);
-            $this->atomically(function () use ($uid, $b, $item, $itemId) {
-                if ($item['proposal_id']) {
-                    $this->releaseProposal($item['proposal_id'], $b['ballot_id']);
-                }
-                $this->run('DELETE FROM ' . DB_PREFIX . 'ballot_candidate WHERE item_id = :i', ['i' => $itemId]);
-                $this->run('DELETE FROM ' . DB_PREFIX . 'ballot_item WHERE item_id = :i', ['i' => $itemId]);
-                if ($b['status'] === 'posted') {
-                    $this->refuseUnfit($b);
-                    $this->log($b['ballot_id'], $uid, 'Item removed after posting', $item['title']);
-                }
-            });
+            if ($item['proposal_id']) {
+                $this->releaseProposal($item['proposal_id'], $b['ballot_id']);
+            }
+            $this->run('DELETE FROM ' . DB_PREFIX . 'ballot_candidate WHERE item_id = :i', ['i' => $itemId]);
+            $this->run('DELETE FROM ' . DB_PREFIX . 'ballot_item WHERE item_id = :i', ['i' => $itemId]);
+            if ($b['status'] === 'posted') {
+                $this->refuseUnfit($b);
+                $this->log($b['ballot_id'], $uid, 'Item removed after posting', $item['title']);
+            }
         });
     }
 
@@ -679,43 +677,37 @@ class Ballot extends BallotStore
             if ($block = $this->carryBlock($item)) {
                 throw new BallotRefusal($block);
             }
-            return $this->atomically(function () use ($uid, $b, $item, $toBallotId) {
-                if ($toBallotId) {
-                    $this->hold($toBallotId, ['draft'], 'Choose a draft Althing of the same group.');
-                    $to = $this->requireManage($uid, $toBallotId, ['draft']);
-                    if ($to['kind'] !== 'althing' || $to['scope_type'] !== $b['scope_type'] || $to['scope_id'] !== $b['scope_id']) {
-                        throw new BallotRefusal('Choose a draft Althing of the same group.');
-                    }
-                } else {
-                    $from       = strtotime((string) ($b['vote_open_at'] ?? $b['vote_close_at'] ?? $b['meeting_at'] ?? self::now()));
-                    $toBallotId = $this->start($uid, ['kind' => 'althing', 'scope_type' => $b['scope_type'], 'scope_id' => $b['scope_id'], 'title' => date('F Y', strtotime('first day of next month', $from)) . ' Althing']);
+            if ($toBallotId) {
+                $this->hold($toBallotId, ['draft'], 'Choose a draft Althing of the same group.');
+                $to = $this->requireManage($uid, $toBallotId, ['draft']);
+                if ($to['kind'] !== 'althing' || $to['scope_type'] !== $b['scope_type'] || $to['scope_id'] !== $b['scope_id']) {
+                    throw new BallotRefusal('Choose a draft Althing of the same group.');
                 }
-                if ($this->row('SELECT item_id FROM ' . DB_PREFIX . 'ballot_item WHERE ballot_id = :b AND title = :t', ['b' => $toBallotId, 't' => $item['title']]) !== null) {
-                    throw new BallotRefusal('That item is already on the Althing you chose.');
-                }
-                $raw = $this->row('SELECT * FROM ' . DB_PREFIX . 'ballot_item WHERE item_id = :i', ['i' => $item['item_id']]);
-                $n   = $this->row('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM ' . DB_PREFIX . 'ballot_item WHERE ballot_id = :b', ['b' => $toBallotId]);
-                if ($item['proposal_id']) {
-                    // Voters read it as it stands now, not as it was discussed.
-                    Ork3::$Lib->corpora->setVoteStatus($item['proposal_id'], 'finalized');
-                    $snap                 = Ork3::$Lib->corpora->snapshot($b['scope_id'], $item['proposal_id']);
-                    $raw['snapshot_json'] = json_encode($snap, JSON_UNESCAPED_UNICODE);
-                    $raw['title']         = self::clip($snap['title'], 200);
-                    Ork3::$Lib->corpora->setVoteStatus($item['proposal_id'], 'scheduled');
-                }
-                $this->insert('ballot_item', [
-                    'ballot_id' => $toBallotId, 'sort_order' => (int) $n['n'], 'item_type' => $item['proposal_id'] ? 'corpora' : 'motion', 'title' => $raw['title'],
-                    'body_md' => $raw['body_md'], 'proposal_id' => $raw['proposal_id'], 'snapshot_json' => $raw['snapshot_json'], 'threshold' => 'majority',
-                ]);
-                $this->log($b['ballot_id'], $uid, 'Carried to a vote', $item['title']);
-                return $toBallotId;
-            });
+            } else {
+                $from       = strtotime((string) ($b['vote_open_at'] ?? $b['vote_close_at'] ?? $b['meeting_at'] ?? self::now()));
+                $toBallotId = $this->start($uid, ['kind' => 'althing', 'scope_type' => $b['scope_type'], 'scope_id' => $b['scope_id'], 'title' => date('F Y', strtotime('first day of next month', $from)) . ' Althing']);
+            }
+            if ($this->row('SELECT item_id FROM ' . DB_PREFIX . 'ballot_item WHERE ballot_id = :b AND title = :t', ['b' => $toBallotId, 't' => $item['title']]) !== null) {
+                throw new BallotRefusal('That item is already on the Althing you chose.');
+            }
+            $raw = $this->row('SELECT * FROM ' . DB_PREFIX . 'ballot_item WHERE item_id = :i', ['i' => $item['item_id']]);
+            if ($item['proposal_id']) {
+                // Voters read it as it stands now, not as it was discussed.
+                Ork3::$Lib->corpora->setVoteStatus($item['proposal_id'], 'finalized');
+                $raw = array_merge($raw, $this->schedule($b['scope_id'], $item['proposal_id']));
+            }
+            $this->insert('ballot_item', [
+                'ballot_id' => $toBallotId, 'sort_order' => $this->nextSort($toBallotId), 'item_type' => $item['proposal_id'] ? 'corpora' : 'motion', 'title' => $raw['title'],
+                'body_md' => $raw['body_md'], 'proposal_id' => $raw['proposal_id'], 'snapshot_json' => $raw['snapshot_json'], 'threshold' => 'majority',
+            ]);
+            $this->log($b['ballot_id'], $uid, 'Carried to a vote', $item['title']);
+            return $toBallotId;
         });
     }
 
     // -- candidates --------------------------------------------------------------------------
 
-    private function declaring(array $b): bool
+    public function declaring(array $b): bool
     {
         $now = self::now();
         return $b['kind'] === 'election' && $b['status'] === 'posted' && ($b['declare_open_at'] ?? '') <= $now && $b['declare_close_at'] > $now;
@@ -767,10 +759,10 @@ class Ballot extends BallotStore
         });
     }
 
-    private function ballotOf(int $candidateId): int
+    private function candidate(int $id): array
     {
-        $r = $this->row('SELECT i.ballot_id FROM ' . DB_PREFIX . 'ballot_candidate c JOIN ' . DB_PREFIX . 'ballot_item i ON i.item_id = c.item_id WHERE c.candidate_id = :c', ['c' => $candidateId]);
-        return (int) ($r['ballot_id'] ?? throw new BallotRefusal('That candidate was not found.'));
+        return $this->row('SELECT c.*, i.ballot_id, i.title FROM ' . DB_PREFIX . 'ballot_candidate c JOIN ' . DB_PREFIX . 'ballot_item i ON i.item_id = c.item_id WHERE c.candidate_id = :c', ['c' => $id])
+            ?? throw new BallotRefusal('That candidate was not found.');
     }
 
     private function placeCandidate(int $itemId, int $mundaneId, int $by, string $statement, bool $attested, ?array $prior): void
@@ -783,13 +775,23 @@ class Ballot extends BallotStore
         }
     }
 
+    /** @param array<string, mixed> $player from player() */
+    public static function isMember(array $player, array $b): bool
+    {
+        return ($b['scope_type'] === 'park' ? $player['park_id'] : $player['kingdom_id']) === $b['scope_id'];
+    }
+
+    private function requireMember(array $player, array $b): void
+    {
+        if (!self::isMember($player, $b)) {
+            throw new BallotRefusal($player['persona'] . ' is not a member of ' . $this->scopeName($b['scope_type'], $b['scope_id']) . '.');
+        }
+    }
+
     private function requireResident(int $mundaneId, array $b): void
     {
         $p = $this->player($mundaneId) ?? throw new BallotRefusal('Choose a player.');
-        $home = $b['scope_type'] === 'park' ? $p['park_id'] : $p['kingdom_id'];
-        if ($home !== $b['scope_id']) {
-            throw new BallotRefusal($p['persona'] . ' is not a member of ' . $this->scopeName($b['scope_type'], $b['scope_id']) . '.');
-        }
+        $this->requireMember($p, $b);
         if ($p['suspended']) {
             throw new BallotRefusal($p['persona'] . ' is suspended.');
         }
@@ -797,8 +799,8 @@ class Ballot extends BallotStore
 
     public function withdraw(int $uid, int $candidateId): void
     {
-        $this->settled($this->ballotOf($candidateId), function () use ($uid, $candidateId) {
-            $c = $this->row('SELECT c.*, i.ballot_id, i.title FROM ' . DB_PREFIX . 'ballot_candidate c JOIN ' . DB_PREFIX . 'ballot_item i ON i.item_id = c.item_id WHERE c.candidate_id = :c', ['c' => $candidateId]) ?? throw new BallotRefusal('That candidate was not found.');
+        $this->settled((int) $this->candidate($candidateId)['ballot_id'], function () use ($uid, $candidateId) {
+            $c = $this->candidate($candidateId);
             $b = $this->load((int) $c['ballot_id']);
             if ((int) $c['mundane_id'] !== $uid) {
                 $this->requireManage($uid, (int) $c['ballot_id']);
@@ -816,8 +818,8 @@ class Ballot extends BallotStore
 
     public function decideCandidate(int $uid, int $candidateId, bool $qualified, string $note): void
     {
-        $this->settled($this->ballotOf($candidateId), function () use ($uid, $candidateId, $qualified, $note) {
-            $c = $this->row('SELECT c.*, i.ballot_id, i.title FROM ' . DB_PREFIX . 'ballot_candidate c JOIN ' . DB_PREFIX . 'ballot_item i ON i.item_id = c.item_id WHERE c.candidate_id = :c', ['c' => $candidateId]) ?? throw new BallotRefusal('That candidate was not found.');
+        $this->settled((int) $this->candidate($candidateId)['ballot_id'], function () use ($uid, $candidateId, $qualified, $note) {
+            $c = $this->candidate($candidateId);
             $b = $this->requireManage($uid, (int) $c['ballot_id'], ['draft', 'posted']);
             if ((int) $c['mundane_id'] === $uid) {
                 throw BallotRefusal::notAllowed('Another officer decides whether you qualify.');
@@ -847,7 +849,6 @@ class Ballot extends BallotStore
         }
         $holds = $this->rows('SELECT o.role, o.park_id, COALESCE(p.name, k.name) AS org FROM ' . DB_PREFIX . 'officer o LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = o.park_id AND o.park_id > 0
                               LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = o.kingdom_id WHERE o.mundane_id = :m', ['m' => $id]);
-        $kid  = $this->kingdomOf($b['scope_type'], $b['scope_id']);
         $asOf = substr((string) ($b['declare_close_at'] ?? self::now()), 0, 10);
         $out  = BallotRules::checkCandidate($rules, [
             'voter' => $rules['CandidateVoter'] ? $this->eligibility($b, $id)['eligible'] : null, 'reeve_until' => $m['reeve_qualified_until'], 'corpora_until' => $m['corpora_qualified_until'],
@@ -855,8 +856,8 @@ class Ballot extends BallotStore
             'holds' => $rules['TwoTermLimit'] ? array_map(fn ($h) => $h['role'] . ' of ' . $h['org'], $holds) : [],
         ], $asOf);
         if (!empty($item['office']['class'])) {
-            $ok    = ClassLevel::computeClassLevel($this->classCredits($id, $item['office']['class']))['Level'] >= 6;
-            $out[] = ['key' => 'level', 'state' => $ok ? 'yes' : 'no', 'text' => '6th level ' . $item['office']['class'], 'cite' => $kid === 17 ? 'IV.2.6.c' : ''];
+            $ok    = $this->isSixthLevel($id, $item['office']['class']);
+            $out[] = ['key' => 'level', 'state' => $ok ? 'yes' : 'no', 'text' => '6th level ' . $item['office']['class'], 'cite' => $rules['Cites']['guild_level'] ?? ''];
         }
         return $out;
     }
@@ -959,14 +960,12 @@ class Ballot extends BallotStore
             if (!$this->rollIsAutomatic($b)) {
                 throw new BallotRefusal('The ORK has no voting-eligibility rule for this kingdom.');
             }
-            return $this->atomically(function () use ($b, $ballotId) {
-                if ($b['status'] === 'open') {
-                    $this->fillRoll($b);
-                } else {
-                    $this->rebuildRoll($b);
-                }
-                return count($this->rollIds($ballotId));
-            });
+            if ($b['status'] === 'open') {
+                $this->fillRoll($b);
+            } else {
+                $this->rebuildRoll($b);
+            }
+            return count($this->rollIds($ballotId));
         });
     }
 
@@ -1007,22 +1006,20 @@ class Ballot extends BallotStore
             if ($to !== 'clear' && $note === '') {
                 throw new BallotRefusal('Say why. The reason is kept with the roll.');
             }
-            $this->atomically(function () use ($uid, $b, $ballotId, $mundaneId, $to, $note, $p) {
-                $r = $this->row('SELECT * FROM ' . DB_PREFIX . 'ballot_roll WHERE ballot_id = :b AND mundane_id = :m FOR UPDATE', ['b' => $ballotId, 'm' => $mundaneId]);
-                if (($r['voted_method'] ?? null) !== null) {
-                    throw new BallotRefusal($p['persona'] . ' has already voted, and a secret ballot cannot be taken back.');
-                }
-                if ($to === 'added' && ($b['scope_type'] === 'park' ? $p['park_id'] : $p['kingdom_id']) !== $b['scope_id']) {
-                    throw new BallotRefusal($p['persona'] . ' is not a member of ' . $this->scopeName($b['scope_type'], $b['scope_id']) . '.');
-                }
-                $set = ['override' => $to === 'clear' ? null : $to, 'override_note' => $to === 'clear' ? null : $note, 'override_by' => $to === 'clear' ? 0 : $uid];
-                if ($r === null) {
-                    $this->insert('ballot_roll', $set + ['ballot_id' => $ballotId, 'mundane_id' => $mundaneId, 'park_id' => $p['park_id'], 'eligible' => 0]);
-                } else {
-                    $this->run('UPDATE ' . DB_PREFIX . 'ballot_roll SET override = :override, override_note = :override_note, override_by = :override_by WHERE ballot_id = ' . $ballotId . ' AND mundane_id = ' . $mundaneId, $set);
-                }
-                $this->log($ballotId, $uid, ['added' => 'Added to the roll', 'removed' => 'Removed from the roll', 'clear' => 'Roll correction undone'][$to], $p['persona'] . ($note !== '' ? ': ' . $note : ''));
-            });
+            $r = $this->row('SELECT * FROM ' . DB_PREFIX . 'ballot_roll WHERE ballot_id = :b AND mundane_id = :m FOR UPDATE', ['b' => $ballotId, 'm' => $mundaneId]);
+            if (($r['voted_method'] ?? null) !== null) {
+                throw new BallotRefusal($p['persona'] . ' has already voted, and a secret ballot cannot be taken back.');
+            }
+            if ($to === 'added') {
+                $this->requireMember($p, $b);
+            }
+            $set = ['override' => $to === 'clear' ? null : $to, 'override_note' => $to === 'clear' ? null : $note, 'override_by' => $to === 'clear' ? 0 : $uid];
+            if ($r === null) {
+                $this->insert('ballot_roll', $set + ['ballot_id' => $ballotId, 'mundane_id' => $mundaneId, 'park_id' => $p['park_id'], 'eligible' => 0]);
+            } else {
+                $this->run('UPDATE ' . DB_PREFIX . 'ballot_roll SET override = :override, override_note = :override_note, override_by = :override_by WHERE ballot_id = ' . $ballotId . ' AND mundane_id = ' . $mundaneId, $set);
+            }
+            $this->log($ballotId, $uid, ['added' => 'Added to the roll', 'removed' => 'Removed from the roll', 'clear' => 'Roll correction undone'][$to], $p['persona'] . ($note !== '' ? ': ' . $note : ''));
         });
     }
 
@@ -1072,7 +1069,12 @@ class Ballot extends BallotStore
     {
         $recent = $this->row('SELECT a.attendance_id FROM ' . DB_PREFIX . 'attendance a JOIN ' . DB_PREFIX . 'class c ON c.class_id = a.class_id
                               WHERE a.mundane_id = :m AND c.name = :c AND a.credits > 0 AND a.date >= :d LIMIT 1', ['m' => $mundaneId, 'c' => $class, 'd' => date('Y-m-d', strtotime('-12 months'))]);
-        return $recent !== null || ClassLevel::computeClassLevel($this->classCredits($mundaneId, $class))['Level'] >= 6;
+        return $recent !== null || $this->isSixthLevel($mundaneId, $class);
+    }
+
+    private function isSixthLevel(int $mundaneId, string $class): bool
+    {
+        return ClassLevel::computeClassLevel($this->classCredits($mundaneId, $class))['Level'] >= 6;
     }
 
     /** The items $uid votes on: everything with a choice, less other classes' guild contests. */
@@ -1260,7 +1262,7 @@ class Ballot extends BallotStore
 
     /**
      * Counts and the result for each item, or null while voting could still change
-     * them. $uid sees uncertified counts only if they run the ballot.
+     * them. Uncertified counts are only for a $manager, who runs the ballot.
      *
      * @return array<int, array<string, mixed>>|null item_id => result
      */
@@ -1391,12 +1393,12 @@ class Ballot extends BallotStore
     public function certify(int $uid, int $ballotId): void
     {
         $b = $this->requireManage($uid, $ballotId, ['closed']);
-        $passed = [];
-        $this->atomically(function () use ($uid, $b, $ballotId, &$passed) {
+        $passed = $this->atomically(function () use ($uid, $b, $ballotId) {
             $this->hold($ballotId, ['closed'], 'It has already been certified.');
             if ($blocks = $this->certifyBlocks($b)) {
                 throw new BallotRefusal($blocks[0]);
             }
+            $passed  = [];
             $results = $this->results($b, true) ?? [];
             foreach ($this->items($b) as $item) {
                 $r = $results[$item['item_id']] ?? null;
@@ -1415,13 +1417,11 @@ class Ballot extends BallotStore
             $now = self::now();
             $this->patch('ballot', 'ballot_id', $ballotId, ['status' => 'certified', 'certified_at' => $now, 'updated_at' => $now]);
             $this->log($ballotId, $uid, 'Certified');
+            return $passed;
         });
         Ork3::$Lib->dangeraudit->audit(__METHOD__, ['by_whom_id' => $uid, 'BallotId' => $ballotId], ucfirst($b['scope_type']), $b['scope_id'], null, ['Title' => $b['title']]);
-        if ($passed) {
-            $write = array_intersect($passed, array_map('intval', array_column(Ork3::$Lib->corpora->awaitingIncorporation($b['scope_id']), 'proposal_id')));
-            if ($write) {
-                Ork3::$Lib->corpora->announcePassed($b['scope_id'], count($write));
-            }
+        if ($passed && $write = Ork3::$Lib->corpora->countAwaiting($b['scope_id'], $passed)) {
+            Ork3::$Lib->corpora->announcePassed($b['scope_id'], $write);
         }
     }
 

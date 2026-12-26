@@ -104,7 +104,7 @@ class CorporaPdf extends tFPDF
 
     private function centered(string $text, string $style, float $size, float $lead, float $y): float
     {
-        foreach ($this->wrap([['s' => $text, 'style' => $style, 'link' => null]], self::WIDE, $size) as $line) {
+        foreach ($this->wrap(self::run($text, $style), self::WIDE, $size) as $line) {
             $this->setLine($line, self::LEFT + (self::WIDE - $line['w']) / 2, $y + $size, $size);
             $y += $lead;
         }
@@ -124,7 +124,7 @@ class CorporaPdf extends tFPDF
         foreach ($this->entries as $i => $e) {
             $x     = self::LEFT + 18 * $e['level'];
             $bold  = $e['level'] === 0 ? 'B' : '';
-            $lines = $this->wrap([['s' => $e['text'], 'style' => $bold, 'link' => null]], self::WIDE - 18 * $e['level'] - 46, self::SIZE);
+            $lines = $this->wrap(self::run($e['text'], $bold), self::WIDE - 18 * $e['level'] - 46, self::SIZE);
             $y    += $e['level'] === 0 && $i ? 6 : 0;
             if ($y + 15 * count($lines) + (($this->entries[$i + 1]['level'] ?? 0) > $e['level'] ? 15 : 0) > self::FLOOR) {
                 $this->AddPage();
@@ -167,7 +167,7 @@ class CorporaPdf extends tFPDF
             $this->SetLink($this->anchors[$n['cite']], $this->y - 4);
             if ($n['marker'] !== '') {
                 $mark = $n['marker'] . '.';
-                $this->setLine(['parts' => [['s' => $mark, 'style' => '', 'link' => null]]], $x - 6 - $this->width($mark, '', self::SIZE), $this->y + self::SIZE, self::SIZE);
+                $this->setLine(['parts' => self::run($mark, '')], $x - 6 - $this->width($mark, '', self::SIZE), $this->y + self::SIZE, self::SIZE);
             }
             foreach ($lines as $k => $line) {
                 $this->room(self::LEAD * ($k === count($lines) - 2 ? 2 : 1));
@@ -187,7 +187,7 @@ class CorporaPdf extends tFPDF
     {
         $size  = $top ? 16.0 : 12.0;
         $lead  = $top ? 21.0 : 16.0;
-        $lines = $this->wrap([['s' => self::heading($n), 'style' => 'B', 'link' => null]], self::WIDE, $size);
+        $lines = $this->wrap(self::run(self::heading($n), 'B'), self::WIDE, $size);
         $gap   = $this->y > self::TOP ? ($top ? 22.0 : 12.0) : 0.0;
         // A heading stays with what follows it: for an article, its first section and a line or two.
         if ($this->y + $gap + $lead * count($lines) + ($deeper ? ($top ? 76 : 40) : 0) > self::FLOOR) {
@@ -300,14 +300,12 @@ class CorporaPdf extends tFPDF
     private function fillIn(array $waiting, int $first, string $name, string $dated): void
     {
         $last = $this->page;
-        $this->SetDrawColor(190);
-        $this->SetLineWidth(0.5);
         foreach ($waiting as $w) {
             $this->back($w['page']);
             $number = (string) ($this->links[$w['link']][0]);
             $wide   = $this->width($number, '', self::SIZE);
             $right  = self::LEFT + self::WIDE;
-            $this->setLine(['parts' => [['s' => $number, 'style' => '', 'link' => null]]], $right - $wide, $w['y'], self::SIZE);
+            $this->setLine(['parts' => self::run($number, '')], $right - $wide, $w['y'], self::SIZE);
             $dot  = $this->width('.', '', self::SIZE) * 2;
             $dots = (int) floor(($right - $wide - 8 - $w['right'] - 6) / $dot);
             for ($i = 1; $i <= $dots; $i++) {
@@ -320,7 +318,7 @@ class CorporaPdf extends tFPDF
         for ($p = 2; $p <= $last; $p++) {
             $this->back($p);
             $this->SetLineWidth(0.5);
-            $this->_out('0.750 G 0.50 w');
+            $this->SetDrawColor(191);
             $this->Line(self::LEFT, 60, self::LEFT + self::WIDE, 60);
             $this->small($name, 'left', 52);
             $this->small($p < $first ? '' : ($this->heads[$p] ?? ''), 'right', 52);
@@ -338,7 +336,7 @@ class CorporaPdf extends tFPDF
 
     private function small(string $text, string $side, float $y): void
     {
-        $line = $this->wrap([['s' => $text, 'style' => '', 'link' => null]], INF, 8.5)[0] ?? null;
+        $line = $this->wrap(self::run($text, ''), INF, 8.5)[0] ?? null;
         if ($line === null) {
             return;
         }
@@ -348,12 +346,18 @@ class CorporaPdf extends tFPDF
             while ($short !== '' && $this->width($short . '…', '', 8.5) > 226) {
                 $short = mb_substr($short, 0, -1, 'UTF-8');
             }
-            $line = $this->wrap([['s' => rtrim($short) . '…', 'style' => '', 'link' => null]], INF, 8.5)[0];
+            $line = $this->wrap(self::run(rtrim($short) . '…', ''), INF, 8.5)[0];
         }
         $this->setLine($line, $side === 'left' ? self::LEFT : self::LEFT + self::WIDE - $line['w'], $y, 8.5);
     }
 
     // -- text ------------------------------------------------------------------
+
+    /** Words all in one style, taken as they are, in the shape runs() returns. */
+    private static function run(string $text, string $style): array
+    {
+        return [['s' => $text, 'style' => $style, 'link' => null]];
+    }
 
     /**
      * Bold, italic, links and citations as styled runs. The same rules as bl_inline()
@@ -365,7 +369,7 @@ class CorporaPdf extends tFPDF
     {
         $text = preg_replace(['/[\x00-\x08\x0B-\x1F]/u', '/\s+/u'], ['', ' '], $text) ?? '';
         $text = preg_replace(
-            ['/\[([^\]]+)\]\((https?:[^)\s]+)\)/u', '/\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)/u', '/(?<!\*)\*(?=[^\s*])([^*]+?)(?<=\S)\*(?!\*)/u'],
+            CorporaOutline::MARKUP,
             ["\x05$2\x06$1\x07", "\x01$1\x02", "\x03$1\x04"],
             $text
         ) ?? $text;

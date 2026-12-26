@@ -251,9 +251,7 @@ class Controller_BallotAjax extends Controller
 
     public function corpora_details()
     {
-        $this->act(function ($uid, $in) {
-            $this->Ballot->corpora()->saveDetails($uid, (int) $in['document_id'], $in);
-        });
+        $this->act(fn ($uid, $in) => $this->Ballot->corpora()->saveDetails($uid, (int) $in['document_id'], $in));
     }
 
     /** The editor's whole outline, 'blocks' as JSON. */

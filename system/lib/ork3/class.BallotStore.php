@@ -3,7 +3,10 @@
 /** A refusal the person can act on; the message is shown to them as written. */
 class BallotRefusal extends RuntimeException
 {
-    public const NOT_ALLOWED = 3;
+    // ballot.js hands these to the scripts as err.code, so the numbers are repeated there.
+    public const NOT_ALLOWED  = 3;
+    public const NEEDS_REASON = 8;
+    public const CONFLICT     = 9; // someone else saved first
 
     public static function notAllowed(string $message): self
     {
@@ -164,6 +167,11 @@ class BallotStore extends Ork3
         });
     }
 
+    protected static function encode(array $data): string
+    {
+        return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
     private function bind(array $params): void
     {
         if ($params) {
@@ -276,9 +284,15 @@ class BallotStore extends Ork3
         return $out;
     }
 
+    /** @param array<int, array<string, mixed>> $players from players() */
+    protected static function personaIn(array $players, $id): string
+    {
+        return $players[(int) $id]['persona'] ?? 'Former player';
+    }
+
     public function persona(int $id): string
     {
-        return $id > 0 ? ($this->player($id)['persona'] ?? 'Former player') : '';
+        return $id > 0 ? self::personaIn($this->players([$id]), $id) : '';
     }
 
     /** Officer or administrator with edit authority over the org. */

@@ -35,10 +35,15 @@ final class BallotTest extends TestCase
         return $this->b->items($this->b->load($id));
     }
 
+    private function candidateId(int $itemId, int $player): int
+    {
+        return (int) $this->pdo->query('SELECT candidate_id FROM ' . DB_PREFIX . "ballot_candidate WHERE item_id = $itemId AND mundane_id = $player")->fetchColumn();
+    }
+
     private function stand(int $itemId, int $player): int
     {
         $this->b->declare($player, $itemId, 'Vote for me', true);
-        $c = (int) $this->pdo->query('SELECT candidate_id FROM ' . DB_PREFIX . "ballot_candidate WHERE item_id = $itemId AND mundane_id = $player")->fetchColumn();
+        $c = $this->candidateId($itemId, $player);
         $this->b->decideCandidate($this->pm, $c, true, '');
         return $c;
     }
@@ -127,9 +132,10 @@ final class BallotTest extends TestCase
     {
         [$id, $item] = $this->election();
         $a = $this->voter('ann');
-        $c = $this->stand($item, $a);
+        $this->stand($item, $a);
         $this->openNow($id);
         $this->b->load($id);
+        $before = $this->b->logEntries($id);
         $this->b->cast($a, $id, [$item => 'yes']);
         $cols = $this->pdo->query('SHOW COLUMNS FROM ' . DB_PREFIX . 'ballot_cast')->fetchAll(PDO::FETCH_COLUMN);
         $this->assertSame(['cast_id', 'item_id', 'choice'], $cols);
@@ -137,10 +143,7 @@ final class BallotTest extends TestCase
         $cast = $this->pdo->query('SELECT cast_id FROM ' . DB_PREFIX . "ballot_cast WHERE item_id = $item")->fetchColumn();
         $this->assertNotContains($cast, $roll);
         $this->assertSame(date('Y-m-d'), $roll['voted_on'], 'a day, not a time');
-        foreach ($this->b->logEntries($id) as $e) {
-            $this->assertStringNotContainsStringIgnoringCase('vote cast', $e['action']);
-        }
-        $this->assertGreaterThan(0, $c);
+        $this->assertSame($before, $this->b->logEntries($id), 'the log says nothing of a vote');
     }
 
     public function testACandidateCannotRunTheElectionTheyAreIn(): void
@@ -188,7 +191,7 @@ final class BallotTest extends TestCase
         $this->assertSame('run', array_column(array_filter($this->b->forPlayer($this->pm), fn ($t) => $t['todo'] === 'run'), 'todo', 'ballot_id')[$id] ?? null);
         $this->assertNotContains('run', array_column($this->b->forPlayer($monarch), 'todo'), 'only the officer running it is asked');
 
-        $c = (int) $this->pdo->query('SELECT candidate_id FROM ' . DB_PREFIX . "ballot_candidate WHERE item_id = $item")->fetchColumn();
+        $c = $this->candidateId($item, $ann);
         $this->b->decideCandidate($this->pm, $c, true, '');
         $this->assertNotContains('run', array_column($this->b->forPlayer($this->pm), 'todo'));
         $this->openNow($id);
@@ -235,7 +238,7 @@ final class BallotTest extends TestCase
         $monarch = $this->seated('Monarch');
         [$id, $item] = $this->election();
         $this->b->declare($this->pm, $item, '', true);
-        $c = (int) $this->pdo->query('SELECT candidate_id FROM ' . DB_PREFIX . "ballot_candidate WHERE item_id = $item")->fetchColumn();
+        $c = $this->candidateId($item, $this->pm);
         $this->b->decideCandidate($monarch, $c, true, '');
         $this->openNow($id);
         $row = $this->b->load($id);
@@ -260,7 +263,7 @@ final class BallotTest extends TestCase
         $a = $this->voter('ann');
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET reeve_qualified_until = '2020-01-01' WHERE mundane_id = $a");
         $this->b->declare($a, $item, '', true);
-        $c = (int) $this->pdo->query('SELECT candidate_id FROM ' . DB_PREFIX . "ballot_candidate WHERE item_id = $item")->fetchColumn();
+        $c = $this->candidateId($item, $a);
         $this->refused('unmet requirement', fn () => $this->b->decideCandidate($this->pm, $c, true, ''));
         $this->b->decideCandidate($this->pm, $c, true, 'Passed the test on paper');
         $this->assertSame('qualified', $this->items((int) $this->pdo->query('SELECT ballot_id FROM ' . DB_PREFIX . "ballot_item WHERE item_id = $item")->fetchColumn())[0]['candidates'][0]['status']);
@@ -386,7 +389,7 @@ final class BallotTest extends TestCase
         [$id, $item] = $this->election([$key]);
         $a = $this->voter('ann');
         $this->b->declare($a, $item, '', true);
-        $c = (int) $this->pdo->query('SELECT candidate_id FROM ' . DB_PREFIX . "ballot_candidate WHERE item_id = $item")->fetchColumn();
+        $c = $this->candidateId($item, $a);
         $this->b->decideCandidate($this->pm, $c, true, 'Test');
         $this->openNow($id);
         $this->assertSame([], $this->b->voterState($a, $this->b->load($id))['item_ids'], 'signed in only as ' . $class);
@@ -493,7 +496,7 @@ final class BallotTest extends TestCase
     public function testAVoteThatMissedItsDatesWaitsForNewOnes(): void
     {
         [$id, $item] = $this->election();
-        $c = $this->stand($item, $this->voter('ann'));
+        $this->stand($item, $this->voter('ann'));
         $this->openNow($id);
         $this->closeNow($id);
         $row = $this->b->load($id);
@@ -501,7 +504,6 @@ final class BallotTest extends TestCase
         $this->assertStringContainsString('new dates', $this->b->waitingOn($row));
         $this->b->update($this->pm, $id, ['vote_close_at' => self::in('+20 days')]);
         $this->assertSame('open', $this->b->load($id)['status']);
-        $this->assertGreaterThan(0, $c);
     }
 
     public function testAnOfficeNoOneStandsForDoesNotHoldUpTheOthers(): void

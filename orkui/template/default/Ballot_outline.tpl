@@ -40,7 +40,7 @@ $_tool = function ($do, $icon, $label, $attr = 'do') { return '<button type="but
 		<label class="bl-field"><span>Name</span><input type="text" name="label" maxlength="80" required value="<?=bl_h($Document['label'])?>"></label>
 		<label class="bl-field"><span>In effect from <em>today if left empty</em></span><input type="date" name="effective_on" value="<?=bl_h($Document['effective_on'])?>"></label>
 		<label class="bl-field"><span>Link to the official copy <em>optional</em></span><input type="url" name="source_url" maxlength="300" value="<?=bl_h($Document['source_url'])?>"></label>
-		<p class="bl-msg" role="alert" hidden></p><button class="bl-btn">Save</button></details></form>
+		<?=bl_msg()?><button class="bl-btn">Save</button></details></form>
 </aside>
 </div>
 </div>

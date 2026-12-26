@@ -267,7 +267,7 @@
 			if (rows.length < 2 || rows.every(function (r) { return r.length < 2; })) { rows.forEach(function (r) { r.forEach(function (c) { c.forEach(function (p) { into.push(p); }); }); }); return; }
 			var plain = rows.map(function (r) { return r.map(function (c) { return c.map(function (p) { return p.table ? O.table(p.table).rows.map(function (x) { return x.join(' '); }).join('; ') : (p.label && p.fmt !== 'bullet' ? p.label + ' ' : '') + text(p.runs); }).join(' '); }); })
 				.filter(function (r) { return r.join(''); });
-			if (plain.length) { into.push({ table: grid(plain) }); }
+			if (plain.length) { into.push({ table: O.rowsText(plain) }); }
 		}
 		function blocks(el, into) {
 			el.c.forEach(function (c) {
@@ -283,11 +283,6 @@
 		if (found.notes) { warnings.push(count(found.notes, 'footnote was', 'footnotes were') + ' left out. Add any that are part of the rules.'); }
 		if (found.images) { warnings.push(count(found.images, 'picture was', 'pictures were') + ' left out.'); }
 		return { paras: out, warnings: warnings, contents: found.contents > 0, title: title };
-	}
-	function grid(rows) {
-		var wide = Math.max.apply(null, rows.map(function (r) { return r.length; }));
-		rows.forEach(function (r) { while (r.length < wide) { r.push(''); } });
-		return O.tableText({ head: rows[0].map(O.plain), rows: rows.slice(1) });
 	}
 
 	/* -- a PDF is words at positions ------------------------------------------------------ */
@@ -397,7 +392,7 @@
 				out.push(p);
 			}
 		});
-		out = out.map(function (p) { return p.rows ? { table: grid(p.rows) } : p; });
+		out = out.map(function (p) { return p.rows ? { table: O.rowsText(p.rows) } : p; });
 		if (tables) { warnings.push(count(tables, 'table was', 'tables were') + ' worked out from where the words sit on the page. Compare ' + (tables === 1 ? 'it' : 'them') + ' with the PDF.'); }
 		return { paras: out, warnings: warnings, contents: false, title: '' };
 	}
