@@ -2,11 +2,8 @@
 
 class ArtsSciences extends Ork3
 {
-    // F16: per-request cache of read_guild_ladder_history results, keyed by (mundane-id set, award-id
-    // set). F14: per-request cache of build_entry_results bundles, keyed by competition_id.
-    // Both live for a single request only; any write path clears the results cache before returning.
+    // Per-request cache of read_guild_ladder_history: one results computation asks for the same players twice.
     private $ladder_history_memo = [];
-    private $results_memo = [];
 
     public function __construct()
     {
@@ -136,25 +133,8 @@ class ArtsSciences extends Ork3
         if (!$this->Competition->find()) {
             return false;
         }
-        if (valid_id($this->Competition->kingdom_id)) {
-            return Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_KINGDOM, $this->Competition->kingdom_id, AUTH_EDIT);
-        }
-        if (valid_id($this->Competition->park_id)) {
-            return Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $this->Competition->park_id, AUTH_EDIT);
-        }
-        return false;
-    }
-
-    private function is_judge($mundane_id, $competition_id)
-    {
-        if (!valid_id($mundane_id) || !valid_id($competition_id)) {
-            return false;
-        }
-        $cid = (int)$competition_id;
-        $mid = (int)$mundane_id;
-        $this->db->Clear();
-        $row = $this->db->query("SELECT judge_id FROM " . DB_PREFIX . "as_judge WHERE competition_id = $cid AND mundane_id = $mid LIMIT 1");
-        return ($row && $row->size() > 0);
+        return valid_id($this->Competition->kingdom_id)
+            && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_KINGDOM, $this->Competition->kingdom_id, AUTH_EDIT);
     }
 
     // Resolve a caller's relationship to a competition in one place:
@@ -167,40 +147,23 @@ class ArtsSciences extends Ork3
         $mid = (int) Ork3::$Lib->authorization->IsAuthorized($Token);
         $kid = $this->competition_kingdom_id($competition_id);
         $is_admin = ($mid > 0 && valid_id($kid) && Ork3::$Lib->authorization->HasAuthority($mid, AUTH_KINGDOM, $kid, AUTH_EDIT));
-        $is_judge = ($mid > 0 && $this->is_judge($mid, $competition_id));
+        $is_judge = ($mid > 0 && $this->judge_id_for_mundane($mid, $competition_id) > 0);
         return ['mundane_id' => $mid, 'kingdom_id' => (int)$kid, 'is_admin' => $is_admin, 'is_judge' => $is_judge, 'privileged' => ($is_admin || $is_judge)];
     }
 
-    // F2: the SINGLE read-authorization authority for A&S. A caller may read a competition's data
-    // iff they are an admin over its kingdom (mirrors controller::csv HasAuthority(AUTH_KINGDOM,
-    // kingdom_id, AUTH_EDIT)) OR a seated judge on it. Ordinary members may additionally read a
-    // competition only once its results are published (status 'closed') — draft/open/judging
-    // internals stay officer/judge-only (matches the controller's publish-when-closed policy).
-    private function can_view_competition(array $ctx, array $competition): bool
+    // Who may read a competition's data: its officers and judges always, any other member once the
+    // results are published.
+    private function can_view_competition(array $ctx, string $status): bool
     {
-        $mid = (int)($ctx['mundane_id'] ?? 0);
-        if ($mid <= 0) {
-            return false;
-        }
-        if (!empty($ctx['is_admin']) || !empty($ctx['is_judge'])) {
-            return true;
-        }
-        // Defensive fallback: re-verify kingdom authority from the passed competition row (identical
-        // to the check viewer_context already folded into is_admin).
-        $kid = (int)($competition['KingdomId'] ?? 0);
-        if ($kid > 0 && Ork3::$Lib->authorization->HasAuthority($mid, AUTH_KINGDOM, $kid, AUTH_EDIT)) {
-            return true;
-        }
-        return strtolower((string)($competition['Status'] ?? '')) === 'closed';
+        return $ctx['mundane_id'] > 0 && ($ctx['privileged'] || strtolower($status) === 'closed');
     }
 
     // The name, dates and status of a competition are listed for every member once it leaves draft
     // (ListCompetitions), so its page may show them too. Everything else stays behind
     // can_view_competition / authorize_read.
-    private function can_view_basics(array $ctx, array $competition): bool
+    private function can_view_basics(array $ctx, string $status): bool
     {
-        return $this->can_view_competition($ctx, $competition)
-            || ((int)($ctx['mundane_id'] ?? 0) > 0 && strtolower((string)($competition['Status'] ?? '')) !== 'draft');
+        return $this->can_view_competition($ctx, $status) || ($ctx['mundane_id'] > 0 && strtolower($status) !== 'draft');
     }
 
     // Officer check for the A&S pages: may this caller manage A&S competitions in this kingdom?
@@ -209,45 +172,41 @@ class ArtsSciences extends Ork3
         return Success($this->check_kingdom_auth($request['Token'] ?? '', (int)($request['KingdomId'] ?? 0)) > 0);
     }
 
-    // F2: resolve viewer_context + the competition's kingdom/status in one place, then apply the
-    // can_view_competition gate. Populates $ctx by reference for callers that need the roles.
-    // Returns true when the caller may read this competition, false otherwise.
+    // What the small checks below need to know about a competition, or null when there is no such one.
+    // Read afresh each time: its status can change within a request.
+    private function competition_fields($competition_id)
+    {
+        $cols = ['kingdom_id', 'status', 'competition_date', 'entries_due_at', 'anonymous_judging', 'reveal_names', 'share_with_entrants'];
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT " . implode(', ', $cols) . " FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id);
+        if (!$rs || !$rs->next()) {
+            return null;
+        }
+        $out = [];
+        foreach ($cols as $col) {
+            $out[$col] = $rs->$col;
+        }
+        return $out;
+    }
+
+    // May this caller read the competition? Fills $ctx for callers that need their roles.
     private function authorize_read($token, $competition_id, &$ctx = null)
     {
         $ctx = $this->viewer_context($token, $competition_id);
-        if ($ctx['mundane_id'] <= 0) {
-            return false;
-        }
-        $this->db->Clear();
-        $rs = $this->db->query("SELECT kingdom_id, status FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id . " LIMIT 1");
-        $competition = ['KingdomId' => 0, 'Status' => ''];
-        if ($rs && $rs->next()) {
-            $competition = ['KingdomId' => (int)$rs->kingdom_id, 'Status' => (string)$rs->status];
-        }
-        return $this->can_view_competition($ctx, $competition);
+        return $this->can_view_competition($ctx, (string)($this->competition_fields($competition_id)['status'] ?? ''));
     }
 
     // Fields, criteria and awards: for any member once the competition leaves draft.
     private function authorize_rules($token, $competition_id)
     {
-        if ($this->authorize_read($token, $competition_id, $ctx)) {
-            return true;
-        }
-        $this->db->Clear();
-        $rs = $this->db->query("SELECT status FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id . " LIMIT 1");
-        return $rs && $rs->next() && $this->can_view_basics($ctx, ['Status' => (string)$rs->status]);
+        $c = $this->competition_fields($competition_id);
+        return $c && $this->can_view_basics($this->viewer_context($token, $competition_id), (string)$c['status']);
     }
 
     // Is this competition running blind (anonymous) judging?
     private function competition_is_anonymous($competition_id)
     {
-        $cid = (int)$competition_id;
-        $this->db->Clear();
-        $rs = $this->db->query("SELECT anonymous_judging FROM " . DB_PREFIX . "as_competition WHERE competition_id = $cid LIMIT 1");
-        if ($rs && $rs->next()) {
-            return ((int)$rs->anonymous_judging === 1);
-        }
-        return false;
+        return (int)($this->competition_fields($competition_id)['anonymous_judging'] ?? 0) === 1;
     }
 
     // Are the entrants' names kept from everyone but officers? They are in an anonymous competition,
@@ -255,9 +214,8 @@ class ArtsSciences extends Ork3
     // Judges stay anonymous either way, so what is about judges asks competition_is_anonymous.
     private function entrant_names_hidden($competition_id)
     {
-        $this->db->Clear();
-        $rs = $this->db->query("SELECT anonymous_judging, reveal_names, status FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id . " LIMIT 1");
-        return $rs && $rs->next() && $this->names_hidden_in((int)$rs->anonymous_judging, (int)$rs->reveal_names, (string)$rs->status);
+        $c = $this->competition_fields($competition_id);
+        return $c && $this->names_hidden_in((int)$c['anonymous_judging'], (int)$c['reveal_names'], (string)$c['status']);
     }
 
     private function names_hidden_in($anonymous_judging, $reveal_names, $status)
@@ -290,26 +248,6 @@ class ArtsSciences extends Ork3
         return $this->judge_id_for_mundane($mid, (int)$competition_id);
     }
 
-    // Walk up the taxonomy tree from a node to its depth-0 field root (0 if not found).
-    private function field_root_taxonomy_id($taxonomy_id)
-    {
-        $tid = (int)$taxonomy_id;
-        $guard = 0;
-        while (valid_id($tid) && $guard++ < 10) {
-            $this->db->Clear();
-            $rs = $this->db->query("SELECT parent_id FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id = $tid LIMIT 1");
-            if (!$rs || !$rs->next()) {
-                return 0;
-            }
-            $pid = $rs->parent_id ? (int)$rs->parent_id : 0;
-            if (!valid_id($pid)) {
-                return $tid;
-            }
-            $tid = $pid;
-        }
-        return $tid > 0 ? (int)$tid : 0;
-    }
-
     // F13: load a competition's taxonomy id -> parent_id map in one query so field-root resolution
     // (field_root_from_map) can walk the tree in memory instead of one SELECT per level. parent_id
     // is normalized to 0 for roots. Returns [ taxonomy_id => parent_id_or_0 ].
@@ -325,9 +263,7 @@ class ArtsSciences extends Ork3
         return $map;
     }
 
-    // F13: in-memory equivalent of field_root_taxonomy_id — walk up $map to the depth-0 field root.
-    // Byte-identical outcomes: a node absent from the map returns 0 (matches the DB not-found case),
-    // a node whose parent is 0/absent is itself the root.
+    // Walk up a taxonomy_parent_map to the node's root field; 0 for a node that is not in it.
     private function field_root_from_map($taxonomy_id, $map)
     {
         $tid   = (int)$taxonomy_id;
@@ -497,26 +433,17 @@ class ArtsSciences extends Ork3
         $this->Competition->status            = $status;
         $this->Competition->share_with_entrants = $share; // #40
 
-        // F13: the competition insert and its default taxonomy/criteria/award seed must be
-        // atomic — a half-seeded competition (e.g. missing system fields) is unusable. Abort
-        // rather than proceed non-transactionally if a transaction can't be started (F10).
-        if (!$this->db->Begin()) {
-            return ProcessingError('Could not start a transaction to create competition');
-        }
-        try {
+        // A competition without its starting fields and awards is unusable, so it is all or nothing.
+        $competition_id = 0;
+        $failed = $this->in_transaction('create competition', function () use (&$competition_id) {
             $this->Competition->save();
             $competition_id = (int)$this->Competition->competition_id;
             if (!valid_id($competition_id)) {
                 throw new \RuntimeException('competition insert produced no id');
             }
-            // seed_default throws if any seed step fails to produce an id.
             $this->seed_default_taxonomy_and_criteria($competition_id);
-            $this->db->Commit();
-        } catch (\Throwable $e) {
-            $this->db->Rollback();
-            return ProcessingError('Failed to create competition');
-        }
-        return Success($competition_id);
+        });
+        return $failed ?? Success($competition_id);
     }
 
     public function UpdateCompetition($request)
@@ -534,7 +461,6 @@ class ArtsSciences extends Ork3
         // #11: remember the status BEFORE this update so we can detect a transition into 'closed'
         // (which freezes an immutable results snapshot) after the save.
         $prev_status = strtolower((string)$this->Competition->status);
-        $this->invalidate_results_cache($competition_id); // F14
 
         if ($long = $this->name_too_long($request['Name'] ?? '', 255)) {
             return InvalidParameter($long);
@@ -576,10 +502,7 @@ class ArtsSciences extends Ork3
             if (isset($changes['AggregationMethod']) || isset($changes['MinJudges'])) {
                 return InvalidParameter('Save the scoring settings first, then check the winners again before you publish.');
             }
-            $left = 0;
-            foreach ($this->compute_results_live($competition_id)['Awards'] ?? [] as $aw) {
-                $left += $aw['Decision']['Status'] === 'confirmed' ? 0 : 1;
-            }
+            $left = $this->awards_left_to_confirm($competition_id);
             if ($left) {
                 return InvalidParameter('Confirm the winners on the Results tab first: ' . $left . ($left === 1 ? ' award' : ' awards') . ' left.');
             }
@@ -618,27 +541,20 @@ class ArtsSciences extends Ork3
             )) {
             return $err;
         }
-        // F9/F27: yapo silently drops null from UPDATE, so a cleared DATETIME/ParkId/EventId never
-        // persists via the active record. Track columns that should become NULL and clear them with
-        // an explicit raw UPDATE after save() (''-is-invalid for DATETIME under strict sql_mode).
-        $datetime_nulls = [];
-        // F27: ParkId/EventId can be cleared to NULL (a falsy value unlinks the park/event). Set a
-        // real id via the active record; otherwise flag the column for the raw-NULL pass below.
+        // yapo drops null from an UPDATE, and '' is no DATETIME in strict mode, so columns to clear are
+        // collected here and set to NULL by hand after save().
+        $null_columns = [];
         foreach (['ParkId' => 'park_id', 'EventId' => 'event_id'] as $req => $col) {
             if (array_key_exists($req, $request)) {
                 if (valid_id($request[$req])) {
                     $this->Competition->$col = (int)$request[$req];
                 } else {
-                    $datetime_nulls[$col] = true;
+                    $null_columns[$col] = true;
                 }
             }
         }
-        // Date/time fields: when any of CompetitionDate, EntriesDueBy, JudgingStartsAt,
-        // JudgingEndsAt are provided, recompute all four DATETIME fields together.
-        if (array_key_exists('CompetitionDate', $request) ||
-            array_key_exists('EntriesDueAt', $request) ||
-            array_key_exists('JudgingStartsAt', $request) ||
-            array_key_exists('JudgingEndsAt', $request)) {
+        // The date and the three times depend on each other, so any one of them recomputes them all.
+        if (array_intersect_key($request, ['CompetitionDate' => 1, 'EntriesDueAt' => 1, 'JudgingStartsAt' => 1, 'JudgingEndsAt' => 1])) {
             $existing = [
                 'competition_date'  => $this->Competition->competition_date,
                 'entries_due_at'    => $this->Competition->entries_due_at,
@@ -649,18 +565,14 @@ class ArtsSciences extends Ork3
             if ($this->times_need_a_date($request, $dt)) {
                 return InvalidParameter('Set a competition date before setting times.');
             }
-            $recomputed = [
-                'competition_date'  => $dt['competition_date'],
-                'entries_due_at'    => $dt['entries_due_at'],
-                'judging_starts_at' => $dt['judging_starts_at'],
-                'judging_ends_at'   => $dt['judging_ends_at'],
+            $recomputed = $dt + [
                 'start_date_time'   => $dt['judging_starts_at'],
                 'end_date_time'     => $dt['judging_ends_at'],
                 'judging_deadline'  => $dt['entries_due_at'],
             ];
             foreach ($recomputed as $col => $val) {
                 if ($val === null) {
-                    $datetime_nulls[$col] = true;
+                    $null_columns[$col] = true;
                 } else {
                     $this->Competition->$col = $val;
                 }
@@ -671,7 +583,7 @@ class ArtsSciences extends Ork3
             if (array_key_exists($req, $request) && !array_key_exists('CompetitionDate', $request)) {
                 $val = trim((string)$request[$req]);
                 if ($val === '') {
-                    $datetime_nulls[$col] = true;
+                    $null_columns[$col] = true;
                 } else {
                     $this->Competition->$col = $request[$req];
                 }
@@ -683,47 +595,48 @@ class ArtsSciences extends Ork3
             }
         }
         $this->Competition->save();
-        $this->invalidate_results_cache($competition_id); // the check before publishing filled it again
-        // F9: persist the intended NULLs (yapo dropped them). Column names come from a fixed
-        // whitelist above, so this interpolation is safe.
-        if (!empty($datetime_nulls)) {
+        if (!empty($null_columns)) {
             $sets = implode(', ', array_map(function ($c) {
                 return "$c = NULL";
-            }, array_keys($datetime_nulls)));
+            }, array_keys($null_columns)));
             $this->db->Clear();
             $this->db->query("UPDATE " . DB_PREFIX . "as_competition SET $sets WHERE competition_id = " . (int)$competition_id);
         }
 
-        // #11: when the competition transitions INTO 'closed', freeze an immutable results snapshot
-        // so later score/entry/award edits can never rewrite a published result. Also (re)write it
-        // if we are closed but no snapshot exists yet (e.g. a prior close's snapshot write failed and
-        // this is a retry, or a reopen->reclose). The snapshot write is transactional (write_close
-        // _snapshot). A failure there leaves the competition closed but unfrozen; ComputeResults then
-        // safely falls back to a live recompute, and the next close attempt re-freezes.
+        // Freeze the results on closing, so later edits cannot rewrite what was published. A competition
+        // that is closed without a snapshot (writing it failed) gets one at the next save.
         $curr_status = strtolower((string)$this->Competition->status);
         if ($curr_status === 'closed' && ($prev_status !== 'closed' || !$this->snapshot_exists($competition_id))) {
-            $closed_by = (int) Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-            $detail    = $this->compute_results_live($competition_id);
-            if (is_array($detail)) {
-                // The frozen bundle records the closed state even though it was computed from the
-                // (unchanged) live scores/entries just before/at close.
-                if (isset($detail['Competition']) && is_array($detail['Competition'])) {
-                    $detail['Competition']['Status'] = 'closed';
-                }
-                // Freeze the written feedback too, so what entrants read cannot change after the
-                // close. ComputeResults never returns this key.
-                $detail['EntryFeedback'] = $this->feedback_by_entry($competition_id);
-                // What was suggested stays with each decision; the working lists do not.
-                foreach (array_keys($detail['Awards']) as $i) {
-                    unset($detail['Awards'][$i]['Candidates'], $detail['Awards'][$i]['Suggested']);
-                }
-                $this->write_close_snapshot($competition_id, $closed_by, $detail);
-            }
+            $this->freeze_results($competition_id, (int) Ork3::$Lib->authorization->IsAuthorized($request['Token']));
         }
         if ($curr_status === 'closed' && $prev_status !== 'closed') {
             $this->notify_results_released($competition_id);
         }
         return Success($competition_id);
+    }
+
+    private function awards_left_to_confirm($competition_id)
+    {
+        $left = 0;
+        foreach ($this->compute_results_live($competition_id)['Awards'] ?? [] as $aw) {
+            $left += $aw['Decision']['Status'] === 'confirmed' ? 0 : 1;
+        }
+        return $left;
+    }
+
+    private function freeze_results($competition_id, $closed_by)
+    {
+        $detail = $this->compute_results_live($competition_id);
+        if (!is_array($detail)) {
+            return;
+        }
+        // The written feedback too, so what entrants read cannot change. ComputeResults never returns it.
+        $detail['EntryFeedback'] = $this->feedback_by_entry($competition_id);
+        // What was suggested stays with each decision; the working lists do not.
+        foreach (array_keys($detail['Awards']) as $i) {
+            unset($detail['Awards'][$i]['Candidates'], $detail['Awards'][$i]['Suggested']);
+        }
+        $this->write_close_snapshot($competition_id, $closed_by, $detail);
     }
 
     // Tell everyone with an entry in the results that they are out. Entries typed in by an officer
@@ -764,22 +677,12 @@ class ArtsSciences extends Ork3
         return ($rs && $rs->next());
     }
 
-    // #11: write the immutable results snapshot for a just-closed competition, transactionally
-    // (YapoMysql Begin/Commit/Rollback). Replaces any prior snapshot + winners for the competition
-    // (a reopen->reclose re-freezes), stores the full computed bundle as JSON, and flattens the
-    // per-award winners into ork_as_winner for reports/award grants. $detail is the full
-    // ComputeResults Detail computed under an admin (closing-officer) context. Returns true on
-    // commit, false on failure (caller leaves the competition closed but unfrozen).
+    // Replace a competition's frozen results: the full computed bundle as JSON, and its winners flattened
+    // into as_winner. If it fails (the reason is logged) the competition stays closed without a snapshot,
+    // and ComputeResults works the results out live.
     private function write_close_snapshot($competition_id, $closed_by, $detail)
     {
         $cid = (int)$competition_id;
-        if (!valid_id($cid) || !is_array($detail)) {
-            return false;
-        }
-        $agg = (string)($detail['Competition']['AggregationMethod'] ?? 'average');
-        if (!in_array($agg, self::VALID_AGGREGATION_METHODS, true)) {
-            $agg = 'average';
-        }
         // entry_id -> artisan mundane_id, so flattened winners carry the participant's mundane.
         $entry_mundane = [];
         foreach (($detail['Entries'] ?? []) as $e) {
@@ -789,21 +692,16 @@ class ArtsSciences extends Ork3
             }
         }
         $participant_mundane = array_column($detail['Participants'] ?? [], 'MundaneId', 'ParticipantId');
-        $payload = json_encode($detail);
 
-        if (!$this->db->Begin()) {
-            return false;
-        }
-        try {
-            $this->db->Clear();
+        $this->in_transaction('freeze the results', function () use ($cid, $closed_by, $detail, $entry_mundane, $participant_mundane) {
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_winner WHERE competition_id = :cid", [':cid' => $cid]);
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_result_snapshot WHERE competition_id = :cid", [':cid' => $cid]);
 
             $snap = new yapo($this->db, DB_PREFIX . 'as_result_snapshot');
             $snap->clear();
             $snap->competition_id     = $cid;
-            $snap->payload_json       = $payload;
-            $snap->aggregation_method = $agg;
+            $snap->payload_json       = json_encode($detail);
+            $snap->aggregation_method = $detail['Competition']['AggregationMethod'];
             if ((int)$closed_by > 0) {
                 $snap->closed_by = (int)$closed_by;
             }
@@ -849,12 +747,7 @@ class ArtsSciences extends Ork3
                     $win->save();
                 }
             }
-            $this->db->Commit();
-        } catch (\Throwable $e) {
-            $this->db->Rollback();
-            return false;
-        }
-        return true;
+        });
     }
 
     // #11: human-facing placement label for a 1-based rank ("1st", "2nd", "3rd", "4th"...).
@@ -883,16 +776,8 @@ class ArtsSciences extends Ork3
             return NoAuthorization();
         }
         $cid = (int)$competition_id;
-        $this->invalidate_results_cache($competition_id); // F14
-        // F10: refuse to proceed non-transactionally — a partial cascade delete would corrupt data.
-        if (!$this->db->Begin()) {
-            return ProcessingError('Could not start a transaction to delete competition');
-        }
-        try {
-            $this->db->Clear();
-            $this->db->query("DELETE s FROM " . DB_PREFIX . "as_score s INNER JOIN " . DB_PREFIX . "as_entry e ON s.entry_id = e.entry_id WHERE e.competition_id = $cid");
-            $this->db->query("DELETE er FROM " . DB_PREFIX . "as_entry_recommendation er INNER JOIN " . DB_PREFIX . "as_entry e ON e.entry_id = er.entry_id WHERE e.competition_id = $cid");
-            $this->db->query("DELETE FROM " . DB_PREFIX . "as_entry WHERE competition_id = $cid");
+        return $this->in_transaction('delete competition', function () use ($cid) {
+            $this->delete_entries("e.competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_judge WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_participant WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_taxonomy WHERE competition_id = $cid");
@@ -904,12 +789,7 @@ class ArtsSciences extends Ork3
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_winner WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_result_snapshot WHERE competition_id = $cid");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_competition WHERE competition_id = $cid");
-            $this->db->Commit();
-        } catch (\Throwable $e) {
-            $this->db->Rollback();
-            return ProcessingError('Failed to delete competition');
-        }
-        return Success();
+        }) ?? Success();
     }
 
     public function GetCompetition($request)
@@ -929,7 +809,7 @@ class ArtsSciences extends Ork3
             return InvalidParameter('Competition not found');
         }
         // Drafts are officer/judge only; the basics of any other competition are public to members.
-        if (!$this->can_view_basics($ctx, ['KingdomId' => (int)$this->Competition->kingdom_id, 'Status' => (string)$this->Competition->status])) {
+        if (!$this->can_view_basics($ctx, (string)$this->Competition->status)) {
             return NoAuthorization();
         }
         return Success($this->competition_row());
@@ -1014,14 +894,17 @@ class ArtsSciences extends Ork3
     // System-standard A&S fields. Locked in for every competition; can be deactivated
     // but not deleted or renamed. Each maps to its kingdom-ladder award_id (and Master).
     public const SYSTEM_FIELDS = [
-        ['name' => 'Owl',    'ladder' => 24, 'master' => 4, 'desc' => 'Construction sciences (weapons, armor, leatherwork, furniture).'],
-        ['name' => 'Dragon', 'ladder' => 25, 'master' => 5, 'desc' => 'Fine arts and performance (cooking, brewing, bardic, visual art).'],
-        ['name' => 'Smith',  'ladder' => 22, 'master' => 2, 'desc' => 'Service and event-running (battlegames, workshops, quests).'],
-        ['name' => 'Garber', 'ladder' => 26, 'master' => 6, 'desc' => 'Functional textile and garb (court garb, field garb, accessories).'],
+        ['name' => 'Owl',    'letter' => 'O', 'ladder' => 24, 'master' => 4, 'desc' => 'Construction sciences (weapons, armor, leatherwork, furniture).'],
+        ['name' => 'Dragon', 'letter' => 'D', 'ladder' => 25, 'master' => 5, 'desc' => 'Fine arts and performance (cooking, brewing, bardic, visual art).'],
+        ['name' => 'Smith',  'letter' => 'S', 'ladder' => 22, 'master' => 2, 'desc' => 'Service and event-running (battlegames, workshops, quests).'],
+        ['name' => 'Garber', 'letter' => 'G', 'ladder' => 26, 'master' => 6, 'desc' => 'Functional textile and garb (court garb, field garb, accessories).'],
     ];
 
     // Ladder limits (ladder award_id => highest rank) a novice award starts with. Officers change them.
     public const NOVICE_CAPS = [24 => 5, 25 => 5, 26 => 5];
+
+    // The last rank on an award ladder. Above it is Master.
+    private const TOP_LADDER_RANK = 10;
 
     private function seed_default_taxonomy_and_criteria($competition_id)
     {
@@ -1049,59 +932,27 @@ class ArtsSciences extends Ork3
             }
         }
 
-        // Default awards: Best in Show, Best Novice Entry, Best Documentation, plus a per-field
-        // Champion (best_in_field) for each locked system field (F25).
-        $this->Award->clear();
-        $this->Award->competition_id = $cid;
-        $this->Award->name = 'Best in Show';
-        $this->Award->award_type = 'best_in_show';
-        $this->Award->sort_order = 0;
-        $this->Award->save();
-        if (!valid_id($this->Award->award_id ?? null)) {
-            throw new \RuntimeException('failed to seed default award');
-        }
-
-        $this->Award->clear();
-        $this->Award->competition_id = $cid;
-        $this->Award->name = 'Best Novice Entry';
-        $this->Award->award_type = 'best_novice';
-        $this->Award->rules = json_encode($this->legacy_preset_to_rules(['AwardType' => 'best_novice']));
-        $this->Award->sort_order = 1;
-        $this->Award->save();
-        if (!valid_id($this->Award->award_id ?? null)) {
-            throw new \RuntimeException('failed to seed default award');
-        }
-
-        $this->Award->clear();
-        $this->Award->competition_id = $cid;
-        $this->Award->name = 'Best Documentation';
-        $this->Award->award_type = 'best_documentation';
-        $this->Award->sort_order = 2;
-        $this->Award->save();
-        if (!valid_id($this->Award->award_id ?? null)) {
-            throw new \RuntimeException('failed to seed default award');
-        }
-
-        // F25: one best_in_field champion per active system field. ensure_system_fields() created
-        // the fields above (same transaction), so read them back to pin each champion to its
-        // taxonomy id. Field-scoped types are intentionally per-competition (presets skip them).
+        // Best in Show, Best Novice Entry, Best Documentation, and a champion of each system field.
+        $awards = [
+            ['name' => 'Best in Show', 'award_type' => 'best_in_show'],
+            ['name' => 'Best Novice Entry', 'award_type' => 'best_novice', 'rules' => json_encode($this->legacy_preset_to_rules(['AwardType' => 'best_novice']))],
+            ['name' => 'Best Documentation', 'award_type' => 'best_documentation'],
+        ];
         $this->db->Clear();
-        $fr = $this->db->query("SELECT taxonomy_id, name FROM " . DB_PREFIX . "as_taxonomy WHERE competition_id = $cid AND (is_system = 1 OR ladder_award_id IS NOT NULL) AND active = 1 ORDER BY sort_order, taxonomy_id");
-        $system_fields = [];
-        while ($fr && $fr->next()) {
-            $system_fields[] = ['taxonomy_id' => (int)$fr->taxonomy_id, 'name' => (string)$fr->name];
+        $rs = $this->db->query("SELECT taxonomy_id, name FROM " . DB_PREFIX . "as_taxonomy WHERE competition_id = $cid AND (is_system = 1 OR ladder_award_id IS NOT NULL) AND active = 1 ORDER BY sort_order, taxonomy_id");
+        while ($rs && $rs->next()) {
+            $awards[] = ['name' => 'Champion of ' . $rs->name, 'award_type' => 'best_in_field', 'field_taxonomy_id' => (int)$rs->taxonomy_id];
         }
-        $award_sort = 3;
-        foreach ($system_fields as $sf) {
+        foreach ($awards as $sort => $columns) {
             $this->Award->clear();
-            $this->Award->competition_id    = $cid;
-            $this->Award->name              = 'Champion of ' . $sf['name'];
-            $this->Award->award_type        = 'best_in_field';
-            $this->Award->field_taxonomy_id = $sf['taxonomy_id'];
-            $this->Award->sort_order        = $award_sort++;
+            $this->Award->competition_id = $cid;
+            $this->Award->sort_order     = $sort;
+            foreach ($columns as $column => $value) {
+                $this->Award->$column = $value;
+            }
             $this->Award->save();
             if (!valid_id($this->Award->award_id ?? null)) {
-                throw new \RuntimeException('failed to seed field champion award');
+                throw new \RuntimeException('failed to seed default award ' . $columns['name']);
             }
         }
     }
@@ -1120,7 +971,6 @@ class ArtsSciences extends Ork3
             return InvalidParameter($long);
         }
 
-        $this->invalidate_results_cache($competition_id); // F14
         $this->Taxonomy->clear();
         $is_system = false;
         if (valid_id($request['TaxonomyId'] ?? null)) {
@@ -1149,9 +999,7 @@ class ArtsSciences extends Ork3
                         return InvalidParameter('A field cannot be moved inside itself.');
                     }
                     // F7: the parent must exist within this same competition (no cross-competition reparent).
-                    $this->db->Clear();
-                    $rvp = $this->db->query("SELECT taxonomy_id FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id = " . $parent_id . " AND competition_id = $competition_id LIMIT 1");
-                    if (!$rvp || !$rvp->next()) {
+                    if (!$this->taxonomy_in_competition([$parent_id], $competition_id)) {
                         return InvalidParameter('Parent field does not belong to this competition.');
                     }
                     $this->Taxonomy->parent_id = $parent_id;
@@ -1264,7 +1112,6 @@ class ArtsSciences extends Ork3
         if (!valid_id($taxonomy_id)) {
             return InvalidParameter('TaxonomyId required');
         }
-        $this->invalidate_results_cache($competition_id); // F14
 
         // F26: the taxonomy must exist AND belong to this competition. Without this branch a bad or
         // foreign id fell through, ran an unscoped descendant walk, and returned Success having
@@ -1287,25 +1134,14 @@ class ArtsSciences extends Ork3
             return InvalidParameter($needed);
         }
 
-        // F10/F11: entry-detach + award/judge reference cleanup + delete must be atomic, else a
-        // partial failure leaves awards/judges pointing at fields that no longer exist.
-        if (!$this->db->Begin()) {
-            return ProcessingError('Could not start a transaction to delete field');
-        }
-        try {
-            $this->db->Clear();
+        return $this->in_transaction('delete field', function () use ($competition_id, $id_list, $ids) {
             // F60: detached entries use taxonomy_id = NULL (the unassigned sentinel), not 0.
             $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET taxonomy_id = NULL WHERE taxonomy_id IN ($id_list) AND competition_id = $competition_id");
             // F15: NULL any award pinned to a deleted field, and prune the ids from judge assignments.
             $this->db->query("UPDATE " . DB_PREFIX . "as_award SET field_taxonomy_id = NULL WHERE field_taxonomy_id IN ($id_list) AND competition_id = $competition_id");
             $this->prune_taxonomy_from_judges($competition_id, $ids);
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id IN ($id_list) AND competition_id = $competition_id");
-            $this->db->Commit();
-        } catch (\Throwable $e) {
-            $this->db->Rollback();
-            return ProcessingError('Failed to delete field');
-        }
-        return Success();
+        }) ?? Success();
     }
 
     private function collect_taxonomy_descendants($parent_id)
@@ -1323,6 +1159,15 @@ class ArtsSciences extends Ork3
             }
         }
         return $out;
+    }
+
+    // The fields a judge is limited to, from as_judge.field_taxonomy_ids; [] is every field.
+    private function judge_field_ids($json)
+    {
+        $ids = json_decode((string)$json, true);
+        return is_array($ids) ? array_values(array_filter(array_map('intval', $ids), function ($id) {
+            return $id > 0;
+        })) : [];
     }
 
     // F15: remove a set of (deleted) taxonomy ids from every judge's field assignment on a
@@ -1343,15 +1188,11 @@ class ArtsSciences extends Ork3
         }
         // Collect the rewrites first, then apply — don't issue UPDATEs while walking the DataSet.
         $this->db->Clear();
-        $rs = $this->db->query("SELECT judge_id, field_taxonomy_id, field_taxonomy_ids FROM " . DB_PREFIX . "as_judge WHERE competition_id = $cid");
+        $rs = $this->db->query("SELECT judge_id, field_taxonomy_ids FROM " . DB_PREFIX . "as_judge WHERE competition_id = $cid");
         $pending = [];
         while ($rs && $rs->next()) {
             $jid = (int)$rs->judge_id;
-            $ids = $rs->field_taxonomy_ids ? json_decode((string)$rs->field_taxonomy_ids, true) : [];
-            if (!is_array($ids) || empty($ids)) {
-                $ids = $rs->field_taxonomy_id ? [(int)$rs->field_taxonomy_id] : [];
-            }
-            $ids  = array_values(array_filter(array_map('intval', $ids)));
+            $ids  = $this->judge_field_ids($rs->field_taxonomy_ids);
             $kept = array_values(array_filter($ids, function ($v) use ($del) {
                 return !isset($del[$v]);
             }));
@@ -1386,12 +1227,11 @@ class ArtsSciences extends Ork3
         if (!is_array($tree)) {
             return InvalidParameter('Tree array required');
         }
-        $this->invalidate_results_cache($competition_id); // F14
 
         // Flatten the client tree into (taxonomy_id, parent_id, depth, sort_order) tuples,
         // then apply all moves in a single batched UPDATE (was one round-trip per node).
         $rows = [];
-        $this->apply_tree_reorder($tree, null, 0, $competition_id, $rows);
+        $this->apply_tree_reorder($tree, null, 0, $rows);
         if (empty($rows)) {
             return Success();
         }
@@ -1405,14 +1245,8 @@ class ArtsSciences extends Ork3
                 $referenced[(int)$r['pid']] = true;
             }
         }
-        if (!empty($referenced)) {
-            $ref_csv = implode(',', array_map('intval', array_keys($referenced)));
-            $this->db->Clear();
-            $chk = $this->db->query("SELECT COUNT(*) AS cnt FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id IN ($ref_csv) AND competition_id = " . (int)$competition_id);
-            $found = ($chk && $chk->next()) ? (int)$chk->cnt : 0;
-            if ($found !== count($referenced)) {
-                return InvalidParameter('Reorder references a field outside this competition.');
-            }
+        if (!$this->taxonomy_in_competition(array_keys($referenced), $competition_id)) {
+            return InvalidParameter('Reorder references a field outside this competition.');
         }
 
         // F12: locked system fields (is_system=1 / ladder-linked) must stay at the tree root —
@@ -1422,12 +1256,10 @@ class ArtsSciences extends Ork3
         $tid_csv = implode(',', array_map(function ($r) {
             return (int)$r['tid'];
         }, $rows));
-        if ($tid_csv !== '') {
-            $this->db->Clear();
-            $sr = $this->db->query("SELECT taxonomy_id FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id IN ($tid_csv) AND competition_id = " . (int)$competition_id . " AND (is_system = 1 OR ladder_award_id IS NOT NULL)");
-            while ($sr && $sr->next()) {
-                $system_ids[(int)$sr->taxonomy_id] = true;
-            }
+        $this->db->Clear();
+        $sr = $this->db->query("SELECT taxonomy_id FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id IN ($tid_csv) AND competition_id = " . (int)$competition_id . " AND (is_system = 1 OR ladder_award_id IS NOT NULL)");
+        while ($sr && $sr->next()) {
+            $system_ids[(int)$sr->taxonomy_id] = true;
         }
 
         $ids        = [];
@@ -1461,7 +1293,7 @@ class ArtsSciences extends Ork3
         return Success();
     }
 
-    private function apply_tree_reorder($nodes, $parent_id, $depth, $competition_id, &$rows)
+    private function apply_tree_reorder($nodes, $parent_id, $depth, &$rows)
     {
         $sort = 0;
         foreach ($nodes as $node) {
@@ -1479,7 +1311,7 @@ class ArtsSciences extends Ork3
             // #34: 3-level model (depth 0/1/2). Stop descending once children would land at
             // depth 3 — don't just clamp the stored depth, actually prune the deeper subtree.
             if ($depth < 2 && !empty($node['Children']) && is_array($node['Children'])) {
-                $this->apply_tree_reorder($node['Children'], $tid, $depth + 1, $competition_id, $rows);
+                $this->apply_tree_reorder($node['Children'], $tid, $depth + 1, $rows);
             }
         }
     }
@@ -1546,7 +1378,6 @@ class ArtsSciences extends Ork3
                 return InvalidParameter('At least one criterion must have a weight above 0.');
             }
         }
-        $this->invalidate_results_cache($competition_id); // F14
         $this->Criterion->clear();
         if (valid_id($request['CriterionId'] ?? null)) {
             $this->Criterion->criterion_id = (int)$request['CriterionId'];
@@ -1571,6 +1402,47 @@ class ArtsSciences extends Ork3
         $this->db->Clear();
         $this->Criterion->save();
         return Success((int)$this->Criterion->criterion_id);
+    }
+
+    // Run some writes that belong together. Returns null, or the error to answer with once everything
+    // is undone. Not for use inside another transaction: Begin() refuses to nest.
+    private function in_transaction($what, callable $work)
+    {
+        if (!$this->db->Begin()) {
+            error_log("ArtsSciences: could not start a transaction to $what");
+            return ProcessingError("Could not start a transaction to $what");
+        }
+        try {
+            $this->db->Clear();
+            $work();
+            $this->db->Commit();
+        } catch (\Throwable $e) {
+            $this->db->Rollback();
+            error_log("ArtsSciences: failed to $what: " . $e->getMessage());
+            return ProcessingError("Failed to $what");
+        }
+        return null;
+    }
+
+    // Delete entries with everything recorded about them. $where picks them, on alias e; the caller runs
+    // it in a transaction and puts nothing but integers in it.
+    private function delete_entries($where)
+    {
+        $this->db->query("DELETE s FROM " . DB_PREFIX . "as_score s INNER JOIN " . DB_PREFIX . "as_entry e ON e.entry_id = s.entry_id WHERE $where");
+        $this->db->query("DELETE er FROM " . DB_PREFIX . "as_entry_recommendation er INNER JOIN " . DB_PREFIX . "as_entry e ON e.entry_id = er.entry_id WHERE $where");
+        $this->db->query("DELETE e FROM " . DB_PREFIX . "as_entry e WHERE $where");
+    }
+
+    // Do all of these fields and categories belong to the competition?
+    private function taxonomy_in_competition(array $ids, $competition_id)
+    {
+        $ids = array_unique(array_map('intval', $ids));
+        if (!$ids) {
+            return true;
+        }
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT COUNT(*) AS cnt FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id IN (" . implode(',', $ids) . ") AND competition_id = " . (int)$competition_id);
+        return $rs && $rs->next() && (int)$rs->cnt === count($ids);
     }
 
     // A name longer than its column is cut or, in strict mode, not saved at all, and save() reports neither.
@@ -1654,21 +1526,10 @@ class ArtsSciences extends Ork3
         if ($needed = $this->needed_by_awards($competition_id, 'criterion', $criterion_id, 'this criterion')) {
             return InvalidParameter($needed);
         }
-        $this->invalidate_results_cache($competition_id); // F14
-        // F10/F11: scores + criterion delete must be atomic (else orphaned scores linger).
-        if (!$this->db->Begin()) {
-            return ProcessingError('Could not start a transaction to delete criterion');
-        }
-        try {
-            $this->db->Clear();
+        return $this->in_transaction('delete criterion', function () use ($competition_id, $criterion_id) {
             $this->db->query("DELETE s FROM " . DB_PREFIX . "as_score s INNER JOIN " . DB_PREFIX . "as_criterion c ON c.criterion_id = s.criterion_id WHERE s.criterion_id = $criterion_id AND c.competition_id = $competition_id");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_criterion WHERE criterion_id = $criterion_id AND competition_id = $competition_id");
-            $this->db->Commit();
-        } catch (\Throwable $e) {
-            $this->db->Rollback();
-            return ProcessingError('Failed to delete criterion');
-        }
-        return Success();
+        }) ?? Success();
     }
 
     public function GetCriteria($request)
@@ -1739,9 +1600,7 @@ class ArtsSciences extends Ork3
 
     private function competition_is_closed($competition_id)
     {
-        $this->db->Clear();
-        $rs = $this->db->query("SELECT status FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id);
-        return $rs && $rs->next() && (string)$rs->status === 'closed';
+        return ($this->competition_fields($competition_id)['status'] ?? '') === 'closed';
     }
 
     // Ladder limits as they are stored (ladder award_id => rank, blanks left out), or a message.
@@ -1753,8 +1612,8 @@ class ArtsSciences extends Ork3
             if ($max === '' || $max === null) {
                 continue;
             }
-            if (!in_array((int)$ladder, array_column(self::SYSTEM_FIELDS, 'ladder'), true) || !is_numeric($max) || $max != (int)$max || $max < 0 || $max > 10) {
-                return 'Ladder limits are whole numbers from 0 to 10. Leave a ladder blank for no limit.';
+            if (!in_array((int)$ladder, array_column(self::SYSTEM_FIELDS, 'ladder'), true) || !is_numeric($max) || $max != (int)$max || $max < 0 || $max > self::TOP_LADDER_RANK) {
+                return 'Ladder limits are whole numbers from 0 to ' . self::TOP_LADDER_RANK . '. Leave a ladder blank for no limit.';
             }
             $out[(int)$ladder] = (int)$max;
         }
@@ -1770,7 +1629,7 @@ class ArtsSciences extends Ork3
         foreach (self::SYSTEM_FIELDS as $f) {
             $has = (int)($held[$f['ladder']] ?? 0);
             if (is_numeric($caps[$f['ladder']] ?? null) && $has > (int)$caps[$f['ladder']]) {
-                $over[] = ($has > 10 ? 'Master ' . $f['name'] : $f['name'] . ' ' . $has) . ', limit ' . (int)$caps[$f['ladder']];
+                $over[] = ($has > self::TOP_LADDER_RANK ? 'Master ' . $f['name'] : $f['name'] . ' ' . $has) . ', limit ' . (int)$caps[$f['ladder']];
             }
         }
         return implode('; ', $over);
@@ -1805,7 +1664,6 @@ class ArtsSciences extends Ork3
                 return InvalidParameter('There is already a division called ' . $taken . '.');
             }
         }
-        $this->invalidate_results_cache($competition_id);
         $sort = $this->next_sort_order('as_division', $competition_id);
         $bind = [':name' => $name, ':descr' => mb_substr(trim((string)($request['Description'] ?? '')), 0, 500), ':caps' => json_encode((object)$caps)];
         $this->db->Clear();
@@ -1818,30 +1676,34 @@ class ArtsSciences extends Ork3
         if (!$saved || $saved['Caps'] != $caps) {
             return ProcessingError('The division was not saved. Try again.');
         }
-        $award = '';
-        if ($division_id === 0 && !empty($request['AddAward']) && $this->check_auth($request['Token'], $competition_id)) {
-            $award = "Best $name Entry";
-            $rules = ['preset' => 'custom', 'eligibility' => [['kind' => 'division', 'division_id' => $saved['DivisionId']]], 'ranking' => ['mode' => 'single_best'], 'tiebreakers' => [], 'winners' => ['mode' => 'single']];
-            $there = null;
-            foreach ($this->award_rows($competition_id) as $a) {
-                // The starting novice award used to be called Best Novice.
-                if (mb_strtolower($a['Name']) === mb_strtolower($award) || ($a['AwardType'] === 'best_novice' && mb_strtolower($a['Name']) === mb_strtolower("Best $name"))) {
-                    $there = $a;
-                }
-            }
-            if (!$there) {
-                $made  = $this->SaveAward(['Token' => $request['Token'], 'CompetitionId' => $competition_id, 'Name' => $award, 'AwardType' => 'custom', 'Rules' => $rules]);
-                $award = $made['Status'] == 0 ? $award : '';
-            } elseif ($there['AwardType'] === 'best_novice') {
-                // The novice award every competition starts with: it is for this division now.
-                $award = $there['Name'];
-                $this->db->Clear();
-                $this->db->query("UPDATE " . DB_PREFIX . "as_award SET award_type = 'custom', rules = :rules WHERE award_id = " . (int)$there['AwardId'], [':rules' => json_encode($rules)]);
-            } else {
-                $award = '';
+        $award = $division_id === 0 && !empty($request['AddAward']) && $this->check_auth($request['Token'], $competition_id)
+            ? $this->give_division_an_award($request['Token'], $competition_id, $saved['DivisionId'], $name) : '';
+        return Success(['DivisionId' => $saved['DivisionId'], 'Award' => $award]);
+    }
+
+    // Give a new division its "Best ... Entry". The novice award every competition starts with is turned
+    // into it if the name fits. Returns the award's name, or '' if there was already one.
+    private function give_division_an_award($token, $competition_id, $division_id, $division_name)
+    {
+        $award = "Best $division_name Entry";
+        $rules = ['preset' => 'custom', 'eligibility' => [['kind' => 'division', 'division_id' => $division_id]], 'ranking' => ['mode' => 'single_best'], 'tiebreakers' => [], 'winners' => ['mode' => 'single']];
+        $there = null;
+        foreach ($this->award_rows($competition_id) as $a) {
+            // In older competitions the novice award is called Best Novice.
+            if (mb_strtolower($a['Name']) === mb_strtolower($award) || ($a['AwardType'] === 'best_novice' && mb_strtolower($a['Name']) === mb_strtolower("Best $division_name"))) {
+                $there = $a;
             }
         }
-        return Success(['DivisionId' => $saved['DivisionId'], 'Award' => $award]);
+        if (!$there) {
+            $made = $this->SaveAward(['Token' => $token, 'CompetitionId' => $competition_id, 'Name' => $award, 'AwardType' => 'custom', 'Rules' => $rules]);
+            return $made['Status'] == 0 ? $award : '';
+        }
+        if ($there['AwardType'] !== 'best_novice') {
+            return '';
+        }
+        $this->db->Clear();
+        $this->db->query("UPDATE " . DB_PREFIX . "as_award SET award_type = 'custom', rules = :rules WHERE award_id = " . (int)$there['AwardId'], [':rules' => json_encode($rules)]);
+        return $there['Name'];
     }
 
     // Its entries stay in the competition without a division, and the review lists them.
@@ -1858,7 +1720,6 @@ class ArtsSciences extends Ork3
         if ($needed = $this->needed_by_awards($competition_id, 'division', $division_id, 'this division')) {
             return InvalidParameter($needed);
         }
-        $this->invalidate_results_cache($competition_id);
         $this->db->Clear();
         $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET division_id = NULL WHERE division_id = $division_id AND competition_id = $competition_id");
         $this->db->query("DELETE FROM " . DB_PREFIX . "as_division WHERE division_id = $division_id AND competition_id = $competition_id");
@@ -1879,7 +1740,6 @@ class ArtsSciences extends Ork3
             return InvalidParameter($long);
         }
 
-        $this->invalidate_results_cache($competition_id); // F14
         $this->Participant->clear();
         if (valid_id($request['ParticipantId'] ?? null)) {
             $this->Participant->participant_id = (int)$request['ParticipantId'];
@@ -1925,23 +1785,10 @@ class ArtsSciences extends Ork3
         if (!$this->check_auth($request['Token'], $competition_id)) {
             return NoAuthorization();
         }
-        $this->invalidate_results_cache($competition_id); // F14
-        // F10/F11: scores + entries + participant must be removed atomically.
-        if (!$this->db->Begin()) {
-            return ProcessingError('Could not start a transaction to delete participant');
-        }
-        try {
-            $this->db->Clear();
-            $this->db->query("DELETE s FROM " . DB_PREFIX . "as_score s INNER JOIN " . DB_PREFIX . "as_entry e ON s.entry_id = e.entry_id WHERE e.participant_id = $participant_id AND e.competition_id = $competition_id");
-            $this->db->query("DELETE er FROM " . DB_PREFIX . "as_entry_recommendation er INNER JOIN " . DB_PREFIX . "as_entry e ON e.entry_id = er.entry_id WHERE e.participant_id = $participant_id AND e.competition_id = $competition_id");
-            $this->db->query("DELETE FROM " . DB_PREFIX . "as_entry WHERE participant_id = $participant_id AND competition_id = $competition_id");
+        return $this->in_transaction('delete participant', function () use ($competition_id, $participant_id) {
+            $this->delete_entries("e.participant_id = $participant_id AND e.competition_id = $competition_id");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_participant WHERE participant_id = $participant_id AND competition_id = $competition_id");
-            $this->db->Commit();
-        } catch (\Throwable $e) {
-            $this->db->Rollback();
-            return ProcessingError('Failed to delete participant');
-        }
-        return Success();
+        }) ?? Success();
     }
 
     public function GetParticipants($request)
@@ -2012,41 +1859,17 @@ class ArtsSciences extends Ork3
         return $out;
     }
 
-    // Resolve the four A&S guild ladders (Owl/Dragon/Smith/Garber) to their canonical award ids,
-    // Master-peerage companion award ids, and max rank. F53: derived from Award::GetLadderMasterMap()
-    // by ladder name; the hardcoded SYSTEM_FIELDS ids (22/24/25/26 & 2/4/5/6) survive only as a
-    // documented fallback for a schema whose map is missing an entry.
-    // Returns: [ ladder_award_id => ['letter'=>'O|G|D|S', 'ladder_id'=>int, 'master_ids'=>[int], 'max_rank'=>int] ]
+    // The four A&S ladders as [ladder award_id => letter, Master award ids, top rank].
     private function guild_ladder_specs()
     {
-        $letter_for_name = ['Owl' => 'O', 'Garber' => 'G', 'Dragon' => 'D', 'Smith' => 'S'];
-        $by_name = [];
-        foreach (Award::GetLadderMasterMap() as $lid => $info) {
-            $by_name[(string)$info['LadderName']] = ['ladder_id' => (int)$lid] + $info;
-        }
+        $map   = Award::GetLadderMasterMap();
         $specs = [];
         foreach (self::SYSTEM_FIELDS as $f) {
-            $letter = $letter_for_name[$f['name']] ?? null;
-            if ($letter === null) {
-                continue;
-            }
-            $ladder_name = 'Order of the ' . $f['name'];
-            if (isset($by_name[$ladder_name])) {
-                $info       = $by_name[$ladder_name];
-                $ladder_id  = (int)$info['ladder_id'];
-                $master_ids = array_values(array_map('intval', (array)$info['MasterAwardIds']));
-                $max_rank   = (int)$info['MaxRank'];
-            } else {
-                // Documented fallback: the hardcoded SYSTEM_FIELDS literals.
-                $ladder_id  = (int)$f['ladder'];
-                $master_ids = [(int)$f['master']];
-                $max_rank   = 10;
-            }
-            $specs[$ladder_id] = [
-                'letter'     => $letter,
-                'ladder_id'  => $ladder_id,
-                'master_ids' => $master_ids,
-                'max_rank'   => $max_rank,
+            $info = $map[$f['ladder']];
+            $specs[$f['ladder']] = [
+                'letter'     => $f['letter'],
+                'master_ids' => array_map('intval', (array)$info['MasterAwardIds']),
+                'max_rank'   => (int)$info['MaxRank'],
             ];
         }
         return $specs;
@@ -2072,9 +1895,6 @@ class ArtsSciences extends Ork3
             }
         }
         $all_award_ids = array_unique(array_merge(array_keys($ladder_ids), array_keys($master_to_ladder)));
-        if (empty($all_award_ids)) {
-            return $out;
-        }
         $award_csv = implode(',', array_map('intval', $all_award_ids));
         $mids_csv  = implode(',', array_map('intval', $mundane_ids));
 
@@ -2110,11 +1930,9 @@ class ArtsSciences extends Ork3
             if (isset($ladder_ids[$aid])) {
                 $lid = $aid;
                 $is_master = false;
-            } elseif (isset($master_to_ladder[$aid])) {
+            } else {
                 $lid = $master_to_ladder[$aid];
                 $is_master = true;
-            } else {
-                continue;
             }
             if (!isset($out[$mid][$lid])) {
                 $out[$mid][$lid] = ['rank' => 0, 'master' => false];
@@ -2133,9 +1951,7 @@ class ArtsSciences extends Ork3
     // an order handed out at the event does not move somebody out of the division they entered.
     private function ladder_cutoff($competition_id)
     {
-        $this->db->Clear();
-        $rs = $this->db->query("SELECT competition_date FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id);
-        $day = ($rs && $rs->next()) ? substr((string)$rs->competition_date, 0, 10) : '';
+        $day = substr((string)($this->competition_fields($competition_id)['competition_date'] ?? ''), 0, 10);
         return preg_match('/^[1-9]\d{3}-\d\d-\d\d$/', $day) ? $day : '';
     }
 
@@ -2153,20 +1969,13 @@ class ArtsSciences extends Ork3
         if (empty($history)) {
             return;
         }
-        $letter_by_ladder = [];  // ladder award_id => letter
-        foreach ($specs as $lid => $spec) {
-            $letter_by_ladder[(int)$lid] = $spec['letter'];
-        }
         foreach ($participants as &$pp) {
             $mid = (int)($pp['MundaneId'] ?? 0);
             if (!$mid || !isset($history[$mid])) {
                 continue;
             }
             foreach ($history[$mid] as $lid => $h) {
-                $letter = $letter_by_ladder[(int)$lid] ?? null;
-                if ($letter === null) {
-                    continue;
-                }
+                $letter = $specs[$lid]['letter'];
                 if (!empty($h['master'])) {
                     $pp['Guilds'][$letter] = 'M';
                 } elseif ((int)$h['rank'] > 0) {
@@ -2190,7 +1999,6 @@ class ArtsSciences extends Ork3
         if ($long = $this->name_too_long($request['Persona'] ?? '')) {
             return InvalidParameter($long);
         }
-        $this->invalidate_results_cache($competition_id); // F14
         $this->Judge->clear();
         if (valid_id($request['JudgeId'] ?? null)) {
             $this->Judge->judge_id = (int)$request['JudgeId'];
@@ -2230,14 +2038,8 @@ class ArtsSciences extends Ork3
         })));
         // F25: every supplied field id must belong to THIS competition — a foreign/stale id would
         // silently break the judge's field restriction (and eligibility gating downstream).
-        if (!empty($ids)) {
-            $ids_csv = implode(',', $ids);
-            $this->db->Clear();
-            $chk = $this->db->query("SELECT COUNT(*) AS cnt FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id IN ($ids_csv) AND competition_id = $competition_id");
-            $found = ($chk && $chk->next()) ? (int)$chk->cnt : 0;
-            if ($found !== count($ids)) {
-                return InvalidParameter('A judge field does not belong to this competition.');
-            }
+        if (!$this->taxonomy_in_competition($ids, $competition_id)) {
+            return InvalidParameter('A judge field does not belong to this competition.');
         }
         // F9: keep scalar + JSON in sync, and clear with '' / '[]' (not null, which yapo drops on
         // UPDATE) so removing a judge's field assignments actually persists.
@@ -2254,21 +2056,10 @@ class ArtsSciences extends Ork3
         if (!$this->check_auth($request['Token'], $competition_id)) {
             return NoAuthorization();
         }
-        $this->invalidate_results_cache($competition_id); // F14
-        // F10/F11: a judge's scores + the judge row must be removed atomically.
-        if (!$this->db->Begin()) {
-            return ProcessingError('Could not start a transaction to delete judge');
-        }
-        try {
-            $this->db->Clear();
+        return $this->in_transaction('delete judge', function () use ($competition_id, $judge_id) {
             $this->db->query("DELETE s FROM " . DB_PREFIX . "as_score s INNER JOIN " . DB_PREFIX . "as_judge j ON j.judge_id = s.judge_id WHERE s.judge_id = $judge_id AND j.competition_id = $competition_id");
             $this->db->query("DELETE FROM " . DB_PREFIX . "as_judge WHERE judge_id = $judge_id AND competition_id = $competition_id");
-            $this->db->Commit();
-        } catch (\Throwable $e) {
-            $this->db->Rollback();
-            return ProcessingError('Failed to delete judge');
-        }
-        return Success();
+        }) ?? Success();
     }
 
     public function GetJudges($request)
@@ -2299,26 +2090,15 @@ class ArtsSciences extends Ork3
                 'persona'            => $rs->persona,
                 'mundane_persona'    => $rs->mundane_persona ?? null,
                 'field_taxonomy_id'  => $rs->field_taxonomy_id ? (int)$rs->field_taxonomy_id : null,
-                'field_taxonomy_ids' => $rs->field_taxonomy_ids,
+                'field_taxonomy_ids' => $this->judge_field_ids($rs->field_taxonomy_ids),
             ];
         }
 
         // Resolve field names in one query.
-        $all_ids = [];
-        foreach ($rows as $r) {
-            $ids = $r['field_taxonomy_ids'] ? json_decode($r['field_taxonomy_ids'], true) : [];
-            if (is_array($ids)) {
-                foreach ($ids as $id) {
-                    $all_ids[(int)$id] = true;
-                }
-            }
-            if ($r['field_taxonomy_id'] && empty($ids)) {
-                $all_ids[(int)$r['field_taxonomy_id']] = true;
-            }
-        }
+        $all_ids = array_unique(array_merge([], ...array_column($rows, 'field_taxonomy_ids')));
         $names_by_id = [];
         if (!empty($all_ids)) {
-            $ids_csv = implode(',', array_map('intval', array_keys($all_ids)));
+            $ids_csv = implode(',', $all_ids);
             $this->db->Clear();
             $tr = $this->db->query("SELECT taxonomy_id, name FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id IN ($ids_csv)");
             while ($tr && $tr->next()) {
@@ -2329,11 +2109,7 @@ class ArtsSciences extends Ork3
         $out = [];
         foreach ($rows as $r) {
             $display_persona = trim((string)$r['persona']) !== '' ? $r['persona'] : ($r['mundane_persona'] ?? '(unnamed)');
-            $ids = $r['field_taxonomy_ids'] ? json_decode($r['field_taxonomy_ids'], true) : [];
-            if (!is_array($ids) || empty($ids)) {
-                $ids = $r['field_taxonomy_id'] ? [(int)$r['field_taxonomy_id']] : [];
-            }
-            $ids = array_values(array_filter(array_map('intval', $ids)));
+            $ids = $r['field_taxonomy_ids'];
             $names = array_values(array_filter(array_map(function ($id) use ($names_by_id) {
                 return $names_by_id[$id] ?? null;
             }, $ids)));
@@ -2377,7 +2153,6 @@ class ArtsSciences extends Ork3
     // The write behind SaveEntry and SaveMyEntry. Callers have already decided who may do it.
     private function write_entry($competition_id, $request)
     {
-        $this->invalidate_results_cache($competition_id); // F14
         $this->Entry->clear();
         if (valid_id($request['EntryId'] ?? null)) {
             $this->Entry->entry_id = (int)$request['EntryId'];
@@ -2409,20 +2184,14 @@ class ArtsSciences extends Ork3
         // check_auth already confirmed AUTH_EDIT, so an officer may correct records with an explicit
         // Override flag.
         if (empty($request['Override'])) {
-            $this->db->Clear();
-            $rls = $this->db->query("SELECT status, entries_due_at FROM " . DB_PREFIX . "as_competition WHERE competition_id = $competition_id LIMIT 1");
-            $lstatus = '';
-            $edue    = null;
-            if ($rls && $rls->next()) {
-                $lstatus = (string)$rls->status;
-                $edue    = $rls->entries_due_at ?: null;
-            }
+            $c       = $this->competition_fields($competition_id);
+            $lstatus = (string)($c['status'] ?? '');
             if ($lstatus === 'closed') {
                 return InvalidParameter('This competition is closed; entries can no longer be changed.');
             }
             if ($is_new) {
                 $past_window = !in_array($lstatus, ['draft', 'open'], true);
-                $past_due    = $this->past_everywhere($edue);
+                $past_due    = $this->past_everywhere($c['entries_due_at'] ?? null);
                 if ($past_window || $past_due) {
                     return InvalidParameter('Entry submission is closed for this competition.');
                 }
@@ -2439,23 +2208,11 @@ class ArtsSciences extends Ork3
         if (!$rvp || !$rvp->next()) {
             return InvalidParameter('Participant does not belong to this competition.');
         }
-        $this->Entry->participant_id = $participant_id;
 
         // F6/F60: a supplied TaxonomyId must belong to this competition; unassigned = NULL.
         $taxonomy_id = (int)($request['TaxonomyId'] ?? 0);
-        $detach_taxonomy = false;
-        if (valid_id($taxonomy_id)) {
-            $this->db->Clear();
-            $rvt = $this->db->query("SELECT taxonomy_id FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id = $taxonomy_id AND competition_id = $competition_id LIMIT 1");
-            if (!$rvt || !$rvt->next()) {
-                return InvalidParameter('Taxonomy does not belong to this competition.');
-            }
-            $this->Entry->taxonomy_id = $taxonomy_id;
-        } else {
-            // yapo drops null (so INSERT falls to the column's NULL default); for an existing
-            // entry we clear it explicitly after save().
-            $this->Entry->taxonomy_id = null;
-            $detach_taxonomy = true;
+        if (valid_id($taxonomy_id) && !$this->taxonomy_in_competition([$taxonomy_id], $competition_id)) {
+            return InvalidParameter('Taxonomy does not belong to this competition.');
         }
 
         // A caller that does not mention the division leaves it as it is.
@@ -2464,19 +2221,10 @@ class ArtsSciences extends Ork3
             return InvalidParameter('This division no longer exists. Reload the page.');
         }
 
-        $this->Entry->title          = trim($request['Title'] ?? 'Untitled Entry');
-        $this->Entry->description    = $request['Description'] ?? '';
-        $this->Entry->documentation  = $request['Documentation'] ?? '';
-        if ($entry_status !== null) {
-            $this->Entry->status = $entry_status; // #39
-        }
-
         // F23: entry_number uses a single clear-path sentinel — NULL, never '' — to match the new
         // UNIQUE(competition_id, entry_number) constraint (the migration normalizes '' -> NULL, and
         // multiple NULLs never collide, so unnumbered entries stay legal while '' would dup-collide).
         $entry_number_in = isset($request['EntryNumber']) ? trim((string)$request['EntryNumber']) : '';
-        $auto_number  = false;
-        $clear_number = false;
         // yapo swallows the duplicate-key error, so a taken number used to report success and save
         // nothing. Check it first and say which entry has it.
         if (mb_strlen($entry_number_in) > 40) {
@@ -2492,90 +2240,63 @@ class ArtsSciences extends Ork3
                 return InvalidParameter('Entry number ' . $entry_number_in . ' is already used by "' . $taken->title . '".');
             }
         }
-        if (!$is_new) {
-            if ($entry_number_in !== '') {
-                $this->Entry->entry_number = $entry_number_in;
-            } else {
-                // Editing to blank — clear to NULL. yapo drops null on UPDATE, so raw-clear after save().
-                $this->Entry->entry_number = null;
-                $clear_number = true;
-            }
-        } elseif ($entry_number_in !== '') {
-            // New entry, admin supplied a number explicitly.
-            $this->Entry->entry_number = $entry_number_in;
-        } else {
-            // New entry, no number supplied — assign next sequential number (MAX+1).
-            $this->db->Clear();
-            $rs_next = $this->db->query("SELECT COALESCE(MAX(CAST(NULLIF(entry_number,'') AS UNSIGNED)),0)+1 AS next FROM " . DB_PREFIX . "as_entry WHERE competition_id = $competition_id");
-            $next = ($rs_next && $rs_next->next()) ? (int)$rs_next->next : 1;
-            if ($next < 1) {
-                $next = 1;
-            }
-            $this->Entry->entry_number = (string)$next;
-            $auto_number = true;
-        }
+        // A new entry without a number gets the next one. An existing one is cleared to NULL.
+        $number = $entry_number_in !== '' ? $entry_number_in : ($is_new ? $this->next_entry_number($competition_id) : null);
 
-        // Clear stale PDO bindings before save() (has previously caused silent INSERT failures).
-        $this->db->Clear();
-        // yapo->save() returns an undefined variable, so we can't use its return value.
-        // After save() the row is reloaded into the active record; confirm entry_id populated.
-        $this->Entry->save();
-        // F23: an auto-assigned entry_number can collide with a concurrent insert under the new
-        // UNIQUE(competition_id, entry_number) constraint. yapo swallows the dup-key error and then
-        // reloads by GetLastInsertId(), which returns a STALE prior id on a failed insert (so a bare
-        // valid_id(entry_id) check can't see the collision). Confirm the reloaded row is actually the
-        // one we just tried to write — same competition AND same entry_number — and, if not, retry
-        // ONCE with a freshly-read MAX+1 that now reflects the winning row.
-        if ($is_new && $auto_number) {
-            $insert_ok = valid_id($this->Entry->entry_id ?? null)
-                && (int)$this->Entry->competition_id === $competition_id
-                && (string)$this->Entry->entry_number === (string)$next;
-            if (!$insert_ok) {
-                $this->db->Clear();
-                $rs_next = $this->db->query("SELECT COALESCE(MAX(CAST(NULLIF(entry_number,'') AS UNSIGNED)),0)+1 AS next FROM " . DB_PREFIX . "as_entry WHERE competition_id = $competition_id");
-                $next = ($rs_next && $rs_next->next()) ? (int)$rs_next->next : 1;
-                if ($next < 1) {
-                    $next = 1;
-                }
-                $this->Entry->clear();
-                $this->Entry->competition_id = $competition_id;
-                $this->Entry->participant_id = $participant_id;
-                if (valid_id($taxonomy_id)) {
-                    $this->Entry->taxonomy_id = $taxonomy_id;
-                }
-                $this->Entry->title         = trim($request['Title'] ?? 'Untitled Entry');
-                $this->Entry->description   = $request['Description'] ?? '';
-                $this->Entry->documentation = $request['Documentation'] ?? '';
-                if ($entry_status !== null) {
-                    $this->Entry->status = $entry_status; // #39
-                }
-                $this->Entry->entry_number  = (string)$next;
-                $this->db->Clear();
-                $this->Entry->save();
+        $save = function ($number) use ($request, $participant_id, $taxonomy_id, $entry_status) {
+            $this->Entry->participant_id = $participant_id;
+            $this->Entry->taxonomy_id    = valid_id($taxonomy_id) ? $taxonomy_id : null;
+            $this->Entry->title          = trim($request['Title'] ?? 'Untitled Entry');
+            $this->Entry->description    = $request['Description'] ?? '';
+            $this->Entry->documentation  = $request['Documentation'] ?? '';
+            $this->Entry->entry_number   = $number;
+            if ($entry_status !== null) {
+                $this->Entry->status = $entry_status;
             }
+            $this->db->Clear(); // stale bindings make save() fail without a word
+            $this->Entry->save();
+        };
+        // save() reports nothing, and after a failed insert it reloads whatever row was inserted last. So
+        // look whether the record now holds the entry we meant to write.
+        $saved = function ($number) use ($competition_id) {
+            return valid_id($this->Entry->entry_id ?? null)
+                && (int)$this->Entry->competition_id === $competition_id
+                && ($number === null || strcasecmp((string)$this->Entry->entry_number, $number) === 0);
+        };
+        $save($number);
+        if ($is_new && $entry_number_in === '' && !$saved($number)) {
+            // Somebody else's entry took the number in the meantime: once more, with the next.
+            $number = $this->next_entry_number($competition_id);
+            $this->Entry->clear();
+            $this->Entry->competition_id = $competition_id;
+            $save($number);
         }
-        // A failed insert reloads whatever row was inserted last, so check that this is our entry.
-        $expected_number = $auto_number ? (string)$next : $entry_number_in;
-        if (!valid_id($this->Entry->entry_id ?? null)
-            || (int)$this->Entry->competition_id !== $competition_id
-            || ($expected_number !== '' && strcasecmp((string)$this->Entry->entry_number, $expected_number) !== 0)) {
+        if (!$saved($number)) {
             return ProcessingError('Failed to save entry.');
         }
+        // What yapo leaves out of an UPDATE: columns that become NULL.
+        $set = [];
         if (array_key_exists('DivisionId', $request)) {
-            $this->db->Clear();
-            $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET division_id = " . ($division_id > 0 ? $division_id : 'NULL') . " WHERE entry_id = " . (int)$this->Entry->entry_id . " AND competition_id = $competition_id");
+            $set[] = 'division_id = ' . ($division_id > 0 ? $division_id : 'NULL');
         }
-        if ($detach_taxonomy) {
-            // F60: yapo can't write NULL on UPDATE — clear the detach sentinel explicitly.
-            $this->db->Clear();
-            $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET taxonomy_id = NULL WHERE entry_id = " . (int)$this->Entry->entry_id . " AND competition_id = $competition_id");
+        if (!valid_id($taxonomy_id)) {
+            $set[] = 'taxonomy_id = NULL';
         }
-        if ($clear_number) {
-            // F23: yapo dropped the NULL on UPDATE — clear the entry_number sentinel explicitly.
+        if ($number === null) {
+            $set[] = 'entry_number = NULL';
+        }
+        if ($set) {
             $this->db->Clear();
-            $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET entry_number = NULL WHERE entry_id = " . (int)$this->Entry->entry_id . " AND competition_id = $competition_id");
+            $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET " . implode(', ', $set) . " WHERE entry_id = " . (int)$this->Entry->entry_id . " AND competition_id = $competition_id");
         }
         return Success((int)$this->Entry->entry_id);
+    }
+
+    private function next_entry_number($competition_id)
+    {
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT COALESCE(MAX(CAST(NULLIF(entry_number,'') AS UNSIGNED)),0)+1 AS next FROM " . DB_PREFIX . "as_entry WHERE competition_id = " . (int)$competition_id);
+        return ($rs && $rs->next()) ? (string)(int)$rs->next : '1';
     }
 
     public function DeleteEntry($request)
@@ -2585,22 +2306,9 @@ class ArtsSciences extends Ork3
         if (!$this->check_auth($request['Token'], $competition_id)) {
             return NoAuthorization();
         }
-        $this->invalidate_results_cache($competition_id); // F14
-        // F10/F11: an entry's scores + the entry row must be removed atomically.
-        if (!$this->db->Begin()) {
-            return ProcessingError('Could not start a transaction to delete entry');
-        }
-        try {
-            $this->db->Clear();
-            $this->db->query("DELETE s FROM " . DB_PREFIX . "as_score s INNER JOIN " . DB_PREFIX . "as_entry e ON e.entry_id = s.entry_id WHERE s.entry_id = $entry_id AND e.competition_id = $competition_id");
-            $this->db->query("DELETE er FROM " . DB_PREFIX . "as_entry_recommendation er INNER JOIN " . DB_PREFIX . "as_entry e ON e.entry_id = er.entry_id WHERE e.entry_id = $entry_id AND e.competition_id = $competition_id");
-            $this->db->query("DELETE FROM " . DB_PREFIX . "as_entry WHERE entry_id = $entry_id AND competition_id = $competition_id");
-            $this->db->Commit();
-        } catch (\Throwable $e) {
-            $this->db->Rollback();
-            return ProcessingError('Failed to delete entry');
-        }
-        return Success();
+        return $this->in_transaction('delete entry', function () use ($competition_id, $entry_id) {
+            $this->delete_entries("e.entry_id = $entry_id AND e.competition_id = $competition_id");
+        }) ?? Success();
     }
 
     public function GetEntries($request)
@@ -2720,7 +2428,6 @@ class ArtsSciences extends Ork3
         if (!valid_id($competition_id) || !valid_id($entry_id) || !valid_id($judge_id) || !valid_id($criterion_id)) {
             return InvalidParameter();
         }
-        $this->invalidate_results_cache($competition_id); // F14
 
         // F13: collapse the competition/judge/entry/criterion ownership + lifecycle + scoring-config
         // lookups (previously ~7 sequential round-trips) into ONE JOIN. LEFT JOINs let each missing
@@ -2825,12 +2532,9 @@ class ArtsSciences extends Ork3
 
         // F27 — field restriction: a judge with explicit field assignments may only score
         // entries whose root field is among them. A judge with no assignments is at-large.
-        $field_ids = $judge_field_json ? json_decode((string)$judge_field_json, true) : [];
-        if (is_array($field_ids) && !empty($field_ids)) {
-            $field_ids = array_values(array_filter(array_map('intval', $field_ids)));
-            if (!empty($field_ids) && $entry_root && !in_array($entry_root, $field_ids, true)) {
-                return InvalidParameter("This judge is not assigned to the entry's field.");
-            }
+        $field_ids = $this->judge_field_ids($judge_field_json);
+        if ($field_ids && $entry_root && !in_array($entry_root, $field_ids, true)) {
+            return InvalidParameter("This judge is not assigned to the entry's field.");
         }
 
         // F36 — field-level recusal: a judge who is themselves an entrant in the SAME root field as
@@ -2897,35 +2601,12 @@ class ArtsSciences extends Ork3
 
     private function competition_kingdom_id($competition_id)
     {
-        $cid = (int)$competition_id;
-        $this->db->Clear();
-        $rs = $this->db->query("SELECT kingdom_id FROM " . DB_PREFIX . "as_competition WHERE competition_id = $cid LIMIT 1");
-        if ($rs && $rs->next()) {
-            return (int)$rs->kingdom_id;
-        }
-        return 0;
+        return (int)($this->competition_fields($competition_id)['kingdom_id'] ?? 0);
     }
 
     // ------------------------------------------------------------------
     // Award recommendations from the judging form
     // ------------------------------------------------------------------
-
-    // Authorize a judge-or-admin call. Returns the calling mundane_id on success, false otherwise.
-    private function check_judge_or_admin($Token, $competition_id)
-    {
-        $mid = Ork3::$Lib->authorization->IsAuthorized($Token);
-        if (!valid_id($mid)) {
-            return false;
-        }
-        $kid = $this->competition_kingdom_id($competition_id);
-        if ($kid && Ork3::$Lib->authorization->HasAuthority($mid, AUTH_KINGDOM, $kid, AUTH_EDIT)) {
-            return $mid;
-        }
-        if ($this->is_judge($mid, $competition_id)) {
-            return $mid;
-        }
-        return false;
-    }
 
     // Resolve an entry's artisan mundane_id. Returns 0 if unlinked / invalid.
     private function entry_artisan_mundane_id($competition_id, $entry_id)
@@ -2954,15 +2635,16 @@ class ArtsSciences extends Ork3
         if (!valid_id($cid) || !valid_id($eid)) {
             return InvalidParameter();
         }
-        $mid = $this->check_judge_or_admin($request['Token'], $cid);
-        if (!$mid) {
+        $ctx = $this->viewer_context($request['Token'], $cid);
+        if (!$ctx['privileged']) {
             return NoAuthorization();
         }
+        $mid = $ctx['mundane_id'];
 
         $artisan = $this->entry_artisan_mundane_id($cid, $eid);
         // Under anonymous judging a judge learns only whether a recommendation is possible. The
         // player id, and the ranks they hold, would identify the artisan.
-        $blind = $this->is_blind_for($mid, $cid);
+        $blind = !$ctx['is_admin'] && $this->entrant_names_hidden($cid);
         $out = [
             'HasArtisan'  => valid_id($artisan),
             'AwardRanks'  => new \stdClass(),
@@ -3021,16 +2703,6 @@ class ArtsSciences extends Ork3
         return Success($out);
     }
 
-    // Is this caller barred from learning who made an entry? (Anonymous judging, not an officer.)
-    private function is_blind_for($mundane_id, $competition_id)
-    {
-        if (!$this->entrant_names_hidden($competition_id)) {
-            return false;
-        }
-        $kid = $this->competition_kingdom_id($competition_id);
-        return !($kid && Ork3::$Lib->authorization->HasAuthority((int)$mundane_id, AUTH_KINGDOM, $kid, AUTH_EDIT));
-    }
-
     public function SaveRec($request)
     {
         $cid = (int)($request['CompetitionId'] ?? 0);
@@ -3038,20 +2710,18 @@ class ArtsSciences extends Ork3
         if (!valid_id($cid) || !valid_id($eid)) {
             return InvalidParameter();
         }
-        $mid = $this->check_judge_or_admin($request['Token'], $cid);
-        if (!$mid) {
+        $ctx = $this->viewer_context($request['Token'], $cid);
+        if (!$ctx['privileged']) {
             return NoAuthorization();
         }
-        $this->invalidate_results_cache($cid); // F14
+        $mid = $ctx['mundane_id'];
         $artisan = $this->entry_artisan_mundane_id($cid, $eid);
         if (!valid_id($artisan)) {
             return InvalidParameter('Entry has no linked player.');
         }
         // F10 — recusal: when the caller acts as a seated judge (not a kingdom admin officer), they
         // may not recommend an award for their own entry. Mirrors the SaveScore own-entry recusal.
-        $kid = $this->competition_kingdom_id($cid);
-        $is_admin = $kid && Ork3::$Lib->authorization->HasAuthority($mid, AUTH_KINGDOM, $kid, AUTH_EDIT);
-        if (!$is_admin && (int)$mid === (int)$artisan) {
+        if (!$ctx['is_admin'] && $mid === $artisan) {
             return InvalidParameter('A judge may not recommend an award for their own entry.');
         }
         $kingdomaward_id = (int)($request['KingdomAwardId'] ?? 0);
@@ -3064,7 +2734,7 @@ class ArtsSciences extends Ork3
         ]);
         if (!isset($saved['Status']) || $saved['Status'] != 0) {
             // The player library's messages name the player and what they hold.
-            return $this->is_blind_for($mid, $cid)
+            return !$ctx['is_admin'] && $this->entrant_names_hidden($cid)
                 ? InvalidParameter('That recommendation was not accepted. The artisan may already hold this award or level, or you may have recommended it already. Try a different award or level.')
                 : $saved;
         }
@@ -3074,7 +2744,7 @@ class ArtsSciences extends Ork3
             "SELECT recommendations_id FROM " . DB_PREFIX . "recommendations
              WHERE mundane_id = :artisan AND recommended_by_id = :by AND kingdomaward_id = :ka AND deleted_at IS NULL
              ORDER BY recommendations_id DESC LIMIT 1",
-            [':artisan' => $artisan, ':by' => (int)$mid, ':ka' => $kingdomaward_id]
+            [':artisan' => $artisan, ':by' => $mid, ':ka' => $kingdomaward_id]
         );
         $rec_id = ($rs && $rs->next()) ? (int)$rs->recommendations_id : 0;
         if ($rec_id > 0) {
@@ -3094,10 +2764,11 @@ class ArtsSciences extends Ork3
         if (!valid_id($cid)) {
             return InvalidParameter();
         }
-        $mid = $this->check_judge_or_admin($request['Token'], $cid);
-        if (!$mid) {
+        $ctx = $this->viewer_context($request['Token'], $cid);
+        if (!$ctx['privileged']) {
             return NoAuthorization();
         }
+        $mid = $ctx['mundane_id'];
         return Ork3::$Lib->player->DeleteAwardRecommendation([
             'Token'             => $request['Token'],
             'RecommendationsId' => $request['RecommendationsId'] ?? 0,
@@ -3192,7 +2863,7 @@ class ArtsSciences extends Ork3
             $share       = strtolower((string)($rs->share_with_entrants ?: 'none'));
             $status      = $rs->status ?: 'registered';
             // Withdrawn and disqualified entries are left out of the results, so there is nothing to share.
-            $shareable   = $comp_status === 'closed' && $share !== 'none' && !in_array($status, ['withdrawn', 'disqualified'], true);
+            $shareable   = $comp_status === 'closed' && $share !== 'none' && !in_array($status, self::EXCLUDED_ENTRY_STATUSES, true);
             $out[] = [
                 'EntryId'         => (int)$rs->entry_id,
                 'EntryNumber'     => $rs->entry_number,
@@ -3240,7 +2911,7 @@ class ArtsSciences extends Ork3
             return InvalidParameter('Competition not found');
         }
         $competition = $this->competition_row();
-        if (!$this->can_view_basics($ctx, $competition)) {
+        if (!$this->can_view_basics($ctx, (string)$competition['Status'])) {
             return NoAuthorization();
         }
         return ['mundane_id' => (int)$ctx['mundane_id'], 'competition' => $competition];
@@ -3457,7 +3128,6 @@ class ArtsSciences extends Ork3
     {
         $cid = (int)$competition_id;
         $eid = (int)$entry_id;
-        $this->invalidate_results_cache($cid);
         $this->db->Clear();
         $this->db->query("UPDATE " . DB_PREFIX . "as_entry SET status = '$to' WHERE entry_id = $eid AND competition_id = $cid AND status = '$from'");
         $this->db->Clear();
@@ -3481,9 +3151,7 @@ class ArtsSciences extends Ork3
         if (!$ctx['privileged']) {
             return NoAuthorization();
         }
-        $this->db->Clear();
-        $rs = $this->db->query("SELECT status FROM " . DB_PREFIX . "as_competition WHERE competition_id = $cid LIMIT 1");
-        if (!$rs || !$rs->next() || !in_array((string)$rs->status, ['open', 'judging'], true)) {
+        if (!in_array($this->competition_fields($cid)['status'] ?? '', ['open', 'judging'], true)) {
             return InvalidParameter('Entries are checked in while the competition is open or being judged.');
         }
         if (!$ctx['is_admin'] && $this->own_entry($ctx['mundane_id'], $cid, $eid)) {
@@ -3795,7 +3463,6 @@ class ArtsSciences extends Ork3
         if ($long = $this->name_too_long($request['Name'] ?? '')) {
             return InvalidParameter($long);
         }
-        $this->invalidate_results_cache($competition_id); // F14
         $this->Award->clear();
         // F28: whether this award already carries a rules JSON. Captured inside the edit branch,
         // right after find() populates the active record (reading a yapo field on a fresh/new,
@@ -3853,9 +3520,7 @@ class ArtsSciences extends Ork3
             // silently targets a foreign/stale field.
             $field_tax = valid_id($request['FieldTaxonomyId'] ?? null) ? (int)$request['FieldTaxonomyId'] : 0;
             if ($field_tax > 0) {
-                $this->db->Clear();
-                $chk = $this->db->query("SELECT taxonomy_id FROM " . DB_PREFIX . "as_taxonomy WHERE taxonomy_id = $field_tax AND competition_id = $competition_id LIMIT 1");
-                if (!$chk || !$chk->next()) {
+                if (!$this->taxonomy_in_competition([$field_tax], $competition_id)) {
                     return InvalidParameter('Award field does not belong to this competition.');
                 }
             } elseif (in_array($request['AwardType'] ?? '', ['best_in_field', 'best_in_category'], true)) {
@@ -3993,7 +3658,6 @@ class ArtsSciences extends Ork3
         if (!$this->check_auth($request['Token'], $competition_id)) {
             return NoAuthorization();
         }
-        $this->invalidate_results_cache($competition_id); // F14
         $this->db->Clear();
         $this->db->query("DELETE FROM " . DB_PREFIX . "as_award WHERE award_id = $award_id AND competition_id = $competition_id");
         $this->db->query("DELETE FROM " . DB_PREFIX . "as_award_decision WHERE award_id = $award_id AND competition_id = $competition_id");
@@ -4279,9 +3943,7 @@ class ArtsSciences extends Ork3
 
     private function scores_hidden_from($ctx, $competition_id)
     {
-        $this->db->Clear();
-        $rs = $this->db->query("SELECT share_with_entrants FROM " . DB_PREFIX . "as_competition WHERE competition_id = " . (int)$competition_id . " LIMIT 1");
-        if (!$rs || !$rs->next() || (string)$rs->share_with_entrants !== 'feedback') {
+        if (($this->competition_fields($competition_id)['share_with_entrants'] ?? '') !== 'feedback') {
             return false;
         }
         return empty($ctx['is_judge']) || $this->entrant_fields((int)$ctx['mundane_id'], $competition_id, [])['entries'];
@@ -4403,11 +4065,9 @@ class ArtsSciences extends Ork3
         $e['DocumentationAvg']  = null;
     }
 
-    // #11/#17: the LIVE results computation for a draft/open/judging competition (also used to build
-    // the frozen bundle at close). Returns the full unredacted detail, or null when the competition
-    // does not exist. NO cross-request cache layer is added here on purpose:
-    // invalidate_results_cache() runs BEFORE a write commits, so a cross-request stamp bumped at that
-    // point could let a concurrent reader cache pre-write data under the post-write stamp.
+    // The full unredacted results worked out from the current scores, or null for an unknown competition.
+    // Deliberately not cached between requests: a reader could store what it read just before a write
+    // as if it came after.
     private function compute_results_live($competition_id)
     {
         // F46: the entry/criteria/ladder aggregation is shared with PreviewAward via
@@ -4440,10 +4100,6 @@ class ArtsSciences extends Ork3
         $competition_id = (int)$competition_id;
         if (!valid_id($competition_id)) {
             return null;
-        }
-        // F14: per-request memo. Any write path clears it (invalidate_results_cache).
-        if (isset($this->results_memo[$competition_id])) {
-            return $this->results_memo[$competition_id];
         }
         $this->db->Clear();
         $this->Competition->clear();
@@ -4650,7 +4306,6 @@ class ArtsSciences extends Ork3
             'Taxonomy'     => $taxonomy,
             'Divisions'    => $divisions,
         ];
-        $this->results_memo[$competition_id] = $bundle;
         return $bundle;
     }
 
@@ -4678,13 +4333,6 @@ class ArtsSciences extends Ork3
         }
         $kept = array_diff_key($by_judge, array_flip($dropped));
         return [round(array_sum($kept) / ($method === 'sum' ? 1 : count($kept)), 6), $dropped];
-    }
-
-    // F14: drop the per-request results cache for a competition. Called from every write path so a
-    // Save*/Delete*/preset-load in the same request can never be followed by a stale cached bundle.
-    private function invalidate_results_cache($competition_id)
-    {
-        unset($this->results_memo[(int)$competition_id]);
     }
 
     // ------------------------------------------------------------------
@@ -5018,9 +4666,7 @@ class ArtsSciences extends Ork3
         if (!$this->check_auth($request['Token'] ?? '', $competition_id)) {
             return NoAuthorization();
         }
-        $this->db->Clear();
-        $rs = $this->db->query("SELECT status FROM " . DB_PREFIX . "as_competition WHERE competition_id = $competition_id");
-        if (!$rs || !$rs->next() || $rs->status === 'closed') {
+        if ($this->competition_is_closed($competition_id)) {
             return InvalidParameter('The results are published. Reopen judging to change a winner.');
         }
         $this->db->Clear();
@@ -5287,7 +4933,7 @@ class ArtsSciences extends Ork3
         $history = $this->read_guild_ladder_history(array_keys($mids), $specs, $before);
         foreach ($history as $mid => $ladders) {
             foreach ($ladders as $lid => $h) {
-                $max_rank = (int)($specs[$lid]['max_rank'] ?? 10);
+                $max_rank = (int)($specs[$lid]['max_rank']);
                 if (!empty($h['master'])) {
                     $count = $max_rank + 1;
                 } else {
@@ -6097,7 +5743,6 @@ class ArtsSciences extends Ork3
         if (!valid_id($preset_id)) {
             return InvalidParameter('PresetId required');
         }
-        $this->invalidate_results_cache($competition_id); // F14
         $kingdom_id = $this->competition_kingdom_id($competition_id);
 
         $this->db->Clear();
@@ -6287,7 +5932,6 @@ class ArtsSciences extends Ork3
         if (!valid_id($preset_id)) {
             return InvalidParameter('PresetId required');
         }
-        $this->invalidate_results_cache($competition_id); // F14
         $kingdom_id = $this->competition_kingdom_id($competition_id);
 
         $this->db->Clear();
