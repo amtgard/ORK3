@@ -152,6 +152,7 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Recommendation (rec)</strong> &mdash; A suggestion that a player receive an award. Any logged-in player can send one (see <a href="#help/award-recommendations" class="orkdoc-xref" data-doc="award-recommendations">Award Recommendations</a>).</li>' +
 		        '<li><strong>Court</strong> &mdash; The gathering at which awards are presented. Officers can plan one ahead of time (see <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a>).</li>' +
 		        '<li><strong>Scroll</strong> &mdash; A printed certificate for an award (see <a href="#help/scrollery" class="orkdoc-xref" data-doc="scrollery">The Scrollery</a>).</li>' +
+		        '<li><strong>Artisan Portfolio</strong> &mdash; A player\'s public page of things they made, shown in photos (see <a href="#help/artisan-portfolio" class="orkdoc-xref" data-doc="artisan-portfolio">Award Photos &amp; Artisan Portfolios</a>).</li>' +
 		        '</ul>' +
 		        '<h3>Using the ORK</h3>' +
 		        '<ul>' +
@@ -480,7 +481,7 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Alerts</strong> &mdash; Important notifications appear at the top, such as overdue dues, missing waiver status, or an expired/expiring password</li>' +
 		        '<li><strong>26-Week Attendance</strong> &mdash; A small bar chart of the last 26 weeks, marking the weeks you attended and the weeks you were <em>Not signed in</em></li>' +
 		        '<li><strong>Recent Sign-ins</strong> and <strong>Class Progress</strong> &mdash; Your latest sign-ins, plus progress bars for your three most recently played classes showing how close you are to the next level (levels 1 through 6)</li>' +
-		        '<li><strong>Notifications</strong> &mdash; Notices such as an award you recommended or seconded being granted</li>' +
+		        '<li><strong>Notifications</strong> &mdash; Notices such as an award you recommended or seconded being granted, or someone tagging you as an artisan on a photo</li>' +
 		        '<li><strong>Recent Awards</strong> and <strong>Recent Titles</strong> &mdash; Awards and titles from roughly the last 100 days, with a link to the full tab</li>' +
 		        '<li><strong>Current Offices</strong> &mdash; Any current officer roles you hold at your park or kingdom</li>' +
 		        '<li><strong>Upcoming Events</strong> &mdash; Events you have RSVP\'d to</li>' +
@@ -496,19 +497,21 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Waiver badge</strong> &mdash; In the header, under your persona name, there is a row of small badges. One reads <strong>Waivered</strong> (blue) or <strong>Needs Waiver</strong> (yellow). Next to it is your dues badge: <strong>Dues Paid</strong>, <strong>Dues Expired</strong> or <strong>No Dues on File</strong>. An <strong>Active</strong> or <strong>Inactive</strong> badge and, for newer players, a <strong>New Player</strong> badge sit in the same row. See <a href="#help/waivers-dues" class="orkdoc-xref" data-doc="waivers-dues">Waivers &amp; Dues</a> for what each one means.</li>' +
 		        '<li><strong>Dues card</strong> &mdash; In the sidebar, listing each park where your dues are still running and the date they are paid through.</li>' +
 		        '<li><strong>Player Details card</strong> &mdash; At the top of the sidebar: persona, pronouns, the dates you joined, your last sign-in and, for you only, your username and password expiry.</li>' +
+		        '<li><strong>Artisan Portfolio card</strong> &mdash; In the sidebar, showing the latest items you made and any photos waiting for your approval. See <a href="#help/artisan-portfolio" class="orkdoc-xref" data-doc="artisan-portfolio">Award Photos &amp; Artisan Portfolios</a>.</li>' +
 		        '<li><strong>Class Levels tab</strong> &mdash; The last tab in the row. It lists <em>every</em> class you have credits in, with credits and level for each. The My Amtgard dashboard only shows progress bars for your three most recently played classes, so use this tab (or click the <strong>Last Played</strong> stat card) to see the rest. Classes where you hold the Paragon award carry a <strong>Paragon</strong> badge.</li>' +
 		        '<li><strong>Awards and Titles tabs</strong> &mdash; See <a href="#help/viewing-awards" class="orkdoc-xref" data-doc="viewing-awards">Viewing Your Awards</a>.</li>' +
 		        '</ul>' +
 		        '<h3>Who Can See What</h3>' +
 		        '<p>Amtgard profiles are public by design: a player profile can be opened by anyone with the link, even someone who is not logged in. The table shows what each kind of viewer sees. &ldquo;Home-park officer&rdquo; means an officer with edit access to the player\'s home park (park Monarch, Regent or Prime Minister, or a kingdom officer or ORK administrator above them).</p>' +
 		        '<ul>' +
-		        '<li><strong>Public to everyone:</strong> persona, pronouns, photo, heraldry, home park, awards, titles, attendance, class levels and the waiver and dues badges.</li>' +
+		        '<li><strong>Public to everyone:</strong> persona, pronouns, photo, heraldry, home park, awards, titles, attendance, class levels, the Artisan Portfolio and the waiver and dues badges.</li>' +
 		        '<li><strong>Hidden unless the player allows it:</strong> real name and email (and then only to logged-in players).</li>' +
 		        '<li><strong>Never shown on the profile page:</strong> password, and the waiver scan. Only the player and their home-park officers see the username.</li>' +
 		        '</ul>' +
 		        '<table><thead><tr><th>Item</th><th>Not logged in</th><th>Any logged-in player</th><th>The player and home-park officers</th></tr></thead><tbody>' +
 		        '<tr><td>Persona, pronouns, photo, heraldry, home park</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>' +
 		        '<tr><td>Awards, Titles, Attendance history, Class Levels</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>' +
+		        '<tr><td>Artisan Portfolio (photos you are credited on)</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>' +
 		        '<tr><td>Waivered / Needs Waiver and dues badges</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>' +
 		        '<tr><td>About, Story and Milestones</td><td>Yes, if written</td><td>Yes</td><td>Yes</td></tr>' +
 		        '<tr><td>Given Name, Surname, Email</td><td>Never</td><td>Only if the player ticked the matching box in Design My Profile <em>and</em> Restrict Mundane Name Visibility is off</td><td>Always</td></tr>' +
@@ -533,7 +536,7 @@ window.ORKDOC_DATA = {
 		        '<h3>New Here? Privacy at a Glance</h3>' +
 		        '<p>Your <strong>persona</strong> is the character name you play under in Amtgard (for example &ldquo;Sir Corwin of the Hollow&rdquo;). It is what other players see and search for, and it does not have to be your real name. Many players, including younger players, use a persona and keep their real name off the site.</p>' +
 		        '<ul>' +
-		        '<li><strong>Public to anyone, even visitors who are not logged in:</strong> your persona, pronouns, photo and heraldry if you add them, home park, awards, titles, attendance history and class levels.</li>' +
+		        '<li><strong>Public to anyone, even visitors who are not logged in:</strong> your persona, pronouns, photo and heraldry if you add them, home park, awards, titles, attendance history, class levels and your Artisan Portfolio.</li>' +
 		        '<li><strong>Hidden unless you choose otherwise:</strong> your Given Name, Surname and email. Visitors who are not logged in never see them. Logged-in players see them only if you tick the matching box in Design My Profile <em>and</em> Restrict Mundane Name Visibility is off.</li>' +
 		        '<li><strong>Never public:</strong> your username and password. You and your officers can see your username. The profile page shows only a Waivered or Needs Waiver badge, never the waiver form itself.</li>' +
 		        '</ul>' +
@@ -1835,6 +1838,7 @@ window.ORKDOC_DATA = {
 		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> An award that was given in error is revoked rather than erased, and shows up in the <strong>Revoked Awards</strong> or <strong>Revoked Titles</strong> section of the profile.</blockquote>' +
 		        '<h3>Award Details</h3>' +
 		        '<p>Click the info button (<strong>Award details</strong>) on any award to see more about it: the court it was given at, who conferred it, who made its scroll and regalia, whether its scroll has been printed with the Scrollery, and the recommendations behind it that you are allowed to see.</p>' +
+		        '<p>The same window shows the award\'s <strong>Photos</strong>. A camera button with a count beside an award opens it. The recipient and officers who may enter awards for their park can add photos there; see <a href="#help/artisan-portfolio" class="orkdoc-xref" data-doc="artisan-portfolio">Award Photos &amp; Artisan Portfolios</a>.</p>' +
 		        '<p>&ldquo;Allowed to see&rdquo; follows the same rules as the Recommendations tab. Your kingdom decides whether recommendations are visible to every logged-in player or only to the monarchy and the person who submitted them, and a <em>Monarchy Only</em> recommendation is never shown to the player it is about. A recommendation made anonymously never shows who made it. So you will not learn who recommended you unless the recommender chose to be named and your kingdom shows recommendations. The full table is in <a href="#help/award-recommendations" class="orkdoc-xref" data-doc="award-recommendations">Award Recommendations</a>.</p>' +
 		        '<h3>Printing Your Scrolls</h3>' +
 		        '<p>On your own profile, the Awards tab has a <strong>Print My Scrolls</strong> button for printing certificates of the awards on your record. See <a href="#help/print-my-scrolls" class="orkdoc-xref" data-doc="print-my-scrolls">Print My Scrolls</a>.</p>' +
@@ -1853,6 +1857,79 @@ window.ORKDOC_DATA = {
 		        '<li><a href="#help/award-explorer" class="orkdoc-xref" data-doc="award-explorer">Award Explorer</a> and <a href="#help/award-specialty-reports" class="orkdoc-xref" data-doc="award-specialty-reports">Award &amp; Specialty Reports</a> &mdash; search every award given.</li>' +
 		        '<li><a href="#help/award-recommendations" class="orkdoc-xref" data-doc="award-recommendations">Award Recommendations</a> &mdash; who sees a recommendation and how to follow one up.</li>' +
 		        '</ul>'
+		    },
+		    {
+		      id: 'artisan-portfolio',
+		      audience: 'player',
+		      since: '3.5.9',
+		      related: ['award-recommendations', 'viewing-awards', 'court-planner'],
+		      title: 'Award Photos & Artisan Portfolios',
+		      body: '<h2>Award Photos &amp; Artisan Portfolios</h2>' +
+		        '<p>You can put photos of a scroll, a token, a piece of garb or a moment from court on recommendations and on awards, and name the people who made what is shown. Every player has one public page, their <strong>Artisan Portfolio</strong>, that gathers the items they are credited on. Open it from the <strong>Artisan Portfolio</strong> card in the profile sidebar: click <strong>View all</strong>, or <strong>Open your portfolio</strong> while yours is still empty. On a phone the sidebar cards sit below the header and tabs. Other players see the card on your profile once there is something in your portfolio.</p>' +
+		        '<p>Photos must be <strong>JPEG</strong> or <strong>PNG</strong> files. Large images are shrunk automatically. Click any thumbnail to see it larger.</p>' +
+		        '<h3>Add a Photo to a Recommendation</h3>' +
+		        '<ol>' +
+		        '<li>Open the recommendation form (see <a href="#help/award-recommendations" class="orkdoc-xref" data-doc="award-recommendations">Award Recommendations</a>) and use the <strong>Photo</strong> field to choose your file.</li>' +
+		        '<li>If you like, type a <strong>Photo caption</strong>.</li>' +
+		        '<li>Check <strong>Made by</strong>. It starts with the person you are recommending. If they did not make what is in the photo, remove their name.</li>' +
+		        '<li>Submit the recommendation.</li>' +
+		        '</ol>' +
+		        '<p>To add one afterwards, open the player\'s profile, go to the <strong>Recommendations</strong> tab and click <strong>Add photo</strong> under your recommendation. Then click <strong>Choose photo</strong> and <strong>Upload</strong>.</p>' +
+		        '<p>Only the person who made a recommendation can add photos to it, and only while it is open. A recommendation holds up to 4 photos. Until it is granted, its photos are seen by whoever may see the recommendation.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Once a recommendation is granted, anyone can see its photo and caption in the Artisan Portfolio of each person named under <strong>Made by</strong>, even if the recommendation is Monarchy Only.</blockquote>' +
+		        '<h3>Add a Photo to an Award</h3>' +
+		        '<ol>' +
+		        '<li>On the recipient\'s profile, open the <strong>Awards</strong> or <strong>Titles</strong> tab and click the info button (<strong>Award details</strong>) beside the award.</li>' +
+		        '<li>Under <strong>Photos</strong>, click <strong>Add photo</strong>.</li>' +
+		        '<li>Click <strong>Choose photo</strong>, fill in the caption and <strong>Made by</strong> if you like, and click <strong>Upload</strong>.</li>' +
+		        '</ol>' +
+		        '<p>The recipient can do this, and so can officers who may enter awards for the recipient\'s park. An award holds up to 4 photos. Once it has some, a camera button with a count appears beside its name on the profile; click it to see them. Award photos are public. On a Legend\'s awards, only someone who manages the Legend can add one.</p>' +
+		        '<h3>Say Who Made It</h3>' +
+		        '<p><strong>Made by</strong> takes up to 6 people. Click a suggested name, or type at least two letters in <strong>Tag someone else</strong>, search by persona and pick from the list. Beside each person, the <strong>What they made</strong> box holds a short note such as &ldquo;surcoat&rdquo; (up to 60 characters).</p>' +
+		        '<p>Who is filled in to start with depends on where the photo is going:</p>' +
+		        '<ul>' +
+		        '<li><strong>Recommendation</strong> &mdash; the person being recommended.</li>' +
+		        '<li><strong>Award</strong> &mdash; the artisans named on the award\'s court record, with what they made. If there are none, nobody is filled in, and the recipient is offered as a suggestion.</li>' +
+		        '<li><strong>Your portfolio</strong> &mdash; you. You cannot remove yourself.</li>' +
+		        '</ul>' +
+		        '<h3>Add Your Own Work</h3>' +
+		        '<ol>' +
+		        '<li>Open your own Artisan Portfolio and click <strong>Add photo</strong>.</li>' +
+		        '<li>Click <strong>Choose photo</strong>, then fill in the caption and <strong>Made by</strong> if you like.</li>' +
+		        '<li>Under <strong>Made for</strong> (optional), search for the person you made it for.</li>' +
+		        '<li>Click <strong>Upload</strong>.</li>' +
+		        '</ol>' +
+		        '<p>Only you can add photos to your portfolio this way, up to 200 of them.</p>' +
+		        '<h3>What Shows in a Portfolio, and When</h3>' +
+		        '<table><thead><tr><th>Where the photo is</th><th>When it shows in the portfolio of someone it names</th></tr></thead><tbody>' +
+		        '<tr><td>On an award</td><td>Right away, while the award stands.</td></tr>' +
+		        '<tr><td>On a recommendation</td><td>Once it is granted, while that award stands. This includes Monarchy Only recommendations. The portfolio does not say the photo came from a recommendation.</td></tr>' +
+		        '<tr><td>Your own upload, in your portfolio</td><td>Right away.</td></tr>' +
+		        '<tr><td>Someone else\'s upload that tags you</td><td>After you approve it.</td></tr>' +
+		        '</tbody></table>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Artisan Portfolios are public. Anyone can open one, without logging in.</blockquote>' +
+		        '<h3>Approve or Remove a Tag</h3>' +
+		        '<p>When someone tags you on a photo in their portfolio, you get a notice in the <strong>Notifications</strong> card on your <strong>My Amtgard</strong> tab. Your portfolio lists the photo under <strong>Waiting for your approval</strong>; click <strong>Approve</strong> or <strong>Remove</strong>. Until you approve it, only you and the people who manage the photo can see your tag.</p>' +
+		        '<p>If they later change the caption, who it was made for or your note, you may be asked to approve it again.</p>' +
+		        '<p>Photos on awards and recommendations need no approval. To take your name off one, click <strong>Remove my tag</strong> under it. If you are able to edit the photo, you will not see that link: click the pencil and remove your name from <strong>Made by</strong> instead.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Once you remove your tag, nobody else can tag you on that photo again. Only you can add it back, and only if you are allowed to edit the photo, so treat it as permanent.</blockquote>' +
+		        '<h3>Hide an Item or Remove Your Tag?</h3>' +
+		        '<p><strong>Hide</strong>, on an item in your portfolio, only keeps it out of your portfolio. Your name stays on the photo on awards, recommendations and other portfolios. Hidden items are listed under <strong>Hidden (n)</strong> at the bottom of the page, where <strong>Show</strong> brings one back. <strong>Remove my tag</strong> takes your name off the photo everywhere.</p>' +
+		        '<h3>Edit or Delete a Photo</h3>' +
+		        '<p>Where you are allowed to, a photo has a pencil (<strong>Edit photo</strong>) and an &times; (<strong>Delete photo</strong>). The pencil changes <strong>Made by</strong> and the notes, and for a portfolio upload also <strong>Made for</strong>. Only the person who uploaded a photo can change its caption.</p>' +
+		        '<ul>' +
+		        '<li><strong>Photo on a recommendation</strong> &mdash; the person who added it, officers who may enter awards for the recipient\'s park, and ORK administrators.</li>' +
+		        '<li><strong>Photo on an award</strong> &mdash; the person who added it, the recipient, those park officers and ORK administrators.</li>' +
+		        '<li><strong>Portfolio upload</strong> &mdash; the portfolio\'s owner, officers who may enter awards for the owner\'s park, and ORK administrators.</li>' +
+		        '</ul>' +
+		        '<p>For a Legend, these people also need to manage the Legend (the person who added a photo to a recommendation can always edit or delete it).</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Deleting a photo cannot be undone.</blockquote>' +
+		        '<h3>Legends</h3>' +
+		        '<p>Whoever manages a Legend (officers of their kingdom and ORK administrators) can approve, hide or remove the Legend\'s tags from the Legend\'s portfolio. Waiting photos are counted on the Artisan Portfolio card of the Legend\'s profile. Nobody can upload photos to a Legend\'s own portfolio.</p>' +
+		        '<h3>Common Questions</h3>' +
+		        '<p><strong>I do not see Add photo.</strong> Check that you are logged in. On a recommendation, it has to be one you made, still open, with fewer than 4 photos. On an award, you have to be the recipient or an officer who may enter awards for their park, and the award must have fewer than 4 photos.</p>' +
+		        '<p><strong>My photo is not in the portfolio.</strong> The person has to be named under <strong>Made by</strong>. A recommendation has to be granted first, a tag on someone else\'s upload has to be approved, and a revoked award takes its photos out. The item may also be under <strong>Hidden</strong>.</p>' +
+		        '<p><strong>There is a photo of me that I do not want shown.</strong> If it credits you, use <strong>Hide</strong> or <strong>Remove my tag</strong>. Those do not delete the picture. To have it deleted, use the &times; if you have one, or ask the person who added it or your park officers.</p>'
 		    },
 		    {
 		      id: 'giving-awards',
@@ -1973,12 +2050,14 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Award</strong> &mdash; Select the award you are recommending from the dropdown (required). A short description of the selected award appears below it.</li>' +
 		        '<li><strong>Rank</strong> &mdash; Appears only after you choose a ladder award (Order of the Rose and so on), and is not used for other awards. For a ladder award it is optional: the form needs only the Award and the Reason to submit, but an officer reading a rank-less ladder recommendation has to guess the step, so pick the rank you are recommending whenever you can. Ranks already earned are shown in green, and you may suggest a rank higher than their next one if you believe they have achieved it.</li>' +
 		        '<li><strong>Reason</strong> &mdash; Required. A written explanation of why this player deserves the award, up to 400 characters. Be specific about their contributions.</li>' +
+		        '<li><strong>Photo</strong> &mdash; Optional. A scroll or other work you are recommending them for, with an optional caption and <strong>Made by</strong>.</li>' +
 		        '<li><strong>Submit Anonymously</strong> &mdash; Optional. Tick it to keep your name off the recommendation. Everyone, including the player and the officer who grants it, sees &ldquo;Anonymous&rdquo; in place of your name; the one exception is an ORK administrator, who can still see it.</li>' +
 		        '<li><strong>Monarchy Only</strong> &mdash; Officers only: you will not see this checkbox unless you are an officer of the player\'s park or kingdom. It keeps the recommendation away from the player and other players (details under <em>Acting on Recommendations (Officers)</em> below).</li>' +
 		        '</ul></li>' +
 		        '<li>Click <strong>Submit Recommendation</strong>.</li>' +
 		        '</ol>' +
 		        '<p>When an award you recommended or seconded is granted, a notice appears in the <strong>Notifications</strong> card on your own profile.</p>' +
+		        '<p>Anyone who can see a recommendation can see its photos. Once it is granted, they also show in the public Artisan Portfolio of everyone named under <strong>Made by</strong>, even if it is Monarchy Only. You can add up to 4 photos, and add them later from the player\'s <strong>Recommendations</strong> tab. A photo does not show who added it, so it does not unmask an anonymous recommender (unless you name yourself under <strong>Made by</strong>). See <a href="#help/artisan-portfolio" class="orkdoc-xref" data-doc="artisan-portfolio">Award Photos &amp; Artisan Portfolios</a>.</p>' +
 		        '<p>The form checks your selection against what the player has already earned. If you pick a ladder rank they already hold, the form tells you to choose a higher rank and will not submit until you do. If you pick a peerage or other title they already hold, you get a warning but can still submit.</p>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Not sure which award to choose? The Award dropdown lists your own kingdom\'s awards and is grouped (Ladder Awards, Knighthoods, Masterhoods, Paragons, Noble Titles, Associate Titles, Other). See <a href="#help/understanding-awards" class="orkdoc-xref" data-doc="understanding-awards">Understanding Awards</a> for a quick guide to which award fits which contribution.</blockquote>' +
 		        '<h3>Where Your Recommendation Goes</h3>' +
@@ -2024,7 +2103,7 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Withdraw your second</strong> &mdash; Use the &times; button on your second to remove it. Officers with recommendation authority can also remove a second left by someone else.</li>' +
 		        '</ul>' +
 		        '<h3>Acting on Recommendations (Officers)</h3>' +
-		        '<p><strong>Monarchy Only:</strong> the checkbox appears only for park and kingdom officers, and only on players of their own park or kingdom (a park Monarch, Regent or Prime Minister sees it on players of their own park). Only officers will see such a recommendation; the player will not, and its reason is never printed or published. A park officer\'s Monarchy Only recommendation can be seen by park and kingdom officers; a kingdom officer\'s can be limited to kingdom officers only.</p>' +
+		        '<p><strong>Monarchy Only:</strong> the checkbox appears only for park and kingdom officers, and only on players of their own park or kingdom (a park Monarch, Regent or Prime Minister sees it on players of their own park). Only officers will see such a recommendation; the player will not, and its reason is never printed or published (a photo on it is different: once granted, it can show in a public Artisan Portfolio). A park officer\'s Monarchy Only recommendation can be seen by park and kingdom officers; a kingdom officer\'s can be limited to kingdom officers only.</p>' +
 		        '<p>Kingdom and park officers with the appropriate authority see additional actions next to each recommendation:</p>' +
 		        '<ul>' +
 		        '<li><strong>Grant</strong> &mdash; Approve the recommendation and create the actual award record for the player. A granted recommendation is recorded as granted (not dismissed), links to its award, and cannot be granted twice.</li>' +
@@ -2122,7 +2201,7 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Public Comment</strong> &mdash; the citation for the award. It is published on the public Court Report and carried onto a Scrollery scroll. You can start from the recommendation\'s wording, rewrite it, or clear it. Public text boxes are tinted green with a megaphone icon.</li>' +
 		        '<li><strong>Internal Notes</strong> &mdash; private notes for the monarchy, never published. Internal text boxes are tinted yellow with an eye-slash icon. After the court is complete, officers who could manage the court still see the note in the award\'s details on the player\'s profile, under <strong>Officer Only</strong>; the recipient never does.</li>' +
 		        '<li><strong>Pass to Local</strong> &mdash; hand the award down to the recipient\'s home park to grant at their court.</li>' +
-		        '<li><strong>Artisans</strong> &mdash; name who made the scroll and regalia so the herald can thank them and the Court Report can credit them.</li>' +
+		        '<li><strong>Artisans</strong> &mdash; name who made the scroll and regalia so the herald can thank them and the Court Report can credit them. Once the court is complete, they are filled in as <strong>Made by</strong> when a photo is added to the award (see <a href="#help/artisan-portfolio" class="orkdoc-xref" data-doc="artisan-portfolio">Award Photos &amp; Artisan Portfolios</a>).</li>' +
 		        '</ul>' +
 		        '<p>On a court held at a park, <strong>Edit Details</strong> sets the <strong>Court Type</strong>. A <strong>Kingdom Court</strong> stays at its park and event, but its awards are given by the kingdom and it appears on the kingdom\'s court list. Only kingdom officers can change it or record its grants &mdash; the host park\'s officers can still plan the court, but cannot grant or complete it.</p>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Who can plan a court:</strong> kingdom or park editors, and the Monarch, Regent or Prime Minister of the kingdom (or of the park, for a park court). <strong>Yes, a park Monarch can use the Court Planner</strong> for their own park: it appears in the <strong>Admin Tasks</strong> tab of your park page and plans park (Local) courts. A park Monarch cannot plan courts for the kingdom or for another park, and only kingdom officers can change a court&rsquo;s type or record a Kingdom Court&rsquo;s grants. Other officers (Champion, GMR) will not see the planner.</blockquote>' +
@@ -2264,6 +2343,7 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Status</strong> &mdash; <strong>Open</strong> (the default), <strong>Granted</strong>, <strong>Dismissed</strong> or <strong>All closed</strong>. Closed recommendations are kept, not deleted. A <strong>Granted</strong> row has nothing left to act on.</li>' +
 		        '</ul>' +
 		        '<p>The <strong>Support</strong> column shows how many other players have seconded a recommendation (for example <strong>+3</strong>). Click it, or the small arrow beside the row, to see every recommender, each reason, and who seconded with their notes. Badges on a row flag things worth a second look: <em>already has</em> or <em>covered by master</em> (the recipient already holds the award), <em>passed to local</em>, <em>retired</em>, and <em>Legend</em>.</p>' +
+		        '<p>A row whose recommendations have photos shows a camera with a count. Click it to see each photo with its recommendation. See <a href="#help/artisan-portfolio" class="orkdoc-xref" data-doc="artisan-portfolio">Award Photos &amp; Artisan Portfolios</a>.</p>' +
 		        '<p>Rows load in batches of 500 as you scroll, and the footer shows how many are loaded out of the total. The checkbox in the table heading selects only the rows loaded so far, not everything that matches your filters. <strong>Export CSV</strong> downloads the whole filtered list, not just what has loaded. The CSV includes a Legend column, so you can see which recipients would be receiving a posthumous honor.</p>' +
 		        '<h3>Sorting</h3>' +
 		        '<p>Click a column heading to sort by it; click it again to flip between ascending and descending. The sortable columns are <strong>Recipient</strong>, <strong>Award</strong>, <strong>Rank</strong>, <strong>Recommended</strong> (the date) and <strong>Support</strong>. Park, Reason, Court and Actions cannot be sorted. The default order is <strong>Recommended</strong>, newest first. Clicking Recipient, Award, Rank or Support starts ascending; Recommended starts newest first. Sorting re-runs the search, so it applies to every matching row, not only the ones loaded so far.</p>' +
@@ -4503,7 +4583,7 @@ window.ORKDOC_DATA = {
 		        '<li>Read the &ldquo;What will happen&rdquo; list, check both names once more, then click <strong>Merge Players</strong>.</li>' +
 		        '</ol>' +
 		        '<h3>What Moves and What Is Lost</h3>' +
-		        '<p>These move from the removed player to the kept player: attendance, awards and award history, officer roles, authorizations, unit memberships, dues, notes, award recommendations, and event RSVPs. Attendance on a date the kept player already has is dropped rather than duplicated.</p>' +
+		        '<p>These move from the removed player to the kept player: attendance, awards and award history, officer roles, authorizations, unit memberships, dues, notes, award recommendations, event RSVPs, and Artisan Portfolio uploads and artisan tags on photos. Attendance on a date the kept player already has is dropped rather than duplicated.</p>' +
 		        '<p>These are <em>not</em> carried over, and are deleted with the removed account: its login details, its linked Amtgard sign-in, and its profile design (colors, About text, and similar). The kept player keeps their own login and profile exactly as they were. If the removed profile held something the player wants, copy it across before you merge.</p>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Merging is permanent and cannot be reversed. There is no un-merge. Verify both accounts carefully before proceeding &mdash; confirm with the player or their park that they are genuinely the same person, and that you have <strong>Player to Keep</strong> and <strong>Player to Remove</strong> the right way around.</blockquote>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If two <em>different</em> people were merged by mistake, stop and contact an ORK Administrator immediately without making further changes. Do not try to repair it by editing records &mdash; the Audit Log keeps a snapshot of both players from before the merge to work from.</blockquote>' +
@@ -4639,6 +4719,8 @@ window.ORKDOC_TASKS = [
 	{label: 'Upload my photo or heraldry', article: 'heraldry', audience: 'player'},
 	{label: 'Check my class levels', article: 'amtgard-classes', audience: 'player'},
 	{label: 'Recommend someone for an award', article: 'award-recommendations', audience: 'player'},
+	{label: 'Show off something I made', article: 'artisan-portfolio', audience: 'player'},
+	{label: 'Add a photo to an award', article: 'artisan-portfolio', audience: 'player'},
 	{label: 'Print my scrolls', article: 'print-my-scrolls', audience: 'player'},
 	{label: 'RSVP to an event', article: 'rsvp-attendance', audience: 'player'},
 	{label: 'Take a survey', article: 'surveys-answering', audience: 'player'},

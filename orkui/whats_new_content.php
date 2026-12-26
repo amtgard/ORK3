@@ -22,6 +22,8 @@ $WHATS_NEW_ITEMS = [
     // 3.5.9 is still being assembled and 2026-12-31 is a placeholder date. At release,
     // set the real date here and in WHATS_NEW_VERSION above.
     ['version' => '3.5.9 Hydra II', 'date' => '2026-12-31', 'items' => [
+        ['icon' => 'fas fa-camera', 'title' => 'Photos on Recommendations and Awards', 'body' => 'Put photos of a scroll, a token or a moment from court on a recommendation or an award, and name who made what is shown.'],
+        ['icon' => 'fas fa-paint-brush', 'title' => 'Artisan Portfolios', 'body' => 'Every player now has a public page of the things they made. Open it from the Artisan Portfolio card on a profile, and add your own work to yours.'],
         ['icon' => 'fas fa-qrcode', 'title' => 'Get Back Into Your Account, In Person', 'body' => 'Locked out with no email on file? An officer at your park can open your profile, click Can\'t log in?, and show you a QR code. Scan it with your phone to set a new password and email, and a new username if you like. The code works once and lasts 15 minutes.'],
         ['icon' => 'fas fa-eye-slash', 'title' => 'Public and Internal Court Text', 'body' => 'The Court Planner now marks which text is public and which is internal: Public Comment boxes are tinted green and Internal Notes yellow. Officers who manage a court can read its internal note from the info button on the award, and the recipient never sees it.'],
         ['icon' => 'fas fa-chart-column', 'title' => 'Clearer Survey Results', 'body' => 'Survey results have charts that are easier to read, including in dark mode, a more compact responses table and actions grouped together.'],

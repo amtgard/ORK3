@@ -12100,34 +12100,3 @@ html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { background: #fff;
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-error { background: #3b1f1f; color: #feb2b2; border-color: #742a2a; }
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-timer.pn-recovery-timer-low strong { color: #fc8181; }
 /* ===== end Account Helper officer dialog (pn-recovery-) ===== */
-
-/* ── ORK help library button (opens the in-app docs at a matching article) ──
-   Same look as the secondary action buttons (.pn-btn-secondary). Sits inline
-   after a heading; text-shadow/transform reset because it can live inside the
-   global h1–h6 rules in orkui.css. */
-.orkdoc-help-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    vertical-align: middle;
-    margin-left: 8px;
-    padding: 4px 9px;
-    min-height: 26px;
-    border: none;
-    border-radius: 6px;
-    background: #edf2f7;
-    color: #4a5568;
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1;
-    letter-spacing: normal;
-    text-transform: none;
-    text-shadow: none;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-}
-.orkdoc-help-btn:hover { background: #e2e8f0; color: #2c5282; }
-.orkdoc-help-btn:focus-visible { outline: none; box-shadow: var(--ork-shadow-focus, 0 0 0 3px rgba(66,153,225,.5)); }
-.orkdoc-help-btn i { font-size: 14px; }
-html[data-theme="dark"] .orkdoc-help-btn { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .orkdoc-help-btn:hover { background: var(--ork-bg-tertiary); color: var(--ork-link-bright); }

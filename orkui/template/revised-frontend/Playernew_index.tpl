@@ -1498,7 +1498,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 		<?php if ($_apTotal > 0 || $_apPending > 0 || $isOwnProfile): ?>
 		<!-- Artisan Portfolio -->
 		<div class="pn-card pn-ai-portfolio-card">
-			<h4><i class="fas fa-paint-brush"></i> Artisan Portfolio</h4>
+			<h4><i class="fas fa-paint-brush"></i> Artisan Portfolio <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Award Photos &amp; Artisan Portfolios in the ORK help library." aria-label="Learn more about Award Photos &amp; Artisan Portfolios in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('artisan-portfolio')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h4>
 			<?php if ($_apPending > 0): ?>
 			<p class="pn-ai-pending-link"><a class="pn-ai-link" href="<?= UIR ?>Player/portfolio/<?= (int)$Player['MundaneId'] ?>"><i class="fas fa-clock" aria-hidden="true"></i> <?= $_apPending ?> <?= $_apPending === 1 ? 'photo' : 'photos' ?> waiting for <?= $isOwnProfile ? 'your ' : '' ?>approval</a></p>
 			<?php endif; ?>

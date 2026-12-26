@@ -24,7 +24,7 @@ $_apHiddenN = $Portfolio['HiddenCount'];
 			<div class="pn-breadcrumb">
 				<a class="pn-crumb" href="<?= UIR ?>Player/profile/<?= $_apId ?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> <?= htmlspecialchars($_apPersona) ?></a>
 			</div>
-			<h1 class="pn-persona pn-ai-persona">Artisan Portfolio</h1>
+			<h1 class="pn-persona pn-ai-persona">Artisan Portfolio <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Award Photos &amp; Artisan Portfolios in the ORK help library." aria-label="Learn more about Award Photos &amp; Artisan Portfolios in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('artisan-portfolio')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h1>
 			<div class="pn-hero-subline">Made by <?= htmlspecialchars($_apPersona) ?> &bull; <span id="pn-ap-count"><?= $_apTotal ?> <?= $_apTotal === 1 ? 'item' : 'items' ?></span></div>
 		</div>
 		<?php if ($_apOwn): ?>
@@ -40,7 +40,7 @@ $_apHiddenN = $Portfolio['HiddenCount'];
 	<h4 id="pn-ap-pending-h" tabindex="-1"><i class="fas fa-clock" aria-hidden="true"></i> Waiting for <?= $_apOwn ? 'your ' : '' ?>approval</h4>
 	<p class="pn-ai-note">
 		<?php if ($_apOwn): ?>
-		Only you and the people who manage a photo can see it until you approve it.
+		Only you and the people who manage a photo can see your tag until you approve it.
 		<?php else: ?>
 		These stay out of <?= htmlspecialchars($_apPersona) ?>&rsquo;s portfolio until approved.
 		<?php endif; ?>

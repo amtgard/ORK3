@@ -455,14 +455,19 @@
 
     // ---- Dialog shell -------------------------------------------------------
     var dlg = null;
+    var HELP = '<button type="button" class="orkdoc-help-btn" data-tip="Learn more about Award Photos &amp; Artisan Portfolios in the ORK help library."'
+        + ' aria-label="Learn more about Award Photos &amp; Artisan Portfolios in the ORK help library."'
+        + " onclick=\"if(window.orkDocOpen)orkDocOpen('artisan-portfolio')\">"
+        + '<i class="fa-brands fa-readme" aria-hidden="true"></i></button>';
     // Opens the page's own modal. o: title, body, action (primary label),
-    // busyLabel, onAction(ctx), ready() (may the action run?).
+    // busyLabel, onAction(ctx), ready() (may the action run?), help (show the help
+    // button beside the title).
     function openDialog(o) {
         if (dlg) return null;
         var trigger = document.activeElement;
         var overflow = document.body.style.overflow;
         var busy = false, pickers = [];
-        var title = '<span id="pn-ai-dlg-title">' + o.title + '</span>';
+        var title = '<span id="pn-ai-dlg-title">' + o.title + '</span>' + (o.help ? HELP : '');
         var body = o.body + '<p class="pn-ai-empty pn-ai-error" data-role="error" role="alert" hidden></p>';
         var actions = '<button type="button" class="' + btnClass(false) + '" data-role="cancel">Cancel</button>'
             + '<button type="button" class="' + btnClass(true) + '" data-role="action">' + o.action + '</button>';
@@ -508,7 +513,9 @@
         };
         // Capture phase + stopPropagation: Esc closes only this dialog (or an open
         // search list in it), not the award modal or anything else underneath.
+        // While the help library is open over the dialog, both keys are its own.
         function onKey(e) {
+            if (document.querySelector('#orkdoc-overlay.orkdoc-open')) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
@@ -574,6 +581,7 @@
         var portfolio = kind === 'portfolio';
         var ctx = openDialog({
             title: 'Add photo',
+            help: true,
             action: 'Upload',
             busyLabel: 'Uploading…',
             ready: function() { return !!file; },
@@ -659,6 +667,7 @@
         var madeBy, madeFor = null;
         var ctx = openDialog({
             title: 'Edit photo',
+            help: true,
             action: 'Save',
             busyLabel: 'Saving…',
             body: (hasCaption ? captionField(data.caption) : '')

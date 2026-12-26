@@ -254,6 +254,8 @@
     ov.addEventListener('mousedown', function(e) { downOnSelf = (e.target === this); });
     ov.addEventListener('click', function(e) { if (downOnSelf && e.target === this) close(); });
     document.addEventListener('keydown', function(e) {
+        // Esc closes the help library first when it is open over this modal.
+        if (document.querySelector('#orkdoc-overlay.orkdoc-open')) return;
         if (e.key === 'Escape' || e.keyCode === 27) close();
     });
 
