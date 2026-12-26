@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Arts & Sciences competition tool: who may see what under anonymous judging, score saving, the
- * results frozen at close, and the edits that used to report success and save nothing.
+ * results frozen at close, how winners are suggested and confirmed, and who may change what.
  */
 final class ArtsSciencesCompetitionTest extends TestCase
 {
@@ -82,6 +82,19 @@ final class ArtsSciencesCompetitionTest extends TestCase
         return $this->as->$method($request + ['Token' => $this->people[$who]['token'], 'CompetitionId' => $this->cid ?? 0]);
     }
 
+    /** Call a lib method that takes the player's token first and works out the rest. */
+    private function asPlayer(string $who, string $method, mixed ...$args): array
+    {
+        unset($_SESSION['is_authorized_mundane_id']);
+        return $this->as->$method($this->people[$who]['token'], ...$args);
+    }
+
+    /** The library remembers ladder histories for one request; carry on as in the next one. */
+    private function nextRequest(): void
+    {
+        $this->as = new ArtsSciences();
+    }
+
     private function ok(array $response): mixed
     {
         $this->assertSame(0, $response['Status'], json_encode($response));
@@ -114,6 +127,12 @@ final class ArtsSciencesCompetitionTest extends TestCase
             }
         }
         $this->fail("No field named $name");
+    }
+
+    /** @return array<string, int> criterion name => id */
+    private function criterionIds(?int $cid = null): array
+    {
+        return array_column($this->ok($this->call('officer', 'GetCriteria', ['CompetitionId' => $cid ?? $this->cid])), 'CriterionId', 'Name');
     }
 
     private function one(string $sql): mixed
@@ -347,23 +366,20 @@ final class ArtsSciencesCompetitionTest extends TestCase
             ]));
         }
         $published = array_column($this->ok($this->call('artisan1', 'ComputeResults'))['Entries'], 'Aggregate', 'EntryId')[$ids['entry_artisan1']];
-        unset($_SESSION['is_authorized_mundane_id']);
-        $mine = $this->ok($this->as->GetMyEntryResults($this->people['artisan1']['token'], $ids['entry_artisan1']));
+        $mine = $this->ok($this->asPlayer('artisan1', 'GetMyEntryResults', $ids['entry_artisan1']));
         $this->assertEquals(4.0, $published);
         $this->assertEquals($published, $mine['Aggregate']);
         $this->assertSame('Judge 1', $mine['Feedback'][0]['Judge']);
         $this->assertSame('Lovely stitching', $mine['Feedback'][0]['Feedback'][0]['Feedback']);
         $this->assertStringNotContainsString('Hidden', json_encode($mine));
-        unset($_SESSION['is_authorized_mundane_id']);
-        $this->refused($this->as->GetMyEntryResults($this->people['artisan2']['token'], $ids['entry_artisan1']));
+        $this->refused($this->asPlayer('artisan2', 'GetMyEntryResults', $ids['entry_artisan1']));
     }
 
-    // ---- edits that used to be lost -----------------------------------
+    // ---- what entrants and competing judges see ------------------------
 
     private function mine(string $who): array
     {
-        unset($_SESSION['is_authorized_mundane_id']);
-        return array_column($this->ok($this->as->GetMyEntries($this->people[$who]['token'])), null, 'EntryId');
+        return array_column($this->ok($this->asPlayer($who, 'GetMyEntries')), null, 'EntryId');
     }
 
     public function testEntrantSeesTheirEntryFromOpeningUntilTheResults(): void
@@ -410,6 +426,8 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->publish();
         $this->ok($this->call('judge1', 'ComputeResults'));
     }
+
+    // ---- edits are kept, and refused when they cannot be ----------------
 
     public function testParticipantNotesSurviveAnEditAndAreOfficerOnly(): void
     {
@@ -674,6 +692,20 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->assertArrayNotHasKey('Aggregate', $profile('member')[0]);
     }
 
+    /** Save Design My Profile as its owner. Null leaves a setting alone. */
+    private function saveDesign(string $who, array $set): void
+    {
+        unset($_SESSION['is_authorized_mundane_id']);
+        $keys = ['GivenName', 'Surname', 'OtherName', 'UserName', 'Persona', 'PronounId', 'PronounCustom', 'Email', 'Password',
+            'Restricted', 'BasicFonts', 'DyslexiaFonts', 'Active', 'ParkMemberSince', 'Heraldry', 'DuesDate', 'DuesSemesters',
+            'Waivered', 'ReeveQualified', 'ReeveQualifiedUntil', 'CorporaQualified', 'CorporaQualifiedUntil', 'AboutPersona',
+            'AboutStory', 'NamePrefix', 'NameSuffix', 'PronunciationGuide', 'ColorPrimary', 'ColorAccent', 'ColorSecondary',
+            'HeroOverlay', 'SuffixComma', 'PhotoFocusX', 'PhotoFocusY', 'PhotoFocusSize', 'ShowBeltline', 'ShowFeastPrefs',
+            'ShowMundaneFirst', 'ShowMundaneLast', 'ShowEmail', 'MilestoneConfig', 'NameFont', 'BeltDisplay', 'RemoveDues'];
+        $r = Ork3::$Lib->player->UpdatePlayer(['Token' => $this->people[$who]['token'], 'MundaneId' => $this->people[$who]['mundane_id']] + $set + array_fill_keys($keys, null));
+        $this->assertSame(0, $r['Status'], json_encode($r));
+    }
+
     public function testShowingResultsOnTheProfileIsOffUntilThePlayerTurnsItOn(): void
     {
         $id = $this->people['member']['mundane_id'];
@@ -682,8 +714,12 @@ final class ArtsSciencesCompetitionTest extends TestCase
             return (int)Ork3::$Lib->player->GetPlayer(['Token' => $this->people['member']['token'], 'MundaneId' => $id])['Player']['ShowAsResults'];
         };
         $this->assertSame(0, $shown());
-        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "mundane_design (mundane_id, show_as_results) VALUES ($id, 1) ON DUPLICATE KEY UPDATE show_as_results = 1");
+        $this->saveDesign('member', ['ShowAsResults' => 1]);
         $this->assertSame(1, $shown());
+        $this->saveDesign('member', ['NamePrefix' => 'Artisan']);
+        $this->assertSame(1, $shown(), 'not mentioned, not changed');
+        $this->saveDesign('member', ['ShowAsResults' => 0]);
+        $this->assertSame(0, $shown());
     }
 
     // ---- presets ------------------------------------------------------
@@ -717,7 +753,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
 
     public function testAwardPresetFindsFieldsAndCriteriaByName(): void
     {
-        $doc = array_column($this->ok($this->call('officer', 'GetCriteria')), 'CriterionId', 'Name');
+        $doc = $this->criterionIds();
         $bardic = (int)$this->ok($this->call('officer', 'SaveTaxonomy', ['Name' => 'Bardic']));
         $rules = fn (array $elig, array $ranking): array => ['eligibility' => $elig, 'ranking' => $ranking, 'winners' => ['mode' => 'single']];
         $this->ok($this->call('officer', 'SaveAward', ['Name' => 'Crafty Owl', 'AwardType' => 'custom', 'Rules' => $rules([['kind' => 'field', 'field_taxonomy_id' => $this->field('Owl')]], ['mode' => 'criterion_only', 'criterion_id' => $doc['Craftsmanship']])]));
@@ -731,7 +767,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->assertSame(['Best Bard (needs Bardic)'], $r['Unmatched']);
         $awards = array_column($this->ok($this->call('officer', 'GetAwards', ['CompetitionId' => $other])), null, 'Name');
         $here = array_column($this->ok($this->call('officer', 'GetTaxonomy', ['CompetitionId' => $other])), 'TaxonomyId', 'Name');
-        $crit = array_column($this->ok($this->call('officer', 'GetCriteria', ['CompetitionId' => $other])), 'CriterionId', 'Name');
+        $crit = $this->criterionIds($other);
         $this->assertSame($here['Owl'], $awards['Crafty Owl']['Rules']['eligibility'][0]['field_taxonomy_id']);
         $this->assertSame($crit['Craftsmanship'], $awards['Crafty Owl']['Rules']['ranking']['criterion_id']);
         $this->assertNotSame($here['Owl'], $this->field('Owl'));
@@ -739,15 +775,24 @@ final class ArtsSciencesCompetitionTest extends TestCase
 
     // ---- player merge -------------------------------------------------
 
-    public function testMergedPlayerKeepsEntriesAndJudgeSeats(): void
+    public function testMergedPlayerKeepsEntriesJudgeSeatsAndWins(): void
     {
         $ids = $this->seedJudging();
         $from = $this->people['artisan1']['mundane_id'];
         $to   = $this->people['member']['mundane_id'];
+        $this->ok($this->call('officer', 'SaveJudge', ['MundaneId' => $from, 'Persona' => 'Also judges']));
+        $this->scoreAll($ids, 'judge1', 'artisan1', 5);
+        $this->publish();
+        $rows = fn (int $mundane): array => array_map(
+            fn (string $table): int => (int)$this->one('SELECT COUNT(*) FROM ' . DB_PREFIX . "$table WHERE competition_id = {$this->cid} AND mundane_id = $mundane"),
+            ['as_participant', 'as_judge', 'as_winner'],
+        );
+        $had = $rows($from);
+        $this->assertNotContains(0, $had);
         $this->fixture->insertScopedAuth($this->people['officer']['mundane_id'], 0, 0, 'admin');
         unset($_SESSION['is_authorized_mundane_id']);
         Ork3::$Lib->player->MergePlayer(['Token' => $this->people['officer']['token'], 'FromMundaneId' => $from, 'ToMundaneId' => $to]);
-        $this->assertSame($to, (int)$this->one('SELECT mundane_id FROM ' . DB_PREFIX . "as_participant WHERE participant_id = {$ids['artisan1']}"));
+        $this->assertSame([$had, [0, 0, 0]], [$rows($to), $rows($from)]);
     }
 
     // ---- scoring ---------------------------------------------------------
@@ -755,7 +800,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
     /** @param array<string, float|int> $scores criterion name => score */
     private function ballot(array $ids, string $judge, string $entry, array $scores): void
     {
-        $criteria = array_column($this->ok($this->call('officer', 'GetCriteria')), 'CriterionId', 'Name');
+        $criteria = $this->criterionIds();
         foreach ($scores as $name => $score) {
             $this->ok($this->call($judge, 'SaveScore', ['EntryId' => $ids["entry_$entry"], 'JudgeId' => $ids[$judge], 'CriterionId' => $criteria[$name], 'Score' => $score]));
         }
@@ -776,10 +821,10 @@ final class ArtsSciencesCompetitionTest extends TestCase
         }
     }
 
-    /** A third judge or a further entry, added to the ids from seedJudging. */
-    private function addEntry(array &$ids, string $name, string $artisan, string $field, ?int $taxonomy = null): string
+    /** A further entry, added to the ids from seedJudging. Returns the key it wins under. */
+    private function addEntry(array &$ids, string $name, string $artisan, string $field): string
     {
-        $ids["entry_$name"] = (int)$this->ok($this->call('officer', 'SaveEntry', ['Override' => 1, 'ParticipantId' => $ids[$artisan], 'TaxonomyId' => $taxonomy ?? $this->field($field), 'Title' => $name, 'Status' => 'checked_in']));
+        $ids["entry_$name"] = (int)$this->ok($this->call('officer', 'SaveEntry', ['Override' => 1, 'ParticipantId' => $ids[$artisan], 'TaxonomyId' => $this->field($field), 'Title' => $name, 'Status' => 'checked_in']));
         return 'e' . $ids["entry_$name"];
     }
 
@@ -840,7 +885,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->assertSame(3.5, $this->scored($ids, 'artisan1')['Aggregate']);
         $this->assertSame(3.5, $this->scored($ids, 'artisan2')['Aggregate']);
 
-        $c = array_column($this->ok($this->call('officer', 'GetCriteria')), 'CriterionId', 'Name');
+        $c = $this->criterionIds();
         foreach ([-1, 'lots', 101] as $bad) {
             $this->refused($this->call('officer', 'SaveCriterion', ['CriterionId' => $c['Craft'], 'Name' => 'Craft', 'Weight' => $bad]), 'weight');
         }
@@ -885,7 +930,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->ballot($ids, 'judge1', 'artisan1', ['Craft' => 5, 'Research' => 3]);
         $this->ballot($ids, 'judge1', 'artisan2', ['Craft' => 3, 'Research' => 5]);
         $this->ballot($ids, 'judge1', 'third', ['Craft' => 3, 'Research' => 5]);
-        $research = array_column($this->ok($this->call('officer', 'GetCriteria')), 'CriterionId', 'Name')['Research'];
+        $research = $this->criterionIds()['Research'];
         $by = [['kind' => 'higher_in_criterion', 'criterion_id' => $research]];
         $this->award('Joint', ['tiebreakers' => $by, 'allow_co_winners' => 1]);
         $this->award('Podium', ['tiebreakers' => $by, 'winners' => ['mode' => 'top_n', 'n' => 3]]);
@@ -1125,21 +1170,6 @@ final class ArtsSciencesCompetitionTest extends TestCase
         return (int)$this->ok($this->call('officer', 'SaveDivision', $more + ['Name' => $name, 'Caps' => $caps]))['DivisionId'];
     }
 
-    private function capped(string $name, array $caps): int
-    {
-        return (int)$this->ok($this->call('officer', 'SaveAward', ['Name' => $name, 'AwardType' => 'custom', 'Rules' => ['eligibility' => [['kind' => 'ladder_caps', 'caps' => $caps]]]]));
-    }
-
-    private function resultOf(string $who, string $award): array
-    {
-        foreach ($this->ok($this->call($who, 'ComputeResults'))['Awards'] as $a) {
-            if ($a['Award']['Name'] === $award) {
-                return $a;
-            }
-        }
-        $this->fail("No award named $award");
-    }
-
     public function testOfficersAndJudgesSetUpDivisions(): void
     {
         $this->refused($this->call('member', 'SaveDivision', ['Name' => 'Novice']));
@@ -1209,33 +1239,32 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->hold('member', 25, 6, date('Y-m-d', strtotime('+5 days')));
         $this->assertSame('', $this->section('member')['Divisions'][1]['Over'], 'the sixth came on the day');
         $this->ok($this->call('officer', 'UpdateCompetition', ['CompetitionDate' => date('Y-m-d', strtotime('+6 days'))]));
-        $this->as = new ArtsSciences();
+        $this->nextRequest();
         $this->assertSame('Dragon 6, limit 5', $this->section('member')['Divisions'][1]['Over']);
     }
 
     public function testALadderLimitSuggestsTheBestNoviceInASingleDivision(): void
     {
         $this->hold('artisan1', 25, 7); // the best entry, an Owl, by somebody well up the Dragon ladder
-        $id = $this->capped('Newcomer', [24 => 5, 25 => 5, 26 => 5]);
+        $this->award('Newcomer', ['eligibility' => [['kind' => 'ladder_caps', 'caps' => [24 => 5, 25 => 5, 26 => 5]]]]);
         $this->refused($this->call('officer', 'SaveAward', ['Name' => 'X', 'AwardType' => 'custom', 'Rules' => ['eligibility' => [['kind' => 'ladder_caps', 'caps' => []]]]]), 'at least one ladder');
         $ids = $this->seedJudging();
         $this->scoreAll($ids, 'judge1', 'artisan1', 5);
         $this->scoreAll($ids, 'judge1', 'artisan2', 3);
-        $this->assertSame($ids['entry_artisan1'], $this->resultOf('officer', 'Best in Show')['Suggested'][0]['EntryId']);
+        $this->assertSame($ids['entry_artisan1'], $this->awards()['Best in Show']['Suggested'][0]['EntryId']);
         foreach (['Newcomer', 'Best Novice Entry'] as $award) {
-            $a = $this->resultOf('officer', $award);
+            $a = $this->awards()[$award];
             $this->assertSame([$ids['entry_artisan2']], array_column($a['Candidates'], 'EntryId'), $award);
             $this->assertSame([], $a['Warnings']);
         }
         // Without an ORK account there is nothing to check, and the officer is told, not the judge.
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "as_participant SET mundane_id = NULL WHERE participant_id = {$ids['artisan2']}");
-        $this->as = new ArtsSciences();
-        $this->assertSame(['unknown_ladder'], array_column($this->resultOf('officer', 'Newcomer')['Warnings'], 'kind'));
-        $this->as = new ArtsSciences();
-        $judge = $this->resultOf('judge1', 'Newcomer');
+        $this->nextRequest();
+        $this->assertSame(['unknown_ladder'], array_column($this->awards()['Newcomer']['Warnings'], 'kind'));
+        $this->nextRequest();
+        $judge = $this->awards('judge1')['Newcomer'];
         $this->assertSame([], $judge['Warnings']);
         $this->assertArrayNotHasKey('LadderCounts', $judge['Suggested'][0]);
-        $this->assertGreaterThan(0, $id);
     }
 
     public function testAnAwardForADivisionLooksOnlyInsideIt(): void
@@ -1252,14 +1281,14 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $place('artisan1', $open);
         $this->scoreAll($ids, 'judge1', 'artisan1', 5);
         $this->scoreAll($ids, 'judge1', 'artisan2', 3);
-        $this->assertSame([], $this->resultOf('officer', 'Best Novice Entry')['Suggested'], 'an entry in no division is in none');
+        $this->assertSame([], $this->awards()['Best Novice Entry']['Suggested'], 'an entry in no division is in none');
         $checks = json_encode($this->ok($this->call('officer', 'ComputeResults'))['Checks'], JSON_UNESCAPED_UNICODE);
         $this->assertStringContainsString('in no division', $checks);
 
         $place('artisan2', $novice);
         $bundle = $this->ok($this->call('officer', 'ComputeResults'));
         $this->assertStringContainsString('Dragon 7, limit 5', json_encode($bundle['Checks'], JSON_UNESCAPED_UNICODE));
-        $a = $this->resultOf('officer', 'Best Novice Entry');
+        $a = $this->awards()['Best Novice Entry'];
         $this->assertSame([[$ids['entry_artisan2']], ['past_division']], [array_column($a['Suggested'], 'EntryId'), array_column($a['Warnings'], 'kind')]);
         $rows = array_column($bundle['Entries'], null, 'EntryId');
         $this->assertSame([2, 1, 'Novice'], [$rows[$ids['entry_artisan2']]['Rank'], $rows[$ids['entry_artisan2']]['DivisionRank'], $rows[$ids['entry_artisan2']]['DivisionName']]);
@@ -1287,7 +1316,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         }
     }
 
-    // ---- code review ---------------------------------------------------
+    // ---- saves and deletes that are refused -----------------------------
 
     public function testWhatAnAwardNeedsCannotBeDeleted(): void
     {
@@ -1304,7 +1333,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->ok($this->call('officer', 'DeleteAward', ['AwardId' => $id]));
         $this->ok($this->call('officer', 'DeleteTaxonomy', ['TaxonomyId' => $brewing]));
 
-        $crit = array_column($this->ok($this->call('officer', 'GetCriteria')), 'CriterionId', 'Name');
+        $crit = $this->criterionIds();
         $this->refused($this->call('officer', 'DeleteCriterion', ['CriterionId' => $crit['Documentation']]), 'Best Documentation');
         foreach ([
             ['eligibility' => [['kind' => 'min_criterion', 'criterion_id' => $crit['Complexity'], 'threshold' => 3]]],
@@ -1327,6 +1356,8 @@ final class ArtsSciencesCompetitionTest extends TestCase
             $this->refused($this->call('officer', 'SaveAward', ['Name' => 'X', 'AwardType' => 'custom', 'Rules' => ['eligibility' => [$rule]]]), 'Enter');
         }
     }
+
+    // ---- what stays hidden or unchanged ---------------------------------
 
     public function testACompetingJudgeCannotPreviewTheStandings(): void
     {
@@ -1376,7 +1407,7 @@ final class ArtsSciencesCompetitionTest extends TestCase
         $this->assertSame([4.0, 'Lovely'], [$before[0]['Score'], $before[0]['Feedback']]);
         $this->publish();
         $this->ok($this->call('officer', 'SaveScore', ['EntryId' => $ids['entry_artisan1'], 'JudgeId' => $ids['judge1'], 'CriterionId' => $before[0]['CriterionId'], 'Score' => 1, 'Feedback' => 'Changed', 'Override' => 1]));
-        $this->as = new ArtsSciences();
+        $this->nextRequest();
         $this->assertEquals($before, $this->ok($this->call('officer', 'GetResultScores')));
         $this->refused($this->call('judge1', 'GetResultScores'));
     }
