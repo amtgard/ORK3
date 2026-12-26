@@ -17,8 +17,7 @@
  * awards_id, portfolio_mundane_id, made_for_id, ext, token, width, height,
  * caption, created_by, created_at). A "target" is a ($kind, $id) pair: 'rec'
  * (recommendations_id), 'award' (awards_id) or 'portfolio'
- * (portfolio_mundane_id). Callers pass only a $kind they validated with
- * hasKind().
+ * (portfolio_mundane_id).
  */
 class AwardPhotoStore extends Ork3
 {
@@ -26,24 +25,14 @@ class AwardPhotoStore extends Ork3
     public const KIND_AWARD = 'award';
     public const KIND_PORTFOLIO = 'portfolio';
 
-    /** True for a $kind this store knows how to address. */
-    public static function hasKind(string $kind): bool
+    /** The target column for a $kind; an unknown one throws. */
+    public static function column(string $kind): string
     {
-        return self::column($kind) !== null;
-    }
-
-    /** The target column for a $kind, or null for an unknown one. */
-    public static function column(string $kind): ?string
-    {
-        if ($kind === self::KIND_REC) {
-            return 'recommendations_id';
-        }
-
-        if ($kind === self::KIND_AWARD) {
-            return 'awards_id';
-        }
-
-        return $kind === self::KIND_PORTFOLIO ? 'portfolio_mundane_id' : null;
+        return match ($kind) {
+            self::KIND_REC => 'recommendations_id',
+            self::KIND_AWARD => 'awards_id',
+            self::KIND_PORTFOLIO => 'portfolio_mundane_id',
+        };
     }
 
     // -----------------------------------------------------------------------
@@ -65,20 +54,18 @@ class AwardPhotoStore extends Ork3
     /**
      * Rows for a set of recommendations, oldest first.
      *
-     * @param int[] $recIds already sanitized (positive, unique)
+     * @param int[] $recIds
      * @return list<array>
      */
     public function forRecs(array $recIds): array
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $recIds), function ($i) {
-            return $i > 0;
-        })));
-        if (empty($ids)) {
+        $ids = $this->idList($recIds);
+        if ($ids === '') {
             return [];
         }
 
         return $this->fetchAll(
-            'SELECT * FROM ' . DB_PREFIX . 'award_photo WHERE recommendations_id IN (' . implode(',', $ids) . ')
+            'SELECT * FROM ' . DB_PREFIX . 'award_photo WHERE recommendations_id IN (' . $ids . ')
               ORDER BY award_photo_id'
         );
     }
@@ -87,7 +74,7 @@ class AwardPhotoStore extends Ork3
     public function forTarget(string $kind, int $id): array
     {
         $col = self::column($kind);
-        if ($col === null || $id <= 0) {
+        if ($id <= 0) {
             return [];
         }
         $photo = $this->photo();
@@ -103,18 +90,9 @@ class AwardPhotoStore extends Ork3
         return $rows;
     }
 
-    /** Rows on one award, oldest first. @return list<array> */
-    public function forAward(int $awardsId): array
-    {
-        return $this->forTarget(self::KIND_AWARD, $awardsId);
-    }
-
     public function countFor(string $kind, int $id): int
     {
         $col = self::column($kind);
-        if ($col === null) {
-            return 0;
-        }
         $r = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'award_photo WHERE ' . $col . ' = ' . $id);
 
         return $r === null ? 0 : (int) $r['n'];
@@ -128,16 +106,14 @@ class AwardPhotoStore extends Ork3
      */
     public function idsUploadedBy(int $uploader, array $photoIds): array
     {
-        $ids = array_values(array_filter(array_map('intval', $photoIds), function ($i) {
-            return $i > 0;
-        }));
-        if (empty($ids)) {
+        $ids = $this->idList($photoIds);
+        if ($ids === '') {
             return [];
         }
         $out = [];
         foreach ($this->fetchAll(
             'SELECT award_photo_id FROM ' . DB_PREFIX . 'award_photo
-              WHERE created_by = ' . $uploader . ' AND award_photo_id IN (' . implode(',', $ids) . ')'
+              WHERE created_by = ' . $uploader . ' AND award_photo_id IN (' . $ids . ')'
         ) as $row) {
             $out[] = (int) $row['award_photo_id'];
         }
@@ -153,16 +129,14 @@ class AwardPhotoStore extends Ork3
      */
     public function countsForAwards(array $awardsIds): array
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $awardsIds), function ($i) {
-            return $i > 0;
-        })));
-        if (empty($ids)) {
+        $ids = $this->idList($awardsIds);
+        if ($ids === '') {
             return [];
         }
         $out = [];
         foreach ($this->fetchAll(
             'SELECT awards_id, COUNT(*) AS n FROM ' . DB_PREFIX . 'award_photo
-              WHERE awards_id IN (' . implode(',', $ids) . ') GROUP BY awards_id'
+              WHERE awards_id IN (' . $ids . ') GROUP BY awards_id'
         ) as $row) {
             $out[(int) $row['awards_id']] = (int) $row['n'];
         }
@@ -192,14 +166,11 @@ class AwardPhotoStore extends Ork3
         if ($mundaneId <= 0 || (!$allowRevoked && (int) $awards->revoked !== 0)) {
             return null;
         }
-        $mundane = new yapo($this->db, DB_PREFIX . 'mundane');
-        $mundane->clear();
-        $mundane->mundane_id = $mundaneId;
 
         return [
             'AwardsId'  => (int) $awards->awards_id,
             'MundaneId' => $mundaneId,
-            'ParkId'    => $mundane->find() ? (int) $mundane->park_id : 0,
+            'ParkId'    => $this->portfolioTarget($mundaneId)['ParkId'] ?? 0,
         ];
     }
 
@@ -248,7 +219,7 @@ class AwardPhotoStore extends Ork3
     public function insert(string $kind, int $targetId, string $ext, string $token, int $width, int $height, string $caption, int $createdBy, int $madeForId = 0): int
     {
         $col = self::column($kind);
-        if ($col === null || $targetId <= 0) {
+        if ($targetId <= 0) {
             return 0;
         }
         $photo = $this->photo();
@@ -325,34 +296,27 @@ class AwardPhotoStore extends Ork3
     public function begin(): bool
     {
         $this->db->Clear();
-        if (method_exists($this->db, 'BeginTrans')) {
-            if ($this->db->BeginTrans() && $this->db->InTrans()) {
-                return true;
-            }
-            $this->db->RollbackTrans();
-
-            return false;
+        if ($this->db->BeginTrans() && $this->db->InTrans()) {
+            return true;
         }
+        $this->db->RollbackTrans();
 
-        return $this->run('START TRANSACTION');
+        return false;
     }
 
     public function commit(): bool
     {
         $this->db->Clear();
 
-        return method_exists($this->db, 'CommitTrans') ? (bool) $this->db->CommitTrans() : $this->run('COMMIT');
+        return (bool) $this->db->CommitTrans();
     }
 
     public function rollback(): bool
     {
         $this->db->Clear();
-        if (method_exists($this->db, 'RollbackTrans')) {
-            // Depth 0 (after a failed COMMIT): end whatever the server still holds.
-            return $this->db->RollbackTrans() || !$this->db->InTrans() || (bool) $this->db->ExecuteChecked('ROLLBACK');
-        }
 
-        return $this->run('ROLLBACK');
+        // Depth 0 (after a failed COMMIT): end whatever the server still holds.
+        return $this->db->RollbackTrans() || !$this->db->InTrans() || (bool) $this->db->ExecuteChecked('ROLLBACK');
     }
 
     // -----------------------------------------------------------------------
@@ -377,6 +341,14 @@ class AwardPhotoStore extends Ork3
         }
 
         return $row;
+    }
+
+    /** Positive, unique ids as a SQL IN-list body; '' when there are none. */
+    private function idList(array $ids): string
+    {
+        return implode(',', array_unique(array_filter(array_map('intval', $ids), function ($i) {
+            return $i > 0;
+        })));
     }
 
     /** @return list<array> */
@@ -408,11 +380,7 @@ class AwardPhotoStore extends Ork3
     private function run(string $sql): bool
     {
         $this->db->Clear();
-        if (method_exists($this->db, 'ExecuteChecked')) {
-            return (bool) $this->db->ExecuteChecked($sql);
-        }
-        $this->db->Execute($sql);
 
-        return true;
+        return (bool) $this->db->ExecuteChecked($sql);
     }
 }

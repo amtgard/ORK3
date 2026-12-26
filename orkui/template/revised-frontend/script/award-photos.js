@@ -4,7 +4,7 @@
  * Loaded by revised-frontend/_award_info_modal.tpl before award-info-modal.js, and
  * consumed by that script, revised.js (the recommend modals), the player profile's
  * Recommendations tab, the Recommendations Manager and the Artisan Portfolio page.
- * The base URL, CSRF token, viewer, kingdom and per-item cap come from the modal
+ * The base URL, CSRF token, viewer, kingdom and field limits come from the modal
  * overlay's data attributes (an anonymous viewer has an empty token, so no
  * upload/delete/tag control is drawn).
  *
@@ -27,7 +27,9 @@
     var rmShell = ov.classList.contains('rm-modal-overlay');
     var viewer = parseInt(ov.getAttribute('data-viewer'), 10) || 0;
     var kingdom = parseInt(ov.getAttribute('data-kid'), 10) || 0;
-    var MAX_ARTISANS = parseInt(ov.getAttribute('data-max-artisans'), 10) || 6;
+    var MAX_ARTISANS = parseInt(ov.getAttribute('data-max-artisans'), 10);
+    var CAPTION_MAX = parseInt(ov.getAttribute('data-caption-max'), 10);
+    var NOTE_MAX = parseInt(ov.getAttribute('data-note-max'), 10);
     // nginx caps request bodies near 1 MB, so anything bigger is shrunk first.
     var UPLOAD_LIMIT = 950 * 1024;
     var TYPES = ['image/jpeg', 'image/png'];
@@ -145,7 +147,7 @@
     // defaults.
     function upload(kind, id, blob, caption, cb, extra) {
         var fields = [
-            ['Kind', kind], ['Id', id], ['Caption', (caption || '').substring(0, 140)],
+            ['Kind', kind], ['Id', id], ['Caption', caption || ''],
             ['Photo', blob, blob.type === 'image/png' ? 'photo.png' : 'photo.jpg']
         ];
         if (extra && typeof extra.artisans === 'string') fields.push(['Artisans', extra.artisans]);
@@ -170,29 +172,31 @@
     }
     // The delete and remove-tag buttons: confirm, post, announce. A data-mundane-id
     // names whose tag goes (a Legend's manager acting for them).
-    function confirmPost(btn, question, action, type) {
-        if (!window.confirm(question)) return;
+    function confirmPost(btn, ask, action, type) {
         var fig = btn.closest('.pn-ai-photo');
         var host = fig.parentNode.classList.contains('pn-ai-photos') ? fig.parentNode.parentNode : fig.parentNode;
         var id = btn.getAttribute('data-photo-id');
         var who = +btn.getAttribute('data-mundane-id') || 0;
         var fields = [['PhotoId', id]];
         if (who) fields.push(['MundaneId', who]);
-        btn.disabled = true;
-        post(action, fields, function(err) {
-            if (err) { btn.disabled = false; showError(host, err); return; }
-            changed(type, id, null, { mundaneId: who || viewer });
-        });
+        ask.run = function() {
+            btn.disabled = true;
+            post(action, fields, function(err) {
+                if (err) { btn.disabled = false; showError(host, err); return; }
+                changed(type, id, null, { mundaneId: who || viewer });
+            });
+        };
+        confirmDialog(btn, ask);
     }
     document.addEventListener('click', function(e) {
         var b = e.target.closest ? e.target.closest('.pn-ai-photo-del, .pn-ai-photo-tag, .pn-ai-photo-untag') : null;
         if (!b) return;
         if (b.classList.contains('pn-ai-photo-del')) {
-            confirmPost(b, 'Delete this photo?', 'award_photo_delete', 'delete');
+            confirmPost(b, { title: 'Delete photo', action: 'Delete', question: 'Delete this photo?' }, 'award_photo_delete', 'delete');
         } else if (b.classList.contains('pn-ai-photo-untag')) {
-            confirmPost(b, b.hasAttribute('data-mundane-id')
+            confirmPost(b, { title: 'Remove tag', action: 'Remove', question: b.hasAttribute('data-mundane-id')
                 ? 'Remove this Legend\u2019s tag? Their name comes off this photo everywhere and stays off. To only keep it out of their portfolio, use Hide there instead.'
-                : 'Remove your tag? Your name comes off this photo everywhere, and nobody else will be able to tag you on it again. To keep the credit but leave it out of your Artisan Portfolio, use Hide there instead.', 'award_photo_untag_me', 'untag');
+                : 'Remove your tag? Your name comes off this photo everywhere, and nobody else will be able to tag you on it again. To keep the credit but leave it out of your Artisan Portfolio, use Hide there instead.' }, 'award_photo_untag_me', 'untag');
         } else {
             b.focus();   // the dialog returns focus here (Safari does not focus on click)
             editPhoto(b);
@@ -269,7 +273,7 @@
                     + (p.fixed ? '' : '<button type="button" class="pn-ai-chip-x" data-id="' + p.MundaneId + '" aria-label="Remove ' + esc(p.Persona) + '">&times;</button>');
                 if (opts.single) return '<li class="pn-ai-chip">' + chip + '</li>';
                 return '<li class="pn-ai-person"><span class="pn-ai-chip">' + chip + '</span>'
-                    + '<input type="text" class="pn-ai-person-note' + (rmShell ? ' rm-input' : '') + '" data-id="' + p.MundaneId + '" maxlength="60" autocomplete="off"'
+                    + '<input type="text" class="pn-ai-person-note' + (rmShell ? ' rm-input' : '') + '" data-id="' + p.MundaneId + '" maxlength="' + NOTE_MAX + '" autocomplete="off"'
                     + ' value="' + esc(p.Note) + '" placeholder="What they made, e.g. surcoat" aria-label="What ' + esc(p.Persona) + ' made"></li>';
             }).join('');
             chips.hidden = !selected.length;
@@ -524,6 +528,22 @@
         el.classList.add('pn-open');
         return ctx;
     }
+    // Ask before something destructive. o: title, action (button label), question
+    // (plain text, may hold a persona), run(). openDialog rather than orkConfirm:
+    // the two orkConfirm versions on these pages take different arguments, and one
+    // opens underneath the award modal.
+    function confirmDialog(btn, o) {
+        btn.focus();   // the dialog returns focus here (Safari does not focus on click)
+        var ctx = openDialog({
+            title: o.title,
+            action: o.action,
+            body: '<p>' + esc(o.question) + '</p>',
+            onAction: function(ctx) { ctx.close(); o.run(); }
+        });
+        if (!ctx) return;
+        ctx.sync();
+        ctx.role('action').focus();
+    }
 
     // Said wherever a direct upload tags somebody who will have to approve it.
     var APPROVAL = '<p class="pn-ai-note" data-role="approval" hidden>People you tag are asked to approve it first.</p>';
@@ -535,6 +555,13 @@
         if (el) el.hidden = !people.some(function(p) { return p.MundaneId !== owner && p.MundaneId !== viewer; });
         el = ctx.role('reapproval');
         if (el) el.hidden = !people.some(function(p) { return p.MundaneId !== owner; });
+    }
+
+    // Said wherever a recommendation's photo is chosen.
+    var REC_SHOWS = 'Once the recommendation is granted, anyone can see this photo and its caption in their Artisan Portfolio, even if the recommendation is Monarchy Only. If it isn\u2019t something they made, remove their name above.';
+    function captionField(value) {
+        return '<div class="pn-rec-field"><label for="pn-ai-caption">Caption (optional)</label>'
+            + '<input type="text" id="pn-ai-caption" data-role="caption" maxlength="' + CAPTION_MAX + '" value="' + esc(value) + '"' + (rmShell ? ' class="rm-input"' : '') + '></div>';
     }
 
     // ---- Upload dialog ------------------------------------------------------
@@ -554,12 +581,11 @@
                 + '<div><button type="button" class="' + btnClass(false) + '" data-role="pick"><i class="fas fa-image"></i> Choose photo</button></div>'
                 + '<p class="pn-ai-note" data-role="hint">JPEG or PNG. Large images are shrunk automatically.</p>'
                 + '<img class="pn-ai-upload-preview" data-role="preview" alt="Selected photo preview" hidden>'
-                + '<div class="pn-rec-field"><label for="pn-ai-upload-caption">Caption (optional)</label>'
-                + '<input type="text" id="pn-ai-upload-caption" data-role="caption" maxlength="140"' + (rmShell ? ' class="rm-input"' : '') + '></div>'
+                + captionField('')
                 + '<div class="pn-rec-field" data-role="madeby"></div>'
                 + (portfolio ? APPROVAL + '<div class="pn-rec-field" data-role="madefor"></div>' : '')
                 + '<p class="pn-ai-note">' + (kind === 'rec'
-                    ? 'Once the recommendation is granted, anyone can see this photo and its caption in their Artisan Portfolio, even if the recommendation is Monarchy Only. If it isn\u2019t something they made, remove their name above.'
+                    ? REC_SHOWS
                     : portfolio ? 'Shows in your Artisan Portfolio, and in that of anyone else you tag once they approve it.'
                     : 'Shows in their Artisan Portfolio.') + '</p>',
             onAction: function(ctx) {
@@ -635,10 +661,7 @@
             title: 'Edit photo',
             action: 'Save',
             busyLabel: 'Saving…',
-            body: (hasCaption
-                    ? '<div class="pn-rec-field"><label for="pn-ai-edit-caption">Caption (optional)</label>'
-                        + '<input type="text" id="pn-ai-edit-caption" data-role="caption" maxlength="140" value="' + esc(data.caption) + '"' + (rmShell ? ' class="rm-input"' : '') + '></div>'
-                    : '')
+            body: (hasCaption ? captionField(data.caption) : '')
                 + '<div class="pn-rec-field" data-role="madeby"></div>'
                 + (direct ? APPROVAL + '<div class="pn-rec-field" data-role="madefor"></div>' + REAPPROVAL : ''),
             onAction: function(ctx) {
@@ -716,14 +739,14 @@
         var ids = wrap.querySelector('input[name="PhotoArtisans"]');
         if (!ids) return;
         var p = wrap.querySelector('input[type="file"]').value ? wrap.ornPicker : null;
-        function ride(input, value) {
+        function setPosted(input, value) {
             input.disabled = value === null;
             input.value = value || '';
         }
-        ride(ids, p && p.changed() ? p.ids().join(',') : null);
-        ride(wrap.querySelector('input[name="PhotoArtisanNotes"]'), p ? p.notes(true) : null);
+        setPosted(ids, p && p.changed() ? p.ids().join(',') : null);
+        setPosted(wrap.querySelector('input[name="PhotoArtisanNotes"]'), p ? p.notes(true) : null);
     }
-    function follow(wrap) {
+    function syncRecipient(wrap) {
         var p = wrap.ornPicker, who = recipientOf(wrap);
         if (!p) return;
         var list = who ? [{ MundaneId: who.MundaneId, Persona: who.Persona, hint: 'recommended' }] : [];
@@ -738,10 +761,12 @@
                 selected: who ? [who] : [],
                 onChange: function() { syncPosted(wrap); }
             });
-            follow(wrap);
+            syncRecipient(wrap);
         }
         host.hidden = !on;
-        wrap.querySelector('.pn-photo-shows').hidden = !on;
+        var shows = wrap.querySelector('.pn-photo-shows');
+        shows.textContent = REC_SHOWS;
+        shows.hidden = !on;
         syncPosted(wrap);
     }
     function setRecipient(prefix, who) {
@@ -749,7 +774,7 @@
         if (!input) return;
         var wrap = input.closest('.pn-photo-field');
         wrap.ornRecipient = who && +who.MundaneId > 0 ? who : null;
-        follow(wrap);
+        syncRecipient(wrap);
     }
     function resetField(prefix) {
         var input = gid(prefix + '-photo');
@@ -808,14 +833,16 @@
     });
 
     window.ornAwardPhotos = {
-        max: parseInt(ov.getAttribute('data-max-photos'), 10) || 0,
         canWrite: !!csrf,
+        uir: uir,
         esc: esc,
+        people: people,
         figure: figure,
         thumbs: thumbs,
         prepare: prepare,
         upload: upload,
         post: post,
+        confirm: confirmDialog,
         changed: changed,
         dialog: dialog,
         showError: showError,

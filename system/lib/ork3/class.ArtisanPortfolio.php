@@ -8,7 +8,7 @@
  * comes in explicitly from the UI session.
  *
  * What is visible is ArtisanTagStore's one predicate. What a viewer may do with
- * an item is AwardPhoto::markDeletable. A photo that came from a recommendation
+ * an item is AwardPhoto::withViewerFlags. A photo that came from a recommendation
  * is published WITHOUT any trace of it: empty Context, and the same keys as any
  * other item. Tags waiting for approval, and items the artisan hid, are listed
  * apart, only to the player (or a Legend's manager); nothing else says that
@@ -68,20 +68,17 @@ class ArtisanPortfolio extends Ork3
      */
     public function summary(int $mundaneId, int $viewer): array
     {
+        $svc    = Ork3::$Lib->awardphoto;
         $tags   = Ork3::$Lib->artisantagstore;
         $total  = $tags->portfolioCount($mundaneId);
-        $latest = [];
-        if ($total > 0) {
-            foreach ($this->items($mundaneId, $viewer, $tags->portfolioRows($mundaneId, self::SUMMARY_LATEST, 0)) as $item) {
-                unset($item['CreatedAt'], $item['Context'], $item['MadeFor'], $item['OwnerId'], $item['ViewerCanUntagLegend'], $item['ViewerCanHide']);
-                $latest[] = $item;
-            }
-        }
+        $latest = $total > 0
+            ? $svc->withArtisans(array_map([AwardPhoto::class, 'payload'], $tags->portfolioRows($mundaneId, self::SUMMARY_LATEST, 0)))
+            : [];
 
         return [
             'Total'        => $total,
             'Latest'       => $latest,
-            'PendingCount' => Ork3::$Lib->awardphoto->mayActFor($viewer, $mundaneId) ? $tags->pendingCount($mundaneId) : 0,
+            'PendingCount' => $svc->mayActFor($viewer, $mundaneId) ? $tags->pendingCount($mundaneId) : 0,
         ];
     }
 
@@ -146,11 +143,11 @@ class ArtisanPortfolio extends Ork3
                 'MonarchyOnly'    => (int) $row['rec_monarchy_only'],
                 'PassedToLocal'   => (int) $row['rec_passed_to_local'],
             ]);
-            $photo = $svc->markDeletable($viewer, AwardPhotoStore::KIND_REC, (int) $row['rec_recipient_id'], (int) $row['rec_park_id'], [$photo])[0];
+            $photo = $svc->withViewerFlags($viewer, AwardPhotoStore::KIND_REC, (int) $row['rec_recipient_id'], (int) $row['rec_park_id'], [$photo])[0];
             $photo['ViewerCanDelete']      = $may && $photo['ViewerCanDelete'];
             $photo['ViewerCanEditCaption'] = $may && $photo['ViewerCanEditCaption'];
         } elseif ((int) $row['awards_id'] > 0) {
-            $photo = $svc->markDeletable($viewer, AwardPhotoStore::KIND_AWARD, (int) $row['award_recipient_id'], (int) $row['award_park_id'], [$photo])[0];
+            $photo = $svc->withViewerFlags($viewer, AwardPhotoStore::KIND_AWARD, (int) $row['award_recipient_id'], (int) $row['award_park_id'], [$photo])[0];
             $context['AwardName'] = (string) ($row['award_name'] ?? '');
             $context['AwardsId']  = (int) $row['awards_id'];
             $context['Date']      = (string) ($row['award_date'] ?? '');
@@ -158,7 +155,7 @@ class ArtisanPortfolio extends Ork3
             $forName = (string) ($row['award_recipient_persona'] ?? '');
         } else {
             $isUpload = true;
-            $photo = $svc->markDeletable($viewer, AwardPhotoStore::KIND_PORTFOLIO, (int) $row['portfolio_mundane_id'], (int) $row['owner_park_id'], [$photo])[0];
+            $photo = $svc->withViewerFlags($viewer, AwardPhotoStore::KIND_PORTFOLIO, (int) $row['portfolio_mundane_id'], (int) $row['owner_park_id'], [$photo])[0];
             // made_for_id may name a player who is gone; then there is no "For".
             if ($row['made_for_persona'] !== null) {
                 $forId   = (int) $row['made_for_id'];

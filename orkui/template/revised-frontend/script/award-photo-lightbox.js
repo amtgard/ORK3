@@ -3,10 +3,12 @@
  * thumbnail) to view the full image. Esc / backdrop click / close button dismiss it;
  * left/right arrows step through the thumbs sharing the same data-group.
  * No jQuery, no stylesheet dependency beyond award-info.css; the caption is shown
- * as text (textContent) and as the image's alt.
+ * as text (textContent) and as the image's alt. Needs award-photos.js.
  * =========================================================== */
 (function() {
-    if (window.ornPhotoLightbox) return;
+    var photos = window.ornAwardPhotos;
+    // Without award-photos.js a thumbnail stays a plain link to the image.
+    if (window.ornPhotoLightbox || !photos) return;
     var box = null, img = null, cap = null, items = [], idx = 0, lastFocus = null;
 
     function build() {
@@ -32,18 +34,8 @@
     function credit(data) {
         var by = box.querySelector('.pn-ai-lb-by'), list = [];
         try { list = JSON.parse(data || '[]'); } catch (e) { /* no credit */ }
-        var ov = document.getElementById('pn-award-info-overlay');
-        var uir = (ov && ov.getAttribute('data-uir')) || '/orkui/';
-        by.textContent = list.length ? 'Made by ' : '';
         by.hidden = !list.length;
-        list.forEach(function(a, i) {
-            var link = document.createElement('a');
-            link.href = uir + 'Player/portfolio/' + (+a.MundaneId);
-            link.textContent = a.Persona;
-            if (i) by.appendChild(document.createTextNode(', '));
-            by.appendChild(link);
-            if (a.Note) by.appendChild(document.createTextNode(' (' + a.Note + ')'));
-        });
+        by.innerHTML = list.length ? 'Made by ' + photos.people(list) : '';   // people() escapes
     }
     function show() {
         var it = items[idx];
@@ -85,10 +77,10 @@
     // award modal underneath it.
     document.addEventListener('keydown', function(e) {
         if (!isOpen()) return;
-        if (e.key === 'Escape' || e.keyCode === 27) { e.stopPropagation(); e.preventDefault(); close(); }
-        else if (e.key === 'Tab' && window.ornAwardPhotos) { e.stopPropagation(); window.ornAwardPhotos.trapTab(e, box); }
+        if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); }
+        else if (e.key === 'Tab') { e.stopPropagation(); photos.trapTab(e, box); }
         else if (e.key === 'ArrowLeft' && items.length > 1) { e.stopPropagation(); step(-1); }
         else if (e.key === 'ArrowRight' && items.length > 1) { e.stopPropagation(); step(1); }
     }, true);
-    window.ornPhotoLightbox = { open: open, close: close };
+    window.ornPhotoLightbox = true;
 })();

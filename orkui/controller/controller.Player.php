@@ -397,35 +397,8 @@ class Controller_Player extends Controller
                         $this->request->clear('Player_profile');
                         if ($r['Status'] == 0) {
                             // Optional photo. The recommendation is already saved, so a
-                            // photo failure is reported without undoing it. Viewer comes
-                            // from the session token inside the service; authz (author
-                            // only) is enforced there. Like the rest of this form, this
-                            // plain POST carries no CSRF token (the AJAX photo endpoints do).
-                            $photoErr = '';
-                            $upload = (isset($_FILES['Photo']) && is_array($_FILES['Photo'])) ? $_FILES['Photo'] : null;
-                            if ($upload !== null && ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-                                $recId = (int)($r['RecommendationsId'] ?? 0);
-                                if ($recId <= 0) {
-                                    $photoErr = 'could not find the new recommendation';
-                                } else {
-                                    $photoPost = [
-                                        'Kind'    => 'rec',
-                                        'Id'      => $recId,
-                                        'Caption' => (string)($_POST['PhotoCaption'] ?? ''),
-                                    ];
-                                    // Sent only when the picker was changed.
-                                    if (isset($_POST['PhotoArtisans'])) {
-                                        $photoPost['Artisans'] = $_POST['PhotoArtisans'];
-                                    }
-                                    if (isset($_POST['PhotoArtisanNotes'])) {
-                                        $photoPost['ArtisanNotes'] = $_POST['PhotoArtisanNotes'];
-                                    }
-                                    $pr = $this->Award->award_photo_upload($photoPost, $upload, $this->session->token ?? '');
-                                    if ((int)($pr['Status'] ?? 1) !== 0) {
-                                        $photoErr = rtrim((string)($pr['Error'] ?? 'unknown error'), '.');
-                                    }
-                                }
-                            }
+                            // photo failure is reported without undoing it.
+                            $photoErr = $this->attachRecommendationPhoto((int)($r['RecommendationsId'] ?? 0));
                             if ($photoErr !== '') {
                                 // Not rec_error: that reopens the Recommend form and
                                 // invites a duplicate. One-shot, shown on the next render.
@@ -875,4 +848,36 @@ class Controller_Player extends Controller
         return false;
     }
 
+    /**
+     * The Recommend form's optional photo, attached to the recommendation just
+     * saved. '' when no file was chosen or it was attached, else why not. The
+     * viewer comes from the session token inside the service; authz (author
+     * only) is enforced there. Like the rest of that form, this plain POST
+     * carries no CSRF token (the AJAX photo endpoints do).
+     */
+    private function attachRecommendationPhoto(int $recId): string
+    {
+        $upload = (isset($_FILES['Photo']) && is_array($_FILES['Photo'])) ? $_FILES['Photo'] : null;
+        if ($upload === null || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return '';
+        }
+        if ($recId <= 0) {
+            return 'could not find the new recommendation';
+        }
+        $photoPost = [
+            'Kind'    => 'rec',
+            'Id'      => $recId,
+            'Caption' => (string)($_POST['PhotoCaption'] ?? ''),
+        ];
+        // Sent only when the picker was changed.
+        if (isset($_POST['PhotoArtisans'])) {
+            $photoPost['Artisans'] = $_POST['PhotoArtisans'];
+        }
+        if (isset($_POST['PhotoArtisanNotes'])) {
+            $photoPost['ArtisanNotes'] = $_POST['PhotoArtisanNotes'];
+        }
+        $pr = $this->Award->award_photo_upload($photoPost, $upload, $this->session->token ?? '');
+
+        return (int)($pr['Status'] ?? 1) !== 0 ? (string)($pr['Error'] ?? 'unknown error') : '';
+    }
 }

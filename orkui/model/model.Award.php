@@ -170,12 +170,8 @@ class Model_Award extends Model
         $caption  = (string) ($post['Caption'] ?? '');
         $tmp      = (string) ($file['tmp_name'] ?? '');
         $kind     = (string) ($post['Kind'] ?? '');
-        $artisans = null;
-        if (array_key_exists('Artisans', $post)) {
-            // A non-string (Artisans[]=...) reads as an unknown artisan.
-            $artisans = is_string($post['Artisans']) ? $post['Artisans'] : '-';
-        }
-        $notes = $this->posted_notes($post);
+        $artisans = $this->posted_text($post, 'Artisans');
+        $notes    = $this->posted_text($post, 'ArtisanNotes');
         if ($kind === 'rec') {
             return Ork3::$Lib->awardphoto->addToRecommendation($viewer, $id, $tmp, $caption, $artisans, $notes);
         }
@@ -197,9 +193,6 @@ class Model_Award extends Model
     public function award_photo_delete(array $post, $token)
     {
         $viewer = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
-        if ($viewer <= 0) {
-            return ['Status' => AwardPhoto::STATUS_NO_AUTH, 'Error' => 'You must be logged in to remove a photo.'];
-        }
 
         return Ork3::$Lib->awardphoto->delete($viewer, (int) ($post['PhotoId'] ?? 0));
     }
@@ -213,12 +206,9 @@ class Model_Award extends Model
     public function award_photo_edit(array $post, $token)
     {
         $viewer   = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
-        $artisans = null;
+        $artisans = $this->posted_text($post, 'Artisans');
         $caption  = null;
         $madeFor  = null;
-        if (array_key_exists('Artisans', $post)) {
-            $artisans = is_string($post['Artisans']) ? $post['Artisans'] : '-';
-        }
         if (array_key_exists('Caption', $post)) {
             if (!is_string($post['Caption'])) {
                 return ['Status' => AwardPhoto::STATUS_INVALID, 'Error' => 'That caption could not be read.'];
@@ -231,17 +221,17 @@ class Model_Award extends Model
             $madeFor = ctype_digit($raw) ? (int) $raw : -1;
         }
 
-        return Ork3::$Lib->awardphoto->edit($viewer, (int) ($post['PhotoId'] ?? 0), $artisans, $caption, $madeFor, $this->posted_notes($post));
+        return Ork3::$Lib->awardphoto->edit($viewer, (int) ($post['PhotoId'] ?? 0), $artisans, $caption, $madeFor, $this->posted_text($post, 'ArtisanNotes'));
     }
 
-    /** $post['ArtisanNotes'] as sent, null when absent; a non-string reads as unreadable notes. */
-    private function posted_notes(array $post): ?string
+    /** $post[$field] as sent, null when absent; a non-string (Artisans[]=...) reads as '-', which both parsers refuse. */
+    private function posted_text(array $post, string $field): ?string
     {
-        if (!array_key_exists('ArtisanNotes', $post)) {
+        if (!array_key_exists($field, $post)) {
             return null;
         }
 
-        return is_string($post['ArtisanNotes']) ? $post['ArtisanNotes'] : '-';
+        return is_string($post[$field]) ? $post[$field] : '-';
     }
 
     /** Hide or show a portfolio item ($post: PhotoId, Hide '1'|'0', MundaneId 0 = the viewer's). */

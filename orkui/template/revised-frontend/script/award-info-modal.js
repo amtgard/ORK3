@@ -50,16 +50,13 @@
     // ---- Photos (scroll / award photos) -------------------------------------
     // All photo behaviour is award-photos.js; this modal only places it.
     var addBtnClass = toggleHidden ? 'rm-btn rm-btn-ghost' : 'pn-btn pn-btn-secondary pn-btn-sm';
-    function addBtn(kind, id) {
-        return '<button type="button" class="pn-ai-photo-add ' + addBtnClass + '" data-kind="' + kind + '" data-id="' + (+id) + '"><i class="fas fa-camera"></i> Add photo</button>';
-    }
     function renderAwardPhotos(info) {
         var list = info.Photos || [];
-        var canAdd = !!info.CanAddPhoto && photos.canWrite && list.length < photos.max;
+        var canAdd = !!info.CanAddPhoto && photos.canWrite;
         if (!list.length && !canAdd) return '';
         return section('fa-camera', 'Photos',
             photos.thumbs(list, 'award-' + (+info.AwardsId))
-            + (canAdd ? '<div class="pn-ai-photo-actions">' + addBtn('award', info.AwardsId) + '</div>' : ''));
+            + (canAdd ? '<div class="pn-ai-photo-actions"><button type="button" class="pn-ai-photo-add ' + addBtnClass + '" data-id="' + (+info.AwardsId) + '"><i class="fas fa-camera"></i> Add photo</button></div>' : ''));
     }
     // The camera buttons on the profile's award rows follow what was just loaded.
     function syncRowButtons(info) {
@@ -93,7 +90,6 @@
                 + '<span class="pn-ai-rec-meta">' + fmtDate(r.DateRecommended) + seconds + '</span></div>'
                 + (r.Reason ? '<div class="pn-ai-rec-reason">' + esc(r.Reason) + '</div>' : '')
                 + photos.thumbs(r.Photos, 'rec-' + (+r.RecommendationsId))
-                + (r.ViewerCanAddPhoto && photos.canWrite ? '<div class="pn-ai-photo-actions">' + addBtn('rec', r.RecommendationsId) + '</div>' : '')
                 + '</li>';
         });
         return section('fa-thumbs-up', 'Recommendations', html + '</ul>');
@@ -235,12 +231,10 @@
     gid('pn-award-info-body').addEventListener('click', function(e) {
         var add = e.target.closest ? e.target.closest('.pn-ai-photo-add') : null;
         if (!add) return;
-        var kind = add.getAttribute('data-kind');
         var pa = (shown && shown.PhotoArtisans) || {};
         add.focus();   // the dialog returns focus here (Safari does not focus on click)
-        photos.dialog(kind, add.getAttribute('data-id'), null, {
-            // A recommendation behind this award recommended its recipient.
-            defaults: kind === 'award' ? pa.Defaults : (pa.Recipient ? [pa.Recipient] : []),
+        photos.dialog('award', add.getAttribute('data-id'), null, {
+            defaults: pa.Defaults,
             recipient: pa.Recipient,
             recipientNote: 'recipient'
         });

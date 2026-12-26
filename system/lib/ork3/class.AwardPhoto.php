@@ -20,7 +20,7 @@
  * ServiceErrorIds (0 success, 4 invalid parameter, 5 no authorization).
  *
  * This class holds the ONLY copy of the photo authorization rules. Report and
- * AwardProvenance ask it (canAddToRecommendation, canAddToAward, markDeletable)
+ * AwardProvenance ask it (canAddToRecommendation, canAddToAward, withViewerFlags)
  * rather than re-deriving them:
  *
  *   add to a rec      its author, while the rec is live and visible to them
@@ -35,8 +35,8 @@
  *   portfolio         admin; Legend::blocksEdit refuses them all
  *   edit a photo      whoever may delete the photo: its artisan tags and their
  *                     notes; "made for" (portfolio uploads only); its caption
- *                     only by the
- *                     person who uploaded it, while they may still delete it
+ *                     only by the person who uploaded it, while they may still
+ *                     delete it
  *   acting for a      the artisan themself or, for a Legend, whoever
  *   tagged artisan    Legend::mayManage (mayActFor)
  *   remove their tag  whoever may act for them, if they can see the photo (it
@@ -71,7 +71,7 @@
  * The payload deliberately carries NO uploader id (a rec may be anonymous, and
  * rec lists are cached viewer-agnostically). Callers compute the per-viewer
  * ViewerCanDelete (which also means "may edit"), ViewerCanEditCaption,
- * ViewerIsArtisan and PendingArtisans after any cache read via markDeletable().
+ * ViewerIsArtisan and PendingArtisans after any cache read via withViewerFlags().
  *
  * Note: photo files stay URL-reachable (token-protected file names) after their
  * recommendation is soft-deleted or hidden; only the rows' visibility changes.
@@ -135,15 +135,14 @@ class AwardPhoto extends Ork3
      */
     public static function payload(array $row): array
     {
-        $base  = defined('HTTP_AWARD_PHOTO') ? HTTP_AWARD_PHOTO : '';
         $w     = (int) ($row['width'] ?? 0);
         $h     = (int) ($row['height'] ?? 0);
         $small = self::smallSize($w, $h) !== null;
 
         return [
             'PhotoId'   => (int) ($row['award_photo_id'] ?? 0),
-            'Url'       => $base . self::fileName($row),
-            'SmallUrl'  => $base . ($small ? self::smallFileName($row) : self::fileName($row)),
+            'Url'       => HTTP_AWARD_PHOTO . self::fileName($row),
+            'SmallUrl'  => HTTP_AWARD_PHOTO . ($small ? self::smallFileName($row) : self::fileName($row)),
             'Width'     => $w,
             'Height'    => $h,
             'Caption'   => (string) ($row['caption'] ?? ''),
@@ -226,13 +225,16 @@ class AwardPhoto extends Ork3
     }
 
     /**
-     * A request's notes: a JSON object of player id => text, cleaned. Null when
-     * it is anything else. PURE.
+     * A request's notes: a JSON object of player id => text, cleaned. None sent
+     * (null) is []; a null result means they could not be read. PURE.
      *
      * @return array<int, string>|null
      */
-    public static function parseNotes(string $json): ?array
+    public static function parseNotes(?string $json): ?array
     {
+        if ($json === null) {
+            return [];
+        }
         $object = json_decode($json, false, 2);
         if (!$object instanceof stdClass) {
             return null;
@@ -322,11 +324,13 @@ class AwardPhoto extends Ork3
         if (is_string($tags)) {
             return $this->invalid($tags);
         }
-        $said = $notes === null ? [] : self::parseNotes($notes);
-        if ($said === null) {
+        $notesById = self::parseNotes($notes);
+        if ($notesById === null) {
             return $this->invalid(self::BAD_NOTES);
         }
-        $result = $this->store($viewer, 'rec', (int) $rec['RecommendationsId'], $tmp, $caption, $tags, $said, 0, (int) $rec['MundaneId'], (int) $rec['ParkId']);
+        $target = ['Kind' => AwardPhotoStore::KIND_REC, 'Id' => (int) $rec['RecommendationsId'],
+            'RecipientId' => (int) $rec['MundaneId'], 'ParkId' => (int) $rec['ParkId']];
+        $result = $this->store($viewer, $target, $tmp, $caption, $tags, $notesById, 0);
         if ($result['Status'] === self::STATUS_OK) {
             $this->bustCaches((int) $rec['MundaneId']);
         }
@@ -356,13 +360,15 @@ class AwardPhoto extends Ork3
         if (is_string($tags)) {
             return $this->invalid($tags);
         }
-        $said = $notes === null ? [] : self::parseNotes($notes);
-        if ($said === null) {
+        $notesById = self::parseNotes($notes);
+        if ($notesById === null) {
             return $this->invalid(self::BAD_NOTES);
         }
-        $said += array_column($record, 'Note', 'MundaneId');
+        $notesById += array_column($record, 'Note', 'MundaneId');
+        $target = ['Kind' => AwardPhotoStore::KIND_AWARD, 'Id' => $award['AwardsId'],
+            'RecipientId' => $award['MundaneId'], 'ParkId' => $award['ParkId']];
 
-        return $this->store($viewer, 'award', $award['AwardsId'], $tmp, $caption, $tags, $said, 0, $award['MundaneId'], $award['ParkId']);
+        return $this->store($viewer, $target, $tmp, $caption, $tags, $notesById, 0);
     }
 
     /** A direct upload to the viewer's own Artisan Portfolio. $madeForId 0 = nobody named. */
@@ -385,27 +391,24 @@ class AwardPhoto extends Ork3
         if (!$this->knownMadeFor($madeForId)) {
             return $this->invalid('That "made for" player was not found.');
         }
-        $said = $notes === null ? [] : self::parseNotes($notes);
-        if ($said === null) {
+        $notesById = self::parseNotes($notes);
+        if ($notesById === null) {
             return $this->invalid(self::BAD_NOTES);
         }
 
-        return $this->store($viewer, 'portfolio', $viewer, $tmp, $caption, $tags, $said, $madeForId, $viewer, $owner['ParkId']);
+        $target = ['Kind' => AwardPhotoStore::KIND_PORTFOLIO, 'Id' => $viewer,
+            'RecipientId' => $viewer, 'ParkId' => $owner['ParkId']];
+
+        return $this->store($viewer, $target, $tmp, $caption, $tags, $notesById, $madeForId);
     }
 
     public function delete(int $viewer, int $photoId): array
     {
-        if ($viewer <= 0) {
-            return $this->denied('You must be logged in to remove a photo.');
+        $found = $this->managedPhoto($viewer, $photoId, 'remove');
+        if (isset($found['Status'])) {
+            return $found;
         }
-        $row    = $this->photos()->find($photoId);
-        $target = $row === null ? null : $this->targetOf($viewer, $row);
-        if ($target === null) {
-            return $this->invalid('Photo not found.');
-        }
-        if (!$this->mayDeleteRow($viewer, $row, $target)) {
-            return $this->denied(Legend::blocksEdit($viewer, $target['RecipientId']) ? Legend::REFUSED : 'You cannot remove this photo.');
-        }
+        ['Row' => $row, 'Target' => $target] = $found;
 
         $gone = $this->withArtisans([self::payload($row)])[0];
         $this->removeRows([$row]);
@@ -426,17 +429,11 @@ class AwardPhoto extends Ork3
      */
     public function edit(int $viewer, int $photoId, ?string $artisans = null, ?string $caption = null, ?int $madeForId = null, ?string $notes = null): array
     {
-        if ($viewer <= 0) {
-            return $this->denied('You must be logged in to edit a photo.');
+        $found = $this->managedPhoto($viewer, $photoId, 'edit');
+        if (isset($found['Status'])) {
+            return $found;
         }
-        $row    = $this->photos()->find($photoId);
-        $target = $row === null ? null : $this->targetOf($viewer, $row);
-        if ($target === null) {
-            return $this->invalid('Photo not found.');
-        }
-        if (!$this->mayDeleteRow($viewer, $row, $target)) {
-            return $this->denied(Legend::blocksEdit($viewer, $target['RecipientId']) ? Legend::REFUSED : 'You cannot edit this photo.');
-        }
+        ['Row' => $row, 'Target' => $target] = $found;
         $isPortfolio = $target['Kind'] === AwardPhotoStore::KIND_PORTFOLIO;
         if ($caption !== null) {
             if ((int) $row['created_by'] !== $viewer) {
@@ -461,12 +458,9 @@ class AwardPhoto extends Ork3
             }
         }
 
-        $said = null;
-        if ($notes !== null) {
-            $said = self::parseNotes($notes);
-            if ($said === null) {
-                return $this->invalid(self::BAD_NOTES);
-            }
+        $notesById = self::parseNotes($notes);
+        if ($notesById === null) {
+            return $this->invalid(self::BAD_NOTES);
         }
 
         $store    = $this->photos();
@@ -474,24 +468,9 @@ class AwardPhoto extends Ork3
         if (!$store->lock($target['Kind'], $targetId)) {
             return $this->invalid('Could not save the changes. Please try again.');
         }
-        $asked  = [];
-        $again  = [];
-        $renote = [];
         try {
-            // Compared under the lock, so a concurrent edit cannot hide a change.
-            $now     = $store->find($photoId);
-            $changed = $isPortfolio && $now !== null
-                && (($caption !== null && $caption !== self::cleanCaption((string) $now['caption']))
-                    || ($madeForId !== null && $madeForId !== (int) $now['made_for_id']));
-            if ($now === null
-                || !$store->begin()
-                || !$store->updateDetails($photoId, $caption, $madeForId)
-                || ($ids !== null && ($asked = $this->writeTagSet($viewer, $photoId, $ids, $ownerId)) === null)
-                || ($said !== null && ($renote = $this->writeNotes($photoId, $said)) === null)
-                || ($isPortfolio && ($changed || $renote)
-                    // New words for everyone to approve, or only for those whose note changed.
-                    && ($again = $this->askAgain($viewer, $photoId, $ownerId, $changed || in_array($ownerId, $renote, true) ? null : $renote)) === null)
-                || !$store->commit()) {
+            $asked = $this->writeEdit($viewer, $photoId, $ids, $caption, $madeForId, $notesById, $ownerId);
+            if ($asked === null) {
                 $store->rollback();
                 return $this->invalid('Could not save the changes. Please try again.');
             }
@@ -499,9 +478,75 @@ class AwardPhoto extends Ork3
             $store->unlock($target['Kind'], $targetId);
         }
         $this->bustCaches($target['BustFor']);
-        $this->notifyPending($ownerId, array_merge($asked, $again));
+        $this->notifyPending($ownerId, $asked);
 
-        return $this->ok(['Photo' => $this->replyPayload($viewer, $store->find($photoId) ?? $row, $target['Kind'], $target['RecipientId'], $target['ParkId'])]);
+        return $this->ok(['Photo' => $this->replyPayload($viewer, $store->find($photoId) ?? $row, $target)]);
+    }
+
+    /**
+     * The checks delete and edit share: the photo exists as far as $viewer knows,
+     * and they may manage it.
+     *
+     * @return array an error envelope, or {Row, Target}
+     */
+    private function managedPhoto(int $viewer, int $photoId, string $verb): array
+    {
+        if ($viewer <= 0) {
+            return $this->denied('You must be logged in to ' . $verb . ' a photo.');
+        }
+        $row    = $this->photos()->find($photoId);
+        $target = $row === null ? null : $this->targetOf($viewer, $row);
+        if ($target === null) {
+            return $this->invalid('Photo not found.');
+        }
+        if (!$this->mayDeleteRow($viewer, $row, $target)) {
+            return $this->denied(Legend::blocksEdit($viewer, $target['RecipientId']) ? Legend::REFUSED : 'You cannot ' . $verb . ' this photo.');
+        }
+
+        return ['Row' => $row, 'Target' => $target];
+    }
+
+    /**
+     * edit()'s writes, in one transaction. The caller holds the target lock and
+     * rolls back on null. $ownerId > 0 is a portfolio upload.
+     *
+     * @param ?list<int> $ids the wanted tag set; null = leave it
+     * @param array<int, string> $notesById cleaned, by artisan id
+     * @return list<int>|null the artisans now to be asked to approve; null = not saved
+     */
+    private function writeEdit(int $viewer, int $photoId, ?array $ids, ?string $caption, ?int $madeForId, array $notesById, int $ownerId): ?array
+    {
+        $store = $this->photos();
+        // Compared under the lock, so a concurrent edit cannot hide a change.
+        $current = $store->find($photoId);
+        if ($current === null) {
+            return null;
+        }
+        $changed = $ownerId > 0
+            && (($caption !== null && $caption !== self::cleanCaption((string) $current['caption']))
+                || ($madeForId !== null && $madeForId !== (int) $current['made_for_id']));
+        if (!$store->begin() || !$store->updateDetails($photoId, $caption, $madeForId)) {
+            return null;
+        }
+        $asked = [];
+        if ($ids !== null && ($asked = $this->writeTagSet($viewer, $photoId, $ids, $ownerId)) === null) {
+            return null;
+        }
+        $changedNotes = $this->writeNotes($photoId, $notesById);
+        if ($changedNotes === null) {
+            return null;
+        }
+        $askedAgain = [];
+        if ($ownerId > 0 && ($changed || $changedNotes)) {
+            // New words for everyone to approve, or only for those whose note changed.
+            $only       = $changed || in_array($ownerId, $changedNotes, true) ? null : $changedNotes;
+            $askedAgain = $this->askAgain($viewer, $photoId, $ownerId, $only);
+            if ($askedAgain === null) {
+                return null;
+            }
+        }
+
+        return $store->commit() ? array_merge($asked, $askedAgain) : null;
     }
 
     /**
@@ -654,7 +699,7 @@ class AwardPhoto extends Ork3
      * @param list<array> $photos
      * @return list<array>
      */
-    public function markDeletable(int $viewer, string $kind, int $recipientId, int $parkId, array $photos): array
+    public function withViewerFlags(int $viewer, string $kind, int $recipientId, int $parkId, array $photos): array
     {
         if (!$photos) {
             return $photos;
@@ -686,7 +731,7 @@ class AwardPhoto extends Ork3
 
     /**
      * Attach PendingArtisans to portfolio payloads with one query, for
-     * markDeletable() to keep or blank. Never put the result in a reply or cache
+     * withViewerFlags() to keep or blank. Never put the result in a reply or cache
      * without it.
      *
      * @param list<array> $photos
@@ -705,7 +750,7 @@ class AwardPhoto extends Ork3
 
     /**
      * Resolve "did $viewer upload these?" in one query ahead of many
-     * markDeletable() calls (a long recommendation list).
+     * withViewerFlags() calls (a long recommendation list).
      *
      * @param int[] $photoIds
      */
@@ -758,7 +803,7 @@ class AwardPhoto extends Ork3
      */
     public function deleteFor(string $kind, int $id): int
     {
-        if (!AwardPhotoStore::hasKind($kind) || $id <= 0) {
+        if ($id <= 0) {
             return 0;
         }
 
@@ -787,11 +832,7 @@ class AwardPhoto extends Ork3
     /** @return list<array> payloads, oldest first */
     public function forAward(int $awardsId): array
     {
-        if ($awardsId <= 0) {
-            return [];
-        }
-
-        return $this->withArtisans(array_map([self::class, 'payload'], $this->photos()->forAward($awardsId)));
+        return $this->withArtisans(array_map([self::class, 'payload'], $this->photos()->forTarget(AwardPhotoStore::KIND_AWARD, $awardsId)));
     }
 
     /**
@@ -829,17 +870,49 @@ class AwardPhoto extends Ork3
 
     /**
      * Validate, re-encode and store one upload against an already-authorized
-     * target. $kind is 'rec' | 'award' | 'portfolio'; $artisans is already
-     * validated; $recipientId/$parkId are the target's, for the reply's flags.
+     * target: {Kind, Id} say what it hangs on, {RecipientId, ParkId} are for the
+     * reply's flags. $artisans is already validated.
      *
+     * @param array{Kind:string,Id:int,RecipientId:int,ParkId:int} $target
      * @param list<int> $artisans
      * @param array<int, string> $notes cleaned, by artisan id
      */
-    private function store(int $viewer, string $kind, int $targetId, string $tmpPath, string $caption, array $artisans, array $notes, int $madeForId, int $recipientId, int $parkId): array
+    private function store(int $viewer, array $target, string $tmpPath, string $caption, array $artisans, array $notes, int $madeForId): array
     {
-        if (!AwardPhotoStore::hasKind($kind) || $targetId <= 0) {
-            return $this->invalid('Photo not found.');
+        $upload = $this->readUpload($tmpPath);
+        if (isset($upload['Status'])) {
+            return $upload;
         }
+
+        // Serialize count+insert per target so concurrent uploads cannot exceed the cap.
+        if (!$this->photos()->lock($target['Kind'], $target['Id'])) {
+            imagedestroy($upload['Image']);
+            return $this->invalid('Could not save the photo. Please try again.');
+        }
+        try {
+            $result = $this->insertLocked($viewer, $target, $caption, $upload['Image'], $upload['Ext'], $artisans, $notes, $madeForId);
+            if ($result['Status'] === self::STATUS_OK) {
+                $asked  = $result['Asked'];
+                $result = $this->ok(['Photo' => $this->replyPayload($viewer, $result['Row'], $target)]);
+            }
+        } finally {
+            $this->photos()->unlock($target['Kind'], $target['Id']);
+        }
+        if (!empty($asked)) {
+            $this->notifyPending($target['RecipientId'], $asked);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Check one uploaded file and decode it, clamped, upright and (unless it
+     * stays a transparent PNG) flattened.
+     *
+     * @return array an error envelope, or {Image, Ext}
+     */
+    private function readUpload(string $tmpPath): array
+    {
         // is_uploaded_file is the real guard; the CLI escape hatch exists only so
         // the domain can be exercised from tests (no uploads there).
         if ($tmpPath === '' || !is_readable($tmpPath) || (!is_uploaded_file($tmpPath) && PHP_SAPI !== 'cli')) {
@@ -874,37 +947,15 @@ class AwardPhoto extends Ork3
         if ($detected === IMAGETYPE_JPEG) {
             $img = $this->applyExifOrientation($img, $tmpPath);
         }
-        $width  = imagesx($img);
-        $height = imagesy($img);
 
         // PNG is kept only when it really carries transparency; otherwise JPEG is
         // a fraction of the size for a photograph.
         $isPng = $detected === IMAGETYPE_PNG && $this->hasAlpha($img);
-        $ext   = $isPng ? 'png' : 'jpg';
         if (!$isPng) {
             $img = $this->flattenOnWhite($img);
         }
 
-        // Serialize count+insert per target so concurrent uploads cannot exceed the cap.
-        if (!$this->photos()->lock($kind, $targetId)) {
-            imagedestroy($img);
-            return $this->invalid('Could not save the photo. Please try again.');
-        }
-        try {
-            $result = $this->insertLocked($viewer, $kind, $targetId, $caption, $img, $ext, $width, $height, $artisans, $notes, $madeForId);
-            if ($result['Status'] === self::STATUS_OK) {
-                $result['Photo'] = $this->replyPayload($viewer, $result['Row'], $kind, $recipientId, $parkId);
-                $asked = $result['Asked'];
-                unset($result['Row'], $result['Asked']);
-            }
-        } finally {
-            $this->photos()->unlock($kind, $targetId);
-        }
-        if (!empty($asked)) {
-            $this->notifyPending($recipientId, $asked);
-        }
-
-        return $result;
+        return ['Image' => $img, 'Ext' => $isPng ? 'png' : 'jpg'];
     }
 
     /**
@@ -912,10 +963,13 @@ class AwardPhoto extends Ork3
      * lock; consumes $img. Success carries the new row as 'Row' and the newly
      * pending artisans as 'Asked'.
      */
-    private function insertLocked(int $viewer, string $kind, int $targetId, string $caption, $img, string $ext, int $width, int $height, array $artisans, array $notes, int $madeForId): array
+    private function insertLocked(int $viewer, array $target, string $caption, $img, string $ext, array $artisans, array $notes, int $madeForId): array
     {
-        $store = $this->photos();
-        $cap   = $kind === AwardPhotoStore::KIND_PORTFOLIO ? self::MAX_PER_PORTFOLIO : self::MAX_PER_TARGET;
+        ['Kind' => $kind, 'Id' => $targetId] = $target;
+        $width  = imagesx($img);
+        $height = imagesy($img);
+        $store  = $this->photos();
+        $cap    = $kind === AwardPhotoStore::KIND_PORTFOLIO ? self::MAX_PER_PORTFOLIO : self::MAX_PER_TARGET;
         if ($store->countFor($kind, $targetId) >= $cap) {
             imagedestroy($img);
             return $this->invalid(($kind === AwardPhotoStore::KIND_PORTFOLIO ? 'Your portfolio' : 'That')
@@ -1117,9 +1171,6 @@ class AwardPhoto extends Ork3
     /** Rotate/flip a JPEG upright from its EXIF Orientation. Returns the (possibly new) image. */
     private function applyExifOrientation($img, string $path)
     {
-        if (!function_exists('exif_read_data') || !function_exists('imagerotate') || !function_exists('imageflip')) {
-            return $img;
-        }
         $exif = @exif_read_data($path);
         $o    = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
         list($deg, $flip) = self::orientationTransform($o);
@@ -1247,9 +1298,9 @@ class AwardPhoto extends Ork3
     }
 
     /** One stored row as the reply to a write: artisans and the viewer's flags. */
-    private function replyPayload(int $viewer, array $row, string $kind, int $recipientId, int $parkId): array
+    private function replyPayload(int $viewer, array $row, array $target): array
     {
-        return $this->markDeletable($viewer, $kind, $recipientId, $parkId, $this->withArtisans([self::payload($row)]))[0];
+        return $this->withViewerFlags($viewer, $target['Kind'], $target['RecipientId'], $target['ParkId'], $this->withArtisans([self::payload($row)]))[0];
     }
 
     private function isRecAuthor(int $viewer, int $authorId): bool
@@ -1302,7 +1353,7 @@ class AwardPhoto extends Ork3
     /** Recommendation lists are cached per recipient; drop them after a photo change. */
     private function bustCaches(int $mundaneId): void
     {
-        if ($mundaneId > 0 && method_exists(Ork3::$Lib->player, 'bustRecommendationCaches')) {
+        if ($mundaneId > 0) {
             Ork3::$Lib->player->bustRecommendationCaches($mundaneId);
         }
     }

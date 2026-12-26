@@ -1449,7 +1449,7 @@ class Controller_PlayerAjax extends Controller
     private function requireAwardPhotoCsrf(): void
     {
         $presented = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
-        if (!class_exists('AwardPhoto') || !AwardPhoto::csrfValid($this->session, $presented)) {
+        if (!AwardPhoto::csrfValid($this->session, $presented)) {
             echo json_encode([
                 'status' => 3,
                 'csrf'   => true,
@@ -1459,31 +1459,18 @@ class Controller_PlayerAjax extends Controller
         }
     }
 
-    // Normalise the model shim's result (service-style Status/Error/Photo or
-    // already-lowercase) into {status, error, photo}.
-    private function awardPhotoReply($r): void
+    // The service envelope {Status, Error, Photo} as this endpoint's {status, error, photo}.
+    private function awardPhotoReply(array $r): void
     {
-        if (!is_array($r)) {
-            echo json_encode(['status' => 1, 'error' => 'Award photos are unavailable.']);
-            exit;
-        }
-        $status = $r['status'] ?? ($r['Status'] ?? 1);
-        if (is_array($status)) {
-            $err    = trim((string)($status['Error'] ?? '') . ' ' . (string)($status['Detail'] ?? ''));
-            $status = (int)($status['Status'] ?? 1);
-        } else {
-            $status = (int)$status;
-            $err    = (string)($r['error'] ?? ($r['Error'] ?? ($r['Detail'] ?? '')));
-        }
+        $status = $r['Status'];
         // The service uses 5 for "no authorization"; on this endpoint 5 means "not
         // logged in" (the gate handles that earlier), so keep the two distinct.
         if ($status === 5) {
             $status = 4;
         }
-        $out = ['status' => $status, 'error' => $status === 0 ? '' : trim($err)];
-        $photo = $r['photo'] ?? ($r['Photo'] ?? ($r['Detail'] ?? null));
-        if ($status === 0 && is_array($photo)) {
-            $out['photo'] = $photo;
+        $out = ['status' => $status, 'error' => $r['Error']];
+        if (isset($r['Photo'])) {
+            $out['photo'] = $r['Photo'];
         }
         echo json_encode($out);
         exit;

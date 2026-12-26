@@ -1570,20 +1570,20 @@ class Report extends Ork3
         $viewerIsAdmin = $viewer_id > 0
             && Ork3::$Lib->authorization->HasAuthority($viewer_id, AUTH_ADMIN, 0, AUTH_EDIT);
 
+        $photoSvc = Ork3::$Lib->awardphoto;
+
         // Logged-out / no viewer: skip the per-viewer lookups, but masking still has
         // to happen — a signed-out visitor is emphatically not an admin.
         if ($viewer_id <= 0) {
             foreach ($response['AwardRecommendations'] as &$anonRec) {
                 // `?? array()`: an entry cached before photos rode along has no key.
-                $anonRec['Photos'] = $anonRec['Photos'] ?? array();
-                foreach ($anonRec['Photos'] as &$anonPhoto) {
-                    $anonPhoto['ViewerCanDelete'] = false;
-                    $anonPhoto['ViewerCanEditCaption'] = false;
-                    $anonPhoto['ViewerIsArtisan'] = false;
-                    $anonPhoto['PendingArtisans'] = array();
-                    $anonPhoto['Artisans'] = $anonPhoto['Artisans'] ?? array();
-                }
-                unset($anonPhoto);
+                $anonRec['Photos'] = $photoSvc->withViewerFlags(
+                    0,
+                    AwardPhotoStore::KIND_REC,
+                    (int)$anonRec['MundaneId'],
+                    (int)($anonRec['ParkId'] ?? 0),
+                    $anonRec['Photos'] ?? array()
+                );
                 $anonRec['ViewerCanAddPhoto'] = false;
                 $this->maskAnonymousRecommender($anonRec, $viewerIsAdmin);
             }
@@ -1630,7 +1630,6 @@ class Report extends Ork3
         }
 
         // One ownership lookup for the whole list, not one per row with photos.
-        $photoSvc = Ork3::$Lib->awardphoto;
         $photoIds = array();
         foreach ($response['AwardRecommendations'] as $row) {
             foreach ($row['Photos'] ?? array() as $p) {
@@ -1648,7 +1647,7 @@ class Report extends Ork3
             $rec['ViewerCanEditReason'] = ($viewer_id === (int)$rec['RecommendedById']);
             // Photo rules are AwardPhoto's (see its docblock); these rows are
             // already visibility-filtered.
-            $rec['Photos'] = $photoSvc->markDeletable(
+            $rec['Photos'] = $photoSvc->withViewerFlags(
                 $viewer_id,
                 AwardPhotoStore::KIND_REC,
                 (int)$rec['MundaneId'],

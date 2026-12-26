@@ -197,36 +197,22 @@ class ArtisanTagStore extends Ork3
 
     public function portfolioCount(int $mundaneId): int
     {
-        if ($mundaneId <= 0) {
-            return 0;
-        }
-        $rows = $this->fetchAll(
-            'SELECT COUNT(*) AS n' . $this->portfolioFrom() . $this->portfolioWhere($mundaneId)
-        );
-
-        return (int) ($rows[0]['n'] ?? 0);
+        return $mundaneId <= 0 ? 0 : $this->countWhere($this->portfolioWhere($mundaneId));
     }
 
     public function hiddenCount(int $mundaneId): int
     {
-        if ($mundaneId <= 0) {
-            return 0;
-        }
-        $rows = $this->fetchAll(
-            'SELECT COUNT(*) AS n' . $this->portfolioFrom() . $this->portfolioWhere($mundaneId, true)
-        );
-
-        return (int) ($rows[0]['n'] ?? 0);
+        return $mundaneId <= 0 ? 0 : $this->countWhere($this->portfolioWhere($mundaneId, true));
     }
 
     public function pendingCount(int $mundaneId): int
     {
-        if ($mundaneId <= 0) {
-            return 0;
-        }
-        $rows = $this->fetchAll(
-            'SELECT COUNT(*) AS n' . $this->portfolioFrom() . $this->pendingWhere($mundaneId)
-        );
+        return $mundaneId <= 0 ? 0 : $this->countWhere($this->pendingWhere($mundaneId));
+    }
+
+    private function countWhere(string $where): int
+    {
+        $rows = $this->fetchAll('SELECT COUNT(*) AS n' . $this->portfolioFrom() . $where);
 
         return (int) ($rows[0]['n'] ?? 0);
     }
@@ -241,7 +227,7 @@ class ArtisanTagStore extends Ork3
      */
     public function portfolioRows(int $mundaneId, int $limit, int $offset): array
     {
-        if ($mundaneId <= 0 || $limit <= 0) {
+        if ($mundaneId <= 0) {
             return [];
         }
 
@@ -251,7 +237,7 @@ class ArtisanTagStore extends Ork3
     /** The same rows for the photos waiting for $mundaneId's approval, newest first. @return list<array> */
     public function pendingRows(int $mundaneId, int $limit): array
     {
-        if ($mundaneId <= 0 || $limit <= 0) {
+        if ($mundaneId <= 0) {
             return [];
         }
 
@@ -261,7 +247,7 @@ class ArtisanTagStore extends Ork3
     /** The same rows for what $mundaneId hid, newest first. @return list<array> */
     public function hiddenRows(int $mundaneId, int $limit): array
     {
-        if ($mundaneId <= 0 || $limit <= 0) {
+        if ($mundaneId <= 0) {
             return [];
         }
 
@@ -454,11 +440,7 @@ class ArtisanTagStore extends Ork3
     private function run(string $sql): bool
     {
         $this->db->Clear();
-        if (method_exists($this->db, 'ExecuteChecked')) {
-            return (bool) $this->db->ExecuteChecked($sql);
-        }
-        $this->db->Execute($sql);
 
-        return true;
+        return (bool) $this->db->ExecuteChecked($sql);
     }
 }

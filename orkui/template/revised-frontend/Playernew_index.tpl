@@ -8603,12 +8603,12 @@ $(function() {
 					reasonCell += '</div>';
 				}
 
-				// Award photos: thumbnails (SmallUrl) under the reason, "Add photo" for the
-				// author while under the cap. Missing Photos (older cached rows) means none.
+				// Award photos: thumbnails (SmallUrl) under the reason, "Add photo" when the
+				// server says this viewer may add one. Missing Photos (older cached rows) means none.
 				var photoApi = window.ornAwardPhotos;
 				if (photoApi) {
 					var recPhotos = Array.isArray(rec.Photos) ? rec.Photos : [];
-					var canAdd = !!rec.ViewerCanAddPhoto && photoApi.canWrite && recPhotos.length < photoApi.max;
+					var canAdd = !!rec.ViewerCanAddPhoto && photoApi.canWrite;
 					if (recPhotos.length || canAdd) {
 						reasonCell += '<div class="pn-rec-photos" data-suggest="' + attr(JSON.stringify([{ MundaneId: mid, Persona: rec.Persona, hint: 'recommended' }])) + '">'
 							+ photoApi.thumbs(recPhotos, 'prec-' + recId)

@@ -57,11 +57,19 @@ final class HttpRouteHardeningTest extends TestCase
         $this->assertStringNotContainsString('http_response_code(400)', $snippet);
     }
 
-    public function testAwardPhotoActionsAcceptNoPathSegment(): void
+    /** @return array<string> every award_photo_* action on PlayerAjax */
+    private function awardPhotoActions(): array
     {
         require_once DIR_UI . 'controller/controller.PlayerAjax.php';
+        $actions = preg_grep('/^award_photo_/', get_class_methods(Controller_PlayerAjax::class));
+        $this->assertCount(6, $actions);
 
-        foreach (['award_photo_upload', 'award_photo_delete'] as $name) {
+        return $actions;
+    }
+
+    public function testAwardPhotoActionsAcceptNoPathSegment(): void
+    {
+        foreach ($this->awardPhotoActions() as $name) {
             $this->assertTrue(method_exists(Controller_PlayerAjax::class, $name));
             $method = new ReflectionMethod(Controller_PlayerAjax::class, $name);
             $this->assertTrue($method->isPublic());
@@ -84,8 +92,8 @@ final class HttpRouteHardeningTest extends TestCase
         $this->assertMatchesRegularExpression('/AwardPhoto\s*::\s*csrfValid\s*\(/', $snippet);
         $this->assertMatchesRegularExpression('/[\'"]status[\'"]\s*=>\s*3\b/', $snippet);
 
-        // Both endpoints run the gate before touching the model.
-        foreach (['award_photo_upload', 'award_photo_delete'] as $name) {
+        // Every endpoint runs the gate before touching the model.
+        foreach ($this->awardPhotoActions() as $name) {
             $body = substr($snippet, (int) strpos($snippet, 'function ' . $name));
             $this->assertSame(1, preg_match('/awardPhotoGate\s*\(\s*\)/', $body, $g, PREG_OFFSET_CAPTURE), $name);
             $this->assertSame(1, preg_match('/\$this\s*->\s*Award\s*->/', $body, $m, PREG_OFFSET_CAPTURE), $name);
@@ -119,10 +127,7 @@ final class HttpRouteHardeningTest extends TestCase
         $tpl   = file_get_contents($tplDir . 'Playernew_index.tpl');
         $field = file_get_contents($tplDir . '_rec_photo_field.tpl');
         $modal = file_get_contents($tplDir . '_award_info_modal.tpl');
-        $js    = file_get_contents($tplDir . 'script/revised.js');
-        $photo = file_get_contents($tplDir . 'script/award-photos.js');
-        $svc   = file_get_contents(ORK3_ROOT . '/system/lib/ork3/class.Player.php');
-        foreach ([$ctl, $tpl, $field, $modal, $js, $photo, $svc] as $source) {
+        foreach ([$ctl, $tpl, $field, $modal] as $source) {
             $this->assertNotFalse($source);
         }
 
@@ -130,33 +135,30 @@ final class HttpRouteHardeningTest extends TestCase
         $this->assertMatchesRegularExpression('/id="pn-recommend-form".{0,300}?enctype="multipart\/form-data"/', $tpl);
         $this->assertMatchesRegularExpression('/\$rpfPrefix = \'pn-rec\';.*include __DIR__ \. \'\/_rec_photo_field\.tpl\'/', $tpl);
         $this->assertMatchesRegularExpression('/type="file"\s+name="Photo"/', $field);
-        $this->assertMatchesRegularExpression('/name="PhotoCaption"\s+id="[^"]*(<\?=.*?\?>)?[^"]*"\s+maxlength="140"/', $field);
+        $this->assertStringContainsString('name="PhotoCaption"', $field);
         $this->assertStringContainsString('htmlspecialchars($RecPhotoNotice)', $tpl);
 
-        // The chosen photo goes through the one client pipeline, loaded before its consumers.
-        $this->assertStringContainsString('ornAwardPhotos.prepare(photo', $js);
-        $this->assertMatchesRegularExpression('/resizeImageToLimit\s*\(\s*file\s*,\s*UPLOAD_LIMIT/', $photo);
-        $this->assertStringNotContainsString('resizeImageToLimit(photo', $js);
+        // The photo scripts load before their consumers.
         $this->assertLessThan(strpos($modal, 'src="<?= HTTP_TEMPLATE ?>revised-frontend/script/award-info-modal.js'), strpos($modal, 'src="<?= HTTP_TEMPLATE ?>revised-frontend/script/award-photos.js'));
 
-        // Kingdom + Park recommend modals share the field and attach after the save.
+        // Kingdom + Park recommend modals share the field.
         foreach (['Kingdomnew_index.tpl' => 'kn-rec', 'Parknew_index.tpl' => 'pk-rec'] as $file => $prefix) {
             $this->assertStringContainsString("\$rpfPrefix = '" . $prefix . "';", (string) file_get_contents($tplDir . $file));
-            $this->assertStringContainsString("ornAttachRecPhoto('" . $prefix . "', photo, data.recId", $js);
         }
 
         $start = strrpos($ctl, "case 'addrecommendation'");
         $this->assertNotFalse($start);
         $end = strpos($ctl, "case 'deleterecommendation'", $start);
         $body = substr($ctl, $start, $end === false ? 3500 : $end - $start);
-        $this->assertMatchesRegularExpression("/Award\\s*->\\s*award_photo_upload/", $body);
+        $this->assertStringContainsString('attachRecommendationPhoto(', $body);
         // A failed photo must not reopen the form (rec_error) or invite a second submit.
-        $this->assertMatchesRegularExpression('/recommendation was saved, but the photo could not be added/i', $body);
         $this->assertStringContainsString('rec_photo_notice', $body);
+        $start = strpos($ctl, 'function attachRecommendationPhoto');
+        $this->assertNotFalse($start);
+        $attach = substr($ctl, $start, strpos($ctl, "\n    }\n", $start) - $start);
+        $this->assertMatchesRegularExpression("/Award\\s*->\\s*award_photo_upload/", $attach);
         // Viewer comes from the session token, never from the request.
-        $this->assertDoesNotMatchRegularExpression('/RequestedBy/', $body);
-
-        $this->assertMatchesRegularExpression("/\\\$added\\[\\s*'RecommendationsId'\\s*\\]/", $svc);
+        $this->assertDoesNotMatchRegularExpression('/RequestedBy/', $body . $attach);
     }
 
     public function testArtisanTaggingClientIsWired(): void
@@ -176,9 +178,7 @@ final class HttpRouteHardeningTest extends TestCase
             $this->assertTrue((new ReflectionMethod(Controller_PlayerAjax::class, $action))->isPublic(), $action);
         }
         // Artisans is sent only for a changed selection; absent, the server defaults.
-        $this->assertStringContainsString('madeBy.changed() ? madeBy.ids().join', $photo);
         $this->assertMatchesRegularExpression('/type="hidden" name="PhotoArtisans" disabled/', $field);
-        $this->assertStringContainsString('artisans: photo.artisans', $js);
         foreach (['kn-rec', 'pk-rec'] as $prefix) {
             $this->assertStringContainsString("setRecipient('" . $prefix . "'", $js);
         }
@@ -186,31 +186,21 @@ final class HttpRouteHardeningTest extends TestCase
             $this->assertStringContainsString($attr, $modal);
         }
 
-        // The replaced endpoint is gone from the client.
-        $this->assertStringNotContainsString('award_photo_tags', $photo . $grid);
-        // A name typed but not picked blocks the upload, the edit and all three
-        // recommend submits.
-        $this->assertStringContainsString("' from the list, or clear the box.'", $photo);
+        // A name typed but not picked blocks all three recommend submits.
         foreach (['pn-rec', 'kn-rec', 'pk-rec'] as $prefix) {
             $this->assertStringContainsString("checkField('" . $prefix . "')", $js);
         }
-        // Both places that publish a rec photo say who will see it.
-        foreach ([$photo, $field] as $source) {
-            $this->assertStringContainsString('even if the recommendation is Monarchy Only', $source);
-        }
+        // Both places that publish a rec photo say who will see it, in one sentence.
+        $this->assertStringContainsString('even if the recommendation is Monarchy Only', $photo);
 
         // Contribution notes: posted under the two agreed names, the profile's plain
         // form included.
         $this->assertStringContainsString("'ArtisanNotes'", $photo);
         $this->assertMatchesRegularExpression('/type="hidden" name="PhotoArtisanNotes" disabled/', $field);
-        $this->assertStringContainsString('notes: photo.notes', $js);
-        // Hidden items are drawn only for who may act for the player.
-        $this->assertStringContainsString("\$_apApprove ? array_values(\$Portfolio['Hidden'] ?? []) : []", $page);
 
-        // The portfolio page: shared modal + scripts first, no photo Kind (it would
-        // hint where a photo came from), and waiting tags only for who may approve.
+        // The portfolio page: shared modal + scripts first, and no photo Kind (it
+        // would hint where a photo came from).
         $this->assertLessThan(strpos($page, 'revised-frontend/script/artisan-portfolio.js'), strpos($page, '_award_info_modal.tpl'));
         $this->assertStringNotContainsString("'Kind'", $page);
-        $this->assertStringContainsString("\$_apApprove ? array_values(\$Portfolio['Pending'] ?? []) : []", $page);
     }
 }

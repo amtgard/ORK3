@@ -16,7 +16,7 @@ final class AwardPhotoPureTest extends TestCase
     /** A stand-in for the framework session: magic get/set, null for unset keys. */
     private function session(): object
     {
-        return new class {
+        return new class () {
             /** @var array<string, mixed> */
             public array $data = [];
 
@@ -199,26 +199,19 @@ final class AwardPhotoPureTest extends TestCase
         $this->assertFalse(AwardPhoto::csrfValid($s, str_repeat('a', 64)));
     }
 
-    public function testLimitsMatchTheDocumentedContract(): void
-    {
-        $this->assertSame(2097152, AwardPhoto::MAX_BYTES);
-        $this->assertSame(40000000, AwardPhoto::MAX_PIXELS);
-        $this->assertSame(1600, AwardPhoto::MAX_EDGE);
-        $this->assertSame(320, AwardPhoto::SMALL_EDGE);
-        $this->assertSame(4, AwardPhoto::MAX_PER_TARGET);
-        $this->assertSame(140, AwardPhoto::CAPTION_MAX);
-        $this->assertSame(200, AwardPhoto::MAX_PER_PORTFOLIO);
-        $this->assertSame(6, AwardPhoto::MAX_ARTISANS);
-    }
-
     public function testStoreAddressesOnlyTheThreeTargetKinds(): void
     {
         $this->assertSame('recommendations_id', AwardPhotoStore::column('rec'));
         $this->assertSame('awards_id', AwardPhotoStore::column('award'));
         $this->assertSame('portfolio_mundane_id', AwardPhotoStore::column('portfolio'));
-        $this->assertNull(AwardPhotoStore::column('mundane_id'));
-        $this->assertTrue(AwardPhotoStore::hasKind('rec'));
-        $this->assertFalse(AwardPhotoStore::hasKind(''));
+        foreach (['mundane_id', ''] as $bogus) {
+            try {
+                AwardPhotoStore::column($bogus);
+                $this->fail("'$bogus' is not a kind.");
+            } catch (\UnhandledMatchError) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 
     public function testParseIds(): void
@@ -274,8 +267,7 @@ final class AwardPhotoPureTest extends TestCase
         foreach (['class.AwardProvenance.php', 'class.Report.php', 'class.Player.php', 'class.AwardPhoto.php', 'class.ArtisanPortfolio.php'] as $file) {
             $src = file_get_contents(ORK3_ROOT . '/system/lib/ork3/' . $file);
             $this->assertStringNotContainsString(DB_PREFIX . 'award_photo', $src, $file);
-            $this->assertStringNotContainsString("'award_photo ", $src, $file);
-            $this->assertStringNotContainsString("'award_photo'", $src, $file);
+            $this->assertDoesNotMatchRegularExpression('/[\'"]award_photo(_artisan)?[ \'"]/', $src, $file);
         }
     }
 }

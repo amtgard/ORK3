@@ -155,7 +155,7 @@ class AwardProvenance extends Ork3
         $photos = $svc->forAward($award['AwardsId']);
 
         return [
-            'Photos'      => $svc->markDeletable($viewer, AwardPhotoStore::KIND_AWARD, $award['MundaneId'], $award['ParkOfRecipient'], $photos),
+            'Photos'      => $svc->withViewerFlags($viewer, AwardPhotoStore::KIND_AWARD, $award['MundaneId'], $award['ParkOfRecipient'], $photos),
             'CanAddPhoto' => $svc->canAddToAward($viewer, $award['MundaneId'], $award['ParkOfRecipient'], count($photos)),
         ];
     }
@@ -177,7 +177,7 @@ class AwardProvenance extends Ork3
             $svc->primeUploads($viewer, array_column(array_merge(...array_values($byRec)), 'PhotoId'));
         }
         foreach ($recs as &$rec) {
-            $rec['Photos'] = $svc->markDeletable(
+            $rec['Photos'] = $svc->withViewerFlags(
                 $viewer,
                 AwardPhotoStore::KIND_REC,
                 $award['MundaneId'],

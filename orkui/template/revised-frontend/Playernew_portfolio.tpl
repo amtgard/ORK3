@@ -8,14 +8,13 @@
    approval) and Hidden (items the artisan keeps out of the portfolio) are filled
    only for the player, or a Legend's manager.
    ============================================= */
-$_apId      = (int) ($Portfolio['MundaneId'] ?? 0);
-$_apPersona = (string) ($Portfolio['Persona'] ?? '');
-$_apOwn     = !empty($Portfolio['IsOwn']);
-$_apTotal   = (int) ($Portfolio['Total'] ?? 0);
-$_apApprove = !empty($Portfolio['CanApprove']);
-$_apPending = $_apApprove ? array_values($Portfolio['Pending'] ?? []) : [];
-$_apHidden  = $_apApprove ? array_values($Portfolio['Hidden'] ?? []) : [];
-$_apHiddenN = $_apApprove ? (int) ($Portfolio['HiddenCount'] ?? 0) : 0;
+$_apId      = $Portfolio['MundaneId'];
+$_apPersona = $Portfolio['Persona'];
+$_apOwn     = $Portfolio['IsOwn'];
+$_apTotal   = $Portfolio['Total'];
+$_apApprove = $Portfolio['CanApprove'];
+$_apPending = $Portfolio['Pending'];
+$_apHiddenN = $Portfolio['HiddenCount'];
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 
@@ -76,12 +75,12 @@ $_apHiddenN = $_apApprove ? (int) ($Portfolio['HiddenCount'] ?? 0) : 0;
 	'MundaneId'  => $_apId,
 	'Persona'    => $_apPersona,
 	'IsOwn'      => $_apOwn,
-	'Items'      => array_values($Portfolio['Items'] ?? []),
+	'Items'      => $Portfolio['Items'],
 	'Pending'    => $_apPending,
-	'Hidden'      => $_apHidden,
+	'Hidden'      => $Portfolio['Hidden'],
 	'HiddenCount' => $_apHiddenN,
 	'Total'      => $_apTotal,
-	'HasMore'    => !empty($Portfolio['HasMore']),
-	'NextOffset' => (int) ($Portfolio['NextOffset'] ?? 0),
+	'HasMore'    => $Portfolio['HasMore'],
+	'NextOffset' => $Portfolio['NextOffset'],
 ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/artisan-portfolio.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/artisan-portfolio.js') ?>"></script>
