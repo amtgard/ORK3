@@ -26,7 +26,7 @@
     <div class="rp-header-left">
       <div class="rp-header-icon-title">
         <i class="fas fa-star rp-header-icon"></i>
-        <h1 class="rp-header-title">Recommendations Manager</h1>
+        <h1 class="rp-header-title">Recommendations Manager</h1><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Recommendations Manager in the ORK help library." aria-label="Learn more about Recommendations Manager in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('recommendations-manager')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
       </div>
       <div class="rp-header-scope">
         <a class="rp-scope-chip" href="<?= htmlspecialchars($backUrl) ?>">

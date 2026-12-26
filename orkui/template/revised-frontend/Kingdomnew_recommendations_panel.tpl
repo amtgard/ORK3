@@ -17,6 +17,7 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl'; ?>
 				<button class="kn-btn kn-btn-secondary" onclick="knOpenRecModal()">
 					<i class="fas fa-star"></i> Recommend an Award
 				</button>
+				<button type="button" class="orkdoc-help-btn" data-tip="Learn more about Award Recommendations in the ORK help library." aria-label="Learn more about Award Recommendations in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('award-recommendations')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
 				<?php /* Manage Recs is gated on the manage right ALONE. $ViewerHasCircle
 				   only means the viewer holds a circle award, which grants the read-only
 				   "My Circles" filter below and nothing more — Recommendations::manage
