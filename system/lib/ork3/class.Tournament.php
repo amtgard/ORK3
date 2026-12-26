@@ -6018,7 +6018,7 @@ class Tournament extends Ork3
 					LEFT JOIN " . DB_PREFIX . "park pk ON pk.park_id = p.park_id
 				WHERE p.bracket_id = $bracket_id
 				GROUP BY p.participant_id, p.participant_number, p.alias, p.park_id, p.warrior_level, pk.name, p.status, p.withdraw_mode
-				ORDER BY wins DESC, losses ASC";
+				ORDER BY wins DESC, losses ASC, p.participant_id ASC";
 
             $r = $this->q($sql);
             $standings = [];
@@ -6077,7 +6077,7 @@ class Tournament extends Ork3
 					LEFT JOIN " . DB_PREFIX . "park pk ON pk.park_id = p.park_id
 				WHERE p.bracket_id = $bracket_id
 				GROUP BY p.participant_id, p.participant_number, p.alias, p.park_id, pm.mundane_id, park_name, p.status, p.withdraw_mode
-				ORDER BY wins DESC, losses ASC";
+				ORDER BY wins DESC, losses ASC, p.participant_id ASC";
 
             $r = $this->q($sql);
             $standings = [];
