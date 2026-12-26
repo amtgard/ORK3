@@ -129,7 +129,7 @@ $rgAnchored = [];
 				<?php else: ?>
 				<i class="fas fa-ruler rp-header-icon" aria-hidden="true"></i>
 				<?php endif; ?>
-				<h1 class="rp-header-title"><?= $h($rgPlayer['Persona']) ?></h1>
+				<h1 class="rp-header-title"><?= $h($rgPlayer['Persona']) ?></h1><?php if (isset($Assignments)): ?><button type="button" class="orkdoc-help-btn rg-noprint" data-tip="Learn more about Managing Regalia as an Officer in the ORK help library." aria-label="Learn more about Managing Regalia as an Officer in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('managing-regalia')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button><?php else: ?><button type="button" class="orkdoc-help-btn rg-noprint" data-tip="Learn more about Making Regalia for Others in the ORK help library." aria-label="Learn more about Making Regalia for Others in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('making-regalia')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button><?php endif; ?>
 			</div>
 		</div>
 		<div class="rp-header-actions">

@@ -26,7 +26,7 @@ $rdStatus = [0 => 'Pending', 1 => 'Assigned', 4 => 'In progress'];
 		<div class="rp-header-left">
 			<div class="rp-header-icon-title">
 				<i class="fas fa-clipboard-list rp-header-icon" aria-hidden="true"></i>
-				<h1 class="rp-header-title">Regalia Desk</h1>
+				<h1 class="rp-header-title">Regalia Desk</h1><button type="button" class="orkdoc-help-btn rg-noprint" data-tip="Learn more about Managing Regalia as an Officer in the ORK help library." aria-label="Learn more about Managing Regalia as an Officer in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('managing-regalia')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
 			</div>
 		</div>
 		<?php if (empty($Error)): ?>

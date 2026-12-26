@@ -1352,7 +1352,7 @@
 					<?php endif; ?>
 					<?php if (!empty($CanRegaliaDesk)): ?>
 					<div class="kn-report-group">
-						<h5><i class="fas fa-ruler"></i> Regalia</h5>
+						<h5><i class="fas fa-ruler"></i> Regalia <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Managing Regalia as an Officer in the ORK help library." aria-label="Learn more about Managing Regalia as an Officer in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('managing-regalia')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h5>
 						<ul>
 							<li><a href="<?= UIR ?>Regalia/desk/park/<?= $park_id ?>">Regalia Desk</a></li>
 						</ul>

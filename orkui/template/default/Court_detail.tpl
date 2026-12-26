@@ -2311,7 +2311,7 @@ $_stat_html = function ($type) {
                         <div style="margin-top:4px">Assigning an artisan moves a <strong><?= htmlspecialchars((string)cp_track_by_group('scroll', 'pending')['label']) ?></strong> item to <strong><?= htmlspecialchars((string)cp_track_by_group('scroll', 'assigned')['label']) ?></strong>; clearing the artisan moves it back.</div>
                     </div>
 
-                    <div class="cp-about-section" style="margin-top:14px">Pieces of Regalia</div>
+                    <div class="cp-about-section" style="margin-top:14px">Pieces of Regalia <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Managing Regalia as an Officer in the ORK help library." aria-label="Learn more about Managing Regalia as an Officer in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('managing-regalia')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></div>
                     <ul class="cp-about-list">
                         <li>Open an award to choose its regalia: a hood, a belt, a circlet or any other piece. Each piece has its own maker, status and note. An award starts as <strong>Not chosen</strong>, with the usual piece one press away; choose <strong>Not needed</strong> when there is nothing to make.</li>
                         <li><strong>Send to maker</strong> puts the piece on the maker&rsquo;s work list and lets them see the recipient&rsquo;s sizes for that piece for six months. Naming a maker does not share anything until you send it. Only an officer or regalia coordinator over the recipient can send.</li>

@@ -41,7 +41,7 @@ if ($rcCard !== null) {
 }
 ?>
 <div class="pna-pref" id="pna-regalia-pref">
-	<div class="pna-pref-title"><i class="fas fa-ruler" aria-hidden="true"></i> Regalia Preferences</div>
+	<div class="pna-pref-title"><i class="fas fa-ruler" aria-hidden="true"></i> Regalia Preferences <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Regalia Preferences in the ORK help library." aria-label="Learn more about Regalia Preferences in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('regalia-preferences')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></div>
 <?php if ($rcCard !== null): ?>
 	<div class="pna-pref-text"><?= htmlspecialchars($rcText) ?></div>
 	<a class="pn-btn pn-btn-secondary pn-btn-sm" id="pna-regalia-go" href="<?= htmlspecialchars($rcHref) ?>"><?= htmlspecialchars($rcGo) ?></a>

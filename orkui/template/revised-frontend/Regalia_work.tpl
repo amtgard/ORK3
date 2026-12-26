@@ -25,7 +25,7 @@ $rwToday = strtotime('today');
 		<div class="rp-header-left">
 			<div class="rp-header-icon-title">
 				<i class="fas fa-scissors rp-header-icon" aria-hidden="true"></i>
-				<h1 class="rp-header-title">Regalia work</h1>
+				<h1 class="rp-header-title">Regalia work</h1><button type="button" class="orkdoc-help-btn rg-noprint" data-tip="Learn more about Making Regalia for Others in the ORK help library." aria-label="Learn more about Making Regalia for Others in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('making-regalia')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
 			</div>
 		</div>
 		<?php if ($rwMe > 0): ?>

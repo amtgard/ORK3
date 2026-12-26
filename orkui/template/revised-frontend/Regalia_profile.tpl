@@ -78,7 +78,7 @@ $rgData = [
 		<div class="rp-header-left">
 			<div class="rp-header-icon-title">
 				<i class="fas fa-ruler rp-header-icon" aria-hidden="true"></i>
-				<h1 class="rp-header-title">My Regalia Sizes</h1>
+				<h1 class="rp-header-title">My Regalia Sizes</h1><button type="button" class="orkdoc-help-btn rg-noprint" data-tip="Learn more about Regalia Preferences in the ORK help library." aria-label="Learn more about Regalia Preferences in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('regalia-preferences')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
 			</div>
 			<div class="rp-header-scope">
 				<a class="rp-scope-chip" href="<?= UIR ?>Player/profile/<?= $rgPid ?>"><i class="fas fa-user" aria-hidden="true"></i> <?= $h($rgPlayer['Persona']) ?></a>
