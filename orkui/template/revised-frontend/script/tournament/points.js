@@ -6,16 +6,10 @@
 // Delegated click handler for .tn-pip elements. POSTs to
 // TournamentAjax/tournament/{tid}/savepointscore, then updates
 // the Total column and standings ribbon live from the response.
-// Exposes window.tnPointsPostSave and window.tnPointsRenderStandings
+// Exposes window.tnPointsPostSave
 // for reuse by Task 11 (Open-mode) and Task 12 (Add Round).
 // =============================================
 (function(){
-	function escapeHtml(s) {
-		return String(s).replace(/[&<>"']/g, function(c){
-			return ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;' })[c];
-		});
-	}
-
 	function setCellStatus(cell, cls) {
 		var s = cell.querySelector('.tn-points-status');
 		if (!s) return;
@@ -57,8 +51,8 @@
 			if (row.Placed === false || row.Place == null) continue;
 			if (n >= 5 && row.Place !== lastPl) break;
 			var wd = String(row.Status || '').toLowerCase() === 'withdrawn';
-			html += '<span class="tn-points-rib-item"><strong>' + (row.Tied ? 'T-' : '') + escapeHtml(row.Place) + '</strong> '
-				+ escapeHtml(row.Alias) + (wd ? ' <span class="tn-pstatus-pill tn-pstatus-pill-withdrawn">WD</span>' : '') + ' (' + escapeHtml(row.Total) + ')</span>';
+			html += '<span class="tn-points-rib-item"><strong>' + (row.Tied ? 'T-' : '') + tnEsc(row.Place) + '</strong> '
+				+ tnEsc(row.Alias) + (wd ? ' <span class="tn-pstatus-pill tn-pstatus-pill-withdrawn">WD</span>' : '') + ' (' + tnEsc(row.Total) + ')</span>';
 			lastPl = row.Place;
 			n++;
 		}
@@ -162,22 +156,17 @@
 		var fmt = function(v) { return (v === null || v === '') ? 'empty' : v; };
 		var _who = cellEl.closest ? cellEl.closest('tr') : null;
 		var _whoN = _who ? (_who.getAttribute('data-alias') || (_who.querySelector('.tn-points-col-player') || {}).textContent || '') : '';
-		var body = (_whoN ? '<p style="margin:0 0 6px"><strong>' + escapeHtml(String(_whoN).trim()) + ', round ' + escapeHtml(round) + '</strong>' + (_conflictQ.length ? ' (' + _conflictQ.length + ' more after this)' : '') + '</p>' : '')
-			+ '<p style="margin:0 0 10px">' + escapeHtml(j.error || 'Another scorer changed this score.') + '</p>'
-			+ '<div class="tn-points-conflict"><div><span>Theirs' + (c.scoredBy ? ' (' + escapeHtml(c.scoredBy) + ')' : '') + '</span><strong>' + escapeHtml(fmt(theirs)) + '</strong></div>'
-			+ '<div><span>Yours</span><strong>' + escapeHtml(fmt(yours)) + '</strong></div></div>';
+		var body = (_whoN ? '<p style="margin:0 0 6px"><strong>' + tnEsc(String(_whoN).trim()) + ', round ' + tnEsc(round) + '</strong>' + (_conflictQ.length ? ' (' + _conflictQ.length + ' more after this)' : '') + '</p>' : '')
+			+ '<p style="margin:0 0 10px">' + tnEsc(j.error || 'Another scorer changed this score.') + '</p>'
+			+ '<div class="tn-points-conflict"><div><span>Theirs' + (c.scoredBy ? ' (' + tnEsc(c.scoredBy) + ')' : '') + '</span><strong>' + tnEsc(fmt(theirs)) + '</strong></div>'
+			+ '<div><span>Yours</span><strong>' + tnEsc(fmt(yours)) + '</strong></div></div>';
 		var resend = function() {
 			cellEl.dataset.tnSaving = '1';
 			if (yours !== null) setCellValue(cellEl, yours);
 			cellEl.dataset.value = theirs; // what the server now holds: our Previous
 			postSave(bid, pid, round, yours, cellEl, theirs);
 		};
-		if (typeof tnConfirm === 'function') {
-			tnConfirm({ title: 'Score changed on another device', body: body, cancelLabel: 'Keep theirs', confirmLabel: 'Save mine', safe: true, onConfirm: resend, onClose: nextConflict });
-		} else {
-			if (window.tnToast) window.tnToast(j.error || 'Another scorer changed this score.', 6000);
-			nextConflict();
-		}
+		tnConfirm({ title: 'Score changed on another device', body: body, cancelLabel: 'Keep theirs', confirmLabel: 'Save mine', safe: true, onConfirm: resend, onClose: nextConflict });
 	}
 	function postSave(bid, pid, round, value, cellEl, previous) {
 		setCellStatus(cellEl, 'tn-saving');
@@ -197,7 +186,7 @@
 				cellEl.dataset.tnSaving = ''; cellEl.style.pointerEvents = '';
 				if (j.status !== 0 && j.conflict) { showConflict(bid, pid, round, cellEl, j); return; }
 				if (j.status !== 0) { var _se = new Error(j.error || 'Save failed'); _se.tnServer = true; throw _se; }
-				if (typeof j.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(j.seq);
+				window.tnCollabBumpSeq(j.seq);
 				cellEl._tnTries = 0;
 				var pts = (j.detail && j.detail.Cell) ? j.detail.Cell.Points : null;
 				cellEl.dataset.value = (pts === null || pts === undefined) ? '' : pts;
@@ -212,14 +201,14 @@
 				}, 800);
 				if (j.detail && j.detail.Standings) {
 					renderStandings(bid, j.detail.Standings, cellEl);
-					if (window.tnPointsRefreshGap) window.tnPointsRefreshGap(bid, j.detail.Standings, cellEl);
+					window.tnPointsRefreshGap(bid, j.detail.Standings, cellEl);
 					// Keep the cached standings current so any later re-render of the
 					// Run view (e.g. after Finalize) shows the saved scores.
 					if (TnConfig.bracketData && TnConfig.bracketData[bid]) TnConfig.bracketData[bid].PointStandings = j.detail.Standings;
 				}
 				// Brackets-tab card grid/totals + standings; the hook is debounced, so a
 				// run of pip clicks costs one page fetch.
-				if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bid);
+				window.tnAfterResultRecorded(bid);
 			})
 			.catch(function(e){
 				// #31: release the in-flight guard on failure too, so the cell stays usable.
@@ -235,7 +224,7 @@
 					var s = cellEl.querySelector('.tn-points-status');
 					if (s) s.setAttribute('data-tip', String(e.message || e));
 					cellMsg(cellEl, String(e.message || e));
-					if (window.tnToast) window.tnToast('Score not saved: ' + String(e.message || e), 5000);
+					window.tnToast('Score not saved: ' + String(e.message || e), 5000);
 					return;
 				}
 				// No connection: keep what was typed, mark the cell "Not saved" with a Retry, and
@@ -302,7 +291,7 @@
 		});
 		if (!ok) return false;
 		renderStandings(bid, rows, wrap.querySelector('td'));
-		if (window.tnPointsRefreshGap) window.tnPointsRefreshGap(bid, rows, wrap.querySelector('td'));
+		window.tnPointsRefreshGap(bid, rows, wrap.querySelector('td'));
 		return true;
 	};
 	// Repaint the Run view without dropping a score that is still being saved or is waiting
@@ -319,7 +308,6 @@
 	};
 	// Expose helpers for Task 11 (open-mode input) and Task 12 (Add Round)
 	window.tnPointsPostSave = postSave;
-	window.tnPointsRenderStandings = renderStandings;
 })();
 
 // =============================================
@@ -383,17 +371,13 @@
 			m.textContent = (v.error || 'Invalid value') + ' "' + raw + '" was not saved.';
 			clearTimeout(m._tnT);
 			m._tnT = setTimeout(function() { if (m.parentNode) m.parentNode.removeChild(m); }, 8000);
-			if (window.tnToast) window.tnToast('Score not saved: ' + (v.error || 'invalid value'), 5000);
+			window.tnToast('Score not saved: ' + (v.error || 'invalid value'), 5000);
 			return;
 		}
 		input.classList.remove('tn-points-err');
 
-		if (typeof window.tnPointsPostSave === 'function') {
-			cell.dataset.tnSaving = '1';
-			window.tnPointsPostSave(bid, pid, round, v.value, cell);
-		} else {
-			console.log('[points] tnPointsPostSave not available');
-		}
+		cell.dataset.tnSaving = '1';
+		window.tnPointsPostSave(bid, pid, round, v.value, cell);
 	}
 
 	document.addEventListener('blur', function(ev){
@@ -428,7 +412,7 @@
 // =============================================
 window.tnPointsAddRound = function(bid, srcBtn) {
 	// On a phone, move to the round just added.
-	var _wantRound = function(b, n) { if (window.tnPointsPickRound) window.tnPointsPickRound(b, n); };
+	var _wantRound = function(b, n) { window.tnPointsPickRound(b, n); };
 	// Resolve the grid the '+' was clicked in (Run view or Brackets-tab card).
 	var wrap = (srcBtn && srcBtn.closest && srcBtn.closest('.tn-points-wrap'))
 	        || document.querySelector('#tn-bv-container .tn-points-wrap[data-bid="' + bid + '"]')
@@ -442,7 +426,7 @@ window.tnPointsAddRound = function(bid, srcBtn) {
 	tnPost('tournament/addpointsround', fd)
 		.then(function(j){
 			if (j.status !== 0) { var _re = new Error(j.error || 'Add round failed'); _re.tnServer = true; throw _re; }
-			if (typeof j.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(j.seq);
+			window.tnCollabBumpSeq(j.seq);
 			var newRound = (j.detail && j.detail.PointRounds) ? j.detail.PointRounds : null;
 			if (!newRound) return;
 
@@ -450,7 +434,7 @@ window.tnPointsAddRound = function(bid, srcBtn) {
 			if (_abd && _abd.Bracket) _abd.Bracket.PointRounds = newRound;
 			_wantRound(bid, newRound);
 			// Brackets-tab card grid gets the new round column too.
-			if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bid);
+			window.tnAfterResultRecorded(bid);
 			// Run view: repaint so the new round also offers "Remove" while it is empty.
 			if (wrap.closest('#tn-bv-container')) window.tnPointsSafeRender(bid);
 		})
@@ -472,12 +456,12 @@ window.tnPointsRemoveRound = function(bid, srcBtn) {
 	if (srcBtn) srcBtn.disabled = true;
 	var fd = { BracketId: bid };
 	fd.ActionId = tnOwnAction();
-	if (window.tnCollabNudge) window.tnCollabNudge();
+	window.tnCollabNudge();
 	tnPost('tournament/removepointsround', fd)
 		.then(function(j) {
 			if (srcBtn) srcBtn.disabled = false;
 			if (!j || j.status !== 0) { window.tnToast((j && j.error) || 'Could not remove the round.'); return; }
-			if (typeof j.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(j.seq);
+			window.tnCollabBumpSeq(j.seq);
 			var bd = TnConfig.bracketData[bid];
 			if (bd && bd.Bracket && j.detail && j.detail.PointRounds) bd.Bracket.PointRounds = j.detail.PointRounds;
 			window.tnBracketChanged(bid);
@@ -505,8 +489,7 @@ window.tnFinalizePointsBracket = function(bid) {
 				.then(function(d) {
 					if (d.status !== 0) { window.tnToast('Error: ' + (d.error || 'Could not finalize bracket.')); return; }
 					window.tnToast('Bracket finalized.');
-					if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(bid);
-					else if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(bid);
+					window.tnRefreshAndRender(bid);
 				})
 				.catch(function() { window.tnLost('the bracket may or may not have been finalized', { bids: bid }); });
 		}

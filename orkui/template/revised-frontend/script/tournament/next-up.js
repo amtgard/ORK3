@@ -67,7 +67,7 @@
 			if (['about','brackets','participants','bracketviz','standings'].indexOf(h) !== -1) {
 				var activateHash = function(){
 					if (window._tnTabExplicit) return;
-					if (typeof window.tnActivateTab === 'function') window.tnActivateTab(h);
+					window.tnActivateTab(h);
 				};
 				if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', activateHash);
 				else activateHash();
@@ -85,7 +85,7 @@
 			// An explicit post-action navigation (e.g. just added a bracket) wins
 			// over the "default to Run Tournament" heuristic.
 			if (window._tnTabExplicit) return;
-			if (typeof window.tnActivateTab === 'function') window.tnActivateTab('bracketviz');
+			window.tnActivateTab('bracketviz');
 		}
 		if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', activate);
 		else activate();
@@ -395,13 +395,13 @@
 					if (st === 'done'){
 						TnMobile.sheet.close(overlay);
 						var mo = (bd.Matches || []).find(function(mm){ return String(mm.MatchId) === String(mid); });
-						if (mo && typeof window.tnOpenRecordResult === 'function'){
+						if (mo){
 							if (mo.BracketId == null) mo.BracketId = bid; // ensure modal can resolve best-of/method
 							window.tnOpenRecordResult(mo, pMap[mo.Participant1Id], pMap[mo.Participant2Id]);
 						}
 						return;
 					}
-					if (typeof window.tnDeckFocus === 'function') window.tnDeckFocus(mid);
+					window.tnDeckFocus(mid);
 					TnMobile.sheet.close(overlay);
 				});
 			});
@@ -500,7 +500,7 @@
 							'<button class="tn-nu-btn tn-nu-btn-p1" data-mid="' + parseInt(m.MatchId, 10) + '" data-r="1-wins" data-tip="' + p1Name + ' wins">' + p1Name + ' wins</button>' +
 							'<button class="tn-nu-btn tn-nu-btn-p2" data-mid="' + parseInt(m.MatchId, 10) + '" data-r="2-wins" data-tip="' + p2Name + ' wins">' + p2Name + ' wins</button>' +
 							// Tie lives with forfeit/DQ behind "More" so the two winners are the only quick choices.
-							'<button class="tn-nu-btn tn-nu-btn-more" data-mid="' + parseInt(m.MatchId, 10) + '" data-more="1" data-tip="' + ((window.tnMethodAllowsTie && window.tnMethodAllowsTie(activeMethod)) ? 'Tie, forfeit, DQ or bout scores' : 'Forfeit, DQ or bout scores') + '" data-tip-right>Other result\u2026</button>' +
+							'<button class="tn-nu-btn tn-nu-btn-more" data-mid="' + parseInt(m.MatchId, 10) + '" data-more="1" data-tip="' + (window.tnMethodAllowsTie(activeMethod) ? 'Tie, forfeit, DQ or bout scores' : 'Forfeit, DQ or bout scores') + '" data-tip-right>Other result\u2026</button>' +
 						'</div>'
 						: '') +
 				'</div>'
@@ -597,7 +597,7 @@
 			} else if (p2 > p1){
 				btn.classList.remove('tn-nu-btn-end-tie');
 				btn.textContent = 'End · ' + p2Name + ' wins';
-			} else if (window.tnMethodAllowsTie && window.tnMethodAllowsTie(activeMethod)) {
+			} else if (window.tnMethodAllowsTie(activeMethod)) {
 				btn.classList.add('tn-nu-btn-end-tie');
 				btn.textContent = 'End · Tie';
 			} else {
@@ -619,7 +619,7 @@
 			var p2 = bouts.filter(function(b){ return b === '2'; }).length;
 			if (p1 + p2 === 0) return;
 			// #13: never commit a tie in an elimination format — it strands the match.
-			if (p1 === p2 && !(window.tnMethodAllowsTie && window.tnMethodAllowsTie(activeMethod))) return;
+			if (p1 === p2 && !window.tnMethodAllowsTie(activeMethod)) return;
 			cancelPendingCommit(matchId);
 			var result = p1 > p2 ? '1-wins' : (p2 > p1 ? '2-wins' : 'tie');
 			submitWithBouts(matchId, result);
@@ -651,7 +651,7 @@
 				delete _pendingCommit[matchId];
 				submitWithBouts(matchId, result, true, p.bid); // #35: pre-commit undo already shown
 			}, 2500);
-			if (window.tnToast) p.hide = window.tnToast('Recording ' + winnerLabel + '… tap to cancel', 2500, { onClick: function(){ cancelPendingCommit(matchId); } });
+			p.hide = window.tnToast('Recording ' + winnerLabel + '… tap to cancel', 2500, { onClick: function(){ cancelPendingCommit(matchId); } });
 		}
 
 		function evaluateMajority(matchId){
@@ -662,7 +662,7 @@
 			var p2 = bouts.filter(function(b){ return b === '2'; }).length;
 			var total = p1 + p2;
 			var remaining = activeBestOf - total;
-			var allowTie = !!(window.tnMethodAllowsTie && window.tnMethodAllowsTie(activeMethod));
+			var allowTie = window.tnMethodAllowsTie(activeMethod);
 			var decided = null;
 			if (p1 > p2 && (p1 - p2) > remaining) decided = '1-wins';
 			else if (p2 > p1 && (p2 - p1) > remaining) decided = '2-wins';
@@ -694,24 +694,24 @@
 					var card = nuHost.querySelector('.tn-nu-card-track[data-mid="' + matchId + '"]');
 					if (card){ card.classList.add('tn-nu-card-error'); setTimeout(function(){ card.classList.remove('tn-nu-card-error'); }, 1200); }
 				}
-				if (window.tnToast) window.tnToast(reason || 'Not saved — it may have just been recorded by someone else.');
+				window.tnToast(reason || 'Not saved — it may have just been recorded by someone else.');
 			}
 			tnPost('match/' + matchId + '/' + TnConfig.tournamentId, fd)
 				.then(function(d){
 					if (d && d.status === 0){
-						if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+						window.tnCollabBumpSeq(d.seq);
 						delete trackState[matchId];
 						refreshBracket(_dkBid);
 						// settled: a fighter here had withdrawn; the server settled the match itself.
 						if (d.settled) { window.tnToast(d.settled, 8000); skipUndoToast = true; }
 						// The toast below runs the shared post-result hook; when it is
 						// skipped (#51 auto-commit), run the hook directly.
-						if (skipUndoToast && window.tnAfterResultRecorded) window.tnAfterResultRecorded(_dkBid);
+						if (skipUndoToast) window.tnAfterResultRecorded(_dkBid);
 						// #35: offer a tap-to-undo (unless the auto-commit path already
 						// showed its own pre-commit undo window, #51).
-						if (!skipUndoToast && window.tnResultRecordedToast) window.tnResultRecordedToast(matchId, _dkBid);
+						if (!skipUndoToast) window.tnResultRecordedToast(matchId, _dkBid);
 					} else {
-						if (window.tnUnregisterAction) window.tnUnregisterAction(actionId);
+						window.tnUnregisterAction(actionId);
 						if (d && d.stale) { delete trackState[matchId]; window.tnHandleStaleResult(d, _dkBid); return; }
 						restoreBouts(d && d.error ? d.error : null);
 					}
@@ -751,14 +751,12 @@
 						if (matchObj){
 							var p1 = pMap[matchObj.Participant1Id];
 							var p2 = pMap[matchObj.Participant2Id];
-							if (typeof window.tnOpenRecordResult === 'function') window.tnOpenRecordResult(matchObj, p1, p2);
+							window.tnOpenRecordResult(matchObj, p1, p2);
 						}
 						return;
 					}
 					var r = btn.getAttribute('data-r');
-					if (typeof window.tnSubmitQuickResult === 'function'){
-						window.tnSubmitQuickResult(mid, r, ev);
-					}
+					window.tnSubmitQuickResult(mid, r, ev);
 				});
 			});
 		}
@@ -890,7 +888,7 @@
 						if (matchObj){
 							var p1 = pMap[matchObj.Participant1Id];
 							var p2 = pMap[matchObj.Participant2Id];
-							if (typeof window.tnOpenRecordResult === 'function') window.tnOpenRecordResult(matchObj, p1, p2);
+							window.tnOpenRecordResult(matchObj, p1, p2);
 						}
 					});
 				});

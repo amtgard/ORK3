@@ -7,6 +7,36 @@
 // filters to TEAM brackets and uses the team assign/unassign and
 // removeteam endpoints. Manager-only.
 // ============================================================
+// ---- shared by both assign dialogs ----
+// Save the ticked and unticked rows of one bracket. Adding and removing are independent: run
+// both and report each failure, so one does not hide the other. key: ParticipantNumbers | TeamNumbers.
+function tnSaveAssignment(o) {
+	var errors = [];
+	if (o.btn) o.btn.disabled = true;
+	function call(action, arr, failMsg) {
+		if (!arr.length) return null;
+		var fd = { TournamentId: TnConfig.tournamentId };
+		fd[o.key] = JSON.stringify(arr);
+		return tnPost('bracket/' + o.bid + '/' + action, fd)
+			.then(function(d) { if (!d || d.status !== 0) errors.push((d && d.error) ? d.error : failMsg); })
+			.catch(function() { errors.push('No reply from the server: this change may or may not have saved. Close this and reload the page to check.'); window.tnResync({ bids: o.bid }); });
+	}
+	Promise.all([
+		call('assign' + o.suffix, o.add, 'Failed to assign ' + o.what + '.'),
+		call('unassign' + o.suffix, o.remove, 'Failed to remove ' + o.what + '.')
+	]).then(function() {
+		if (errors.length) {
+			if (o.btn) o.btn.disabled = false;
+			tnShowFeedback(o.feedback, errors.join(' '), false);
+			return;
+		}
+		// A full reload rebuilds the roster chips and the bracket cards.
+		tnShowFeedback(o.feedback, 'Saved!', true);
+		try { sessionStorage.setItem('tnOpenTab', 'brackets'); sessionStorage.setItem('tnScrollBracket', o.bid); } catch (e) {}
+		setTimeout(function() { window.location.reload(); }, 500);
+	});
+}
+
 (function() {
 	if (!TnConfig.canManage) return;
 	var TEAMASSIGN_OVERLAY = 'tn-teamassign-overlay';
@@ -294,40 +324,7 @@
 			return;
 		}
 
-		if (btn) btn.disabled = true;
-		var errors = [];
-		// Assign and unassign are independent operations — run them in parallel and
-		// collect failures from each, so a failure in one does not silently drop the
-		// other (e.g. an unchecked-bracket removal isn't lost when an add fails).
-		function call(action, arr, failMsg) {
-			if (!arr.length) return Promise.resolve(null);
-			var fd = { TournamentId: TnConfig.tournamentId, ParticipantNumbers: JSON.stringify(arr) };
-			return tnPost('bracket/' + _bid + '/' + action, fd)
-				.then(function(d) { if (!d || d.status !== 0) errors.push((d && d.error) ? d.error : failMsg); })
-				.catch(function() { errors.push('No reply from the server: this change may or may not have saved. Close this and reload the page to check.'); window.tnResync({ bids: _bid }); });
-		}
-
-		Promise.all([
-			call('assign', addArr, 'Failed to assign participants.'),
-			call('unassign', removeArr, 'Failed to remove participants.')
-		])
-			.then(function() {
-				if (errors.length) {
-					if (btn) btn.disabled = false;
-					tnShowFeedback('tn-assignparts-feedback', errors.join(' '), false);
-					return;
-				}
-				// Success. A full reload rebuilds roster chips + bracket card list, so
-				// skip the interim registrants refetch the reload would discard (#58).
-				tnShowFeedback('tn-assignparts-feedback', 'Saved!', true);
-				try { sessionStorage.setItem('tnOpenTab', 'brackets'); sessionStorage.setItem('tnScrollBracket', _bid); } catch (e) {}
-				setTimeout(function() { window.location.reload(); }, 500);
-			})
-			.catch(function(err) {
-				console.error('[AssignParts] failed:', err);
-				if (btn) btn.disabled = false;
-				tnShowFeedback('tn-assignparts-feedback', window.tnLostText('the changes may or may not have saved', { reload: true }), false); window.tnResync({ reload: true });
-			});
+		tnSaveAssignment({ btn: btn, bid: _bid, key: 'ParticipantNumbers', suffix: '', what: 'participants', add: addArr, remove: removeArr, feedback: 'tn-assignparts-feedback' });
 	};
 
 	var filterEl = el('tn-assignparts-filter');
@@ -451,39 +448,7 @@
 			return;
 		}
 
-		if (btn) btn.disabled = true;
-		var errors = [];
-		// Assign and unassign are independent operations — run them in parallel and
-		// collect failures from each, so a failure in one does not silently drop the other.
-		function call(action, arr, failMsg) {
-			if (!arr.length) return Promise.resolve(null);
-			var fd = { TournamentId: TnConfig.tournamentId, TeamNumbers: JSON.stringify(arr) };
-			return tnPost('bracket/' + _bid + '/' + action, fd)
-				.then(function(d) { if (!d || d.status !== 0) errors.push((d && d.error) ? d.error : failMsg); })
-				.catch(function() { errors.push('No reply from the server: this change may or may not have saved. Close this and reload the page to check.'); window.tnResync({ bids: _bid }); });
-		}
-
-		Promise.all([
-			call('assignteams', addArr, 'Failed to assign teams.'),
-			call('unassignteams', removeArr, 'Failed to remove teams.')
-		])
-			.then(function() {
-				if (errors.length) {
-					if (btn) btn.disabled = false;
-					tnShowFeedback('tn-assignteams-feedback', errors.join(' '), false);
-					return;
-				}
-				// Success. A full reload rebuilds team roster chips + bracket card team
-				// list, so skip the interim registeredteams refetch reload discards (#58).
-				tnShowFeedback('tn-assignteams-feedback', 'Saved!', true);
-				try { sessionStorage.setItem('tnOpenTab', 'brackets'); sessionStorage.setItem('tnScrollBracket', _bid); } catch (e) {}
-				setTimeout(function() { window.location.reload(); }, 500);
-			})
-			.catch(function(err) {
-				console.error('[AssignTeams] failed:', err);
-				if (btn) btn.disabled = false;
-				tnShowFeedback('tn-assignteams-feedback', window.tnLostText('the changes may or may not have saved', { reload: true }), false); window.tnResync({ reload: true });
-			});
+		tnSaveAssignment({ btn: btn, bid: _bid, key: 'TeamNumbers', suffix: 'teams', what: 'teams', add: addArr, remove: removeArr, feedback: 'tn-assignteams-feedback' });
 	};
 
 	var filterEl = el('tn-assignteams-filter');
@@ -704,7 +669,7 @@
 					// (now-cleared) roster during the step-1 reset + refocus window.
 					document.getElementById('tn-addteam-submit').style.display = 'none';
 					_addedTeams++;
-					if (window.tnRefreshRoster) window.tnRefreshRoster();
+					window.tnRefreshRoster();
 					tnShowFeedback('tn-addteam-feedback', 'Team "' + tnEsc(teamName) + '" saved! (' + _addedTeams + ' team' + (_addedTeams !== 1 ? 's' : '') + ' added) — add another or close when done.', true);
 					// Update local bracketData so assigned IDs are tracked for subsequent adds
 					if (TnConfig.bracketData[bracketId]) {

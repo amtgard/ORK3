@@ -54,10 +54,10 @@ window.tnRefreshBracketCard = function(bracketIds) {
 							card.addEventListener('focusout', function onOut() {
 								card.removeEventListener('focusout', onOut);
 								card._tnRefreshDeferred = false;
-								if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bid);
+								window.tnAfterResultRecorded(bid);
 							});
 						}
-					} else if (window.tnAfterResultRecorded) {
+					} else {
 						window.tnAfterResultRecorded(bid);
 					}
 					return;
@@ -66,9 +66,9 @@ window.tnRefreshBracketCard = function(bracketIds) {
 				if (card.classList.contains('tn-collapsed')) node.classList.add('tn-collapsed');
 				card.querySelectorAll('table.tn-match-results-table').forEach(tnDestroyDataTable);
 				card.parentNode.replaceChild(node, card);
-				if (window.tnFillPointsCards) window.tnFillPointsCards(node);
+				window.tnFillPointsCards(node);
 				var dnd = node.querySelector('.tn-dnd-list');
-				if (dnd && typeof window.tnInitDnd === 'function') window.tnInitDnd(dnd, bid);
+				if (dnd) window.tnInitDnd(dnd, bid);
 				// The swapped-in card is fresh markup, so re-apply the DataTables init
 				// DOMContentLoaded gave the original (the old instance left with the old node).
 				node.querySelectorAll('table.tn-match-results-table').forEach(function(t) {
@@ -107,7 +107,7 @@ window.tnAfterResultRecorded = (function() {
 		timer = setTimeout(function() {
 			var ids = Object.keys(pending);
 			pending = {};
-			if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(ids);
+			window.tnRefreshBracketCard(ids);
 		}, 600);
 	};
 })();
@@ -123,7 +123,7 @@ window.tnShowStandings = function(bracketId) {
 	document.querySelectorAll('.tn-standings-section').forEach(function(s) {
 		s.style.display = s.dataset.stbid === bid ? '' : 'none';
 	});
-	if (window.tnCenterActivePill) window.tnCenterActivePill(document.getElementById('tn-standings-pills'));
+	window.tnCenterActivePill(document.getElementById('tn-standings-pills'));
 };
 // Phone pill strips scroll sideways: keep the selected bracket in view.
 window.tnCenterActivePill = function(strip) {
@@ -144,7 +144,7 @@ window.tnViewIronmanStandings = function(bracketId) {
 	tnActivateTab('standings');
 	var pill = panel.querySelector('.tn-bk-pill[data-bid="' + bracketId + '"]');
 	if (pill) tnStandingsPillClick(pill, bracketId);
-	else if (typeof tnShowStandings === 'function') tnShowStandings(bracketId);
+	else tnShowStandings(bracketId);
 };
 
 // DataTables for the server-rendered read-only tables. Registered after the
@@ -533,16 +533,12 @@ window.tnGenerateMatches = function(bracketId, tournamentId, skipConfirm) {
 				// Refresh in place so the Run view stays on the bracket we just
 				// generated (a blanket reload re-seeds #tn-bv-bracket-select to
 				// array_key_first($bracketData), snapping back to the first bracket).
-				if (typeof window.tnRefreshAndRender === 'function') {
-					var _sel = document.getElementById('tn-bv-bracket-select');
-					if (_sel) _sel.value = bracketId;
-					document.querySelectorAll('#tn-tab-bracketviz .tn-bk-pill').forEach(function(b) {
-						b.classList.toggle('tn-bk-pill-active', parseInt(b.dataset.bid) === parseInt(bracketId));
-					});
-					window.tnRefreshAndRender(bracketId);
-				} else {
-					window.location.reload();
-				}
+				var _sel = document.getElementById('tn-bv-bracket-select');
+				if (_sel) _sel.value = bracketId;
+				document.querySelectorAll('#tn-tab-bracketviz .tn-bk-pill').forEach(function(b) {
+					b.classList.toggle('tn-bk-pill-active', parseInt(b.dataset.bid) === parseInt(bracketId));
+				});
+				window.tnRefreshAndRender(bracketId);
 			} else {
 				window.tnToast((d && d.error) ? d.error : 'Failed to generate matches.');
 			}

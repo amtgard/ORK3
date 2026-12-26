@@ -87,7 +87,7 @@ window.tnPullBracket = function(bid, opts) {
 window.tnRepullAndPaint = function(bid, then) {
 	return tnPullBracket(bid).then(function(r) {
 		if (r.current && parseInt(bid, 10) === tnRunBid()) tnRenderBracketViz(bid);
-		(then || window.tnAfterResultRecorded)(bid);
+		(then || tnAfterResultRecorded)(bid);
 	}).catch(function(err) {
 		console.warn('[tn] refresh failed', err);
 		window.tnToast('Saved, but the page could not refresh. It updates when the server answers.', 6000);

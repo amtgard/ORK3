@@ -168,7 +168,11 @@ function tnScrollToBracket(bracketId) {
 }
 
 // ---- Modal helpers ----
-function tnEsc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function tnEsc(s) {
+	return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+		return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+	});
+}
 
 // ---- DataTables for the read-only tn tables (house rule) ----
 // Wraps the shared orkInitDataTable (standard toolbar + CSV) without scrollX, so
@@ -283,7 +287,7 @@ function tnSetFocus(on) {
 	// Focus mode is the full-screen running view — it must land on the bracket
 	// panel, otherwise entering Focus from another tab hides everything but shows
 	// the wrong (non-bracket) panel and no bracket at all.
-	if (on && typeof tnActivateTab === 'function') tnActivateTab('bracketviz');
+	if (on) tnActivateTab('bracketviz');
 	if (on) sessionStorage.setItem('tnFocusMode', '1');
 	else    sessionStorage.removeItem('tnFocusMode');
 }
@@ -449,7 +453,7 @@ function tnOpenModal(id) {
 	if (!ov) return;
 	_tnApplyDialogA11y(ov);
 	ov._tnPrevFocus = document.activeElement;   // restore on close (#104)
-	if (window.tnHideTooltip) window.tnHideTooltip();   // don't leave a bracket hover card beside the modal
+	window.tnHideTooltip();   // don't leave a bracket hover card beside the modal
 	ov.classList.add('tn-open');
 	var box = ov.querySelector('.tn-modal-box');
 	if (box) setTimeout(function() { try { box.focus({ preventScroll: true }); } catch (e) { box.focus(); } }, 0);

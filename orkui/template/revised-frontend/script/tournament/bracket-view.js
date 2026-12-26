@@ -360,7 +360,7 @@
 	// placement, auto-fit, ironman numbers note, round pills).
 	window.tnRenderBracketViz = function(bracketId) {
 		var ret = renderBracketVizBase.apply(this, arguments);
-		if (window.tnBvAfterRender) {
+		if (window.tnBvAfterRender) { // enhance.js loads after the first paint
 			try { window.tnBvAfterRender(parseInt(bracketId, 10) || 0); } catch (e) { console.warn('[tn] after-render', e); }
 		}
 		return ret;
@@ -424,7 +424,7 @@
 		var ptsKey = document.createElement('p');
 		ptsKey.className = 'tn-points-key';
 		ptsKey.innerHTML = '<strong>Higher score wins.</strong> Each round\u2019s score adds to the fighter\u2019s Total; the highest Total takes 1st.'
-			+ (pmode === 'fixed' && scale.length ? ' Tap a score in each round (' + scale.map(escapeHtml).join(', ') + ').' : '');
+			+ (pmode === 'fixed' && scale.length ? ' Tap a score in each round (' + scale.map(tnEsc).join(', ') + ').' : '');
 		wrap.appendChild(ptsKey);
 
 		// A finished points bracket is corrected by reopening it (scores are kept).
@@ -512,26 +512,26 @@
 				if (inactive) tr.className = 'tn-points-row-inactive';
 
 				var _pn = parseInt(row.ParticipantNumber, 10) || 0;
-				var html = '<td class="tn-points-col-player">' + (_pn > 0 ? '#' + _pn + ' ' : '') + escapeHtml(row.Alias)
-					+ (inactive ? ' <span class="tn-pstatus-pill tn-pstatus-pill-' + escapeHtml(String(row.Status).toLowerCase()) + '">' + (String(row.Status).toLowerCase() === 'withdrawn' ? 'WD' : 'DQ') + '</span>' : '') + '</td>';
+				var html = '<td class="tn-points-col-player">' + (_pn > 0 ? '#' + _pn + ' ' : '') + tnEsc(row.Alias)
+					+ (inactive ? ' <span class="tn-pstatus-pill tn-pstatus-pill-' + tnEsc(String(row.Status).toLowerCase()) + '">' + (String(row.Status).toLowerCase() === 'withdrawn' ? 'WD' : 'DQ') + '</span>' : '') + '</td>';
 				for (var r = 1; r <= rounds; r++) {
 					var val = _val(row, r);
-					html += '<td class="tn-points-cell' + _off(r) + '" data-pid="' + row.ParticipantId + '" data-round="' + r + '" data-value="' + escapeHtml(val) + '">';
+					html += '<td class="tn-points-cell' + _off(r) + '" data-pid="' + row.ParticipantId + '" data-round="' + r + '" data-value="' + tnEsc(val) + '">';
 					if (!canEdit || _dq || _wd) {
-						html += '<span class="tn-points-readonly"' + ((_dq || _wd) && canEdit ? ' data-tip="' + (_wd ? 'Withdrawn: scoring stopped, the score earned is kept.' : 'Disqualified: scores are locked.') + ' Set the fighter back to Active to score them."' : '') + '>' + (val !== '' ? escapeHtml(val) : '-') + '</span>';
+						html += '<span class="tn-points-readonly"' + ((_dq || _wd) && canEdit ? ' data-tip="' + (_wd ? 'Withdrawn: scoring stopped, the score earned is kept.' : 'Disqualified: scores are locked.') + ' Set the fighter back to Active to score them."' : '') + '>' + (val !== '' ? tnEsc(val) : '-') + '</span>';
 					} else if (pmode === 'fixed') {
 						html += '<div class="tn-pips">';
 						scale.forEach(function(sv){
 							var selected = (val !== '' && parseFloat(val) === parseFloat(sv));
-							html += '<button type="button" class="tn-pip' + (selected ? ' tn-pip-selected' : '') + '" data-val="' + escapeHtml(sv) + '" aria-pressed="' + selected + '" aria-label="' + escapeHtml(row.Alias) + ', round ' + r + ': ' + escapeHtml(sv) + ' points">' + escapeHtml(sv) + '</button>';
+							html += '<button type="button" class="tn-pip' + (selected ? ' tn-pip-selected' : '') + '" data-val="' + tnEsc(sv) + '" aria-pressed="' + selected + '" aria-label="' + tnEsc(row.Alias) + ', round ' + r + ': ' + tnEsc(sv) + ' points">' + tnEsc(sv) + '</button>';
 						});
 						html += '</div>';
 					} else {
-						html += '<input type="text" class="tn-points-input" inputmode="decimal" maxlength="10" value="' + escapeHtml(val) + '" aria-label="Round ' + r + ' score for ' + escapeHtml(row.Alias) + '">';
+						html += '<input type="text" class="tn-points-input" inputmode="decimal" maxlength="10" value="' + tnEsc(val) + '" aria-label="Round ' + r + ' score for ' + tnEsc(row.Alias) + '">';
 					}
 					html += '<span class="tn-points-status" aria-hidden="true"></span></td>';
 				}
-				html += '<td class="tn-points-col-total">' + escapeHtml(row.Total || '0.00') + '</td>';
+				html += '<td class="tn-points-col-total">' + tnEsc(row.Total || '0.00') + '</td>';
 				tr.innerHTML = html;
 				tbody.appendChild(tr);
 			});
@@ -552,12 +552,6 @@
 			if (!open) return;
 			var stickyL = (table.querySelector('td.tn-points-col-player, th.tn-points-col-player') || {}).offsetWidth || 0;
 			scroll.scrollLeft = Math.max(0, open.offsetLeft - stickyL - 8);
-		});
-	}
-
-	function escapeHtml(s) {
-		return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
-			return ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c];
 		});
 	}
 
@@ -660,8 +654,8 @@
 				var champInfo = document.createElement('div');
 				champInfo.className = 'tn-bv-champion-info';
 				champInfo.innerHTML = '<div class="tn-bv-champion-label">' + (_champsE.length > 1 ? 'Joint Champions' : 'Champion') + '</div>'
-					+ '<div class="tn-bv-champion-name">' + tnEscHtml(_champsE.map(_nm).join(', ')) + '</div>'
-					+ (_champsE.length === 1 && champ && !champ.IsTeam && champ.ParkName ? '<div class="tn-bv-champion-park">' + tnEscHtml(champ.ParkName) + '</div>' : '');
+					+ '<div class="tn-bv-champion-name">' + tnEsc(_champsE.map(_nm).join(', ')) + '</div>'
+					+ (_champsE.length === 1 && champ && !champ.IsTeam && champ.ParkName ? '<div class="tn-bv-champion-park">' + tnEsc(champ.ParkName) + '</div>' : '');
 				championBanner.appendChild(champInfo);
 				var podium = document.createElement('div');
 				podium.className = 'tn-bv-podium';
@@ -672,7 +666,7 @@
 					var k = parseInt(r.Rank, 10);
 					if (k > 4) return;
 					var cls = ['', '1st', '2nd', '3rd', '4th'][k];
-					podiumHtml += '<div class="tn-bv-podium-card tn-bv-podium-' + cls + '"><span class="tn-bv-podium-num">' + (_rankN[k] > 1 ? 'T-' : '') + tnOrdinal(k) + '</span> ' + tnEscHtml(_nm(r)) + '</div>';
+					podiumHtml += '<div class="tn-bv-podium-card tn-bv-podium-' + cls + '"><span class="tn-bv-podium-num">' + (_rankN[k] > 1 ? 'T-' : '') + tnOrdinal(k) + '</span> ' + tnEsc(_nm(r)) + '</div>';
 				});
 				podium.innerHTML = podiumHtml;
 				championBanner.appendChild(podium);
@@ -714,7 +708,7 @@
 					'<div class="tn-gf-confirm-text"><i class="fas fa-exclamation-circle"></i> The Second Chance winner took the Grand Final — a reset match will decide the champion. Play it out, or waive the rematch.</div>' +
 					'<div class="tn-gf-confirm-btns">' +
 						'<button class="tn-gf-confirm-yes"><i class="fas fa-play-circle"></i> Play reset match</button>' +
-						'<button class="tn-gf-confirm-no"><i class="fas fa-flag-checkered"></i> Waive rematch — declare ' + tnEscHtml(_winName) + ' the winner</button>' +
+						'<button class="tn-gf-confirm-no"><i class="fas fa-flag-checkered"></i> Waive rematch — declare ' + tnEsc(_winName) + ' the winner</button>' +
 					'</div>';
 				wrap.insertBefore(rbanner, wrap.firstChild);
 				rbanner.querySelector('.tn-gf-confirm-yes').onclick = function() {
@@ -727,7 +721,7 @@
 				rbanner.querySelector('.tn-gf-confirm-no').onclick = function() {
 					tnConfirm({
 						title: 'Waive the reset match?',
-						body: '<p style="margin:0">The bracket finishes on the Grand Final result: <strong>' + tnEscHtml(_winName) + '</strong> is the champion and the reset match is removed. You can reopen the bracket later (More &gt; Reopen bracket) and play the reset after all.</p>',
+						body: '<p style="margin:0">The bracket finishes on the Grand Final result: <strong>' + tnEsc(_winName) + '</strong> is the champion and the reset match is removed. You can reopen the bracket later (More &gt; Reopen bracket) and play the reset after all.</p>',
 						confirmLabel: 'Waive and finish',
 						danger: true,
 						onConfirm: doWaiveReset
@@ -1015,13 +1009,11 @@
 	function matchResetBlock(m) {
 		return (m && m.ResetBlock) ? String(m.ResetBlock) : '';
 	}
-	function isMatchResettable(m) { return matchResetBlock(m) === ''; }
 	// What else a reset takes with it (server ResetAlso, e.g. "also removes the 3rd
 	// place match"), named on the second click so it is not a surprise.
 	function matchResetExtra(m) {
 		return (m && m.ResetAlso) ? String(m.ResetAlso) : '';
 	}
-	window.tnMatchResetExtra = matchResetExtra;
 	// #35: expose the resettability test so the shared "undo" result toast (defined
 	// near tnToast, outside this IIFE) can decide whether to offer an Undo affordance.
 	window.tnIsMatchResettable = function(m) { return window.tnMatchResetBlock(m) === ''; };
@@ -1164,8 +1156,6 @@
 	function tnHideTooltip() { if (_tnTooltipEl) _tnTooltipEl.classList.remove('tn-bv-tooltip-show'); }
 	// Exposed so opening any modal (tnOpenModal) or Record Result can dismiss a lingering hover card.
 	window.tnHideTooltip = tnHideTooltip;
-	function tnEscHtml(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
-
 	function buildMatchBox(m, pMap, sectionMatches) {
 		if (m._qbDraft && window.TnQuickBracket) return window.TnQuickBracket.buildDraftBox(m);
 		var p1Id = parseInt(m.Participant1Id) || 0;
@@ -1375,21 +1365,21 @@
 				[p1, p2].forEach(function(pp, idx) {
 					if (!pp) return;
 					var pName = pp.Alias || pp.Persona || 'Unknown';
-					lines.push('<div class="tn-bv-tooltip-name">' + (idx+1) + '. ' + tnEscHtml(pName) + '</div>');
+					lines.push('<div class="tn-bv-tooltip-name">' + (idx+1) + '. ' + tnEsc(pName) + '</div>');
 					if (pp.IsTeam && pp.Members && pp.Members.length) {
-						var memberList = pp.Members.map(function(m) { return tnEscHtml(m.Persona || m.MundaneId || "?"); }).join(", ");
+						var memberList = pp.Members.map(function(m) { return tnEsc(m.Persona || m.MundaneId || "?"); }).join(", ");
 						lines.push('<div class="tn-bv-tooltip-park">' + memberList + '</div>');
 					} else {
 						var pPark = pp.ParkName || '';
-						if (pPark) lines.push('<div class="tn-bv-tooltip-park">' + tnEscHtml(pPark) + '</div>');
+						if (pPark) lines.push('<div class="tn-bv-tooltip-park">' + tnEsc(pPark) + '</div>');
 					}
 				});
 				if (hasResult) {
 					var _tipSide = tnWinnerSide(m.Result);
-					var resultLabel = _tipSide === 1 ? tnEscHtml((p1 && (p1.Alias || p1.Persona)) || 'Side 1') + ' wins'
-							: _tipSide === 2 ? tnEscHtml((p2 && (p2.Alias || p2.Persona)) || 'Side 2') + ' wins'
-							: m.Result === 'tie' ? 'Tie' : tnEscHtml(m.Result);
-					if (_tipSide && m.Result !== '1-wins' && m.Result !== '2-wins') resultLabel += ' (' + tnEscHtml(m.Result) + ')';
+					var resultLabel = _tipSide === 1 ? tnEsc((p1 && (p1.Alias || p1.Persona)) || 'Side 1') + ' wins'
+							: _tipSide === 2 ? tnEsc((p2 && (p2.Alias || p2.Persona)) || 'Side 2') + ' wins'
+							: m.Result === 'tie' ? 'Tie' : tnEsc(m.Result);
+					if (_tipSide && m.Result !== '1-wins' && m.Result !== '2-wins') resultLabel += ' (' + tnEsc(m.Result) + ')';
 					lines.push('<div class="tn-bv-tooltip-bouts">Result: ' + resultLabel + '</div>');
 					try {
 						var ba = (m.Bouts && m.Bouts !== '[]') ? JSON.parse(m.Bouts) : [];
@@ -1551,7 +1541,7 @@
 			resetBtn.setAttribute('aria-label', canReset ? 'Reset this match' : 'Cannot reset: ' + _resetWhy);
 			if (!canReset) resetBtn.disabled = true;
 			// Body-level tooltip: a CSS data-tip bubble is clipped by the card / bracket viewport.
-			var showResetTip = function(e) { tnShowTooltip(e, tnEscHtml(resetBtn.getAttribute('data-tip') || '')); };
+			var showResetTip = function(e) { tnShowTooltip(e, tnEsc(resetBtn.getAttribute('data-tip') || '')); };
 			resetBtn.addEventListener('mouseenter', showResetTip);
 			resetBtn.addEventListener('mousemove', showResetTip);
 			resetBtn.addEventListener('mouseleave', tnHideTooltip);
@@ -1566,7 +1556,7 @@
 					tnResetConfirmed = true;
 					tnResetArmedAt = Date.now();
 					resetBtn.classList.add('tn-bv-reset-confirm');
-					resetBtn.innerHTML = '<i class="fas fa-undo-alt" aria-hidden="true"></i> Click again to reset' + (_resetExtra ? ' (' + tnEscHtml(_resetExtra) + ')' : '');
+					resetBtn.innerHTML = '<i class="fas fa-undo-alt" aria-hidden="true"></i> Click again to reset' + (_resetExtra ? ' (' + tnEsc(_resetExtra) + ')' : '');
 					resetBtn.setAttribute('data-tip', 'Click again to confirm reset' + (_resetExtra ? ': ' + _resetExtra : ''));
 					tnResetTimer = setTimeout(function() {
 						tnResetConfirmed = false;
@@ -1632,7 +1622,7 @@
 	// A king change is structural, so fall back to a full refresh + render. The quick
 	// entry box is never touched: the scorer may already be typing the next number.
 	function tnIronmanApplyWin(bracketId, d, ringN, winnerName, statusEl) {
-		if (window.tnMarkStandingsDirty) window.tnMarkStandingsDirty();
+		window.tnMarkStandingsDirty();
 		// A duplicate reply carries no new numbers (nothing was saved twice): repaint from the server.
 		if (!d || d.KingChanged || d.Duplicate) {
 			if (winnerName) window['_tnLastWinner_' + bracketId + '_r' + ringN] = winnerName;
@@ -1642,7 +1632,7 @@
 		var root = document.getElementById('tn-bv-container');
 		if (!root) { tnRefreshAndRender(bracketId); return; }
 		// Fast path skips tnRefreshAndRender, so refresh the Brackets card + stats here.
-		if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bracketId);
+		window.tnAfterResultRecorded(bracketId);
 		// ...and the fight count + per-ring Fight History, which live off the Matches list.
 		tnIronmanRefreshFightInfo(bracketId);
 		// Winner's wins + streak, on every ring's card for this fighter.
@@ -1982,11 +1972,11 @@
 					var k = parseInt(r.Rank, 10);
 					if (k > 4) return;
 					_podI += '<div class="tn-bv-podium-card tn-bv-podium-' + ['', '1st', '2nd', '3rd', '4th'][k] + '"><span class="tn-bv-podium-num">' + (_rnI[k] > 1 ? 'T-' : '') + tnOrdinal(k) + '</span> '
-						+ tnEscHtml(_nmI(r)) + ' <span class="tn-bv-podium-sub">(' + (parseInt(r.Wins, 10) || 0) + ' win' + ((parseInt(r.Wins, 10) || 0) === 1 ? '' : 's') + ')</span></div>';
+						+ tnEsc(_nmI(r)) + ' <span class="tn-bv-podium-sub">(' + (parseInt(r.Wins, 10) || 0) + ' win' + ((parseInt(r.Wins, 10) || 0) === 1 ? '' : 's') + ')</span></div>';
 				});
 				_cbI.innerHTML = '<div class="tn-bv-champion-crown"><i class="fas fa-trophy" style="color:#744210;font-size:28px"></i></div>'
 					+ '<div class="tn-bv-champion-info"><div class="tn-bv-champion-label">' + (_chI.length > 1 ? 'Joint Champions' : 'Champion') + '</div>'
-					+ '<div class="tn-bv-champion-name">' + tnEscHtml(_chI.map(_nmI).join(', ')) + '</div></div>'
+					+ '<div class="tn-bv-champion-name">' + tnEsc(_chI.map(_nmI).join(', ')) + '</div></div>'
 					+ '<div class="tn-bv-podium">' + _podI + '</div>';
 				container.appendChild(_cbI);
 			} else if (!_srvI) {
@@ -3230,7 +3220,7 @@
 			var folded = (bid in collState) ? !!collState[bid] : _cards.length > 3;
 			card.classList.toggle('tn-collapsed', folded);
 		});
-		if (typeof tnSyncToggleAllLabel === 'function') tnSyncToggleAllLabel();
+		tnSyncToggleAllLabel();
 
 		// Restore the last-viewed Run bracket (set by tnRenderBracketViz) before any
 		// tab activation reads #tn-bv-bracket-select.
@@ -3311,10 +3301,10 @@
 			var sel = document.getElementById('tn-bv-bracket-select');
 			var bid = sel ? parseInt(sel.value) : firstBracketId();
 			if (bid) tnRenderBracketViz(bid);
-		} else if (name === 'brackets' && window._tnCardsDirty && Object.keys(window._tnCardsDirty).length && window.tnRefreshBracketCard) {
+		} else if (name === 'brackets' && window._tnCardsDirty && Object.keys(window._tnCardsDirty).length) {
 			var _dirty = Object.keys(window._tnCardsDirty); window._tnCardsDirty = {};
 			window.tnRefreshBracketCard(_dirty);
-		} else if (name === 'standings' && window._tnStandingsDirty && typeof tnRefreshStandings === 'function') {
+		} else if (name === 'standings' && window._tnStandingsDirty) {
 			window._tnStandingsDirty = false;
 			tnRefreshStandings(null, true).then(function(ok) { if (!ok) window._tnStandingsDirty = true; });
 		}

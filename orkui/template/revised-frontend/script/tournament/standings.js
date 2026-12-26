@@ -16,10 +16,6 @@ function tnBracketCountsForPoints(bid) {
 	return st === 'complete' || st === 'finalized';
 }
 
-function tnBracketIsTeam(bid) {
-	var bd = (TnConfig.bracketData || {})[bid];
-	return !!(bd && bd.Bracket && bd.Bracket.Participants === 'team');
-}
 function tnIsElimMethod(method) { return method === 'single' || method === 'double'; }
 // The leaderboard (place points, identity merge, tie ranks) is computed by the
 // server (Tournament::GetLeaderboard); the page only renders TnConfig.leaderboard.
@@ -70,7 +66,7 @@ function tnRenderLeaderboard() {
 	tnRenderLeaderboardTable(false);
 	tnRenderLeaderboardTable(true);
 	// Live brackets: what the leaderboard would be if they ended now.
-	if (window.tnRenderProvisional) window.tnRenderProvisional();
+	window.tnRenderProvisional();
 }
 function tnRenderLeaderboardTable(teams) {
 	var tbody = document.getElementById(teams ? 'tn-team-leaderboard-body' : 'tn-leaderboard-body');
@@ -465,10 +461,10 @@ document.addEventListener('DOMContentLoaded', function() {
 				tnPost('tournament/roundrobintiebreaker', { BracketId: srcBid, ForRank: rank }, { tag: true })
 					.then(function(d) {
 						if (!d || d.status !== 0) { tb.disabled = false; tnShowFeedback('tn-p2b-feedback', (d && d.error) || 'Could not start the tiebreaker.', false); return; }
-						if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+						window.tnCollabBumpSeq(d.seq);
 						tnCloseModal(OVERLAY);
 						window.tnToast((d.note ? d.note + ' ' : '') + 'Tiebreaker for place ' + rank + ' drawn: fight it in Run Tournament, then use Pools to Brackets again.', 8000);
-						if (window.tnBracketChanged) window.tnBracketChanged(srcBid);
+						window.tnBracketChanged(srcBid);
 					})
 					.catch(function() { tb.disabled = false; tnShowFeedback('tn-p2b-feedback', window.tnLostText('the tiebreaker may or may not have been drawn', { bids: srcBid }), false); window.tnResync({ bids: srcBid }); });
 			};

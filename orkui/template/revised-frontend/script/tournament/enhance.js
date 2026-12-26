@@ -5,7 +5,6 @@
 	'use strict';
 	if (!window.TnConfig) return;
 	function $(id) { return document.getElementById(id); }
-	function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 	function isPhone() { return document.body.classList.contains('tn-mobile'); }
 
 	// ---------------------------------------------------------------------
@@ -216,7 +215,7 @@
 		b.type = 'button'; b.className = 'tn-bv-round-stub';
 		b.setAttribute('data-tip', 'Decided. Show this round again');
 		b.setAttribute('aria-label', 'Show ' + (lbl ? lbl.textContent : 'round') + ' again');
-		b.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i><span>' + esc(lbl ? lbl.textContent : 'Round') + '</span>';
+		b.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i><span>' + tnEsc(lbl ? lbl.textContent : 'Round') + '</span>';
 		b.onclick = function () { expandRound(col); };
 		col.insertBefore(b, col.firstChild);
 	}
@@ -409,7 +408,7 @@
 
 	function postRender(bid) {
 		dropFirstRun();
-		if (window.tnCenterActivePill) window.tnCenterActivePill(document.querySelector('#tn-tab-bracketviz .tn-bk-pills'));
+		window.tnCenterActivePill(document.querySelector('#tn-tab-bracketviz .tn-bk-pills'));
 		var c = $('tn-bv-container');
 		if (!c || !bid) return;
 		var bd = TnConfig.bracketData[bid];
@@ -471,7 +470,7 @@
 		var wrap = document.createElement('div');
 		wrap.className = 'tn-regbrackets'; wrap.id = 'tn-regbrackets';
 		wrap.innerHTML = '<label>Also add to brackets <span style="font-weight:400">(optional)</span></label><div class="tn-regbrackets-list">'
-			+ open.map(function (b) { return '<label><input type="checkbox" value="' + b.BracketId + '"> ' + esc(tnBracketLabel(b)) + ' <span class="tn-sidebar-method">' + esc((TnConfig.methodLabels || {})[b.Method] || b.Method) + '</span></label>'; }).join('')
+			+ open.map(function (b) { return '<label><input type="checkbox" value="' + b.BracketId + '"> ' + tnEsc(tnBracketLabel(b)) + ' <span class="tn-sidebar-method">' + tnEsc((TnConfig.methodLabels || {})[b.Method] || b.Method) + '</span></label>'; }).join('')
 			+ '</div><div class="tn-regbrackets-note">Only brackets still in setup are listed.</div>';
 		body.appendChild(wrap);
 	}
@@ -499,7 +498,7 @@
 			+ '<p>Uses the current rank in ' + live + ' running Swiss, round robin, ironman or points bracket' + (live === 1 ? '' : 's') + ', so these points will change. Elimination brackets count once their final is decided.</p>'
 			+ '<table class="tn-table"><thead><tr><th>Rank</th><th>Participant</th><th style="text-align:center">Brackets</th><th style="text-align:right">Provisional pts</th></tr></thead><tbody>'
 			+ entries.slice(0, 10).map(function (e) {
-				return '<tr><td>' + esc(e.Rank) + '</td><td>' + esc(e.Alias) + '</td><td style="text-align:center">' + esc(e.BracketCount) + '</td><td class="tn-prov-pts" style="text-align:right">' + esc(e.Points) + '</td></tr>';
+				return '<tr><td>' + tnEsc(e.Rank) + '</td><td>' + tnEsc(e.Alias) + '</td><td style="text-align:center">' + tnEsc(e.BracketCount) + '</td><td class="tn-prov-pts" style="text-align:right">' + tnEsc(e.Points) + '</td></tr>';
 			}).join('')
 			+ '</tbody></table>';
 		sec.appendChild(box);
@@ -514,7 +513,7 @@
 		var k = 'tnPhoneFocus_' + TnConfig.tournamentId;
 		try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) { return; }
 		var run = $('tn-tab-bracketviz');
-		if (run && run.style.display !== 'none' && typeof tnSetFocus === 'function') tnSetFocus(true);
+		if (run && run.style.display !== 'none') tnSetFocus(true);
 	}
 
 	function boot() {

@@ -44,7 +44,7 @@ function tnBracketForm(prefix, o) {
 		team.style.opacity = ironman ? '0.4' : '';
 		team.style.cursor = ironman ? 'not-allowed' : '';
 		if (ironman && tnSegGet(prefix + '-participants') === 'team') tnSegSet(prefix + '-participants', 'individual');
-		if (window.tnSyncBracketForm) window.tnSyncBracketForm(prefix);   // enhance.js: hints, Rings, Best of
+		if (window.tnSyncBracketForm) window.tnSyncBracketForm(prefix);   // enhance.js (loads later): hints, Rings, Best of
 	}
 
 	// Draw the point scale as pips. Returns '' when it is valid, else what is wrong with it.

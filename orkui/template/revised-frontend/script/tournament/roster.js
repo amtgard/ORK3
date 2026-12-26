@@ -114,7 +114,7 @@
 							Persona: (p && p.Persona) ? p.Persona : alias
 						});
 					}
-					if (window.tnRefreshRoster) window.tnRefreshRoster();
+					window.tnRefreshRoster();
 					rowEl.classList.add('tn-quickadd-done');
 					if (qBtn) { qBtn.innerHTML = '<i class="fas fa-check"></i>'; qBtn.disabled = true; }
 					var card = document.getElementById('tn-bracket-' + bracketId);
@@ -172,10 +172,10 @@
 		var _late = Object.keys(_lateBids).map(Number);
 		_lateBids = {};
 		if (_late.length) {
-			if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(_late);
+			window.tnRefreshBracketCard(_late);
 			var _ls = document.getElementById('tn-bv-bracket-select');
 			var _lc = _ls ? parseInt(_ls.value, 10) : 0;
-			_late.forEach(function(b) { if (b === _lc && typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(b); });
+			_late.forEach(function(b) { if (b === _lc) window.tnRefreshAndRender(b); });
 		}
 		if (_addedCount <= 0) return;
 		_addedCount = 0;
@@ -183,7 +183,7 @@
 		var _apBid = _apB ? parseInt(_apB.value) : 0;
 		var _apSel = document.getElementById('tn-bv-bracket-select');
 		var _apCur = _apSel ? parseInt(_apSel.value) : 0;
-		if (_apBid && _apBid === _apCur && window.tnRenderBracketViz) tnRenderBracketViz(_apBid);
+		if (_apBid && _apBid === _apCur) tnRenderBracketViz(_apBid);
 	}
 
 	// However the dialog closes (button, backdrop, Escape, swipe): sync what was added.
@@ -257,7 +257,7 @@
 						tnShowFeedback('tn-addparticipant-feedback', d.note
 							? 'Added. ' + d.note + ' Add another, or close when done.'
 							: 'Added! (' + _addedCount + ' so far) Keep adding, or close when done.', true);
-						if (window.tnRefreshRoster) window.tnRefreshRoster();
+						window.tnRefreshRoster();
 						// Update bracket card DOM in-place
 						var card = document.getElementById('tn-bracket-' + bracketId);
 						if (card) {
@@ -655,7 +655,7 @@ function tnRenderTeamActions() {
 							}
 							tnCloseModal(OVERLAY);
 							// The modal's own feedback is hidden once it closes — confirm on the page.
-							if (window.tnToast) window.tnToast(msg);
+							window.tnToast(msg);
 						})
 						.catch(function() {
 							tnCloseModal(OVERLAY);
@@ -869,8 +869,8 @@ function tnInitRosterTable() {
 			});
 		});
 		return chain.then(function() {
-			if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(picks);
-			if (errors.length && window.tnToast) window.tnToast('Registered, but: ' + errors.join(' '));
+			window.tnRefreshBracketCard(picks);
+			if (errors.length) window.tnToast('Registered, but: ' + errors.join(' '));
 		});
 	}
 
@@ -1010,11 +1010,11 @@ function tnInitRosterTable() {
 					submit.disabled = false;
 					if (!d || d.status !== 0) { tnShowFeedback('tn-linkplayer-feedback', (d && d.error) ? d.error : 'The player was not linked.', false); return; }
 					close();
-					if (window.tnToast) window.tnToast('#' + linkPnum + ' is now linked to ' + (d.persona || 'the player') + '.');
+					window.tnToast('#' + linkPnum + ' is now linked to ' + (d.persona || 'the player') + '.');
 					refreshRoster().catch(function() {});
 					// Bracket cards show the player link and profile name.
 					var bids = (regByPnum(linkPnum) || {}).Brackets || [];
-					if (bids.length && window.tnRefreshBracketCard) window.tnRefreshBracketCard(bids.map(function(b) { return b.BracketId; }));
+					if (bids.length) window.tnRefreshBracketCard(bids.map(function(b) { return b.BracketId; }));
 				})
 				.catch(function() {
 					if (myVisit !== visit) return;
@@ -1185,7 +1185,7 @@ function tnInitRosterTable() {
 
 		chain.then(function() {
 			// Keep the touched Brackets-tab cards (participant list, counts) current too.
-			if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(ops.map(function(op) { return op[1]; }));
+			window.tnRefreshBracketCard(ops.map(function(op) { return op[1]; }));
 			return refreshRoster();
 		}).then(function() {
 			btn.disabled = false;
@@ -1261,12 +1261,12 @@ function tnInitRosterTable() {
 				var fd = { ParticipantNumber: pnum, Status: newStatus };
 				if (modeEl) fd.Mode = modeEl.value;
 				fd.ActionId = tnOwnAction();
-				if (window.tnCollabNudge) window.tnCollabNudge();
+				window.tnCollabNudge();
 				tnPost('tournament/registrationstatus', fd)
 					.then(function(d) {
 						if (btn) btn.disabled = false;
 						if (!d || d.status !== 0) { window.tnToast((d && d.error) || 'Could not update the participant.', 6000); return; }
-						if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+						window.tnCollabBumpSeq(d.seq);
 						r.Status = newStatus;
 						tnRenderRoster();
 						var cnt = { changed: 0, unchanged: 0, finished: 0, disqualified: 0 };
@@ -1279,10 +1279,10 @@ function tnInitRosterTable() {
 						// Every bracket they are in: Run view, cards and standings follow.
 						bids.forEach(function(b) {
 							var sel = document.getElementById('tn-bv-bracket-select');
-							if (sel && parseInt(sel.value, 10) === b && typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(b);
+							if (sel && parseInt(sel.value, 10) === b) window.tnRefreshAndRender(b);
 						});
-						if (bids.length && window.tnRefreshBracketCard) window.tnRefreshBracketCard(bids);
-						if (window.tnMarkStandingsDirty) window.tnMarkStandingsDirty();
+						if (bids.length) window.tnRefreshBracketCard(bids);
+						window.tnMarkStandingsDirty();
 					})
 					.catch(function() {
 						if (btn) btn.disabled = false;

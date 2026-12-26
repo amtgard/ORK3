@@ -114,7 +114,7 @@
 			window.tnToast('This match does not count (it was voided), so there is no result to record.', 5000);
 			return;
 		}
-		if (window.tnHideTooltip) window.tnHideTooltip();   // the mobile sheet path bypasses tnOpenModal
+		window.tnHideTooltip();   // the mobile sheet path bypasses tnOpenModal
 		bouts = [null, null, null, null, null, null, null, null, null];
 		// #53: editing an already-recorded match — preload the stored bouts and the
 		// recorded result instead of opening a blank form that invites an overwrite.
@@ -195,7 +195,7 @@
 		if (_note) _note.hidden = !_isEdit;
 		if (_sv) _sv.style.display = _isEdit ? 'none' : '';
 		if (_isEdit && _rsBtn) {
-			var _why = (TnConfig.canManage && window.tnMatchResetBlock) ? window.tnMatchResetBlock(match) : (TnConfig.canManage ? '' : 'Only an organizer can reset a recorded result.');
+			var _why = TnConfig.canManage ? window.tnMatchResetBlock(match) : 'Only an organizer can reset a recorded result.';
 			_rsBtn.style.display = _why ? 'none' : '';
 			_rsBtn.disabled = false;
 			document.getElementById('tn-rr-edit-text').textContent = _why
@@ -206,7 +206,7 @@
 				tnPost('match/' + match.MatchId + '/' + TnConfig.tournamentId + '/reset', {}, { tag: true })
 					.then(function(d) {
 						if (!d || d.status !== 0) { _rsBtn.disabled = false; tnShowFeedback('tn-recordresult-feedback', (d && d.error) ? d.error : 'Reset failed.', false); return; }
-						if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+						window.tnCollabBumpSeq(d.seq);
 						// Now an open match: clear the old result and let the reeve record the right one.
 						bouts = [null, null, null, null, null, null, null, null, null];
 						document.getElementById('tn-rr-result').value = '';
@@ -215,7 +215,7 @@
 						document.getElementById('tn-rr-round-info').textContent = document.getElementById('tn-rr-round-info').textContent.replace(' \u00b7 Editing recorded result', '');
 						renderPips();
 						tnShowFeedback('tn-recordresult-feedback', 'Result cleared' + (d.redrawnRounds && d.redrawnRounds.length ? ' (round ' + d.redrawnRounds.join(', ') + ' pairings will be redrawn)' : '') + '. Record the correct result.', true);
-						if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(match.BracketId);
+						window.tnRefreshAndRender(match.BracketId);
 					})
 					.catch(function() { _rsBtn.disabled = false; tnShowFeedback('tn-recordresult-feedback', window.tnLostText('the result may or may not have been cleared', { bids: match.BracketId }), false); window.tnResync({ bids: match.BracketId }); });
 			};
@@ -279,7 +279,7 @@
 				.then(function(d) {
 					btn.disabled = false;
 					if (d && d.status === 0) {
-						if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+						window.tnCollabBumpSeq(d.seq);
 						// settled: a fighter here had withdrawn; the server settled the match itself.
 						if (d.settled) window.tnToast(d.settled, 8000);
 						tnShowFeedback('tn-recordresult-feedback', d.settled ? 'Settled automatically (see the message).' : 'Result saved!', true);
@@ -293,7 +293,7 @@
 							}
 						}, 400);
 					} else {
-						if (window.tnUnregisterAction) window.tnUnregisterAction(actionId);
+						window.tnUnregisterAction(actionId);
 						if (window.tnHandleStaleResult(d, _ovP ? _ovP.getAttribute('data-bid') : 0)) return;
 						tnShowFeedback('tn-recordresult-feedback', (d && d.error) ? d.error : 'Failed to save result.', false);
 					}
@@ -303,7 +303,7 @@
 					// #28: the write may have committed server-side before we timed out/failed.
 					// Drop our own-action registration so the echo is treated as new and the
 					// collab loop refetches, keeping the initiator's screen in sync.
-					if (window.tnUnregisterAction) window.tnUnregisterAction(actionId);
+					window.tnUnregisterAction(actionId);
 					var _lb = _ovP ? _ovP.getAttribute('data-bid') : 0;
 					tnShowFeedback('tn-recordresult-feedback', window.tnLostText('the result may or may not have saved', { bids: _lb }), false); window.tnResync({ bids: _lb });
 				});
@@ -432,11 +432,11 @@ window.tnEditAlias = function(btn){
 							// Re-render the Run view only when it is showing this bracket;
 							// otherwise it would swap in bid's content under another bracket's pill.
 							var runSel = document.getElementById('tn-bv-bracket-select');
-							if (runSel && String(runSel.value) === String(bid) && typeof window.tnRefreshAndRender === 'function') {
+							if (runSel && String(runSel.value) === String(bid)) {
 								window.tnRefreshAndRender(bid);
 							} else {
-								if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(bid);
-								if (window.tnMarkStandingsDirty) window.tnMarkStandingsDirty();
+								window.tnRefreshBracketCard(bid);
+								window.tnMarkStandingsDirty();
 							}
 						} else { window.tnToast((d && d.error) ? d.error : 'Failed to update name.'); }
 					})
@@ -586,7 +586,7 @@ window.tnEditAlias = function(btn){
 	tnPost('bracket/' + bid + '/updateparticipantstatus', fd)
 		.then(function(d) {
 			if (d && d.status === 0) {
-				if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+				window.tnCollabBumpSeq(d.seq);
 				var li = menuItemEl.closest('li');
 				if (li) {
 					// Clear all status classes
@@ -631,12 +631,12 @@ window.tnEditAlias = function(btn){
 				// left out of an elimination draw): the server says it in d.note.
 				if (d.note) window.tnToast(String(d.note), 7000);
 				// Reflect bracket changes (walkover advancement / completion) immediately.
-				if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(bid);
+				window.tnRefreshAndRender(bid);
 			} else {
 				window.tnToast((d && d.error) ? d.error : 'Failed to update status.', 6000);
 				// The card may be stale (another device finished the bracket): show the current one.
-				if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(bid);
-				if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(bid);
+				window.tnRefreshBracketCard(bid);
+				window.tnRefreshAndRender(bid);
 			}
 			})
 			.catch(function() { window.tnLost('the status may or may not have changed', { bids: bid }); });
@@ -671,7 +671,7 @@ window.tnHandleStaleResult = function(d, bid) {
 	window.tnToast(d.error || 'This match changed. Check the fighters and record again.', 5000, { assertive: true });
 	var b = parseInt(bid, 10) || 0;
 	if (!b) { var _s = document.getElementById('tn-bv-bracket-select'); b = _s ? (parseInt(_s.value, 10) || 0) : 0; }
-	if (b && typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(b);
+	if (b) window.tnRefreshAndRender(b);
 	return true;
 };
 window.tnSubmitQuickResult = function(matchId, result, event, p1Id, p2Id) {
@@ -694,10 +694,10 @@ window.tnSubmitQuickResult = function(matchId, result, event, p1Id, p2Id) {
 			prevResult = matchObj.Result;
 			matchObj.Result = result;
 			matchObj._pending = true;
-			if (typeof tnRenderBracketViz === 'function') tnRenderBracketViz(bid);
+			tnRenderBracketViz(bid);
 		}
 	}
-	if (window.tnCollabNudge) window.tnCollabNudge();
+	window.tnCollabNudge();
 
 	var fd = { Result: result, Score: '', Bouts: '[]', ActionId: actionId };
 	// The two fighters the reeve was looking at: the server refuses the result if the
@@ -708,7 +708,7 @@ window.tnSubmitQuickResult = function(matchId, result, event, p1Id, p2Id) {
 	tnPost('match/' + matchId + '/' + tid, fd)
 		.then(function(d) {
 			if (d && d.status === 0) {
-				if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+				window.tnCollabBumpSeq(d.seq);
 				// settled: a fighter here had withdrawn; the server settled the match itself.
 				if (d.settled) window.tnToast(d.settled, 8000);
 				if (bid && TnConfig.bracketData[bid]) {
@@ -717,15 +717,15 @@ window.tnSubmitQuickResult = function(matchId, result, event, p1Id, p2Id) {
 				}
 			} else {
 				// Reject — roll back the optimistic change and tell the reeve why.
-				if (matchObj) { matchObj.Result = prevResult; delete matchObj._pending; if (typeof tnRenderBracketViz === 'function') tnRenderBracketViz(bid); }
+				if (matchObj) { matchObj.Result = prevResult; delete matchObj._pending; tnRenderBracketViz(bid); }
 				if (btn) btn.disabled = false;
-				if (window.tnUnregisterAction) window.tnUnregisterAction(actionId);
+				window.tnUnregisterAction(actionId);
 				if (window.tnHandleStaleResult(d, bid)) return;
-				if (window.tnToast) window.tnToast((d && d.error) ? d.error : 'Result not saved — it may have just been recorded by someone else.');
+				window.tnToast((d && d.error) ? d.error : 'Result not saved — it may have just been recorded by someone else.');
 			}
 		})
 		.catch(function() {
-			if (matchObj) { matchObj.Result = prevResult; delete matchObj._pending; if (typeof tnRenderBracketViz === 'function') tnRenderBracketViz(bid); }
+			if (matchObj) { matchObj.Result = prevResult; delete matchObj._pending; tnRenderBracketViz(bid); }
 			if (btn) btn.disabled = false;
 			window.tnLost('the result may or may not have saved', { bids: bid });
 		});

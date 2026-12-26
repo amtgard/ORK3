@@ -10,7 +10,7 @@ window.tnResync = (function() {
 	var want = null, timer = null, busy = false, tries = 0, waits = [1500, 3000, 5000, 10000, 20000, 30000];
 	function getJson(path) {
 		var ac = new AbortController(), to = setTimeout(function() { ac.abort(); }, 8000);
-		return tnGet('' + path, { signal: ac.signal, cache: 'no-store' })
+		return tnGet(path, { signal: ac.signal, cache: 'no-store' })
 			.finally(function() { clearTimeout(to); });
 	}
 	function schedule(ms) { clearTimeout(timer); timer = setTimeout(run, ms); }
@@ -48,20 +48,20 @@ window.tnResync = (function() {
 		Object.keys(w.bids).forEach(function(k) {
 			var b = parseInt(k, 10) || 0;
 			if (!b || !TnConfig.bracketData[b]) return;
-			if (b === cur && typeof window.tnRefreshAndRender === 'function') { window.tnRefreshAndRender(b); return; }
+			if (b === cur) { window.tnRefreshAndRender(b); return; }
 			Promise.all([getJson('bracket/' + b + '/matches'), getJson('bracket/' + b + '/participants')]).then(function(r) {
 				if (r[0] && r[0].status === 0 && TnConfig.bracketData[b].Matches !== undefined) TnConfig.bracketData[b].Matches = r[0].matches || [];
 				if (r[1] && r[1].status === 0) TnConfig.bracketData[b].Participants = r[1].participants || [];
-				if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(b);
+				window.tnRefreshBracketCard(b);
 			}).catch(function(err) { console.warn('[tn] resync failed', err); });
 		});
-		if (window.tnRefreshRoster) window.tnRefreshRoster();
-		if (TnConfig.canManage && typeof window.tnRenderTeamsRoster === 'function') {
+		window.tnRefreshRoster();
+		if (TnConfig.canManage) {
 			getJson('tournament/' + TnConfig.tournamentId + '/registeredteams').then(function(r) {
 				if (r && r.status === 0 && r.teams) { TnConfig.registeredTeams = r.teams; window.tnRenderTeamsRoster(); }
 			}).catch(function(err) { console.warn('[tn] resync teams failed', err); });
 		}
-		if (window.tnMarkStandingsDirty) window.tnMarkStandingsDirty();
+		window.tnMarkStandingsDirty();
 	}
 	window.addEventListener('online', function() { if (want) { tries = 0; schedule(300); } });
 	return function(opts) {
@@ -137,7 +137,7 @@ window.tnResetMatchAjax = function(matchId, bid) {
 			tnRefreshAndRender(bid);
 			return false;
 		}
-		if (window.tnCollabBumpSeq) tnCollabBumpSeq(d.seq);
+		tnCollabBumpSeq(d.seq);
 		if (d.redrawnRounds && d.redrawnRounds.length) tnToast('Match reset. Round ' + d.redrawnRounds.join(', ') + ' pairings will be redrawn when the corrected result is recorded.', 5000);
 		return tnRepullAndPaint(bid).then(function() { return true; });
 	}).catch(function() {
@@ -153,15 +153,14 @@ window.tnResetMatchAjax = function(matchId, bid) {
 window.tnResultRecordedToast = function(matchId, bid) {
 	var resettable = false, b = parseInt(bid) || 0;
 	if (!b) { var _bsel = document.getElementById('tn-bv-bracket-select'); b = _bsel ? (parseInt(_bsel.value) || 0) : 0; }
-	if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(b);
-	if (!window.tnToast) return;
+	window.tnAfterResultRecorded(b);
 	try {
 		var mo = (b && TnConfig.bracketData[b] && TnConfig.bracketData[b].Matches)
 			? TnConfig.bracketData[b].Matches.find(function(m) { return parseInt(m.MatchId) === parseInt(matchId); })
 			: null;
 		if (mo) {
 			if (mo.BracketId == null) mo.BracketId = b;
-			resettable = (typeof window.tnIsMatchResettable === 'function') ? window.tnIsMatchResettable(mo) : true;
+			resettable = window.tnIsMatchResettable(mo);
 		}
 	} catch (e) {}
 	if (resettable && matchId) {
@@ -203,7 +202,7 @@ window.tnNewActionId = function() {
 window.tnOwnAction = function() {
 	var id = tnNewActionId();
 	tnRegisterAction(id);
-	if (window.tnCollabNudge) tnCollabNudge();
+	tnCollabNudge();
 	return id;
 };
 // Drop a previously-registered own-action id (e.g. after a local write failed/aborted)

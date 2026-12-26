@@ -12,6 +12,8 @@ var tnRunsTournament = !!(!TnConfig.spectator && TnConfig.loggedIn
 // skip the echoes of their own changes, and are told what other people changed.
 // The cursor only advances once every reload has succeeded, so a failed one is tried again.
 // ============================================================
+// Called after every local save; they only do something on pages that run the tournament.
+window.tnCollabNudge = window.tnCollabBumpSeq = function() {};
 (function() {
 	if (!TnConfig.spectator && !tnRunsTournament) return;
 
