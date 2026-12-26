@@ -50,7 +50,7 @@
 		</div>
 
 		<div class="ec-banner-info">
-			<div class="ec-banner-label"><i class="fas fa-plus-circle" style="margin-right:4px"></i>New Event</div>
+			<div class="ec-banner-label"><i class="fas fa-plus-circle" style="margin-right:4px"></i>New Event <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Creating Events in the ORK help library." aria-label="Learn more about Creating Events in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('creating-events')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></div>
 			<h1 class="ec-banner-name"><?= $eventName ?></h1>
 			<div class="ec-banner-crumb">
 				<?= $eventName ?>

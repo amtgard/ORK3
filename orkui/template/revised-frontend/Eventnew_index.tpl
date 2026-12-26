@@ -1172,6 +1172,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<button type="button" class="ev-sched-copy-btn" onclick="evCopyScheduleLink(this)" data-tip="Copy a link that opens the schedule in this exact view">
 					<i class="fas fa-link"></i> Copy link
 				</button>
+				<button type="button" class="orkdoc-help-btn" data-tip="Learn more about The Event Schedule Board in the ORK help library." aria-label="Learn more about The Event Schedule Board in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-schedule-board')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
 				<div class="evb-share">
 					<button type="button" class="ev-sched-copy-btn evb-share-btn" aria-expanded="false" aria-controls="evb-share-menu" data-tip="A picture of the board to post">
 						<i class="fas fa-image"></i> Share as image
@@ -1571,7 +1572,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
 				<?php else: ?>
 				<div class="ev-att-form">
-					<h4><i class="fas fa-plus-circle" style="margin-right:6px;color:#276749"></i>Add Attendance</h4>
+					<h4><i class="fas fa-plus-circle" style="margin-right:6px;color:#276749"></i>Add Attendance <button type="button" class="orkdoc-help-btn" data-tip="Learn more about RSVP &amp; Event Attendance in the ORK help library." aria-label="Learn more about RSVP &amp; Event Attendance in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('rsvp-attendance')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h4>
 					<form method="post" id="ev-attendance-form" action="<?= UIR ?>EventAjax/add_attendance/<?= $eventId ?>/<?= $detailId ?>" onsubmit="evHandleAttendanceSubmit(this); return false;">
 						<div class="ev-form-row">
 							<div class="ev-form-field ev-pn-field">
@@ -1903,7 +1904,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 <div class="ev-modal-overlay" id="ev-edit-modal">
 	<div class="ev-modal">
 		<div class="ev-modal-header">
-			<h3><i class="fas fa-pencil-alt" style="margin-right:8px"></i>Edit Event Details</h3>
+			<h3><i class="fas fa-pencil-alt" style="margin-right:8px"></i>Edit Event Details <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Creating Events in the ORK help library." aria-label="Learn more about Creating Events in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('creating-events')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="ev-modal-close" type="button" onclick="evCloseEditModal()">&times;</button>
 		</div>
 		<form method="post" id="ev-edit-form" action="<?= UIR ?>Event/detail/<?= $eventId ?>/<?= $detailId ?>/edit">
@@ -2067,6 +2068,13 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 
 			</div><!-- /.ev-modal-body -->
 		</form>
+<?php $evSchedCount = count($ScheduleList ?? []); if ($evSchedCount > 0): ?>
+		<div class="ev-modal-notice-box" id="ev-date-shift-warning" hidden>
+			<i class="fas fa-exclamation-triangle" style="margin-right:6px;flex-shrink:0;margin-top:2px"></i>
+			<span class="ev-shift-all">Heads up: changing the date of this event will also move all <?= $evSchedCount ?> schedule <?= $evSchedCount === 1 ? 'item' : 'items' ?>!</span>
+			<span class="ev-shift-some" hidden>Heads up: changing the end date of this event may also move some of its <?= $evSchedCount ?> schedule <?= $evSchedCount === 1 ? 'item' : 'items' ?>!</span>
+		</div>
+<?php endif; ?>
 		<div class="ev-modal-footer" style="justify-content:space-between;align-items:center;display:flex">
 			<div>
 <?php if ($canDelete): ?>
@@ -2268,7 +2276,7 @@ var _evRsvpCr = document.getElementById('ev-rsvp-credits'); if (_evRsvpCr && _ev
 <div id="ev-signin-link-overlay" onclick="if(event.target===this)evCloseSigninLinkModal()">
 	<div class="ev-signin-link-modal">
 		<div class="ev-signin-link-modal-header">
-			<span><i class="fas fa-qrcode" style="margin-right:8px;color:#2b6cb0"></i>Event Sign-In Link</span>
+			<span><i class="fas fa-qrcode" style="margin-right:8px;color:#2b6cb0"></i>Event Sign-In Link <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Event Sign-In Links &amp; QR Codes in the ORK help library." aria-label="Learn more about Event Sign-In Links &amp; QR Codes in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-signin-links')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></span>
 			<button type="button" onclick="evCloseSigninLinkModal()" class="ev-signin-link-close">&times;</button>
 		</div>
 		<div class="ev-signin-link-modal-body">
@@ -2409,7 +2417,7 @@ var EvConfig = {
 <div class="ev-modal-overlay" id="ev-staff-modal">
 	<div class="ev-modal">
 		<div class="ev-modal-header">
-			<h3><i class="fas fa-id-badge" style="margin-right:8px"></i>Add Staff Member</h3>
+			<h3><i class="fas fa-id-badge" style="margin-right:8px"></i>Add Staff Member <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Event Planning: Schedule Staff &amp; Feast in the ORK help library." aria-label="Learn more about Event Planning: Schedule Staff &amp; Feast in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-planning')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="ev-modal-close" type="button" onclick="evCloseStaffModal()">&times;</button>
 		</div>
 		<div class="ev-modal-body">
@@ -2713,7 +2721,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 <div class="ev-modal-overlay" id="ev-schedule-modal">
 	<div class="ev-modal">
 		<div class="ev-modal-header">
-			<h3><i class="fas fa-clock" style="margin-right:8px"></i><span id="ev-sched-modal-title">Add Schedule Item</span></h3>
+			<h3><i class="fas fa-clock" style="margin-right:8px"></i><span id="ev-sched-modal-title">Add Schedule Item</span> <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Event Planning: Schedule Staff &amp; Feast in the ORK help library." aria-label="Learn more about Event Planning: Schedule Staff &amp; Feast in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-planning')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="ev-modal-close" type="button" onclick="evCloseScheduleModal()">&times;</button>
 		</div>
 		<div class="ev-modal-body">
@@ -3245,6 +3253,21 @@ var _fpOpts = {
 	time_24hr: false
 };
 var _prevStartDate = null;
+// Show the "schedule will move" notice once either date's DAY differs from what was loaded
+// (time-only edits don't move anything).
+var _evOrigDays = { start: <?= json_encode($eventStart ? date('Y-m-d', strtotime($eventStart)) : '') ?>, end: <?= json_encode($eventEnd ? date('Y-m-d', strtotime($eventEnd)) : '') ?> };
+function evUpdateDateShiftNotice() {
+	var box = document.getElementById('ev-date-shift-warning');
+	if (!box) return;
+	var s = (document.getElementById('ev-fp-start').value || '').slice(0, 10);
+	var e = (document.getElementById('ev-fp-end').value || '').slice(0, 10);
+	var startMoved = s && s !== _evOrigDays.start;
+	var endMoved = e && e !== _evOrigDays.end;
+	box.hidden = !(startMoved || endMoved);
+	// A moved start shifts the whole schedule; an end-only change only displaces items on days the new window drops.
+	box.querySelector('.ev-shift-all').hidden = !startMoved;
+	box.querySelector('.ev-shift-some').hidden = !!startMoved;
+}
 var _fpStart = flatpickr('#ev-fp-start', Object.assign({}, _fpOpts, {
 	onReady: function(sel, str, fp) {
 		fpAddTitle('Start Date & Time', fp.calendarContainer);
@@ -3260,10 +3283,12 @@ var _fpStart = flatpickr('#ev-fp-start', Object.assign({}, _fpOpts, {
 			_fpEnd.setDate(new Date(sel[0].getTime() + 60 * 60 * 1000), true);
 		}
 		_prevStartDate = sel[0];
+		evUpdateDateShiftNotice();
 	}
 }));
 var _fpEnd = flatpickr('#ev-fp-end', Object.assign({}, _fpOpts, {
-	onReady: function(sel, str, fp) { fpAddTitle('End Date & Time', fp.calendarContainer); }
+	onReady: function(sel, str, fp) { fpAddTitle('End Date & Time', fp.calendarContainer); },
+	onChange: evUpdateDateShiftNotice
 }));
 }
 <?php if ($canManageAttendance): ?>
