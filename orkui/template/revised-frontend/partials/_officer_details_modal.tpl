@@ -15,7 +15,7 @@
  * -----------------------------------------------------------------------------
  * INPUT CONTRACT — the including template must set these BEFORE the include:
  * -----------------------------------------------------------------------------
- *   $officerList  array   Officer rows from Kingdom::buildOfficerRows(). Keys read
+ *   $officerList  array   Officer rows from Kingdom::build_officer_rows(). Keys read
  *                         here (all optional — see "graceful degradation" below):
  *                           PositionId       int|null  position registry id
  *                           ParentPositionId int|null  the office this reports to
@@ -48,18 +48,13 @@
  * PUBLIC JS API (for the host page's officers-bar arrow button)
  * -----------------------------------------------------------------------------
  *   ofOpenOfficerModal()   — opens on the Current Officers tab
- *   ofCloseOfficerModal()  — closes
  *
  * -----------------------------------------------------------------------------
  * GRACEFUL DEGRADATION
  * -----------------------------------------------------------------------------
- * PositionId / Classification / SortOrder are being ADDED to buildOfficerRows()
- * concurrently with this file. Until they land:
- *   - no PositionId  -> every row is its own root; the list renders FLAT, in the
- *                       order the SELECT already sorted it. No fatal, no notice.
- *   - no Classification -> no crown glyph, nothing else changes.
- *   - no SortOrder   -> siblings fall back to the row's SQL position, which is
- *                       already ordered by classification + sort_order + role.
+ * PositionId is 0 on legacy rows: such a row is its own root in the list.
+ * Without a Classification there is no crown; without a SortOrder, SQL order
+ * stands.
  *
  * -----------------------------------------------------------------------------
  * LAYERING
@@ -81,17 +76,10 @@ $ofCanEditRolls = !empty($ofCanEditRolls);
 // The full Officer History page for this org; edit=1 is its ledger.
 $ofRollsUrl = UIR . 'Reports/officer_history&KingdomId=' . $ofKingdomId . ($ofIsPark ? '&ParkId=' . $ofOrgId : '');
 
-// The host page's own prefix. Used only to (a) address its Add/Edit history
-// modals, which stay where they are, and (b) detect whether the old
-// main-content history panel has been removed yet.
-$ofHostPrefix = $ofIsPark ? 'pk' : 'kn';
-
-// Endpoint. Confirmed by reading the controllers, not guessed:
-//   kingdom -> KingdomAjax/kingdom/{id}/officerhistory  (controller.KingdomAjax.php:994)
-//   park    -> ParkAjax/park/{id}/officerhistory        (controller.ParkAjax.php:441)
-// Both take an optional ?Role= canonical key, and BOTH require a logged-in
-// session (KingdomAjax:12, ParkAjax:11) — they answer {"status":5} to a guest,
-// which the JS below reports as a sign-in prompt rather than a failure.
+// Endpoint: the officerhistory action of KingdomAjax or ParkAjax. Both take an
+// optional ?Role= canonical key, and BOTH require a logged-in session — they
+// answer {"status":5} to a guest, which the JS below reports as a sign-in
+// prompt rather than a failure.
 $ofHistoryUrl = UIR . ($ofIsPark
 	? 'ParkAjax/park/' . $ofOrgId . '/officerhistory'
 	: 'KingdomAjax/kingdom/' . $ofOrgId . '/officerhistory');
@@ -121,7 +109,7 @@ if (!function_exists('of_officer_display_name')) {
 		if ($persona !== '') {
 			return $persona;
 		}
-		// NO UserName fallback. buildOfficerRows emits GivenName/Surname gated behind
+		// NO UserName fallback. build_officer_rows emits GivenName/Surname gated behind
 		// $is_authorized but UserName UNGATED, so falling back to it would print an
 		// officer's ORK login name to signed-out visitors on a public profile whenever
 		// their persona is blank. The sidebar this modal extends only ever rendered
@@ -136,7 +124,7 @@ if (!function_exists('of_officer_build_nodes')) {
 	/**
 	 * Collapse officer ROWS into position NODES.
 	 *
-	 * buildOfficerRows() emits one row per officer record, so a supporting
+	 * build_officer_rows() emits one row per officer record, so a supporting
 	 * office held by three people arrives as three rows sharing one PositionId.
 	 * Feeding those straight into the tree would create three nodes for one
 	 * office and the cycle guard would silently swallow two of them. Group
@@ -220,7 +208,7 @@ if (!function_exists('of_officer_cmp')) {
 	 * Sibling ordering. Rows CAN share a sort_order, so the comparator has to
 	 * produce a total order or the list would jump between page loads:
 	 * SortOrder -> crown before supporting -> title -> original sequence.
-	 * (Mirrors the admin console's sortBySort, _manage_officers.tpl:813.)
+	 * (Mirrors the admin console's sortBySort() in _manage_officers.tpl.)
 	 */
 	function of_officer_cmp(array $a, array $b)
 	{
@@ -242,8 +230,8 @@ if (!function_exists('of_officer_render_level')) {
 	/**
 	 * Render one level of the tree, recursing into children.
 	 *
-	 * Guards, mirroring the admin console's renderGroupTree
-	 * (_manage_officers.tpl:822-854):
+	 * Guards, mirroring the admin console's renderGroupTree()
+	 * in _manage_officers.tpl:
 	 *   - $seen  cycle guard: a position already drawn is never drawn again, so
 	 *            a parent<->child loop in the data terminates instead of
 	 *            recursing forever.
@@ -500,8 +488,6 @@ foreach ($ofRoleOptions as $_ofRoleKey => $_ofRoleLabel) {
 // Config handed to the JS below. JSON_HEX_* so nothing in a kingdom name can
 // break out of the <script> element.
 $ofJsConfig = json_encode([
-	'scope'       => $ofScope,
-	'hostPrefix'  => $ofHostPrefix,
 	'historyUrl'  => $ofHistoryUrl,
 	'playerUrl'   => UIR . 'Player/profile/',
 	'roleLabels'  => $ofRoleLabels,
@@ -513,8 +499,8 @@ $ofJsConfig = json_encode([
    Officer Details Modal — self-contained.
 
    The `kn-modal-*` / `pn-modal-*` classes are NOT generic in this codebase:
-   revised.css scopes every one of them to a specific overlay id (see the two
-   long selector lists at revised.css:1806-1839 and :1840-1860). Reusing the
+   revised.css scopes every one of them to a specific overlay id (see the
+   overlay selector lists there). Reusing the
    class names without also editing revised.css would render an UNSTYLED box,
    and visibility is a class toggle rather than a `display` swap, so the modal
    would never appear at all.
@@ -669,7 +655,7 @@ $ofJsConfig = json_encode([
 	gap: 6px;
 }
 /* Nesting is shown by INDENT with a rail — the only nesting signal this surface
-   needs. Mirrors .mo-children (_manage_officers.tpl:334). */
+   needs. Mirrors .mo-children in _manage_officers.tpl. */
 #of-officers-overlay .of-children {
 	margin: 6px 0 2px 10px;
 	padding-left: 14px;
@@ -694,8 +680,8 @@ $ofJsConfig = json_encode([
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
-/* #d69e2e is the established crown gold (.mo-crown-glyph,
-   _manage_officers.tpl:263). It reads at 4.0:1 on the dark card surface, so it
+/* #d69e2e is the established crown gold (.mo-crown-glyph in
+   _manage_officers.tpl). It reads at 4.0:1 on the dark card surface, so it
    is deliberately kept as-is in dark mode too — a decorative glyph beside a
    text label, not the label itself. */
 #of-officers-overlay .of-crown-glyph {
@@ -1131,7 +1117,6 @@ html[data-theme="dark"] #of-officers-overlay .of-oh-present { color: #9ae6b4; }
 	function isOpen() { return overlay.classList.contains('of-open'); }
 
 	window.ofOpenOfficerModal  = openModal;
-	window.ofCloseOfficerModal = closeModal;
 
 	var closeBtn = gid('of-modal-close-btn');
 	if (closeBtn) { closeBtn.addEventListener('click', closeModal); }
@@ -1496,11 +1481,9 @@ html[data-theme="dark"] #of-officers-overlay .of-oh-present { color: #9ae6b4; }
 		var stale = box.querySelectorAll('.of-oh-dynamic');
 		for (var s = 0; s < stale.length; s++) { stale[s].parentNode.removeChild(stale[s]); }
 
-		// Indices over the server-rendered shells. byRole/byTitle are the
-		// graceful-degradation path: until the backend emits PositionId on
-		// history rows, every row arrives with 0 and has to find its office by
-		// canonical key (byRole) or, for a legacy row that stored a human label
-		// rather than a key, by office name (byTitle).
+		// Indices over the server-rendered shells. Legacy history rows have
+		// PositionId 0, so they are matched by canonical key (byRole), or by
+		// office name (byTitle) when the row stored a label.
 		var byGroup = {}, byRole = {}, byTitle = {};
 		var shells = box.querySelectorAll('.of-oh-panel');
 		for (var p = 0; p < shells.length; p++) {

@@ -2,9 +2,7 @@
 /* -----------------------------------------------------------------------
    Shared admin-console modal engine.
 
-   Extracted VERBATIM from partials/_kingdom_admin_modals.tpl so the Park
-   admin console can drive the same modals without a second, drifting copy of
-   ~330 lines of focus-stack / dirty-tracking / save-or-discard logic.
+   Shared by the Kingdom and Park admin consoles.
 
    This file is GENERIC: it knows nothing about kingdoms, parks or any
    particular modal. Consumers register their own modals through
@@ -401,6 +399,138 @@ define('KA_MODAL_CORE_RENDERED', true);
 		});
 	}
 
+	/* The z-index an autocomplete dropdown must carry to clear the modal scale:
+	   --z-modal-top + 1. This is an INLINE style, so a literal would beat the
+	   stylesheet and could land behind a raised modal. The fallback is only for a
+	   page without tokens.css. */
+	window.tnAcZIndex = (function () {
+		var cached = null;
+		return function () {
+			if (cached !== null) return cached;
+			var top = 0;
+			try {
+				top = parseInt(getComputedStyle(document.documentElement)
+					.getPropertyValue('--z-modal-top'), 10);
+			} catch (e) { top = 0; }
+			cached = (top > 0) ? (top + 1) : 10201;
+			return cached;
+		};
+	})();
+	/* kn-ac dropdowns must escape the modal box's overflow, so they are re-anchored
+	   with position:fixed before every kn-ac-open. */
+	window.tnFixedAcPosition = function (input, dropdown) {
+		if (!input || !dropdown) return;
+		var r = input.getBoundingClientRect();
+		dropdown.style.position = 'fixed';
+		dropdown.style.top = (r.bottom + 2) + 'px';
+		dropdown.style.left = r.left + 'px';
+		dropdown.style.width = r.width + 'px';
+		dropdown.style.zIndex = String(window.tnAcZIndex());
+	};
+
+	/* ── Autocomplete helper (kn-ac-results pattern) ── */
+	function kaAc(opts) {
+		var input   = gid(opts.inputId);
+		var hidden  = gid(opts.hiddenId);
+		var results = gid(opts.resultsId);
+		if (!input || !results) return;
+		var timer = null, minLen = opts.minLen || 2;
+
+		function acClose() { results.classList.remove('kn-ac-open'); results.innerHTML = ''; }
+		function acOpen(items) {
+			if (!items.length) {
+				results.innerHTML = '<div class="kn-ac-item ka-ac-meta" style="pointer-events:none">No results</div>';
+				window.tnFixedAcPosition(input, results);
+				results.classList.add('kn-ac-open');
+				return;
+			}
+			results.innerHTML = items.map(function(item) {
+				return '<div class="kn-ac-item" tabindex="-1" data-id="' + item.id
+					+ '" data-name="' + encodeURIComponent(item.label)
+					+ (item.extra !== undefined ? '" data-extra="' + encodeURIComponent(item.extra) : '')
+					+ '">' + item.html + '</div>';
+			}).join('');
+			window.tnFixedAcPosition(input, results);
+			results.classList.add('kn-ac-open');
+		}
+		function selectItem(item) {
+			input.value  = decodeURIComponent(item.dataset.name);
+			hidden.value = item.dataset.id;
+			acClose();
+			if (opts.onSelect) opts.onSelect(item.dataset.id, input.value, item.dataset.extra ? decodeURIComponent(item.dataset.extra) : '');
+		}
+		input.addEventListener('input', function() {
+			var term = this.value.trim();
+			hidden.value = '';
+			clearTimeout(timer);
+			if (opts.onClear) opts.onClear();
+			if (term.length < minLen) { acClose(); return; }
+			timer = setTimeout(function() {
+				opts.fetchFn(term, function(items) { acOpen(items); });
+			}, 220);
+		});
+		results.addEventListener('click', function(e) {
+			var item = e.target.closest('.kn-ac-item[data-id]');
+			if (!item) return;
+			selectItem(item);
+		});
+		document.addEventListener('click', function(e) {
+			if (!e.target.closest('#' + opts.inputId + ', #' + opts.resultsId)) acClose();
+		});
+		input.addEventListener('keydown', function(e) {
+			var items = results.querySelectorAll('.kn-ac-item[data-id]');
+			if (!items.length) return;
+			var focused = results.querySelector('.kn-ac-focused');
+			if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				var next = focused ? (focused.nextElementSibling || items[0]) : items[0];
+				if (focused) focused.classList.remove('kn-ac-focused');
+				if (next && next.dataset.id) next.classList.add('kn-ac-focused');
+			} else if (e.key === 'ArrowUp') {
+				e.preventDefault();
+				var prev = focused ? (focused.previousElementSibling || items[items.length - 1]) : items[items.length - 1];
+				if (focused) focused.classList.remove('kn-ac-focused');
+				if (prev && prev.dataset.id) prev.classList.add('kn-ac-focused');
+			} else if (e.key === 'Enter' && focused) {
+				e.preventDefault(); selectItem(focused);
+			} else if (e.key === 'Escape') {
+				acClose();
+			}
+		});
+	}
+
+	/* Two players sharing a persona in one park is the exact case Merge Players
+	   exists for, so the row has to show what tells them apart. */
+	function kaPlayerFlags(p) {
+		var out = '';
+		if (Number(p.Suspended) === 1) out += ' <span class="ka-ac-flag ka-ac-flag-suspended">suspended</span>';
+		if (Number(p.Active) === 0)    out += ' <span class="ka-ac-flag ka-ac-flag-inactive">inactive</span>';
+		return out;
+	}
+
+	/* ── POST helper ──────────────────────────────── */
+	/* onFinally (optional) runs on BOTH the success and the failure path, after
+	   the button is re-enabled -- without it a failed POST leaves a button stuck
+	   reading "Merging…" forever. */
+	function kaPost(url, data, btn, feedbackId, onSuccess, onFinally) {
+		if (btn) btn.disabled = true;
+		var fd = new FormData();
+		Object.keys(data).forEach(function(k) { fd.append(k, data[k]); });
+		fetch(url, { method: 'POST', body: fd })
+		.then(function(r) { return r.json(); })
+		.then(function(r) {
+			if (btn) btn.disabled = false;
+			if (onFinally) onFinally();
+			if (r.status === 0) { onSuccess(r); }
+			else { kaFeedback(feedbackId, r.error || 'An error occurred.', false); }
+		})
+		.catch(function() {
+			if (btn) btn.disabled = false;
+			if (onFinally) onFinally();
+			kaFeedback(feedbackId, 'Request failed. Please try again.', false);
+		});
+	}
+
 	window.kaRegisterModal      = kaRegisterModal;
 	window.kaIgnoreDirtyFields  = kaIgnoreDirtyFields;
 	window.kaConfirm            = kaConfirm;
@@ -408,6 +538,10 @@ define('KA_MODAL_CORE_RENDERED', true);
 	window.kaFeedback           = kaFeedback;
 	window.kaClearFeedback      = kaClearFeedback;
 	window.kaMarkClean          = kaMarkClean;
+	window.kaEsc                = kaEsc;
+	window.kaPost               = kaPost;
+	window.kaAc                 = kaAc;
+	window.kaPlayerFlags        = kaPlayerFlags;
 	/* window.kaOpenModal / window.kaCloseModal are exported where they are defined,
 	   above -- the console markup calls them straight from inline onclick. */
 })();

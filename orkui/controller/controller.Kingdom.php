@@ -413,10 +413,6 @@ class Controller_Kingdom extends Controller
             && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_CREATE);
         $this->data['IsOrkAdmin'] = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
-        // Principality parentage and Active status: KingdomAjax setparent/setstatus
-        // gate on global.kingdom.manage, so the controls must too.
-        $this->data['CanManageKingdomLifecycle'] = $uid > 0
-            && $this->Authorization->has_permission_or_authority($uid, 'global.kingdom.manage', 'global', 0, AUTH_ADMIN);
 
         // Park-level officers (within this kingdom) need the calendar-item edit
         // modal rendered too so they can edit park-level calendar items via the
@@ -487,80 +483,11 @@ class Controller_Kingdom extends Controller
         $this->data['PlayerCount'] = $this->KingdomProfile->player_count((int)$kingdom_id);
 
         $this->data['ParkTitleId_options'] = [];
-        $this->data['AdminInfo']           = [];
-        $this->data['AdminConfig']         = [];
-        $this->data['AdminParkTitles']     = [];
-        $this->data['AdminAwards']         = [];
         if ($this->data['CanManageKingdom']) {
             $kd = $this->Kingdom->get_kingdom_details($kingdom_id);
             foreach ($kd['ParkTitles'] ?? [] as $pt) {
                 $this->data['ParkTitleId_options'][$pt['ParkTitleId']] = $pt['Title'];
             }
-
-            $parentKingdomId   = (int)($kd['KingdomInfo']['ParentKingdomId'] ?? 0);
-            $parentKingdomName = '';
-            if ($parentKingdomId > 0) {
-                $parentKingdomName = $this->Kingdom->get_kingdom_name($parentKingdomId);
-            }
-            $this->data['AdminInfo'] = [
-                'Name'             => $kd['KingdomInfo']['KingdomName']  ?? '',
-                'Abbreviation'     => $kd['KingdomInfo']['Abbreviation'] ?? '',
-                'Description'      => $kd['KingdomInfo']['Description']  ?? '',
-                'Url'              => $kd['KingdomInfo']['Url']          ?? '',
-                'IsPrincipality'   => !empty($kd['KingdomInfo']['IsPrincipality']),
-                'ParentKingdomId'  => $parentKingdomId,
-                'ParentKingdomName' => $parentKingdomName,
-                'Active'           => $kd['KingdomInfo']['Active'] ?? 'Active',
-            ];
-
-            $adminConfig = [];
-            $hasChildPrinz = !empty($this->data['HasChildPrincipalities']);
-            foreach ($kd['KingdomConfiguration'] ?? [] as $cfg) {
-                if (empty($cfg['UserSetting'])) {
-                    continue;
-                }
-                // Only surface the principality-stats toggle for kingdoms that have principalities.
-                if (($cfg['Key'] ?? '') === 'IncludePrincipalityInStatistics' && !$hasChildPrinz) {
-                    continue;
-                }
-                // CountOnlineAttendance only affects Voting Eligibility — hide it where there are no voting rules.
-                if (($cfg['Key'] ?? '') === 'CountOnlineAttendance' && empty($this->data['ShowVotingEligibleLink'])) {
-                    continue;
-                }
-                $adminConfig[] = $cfg;
-            }
-            $this->data['AdminConfig']     = $adminConfig;
-            $this->data['AdminParkTitles'] = array_values($kd['ParkTitles'] ?? []);
-
-            $rawAwards   = $kd['Awards']['Awards'] ?? [];
-            $adminAwards = [];
-            foreach ($rawAwards as $kawId => $aw) {
-                $adminAwards[] = [
-                    'KingdomAwardId'   => (int)$kawId,
-                    'KingdomAwardName' => $aw['KingdomAwardName']  ?? '',
-                    'AwardId'          => (int)($aw['AwardId']     ?? 0),
-                    'AwardName'        => $aw['AwardName']         ?? '',
-                    'IsLadder'         => (int)($aw['IsLadder']    ?? 0),
-                    'ReignLimit'       => (int)($aw['ReignLimit']  ?? 0),
-                    'MonthLimit'       => (int)($aw['MonthLimit']  ?? 0),
-                    'IsTitle'          => (int)($aw['IsTitle']     ?? 0),
-                    'TitleClass'       => (int)($aw['TitleClass']  ?? 0),
-                ];
-            }
-            $this->data['AdminAwards'] = $adminAwards;
-
-            // System awards list for Add Award Alias dropdown
-            $sysAwardResult = $this->Award->GetAwardList(['IsLadder' => null, 'IsTitle' => null, 'OfficerRole' => 'Awards']);
-            $sysAwards = [];
-            if (($sysAwardResult['Status']['Status'] ?? 1) == 0) {
-                foreach ($sysAwardResult['Awards'] as $sa) {
-                    $sysAwards[] = ['AwardId' => (int)$sa['AwardId'], 'Name' => $sa['AwardName'] ?? $sa['KingdomAwardName']];
-                }
-                usort($sysAwards, function ($a, $b) {
-                    return strcasecmp($a['Name'], $b['Name']);
-                });
-            }
-            $this->data['SystemAwards'] = $sysAwards;
         }
 
         $this->load_model('Authorization');

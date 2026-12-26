@@ -59,10 +59,8 @@ $_vacantCount = (int)($_q['VacantOffices'] ?? 0);
 
 /* Manage Officers host modal + card gate (partial: partials/_manage_officers.tpl,
    hosted from partials/_park_admin_modals.tpl exactly as the kingdom console
-   hosts it). It used to be a flat true, because only officers got past the
-   front door. Court Planner and Bonus Credits holders now get in as well, so the
-   gate is the wizard's own first call: the 'set' family at park scope
-   ($CanManageParkOfficers, Admin::park()). */
+   hosts it). Gated on the wizard's own first call, the 'set' family at park
+   scope: the front door also admits Court Planner and Bonus Credits holders. */
 $mo_kingdom_id = $kingdomId;
 $mo_park_id    = $parkId;
 $mo_can_manage = !empty($CanManageParkOfficers);
@@ -435,40 +433,7 @@ _ka_queue(
 
 </div><!-- /.ka-layout -->
 
-<script>
-// Reports filter. Hides non-matching links and any group heading left empty;
-// clearing the box restores everything. Same behaviour as the kingdom console's.
-(function () {
-	var box  = document.getElementById('ka-report-filter');
-	var card = document.getElementById('ka-reports-card');
-	var none = document.getElementById('ka-report-empty');
-	if (!box || !card || !none) { return; }
-
-	var groups = [];
-	Array.prototype.forEach.call(card.querySelectorAll('.ka-report-section-lbl'), function (h) {
-		if (h.nextElementSibling && h.nextElementSibling.classList.contains('ka-report-list')) {
-			groups.push({ heading: h, list: h.nextElementSibling });
-		}
-	});
-
-	box.addEventListener('input', function () {
-		var q = box.value.trim().toLowerCase();
-		var shown = 0;
-		groups.forEach(function (g) {
-			var hits = 0;
-			Array.prototype.forEach.call(g.list.querySelectorAll('li'), function (li) {
-				var match = !q || li.textContent.toLowerCase().indexOf(q) !== -1;
-				li.hidden = !match;
-				if (match) { hits++; }
-			});
-			g.heading.hidden = !hits;
-			g.list.hidden = !hits;
-			shown += hits;
-		});
-		none.hidden = shown > 0;
-	});
-})();
-</script>
+<?php include __DIR__ . '/partials/_ka_report_filter.tpl'; ?>
 
 <?php include __DIR__ . '/partials/_park_admin_modals.tpl'; ?>
 <?php if ($_kaBonus) : ?>

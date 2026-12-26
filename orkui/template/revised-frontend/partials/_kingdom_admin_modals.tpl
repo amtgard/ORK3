@@ -2,9 +2,7 @@
 /* -----------------------------------------------------------------------
    Kingdom Admin -- modal layer and page script.
 
-   Extracted from Admin_kingdom.tpl unchanged, to keep the console template
-   readable: the page itself is now ~375 lines instead of 2,504. Included from
-   the page, so it runs in the page's variable scope: $kid, $AdminInfo,
+   Included from Admin_kingdom.tpl and runs in its variable scope: $kid, $AdminInfo,
    $AdminConfig, $AdminAwards, $SystemAwards, $park_edit_lookup and the
    Can* flags must all be set before the include.
    ----------------------------------------------------------------------- */
@@ -24,11 +22,8 @@ $_kaEntityLc  = htmlspecialchars(strtolower($entityLabel));
 ?>
 
 <?php
-/* The .ka-* modal chrome (form rows, choice cards, merge preview, heraldry,
-   confirm-dialog variants). Extracted verbatim to partials/_ka_modal_chrome.tpl
-   so the Park console wears the same chrome instead of a second copy. Still a
-   body <style> block, emitted at exactly this point, so the rules that beat
-   admin-console.css on source order go on beating it. */
+/* Shared .ka-* modal chrome. A body <style> block, so it beats admin-console.css
+   on source order. */
 include __DIR__ . '/_ka_modal_chrome.tpl';
 ?>
 
@@ -84,17 +79,8 @@ include __DIR__ . '/_ka_modal_chrome.tpl';
 		</div>
 		<div class="ka-modal-body">
 			<div class="ka-feedback" id="ka-config-feedback"></div>
-			<!-- Every setting is rendered ONCE, by the builder below, from the
-			     ConfigRegistry definition the controller attaches to each row
-			     (label / help / control / options / group).
-
-			     There used to be a hardcoded "Recommendation Visibility" select here as
-			     well, and the builder rendered the SAME key again as a free-text box
-			     labelled "Award Recommendations Visibility". Save posted setconfig and
-			     then setrecsvisibility, so the hardcoded select always overwrote whatever
-			     the officer typed in the text box. Both the duplicate control and the
-			     second endpoint call are gone: KingdomAjax setconfig is the single write
-			     path and validates through the registry. -->
+			<!-- Do not hardcode a control here: every setting comes from
+			     ConfigRegistry, and setconfig is the only write path. -->
 			<div id="ka-config-rows"></div>
 			<p class="ka-muted ka-cfg-empty" id="ka-config-empty" style="display:none">There are no settings available to configure here.</p>
 		</div>
@@ -689,9 +675,7 @@ include __DIR__ . '/_ka_modal_chrome.tpl';
 <div class="ka-overlay" id="ka-ops-overlay">
 	<div class="ka-modal-box" style="width:520px">
 		<div class="ka-modal-header">
-			<!-- Titled to match the console tile that opens it ("Reset Waivers &
-			     Status"). The tile and this header used to disagree, so the officer
-			     could not tell whether they had opened the right thing. -->
+			<!-- Same title as the console tile that opens it. -->
 			<h3 class="ka-modal-title"><i class="fas fa-cogs ka-icon-warn" style="margin-right:8px"></i>Reset Waivers &amp; Status</h3>
 			<button class="ka-modal-close" onclick="kaCloseModal('ka-ops-overlay')">&times;</button>
 		</div>
@@ -902,9 +886,7 @@ var KaConfig = {
 	kingdomName:      <?= json_encode($AdminInfo['Name'] ?? '', JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	/* "Kingdom" or "Principality". This console serves both, so no script-built
 	   string may hardcode either word. */
-	entityLabel:      <?= json_encode($entityLabel, JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	entityLabelLc:    <?= json_encode(strtolower($entityLabel), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
-	hasHeraldry:      <?= $hasHeraldry ? 'true' : 'false' ?>,
 	canManage:        true,
 	isOrkAdmin:       <?= !empty($IsOrkAdmin) ? 'true' : 'false' ?>,
 	parkTitleOptions: <?= json_encode($ParkTitleId_options ?? [], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
@@ -913,50 +895,7 @@ var KaConfig = {
 	adminParkTitles:  <?= json_encode($AdminParkTitles ?? [], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	adminAwards:      <?= json_encode($AdminAwards ?? [], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	systemAwards:     <?= json_encode($SystemAwards ?? [], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
-	adminInfo:        <?= json_encode($AdminInfo ?? [], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 };
-/* Shared autocomplete positioner (kn-ac dropdowns inside a modal must escape the box's
-   overflow, so they are re-anchored with position:fixed before every kn-ac-open).
-
-   partials/_manage_officers.tpl also carries a guarded copy, but that partial is included
-   ONLY inside `if ($mo_can_manage)`. Move Player, Merge Players and Create Player are not
-   gated on officer-management rights, so for an officer without them that copy never
-   loads and their dropdowns get clipped. Define it here, in the unconditional block, with
-   the same guard the partial uses so whichever runs first wins and neither double-defines.
-   revised.js (its usual home) is not loaded on this page. */
-/* The z-index an autocomplete dropdown must carry to clear the modal scale.
-   Derived from the token scale (--z-modal-top + 1) rather than hardcoded: this
-   value is an INLINE style, so a literal 10001 beats -- and defeats -- the
-   stylesheet rule admin-console.css sets for .ka-field-ac .kn-ac-results, and
-   lands BELOW the .ka-overlay / .ka-overlay-top modals (10100 / 10200), which
-   is the dropdown-behind-the-modal bug. Same derivation as revised.js.
-   Computed once; the literal is only a fallback if tokens.css is absent. */
-if (typeof window.tnAcZIndex !== 'function') {
-	window.tnAcZIndex = (function () {
-		var cached = null;
-		return function () {
-			if (cached !== null) return cached;
-			var top = 0;
-			try {
-				top = parseInt(getComputedStyle(document.documentElement)
-					.getPropertyValue('--z-modal-top'), 10);
-			} catch (e) { top = 0; }
-			cached = (top > 0) ? (top + 1) : 10201;
-			return cached;
-		};
-	})();
-}
-if (typeof window.tnFixedAcPosition !== 'function') {
-	window.tnFixedAcPosition = function (input, dropdown) {
-		if (!input || !dropdown) return;
-		var r = input.getBoundingClientRect();
-		dropdown.style.position = 'fixed';
-		dropdown.style.top = (r.bottom + 2) + 'px';
-		dropdown.style.left = r.left + 'px';
-		dropdown.style.width = r.width + 'px';
-		dropdown.style.zIndex = String(window.tnAcZIndex());
-	};
-}
 </script>
 <script>
 (function() {
@@ -967,25 +906,18 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 
 	function gid(id) { return document.getElementById(id); }
 
-	/* ── Shared modal engine ──────────────────────────
-	   The generic half of this file -- the overlay stack, the focus trap, the
-	   dirty guard, the save-or-discard prompt and kaConfirm -- now lives in
-	   partials/_ka_modal_core.tpl, included just above, so the Park admin console
-	   can drive the same modals without a second, drifting copy. Nothing about its
-	   behaviour changed: these aliases exist so the handlers below go on reading
-	   exactly as they did when the engine was defined inline.
-
-	   kaOpenModal / kaCloseModal are not aliased: the markup above calls them
-	   straight from inline onclick, i.e. off window, which is where the engine
-	   still exports them. */
+	/* Aliases for the shared engine in _ka_modal_core.tpl. kaOpenModal /
+	   kaCloseModal are called off window by inline onclick. */
 	var kaRegisterModal     = window.kaRegisterModal;
 	var kaIgnoreDirtyFields = window.kaIgnoreDirtyFields;
 	var kaConfirm           = window.kaConfirm;
 	var kaFeedback          = window.kaFeedback;
 	var kaClearFeedback     = window.kaClearFeedback;
 	var kaMarkClean         = window.kaMarkClean;
-	/* Same signature the engine used to expose directly, so the four call sites
-	   further down are untouched. */
+	var kaEsc               = window.kaEsc;
+	var kaPost              = window.kaPost;
+	var kaAc                = window.kaAc;
+	var kaPlayerFlags       = window.kaPlayerFlags;
 	function kaOnOpen(id, fn) { kaRegisterModal(id, { onOpen: fn }); }
 
 	/* Transient UI filters — typing in them is not "work", so they stay out of the
@@ -1010,81 +942,7 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 	// the panel back to what the database actually holds.
 	kaRegisterModal('ka-config-overlay',       { resetOnOpen: true });
 
-	/* ── Autocomplete helper (kn-ac-results pattern) ── */
-	function kaAc(opts) {
-		var input   = gid(opts.inputId);
-		var hidden  = gid(opts.hiddenId);
-		var results = gid(opts.resultsId);
-		if (!input || !results) return;
-		var timer = null, minLen = opts.minLen || 2;
-
-		function acClose() { results.classList.remove('kn-ac-open'); results.innerHTML = ''; }
-		function acOpen(items) {
-			if (!items.length) {
-				results.innerHTML = '<div class="kn-ac-item" style="color:#a0aec0;pointer-events:none">No results</div>';
-				if (typeof tnFixedAcPosition === 'function') tnFixedAcPosition(input, results);
-				results.classList.add('kn-ac-open');
-				return;
-			}
-			results.innerHTML = items.map(function(item) {
-				return '<div class="kn-ac-item" tabindex="-1" data-id="' + item.id
-					+ '" data-name="' + encodeURIComponent(item.label)
-					+ (item.extra !== undefined ? '" data-extra="' + encodeURIComponent(item.extra) : '')
-					+ '">' + item.html + '</div>';
-			}).join('');
-			// Fixed positioning for modals (shared helper)
-			if (typeof tnFixedAcPosition === 'function') tnFixedAcPosition(input, results);
-			results.classList.add('kn-ac-open');
-		}
-		function selectItem(item) {
-			input.value  = decodeURIComponent(item.dataset.name);
-			hidden.value = item.dataset.id;
-			acClose();
-			if (opts.onSelect) opts.onSelect(item.dataset.id, input.value, item.dataset.extra ? decodeURIComponent(item.dataset.extra) : '');
-		}
-		input.addEventListener('input', function() {
-			var term = this.value.trim();
-			hidden.value = '';
-			clearTimeout(timer);
-			if (opts.onClear) opts.onClear();
-			if (term.length < minLen) { acClose(); return; }
-			timer = setTimeout(function() {
-				opts.fetchFn(term, function(items) { acOpen(items); });
-			}, 220);
-		});
-		results.addEventListener('click', function(e) {
-			var item = e.target.closest('.kn-ac-item[data-id]');
-			if (!item) return;
-			selectItem(item);
-		});
-		document.addEventListener('click', function(e) {
-			if (!e.target.closest('#' + opts.inputId + ', #' + opts.resultsId)) acClose();
-		});
-		input.addEventListener('keydown', function(e) {
-			var items = results.querySelectorAll('.kn-ac-item[data-id]');
-			if (!items.length) return;
-			var focused = results.querySelector('.kn-ac-focused');
-			if (e.key === 'ArrowDown') {
-				e.preventDefault();
-				var next = focused ? (focused.nextElementSibling || items[0]) : items[0];
-				if (focused) focused.classList.remove('kn-ac-focused');
-				if (next && next.dataset.id) next.classList.add('kn-ac-focused');
-			} else if (e.key === 'ArrowUp') {
-				e.preventDefault();
-				var prev = focused ? (focused.previousElementSibling || items[items.length - 1]) : items[items.length - 1];
-				if (focused) focused.classList.remove('kn-ac-focused');
-				if (prev && prev.dataset.id) prev.classList.add('kn-ac-focused');
-			} else if (e.key === 'Enter' && focused) {
-				e.preventDefault(); selectItem(focused);
-			} else if (e.key === 'Escape') {
-				acClose();
-			}
-		});
-	}
-
 	/* ── Search helpers ───────────────────────────── */
-	function kaEsc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-
 	/* Kingdom-scoped player search (house rule: player search is scoped, &q= form).
 	   This page is a single kingdom's admin console, so scope=own is correct. */
 	/* Row shape is fixed by SearchService::formatScopedPlayerRow's default format:
@@ -1093,12 +951,6 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 	   away -- and the ID was never shown at all, so two players with the same
 	   persona in the same park (the exact case Merge Players exists for) produced
 	   two identical rows with no way to tell which was which. */
-	function kaPlayerFlags(p) {
-		var out = '';
-		if (Number(p.Suspended) === 1) out += ' <span class="ka-ac-flag ka-ac-flag-suspended">suspended</span>';
-		if (Number(p.Active) === 0)    out += ' <span class="ka-ac-flag ka-ac-flag-inactive">inactive</span>';
-		return out;
-	}
 	function kaSearchPlayers(q, cb) {
 		fetch(UIR + 'KingdomAjax/playersearch/' + KaConfig.kingdomId + '&q=' + encodeURIComponent(q) + '&scope=own&include_inactive=1&include_suspended=1')
 		.then(function(r){return r.json();}).then(function(d) {
@@ -1129,30 +981,6 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 				return { id: k.id, label: k.name, html: kaEsc(k.name) + ' <span style="color:#a0aec0;font-size:11px">(' + kaEsc(k.abbr) + ')</span>' };
 			}));
 		}).catch(function(){cb([]);});
-	}
-
-	/* ── POST helper ──────────────────────────────── */
-	/* onFinally (optional) runs on BOTH the success and the failure path, after the
-	   button is re-enabled. Callers that swap a button's label into a busy state
-	   need a hook that fires when the request lost, too -- without one a failed
-	   POST leaves "Merging…" on the button forever. */
-	function kaPost(url, data, btn, feedbackId, onSuccess, onFinally) {
-		if (btn) btn.disabled = true;
-		var fd = new FormData();
-		Object.keys(data).forEach(function(k) { fd.append(k, data[k]); });
-		fetch(url, { method: 'POST', body: fd })
-		.then(function(r) { return r.json(); })
-		.then(function(r) {
-			if (btn) btn.disabled = false;
-			if (onFinally) onFinally();
-			if (r.status === 0) { onSuccess(r); }
-			else { kaFeedback(feedbackId, r.error || 'An error occurred.', false); }
-		})
-		.catch(function() {
-			if (btn) btn.disabled = false;
-			if (onFinally) onFinally();
-			kaFeedback(feedbackId, 'Request failed. Please try again.', false);
-		});
 	}
 
 	/* ══════════════════════════════════════════════
@@ -1520,10 +1348,8 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 			});
 			if (!count) { kaFeedback('ka-config-feedback', 'There is nothing to save.', false); return; }
 
-			/* ONE request, posted by config KEY. KingdomAjax setconfig is the single
-			   write path and validates every value through ConfigRegistry; the second
-			   setrecsvisibility call that used to follow this one is gone, along with
-			   the duplicate hardcoded control that fed it and always won the race. */
+			/* One request, posted by config key; setconfig validates every value
+			   through ConfigRegistry. */
 			btn.disabled = true;
 			fetch(BASE_URL + 'setconfig', { method: 'POST', body: fd })
 			.then(function(r) { return r.json(); })
@@ -1627,13 +1453,8 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 				pendingBlob = file;
 				if (file.size <= HERALDRY_MAX_BYTES) return;
 
-				/* THE FIX. Every other heraldry upload path in the app downscales
-				   before it posts; this modal was the only one that did not, so
-				   anything over ~340 KB was rejected by the domain's size backstop.
-				   resizeImageToLimit() is the shared global from orkui.js (loaded on
-				   every page by default.theme) -- same threshold and the same
-				   preservePng rule as its other callers, so a PNG keeps its alpha
-				   instead of being flattened onto black. */
+				/* Downscale before posting: the server rejects anything over about
+				   340 KB. resizeImageToLimit() is in orkui.js; PNGs keep their alpha. */
 				if (typeof resizeImageToLimit !== 'function') {
 					note('This image is larger than 340 KB and the resizer did not load, so it cannot be sent as-is. Please save a smaller copy and try again.', true);
 					try { input.value = ''; } catch (e) {}
@@ -1706,9 +1527,7 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 
 		if (removeBtn) {
 			removeBtn.addEventListener('click', function() {
-				/* The old text was "Remove the kingdom heraldry?" -- a question that
-				   describes none of what actually happens. The file is unlinked from
-				   storage with no copy kept anywhere. */
+				/* Say what happens: the file is deleted and no copy is kept. */
 				kaConfirm(
 					'<p>This deletes the image file permanently. No copy is kept and there is no undo.</p>'
 					+ '<ul class="ka-confirm-list">'
@@ -2466,7 +2285,7 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 		}
 
 		/* Runs once on first load and again every time the modal reopens (see the
-		   kaOnOpen registration below), so a discarded row edit (Task 5A's red
+		   kaOnOpen registration below), so a discarded row edit (the red
 		   Discard Changes button) is actually gone from the screen, not just left
 		   there looking unsaved. Resets groups/totalRows and rebuilds the tbody
 		   from scratch -- a second call that appended instead of replacing would
@@ -2656,7 +2475,7 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 
 		/* Re-render every time the modal opens, not just on first load. Without this
 		   the table the officer sees is whatever was last built in this page session
-		   -- so clicking "Discard Changes" (Task 5A) looked broken, since the edited
+		   -- so clicking "Discard Changes" looked broken, since the edited
 		   row was still sitting there on screen even though nothing bad had actually
 		   reached the server. kaRenderAwards() resets its own group/collapse state
 		   before rebuilding, and these two calls re-sync the header classes, row
@@ -2667,7 +2486,7 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 			applyAwardFilter();
 		});
 
-		/* Bulk save for the unsaved-changes guard's "Save Changes" button (Task 5A).
+		/* Bulk save for the unsaved-changes guard's "Save Changes" button.
 		   This modal has no single save action -- it has one per row -- so this walks
 		   every group looking for rows still flagged ka-row-dirty and saves each one
 		   through ctx.save(), the exact same request the row's own Save button fires.

@@ -834,8 +834,6 @@ var PkaConfig = {
 	uir:         '<?= UIR ?>',
 	parkId:      <?= (int)$parkId ?>,
 	parkName:    <?= json_encode((string)($ParkInfo['ParkName'] ?? ''), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
-	kingdomId:   <?= (int)$kingdomId ?>,
-	hasHeraldry: <?= $hasHeraldry ? 'true' : 'false' ?>,
 	/* Admin::park()'s front door -- park.details.edit @AUTH_EDIT, or standing in
 	   the park's kingdom -- has already gated this whole template, so anyone who
 	   can read this script can use it. The flag stays because including
@@ -845,38 +843,6 @@ var PkaConfig = {
 	   console. */
 	canManage:   true,
 };
-/* Shared autocomplete positioner (kn-ac dropdowns inside a modal must escape the
-   box's overflow, so they are re-anchored with position:fixed before every
-   kn-ac-open). partials/_manage_officers.tpl carries a guarded copy, but it is
-   included only inside `if ($mo_can_manage)`, and revised.js -- its usual home --
-   is not loaded on this page. Same guard both sides, so whichever runs first wins
-   and neither double-defines. */
-if (typeof window.tnAcZIndex !== 'function') {
-	window.tnAcZIndex = (function () {
-		var cached = null;
-		return function () {
-			if (cached !== null) return cached;
-			var top = 0;
-			try {
-				top = parseInt(getComputedStyle(document.documentElement)
-					.getPropertyValue('--z-modal-top'), 10);
-			} catch (e) { top = 0; }
-			cached = (top > 0) ? (top + 1) : 10201;
-			return cached;
-		};
-	})();
-}
-if (typeof window.tnFixedAcPosition !== 'function') {
-	window.tnFixedAcPosition = function (input, dropdown) {
-		if (!input || !dropdown) return;
-		var r = input.getBoundingClientRect();
-		dropdown.style.position = 'fixed';
-		dropdown.style.top = (r.bottom + 2) + 'px';
-		dropdown.style.left = r.left + 'px';
-		dropdown.style.width = r.width + 'px';
-		dropdown.style.zIndex = String(window.tnAcZIndex());
-	};
-}
 </script>
 <script>
 (function() {
@@ -898,9 +864,11 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 	var kaConfirm       = window.kaConfirm;
 	var kaFeedback      = window.kaFeedback;
 	var kaClearFeedback = window.kaClearFeedback;
+	var kaEsc           = window.kaEsc;
+	var kaPost          = window.kaPost;
+	var kaAc            = window.kaAc;
+	var kaPlayerFlags   = window.kaPlayerFlags;
 	function kaOnOpen(id, fn) { kaRegisterModal(id, { onOpen: fn }); }
-
-	function kaEsc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 	/* ── This console's modals ──────────────────────── */
 	kaRegisterModal('ka-moveplayer-overlay',   { resetOnOpen: ['ka-mp-submit'] });
@@ -913,77 +881,6 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 	// Park Days: the add/edit panel must not reopen half-filled from the last visit.
 	kaRegisterModal('ka-parkdays-overlay',     { resetOnOpen: true });
 
-	/* ── Autocomplete helper (kn-ac-results pattern) ── */
-	function kaAc(opts) {
-		var input   = gid(opts.inputId);
-		var hidden  = gid(opts.hiddenId);
-		var results = gid(opts.resultsId);
-		if (!input || !results) return;
-		var timer = null, minLen = opts.minLen || 2;
-
-		function acClose() { results.classList.remove('kn-ac-open'); results.innerHTML = ''; }
-		function acOpen(items) {
-			if (!items.length) {
-				results.innerHTML = '<div class="kn-ac-item ka-ac-meta" style="pointer-events:none">No results</div>';
-				if (typeof tnFixedAcPosition === 'function') tnFixedAcPosition(input, results);
-				results.classList.add('kn-ac-open');
-				return;
-			}
-			results.innerHTML = items.map(function(item) {
-				return '<div class="kn-ac-item" tabindex="-1" data-id="' + item.id
-					+ '" data-name="' + encodeURIComponent(item.label)
-					+ (item.extra !== undefined ? '" data-extra="' + encodeURIComponent(item.extra) : '')
-					+ '">' + item.html + '</div>';
-			}).join('');
-			if (typeof tnFixedAcPosition === 'function') tnFixedAcPosition(input, results);
-			results.classList.add('kn-ac-open');
-		}
-		function selectItem(item) {
-			input.value  = decodeURIComponent(item.dataset.name);
-			hidden.value = item.dataset.id;
-			acClose();
-			if (opts.onSelect) opts.onSelect(item.dataset.id, input.value, item.dataset.extra ? decodeURIComponent(item.dataset.extra) : '');
-		}
-		input.addEventListener('input', function() {
-			var term = this.value.trim();
-			hidden.value = '';
-			clearTimeout(timer);
-			if (opts.onClear) opts.onClear();
-			if (term.length < minLen) { acClose(); return; }
-			timer = setTimeout(function() {
-				opts.fetchFn(term, function(items) { acOpen(items); });
-			}, 220);
-		});
-		results.addEventListener('click', function(e) {
-			var item = e.target.closest('.kn-ac-item[data-id]');
-			if (!item) return;
-			selectItem(item);
-		});
-		document.addEventListener('click', function(e) {
-			if (!e.target.closest('#' + opts.inputId + ', #' + opts.resultsId)) acClose();
-		});
-		input.addEventListener('keydown', function(e) {
-			var items = results.querySelectorAll('.kn-ac-item[data-id]');
-			if (!items.length) return;
-			var focused = results.querySelector('.kn-ac-focused');
-			if (e.key === 'ArrowDown') {
-				e.preventDefault();
-				var next = focused ? (focused.nextElementSibling || items[0]) : items[0];
-				if (focused) focused.classList.remove('kn-ac-focused');
-				if (next && next.dataset.id) next.classList.add('kn-ac-focused');
-			} else if (e.key === 'ArrowUp') {
-				e.preventDefault();
-				var prev = focused ? (focused.previousElementSibling || items[items.length - 1]) : items[items.length - 1];
-				if (focused) focused.classList.remove('kn-ac-focused');
-				if (prev && prev.dataset.id) prev.classList.add('kn-ac-focused');
-			} else if (e.key === 'Enter' && focused) {
-				e.preventDefault(); selectItem(focused);
-			} else if (e.key === 'Escape') {
-				acClose();
-			}
-		});
-	}
-
 	/* ── Player search ────────────────────────────────
 	   Park-scoped, &q= form, through the park's own endpoint. Row shape is
 	   SearchService::formatScopedPlayerRow's 'kingdom' format: MundaneId,
@@ -991,12 +888,6 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 	   Suspended, Active. Suspended and Active are RENDERED, and so is the id:
 	   two players sharing a persona in one park is the exact case Merge Players
 	   exists for, and without those the two rows are indistinguishable. */
-	function kaPlayerFlags(p) {
-		var out = '';
-		if (Number(p.Suspended) === 1) out += ' <span class="ka-ac-flag ka-ac-flag-suspended">suspended</span>';
-		if (Number(p.Active) === 0)    out += ' <span class="ka-ac-flag ka-ac-flag-inactive">inactive</span>';
-		return out;
-	}
 	function kaSearchPlayers(scope, prioritize) {
 		return function (q, cb) {
 			fetch(BASE_URL + 'playersearch&q=' + encodeURIComponent(q)
@@ -1016,29 +907,6 @@ if (typeof window.tnFixedAcPosition !== 'function') {
 				}));
 			}).catch(function(){cb([]);});
 		};
-	}
-
-	/* ── POST helper ──────────────────────────────── */
-	/* onFinally (optional) runs on BOTH the success and the failure path, after
-	   the button is re-enabled -- without it a failed POST leaves a button stuck
-	   reading "Merging…" forever. */
-	function kaPost(url, data, btn, feedbackId, onSuccess, onFinally) {
-		if (btn) btn.disabled = true;
-		var fd = new FormData();
-		Object.keys(data).forEach(function(k) { fd.append(k, data[k]); });
-		fetch(url, { method: 'POST', body: fd })
-		.then(function(r) { return r.json(); })
-		.then(function(r) {
-			if (btn) btn.disabled = false;
-			if (onFinally) onFinally();
-			if (r.status === 0) { onSuccess(r); }
-			else { kaFeedback(feedbackId, r.error || 'An error occurred.', false); }
-		})
-		.catch(function() {
-			if (btn) btn.disabled = false;
-			if (onFinally) onFinally();
-			kaFeedback(feedbackId, 'Request failed. Please try again.', false);
-		});
 	}
 
 	/* ══════════════════════════════════════════════

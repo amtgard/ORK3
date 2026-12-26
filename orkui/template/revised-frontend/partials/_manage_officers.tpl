@@ -97,12 +97,8 @@ $mo_rolls_url = UIR . 'Reports/officer_history&KingdomId=' . $mo_kingdom_id . ($
 </div>
 
 <!-- ============ Manage Officers — Sub-modals ============
-     Chrome = the SHARED .ka-overlay / .ka-modal-* classes from admin-console.css
-     (the same set the host Manage Officers modal and every other kingdom-admin
-     dialog use). It already carries the <=600px full-screen rule and the dark
-     palette, which the private copy that used to live here did not. Stacking
-     (--z-modal-top / --z-help-overlay, above the host modal) and box width are
-     the only local overrides; see the <style> block below. -->
+     Chrome is the shared .ka-overlay / .ka-modal-* set in admin-console.css;
+     only stacking and box width are set here. -->
 
 <!-- Create/Edit Position Modal -->
 <div id="mo-pos-overlay" class="ka-overlay ka-overlay-top" role="dialog" aria-modal="true" aria-labelledby="mo-pos-title">
@@ -549,9 +545,7 @@ html[data-theme="dark"] .mo-warn-box .mo-self-warn { color:#fbd38d; }
    admin-console.css set end to end: .ka-overlay (+ .ka-overlay-top /
    .ka-overlay-topmost for stacking above the host modal), .ka-modal-box
    (+ -sm/-md/-lg for width), .ka-modal-header/-title/-close/-body/-footer,
-   .ka-field/.ka-field-row/.ka-hint/.ka-req and .ka-feedback. That set already
-   carries the <=600px full-screen rule and the dark palette, neither of which
-   the private .mo-modal-* copy that used to live here had. Do NOT re-add
+   .ka-field/.ka-field-row/.ka-hint/.ka-req and .ka-feedback. Do NOT re-add
    header/body/footer/field/width/z-index rules below. */
 
 /* Empty state: NO positions configured at all. Deliberately distinct from
@@ -602,39 +596,6 @@ html[data-theme="dark"] .mo-tab.mo-tab-active { color:#63b3ed; border-bottom-col
 <script>
 window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_park_id ?>, viewerId: <?= (int)$mo_viewer_id ?>, canManage: true, uir: '<?= UIR ?>',
 		canEditHistory: <?= $mo_can_edit_history ? 'true' : 'false' ?>, rollsUrl: <?= json_encode($mo_rolls_url, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?> };
-	/* The z-index an autocomplete dropdown must carry to clear the modal scale.
-	   Derived from the token scale (--z-modal-top + 1) rather than hardcoded: this
-	   value is an INLINE style, so a literal 10001 beats -- and defeats -- the
-	   stylesheet rule admin-console.css sets for .ka-field-ac .kn-ac-results, and
-	   lands BELOW the .ka-overlay / .ka-overlay-top modals (10100 / 10200), which
-	   is the dropdown-behind-the-modal bug. Same derivation as revised.js.
-	   Computed once; the literal is only a fallback if tokens.css is absent. */
-	if (typeof window.tnAcZIndex !== 'function') {
-		window.tnAcZIndex = (function () {
-			var cached = null;
-			return function () {
-				if (cached !== null) return cached;
-				var top = 0;
-				try {
-					top = parseInt(getComputedStyle(document.documentElement)
-						.getPropertyValue('--z-modal-top'), 10);
-				} catch (e) { top = 0; }
-				cached = (top > 0) ? (top + 1) : 10201;
-				return cached;
-			};
-		})();
-	}
-	if (typeof window.tnFixedAcPosition !== 'function') {
-	  window.tnFixedAcPosition = function (input, dropdown) {
-	    if (!input || !dropdown) return;
-	    var r = input.getBoundingClientRect();
-	    dropdown.style.position = 'fixed';
-	    dropdown.style.top = (r.bottom + 2) + 'px';
-	    dropdown.style.left = r.left + 'px';
-	    dropdown.style.width = r.width + 'px';
-	    dropdown.style.zIndex = String(window.tnAcZIndex());
-	  };
-	}
 
 /* Guarded flatpickr loader — don't double-load if already on the page. */
 (function() {
@@ -823,11 +784,9 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 	// makes this assignment valid even though it runs before their definitions.
 	window.moPost          = moPost;
 	window.moShowNotice    = moShowNotice;
-	window.moShowConfirm   = moShowConfirm;
 	window.moFindPosition  = findPos;
 	window.moOccupancyOf   = occupantsOf;
 	window.moEsc           = esc;
-	window.moBase          = base;
 	window.moSearchUrl     = searchUrl;
 	window.moIsViewer      = isViewer;
 	window.moCrownOfficesOf = crownOfficesOf;
@@ -877,9 +836,8 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 	// ReorderSiblings refuses a group its parent_position_id does not match, so such a
 	// row gets an inert placeholder instead of a handle that could only ever error.
 	function gripHtml(pos, effParentId) {
-		// Re-ordering is part of the 'position' family (kingdom-scoped, see the
-		// controller's Blocker-2 fix); a park-only officer has no group to drag
-		// within, so omit the handle entirely rather than render one that 400s.
+		// Re-ordering is part of the 'position' family (kingdom-scoped); a
+		// park-only officer has no group to drag within, so omit the handle entirely rather than render one that 400s.
 		if (!moCanManagePositions) return '';
 		var pid      = parseInt(pos.PositionId, 10);
 		var realPar  = parseInt(pos.ParentPositionId || 0, 10) || 0;
@@ -928,7 +886,7 @@ window.MoConfig = { kingdomId: <?= (int)$mo_kingdom_id ?>, parkId: <?= (int)$mo_
 			acts += '<button class="mo-act-btn" onclick="otOpen(' + pid + ',\'appoint\')"><i class="fas fa-user-plus"></i> Appoint</button>';
 		}
 		// Edit/Reclassify/Retire all belong to the 'position' family, which the
-		// controller gates at KINGDOM scope regardless of ParkId (Blocker 2 fix) --
+		// controller gates at KINGDOM scope regardless of ParkId --
 		// so a park-only officer never has authority to reach them. Hide rather than
 		// render disabled: unlike the isPinned disabled states above (a core office
 		// that NO ONE may reclassify/retire), this is per-USER, and a button that is

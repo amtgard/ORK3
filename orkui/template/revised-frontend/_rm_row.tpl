@@ -45,20 +45,12 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
             ];
         }, $group['Members']);
         $membersFullJson = htmlspecialchars(json_encode($membersFull), ENT_QUOTES);
-        // Closing a rec (grant, dismiss, restore) needs CREATE on the recipient's
-        // park; the screen itself opens at EDIT. Lock those buttons for a viewer
-        // without it, with the reason as the tip, instead of letting the lib
-        // refuse each click. Dismiss stays open on a cluster the viewer filed
-        // entirely themselves (the lib's giver exception).
+        // True when the viewer filed every rec in the cluster: the lib lets a
+        // giver dismiss their own.
         $rmViewer  = (int)($Uid ?? 0);
         $rmOwn     = $rmViewer > 0 && $membersFull !== [] && count(array_filter($membersFull, function ($m) use ($rmViewer) {
             return (int)$m['ById'] !== $rmViewer;
         })) === 0;
-        $rmCanClose    = !empty($CanCloseRecs);
-        $rmLockTip     = 'Needs Monarch, Regent or Prime Minister rights';
-        $rmLockClose   = !$rmCanClose;             // grant, restore
-        $rmLockDismiss = !$rmCanClose && !$rmOwn;  // dismiss keeps the giver exception
-        $rmLockAttrs   = ' rm-act-locked" aria-disabled="true';
         // Group action payload (grant keys on recipient/award/rank; RepRecId for Add-to-Court).
         $gpayload = htmlspecialchars(json_encode([
             'MundaneId'      => $gMid,

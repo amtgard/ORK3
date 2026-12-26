@@ -47,7 +47,7 @@
 	// $officerList keeps the FULL set (crown + supporting) for the Officer
 	// Details modal; the sidebar renders this filtered copy.
 	//
-	// Classification is a NEW key on the buildOfficerRows() row and is null for
+	// Classification is a key on the build_officer_rows() row and is null for
 	// an officer with no registry position (ork_officer.position_id = 0). So the
 	// test is deliberately NEGATIVE: hide only what is positively identified as
 	// 'supporting', and show everything else. Writing `=== 'crown'` here would
@@ -399,12 +399,7 @@
 				<?php endif; ?>
 				<?php /*
 				   Admin goes to the standalone Park admin console (Admin/park/{id}),
-				   mirroring the kingdom nameplate's Admin link -- it used to open the
-				   pk-admin-overlay edit pad, which is the park's version of the kingdom
-				   edit pad this work replaced. Everything that modal offered lives on the
-				   console: Park Details -> "Configure Park" (Admin/editpark saves the same
-				   Url/Address/City/Province/PostalCode/MapUrl/Description/Directions set),
-				   and Reset Waivers -> the Operations tile.
+				   mirroring the kingdom nameplate's Admin link.
 
 				   GATED ON $CanOpenParkConsole: the controller asks the console's own
 				   front door (Controller::can_open_park_console -- park.details.edit,
@@ -2025,16 +2020,6 @@ var PkConfig = {
 	officerOptHTML: <?= json_encode('<option value="">Select title...</option>' . ($OfficerOptions ?? '')) ?>,
 	classes:         <?= json_encode(array_values($Classes         ?? []), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	recentAttendees: <?= json_encode(array_values($RecentAttendees ?? []), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
-	parkDetails: {
-		url:         <?= json_encode($parkInfo['Url']         ?? '') ?>,
-		address:     <?= json_encode($parkInfo['Address']     ?? '') ?>,
-		city:        <?= json_encode($parkInfo['City']        ?? '') ?>,
-		province:    <?= json_encode($parkInfo['Province']    ?? '') ?>,
-		postalCode:  <?= json_encode($parkInfo['PostalCode']  ?? '') ?>,
-		mapUrl:      <?= json_encode($parkInfo['MapUrl']      ?? '') ?>,
-		description: <?= json_encode($description) ?>,
-		directions:  <?= json_encode($directions) ?>,
-	},
 };
 window.pkEventMapLocations  = <?= json_encode(array_values($pkEventMapLocations ?? []), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 window.pkEventMapNoLocCount = <?= (int)($pkEventMapNoLocCount ?? 0) ?>;
@@ -3392,131 +3377,6 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 			<button class="kn-btn-ghost" id="kn-confirm-cancel-btn">Cancel</button>
 			<button class="kn-admin-save-btn kn-confirm-ok-btn" id="kn-confirm-ok-btn">Confirm</button>
 		</div>
-	</div>
-</div>
-
-<!-- Markdown Help Modal -->
-<div id="pk-md-help-overlay" onclick="if(event.target===this)this.classList.remove('kn-open')">
-	<div class="kn-modal-box" style="width:420px;max-width:calc(100vw - 40px)">
-		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-hashtag" style="margin-right:8px;color:#2b6cb0"></i>Markdown Reference</h3>
-			<button class="kn-modal-close-btn" onclick="document.getElementById('pk-md-help-overlay').classList.remove('kn-open')">&times;</button>
-		</div>
-		<div class="kn-modal-body" style="padding:16px 20px">
-			<table class="kn-md-help-table">
-				<thead><tr><th>You type</th><th>Result</th></tr></thead>
-				<tbody>
-					<tr><td><code>**bold**</code></td><td><strong>bold</strong></td></tr>
-					<tr><td><code>*italic*</code></td><td><em>italic</em></td></tr>
-					<tr><td><code>~~strikethrough~~</code></td><td><s>strikethrough</s></td></tr>
-					<tr><td><code>[link](https://...)</code></td><td><a href="#">link</a></td></tr>
-					<tr><td><code>`inline code`</code></td><td><code>inline code</code></td></tr>
-					<tr><td><code>- item</code></td><td>• Bullet list</td></tr>
-					<tr><td><code>1. item</code></td><td>1. Numbered list</td></tr>
-					<tr><td><code># Heading</code></td><td><strong>Large heading</strong></td></tr>
-					<tr><td><code>## Heading</code></td><td><strong>Smaller heading</strong></td></tr>
-					<tr><td><code>&gt; quote</code></td><td><em>Blockquote</em></td></tr>
-					<tr><td>Blank line</td><td>New paragraph</td></tr>
-					<tr><td>Single newline</td><td>Line break</td></tr>
-				</tbody>
-			</table>
-		</div>
-	</div>
-</div>
-
-<!-- Park Administration Modal -->
-<div id="pk-admin-overlay">
-	<div class="kn-modal-box" style="width:560px;max-width:calc(100vw - 40px);">
-
-		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-cog" style="margin-right:8px;color:#2b6cb0"></i>Park Administration</h3>
-			<button class="kn-modal-close-btn" id="pk-admin-close-btn" aria-label="Close">&times;</button>
-		</div>
-
-		<div class="kn-modal-body">
-
-			<!-- ── Panel: Park Details ── -->
-			<div class="kn-admin-panel">
-				<button class="kn-admin-panel-hdr" id="pk-admin-hdr-details" aria-expanded="true">
-					<span><i class="fas fa-edit" style="margin-right:6px;color:#a0aec0"></i>Park Details</span>
-					<i class="fas fa-chevron-down kn-admin-chevron kn-admin-chevron-open" id="pk-admin-chev-details"></i>
-				</button>
-				<div class="kn-admin-panel-body" id="pk-admin-body-details">
-					<div id="pk-admin-details-feedback" class="kn-admin-feedback" style="display:none"></div>
-					<div class="kn-admin-field">
-						<label for="pk-editdetails-url">Website URL</label>
-						<input type="url" id="pk-editdetails-url" placeholder="https://example.com" />
-					</div>
-					<div class="kn-admin-field">
-						<label for="pk-editdetails-address">Street Address</label>
-						<input type="text" id="pk-editdetails-address" placeholder="123 Main St" />
-					</div>
-					<div class="kn-admin-field-row">
-						<div class="kn-admin-field">
-							<label for="pk-editdetails-city">City</label>
-							<input type="text" id="pk-editdetails-city" placeholder="City" />
-						</div>
-						<div class="kn-admin-field">
-							<label for="pk-editdetails-province">Province / State</label>
-							<input type="text" id="pk-editdetails-province" placeholder="State / Province" />
-						</div>
-					</div>
-					<div class="kn-admin-field-row">
-						<div class="kn-admin-field">
-							<label for="pk-editdetails-postalcode">Postal Code</label>
-							<input type="text" id="pk-editdetails-postalcode" placeholder="Zip / Postal Code" />
-						</div>
-						<div class="kn-admin-field">
-							<label for="pk-editdetails-mapurl">Map URL</label>
-							<input type="url" id="pk-editdetails-mapurl" placeholder="Google Maps link..." />
-						</div>
-					</div>
-					<div class="kn-admin-field">
-						<label for="pk-editdetails-description" style="display:flex;align-items:center;gap:6px;">
-							Description <span class="kn-admin-hint-inline">(optional — Markdown supported)</span>
-							<button type="button" class="kn-md-help-btn" onclick="document.getElementById('pk-md-help-overlay').classList.add('kn-open')" title="Markdown help">?</button>
-						</label>
-						<textarea id="pk-editdetails-description" rows="4" placeholder="About this park..." data-original=""></textarea>
-					</div>
-					<div class="kn-admin-field">
-						<label for="pk-editdetails-directions" style="display:flex;align-items:center;gap:6px;">
-							Directions <span class="kn-admin-hint-inline">(optional — Markdown supported)</span>
-							<button type="button" class="kn-md-help-btn" onclick="document.getElementById('pk-md-help-overlay').classList.add('kn-open')" title="Markdown help">?</button>
-						</label>
-						<textarea id="pk-editdetails-directions" rows="3" placeholder="How to find us..." data-original=""></textarea>
-					</div>
-					<button class="kn-admin-save-btn" id="pk-admin-details-save">
-						<i class="fas fa-save"></i> Save Details
-					</button>
-				</div>
-			</div>
-
-			<!-- ── Panel: Operations ── -->
-			<div class="kn-admin-panel">
-				<button class="kn-admin-panel-hdr" id="pk-admin-hdr-ops" aria-expanded="false">
-					<span><i class="fas fa-tools" style="margin-right:6px;color:#a0aec0"></i>Operations</span>
-					<i class="fas fa-chevron-down kn-admin-chevron" id="pk-admin-chev-ops"></i>
-				</button>
-				<div class="kn-admin-panel-body" id="pk-admin-body-ops" style="display:none">
-					<div id="pk-admin-ops-feedback" class="kn-admin-feedback" style="display:none"></div>
-					<div class="kn-admin-ops-row">
-						<div class="kn-admin-ops-info">
-							<strong>Reset Waivers</strong>
-							<p>Clears all waiver records for this park. This action cannot be undone.</p>
-						</div>
-						<button class="kn-admin-ops-btn kn-admin-ops-btn-danger" id="pk-admin-reset-waivers-btn">
-							<i class="fas fa-eraser"></i> Reset Waivers
-						</button>
-					</div>
-				</div>
-			</div>
-
-		</div><!-- /.kn-modal-body -->
-
-		<div class="kn-modal-footer" style="justify-content:flex-end">
-			<button class="kn-btn-ghost" id="pk-admin-done-btn">Done</button>
-		</div>
-
 	</div>
 </div>
 

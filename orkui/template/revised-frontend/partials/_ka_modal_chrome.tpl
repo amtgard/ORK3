@@ -3,9 +3,8 @@
    Admin-console MODAL CHROME -- the shared <style> block behind the .ka-*
    modals.
 
-   Extracted VERBATIM from partials/_kingdom_admin_modals.tpl, where it used
-   to sit inline, so the Park console can wear the same modal chrome without a
-   second copy that drifts. It is the CSS counterpart of _ka_modal_core.tpl.
+   Shared by the Kingdom and Park admin consoles; the CSS counterpart of
+   _ka_modal_core.tpl.
 
    It stays a BODY <style> block rather than moving into admin-console.css on
    purpose: several rules here (the .ka-ops-blast layout, .ka-confirm-danger)
@@ -132,10 +131,8 @@ html[data-theme="dark"] .ka-cfg-input:focus,
 html[data-theme="dark"] .ka-toggle input:focus-visible + .ka-toggle-track { border-color: #63b3ed; }
 
 /* -- Autocomplete row status flags (Move / Merge / Create player search) --
-   DELIBERATELY UNSCOPED. tnFixedAcPosition() reparents .kn-ac-results to
-   <body>, so a `.ka-overlay .ka-ac-flag` selector would stop matching the
-   instant the dropdown is repositioned -- which is every time it opens inside
-   a modal. Two players sharing a persona is the exact case Merge Players
+   Unscoped: these rows are drawn inside .kn-ac-results, which is not tied to
+   one modal. Two players sharing a persona is the exact case Merge Players
    exists for, so the row has to carry the distinguishing state. */
 .ka-ac-meta { font-size: 11px; color: var(--ork-text-muted, #a0aec0); }
 .ka-ac-flag {
@@ -196,7 +193,6 @@ html[data-theme="dark"] .ka-mgp-swap { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .ka-mgp-swap:hover:not(:disabled) { border-color: #63b3ed; color: #63b3ed; }
 .ka-mgp-swap-hint { display: block; margin-top: 8px; font-size: 11px; text-align: center; }
 .ka-mgp-note { margin: 8px 0 0; font-size: 11px; line-height: 1.45; }
-.ka-mgp-empty { font-size: 12px; }
 
 /* -- Heraldry ---------------------------------------------------------- */
 /* The preview border was inline (1,0,0,0), so dark mode could never touch it. */
@@ -223,8 +219,7 @@ html[data-theme="dark"] .ka-mgp-swap:hover:not(:disabled) { border-color: #63b3e
 	font-size: 12px; overflow-wrap: anywhere;
 }
 .ka-cp-policy { margin: 0 0 12px; font-size: 12.5px; line-height: 1.55; }
-/* Same problem the CSS agent solved for .ka-icon-danger / .ka-icon-warn: the
-   inline #276749 on this modal title measures ~2.3:1 on the dark modal surface. */
+/* Class, not an inline colour: #276749 is about 2.3:1 on the dark modal surface. */
 .ka-icon-ok { color: #276749; }
 html[data-theme="dark"] .ka-icon-ok { color: var(--ork-badge-green-text); }
 .ka-icon-brand { color: #6b46c1; }
@@ -242,9 +237,7 @@ html[data-theme="dark"] .ka-icon-brand { color: var(--ork-badge-purple-text); }
 .ka-ops-blast i { flex-shrink: 0; margin-top: 2px; }
 .ka-confirm-list { margin: 10px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
 .ka-confirm-list li + li { margin-top: 3px; }
-/* The confirm body used to be a <p style="color:#2d3748"> -- an inline colour at
-   (1,0,0,0) that no dark rule could reach, on the one dialog that fronts every
-   destructive action in this console. */
+/* Class, not an inline colour, so the dark theme can override it. */
 .ka-confirm-body { font-size: 14px; line-height: 1.6; color: var(--ork-text, #2d3748); }
 .ka-confirm-body p { margin: 0 0 8px; }
 .ka-confirm-body p:last-child, .ka-confirm-body ul:last-child { margin-bottom: 0; }

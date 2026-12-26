@@ -2,10 +2,8 @@
 /* -----------------------------------------------------------------------
    Admin-console work-queue card.
 
-   Extracted from Admin_kingdom.tpl so the Park console renders the SAME card
-   rather than a near-copy that drifts. The function body below is the kingdom
-   version unchanged; the only addition is the optional $unknown argument,
-   which no kingdom call passes.
+   Shared by the Kingdom and Park admin consoles. Pass $unknown when a count
+   could not be computed.
 
    Include this partial once, before the first _ka_queue() call. The
    function_exists() guard makes a second include a no-op.

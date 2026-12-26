@@ -280,7 +280,7 @@ window.RmConfig = {
   context: '<?= $Context === 'park' ? 'park' : 'kingdom' ?>',
   userId: <?= (int)$Uid ?>,
   // May this viewer close recs here (grant, dismiss, restore)? The lib wants
-  // CREATE on the recipient's park; the screen opens at EDIT. See rmLockClose().
+  // CREATE on the recipient's park; the screen opens at EDIT.
   canClose: <?= !empty($CanCloseRecs) ? 'true' : 'false' ?>,
   lockTip:  'Needs Monarch, Regent or Prime Minister rights',
   lockTipDismiss: 'Needs Monarch, Regent or Prime Minister rights \u2014 you may dismiss only recommendations you filed yourself',

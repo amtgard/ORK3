@@ -2472,9 +2472,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					// Zodiac held months, for the pn-* month-pill wraps further down this
 					// page (grant, edit, edit-reconcile, recommend). tnRankMonths() in
 					// revised.js already reads a data-held-months attribute off each wrap
-					// to paint the green -held state and repeat-grant tip -- it has been
-					// implemented since Task 4 but no template ever supplied the
-					// attribute, so it has been inert. MonthsHeld only exists on the
+					// to paint the green -held state and repeat-grant tip. MonthsHeld only exists on the
 					// monthly-ladder tile (Zodiac, award_id 30), so this loop also finds
 					// "does this player have a Zodiac tile" for free.
 					$_zodiacHeldMonths = [];

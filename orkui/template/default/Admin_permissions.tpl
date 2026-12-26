@@ -276,7 +276,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 
 	<div class="rp-table-area" style="margin-bottom:0;border-radius:8px 8px 8px 8px">
 		<?php if (count($auths) > 0): ?>
-		<table class="ap-table" id="ap-kingdom-table">
+		<table class="ap-table" id="ap-event-table">
 			<thead>
 				<tr>
 					<th>Person</th>
@@ -286,7 +286,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<th></th>
 				</tr>
 			</thead>
-			<tbody id="ap-kingdom-tbody">
+			<tbody id="ap-event-tbody">
 				<?php
 				// Pre-pass: collect mundane_ids that have an officer-derived grant
 				// in this scope, so we can flag manual grants on the same mundane
@@ -340,7 +340,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 			</tbody>
 		</table>
 		<?php else: ?>
-		<div class="ap-empty" id="ap-kingdom-empty">
+		<div class="ap-empty" id="ap-event-empty">
 			<i class="fas fa-user-shield"></i>
 			No event-level permissions granted yet.
 		</div>
@@ -474,16 +474,16 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					+ '<td style="text-align:right"><button class="ap-del" data-id="' + r.authId + '">Remove</button></td>'
 					+ '</tr>';
 
-				var $empty = $('#ap-kingdom-empty');
+				var $empty = $('#ap-event-empty');
 				if ($empty.length) {
 					$empty.replaceWith(
-						'<table class="ap-table" id="ap-kingdom-table">'
+						'<table class="ap-table" id="ap-event-table">'
 						+ '<thead><tr><th>Person</th><th>Role</th><th>Officer</th><th>Last Modified</th><th></th></tr></thead>'
-						+ '<tbody id="ap-kingdom-tbody"></tbody></table>'
+						+ '<tbody id="ap-event-tbody"></tbody></table>'
 					);
 				}
-				$('#ap-kingdom-tbody').append(row);
-				bindDelete($('#ap-kingdom-tbody tr:last-child .ap-del')[0]);
+				$('#ap-event-tbody').append(row);
+				bindDelete($('#ap-event-tbody tr:last-child .ap-del')[0]);
 				$(btn).prop('disabled', false);
 			} else {
 				$(btn).prop('disabled', false);

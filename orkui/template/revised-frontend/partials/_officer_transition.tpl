@@ -4,7 +4,7 @@
    ---------------------------------------------------------------------
    Not a second overlay. otOpen() hides #mo-cards and shows #ot-root inside
    the SAME modal, so there is one overlay and one scroll context, and the
-   autocomplete positioner the host partial defines at :521 still applies.
+   autocomplete positioner (_ka_modal_core.tpl) still applies.
 
    Steps: 1 close the outgoing term · 2 the incoming officer · 3 review.
    'appoint' mode skips step 1 entirely — the office is vacant, so there is
@@ -13,8 +13,8 @@
 
    No include contract of its own: it reads window.MoConfig (set by the host
    partial's own <script>, further down the page) and window.moPost /
-   moShowNotice / moFindPosition / moOccupancyOf / moEsc / moBase /
-   moSearchUrl (bridged from that same script — see the comment beside
+   moShowNotice / moFindPosition / moOccupancyOf / moEsc / moSearchUrl
+   (bridged from that same script — see the comment beside
    window.moRefresh there). Those are only ever referenced from inside a
    click/load handler here, never at the top of this file, so it does not
    matter that this markup — and this <script> tag — sits EARLIER in the
@@ -152,7 +152,7 @@
 
 	// Flatpickr's altInput swaps in a display field; the real Y-m-d lives on the
 	// original input. Returns '' when the field is empty, which every date on this
-	// form is allowed to be. (Task 6 uses the identical helper named crRaw.)
+	// form is allowed to be.
 	function otRaw(id) {
 		var el = document.getElementById(id);
 		return el && el.value ? el.value : '';
@@ -391,10 +391,7 @@
 			d.OutgoingEndDate   = otRaw('ot-out-end');
 			d.OutgoingStartDate = otRaw('ot-out-start');
 		}
-		// ParkId is no longer set here: window.moPost() (defined in the host
-		// _manage_officers.tpl) centrally injects it onto every payload it posts
-		// when MoConfig.parkId is truthy, so every caller of that bridge -- this
-		// wizard included -- gets it for free without duplicating the guard.
+		// moPost() adds ParkId to every payload.
 
 		var original = btn.innerHTML;
 		btn.disabled = true;

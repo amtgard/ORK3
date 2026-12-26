@@ -46,7 +46,6 @@ html[data-theme="dark"] .cr-perm-note { color:var(--ork-text-secondary); }
 
 <script>
 (function () {
-	window.crOpen = function() { crShowTab('rolls'); };
 	window.crShowTab = function(tab) {
 		var isRolls = (tab === 'rolls');
 		document.getElementById('mo-tabbtn-positions').classList.toggle('mo-tab-active', !isRolls);

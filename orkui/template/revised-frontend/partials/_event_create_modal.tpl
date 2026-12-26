@@ -3,22 +3,8 @@
    Create-event modal -- shared by the park PROFILE, the Park ADMIN CONSOLE and
    the KINGDOM ADMIN CONSOLE.
 
-   The park profile has had the modern create-event workflow for a while:
-   Amtgard Event vs Calendar Item, copy-from-a-past-event, date prefill, and
-   two endpoints that already exist (EventAjax/create, CalendarItemAjax/*).
-   The admin console's "Schedule an Event" tile was still a plain link to the
-   legacy full-page Admin/createevent form. This partial is what closes that
-   gap, on the same precedent as partials/_ka_modal_core.tpl: extract the
-   thing both pages need, and let each page include it.
-
-   WHY A NEUTRAL CONFIG. The script below used to live in revised.js behind
-   `if (typeof PkConfig === 'undefined') return;`. Fourteen OTHER blocks in
-   revised.js guard on that same name, across ~100 references, so simply
-   defining PkConfig on the admin console to wake this one would also wake the
-   officers panel, the awards panel, the recommendations panel, the attendance
-   grid and the rest -- against park-PROFILE DOM that does not exist there.
-   So the script is keyed off EvCreateConfig instead, which nothing but this
-   partial ever sets. It activates exactly where it was deliberately included.
+   Keyed off EvCreateConfig, not PkConfig: defining PkConfig on the console
+   would wake every park-profile block in revised.js.
 
    INPUTS (set them before the include):
      $evParkId     int    park the modal creates for, 0 for kingdom scope
@@ -257,12 +243,8 @@ window.EvCreateConfig = {
     var pkCiFlatStart = null, pkCiFlatEnd = null;
     var pkCiCurrent   = null;
 
-    /* The five call sites below used to raise a native dialog. That is banned
-       house-wide -- it freezes the automation harness. The park profile ships
-       window.orkAlert (revised.js); the Park admin console does not load that
-       file, and every one of those call sites sits behind the calendar-item
-       overlay, which the console has no markup for -- so the console branch is
-       unreachable and logs rather than blocking. */
+    /* No native dialogs. orkAlert is in revised.js, which the console does not
+       load; there these calls are unreachable, so log. */
     function pkEvAlert(msg) {
         if (window.orkAlert) { window.orkAlert(msg); return; }
         try { console.error('[pkEvent]', msg); } catch (e) {}
@@ -746,14 +728,8 @@ window.EvCreateConfig = {
         if (!input || !box) return;
         box.style.position = 'fixed';
         box.style.zIndex   = '10000';
-        /* tnPositionAcFixed is a revised.js export, and this is the call this block
-           has always made -- the park profile still takes that first branch, so its
-           dropdown places identically. The Park admin console does not load
-           revised.js; it already ships tnFixedAcPosition (partials/_park_admin_modals.tpl,
-           the house helper named in the kn-ac rule) which anchors the same
-           kn-ac-results dropdown. Falling back to it beats duplicating either one.
-           Without this the console threw a ReferenceError mid-render, which the
-           caller's .catch() swallowed into a permanent "No matching past events". */
+        /* tnPositionAcFixed is a revised.js export, for the park profile. The admin
+           consoles do not load that file and use _ka_modal_core.tpl's. */
         var place = window.tnPositionAcFixed || window.tnFixedAcPosition;
         if (place) { place(input, box); }
     }

@@ -13,11 +13,8 @@ $heraldryUrl = $hasHeraldry
 	? ($kingdom_info['HeraldryUrl']['Url'] ?? (HTTP_KINGDOM_HERALDRY . '0000.jpg'))
 	: HTTP_KINGDOM_HERALDRY . '0000.jpg';
 
-// Work queue for the stat row. This used to render $TrendStats, which is only
-// ever assigned by Admin::index() -- so on this page all four cards showed 0 with
-// no delta. Kingdom::GetAdminDashboard() supplies kingdom-scoped counts instead,
-// and each one is a set an officer can actually work rather than a year-to-date
-// total they can only look at.
+// Work queue for the stat row: kingdom-scoped counts from
+// Kingdom::GetAdminDashboard().
 $_q = is_array($AdminDashboard['Queue'] ?? null) ? $AdminDashboard['Queue'] : [];
 // Thresholds come back from the domain alongside the counts so the card copy
 // cannot drift away from the SQL that produced them.
@@ -111,9 +108,7 @@ $totalAttendance = $TotalAttendance ?? 0;
      WORK QUEUE
      ============================================= -->
 <?php
-/* _ka_queue() -- the one queue card, shared with the Park console. It used to be
-   defined inline here; the body is unchanged, it just lives in the partial now so
-   there is only ever one of it. */
+/* _ka_queue(): the queue card, shared with the Park console. */
 include __DIR__ . '/partials/_ka_queue.tpl';
 ?>
 <div class="ka-ts-row">
@@ -493,7 +488,7 @@ _ka_queue(
 		      Admin::kingdom() had NO authorization at all -- any logged-in player could
 		      load any kingdom's admin page -- so the flag was the only thing keeping the
 		      report menu off a stranger's screen. load_kingdom_admin_data() now gates the
-		      whole page on admin_has_kingdom_standing().
+		      whole page on has_kingdom_admin_standing().
 		   2. These are read-only links, and the reports do not gate on that flag
 		      themselves. Reports::roster(), for one, needs nothing but a login and hides
 		      only its mundane-name column behind authority. Hiding the LINK from someone
@@ -564,40 +559,7 @@ _ka_queue(
 
 </div><!-- /.ka-layout -->
 
-<script>
-// Reports filter. Hides non-matching links and any group heading left empty;
-// clearing the box restores everything.
-(function () {
-	var box  = document.getElementById('ka-report-filter');
-	var card = document.getElementById('ka-reports-card');
-	var none = document.getElementById('ka-report-empty');
-	if (!box || !card || !none) { return; }
-
-	var groups = [];
-	Array.prototype.forEach.call(card.querySelectorAll('.ka-report-section-lbl'), function (h) {
-		if (h.nextElementSibling && h.nextElementSibling.classList.contains('ka-report-list')) {
-			groups.push({ heading: h, list: h.nextElementSibling });
-		}
-	});
-
-	box.addEventListener('input', function () {
-		var q = box.value.trim().toLowerCase();
-		var shown = 0;
-		groups.forEach(function (g) {
-			var hits = 0;
-			Array.prototype.forEach.call(g.list.querySelectorAll('li'), function (li) {
-				var match = !q || li.textContent.toLowerCase().indexOf(q) !== -1;
-				li.hidden = !match;
-				if (match) { hits++; }
-			});
-			g.heading.hidden = !hits;
-			g.list.hidden = !hits;
-			shown += hits;
-		});
-		none.hidden = shown > 0;
-	});
-})();
-</script>
+<?php include __DIR__ . '/partials/_ka_report_filter.tpl'; ?>
 
 <?php include __DIR__ . '/partials/_kingdom_admin_modals.tpl'; ?>
 <?php if ($_kaBonus): ?>

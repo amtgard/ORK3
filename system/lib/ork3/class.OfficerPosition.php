@@ -15,8 +15,7 @@
  *     (a cleared yapo alias is '' not NULL; COALESCE('',...) returns '').
  *   - Crown occupancy is per-seat, not per-person: the ORK imposes no limit on
  *     how many offices a person holds. Single-occupant-per-scope is enforced at
- *     the app layer because ork_officer is MyISAM (no transactions, no partial
- *     unique indexes); the SELECT-then-write is serialized per office with
+ *     the app layer (no partial unique indexes); the SELECT-then-write is serialized per office with
  *     GET_LOCK('officer_assign_<kingdom_id>_<park_id>_<position_id>', timeout) /
  *     RELEASE_LOCK in finally.
  ***/
@@ -2544,7 +2543,7 @@ class OfficerPosition extends Ork3
      * GET_LOCK is re-entrant per session and Common::set_officer does not take
      * this lock itself, so holding it across the whole span is safe.
      *
-     * ork_officer is MyISAM -- no transactions -- so the order is fixed: move the
+     * These writes are not wrapped in a transaction, so the order is fixed: move the
      * seat and verify it moved, then close the outgoing term, then open the
      * incoming one, and each step's outcome is checked before the next runs. A
      * seat that does not move leaves the outgoing term open, so the rolls never
@@ -3830,7 +3829,7 @@ class OfficerPosition extends Ork3
      * still applies) and, more importantly, keeps officer_id/authorization_id
      * instead of re-creating the row with authorization_id = 0.
      *
-     * ork_officer is MyISAM -- no transactions -- so writes are ordered
+     * These writes are not wrapped in a transaction, so they are ordered
      * history-close -> officer row -> RBAC revoke. A failure part-way can leave a
      * closed term with a role still granted (visible and re-runnable), never a
      * revoked role with an open term claiming the person is still serving.
