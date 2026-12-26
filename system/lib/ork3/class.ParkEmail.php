@@ -29,15 +29,16 @@ class ParkEmail
 
     /**
      * A player and their park, for a design. What the ORK does not have is left blank.
+     * Park days and events start tomorrow: today's park day may be the one they registered at, or over by the time they read it.
      *
-     * @param string $from first date to list park days and events from, Y-m-d
-     * @param bool   $park whether to read the park's days, officers and events (EmailRender::UsesPark)
+     * @param bool $park whether to read the park's days, officers and events (EmailRender::UsesPark)
      *
      * @return array<string, mixed>|null null when the player cannot be read
      */
-    public static function Data(int $mundaneId, string $from, bool $park = true): ?array
+    public static function Data(int $mundaneId, bool $park = true): ?array
     {
         global $DB;
+        $from = date('Y-m-d', strtotime('+1 day'));
         $DB->Clear();
         $row = $DB->DataSet(
             'SELECT m.persona, m.username, m.waivered, m.park_id, k.kingdom_id, k.name AS kingdom_name, k.has_heraldry'

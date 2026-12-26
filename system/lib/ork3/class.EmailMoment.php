@@ -106,6 +106,12 @@ class EmailMoment
         return isset(self::ALL[$moment]) ? self::Complete(self::ALL[$moment]) : null;
     }
 
+    /** Whether it is sent to a group an admin chooses. */
+    public static function isMailing(string $moment): bool
+    {
+        return self::ALL[$moment]['mailing'] ?? false;
+    }
+
     /**
      * An entry with its blanks filled in and the lists every email has.
      *

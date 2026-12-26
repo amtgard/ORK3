@@ -8,16 +8,7 @@ class Controller_EmailDesignerAjax extends Controller
     public function __construct($call = null, $id = null)
     {
         parent::__construct($call, $id);
-        header('Content-Type: application/json');
-        // Cross-site forms cannot set this header.
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
-            $this->reply(['status' => 1, 'error' => 'Bad request']);
-        }
-        $this->load_model('AccountRecovery');
-        $this->uid = $this->AccountRecovery->session_uid((string) ($this->session->token ?? ''));
-        if ($this->uid <= 0 || $this->uid !== (int) ($this->session->user_id ?? 0)) {
-            $this->reply(['status' => 5, 'error' => 'Please sign in again.']);
-        }
+        $this->uid = $this->ajax_post_uid();
         if (!$this->Authorization->has_authority($this->uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
             $this->reply(['status' => 5, 'error' => 'Only ORK admins can do this.']);
         }

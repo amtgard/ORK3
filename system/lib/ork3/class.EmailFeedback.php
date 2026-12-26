@@ -41,9 +41,7 @@ class EmailFeedback
     /** The one SNS topic we listen to, or '' when this server is not set up for it. */
     public static function Topic(): string
     {
-        $name = 'AMAZON_SES_FEEDBACK_TOPIC';
-
-        return trim((string) (defined($name) ? constant($name) : getenv($name)));
+        return Mail::setting('AMAZON_SES_FEEDBACK_TOPIC');
     }
 
     /**

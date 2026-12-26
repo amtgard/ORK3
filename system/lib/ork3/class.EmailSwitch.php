@@ -83,7 +83,7 @@ class EmailSwitch
     {
         $set = $this->read($kingdomId);
 
-        return $set === null || $kingdomId <= 0 ? [] : self::unset($set[0] ?? [], $set[$kingdomId] ?? []);
+        return $set === null || $kingdomId <= 0 ? [] : self::undecided($set[0] ?? [], $set[$kingdomId] ?? []);
     }
 
     /**
@@ -132,7 +132,7 @@ class EmailSwitch
                 'id'   => $id,
                 'name' => $name,
                 'on'   => array_map('strval', array_keys($set[$id] ?? [], true, true)),
-                'new'  => self::unset($ork, $set[$id] ?? []),
+                'new'  => self::undecided($ork, $set[$id] ?? []),
             ];
         }
 
@@ -150,7 +150,7 @@ class EmailSwitch
             return false;
         }
         $ok = true;
-        foreach (self::unset($set[0] ?? [], $unreviewed ? $set[$kingdomId] ?? [] : []) as $type) {
+        foreach (self::undecided($set[0] ?? [], $unreviewed ? $set[$kingdomId] ?? [] : []) as $type) {
             $ok = $this->Set($kingdomId, $type, $on, $uid) && $ok;
         }
 
@@ -204,7 +204,7 @@ class EmailSwitch
      *
      * @return list<string> what the kingdom can choose and has not
      */
-    private static function unset(array $ork, array $chosen): array
+    private static function undecided(array $ork, array $chosen): array
     {
         if (!($ork[self::ALL] ?? true)) {
             return [];

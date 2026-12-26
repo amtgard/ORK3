@@ -78,6 +78,7 @@ class EmailRender
 
     private const TAG = '/\{\{([\w.]+)(?:\|([^{}|]*))?\}\}/';
     private const LINK = '/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+|\{\{[\w.]+\}\})\)/';
+    private const ITALIC = '/(?<![\w*])\*(?=[^\s*])([^*\n]+?)(?<=\S)\*(?![\w*])/u';
 
     /**
      * @param array<string, mixed> $design EmailDesign::Clean
@@ -109,7 +110,7 @@ class EmailRender
     {
         $html = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
         $html = (string) preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $html);
-        $html = (string) preg_replace('/(?<![\w*])\*(?=[^\s*])([^*\n]+?)(?<=\S)\*(?![\w*])/u', '<em>$1</em>', $html);
+        $html = (string) preg_replace(self::ITALIC, '<em>$1</em>', $html);
         $html = (string) preg_replace_callback(
             self::LINK,
             // A link to nothing is just its words. The tag stays a tag until the end, so a value is never read twice.
@@ -231,6 +232,7 @@ class EmailRender
 
     /**
      * Whether a design uses the park's days, officers or events, which take several queries to read.
+     * A tag or list that is filled in from them has to be named here, or it is blank in the real email.
      *
      * @param array<string, mixed> $design
      */
@@ -405,7 +407,7 @@ class EmailRender
                 static fn (array $m): string => self::url($m[2], $row) === '' ? $m[1] : $m[1] . ' (' . $m[2] . ')',
                 $text
             );
-            $text = (string) preg_replace('/(?<![\w*])\*(?=[^\s*])([^*\n]+?)(?<=\S)\*(?![\w*])/u', '$1', str_replace('**', '', $text));
+            $text = (string) preg_replace(self::ITALIC, '$1', str_replace('**', '', $text));
 
             return self::line($text, $row);
         };

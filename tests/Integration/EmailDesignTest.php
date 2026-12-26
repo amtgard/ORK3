@@ -241,6 +241,29 @@ final class EmailDesignTest extends TestCase
         $this->assertStringContainsString("Before\n\n* one two\n* 3 * 4 * 5\n\nTHEN\n\n1. a\n2. b\n\ntraveler Ravenmoor", $out['text']);
     }
 
+    /** Otherwise the park is not read for it, and it is blank in the real email but not in the preview. */
+    public function test_every_tag_and_list_filled_in_from_the_park_makes_a_design_read_it(): void
+    {
+        $with = ParkEmail::Sample();
+        foreach (['Champion', 'GMR'] as $role) {
+            $with['officers'][] = ['role' => $role, 'persona' => 'Someone', 'does' => ''];
+        }
+        // So map_link comes from a park day.
+        $with['park']['map'] = '';
+        $values = EmailRender::values($with);
+        $without = EmailRender::values(['days' => [], 'officers' => [], 'events' => []] + $with);
+        $fromPark = array_keys(array_diff_assoc($values, $without));
+        $this->assertContains('gmr', $fromPark);
+        $this->assertContains('map_link', $fromPark);
+        foreach ($fromPark as $tag) {
+            $this->assertTrue(EmailRender::UsesPark(self::design([['type' => 'text', 'text' => '{{' . $tag . '}}']])), $tag);
+        }
+        foreach (array_keys(EmailMoment::Get('newsletter')['lists']) as $list) {
+            $this->assertTrue(EmailRender::UsesPark(self::design([['type' => 'list', 'source' => $list, 'text' => 'x']])), $list);
+        }
+        $this->assertFalse(EmailRender::UsesPark(self::design([['type' => 'text', 'text' => '{{persona}}']])));
+    }
+
     /** A kind of email the ORK does not have yet needs only an entry and its data. */
     public function test_a_new_kind_of_email_needs_no_change_to_the_designer(): void
     {

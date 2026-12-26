@@ -40,16 +40,7 @@ class Controller_EmailSettings extends Controller
     /** POST Type and On=0|1. Type * is all of them, or with Unreviewed=1 those not reviewed. */
     public function turn($id = null)
     {
-        header('Content-Type: application/json');
-        // Cross-site forms cannot set this header.
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
-            $this->reply(1, 'Bad request');
-        }
-        $this->load_model('AccountRecovery');
-        $uid = $this->AccountRecovery->session_uid((string) ($this->session->token ?? ''));
-        if ($uid <= 0 || $uid !== (int) ($this->session->user_id ?? 0)) {
-            $this->reply(5, 'Please sign in again.');
-        }
+        $uid = $this->ajax_post_uid();
         if ($this->manages($uid, (int) $id) === '') {
             $this->reply(5, 'Only those who can manage this kingdom can do this.');
         }

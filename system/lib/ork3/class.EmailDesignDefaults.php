@@ -21,7 +21,6 @@ class EmailDesignDefaults
             'welcome' => [
                 'name'        => 'Welcome email',
                 'trigger'     => 'registered',
-                'days'        => 21,
                 'subject'     => 'Welcome to Amtgard, {{persona}}! Here\'s what\'s next',
                 'preview'     => '{{park}} meets {{park_schedule}}. Come back and play!',
                 'blocks'      => [

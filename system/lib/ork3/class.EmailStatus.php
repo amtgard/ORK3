@@ -6,8 +6,8 @@
  */
 class EmailStatus
 {
-    /** The queue runs every minute, and the daily job once a day. */
-    private const LATE_MINUTES = ['queue' => 10, 'daily' => 36 * 60];
+    /** The queue runs every minute, and the daily job once a day. 'waiting' is for an email that is due. */
+    private const LATE_MINUTES = ['queue' => 10, 'daily' => 36 * 60, 'waiting' => 30];
 
     private $db;
 
@@ -67,8 +67,8 @@ class EmailStatus
             $add($name, $state, $detail);
         }
         [$waiting, $late] = $this->waiting();
-        $add('Waiting to be sent', $late > 30 ? 'warn' : 'ok', $waiting === 0 ? 'Nothing.' : number_format($waiting) . ' in the queue.'
-            . ($late > 30 ? ' One has been due for ' . self::span($late) . '.' : ''));
+        $add('Waiting to be sent', $late > self::LATE_MINUTES['waiting'] ? 'warn' : 'ok', $waiting === 0 ? 'Nothing.' : number_format($waiting) . ' in the queue.'
+            . ($late > self::LATE_MINUTES['waiting'] ? ' One has been due for ' . self::span($late) . '.' : ''));
         foreach (['password_reset' => 'Password resets', 'sign_in_code' => 'Verification codes'] as $job => $name) {
             $j = $jobs[$job] ?? null;
             $add($name, $j !== null && $j['failing'] ? 'warn' : 'ok', match (true) {
@@ -133,7 +133,7 @@ class EmailStatus
                 'ork_off'   => $orkOff,
                 'new'       => $kingdomId > 0 && !$orkOff && !isset($chosen[$type]),
                 // Newsletters and announcements are many designs.
-                'edit'      => EmailMoment::ALL[$type]['mailing'] ?? false ? '' : $type,
+                'edit'      => EmailMoment::isMailing($type) ? '' : $type,
                 'account'   => in_array($type, EmailSwitch::ACCOUNT, true),
                 'essential' => $t['essential'],
             ] + ($counts[$type] ?? ['sent' => 0, 'skipped' => 0, 'failed' => 0]);

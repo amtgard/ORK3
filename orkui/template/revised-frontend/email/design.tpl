@@ -67,21 +67,19 @@ $picture = static function ($src, $alt, $width, $href = '', $css = '') use ($h, 
 
 $section = null; // null when closed, otherwise its ground
 $t = $grounds['white'];
-$count = 0;
 $close = static function () use (&$section) {
 	if ($section !== null) {
 		echo "</td></tr>\n";
 	}
 	$section = null;
 };
-$open = static function ($ground) use (&$section, &$count, &$t, $close, $grounds) {
+$open = static function ($ground) use (&$section, &$t, $close, $grounds) {
 	$rule = $section === 'white' && $ground === 'white' ? 'border-top:1px solid #eadfd3;' : '';
 	$first = $section === null;
 	$close();
 	$t = $grounds[$ground];
 	echo '<tr><td class="pad" bgcolor="' . $t['bg'] . '" style="padding:' . ($first ? 32 : 24) . 'px 36px 24px;' . $rule . '">' . "\n";
 	$section = $ground;
-	$count++;
 };
 ?>
 <!DOCTYPE html>

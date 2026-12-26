@@ -20,18 +20,33 @@ $edDate = static fn (string $d): string => $d === '' ? '' : date('M j, Y', (int)
 </div>
 
 <div class="ed-list">
-<?php foreach ($Emails as $edType => $edEmail): $edSent = $Mailings[$edType] ?? null; ?>
+<?php foreach ($Emails as $edType => $edEmail): 
+	$edSent = $Mailings[$edType] ?? null;
+	$edState = match (true) {
+		$edSent !== null               => ['sending' => 'Going out now', 'done' => 'Sent', 'stopped' => 'Stopped partway'][$edSent['status']],
+		$edEmail['live']               => 'Sending',
+		$edEmail['published'] === null => 'Draft',
+		default                        => 'Stopped',
+	};
+	$edWhen = match (true) {
+		$edSent !== null                => $edDate($edSent['at']),
+		$edEmail['published_at'] !== '' => 'Published ' . $edDate($edEmail['published_at']),
+		$edEmail['builtin']             => 'Original',
+		$edEmail['mailing']             => 'Never sent',
+		default                         => 'Never published',
+	};
+?>
 	<a class="ed-row" href="<?= UIR ?>EmailDesigner/edit/<?= htmlspecialchars($edType) ?>">
 		<span class="ed-row-main">
 			<strong><?= htmlspecialchars($edEmail['draft']['name']) ?></strong>
 			<span><?= htmlspecialchars($edEmail['about']) ?></span>
 		</span>
 		<span class="ed-row-side">
-			<span class="ed-state<?= $edEmail['live'] || ($edSent['status'] ?? '') === 'sending' ? ' ed-state-on' : '' ?>"><?= $edSent !== null ? ['sending' => 'Going out now', 'done' => 'Sent', 'stopped' => 'Stopped partway'][$edSent['status']] : ($edEmail['live'] ? 'Sending' : ($edEmail['published'] === null ? 'Draft' : 'Stopped')) ?></span>
+			<span class="ed-state<?= $edEmail['live'] || ($edSent['status'] ?? '') === 'sending' ? ' ed-state-on' : '' ?>"><?= $edState ?></span>
 <?php if ($edEmail['published'] !== null && $edEmail['draft'] != $edEmail['published']): ?>
 			<span class="ed-state ed-state-draft">Unpublished changes</span>
 <?php endif; ?>
-			<span class="ed-row-when"><?= $edSent !== null ? $edDate($edSent['at']) : ($edEmail['published_at'] !== '' ? 'Published ' . $edDate($edEmail['published_at']) : ($edEmail['builtin'] ? 'Original' : ($edEmail['mailing'] ? 'Never sent' : 'Never published'))) ?></span>
+			<span class="ed-row-when"><?= $edWhen ?></span>
 		</span>
 		<i class="fas fa-chevron-right" aria-hidden="true"></i>
 	</a>

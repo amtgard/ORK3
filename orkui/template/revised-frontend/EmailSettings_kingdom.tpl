@@ -57,10 +57,12 @@ $esOrkAll = $Emails !== null && $Emails !== [] && array_filter($Emails, static f
 </section>
 
 <script>
-window.ecTurn = <?= json_encode(UIR . 'EmailSettings/turn/' . $KingdomId) ?>;
-window.ecWarn = {
-	off: 'Your players will get nothing from the ORK but password resets and verification codes. New players won\'t get the welcome email.',
-	welcome: 'New players in your kingdom will get no email when they register.'
+window.ecConfig = {
+	turn: <?= json_encode(UIR . 'EmailSettings/turn/' . $KingdomId) ?>,
+	warn: {
+		off: 'Your players will get nothing from the ORK but password resets and verification codes. New players won\'t get the welcome email.',
+		welcome: 'New players in your kingdom will get no email when they register.'
+	}
 };
 </script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/revised.js') ?>"></script>

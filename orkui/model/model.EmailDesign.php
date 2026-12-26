@@ -25,7 +25,7 @@ class Model_EmailDesign extends Model
     /** Whether a design is sent to a group an admin chooses. */
     public function is_mailing(array $design): bool
     {
-        return EmailMoment::Get($design['trigger'])['mailing'];
+        return EmailMoment::isMailing($design['trigger']);
     }
 
     /** @return list<array{block: int, text: string}> */
@@ -67,6 +67,8 @@ class Model_EmailDesign extends Model
             'style'   => EmailRender::STYLE,
             'days'    => [EmailDesign::MIN_DAYS, EmailDesign::MAX_DAYS],
             'rows'    => EmailDesign::MAX_ROWS,
+            'max'     => ['items' => EmailDesign::MAX_ITEMS, 'when' => EmailDesign::MAX_WHEN],
+            'account' => EmailSwitch::ACCOUNT,
         ];
     }
 

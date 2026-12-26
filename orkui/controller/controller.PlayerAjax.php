@@ -1050,30 +1050,10 @@ class Controller_PlayerAjax extends Controller
         exit;
     }
 
-    // The signed-in player, for the email settings only they can change. Answers and
-    // stops when the request did not come from their own page.
-    private function ownEmailRequest(): int
-    {
-        header('Content-Type: application/json');
-        // Cross-site forms cannot set this header.
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
-            echo json_encode(['status' => 1, 'error' => 'Bad request']);
-            exit;
-        }
-        $this->load_model('AccountRecovery');
-        $uid = $this->AccountRecovery->session_uid((string)($this->session->token ?? ''));
-        if ($uid <= 0 || $uid !== (int)($this->session->user_id ?? 0)) {
-            echo json_encode(['status' => 5, 'error' => 'Please sign in again.']);
-            exit;
-        }
-
-        return $uid;
-    }
-
     // POST All=0|1, Shown[]=<type> for each optional email in the window, and On[]=<type> for each left on.
     public function save_email_preferences()
     {
-        $uid = $this->ownEmailRequest();
+        $uid = $this->ajax_post_uid();
         $this->load_model('EmailPreference');
         $types = static fn (string $key): array => array_values(array_map('strval', array_filter((array)($_POST[$key] ?? []), 'is_scalar')));
         $ok = $this->EmailPreference->save($uid, !empty($_POST['All']), $types('On'), $types('Shown'));
@@ -1084,7 +1064,7 @@ class Controller_PlayerAjax extends Controller
     // Mail their address again after it bounced or a message was marked as spam.
     public function retry_email()
     {
-        $uid = $this->ownEmailRequest();
+        $uid = $this->ajax_post_uid();
         $this->load_model('EmailFeedback');
         echo json_encode($this->EmailFeedback->lift($uid) ? ['status' => 0] : ['status' => 1, 'error' => 'That could not be saved. Please try again.']);
         exit;

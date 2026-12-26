@@ -23,9 +23,6 @@ class EmailMailing
 
     private const MAX_PLACES = 1000;
 
-    /** News this old is not worth sending, as in MailQueue. */
-    private const STALE_DAYS = 3;
-
     /**
      * SES reviews an account at 5% bounces or 0.1% complaints and may pause it, which
      * would stop password resets too. Small numbers prove nothing, hence the minimums.
@@ -308,7 +305,7 @@ class EmailMailing
             if ($now === null) {
                 continue;
             }
-            $this->write($id, 'sent = ' . $now['sent'] . ', skipped = ' . $now['skipped'] . ', failed = ' . $now['failed']);
+            $this->writeTotals($id, $now);
             $why = match (true) {
                 Ork3::$Lib->emailswitch->TurnedOff($m['kind']) => 'This kind of email was turned off.',
                 $m['all_queued'] => '',
@@ -357,7 +354,7 @@ class EmailMailing
         }
         foreach ($next as $mundaneId => $address) {
             try {
-                $w = ParkEmail::Data($mundaneId, date('Y-m-d', strtotime('+1 day')), EmailRender::UsesPark($design));
+                $w = ParkEmail::Data($mundaneId, EmailRender::UsesPark($design));
                 if ($w !== null) {
                     $message = EmailRender::Compose($design, $w + ['self' => false]);
                     Ork3::$Lib->mailqueue->Add(
@@ -390,7 +387,7 @@ class EmailMailing
         $this->db->Clear();
         // Reports are in UTC, so compare by age.
         $row = $this->db->DataSet(
-            'SELECT COUNT(m.mailing_id) AS n, MAX(m.queued_at < NOW() - INTERVAL ' . self::STALE_DAYS . ' DAY) AS stale,'
+            'SELECT COUNT(m.mailing_id) AS n, MAX(m.queued_at < NOW() - INTERVAL ' . MailQueue::STALE_DAYS . ' DAY) AS stale,'
             . " COALESCE(SUM(s.reason = 'bounce'), 0) AS bounce, COALESCE(SUM(s.reason = 'complaint'), 0) AS complaint"
             . ' FROM ' . DB_PREFIX . 'email_mailing m LEFT JOIN ' . DB_PREFIX . 'email_suppression s'
             . ' ON s.reported_at >= UTC_TIMESTAMP() - INTERVAL TIMESTAMPDIFF(SECOND, m.started_at, NOW()) SECOND'
@@ -400,7 +397,7 @@ class EmailMailing
             return 'Bounce reports could not be read.';
         }
         if ((int) $row->stale === 1) {
-            return 'The ORK could not send email for ' . self::STALE_DAYS . ' days, so the rest was out of date.';
+            return 'The ORK could not send email for ' . MailQueue::STALE_DAYS . ' days, so the rest was out of date.';
         }
         foreach (self::BRAKES as $reason => [$least, $share]) {
             $n = (int) $row->$reason;
@@ -424,7 +421,13 @@ class EmailMailing
         $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'mail_queue WHERE mailing_id = ' . $id . " AND status = 'queued'");
         $now = $this->totals($id);
 
-        return $now === null || $this->write($id, 'sent = ' . $now['sent'] . ', skipped = ' . $now['skipped'] . ', failed = ' . $now['failed']);
+        return $now === null || $this->writeTotals($id, $now);
+    }
+
+    /** @param array<string, int> $now totals() */
+    private function writeTotals(int $id, array $now): bool
+    {
+        return $this->write($id, 'sent = ' . $now['sent'] . ', skipped = ' . $now['skipped'] . ', failed = ' . $now['failed']);
     }
 
     /**
@@ -506,7 +509,7 @@ class EmailMailing
     {
         $trigger = Ork3::$Lib->emaildesign->Load($type)['draft']['trigger'] ?? '';
 
-        return EmailDesign::isCustom($type) && (EmailMoment::Get($trigger)['mailing'] ?? false) ? $trigger : null;
+        return EmailDesign::isCustom($type) && EmailMoment::isMailing($trigger) ? $trigger : null;
     }
 
     /** The round a design is in, or null when it cannot be read. */

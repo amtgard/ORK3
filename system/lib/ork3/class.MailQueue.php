@@ -22,7 +22,7 @@ class MailQueue
     private const KEEP_DAYS = 90;
 
     /** News this old is not worth sending, e.g. after cron was off for a week. */
-    private const STALE_DAYS = 3;
+    public const STALE_DAYS = 3;
 
     /** Stays well under the 14 a second SES gives a new production account. */
     private const PAUSE_MICROSECONDS = 200000;

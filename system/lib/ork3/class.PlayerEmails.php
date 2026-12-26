@@ -137,8 +137,9 @@ class PlayerEmails
             }
             $message = ['subject' => 'Your ORK account', 'text' => implode("\n", $lines), 'html' => '<p>' . nl2br(htmlspecialchars(implode("\n", $lines))) . '</p>' . MailQueue::FOOTER];
         }
-        $message['html'] = str_replace(MailQueue::FOOTER, EmailPreference::EssentialHtml(), $message['html']);
-        $message['text'] .= EmailPreference::EssentialText();
+        $footer = EmailPreference::EssentialFooter($type);
+        $message['html'] = str_replace(MailQueue::FOOTER, $footer['html'], $message['html']);
+        $message['text'] .= $footer['text'];
 
         return $message;
     }
@@ -183,8 +184,7 @@ class PlayerEmails
     /** @return array<string, mixed>|null */
     private function details(int $mundaneId, array $design): ?array
     {
-        // From tomorrow: today's park day may be the one they registered at, or over by the time they read it.
-        return ParkEmail::Data($mundaneId, date('Y-m-d', strtotime('+1 day')), EmailRender::UsesPark($design));
+        return ParkEmail::Data($mundaneId, EmailRender::UsesPark($design));
     }
 
     /**

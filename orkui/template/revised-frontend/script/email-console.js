@@ -1,10 +1,11 @@
 /* Email Console (EmailConsole_index.tpl): the switches and the player lookup.
-   Email Settings of a kingdom (EmailSettings_kingdom.tpl) has only the switches and data-bulk buttons, and sets ecTurn and ecWarn. */
+   Email Settings of a kingdom (EmailSettings_kingdom.tpl) has only the switches and data-bulk buttons, and sets `turn` and `warn` in ecConfig. */
 (function () {
 	'use strict';
+	const cfg = window.ecConfig;
 	const $ = (id) => document.getElementById(id);
 	/** What to say before turning off something people rely on. */
-	const WARN = window.ecWarn || {
+	const WARN = cfg.warn || {
 		password_reset: 'Players who forget their password won\'t be able to reset it themselves. They will be told to ask an officer at their park.',
 		sign_in_code: 'Players won\'t be able to link their ORK record to Amtgard Sign-In.',
 		welcome: 'New players will get no email when they register.',
@@ -15,10 +16,11 @@
 	const STATE = { queued: 'Waiting', sending: 'Being sent', sent: 'Sent', skipped: 'Not sent', failed: 'Failed' };
 
 	async function post(action, data) {
+		const url = action === 'turn' && cfg.turn ? cfg.turn : cfg.uir + 'EmailDesignerAjax/' + action;
 		const body = new FormData();
 		for (const [k, v] of Object.entries(data)) { body.append(k, v); }
 		try {
-			return await (await fetch(action === 'turn' && window.ecTurn || window.ecUir + 'EmailDesignerAjax/' + action, { method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })).json();
+			return await (await fetch(url, { method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })).json();
 		} catch (e) {
 			return { status: 1, error: 'The ORK could not be reached. Try again.' };
 		}
@@ -84,7 +86,7 @@
 		if (r.status !== 0) { $('ec-player').textContent = r.error; return; }
 		const p = r.player, off = p.would.filter((w) => w.why);
 		$('ec-player').replaceChildren(
-			el('h3', { className: 'ec-sub' }, el('a', { href: window.ecUir + 'Player/profile/' + id }, p.persona || 'Player ' + id)),
+			el('h3', { className: 'ec-sub' }, el('a', { href: cfg.uir + 'Player/profile/' + id }, p.persona || 'Player ' + id)),
 			el('p', { className: 'ed-note' }, (p.email || 'No email address') + '. ' + (p.problem || (off.length ? '' : 'They can get everything.'))),
 			...(off.length ? [el('p', { className: 'ed-note' }, 'They would not get:'), el('ul', { className: 'ed-problems' }, ...off.map((w) => el('li', {}, w.name + ': ' + w.why)))] : []),
 			...(p.had.length ? p.had.map((h) => el('div', { className: 'es-row' },
@@ -101,7 +103,7 @@
 		if (q.length < 2) { menu.hidden = true; return; }
 		searching = setTimeout(async () => {
 			let found = [];
-			try { found = await (await fetch(window.ecUir + 'AdminAjax/global/playersearch&q=' + encodeURIComponent(q))).json(); } catch (e) { /* shown as no players */ }
+			try { found = await (await fetch(cfg.uir + 'AdminAjax/global/playersearch&q=' + encodeURIComponent(q))).json(); } catch (e) { /* shown as no players */ }
 			if (q !== $('ec-q').value.trim()) { return; }
 			found = Array.isArray(found) ? found : [];
 			menu.replaceChildren(...(found.length ? found.map((p) => el('button', { type: 'button', onclick: () => {

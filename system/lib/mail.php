@@ -179,7 +179,7 @@ final class Mail
     }
 
     /** The config constant, else the environment variable of the same name, else ''. */
-    private static function setting(string $name): string
+    public static function setting(string $name): string
     {
         return trim((string) (defined($name) ? constant($name) : getenv($name)));
     }

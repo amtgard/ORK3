@@ -182,7 +182,7 @@
 			const known = Object.assign({}, opt.when, m.tags, m.links, m.images);
 			const groups = (none) => [['', { '': none }], ['The player', opt.when], ['What the ORK has', Object.assign({}, m.tags, m.links, m.images)]];
 			box.replaceChildren();
-			for (let n = 0; n <= Math.min(rules.length, 4); n++) {
+			for (let n = 0; n <= Math.min(rules.length, opt.max.when - 1); n++) {
 				const rule = rules[n];
 				const options = groups(n === 0 ? 'Always' : (rule ? 'Remove this condition' : 'No other condition'));
 				if (rule && !known[rule.if]) { options.push(['Not in this email', { [rule.if]: rule.if }]); }
@@ -371,7 +371,7 @@
 			box.append(conditions(item, 'Show this ' + small));
 			card.append(box);
 		});
-		card.append(el('button', { type: 'button', className: 'ed-add-step', disabled: block.items.length >= 12, onclick: () => {
+		card.append(el('button', { type: 'button', className: 'ed-add-step', disabled: block.items.length >= opt.max.items, onclick: () => {
 			block.items.push(blank(limits));
 			restructure(i, '.ed-step:last-of-type input');
 		} }, 'Add a ' + small));
@@ -445,10 +445,16 @@
 
 	const dirty = () => JSON.stringify(design) !== saved;
 
+	function stateText(unpublished) {
+		if (email.live) { return unpublished ? 'Sending an earlier version' : 'Sending'; }
+		if (moment().mailing) { return cfg.sent ? 'Sent before' : 'Draft'; }
+		return email.published === null ? 'Draft' : 'Stopped';
+	}
+
 	function drawState() {
 		const s = $('ed-state');
 		const unpublished = email.published !== null && JSON.stringify(email.published) !== saved;
-		s.textContent = !email.live && moment().mailing ? (cfg.sent ? 'Sent before' : 'Draft') : email.live ? (unpublished ? 'Sending an earlier version' : 'Sending') : (email.published === null ? 'Draft' : 'Stopped');
+		s.textContent = stateText(unpublished);
 		s.classList.toggle('ed-state-on', email.live);
 		$('ed-title').textContent = design.name || 'Untitled';
 		$('ed-save').disabled = busy || !dirty();
@@ -487,7 +493,7 @@
 			});
 			return;
 		}
-		window.orkConfirm(moment().who + (['password_reset', 'sign_in_code'].includes(email.type) ? '' : ' Only players whose kingdom has turned it on get it.') + ' Email already sent does not change.', () => run('Publishing...', async () => {
+		window.orkConfirm(moment().who + (opt.account.includes(email.type) ? '' : ' Only players whose kingdom has turned it on get it.') + ' Email already sent does not change.', () => run('Publishing...', async () => {
 			if ((dirty() || email.revision === 0) && !(await save())) { return; }
 			const r = await post('publish', { Type: email.type, Revision: email.revision });
 			if (r.status !== 0) {

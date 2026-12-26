@@ -127,6 +127,6 @@ $ecRow = static function (array $e): void { ?>
 <?php endif; ?>
 </section>
 
-<script>window.ecUir = <?= json_encode(UIR) ?>;</script>
+<script>window.ecConfig = { uir: <?= json_encode(UIR) ?> };</script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/revised.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/email-console.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/email-console.js') ?>"></script>

@@ -13,7 +13,7 @@ class EmailPreference
     /** The opt-out that covers every optional type, including ones added later. */
     public const ALL = '*';
 
-    public const ESSENTIAL_NOTICE = 'This is an essential message about your ORK account. '
+    private const ESSENTIAL_NOTICE = 'This is an essential message about your ORK account. '
         . 'It is sent whatever your email preferences are, and can\'t be unsubscribed from.';
 
     /**
@@ -282,9 +282,7 @@ class EmailPreference
             return null;
         }
         if ($known['essential']) {
-            $notice = $known['notice'] ?? self::ESSENTIAL_NOTICE;
-
-            return ['html' => self::EssentialHtml($notice), 'text' => self::EssentialText($notice), 'url' => ''];
+            return self::EssentialFooter($type);
         }
         $token = $this->tokenFor($mundaneId);
         if ($token === '' || !defined('UIR')) {
@@ -295,7 +293,7 @@ class EmailPreference
             $known['reason'],
             UIR . 'Unsubscribe/index/' . $token . '/' . $type,
             UIR . 'Player/profile/' . $mundaneId . '&email_preferences=1',
-            EmailMoment::ALL[$type]['mailing'] ?? false ? EmailMailing::POSTAL_ADDRESS : ''
+            EmailMoment::isMailing($type) ? EmailMailing::POSTAL_ADDRESS : ''
         );
     }
 
@@ -319,14 +317,12 @@ class EmailPreference
         ];
     }
 
-    public static function EssentialHtml(string $notice = self::ESSENTIAL_NOTICE): string
+    /** @return array{html: string, text: string, url: string} */
+    public static function EssentialFooter(string $type): array
     {
-        return self::wrap(htmlspecialchars($notice));
-    }
+        $notice = self::BuiltIn($type)['notice'] ?? self::ESSENTIAL_NOTICE;
 
-    public static function EssentialText(string $notice = self::ESSENTIAL_NOTICE): string
-    {
-        return "\n\n--\n" . $notice . "\n";
+        return ['html' => self::wrap(htmlspecialchars($notice)), 'text' => "\n\n--\n" . $notice . "\n", 'url' => ''];
     }
 
     /**

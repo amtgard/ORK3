@@ -53,7 +53,7 @@ class EmailDesign
         'signoff'  => ['back' => self::BACK, 'align' => self::ALIGN],
     ];
 
-    private const MAX_WHEN = 5;
+    public const MAX_WHEN = 5;
 
     /** How many addresses one test can go to. */
     private const MAX_TESTS = 10;
@@ -67,7 +67,7 @@ class EmailDesign
     public const MAX_DAYS = 180;
 
     private const MAX_BLOCKS = 60;
-    private const MAX_ITEMS = 12;
+    public const MAX_ITEMS = 12;
 
     /** Gmail cuts off a message of about 102 KB. Leaves room for a park with more to say than the sample. */
     private const MAX_HTML = 80000;
@@ -192,7 +192,7 @@ class EmailDesign
     public static function Preference(array $design): array
     {
         $builtin = EmailPreference::BuiltIn($design['trigger']);
-        if (EmailMoment::Get($design['trigger'])['mailing']) {
+        if (EmailMoment::isMailing($design['trigger'])) {
             return ['label' => $builtin['label'], 'detail' => $builtin['detail'], 'reason' => $builtin['reason']];
         }
         $time = $design['days'] % 7 === 0 ? $design['days'] / 7 . ' week' : $design['days'] . ' day';
@@ -276,7 +276,7 @@ class EmailDesign
         if ($email === null || $email['revision'] !== $revision) {
             return ['revision' => null, 'problems' => []];
         }
-        $problems = EmailMoment::Get($email['draft']['trigger'])['mailing']
+        $problems = EmailMoment::isMailing($email['draft']['trigger'])
             ? [['block' => -1, 'text' => 'Choose who gets this instead of publishing it.']] : self::Problems($email['draft']);
         if ($problems !== []) {
             return ['revision' => null, 'problems' => $problems];
@@ -380,69 +380,17 @@ class EmailDesign
                 $out[] = ['block' => $block, 'text' => $text];
             }
         };
-        $check = static fn (string $text, array $item = []): array => self::textProblems($text, $tags, $item);
         if ($design['name'] === '') {
             $add(-1, 'Give the email a name.');
         }
         if ($design['subject'] === '') {
             $add(-1, 'Write a subject.');
         }
-        $add(-1, ...$check($design['subject']), ...$check($design['preview']));
+        $add(-1, ...self::textProblems($design['subject'], $tags), ...self::textProblems($design['preview'], $tags));
         $body = false;
         foreach ($design['blocks'] as $i => $block) {
-            $type = $block['type'];
-            $body = $body || !in_array($type, ['banner', 'signoff', 'divider'], true);
-            $fields = $type === 'list' ? $moment['lists'][$block['source']][1] ?? null : [];
-            if ($fields === null) {
-                $add($i, 'Choose what to list.');
-                $fields = [];
-            }
-            $add($i, ...$check($block['heading'] ?? ''), ...$check($block['text'] ?? '', $fields), ...$check($block['label'] ?? ''));
-            $add($i, ...$check($block['label2'] ?? ''), ...$check($block['alt'] ?? ''), ...$check($block['empty'] ?? ''));
-            $add($i, ...self::conditionProblems($block, $tags));
-            if (in_array($type, ['banner', 'text', 'big', 'signoff', 'list'], true) && ($block['heading'] ?? '') === '' && $block['text'] === '') {
-                $add($i, 'This block is empty.');
-            }
-            if ($type === 'button') {
-                if ($block['label'] === '') {
-                    $add($i, 'Write what the button says.');
-                }
-                $add($i, ...self::urlProblems('The button', $block['url'], $tags['links']));
-                if ($block['label2'] !== '' || $block['url2'] !== '') {
-                    $add($i, ...self::urlProblems('The second button', $block['url2'], $tags['links']));
-                }
-                if ($block['label2'] === '' && $block['url2'] !== '') {
-                    $add($i, 'Write what the second button says.');
-                }
-            }
-            if ($type === 'image') {
-                $add($i, ...self::imageProblems($block['url'], $tags['images']));
-                if ($block['alt'] === '') {
-                    $add($i, 'Describe the image, for people who can\'t see it.');
-                }
-                if ($block['link'] !== '') {
-                    $add($i, ...self::urlProblems('The image', $block['link'], $tags['links']));
-                }
-            }
-            if (isset($block['items'])) {
-                $one = $type === 'steps' ? 'Step ' : 'Column ';
-                if ($block['items'] === []) {
-                    $add($i, $type === 'steps' ? 'Add a step.' : 'Add a column.');
-                }
-                foreach ($block['items'] as $n => $item) {
-                    if (implode('', array_filter($item, 'is_string')) === '') {
-                        $add($i, $one . ($n + 1) . ' is empty.');
-                    }
-                    $add($i, ...$check($item['title']), ...$check($item['text']), ...$check($item['label'] ?? ''));
-                    $add($i, ...self::conditionProblems($item, $tags));
-                    if (($item['image'] ?? '') !== '') {
-                        $add($i, ...self::imageProblems($item['image'], $tags['images']));
-                    }
-                    if (($item['url'] ?? '') !== '' || ($item['label'] ?? '') !== '') {
-                        $add($i, ...self::urlProblems($one . ($n + 1) . '\'s link', $item['url'], $tags['links']));
-                    }
-                }
-            }
+            $body = $body || !in_array($block['type'], ['banner', 'signoff', 'divider'], true);
+            $add($i, ...self::blockProblems($block, $moment, $tags));
         }
         if (!$body) {
             $add(-1, 'Add something besides the banner and the closing line.');
@@ -464,6 +412,75 @@ class EmailDesign
         }
 
         return [];
+    }
+
+    /**
+     * What has to be put right in one block.
+     *
+     * @param array<string, mixed>                $block
+     * @param array<string, mixed>                $moment
+     * @param array<string, array<string, mixed>> $tags   EmailMoment::Tags()
+     *
+     * @return list<string>
+     */
+    private static function blockProblems(array $block, array $moment, array $tags): array
+    {
+        $out = [];
+        $type = $block['type'];
+        $check = static fn (string $text, array $item = []): array => self::textProblems($text, $tags, $item);
+        $fields = $type === 'list' ? $moment['lists'][$block['source']][1] ?? null : [];
+        if ($fields === null) {
+            $out[] = 'Choose what to list.';
+            $fields = [];
+        }
+        array_push($out, ...$check($block['heading'] ?? ''), ...$check($block['text'] ?? '', $fields), ...$check($block['label'] ?? ''));
+        array_push($out, ...$check($block['label2'] ?? ''), ...$check($block['alt'] ?? ''), ...$check($block['empty'] ?? ''));
+        array_push($out, ...self::conditionProblems($block, $tags));
+        if (in_array($type, ['banner', 'text', 'big', 'signoff', 'list'], true) && ($block['heading'] ?? '') === '' && $block['text'] === '') {
+            $out[] = 'This block is empty.';
+        }
+        if ($type === 'button') {
+            if ($block['label'] === '') {
+                $out[] = 'Write what the button says.';
+            }
+            array_push($out, ...self::urlProblems('The button', $block['url'], $tags['links']));
+            if ($block['label2'] !== '' || $block['url2'] !== '') {
+                array_push($out, ...self::urlProblems('The second button', $block['url2'], $tags['links']));
+            }
+            if ($block['label2'] === '' && $block['url2'] !== '') {
+                $out[] = 'Write what the second button says.';
+            }
+        }
+        if ($type === 'image') {
+            array_push($out, ...self::imageProblems($block['url'], $tags['images']));
+            if ($block['alt'] === '') {
+                $out[] = 'Describe the image, for people who can\'t see it.';
+            }
+            if ($block['link'] !== '') {
+                array_push($out, ...self::urlProblems('The image', $block['link'], $tags['links']));
+            }
+        }
+        if (isset($block['items'])) {
+            $one = $type === 'steps' ? 'Step ' : 'Column ';
+            if ($block['items'] === []) {
+                $out[] = $type === 'steps' ? 'Add a step.' : 'Add a column.';
+            }
+            foreach ($block['items'] as $n => $item) {
+                if (implode('', array_filter($item, 'is_string')) === '') {
+                    $out[] = $one . ($n + 1) . ' is empty.';
+                }
+                array_push($out, ...$check($item['title']), ...$check($item['text']), ...$check($item['label'] ?? ''));
+                array_push($out, ...self::conditionProblems($item, $tags));
+                if (($item['image'] ?? '') !== '') {
+                    array_push($out, ...self::imageProblems($item['image'], $tags['images']));
+                }
+                if (($item['url'] ?? '') !== '' || ($item['label'] ?? '') !== '') {
+                    array_push($out, ...self::urlProblems($one . ($n + 1) . '\'s link', $item['url'], $tags['links']));
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -528,7 +545,7 @@ class EmailDesign
      *
      * @return list<string>
      */
-    private static function textProblems(string $text, array $tags, array $item): array
+    private static function textProblems(string $text, array $tags, array $item = []): array
     {
         $out = [];
         preg_match_all('/\{\{(.*?)\}\}/s', $text, $m);
@@ -612,8 +629,7 @@ class EmailDesign
         $message = EmailRender::Compose($design, $w);
         $prefs = UIR . 'Player/profile/' . $uid . '&email_preferences=1';
         if ($email['essential']) {
-            $notice = EmailPreference::BuiltIn($type)['notice'] ?? EmailPreference::ESSENTIAL_NOTICE;
-            $footer = ['html' => EmailPreference::EssentialHtml($notice), 'text' => EmailPreference::EssentialText($notice)];
+            $footer = EmailPreference::EssentialFooter($type);
         } else {
             $footer = EmailPreference::OptionalFooter(
                 EmailPreference::BuiltIn($type)['reason'] ?? self::Preference($design)['reason'],
@@ -705,7 +721,7 @@ class EmailDesign
      */
     private function player(int $mundaneId, array $moment): ?array
     {
-        $data = ParkEmail::Data($mundaneId, date('Y-m-d', strtotime('+1 day')));
+        $data = ParkEmail::Data($mundaneId);
         if ($data === null) {
             return null;
         }

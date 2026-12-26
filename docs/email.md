@@ -174,7 +174,7 @@ For example "your dues run out soon". The designer itself does not change.
 2. Add the ORK's version to `EmailDesignDefaults::All`, and its name, detail and reason to `EmailPreference::TYPES` under the same key.
 3. Where it happens, call `Ork3::$Lib->playeremails->Notify('dues_soon', $mundaneId, ['paid_until' => 'March 1'], $key)`. `$key` names the event, so it is told once.
 
-Set `custom` in the entry to let admins write their own emails for it, too; these need no step 2. To add a tag for every email, add it to `EmailRender::TAGS` or `LINKS`, and to `values()`.
+Set `custom` in the entry to let admins write their own emails for it, too; these need no step 2. To add a tag for every email, add it to `EmailRender::TAGS` or `LINKS`, and to `values()`; if it comes from the park's days, officers or events, add it to `UsesPark()` too.
 
 ## Who gets the new-player emails
 
