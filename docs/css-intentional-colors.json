@@ -141,7 +141,7 @@
       "id": "calendar-crowns",
       "group": "Categories and types",
       "name": "Calendar crowns",
-      "meaning": "Gold for kingdom monarchy, steel blue for principality monarchy, matching the principality map pins.",
+      "meaning": "Kingdom monarch gold, kingdom regent silver, principality monarch steel blue (matching the map pins), principality regent light steel.",
       "files": [
         "revised-frontend/Kingdomnew_index.tpl"
       ],

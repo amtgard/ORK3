@@ -60,7 +60,7 @@ Plain success and error messages are not listed. They should use the alert and s
 
 | Feature | What the colours mean | Where | To standardize later |
 |---|---|---|---|
-| Calendar crowns | Gold for kingdom monarchy, steel blue for principality monarchy, matching the principality map pins. | `Kingdomnew_index.tpl` |  |
+| Calendar crowns | Kingdom monarch gold, kingdom regent silver, principality monarch steel blue (matching the map pins), principality regent light steel. | `Kingdomnew_index.tpl` |  |
 | In-person and online attendance | Indigo in person, sky blue online. | `Reports_attendance.tpl` |  |
 | Officer pills | Purple marks officer-only calendar items. | `revised.css` | The same class is also styled gold earlier in revised.css, from an older use. One of the two rules is probably left over. |
 | Event schedule categories | One bold colour per category with white text in both themes. | `event-board.css` | The colours themselves come from the event data and script, so only the white text shows up here. |
