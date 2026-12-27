@@ -37,7 +37,12 @@ another post.
 - With the preview selected, the **arrow keys** move the photo (hold **Shift** for bigger
   steps), **+** and **−** zoom, and **Enter** edits the headline.
 - **Undo** and **Redo** sit above the preview (or press **Ctrl/Cmd+Z** and **Shift+Ctrl/Cmd+Z**).
-  The **Reset all** button puts the look, crops and layouts back; your words stay.
+- **Surprise me** (above the preview; on a phone, at the top of **Layout**) gives the whole post a
+  new layout, shape, edge, pattern, font, logo setting, border and photo look, at every size. Your
+  words, your colors and the photo's crop stay as they are. Press it as often as you like;
+  **Undo** steps back one look at a time. Script fonts are left out, because small words are hard
+  to read in them; choose one under **Font**.
+- The **Reset all** button puts the look, crops and layouts back; your words stay.
 
 ## The tools
 
@@ -53,9 +58,19 @@ another post.
   in the group** at once; a warning mark means some text didn't fit at that size (point at it
   to see what). Tap a size in the strip to switch to it.
 - **Layout.** How the words sit: **Event** (date, headline, place), **Headline**, **Award**, a
-  banner along the bottom, the photo beside a color, a small logo in the corner, or just the
-  photo. Words shows only the fields
-  the layout uses.
+  banner along the bottom, the photo beside a color, or just the photo. Each choice is a small
+  picture of your own post. Words shows only the fields the layout uses.
+  **Shapes and frames** use your color as part of the picture, with the words on it: **Photo in a
+  shape**, **Big shape off the edge**, **Shape spotlight** (the shape shows the photo clearly, the
+  rest is dimmed by your color), **Three banners**, **Photo with a cut edge**, **Notched frame**,
+  **Color block**, **Tilted print**, **Photo in the letters** and **Paper plaque**. They set the
+  same words as the Event, Headline or Award layout you came from.
+  - **Shape**: shield, round shield, fireball, flame, the Amtgard phoenix, castle gate, tower or
+    banner.
+  - **Edge**: flames, castle wall, wave, torn paper or points.
+  - **Pattern on the color**: dots, rings, rays, lines, embers, diamonds or a faint phoenix. Also
+    offered on Event, Headline and Award when there is no photo.
+  Without a photo, the shapes are filled with your accent color.
 - **Photo.** How the photo fills the size: **Fill** (crop to fit; drag to move), **Whole,
   blurred edges** or **Whole, color edges** (shows the whole photo with the space around it
   filled). Flip, rotate and reset the crop here; these apply to the current size only.
