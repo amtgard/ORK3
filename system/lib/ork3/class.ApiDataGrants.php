@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Authorization grants for API v2 (orkservice/Api/src/V2/Support/GrantRoutes.php). The scoped grant lists,
+ * Authorization grants for API v2 (orkservice/Api/src/V2/Resources/AuthorizationGrantsResource.php). The scoped grant lists,
  * the global-admin list, and the two write wrappers over Authorization::AddAuthorization / RemoveAuthorization. New SQL for
  * grants lives here, never in the API layer: bound parameters only (gate 5), public methods carry an underscore, the
  * constructor does no I/O.

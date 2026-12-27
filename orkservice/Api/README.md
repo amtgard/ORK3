@@ -74,11 +74,20 @@ Open it beside this list and copy its shape.
    `PolicyRegistry::NAMES` with its arguments, e.g. `['name' => 'player.officer', 'player' => 'path.player_id',
    'role' => 'edit']`; arguments are literals, `path.<name>`, `query.<name>`, `body.<name>`, or a fact reference
    `['fact' => 'note', 'id' => 'path.note_id', 'field' => 'player_id', 'parent' => 'path.player_id']` for a child id
-   under a parent path; the argument table is plan section 3.6 in `docs/api-v2/plan/02-phase-1-foundation.md`),
+   under a parent path; the argument table is plan section 3.6 in `docs/api-v2/plan/02-phase-1-foundation.md`; on a path that serves
+   several entity types, either one may be chosen by the type, see below),
    `ork-cost` (1, 5 or 25), `ork-person-level` (true or false, required whenever the policy includes `key`; true where
    the response shows named people's whereabouts, awards, rosters or profiles), `ork-replaces` (`['Class/Method']` of
    the v1 method), and where they apply `ork-cache` (seconds; `GET` only, public or `key` policy), `ork-idempotent`,
    `ork-if-match`, `ork-max-body`, `ork-stream`, `ork-sunset`.
+   **One path, several owner types.** When the handler, request and response are the same for each kind of owner, use
+   one path (`/v2/banners/{owner_type}/{owner_id}`) and not one per type. Where the rule differs by type, write
+   `ork-policy`, and `ork-scope` if it differs too, as `['by' => 'path.owner_type', 'when' => ['player' => <rule>,
+   'park' => <rule>, ...]]` with one rule for every value of the parameter's `enum` (OP-20). The Router picks the rule
+   before any check runs. The shared path parameters are `OwnerType`/`OwnerId` (player, park, kingdom, unit, event),
+   `OrgType`/`OrgId` (park, kingdom) and `ScopeType`/`ScopeId` (kingdom, park, event, unit). Tests name one type of
+   such an operation as `<operationId>@<type>`. A list that only filters by a parent takes a query parameter
+   (`/v2/events?park_id=`) and answers 404 for an unknown parent.
    **Idempotent writes and credentials (CL-IDEM).** The stored request hash is keyed (`ORK_API_IDEMPOTENCY_SECRET`)
    and body fields named like a credential (`Kernel\SensitiveName::matches`: password, token, secret, ...) enter it only
    as a keyed digest, so a write that takes a password may be `ork-idempotent`. Its response must never echo a
@@ -217,6 +226,9 @@ Both are static and pure of side effects other than the 404.
 | `Exists::player($ctx, $id, $title?)` | player (memoised per request) | `Context::playerScope` row |
 | `Exists::unit($ctx, $id, $title?)` | unit | `type`, `active` |
 | `Exists::publishedEvent($ctx, $id, $title?)` | event, published only (via `EventDraftRule::isPublished`) | `kingdom_id`, `park_id`, `unit_id`, `owner_player_id`, `status` |
+
+For a `/{org_type}/{org_id}` path, `ParkOrKingdom::of($request, $ctx)` does the same for either type: it returns
+`[type, id]` or answers 404, and `ParkOrKingdom::subject($type, $id)` is the matching `Subject`.
 
 `Exists` answers existence, not visibility. A route whose object can be hidden from the caller (a draft event for a
 single-event read) uses `EventVisibility::visibleEvent` and the policy layer. `publishedEvent` is the viewer-independent

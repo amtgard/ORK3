@@ -16,8 +16,8 @@ use Ork\Api\V2\Support\KingdomWriteSupport as W;
 
 /**
  * Kingdoms write family, part 1 (catalog section 4): create, edit, re-parent and retire or restore a kingdom.
- * Part 2 (configuration, park titles, recommendation visibility) is KingdomsSettingsWriteResource, part 3 (officer
- * seats and the award catalogue) KingdomsSeatsAwardsWriteResource.
+ * Part 2 (configuration, park titles, recommendation visibility) is KingdomsSettingsWriteResource, part 3 (the
+ * award catalogue) KingdomsAwardsWriteResource. Officer seats are in OfficersResource.
  *
  * Create, re-parent and active are admin routes (scope `admin:write`); the domain flushes memcached on each, which is
  * accepted for an admin-only route and stated in their descriptions. Every handler builds the

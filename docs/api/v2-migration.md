@@ -1113,7 +1113,7 @@ New in v2: `abbreviation`, `parent_kingdom_id`, `active`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-JSONService shape; v2 `GET /parks?q=`.
+JSONService shape; v2 `GET /parks?q=`. Retired parks are left out unless `include_inactive=true` (v1 returned them with `Active`).
 
 Response fields:
 
@@ -1172,7 +1172,7 @@ New in v2: `abbreviation`, `parent_kingdom_id`, `active`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-The web search service (`orkservice/Search/SearchService.php`) shape, same data as `Search/Park`; v2 `GET /parks?q=`.
+The web search service (`orkservice/Search/SearchService.php`) shape, same data as `Search/Park`; v2 `GET /parks?q=`. Retired parks are left out unless `include_inactive=true` (v1 returned them with `Active`).
 
 Response fields:
 
@@ -1408,9 +1408,9 @@ Response fields:
 
 ### Weather/GetArchiveForCoords
 
-**v2:** `GET /weather/archive`.
+**v2:** `GET /weather/archive?lat={lat}&lng={lng}&date={date}`.
 
-**Access:** scope `attendance:read`; policy any signed-in user; cost 25.
+**Access:** scope `attendance:read`; policy any signed-in user; cost 5.
 
 Response fields:
 

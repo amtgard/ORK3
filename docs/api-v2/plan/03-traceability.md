@@ -85,7 +85,7 @@ This file is written at the level of defect class and endpoint family. It contai
 
 | # | Defect class | Local id | v2 control | Built by | Proven by | v1 disposition |
 |---|---|---|---|---|---|---|
-| T-51 | Third-party cost endpoints callable without limit (geocoding, analytics, face service, weather archive by coordinates) (04, 05) | SF-H6 | Login required, cost class 25, per-actor daily caps, result caching; analytics and face service not exposed | W-23, R-07 | H-05 | Floor S-08 |
+| T-51 | Third-party cost endpoints callable without limit (geocoding, analytics, face service, weather archive by coordinates) (04, 05) | SF-H6 | Login required, cost class 25 (archive weather: 5), per-actor daily caps, result caching; analytics and face service not exposed | W-23, R-07 | H-05 | Floor S-08 |
 | T-52 | Heavy queries with no rate limit, with disabled or absent caching (04, 05, 06) | SF-H6 | Cost classes, per-key and per-IP limits, new cached nearby query, explorer single-flight and timeouts preserved | F-09, R-03, R-20 | H-05, H-08 | Retirement |
 | T-53 | No rate limiting on the service at all; the one limiter keys on an address that was the proxy (03) | SF-M6 | Limiter on every request; client address from the web server's trusted-proxy handling only, valid only once origin ingress is restricted to the CDN (GA precondition) | F-09, F-25, H-14 | H-05, H-14 | S-06 for login; otherwise Retirement |
 | T-54 | Wildcard CORS on every response; preflight cannot carry `Authorization` or non-POST verbs (02, 03) | SF-M6 | CORS decided in PHP per key; origin allow-lists for publishable keys; no credentials mode | F-10, F-25 | F-10 tests | Unchanged for v1 (required by existing browser clients) |

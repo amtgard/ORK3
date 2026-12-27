@@ -356,7 +356,7 @@ class ApiDataKingdoms extends Ork3
     }
 
     /**
-     * PUT /kingdoms/{id}/officers/{role}: seats a player, with the checks the domain skips (the player exists,
+     * PUT /officers/kingdom/{id}/{role}: seats a player, with the checks the domain skips (the player exists,
      * is not a Legend and belongs to this kingdom or one of its principalities) and the read-back the domain lacks (it answers `[]` on success, and
      * does nothing when the seat has no row). `$office` is the domain name (`Prime Minister`).
      *
@@ -387,7 +387,7 @@ class ApiDataKingdoms extends Ork3
     }
 
     /**
-     * DELETE /kingdoms/{id}/officers/{role}: vacates a seat (`[]` on success from the domain). Vacating an empty seat succeeds.
+     * DELETE /officers/kingdom/{id}/{role}: vacates a seat (`[]` on success from the domain). Vacating an empty seat succeeds.
      *
      * @return array{Status:int,Error:string,Detail:string}
      */
