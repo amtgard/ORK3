@@ -45,6 +45,9 @@ final class SchemaCompiler
 
     public const ENVELOPE_PATTERN = '/^(?<name>[A-Z][A-Za-z0-9]*?)(?<list>List)?Envelope$/';
 
+    /** The names OpenApi::envelopeParts() defines. */
+    private const ENVELOPE_PARTS = ['ItemLinks', 'ItemMeta', 'ListLinks', 'ListMeta'];
+
     /** @var array<string, array> component name => schema object */
     private array $components;
     private RuleRegistry $rules;
@@ -61,8 +64,14 @@ final class SchemaCompiler
         return preg_match(self::ENVELOPE_PATTERN, $name) === 1;
     }
 
+    /** An envelope, or a component the envelopes share: written by the build, and nothing the presenter compiles. */
+    public static function isSynthesised(string $name): bool
+    {
+        return self::isEnvelope($name) || in_array($name, self::ENVELOPE_PARTS, true);
+    }
+
     /**
-     * `schemas.v2.php`: every component except the synthesised envelopes, sorted by name.
+     * `schemas.v2.php`: every component except the synthesised ones, sorted by name.
      *
      * @return array<string, array>
      */
@@ -72,7 +81,7 @@ final class SchemaCompiler
         $names = array_map('strval', array_keys($this->components));
         sort($names, SORT_STRING);
         foreach ($names as $name) {
-            if (self::isEnvelope($name)) {
+            if (self::isSynthesised($name)) {
                 continue;
             }
             $out[$name] = $this->compileNamed($name);

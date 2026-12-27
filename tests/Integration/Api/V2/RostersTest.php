@@ -194,8 +194,8 @@ final class RostersTest extends ApiTestCase
 
     public function testBoundaryCases(): void
     {
-        $this->assertBoundary('listKingdomPlayers', ['kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('listParkPlayers', ['park_id' => $this->park]);
+        $this->assertBoundary('listRoster', ['org_type' => 'kingdom', 'org_id' => $this->kingdom]);
+        $this->assertBoundary('listRoster', ['org_type' => 'park', 'org_id' => $this->park]);
         $this->assertBoundary('listReportsOfficerDirectory', []);
     }
 
@@ -203,7 +203,7 @@ final class RostersTest extends ApiTestCase
 
     public function testKingdomRosterDefaultSetAndSchemaForAnonymousKey(): void
     {
-        $path = "/v2/kingdoms/{$this->kingdom}/players";
+        $path = "/v2/rosters/kingdom/{$this->kingdom}";
         $r = $this->call('GET', $path, ['key' => self::KEY, 'query' => ['limit' => 200]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'RosterPlayer');
@@ -239,7 +239,7 @@ final class RostersTest extends ApiTestCase
 
     public function testSuspensionAndOfficeFields(): void
     {
-        $rows = $this->all("/v2/kingdoms/{$this->kingdom}/players", ['key' => self::KEY]);
+        $rows = $this->all("/v2/rosters/kingdom/{$this->kingdom}", ['key' => self::KEY]);
         $s = $rows[$this->p['suspended']];
         $this->assertTrue($s['suspended']);
         $this->assertSame(date('Y-m-d', strtotime('+30 days')), $s['suspended_until']);
@@ -250,7 +250,7 @@ final class RostersTest extends ApiTestCase
         $this->assertSame(['regent'], $rows[$this->p['monarch']]['officer_roles']);
         $this->assertSame([], $rows[$this->p['restricted']]['officer_roles']);
 
-        $park = $this->all("/v2/parks/{$this->park}/players", ['key' => self::KEY]);
+        $park = $this->all("/v2/rosters/park/{$this->park}", ['key' => self::KEY]);
         $this->assertSame(['monarch'], $park[$this->p['monarch']]['officer_roles']);
         // An office at another park of the kingdom is not an office of this park's roster.
         $this->assertSame([], $park[$this->p['restricted']]['officer_roles']);
@@ -260,8 +260,8 @@ final class RostersTest extends ApiTestCase
     {
         // GetPlayerRoster cleared expired suspensions site-wide on a read; the v2 roster never writes.
         $before = $this->pdo->query('SELECT suspended, suspended_until FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $this->p['expired'])->fetch(PDO::FETCH_ASSOC);
-        $this->call('GET', "/v2/kingdoms/{$this->kingdom}/players", ['key' => self::KEY, 'query' => ['suspended' => 'true']]);
-        $this->call('GET', "/v2/parks/{$this->park}/players", ['key' => self::KEY, 'query' => ['suspended' => 'true']]);
+        $this->call('GET', "/v2/rosters/kingdom/{$this->kingdom}", ['key' => self::KEY, 'query' => ['suspended' => 'true']]);
+        $this->call('GET', "/v2/rosters/park/{$this->park}", ['key' => self::KEY, 'query' => ['suspended' => 'true']]);
         $after = $this->pdo->query('SELECT suspended, suspended_until FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $this->p['expired'])->fetch(PDO::FETCH_ASSOC);
         $this->assertSame($before, $after);
         $this->assertSame(1, (int) $after['suspended']);
@@ -269,7 +269,7 @@ final class RostersTest extends ApiTestCase
 
     public function testFilters(): void
     {
-        $path = "/v2/kingdoms/{$this->kingdom}/players";
+        $path = "/v2/rosters/kingdom/{$this->kingdom}";
         $ids = array_keys($this->all($path, ['key' => self::KEY, 'query' => ['include_inactive' => 'true', 'include_legends' => 'true']]));
         $this->assertContains($this->p['retired'], $ids);
         $this->assertContains($this->p['legend'], $ids);
@@ -292,14 +292,14 @@ final class RostersTest extends ApiTestCase
         $this->assertNotContains($this->p['suspended'], $notSusp);
         $this->assertContains($this->p['expired'], $notSusp);
 
-        $park = array_keys($this->all("/v2/parks/{$this->park}/players", ['key' => self::KEY]));
+        $park = array_keys($this->all("/v2/rosters/park/{$this->park}", ['key' => self::KEY]));
         $this->assertContains($this->p['plain'], $park);
         $this->assertNotContains($this->p['other'], $park);
     }
 
     public function testSignedInStrangerSeesOnlyOptedInNamesAndNeverRestricted(): void
     {
-        $r = $this->call('GET', "/v2/parks/{$this->park}/players", ['key' => self::KEY, 'actor' => $this->p['stranger'], 'query' => ['limit' => 200]]);
+        $r = $this->call('GET', "/v2/rosters/park/{$this->park}", ['key' => self::KEY, 'actor' => $this->p['stranger'], 'query' => ['limit' => 200]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'RosterPlayer');
         $rows = $this->byPlayer($r);
@@ -316,7 +316,7 @@ final class RostersTest extends ApiTestCase
 
     public function testHomeOfficerSeesNamesAndFlagsCrossKingdomOfficerDoesNot(): void
     {
-        $r = $this->call('GET', "/v2/parks/{$this->park}/players", ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['limit' => 200]]);
+        $r = $this->call('GET', "/v2/rosters/park/{$this->park}", ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['limit' => 200]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'RosterPlayer');
         $rows = $this->byPlayer($r);
@@ -328,7 +328,7 @@ final class RostersTest extends ApiTestCase
         $this->assertNoLeak((string) $r->body, [], true);
 
         // An officer of another kingdom is a stranger here (the key policy lets them read the roster, nothing more).
-        $far = $this->call('GET', "/v2/parks/{$this->park}/players", ['key' => self::KEY, 'actor' => $this->p['farOfficer'], 'query' => ['limit' => 200]]);
+        $far = $this->call('GET', "/v2/rosters/park/{$this->park}", ['key' => self::KEY, 'actor' => $this->p['farOfficer'], 'query' => ['limit' => 200]]);
         $this->assertSame(200, $far->status);
         $farRows = $this->byPlayer($far);
         $this->assertArrayNotHasKey('given_name', $farRows[$this->p['plain']]);
@@ -338,7 +338,7 @@ final class RostersTest extends ApiTestCase
 
     public function testAdminTierNeedsAdminRead(): void
     {
-        $r = $this->call('GET', "/v2/kingdoms/{$this->kingdom}/players", ['key' => self::ADMIN_KEY, 'actor' => $this->p['admin'], 'query' => ['limit' => 200]]);
+        $r = $this->call('GET', "/v2/rosters/kingdom/{$this->kingdom}", ['key' => self::ADMIN_KEY, 'actor' => $this->p['admin'], 'query' => ['limit' => 200]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $rows = $this->byPlayer($r);
         $this->assertSame("Givenrestricted{$this->t}", $rows[$this->p['restricted']]['given_name']);
@@ -348,7 +348,7 @@ final class RostersTest extends ApiTestCase
 
     public function testPaginationCursorAndLimits(): void
     {
-        $path = "/v2/parks/{$this->park}/players";
+        $path = "/v2/rosters/park/{$this->park}";
         $first = $this->call('GET', $path, ['key' => self::KEY, 'query' => ['limit' => 1]]);
         $this->assertSame(200, $first->status, (string) $first->body);
         $b1 = $this->json($first);
@@ -362,8 +362,8 @@ final class RostersTest extends ApiTestCase
 
         // A cursor is bound to its operation, org and filters.
         $this->assertProblem($this->call('GET', $path, ['key' => self::KEY, 'query' => ['cursor' => $cursor, 'include_inactive' => 'true']]), 400, 'invalid_cursor');
-        $this->assertProblem($this->call('GET', "/v2/parks/{$this->otherPark}/players", ['key' => self::KEY, 'query' => ['cursor' => $cursor]]), 400, 'invalid_cursor');
-        $this->assertProblem($this->call('GET', "/v2/kingdoms/{$this->kingdom}/players", ['key' => self::KEY, 'query' => ['cursor' => $cursor]]), 400, 'invalid_cursor');
+        $this->assertProblem($this->call('GET', "/v2/rosters/park/{$this->otherPark}", ['key' => self::KEY, 'query' => ['cursor' => $cursor]]), 400, 'invalid_cursor');
+        $this->assertProblem($this->call('GET', "/v2/rosters/kingdom/{$this->kingdom}", ['key' => self::KEY, 'query' => ['cursor' => $cursor]]), 400, 'invalid_cursor');
         $this->assertProblem($this->call('GET', $path, ['key' => self::KEY, 'query' => ['cursor' => $cursor . 'x']]), 400, 'invalid_cursor');
 
         $r = $this->call('GET', $path, ['key' => self::KEY, 'query' => ['limit' => 201]]);
@@ -375,8 +375,8 @@ final class RostersTest extends ApiTestCase
 
     public function testUnknownOrgIs404(): void
     {
-        $this->assertProblem($this->call('GET', '/v2/kingdoms/2147000000/players', ['key' => self::KEY]), 404, 'not_found');
-        $this->assertProblem($this->call('GET', '/v2/parks/2147000000/players', ['key' => self::KEY]), 404, 'not_found');
+        $this->assertProblem($this->call('GET', '/v2/rosters/kingdom/2147000000', ['key' => self::KEY]), 404, 'not_found');
+        $this->assertProblem($this->call('GET', '/v2/rosters/park/2147000000', ['key' => self::KEY]), 404, 'not_found');
         $this->assertProblem($this->call('GET', '/v2/reports/officer-directory', ['key' => self::KEY, 'query' => ['kingdom_id' => 2147000000]]), 404, 'not_found');
     }
 
@@ -648,14 +648,14 @@ final class RostersTest extends ApiTestCase
         [$homeOff, $otherOff] = $this->parkOfficers();
 
         // Park-level officer: names and flags for their own park's players only, also on the kingdom roster.
-        $k = $this->byPlayer($this->call('GET', "/v2/kingdoms/{$this->kingdom}/players", ['key' => self::KEY, 'actor' => $homeOff, 'query' => ['limit' => 200]]));
+        $k = $this->byPlayer($this->call('GET', "/v2/rosters/kingdom/{$this->kingdom}", ['key' => self::KEY, 'actor' => $homeOff, 'query' => ['limit' => 200]]));
         $this->assertSame("Givenplain{$this->t}", $k[$this->p['plain']]['given_name']);
         $this->assertArrayHasKey('waivered', $k[$this->p['plain']]);
         $this->assertArrayNotHasKey('given_name', $k[$this->p['other']]);
         $this->assertArrayNotHasKey('waivered', $k[$this->p['other']]);
 
         // An officer of the other park of the same kingdom is a stranger to this park's players.
-        $r = $this->call('GET', "/v2/parks/{$this->park}/players", ['key' => self::KEY, 'actor' => $otherOff, 'query' => ['limit' => 200]]);
+        $r = $this->call('GET', "/v2/rosters/park/{$this->park}", ['key' => self::KEY, 'actor' => $otherOff, 'query' => ['limit' => 200]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         foreach ($this->byPlayer($r) as $row) {
             $this->assertArrayNotHasKey('waivered', $row);
@@ -664,7 +664,7 @@ final class RostersTest extends ApiTestCase
         $this->assertNoLeak((string) $r->body, array_diff(array_keys($this->p), ['optin']));
 
         // Self: the player sees their own names and waiver, and no one else's.
-        $r = $this->call('GET', "/v2/kingdoms/{$this->kingdom}/players", ['key' => self::KEY, 'actor' => $this->p['other'], 'query' => ['limit' => 200]]);
+        $r = $this->call('GET', "/v2/rosters/kingdom/{$this->kingdom}", ['key' => self::KEY, 'actor' => $this->p['other'], 'query' => ['limit' => 200]]);
         $rows = $this->byPlayer($r);
         $this->assertSame("Givenother{$this->t}", $rows[$this->p['other']]['given_name']);
         // Waiver is `player.self_or_officer`, so the player sees their own and nobody else's.
@@ -674,7 +674,7 @@ final class RostersTest extends ApiTestCase
 
         // A publishable key (browser key, no Bearer): persona level only.
         $pub = ['key_type' => 'publishable', 'scopes' => ['reports:read'], 'allowed_origins' => ['https://example.org']];
-        $r = $this->call('GET', "/v2/parks/{$this->park}/players", ['key' => $pub, 'headers' => ['Origin' => 'https://example.org'], 'query' => ['limit' => 200]]);
+        $r = $this->call('GET', "/v2/rosters/park/{$this->park}", ['key' => $pub, 'headers' => ['Origin' => 'https://example.org'], 'query' => ['limit' => 200]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         foreach ($this->byPlayer($r) as $row) {
             $this->assertArrayNotHasKey('given_name', $row);
@@ -769,7 +769,7 @@ final class RostersTest extends ApiTestCase
             $this->assertStringNotContainsString("Givenother{$this->t}", (string) $d->body);
         }
         // The same stranger sees the roster rows without names, waiver or dues.
-        $ro = $this->byPlayer($this->call('GET', "/v2/kingdoms/{$this->kingdom}/players", ['key' => self::KEY, 'actor' => $this->p['stranger'], 'query' => ['limit' => 200]]));
+        $ro = $this->byPlayer($this->call('GET', "/v2/rosters/kingdom/{$this->kingdom}", ['key' => self::KEY, 'actor' => $this->p['stranger'], 'query' => ['limit' => 200]]));
         $this->assertArrayNotHasKey('given_name', $ro[$this->p['other']]);
         $this->assertArrayNotHasKey('waivered', $ro[$this->p['other']]);
     }
@@ -777,7 +777,7 @@ final class RostersTest extends ApiTestCase
     /** A player on the roster sees their own waiver, and only theirs. */
     public function testPlayerSeesOwnWaiverOnTheRoster(): void
     {
-        $r = $this->call('GET', "/v2/parks/{$this->park}/players", ['key' => self::KEY, 'actor' => $this->p['optin'], 'query' => ['limit' => 200]]);
+        $r = $this->call('GET', "/v2/rosters/park/{$this->park}", ['key' => self::KEY, 'actor' => $this->p['optin'], 'query' => ['limit' => 200]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $rows = $this->byPlayer($r);
         $this->assertTrue($rows[$this->p['optin']]['waivered']);

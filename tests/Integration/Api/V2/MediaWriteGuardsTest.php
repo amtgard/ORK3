@@ -23,10 +23,10 @@ final class MediaWriteGuardsTest extends W14MediaTestCase
     {
         $p = "/v2/players/$id";
         return [
-            ['PUT heraldry', 'PUT', "$p/heraldry", 'file'], ['DELETE heraldry', 'DELETE', "$p/heraldry", null],
+            ['PUT heraldry', 'PUT', "/v2/heraldry/player/$id", 'file'], ['DELETE heraldry', 'DELETE', "/v2/heraldry/player/$id", null],
             ['PUT image', 'PUT', "$p/image", 'file'], ['DELETE image', 'DELETE', "$p/image", null],
-            ['PUT banner', 'PUT', "$p/banner", 'file'], ['PATCH banner', 'PATCH', "$p/banner", ['vignette' => false]],
-            ['DELETE banner', 'DELETE', "$p/banner", null], ['copy banner', 'POST', "$p/banner/copies", ['source_player_id' => $other]],
+            ['PUT banner', 'PUT', "/v2/banners/player/$id", 'file'], ['PATCH banner', 'PATCH', "/v2/banners/player/$id", ['vignette' => false]],
+            ['DELETE banner', 'DELETE', "/v2/banners/player/$id", null], ['copy banner', 'POST', "/v2/banners/player/$id/copies", ['source_id' => $other]],
         ];
     }
 
@@ -54,9 +54,9 @@ final class MediaWriteGuardsTest extends W14MediaTestCase
     public function testSelfWritesAreUnchangedForTheSameTargets(): void
     {
         foreach ($this->protectedTargets() as $label => $target) {
-            $this->assertSame(200, $this->upload('PUT', "/v2/players/$target/heraldry", self::png(), $target)->status, "$label heraldry");
-            $this->assertSame(200, $this->upload('PUT', "/v2/players/$target/banner", self::png(), $target)->status, "$label banner");
-            $this->assertSame(204, $this->call('DELETE', "/v2/players/$target/heraldry", ['key' => $this->key(), 'actor' => $target])->status, "$label delete");
+            $this->assertSame(200, $this->upload('PUT', "/v2/heraldry/player/$target", self::png(), $target)->status, "$label heraldry");
+            $this->assertSame(200, $this->upload('PUT', "/v2/banners/player/$target", self::png(), $target)->status, "$label banner");
+            $this->assertSame(204, $this->call('DELETE', "/v2/heraldry/player/$target", ['key' => $this->key(), 'actor' => $target])->status, "$label delete");
         }
     }
 
@@ -73,12 +73,11 @@ final class MediaWriteGuardsTest extends W14MediaTestCase
         file_put_contents($this->w->path('banner', 'unit', $id, 'png'), self::png());
         $before = $this->w->mediaRow('unit', $id);
         $a = $this->w->unitOwner;
-        $u = "/v2/units/$id";
         foreach ([
-            $this->upload('PUT', "$u/heraldry", self::png(), $a), $this->call('DELETE', "$u/heraldry", ['key' => $this->key(), 'actor' => $a]),
-            $this->upload('PUT', "$u/banner", self::png(), $a), $this->call('PATCH', "$u/banner", ['key' => $this->key(), 'actor' => $a, 'body' => ['vignette' => false]]),
-            $this->call('DELETE', "$u/banner", ['key' => $this->key(), 'actor' => $a]),
-            $this->call('POST', "$u/banner/copies", ['key' => $this->key(), 'actor' => $a, 'body' => ['source_unit_id' => $this->w->unit2]]),
+            $this->upload('PUT', "/v2/heraldry/unit/$id", self::png(), $a), $this->call('DELETE', "/v2/heraldry/unit/$id", ['key' => $this->key(), 'actor' => $a]),
+            $this->upload('PUT', "/v2/banners/unit/$id", self::png(), $a), $this->call('PATCH', "/v2/banners/unit/$id", ['key' => $this->key(), 'actor' => $a, 'body' => ['vignette' => false]]),
+            $this->call('DELETE', "/v2/banners/unit/$id", ['key' => $this->key(), 'actor' => $a]),
+            $this->call('POST', "/v2/banners/unit/$id/copies", ['key' => $this->key(), 'actor' => $a, 'body' => ['source_id' => $this->w->unit2]]),
         ] as $r) {
             $this->assertProblem($r, 409, 'conflict');
         }

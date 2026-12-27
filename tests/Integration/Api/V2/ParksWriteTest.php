@@ -747,14 +747,14 @@ final class ParksWriteTest extends ApiTestCase
 
     private function seatCall(string $method, int $parkId, string $role, ?int $actor, ?array $body = null): \Ork\Api\Kernel\Response
     {
-        return $this->send($method, "/v2/parks/$parkId/officers/$role", $actor, $body);
+        return $this->send($method, "/v2/officers/park/$parkId/$role", $actor, $body);
     }
 
     public function testOfficerBoundaryCases(): void
     {
         $this->seats($this->park, $this->kingdom);
-        $this->assertBoundary('setParkOfficer', ['park_id' => $this->park, 'role' => 'monarch'], ['player_id' => $this->stranger]);
-        $this->assertBoundary('vacateParkOfficer', ['park_id' => $this->park, 'role' => 'monarch']);
+        $this->assertBoundary('setOfficer@park', ['org_type' => 'park', 'org_id' => $this->park, 'role' => 'monarch'], ['player_id' => $this->stranger]);
+        $this->assertBoundary('vacateOfficer@park', ['org_type' => 'park', 'org_id' => $this->park, 'role' => 'monarch']);
         $this->assertSame(['mundane_id' => 0, 'grant_holder' => 0], $this->seat($this->park, 'Monarch'));
     }
 
@@ -777,7 +777,7 @@ final class ParksWriteTest extends ApiTestCase
         $r = $this->seatCall('PUT', $this->park, 'prime_minister', $this->parkCreator, ['player_id' => $champion]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertSame('prime_minister', $this->json($r)['data']['role']);
-        $list = $this->json($this->call('GET', "/v2/parks/{$this->park}/officers", ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]]))['data'];
+        $list = $this->json($this->call('GET', "/v2/officers/park/{$this->park}", ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]]))['data'];
         $this->assertContains('prime_minister', array_column($list, 'role'));
     }
 
@@ -836,7 +836,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->seats($this->park, $this->kingdom);
         $holder = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->park]);
         $acting = ['key_type' => 'secret', 'scopes' => ['org:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->parkCreator];
-        $r = $this->send('PUT', "/v2/parks/{$this->park}/officers/monarch", null, ['player_id' => $holder], $acting);
+        $r = $this->send('PUT', "/v2/officers/park/{$this->park}/monarch", null, ['player_id' => $holder], $acting);
         $this->assertSame(200, $r->status, (string) $r->body);
         $st = $this->pdo->prepare('SELECT by_whom_id FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Park::SetOfficer' AND entity_id = ? ORDER BY danger_audit_id DESC LIMIT 1");
         $st->execute([$this->park]);

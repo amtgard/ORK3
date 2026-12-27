@@ -50,6 +50,12 @@ use OpenApi\Attributes as OA;
 #[OA\Parameter(parameter: 'ParkId', name: 'park_id', in: 'path', required: true, description: 'Park id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'UnitId', name: 'unit_id', in: 'path', required: true, description: 'Unit id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'EventId', name: 'event_id', in: 'path', required: true, description: 'Event id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
+#[OA\Parameter(parameter: 'OwnerType', name: 'owner_type', in: 'path', required: true, description: 'What the image belongs to: a `player`, `park`, `kingdom` (or principality), `unit` or `event`.', schema: new OA\Schema(type: 'string', enum: ['player', 'park', 'kingdom', 'unit', 'event'], example: 'park'))]
+#[OA\Parameter(parameter: 'OwnerId', name: 'owner_id', in: 'path', required: true, description: 'Id of that player, park, kingdom, unit or event.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
+#[OA\Parameter(parameter: 'OrgType', name: 'org_type', in: 'path', required: true, description: 'A `park` or a `kingdom` (or principality).', schema: new OA\Schema(type: 'string', enum: ['park', 'kingdom'], example: 'park'))]
+#[OA\Parameter(parameter: 'OrgId', name: 'org_id', in: 'path', required: true, description: 'Id of that park or kingdom.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
+#[OA\Parameter(parameter: 'ScopeType', name: 'scope_type', in: 'path', required: true, description: 'What the grant is over: a `kingdom` (or principality), `park`, `event` or `unit`.', schema: new OA\Schema(type: 'string', enum: ['kingdom', 'park', 'event', 'unit'], example: 'park'))]
+#[OA\Parameter(parameter: 'ScopeId', name: 'scope_id', in: 'path', required: true, description: 'Id of the entity that `scope_type` names.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'OccurrenceId', name: 'occurrence_id', in: 'path', required: true, description: 'Event occurrence id (one dated instance of an event).', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'CourtId', name: 'court_id', in: 'path', required: true, description: 'Court id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'LineId', name: 'line_id', in: 'path', required: true, description: 'Court line id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
@@ -230,51 +236,65 @@ final class OpenApi
     /**
      * Envelope component for data schema $name (plan F-16): single
      * `{data, meta?, links: {self}}`, list `{data: [], meta: {next_cursor, count?}, links: {self, next}}`.
+     * What every envelope has in common is in envelopeParts(), so an envelope only names its data schema.
      * Bodies carry no volatile value (no request id, no call timestamp), so a weak ETag over the body is stable.
      */
     public static function envelopeSchema(string $name, bool $list): array
     {
-        $self = ['type' => 'string', 'description' => 'Path of this response from the server root.', 'example' => '/api/v2/…'];
-        if (!$list) {
-            return [
-                'type' => 'object',
-                'description' => "Envelope of one `$name`.",
-                'required' => ['data', 'links'],
-                'properties' => [
-                    'data' => ['$ref' => self::SCHEMA . $name],
-                    'meta' => ['type' => 'object', 'description' => 'Operation-specific metadata, when the operation documents any.'],
-                    'links' => [
-                        'type' => 'object',
-                        'description' => 'Related paths.',
-                        'required' => ['self'],
-                        'properties' => ['self' => $self],
-                    ],
-                ],
-            ];
-        }
-        return [
+        $part = static fn (string $n): array => ['$ref' => self::SCHEMA . $n];
+        return $list ? [
             'type' => 'object',
             'description' => "Envelope of a list of `$name`.",
             'required' => ['data', 'meta', 'links'],
             'properties' => [
-                'data' => ['type' => 'array', 'description' => "The `$name` items of this page.", 'items' => ['$ref' => self::SCHEMA . $name]],
-                'meta' => [
-                    'type' => 'object',
-                    'description' => 'Paging metadata.',
-                    'required' => ['next_cursor'],
-                    'properties' => [
-                        'next_cursor' => ['type' => ['string', 'null'], 'description' => 'Cursor of the next page; null on the last page.', 'example' => null],
-                        'count' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Total number of items, on bounded collections that return everything.', 'example' => 12],
-                    ],
+                'data' => ['type' => 'array', 'items' => $part($name)],
+                'meta' => $part('ListMeta'),
+                'links' => $part('ListLinks'),
+            ],
+        ] : [
+            'type' => 'object',
+            'description' => "Envelope of one `$name`.",
+            'required' => ['data', 'links'],
+            'properties' => [
+                'data' => $part($name),
+                'meta' => $part('ItemMeta'),
+                'links' => $part('ItemLinks'),
+            ],
+        ];
+    }
+
+    /**
+     * The components every envelope shares, by name. The build adds them beside the envelopes.
+     *
+     * @return array<string,array>
+     */
+    public static function envelopeParts(): array
+    {
+        $self = ['type' => 'string', 'description' => 'Path of this response from the server root.', 'example' => '/api/v2/…'];
+        return [
+            'ItemLinks' => [
+                'type' => 'object',
+                'description' => 'Related paths.',
+                'required' => ['self'],
+                'properties' => ['self' => $self],
+            ],
+            'ItemMeta' => ['type' => 'object', 'description' => 'Operation-specific metadata, when the operation documents any.'],
+            'ListLinks' => [
+                'type' => 'object',
+                'description' => 'Related paths.',
+                'required' => ['self', 'next'],
+                'properties' => [
+                    'self' => $self,
+                    'next' => ['type' => ['string', 'null'], 'description' => 'Path of the next page; null on the last page.', 'example' => null],
                 ],
-                'links' => [
-                    'type' => 'object',
-                    'description' => 'Related paths.',
-                    'required' => ['self', 'next'],
-                    'properties' => [
-                        'self' => $self,
-                        'next' => ['type' => ['string', 'null'], 'description' => 'Path of the next page; null on the last page.', 'example' => null],
-                    ],
+            ],
+            'ListMeta' => [
+                'type' => 'object',
+                'description' => 'Paging metadata.',
+                'required' => ['next_cursor'],
+                'properties' => [
+                    'next_cursor' => ['type' => ['string', 'null'], 'description' => 'Cursor of the next page; null on the last page.', 'example' => null],
+                    'count' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Total number of items, on bounded collections that return everything.', 'example' => 12],
                 ],
             ],
         ];

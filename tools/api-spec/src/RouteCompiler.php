@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ork\ApiSpec;
 
+use Ork\Api\Kernel\RouteCases;
+
 /**
  * Compiles the document's operations into the route table of plan 3.9 and the
  * v1 map. Pure: works on the decoded document (associative arrays) plus the
@@ -164,8 +166,8 @@ final class RouteCompiler
                 throw new BuildError("$where has no $ext (an undeclared rule never routes)");
             }
         }
-        if (!is_string($op['x-ork-scope']) || $op['x-ork-scope'] === '') {
-            throw new BuildError("$where: x-ork-scope must be a string");
+        if (!RouteCases::is($op['x-ork-scope']) && (!is_string($op['x-ork-scope']) || $op['x-ork-scope'] === '')) {
+            throw new BuildError("$where: x-ork-scope must be a string, or a rule by path parameter");
         }
         if (!is_array($op['x-ork-policy']) || $op['x-ork-policy'] === []) {
             throw new BuildError("$where: x-ork-policy must be an object");

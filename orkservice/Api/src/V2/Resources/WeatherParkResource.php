@@ -66,57 +66,19 @@ final class WeatherParkResource extends WeatherMapping
     }
 
     #[OA\Get(
-        path: '/v2/parks/{park_id}/weather/archive',
-        operationId: 'getParkWeatherArchive',
-        summary: 'Get the observed weather at a park on a past date',
-        description: 'Returns the weather that was observed on a past day at the park\'s coordinates (rounded to two decimals). Archive data '
-            . 'is published about five days late and starts in 1940, so a nearer or older date is rejected. An answer already held in the '
-            . 'ORK cache is free; an uncached one asks an outside weather service, which counts against a per-player daily allowance and a '
-            . 'site-wide daily allowance (429 or 503 when spent). Needs a key with the attendance:read scope and a session token.',
-        security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [
-            new OA\Parameter(ref: '#/components/parameters/ParkId'),
-            new OA\Parameter(name: 'date', in: 'query', required: true, description: 'The past day (YYYY-MM-DD), at least six days ago and not before 1940.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-11-02')),
-        ],
-        responses: [
-            new OA\Response(response: 200, description: 'The observed weather.', content: new OA\JsonContent(ref: '#/components/schemas/WeatherArchiveEnvelope')),
-            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
-            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
-        ],
-        x: ['ork-scope' => 'attendance:read', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 5, 'ork-replaces' => ['Weather/GetArchiveForPark']]
-    )]
-    public function parkArchive(Request $request, Context $ctx): Result
-    {
-        $parkId = (int) $request->params['park_id'];
-        Exists::park($ctx, $parkId);
-        $date = (string) $request->input['query']['date'];
-        $this->requireArchivableDate($date);
-        // The park's own coordinates (the domain's resolver, which also reads the legacy location blob), then the same
-        // two-decimal rounding as the coordinate route so both routes share one cache entry per place and day.
-        $coords = $ctx->domain(\Weather::class)->coords_for_park($parkId);
-        if (!is_array($coords)) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'No coordinates', 'The park has no known location, so there is no archive weather for it.');
-        }
-        return $this->archive($ctx, round((float) $coords[0], 2), round((float) $coords[1], 2), $date);
-    }
-
-    #[OA\Get(
         path: '/v2/weather/archive',
         operationId: 'getWeatherArchive',
-        summary: 'Get the observed weather at coordinates on a past date',
-        description: 'Returns the weather observed on a past day at a place, given as latitude and longitude (rounded to two decimals, about a '
-            . 'kilometre, so nearby requests share one cached answer). Archive data is published about five days late and starts in 1940, so a '
+        summary: 'Get the observed weather at a park or place on a past date',
+        description: 'Returns the weather observed on a past day at a park (`park_id`; 404 when its location is unknown) or at coordinates '
+            . '(`lat` and `lng`): send one or the other. Coordinates are rounded to two decimals, about a kilometre, so nearby requests share one cached answer. Archive data is published about five days late and starts in 1940, so a '
             . 'nearer or older date is rejected. An answer already held in the ORK cache is free; an uncached one asks an outside weather '
             . 'service, which counts against a per-player daily allowance and a site-wide daily allowance (429 or 503 when spent). '
             . 'Needs a key with the attendance:read scope and a session token.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
-            new OA\Parameter(name: 'lat', in: 'query', required: true, description: 'Latitude in degrees.', schema: new OA\Schema(type: 'number', minimum: -90, maximum: 90, example: 44.97)),
-            new OA\Parameter(name: 'lng', in: 'query', required: true, description: 'Longitude in degrees.', schema: new OA\Schema(type: 'number', minimum: -180, maximum: 180, example: -93.26)),
+            new OA\Parameter(name: 'park_id', in: 'query', required: false, description: 'The park, in place of `lat` and `lng`.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12)),
+            new OA\Parameter(name: 'lat', in: 'query', required: false, description: 'Latitude in degrees, with `lng`.', schema: new OA\Schema(type: 'number', minimum: -90, maximum: 90, example: 44.97)),
+            new OA\Parameter(name: 'lng', in: 'query', required: false, description: 'Longitude in degrees, with `lat`.', schema: new OA\Schema(type: 'number', minimum: -180, maximum: 180, example: -93.26)),
             new OA\Parameter(name: 'date', in: 'query', required: true, description: 'The past day (YYYY-MM-DD), at least six days ago and not before 1940.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-11-02')),
         ],
         responses: [
@@ -128,14 +90,34 @@ final class WeatherParkResource extends WeatherMapping
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'attendance:read', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 25, 'ork-replaces' => ['Weather/GetArchiveForCoords']]
+        x: ['ork-scope' => 'attendance:read', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 5, 'ork-replaces' => ['Weather/GetArchiveForPark', 'Weather/GetArchiveForCoords']]
     )]
-    public function coordinateArchive(Request $request, Context $ctx): Result
+    public function observed(Request $request, Context $ctx): Result
     {
         $q = $request->input['query'];
         $date = (string) $q['date'];
-        $this->requireArchivableDate($date);
-        return $this->archive($ctx, round((float) $q['lat'], 2), round((float) $q['lng'], 2), $date);
+        if (isset($q['park_id'])) {
+            if (isset($q['lat']) || isset($q['lng'])) {
+                throw Problem::field('query.park_id', 'conflict', 'Send park_id, or lat and lng, not both.');
+            }
+            Exists::park($ctx, (int) $q['park_id']);
+            $this->requireArchivableDate($date);
+            // The domain's resolver, which also reads the legacy location blob.
+            $coords = $ctx->domain(\Weather::class)->coords_for_park((int) $q['park_id']);
+            if (!is_array($coords)) {
+                throw new Problem(404, ErrorCodes::NOT_FOUND, 'No coordinates', 'The park has no known location, so there is no archive weather for it.');
+            }
+        } else {
+            foreach (['lat', 'lng'] as $name) {
+                if (!isset($q[$name])) {
+                    throw Problem::field("query.$name", 'required', 'Send park_id, or both lat and lng.');
+                }
+            }
+            $this->requireArchivableDate($date);
+            $coords = [$q['lat'], $q['lng']];
+        }
+
+        return $this->archive($ctx, round((float) $coords[0], 2), round((float) $coords[1], 2), $date);
     }
 
     // ---- helpers ----------------------------------------------------------------------

@@ -14,57 +14,68 @@ use Ork\Api\V2\Support\ParkMapping;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Parks family, read side (catalog section 5): search, one park, its recurring days and its officers.
- * Every route is public (the website shows all of this to a logged-out visitor); the officers route is the one
- * whose output widens with a signed-in caller (real names).
+ * Parks family, read side (catalog section 5): search, one park and its recurring days.
+ * Every route is public (the website shows all of this to a logged-out visitor).
  */
 final class ParksResource
 {
-    /** Hard cap on `GET /parks` (the route has no cursor; the query caps it). */
-    private const SEARCH_MAX = 100;
-    private const SEARCH_DEFAULT = 25;
+    /** Most rows without a `limit`: far above any one kingdom's parks (the list is not paginated). */
+    private const MAX_ROWS = 1000;
 
     #[OA\Get(
         path: '/v2/parks',
         operationId: 'listParks',
-        summary: 'Search parks',
-        description: 'Returns parks whose name contains the search text, ordered by name, optionally only those of one kingdom or '
-            . 'all but one kingdom. Retired parks are included and flagged. With no search text it lists parks up to the limit. '
-            . 'The result is capped at 100 parks and is not paginated: narrow it with `q` or `kingdom_id`. Anyone may call it.',
+        summary: 'List or search parks',
+        description: 'Returns parks, optionally only those whose name contains the search text, those of one kingdom or all but one kingdom\'s. Retired parks are left out unless '
+            . '`include_inactive=true`. They are ordered by name, or with `sort=title` highest park title first and then by name. The list is not paginated: at most '
+            . '1000 parks (`limit` for fewer), and `meta.truncated` is true when more matched than were returned. An unknown `kingdom_id` is 404. Anyone may call it, with or without a key.',
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'q', in: 'query', required: false, description: 'Text the park name contains (2 to 100 characters, case-insensitive).', schema: new OA\Schema(type: 'string', minLength: 2, maxLength: 100, example: 'dragon')),
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only parks of this kingdom.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
             new OA\Parameter(name: 'exclude_kingdom_id', in: 'query', required: false, description: 'Leave out the parks of this kingdom.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
-            new OA\Parameter(name: 'limit', in: 'query', required: false, description: 'Most parks to return (the route is not paginated).', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 100, default: 25, example: 25)),
+            new OA\Parameter(name: 'include_inactive', in: 'query', required: false, description: 'True also lists retired parks.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
+            new OA\Parameter(name: 'sort', in: 'query', required: false, description: '`name` (the default), or `title` for the highest park title first.', schema: new OA\Schema(type: 'string', enum: ['name', 'title'], default: 'name', example: 'title')),
+            new OA\Parameter(name: 'limit', in: 'query', required: false, description: 'Most parks to return, for a search box; at most 1000 when not given.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 200, example: 25)),
         ],
         responses: [
             new OA\Response(response: 200, description: 'The matching parks.', content: new OA\JsonContent(ref: '#/components/schemas/ParkSummaryListEnvelope')),
             new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Search/Park', 'SearchService/Park']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Search/Park', 'SearchService/Park', 'Kingdom/GetParks'],
+            'ork-list-meta' => ['truncated' => ['type' => 'boolean', 'description' => 'True when more parks matched than were returned.', 'example' => false]]]
     )]
     public function search(Request $request, Context $ctx): Result
     {
         $q = $request->input['query'];
         $text = isset($q['q']) ? trim((string) $q['q']) : null;
+        $kingdomId = isset($q['kingdom_id']) ? (int) $q['kingdom_id'] : null;
+        if ($kingdomId !== null) {
+            Exists::kingdom($ctx, $kingdomId);
+        }
+        $limit = (int) ($q['limit'] ?? self::MAX_ROWS);
         $rows = $ctx->domain(\ApiDataParks::class)->park_search(
             $text === '' ? null : $text,
-            isset($q['kingdom_id']) ? (int) $q['kingdom_id'] : null,
+            $kingdomId,
             isset($q['exclude_kingdom_id']) ? (int) $q['exclude_kingdom_id'] : null,
-            min(self::SEARCH_MAX, (int) ($q['limit'] ?? self::SEARCH_DEFAULT))
+            (bool) ($q['include_inactive'] ?? false),
+            ($q['sort'] ?? 'name') === 'title',
+            $limit + 1
         );
-
-        return Result::collection(array_map(static fn (array $r): array => [
+        $truncated = count($rows) > $limit;
+        $items = array_map(static fn (array $r): array => [
             'park_id' => $r['park_id'],
             'name' => $r['name'],
-            'abbreviation' => self::text($r['abbreviation']),
+            'abbreviation' => Values::text($r['abbreviation']),
             'kingdom_id' => Values::id($r['kingdom_id']),
-            'kingdom_name' => self::text($r['kingdom_name']),
+            'kingdom_name' => Values::text($r['kingdom_name']),
             'active' => $r['active'] === 'Active',
-        ], $rows), 'ParkSummary', null, static fn (): Subject => Subject::none());
+        ], array_slice($rows, 0, $limit));
+
+        return Result::collection($items, 'ParkSummary', null, null, ['count' => count($items), 'truncated' => $truncated]);
     }
 
     #[OA\Get(
@@ -113,47 +124,5 @@ final class ParksResource
         Exists::park($ctx, $parkId);
 
         return Result::collection(ParkMapping::days($ctx, $parkId), 'ParkDay', null, static fn (): Subject => Subject::park($parkId));
-    }
-
-    #[OA\Get(
-        path: '/v2/parks/{park_id}/officers',
-        operationId: 'listParkOfficers',
-        summary: 'List a park\'s officers',
-        description: 'Returns the park\'s officers (monarch, regent, prime minister, champion, GMR) in that order: the office, '
-            . 'the officer\'s player id and persona. A vacant park returns an empty list. Anyone may call it; real names are '
-            . 'officer tier and email is never returned.',
-        security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
-        responses: [
-            new OA\Response(response: 200, description: 'The park\'s officers.', content: new OA\JsonContent(ref: '#/components/schemas/OfficerListEnvelope')),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: [
-            'ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Park/GetOfficers'],
-            'ork-actor-adds' => 'the officers\' real given names and surnames when the caller holds officer authority over them',
-        ]
-    )]
-    public function listOfficers(Request $request, Context $ctx): Result
-    {
-        $parkId = $request->params['park_id'];
-        Exists::park($ctx, $parkId);
-        $items = ParkMapping::officers($ctx, $parkId);
-
-        // The officer tier of the real names is edit authority over the park (its own officers and its kingdom's), so
-        // the Subject is the park, as the kingdom list uses the kingdom.
-        return Result::collection($items, 'Officer', null, static fn (): Subject => Subject::park($parkId), ['count' => count($items)]);
-    }
-
-    // ---- helpers -----------------------------------------------------------------------------------------------
-
-    private static function text(mixed $v): ?string
-    {
-        if ($v === null) {
-            return null;
-        }
-        $s = trim((string) $v);
-
-        return $s === '' ? null : $s;
     }
 }

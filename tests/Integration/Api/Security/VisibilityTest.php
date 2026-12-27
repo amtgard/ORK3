@@ -111,7 +111,9 @@ final class VisibilityTest extends ApiTestCase
         $out = [];
         foreach ($routes['static'] as $key => $idx) {
             if (str_starts_with($key, 'GET ')) {
-                $out[$routes['ops'][$idx]['id']] = [substr($key, 4), $routes['ops'][$idx]];
+                foreach (RouteSampler::perType($routes['ops'][$idx]) as $op) {
+                    $out[$op['id']] = [self::typed(substr($key, 4), $op), $op];
+                }
             }
         }
         foreach ($routes['dynamic']['GET'] ?? [] as [$regex, $names, $idx]) {
@@ -121,10 +123,21 @@ final class VisibilityTest extends ApiTestCase
             $path = preg_replace_callback('/\((?:\\\\d\+|\[\^\/\]\+)\)/', function () use ($names, &$i) {
                 return '{' . $names[$i++] . '}';
             }, $path);
-            $out[$routes['ops'][$idx]['id']] = [$path, $routes['ops'][$idx]];
+            foreach (RouteSampler::perType($routes['ops'][$idx]) as $op) {
+                $out[$op['id']] = [self::typed($path, $op), $op];
+            }
         }
         ksort($out);
         return $out;
+    }
+
+    /** `/v2/officers/{org_type}/{org_id}` of a perType() entry as `/v2/officers/park/{park_id}`. */
+    private static function typed(string $path, array $op): string
+    {
+        return (string) preg_replace_callback('/\{([a-z_]+)\}/', static function (array $m) use ($op): string {
+            $enum = $op['params']['properties'][$m[1]]['enum'] ?? [];
+            return str_ends_with($m[1], '_type') && count($enum) === 1 ? $enum[0] : '{' . RouteSampler::idName($op, $m[1]) . '}';
+        }, $path);
     }
 
     /** Fills a path template, or null when a parameter has no fixture value. */
@@ -644,12 +657,12 @@ final class VisibilityTest extends ApiTestCase
         // the roster lists a restricted player too (not hidden), without names for a stranger
         $rosterOp = null;
         foreach (self::getOps() as [$template, $o]) {
-            if ($template === '/v2/parks/{park_id}/players') {
+            if ($template === '/v2/rosters/park/{park_id}') {
                 $rosterOp = $o;
             }
         }
         $this->assertNotNull($rosterOp, 'the park roster route moved');
-        [$r, $body] = $this->probe('/v2/parks/' . $this->vf->p1 . '/players', $rosterOp, 'anon', $restricted['id']);
+        [$r, $body] = $this->probe('/v2/rosters/park/' . $this->vf->p1, $rosterOp, 'anon', $restricted['id']);
         $this->assertSame(200, $r->status, $body);
         $ids = array_column(json_decode($body, true)['data'], 'player_id');
         $this->assertContains($restricted['id'], $ids, 'a restricted player stays on the park roster');

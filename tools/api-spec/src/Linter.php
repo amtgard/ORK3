@@ -9,6 +9,7 @@ use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\Middleware\Idempotency;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
+use Ork\Api\Kernel\RouteCases;
 use Ork\Api\Kernel\Tier;
 use Ork\Api\Kernel\Validation\PatternSubset;
 use Ork\Api\Kernel\Validation\SchemaValidator;
@@ -216,15 +217,20 @@ final class Linter
         $this->opBasics($where, $op, $method);
         $this->handler($where, $op);
         $this->opPath($where, $path);
+        $params = $this->parameters($where, $op, $item);
         $policy = $op['x-ork-policy'] ?? null;
-        $leaves = $this->policyLeaves($where, $policy);
-        $top = is_array($policy) ? ($policy['name'] ?? null) : null;
         $scope = $op['x-ork-scope'] ?? null;
-        $this->opAccess($where, $method, $op, $policy, $leaves, $top, $scope);
+        $top = is_array($policy) ? ($policy['name'] ?? null) : null;
+        $leaves = [];
+        foreach ($this->routeCases($where, $policy, $scope, $params) as $type => ['policy' => $p, 'scope' => $s]) {
+            $at = $type === '' ? $where : "$where for $type";
+            $own = $this->policyLeaves($at, $p);
+            $this->opAccess($at, $method, $op, $own, is_array($p) ? ($p['name'] ?? null) : null, $s);
+            array_push($leaves, ...$own);
+        }
         $this->opPersonLevel($where, $op, $leaves);
         $this->opSuccessor($where, $path, $op);
 
-        $params = $this->parameters($where, $op, $item);
         $this->opParameters($where, $params);
         $body = $this->requestBody($where, $method, $op);
         $this->opAudit($where, $op, $scope);
@@ -316,6 +322,45 @@ final class Linter
                 $this->add('OP-11', $where, "path segment '$segment' is a verb; name the resource instead");
             }
         }
+    }
+
+    /**
+     * The policy and scope of every type the path serves: one entry ('' as its key) for a plain route, or one per
+     * type when either is chosen by a path parameter (RouteCases). OP-20: `by` names a path parameter with an enum,
+     * and `when` has a rule for exactly the values of that enum, so no type is left without a rule or silently dead.
+     *
+     * @return array<string,array{policy:mixed,scope:mixed}>
+     */
+    private function routeCases(string $where, mixed $policy, mixed $scope, array $params): array
+    {
+        $rules = array_filter(['x-ork-policy' => $policy, 'x-ork-scope' => $scope], RouteCases::is(...));
+        if ($rules === []) {
+            return ['' => ['policy' => $policy, 'scope' => $scope]];
+        }
+        $names = [];
+        $types = [];
+        foreach ($rules as $key => $rule) {
+            $name = RouteCases::parameter($rule);
+            $names[$name] = true;
+            foreach ($params as ['p' => $p]) {
+                if (($p['in'] ?? '') === 'path' && ($p['name'] ?? '') === $name) {
+                    $types = array_map('strval', (array) ($p['schema']['enum'] ?? []));
+                }
+            }
+            $when = is_array($rule['when'] ?? null) ? array_map('strval', array_keys($rule['when'])) : [];
+            if ($types === [] || count($rule) !== 2 || count($names) !== 1 || array_diff($types, $when) !== [] || array_diff($when, $types) !== []) {
+                $this->add('OP-20', $where, "$key chosen by type is {by: path.<parameter>, when: {<type>: <rule>}} with one rule for each value of that path parameter's enum");
+                return [];
+            }
+        }
+        $cases = [];
+        foreach ($types as $type) {
+            $cases[$type] = [
+                'policy' => RouteCases::is($policy) ? $policy['when'][$type] : $policy,
+                'scope' => RouteCases::is($scope) ? $scope['when'][$type] : $scope,
+            ];
+        }
+        return $cases;
     }
 
     /** @return list<string> every policy name used, leaves of any/all included */
@@ -421,7 +466,7 @@ final class Linter
         return ['required' => $args['required'], 'optional' => $args['optional'], 'enum' => $args['enum'] ?? []];
     }
 
-    private function opAccess(string $where, string $method, array $op, mixed $policy, array $leaves, mixed $top, mixed $scope): void
+    private function opAccess(string $where, string $method, array $op, array $leaves, mixed $top, mixed $scope): void
     {
         $security = $op['security'] ?? null;
         $hasEmpty = false;
@@ -1130,8 +1175,7 @@ final class Linter
             if (!is_array($schema)) {
                 continue;
             }
-            $envelope = SchemaCompiler::isEnvelope($name);
-            if (!$envelope) {
+            if (!SchemaCompiler::isSynthesised($name)) {
                 $this->propertyRules($name, $where, $schema, isset($response[$name]), $schema);
             }
         }

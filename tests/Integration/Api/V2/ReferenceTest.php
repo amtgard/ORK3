@@ -121,7 +121,7 @@ final class ReferenceTest extends ApiTestCase
 
     public function testKingdomVotingRules(): void
     {
-        $this->assertBoundary('getKingdomVotingRules', ['kingdom_id' => 14]);
+        $this->assertBoundary('listVotingRules', [], null, ['kingdom_id' => 14]);
         // Kingdom 14 has a stored rule set. The sandbox may not hold it, so seed it with its own id and remove it after.
         $fx = new ApiFactsFixture($this->pdo);
         $seeded = false;
@@ -130,31 +130,32 @@ final class ReferenceTest extends ApiTestCase
                 $fx->insert('kingdom', ['kingdom_id' => 14, 'name' => 'R01 rules ' . bin2hex(random_bytes(3)), 'abbreviation' => 'R01', 'parent_kingdom_id' => 0, 'active' => 'Active']);
                 $seeded = true;
             }
-            $r = $this->call('GET', '/v2/kingdoms/14/voting-rules');
+            $q = ['query' => ['kingdom_id' => 14]];
+            $r = $this->call('GET', '/v2/reference/voting-rules', $q);
             $this->assertSame(200, $r->status, (string) $r->body);
             $this->assertSame('public, max-age=3600', $this->header($r, 'Cache-Control'));
             $this->assertMatchesSchema($r, 'VotingRuleSet');
-            $this->assertSame(14, $this->json($r)['data']['kingdom_id']);
-            $this->assertSame(7, $this->json($r)['data']['attendance_required']);
-            $this->assertSame(304, $this->call('GET', '/v2/kingdoms/14/voting-rules', ['headers' => ['If-None-Match' => $this->header($r, 'ETag')]])->status);
-            $this->assertSame(200, $this->call('GET', '/v2/kingdoms/14/voting-rules', ['key' => self::KEY])->status);
+            $this->assertSame([14], array_column($this->json($r)['data'], 'kingdom_id'));
+            $this->assertSame(7, $this->json($r)['data'][0]['attendance_required']);
+            $this->assertSame(304, $this->call('GET', '/v2/reference/voting-rules', $q + ['headers' => ['If-None-Match' => $this->header($r, 'ETag')]])->status);
+            $this->assertSame(200, $this->call('GET', '/v2/reference/voting-rules', $q + ['key' => self::KEY])->status);
         } finally {
             if ($seeded) {
                 $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = 14');
             }
         }
-        // An existing kingdom with no stored rule set, an unknown id, and ids outside the range are all 404.
+        // An existing kingdom with no stored rule set lists nothing; an unknown one is a 404.
         try {
             $bare = $fx->insert('kingdom', ['name' => 'R01 bare ' . bin2hex(random_bytes(3)), 'abbreviation' => 'R01', 'parent_kingdom_id' => 0, 'active' => 'Active']);
             $this->assertNotContains($bare, \VotingRules::supportedKingdomIds());
-            $r = $this->call('GET', '/v2/kingdoms/' . $bare . '/voting-rules');
-            $this->assertProblem($r, 404, 'not_found');
-            $this->assertStringContainsString('defaults apply', (string) $r->body);
+            $r = $this->call('GET', '/v2/reference/voting-rules', ['query' => ['kingdom_id' => $bare]]);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $this->assertSame([], $this->json($r)['data']);
         } finally {
             $fx->cleanup();
         }
-        $this->assertProblem($this->call('GET', '/v2/kingdoms/2147000000/voting-rules'), 404, 'not_found');
-        $this->assertSame(404, $this->call('GET', '/v2/kingdoms/0/voting-rules')->status);
+        $this->assertProblem($this->call('GET', '/v2/reference/voting-rules', ['query' => ['kingdom_id' => 2147000000]]), 404, 'not_found');
+        $this->assertSame(422, $this->call('GET', '/v2/reference/voting-rules', ['query' => ['kingdom_id' => 0]])->status);
     }
 
     public function testAwardCatalogue(): void

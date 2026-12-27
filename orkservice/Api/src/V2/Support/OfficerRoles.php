@@ -18,4 +18,10 @@ final class OfficerRoles
     {
         return self::ROLES[(string) $officerRole] ?? null;
     }
+
+    /** The domain's office name for an API role (`prime_minister` -> `Prime Minister`). */
+    public static function office(string $role): string
+    {
+        return array_flip(self::ROLES)[$role] ?? throw new \InvalidArgumentException('unknown officer role ' . $role);
+    }
 }

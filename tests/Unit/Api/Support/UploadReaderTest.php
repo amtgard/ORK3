@@ -94,7 +94,7 @@ final class UploadReaderTest extends TestCase
     {
         return new Request(
             $method,
-            '/v2/players/1/heraldry',
+            '/v2/heraldry/player/1',
             [],
             ['content-type' => $ct ?? 'multipart/form-data; boundary=' . self::B],
             $raw,

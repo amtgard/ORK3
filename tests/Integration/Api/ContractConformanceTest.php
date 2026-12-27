@@ -419,6 +419,7 @@ final class ContractConformanceTest extends ApiTestCase
 
     private function opIndex(string $operationId): int
     {
+        $operationId = strtok($operationId, '@');
         foreach (self::$routes['ops'] as $i => $op) {
             if ($op['id'] === $operationId) {
                 return (int) $i;

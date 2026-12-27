@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/{kingdoms|parks|events|units}/{id}/authorizations. Attributes only. The role is `edit` or
+ * Body of POST /v2/authorizations/{scope_type}/{scope_id}. Attributes only. The role is `edit` or
  * `create`: no API route grants `admin`, so a scoped create holder can never mint an admin row nobody below a
  * global admin could remove.
  */

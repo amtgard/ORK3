@@ -4193,6 +4193,23 @@ return [
             'offset_y',
         ],
     ],
+    'BannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'BannerSettingsInput' => [
         'type' => 'object',
         'nullable' => false,
@@ -4565,6 +4582,20 @@ return [
             ],
         ],
         'required' => [],
+    ],
+    'BonusCreditCategoryActiveInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'active',
+        ],
+        'additionalProperties' => false,
     ],
     'BonusCreditCategoryInput' => [
         'type' => 'object',
@@ -8312,23 +8343,6 @@ return [
             ],
         ],
     ],
-    'EventBannerCopyInput' => [
-        'type' => 'object',
-        'nullable' => false,
-        'properties' => [
-            'source_event_id' => [
-                'type' => 'integer',
-                'nullable' => false,
-                'format' => 'int64',
-                'minimum' => 1,
-                'maximum' => 4294967295,
-            ],
-        ],
-        'required' => [
-            'source_event_id',
-        ],
-        'additionalProperties' => false,
-    ],
     'EventCopyFrom' => [
         'type' => 'object',
         'nullable' => false,
@@ -11743,23 +11757,6 @@ return [
         ],
         'additionalProperties' => false,
     ],
-    'KingdomBannerCopyInput' => [
-        'type' => 'object',
-        'nullable' => false,
-        'properties' => [
-            'source_kingdom_id' => [
-                'type' => 'integer',
-                'nullable' => false,
-                'format' => 'int64',
-                'minimum' => 1,
-                'maximum' => 4294967295,
-            ],
-        ],
-        'required' => [
-            'source_kingdom_id',
-        ],
-        'additionalProperties' => false,
-    ],
     'KingdomConfiguration' => [
         'type' => 'object',
         'nullable' => false,
@@ -12113,23 +12110,6 @@ return [
         'required' => [
             'name',
             'abbreviation',
-        ],
-        'additionalProperties' => false,
-    ],
-    'KingdomOfficerInput' => [
-        'type' => 'object',
-        'nullable' => false,
-        'properties' => [
-            'player_id' => [
-                'type' => 'integer',
-                'nullable' => false,
-                'format' => 'int64',
-                'minimum' => 1,
-                'maximum' => 4294967295,
-            ],
-        ],
-        'required' => [
-            'player_id',
         ],
         'additionalProperties' => false,
     ],
@@ -13708,6 +13688,23 @@ return [
             'persona',
         ],
     ],
+    'OfficerInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'Park' => [
         'type' => 'object',
         'nullable' => false,
@@ -13859,23 +13856,6 @@ return [
             'weekly_average',
             'monthly_average',
         ],
-    ],
-    'ParkBannerCopyInput' => [
-        'type' => 'object',
-        'nullable' => false,
-        'properties' => [
-            'source_park_id' => [
-                'type' => 'integer',
-                'nullable' => false,
-                'format' => 'int64',
-                'minimum' => 1,
-                'maximum' => 4294967295,
-            ],
-        ],
-        'required' => [
-            'source_park_id',
-        ],
-        'additionalProperties' => false,
     ],
     'ParkDay' => [
         'type' => 'object',
@@ -14563,23 +14543,6 @@ return [
             'recurrence',
             'distance_km',
         ],
-    ],
-    'ParkOfficerInput' => [
-        'type' => 'object',
-        'nullable' => false,
-        'properties' => [
-            'player_id' => [
-                'type' => 'integer',
-                'nullable' => false,
-                'format' => 'int64',
-                'minimum' => 1,
-                'maximum' => 4294967295,
-            ],
-        ],
-        'required' => [
-            'player_id',
-        ],
-        'additionalProperties' => false,
     ],
     'ParkPatch' => [
         'type' => 'object',
@@ -15583,23 +15546,6 @@ return [
                 'visibility' => 'officer',
             ],
         ],
-    ],
-    'PlayerBannerCopyInput' => [
-        'type' => 'object',
-        'nullable' => false,
-        'properties' => [
-            'source_player_id' => [
-                'type' => 'integer',
-                'nullable' => false,
-                'format' => 'int64',
-                'minimum' => 1,
-                'maximum' => 4294967295,
-            ],
-        ],
-        'required' => [
-            'source_player_id',
-        ],
-        'additionalProperties' => false,
     ],
     'PlayerBeltline' => [
         'type' => 'object',
@@ -39408,23 +39354,6 @@ return [
             'unit_id',
             'active_member_count',
         ],
-    ],
-    'UnitBannerCopyInput' => [
-        'type' => 'object',
-        'nullable' => false,
-        'properties' => [
-            'source_unit_id' => [
-                'type' => 'integer',
-                'nullable' => false,
-                'format' => 'int64',
-                'minimum' => 1,
-                'maximum' => 4294967295,
-            ],
-        ],
-        'required' => [
-            'source_unit_id',
-        ],
-        'additionalProperties' => false,
     ],
     'UnitClaim' => [
         'type' => 'object',

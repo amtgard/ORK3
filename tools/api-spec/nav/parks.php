@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 return [
     'name' => 'Parks',
-    'description' => 'Parks and their park days. [Search parks](op:listParks), [get one](op:getPark) and its [player roster](op:listParkPlayers). '
+    'description' => 'Parks and their park days. [List or search parks](op:listParks), [get one](op:getPark) and its [player roster](op:listRoster). '
         . 'Park officers keep the [details](op:updatePark) and [recurring park days](op:listParkDays) current; a sign-in screen asks [which kinds of park day fall on a date](op:getParkDayType). '
         . 'Kingdom officers [retire or restore a park](op:setParkActive); ORK admins [create](op:createPark), [transfer](op:createParkTransfer) and [merge](op:createParkMerge) parks.',
     'operations' => [
@@ -15,7 +15,7 @@ return [
         'createPark',
         'getPark',
         'updatePark',
-        'listParkPlayers',
+        'listRoster',
         'listParkDays',
         'createParkDay',
         'deleteParkDay',

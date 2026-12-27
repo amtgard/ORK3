@@ -5,8 +5,8 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/EventsReadFixture.php';
 
 /**
- * Events and the event lists (GET /events, /events/{event_id}, /kingdoms/{kingdom_id}/events,
- * /parks/{park_id}/events, /kingdoms/{kingdom_id}/event-templates) through the real kernel and compiled routes.
+ * Events and the event lists (GET /events, /events/{event_id},
+ * /kingdoms/{kingdom_id}/event-templates) through the real kernel and compiled routes.
  * Run `php tools/api-spec/build.php` first. The draft fixture is EventsReadFixture::$draft.
  */
 final class EventsTest extends ApiTestCase
@@ -53,8 +53,8 @@ final class EventsTest extends ApiTestCase
     {
         $this->assertBoundary('listEvents', []);
         $this->assertBoundary('getEvent', ['event_id' => $this->w->published]);
-        $this->assertBoundary('listKingdomEvents', ['kingdom_id' => $this->w->kingdom]);
-        $this->assertBoundary('listParkEvents', ['park_id' => $this->w->park]);
+        $this->assertBoundary('listEvents', [], null, ['kingdom_id' => $this->w->kingdom]);
+        $this->assertBoundary('listEvents', [], null, ['park_id' => $this->w->park]);
         $this->assertBoundary('listKingdomEventTemplates', ['kingdom_id' => $this->w->kingdom]);
     }
 
@@ -113,7 +113,7 @@ final class EventsTest extends ApiTestCase
 
         // Bound to its filters and operation, and signed.
         $this->assertProblem($this->call('GET', '/v2/events', ['query' => ['kingdom_id' => $this->w->farKingdom, 'cursor' => $cursor]]), 400, 'invalid_cursor');
-        $this->assertProblem($this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/events", ['query' => ['cursor' => $cursor]]), 400, 'invalid_cursor');
+        $this->assertProblem($this->call('GET', '/v2/events', ['query' => ['park_id' => $this->w->park, 'cursor' => $cursor]]), 400, 'invalid_cursor');
         $this->assertProblem($this->call('GET', '/v2/events', ['query' => $query + ['cursor' => substr($cursor, 0, -2) . 'AA']]), 400, 'invalid_cursor');
     }
 
@@ -182,21 +182,21 @@ final class EventsTest extends ApiTestCase
 
     public function testKingdomAndParkEventLists(): void
     {
-        $k = $this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/events");
+        $k = $this->call('GET', '/v2/events', ['query' => ['kingdom_id' => $this->w->kingdom]]);
         $this->assertSame(200, $k->status, (string) $k->body);
         $this->assertMatchesSchema($k, 'EventSummary');
         $this->assertSame([$this->w->kingdomEvent, $this->w->published], $this->ids($this->json($k)));
         $this->assertNull($this->json($k)['data'][0]['park_id']);
 
-        $p = $this->call('GET', "/v2/parks/{$this->w->park}/events", ['key' => self::KEY, 'actor' => $this->w->creator]);
+        $p = $this->call('GET', '/v2/events', ['query' => ['park_id' => $this->w->park], 'key' => self::KEY, 'actor' => $this->w->creator]);
         $this->assertSame([$this->w->published], $this->ids($this->json($p)));
 
-        $w = $this->json($this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/events", ['query' => ['from' => '2027-01-01', 'to' => '2027-01-31']]));
+        $w = $this->json($this->call('GET', '/v2/events', ['query' => ['kingdom_id' => $this->w->kingdom, 'from' => '2027-01-01', 'to' => '2027-01-31']]));
         $this->assertSame([$this->w->kingdomEvent], $this->ids($w));
 
-        $this->assertProblem($this->call('GET', '/v2/kingdoms/2147000000/events'), 404, 'not_found');
-        $this->assertProblem($this->call('GET', '/v2/parks/2147000000/events'), 404, 'not_found');
-        $this->assertProblem($this->call('GET', "/v2/parks/{$this->w->park}/events", ['query' => ['limit' => 0]]), 422, 'validation_failed');
+        $this->assertProblem($this->call('GET', '/v2/events', ['query' => ['kingdom_id' => 2147000000]]), 404, 'not_found');
+        $this->assertProblem($this->call('GET', '/v2/events', ['query' => ['park_id' => 2147000000]]), 404, 'not_found');
+        $this->assertProblem($this->call('GET', '/v2/events', ['query' => ['park_id' => $this->w->park, 'limit' => 0]]), 422, 'validation_failed');
     }
 
     // ---- GET /kingdoms/{kingdom_id}/event-templates ----------------------------------------------------------------
@@ -280,7 +280,7 @@ final class EventsTest extends ApiTestCase
         $w = $this->w;
         $blank = $w->event("{$w->tag} Blank Status", $w->kingdom, $w->park, $w->creator, '');
         $this->assertProblem($this->call('GET', "/v2/events/$blank"), 404, 'not_found');
-        $this->assertNotContains($blank, $this->ids($this->json($this->call('GET', "/v2/kingdoms/{$w->kingdom}/events"))));
+        $this->assertNotContains($blank, $this->ids($this->json($this->call('GET', '/v2/events', ['query' => ['kingdom_id' => $w->kingdom]]))));
         $this->assertSame(200, $this->call('GET', "/v2/events/$blank", ['key' => self::KEY, 'actor' => $w->creator])->status);
     }
 

@@ -214,19 +214,20 @@ final class ReportsAwardsResource
     }
 
     #[OA\Get(
-        path: '/v2/reports/reeve-qualified',
-        operationId: 'listReportsReeveQualified',
-        summary: 'List reeve-qualified players',
-        description: 'Returns the unsuspended, non-Legend players whose reeve qualification has not expired, optionally of one kingdom (and its counted principalities) or one park, '
+        path: '/v2/reports/qualified-players',
+        operationId: 'listReportsQualifiedPlayers',
+        summary: 'List reeve-qualified or corpora-qualified players',
+        description: 'Returns the unsuspended, non-Legend players whose qualification of the given `type` (reeve or corpora) has not expired, optionally of one kingdom (and its counted principalities) or one park, '
             . 'with the date it runs to. With no scope it lists every kingdom, cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. '
             . 'Charged 5; the result is cached on the server for 10 minutes.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
+            new OA\Parameter(name: 'type', in: 'query', required: true, description: 'Which qualification.', schema: new OA\Schema(type: 'string', enum: ['reeve', 'corpora'], example: 'reeve')),
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only players of this kingdom (and its counted principalities). Not with park_id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
             new OA\Parameter(name: 'park_id', in: 'query', required: false, description: 'Only players of this park. Not with kingdom_id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 7)),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'The reeve-qualified players.', content: new OA\JsonContent(ref: '#/components/schemas/ReportQualifiedPlayerListEnvelope')),
+            new OA\Response(response: 200, description: 'The qualified players.', content: new OA\JsonContent(ref: '#/components/schemas/ReportQualifiedPlayerListEnvelope')),
             new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
             new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
@@ -234,46 +235,15 @@ final class ReportsAwardsResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'reports:read', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 5, 'ork-list-meta' => ['truncated' => ['type' => 'boolean', 'description' => 'True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.', 'example' => false]], 'ork-replaces' => ['Report/GetReeveQualified']]
+        x: ['ork-scope' => 'reports:read', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 5, 'ork-list-meta' => ['truncated' => ['type' => 'boolean', 'description' => 'True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.', 'example' => false]], 'ork-replaces' => ['Report/GetReeveQualified', 'Report/GetCorporaQualified']]
     )]
-    public function reeveQualified(Request $request, Context $ctx): Result
+    public function qualifiedPlayers(Request $request, Context $ctx): Result
     {
-        return $this->qualified($request, $ctx, 'GetReeveQualified', 'ReeveQualified', 'ReeveQualifiedUntil');
-    }
-
-    #[OA\Get(
-        path: '/v2/reports/corpora-qualified',
-        operationId: 'listReportsCorporaQualified',
-        summary: 'List corpora-qualified players',
-        description: 'Returns the unsuspended, non-Legend players whose corpora qualification has not expired, optionally of one kingdom (and its counted principalities) or one park, '
-            . 'with the date it runs to. With no scope it lists every kingdom, cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. '
-            . 'Charged 5; the result is cached on the server for 10 minutes.',
-        security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [
-            new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only players of this kingdom (and its counted principalities). Not with park_id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
-            new OA\Parameter(name: 'park_id', in: 'query', required: false, description: 'Only players of this park. Not with kingdom_id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 7)),
-        ],
-        responses: [
-            new OA\Response(response: 200, description: 'The corpora-qualified players.', content: new OA\JsonContent(ref: '#/components/schemas/ReportQualifiedPlayerListEnvelope')),
-            new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
-            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
-            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
-            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
-        ],
-        x: ['ork-scope' => 'reports:read', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 5, 'ork-list-meta' => ['truncated' => ['type' => 'boolean', 'description' => 'True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.', 'example' => false]], 'ork-replaces' => ['Report/GetCorporaQualified']]
-    )]
-    public function corporaQualified(Request $request, Context $ctx): Result
-    {
-        return $this->qualified($request, $ctx, 'GetCorporaQualified', 'CorporaQualified', 'CorporaQualifiedUntil');
-    }
-
-    /** Shared by reeve and corpora: same query shape and the same row. */
-    private function qualified(Request $request, Context $ctx, string $method, string $key, string $untilKey): Result
-    {
+        // Two domain methods with the same query and the same row.
+        $type = (string) $request->input['query']['type'];
+        [$method, $key] = $type === 'reeve' ? ['GetReeveQualified', 'ReeveQualified'] : ['GetCorporaQualified', 'CorporaQualified'];
         [$k, $p] = RS::scope($request->input['query']);
-        $res = RS::run($ctx, ['kingdom_id' => $k, 'park_id' => $p], self::TTL, fn (): array => array_map(
+        $res = RS::run($ctx, ['type' => $type, 'kingdom_id' => $k, 'park_id' => $p], self::TTL, fn (): array => array_map(
             static fn (array $r): array => [
                 'player_id' => (int) $r['MundaneId'],
                 'persona' => (string) $r['Persona'],
@@ -281,7 +251,7 @@ final class ReportsAwardsResource
                 'park_name' => RS::text($r['ParkName'] ?? null),
                 'kingdom_id' => Values::id($r['KingdomId'] ?? null),
                 'kingdom_name' => RS::text($r['KingdomName'] ?? null),
-                'qualified_until' => RS::date($r[$untilKey] ?? null),
+                'qualified_until' => RS::date($r[$key . 'Until'] ?? null),
             ],
             RS::legacyRows($ctx->domain(\Report::class)->$method(['KingdomId' => $k, 'ParkId' => $p]), $key)
         ));

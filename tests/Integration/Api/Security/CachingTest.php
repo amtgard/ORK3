@@ -116,7 +116,7 @@ final class CachingTest extends ApiTestCase
     {
         $bad = [];
         $cached = 0;
-        foreach (self::$routeTable['ops'] as $route) {
+        foreach (RouteSampler::expand(self::$routeTable) as $route) {
             if (!isset($route['cache']) || $route['cache'] === null || $route['cache'] === '') {
                 continue;
             }
@@ -194,7 +194,7 @@ final class CachingTest extends ApiTestCase
             $this->expectControl($failures, $op, 'bearer', $r, 'private, no-store');
             $this->expectVary($failures, $op, 'bearer', $r);
         }
-        $this->assertSame(count(self::$routeTable['ops']), $n);
+        $this->assertSame(count(RouteSampler::expand(self::$routeTable)), $n);
         $this->assertSame([], $failures);
     }
 

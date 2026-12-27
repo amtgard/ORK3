@@ -46,6 +46,8 @@ final class OnlineAttendanceReportsTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
 
+        // The attendance reports share one time budget per request, kept in a static; this process is many requests.
+        (new ReflectionProperty(Report::class, 'attendance_deadline'))->setValue(null, null);
         $this->fixture = ReportsFixture::create();
         $this->report = new Report();
         $this->parkId = $this->fixture->firstParkId();

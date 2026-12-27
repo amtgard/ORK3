@@ -99,7 +99,8 @@ final class WriteAudit implements Middleware
         $p = $request->principal;
         $target = [];
         foreach ($request->params as $name => $value) {
-            if (is_int($value)) {
+            // Ids, and the type an id belongs to. Other text is left out: it may be a capability token.
+            if (is_int($value) || isset($route['params']['properties'][$name]['enum'])) {
                 $target[] = $name . '=' . $value;
             }
         }

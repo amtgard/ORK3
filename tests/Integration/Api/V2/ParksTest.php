@@ -105,7 +105,7 @@ final class ParksTest extends ApiTestCase
         $this->assertBoundary('listParks', []);
         $this->assertBoundary('getPark', ['park_id' => $this->park]);
         $this->assertBoundary('listParkDays', ['park_id' => $this->park]);
-        $this->assertBoundary('listParkOfficers', ['park_id' => $this->park]);
+        $this->assertBoundary('listOfficers', ['org_type' => 'park', 'org_id' => $this->park]);
         $this->assertBoundary('listParksNearby', []);
         $this->assertBoundary('listMapParks', []);
     }
@@ -124,7 +124,8 @@ final class ParksTest extends ApiTestCase
 
     public function testSearchWorksWithoutKey(): void
     {
-        $r = $this->call('GET', '/v2/parks', ['query' => ['q' => "Retired{$this->tag}"]]);
+        $this->assertSame([], $this->ok($this->call('GET', '/v2/parks', ['query' => ['q' => "Retired{$this->tag}"]]), 'ParkSummary'), 'retired parks are left out unless asked for');
+        $r = $this->call('GET', '/v2/parks', ['query' => ['q' => "Retired{$this->tag}", 'include_inactive' => 'true']]);
         $rows = $this->ok($r, 'ParkSummary');
         $this->assertSame([$this->retired], array_column($rows, 'park_id'));
         $this->assertFalse($rows[0]['active'], 'a retired park is returned and flagged');
@@ -149,7 +150,12 @@ final class ParksTest extends ApiTestCase
 
     public function testSearchLimitAndOrder(): void
     {
-        $rows = $this->ok($this->get('/v2/parks', ['query' => ['kingdom_id' => $this->kingdom, 'limit' => 2]]), 'ParkSummary');
+        $r = $this->get('/v2/parks', ['query' => ['kingdom_id' => $this->kingdom, 'include_inactive' => 'true', 'limit' => 2]]);
+        $rows = $this->ok($r, 'ParkSummary');
+        $this->assertTrue($this->json($r)['meta']['truncated']);
+        $all = $this->json($this->get('/v2/parks', ['query' => ['kingdom_id' => $this->kingdom, 'include_inactive' => 'true']]));
+        $this->assertFalse($all['meta']['truncated']);
+        $this->assertGreaterThan(2, count($all['data']));
         $this->assertCount(2, $rows);
         $names = array_column($rows, 'name');
         $sorted = $names;
@@ -159,7 +165,7 @@ final class ParksTest extends ApiTestCase
 
     public function testSearchRejectsBadInput(): void
     {
-        foreach ([['q' => 'a'], ['limit' => 101], ['limit' => 0], ['kingdom_id' => 0], ['kingdom_id' => 'x'], ['q' => str_repeat('a', 101)]] as $query) {
+        foreach ([['q' => 'a'], ['limit' => 201], ['sort' => 'size'], ['limit' => 0], ['kingdom_id' => 0], ['kingdom_id' => 'x'], ['q' => str_repeat('a', 101)]] as $query) {
             $r = $this->get('/v2/parks', ['query' => $query]);
             $this->assertProblem($r, 422, 'validation_failed');
         }
@@ -273,11 +279,11 @@ final class ParksTest extends ApiTestCase
         $this->assertProblem($this->get('/v2/parks/0/days'), 404, 'not_found');
     }
 
-    // ---- GET /parks/{park_id}/officers -----------------------------------------------------------------------
+    // ---- GET /officers/park/{org_id} -----------------------------------------------------------------------
 
     public function testOfficersAnonymousSeeNoRealNames(): void
     {
-        $r = $this->get("/v2/parks/{$this->park}/officers");
+        $r = $this->get("/v2/officers/park/{$this->park}");
         $rows = $this->ok($r, 'Officer');
         $this->assertSame(['monarch', 'regent'], array_column($rows, 'role'));
         $this->assertSame($this->monarch, $rows[0]['player_id']);
@@ -296,7 +302,7 @@ final class ParksTest extends ApiTestCase
 
     public function testOfficersStrangerSeesNoRealNames(): void
     {
-        $r = $this->get("/v2/parks/{$this->park}/officers", ['actor' => $this->stranger]);
+        $r = $this->get("/v2/officers/park/{$this->park}", ['actor' => $this->stranger]);
         $rows = $this->ok($r, 'Officer');
         $this->assertArrayNotHasKey('given_name', $rows[0]);
         $this->assertStringNotContainsString('Zephyrine', (string) $r->body);
@@ -305,7 +311,7 @@ final class ParksTest extends ApiTestCase
 
     public function testOfficersParkOfficerSeesRealNames(): void
     {
-        $r = $this->get("/v2/parks/{$this->park}/officers", ['actor' => $this->officerOfPark]);
+        $r = $this->get("/v2/officers/park/{$this->park}", ['actor' => $this->officerOfPark]);
         $rows = $this->ok($r, 'Officer');
         $this->assertSame('Zephyrine', $rows[0]['given_name']);
         $this->assertSame('Quillfeather', $rows[0]['surname']);
@@ -315,7 +321,7 @@ final class ParksTest extends ApiTestCase
 
     public function testOfficersKingdomOfficerSeesRealNamesOfItsParks(): void
     {
-        $r = $this->get("/v2/parks/{$this->park}/officers", ['actor' => $this->kingdomOfficer]);
+        $r = $this->get("/v2/officers/park/{$this->park}", ['actor' => $this->kingdomOfficer]);
         $rows = $this->ok($r, 'Officer');
         $this->assertSame(['Zephyrine', 'Quillfeather'], [$rows[0]['given_name'], $rows[0]['surname']]);
         $this->assertSame(['Rege', 'Nt'], [$rows[1]['given_name'], $rows[1]['surname']], 'a restricted officer follows the same rule');
@@ -325,7 +331,7 @@ final class ParksTest extends ApiTestCase
     public function testOfficersOfAnotherParkAndStrangersSeeNoRealNames(): void
     {
         foreach ([$this->otherParkOfficer, $this->stranger] as $actor) {
-            $r = $this->get("/v2/parks/{$this->park}/officers", ['actor' => $actor]);
+            $r = $this->get("/v2/officers/park/{$this->park}", ['actor' => $actor]);
             $rows = $this->ok($r, 'Officer');
             $this->assertSame(['role', 'player_id', 'persona'], array_keys($rows[0]), "actor $actor");
             $this->assertStringNotContainsString('Zephyrine', (string) $r->body);
@@ -334,20 +340,20 @@ final class ParksTest extends ApiTestCase
 
     public function testOfficersVacantParkIsEmptyList(): void
     {
-        $r = $this->get("/v2/parks/{$this->emptyPark}/officers");
+        $r = $this->get("/v2/officers/park/{$this->emptyPark}");
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertSame([], $this->json($r)['data']);
     }
 
     public function testOfficersUnknownPark(): void
     {
-        $this->assertProblem($this->get('/v2/parks/2147000000/officers'), 404, 'not_found');
+        $this->assertProblem($this->get('/v2/officers/park/2147000000'), 404, 'not_found');
     }
 
     public function testOfficersEtag304(): void
     {
-        $r = $this->get("/v2/parks/{$this->park}/officers");
-        $this->assertSame(304, $this->get("/v2/parks/{$this->park}/officers", ['headers' => ['If-None-Match' => $this->header($r, 'ETag')]])->status);
+        $r = $this->get("/v2/officers/park/{$this->park}");
+        $this->assertSame(304, $this->get("/v2/officers/park/{$this->park}", ['headers' => ['If-None-Match' => $this->header($r, 'ETag')]])->status);
     }
 
     // ---- GET /parks/nearby -----------------------------------------------------------------------------------

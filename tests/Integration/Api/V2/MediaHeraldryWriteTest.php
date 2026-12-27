@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W14MediaTestCase.php';
 
 /**
- * PUT and DELETE /{players,parks,kingdoms,units,events}/{id}/heraldry (ten operations, two shared handlers).
+ * PUT and DELETE /v2/heraldry/{owner_type}/{owner_id} for the five types.
  * Every upload test removes its files (fixture cleanup); counts are scoped to fixture ids.
  */
 final class MediaHeraldryWriteTest extends W14MediaTestCase
@@ -14,7 +14,7 @@ final class MediaHeraldryWriteTest extends W14MediaTestCase
 
     private function url(string $entity, int $id): string
     {
-        return "/v2/{$entity}s/$id/heraldry";
+        return "/v2/heraldry/$entity/$id";
     }
 
     private function put(string $entity, int $id, string $bytes, int $actor, array $opts = [], string $partType = 'image/png'): \Ork\Api\Kernel\Response
@@ -37,9 +37,9 @@ final class MediaHeraldryWriteTest extends W14MediaTestCase
     public function testBoundaries(): void
     {
         foreach (self::ENTITIES as $e) {
-            $t = [$e . '_id' => $this->w->id($e)];
-            $this->assertBoundary('set' . ucfirst($e) . 'Heraldry', $t);
-            $this->assertBoundary('delete' . ucfirst($e) . 'Heraldry', $t);
+            $t = ['owner_id' => $this->w->id($e)];
+            $this->assertBoundary('setHeraldry@' . $e, $t);
+            $this->assertBoundary('deleteHeraldry@' . $e, $t);
         }
     }
 

@@ -21,8 +21,7 @@ use Ork\Api\V2\Support\BonusCreditWriteSupport as B;
  *
  *   POST /bonus-credit-categories              create_category(actor, scope, name, description, amount, repeatable)
  *                                              -> 201 (new) or 200 (an archived one of that name restored)
- *   POST /bonus-credit-categories/{id}/archive set_category_archived(actor, id, true)  -> 200 BonusCreditCategory
- *   POST /bonus-credit-categories/{id}/restore set_category_archived(actor, id, false) -> 200 BonusCreditCategory
+ *   PUT /bonus-credit-categories/{id}/active   set_category_archived(actor, id, !active) -> 200 BonusCreditCategory
  *
  * The source (`source_type`, `source_id`) is never an input, and an archived category a survey owns is never
  * brought back by name (409), so no route re-mints a source's category by hand.
@@ -99,75 +98,31 @@ final class BonusCreditsCategoriesWriteResource extends BonusCreditsMapping
         return Result::created($data, 'BonusCreditCategoryResult', $location, Subject::none());
     }
 
-    #[OA\Post(
-        path: '/v2/bonus-credit-categories/{bonus_credit_category_id}/archive',
-        operationId: 'archiveBonusCreditCategory',
-        summary: 'Archive a bonus credit category',
-        description: 'Stops offering a bonus credit category: it can no longer be granted or adopted, and per-credit granter rows for it go dormant. Credits already granted '
-            . 'for it stay. Needs CREATE on the defining kingdom, or an ORK admin (with `admin:write`) for an Amtgard-wide category. Archiving an archived category changes '
-            . 'nothing. A category an automated source (a survey) owns is the source\'s to archive (409). Returns the category. An unknown id is 404.',
+    #[OA\Put(
+        path: '/v2/bonus-credit-categories/{bonus_credit_category_id}/active',
+        operationId: 'setBonusCreditCategoryActive',
+        summary: 'Archive or restore a bonus credit category',
+        description: '`active: false` archives the category: it can no longer be granted or adopted, and per-credit granter rows for it go dormant; credits already granted for it stay. '
+            . '`active: true` offers it again with its amount and rules as they were, and those granter rows come back to life. Sending the state it already has changes nothing. '
+            . 'Needs CREATE on the defining kingdom, or an ORK admin (with `admin:write`) for an Amtgard-wide category. A category an automated source (a survey) owns is the '
+            . 'source\'s to archive or restore (409). Returns the category. An unknown id is 404.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [
-            new OA\Parameter(ref: '#/components/parameters/BonusCreditCategoryId'),
-            new OA\Parameter(
-                name: 'Idempotency-Key',
-                in: 'header',
-                required: false,
-                description: 'Optional client-chosen unique key (a UUID is ideal). A retry with the same key replays the stored response with `Idempotent-Replayed: true`.',
-                schema: new OA\Schema(type: 'string', minLength: 8, maxLength: 128, example: '6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41')
-            ),
-        ],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/BonusCreditCategoryId')],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/BonusCreditCategoryActiveInput')),
         responses: [
-            new OA\Response(response: 200, description: 'The category, archived.', content: new OA\JsonContent(ref: '#/components/schemas/BonusCreditCategoryEnvelope')),
-            new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
+            new OA\Response(response: 200, description: 'The category.', content: new OA\JsonContent(ref: '#/components/schemas/BonusCreditCategoryEnvelope')),
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
             new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'credits:write', 'ork-policy' => ['name' => 'domain'], 'ork-cost' => 1, 'ork-idempotent' => 'optional']
+        x: ['ork-scope' => 'credits:write', 'ork-policy' => ['name' => 'domain'], 'ork-cost' => 1]
     )]
-    public function archiveCategory(Request $request, Context $ctx): Result
+    public function setActive(Request $request, Context $ctx): Result
     {
-        return $this->setArchived($request, $ctx, true);
-    }
-
-    #[OA\Post(
-        path: '/v2/bonus-credit-categories/{bonus_credit_category_id}/restore',
-        operationId: 'restoreBonusCreditCategory',
-        summary: 'Restore an archived bonus credit category',
-        description: 'Offers an archived bonus credit category again, with its amount and rules as they were; dormant per-credit granter rows for it come back to life. '
-            . 'Needs CREATE on the defining kingdom, or an ORK admin (with `admin:write`) for an Amtgard-wide category. Restoring a live category changes nothing. '
-            . 'A category an automated source (a survey) owns is the source\'s to restore (409). Returns the category. An unknown id is 404.',
-        security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [
-            new OA\Parameter(ref: '#/components/parameters/BonusCreditCategoryId'),
-            new OA\Parameter(
-                name: 'Idempotency-Key',
-                in: 'header',
-                required: false,
-                description: 'Optional client-chosen unique key (a UUID is ideal). A retry with the same key replays the stored response with `Idempotent-Replayed: true`.',
-                schema: new OA\Schema(type: 'string', minLength: 8, maxLength: 128, example: '6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41')
-            ),
-        ],
-        responses: [
-            new OA\Response(response: 200, description: 'The category, live again.', content: new OA\JsonContent(ref: '#/components/schemas/BonusCreditCategoryEnvelope')),
-            new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
-            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
-            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: ['ork-scope' => 'credits:write', 'ork-policy' => ['name' => 'domain'], 'ork-cost' => 1, 'ork-idempotent' => 'optional']
-    )]
-    public function restoreCategory(Request $request, Context $ctx): Result
-    {
-        return $this->setArchived($request, $ctx, false);
-    }
-
-    private function setArchived(Request $request, Context $ctx, bool $archived): Result
-    {
-        $r = B::done($ctx->domain(\ApiDataBonusCredits::class)->set_category_archived($ctx->actorId(), (int) $request->params['bonus_credit_category_id'], $archived));
+        $r = B::done($ctx->domain(\ApiDataBonusCredits::class)->set_category_archived($ctx->actorId(), (int) $request->params['bonus_credit_category_id'], !$request->input['body']['active']));
         return Result::ok(self::mapCategory((array) $r['Category']), 'BonusCreditCategory', Subject::none());
     }
 }

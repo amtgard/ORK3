@@ -80,19 +80,20 @@ final class CourtsReadResource
     }
 
     #[OA\Get(
-        path: '/v2/courts/unrecorded',
-        operationId: 'listUnrecordedCourts',
-        summary: 'List published courts with nothing recorded',
-        description: 'Returns the scope\'s published courts that are dated in the past (or undated) and have no line marked given or '
-            . 'staged: the courts nobody has recorded yet. ' . self::LIST_PARAMS_DOC . ' A pure read: the reminder notifications the '
-            . 'website sent from this list are not sent here.',
+        path: '/v2/courts/attention',
+        operationId: 'listCourtsAttention',
+        summary: 'List the courts that still need recording or finalizing',
+        description: 'Returns the scope\'s courts that still need an officer. `reason=unrecorded`: published courts dated in the past (or undated) with no line marked given or staged, which nobody '
+            . 'has recorded yet. `reason=stalled`: draft or published courts with lines staged but never finalized, once the three-day grace period after the court date has passed, so those '
+            . 'honors are not on anyone\'s record yet. ' . self::LIST_PARAMS_DOC . ' A pure read: the reminder notifications the website sent from this list are not sent here.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
+            new OA\Parameter(name: 'reason', in: 'query', required: true, description: 'Why the court needs attention.', schema: new OA\Schema(type: 'string', enum: ['unrecorded', 'stalled'], example: 'unrecorded')),
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom to check.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 14)),
             new OA\Parameter(name: 'park_id', in: 'query', required: false, description: 'The park to check.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 210)),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'The unrecorded courts.', content: new OA\JsonContent(ref: '#/components/schemas/CourtAttentionListEnvelope')),
+            new OA\Response(response: 200, description: 'The courts.', content: new OA\JsonContent(ref: '#/components/schemas/CourtAttentionListEnvelope')),
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
             new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
@@ -103,48 +104,18 @@ final class CourtsReadResource
             'ork-scope' => 'courts:read',
             'ork-policy' => ['name' => 'court.scope', 'kingdom' => 'query.kingdom_id', 'park' => 'query.park_id'],
             'ork-cost' => 1,
-            'ork-replaces' => ['Court/GetUnrecordedCourts'],
+            'ork-replaces' => ['Court/GetUnrecordedCourts', 'Court/GetStalledCourts'],
         ]
     )]
-    public function listUnrecordedCourts(Request $request, Context $ctx): Result
+    public function listAttention(Request $request, Context $ctx): Result
     {
         [$kingdomId, $parkId] = $this->scope($request, $ctx);
-        $rows = $ctx->domain(\Court::class)->getUnrecordedCourts($kingdomId, $parkId);
-        return $this->attention($rows, 'published');
-    }
+        $court = $ctx->domain(\Court::class);
 
-    #[OA\Get(
-        path: '/v2/courts/stalled',
-        operationId: 'listStalledCourts',
-        summary: 'List courts with grants marked but never finalized',
-        description: 'Returns the scope\'s draft or published courts that have lines staged but never finalized, '
-            . 'once the three-day grace period after the court date has passed: those honors are not on anyone\'s record yet. '
-            . self::LIST_PARAMS_DOC . ' A pure read: it sends no notifications.',
-        security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [
-            new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom to check.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 14)),
-            new OA\Parameter(name: 'park_id', in: 'query', required: false, description: 'The park to check.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 210)),
-        ],
-        responses: [
-            new OA\Response(response: 200, description: 'The stalled courts.', content: new OA\JsonContent(ref: '#/components/schemas/CourtAttentionListEnvelope')),
-            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
-            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: [
-            'ork-scope' => 'courts:read',
-            'ork-policy' => ['name' => 'court.scope', 'kingdom' => 'query.kingdom_id', 'park' => 'query.park_id'],
-            'ork-cost' => 1,
-            'ork-replaces' => ['Court/GetStalledCourts'],
-        ]
-    )]
-    public function listStalledCourts(Request $request, Context $ctx): Result
-    {
-        [$kingdomId, $parkId] = $this->scope($request, $ctx);
-        $rows = $ctx->domain(\Court::class)->getStalledCourts($kingdomId, $parkId);
-        return $this->attention($rows, null);
+        // An unrecorded court is always a published one, so its rows carry no status.
+        return $request->input['query']['reason'] === 'stalled'
+            ? $this->attention($court->getStalledCourts($kingdomId, $parkId), null)
+            : $this->attention($court->getUnrecordedCourts($kingdomId, $parkId), 'published');
     }
 
     #[OA\Get(

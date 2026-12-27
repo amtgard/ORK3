@@ -64,6 +64,30 @@ final class RouterTest extends TestCase
         $this->assertSame($params, $got);
     }
 
+    public function testRulesChosenByTheTypeInThePath(): void
+    {
+        $op = [
+            'id' => 'setThing',
+            'params' => ['type' => 'object', 'properties' => ['owner_type' => ['type' => 'string', 'enum' => ['park', 'event']], 'owner_id' => ['type' => 'integer']]],
+            'scope' => ['by' => 'path.owner_type', 'when' => ['park' => 'org:write', 'event' => 'events:write']],
+            'policy' => ['by' => 'path.owner_type', 'when' => ['park' => ['name' => 'park'], 'event' => ['name' => 'event']]],
+        ];
+        $router = new Router(['static' => [], 'dynamic' => ['PUT' => [['#^/v2/things/([^/]+)/(\d+)$#D', ['owner_type', 'owner_id'], 0]]], 'ops' => [$op]]);
+        [$event, $params] = $router->match('PUT', '/v2/things/event/7');
+        $this->assertSame(['events:write', ['name' => 'event']], [$event['scope'], $event['policy']]);
+        $this->assertSame(['owner_type' => 'event', 'owner_id' => 7], $params);
+        [$park] = $router->match('PUT', '/v2/things/park/7');
+        $this->assertSame(['org:write', ['name' => 'park']], [$park['scope'], $park['policy']], 'the table itself is not changed by a match');
+        foreach (['/v2/things/player/7', '/v2/things/Park/7', '/v2/things/when/7'] as $path) {
+            try {
+                $router->match('PUT', $path);
+                $this->fail("$path matched");
+            } catch (Problem $e) {
+                $this->assertSame(404, $e->status, $path);
+            }
+        }
+    }
+
     public static function notFounds(): array
     {
         return [

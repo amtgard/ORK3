@@ -16,7 +16,7 @@ return [
         . 'While court runs, [announce that you are viewing it](op:touchCourtPresence) so several managers see each other, poll [its live state](op:getCourtState), and [stage each line](op:stageCourtLine) as it is given. [Mark it printed](op:markCourtPrinted) when the packet goes to paper. '
         . '[The notes](op:listCourtNotes) hold the court\'s reminders and share its running order: [add one](op:createCourtNote), [change it](op:updateCourtNote) or [remove it](op:deleteCourtNote). '
         . 'When court is over, [finalize it](op:finalizeCourt): every staged line is granted on the players\' records, the recommendations behind them are closed as granted, and the court is completed; a complete court is never changed again. '
-        . 'Afterwards, the follow-up lists show [courts with lines staged but never finalized](op:listStalledCourts) and [published courts with nothing recorded](op:listUnrecordedCourts); [completed courts](op:listCourtReports) and [a court\'s report](op:getCourtReport) show what was given. A court is fully recorded when finalizing answers `completed: true` and no line of it is still `planned`, `announced` or `staged`.',
+        . 'Afterwards, [the courts that need attention](op:listCourtsAttention) are those with lines staged but never finalized and those published with nothing recorded; [completed courts](op:listCourtReports) and [a court\'s report](op:getCourtReport) show what was given. A court is fully recorded when finalizing answers `completed: true` and no line of it is still `planned`, `announced` or `staged`.',
     'operations' => [
         'listCourts',
         'createCourt',
@@ -32,8 +32,7 @@ return [
         'deleteCourtNote',
         'updateCourtNote',
         'finalizeCourt',
-        'listStalledCourts',
-        'listUnrecordedCourts',
+        'listCourtsAttention',
         'listCourtReports',
         'getCourtReport',
     ],

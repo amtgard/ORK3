@@ -14,6 +14,7 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\OfficerRoles;
+use Ork\Api\V2\Support\ParkOrKingdom;
 
 /**
  * Rosters family, part 1 (catalog sections 4, 5 and 13): the kingdom and park rosters and the officer directory.
@@ -29,19 +30,20 @@ final class RostersResource
     private const DEFAULT_LIMIT = 50;
 
     #[OA\Get(
-        path: '/v2/kingdoms/{kingdom_id}/players',
-        operationId: 'listKingdomPlayers',
-        summary: 'List a kingdom\'s player roster',
-        description: 'Returns the players whose home is in the kingdom (and, when the kingdom counts its principalities in its statistics, '
-            . 'in those principalities), ordered by player id, one page at a time: persona, home park, status, last sign-in and the kingdom '
-            . 'offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with `include_legends=true`; `suspended` '
+        path: '/v2/rosters/{org_type}/{org_id}',
+        operationId: 'listRoster',
+        summary: 'List the player roster of a park or kingdom',
+        description: 'Returns the players whose home is the park or is in the kingdom (and, when the kingdom counts its principalities in its statistics, '
+            . 'in those principalities), ordered by player id, one page at a time: persona, home park, status, last sign-in and the offices of '
+            . 'that park or kingdom each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with `include_legends=true`; `suspended` '
             . 'narrows to players under a current suspension (true) or the others (false). Real names follow each player\'s own rules '
             . '(always for officers over that player\'s home park or kingdom and admins); the waiver flag is for the player, those officers '
             . 'and admins only (rule `player.self_or_officer`) and the ban flag for those officers and admins only. There is no email and never a username. A read only: nothing is written. Any application key with '
             . '`reports:read` may call it.',
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
-            new OA\Parameter(ref: '#/components/parameters/KingdomId'),
+            new OA\Parameter(ref: '#/components/parameters/OrgType'),
+            new OA\Parameter(ref: '#/components/parameters/OrgId'),
             new OA\Parameter(name: 'include_inactive', in: 'query', required: false, description: 'True also lists retired (inactive) players.', schema: new OA\Schema(type: 'boolean', example: false)),
             new OA\Parameter(name: 'include_legends', in: 'query', required: false, description: 'True also lists Legends (In Memoriam profiles), retired or not; other retired players still need `include_inactive`.', schema: new OA\Schema(type: 'boolean', example: false)),
             new OA\Parameter(name: 'suspended', in: 'query', required: false, description: 'True keeps only players under a current suspension; false keeps only the others.', schema: new OA\Schema(type: 'boolean', example: true)),
@@ -65,54 +67,11 @@ final class RostersResource
             'ork-replaces' => ['Report/GetPlayerRoster'],
         ]
     )]
-    public function listKingdomPlayers(Request $request, Context $ctx): Result
+    public function list(Request $request, Context $ctx): Result
     {
-        $kingdomId = $request->params['kingdom_id'];
-        Exists::kingdom($ctx, $kingdomId);
-        return $this->roster($ctx, 'listKingdomPlayers', 'kingdom', $kingdomId, $request->input['query']);
-    }
+        [$type, $id] = ParkOrKingdom::of($request, $ctx);
 
-    #[OA\Get(
-        path: '/v2/parks/{park_id}/players',
-        operationId: 'listParkPlayers',
-        summary: 'List a park\'s player roster',
-        description: 'Returns the players whose home park is the park, ordered by player id, one page at a time: persona, status, last '
-            . 'sign-in and the park offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with '
-            . '`include_legends=true`; `suspended` narrows to players under a current suspension (true) or the others (false). Real names '
-            . 'follow each player\'s own rules (always for officers over that player\'s home park or kingdom and admins); the waiver flag is for the player, those officers and admins only '
-            . '(rule `player.self_or_officer`) and the ban flag for those officers and admins only. There is no email and never a username. A read only: nothing is written. '
-            . 'Any application key with `reports:read` may call it.',
-        security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
-        parameters: [
-            new OA\Parameter(ref: '#/components/parameters/ParkId'),
-            new OA\Parameter(name: 'include_inactive', in: 'query', required: false, description: 'True also lists retired (inactive) players.', schema: new OA\Schema(type: 'boolean', example: false)),
-            new OA\Parameter(name: 'include_legends', in: 'query', required: false, description: 'True also lists Legends (In Memoriam profiles), retired or not; other retired players still need `include_inactive`.', schema: new OA\Schema(type: 'boolean', example: false)),
-            new OA\Parameter(name: 'suspended', in: 'query', required: false, description: 'True keeps only players under a current suspension; false keeps only the others.', schema: new OA\Schema(type: 'boolean', example: true)),
-            new OA\Parameter(ref: '#/components/parameters/Limit'),
-            new OA\Parameter(ref: '#/components/parameters/Cursor'),
-        ],
-        responses: [
-            new OA\Response(response: 200, description: 'One page of the roster.', content: new OA\JsonContent(ref: '#/components/schemas/RosterPlayerListEnvelope')),
-            new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
-            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
-            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: [
-            'ork-scope' => 'reports:read',
-            'ork-policy' => ['name' => 'key'],
-            'ork-cost' => 1,
-            'ork-person-level' => true,
-            'ork-replaces' => ['Report/GetPlayerRoster'],
-        ]
-    )]
-    public function listParkPlayers(Request $request, Context $ctx): Result
-    {
-        $parkId = $request->params['park_id'];
-        Exists::park($ctx, $parkId);
-        return $this->roster($ctx, 'listParkPlayers', 'park', $parkId, $request->input['query']);
+        return $this->roster($ctx, $type, $id, $request->input['query']);
     }
 
     #[OA\Get(
@@ -193,9 +152,10 @@ final class RostersResource
     // ---- helpers ------------------------------------------------------------------------------------------------
 
     /** One roster page, cursor bound to the operation, the org and the filters. */
-    private function roster(Context $ctx, string $opId, string $scopeType, int $scopeId, array $q): Result
+    private function roster(Context $ctx, string $scopeType, int $scopeId, array $q): Result
     {
         $filters = [
+            'scope_type' => $scopeType,
             'scope_id' => $scopeId,
             'include_inactive' => (bool) ($q['include_inactive'] ?? false),
             'include_legends' => (bool) ($q['include_legends'] ?? false),
@@ -204,14 +164,14 @@ final class RostersResource
         $after = null;
         if (isset($q['cursor'])) {
             // The cursor holds only the id of the last row returned; every row of a page is returned.
-            $pos = Cursor::decode((string) $q['cursor'], $opId, $filters);
+            $pos = Cursor::decode((string) $q['cursor'], 'listRoster', $filters);
             if (!is_int($pos['id'] ?? null)) {
                 throw new Problem(400, ErrorCodes::INVALID_CURSOR, 'Invalid cursor', 'Malformed cursor.');
             }
             $after = ['id' => $pos['id']];
         }
         $page = $ctx->domain(\ApiDataRosters::class)->roster_page($scopeType, $scopeId, $filters, (int) ($q['limit'] ?? self::DEFAULT_LIMIT), $after);
-        $next = $page['next'] === null ? null : Cursor::encode($page['next'], $opId, $filters);
+        $next = $page['next'] === null ? null : Cursor::encode($page['next'], 'listRoster', $filters);
 
         // A list of people is a per-person collection, so the name rules and the officer tier are evaluated
         // against each player.

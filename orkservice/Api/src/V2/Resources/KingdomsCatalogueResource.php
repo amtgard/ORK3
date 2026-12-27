@@ -9,13 +9,12 @@ use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
-use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\KingdomMapping;
 
 /**
- * Kingdoms family, part 2 (catalog section 4): park titles, officers, the award catalogue and the award picker
- * groups. Part 1 is KingdomsResource. Every route is public; the officer list widens with an actor (real names).
+ * Kingdoms family, part 2 (catalog section 4): park titles, the award catalogue and the award picker
+ * groups. Part 1 is KingdomsResource. Every route is public.
  */
 final class KingdomsCatalogueResource
 {
@@ -48,56 +47,6 @@ final class KingdomsCatalogueResource
         $items = KingdomMapping::parkTitles((array) ($payload['ParkTitles'] ?? []));
 
         return Result::collection($items, 'KingdomParkTitle', null, null, ['count' => count($items)]);
-    }
-
-    #[OA\Get(
-        path: '/v2/kingdoms/{kingdom_id}/officers',
-        operationId: 'listKingdomOfficers',
-        summary: 'List a kingdom\'s officers',
-        description: 'Returns who holds each kingdom office (monarch, regent, prime minister, champion, GMR), in that order; a vacant office '
-            . 'is not listed. Anyone may see the office and the officer\'s persona. Real given name and surname are shown only to '
-            . 'officers with edit authority over the kingdom and to admins. There is no email and never a username.',
-        security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
-        responses: [
-            new OA\Response(response: 200, description: 'The officers.', content: new OA\JsonContent(ref: '#/components/schemas/OfficerListEnvelope')),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: [
-            'ork-scope' => 'public',
-            'ork-policy' => ['name' => 'public'],
-            'ork-cost' => 1,
-            'ork-cache' => 300,
-            'ork-actor-adds' => 'the real given name and surname of each officer, when the caller has edit authority over the kingdom',
-            'ork-replaces' => ['Kingdom/GetOfficers'],
-        ]
-    )]
-    public function listOfficers(Request $request, Context $ctx): Result
-    {
-        $kingdomId = $request->params['kingdom_id'];
-        Exists::kingdom($ctx, $kingdomId);
-
-        // GetOfficers answers status 4 with an empty Officers list when the kingdom has none: an empty list,
-        // since the kingdom exists. The token lets the domain include the names for an officer; the Presenter then
-        // applies the officer tier again, so nothing depends on the domain alone.
-        $r = $ctx->domain(\Kingdom::class)->GetOfficers(['KingdomId' => $kingdomId, 'Token' => $ctx->token()]);
-        $rows = (array) ($r['Officers'] ?? []);
-        if ($rows === [] && (int) ($r['Status']['Status'] ?? 1) === 4) {
-            return Result::collection([], 'Officer', null, null, ['count' => 0]);
-        }
-        $rows = (array) (DomainResult::nested($r)->orThrow()->payload()['Officers'] ?? []);
-
-        $items = [];
-        foreach ($rows as $o) {
-            $officer = KingdomMapping::officer($o);
-            if ($officer !== null) { // an office outside the five shared roles, or a row whose holder is gone, is dropped
-                $items[] = $officer;
-            }
-        }
-
-        // The officer tier of the real names is edit authority over the kingdom, so the Subject is the kingdom.
-        return Result::collection($items, 'Officer', null, static fn (): Subject => Subject::kingdom($kingdomId), ['count' => count($items)]);
     }
 
     #[OA\Get(

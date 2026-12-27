@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W14MediaTestCase.php';
 
 /**
- * DELETE /{entity}/{id}/banner and POST /{entity}/{id}/banner/copies for players, parks, kingdoms, units and events
+ * DELETE /v2/banners/{owner_type}/{owner_id} and POST …/copies for players, parks, kingdoms, units and events
  * (ten operations, two shared handlers). Every file a test makes is removed by the fixture; counts are scoped to fixture ids.
  */
 final class MediaBannerRemoveCopyWriteTest extends W14MediaTestCase
@@ -14,7 +14,7 @@ final class MediaBannerRemoveCopyWriteTest extends W14MediaTestCase
 
     private function url(string $entity, int $id, string $tail = ''): string
     {
-        return "/v2/{$entity}s/$id/banner$tail";
+        return "/v2/banners/$entity/$id$tail";
     }
 
     private function delete(string $entity, int $id, int $actor, array $opts = []): \Ork\Api\Kernel\Response
@@ -24,7 +24,7 @@ final class MediaBannerRemoveCopyWriteTest extends W14MediaTestCase
 
     private function copy(string $entity, int $targetId, int $sourceId, int $actor, array $opts = []): \Ork\Api\Kernel\Response
     {
-        return $this->call('POST', $this->url($entity, $targetId, '/copies'), $opts + ['key' => $this->key(), 'actor' => $actor, 'body' => ["source_{$entity}_id" => $sourceId]]);
+        return $this->call('POST', $this->url($entity, $targetId, '/copies'), $opts + ['key' => $this->key(), 'actor' => $actor, 'body' => ['source_id' => $sourceId]]);
     }
 
     /** A banner on file as an earlier upload would have left it, with non-default settings. */
@@ -37,9 +37,9 @@ final class MediaBannerRemoveCopyWriteTest extends W14MediaTestCase
     public function testBoundaries(): void
     {
         foreach (self::ENTITIES as $e) {
-            $t = [$e . '_id' => $this->w->id($e)];
-            $this->assertBoundary('delete' . ucfirst($e) . 'Banner', $t);
-            $this->assertBoundary('copy' . ucfirst($e) . 'Banner', $t, ["source_{$e}_id" => $this->w->id($e, 2)]);
+            $t = ['owner_id' => $this->w->id($e)];
+            $this->assertBoundary('deleteBanner@' . $e, $t);
+            $this->assertBoundary('copyBanner@' . $e, $t, ['source_id' => $this->w->id($e, 2)]);
         }
     }
 
@@ -174,7 +174,7 @@ final class MediaBannerRemoveCopyWriteTest extends W14MediaTestCase
         $id = $this->w->id('unit');
         $o = $this->w->id('unit', 2);
         $a = $this->w->unitOwner;
-        foreach ([[], ['source_unit_id' => '12'], ['source_unit_id' => 0], ['source_park_id' => $o], ['source_unit_id' => $o, 'source_url' => 'http://x']] as $body) {
+        foreach ([[], ['source_id' => '12'], ['source_id' => 0], ['source_unit_id' => $o], ['source_id' => $o, 'source_url' => 'http://x']] as $body) {
             $r = $this->call('POST', $this->url('unit', $id, '/copies'), ['key' => $this->key(), 'actor' => $a, 'body' => $body]);
             $this->assertProblem($r, 422, 'validation_failed');
         }
@@ -185,7 +185,7 @@ final class MediaBannerRemoveCopyWriteTest extends W14MediaTestCase
         $owner = $this->w->parkEdit;
         $acting = $this->actingKey($owner);
         $this->seedBanner('park', $this->w->parkA2);
-        $r = $this->call('POST', $this->url('park', $this->w->parkA, '/copies'), ['key' => $acting, 'body' => ['source_park_id' => $this->w->parkA2]]);
+        $r = $this->call('POST', $this->url('park', $this->w->parkA, '/copies'), ['key' => $acting, 'body' => ['source_id' => $this->w->parkA2]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $rows = $this->auditRows($this->lastRequest->requestId);
         $this->assertSame(['request.write'], array_column($rows, 'event'));

@@ -162,30 +162,4 @@ final class KingdomMapping
             'period_length' => (int) $t['Length'],
         ], $titles);
     }
-
-    /** One domain officer row (as Kingdom::GetOfficers returns it) to `Officer`; null for an office outside the five roles or a vacant seat. */
-    public static function officer(array $o): ?array
-    {
-        $playerId = (int) ($o['MundaneId'] ?? 0);
-        $role = OfficerRoles::map($o['OfficerRole'] ?? null);
-        if ($role === null || $playerId <= 0) {
-            return null;
-        }
-        return [
-            'role' => $role,
-            'player_id' => $playerId,
-            'persona' => (string) ($o['Persona'] ?? ''),
-            'given_name' => Values::text($o['GivenName'] ?? null),
-            'surname' => Values::text($o['Surname'] ?? null),
-        ];
-    }
-
-    /** The domain office name of an API role (`prime_minister` -> `Prime Minister`), or null for a role outside the five. */
-    public static function officeName(string $role): ?string
-    {
-        $name = array_search($role, [
-            'Monarch' => 'monarch', 'Regent' => 'regent', 'Prime Minister' => 'prime_minister', 'Champion' => 'champion', 'GMR' => 'gmr',
-        ], true);
-        return $name === false ? null : $name;
-    }
 }

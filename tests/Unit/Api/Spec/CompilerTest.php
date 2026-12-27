@@ -567,16 +567,23 @@ final class CompilerTest extends TestCase
         $single = $schemas['FixturePlayerEnvelope'];
         $this->assertSame(['data', 'links'], $single['required']);
         $this->assertSame(['data', 'meta', 'links'], array_keys($single['properties']));
-        $this->assertSame(['self'], array_keys($single['properties']['links']['properties']));
+        $this->assertSame('#/components/schemas/ItemLinks', $single['properties']['links']['$ref']);
+        $this->assertSame(['self'], array_keys($schemas['ItemLinks']['properties']));
         $list = $schemas['FixturePlayerListEnvelope'];
-        $this->assertSame(['string', 'null'], $list['properties']['meta']['properties']['next_cursor']['type']);
-        $this->assertSame(['self', 'next'], $list['properties']['links']['required']);
+        $this->assertSame(['#/components/schemas/ListMeta', '#/components/schemas/ListLinks'], [$list['properties']['meta']['$ref'], $list['properties']['links']['$ref']]);
+        $this->assertSame(['string', 'null'], $schemas['ListMeta']['properties']['next_cursor']['type']);
+        $this->assertSame(['self', 'next'], $schemas['ListLinks']['required']);
         $this->assertSame('#/components/schemas/FixturePlayer', $list['properties']['data']['items']['$ref']);
+
+        foreach (OpenApi::envelopeParts() as $part => $schema) {
+            $this->assertSame(json_decode(json_encode($schema), true), $schemas[$part]);
+            $this->assertTrue(SchemaCompiler::isSynthesised($part), $part);
+        }
 
         // only envelopes that are referenced exist, and none is compiled for the presenter
         $this->assertArrayNotHasKey('FixtureParkEnvelope', $schemas);
         foreach (array_keys(self::schemas()) as $name) {
-            $this->assertFalse(SchemaCompiler::isEnvelope($name), $name);
+            $this->assertFalse(SchemaCompiler::isSynthesised($name), $name);
         }
     }
 
@@ -588,11 +595,11 @@ final class CompilerTest extends TestCase
         $this->assertSame('#/components/schemas/FixturePlayerListEnvelope', $schema['allOf'][0]['$ref']);
         $truncated = $schema['allOf'][1]['properties']['meta']['properties']['truncated'];
         $this->assertSame(['type' => 'boolean', 'description' => 'True when the list was cut at the cap.', 'example' => false], $truncated);
-        // the shared envelope component is untouched, and an operation without the declaration keeps its bare $ref
+        // the shared paging meta is untouched, and an operation without the declaration keeps its bare $ref
         $this->assertSame(['count', 'next_cursor'], (function (array $p): array {
             ksort($p);
             return array_keys($p);
-        })($spec['components']['schemas']['FixturePlayerListEnvelope']['properties']['meta']['properties']));
+        })($spec['components']['schemas']['ListMeta']['properties']));
         $this->assertSame(['$ref' => '#/components/schemas/FixturePlayerEnvelope'], $spec['paths']['/v2/fixture-players/{player_id}']['get']['responses']['200']['content']['application/json']['schema']);
         $this->assertArrayNotHasKey('meta', self::op('getFixturePlayer')['response']);
     }

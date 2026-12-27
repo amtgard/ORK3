@@ -52,14 +52,14 @@ final class WeatherParkTest extends ApiTestCase
     public function testBoundaryOfEveryRoute(): void
     {
         $this->assertBoundary('getParkWeather', ['park_id' => $this->wx->park]);
-        // The two archive routes have a required query (`date`), and the kernel validates the query before it runs the
-        // policy, so assertBoundary's no-actor case would see 422: their boundary cases are written out below.
+        // The archive has a required query (`date`), and the kernel validates the query before it runs the
+        // policy, so assertBoundary's no-actor case would see 422: its boundary cases are written out below.
     }
 
     public function testArchiveBoundaryCases(): void
     {
         $q = ['lat' => 1, 'lng' => 1, 'date' => self::OLD];
-        foreach ([['/v2/weather/archive', $q], ['/v2/parks/' . $this->wx->park . '/weather/archive', ['date' => self::OLD]]] as [$path, $query]) {
+        foreach ([['/v2/weather/archive', $q], ['/v2/weather/archive', ['park_id' => $this->wx->park, 'date' => self::OLD]]] as [$path, $query]) {
             $this->assertProblem($this->call('GET', $path, ['query' => $query]), 401, 'key_required');
             $this->assertProblem($this->call('GET', $path, ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']], 'actor' => $this->actor, 'query' => $query]), 403, 'insufficient_scope');
             $this->assertProblem($this->call('GET', $path, ['key' => self::ARCH_KEY, 'query' => $query]), 401, 'actor_required');
@@ -268,7 +268,7 @@ final class WeatherParkTest extends ApiTestCase
     public function testParkArchiveSharesTheCoordinateEntry(): void
     {
         $this->cacheArchive(44.97, -93.26, self::OLD, $this->answer());
-        $r = $this->call('GET', '/v2/parks/' . $this->wx->park . '/weather/archive', ['key' => self::ARCH_KEY, 'actor' => $this->actor, 'query' => ['date' => self::OLD]]);
+        $r = $this->call('GET', '/v2/weather/archive', ['key' => self::ARCH_KEY, 'actor' => $this->actor, 'query' => ['park_id' => $this->wx->park, 'date' => self::OLD]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'WeatherArchive');
         $this->assertEquals(44.97, $this->json($r)['data']['lat']);
@@ -279,14 +279,17 @@ final class WeatherParkTest extends ApiTestCase
     {
         $q = ['date' => self::OLD];
         $o = ['key' => self::ARCH_KEY, 'actor' => $this->actor];
-        $this->assertProblem($this->call('GET', '/v2/parks/2147000000/weather/archive', $o + ['query' => $q]), 404, 'not_found');
+        $this->assertProblem($this->call('GET', '/v2/weather/archive', $o + ['query' => $q + ['park_id' => 2147000000]]), 404, 'not_found');
         $bare = $this->fx->insert('park', ['kingdom_id' => $this->wx->kingdom, 'name' => 'WXbare' . $this->wx->tag, 'abbreviation' => 'WB', 'active' => 'Active']);
-        $r = $this->call('GET', "/v2/parks/$bare/weather/archive", $o + ['query' => $q]);
+        $r = $this->call('GET', '/v2/weather/archive', $o + ['query' => $q + ['park_id' => $bare]]);
         $this->assertProblem($r, 404, 'not_found');
         $this->assertSame(0, $this->counter('weather_archive', (string) $this->actor), 'no coordinates: nothing is charged');
-        $r = $this->call('GET', '/v2/parks/' . $this->wx->park . '/weather/archive', $o + ['query' => ['date' => date('Y-m-d')]]);
+        $r = $this->call('GET', '/v2/weather/archive', $o + ['query' => ['park_id' => $this->wx->park, 'date' => date('Y-m-d')]]);
         $this->assertProblem($r, 422, 'validation_failed');
-        $this->assertProblem($this->call('GET', '/v2/parks/' . $this->wx->park . '/weather/archive', $o), 422, 'validation_failed');
+        $this->assertProblem($this->call('GET', '/v2/weather/archive', $o + ['query' => ['park_id' => $this->wx->park]]), 422, 'validation_failed');
+        foreach ([$q, $q + ['lat' => 1], $q + ['park_id' => $this->wx->park, 'lat' => 1, 'lng' => 1]] as $place) {
+            $this->assertProblem($this->call('GET', '/v2/weather/archive', $o + ['query' => $place]), 422, 'validation_failed');
+        }
     }
 
     public function testArchiveRoutesNeedASignedInCaller(): void

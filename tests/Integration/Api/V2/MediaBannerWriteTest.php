@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W14MediaTestCase.php';
 
 /**
- * PUT (upload) and PATCH (settings) /{players,parks,kingdoms,units,events}/{id}/banner, ten operations on two shared handlers.
+ * PUT (upload) and PATCH (settings) /v2/banners/{owner_type}/{owner_id} for the five types.
  * Every upload test removes its files (fixture cleanup); counts are scoped to fixture ids.
  */
 final class MediaBannerWriteTest extends W14MediaTestCase
@@ -14,7 +14,7 @@ final class MediaBannerWriteTest extends W14MediaTestCase
 
     private function url(string $entity, int $id): string
     {
-        return "/v2/{$entity}s/$id/banner";
+        return "/v2/banners/$entity/$id";
     }
 
     private function put(string $entity, int $id, string $bytes, int $actor, array $fields = [], array $opts = [], string $partType = 'image/png'): \Ork\Api\Kernel\Response
@@ -30,9 +30,9 @@ final class MediaBannerWriteTest extends W14MediaTestCase
     public function testBoundaries(): void
     {
         foreach (self::ENTITIES as $e) {
-            $t = [$e . '_id' => $this->w->id($e)];
-            $this->assertBoundary('set' . ucfirst($e) . 'Banner', $t);
-            $this->assertBoundary('update' . ucfirst($e) . 'Banner', $t, ['offset_x' => 40]);
+            $t = ['owner_id' => $this->w->id($e)];
+            $this->assertBoundary('setBanner@' . $e, $t);
+            $this->assertBoundary('updateBanner@' . $e, $t, ['offset_x' => 40]);
         }
     }
 

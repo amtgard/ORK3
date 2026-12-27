@@ -78,39 +78,6 @@ final class ParkMapping
     }
 
     /**
-     * The park's officers in the five shared roles, as `GET /v2/parks/{park_id}/officers` lists them.
-     *
-     * @return list<array<string,mixed>>
-     */
-    public static function officers(Context $ctx, int $parkId): array
-    {
-        // GetOfficers answers status 4 when the park has no officers (a vacant park): an empty list, since the park
-        // exists. The token lets the domain blank the real names for a caller without authority; the Presenter
-        // applies the officer tier again per person.
-        $raw = $ctx->domain(\Park::class)->GetOfficers(['ParkId' => $parkId, 'Token' => $ctx->token()]);
-        $officers = (array) ($raw['Officers'] ?? []);
-        if ($officers !== [] || (int) ($raw['Status']['Status'] ?? 1) !== 4) {
-            $officers = (array) (DomainResult::nested($raw)->orThrow()->payload()['Officers'] ?? []);
-        }
-        $items = [];
-        foreach ($officers as $o) {
-            $role = OfficerRoles::map($o['OfficerRole'] ?? null);
-            if ($role === null || (int) ($o['MundaneId'] ?? 0) <= 0) {
-                continue;
-            }
-            $items[] = [
-                'role' => $role,
-                'player_id' => (int) $o['MundaneId'],
-                'persona' => (string) ($o['Persona'] ?? ''),
-                'given_name' => Values::text($o['GivenName'] ?? null),
-                'surname' => Values::text($o['Surname'] ?? null),
-            ];
-        }
-
-        return $items;
-    }
-
-    /**
      * One park day from a GetParkDays row.
      *
      * @param array<string,mixed> $d

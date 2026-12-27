@@ -20,52 +20,45 @@ use Ork\Api\Kernel\Request;
  */
 final class MediaWriteSupport
 {
-    /** Entity keys in the order the routes are published: the path parameter of each is `<key>_id`. */
-    public const ENTITIES = ['player', 'park', 'kingdom', 'unit', 'event'];
-
     /** The player's edit authority: the player, or an officer over the player's home park or kingdom. */
-    private const PLAYER_EDIT = ['any' => [
-        ['name' => 'self', 'player' => 'path.player_id'],
-        ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'edit'],
+    private const PLAYER = ['any' => [
+        ['name' => 'self', 'player' => 'path.owner_id'],
+        ['name' => 'player.officer', 'player' => 'path.owner_id', 'role' => 'edit'],
     ]];
 
-    /** Edit authority per entity for heraldry and the player image. Units use `create`, as every unit write (catalog 12). */
-    public const EDIT = [
-        'player' => self::PLAYER_EDIT,
-        'park' => ['name' => 'park', 'id' => 'path.park_id', 'role' => 'edit'],
-        'kingdom' => ['name' => 'kingdom', 'id' => 'path.kingdom_id', 'role' => 'edit'],
-        'unit' => ['name' => 'unit', 'id' => 'path.unit_id', 'role' => 'create'],
-        'event' => ['name' => 'event', 'id' => 'path.event_id', 'role' => 'edit'],
-    ];
+    private const PARK = ['name' => 'park', 'id' => 'path.owner_id', 'role' => 'edit'];
+    private const KINGDOM = ['name' => 'kingdom', 'id' => 'path.owner_id', 'role' => 'edit'];
+    /** Units use `create`, as every unit write (catalog 12). */
+    private const UNIT = ['name' => 'unit', 'id' => 'path.owner_id', 'role' => 'create'];
+    private const EVENT = ['name' => 'event', 'id' => 'path.owner_id', 'role' => 'edit'];
 
-    /** Edit authority per entity for banners: as EDIT, and an event's staff with the `manage` capability. */
-    public const BANNER_EDIT = [
-        'player' => self::PLAYER_EDIT,
-        'park' => ['name' => 'park', 'id' => 'path.park_id', 'role' => 'edit'],
-        'kingdom' => ['name' => 'kingdom', 'id' => 'path.kingdom_id', 'role' => 'edit'],
-        'unit' => ['name' => 'unit', 'id' => 'path.unit_id', 'role' => 'create'],
-        'event' => ['any' => [
-            ['name' => 'event', 'id' => 'path.event_id', 'role' => 'edit'],
-            ['name' => 'event.cap', 'event' => 'path.event_id', 'cap' => 'manage'],
-        ]],
-    ];
+    /** Edit authority for heraldry, by the type in the path. */
+    public const EDIT = ['by' => 'path.owner_type', 'when' => [
+        'player' => self::PLAYER, 'park' => self::PARK, 'kingdom' => self::KINGDOM, 'unit' => self::UNIT, 'event' => self::EVENT,
+    ]];
+
+    /** Edit authority for banners: as EDIT, and an event's staff with the `manage` capability. */
+    public const BANNER_EDIT = ['by' => 'path.owner_type', 'when' => [
+        'player' => self::PLAYER, 'park' => self::PARK, 'kingdom' => self::KINGDOM, 'unit' => self::UNIT,
+        'event' => ['any' => [self::EVENT, ['name' => 'event.cap', 'event' => 'path.owner_id', 'cap' => 'manage']]],
+    ]];
+
+    /** The same authority in words, for the route descriptions (they end a sentence that starts "Allowed for"). */
+    public const WHO = self::WHO_OWNERS . 'an event: officers with edit authority over it.' . self::DRAFT;
+    public const BANNER_WHO = self::WHO_OWNERS . 'an event: officers with edit authority over it and staff who can manage it.' . self::DRAFT . ' A retired park is refused (409).';
+
+    private const WHO_OWNERS = ' a player: the player, an officer with edit authority over their home park or kingdom, or an ORK admin acting through a secret key with `admin:write` '
+        . '(a Legend\'s record is refused, 403); a park, kingdom or principality: officers with edit authority over it; a unit: officers with create authority over it '
+        . '(a retired unit is refused, 409); ';
+    private const DRAFT = ' A draft event the caller may not see answers 404.';
 
     /** The `Type` the Banner domain expects. */
     private const TYPES = ['player' => 'Player', 'park' => 'Park', 'kingdom' => 'Kingdom', 'unit' => 'Unit', 'event' => 'Event'];
 
-    /** @return array{0: string, 1: int} the entity key and id the router filled in; 404 when none (a route without one cannot reach a handler) */
-    public static function target(Request $request, string $prefix = ''): array
+    /** @return array{0: string, 1: int} the entity type and id named in the path (the Router admits only the types of `owner_type`) */
+    public static function target(Request $request): array
     {
-        foreach (self::ENTITIES as $entity) {
-            $name = $prefix . $entity . '_id';
-            if (isset($request->params[$name])) {
-                $id = Values::id($request->params[$name]);
-                if ($id !== null) {
-                    return [$entity, $id];
-                }
-            }
-        }
-        throw new Problem(404, ErrorCodes::NOT_FOUND, 'Not found');
+        return [(string) $request->params['owner_type'], (int) $request->params['owner_id']];
     }
 
     public static function type(string $entity): string

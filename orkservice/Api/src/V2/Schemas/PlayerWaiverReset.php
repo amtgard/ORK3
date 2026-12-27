@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Outcome of POST /v2/kingdoms/{kingdom_id}/waiver-resets and /v2/parks/{park_id}/waiver-resets. */
+/** Outcome of POST /v2/waiver-resets/{org_type}/{org_id}. */
 #[OA\Schema(
     schema: 'PlayerWaiverReset',
     description: 'How many waivers a waiver reset cleared.',

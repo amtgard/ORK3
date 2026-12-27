@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/GrantsWriteFixture.php';
 
 /**
- * The admin grant reads (GET /v2/admin/global-admins, GET /v2/admin/permissions) through the real kernel
+ * The admin grant reads (GET /v2/admin/global-admins, GET /v2/authorizations/{scope_type}/{scope_id} as an admin) through the real kernel
  * and the compiled routes (run `php tools/api-spec/build.php` first). The global-admin list is not fixture-scoped (every
  * global admin in the sandbox is on it), so assertions look for the fixture's rows, never at the whole list's size.
  */
@@ -33,15 +33,15 @@ final class AuthorizationGrantsAdminReadTest extends ApiTestCase
         return ['key_type' => 'secret', 'scopes' => ['admin:read'], 'owner_mundane_id' => $this->w->admin];
     }
 
-    private function permissions(int $actor, array $query, ?array $key = null): \Ork\Api\Kernel\Response
+    private function grants(int $actor, string $type, int $id, ?array $key = null): \Ork\Api\Kernel\Response
     {
-        return $this->call('GET', '/v2/admin/permissions', ['key' => $key ?? $this->adminKey(), 'actor' => $actor, 'query' => $query]);
+        $key ??= ['key_type' => 'secret', 'scopes' => ['org:write', 'events:write'], 'owner_mundane_id' => $this->w->admin];
+        return $this->call('GET', "/v2/authorizations/$type/$id", ['key' => $key, 'actor' => $actor]);
     }
 
     public function testBoundaries(): void
     {
         $this->assertBoundary('listAdminGlobalAdmins', []);
-        $this->assertBoundary('listAdminPermissions', [], null, ['scope_type' => 'kingdom', 'scope_id' => $this->w->kA]);
     }
 
     public function testTheGlobalAdminListHasOnlyUnscopedAdminGrants(): void
@@ -67,11 +67,11 @@ final class AuthorizationGrantsAdminReadTest extends ApiTestCase
         }
     }
 
-    public function testPermissionsListsOneScopeLikeItsOwnList(): void
+    public function testAnAdminReadsTheGrantsOfAnyScope(): void
     {
         $aid = $this->w->grant($this->w->grantee, ['kingdom_id' => $this->w->kA], 'create');
         $this->w->seat($this->w->grantee, $this->w->kA, 0, 'Regent', $aid);
-        $r = $this->permissions($this->w->admin, ['scope_type' => 'kingdom', 'scope_id' => $this->w->kA]);
+        $r = $this->grants($this->w->admin, 'kingdom', $this->w->kA);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'AuthorizationScopeGrant');
         $rows = $this->json($r)['data'];
@@ -79,43 +79,52 @@ final class AuthorizationGrantsAdminReadTest extends ApiTestCase
         $this->assertSame('regent', array_column($rows, 'officer_role', 'authorization_id')[$aid]);
         $this->assertTrue(array_column($rows, 'is_office', 'authorization_id')[$aid]);
 
-        // the same rows as the scoped list an officer reads
-        $scoped = $this->call('GET', "/v2/kingdoms/{$this->w->kA}/authorizations", ['key' => ['key_type' => 'secret', 'scopes' => ['org:write']], 'actor' => $this->w->kingdomCreate]);
-        $this->assertSame($rows, $this->json($scoped)['data']);
+        // the same rows as an officer of the scope reads
+        $officer = $this->grants($this->w->kingdomCreate, 'kingdom', $this->w->kA, ['key_type' => 'secret', 'scopes' => ['org:write']]);
+        $this->assertSame($rows, $this->json($officer)['data']);
 
         foreach (['park' => $this->w->parkA, 'event' => $this->w->event, 'unit' => $this->w->unit] as $type => $id) {
-            $p = $this->permissions($this->w->admin, ['scope_type' => $type, 'scope_id' => $id]);
+            $p = $this->grants($this->w->admin, $type, $id);
             $this->assertSame(200, $p->status, (string) $p->body);
             foreach ($this->json($p)['data'] as $row) {
                 $this->assertSame([$type, $id], [$row['scope_type'], $row['scope_id']]);
             }
         }
-        $units = $this->json($this->permissions($this->w->admin, ['scope_type' => 'unit', 'scope_id' => $this->w->unit]))['data'];
+        $units = $this->json($this->grants($this->w->admin, 'unit', $this->w->unit))['data'];
         $this->assertSame([$this->w->unitCreate], array_column($units, 'player_id'));
     }
 
-    public function testOnlyAdminsReadThem(): void
+    public function testOnlyAdminsReadTheGlobalAdmins(): void
     {
-        // a kingdom create holder, even over the scope asked about, with a key that holds admin:read (it is dropped for a non-admin owner)
+        // a kingdom create holder with a key that holds admin:read (it is dropped for a non-admin owner)
         $officerKey = ['key_type' => 'secret', 'scopes' => ['admin:read'], 'owner_mundane_id' => $this->w->kingdomCreate];
-        $this->assertSame(403, $this->permissions($this->w->kingdomCreate, ['scope_type' => 'kingdom', 'scope_id' => $this->w->kA], $officerKey)->status);
         $this->assertSame(403, $this->call('GET', '/v2/admin/global-admins', ['key' => $officerKey, 'actor' => $this->w->kingdomCreate])->status);
-        // a non-admin learns nothing about whether a scope exists
-        $this->assertSame(403, $this->permissions($this->w->kingdomCreate, ['scope_type' => 'kingdom', 'scope_id' => 2147000000], $officerKey)->status);
         // an admin whose key lacks admin:read
         $noScope = ['key_type' => 'secret', 'scopes' => ['org:write'], 'owner_mundane_id' => $this->w->admin];
         $this->assertProblem($this->call('GET', '/v2/admin/global-admins', ['key' => $noScope, 'actor' => $this->w->admin]), 403, 'insufficient_scope');
-        $this->assertProblem($this->permissions($this->w->admin, ['scope_type' => 'kingdom', 'scope_id' => $this->w->kA], $noScope), 403, 'insufficient_scope');
     }
 
-    public function testPermissionsInputs(): void
+    public function testScopeInputs(): void
     {
-        $this->assertProblem($this->permissions($this->w->admin, ['scope_type' => 'kingdom', 'scope_id' => 2147000000]), 404, 'not_found');
-        $this->assertProblem($this->permissions($this->w->admin, ['scope_type' => 'event', 'scope_id' => 2147000000]), 404, 'not_found');
-        $this->assertProblem($this->permissions($this->w->admin, ['scope_type' => 'ork', 'scope_id' => 1]), 422, 'validation_failed');
-        $this->assertProblem($this->permissions($this->w->admin, ['scope_type' => 'kingdom']), 422, 'validation_failed');
-        $this->assertProblem($this->permissions($this->w->admin, ['scope_id' => $this->w->kA]), 422, 'validation_failed');
-        $this->assertProblem($this->permissions($this->w->admin, ['scope_type' => 'kingdom', 'scope_id' => 0]), 422, 'validation_failed');
+        foreach (['kingdom', 'park', 'event', 'unit'] as $type) {
+            $this->assertProblem($this->grants($this->w->admin, $type, 2147000000), 404, 'not_found');
+        }
+        // the global-admin grants are not a scope of this path
+        $this->assertProblem($this->grants($this->w->admin, 'ork', 1), 404, 'not_found');
+        $this->assertSame(404, $this->grants($this->w->admin, 'ork', 0)->status);
+        $this->assertContains($this->grants($this->w->admin, 'kingdom', 0)->status, [404, 422]);
+    }
+
+    /** The key's scope follows the type in the path: `events:write` for an event, `org:write` for the rest. */
+    public function testTheKeyScopeFollowsTheType(): void
+    {
+        $ids = ['kingdom' => $this->w->kA, 'park' => $this->w->parkA, 'event' => $this->w->event, 'unit' => $this->w->unit];
+        foreach ($ids as $type => $id) {
+            foreach (['org:write' => $type !== 'event', 'events:write' => $type === 'event'] as $scope => $allowed) {
+                $r = $this->grants($this->w->admin, $type, $id, ['key_type' => 'secret', 'scopes' => [$scope], 'owner_mundane_id' => $this->w->admin]);
+                $this->assertSame($allowed ? 200 : 403, $r->status, "$type with $scope: " . $r->body);
+            }
+        }
     }
 
     public function testNoRouteWritesAGlobalAdminGrant(): void

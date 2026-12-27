@@ -11,7 +11,8 @@ namespace Ork\Api\Kernel;
  * Trailing slashes are not equivalent. The Router is the only place that casts
  * or range-checks path params: an integer param (route params node type
  * "integer") is cast to int only when it is 1 to 10 digits within 1..4294967295,
- * otherwise that route does not match (404).
+ * otherwise that route does not match (404). A route whose scope or policy depends
+ * on a type in the path is returned with that type's own rules (RouteCases).
  */
 final class Router
 {
@@ -97,7 +98,8 @@ final class Router
             }
             $op = $this->ops[$opIndex];
             $params = $this->typed($op, $names, $m);
-            if ($params !== null) {
+            $op = $params === null ? null : RouteCases::resolve($op, $params);
+            if ($op !== null) {
                 return [$op, $params];
             }
         }

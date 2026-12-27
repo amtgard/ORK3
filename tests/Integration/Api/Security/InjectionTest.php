@@ -87,17 +87,19 @@ final class InjectionTest extends W14MediaTestCase
         $spec = json_decode((string) file_get_contents(dirname(__DIR__, 4) . '/orkservice/Api/spec/openapi.v2.json'), true);
         $routes = require dirname(__DIR__, 4) . '/orkservice/Api/generated/routes.v2.php';
         $byId = [];
-        foreach ($routes['ops'] as $op) {
-            $byId[$op['id']] = $op;
+        foreach (RouteSampler::expand($routes) as $op) {
+            $byId[strtok($op['id'], '@')][] = $op;
         }
         foreach ($spec['paths'] as $template => $methods) {
             foreach ($methods as $method => $o) {
                 if (is_array($o) && isset($o['operationId'], $byId[$o['operationId']])) {
-                    $this->ops[$o['operationId']] = ['method' => strtoupper($method), 'template' => $template, 'route' => $byId[$o['operationId']]];
+                    foreach ($byId[$o['operationId']] as $op) {
+                        $this->ops[$op['id']] = ['method' => strtoupper($method), 'template' => $template, 'route' => $op];
+                    }
                 }
             }
         }
-        $this->assertCount(count($byId), $this->ops, 'every compiled route is in the built spec');
+        $this->assertCount(count(RouteSampler::expand($routes)), $this->ops, 'every compiled route is in the built spec');
 
         $this->errorLog = (string) tempnam(sys_get_temp_dir(), 'h04log');
         $this->oldErrorLog = (string) ini_get('error_log');
@@ -256,7 +258,7 @@ final class InjectionTest extends W14MediaTestCase
         $polyglot = self::polyglot();
         $exif = self::jpegWithExif();
         $fakePdf = "PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n<script>alert(1)</script>\n%%EOF\n";
-        $media = '/^set(Player|Kingdom|Park|Unit|Event)(Heraldry|Banner|Image)$/';
+        $media = '/^set(?:(?<kind>Heraldry|Banner)@(?<entity>\w+)|PlayerImage)$/';
         $n = 0;
         foreach ($this->ops as $id => $op) {
             if (!in_array('multipart/form-data', $op['route']['body_types'] ?? [], true)) {
@@ -266,8 +268,8 @@ final class InjectionTest extends W14MediaTestCase
             $key = $this->keyFor($op['route']);
             $path = $this->pathFor($op);
             $isMedia = preg_match($media, $id, $m) === 1;
-            $entity = $isMedia ? strtolower($m[1]) : '';
-            $kind = $isMedia ? strtolower($m[2]) : '';
+            $entity = $isMedia ? $m['entity'] ?? 'player' : '';
+            $kind = $isMedia ? strtolower($m['kind'] ?? 'image') : '';
             $send = function (string $bytes, string $type) use ($op, $key, $path): Response {
                 $this->limits->reset();
                 $r = $op['method'] === 'POST'
@@ -546,12 +548,13 @@ final class InjectionTest extends W14MediaTestCase
         $params = $op['route']['params']['properties'] ?? [];
         $get = $op['method'] === 'GET';
 
-        return (string) preg_replace_callback('/\{([a-z0-9_]+)\}/', function (array $m) use ($params, $override, $get): string {
+        return (string) preg_replace_callback('/\{([a-z0-9_]+)\}/', function (array $m) use ($op, $params, $override, $get): string {
             $name = $m[1];
             if (isset($override[$name])) {
                 return (string) $override[$name];
             }
             $node = $params[$name] ?? ['type' => 'integer'];
+            $name = RouteSampler::idName($op['route'], $name);
             if ($name === 'occurrence_id') {
                 return (string) $this->occurrence;
             }

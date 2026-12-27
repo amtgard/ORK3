@@ -62,8 +62,8 @@ final class BonusCreditCategoriesWriteTest extends ApiTestCase
     {
         $w = $this->w;
         $this->assertBoundary('createBonusCreditCategory', [], ['scope_type' => 'kingdom', 'scope_id' => $w->k, 'name' => $w->tag . 'B']);
-        $this->assertBoundary('archiveBonusCreditCategory', ['bonus_credit_category_id' => $w->catOnce]);
-        $this->assertBoundary('restoreBonusCreditCategory', ['bonus_credit_category_id' => $w->catArchived]);
+        $this->assertBoundary('setBonusCreditCategoryActive', ['bonus_credit_category_id' => $w->catOnce], ['active' => false]);
+        $this->assertBoundary('setBonusCreditCategoryActive', ['bonus_credit_category_id' => $w->catArchived], ['active' => true]);
         $this->assertSame([], $this->named($w->tag . 'B'));
     }
 
@@ -212,7 +212,7 @@ final class BonusCreditCategoriesWriteTest extends ApiTestCase
     public function testADefinerArchivesAndRestores(): void
     {
         $w = $this->w;
-        $r = $this->req('POST', "/v2/bonus-credit-categories/{$w->catOnce}/archive", null, $w->definer);
+        $r = $this->req('PUT', "/v2/bonus-credit-categories/{$w->catOnce}/active", ['active' => false], $w->definer);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'BonusCreditCategory');
         $this->assertNotNull($this->json($r)['data']['archived_at']);
@@ -220,11 +220,11 @@ final class BonusCreditCategoriesWriteTest extends ApiTestCase
         $this->assertNotNull($archivedAt);
         $this->assertSame((string) $w->definer, (string) $this->cat($w->catOnce)['archived_by']);
         // Again: a no-op, the same time, one audit row.
-        $again = $this->req('POST', "/v2/bonus-credit-categories/{$w->catOnce}/archive", null, $w->definer);
+        $again = $this->req('PUT', "/v2/bonus-credit-categories/{$w->catOnce}/active", ['active' => false], $w->definer);
         $this->assertSame(200, $again->status);
         $this->assertSame($archivedAt, $this->cat($w->catOnce)['archived_at']);
         $this->assertCount(1, $w->dangerAudit('archiveCategory', 'Kingdom', $w->k));
-        $r = $this->req('POST', "/v2/bonus-credit-categories/{$w->catOnce}/restore", null, $w->definer);
+        $r = $this->req('PUT', "/v2/bonus-credit-categories/{$w->catOnce}/active", ['active' => true], $w->definer);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertNull($this->json($r)['data']['archived_at']);
         $this->assertNull($this->cat($w->catOnce)['archived_at']);
@@ -237,31 +237,30 @@ final class BonusCreditCategoriesWriteTest extends ApiTestCase
         $live = $this->cat($w->catOnce);
         $archived = $this->cat($w->catArchived);
         foreach (['far kingdom definer' => $w->farDefiner, 'kingdom edit officer' => $w->editor, 'granter' => $w->granter, 'park officer' => $w->parkOfficer, 'stranger' => $w->stranger] as $who => $actor) {
-            $this->assertProblem($this->req('POST', "/v2/bonus-credit-categories/{$w->catOnce}/archive", null, $actor), 403, 'forbidden');
-            $this->assertProblem($this->req('POST', "/v2/bonus-credit-categories/{$w->catArchived}/restore", null, $actor), 403, 'forbidden');
+            $this->assertProblem($this->req('PUT', "/v2/bonus-credit-categories/{$w->catOnce}/active", ['active' => false], $actor), 403, 'forbidden');
+            $this->assertProblem($this->req('PUT', "/v2/bonus-credit-categories/{$w->catArchived}/active", ['active' => true], $actor), 403, 'forbidden');
             $this->assertSame($live, $this->cat($w->catOnce), $who);
             $this->assertSame($archived, $this->cat($w->catArchived), $who);
         }
         // The other kingdom's category, and an Amtgard-wide one, are not the definer's.
-        $this->assertProblem($this->req('POST', "/v2/bonus-credit-categories/{$w->catFar}/archive", null, $w->definer), 403, 'forbidden');
-        $this->assertProblem($this->req('POST', "/v2/bonus-credit-categories/{$w->catOrk}/archive", null, $w->definer), 403, 'forbidden');
+        $this->assertProblem($this->req('PUT', "/v2/bonus-credit-categories/{$w->catFar}/active", ['active' => false], $w->definer), 403, 'forbidden');
+        $this->assertProblem($this->req('PUT', "/v2/bonus-credit-categories/{$w->catOrk}/active", ['active' => false], $w->definer), 403, 'forbidden');
         $this->assertNull($this->cat($w->catFar)['archived_at']);
         $this->assertNull($this->cat($w->catOrk)['archived_at']);
-        $this->assertProblem($this->req('POST', '/v2/bonus-credit-categories/2147000000/archive', null, $w->definer), 404, 'not_found');
+        $this->assertProblem($this->req('PUT', '/v2/bonus-credit-categories/2147000000/active', ['active' => false], $w->definer), 404, 'not_found');
         // An admin without admin:write is refused; with it, the Amtgard-wide category archives.
-        $this->assertProblem($this->req('POST', "/v2/bonus-credit-categories/{$w->catOrk}/archive", null, $w->admin), 403, 'forbidden');
-        $r = $this->req('POST', "/v2/bonus-credit-categories/{$w->catOrk}/archive", null, $w->admin, ['key_type' => 'secret', 'scopes' => ['credits:write', 'admin:write']]);
+        $this->assertProblem($this->req('PUT', "/v2/bonus-credit-categories/{$w->catOrk}/active", ['active' => false], $w->admin), 403, 'forbidden');
+        $r = $this->req('PUT', "/v2/bonus-credit-categories/{$w->catOrk}/active", ['active' => false], $w->admin, ['key_type' => 'secret', 'scopes' => ['credits:write', 'admin:write']]);
         $this->assertSame(200, $r->status, (string) $r->body);
     }
 
-    public function testARestoreReplayIsOneChange(): void
+    public function testARepeatedRestoreIsOneChange(): void
     {
         $w = $this->w;
-        $h = ['Idempotency-Key' => 'w22-restore-' . $w->tag];
-        $first = $this->req('POST', "/v2/bonus-credit-categories/{$w->catArchived}/restore", null, $w->definer, null, $h);
+        $first = $this->req('PUT', "/v2/bonus-credit-categories/{$w->catArchived}/active", ['active' => true], $w->definer);
         $this->assertSame(200, $first->status, (string) $first->body);
-        $second = $this->req('POST', "/v2/bonus-credit-categories/{$w->catArchived}/restore", null, $w->definer, null, $h);
-        $this->assertSame('true', $this->header($second, 'Idempotent-Replayed'));
+        $second = $this->req('PUT', "/v2/bonus-credit-categories/{$w->catArchived}/active", ['active' => true], $w->definer);
+        $this->assertSame(200, $second->status, (string) $second->body);
         $this->assertCount(1, $w->dangerAudit('restoreCategory', 'Kingdom', $w->k));
     }
 

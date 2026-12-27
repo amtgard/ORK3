@@ -108,10 +108,8 @@ final class KingdomsTest extends ApiTestCase
         $this->assertBoundary('listKingdoms', []);
         $this->assertBoundary('getKingdom', ['kingdom_id' => $this->kingdom]);
         $this->assertBoundary('listKingdomConfiguration', ['kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('listKingdomPrincipalities', ['kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('listKingdomParks', ['kingdom_id' => $this->kingdom]);
         $this->assertBoundary('listKingdomParkTitles', ['kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('listKingdomOfficers', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listOfficers', ['org_type' => 'kingdom', 'org_id' => $this->kingdom]);
         $this->assertBoundary('listKingdomAwards', ['kingdom_id' => $this->kingdom]);
         $this->assertBoundary('listKingdomAwardOptions', ['kingdom_id' => $this->kingdom]);
     }
@@ -254,30 +252,30 @@ final class KingdomsTest extends ApiTestCase
         $this->assertContains($r->status, [403, 404], (string) $r->body);
     }
 
-    // ---- GET /kingdoms/{kingdom_id}/principalities -----------------------------------------------------------
+    // ---- GET /kingdoms?parent_kingdom_id= -----------------------------------------------------------------
 
     public function testPrincipalities(): void
     {
-        $d = $this->ok("/v2/kingdoms/{$this->kingdom}/principalities", 'KingdomSummary')['data'];
+        $d = $this->ok('/v2/kingdoms', 'KingdomSummary', ['query' => ['parent_kingdom_id' => $this->kingdom]])['data'];
         $this->assertCount(1, $d);
         $this->assertSame($this->principality, $d[0]['kingdom_id']);
         $this->assertSame('KP', $d[0]['abbreviation']);
         $this->assertSame($this->kingdom, $d[0]['parent_kingdom_id']);
-        $this->assertSame([], $this->ok("/v2/kingdoms/{$this->emptyKingdom}/principalities", 'KingdomSummary')['data']);
-        $this->assertProblem($this->get('/v2/kingdoms/2147000000/principalities'), 404, 'not_found');
+        $this->assertSame([], $this->ok('/v2/kingdoms', 'KingdomSummary', ['query' => ['parent_kingdom_id' => $this->emptyKingdom]])['data']);
+        $this->assertProblem($this->get('/v2/kingdoms', ['query' => ['parent_kingdom_id' => 2147000000]]), 404, 'not_found');
     }
 
-    // ---- GET /kingdoms/{kingdom_id}/parks --------------------------------------------------------------------
+    // ---- GET /parks?kingdom_id= ------------------------------------------------------------------------------
 
     public function testParksListActiveOnesAndRetiredOnRequest(): void
     {
-        $d = $this->ok("/v2/kingdoms/{$this->kingdom}/parks", 'ParkSummary')['data'];
+        $d = $this->ok('/v2/parks', 'ParkSummary', ['query' => ['kingdom_id' => $this->kingdom]])['data'];
         $this->assertSame([$this->park], array_column($d, 'park_id'));
         $this->assertSame($this->kingdom, $d[0]['kingdom_id']);
         $this->assertSame("{$this->tag} Realm", $d[0]['kingdom_name']);
         $this->assertTrue($d[0]['active']);
 
-        $all = $this->ok("/v2/kingdoms/{$this->kingdom}/parks", 'ParkSummary', ['query' => ['include_inactive' => 'true']])['data'];
+        $all = $this->ok('/v2/parks', 'ParkSummary', ['query' => ['kingdom_id' => $this->kingdom, 'include_inactive' => 'true']])['data'];
         $byId = array_column($all, null, 'park_id');
         $this->assertEqualsCanonicalizing([$this->park, $this->retiredPark], array_keys($byId));
         $this->assertFalse($byId[$this->retiredPark]['active']);
@@ -285,12 +283,11 @@ final class KingdomsTest extends ApiTestCase
 
     public function testAKingdomWithoutParksListsNothing(): void
     {
-        // Kingdom::GetParks answers status 4 for no rows: an empty list after the kingdom is confirmed to exist.
-        $r = $this->get("/v2/kingdoms/{$this->emptyKingdom}/parks");
+        $r = $this->get('/v2/parks', ['query' => ['kingdom_id' => $this->emptyKingdom]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertSame([], $this->json($r)['data']);
         $this->assertSame(0, $this->json($r)['meta']['count']);
-        $this->assertProblem($this->get('/v2/kingdoms/2147000000/parks'), 404, 'not_found');
+        $this->assertProblem($this->get('/v2/parks', ['query' => ['kingdom_id' => 2147000000]]), 404, 'not_found');
     }
 
     public function testReadsLeaveTheConfigurationUntouched(): void
@@ -298,7 +295,7 @@ final class KingdomsTest extends ApiTestCase
         $count = fn () => (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "configuration WHERE type = 'Kingdom' AND id = {$this->kingdom}")->fetchColumn();
         $before = $count();
         $this->get("/v2/kingdoms/{$this->kingdom}");
-        $this->get("/v2/kingdoms/{$this->kingdom}/parks");
+        $this->get('/v2/parks', ['query' => ['kingdom_id' => $this->kingdom]]);
         $this->assertSame($before, $count());
     }
 
@@ -313,11 +310,11 @@ final class KingdomsTest extends ApiTestCase
         $this->assertProblem($this->get('/v2/kingdoms/2147000000/park-titles'), 404, 'not_found');
     }
 
-    // ---- GET /kingdoms/{kingdom_id}/officers -----------------------------------------------------------------
+    // ---- GET /officers/kingdom/{org_id} -----------------------------------------------------------------
 
     public function testOfficersShowPersonasToEveryoneAndNamesToOfficersOnly(): void
     {
-        $r = $this->get("/v2/kingdoms/{$this->kingdom}/officers");
+        $r = $this->get("/v2/officers/kingdom/{$this->kingdom}");
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'Officer');
         $d = $this->json($r)['data'];
@@ -335,7 +332,7 @@ final class KingdomsTest extends ApiTestCase
     public function testStrangersAndOtherKingdomOfficersSeeNoNames(): void
     {
         foreach ([$this->stranger, $this->farOfficer, $this->monarch] as $actor) {
-            $d = $this->json($this->get("/v2/kingdoms/{$this->kingdom}/officers", ['key' => self::PUBLIC_KEY, 'actor' => $actor]))['data'];
+            $d = $this->json($this->get("/v2/officers/kingdom/{$this->kingdom}", ['key' => self::PUBLIC_KEY, 'actor' => $actor]))['data'];
             $this->assertSame(['role', 'player_id', 'persona'], array_keys($d[0]), "actor $actor");
         }
     }
@@ -343,7 +340,7 @@ final class KingdomsTest extends ApiTestCase
     public function testKingdomOfficersAndAdminsSeeTheRealNames(): void
     {
         foreach ([$this->officer, $this->admin] as $actor) {
-            $r = $this->get("/v2/kingdoms/{$this->kingdom}/officers", ['key' => self::PUBLIC_KEY, 'actor' => $actor]);
+            $r = $this->get("/v2/officers/kingdom/{$this->kingdom}", ['key' => self::PUBLIC_KEY, 'actor' => $actor]);
             $this->assertMatchesSchema($r, 'Officer');
             $d = $this->json($r)['data'];
             $this->assertSame(['role', 'player_id', 'persona', 'given_name', 'surname'], array_keys($d[0]), "actor $actor");
@@ -357,10 +354,10 @@ final class KingdomsTest extends ApiTestCase
 
     public function testAKingdomWithoutOfficersListsNothing(): void
     {
-        $r = $this->get("/v2/kingdoms/{$this->emptyKingdom}/officers");
+        $r = $this->get("/v2/officers/kingdom/{$this->emptyKingdom}");
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertSame([], $this->json($r)['data']);
-        $this->assertProblem($this->get('/v2/kingdoms/2147000000/officers'), 404, 'not_found');
+        $this->assertProblem($this->get('/v2/officers/kingdom/2147000000'), 404, 'not_found');
     }
 
     // ---- GET /kingdoms/{kingdom_id}/awards -------------------------------------------------------------------
@@ -431,8 +428,9 @@ final class KingdomsTest extends ApiTestCase
     {
         $count = fn () => (int) $this->pdo->query('SELECT (SELECT COUNT(*) FROM ' . DB_PREFIX . "kingdomaward WHERE kingdom_id = {$this->kingdom}) + (SELECT COUNT(*) FROM " . DB_PREFIX . "officer WHERE kingdom_id = {$this->kingdom}) + (SELECT COUNT(*) FROM " . DB_PREFIX . "parktitle WHERE kingdom_id = {$this->kingdom})")->fetchColumn();
         $before = $count();
-        foreach (['park-titles', 'officers', 'awards', 'award-options'] as $leaf) {
-            $this->get("/v2/kingdoms/{$this->kingdom}/$leaf");
+        $kingdom = "/v2/kingdoms/{$this->kingdom}";
+        foreach (["$kingdom/park-titles", "/v2/officers/kingdom/{$this->kingdom}", "$kingdom/awards", "$kingdom/award-options"] as $path) {
+            $this->assertSame(200, $this->get($path)->status, $path);
         }
         $this->assertSame($before, $count());
     }

@@ -21,9 +21,10 @@ class ApiDataKingdoms extends Ork3
      *
      * @param string|null $q   case-insensitive substring of the name or abbreviation (LIKE wildcards in it are literal)
      * @param bool|null   $active true = active only, false = retired only, null = both
+     * @param int|null    $parent_kingdom_id only the principalities of this kingdom
      * @return list<array<string,mixed>> at most MAX_ROWS rows: kingdom_id, name, abbreviation, parent_kingdom_id, active
      */
-    public function kingdom_list(?string $q, ?bool $active): array
+    public function kingdom_list(?string $q, ?bool $active, ?int $parent_kingdom_id = null): array
     {
         $this->db->Clear();
         $where = [];
@@ -36,6 +37,10 @@ class ApiDataKingdoms extends Ork3
         if ($active !== null) {
             $this->db->st = $active ? 'Active' : 'Retired';
             $where[] = 'active = :st';
+        }
+        if ($parent_kingdom_id !== null) {
+            $this->db->pkid = $parent_kingdom_id;
+            $where[] = 'parent_kingdom_id = :pkid';
         }
         $rs = $this->db->DataSet(
             'SELECT kingdom_id, name, abbreviation, parent_kingdom_id, active FROM ' . DB_PREFIX . 'kingdom'

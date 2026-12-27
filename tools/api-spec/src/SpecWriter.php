@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ork\ApiSpec;
 
 use Ork\Api\Kernel\ErrorCodes;
+use Ork\Api\Kernel\RouteCases;
 
 /**
  * Turns the scanned document into the four build outputs, byte for byte
@@ -106,27 +107,37 @@ final class SpecWriter
 
     /**
      * Creates `<Name>Envelope` / `<Name>ListEnvelope` for every reference to one,
-     * from the data schema `<Name>` (shape: OpenApi::envelopeSchema). A
-     * hand-written envelope component is a build error.
+     * from the data schema `<Name>` (shape: OpenApi::envelopeSchema), and the
+     * components they share (OpenApi::envelopeParts). A hand-written one of
+     * either kind is a build error.
      */
     private static function synthesiseEnvelopes(\stdClass $doc): void
     {
         $schemas = $doc->components->schemas ?? new \stdClass();
         foreach (array_keys(get_object_vars($schemas)) as $name) {
-            if (SchemaCompiler::isEnvelope((string) $name)) {
+            if (SchemaCompiler::isSynthesised((string) $name)) {
                 throw new BuildError("components.schemas.$name: envelope schemas are synthesised by the build, never hand-written");
             }
         }
         $wanted = [];
         self::collectRefs($doc, $wanted);
         ksort($wanted, SORT_STRING);
+        if ($wanted !== [] && !class_exists(\Ork\Api\V2\OpenApi::class)) {
+            throw new BuildError('Ork\\Api\\V2\\OpenApi is not loadable, so envelopes cannot be synthesised');
+        }
+        $add = static function (string $name, array $schema) use ($schemas): void {
+            $schemas->{$name} = json_decode(json_encode($schema, self::JSON_FLAGS), false, 512, JSON_THROW_ON_ERROR);
+        };
+        foreach ($wanted === [] ? [] : \Ork\Api\V2\OpenApi::envelopeParts() as $part => $schema) {
+            $add($part, $schema);
+        }
         foreach (array_keys($wanted) as $envelope) {
             preg_match(SchemaCompiler::ENVELOPE_PATTERN, $envelope, $m);
             $data = $m['name'];
             if (!property_exists($schemas, $data)) {
                 throw new BuildError("$envelope is referenced but its data schema '$data' does not exist");
             }
-            $schemas->{$envelope} = json_decode(json_encode(self::envelopeSchema($data, ($m['list'] ?? '') === 'List'), self::JSON_FLAGS), false, 512, JSON_THROW_ON_ERROR);
+            $add($envelope, \Ork\Api\V2\OpenApi::envelopeSchema($data, ($m['list'] ?? '') === 'List'));
         }
         if (!isset($doc->components)) {
             $doc->components = new \stdClass();
@@ -191,14 +202,6 @@ final class SpecWriter
         }
     }
 
-    private static function envelopeSchema(string $data, bool $list): array
-    {
-        if (class_exists(\Ork\Api\V2\OpenApi::class)) {
-            return \Ork\Api\V2\OpenApi::envelopeSchema($data, $list);
-        }
-        throw new BuildError('Ork\\Api\\V2\\OpenApi is not loadable, so envelopes cannot be synthesised');
-    }
-
     // ----------------------------------------------------------------- Problem
 
     /** Problem.code gets the closed enum from ErrorCodes and the per-code title list. */
@@ -254,7 +257,7 @@ final class SpecWriter
     {
         $scope = $op['x-ork-scope'] ?? null;
         $rows = [];
-        $rows[] = ['Scope', $scope === 'public' || $scope === null ? 'none (public)' : '`' . $scope . '`'];
+        $rows[] = ['Scope', self::scopeText($scope)];
         $rows[] = ['Policy', isset($op['x-ork-policy']) && is_array($op['x-ork-policy']) ? self::policyText($op['x-ork-policy']) : 'undeclared'];
         $rows[] = ['Cost', (string) (int) ($op['x-ork-cost'] ?? 1)];
         if (isset($op['x-ork-cache'])) {
@@ -322,9 +325,34 @@ final class SpecWriter
         'admin' => 'an ORK admin',
     ];
 
+    private static function scopeText(mixed $scope): string
+    {
+        if (RouteCases::is($scope)) {
+            return self::casesText($scope, self::scopeText(...));
+        }
+        return $scope === 'public' || $scope === null ? 'none (public)' : '`' . $scope . '`';
+    }
+
+    /** A rule chosen by a path parameter, types with the same text together: `park` or `kingdom`: X. `event`: Y. */
+    private static function casesText(array $rule, callable $text): string
+    {
+        $types = [];
+        foreach ($rule['when'] as $type => $case) {
+            $types[$text($case)][] = "`$type`";
+        }
+        $parts = [];
+        foreach ($types as $t => $names) {
+            $parts[] = implode(' or ', $names) . ': ' . $t;
+        }
+        return 'by `' . RouteCases::parameter($rule) . '`. ' . implode('. ', $parts);
+    }
+
     /** Readable rendering of an x-ork-policy value (names from plan 3.6, semantics from catalog section 0). */
     public static function policyText(array $policy): string
     {
+        if (RouteCases::is($policy)) {
+            return self::casesText($policy, self::policyText(...));
+        }
         foreach (['any' => ' or ', 'all' => ' and '] as $combinator => $glue) {
             if (isset($policy[$combinator]) && is_array($policy[$combinator])) {
                 $items = array_map(static fn ($p): string => is_array($p) ? self::policyText($p) : '?', $policy[$combinator]);

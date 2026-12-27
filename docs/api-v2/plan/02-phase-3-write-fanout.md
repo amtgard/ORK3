@@ -1,5 +1,7 @@
 # Phase 3 — Write fan-out
 
+> Paths here are those of this phase. Several per-owner routes were merged on 2026-12-27; `01-resource-catalog.md` ("One path for each owner type") holds the current ones.
+
 Every mutation in the catalog. Uses the fan-out template in `02-phase-2-read-fanout.md` section 1, with the additions below.
 
 - Integration branch: `api-v2/phase-3` off merged Phase 2.

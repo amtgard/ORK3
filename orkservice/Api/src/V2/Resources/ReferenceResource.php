@@ -7,8 +7,6 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
-use Ork\Api\Kernel\ErrorCodes;
-use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\Exists;
@@ -166,13 +164,18 @@ final class ReferenceResource
     #[OA\Get(
         path: '/v2/reference/voting-rules',
         operationId: 'listVotingRules',
-        summary: 'List the stored voting rules of every kingdom',
-        description: 'Returns the voting-eligibility rule set the ORK stores for each kingdom that has one, in kingdom id order. A kingdom not listed has no '
+        summary: 'List the stored voting rules of the kingdoms',
+        description: 'Returns the voting-eligibility rule set the ORK stores for each kingdom that has one, in kingdom id order, or with `kingdom_id` that kingdom\'s alone (404 for an unknown kingdom). A kingdom not listed has no '
             . 'stored rules and the generic defaults apply. These are the rules the voting eligibility report applies. Anyone may call it, with or without a key. '
             . 'The rules change with a release and are cached for an hour.',
         security: [[], ['orkKey' => []]],
+        parameters: [
+            new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only the rules of this kingdom or principality.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
+        ],
         responses: [
             new OA\Response(response: 200, description: 'One rule set per kingdom that has one.', content: new OA\JsonContent(ref: '#/components/schemas/VotingRuleSetListEnvelope')),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
         x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-replaces' => ['Report/GetVotingRules']]
@@ -180,39 +183,17 @@ final class ReferenceResource
     public function listVotingRules(Request $request, Context $ctx): Result
     {
         $all = \VotingRules::allRules();
+        $kingdomId = $request->input['query']['kingdom_id'] ?? null;
+        if ($kingdomId !== null) {
+            Exists::kingdom($ctx, (int) $kingdomId);
+            $all = array_intersect_key($all, [(int) $kingdomId => true]);
+        }
         ksort($all);
         $items = [];
-        foreach ($all as $kingdomId => $rules) {
-            $items[] = self::mapVotingRules((int) $kingdomId, (array) $rules);
+        foreach ($all as $id => $rules) {
+            $items[] = self::mapVotingRules((int) $id, (array) $rules);
         }
         return Result::collection($items, 'VotingRuleSet', null, null, ['count' => count($items)]);
-    }
-
-    #[OA\Get(
-        path: '/v2/kingdoms/{kingdom_id}/voting-rules',
-        operationId: 'getKingdomVotingRules',
-        summary: 'Get a kingdom\'s voting rules',
-        description: 'Returns the voting-eligibility rule set stored for one kingdom or principality. A kingdom that exists but has no stored rules answers 404 '
-            . '(the generic defaults apply to it); so does an unknown id. Anyone may call it, with or without a key. The rules change with a release and are cached for an hour.',
-        security: [[], ['orkKey' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
-        responses: [
-            new OA\Response(response: 200, description: 'The kingdom\'s rule set.', content: new OA\JsonContent(ref: '#/components/schemas/VotingRuleSetEnvelope')),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-replaces' => ['Report/GetVotingRules']]
-    )]
-    public function getKingdomVotingRules(Request $request, Context $ctx): Result
-    {
-        $kingdomId = $request->params['kingdom_id'];
-        // Public policy has no fact reference, so the handler answers its own 404 (README step 4).
-        Exists::kingdom($ctx, $kingdomId);
-        $rules = \VotingRules::rulesForKingdom($kingdomId);
-        if ($rules === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'No voting rules', 'This kingdom has no stored voting rule set; the generic defaults apply.');
-        }
-        return Result::ok(self::mapVotingRules($kingdomId, $rules), 'VotingRuleSet');
     }
 
     #[OA\Get(

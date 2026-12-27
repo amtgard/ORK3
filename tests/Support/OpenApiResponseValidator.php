@@ -69,6 +69,7 @@ final class OpenApiResponseValidator
 
     public function operation(string $operationId): array
     {
+        $operationId = strtok($operationId, '@'); // "<op>@<type>" (RouteSampler::perType) documents the same responses
         [$method, $path] = explode(' ', $this->ops[$operationId] ?? throw new LogicException("unknown operation $operationId"), 2);
         return $this->doc['paths'][$path][strtolower($method)];
     }

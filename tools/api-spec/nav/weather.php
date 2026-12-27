@@ -8,13 +8,12 @@ declare(strict_types=1);
 return [
     'name' => 'Weather',
     'description' => 'Forecasts for park days and events, from the ORK weather cache. [The day\'s rundown](op:getWeatherSummary), [the parks playing on a day](op:listWeatherPlay) and [upcoming events](op:listWeatherUpcomingEvents) come with their forecasts. '
-        . '[A park\'s forecast](op:getParkWeather) and [the observed weather at a park](op:getParkWeatherArchive) serve the park page; [observed weather at coordinates](op:getWeatherArchive), [severities of several dates](op:listWeatherSeverities) and [cache freshness](op:getWeatherFreshness) complete the set.',
+        . '[A park\'s forecast](op:getParkWeather) serves the park page; [the observed weather at a park or place on a past date](op:getWeatherArchive), [severities of several dates](op:listWeatherSeverities) and [cache freshness](op:getWeatherFreshness) complete the set.',
     'operations' => [
         'getWeatherSummary',
         'listWeatherPlay',
         'listWeatherUpcomingEvents',
         'getParkWeather',
-        'getParkWeatherArchive',
         'getWeatherArchive',
         'listWeatherSeverities',
         'getWeatherFreshness',

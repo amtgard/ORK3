@@ -528,7 +528,7 @@ final class KingdomsWriteTest extends ApiTestCase
 
     private function seat(string $role, int $kingdom, ?int $player, string $method = 'PUT', array $opts = []): \Ork\Api\Kernel\Response
     {
-        return $this->call($method, "/v2/kingdoms/$kingdom/officers/$role", ($player === null ? [] : ['body' => ['player_id' => $player]]) + $opts + ['key' => self::ORG_KEY, 'actor' => $this->w->create]);
+        return $this->call($method, "/v2/officers/kingdom/$kingdom/$role", ($player === null ? [] : ['body' => ['player_id' => $player]]) + $opts + ['key' => self::ORG_KEY, 'actor' => $this->w->create]);
     }
 
     private function seatRow(int $kingdom, string $office): array
@@ -538,8 +538,8 @@ final class KingdomsWriteTest extends ApiTestCase
 
     public function testSeatsBoundary(): void
     {
-        $this->assertBoundary('setKingdomOfficer', ['kingdom_id' => $this->w->kingdom, 'role' => 'monarch'], ['player_id' => $this->w->member]);
-        $this->assertBoundary('vacateKingdomOfficer', ['kingdom_id' => $this->w->kingdom, 'role' => 'monarch']);
+        $this->assertBoundary('setOfficer@kingdom', ['org_type' => 'kingdom', 'org_id' => $this->w->kingdom, 'role' => 'monarch'], ['player_id' => $this->w->member]);
+        $this->assertBoundary('vacateOfficer@kingdom', ['org_type' => 'kingdom', 'org_id' => $this->w->kingdom, 'role' => 'monarch']);
         $award = $this->award('Boundary Award');
         $this->assertBoundary('createKingdomAward', ['kingdom_id' => $this->w->kingdom], ['name' => 'B', 'award_id' => $this->awardDefinition()]);
         $this->assertBoundary('updateKingdomAward', ['kingdom_id' => $this->w->kingdom, 'kingdom_award_id' => $award], ['reign_limit' => 1]);
@@ -560,7 +560,7 @@ final class KingdomsWriteTest extends ApiTestCase
         $this->assertSame([$this->w->member, $this->w->member, 'create'], [(int) $after['mundane_id'], (int) $after['auth_mundane'], $after['auth_role']]);
         $this->assertSame($before['authorization_id'], $after['authorization_id'], 'the same grant row moved');
         // the list GET shows the same officer
-        $list = $this->json($this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/officers", ['key' => self::ORG_KEY, 'actor' => $this->w->create]))['data'];
+        $list = $this->json($this->call('GET', "/v2/officers/kingdom/{$this->w->kingdom}", ['key' => self::ORG_KEY, 'actor' => $this->w->create]))['data'];
         $this->assertContains($d, $list);
         // the seat is audited with the actor, and nothing flushed memcached
         $by = $this->w->row('SELECT by_whom_id FROM ' . DB_PREFIX . "danger_audit WHERE entity = 'Kingdom' AND entity_id = ? AND method_call = 'Kingdom::SetOfficer' ORDER BY danger_audit_id DESC LIMIT 1", [$this->w->kingdom]);
@@ -613,7 +613,7 @@ final class KingdomsWriteTest extends ApiTestCase
         $this->assertProblem($this->seat('regent', 2147000000, null, 'DELETE'), 404, 'not_found');
         $this->assertSame(0, $this->spy->flushes);
         // the list no longer shows it
-        $list = $this->json($this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/officers"))['data'];
+        $list = $this->json($this->call('GET', "/v2/officers/kingdom/{$this->w->kingdom}"))['data'];
         $this->assertNotContains('regent', array_column($list, 'role'));
     }
 

@@ -11,15 +11,6 @@ use Ork\Api\Kernel\Problem;
  */
 final class ParkWriteSupport
 {
-    /** API role value => the domain's office name (the inverse of OfficerRoles::map). */
-    private const DOMAIN_ROLES = ['monarch' => 'Monarch', 'regent' => 'Regent', 'prime_minister' => 'Prime Minister', 'champion' => 'Champion', 'gmr' => 'GMR'];
-
-    /** The domain's office name for an API role value (`prime_minister` -> `Prime Minister`). */
-    public static function domainRole(string $role): string
-    {
-        return self::DOMAIN_ROLES[$role] ?? throw new \InvalidArgumentException('unknown officer role ' . $role);
-    }
-
     /**
      * The final state of a park day (a POST body over the defaults, or a PATCH body over the stored day), checked and
      * cleaned: the fields its recurrence needs must be present (422 `required`), the ones it does not use are cleared,

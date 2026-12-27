@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 if (!class_exists(TestCase::class)) {
     return;
 }
+require_once __DIR__ . '/RouteSampler.php';
 
 /**
  * The shared harness every v2 resource test extends (standard section 1). It drives the real kernel
@@ -300,9 +301,18 @@ abstract class ApiTestCase extends TestCase
         }
     }
 
-    /** [METHOD, concrete path] of an operation in the built spec, with $pathParams substituted. */
+    /**
+     * [METHOD, concrete path] of an operation in the built spec, with $pathParams substituted. `setBanner@park` is the
+     * operation for one type of a path that serves several (RouteCases): the type parameter is filled in from it.
+     */
     protected function operationPath(string $operationId, array $pathParams): array
     {
+        if (str_contains($operationId, '@')) {
+            [$operationId, $type] = explode('@', $operationId, 2);
+            foreach ($this->compiledRoute("$operationId@$type")['params']['properties'] as $name => $node) {
+                $pathParams += str_ends_with((string) $name, '_type') ? [$name => $type] : [];
+            }
+        }
         static $spec = null;
         $spec ??= json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/orkservice/Api/spec/openapi.v2.json'), true);
         foreach ($spec['paths'] ?? [] as $template => $ops) {
@@ -319,12 +329,17 @@ abstract class ApiTestCase extends TestCase
         $this->fail("operation $operationId is not in the built spec (run php tools/api-spec/build.php)");
     }
 
-    /** The compiled route-table entry (plan 3.9) of an operation. */
+    /** The compiled route-table entry (plan 3.9) of an operation; `<operationId>@<type>` is one type's entry (RouteSampler::perType). */
     protected function compiledRoute(string $operationId): array
     {
         $routes = $this->kernelOverrides['routes'] ?? require dirname(__DIR__, 2) . '/orkservice/Api/generated/routes.v2.php';
         foreach ($routes['ops'] as $op) {
-            if (($op['id'] ?? null) === $operationId) {
+            if (($op['id'] ?? null) === strstr($operationId . '@', '@', true)) {
+                foreach (RouteSampler::perType($op) as $entry) {
+                    if ($entry['id'] === $operationId) {
+                        return $entry;
+                    }
+                }
                 return $op;
             }
         }

@@ -46,17 +46,17 @@ final class AuthorizationGrantsEventUnitWriteTest extends ApiTestCase
 
     private function grant(string $type, int $id, int $actor, array $body, ?array $key = null, array $headers = []): \Ork\Api\Kernel\Response
     {
-        return $this->call('POST', "/v2/{$type}s/$id/authorizations", ['key' => $key ?? $this->key($type), 'actor' => $actor, 'body' => $body, 'headers' => $headers]);
+        return $this->call('POST', "/v2/authorizations/$type/$id", ['key' => $key ?? $this->key($type), 'actor' => $actor, 'body' => $body, 'headers' => $headers]);
     }
 
     private function revoke(string $type, int $id, int $authorizationId, int $actor, ?array $key = null): \Ork\Api\Kernel\Response
     {
-        return $this->call('DELETE', "/v2/{$type}s/$id/authorizations/$authorizationId", ['key' => $key ?? $this->key($type), 'actor' => $actor]);
+        return $this->call('DELETE', "/v2/authorizations/$type/$id/$authorizationId", ['key' => $key ?? $this->key($type), 'actor' => $actor]);
     }
 
     private function listOf(string $type, int $id, int $actor, ?array $key = null): \Ork\Api\Kernel\Response
     {
-        return $this->call('GET', "/v2/{$type}s/$id/authorizations", ['key' => $key ?? $this->key($type), 'actor' => $actor]);
+        return $this->call('GET', "/v2/authorizations/$type/$id", ['key' => $key ?? $this->key($type), 'actor' => $actor]);
     }
 
     private function idem(): array
@@ -73,12 +73,12 @@ final class AuthorizationGrantsEventUnitWriteTest extends ApiTestCase
         $eGrant = $this->w->grant($this->w->grantee, ['event_id' => $this->w->event], 'edit');
         $uGrant = $this->w->grant($this->w->grantee, ['unit_id' => $this->w->unit], 'edit');
         $body = ['player_id' => $this->w->grantee2, 'role' => 'edit'];
-        $this->assertBoundary('listEventAuthorizations', ['event_id' => $this->w->event]);
-        $this->assertBoundary('createEventAuthorization', ['event_id' => $this->w->event], $body);
-        $this->assertBoundary('deleteEventAuthorization', ['event_id' => $this->w->event, 'authorization_id' => $eGrant]);
-        $this->assertBoundary('listUnitAuthorizations', ['unit_id' => $this->w->unit]);
-        $this->assertBoundary('createUnitAuthorization', ['unit_id' => $this->w->unit], $body);
-        $this->assertBoundary('deleteUnitAuthorization', ['unit_id' => $this->w->unit, 'authorization_id' => $uGrant]);
+        $this->assertBoundary('listAuthorizations@event', ['scope_type' => 'event', 'scope_id' => $this->w->event]);
+        $this->assertBoundary('createAuthorization@event', ['scope_type' => 'event', 'scope_id' => $this->w->event], $body);
+        $this->assertBoundary('deleteAuthorization@event', ['scope_type' => 'event', 'scope_id' => $this->w->event, 'authorization_id' => $eGrant]);
+        $this->assertBoundary('listAuthorizations@unit', ['scope_type' => 'unit', 'scope_id' => $this->w->unit]);
+        $this->assertBoundary('createAuthorization@unit', ['scope_type' => 'unit', 'scope_id' => $this->w->unit], $body);
+        $this->assertBoundary('deleteAuthorization@unit', ['scope_type' => 'unit', 'scope_id' => $this->w->unit, 'authorization_id' => $uGrant]);
         $this->assertSame(0, $this->w->grantCount($this->w->grantee2));
         $this->assertSame([], $this->w->membership($this->w->unit, $this->w->grantee2));
         $this->assertTrue($this->w->grantExists($eGrant));
@@ -95,7 +95,7 @@ final class AuthorizationGrantsEventUnitWriteTest extends ApiTestCase
         $data = $this->json($r)['data'];
         $this->assertSame(['event', $this->w->event, 'create', $this->w->grantee2], [$data['scope_type'], $data['scope_id'], $data['role'], $data['player_id']]);
         $aid = $data['authorization_id'];
-        $this->assertSame("/api/v2/events/{$this->w->event}/authorizations/$aid", $this->header($r, 'Location'));
+        $this->assertSame("/api/v2/authorizations/event/{$this->w->event}/$aid", $this->header($r, 'Location'));
         $this->assertCount(1, $this->w->grantsOf($this->w->grantee2, ['event_id' => $this->w->event]));
         $audit = $this->w->dangerAudit($this->w->grantee2, 'Authorization::AddAuthorization');
         $this->assertCount(1, $audit);
@@ -293,7 +293,7 @@ final class AuthorizationGrantsEventUnitWriteTest extends ApiTestCase
     public function testAnActingKeyGrantsOverAUnitAsItsOwner(): void
     {
         $key = ['key_type' => 'secret', 'scopes' => ['org:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->w->unitCreate];
-        $r = $this->call('POST', "/v2/units/{$this->w->unit}/authorizations", ['key' => $key, 'body' => ['player_id' => $this->w->grantee, 'role' => 'edit']]);
+        $r = $this->call('POST', "/v2/authorizations/unit/{$this->w->unit}", ['key' => $key, 'body' => ['player_id' => $this->w->grantee, 'role' => 'edit']]);
         $this->assertSame(201, $r->status, (string) $r->body);
         $this->assertSame($this->w->unitCreate, (int) $this->auditRows($this->lastRequest->requestId)[0]['actor_mundane_id']);
         $this->assertSame($this->w->unitCreate, (int) $this->w->dangerAudit($this->w->grantee, 'Authorization::AddAuthorization')[0]['by_whom_id']);

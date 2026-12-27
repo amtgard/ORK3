@@ -6,7 +6,7 @@ require_once dirname(__DIR__, 3) . '/Support/PlayerModerationWriteFixture.php';
 
 /**
  * PUT /players/{id}/waiver (JSON flag or multipart upload), PUT /players/{id}/classes/reconciled-credits,
- * POST /kingdoms/{id}/waiver-resets and /parks/{id}/waiver-resets. Every uploaded waiver file of a fixture player is
+ * POST /waiver-resets/{org_type}/{org_id}. Every uploaded waiver file of a fixture player is
  * removed in tearDown; counts are scoped to fixture ids.
  */
 final class PlayerModerationRecordsWriteTest extends ApiTestCase
@@ -102,8 +102,8 @@ final class PlayerModerationRecordsWriteTest extends ApiTestCase
         $t = ['player_id' => $this->w->target];
         $this->assertBoundary('setPlayerWaiver', $t, ['waivered' => true]);
         $this->assertBoundary('setPlayerClassesReconciledCredits', $t, ['credits' => [['class_id' => 6, 'reconciled_credits' => 1]]]);
-        $this->assertBoundary('resetKingdomWaivers', ['kingdom_id' => $this->w->kA], null, ['confirm' => 'true']);
-        $this->assertBoundary('resetParkWaivers', ['park_id' => $this->w->parkA], null, ['confirm' => 'true']);
+        $this->assertBoundary('resetWaivers', ['org_type' => 'kingdom', 'org_id' => $this->w->kA], null, ['confirm' => 'true']);
+        $this->assertBoundary('resetWaivers', ['org_type' => 'park', 'org_id' => $this->w->parkA], null, ['confirm' => 'true']);
     }
 
     // -- waiver --------------------------------------------------------------------------------------------------
@@ -258,13 +258,13 @@ final class PlayerModerationRecordsWriteTest extends ApiTestCase
 
     private function reset(string $org, int $id, int $actor, ?array $query = ['confirm' => 'true']): \Ork\Api\Kernel\Response
     {
-        return $this->call('POST', "/v2/$org/$id/waiver-resets", ['key' => $this->key(), 'actor' => $actor] + ($query !== null ? ['query' => $query] : []));
+        return $this->call('POST', "/v2/waiver-resets/$org/$id", ['key' => $this->key(), 'actor' => $actor] + ($query !== null ? ['query' => $query] : []));
     }
 
     public function testKingdomResetClearsTheKingdomOnly(): void
     {
         $legend = $this->seedWaivers();
-        $r = $this->reset('kingdoms', $this->w->kA, $this->w->kingdomEdit);
+        $r = $this->reset('kingdom', $this->w->kA, $this->w->kingdomEdit);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'PlayerWaiverReset');
         $this->assertSame(['waivers_reset' => 3], $this->json($r)['data']);
@@ -281,7 +281,7 @@ final class PlayerModerationRecordsWriteTest extends ApiTestCase
     public function testParkResetClearsTheParkOnly(): void
     {
         $this->seedWaivers();
-        $r = $this->reset('parks', $this->w->parkA, $this->w->parkEdit);
+        $r = $this->reset('park', $this->w->parkA, $this->w->parkEdit);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertSame(['waivers_reset' => 2], $this->json($r)['data']);
         $this->assertSame(0, $this->waivered($this->w->target));
@@ -294,10 +294,10 @@ final class PlayerModerationRecordsWriteTest extends ApiTestCase
     {
         $this->seedWaivers();
         foreach ([null, ['confirm' => 'false']] as $q) {
-            $r = $this->reset('kingdoms', $this->w->kA, $this->w->kingdomEdit, $q);
+            $r = $this->reset('kingdom', $this->w->kA, $this->w->kingdomEdit, $q);
             $this->assertProblem($r, 422, 'validation_failed');
             $this->assertSame(['query.confirm'], array_column($this->json($r)['errors'], 'field'));
-            $this->assertProblem($this->reset('parks', $this->w->parkA, $this->w->parkEdit, $q), 422, 'validation_failed');
+            $this->assertProblem($this->reset('park', $this->w->parkA, $this->w->parkEdit, $q), 422, 'validation_failed');
         }
         $this->assertSame(1, $this->waivered($this->w->target));
     }
@@ -306,15 +306,15 @@ final class PlayerModerationRecordsWriteTest extends ApiTestCase
     {
         $this->seedWaivers();
         // a park officer may not clear the whole kingdom; a foreign officer neither scope
-        $this->assertProblem($this->reset('kingdoms', $this->w->kA, $this->w->parkCreate), 403, 'forbidden');
-        $this->assertProblem($this->reset('kingdoms', $this->w->kA, $this->w->foreign), 403, 'forbidden');
-        $this->assertProblem($this->reset('parks', $this->w->parkA, $this->w->foreign), 403, 'forbidden');
-        $this->assertProblem($this->reset('parks', $this->w->parkA, $this->w->park2Create), 403, 'forbidden');
-        $this->assertProblem($this->reset('parks', $this->w->parkA, $this->w->stranger), 403, 'forbidden');
+        $this->assertProblem($this->reset('kingdom', $this->w->kA, $this->w->parkCreate), 403, 'forbidden');
+        $this->assertProblem($this->reset('kingdom', $this->w->kA, $this->w->foreign), 403, 'forbidden');
+        $this->assertProblem($this->reset('park', $this->w->parkA, $this->w->foreign), 403, 'forbidden');
+        $this->assertProblem($this->reset('park', $this->w->parkA, $this->w->park2Create), 403, 'forbidden');
+        $this->assertProblem($this->reset('park', $this->w->parkA, $this->w->stranger), 403, 'forbidden');
         foreach ([$this->w->target, $this->w->stranger, $this->w->park2Create] as $id) {
             $this->assertSame(1, $this->waivered($id));
         }
-        $this->assertProblem($this->reset('parks', 2147000000, $this->w->parkEdit), 404, 'not_found');
-        $this->assertProblem($this->reset('kingdoms', 2147000000, $this->w->kingdomEdit), 404, 'not_found');
+        $this->assertProblem($this->reset('park', 2147000000, $this->w->parkEdit), 404, 'not_found');
+        $this->assertProblem($this->reset('kingdom', 2147000000, $this->w->kingdomEdit), 404, 'not_found');
     }
 }

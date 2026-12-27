@@ -285,6 +285,11 @@ final class LinterTest extends TestCase
             }],
             'OP-16 flag on a public route' => ['OP-16', $op($set('x-ork-person-level', false))],
             'OP-16 flag on a user-policy route' => ['OP-16', $op($set('x-ork-person-level', true), '/v2/things/{player_id}', 'patch')],
+            'OP-20 a type of the enum has no rule' => ['OP-20', self::byType(['player' => self::SELF_THING])],
+            'OP-20 a rule for a type outside the enum' => ['OP-20', self::byType(['player' => self::SELF_THING, 'park' => self::SELF_THING, 'unit' => self::SELF_THING])],
+            'OP-20 the parameter has no enum' => ['OP-20', $op($set('x-ork-policy', ['by' => 'path.player_id', 'when' => ['1' => self::SELF_THING]]), '/v2/things/{player_id}', 'patch')],
+            'OP-20 not a path parameter' => ['OP-20', $op($set('x-ork-policy', ['by' => 'body.name', 'when' => ['a' => self::SELF_THING]]), '/v2/things/{player_id}', 'patch')],
+            'OP-06 the rule of one type is checked' => ['OP-06', self::byType(['player' => self::SELF_THING, 'park' => ['name' => 'nope']])],
             'OP-18 a surveys:respond route without the respondent flag' => ['OP-18', $op($set('x-ork-scope', 'surveys:respond'), $post, 'post')],
             'OP-18 the respondent flag on another scope' => ['OP-18', $op($set('x-ork-audit', 'respondent'), $post, 'post')],
             'OP-18 an unknown audit mode' => ['OP-18', $op(static function (array $o): array {
@@ -537,6 +542,32 @@ final class LinterTest extends TestCase
         foreach ($m[1] as $rule) {
             $this->assertContains($rule, $covered, "$rule has no failing fixture");
         }
+    }
+
+    private const SELF_THING = ['name' => 'self', 'player' => 'path.player_id'];
+
+    /** The baseline with a path that serves players and parks, its policy and scope chosen by the type. */
+    private static function byType(array $policies): callable
+    {
+        return static function (array $d) use ($policies): array {
+            $op = $d['paths']['/v2/things/{player_id}']['patch'];
+            $op['operationId'] = 'updateTypedThing';
+            $op['parameters'][] = ['$ref' => '#/components/parameters/ThingType'];
+            $d['components']['parameters']['ThingType'] = ['name' => 'thing_type', 'in' => 'path', 'required' => true, 'description' => 'The kind of thing.', 'schema' => ['type' => 'string', 'enum' => ['player', 'park']]];
+            $op['x-ork-policy'] = ['by' => 'path.thing_type', 'when' => $policies];
+            $op['x-ork-scope'] = ['by' => 'path.thing_type', 'when' => ['player' => 'players:write', 'park' => 'org:write']];
+            $d['paths']['/v2/typed/{thing_type}/{player_id}'] = ['patch' => $op];
+            return $d;
+        };
+    }
+
+    public function testRulesChosenByAPathTypePass(): void
+    {
+        $doc = self::byType(['player' => self::SELF_THING, 'park' => ['name' => 'park', 'id' => 'path.player_id', 'role' => 'edit']])(self::baseline());
+        $handlers = self::handlers() + ['updateTypedThing' => [self::H, 'ok']];
+        $this->assertSame('', Linter::format(Linter::lint($doc, $handlers)));
+        $op = $doc['paths']['/v2/typed/{thing_type}/{player_id}']['patch'];
+        $this->assertStringContainsString('by `thing_type`. `player`: `players:write`. `park`: `org:write`', SpecWriter::accessLine($op, 'patch'));
     }
 
     public function testValidPolicyArgumentsAndSuccessorsPass(): void

@@ -6,8 +6,6 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
-use Ork\Api\Kernel\ErrorCodes;
-use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 
@@ -18,49 +16,29 @@ use Ork\Api\Kernel\Result;
 final class EraResource
 {
     #[OA\Get(
-        path: '/v2/era-phoenice/today',
-        operationId: 'getEraPhoeniceToday',
-        summary: 'Get today in Era Phoenice',
-        description: 'Returns today\'s date written in Era Phoenice and Era Imperium, the holiday that falls today if any, and the nearest holidays '
-            . 'before and after. "Today" is the ORK server\'s calendar day (US Central). Anyone may call it, with or without a key.',
-        security: [[], ['orkKey' => []]],
-        responses: [
-            new OA\Response(response: 200, description: 'Today in the in-world calendars.', content: new OA\JsonContent(ref: '#/components/schemas/EraPhoeniceDateEnvelope')),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['EraPhoenice/GetToday']]
-    )]
-    public function today(Request $request, Context $ctx): Result
-    {
-        return Result::ok(self::mapDate((array) $ctx->domain(\EraPhoeniceService::class)->GetToday()), 'EraPhoeniceDate');
-    }
-
-    #[OA\Get(
-        path: '/v2/era-phoenice/dates/{date}',
+        path: '/v2/era-phoenice',
         operationId: 'getEraPhoeniceDate',
         summary: 'Get a date in Era Phoenice',
-        description: 'Returns the given calendar date written in Era Phoenice and Era Imperium, the holiday that falls on it if any, and the '
-            . 'nearest holidays before and after. The answer for a date never changes. Anyone may call it, with or without a key.',
+        description: 'Returns a calendar date, today unless `date` is given, written in Era Phoenice and Era Imperium, the holiday that falls on it if any, and the nearest holidays before '
+            . 'and after. "Today" is the ORK server\'s calendar day (US Central). Anyone may call it, with or without a key.',
         security: [[], ['orkKey' => []]],
         parameters: [
-            new OA\Parameter(ref: '#/components/parameters/Date'),
+            new OA\Parameter(name: 'date', in: 'query', required: false, description: 'The date (YYYY-MM-DD); today when not given.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-12-01')),
         ],
         responses: [
             new OA\Response(response: 200, description: 'The date in the in-world calendars.', content: new OA\JsonContent(ref: '#/components/schemas/EraPhoeniceDateEnvelope')),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-replaces' => ['EraPhoenice/GetDate']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['EraPhoenice/GetDate', 'EraPhoenice/GetToday']]
     )]
     public function date(Request $request, Context $ctx): Result
     {
-        $date = (string) $request->params['date'];
-        $r = (array) $ctx->domain(\EraPhoeniceService::class)->GetDate($date);
-        if (($r['ok'] ?? false) !== true) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Date not found', 'Not a calendar date (YYYY-MM-DD).');
-        }
-        return Result::ok(self::mapDate($r), 'EraPhoeniceDate');
+        $era = $ctx->domain(\EraPhoeniceService::class);
+        $date = $request->input['query']['date'] ?? null;
+
+        // The schema has already refused anything that is not a calendar date.
+        return Result::ok(self::mapDate((array) ($date === null ? $era->GetToday() : $era->GetDate((string) $date))), 'EraPhoeniceDate');
     }
 
     #[OA\Get(

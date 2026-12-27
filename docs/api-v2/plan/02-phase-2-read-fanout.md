@@ -1,5 +1,7 @@
 # Phase 2 — Read fan-out
 
+> Paths here are those of this phase. Several per-owner routes were merged on 2026-12-27; `01-resource-catalog.md` ("One path for each owner type") holds the current ones.
+
 Every read endpoint in the catalog, built by applying one template per resource family. Starts after gate F-30.
 
 - Integration branch: `api-v2/phase-2` off the merged Phase 1.

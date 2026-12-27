@@ -3,7 +3,7 @@
         "listAdminGlobalAdmins"
     ],
     "Administration/GetScopedAuths": [
-        "listAdminPermissions"
+        "listAuthorizations"
     ],
     "Attendance/AddAttendance": [
         "createAttendance",
@@ -46,10 +46,7 @@
         "createAttendanceLinkSignIn"
     ],
     "Authorization/AddAuthorization": [
-        "createEventAuthorization",
-        "createKingdomAuthorization",
-        "createParkAuthorization",
-        "createUnitAuthorization"
+        "createAuthorization"
     ],
     "Authorization/Authorize": [
         "createSession"
@@ -68,10 +65,7 @@
         "listMySessions"
     ],
     "Authorization/RemoveAuthorization": [
-        "deleteEventAuthorization",
-        "deleteKingdomAuthorization",
-        "deleteParkAuthorization",
-        "deleteUnitAuthorization"
+        "deleteAuthorization"
     ],
     "Authorization/WhoAmI": [
         "getMe"
@@ -92,32 +86,16 @@
         "listAwards"
     ],
     "Banner/CopyBanner": [
-        "copyEventBanner",
-        "copyKingdomBanner",
-        "copyParkBanner",
-        "copyPlayerBanner",
-        "copyUnitBanner"
+        "copyBanner"
     ],
     "Banner/RemoveBanner": [
-        "deleteEventBanner",
-        "deleteKingdomBanner",
-        "deleteParkBanner",
-        "deletePlayerBanner",
-        "deleteUnitBanner"
+        "deleteBanner"
     ],
     "Banner/SetBanner": [
-        "setEventBanner",
-        "setKingdomBanner",
-        "setParkBanner",
-        "setPlayerBanner",
-        "setUnitBanner"
+        "setBanner"
     ],
     "Banner/UpdateBannerConfig": [
-        "updateEventBanner",
-        "updateKingdomBanner",
-        "updateParkBanner",
-        "updatePlayerBanner",
-        "updateUnitBanner"
+        "updateBanner"
     ],
     "Calendar/Next": [
         "listCalendar"
@@ -173,10 +151,10 @@
         "getCourtState"
     ],
     "Court/GetStalledCourts": [
-        "listStalledCourts"
+        "listCourtsAttention"
     ],
     "Court/GetUnrecordedCourts": [
-        "listUnrecordedCourts"
+        "listCourtsAttention"
     ],
     "Court/MarkCourtPrinted": [
         "markCourtPrinted"
@@ -236,7 +214,7 @@
         "listEraPhoeniceHolidays"
     ],
     "EraPhoenice/GetToday": [
-        "getEraPhoeniceToday"
+        "getEraPhoeniceDate"
     ],
     "Event/CreateEvent": [
         "createEvent"
@@ -336,35 +314,31 @@
         "updateEventOccurrenceScheduleItem"
     ],
     "Heraldry/GetHeraldryUrl": [
-        "getEventHeraldry",
-        "getKingdomHeraldry",
-        "getParkHeraldry",
-        "getPlayerHeraldry",
-        "getUnitHeraldry"
+        "getHeraldry"
     ],
     "Heraldry/RemoveEventHeraldry": [
-        "deleteEventHeraldry"
+        "deleteHeraldry"
     ],
     "Heraldry/RemoveKingdomHeraldry": [
-        "deleteKingdomHeraldry"
+        "deleteHeraldry"
     ],
     "Heraldry/RemoveParkHeraldry": [
-        "deleteParkHeraldry"
+        "deleteHeraldry"
     ],
     "Heraldry/RemoveUnitHeraldry": [
-        "deleteUnitHeraldry"
+        "deleteHeraldry"
     ],
     "Heraldry/SetEventHeraldry": [
-        "setEventHeraldry"
+        "setHeraldry"
     ],
     "Heraldry/SetKingdomHeraldry": [
-        "setKingdomHeraldry"
+        "setHeraldry"
     ],
     "Heraldry/SetParkHeraldry": [
-        "setParkHeraldry"
+        "setHeraldry"
     ],
     "Heraldry/SetUnitHeraldry": [
-        "setUnitHeraldry"
+        "setHeraldry"
     ],
     "IdpIntegration/BeginClaimOrkMail": [
         "createIdpClaim"
@@ -385,10 +359,10 @@
         "listKingdomAwards"
     ],
     "Kingdom/GetFamilyKingdomIds": [
-        "listKingdomPrincipalities"
+        "listKingdoms"
     ],
     "Kingdom/GetKingdomAuthorizations": [
-        "listKingdomAuthorizations"
+        "listAuthorizations"
     ],
     "Kingdom/GetKingdomByAbbreviation": [
         "listKingdoms"
@@ -406,13 +380,13 @@
         "listKingdoms"
     ],
     "Kingdom/GetOfficers": [
-        "listKingdomOfficers"
+        "listOfficers"
     ],
     "Kingdom/GetParks": [
-        "listKingdomParks"
+        "listParks"
     ],
     "Kingdom/GetPrincipalities": [
-        "listKingdomPrincipalities"
+        "listKingdoms"
     ],
     "Kingdom/RemoveAward": [
         "deleteKingdomAward"
@@ -434,16 +408,16 @@
         "replaceKingdomParkTitles"
     ],
     "Kingdom/SetOfficer": [
-        "setKingdomOfficer"
+        "setOfficer"
     ],
     "Kingdom/VacateOfficer": [
-        "vacateKingdomOfficer"
+        "vacateOfficer"
     ],
     "KingdomProfile/ExportKingdomEventsIcs": [
         "getKingdomEventsIcs"
     ],
     "KingdomProfile/GetKingdomCalendarFeed": [
-        "listKingdomCalendar"
+        "listOrgCalendar"
     ],
     "KingdomProfile/SetAwardRecsPublic": [
         "setKingdomRecommendationVisibility"
@@ -467,10 +441,10 @@
         "updateParkDay"
     ],
     "Park/GetOfficers": [
-        "listParkOfficers"
+        "listOfficers"
     ],
     "Park/GetParkAuthorizations": [
-        "listParkAuthorizations"
+        "listAuthorizations"
     ],
     "Park/GetParkDayTypeForDate": [
         "getParkDayType"
@@ -500,7 +474,7 @@
         "setParkActive"
     ],
     "Park/SetOfficer": [
-        "setParkOfficer"
+        "setOfficer"
     ],
     "Park/SetParkDetails": [
         "updatePark"
@@ -509,7 +483,7 @@
         "createParkTransfer"
     ],
     "Park/VacateOfficer": [
-        "vacateParkOfficer"
+        "vacateOfficer"
     ],
     "ParkProfile/GetParkAttendanceAverages": [
         "getParkAttendanceAverages"
@@ -620,7 +594,7 @@
         "deletePlayerAward"
     ],
     "Player/RemoveHeraldry": [
-        "deletePlayerHeraldry"
+        "deleteHeraldry"
     ],
     "Player/RemoveImage": [
         "deletePlayerImage"
@@ -629,8 +603,7 @@
         "deletePlayerNote"
     ],
     "Player/ResetWaivers": [
-        "resetKingdomWaivers",
-        "resetParkWaivers"
+        "resetWaivers"
     ],
     "Player/ResolveRecommendationCluster": [
         "createRecommendationClusterResolution"
@@ -657,7 +630,7 @@
         "setPlayerBan"
     ],
     "Player/SetHeraldry": [
-        "setPlayerHeraldry"
+        "setHeraldry"
     ],
     "Player/SetImage": [
         "setPlayerImage"
@@ -814,7 +787,7 @@
         "listAdminAppVersions"
     ],
     "Report/GetCorporaQualified": [
-        "listReportsCorporaQualified"
+        "listReportsQualifiedPlayers"
     ],
     "Report/GetDistinctPlayerStats": [
         "getReportsDistinctPlayerStats"
@@ -863,8 +836,7 @@
         "getParkFieldCount"
     ],
     "Report/GetPlayerRoster": [
-        "listKingdomPlayers",
-        "listParkPlayers"
+        "listRoster"
     ],
     "Report/GetPlayerStatusReconciliation": [
         "listReportsPlayerStatusReconciliation"
@@ -873,7 +845,7 @@
         "getRecapTrend"
     ],
     "Report/GetReeveQualified": [
-        "listReportsReeveQualified"
+        "listReportsQualifiedPlayers"
     ],
     "Report/GetSigninTrendSeries": [
         "getRecapTrend"
@@ -888,7 +860,6 @@
         "getPlayerVotingEligibility"
     ],
     "Report/GetVotingRules": [
-        "getKingdomVotingRules",
         "listVotingRules"
     ],
     "Report/GetWeeklyActivePlayersSeries": [
@@ -1042,7 +1013,7 @@
         "getWeatherArchive"
     ],
     "Weather/GetArchiveForPark": [
-        "getParkWeatherArchive"
+        "getWeatherArchive"
     ],
     "Weather/GetDailySummary": [
         "getWeatherSummary"

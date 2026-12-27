@@ -39,12 +39,12 @@ final class EventsResource
         operationId: 'listEvents',
         summary: 'List events',
         description: 'Returns published events, newest first, one page at a time, optionally filtered by name, host kingdom, '
-            . 'park or unit, and by a date window (events with at least one occurrence starting in it). Draft events are never '
-            . 'listed; a caller who manages one reads it by id. No credentials are needed.',
+            . 'park or unit, and by a date window (events with at least one occurrence starting in it). An unknown kingdom, park or unit '
+            . 'is 404. Draft events are never listed; a caller who manages one reads it by id. No credentials are needed.',
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'q', in: 'query', required: false, description: 'Part of the event name (2 to 100 characters, case-insensitive).', schema: new OA\Schema(type: 'string', minLength: 2, maxLength: 100, example: 'Melee')),
-            new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only events hosted by this kingdom.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
+            new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only events hosted by this kingdom (its parks\' events included).', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
             new OA\Parameter(name: 'park_id', in: 'query', required: false, description: 'Only events hosted by this park.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 7)),
             new OA\Parameter(name: 'unit_id', in: 'query', required: false, description: 'Only events hosted by this unit.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 21)),
             new OA\Parameter(name: 'from', in: 'query', required: false, description: self::WINDOW_PARAMS['from'], schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-12-01')),
@@ -55,6 +55,7 @@ final class EventsResource
         responses: [
             new OA\Response(response: 200, description: 'One page of events, newest first.', content: new OA\JsonContent(ref: '#/components/schemas/EventSummaryListEnvelope')),
             new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
@@ -69,6 +70,12 @@ final class EventsResource
             'park_id' => $q['park_id'] ?? null,
             'unit_id' => $q['unit_id'] ?? null,
         ] + self::window($q);
+        foreach (['kingdom', 'park', 'unit'] as $host) {
+            if (isset($q[$host . '_id'])) {
+                Exists::$host($ctx, (int) $q[$host . '_id']);
+            }
+        }
+
         return $this->page($ctx, 'listEvents', $filters, $q);
     }
 
@@ -100,69 +107,6 @@ final class EventsResource
         EventVisibility::visibleEvent($ctx, $eventId);
 
         return Result::ok(M::event($ctx, $eventId), 'Event', Subject::event($eventId));
-    }
-
-    #[OA\Get(
-        path: '/v2/kingdoms/{kingdom_id}/events',
-        operationId: 'listKingdomEvents',
-        summary: 'List a kingdom\'s events',
-        description: 'Returns the published events hosted by the kingdom (its parks\' events included), newest first, one page '
-            . 'at a time, optionally limited to events with an occurrence starting in a date window. Draft events are never '
-            . 'listed. No credentials are needed.',
-        security: [[], ['orkKey' => []]],
-        parameters: [
-            new OA\Parameter(ref: '#/components/parameters/KingdomId'),
-            new OA\Parameter(name: 'from', in: 'query', required: false, description: self::WINDOW_PARAMS['from'], schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-12-01')),
-            new OA\Parameter(name: 'to', in: 'query', required: false, description: self::WINDOW_PARAMS['to'], schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-12-31')),
-            new OA\Parameter(ref: '#/components/parameters/Limit'),
-            new OA\Parameter(ref: '#/components/parameters/Cursor'),
-        ],
-        responses: [
-            new OA\Response(response: 200, description: 'One page of events, newest first.', content: new OA\JsonContent(ref: '#/components/schemas/EventSummaryListEnvelope')),
-            new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1]
-    )]
-    public function listForKingdom(Request $request, Context $ctx): Result
-    {
-        $kingdomId = $request->params['kingdom_id'];
-        Exists::kingdom($ctx, $kingdomId);
-        $q = $request->input['query'];
-        return $this->page($ctx, 'listKingdomEvents', ['kingdom_id' => $kingdomId] + self::window($q), $q);
-    }
-
-    #[OA\Get(
-        path: '/v2/parks/{park_id}/events',
-        operationId: 'listParkEvents',
-        summary: 'List a park\'s events',
-        description: 'Returns the published events hosted by the park, newest first, one page at a time, optionally limited '
-            . 'to events with an occurrence starting in a date window. Draft events are never listed. No credentials are needed.',
-        security: [[], ['orkKey' => []]],
-        parameters: [
-            new OA\Parameter(ref: '#/components/parameters/ParkId'),
-            new OA\Parameter(name: 'from', in: 'query', required: false, description: self::WINDOW_PARAMS['from'], schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-12-01')),
-            new OA\Parameter(name: 'to', in: 'query', required: false, description: self::WINDOW_PARAMS['to'], schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-12-31')),
-            new OA\Parameter(ref: '#/components/parameters/Limit'),
-            new OA\Parameter(ref: '#/components/parameters/Cursor'),
-        ],
-        responses: [
-            new OA\Response(response: 200, description: 'One page of events, newest first.', content: new OA\JsonContent(ref: '#/components/schemas/EventSummaryListEnvelope')),
-            new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1]
-    )]
-    public function listForPark(Request $request, Context $ctx): Result
-    {
-        $parkId = $request->params['park_id'];
-        Exists::park($ctx, $parkId);
-        $q = $request->input['query'];
-        return $this->page($ctx, 'listParkEvents', ['park_id' => $parkId] + self::window($q), $q);
     }
 
     #[OA\Get(

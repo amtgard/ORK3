@@ -140,7 +140,7 @@ final class RequestTest extends TestCase
         stream_wrapper_unregister('php');
         stream_wrapper_register('php', EndlessInputStream::class);
         try {
-            $r = $this->build('/api/v2/players/1/heraldry', [], ['REQUEST_METHOD' => 'PUT', 'CONTENT_TYPE' => 'multipart/form-data; boundary=b']);
+            $r = $this->build('/api/v2/heraldry/player/1', [], ['REQUEST_METHOD' => 'PUT', 'CONTENT_TYPE' => 'multipart/form-data; boundary=b']);
         } finally {
             stream_wrapper_restore('php');
         }

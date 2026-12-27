@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The signed-in player reports (class-masters, crown-qualified, guilds, reeve-qualified) and heraldry. Fixtures are the test's own kingdom, park and players; every assertion filters on them.
+ * The signed-in player reports (class-masters, crown-qualified, guilds, qualified-players) and heraldry. Fixtures are the test's own kingdom, park and players; every assertion filters on them.
  */
 final class ReportsAwardsTest extends ApiTestCase
 {
@@ -91,14 +91,14 @@ final class ReportsAwardsTest extends ApiTestCase
         $this->assertBoundary('listReportsClassMasters', [], null, ['kingdom_id' => $this->kingdom]);
         $this->assertBoundary('listReportsCrownQualified', [], null, ['kingdom_id' => $this->kingdom]);
         $this->assertBoundary('listReportsGuilds', [], null, ['kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('listReportsReeveQualified', [], null, ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listReportsQualifiedPlayers', [], null, ['type' => 'reeve', 'kingdom_id' => $this->kingdom]);
         $this->assertBoundary('listReportsHeraldry', [], null, ['type' => 'park', 'kingdom_id' => $this->kingdom]);
     }
 
     public function testSignedInReportsRefuseAnonymousCallers(): void
     {
-        foreach (['class-masters', 'crown-qualified', 'guilds', 'reeve-qualified'] as $r) {
-            $res = $this->get('/v2/reports/' . $r, ['kingdom_id' => $this->kingdom], false);
+        foreach (['class-masters', 'crown-qualified', 'guilds', 'qualified-players'] as $r) {
+            $res = $this->get('/v2/reports/' . $r, ['type' => 'reeve', 'kingdom_id' => $this->kingdom], false);
             $this->assertSame(401, $res->status, $r);
         }
     }
@@ -120,8 +120,9 @@ final class ReportsAwardsTest extends ApiTestCase
 
     public function testLeakCanary(): void
     {
-        foreach (['/v2/reports/class-masters', '/v2/reports/reeve-qualified'] as $path) {
-            $body = (string) $this->get($path, ['kingdom_id' => $this->kingdom])->body;
+        foreach (['/v2/reports/class-masters', '/v2/reports/qualified-players'] as $path) {
+            $body = (string) $this->get($path, ['type' => 'reeve', 'kingdom_id' => $this->kingdom])->body;
+            $this->assertStringContainsString('player_id', $body, $path);
             foreach (['rwu0', 'rwu1', 'example.org', 'Given0', 'Sur1'] as $secret) {
                 $this->assertStringNotContainsString($secret, $body, $path);
             }
@@ -149,7 +150,7 @@ final class ReportsAwardsTest extends ApiTestCase
 
     public function testReeveQualified(): void
     {
-        $rows = $this->rows('/v2/reports/reeve-qualified', ['park_id' => $this->park]);
+        $rows = $this->rows('/v2/reports/qualified-players', ['type' => 'reeve', 'park_id' => $this->park]);
         $this->assertSame([$this->reeve], $this->ids($rows), 'a suspended player is not listed');
         $this->assertSame(date('Y-m-d', strtotime('+1 year')), $rows[0]['qualified_until']);
     }

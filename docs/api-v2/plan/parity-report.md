@@ -43,7 +43,7 @@ All 135 methods had calls in the last 60 days. Mapped methods carry 99.98% of al
 | Event/GetEventDetails | 74511 | 92431 | 92431 | `listEventOccurrences` |
 | Player/AwardsForPlayer | 35802 | 41360 | 41360 | `listPlayerAwards` |
 | Player/AttendanceForPlayer | 18928 | 24701 | 24701 | `listPlayerAttendance` |
-| Kingdom/GetParks | 16820 | 19906 | 19906 | `listKingdomParks` |
+| Kingdom/GetParks | 16820 | 19906 | 19906 | `listParks` |
 | Player/GetPlayer | 15021 | 18329 | 18329 | `getPlayer` |
 | SearchService/Event | 14947 | 17822 | 17822 | `listEvents` |
 | SearchService/Player | 14477 | 17145 | 17145 | `listPlayers` |
@@ -59,11 +59,11 @@ All 135 methods had calls in the last 60 days. Mapped methods carry 99.98% of al
 | Kingdom/GetKingdoms | 1942 | 2339 | 2339 | `listKingdoms` |
 | Kingdom/GetKingdomDetails | 1274 | 1534 | 1534 | `getKingdom` |
 | Report/GetActivePlayers | 1078 | 1242 | 1242 | `listReportsActivePlayers` |
-| Kingdom/GetOfficers | 984 | 1184 | 1184 | `listKingdomOfficers` |
+| Kingdom/GetOfficers | 984 | 1184 | 1184 | `listOfficers` |
 | Park/GetParkShortInfo | 798 | 920 | 920 | `getPark` |
-| Heraldry/GetHeraldryUrl | 708 | 708 | 708 | `getEventHeraldry`, `getKingdomHeraldry`, `getParkHeraldry`, `getPlayerHeraldry`, `getUnitHeraldry` |
-| Report/GetPlayerRoster | 562 | 672 | 672 | `listKingdomPlayers`, `listParkPlayers` |
-| Park/GetOfficers | 546 | 684 | 684 | `listParkOfficers` |
+| Heraldry/GetHeraldryUrl | 708 | 708 | 708 | `getHeraldry` |
+| Report/GetPlayerRoster | 562 | 672 | 672 | `listRoster` |
+| Park/GetOfficers | 546 | 684 | 684 | `listOfficers` |
 | Authorization/WhoAmI | 359 | 359 | 359 | `getMe` |
 | Park/GetParkDetails | 278 | 338 | 338 | `getPark` |
 | Report/PlayerAwardRecommendations | 263 | 270 | 270 | `listRecommendations` |
@@ -89,7 +89,7 @@ All 135 methods had calls in the last 60 days. Mapped methods carry 99.98% of al
 | Report/GetLadderAwardGrid | 7 | 7 | 7 | `listReportsLadderGrid` |
 | Unit/GetUnit | 7 | 7 | 7 | `getUnit` |
 | Player/CreatePlayer | 6 | 6 | 6 | `createPlayer` |
-| Report/GetReeveQualified | 6 | 6 | 6 | `listReportsReeveQualified` |
+| Report/GetReeveQualified | 6 | 6 | 6 | `listReportsQualifiedPlayers` |
 | Player/GetBeltlineForPlayer | 3 | 3 | 3 | `getPlayerBeltline` |
 | Player/GetPeerAwardRecommendations | 3 | 3 | 3 | `listRecommendationsPeers` |
 | Attendance/CreateAttendanceLink | 2 | 2 | 2 | `createAttendanceLink` |
@@ -101,7 +101,7 @@ All 135 methods had calls in the last 60 days. Mapped methods carry 99.98% of al
 | Event/DeleteEventDetail | 1 | 1 | 1 | `deleteEventOccurrence` |
 | Event/GetUpcomingRsvps | 1 | 1 | 1 | `listMyRsvps` |
 | Kingdom/GetKingdomShortInfo | 1 | 1 | 1 | `getKingdom` |
-| Kingdom/GetPrincipalities | 1 | 1 | 1 | `listKingdomPrincipalities` |
+| Kingdom/GetPrincipalities | 1 | 1 | 1 | `listKingdoms` |
 | Player/GetLadderProgress | 1 | 1 | 1 | `listPlayerLadderProgress` |
 
 ### 3.2 Mapped by W-27 (14)
@@ -113,7 +113,7 @@ These methods had no `x-ork-replaces`. Each now points at an existing operation 
 | Event/PlayAmtgard | 50 | 56 | 56 | `listEventsNearby` |
 | Award/GetParagonAwardIds | 30 | 30 | 30 | `listAwards` |
 | Award/GetKnightAwardMap | 29 | 29 | 29 | `listAwards` |
-| Report/GetVotingRules | 15 | 15 | 15 | `getKingdomVotingRules`, `listVotingRules` |
+| Report/GetVotingRules | 15 | 15 | 15 | `listVotingRules` |
 | SearchService/Park | 7 | 7 | 7 | `listParks` |
 | SearchService/Unit | 6 | 6 | 6 | `listUnits` |
 | Pronoun/GetPronounList | 3 | 3 | 3 | `listPronouns` |
@@ -122,14 +122,14 @@ These methods had no `x-ork-replaces`. Each now points at an existing operation 
 | Event/GetRsvpCounts | 1 | 1 | 1 | `listOccurrencesRsvpCounts` |
 | Event/GetRsvpStatus | 1 | 1 | 1 | `listEventOccurrenceRsvps` |
 | EventPlanning/GetScheduleCategories | 1 | 1 | 1 | `listScheduleCategories` |
-| Kingdom/GetFamilyKingdomIds | 1 | 1 | 1 | `listKingdomPrincipalities` |
+| Kingdom/GetFamilyKingdomIds | 1 | 1 | 1 | `listKingdoms` |
 | Kingdom/GetKingdomByAbbreviation | 1 | 1 | 1 | `listKingdoms` |
 
 Notes on the less obvious mappings:
 - `Award/GetKnightAwardMap` and `Award/GetParagonAwardIds` are fixed id lists. `GET /awards` returns the same ids: filter on `peerage` = `knight` or `paragon`. Both sets match exactly (5 and 16 ids).
 - `Kingdom/GetKingdomByAbbreviation`: `GET /kingdoms?q=` matches the abbreviation and returns it.
-- `Kingdom/GetFamilyKingdomIds` returns the kingdom's id plus its principality ids. `GET /kingdoms/{id}/principalities` returns the principalities.
-- `Report/GetVotingRules` returns the full rule list plus, optionally, one kingdom's rules. It maps to `listVotingRules` and `getKingdomVotingRules`.
+- `Kingdom/GetFamilyKingdomIds` returns the kingdom's id plus its principality ids. `GET /kingdoms?parent_kingdom_id=` returns the principalities.
+- `Report/GetVotingRules` returns the full rule list plus, optionally, one kingdom's rules. It maps to `listVotingRules`.
 - `Event/GetRsvpStatus` takes any player id without a token on v1. In v2, another player's status is officer-only (`listEventOccurrenceRsvps`). The caller's own status comes back from `PUT …/rsvps/me`. There is no read-only GET for it (see section 5).
 - The `SearchService/Kingdom|Park|Unit` door names map to the same operations as their `Search/*` JSONService twins. `Search/Event` was also added to `listEvents`; it is a JSONService action that section 21 already listed.
 

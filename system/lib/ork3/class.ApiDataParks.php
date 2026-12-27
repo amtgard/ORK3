@@ -14,17 +14,20 @@ class ApiDataParks extends Ork3
 
     /**
      * Parks whose name contains $q (case-insensitive), optionally of one kingdom or outside one kingdom, ordered
-     * by name then id and capped at $limit. Replaces SearchService::Park, whose cache key collided between names
-     * sharing a two-letter prefix and which had no cap. Retired parks are included (the row carries `active`).
+     * by name then id (with $by_title, the highest park title first) and capped at $limit. Replaces SearchService::Park,
+     * whose cache key collided between names sharing a two-letter prefix and which had no cap. Retired parks are
+     * included only with $include_inactive (the row carries `active`).
      *
      * LIKE wildcards in $q are escaped, so a `%` or `_` in the text matches itself.
      *
      * @return list<array{park_id:int,name:string,abbreviation:string,kingdom_id:int,kingdom_name:?string,active:string}>
      */
-    public function park_search(?string $q, ?int $kingdom_id, ?int $exclude_kingdom_id, int $limit): array
+    public function park_search(?string $q, ?int $kingdom_id, ?int $exclude_kingdom_id, bool $include_inactive, bool $by_title, int $limit): array
     {
-        $limit = max(1, min(100, $limit));
         $where = [];
+        if (!$include_inactive) {
+            $where[] = "p.active = 'Active'";
+        }
         $this->db->Clear();
         if ($q !== null && $q !== '') {
             $this->db->q = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
@@ -42,8 +45,9 @@ class ApiDataParks extends Ork3
             'SELECT p.park_id, p.name, p.abbreviation, p.kingdom_id, p.active, k.name AS kingdom_name'
             . ' FROM ' . DB_PREFIX . 'park p'
             . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = p.kingdom_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'parktitle pt ON pt.parktitle_id = p.parktitle_id'
             . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
-            . ' ORDER BY p.name, p.park_id'
+            . ($by_title ? ' ORDER BY pt.class DESC, p.name, p.park_id' : ' ORDER BY p.name, p.park_id')
             . ' LIMIT ' . (int)$limit
         );
         $this->assertOk($rs, 'park_search');

@@ -118,8 +118,8 @@ final class CourtsTest extends ApiTestCase
     {
         $q = ['kingdom_id' => $this->kingdom];
         $this->assertBoundary('listCourts', [], null, $q);
-        $this->assertBoundary('listUnrecordedCourts', [], null, $q);
-        $this->assertBoundary('listStalledCourts', [], null, $q);
+        $this->assertBoundary('listCourtsAttention', [], null, $q + ['reason' => 'unrecorded']);
+        $this->assertBoundary('listCourtsAttention', [], null, $q + ['reason' => 'stalled']);
         $this->assertBoundary('getCourt', ['court_id' => $this->kcourt]);
         $this->assertBoundary('getCourtState', ['court_id' => $this->kcourt]);
     }
@@ -181,8 +181,8 @@ final class CourtsTest extends ApiTestCase
     public function testListsNeverCallTheNotifier(): void
     {
         $before = $this->notifications();
-        foreach (['/v2/courts', '/v2/courts/unrecorded', '/v2/courts/stalled'] as $path) {
-            $r = $this->as($this->officer, $path, ['kingdom_id' => $this->kingdom]);
+        foreach ([['/v2/courts', []], ['/v2/courts/attention', ['reason' => 'unrecorded']], ['/v2/courts/attention', ['reason' => 'stalled']]] as [$path, $query]) {
+            $r = $this->as($this->officer, $path, $query + ['kingdom_id' => $this->kingdom]);
             $this->assertSame(200, $r->status, $path . (string) $r->body);
         }
         // The old court is published, past and unrecorded with a recorder: the website would notify. The API must not.
@@ -194,19 +194,20 @@ final class CourtsTest extends ApiTestCase
 
     public function testUnrecordedAndStalled(): void
     {
-        $un = $this->json($this->as($this->officer, '/v2/courts/unrecorded', ['kingdom_id' => $this->kingdom]));
+        $un = $this->json($this->as($this->officer, '/v2/courts/attention', ['reason' => 'unrecorded', 'kingdom_id' => $this->kingdom]));
         $this->assertSame([$this->oldCourt], $this->ids($un['data']));
         $this->assertSame('published', $un['data'][0]['status']);
         $this->assertSame($this->recorder, $un['data'][0]['recorder_id']);
         $this->assertSame(20, $un['data'][0]['days_since']);
 
-        $r = $this->as($this->officer, '/v2/courts/stalled', ['kingdom_id' => $this->kingdom]);
+        $r = $this->as($this->officer, '/v2/courts/attention', ['reason' => 'stalled', 'kingdom_id' => $this->kingdom]);
         $this->assertMatchesSchema($r, 'CourtAttention');
         $st = $this->json($r)['data'];
         $this->assertSame([$this->stalledCourt], $this->ids($st));
         $this->assertSame(1, $st[0]['staged_count']);
         $this->assertNull($st[0]['recorder_id']);
-        $this->assertSame(403, $this->as($this->stranger, '/v2/courts/stalled', ['kingdom_id' => $this->kingdom])->status);
+        $this->assertSame(403, $this->as($this->stranger, '/v2/courts/attention', ['reason' => 'stalled', 'kingdom_id' => $this->kingdom])->status);
+        $this->assertSame(422, $this->as($this->officer, '/v2/courts/attention', ['kingdom_id' => $this->kingdom])->status, 'a reason is required');
     }
 
     // ---- GET /courts/{id} ---------------------------------------------------------------------------------------

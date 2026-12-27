@@ -85,7 +85,7 @@ final class ReportsDirectoryTest extends ApiTestCase
 
     public function testBoundary(): void
     {
-        $this->assertBoundary('listReportsCorporaQualified', [], null, ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listReportsQualifiedPlayers', [], null, ['type' => 'corpora', 'kingdom_id' => $this->kingdom]);
         $this->assertBoundary('listReportsClosestParks', [], null, ['park_id' => $this->park]);
         $this->assertBoundary('listReportsUnitSummary', [], null, ['kingdom_id' => $this->kingdom]);
         $this->assertBoundary('listReportsPlayerAwards', [], null, ['kingdom_id' => $this->kingdom]);
@@ -94,14 +94,14 @@ final class ReportsDirectoryTest extends ApiTestCase
 
     public function testSignedInReportsRefuseAnonymousCallers(): void
     {
-        foreach (['corpora-qualified', 'player-awards', 'custom-awards'] as $r) {
-            $this->assertSame(401, $this->get('/v2/reports/' . $r, ['kingdom_id' => $this->kingdom], false)->status, $r);
+        foreach (['qualified-players', 'player-awards', 'custom-awards'] as $r) {
+            $this->assertSame(401, $this->get('/v2/reports/' . $r, ['type' => 'corpora', 'kingdom_id' => $this->kingdom], false)->status, $r);
         }
     }
 
     public function testCorporaQualified(): void
     {
-        $rows = $this->rows('/v2/reports/corpora-qualified', ['kingdom_id' => $this->kingdom]);
+        $rows = $this->rows('/v2/reports/qualified-players', ['type' => 'corpora', 'kingdom_id' => $this->kingdom]);
         $this->assertSame([$this->corpora], array_column($rows, 'player_id'));
         $this->assertSame(date('Y-m-d', strtotime('+1 year')), $rows[0]['qualified_until']);
     }

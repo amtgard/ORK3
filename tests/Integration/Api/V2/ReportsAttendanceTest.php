@@ -24,6 +24,8 @@ final class ReportsAttendanceTest extends ApiTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The attendance reports share one time budget per request, kept in a static; this process is many requests.
+        (new ReflectionProperty(Report::class, 'attendance_deadline'))->setValue(null, null);
         $this->fx = new ApiFactsFixture($this->pdo);
         $t = $this->tag = strtoupper(bin2hex(random_bytes(3)));
         $this->kingdom = $this->fx->insert('kingdom', ['name' => "RA$t Realm", 'abbreviation' => 'RA', 'parent_kingdom_id' => 0, 'active' => 'Active']);

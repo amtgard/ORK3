@@ -106,13 +106,12 @@ final class AuthorizationMatrixTest extends ApiTestCase
      */
     private const OPS = [
         // --- combinators without facts -------------------------------------------------------------------------
-        'listAdminPermissions' => ['status' => 403, 'correct' => 'admin', 'also' => ['A.kingdomOfficer']],
         'mergePlayer' => ['status' => 403, 'correct' => 'A.parkOfficer', 'also' => ['A.member'], 'down' => true],
         'createUnitMerge' => ['status' => 403, 'correct' => 'A.unitOwner', 'also' => ['A.kingdomOfficer']],
-        'copyEventBanner' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
-        'deleteEventBanner' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
-        'setEventBanner' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
-        'updateEventBanner' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
+        'copyBanner@event' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
+        'deleteBanner@event' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
+        'setBanner@event' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
+        'updateBanner@event' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'listEventOccurrenceRsvps' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'removeEventOccurrenceRsvp' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         // The event.cap branch has no event, so a refusal is 404 even for a real park or kingdom.
@@ -120,14 +119,14 @@ final class AuthorizationMatrixTest extends ApiTestCase
             'shape' => ['body' => ['event_id' => null, 'occurrence_id' => null]]],
         'listAttendanceLinks' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true, 'rt' => 'RT-18',
             'shape' => ['query' => ['event_id' => null, 'occurrence_id' => null]]],
-        'copyPlayerBanner' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
-        'deletePlayerBanner' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
-        'deletePlayerHeraldry' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
+        'copyBanner@player' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
+        'deleteBanner@player' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
+        'deleteHeraldry@player' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
         'deletePlayerImage' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
-        'setPlayerBanner' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
-        'setPlayerHeraldry' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
+        'setBanner@player' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
+        'setHeraldry@player' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
         'setPlayerImage' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
-        'updatePlayerBanner' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
+        'updateBanner@player' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
         // Both branches deny for a real kingdom (403); see testRt16 for the unknown-kingdom 404.
         'listPlayerQualAttempts' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2', 'A.parkOfficer'], 'down' => true, 'rt' => 'RT-16'],
         'listPlayerQualResults' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2', 'A.parkOfficer'], 'down' => true, 'rt' => 'RT-16'],
@@ -145,17 +144,17 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'updateCourtLine' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
         'deleteCourtNote' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
         'updateCourtNote' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
-        'deleteEventAuthorization' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
+        'deleteAuthorization@event' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'createEventOccurrenceAttendanceReconciliation' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'deleteEventOccurrence' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'setEventOccurrenceCurrent' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'deleteEventOccurrenceStaff' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'deleteEventOccurrenceScheduleItem' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'updateEventOccurrenceScheduleItem' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
-        'deleteKingdomAuthorization' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
+        'deleteAuthorization@kingdom' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
         'deleteKingdomAward' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
         'updateKingdomAward' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
-        'deleteParkAuthorization' => ['status' => 403, 'correct' => 'A.parkOfficer', 'also' => ['A.member'], 'down' => true],
+        'deleteAuthorization@park' => ['status' => 403, 'correct' => 'A.parkOfficer', 'also' => ['A.member'], 'down' => true],
         'deleteParkDay' => ['status' => 403, 'correct' => 'A.parkOfficer', 'also' => ['A.member'], 'down' => true],
         'updateParkDay' => ['status' => 403, 'correct' => 'A.parkOfficer', 'also' => ['A.member'], 'down' => true],
         'deletePlayerAwardRevocation' => ['status' => 403, 'correct' => 'A.parkOfficer', 'also' => ['A.member'], 'down' => true,
@@ -169,7 +168,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'updatePlayerNote' => ['status' => 403, 'correct' => 'A.parkOfficer', 'also' => ['A.member'], 'down' => true],
         'deletePlayerMilestone' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2', 'A.kingdomOfficer']],
         'updatePlayerMilestone' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2', 'A.kingdomOfficer']],
-        'deleteUnitAuthorization' => ['status' => 403, 'correct' => 'A.unitOwner', 'also' => ['A.kingdomOfficer']],
+        'deleteAuthorization@unit' => ['status' => 403, 'correct' => 'A.unitOwner', 'also' => ['A.kingdomOfficer']],
         'deleteUnitMember' => ['status' => 403, 'correct' => 'A.unitOwner', 'also' => ['A.kingdomOfficer']],
         'updateUnitMember' => ['status' => 403, 'correct' => 'A.unitOwner', 'also' => ['A.kingdomOfficer']],
 
@@ -242,8 +241,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
 
         // --- W-22 bonus credit writes (RT-30 .. RT-34) and W-25 ----------------------------------
         'createBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'ok' => 201, 'rt' => 'RT-33'],
-        'archiveBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'bonus_category']]],
-        'restoreBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'archived_category']]],
+        'setBonusCreditCategoryActive' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'bonus_category']]],
         // A kingdom adopts only an Amtgard-wide (`ork`) category; its own kingdom category is 404 to its officer.
         'setKingdomBonusCreditAdoption' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'ork_category']]],
         'deleteKingdomBonusCreditAdoption' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'adopted_ork_category']]],
@@ -623,10 +621,10 @@ final class AuthorizationMatrixTest extends ApiTestCase
     public function testRt09OfficerLists(): void
     {
         $A = self::$world->sides['A'];
-        foreach (['listKingdomOfficers' => 'public', 'listParkOfficers' => 'public', 'listReportsOfficerDirectory' => 'key', 'listPlayerOfficerRoles' => 'self_or_officer'] as $id => $policy) {
+        foreach (['listOfficers' => 'public', 'listReportsOfficerDirectory' => 'key', 'listPlayerOfficerRoles' => 'self_or_officer'] as $id => $policy) {
             $this->assertSame($policy, $this->compiledRoute($id)['policy']['name'], $id);
         }
-        $this->assertSame(200, $this->call('GET', "/v2/kingdoms/{$A['kingdom']}/officers")->status);
+        $this->assertSame(200, $this->call('GET', "/v2/officers/kingdom/{$A['kingdom']}")->status);
         $this->assertSame(403, $this->api('GET', "/v2/players/{$A['member']}/officer-roles", 'B.member', 'players:sensitive')->status);
     }
 
@@ -690,11 +688,12 @@ final class AuthorizationMatrixTest extends ApiTestCase
         foreach (self::compiledOps() as $op) {
             $props = $op['params']['properties'] ?? [];
             $name = $op['policy']['name'] ?? 'tree';
-            if ((!isset($props['event_id']) && !isset($props['occurrence_id'])) || in_array($name, ['public', 'key', 'domain'], true)) {
+            $props += str_ends_with($op['id'], '@event') ? ['event' => true] : [];
+            if ((!isset($props['event_id']) && !isset($props['occurrence_id']) && !isset($props['event'])) || in_array($name, ['public', 'key', 'domain'], true)) {
                 continue;
             }
             $exp = $this->expectationFor($op);
-            $req = $this->shapeOn($op, 'A', $exp, ['path' => array_intersect_key(['event_id' => $A['draft_event'], 'occurrence_id' => $A['draft_occurrence']], $props)]);
+            $req = $this->shapeOn($op, 'A', $exp, ['path' => array_intersect_key(['event_id' => $A['draft_event'], 'occurrence_id' => $A['draft_occurrence'], 'owner_id' => $A['draft_event'], 'scope_id' => $A['draft_event']], $props)]);
             $before = $req['write'] ? self::$world->fingerprint() : null;
             foreach (self::FOREIGN as $who) {
                 $this->assertRefused($this->send($op, $req, $who, false), 404, "{$op['id']} on a draft as $who");
@@ -870,12 +869,12 @@ final class AuthorizationMatrixTest extends ApiTestCase
             $r = $this->send($op, $req, 'admin', false, $this->key(['credits:write']));
             $this->assertSame([403, 'forbidden'], [$r->status, $this->json($r)['code'] ?? null], "{$op['id']} masked admin: " . $r->body);
         }
-        $this->assertCount(10, $domainWrites, 'the ten bonus domain writes: ' . implode(', ', array_keys($domainWrites)));
+        $this->assertCount(9, $domainWrites, 'the nine bonus domain writes: ' . implode(', ', array_keys($domainWrites)));
         $this->assertSame($before, self::$world->fingerprint(), 'a masked admin changed rows');
 
         $who = 'B.kingdomOfficer';
-        $this->assertSame(404, $this->api('POST', "/v2/bonus-credit-categories/$unknown/archive", $who, 'credits:write')->status);
-        $this->assertSame(403, $this->api('POST', "/v2/bonus-credit-categories/{$A['bonus_category']}/archive", $who, 'credits:write')->status);
+        $this->assertSame(404, $this->api('PUT', "/v2/bonus-credit-categories/$unknown/active", $who, 'credits:write', ['body' => ['active' => false]])->status);
+        $this->assertSame(403, $this->api('PUT', "/v2/bonus-credit-categories/{$A['bonus_category']}/active", $who, 'credits:write', ['body' => ['active' => false]])->status);
         $this->assertSame(404, $this->api('PATCH', "/v2/bonus-credits/$unknown", $who, 'credits:write', ['body' => ['class_id' => 2]])->status);
         $this->assertSame(403, $this->api('PATCH', "/v2/bonus-credits/{$A['bonus_credit']}", $who, 'credits:write', ['body' => ['class_id' => 2]])->status);
         $this->assertSame(403, $this->api('DELETE', "/v2/kingdoms/{$A['kingdom']}/bonus-credit-granters/$unknown", $who, 'credits:write')->status, 'parent-bound: no enumeration');
@@ -901,8 +900,8 @@ final class AuthorizationMatrixTest extends ApiTestCase
         foreach ([
             'grant' => ['POST', "/v2/players/{$A['member']}/bonus-credits", ['headers' => $idem(), 'body' => ['bonus_credit_category_id' => $src, 'class_id' => 1]]],
             'patch' => ['PATCH', "/v2/bonus-credits/$credit", ['body' => ['class_id' => 2]]],
-            'archive' => ['POST', "/v2/bonus-credit-categories/$src/archive", []],
-            'restore' => ['POST', "/v2/bonus-credit-categories/$src/restore", []],
+            'archive' => ['PUT', "/v2/bonus-credit-categories/$src/active", ['body' => ['active' => false]]],
+            'restore' => ['PUT', "/v2/bonus-credit-categories/$src/active", ['body' => ['active' => true]]],
             'granter add' => ['POST', "/v2/kingdoms/{$A['kingdom']}/bonus-credit-granters", ['headers' => $idem(), 'body' => ['player_id' => $A['member2'], 'bonus_credit_category_id' => $src]]],
         ] as $what => [$method, $path, $opts]) {
             $r = $this->api($method, $path, 'A.kingdomOfficer', 'credits:write', $opts);
@@ -1258,16 +1257,17 @@ final class AuthorizationMatrixTest extends ApiTestCase
             }
             $seen++;
         }
-        $this->assertGreaterThanOrEqual(20, $seen);
+        $this->assertGreaterThanOrEqual(19, $seen);
     }
 
     // ===================================================================================================== helpers
 
-    /** @return list<array> the compiled operations */
+    /** @return list<array> the compiled operations, one per type where the rule depends on a type in the path */
     private static function compiledOps(): array
     {
         static $ops = null;
-        $ops ??= (require dirname(__DIR__, 4) . '/orkservice/Api/generated/routes.v2.php')['ops'];
+        // A path that serves several types (RouteCases) is one case per type, each with that type's own policy.
+        $ops ??= RouteSampler::expand(require dirname(__DIR__, 4) . '/orkservice/Api/generated/routes.v2.php');
         return $ops;
     }
 
@@ -1386,11 +1386,8 @@ final class AuthorizationMatrixTest extends ApiTestCase
                 $ids[$name] = $side[$key];
             }
         }
-        foreach (['/kingdoms/' => 'kingdom_grant', '/parks/' => 'park_grant', '/units/' => 'unit_grant', '/events/' => 'event_grant'] as $needle => $key) {
-            if (str_contains($template, $needle) && str_contains($template, '{authorization_id}')) {
-                $ids['authorization_id'] = $side[$key];
-                break;
-            }
+        if (str_contains($template, '{authorization_id}')) {
+            $ids['authorization_id'] = $side[$op['params']['properties']['scope_type']['enum'][0] . '_grant'];
         }
         $multipart = in_array('multipart/form-data', $op['body_types'] ?? [], true) && !in_array('application/json', $op['body_types'] ?? [], true);
         $refs = self::policyRefs($op['policy']);

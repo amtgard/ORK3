@@ -108,11 +108,11 @@ final class BonusCreditSourceGuardTest extends ApiTestCase
     {
         $w = $this->w;
         foreach (['archive' => $this->catSurveyLive, 'restore' => $w->catSource] as $action => $cat) {
-            foreach (['archive', 'restore'] as $try) {
+            foreach ([false, true] as $active) {
                 $before = $this->cat($cat);
-                $this->assertConflict($this->req('POST', "/v2/bonus-credit-categories/$cat/$try", null, $w->definer), ApiDataBonusCredits::SOURCE_OWNED);
-                $this->assertProblem($this->req('POST', "/v2/bonus-credit-categories/$cat/$try", null, $w->farDefiner), 403, 'forbidden');
-                $this->assertSame($before, $this->cat($cat), "$action / $try");
+                $this->assertConflict($this->req('PUT', "/v2/bonus-credit-categories/$cat/active", ['active' => $active], $w->definer), ApiDataBonusCredits::SOURCE_OWNED);
+                $this->assertProblem($this->req('PUT', "/v2/bonus-credit-categories/$cat/active", ['active' => $active], $w->farDefiner), 403, 'forbidden');
+                $this->assertSame($before, $this->cat($cat), $action . ($active ? ' / restore' : ' / archive'));
             }
         }
         $this->assertSame([], $w->dangerAudit('archiveCategory', 'Kingdom', $w->k));
@@ -170,9 +170,9 @@ final class BonusCreditSourceGuardTest extends ApiTestCase
         $this->assertSame(0, (int) $w->value('SELECT COUNT(*) FROM ' . DB_PREFIX . 'bonus_credit_granter WHERE kingdom_id = ? AND mundane_id = ?', [$w->k, $w->target]));
         // Archive and restore: the ORK admin (who may define Amtgard-wide categories) gets 409; a kingdom's definer 403.
         $admin = ['key' => ['key_type' => 'secret', 'scopes' => ['credits:write', 'admin:write']], 'actor' => $w->admin];
-        foreach (['archive', 'restore'] as $try) {
-            $this->assertConflict($this->call('POST', "/v2/bonus-credit-categories/$cat/$try", $admin), ApiDataBonusCredits::SOURCE_OWNED);
-            $this->assertProblem($this->req('POST', "/v2/bonus-credit-categories/$cat/$try", null, $w->definer), 403, 'forbidden');
+        foreach ([false, true] as $active) {
+            $this->assertConflict($this->call('PUT', "/v2/bonus-credit-categories/$cat/active", $admin + ['body' => ['active' => $active]]), ApiDataBonusCredits::SOURCE_OWNED);
+            $this->assertProblem($this->req('PUT', "/v2/bonus-credit-categories/$cat/active", ['active' => $active], $w->definer), 403, 'forbidden');
         }
         // PATCH of one of its credits.
         $c = $w->credit($w->target, $cat, ['granted_by' => 0]);

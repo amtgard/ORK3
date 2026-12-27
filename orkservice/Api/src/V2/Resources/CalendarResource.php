@@ -15,6 +15,7 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\Kernel\Tier;
 use Ork\Api\V2\Support\CalendarItemMapping;
 use Ork\Api\V2\Support\Exists;
+use Ork\Api\V2\Support\ParkOrKingdom;
 
 /**
  * Calendar family (catalog sections 5 and 8): the range listing, calendar items, and the kingdom and park
@@ -35,7 +36,7 @@ final class CalendarResource
         summary: 'List calendar entries in a date range',
         description: 'Returns published event occurrences and publicly visible calendar items whose start date falls between `from` and `to` (events match on their start date; calendar items match when they overlap the range) '
             . '(both days included), soonest first, optionally for one kingdom (and its counted principalities) or one park. Draft events, '
-            . 'officer-only items and locals-only items are never listed here; use the kingdom or park calendar to see the ones you may. '
+            . 'officer-only items and locals-only items are never listed here; use [the calendar of a park or kingdom](op:listOrgCalendar) to see the ones you may. '
             . 'Recurring park days are not listed. The range is at most 366 days, and at most 2000 entries are returned: '
             . '`meta.truncated` is true when more existed. Any application key may call it.',
         security: [[], ['orkKey' => []]],
@@ -104,16 +105,18 @@ final class CalendarResource
     }
 
     #[OA\Get(
-        path: '/v2/kingdoms/{kingdom_id}/calendar',
-        operationId: 'listKingdomCalendar',
-        summary: 'List a kingdom\'s calendar',
-        description: 'Returns the kingdom\'s calendar between `from` and `to` (both days included): event occurrences of the kingdom and its counted '
-            . 'principalities, calendar items, and recurring park days, soonest first, as the website calendar shows them. Titles of park entries '
-            . 'carry the park abbreviation. Officer-only and locals-only items are shown only to callers who may see them. A draft event is shown only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. '
+        path: '/v2/org-calendars/{org_type}/{org_id}',
+        operationId: 'listOrgCalendar',
+        summary: 'List the calendar of a park or kingdom',
+        description: 'Returns the calendar of the park or kingdom between `from` and `to` (both days included): event occurrences, calendar items and recurring park days, soonest first, as the '
+            . 'website calendar shows them. A kingdom\'s calendar includes its counted principalities and its parks, whose titles carry the park abbreviation; a park\'s is that '
+            . 'calendar with only the park\'s own entries. Unlike [the public calendar](op:listCalendar) it follows the caller: officer-only and locals-only items are shown only to '
+            . 'callers who may see them, and a draft event only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. '
             . 'Any application key may call it; send a session token as well to see what that player may see.',
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
-            new OA\Parameter(ref: '#/components/parameters/KingdomId'),
+            new OA\Parameter(ref: '#/components/parameters/OrgType'),
+            new OA\Parameter(ref: '#/components/parameters/OrgId'),
             new OA\Parameter(name: 'from', in: 'query', required: true, description: 'First day, inclusive.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', example: '2026-12-01')),
             new OA\Parameter(name: 'to', in: 'query', required: true, description: 'Last day, inclusive; at most 366 days after `from`.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', example: '2026-12-31')),
         ],
@@ -131,53 +134,16 @@ final class CalendarResource
             'ork-replaces' => ['KingdomProfile/GetKingdomCalendarFeed'],
         ]
     )]
-    public function listKingdom(Request $request, Context $ctx): Result
+    public function listForOrg(Request $request, Context $ctx): Result
     {
-        $kingdomId = (int) $request->params['kingdom_id'];
-        if ($ctx->domain(\ApiDataCalendar::class)->kingdom_name($kingdomId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
+        [$type, $id] = ParkOrKingdom::of($request, $ctx);
+        $q = $request->input['query'];
+        [$from, $end] = $this->range((string) $q['from'], (string) $q['to']);
+        if ($type === 'park') {
+            return $this->feed($ctx, (int) Exists::park($ctx, $id)['kingdom_id'], $from, $end, $id);
         }
-        $q = $request->input['query'];
-        [$from, $end] = $this->range((string) $q['from'], (string) $q['to']);
 
-        return $this->feed($ctx, $kingdomId, $from, $end, null);
-    }
-
-    #[OA\Get(
-        path: '/v2/parks/{park_id}/calendar',
-        operationId: 'listParkCalendar',
-        summary: 'List a park\'s calendar',
-        description: 'Returns the park\'s calendar between `from` and `to` (both days included): its event occurrences, calendar items and recurring park '
-            . 'days, soonest first. There is no separate park feed: this is the park\'s kingdom calendar filtered to the entries of this park. '
-            . 'Officer-only and locals-only items are shown only to callers who may see them. A draft event is shown only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. '
-            . 'Any application key may call it; send a session token as well to see what that player may see.',
-        security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
-        parameters: [
-            new OA\Parameter(ref: '#/components/parameters/ParkId'),
-            new OA\Parameter(name: 'from', in: 'query', required: true, description: 'First day, inclusive.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', example: '2026-12-01')),
-            new OA\Parameter(name: 'to', in: 'query', required: true, description: 'Last day, inclusive; at most 366 days after `from`.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', example: '2026-12-31')),
-        ],
-        responses: [
-            new OA\Response(response: 200, description: 'The entries.', content: new OA\JsonContent(ref: '#/components/schemas/CalendarEntryListEnvelope')),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: [
-            'ork-scope' => 'public',
-            'ork-policy' => ['name' => 'public'],
-            'ork-cost' => 1,
-            'ork-actor-adds' => 'draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see',
-        ]
-    )]
-    public function listPark(Request $request, Context $ctx): Result
-    {
-        $parkId = (int) $request->params['park_id'];
-        $scope = Exists::park($ctx, $parkId);
-        $q = $request->input['query'];
-        [$from, $end] = $this->range((string) $q['from'], (string) $q['to']);
-
-        return $this->feed($ctx, (int) $scope['kingdom_id'], $from, $end, $parkId);
+        return $this->feed($ctx, $id, $from, $end, null);
     }
 
     /** Runs the kingdom feed as the caller, maps it, and (for a park) keeps that park's entries. */

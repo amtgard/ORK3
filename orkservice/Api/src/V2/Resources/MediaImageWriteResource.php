@@ -28,6 +28,11 @@ use Ork\Api\V2\Support\UploadReader;
  */
 final class MediaImageWriteResource
 {
+    private const POLICY = ['any' => [
+        ['name' => 'self', 'player' => 'path.player_id'],
+        ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'edit'],
+    ]];
+
     #[OA\Put(
         path: '/v2/players/{player_id}/image',
         operationId: 'setPlayerImage',
@@ -47,7 +52,7 @@ final class MediaImageWriteResource
             new OA\Response(response: 413, ref: '#/components/responses/Problem413'), new OA\Response(response: 415, ref: '#/components/responses/Problem415'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'), new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'media:write', 'ork-policy' => MediaWriteSupport::EDIT['player'], 'ork-cost' => 1, 'ork-max-body' => UploadReader::MAX_BODY[UploadReader::PLAYER_IMAGE], 'ork-replaces' => ['Player/SetImage']]
+        x: ['ork-scope' => 'media:write', 'ork-policy' => self::POLICY, 'ork-cost' => 1, 'ork-max-body' => UploadReader::MAX_BODY[UploadReader::PLAYER_IMAGE], 'ork-replaces' => ['Player/SetImage']]
     )]
     public function setImage(Request $request, Context $ctx): Result
     {
@@ -84,7 +89,7 @@ final class MediaImageWriteResource
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'), new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'), new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'media:write', 'ork-policy' => MediaWriteSupport::EDIT['player'], 'ork-cost' => 1, 'ork-replaces' => ['Player/RemoveImage']]
+        x: ['ork-scope' => 'media:write', 'ork-policy' => self::POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Player/RemoveImage']]
     )]
     public function deleteImage(Request $request, Context $ctx): Result
     {

@@ -127,18 +127,18 @@ Each call links to its field-by-field comparison further down. Paths are relativ
 | [Report/AttendanceForDate](#report-attendancefordate) | jsork, mORK | GET `/parks/{id}/attendance?date=` |
 | [Report/AttendanceForEvent](#report-attendanceforevent) | mORK | GET `/events/{id}/occurrences/{occ}/attendance` |
 | [Report/RecentParkAttendees](#report-recentparkattendees) | mORK | GET `/parks/{id}/attendance/recent-attendees` |
-| [Report/GetPlayerRoster](#report-getplayerroster) | jsork | GET `/kingdoms/{id}/players` or `/parks/{id}/players` (paginated) |
+| [Report/GetPlayerRoster](#report-getplayerroster) | jsork | GET `/rosters/{org_type}/{org_id}` (paginated) |
 | [Report/Guilds](#report-guilds), [Report/UnitSummary](#report-unitsummary), [Report/ClassMasters](#report-classmasters) | mORK, jsork | GET `/reports/guilds`, `/reports/unit-summary`, `/reports/class-masters` |
 | [Kingdom/GetKingdoms](#kingdom-getkingdoms) | mORK, jsork, Listmancer | GET `/kingdoms` |
 | [Kingdom/GetKingdomDetails](#kingdom-getkingdomdetails) | mORK, jsork | GET `/kingdoms/{id}` |
-| [Kingdom/GetParks](#kingdom-getparks) | mORK, jsork, BlackspireWaiver | GET `/kingdoms/{id}/parks` |
-| [Kingdom/GetOfficers](#kingdom-getofficers), [Park/GetOfficers](#park-getofficers) | BlackspireWaiver | GET `/kingdoms/{id}/officers`, `/parks/{id}/officers` |
+| [Kingdom/GetParks](#kingdom-getparks) | mORK, jsork, BlackspireWaiver | GET `/parks?kingdom_id=` |
+| [Kingdom/GetOfficers](#kingdom-getofficers), [Park/GetOfficers](#park-getofficers) | BlackspireWaiver | GET `/officers/{org_type}/{org_id}` |
 | [Park/GetParkShortInfo](#park-getparkshortinfo), [Park/GetParkDetails](#park-getparkdetails) | mORK, Listmancer | GET `/parks/{id}` |
 | [Park/GetParkDays](#park-getparkdays) | mORK, felfrost.ca | GET `/parks/{id}/days` |
 | [Search/Kingdom](#search-kingdom), [Search/Park](#search-park), [Search/Unit](#search-unit), [Search/Location](#search-location), [SearchService/Kingdom](#searchservice-kingdom), [SearchService/Park](#searchservice-park), [SearchService/Unit](#searchservice-unit) | web UI | GET `/kingdoms?q=`, `/parks?q=`, `/units?q=`, `/search/locations` |
 | [Map/Geocode](#map-geocode) | browser clients | GET `/geocode` (login required) |
 | [Park/PlayAmtgard](#park-playamtgard) | browser clients | GET `/parks/nearby` |
-| [Heraldry/GetHeraldryUrl](#heraldry-getheraldryurl) | browser clients | GET `/{entity}/{id}/heraldry` |
+| [Heraldry/GetHeraldryUrl](#heraldry-getheraldryurl) | browser clients | GET `/heraldry/{owner_type}/{owner_id}` |
 | [IdpIntegration/BeginClaimOrkMail](#idpintegration-beginclaimorkmail), [IdpIntegration/ValidateClaimOrkCode](#idpintegration-validateclaimorkcode) | IdP | POST `/idp/claims`, `/idp/claims/verify` |
 | [Live/GetRecent](#live-getrecent), [Live/GetStats](#live-getstats), [Weather/GetArchiveForCoords](#weather-getarchiveforcoords), [Weather/GetArchiveForPark](#weather-getarchiveforpark), [Weather/GetDailySummary](#weather-getdailysummary), [Weather/GetForecastForPark](#weather-getforecastforpark), [Weather/GetFreshnessPhrase](#weather-getfreshnessphrase), [Weather/GetPlayForDate](#weather-getplayfordate), [Weather/GetStripSeverities](#weather-getstripseverities), [Weather/GetUpcomingEventsWithForecast](#weather-getupcomingeventswithforecast), [EraPhoenice/GetDate](#eraphoenice-getdate), [EraPhoenice/GetHolidays](#eraphoenice-getholidays), [EraPhoenice/GetToday](#eraphoenice-gettoday) | embeds, web UI | `/live/*`, `/weather/*`, `/era-phoenice/*` |
 
@@ -264,12 +264,12 @@ Response fields:
 | `Waivered` | `waivered` | The player, their officers and admins | Same name; 0/1 in v1, a boolean in v2 |
 | `Waiver`, `WaiverExt` | removed | - | The waiver file (its address and extension) is never exposed. `waivered` says whether one is on file; the file is uploaded with `PUT /players/{player_id}/waiver`. |
 | `DuesThrough`, `LastDuesThrough`, `DuesPaidList` | removed | - | Dues are separate resources, `GET /players/{player_id}/dues` and `/players/{player_id}/dues/standing`, for the player, their officers and admins. |
-| `ReeveQualified`, `ReeveQualifiedUntil`, `CorporaQualified`, `CorporaQualifiedUntil` | removed | - | Not on the profile. `GET /reports/reeve-qualified` and `/reports/corpora-qualified` list who is currently qualified and until when (signed-in viewer); officers set them with `PATCH /players/{player_id}`. |
+| `ReeveQualified`, `ReeveQualifiedUntil`, `CorporaQualified`, `CorporaQualifiedUntil` | removed | - | Not on the profile. `GET /reports/qualified-players?type=reeve` (or `type=corpora`) lists who is currently qualified and until when (signed-in viewer); officers set them with `PATCH /players/{player_id}`. |
 | `PenaltyBox` | removed | - | The ban flag. It is not on the profile; v2 shows `banned` on player lists and rosters to officers and admins, and only an admin sets it (`PUT /players/{player_id}/ban`). |
 | `IsNewPlayer` | removed | - | v1 computed it (joined within 14 days with under 4 credits). v2 does not; use `park_member_since` and the credits on `/players/{player_id}/classes`. |
 | `HasHeraldry`, `Heraldry` | removed | - | Replaced by `heraldry_url` (a URL, or null when none was uploaded). |
 | `HasImage`, `Image` | removed | - | Replaced by `image_url` (a URL, or null when none was uploaded). |
-| `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | Banner settings are not on the profile read; they have their own routes (`/players/{player_id}/banner`). |
+| `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | Banner settings are not on the profile read; they have their own routes (`/banners/player/{player_id}`). |
 | `Active` | `active` | Any application key | Same name; 0/1 in v1, a boolean in v2 |
 | `IsLegend` | `is_legend` | Any application key | Renamed to snake_case; 0/1 in v1, a boolean in v2 |
 | `LegendYear` | `legend_year` | Any application key | Renamed to snake_case |
@@ -753,11 +753,11 @@ Response fields:
 
 ### Report/GetPlayerRoster
 
-**v2:** `GET /kingdoms/{kingdom_id}/players` or `GET /parks/{park_id}/players`.
+**v2:** `GET /rosters/{org_type}/{org_id}` (`kingdom` or `park`).
 
 **Access:** scope `reports:read`; policy any valid application key, no signed-in user needed; cost 1.
 
-v2 splits the roster in two routes (`/kingdoms/{kingdom_id}/players` and `/parks/{park_id}/players`) and paginates. v2 has no `Type` parameter; the scope is in the path. Real names follow each player's own rules (an opt-in for a signed-in viewer; always for officers over the player's home park or kingdom and admins). `waivered` is for the player, those officers and admins (v1 showed it to everyone), and `banned` is for officers and admins only. `officer_roles` (the offices the player holds in the roster's own park or kingdom) is public. Unit and event rosters (v1 `Type` Unit or Event) are not here; unit members are at `/units/{unit_id}/members`. v1 returned names only to a caller with edit authority, and `Displayable` told you whether they were blanked; v2 returns `null` instead.
+v2 paginates the roster and takes its scope in the path: `org_type` (`kingdom` or `park`) replaces `Type`. Real names follow each player's own rules (an opt-in for a signed-in viewer; always for officers over the player's home park or kingdom and admins). `waivered` is for the player, those officers and admins (v1 showed it to everyone), and `banned` is for officers and admins only. `officer_roles` (the offices the player holds in the roster's own park or kingdom) is public. Unit and event rosters (v1 `Type` Unit or Event) are not here; unit members are at `/units/{unit_id}/members`. v1 returned names only to a caller with edit authority, and `Displayable` told you whether they were blanked; v2 returns `null` instead.
 
 Response fields:
 
@@ -915,11 +915,11 @@ New in v2: `heraldry_url`.
 
 ### Kingdom/GetParks
 
-**v2:** `GET /kingdoms/{kingdom_id}/parks`.
+**v2:** `GET /parks?kingdom_id={kingdom_id}`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v2 lists the kingdom's parks, highest park title first and then by name, as a slim summary. Retired parks are left out unless `include_inactive=true` (v1 returned them with `Active`), and an empty kingdom is an empty list rather than a failure. Meeting-place and rank detail is on `GET /parks/{park_id}`.
+v2 lists the kingdom's parks by name (`sort=title` puts the highest park title first), as a slim summary. Retired parks are left out unless `include_inactive=true` (v1 returned them with `Active`), and an empty kingdom is an empty list rather than a failure. Meeting-place and rank detail is on `GET /parks/{park_id}`.
 
 Response fields:
 
@@ -940,7 +940,7 @@ New in v2: `kingdom_name`.
 
 ### Kingdom/GetOfficers
 
-**v2:** `GET /kingdoms/{kingdom_id}/officers`.
+**v2:** `GET /officers/kingdom/{kingdom_id}`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
@@ -950,9 +950,9 @@ Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
-| `AuthorizationId`, `ParkId`, `KingdomId`, `EventId`, `UnitId`, `ParkName`, `KingdomName`, `EventName`, `UnitName` | removed | - | Columns of the officer's authorization grant (the permission record behind the office); mostly empty and never the office itself. v2 lists the office held. Grants are on `GET /kingdoms/{kingdom_id}/authorizations` (officers only). |
+| `AuthorizationId`, `ParkId`, `KingdomId`, `EventId`, `UnitId`, `ParkName`, `KingdomName`, `EventName`, `UnitName` | removed | - | Columns of the officer's authorization grant (the permission record behind the office); mostly empty and never the office itself. v2 lists the office held. Grants are on `GET /authorizations/kingdom/{kingdom_id}` (officers only). |
 | `Restricted` | removed | - | The player's privacy flag; v2 applies it to names instead of reporting it. |
-| `OfficerId` | removed | - | Internal id of the officer row; a seat is addressed by role (`/kingdoms/{kingdom_id}/officers/{role}`). |
+| `OfficerId` | removed | - | Internal id of the officer row; a seat is addressed by role (`/officers/kingdom/{kingdom_id}/{role}`). |
 | `MundaneId` | `player_id` | Public (a key is recommended) | Renamed |
 | `Role` | removed | - | v1 `Role` is the authorization role (for example `create`); v2 `role` is the office held (v1 `OfficerRole`). |
 | `UserName` | removed | - | v2 never returns a username. The player, or an officer with authority over them, can change it through the credentials route. |
@@ -964,7 +964,7 @@ Response fields:
 
 ### Park/GetOfficers
 
-**v2:** `GET /parks/{park_id}/officers`.
+**v2:** `GET /officers/park/{park_id}`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
@@ -974,9 +974,9 @@ Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
-| `AuthorizationId`, `ParkId`, `KingdomId`, `EventId`, `UnitId`, `ParkName`, `KingdomName`, `EventName`, `UnitName` | removed | - | Columns of the officer's authorization grant (the permission record behind the office); mostly empty and never the office itself. v2 lists the office held. Grants are on `GET /parks/{park_id}/authorizations` (officers only). |
+| `AuthorizationId`, `ParkId`, `KingdomId`, `EventId`, `UnitId`, `ParkName`, `KingdomName`, `EventName`, `UnitName` | removed | - | Columns of the officer's authorization grant (the permission record behind the office); mostly empty and never the office itself. v2 lists the office held. Grants are on `GET /authorizations/park/{park_id}` (officers only). |
 | `Restricted` | removed | - | The player's privacy flag; v2 applies it to names instead of reporting it. |
-| `OfficerId` | removed | - | Internal id of the officer row; a seat is addressed by role (`/parks/{park_id}/officers/{role}`). |
+| `OfficerId` | removed | - | Internal id of the officer row; a seat is addressed by role (`/officers/park/{park_id}/{role}`). |
 | `MundaneId` | `player_id` | Public (a key is recommended) | Renamed |
 | `Role` | removed | - | v1 `Role` is the authorization role (for example `create`); v2 `role` is the office held (v1 `OfficerRole`). |
 | `UserName` | removed | - | v2 never returns a username. The player, or an officer with authority over them, can change it through the credentials route. |
@@ -1031,7 +1031,7 @@ Response fields:
 | `ParkName` | `name` | Public (a key is recommended) | Renamed |
 | `Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
 | `HasHeraldry` | removed | - | Replaced by `heraldry_url` (a URL, or null when none was uploaded). |
-| `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | Banner settings are not on the park read; they have their own routes (`/parks/{park_id}/banner`). |
+| `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | Banner settings are not on the park read; they have their own routes (`/banners/park/{park_id}`). |
 | `ParkTitleId` | removed | - | Internal id of the rank title; v2 returns the title text as `park_title`. |
 | `GoogleGeocode`, `Location` | `latitude`, `longitude` | Public (a key is recommended) | v1 returned stored geocode JSON strings; v2 returns numbers. |
 | `ParkTitle` | `park_title` | Public (a key is recommended) | Renamed to snake_case |
@@ -1288,11 +1288,11 @@ New in v2: `online`.
 
 ### Heraldry/GetHeraldryUrl
 
-**v2:** `GET /events/{event_id}/heraldry` or `GET /kingdoms/{kingdom_id}/heraldry` or `GET /parks/{park_id}/heraldry` or `GET /players/{player_id}/heraldry` or `GET /units/{unit_id}/heraldry`.
+**v2:** `GET /heraldry/{owner_type}/{owner_id}` (`player`, `park`, `kingdom`, `unit` or `event`).
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v1 took an entity type and id as parameters. v2 has one route per entity (`/{entity}/{id}/heraldry`) and returns `has_heraldry` with `url` (null when there is none).
+v1 took an entity type and id as parameters. v2 takes them in the path (`/heraldry/{owner_type}/{owner_id}`) and returns `has_heraldry` with `url` (null when there is none).
 
 Response fields:
 
@@ -1338,9 +1338,9 @@ Request fields seen in v1 calls:
 
 ### EraPhoenice/GetDate
 
-**v2:** `GET /era-phoenice/dates/{date}`.
+**v2:** `GET /era-phoenice?date={date}`.
 
-**Access:** no scope (public); policy public, no credentials needed; cost 1; cached 86400 s without a login.
+**Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
 Response fields:
 
@@ -1366,7 +1366,7 @@ Response fields:
 
 ### EraPhoenice/GetToday
 
-**v2:** `GET /era-phoenice/today`.
+**v2:** `GET /era-phoenice`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
@@ -1422,7 +1422,7 @@ Response fields:
 
 ### Weather/GetArchiveForPark
 
-**v2:** `GET /parks/{park_id}/weather/archive`.
+**v2:** `GET /weather/archive?park_id={park_id}&date={date}`.
 
 **Access:** scope `attendance:read`; policy any signed-in user; cost 5.
 

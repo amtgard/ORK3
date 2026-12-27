@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * /calendar, /calendar-items/{id}, /kingdoms/{id}/calendar, /parks/{id}/calendar (run
+ * /calendar, /calendar-items/{id}, /org-calendars/{kingdom|park}/{id} (run
  * `php tools/api-spec/build.php` first). The ICS feed is covered at the end of the file.
  *
  * Fixtures (all dates are relative to today, so the ICS window holds them):
@@ -249,11 +249,11 @@ final class CalendarTest extends ApiTestCase
         $this->assertBoundary('getCalendarItem', ['calendar_item_id' => $this->itemPublic]);
     }
 
-    // ---- /kingdoms/{id}/calendar ----
+    // ---- /org-calendars/kingdom/{id} ----
 
     public function testKingdomCalendarAnonymous(): void
     {
-        $r = $this->entries('/v2/kingdoms/' . $this->kingdom . '/calendar', ['key' => self::KEY]);
+        $r = $this->entries('/v2/org-calendars/kingdom/' . $this->kingdom, ['key' => self::KEY]);
         $this->assertTrue($this->has($r, 'event', 'event_id', $this->eventK));
         $this->assertTrue($this->has($r, 'event', 'event_id', $this->eventP));
         $this->assertTrue($this->has($r, 'calendar_item', 'calendar_item_id', $this->itemPublic));
@@ -273,7 +273,7 @@ final class CalendarTest extends ApiTestCase
 
     public function testKingdomCalendarDraftIsVisibleToItsCreatorOnly(): void
     {
-        $path = '/v2/kingdoms/' . $this->kingdom . '/calendar';
+        $path = '/v2/org-calendars/kingdom/' . $this->kingdom;
         $mine = $this->entries($path, ['key' => self::KEY, 'actor' => $this->creator]);
         $this->assertTrue($this->has($mine, 'event', 'event_id', $this->draft));
         $draft = array_values(array_filter($mine, fn ($e) => $e['event_id'] === $this->draft))[0];
@@ -288,17 +288,17 @@ final class CalendarTest extends ApiTestCase
         $parkDraft = $this->fx->insert('event', ['kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'mundane_id' => $this->creator, 'unit_id' => 0, 'name' => 'CALparkdraft', 'status' => 'draft']);
         $detail = $this->fx->insert('event_calendardetail', ['event_id' => $parkDraft, 'event_start' => (new DateTimeImmutable('+4 days'))->format('Y-m-d') . ' 10:00:00', 'event_end' => (new DateTimeImmutable('+4 days'))->format('Y-m-d') . ' 18:00:00', 'description' => '', 'url' => '']);
         $this->fx->insert('event_staff', ['event_calendardetail_id' => $detail, 'mundane_id' => $this->local, 'role_name' => 'Mgr', 'can_manage' => 1, 'can_attendance' => 1, 'can_schedule' => 1]);
-        $kingdom = $this->entries('/v2/kingdoms/' . $this->kingdom . '/calendar', ['key' => self::KEY, 'actor' => $this->officer]);
+        $kingdom = $this->entries('/v2/org-calendars/kingdom/' . $this->kingdom, ['key' => self::KEY, 'actor' => $this->officer]);
         $this->assertFalse($this->has($kingdom, 'event', 'event_id', $this->draft), 'a staff manager is not the creator');
         $this->assertFalse($this->has($kingdom, 'event', 'event_id', $parkDraft));
-        $park = $this->entries('/v2/parks/' . $this->park . '/calendar', ['key' => self::KEY, 'actor' => $this->local]);
+        $park = $this->entries('/v2/org-calendars/park/' . $this->park, ['key' => self::KEY, 'actor' => $this->local]);
         $this->assertFalse($this->has($park, 'event', 'event_id', $parkDraft), 'a staff manager is not the creator');
-        $this->assertTrue($this->has($this->entries('/v2/parks/' . $this->park . '/calendar', ['key' => self::KEY, 'actor' => $this->creator]), 'event', 'event_id', $parkDraft));
+        $this->assertTrue($this->has($this->entries('/v2/org-calendars/park/' . $this->park, ['key' => self::KEY, 'actor' => $this->creator]), 'event', 'event_id', $parkDraft));
     }
 
     public function testKingdomCalendarRestrictedItemsFollowTheViewer(): void
     {
-        $path = '/v2/kingdoms/' . $this->kingdom . '/calendar';
+        $path = '/v2/org-calendars/kingdom/' . $this->kingdom;
         $officer = $this->entries($path, ['key' => self::KEY, 'actor' => $this->officer]);
         $this->assertTrue($this->has($officer, 'calendar_item', 'calendar_item_id', $this->itemOfficer));
         $local = $this->entries($path, ['key' => self::KEY, 'actor' => $this->local]);
@@ -310,23 +310,23 @@ final class CalendarTest extends ApiTestCase
 
     public function testKingdomCalendarHeadersAndErrors(): void
     {
-        $path = '/v2/kingdoms/' . $this->kingdom . '/calendar';
+        $path = '/v2/org-calendars/kingdom/' . $this->kingdom;
         $r = $this->call('GET', $path, ['key' => self::KEY, 'query' => ['from' => $this->from, 'to' => $this->to]]);
         $this->assertSame('no-store', $this->header($r, 'Cache-Control'), 'a viewer-dependent feed is never shared-cached');
-        $this->assertProblem($this->call('GET', '/v2/kingdoms/2147000000/calendar', ['key' => self::KEY, 'query' => ['from' => $this->from, 'to' => $this->to]]), 404, 'not_found');
+        $this->assertProblem($this->call('GET', '/v2/org-calendars/kingdom/2147000000', ['key' => self::KEY, 'query' => ['from' => $this->from, 'to' => $this->to]]), 404, 'not_found');
         $this->assertProblem($this->call('GET', $path, ['key' => self::KEY, 'query' => ['from' => $this->to, 'to' => $this->from]]), 422, 'validation_failed');
     }
 
     public function testKingdomCalendarBoundary(): void
     {
-        $this->assertBoundary('listKingdomCalendar', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listOrgCalendar', ['org_type' => 'kingdom', 'org_id' => $this->kingdom]);
     }
 
-    // ---- /parks/{id}/calendar ----
+    // ---- /org-calendars/park/{id} ----
 
     public function testParkCalendarIsTheKingdomFeedFilteredToThePark(): void
     {
-        $path = '/v2/parks/' . $this->park . '/calendar';
+        $path = '/v2/org-calendars/park/' . $this->park;
         $r = $this->entries($path, ['key' => self::KEY]);
         $this->assertTrue($this->has($r, 'event', 'event_id', $this->eventP));
         $this->assertFalse($this->has($r, 'event', 'event_id', $this->eventK), 'a kingdom-level event is not the park\'s');
@@ -344,14 +344,14 @@ final class CalendarTest extends ApiTestCase
 
     public function testParkCalendarOtherParkAndUnknown(): void
     {
-        $r = $this->entries('/v2/parks/' . $this->farPark . '/calendar', ['key' => self::KEY]);
+        $r = $this->entries('/v2/org-calendars/park/' . $this->farPark, ['key' => self::KEY]);
         $this->assertFalse($this->has($r, 'event', 'event_id', $this->eventP));
-        $this->assertProblem($this->call('GET', '/v2/parks/2147000000/calendar', ['key' => self::KEY, 'query' => ['from' => $this->from, 'to' => $this->to]]), 404, 'not_found');
+        $this->assertProblem($this->call('GET', '/v2/org-calendars/park/2147000000', ['key' => self::KEY, 'query' => ['from' => $this->from, 'to' => $this->to]]), 404, 'not_found');
     }
 
     public function testParkCalendarBoundary(): void
     {
-        $this->assertBoundary('listParkCalendar', ['park_id' => $this->park]);
+        $this->assertBoundary('listOrgCalendar', ['org_type' => 'park', 'org_id' => $this->park]);
     }
 
     // ---- /kingdoms/{id}/events.ics ----

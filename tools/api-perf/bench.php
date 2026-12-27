@@ -164,7 +164,7 @@ if (in_array('ops', $only, true)) {
         'listEventOccurrences (Event/GetEventDetails)' => ['GET', "/v2/events/$event/occurrences", [], false],
         'listPlayerAwards (Player/AwardsForPlayer)' => ['GET', "/v2/players/$player/awards", [], true],
         'listPlayerAttendance (Player/AttendanceForPlayer)' => ['GET', "/v2/players/$player/attendance", [], true],
-        'listKingdomParks (Kingdom/GetParks)' => ['GET', "/v2/kingdoms/$kingdom/parks", [], false],
+        'listParks (Kingdom/GetParks)' => ['GET', '/v2/parks', ['kingdom_id' => $kingdom], false],
         'getPlayer (Player/GetPlayer)' => ['GET', "/v2/players/$player", [], true],
         'listEvents (SearchService/Event)' => ['GET', '/v2/events', ['kingdom_id' => (string) $kingdom], false],
         'listParkDays (Park/GetParkDays)' => ['GET', "/v2/parks/$park/days", [], false],

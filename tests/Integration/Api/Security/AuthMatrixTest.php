@@ -140,7 +140,7 @@ final class AuthMatrixTest extends ApiTestCase
             }
             return [(string) ($node['name'] ?? '')];
         };
-        foreach (self::$routeTable['ops'] as $route) {
+        foreach (RouteSampler::expand(self::$routeTable) as $route) {
             $scope = $route['scope'] ?? null;
             if (!is_string($scope) || ($scope !== 'public' && !in_array($scope, Scopes::ALL, true))) {
                 $bad[] = $route['id'] . ': scope ' . json_encode($scope);
@@ -333,7 +333,7 @@ final class AuthMatrixTest extends ApiTestCase
             }
             $n++;
         }
-        $this->assertSame(count(self::$routeTable['ops']), $n);
+        $this->assertSame(count(RouteSampler::expand(self::$routeTable)), $n);
         $this->assertSame([], $failures);
     }
 
@@ -529,7 +529,7 @@ final class AuthMatrixTest extends ApiTestCase
             }
             $n++;
         }
-        $this->assertSame(count(self::$routeTable['ops']), $n, 'every compiled operation was sent');
+        $this->assertSame(count(RouteSampler::expand(self::$routeTable)), $n, 'every compiled operation was sent');
         $this->assertSame([], $failures, count($failures) . ' of ' . $n . ' routes answered otherwise');
     }
 

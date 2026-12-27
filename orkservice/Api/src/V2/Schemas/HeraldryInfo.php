@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Whether a player, park, kingdom, unit or event has heraldry on file, and where to fetch it (GET …/heraldry). Attributes only. */
+/** Whether a player, park, kingdom, unit or event has heraldry on file, and where to fetch it (GET /v2/heraldry/{owner_type}/{owner_id}). Attributes only. */
 #[OA\Schema(
     schema: 'HeraldryInfo',
     description: 'The heraldry image of one player, park, kingdom, unit or event. `url` is a cache-busted address of the image file and is null when none has been uploaded.',

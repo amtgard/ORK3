@@ -13,12 +13,13 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\PlayerModerationState;
+use Ork\Api\V2\Support\ParkOrKingdom;
 use Ork\Api\V2\Support\UploadReader;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
  * Player moderation writes II (catalog sections 3, 4 and 5): the waiver, reconciled class credits and the
- * kingdom and park waiver resets.
+ * park or kingdom waiver reset.
  *
  * Waiver files: the upload goes through `UploadReader::WAIVER` only (images re-encoded, PDFs
  * checked for `%PDF-` and a trailing `%%EOF` and stored unchanged, 348,000 bytes); `WaiverUrl` is always `''` (no
@@ -35,6 +36,10 @@ use Ork\Api\V2\Support\WriteSupport;
 final class PlayerModerationRecordsWriteResource
 {
     private const OFFICER_EDIT = ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'edit'];
+    private const ORG_EDIT = ['by' => 'path.org_type', 'when' => [
+        'park' => ['name' => 'park', 'id' => 'path.org_id', 'role' => 'edit'],
+        'kingdom' => ['name' => 'kingdom', 'id' => 'path.org_id', 'role' => 'edit'],
+    ]];
 
     #[OA\Put(
         path: '/v2/players/{player_id}/waiver',
@@ -155,16 +160,14 @@ final class PlayerModerationRecordsWriteResource
     }
 
     #[OA\Post(
-        path: '/v2/kingdoms/{kingdom_id}/waiver-resets',
-        operationId: 'resetKingdomWaivers',
-        summary: 'Clear the waiver flag of every player in a kingdom',
-        description: 'Clears the waiver flag of every player whose home is this kingdom (Legends excepted; a principality\'s players '
-            . 'are not included) and returns how many were cleared. Requires `?confirm=true`: one call changes every player of '
-            . 'the kingdom. The cleared players are recorded in the ORK audit log. Kingdom officers with edit authority may call '
-            . 'it; an ORK admin through a secret key with `admin:write`. Rosters show the change after their cache expires (up '
-            . 'to 20 minutes).',
+        path: '/v2/waiver-resets/{org_type}/{org_id}',
+        operationId: 'resetWaivers',
+        summary: 'Clear the waiver flag of every player of a park or kingdom',
+        description: 'Clears the waiver flag of every player whose home is this park or kingdom (Legends excepted; a principality\'s players are not included in its parent kingdom) '
+            . 'and returns how many were cleared. Requires `?confirm=true`: one call changes every player. The cleared players are recorded in the ORK audit log. Officers with edit '
+            . 'authority over the park or kingdom may call it; an ORK admin through a secret key with `admin:write`. Rosters show the change after their cache expires (up to 20 minutes).',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Confirm')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/OrgType'), new OA\Parameter(ref: '#/components/parameters/OrgId'), new OA\Parameter(ref: '#/components/parameters/Confirm')],
         responses: [
             new OA\Response(response: 200, description: 'How many waivers were cleared.', content: new OA\JsonContent(ref: '#/components/schemas/PlayerWaiverResetEnvelope')),
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
@@ -173,44 +176,15 @@ final class PlayerModerationRecordsWriteResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'players:write', 'ork-policy' => ['name' => 'kingdom', 'id' => 'path.kingdom_id', 'role' => 'edit'], 'ork-cost' => 1, 'ork-replaces' => ['Player/ResetWaivers']]
+        x: ['ork-scope' => 'players:write', 'ork-policy' => self::ORG_EDIT, 'ork-cost' => 1, 'ork-replaces' => ['Player/ResetWaivers']]
     )]
-    public function resetKingdomWaivers(Request $request, Context $ctx): Result
+    public function resetWaivers(Request $request, Context $ctx): Result
     {
-        return $this->reset($request, $ctx, 'kingdom', $request->params['kingdom_id']);
-    }
-
-    #[OA\Post(
-        path: '/v2/parks/{park_id}/waiver-resets',
-        operationId: 'resetParkWaivers',
-        summary: 'Clear the waiver flag of every player in a park',
-        description: 'Clears the waiver flag of every player whose home is this park (Legends excepted) and returns how many were '
-            . 'cleared. Requires `?confirm=true`: one call changes every player of the park. The cleared players are recorded in '
-            . 'the ORK audit log. Park officers with edit authority (or officers of its kingdom) may call it; an ORK admin '
-            . 'through a secret key with `admin:write`. Rosters show the change after their cache expires (up to 20 minutes).',
-        security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId'), new OA\Parameter(ref: '#/components/parameters/Confirm')],
-        responses: [
-            new OA\Response(response: 200, description: 'How many waivers were cleared.', content: new OA\JsonContent(ref: '#/components/schemas/PlayerWaiverResetEnvelope')),
-            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
-            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
-            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
-            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
-        ],
-        x: ['ork-scope' => 'players:write', 'ork-policy' => ['name' => 'park', 'id' => 'path.park_id', 'role' => 'edit'], 'ork-cost' => 1, 'ork-replaces' => ['Player/ResetWaivers']]
-    )]
-    public function resetParkWaivers(Request $request, Context $ctx): Result
-    {
-        return $this->reset($request, $ctx, 'park', $request->params['park_id']);
-    }
-
-    private function reset(Request $request, Context $ctx, string $scope, int $id): Result
-    {
+        $scope = (string) $request->params['org_type'];
+        $id = (int) $request->params['org_id'];
         WriteSupport::requireConfirm($request);
         $r = DomainResult::flat($ctx->domain(\ApiDataPlayerModeration::class)->reset_waivers($scope, $id, $ctx->token()))->orThrow();
-        $subject = $scope === 'kingdom' ? Subject::kingdom($id) : Subject::park($id);
-        return Result::ok(['waivers_reset' => (int) ($r->payload()['Reset'] ?? 0)], 'PlayerWaiverReset', $subject);
+        return Result::ok(['waivers_reset' => (int) ($r->payload()['Reset'] ?? 0)], 'PlayerWaiverReset', ParkOrKingdom::subject($scope, $id));
     }
 
     /** @param list<array{field: string, code: string, message: string}> $errors */

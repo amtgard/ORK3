@@ -1,5 +1,7 @@
 # API engineering review of the v2 plan
 
+> Paths here are those of this phase. Several per-owner routes were merged on 2026-12-27; `01-resource-catalog.md` ("One path for each owner type") holds the current ones.
+
 **Reviewer lens:** REST and HTTP semantics, OpenAPI 3.1 and codegen, versioning, client integration, docs explorer, self-documenting pipeline, task executability.
 **Date:** 2026-11-23, against `refactor/api-reconstruction`. A Security reviewer edited the same files at the same time; where our lanes met, this review aligned with their text rather than overwriting it.
 

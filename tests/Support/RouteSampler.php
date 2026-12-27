@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Ork\Api\Kernel\RouteCases;
 use Ork\Api\Kernel\Router;
 use Ork\Api\Kernel\Validation\PatternSubset;
 use Ork\Api\Kernel\Validation\SchemaValidator;
@@ -63,6 +64,8 @@ final class RouteSampler
     private readonly Router $router;
     /** @var array<string,int> operation id => index in ops */
     private array $index = [];
+    /** @var array<string,array> operation id => its route entry */
+    private array $entries = [];
     /** @var array<int,array{0:string,1:string}> op index => [METHOD, template] */
     private array $templates = [];
 
@@ -74,7 +77,10 @@ final class RouteSampler
     {
         $this->router = new Router($routes);
         foreach ($routes['ops'] ?? [] as $i => $op) {
-            $this->index[(string) $op['id']] = (int) $i;
+            foreach (self::perType($op) as $entry) {
+                $this->index[$entry['id']] = (int) $i;
+                $this->entries[$entry['id']] = $entry;
+            }
         }
         foreach ($routes['static'] ?? [] as $key => $i) {
             [$method, $path] = explode(' ', (string) $key, 2);
@@ -111,7 +117,58 @@ final class RouteSampler
         if (!isset($this->index[$operationId])) {
             throw new RouteSamplerFailure("unknown operation $operationId");
         }
-        return $this->routes['ops'][$this->index[$operationId]];
+        return $this->entries[$operationId];
+    }
+
+    /**
+     * The entries to test for one compiled operation: itself, or, when its path names a type and an id (`{x_type}/{x_id}`),
+     * one per type, with that type's own policy and scope where they depend on it (RouteCases). The entry's id is
+     * `<operationId>@<type>` and its type parameter allows only that type, so a suite that loops over the ids tests
+     * every type.
+     *
+     * @return list<array>
+     */
+    public static function perType(array $op): array
+    {
+        $props = $op['params']['properties'] ?? [];
+        foreach ($props as $name => $node) {
+            if (str_ends_with((string) $name, '_type') && isset($node['enum'], $props[substr((string) $name, 0, -5) . '_id'])) {
+                $out = [];
+                foreach ($node['enum'] as $type) {
+                    $entry = RouteCases::resolve($op, [$name => $type]) ?? throw new RouteSamplerFailure("{$op['id']}: no rule for $type");
+                    $entry['id'] .= "@$type";
+                    $entry['params']['properties'][$name]['enum'] = [$type];
+                    $out[] = $entry;
+                }
+                return $out;
+            }
+        }
+        return [$op];
+    }
+
+    /** The fixture id a path parameter of a perType() entry stands for: `park_id` for `owner_id` where `owner_type` is `park`. */
+    public static function idName(array $entry, string $name): string
+    {
+        $type = str_ends_with($name, '_id') ? $entry['params']['properties'][substr($name, 0, -3) . '_type']['enum'] ?? [] : [];
+        return count($type) === 1 ? $type[0] . '_id' : $name;
+    }
+
+    /** Every compiled operation as perType() expands it. @return list<array> */
+    public static function expand(array $routes): array
+    {
+        return array_merge(...array_map(self::perType(...), $routes['ops']));
+    }
+
+    /** The id map with each `{x_id}` of the path set to the id of the entity its `{x_type}` names. */
+    private static function typedIds(array $route, array $ids): array
+    {
+        foreach (array_keys($route['params']['properties'] ?? []) as $name) {
+            $entity = self::idName($route, (string) $name);
+            if ($entity !== $name && isset($ids[$entity])) {
+                $ids[$name] = $ids[$entity];
+            }
+        }
+        return $ids;
     }
 
     /** @return array{0:string,1:string} [METHOD, path template with {name} placeholders] */
@@ -145,7 +202,7 @@ final class RouteSampler
     {
         $route = $this->route($operationId);
         [$method, $template] = $this->template($operationId);
-        $ids = ($overrides['ids'] ?? []) + $this->ids;
+        $ids = self::typedIds($route, ($overrides['ids'] ?? []) + $this->ids);
 
         $params = [];
         foreach ($route['params']['properties'] ?? [] as $name => $node) {
@@ -404,7 +461,7 @@ final class RouteSampler
         } catch (\Throwable $e) {
             throw new RouteSamplerFailure("$op: {$s['method']} {$s['path']} does not route (" . $e->getMessage() . ')');
         }
-        if (($matched['id'] ?? null) !== $op) {
+        if (($matched['id'] ?? null) !== strstr($op . '@', '@', true)) {
             throw new RouteSamplerFailure("$op: {$s['method']} {$s['path']} routes to " . ($matched['id'] ?? '?'));
         }
         $v = new SchemaValidator();

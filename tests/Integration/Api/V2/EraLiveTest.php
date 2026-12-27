@@ -61,14 +61,14 @@ final class EraLiveTest extends ApiTestCase
 
     public function testEraBoundaryOfEveryRoute(): void
     {
-        $this->assertBoundary('getEraPhoeniceToday', []);
-        $this->assertBoundary('getEraPhoeniceDate', ['date' => '2026-12-01']);
+        $this->assertBoundary('getEraPhoeniceDate', []);
+        $this->assertBoundary('getEraPhoeniceDate', [], null, ['date' => '2026-12-01']);
         $this->assertBoundary('listEraPhoeniceHolidays', []);
     }
 
     public function testEraToday(): void
     {
-        $r = $this->call('GET', '/v2/era-phoenice/today');
+        $r = $this->call('GET', '/v2/era-phoenice');
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'EraPhoeniceDate');
         $d = $this->json($r)['data'];
@@ -79,7 +79,7 @@ final class EraLiveTest extends ApiTestCase
 
     public function testEraDateHolidayAndNeighbours(): void
     {
-        $r = $this->call('GET', '/v2/era-phoenice/dates/2026-12-01');
+        $r = $this->call('GET', '/v2/era-phoenice', ['query' => ['date' => '2026-12-01']]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'EraPhoeniceDate');
         $d = $this->json($r)['data'];
@@ -89,18 +89,18 @@ final class EraLiveTest extends ApiTestCase
         $this->assertSame('Name Day', $d['holiday']);
         $this->assertSame(['name' => 'The Conniving', 'date' => '2026-11-25', 'civil' => 'November 25th'], $d['last_holiday']);
         $this->assertSame(['name' => 'The Last Dance of the Trents', 'date' => '2026-12-07', 'civil' => 'December 7th'], $d['next_holiday']);
-        $this->assertStringContainsString('max-age=86400', $this->header($r, 'Cache-Control'));
+        $this->assertStringContainsString('max-age=300', $this->header($r, 'Cache-Control'));
     }
 
     public function testEraYearTurnsOnFebruaryTwelfthAndTheYearEndsInFestivus(): void
     {
-        $d = $this->json($this->call('GET', '/v2/era-phoenice/dates/2026-02-12'))['data'];
+        $d = $this->json($this->call('GET', '/v2/era-phoenice', ['query' => ['date' => '2026-02-12']]))['data'];
         $this->assertSame(44, $d['ep']['year']);
         $this->assertSame("Attila the Hun's Birthday", $d['holiday']);
-        $before = $this->json($this->call('GET', '/v2/era-phoenice/dates/2026-02-11'))['data'];
+        $before = $this->json($this->call('GET', '/v2/era-phoenice', ['query' => ['date' => '2026-02-11']]))['data'];
         $this->assertSame(43, $before['ep']['year']);
         $this->assertNull($before['holiday']);
-        $festivus = $this->json($this->call('GET', '/v2/era-phoenice/dates/2027-02-08'))['data'];
+        $festivus = $this->json($this->call('GET', '/v2/era-phoenice', ['query' => ['date' => '2027-02-08']]))['data'];
         $this->assertSame('Festivus', $festivus['ep']['month']);
         $this->assertSame(2, $festivus['ep']['day']);
     }
@@ -108,9 +108,9 @@ final class EraLiveTest extends ApiTestCase
     public function testEraRejectsAnythingButACalendarDate(): void
     {
         foreach (['2026-02-30', '2026-13-01', 'today', '2026-1-1', '99999-01-01'] as $bad) {
-            $r = $this->call('GET', '/v2/era-phoenice/dates/' . $bad);
+            $r = $this->call('GET', '/v2/era-phoenice', ['query' => ['date' => $bad]]);
             $this->assertProblem($r, 422, 'validation_failed');
-            $this->assertContains('path.date', array_column($this->json($r)['errors'] ?? [], 'field'), $bad);
+            $this->assertContains('query.date', array_column($this->json($r)['errors'] ?? [], 'field'), $bad);
         }
     }
 
