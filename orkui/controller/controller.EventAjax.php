@@ -248,7 +248,7 @@ class Controller_EventAjax extends Controller
         }
 
         $uid = (int)$this->session->user_id;
-        if (!$this->Authorization->has_permission_or_authority($uid, 'event.delete', 'event', $event_id, AUTH_CREATE)) {
+        if (!$this->Authorization->has_permission_or_authority($uid, 'event.edit', 'event', $event_id, AUTH_CREATE)) {
             echo json_encode(['status' => 3, 'error' => 'Not authorized.']);
             exit;
         }

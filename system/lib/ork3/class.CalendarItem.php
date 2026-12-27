@@ -9,7 +9,7 @@ class CalendarItem extends Ork3
     }
 
     /**
-     * Permission: park.calendar.manage / kingdom.calendar.manage, with the legacy
+     * Permission: park.calendar.manage at the item's park or kingdom, with the legacy
      * AUTH_CREATE grant as the fallback arm. A calendar item is a first-class piece of
      * published content -- it appears on a kingdom or park calendar next to events --
      * but it had no permission of its own, so no role could be given it.
@@ -30,7 +30,7 @@ class CalendarItem extends Ork3
             return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.calendar.manage', 'park', $park_id, AUTH_CREATE);
         }
         if (valid_id($kingdom_id)) {
-            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.calendar.manage', 'kingdom', $kingdom_id, AUTH_CREATE);
+            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.calendar.manage', 'kingdom', $kingdom_id, AUTH_CREATE);
         }
         return false;
     }

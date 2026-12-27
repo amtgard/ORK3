@@ -2362,7 +2362,7 @@ class Scroll extends Ork3
     /**
      * May this viewer issue scrolls for this park or kingdom?
      *
-     * The one copy of the issue gate: park.scroll.issue / kingdom.scroll.issue, or legacy
+     * The one copy of the issue gate: park.scroll.issue, or legacy
      * AUTH_EDIT, over the issuing scope.
      */
     public static function MayIssueFor(int $viewerId, string $scopeType, int $scopeId): bool
@@ -2375,7 +2375,7 @@ class Scroll extends Ork3
 
         return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
             $viewerId,
-            $scopeType === 'kingdom' ? 'kingdom.scroll.issue' : 'park.scroll.issue',
+            'park.scroll.issue',
             $scopeType,
             $scopeId,
             AUTH_EDIT

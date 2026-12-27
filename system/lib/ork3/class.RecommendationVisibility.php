@@ -275,11 +275,11 @@ class RecommendationVisibility extends Ork3
      * builds three predicates per call, and the kingdom profile builds one per load).
      *
      *   officerKingdoms  every kingdom K with officerLevel(viewer, K, 0) = kingdom
-     *   authKingdoms     every kingdom K where park.court.manage holds at kingdom scope
+     *   authKingdoms     every kingdom K where player.recommendation.manage holds at kingdom scope
      *                    (RBAC at K or an ancestor, or legacy kingdom EDIT): a park check
      *                    climbs to P's OWN kingdom, so this covers the parks of K
      *                    whatever the recipient's mundane row says
-     *   authParks        parks where park.court.manage holds (RBAC or legacy park EDIT)
+     *   authParks        parks where player.recommendation.manage holds (RBAC or legacy park EDIT)
      *   seatParks        [kingdom_id, park_id] Monarch/Regent/PM park seats; canManage
      *                    matches a park seat only on BOTH ids, so these stay pairs
      *
@@ -334,8 +334,7 @@ class RecommendationVisibility extends Ork3
         };
         $collect($rs);
         // RBAC role assignments are candidates too: canManage admits a
-        // kingdom.court.manage / park.court.manage role holder with no authorization
-        // row at all, and the SQL twin must find them or it hides what canSee() shows.
+        // player.recommendation.manage role holder with no authorization row at all, and the SQL twin must find them or it hides what canSee() shows.
         // A separate query so a database without the RBAC tables keeps the legacy
         // candidates above instead of losing the whole UNION.
         $this->db->Clear();
@@ -364,7 +363,7 @@ class RecommendationVisibility extends Ork3
             }
         }
 
-        // The park branch of Court::canManage, exactly: park.court.manage with legacy
+        // The park branch of Court::canManage, exactly: player.recommendation.manage with legacy
         // park EDIT. Asked at KINGDOM scope it answers "every park of K" -- the RBAC
         // cascade climbs from a park to its kingdom chain, and legacy park authority
         // climbs to the park's own kingdom the same way.
@@ -375,13 +374,13 @@ class RecommendationVisibility extends Ork3
             if ($this->officerLevel($viewer, $kid, 0) === self::LEVEL_KINGDOM) {
                 $officerKingdoms[] = $kid;
             }
-            if ($gate->checkPermissionOrAuthority($viewer, 'park.court.manage', 'kingdom', $kid, AUTH_EDIT)) {
+            if ($gate->checkPermissionOrAuthority($viewer, 'player.recommendation.manage', 'kingdom', $kid, AUTH_EDIT)) {
                 $authKingdoms[] = $kid;
             }
         }
         $authParks = [];
         foreach ($candParks as $pid) {
-            if ($gate->checkPermissionOrAuthority($viewer, 'park.court.manage', 'park', $pid, AUTH_EDIT)) {
+            if ($gate->checkPermissionOrAuthority($viewer, 'player.recommendation.manage', 'park', $pid, AUTH_EDIT)) {
                 $authParks[] = $pid;
             }
         }
@@ -446,7 +445,7 @@ class RecommendationVisibility extends Ork3
         }
 
         // Park level = Court::canManage(viewer, m.kingdom_id, m.park_id) beyond the
-        // kingdom grants above: park.court.manage (at the park, or held over the park's
+        // kingdom grants above: player.recommendation.manage (at the park, or held over the park's
         // own kingdom), or a park seat filed under the recipient's
         // kingdom. officerLevel() treats kingdom 0 as "no officer", hence the guard.
         $parkTerms = [];
@@ -485,8 +484,7 @@ class RecommendationVisibility extends Ork3
             return true;
         }
         $g = $this->viewerGrants($viewer);
-        // park.court.manage held over the whole kingdom (an RBAC role assigned at
-        // kingdom scope without kingdom.court.manage): a park officer of every park in it.
+        // Authority over the whole kingdom covers every park in it.
         if (in_array($kingdomId, $g['authKingdoms'], true)) {
             return true;
         }

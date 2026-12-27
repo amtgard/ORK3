@@ -290,10 +290,10 @@ class Event extends Ork3
             return InvalidParameter('Event occurrence not found.');
         }
         $eventId = (int) $this->detail->event_id;
-        // Acting on someone else's RSVP is event.rsvp.manage -- the same key EventAjax
+        // Acting on someone else's RSVP is event.attendance.manage -- the same key EventAjax
         // delete_rsvp and EventPlanning::CanRemoveRsvp check. This arm was legacy-only,
         // so an Event Coordinator holding the permission was refused here.
-        if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($actorId, 'event.rsvp.manage', 'event', $eventId, AUTH_EDIT)) {
+        if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($actorId, 'event.attendance.manage', 'event', $eventId, AUTH_EDIT)) {
             return null;
         }
         $this->db->Clear();
@@ -897,7 +897,7 @@ class Event extends Ork3
     {
         $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
 
-        if ($mundane_id > 0 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'event.detail.manage', 'event', $request['EventId'], AUTH_CREATE)) {
+        if ($mundane_id > 0 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'event.edit', 'event', $request['EventId'], AUTH_CREATE)) {
 
             if (valid_id($request['Current']) && valid_id($request['EventId'])) {
                 // find()+save() clears the flag on ONE prior occurrence, so an
@@ -1039,7 +1039,7 @@ class Event extends Ork3
         } else {
             return InvalidParameter();
         }
-        if ($mundane_id > 0 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'event.detail.manage', 'event', $event_id, AUTH_CREATE)) {
+        if ($mundane_id > 0 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'event.edit', 'event', $event_id, AUTH_CREATE)) {
             if (valid_id($request['EventCalendarDetailId']) && $this->detail->find()) {
                 $this->db->query('START TRANSACTION');
                 if ($request['Current']) {
@@ -1080,7 +1080,7 @@ class Event extends Ork3
         } else {
             return InvalidParameter();
         }
-        if ($mundane_id > 0 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'event.detail.manage', 'event', $event_id, AUTH_CREATE)) {
+        if ($mundane_id > 0 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'event.edit', 'event', $event_id, AUTH_CREATE)) {
             if (Ork3::$Lib->attendance->HasAttendance(array( 'Filter' => 'Event', 'Value' => $request['EventCalendarDetailId'] ))) {
                 return InvalidParameter('This event occurrence cannot be deleted because attendance has already been entered for it.');
             }
@@ -1319,7 +1319,7 @@ class Event extends Ork3
             return InvalidParameter('EventId is required.');
         }
 
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'event.delete', 'event', $event_id, AUTH_EDIT)) {
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'event.edit', 'event', $event_id, AUTH_EDIT)) {
             return NoAuthorization();
         }
 

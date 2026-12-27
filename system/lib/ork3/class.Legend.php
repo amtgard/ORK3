@@ -936,7 +936,7 @@ class Legend
      * unit captain.
      *
      * Authority over a seat or role is legacy EDIT at its scope, or both keys that let
-     * someone take it away by hand (*.officer.vacate and *.auth.manage).
+     * someone take it away by hand (*.officer.set and *.auth.manage).
      */
     public static function holdsRoleBeyond(int $uid, int $mundaneId, string $tier = AUTH_EDIT): bool
     {
@@ -961,7 +961,7 @@ class Legend
             }
             $type = (int) $held['park_id'] > 0 ? 'park' : 'kingdom';
             $id   = (int) $held[$type . '_id'];
-            if (!$gate->checkPermissionOrAuthority($uid, $type . '.officer.vacate', $type, $id, $tier)
+            if (!$gate->checkPermissionOrAuthority($uid, $type . '.officer.set', $type, $id, $tier)
                 || !$gate->checkPermissionOrAuthority($uid, $type . '.auth.manage', $type, $id, $tier)) {
                 return true;
             }
@@ -971,7 +971,7 @@ class Legend
 
     /**
      * Would taking over this player's account give $uid something they could not hand out
-     * themselves? For AccountRecovery::mayIssue() and Player::MergePlayer(), which pass on
+     * themselves? For AccountRecovery::mayControlSignIn() and Player::MergePlayer(), which pass on
      * everything the player holds: editing at the scope is not enough, and events (run by a
      * grant or as the event's owner) and units count too.
      */
@@ -993,7 +993,9 @@ class Legend
               WHERE r.mundane_id = ' . $mundaneId . ' AND (r.expires_at IS NULL OR r.expires_at > NOW())'
         );
         foreach ($held as $row) {
-            if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, $row['type'] . '.auth.manage', $row['type'], (int) $row['id'], AUTH_CREATE)) {
+            // An officer over a unit's members may name its managers (AddAuthorization).
+            if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, $row['type'] . '.auth.manage', $row['type'], (int) $row['id'], AUTH_CREATE)
+                && !($row['type'] === 'unit' && Ork3::$Lib->authorization->HasUnitOfficerAuthority($uid, (int) $row['id']))) {
                 return true;
             }
         }

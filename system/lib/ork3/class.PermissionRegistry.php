@@ -97,39 +97,19 @@ class PermissionRegistry extends Ork3
         // ========================================
         // Kingdom-Scoped
         // ========================================
-        'kingdom.details.edit' => [
-            'Edit Kingdom Details',
-            'Edit kingdom name, description, and basic details',
-            'kingdom', 'config'
-        ],
         'kingdom.config.edit' => [
-            'Edit Kingdom Config',
-            'Edit kingdom configuration settings',
+            'Edit Kingdom Settings',
+            'Edit kingdom settings and the park title list',
             'kingdom', 'config'
         ],
-        'kingdom.parktitle.manage' => [
-            'Manage Park Titles',
-            'Create, edit, and remove park title definitions',
-            'kingdom', 'config'
-        ],
-        'kingdom.award.create' => [
-            'Create Kingdom Award',
-            'Create new kingdom award definitions',
-            'kingdom', 'award'
-        ],
-        'kingdom.award.edit' => [
-            'Edit Kingdom Award',
-            'Edit existing kingdom award definitions',
-            'kingdom', 'award'
-        ],
-        'kingdom.award.remove' => [
-            'Remove Kingdom Award',
-            'Remove kingdom award definitions',
+        'kingdom.award.manage' => [
+            'Manage Kingdom Award List',
+            'Add, edit, and remove kingdom award definitions',
             'kingdom', 'award'
         ],
         'kingdom.officer.set' => [
-            'Set Kingdom Officer',
-            'Appoint kingdom-level officers',
+            'Set Kingdom Officers',
+            'Appoint kingdom officers and remove them from office',
             'kingdom', 'officer'
         ],
         'kingdom.officer.position.manage' => [
@@ -137,20 +117,10 @@ class PermissionRegistry extends Ork3
             'Create, edit, classify, retire, and reinstate kingdom officer positions',
             'kingdom', 'officer'
         ],
-        'kingdom.officer.vacate' => [
-            'Vacate Kingdom Officer',
-            'Remove kingdom-level officers from office',
-            'kingdom', 'officer'
-        ],
         'kingdom.officer_history.manage' => [
             'Manage Officer History',
             'Create, edit, and delete officer history records',
             'kingdom', 'officer'
-        ],
-        'kingdom.heraldry.manage' => [
-            'Manage Kingdom Heraldry',
-            'Upload and remove kingdom heraldry',
-            'kingdom', 'heraldry'
         ],
         'kingdom.auth.manage' => [
             'Manage Kingdom Authorizations',
@@ -174,37 +144,12 @@ class PermissionRegistry extends Ork3
             'kingdom', 'auth'
         ],
 
-        // ORK-ADMINISTRATOR ACTIONS, LISTED FOR VISIBILITY ONLY.
-        // Park creation and cross-kingdom park transfer are reserved to the ORK team by
-        // policy: Park::CreatePark / TransferPark / MergeParks gate on a true global
-        // admin row and deliberately do NOT consult these keys. They stay in the registry
-        // so the permissions grid can show a kingdom what those actions are and who
-        // performs them; the consoles render the corresponding tiles disabled with an
-        // explanatory tip for anyone who is not an ORK Administrator.
-        'kingdom.park.create' => [
-            'Create Parks (ORK Administrator)',
-            'Create new parks within the kingdom — performed by the ORK team',
-            'kingdom', 'config'
-        ],
+        // Creating a park and moving one between kingdoms are for ORK admins only, so they
+        // have no permission here (Park::CreatePark / TransferPark / MergeParks).
         'kingdom.park.retire' => [
             'Retire/Restore Parks',
             'Retire or restore parks within the kingdom',
             'kingdom', 'config'
-        ],
-        'kingdom.park.claim' => [
-            'Claim/Transfer Parks (ORK Administrator)',
-            'Claim or transfer parks between kingdoms — performed by the ORK team',
-            'kingdom', 'config'
-        ],
-        'kingdom.banner.manage' => [
-            'Manage Kingdom Banner',
-            'Upload, configure, and remove the kingdom profile banner',
-            'kingdom', 'heraldry'
-        ],
-        'kingdom.calendar.manage' => [
-            'Manage Kingdom Calendar Items',
-            'Create, edit, and delete kingdom calendar entries',
-            'kingdom', 'event'
         ],
 
         // Bonus credits are split the way the credit itself is: deciding what a credit is
@@ -217,60 +162,23 @@ class PermissionRegistry extends Ork3
             'Create, archive, and restore the kingdom\'s bonus credits, adopt Amtgard-wide ones, appoint granters, and choose whether other kingdoms\' credits are accepted',
             'kingdom', 'event'
         ],
-        'kingdom.bonus_credit.grant' => [
-            'Grant Bonus Credits in Kingdom',
-            'Give and remove bonus credits for players anywhere in the kingdom',
-            'kingdom', 'event'
-        ],
 
-        // The Court Planner and the Recommendations Manager are how a kingdom turns
-        // recommendations into a court. Both were kingdom EDIT, and the legacy side of
-        // this key still is. Finalizing a court has no extra gate of its own: each award
-        // it writes goes through the ordinary award-entry permission check.
-        'kingdom.court.manage' => [
-            'Manage Kingdom Courts',
-            'Plan kingdom courts and work the kingdom\'s award recommendations',
-            'kingdom', 'award'
-        ],
-        'kingdom.scroll.issue' => [
-            'Issue Kingdom Scrolls',
-            'Compose and print award scrolls in Scrollery for awards given by the kingdom',
-            'kingdom', 'award'
-        ],
-        // Running a survey reads names beside answers; the results key never does. It serves
-        // the same redacted charts Survey::sharedAccess() gives an org one level down.
-        'kingdom.survey.manage' => [
-            'Manage Kingdom Surveys',
-            'Build, open, close, and export surveys of the kingdom and its parks, and read their responses, names included',
-            'kingdom', 'survey'
-        ],
-        'kingdom.survey.results.view' => [
-            'View Kingdom Survey Results',
-            'See charts and totals for surveys of the kingdom and its parks, without names, single responses, or exports',
-            'kingdom', 'survey'
-        ],
         'kingdom.legend.manage' => [
             'Manage Legends',
             'Mark a player as a Legend or undo it, edit a Legend\'s record, and moderate their memory wall',
             'kingdom', 'player'
         ],
 
-        // Qualification tests (Walker). Split three ways because the workflow has
-        // three distinct audiences: an officer sets the rules, a subject-matter expert
-        // writes the questions, and only an officer decides when a draft goes live.
+        // Qualification tests (Walker). An officer sets the rules and decides when a draft
+        // goes live; a subject-matter expert may only write the questions.
         'kingdom.qualtest.config' => [
-            'Configure Qualification Tests',
-            'Set pass percent, question count, validity period, retakes and test managers',
+            'Set Up and Open Qualification Tests',
+            'Set pass percent, question count, validity period, retakes and test managers, and publish draft question sets',
             'kingdom', 'config'
         ],
         'kingdom.qualtest.questions.edit' => [
             'Edit Test Question Banks',
             'Author and edit Reeve/Corpora questions and draft question sets',
-            'kingdom', 'config'
-        ],
-        'kingdom.qualtest.publish' => [
-            'Publish Qualification Tests',
-            'Publish a draft question set so players can take the test',
             'kingdom', 'config'
         ],
         'kingdom.qualtest.results.view' => [
@@ -288,19 +196,19 @@ class PermissionRegistry extends Ork3
         // park-scoped grant would let one park's officer strip officers from every other
         // park. PermissionKeyFor() resolves the whole 'position' family to the kingdom key
         // regardless of ParkId; occupancy (set/vacate/history) stays genuinely per-scope.
+        //
+        // Most park.* keys are also checked at kingdom scope, for the kingdom's own details,
+        // heraldry, calendar, scrolls and surveys: where the role is given decides which. A
+        // park role never reaches the kingdom. Officers and access keep a kingdom key of
+        // their own, so that a kingdom can hand out the parks' side alone.
         'park.details.edit' => [
-            'Edit Park Details',
-            'Edit park name, description, and basic details',
+            'Edit Details',
+            'Edit the name, description, links and basic details of the kingdom or park the role is given at, and its park days',
             'park', 'config'
         ],
         'park.officer.set' => [
-            'Set Park Officer',
-            'Appoint park-level officers',
-            'park', 'officer'
-        ],
-        'park.officer.vacate' => [
-            'Vacate Park Officer',
-            'Remove park-level officers from office',
+            'Set Park Officers',
+            'Appoint park officers and remove them from office',
             'park', 'officer'
         ],
         'park.officer_history.manage' => [
@@ -309,19 +217,14 @@ class PermissionRegistry extends Ork3
             'park', 'officer'
         ],
         'park.heraldry.manage' => [
-            'Manage Park Heraldry',
-            'Upload and remove park heraldry',
+            'Manage Heraldry & Banner',
+            'Upload and remove the heraldry and banner of the kingdom or park the role is given at',
             'park', 'heraldry'
         ],
         'park.auth.manage' => [
             'Manage Park Authorizations',
             'Add and remove park-level authorizations',
             'park', 'auth'
-        ],
-        'park.parkday.manage' => [
-            'Manage Park Days',
-            'Create, edit, and delete park day schedules',
-            'park', 'config'
         ],
         'park.event.create' => [
             'Create Park Events',
@@ -333,14 +236,9 @@ class PermissionRegistry extends Ork3
             'Record, edit, and delete attendance entries',
             'park', 'event'
         ],
-        'park.banner.manage' => [
-            'Manage Park Banner',
-            'Upload, configure, and remove the park profile banner',
-            'park', 'heraldry'
-        ],
         'park.calendar.manage' => [
-            'Manage Park Calendar Items',
-            'Create, edit, and delete park calendar entries',
+            'Manage Calendar Items',
+            'Create, edit, and delete calendar entries of the kingdom or park the role is given at',
             'park', 'event'
         ],
         'park.report.view' => [
@@ -367,29 +265,26 @@ class PermissionRegistry extends Ork3
             'park', 'financial'
         ],
         'park.bonus_credit.grant' => [
-            'Grant Bonus Credits in Park',
-            'Give and remove bonus credits for the park\'s players',
+            'Grant Bonus Credits',
+            'Give and remove bonus credits for players of the kingdom or park the role is given at',
             'park', 'event'
-        ],
-        'park.court.manage' => [
-            'Manage Park Courts',
-            'Plan park courts and work the park\'s award recommendations',
-            'park', 'award'
         ],
 
         'park.scroll.issue' => [
-            'Issue Park Scrolls',
-            'Compose and print award scrolls in Scrollery for awards given at the park',
+            'Issue Scrolls',
+            'Compose and print award scrolls in Scrollery for awards given by the kingdom or park the role is given at',
             'park', 'award'
         ],
+        // Running a survey reads names beside answers; the results key never does. It serves
+        // the same redacted charts Survey::sharedAccess() gives an org one level down.
         'park.survey.manage' => [
-            'Manage Park Surveys',
-            'Build, open, close, and export the park\'s surveys, and read their responses, names included',
+            'Manage Surveys',
+            'Build, open, close, and export surveys of the kingdom or park the role is given at, and read their responses, names included',
             'park', 'survey'
         ],
         'park.survey.results.view' => [
-            'View Park Survey Results',
-            'See charts and totals for the park\'s surveys, without names, single responses, or exports',
+            'View Survey Results',
+            'See charts and totals for surveys of the kingdom or park the role is given at, without names, single responses, or exports',
             'park', 'survey'
         ],
 
@@ -403,7 +298,7 @@ class PermissionRegistry extends Ork3
         ],
         'player.edit' => [
             'Edit Other Player Details',
-            'Edit other players profile details',
+            'Edit other players profile details and set them active or inactive',
             'park', 'player'
         ],
         'player.move' => [
@@ -448,52 +343,33 @@ class PermissionRegistry extends Ork3
             'Grant, edit, and remove player awards',
             'park', 'award'
         ],
+        // The Court Planner and the Recommendations Manager are how recommendations become a
+        // court. Finalizing a court has no extra gate: each award it writes goes through the
+        // ordinary award-entry check.
         'player.recommendation.manage' => [
-            'Manage Award Recommendations',
-            'Manage award recommendations for players',
+            'Manage Courts & Recommendations',
+            'Plan courts and handle award recommendations',
             'park', 'award'
-        ],
-        'player.active_status.set' => [
-            'Set Player Active Status',
-            'Set player active/inactive status',
-            'park', 'player'
         ],
 
         // ========================================
         // Event-Scoped
         // ========================================
-        // Split the same way the qualification-test keys are: writing an event and
-        // publishing it are different acts with different audiences. Editing a draft is
-        // routine staff work; flipping it to published puts it on a kingdom's calendar,
-        // and setting the fees decides what people are charged.
+        // One permission for the event itself, as the event_staff can_manage flag has always
+        // been. Attendance, schedule, images and who runs the event are separate jobs.
         'event.edit' => [
-            'Edit Event',
-            'Edit event name, dates, and basic details',
-            'event', 'event'
-        ],
-        'event.delete' => [
-            'Delete Event',
-            'Delete events',
-            'event', 'event'
-        ],
-        'event.detail.manage' => [
-            'Manage Event Details',
-            'Manage event locations, descriptions, and details',
+            'Manage Event',
+            'Edit event details, dates, locations, fees and links, and publish, cancel, or delete the event',
             'event', 'event'
         ],
         'event.heraldry.manage' => [
-            'Manage Event Heraldry',
-            'Upload and remove event heraldry',
+            'Manage Event Heraldry & Banner',
+            'Upload and remove event heraldry and the event banner',
             'event', 'heraldry'
         ],
         'event.attendance.manage' => [
             'Manage Event Attendance',
-            'Record, edit, and delete event attendance',
-            'event', 'event'
-        ],
-        'event.reconcile' => [
-            'Reconcile Event Attendance',
-            'Reconcile event attendance records',
+            'Record, edit, delete, and reconcile event attendance, and manage RSVPs for other players',
             'event', 'event'
         ],
         'event.auth.manage' => [
@@ -501,91 +377,38 @@ class PermissionRegistry extends Ork3
             'Add and remove event-level authorizations',
             'event', 'auth'
         ],
-        'event.rsvp.manage' => [
-            'Manage RSVPs (admin)',
-            'Manage event RSVPs on behalf of other players',
-            'event', 'event'
-        ],
-        'event.publish' => [
-            'Publish Event',
-            'Move an event between draft and published, and cancel or restore it',
-            'event', 'event'
-        ],
-        'event.fees.manage' => [
-            'Manage Event Fees & Links',
-            'Set event fees and registration links',
-            'event', 'event'
-        ],
         'event.schedule.manage' => [
             'Manage Event Schedule & Staff',
             'Build the event schedule and assign staff to schedule slots',
             'event', 'event'
-        ],
-        'event.banner.manage' => [
-            'Manage Event Banner',
-            'Upload, configure, and remove the event profile banner',
-            'event', 'heraldry'
         ],
 
         // ========================================
         // Unit-Scoped
         // ========================================
         'unit.edit' => [
-            'Edit Unit Details',
-            'Edit unit name, description, and details',
+            'Manage Unit',
+            'Edit unit details, manage its members, and convert it between company and household',
             'unit', 'config'
-        ],
-        'unit.member.manage' => [
-            'Manage Unit Members',
-            'Add, remove, and manage unit members',
-            'unit', 'player'
         ],
         'unit.heraldry.manage' => [
-            'Manage Unit Heraldry',
-            'Upload and remove unit heraldry',
+            'Manage Unit Heraldry & Banner',
+            'Upload and remove unit heraldry and the unit banner',
             'unit', 'heraldry'
-        ],
-        'unit.convert' => [
-            'Convert Unit Type',
-            'Convert unit between company and household types',
-            'unit', 'config'
         ],
         'unit.auth.manage' => [
-            'Manage Unit Authorizations',
-            'Add and remove unit-level authorizations',
+            'Manage Who Runs a Unit',
+            'Add and remove unit managers, transfer ownership, and retire or restore the unit',
             'unit', 'auth'
-        ],
-        'unit.lifecycle.manage' => [
-            'Retire, Restore & Transfer Units',
-            'Retire or restore a unit and transfer its ownership to another player',
-            'unit', 'config'
-        ],
-        'unit.banner.manage' => [
-            'Manage Unit Banner',
-            'Upload, configure, and remove the unit profile banner',
-            'unit', 'heraldry'
         ],
 
         // ========================================
         // Tournament
         // ========================================
-        // tournament.create is separate from bracket.manage on purpose: creating a
-        // tournament stamps it onto a kingdom, park, or event, so it is authorized
-        // against that org unit BEFORE the row exists. bracket.manage authorizes
-        // against the tournament's own recorded scope, which only works afterwards.
-        'tournament.create' => [
-            'Create Tournament',
-            'Create a tournament under a kingdom, park, or event',
-            'event', 'event'
-        ],
-        'tournament.bracket.manage' => [
-            'Manage Tournament Brackets',
-            'Create, edit, and manage tournament brackets',
-            'event', 'event'
-        ],
-        'tournament.delete' => [
-            'Delete Tournament',
-            'Delete tournament records',
+        // Checked at the event, park or kingdom the tournament belongs to.
+        'tournament.manage' => [
+            'Manage Tournaments',
+            'Create, run, and delete tournaments and their brackets',
             'event', 'event'
         ],
     ];
@@ -633,58 +456,38 @@ class PermissionRegistry extends Ork3
         'global.player.ban' => 'Can ban a player from the ORK',
         'global.bonus_credit.manage' => 'Can set up Amtgard-wide bonus credits',
         'global.survey.manage' => 'Can run Amtgard-wide surveys and read the answers',
-        'kingdom.details.edit' => 'Can change the kingdom\'s name, description and links',
-        'kingdom.config.edit' => 'Can change the kingdom\'s settings',
-        'kingdom.parktitle.manage' => 'Can change the park titles, such as Shire and Barony',
-        'kingdom.award.create' => 'Can add new kingdom awards to the award list',
-        'kingdom.award.edit' => 'Can change kingdom awards on the award list',
-        'kingdom.award.remove' => 'Can take kingdom awards off the award list',
-        'kingdom.officer.set' => 'Can appoint kingdom officers',
+        'kingdom.config.edit' => 'Can change the kingdom\'s settings and park titles',
+        'kingdom.award.manage' => 'Can add, change and remove awards on the kingdom\'s award list',
+        'kingdom.officer.set' => 'Can appoint kingdom officers and remove them from office',
         'kingdom.officer.position.manage' => 'Can add, change and retire kingdom offices',
-        'kingdom.officer.vacate' => 'Can remove kingdom officers from office',
         'kingdom.officer_history.manage' => 'Can correct the list of past kingdom officers',
-        'kingdom.heraldry.manage' => 'Can upload and remove the kingdom\'s heraldry',
         'kingdom.auth.manage' => 'Can give and remove access anywhere in the kingdom',
         'kingdom.role.manage' => 'Can make, change and delete the kingdom\'s roles',
         'kingdom.role.grant' => 'Can give people roles and take them away',
-        'kingdom.park.create' => 'Can create new parks (ORK administrators only)',
         'kingdom.park.retire' => 'Can retire and restore parks',
-        'kingdom.park.claim' => 'Can move parks between kingdoms (ORK administrators only)',
-        'kingdom.banner.manage' => 'Can change the banner on the kingdom\'s page',
-        'kingdom.calendar.manage' => 'Can add and change items on the kingdom calendar',
         'kingdom.bonus_credit.define' => 'Can set up the kingdom\'s bonus credits and choose who gives them',
-        'kingdom.bonus_credit.grant' => 'Can give and remove bonus credits anywhere in the kingdom',
-        'kingdom.court.manage' => 'Can plan kingdom courts and work through award recommendations',
-        'kingdom.scroll.issue' => 'Can make and print scrolls for kingdom awards',
-        'kingdom.survey.manage' => 'Can run kingdom surveys and read the answers, names included',
-        'kingdom.survey.results.view' => 'Can see kingdom survey totals, without names',
         'kingdom.legend.manage' => 'Can mark players as Legends and look after their pages',
-        'kingdom.qualtest.config' => 'Can change the Reeve and Corpora test settings',
+        'kingdom.qualtest.config' => 'Can set up the Reeve and Corpora tests and open them for players',
         'kingdom.qualtest.questions.edit' => 'Can write and change Reeve and Corpora test questions',
-        'kingdom.qualtest.publish' => 'Can open Reeve and Corpora tests for players to take',
         'kingdom.qualtest.results.view' => 'Can see players\' Reeve and Corpora test results',
-        'park.details.edit' => 'Can change a park\'s name, description and links',
-        'park.officer.set' => 'Can appoint park officers',
-        'park.officer.vacate' => 'Can remove park officers from office',
+        'park.details.edit' => 'Can change the kingdom\'s or park\'s name, description, links and park days',
+        'park.officer.set' => 'Can appoint park officers and remove them from office',
         'park.officer_history.manage' => 'Can correct the list of past park officers',
-        'park.heraldry.manage' => 'Can upload and remove a park\'s heraldry',
+        'park.heraldry.manage' => 'Can change the kingdom\'s or park\'s heraldry and banner',
         'park.auth.manage' => 'Can give and remove access at a park',
-        'park.parkday.manage' => 'Can change when and where a park meets',
         'park.event.create' => 'Can create events',
         'park.attendance.manage' => 'Can enter, change and delete attendance',
-        'park.banner.manage' => 'Can change the banner on a park\'s page',
-        'park.calendar.manage' => 'Can add and change items on a park\'s calendar',
+        'park.calendar.manage' => 'Can add and change items on the kingdom or park calendar',
         'park.report.view' => 'Can see park reports',
         'park.dues.manage' => 'Can record and change players\' dues',
         'park.reconcile_credits' => 'Can correct a player\'s credit totals',
         'park.treasury.manage' => 'Can keep the park\'s treasury books',
-        'park.bonus_credit.grant' => 'Can give and remove bonus credits at a park',
-        'park.court.manage' => 'Can plan park courts and work through award recommendations',
-        'park.scroll.issue' => 'Can make and print scrolls for park awards',
-        'park.survey.manage' => 'Can run park surveys and read the answers, names included',
-        'park.survey.results.view' => 'Can see park survey totals, without names',
+        'park.bonus_credit.grant' => 'Can give and remove bonus credits',
+        'park.scroll.issue' => 'Can make and print award scrolls',
+        'park.survey.manage' => 'Can run surveys and read the answers, names included',
+        'park.survey.results.view' => 'Can see survey totals, without names',
         'player.create' => 'Can create new players',
-        'player.edit' => 'Can change other players\' details',
+        'player.edit' => 'Can change other players\' details and mark them active or inactive',
         'player.move' => 'Can move players to another park',
         'player.suspend' => 'Can suspend players and lift suspensions',
         'player.recovery.issue' => 'Can help a locked-out player set a new password',
@@ -693,30 +496,16 @@ class PermissionRegistry extends Ork3
         'player.heraldry.manage' => 'Can upload and remove other players\' heraldry and pictures',
         'player.note.manage' => 'Can write, change and delete notes on players',
         'player.award.manage' => 'Can give, change and remove players\' awards',
-        'player.recommendation.manage' => 'Can handle award recommendations',
-        'player.active_status.set' => 'Can mark players active or inactive',
-        'event.edit' => 'Can change an event\'s name and dates',
-        'event.delete' => 'Can delete events',
-        'event.detail.manage' => 'Can change an event\'s location and description',
-        'event.heraldry.manage' => 'Can upload and remove an event\'s heraldry',
-        'event.attendance.manage' => 'Can enter, change and delete event attendance',
-        'event.reconcile' => 'Can check event attendance and correct it',
+        'player.recommendation.manage' => 'Can plan courts and handle award recommendations',
+        'event.edit' => 'Can change, publish, cancel and delete events, and set fees',
+        'event.heraldry.manage' => 'Can change an event\'s heraldry and banner',
+        'event.attendance.manage' => 'Can enter and correct event attendance and RSVPs',
         'event.auth.manage' => 'Can choose who else runs an event',
-        'event.rsvp.manage' => 'Can add and change other players\' RSVPs',
-        'event.publish' => 'Can publish, cancel and restore events',
-        'event.fees.manage' => 'Can set event fees and sign-up links',
         'event.schedule.manage' => 'Can set the event schedule and assign staff',
-        'event.banner.manage' => 'Can change the banner on an event\'s page',
-        'unit.edit' => 'Can change a company or household\'s details',
-        'unit.member.manage' => 'Can add and remove company or household members',
-        'unit.heraldry.manage' => 'Can upload and remove a company or household\'s heraldry',
-        'unit.convert' => 'Can turn a household into a company, or a company into a household',
-        'unit.auth.manage' => 'Can choose who else runs a company or household',
-        'unit.lifecycle.manage' => 'Can retire, restore or hand over a company or household',
-        'unit.banner.manage' => 'Can change the banner on a company or household\'s page',
-        'tournament.create' => 'Can create tournaments',
-        'tournament.bracket.manage' => 'Can set up and run tournament brackets',
-        'tournament.delete' => 'Can delete tournaments',
+        'unit.edit' => 'Can change a company or household\'s details, type and members',
+        'unit.heraldry.manage' => 'Can change a company or household\'s heraldry and banner',
+        'unit.auth.manage' => 'Can choose who runs a company or household, retire it or hand it over',
+        'tournament.manage' => 'Can create, run and delete tournaments',
     ];
 
     /** What this permission lets a person do, as "Can ...". */
@@ -743,7 +532,7 @@ class PermissionRegistry extends Ork3
     /**
      * Get a single permission definition by key.
      *
-     * @param string $key  Permission key, e.g. 'kingdom.award.create'
+     * @param string $key  Permission key, e.g. 'kingdom.award.manage'
      * @return array|null  [display_name, description, scope_type, category] or null
      */
     public static function Get($key)

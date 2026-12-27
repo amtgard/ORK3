@@ -9,12 +9,12 @@ use PHPUnit\Framework\TestCase;
  * Tournament::CreateTournament() resolved the token and checked valid_id($mundane_id) --
  * that was the whole gate. KingdomId, ParkId and EventCalendarDetailId came straight from
  * the request and were written unverified, so any logged-in player could stamp a
- * tournament onto any kingdom, park, or event in the game. tournament.bracket.manage
+ * tournament onto any kingdom, park, or event in the game. tournament.manage
  * could not cover it: that key authorizes against a tournament's OWN recorded scope,
- * which does not exist until the row is written. Hence tournament.create.
+ * which does not exist until the row is written. Hence tournament.manage.
  *
  * The second defect is in check_auth(), the helper that does consult
- * tournament.bracket.manage. It reassigned $Token to the token string and only then read
+ * tournament.manage. It reassigned $Token to the token string and only then read
  * $Token['TournamentId'] from it -- indexing a string with a non-numeric offset, which in
  * PHP 8 yields the token's first character. All four callers pass an array, so the
  * lookup never found a tournament and every bracket endpoint refused everyone.
@@ -171,7 +171,7 @@ final class TournamentAuthorizationTest extends TestCase
         return $token;
     }
 
-    /** An actor holding tournament.create through a role, and NO legacy authorization row. */
+    /** An actor holding tournament.manage through a role, and NO legacy authorization row. */
     private function permissionOnlyToken(string $key, array $scope): string
     {
         $rbac = $this->rbac();
@@ -243,7 +243,7 @@ final class TournamentAuthorizationTest extends TestCase
             5,
             (int) $r['Status'],
             'A logged-in player with no authority over this kingdom must not be able to create a '
-            . 'tournament in it. This was the entire authorization check before tournament.create: '
+            . 'tournament in it. This was the entire authorization check before tournament.manage: '
             . 'valid_id($mundane_id).'
         );
 
@@ -351,14 +351,14 @@ final class TournamentAuthorizationTest extends TestCase
     // The RBAC branch of may_create_tournament().
     //
     // Every case above authorizes through a legacy kingdom-scoped AUTH_CREATE row, so
-    // the bridge covers for the permission branch entirely: tournament.create could be
+    // the bridge covers for the permission branch entirely: tournament.manage could be
     // registered at a scope no call site ever checks and nothing here would notice.
     // These three seed the permission through a role and NO legacy row at all.
     // ------------------------------------------------------------------
 
     public function testTournamentCreatePermissionAloneAuthorizesAKingdomTournament(): void
     {
-        $token = $this->permissionOnlyToken('tournament.create', ['kingdom_id' => self::KINGDOM_ID]);
+        $token = $this->permissionOnlyToken('tournament.manage', ['kingdom_id' => self::KINGDOM_ID]);
 
         $tournament = new Tournament();
         $r = $tournament->CreateTournament([
@@ -374,7 +374,7 @@ final class TournamentAuthorizationTest extends TestCase
         self::assertSame(
             0,
             (int) $r['Status'],
-            'tournament.create held through a role, with no ork_authorization row anywhere, must '
+            'tournament.manage held through a role, with no ork_authorization row anywhere, must '
             . 'be sufficient -- otherwise the key is decorative and the legacy bridge is the gate.'
         );
         $this->tournamentIds[] = (int) $r['Detail'];
@@ -383,7 +383,7 @@ final class TournamentAuthorizationTest extends TestCase
     public function testTournamentCreatePermissionAuthorizesAParkTournament(): void
     {
         $this->seedOrgUnits();
-        $token = $this->permissionOnlyToken('tournament.create', ['kingdom_id' => self::KINGDOM_ID]);
+        $token = $this->permissionOnlyToken('tournament.manage', ['kingdom_id' => self::KINGDOM_ID]);
 
         $tournament = new Tournament();
         $r = $tournament->CreateTournament([
@@ -408,7 +408,7 @@ final class TournamentAuthorizationTest extends TestCase
     public function testTournamentCreatePermissionAuthorizesAnEventTournament(): void
     {
         $this->seedOrgUnits();
-        $token = $this->permissionOnlyToken('tournament.create', ['kingdom_id' => self::KINGDOM_ID]);
+        $token = $this->permissionOnlyToken('tournament.manage', ['kingdom_id' => self::KINGDOM_ID]);
 
         $tournament = new Tournament();
         $r = $tournament->CreateTournament([
@@ -425,7 +425,7 @@ final class TournamentAuthorizationTest extends TestCase
             0,
             (int) $r['Status'],
             'An EventCalendarDetailId resolves to an event and is authorized at EVENT scope. '
-            . 'tournament.create is declared scope_type=event but exercised at three scopes; '
+            . 'tournament.manage is declared scope_type=event but exercised at three scopes; '
             . 'this is the one that proves the declaration and the call site agree.'
         );
         $this->tournamentIds[] = (int) $r['Detail'];

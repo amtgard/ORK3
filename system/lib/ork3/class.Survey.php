@@ -151,7 +151,7 @@ class Survey
 
     /**
      * May $uid create (and so manage) a survey for this scope? global.survey.manage,
-     * kingdom.survey.manage or park.survey.manage, or the legacy authority: an ORK
+     * or park.survey.manage at the kingdom or park, or the legacy authority: an ORK
      * admin for `ork`, CREATE for a kingdom or park. The gate walks park -> kingdom
      * and principality -> parent kingdom.
      */
@@ -165,11 +165,10 @@ class Survey
                 return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'global.survey.manage', 'global', 0, AUTH_ADMIN);
             case 'kingdom':
                 return valid_id($scopeId)
-                    && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'kingdom.survey.manage', 'kingdom', $scopeId, AUTH_CREATE);
+                    && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'park.survey.manage', 'kingdom', $scopeId, AUTH_CREATE);
             case 'park':
                 return valid_id($scopeId)
-                    && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'park.survey.manage', 'park', $scopeId, AUTH_CREATE)
-                        || $this->holdsAtParksKingdom($uid, 'kingdom.survey.manage', $scopeId));
+                    && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'park.survey.manage', 'park', $scopeId, AUTH_CREATE);
             default:
                 return false;
         }
@@ -177,7 +176,7 @@ class Survey
 
     /**
      * May $uid see this org's survey results? Whoever may manage them, or a holder of
-     * kingdom.survey.results.view / park.survey.results.view. The key alone gives charts
+     * park.survey.results.view. The key alone gives charts
      * and totals only (resultsAccess() level 'shared'), never names, rows or exports.
      */
     public function canViewResults(int $uid, string $scopeType, int $scopeId): bool
@@ -188,21 +187,8 @@ class Survey
         if ($uid <= 0 || !valid_id($scopeId)) {
             return false;
         }
-        $gate = Ork3::$Lib->authorizationgate;
-        if ($scopeType === 'kingdom') {
-            return $gate->checkPermission($uid, 'kingdom.survey.results.view', 'kingdom', $scopeId);
-        }
-        return $scopeType === 'park'
-            && ($gate->checkPermission($uid, 'park.survey.results.view', 'park', $scopeId)
-                || $this->holdsAtParksKingdom($uid, 'kingdom.survey.results.view', $scopeId));
-    }
-
-    /** A kingdom survey key covers the kingdom's parks, as legacy kingdom authority does. */
-    private function holdsAtParksKingdom(int $uid, string $key, int $parkId): bool
-    {
-        $row = $this->fetchRow('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $parkId);
-        return $row !== null && valid_id((int) $row['kingdom_id'])
-            && Ork3::$Lib->authorizationgate->checkPermission($uid, $key, 'kingdom', (int) $row['kingdom_id']);
+        return in_array($scopeType, ['kingdom', 'park'], true)
+            && Ork3::$Lib->authorizationgate->checkPermission($uid, 'park.survey.results.view', $scopeType, $scopeId);
     }
 
     /**
@@ -489,17 +475,9 @@ class Survey
                 $kingdomIds[(int) $r['kingdom_id']] = true;
             }
         }
-        $rbac        = Ork3::$Lib->rbacservice;
-        $kingdomIds += array_fill_keys($rbac->ScopesHoldingPermission($uid, 'kingdom.survey.manage')['kingdom'], true);
-        foreach (['kingdom', 'park'] as $type) {
-            // park.survey.manage held at a kingdom covers that kingdom's parks one by one.
-            $held = $rbac->ScopesHoldingPermission($uid, 'park.survey.manage')[$type];
-            if ($type === 'kingdom' && $held) {
-                $held = array_column($this->fetchAll('SELECT park_id FROM ' . DB_PREFIX . 'park
-                                                      WHERE kingdom_id IN (' . implode(',', $held) . ')'), 'park_id');
-            }
-            $parkIds += array_fill_keys(array_map('intval', $held), true);
-        }
+        $held        = Ork3::$Lib->rbacservice->ScopesHoldingPermission($uid, 'park.survey.manage');
+        $kingdomIds += array_fill_keys($held['kingdom'], true);
+        $parkIds    += array_fill_keys($held['park'], true);
         if (!$kingdomIds && !$parkIds) {
             return $scopes;
         }

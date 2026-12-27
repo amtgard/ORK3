@@ -36,7 +36,7 @@ final class RbacScopeIsolationTest extends TestCase
     private const OTHER_PARK_ID     = 100084;   // in PARENT
     private const CHILD_PARK_ID     = 100085;   // in CHILD
 
-    private const KINGDOM_KEY = 'kingdom.details.edit';
+    private const KINGDOM_KEY = 'kingdom.config.edit';
     private const PARK_KEY    = 'park.attendance.manage';
     private const PLAYER_KEY  = 'player.edit';
 
@@ -138,7 +138,7 @@ final class RbacScopeIsolationTest extends TestCase
                 self::PARENT_KINGDOM_ID
             ),
             'A row with park_id set is a PARK grant, whatever its kingdom_id column says. '
-            . 'Reading it as a kingdom grant handed every park officer kingdom.details.edit, '
+            . 'Reading it as a kingdom grant handed every park officer kingdom.config.edit, '
             . 'kingdom.auth.manage and kingdom.role.grant over their whole kingdom.'
         );
     }

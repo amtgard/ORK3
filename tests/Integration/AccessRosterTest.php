@@ -347,7 +347,7 @@ final class AccessRosterTest extends TestCase
 
         $event = 101914;
         $unit = 101915;
-        $clean = static fn (PDO $pdo) => $pdo->exec("DELETE FROM ork_event WHERE event_id = $event") . $pdo->exec("DELETE FROM ork_unit WHERE unit_id = $unit");
+        $clean = static fn (PDO $pdo) => $pdo->exec("DELETE FROM ork_event WHERE event_id = $event") . $pdo->exec("DELETE FROM ork_unit WHERE unit_id = $unit") . $pdo->exec("DELETE FROM ork_unit_mundane WHERE unit_id = $unit");
         $clean($this->pdo);
         try {
             $this->pdo->exec("INSERT INTO ork_event (event_id, kingdom_id, park_id, mundane_id, name) VALUES ($event, " . self::KINGDOM . ', 0, 0, "zzroster")');
@@ -358,6 +358,12 @@ final class AccessRosterTest extends TestCase
                 self::assertSame(5, $this->code($r), $why . json_encode($r));
                 self::assertStringContainsString('cannot give out', $r['Error']);
             };
+            // A unit whose members play at the officer's park is theirs to look after.
+            $this->pdo->exec("INSERT INTO ork_unit_mundane (unit_id, mundane_id, role, active) VALUES ($unit, $member, 'member', 'Active')");
+            $grant = $this->rbac->grantLegacyAuthorization($member, ['unit_id' => $unit], 'create');
+            self::assertTrue(AccountRecovery::mayIssue($park, $member));
+            $this->pdo->exec("DELETE FROM ork_unit_mundane WHERE unit_id = $unit");
+            $this->pdo->exec("DELETE FROM ork_authorization WHERE authorization_id = $grant");
             foreach (['event_id' => $event, 'unit_id' => $unit] as $column => $id) {
                 $grant = $this->rbac->grantLegacyAuthorization($member, [$column => $id], 'create');
                 $refused($column);
@@ -372,6 +378,60 @@ final class AccessRosterTest extends TestCase
         } finally {
             $clean($this->pdo);
         }
+    }
+
+    /** @return int UpdatePlayer's status for $by changing $fields of $who */
+    private function edit(int $by, int $who, array $fields): int
+    {
+        $token = (string) $this->pdo->query("SELECT token FROM ork_mundane WHERE mundane_id = $by")->fetchColumn();
+        unset($_SESSION['is_authorized_mundane_id']);
+        return $this->code((new Player())->UpdatePlayer($fields + [
+            'Token' => $token, 'MundaneId' => $who, 'UserName' => null, 'Email' => null, 'Password' => null, 'Active' => null,
+        ]));
+    }
+
+    private function passwordOf(int $who): string
+    {
+        return (string) $this->pdo->query("SELECT password_salt FROM ork_mundane WHERE mundane_id = $who")->fetchColumn();
+    }
+
+    public function testAPasswordCanOnlyBeSetBySomeoneWithAtLeastThePlayersAccess(): void
+    {
+        $actor = function (string $name, int $kingdomId, int $parkId): int {
+            return $this->directActor($name, $kingdomId, $parkId, 'create')[0];
+        };
+        $park = $actor('pwpark', 0, self::PARK);
+        $kingdom = $actor('pwking', self::KINGDOM, 0);
+        [$admin] = $this->admin();
+        [$member] = $this->rbac->seedPlayer('pwmember', true, self::PARK);
+        $sheriff = $this->rbac->seedUnprivilegedPlayer('pwsheriff', self::PARK);
+        $this->direct($sheriff, 0, self::PARK, 'create');
+        [$crown] = $this->rbac->seedPlayer('pwcrown', true, self::PARK);
+        $this->rbac->assignRole($crown, $this->roleId('monarch'), ['kingdom_id' => self::KINGDOM]);
+        $ork = $this->rbac->seedUnprivilegedPlayer('pwork', self::PARK);
+        $this->direct($ork, 0, 0, 'admin');
+
+        $allowed = [
+            [$park, $member, true], [$park, $sheriff, true], [$park, $crown, false], [$park, $ork, false],
+            [$kingdom, $sheriff, true], [$kingdom, $crown, true], [$kingdom, $ork, false],
+            [$admin, $crown, true], [$admin, $ork, true],
+            [$member, $member, true], [$crown, $crown, true],
+        ];
+        foreach ($allowed as $i => [$by, $who, $ok]) {
+            $before = $this->passwordOf($who);
+            self::assertSame($ok ? 0 : 5, $this->edit($by, $who, ['Password' => 'zzroster-pw-' . $i]), "password case $i");
+            self::assertSame($ok, $before !== $this->passwordOf($who), "stored password, case $i");
+        }
+
+        // The username and email are ways in as well, but resending them unchanged is not a change.
+        $row = $this->pdo->query("SELECT username, email FROM ork_mundane WHERE mundane_id = $crown")->fetch(PDO::FETCH_ASSOC);
+        self::assertSame(5, $this->edit($park, $crown, ['UserName' => 'zzrostertaken']));
+        self::assertSame(5, $this->edit($park, $crown, ['Email' => 'zzroster@example.com']));
+        self::assertSame(0, $this->edit($park, $crown, ['UserName' => $row['username'], 'Email' => $row['email'], 'Persona' => 'zzroster Renamed']));
+        self::assertSame(
+            ['username' => $row['username'], 'email' => $row['email'], 'persona' => 'zzroster Renamed'],
+            $this->pdo->query("SELECT username, email, persona FROM ork_mundane WHERE mundane_id = $crown")->fetch(PDO::FETCH_ASSOC)
+        );
     }
 
     public function testASecondCrownOfficeIsNoticed(): void

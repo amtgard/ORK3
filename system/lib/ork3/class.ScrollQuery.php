@@ -552,9 +552,9 @@ class ScrollQuery extends Ork3
         }
 
         // Scopes held through a role carrying the issuing permission.
-        $rbac = Ork3::$Lib->rbacservice;
-        $kingdoms += $this->scopeNames('kingdom', $rbac->ScopesHoldingPermission($mundaneId, 'kingdom.scroll.issue')['kingdom']);
-        $parks    += $this->scopeNames('park', $rbac->ScopesHoldingPermission($mundaneId, 'park.scroll.issue')['park']);
+        $held = Ork3::$Lib->rbacservice->ScopesHoldingPermission($mundaneId, 'park.scroll.issue');
+        $kingdoms += $this->scopeNames('kingdom', $held['kingdom']);
+        $parks    += $this->scopeNames('park', $held['park']);
 
         ksort($kingdoms);
         ksort($parks);

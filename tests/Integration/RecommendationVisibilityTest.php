@@ -406,9 +406,8 @@ final class RecommendationVisibilityTest extends TestCase
     private function rbacCast(): array
     {
         $this->rbac = new \RbacRoleFixture($this->fx->pdo(), 'zzrecvis', $this->k);
-        $parkRole        = $this->rbac->seedRoleWith('park.court.manage', 'park');
-        $kingdomRole     = $this->rbac->seedRoleWith('kingdom.court.manage', 'kingdom');
-        $kingdomParkRole = $this->rbac->seedRoleWith('park.court.manage', 'kingdom');
+        $parkRole        = $this->rbac->seedRoleWith('player.recommendation.manage', 'park');
+        $kingdomRole     = $this->rbac->seedRoleWith('player.recommendation.manage', 'kingdom');
 
         $rbacPark = $this->fx->createPlayerWithToken('rbacpark', $this->k, $this->p)['mundane_id'];
         $this->rbac->assignRole($rbacPark, $parkRole, ['park_id' => $this->p]);
@@ -416,13 +415,10 @@ final class RecommendationVisibilityTest extends TestCase
         $this->rbac->assignRole($rbacOtherPark, $parkRole, ['park_id' => $this->otherPark]);
         $rbacKingdom = $this->fx->createPlayerWithToken('rbackd', $this->k, $this->p)['mundane_id'];
         $this->rbac->assignRole($rbacKingdom, $kingdomRole, ['kingdom_id' => $this->k]);
-        // park.court.manage held over the whole kingdom: a park officer of every park in it.
-        $rbacAllParks = $this->fx->createPlayerWithToken('rbacall', $this->k, $this->p)['mundane_id'];
-        $this->rbac->assignRole($rbacAllParks, $kingdomParkRole, ['kingdom_id' => $this->k]);
         $pmSeat = $this->fx->createPlayerWithToken('pmseat', $this->k, $this->p)['mundane_id'];
         $this->fx->insertOfficer($pmSeat, $this->k, 0, 'prime_minister');
 
-        return compact('rbacPark', 'rbacOtherPark', 'rbacKingdom', 'rbacAllParks', 'pmSeat');
+        return compact('rbacPark', 'rbacOtherPark', 'rbacKingdom', 'pmSeat');
     }
 
     public function testRbacRoleOnlyCourtManagersAreOfficers(): void
@@ -433,21 +429,17 @@ final class RecommendationVisibilityTest extends TestCase
         $park    = $this->rec($c['recipient'], $c['author'], 1);
         $kingdom = $this->rec($c['recipient'], $c['author'], 2);
 
-        $this->assertTrue($vis->canSee($r['rbacPark'], $park), 'park.court.manage role at the park sees a park-level hide');
+        $this->assertTrue($vis->canSee($r['rbacPark'], $park), 'player.recommendation.manage role at the park sees a park-level hide');
         $this->assertFalse($vis->canSee($r['rbacPark'], $kingdom));
         $this->assertFalse($vis->canSee($r['rbacOtherPark'], $park), 'a role at another park confers nothing here');
-        $this->assertTrue($vis->canSee($r['rbacKingdom'], $kingdom), 'kingdom.court.manage role sees a kingdom-level hide');
-        $this->assertTrue($vis->canSee($r['rbacAllParks'], $park));
-        $this->assertFalse($vis->canSee($r['rbacAllParks'], $kingdom), 'park.court.manage over the kingdom is still park level');
+        $this->assertTrue($vis->canSee($r['rbacKingdom'], $kingdom), 'the same permission held over the kingdom sees a kingdom-level hide');
         $this->assertTrue($vis->canSee($r['pmSeat'], $kingdom), 'a canonical prime_minister seat is a kingdom officer');
 
         $this->assertSame(1, $vis->creatorLevel($r['rbacPark'], $c['recipient']));
         $this->assertSame(2, $vis->creatorLevel($r['rbacKingdom'], $c['recipient']));
-        $this->assertSame(1, $vis->creatorLevel($r['rbacAllParks'], $c['recipient']));
         $this->assertSame(0, $vis->creatorLevel($r['rbacOtherPark'], $c['recipient']));
 
         $this->assertTrue($vis->isOfficerInKingdom($r['rbacPark'], $this->k));
-        $this->assertTrue($vis->isOfficerInKingdom($r['rbacAllParks'], $this->k));
         $this->assertTrue($vis->isOfficerInKingdom($r['rbacKingdom'], $this->k));
         $this->assertTrue($vis->isOfficerInKingdom($r['pmSeat'], $this->k));
     }
@@ -487,7 +479,7 @@ final class RecommendationVisibilityTest extends TestCase
         // holder cannot pass.
         $parkSet = [$all[0], $all[1], $all[3]];
         $expect = ['rbacPark' => $parkSet, 'rbacOtherPark' => [$all[0]], 'rbacKingdom' => $all,
-            'rbacAllParks' => $parkSet, 'pmSeat' => $all];
+            'pmSeat' => $all];
         foreach ($expect as $role => $ids) {
             $sees = [];
             foreach ($all as $id) {

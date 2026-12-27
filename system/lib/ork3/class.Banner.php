@@ -337,13 +337,13 @@ class Banner extends Ork3
                     || ($kingdomId > 0 && (bool)Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'player.heraldry.manage', 'kingdom', $kingdomId, AUTH_EDIT))
                     || (bool)Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_ADMIN, 0, AUTH_ADMIN);
             case 'Park':
-                return (bool)Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'park.banner.manage', 'park', $id, AUTH_EDIT);
+                return (bool)Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'park.heraldry.manage', 'park', $id, AUTH_EDIT);
             case 'Kingdom':
-                return (bool)Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'kingdom.banner.manage', 'kingdom', $id, AUTH_EDIT);
+                return (bool)Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'park.heraldry.manage', 'kingdom', $id, AUTH_EDIT);
             case 'Unit':
-                return (bool)Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'unit.banner.manage', 'unit', $id, AUTH_EDIT);
+                return (bool)Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'unit.heraldry.manage', 'unit', $id, AUTH_EDIT);
             case 'Event':
-                if ((bool)Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.banner.manage', 'event', $id, AUTH_EDIT)) {
+                if ((bool)Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.heraldry.manage', 'event', $id, AUTH_EDIT)) {
                     return true;
                 }
 

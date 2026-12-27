@@ -3558,6 +3558,23 @@ class Player extends Ork3
         return false;
     }
 
+    /**
+     * Would this UpdatePlayer request change how the player signs in? Leaves the player's
+     * row loaded. Trimmed on both sides: the browser trims a stored value with stray
+     * whitespace, and that isn't a change the officer made.
+     */
+    private function changes_sign_in($request): bool
+    {
+        $this->mundane->clear();
+        $this->mundane->mundane_id = $request['MundaneId'];
+        if (!$this->mundane->find()) {
+            return false;
+        }
+        return trimlen($request['Password'] ?? '') > 0
+            || (isset($request['UserName']) && trim((string)$request['UserName']) !== trim((string)$this->mundane->username))
+            || (isset($request['Email']) && trim((string)$request['Email']) !== trim((string)$this->mundane->email));
+    }
+
     public function UpdatePlayer($request)
     {
         logtrace("UpdatePlayer()", $request);
@@ -3570,21 +3587,14 @@ class Player extends Ork3
             if (Legend::blocksEdit((int)$requester_id, (int)$request['MundaneId'])) {
                 return NoAuthorization(Legend::REFUSED);
             }
-            $this->mundane->clear();
-            $this->mundane->mundane_id = $request['MundaneId'];
-            if ($this->mundane->find()) {
-                $_legendUser   = (string)$this->mundane->username;
-                $_legendEmail  = (string)$this->mundane->email;
-                $_legendActive = (int)$this->mundane->active;
-                // Trimmed on both sides: the browser trims a stored value with stray whitespace,
-                // and that isn't a change the officer made.
-                if ((!is_null($request['UserName']) && trim((string)$request['UserName']) !== trim($_legendUser))
-                    || (!is_null($request['Email']) && trim((string)$request['Email']) !== trim($_legendEmail))
-                    || trimlen($request['Password']) > 0
-                    || (!is_null($request['Active']) && ($request['Active'] ? 1 : 0) !== $_legendActive)) {
-                    return NoAuthorization(Legend::REFUSED);
-                }
+            if ($this->changes_sign_in($request)
+                || (!is_null($request['Active']) && ($request['Active'] ? 1 : 0) !== (int)$this->mundane->active)) {
+                return NoAuthorization(Legend::REFUSED);
             }
+        }
+        if (valid_id($requester_id) && !AccountRecovery::mayControlSignIn((int)$requester_id, (int)$request['MundaneId'])
+            && $this->changes_sign_in($request)) {
+            return NoAuthorization(AccountRecovery::SIGN_IN_OUT_OF_REACH);
         }
 
         if ($request['RemoveDues'] === "Revoke Dues") {
@@ -3788,7 +3798,7 @@ class Player extends Ork3
                 $this->mundane->basic_fonts = is_null($request['BasicFonts']) ? $this->mundane->basic_fonts : ($request['BasicFonts'] ? 1 : 0);
                 $this->mundane->dyslexia_fonts = is_null($request['DyslexiaFonts']) ? $this->mundane->dyslexia_fonts : ($request['DyslexiaFonts'] ? 1 : 0);
 
-                if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($requester_id, 'player.active_status.set', 'park', $mundane['ParkId'], AUTH_EDIT)) {
+                if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($requester_id, 'player.edit', 'park', $mundane['ParkId'], AUTH_EDIT)) {
                     $this->mundane->active = is_null($request['Active']) ? $this->mundane->active : ($request['Active'] ? 1 : 0);
                 }
                 if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($requester_id, 'player.edit', 'park', $mundane['ParkId'], AUTH_EDIT)) {
@@ -4270,7 +4280,7 @@ class Player extends Ork3
         }
         return valid_id($scope_id) && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority(
             $mundane_id,
-            $scope . '.details.edit',
+            'park.details.edit',
             $scope,
             (int)$scope_id,
             $scope === 'kingdom' ? AUTH_CREATE : AUTH_EDIT

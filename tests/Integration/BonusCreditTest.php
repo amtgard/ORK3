@@ -792,7 +792,7 @@ final class BonusCreditTest extends TestCase
     public function testKingdomGrantRoleHandsOutCreditsAcrossTheKingdomButDoesNotDefineThem(): void
     {
         $kOfficer = $this->kingdomOfficer($this->kingdom, $this->park, 'bc-king');
-        $holder   = $this->roleHolder('kingdom.bonus_credit.grant', 'kingdom', ['kingdom_id' => $this->kingdom], 'bc-rbac-kgrant');
+        $holder   = $this->roleHolder('park.bonus_credit.grant', 'kingdom', ['kingdom_id' => $this->kingdom], 'bc-rbac-kgrant');
         $purple   = $this->category($kOfficer, $this->kingdom, 'RBAC purple', ['Repeatable' => 1]);
         $player   = $this->playerAt($this->park, 'bc-rbac-player');
 

@@ -226,7 +226,7 @@ class Kingdom extends Ork3
         public function SetKingdomAwards($request) {
             $response = array();
             if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                    && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.award.edit', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
+                    && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.award.manage', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
                 $this->log->Write('Kingdom', $mundane_id, LOG_EDIT, $request);
                 if (is_array($request['KingdomAwards'])) {
                         $this->kingdomaward->clear();
@@ -393,7 +393,7 @@ class Kingdom extends Ork3
     public function CreateAward($request)
     {
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.award.create', 'kingdom', $request['KingdomId'], AUTH_CREATE)) {
+                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.award.manage', 'kingdom', $request['KingdomId'], AUTH_CREATE)) {
             $this->log->Write('Award', $mundane_id, LOG_ADD, $request);
             $this->kingdomaward->clear();
             $this->kingdomaward->kingdom_id = $request['KingdomId'];
@@ -487,7 +487,7 @@ class Kingdom extends Ork3
         }
         $owning_kingdom_id = (int)$this->kingdomaward->kingdom_id;
 
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.award.edit', 'kingdom', $owning_kingdom_id, AUTH_CREATE)) {
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.award.manage', 'kingdom', $owning_kingdom_id, AUTH_CREATE)) {
             return NoAuthorization();
         }
 
@@ -609,7 +609,7 @@ class Kingdom extends Ork3
         }
         $owning_kingdom_id = (int)$this->kingdomaward->kingdom_id;
 
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.award.remove', 'kingdom', $owning_kingdom_id, AUTH_CREATE)) {
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.award.manage', 'kingdom', $owning_kingdom_id, AUTH_CREATE)) {
             return NoAuthorization();
         }
 
@@ -667,7 +667,7 @@ class Kingdom extends Ork3
         }
         $owning_kingdom_id = (int)$this->kingdomaward->kingdom_id;
 
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.award.edit', 'kingdom', $owning_kingdom_id, AUTH_CREATE)) {
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.award.manage', 'kingdom', $owning_kingdom_id, AUTH_CREATE)) {
             return NoAuthorization();
         }
 
@@ -944,7 +944,7 @@ class Kingdom extends Ork3
     {
         $response = array();
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.parktitle.manage', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
+                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.config.edit', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
             $this->log->Write('Kingdom', $mundane_id, LOG_EDIT, $request);
             if (is_array($request['ParkTitles'])) {
                 $parktitle = new yapo($this->db, DB_PREFIX . 'parktitle');
@@ -1010,7 +1010,7 @@ class Kingdom extends Ork3
         }
         if (empty($keys) || strlen($request['Name'] ?? '') > 0 || strlen($request['Abbreviation'] ?? '') > 0
                 || isset($request['Description']) || isset($request['Url'])) {
-            $keys[] = 'kingdom.details.edit';
+            $keys[] = 'park.details.edit';
         }
         $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
         $allowed = $mundane_id > 0;
@@ -1447,7 +1447,7 @@ class Kingdom extends Ork3
         $response = array();
         $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
         if ($mundane_id > 0) {
-            if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.officer.vacate', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
+            if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.officer.set', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
                 // Resolve the position_id for this Role (accepts canonical key or legacy display string).
                 [$_positionId, $_canonicalKey, $_priorMundaneId] = Ork3::$Lib->officerposition->seat_for_role((int)$request['KingdomId'], 0, $request['Role']);
 

@@ -23,8 +23,8 @@ final class RbacPlainWordsTest extends TestCase
     public function testARefusalNamesWhatIsMissing(): void
     {
         self::assertSame(
-            "You can't give this role because it includes things you can't do yourself: create new players; delete events.",
-            PermissionRegistry::Refusal('give this role', ['player.create', 'event.delete'])
+            "You can't give this role because it includes things you can't do yourself: create new players; change, publish, cancel and delete events, and set fees.",
+            PermissionRegistry::Refusal('give this role', ['player.create', 'event.edit'])
         );
         self::assertStringEndsWith('; and 2 more.', PermissionRegistry::Refusal('give this role', array_slice(array_keys(PermissionRegistry::GetAll()), 0, 6)));
     }

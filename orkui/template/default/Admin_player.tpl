@@ -84,21 +84,22 @@
 			<span>&nbsp;</span>
 			<span id="pselect_display" style="padding-left: 10px;"></span>
 		</div>
+		<?php if (!empty($SignInLock)) { ?><p><?=htmlspecialchars($SignInLock) ?></p><?php } ?>
 		<div>
 			<span>Username:</span>
-			<span><input type='text' class='required-field name-field' value='<?=html_encode(isset($Admin_player)?$Admin_player['UserName']:$Player['UserName']) ?>' name='UserName' id='UserName' /></span>
+			<span><input type='text' class='required-field name-field' value='<?=html_encode(isset($Admin_player)?$Admin_player['UserName']:$Player['UserName']) ?>' name='UserName' id='UserName'<?=!empty($SignInLock) ? ' readonly' : '' ?> /></span>
 		</div>
 		<div>
 			<span>Password:</span>
-			<span><input type='password' value='<?=isset($Admin_player)?$Admin_player['Password']:$Player['Password'] ?>' name='Password' id='Password' /></span>
+			<span><input type='password' value='<?=isset($Admin_player)?$Admin_player['Password']:$Player['Password'] ?>' name='Password' id='Password'<?=!empty($SignInLock) ? ' disabled' : '' ?> /></span>
 		</div>
 		<div>
 			<span>Password (Again):</span>
-			<span><input type='password' value='<?=isset($Admin_player)?$Admin_player['PasswordAgain']:$Player['PasswordAgain'] ?>' name='PasswordAgain' id='PasswordAgain' /></span>
+			<span><input type='password' value='<?=isset($Admin_player)?$Admin_player['PasswordAgain']:$Player['PasswordAgain'] ?>' name='PasswordAgain' id='PasswordAgain'<?=!empty($SignInLock) ? ' disabled' : '' ?> /></span>
 		</div>
 		<div>
 			<span>Email:</span>
-			<span><input type='text' class='most-emails-field' value='<?=html_encode(isset($Admin_player)?$Admin_player['Email']:$Player['Email']) ?>' name='Email' id='Email' /></span>
+			<span><input type='text' class='most-emails-field' value='<?=html_encode(isset($Admin_player)?$Admin_player['Email']:$Player['Email']) ?>' name='Email' id='Email'<?=!empty($SignInLock) ? ' readonly' : '' ?> /></span>
 		</div>
 		<div>
 			<span>Restricted:</span>

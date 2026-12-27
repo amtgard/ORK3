@@ -249,7 +249,7 @@ class Heraldry extends Ork3
     public function SetKingdomHeraldry($request)
     {
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.heraldry.manage', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
+                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.heraldry.manage', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
             return $this->store_kingdom_heraldry($request);
         } else {
             return NoAuthorization();
@@ -280,7 +280,7 @@ class Heraldry extends Ork3
     public function RemoveKingdomHeraldry($request)
     {
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'kingdom.heraldry.manage', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
+                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.heraldry.manage', 'kingdom', $request['KingdomId'], AUTH_EDIT)) {
             $this->kingdom->clear();
             $this->kingdom->kingdom_id = $request['KingdomId'];
             if ($this->kingdom->find()) {

@@ -106,7 +106,7 @@ class Controller_Event extends Controller
             'display' => $details['Name'],
         ];
         $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        $can_manage = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'event.detail.manage', 'event', $event_id, AUTH_CREATE);
+        $can_manage = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'event.edit', 'event', $event_id, AUTH_CREATE);
         if ($can_manage) {
             $this->data['menu']['admin'] = [
                 'url'      => UIR . 'Admin/event/' . $event_id,
@@ -174,7 +174,7 @@ class Controller_Event extends Controller
 
         $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         $this->data['CanManageEvent'] = $uid > 0
-            && $this->Authorization->has_permission_or_authority($uid, 'event.detail.manage', 'event', $event_id, AUTH_CREATE);
+            && $this->Authorization->has_permission_or_authority($uid, 'event.edit', 'event', $event_id, AUTH_CREATE);
     }
 
     public function detail($p = null)
@@ -572,7 +572,7 @@ class Controller_Event extends Controller
         // arms above check), schedule and feast -> event.schedule.manage (the key
         // EventPlanning enforces for both: the feast branches of SaveEventSchedule /
         // RemoveEventSchedule fall back only on the event_staff can_feast row, never on
-        // event.fees.manage). The bridge still honours the legacy AUTH_EVENT row, so this
+        // event.edit). The bridge still honours the legacy AUTH_EVENT row, so this
         // is a superset of the old has_authority call.
         $this->data['CanManageAttendance'] = $uid > 0
             && ($this->Authorization->has_permission_or_authority($uid, 'event.attendance.manage', 'event', $event_id, AUTH_CREATE) || $uid_staff_can_attendance);
@@ -601,10 +601,9 @@ class Controller_Event extends Controller
         $_evtStatus = (string)($occurrencePage['EventStatus'] ?? 'published');
         $_evtCreator = (int)($occurrencePage['CreatorId'] ?? 0);
         $this->data['EventStatus']        = $_evtStatus;
-        // Publishing is its own capability (event.publish, see EventPlanning::SetEventStatus);
-        // gate the draft/publish buttons on the same key the backend enforces.
+        // Gate the draft/publish buttons on the same key EventPlanning::SetEventStatus enforces.
         $this->data['EventCanEditStatus'] = $uid > 0
-            && ($this->Authorization->has_permission_or_authority($uid, 'event.publish', 'event', $event_id, AUTH_EDIT) || $uid_staff_can_manage);
+            && ($this->Authorization->has_permission_or_authority($uid, 'event.edit', 'event', $event_id, AUTH_EDIT) || $uid_staff_can_manage);
         if ($this->Event->is_draft_blocked_for_viewer(
             $_evtStatus,
             $_evtCreator,
@@ -704,11 +703,11 @@ class Controller_Event extends Controller
             $this->data['AtParkName'] = $this->Event->get_park_name($at_park_id);
         }
 
-        // Both keys reach this gate on purpose: event.detail.manage is what the page's own
+        // Both keys reach this gate on purpose: event.edit is what the page's own
         // admin affordance is keyed on (see index()/list above), and park.event.create is
         // the park-scoped grant that resolves here through the event -> park cascade rung.
         $can_create_occurrence = $uid > 0
-            && ($this->Authorization->has_permission_or_authority($uid, 'event.detail.manage', 'event', $event_id, AUTH_CREATE)
+            && ($this->Authorization->has_permission_or_authority($uid, 'event.edit', 'event', $event_id, AUTH_CREATE)
                 || $this->Authorization->has_permission_or_authority($uid, 'park.event.create', 'event', $event_id, AUTH_CREATE));
         if (!$can_create_occurrence) {
             header('Location: ' . UIR . 'Login');

@@ -81,7 +81,7 @@ final class RbacFeaturePermissionsTest extends TestCase
 
     public function testKingdomSurveyManagerRunsTheKingdomAndItsParks(): void
     {
-        $uid = $this->holder('kingdom.survey.manage', ['kingdom_id' => self::KINGDOM]);
+        $uid = $this->holder('park.survey.manage', ['kingdom_id' => self::KINGDOM]);
         $s = new Survey();
         self::assertTrue($s->canCreate($uid, 'kingdom', self::KINGDOM));
         self::assertTrue($s->canCreate($uid, 'park', self::PARK));
@@ -92,14 +92,12 @@ final class RbacFeaturePermissionsTest extends TestCase
         self::assertSame(['kingdom' . self::KINGDOM, 'park' . self::PARK], $scopes);
     }
 
-    public function testParkSurveyManagerIsOfferedTheParksTheRoleReaches(): void
+    public function testParkSurveyManagerIsOfferedOnlyThatPark(): void
     {
         $s = new Survey();
-        foreach ([['park_id' => self::PARK], ['kingdom_id' => self::KINGDOM]] as $scope) {
-            $uid = $this->holder('park.survey.manage', $scope);
-            self::assertSame([self::PARK], array_column($s->manageableScopes($uid), 'scope_id'));
-            self::assertFalse($s->canCreate($uid, 'kingdom', self::KINGDOM));
-        }
+        $uid = $this->holder('park.survey.manage', ['park_id' => self::PARK]);
+        self::assertSame([self::PARK], array_column($s->manageableScopes($uid), 'scope_id'));
+        self::assertFalse($s->canCreate($uid, 'kingdom', self::KINGDOM));
     }
 
     public function testAmtgardSurveyManagerRunsOnlyAmtgardWideSurveys(): void
@@ -117,7 +115,7 @@ final class RbacFeaturePermissionsTest extends TestCase
 
     public function testResultsOnlyViewerGetsChartsAndNothingElse(): void
     {
-        $uid = $this->holder('kingdom.survey.results.view', ['kingdom_id' => self::KINGDOM]);
+        $uid = $this->holder('park.survey.results.view', ['kingdom_id' => self::KINGDOM]);
         $s = new Survey();
         $open = $this->survey('kingdom', self::KINGDOM);
         $draft = $this->survey('kingdom', self::KINGDOM, 'draft');
@@ -217,9 +215,6 @@ final class RbacFeaturePermissionsTest extends TestCase
         self::assertSame([
             'global.survey.manage' => 'ork_admin',
             'kingdom.legend.manage' => $crown,
-            'kingdom.scroll.issue' => 'award_manager,' . $crown,
-            'kingdom.survey.manage' => $crown,
-            'kingdom.survey.results.view' => $crown,
             'park.scroll.issue' => 'award_manager,' . $crown,
             'park.survey.manage' => $crown,
             'park.survey.results.view' => $crown,

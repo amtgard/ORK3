@@ -34,6 +34,12 @@ class Model_AccountRecovery extends Model
         return AccountRecovery::mayIssue($uid, $mundaneId);
     }
 
+    /** Why $uid cannot change this player's password, username or email, or '' when they can. */
+    public function sign_in_lock(int $uid, int $mundaneId): string
+    {
+        return AccountRecovery::mayControlSignIn($uid, $mundaneId) ? '' : AccountRecovery::SIGN_IN_OUT_OF_REACH;
+    }
+
     public function issue(int $uid, int $mundaneId): array
     {
         return AccountRecovery::issue($uid, $mundaneId);

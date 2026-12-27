@@ -78,7 +78,7 @@ class OfficerPosition extends Ork3
         // its literal text, and this is the only gate for the history family.
         $map = [
             'set'      => ['kingdom.officer.set', 'park.officer.set'],
-            'vacate'   => ['kingdom.officer.vacate', 'park.officer.vacate'],
+            'vacate'   => ['kingdom.officer.set', 'park.officer.set'],
             'position' => ['kingdom.officer.position.manage', 'kingdom.officer.position.manage'],
             'history'  => ['kingdom.officer_history.manage', 'park.officer_history.manage'],
         ];
@@ -3053,10 +3053,7 @@ class OfficerPosition extends Ork3
      * itself is retired; that is a different operation from removing one
      * person from one seat and is not exposed through this method.
      *
-     * Gated on PermissionKeyFor('vacate', ...), NOT 'set' -- the console's
-     * existing bug mapped every vacate action to kingdom.officer.set, which
-     * meant kingdom.officer.vacate / park.officer.vacate existed and were
-     * checked by nothing.
+     * Gated on PermissionKeyFor('vacate', ...), the same permission as appointing.
      *
      * @param array $request Token, KingdomId, ParkId, PositionId, MundaneId
      * @return array

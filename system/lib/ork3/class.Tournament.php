@@ -55,8 +55,7 @@ class Tournament extends Ork3
 
         // This used to check nothing beyond "is someone logged in", so any authenticated
         // player could stamp a tournament onto any kingdom, park, or event named in the
-        // request. tournament.bracket.manage could not cover it: that key authorizes
-        // against a tournament's own recorded scope, which does not exist yet here.
+        // request. There is no recorded scope to check yet, so the requested one is checked.
         if (!$this->may_create_tournament($mundane_id, $kingdom_id, $park_id, $event_id)) {
             return NoAuthorization();
         }
@@ -87,13 +86,13 @@ class Tournament extends Ork3
     private function may_create_tournament($mundane_id, $kingdom_id, $park_id, $event_id)
     {
         if (valid_id($event_id)) {
-            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.create', 'event', $event_id, AUTH_EDIT);
+            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.manage', 'event', $event_id, AUTH_EDIT);
         }
         if (valid_id($park_id)) {
-            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.create', 'park', $park_id, AUTH_EDIT);
+            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.manage', 'park', $park_id, AUTH_EDIT);
         }
         if (valid_id($kingdom_id)) {
-            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.create', 'kingdom', $kingdom_id, AUTH_EDIT);
+            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.manage', 'kingdom', $kingdom_id, AUTH_EDIT);
         }
         return false;
     }
@@ -131,13 +130,13 @@ class Tournament extends Ork3
         // satisfies a park- or event-scope check through the RBAC cascade, and
         // HasAuthority walks park -> kingdom for the legacy arm.
         if (valid_id($this->Tournament->event_id)) {
-            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.bracket.manage', 'event', $this->Tournament->event_id, AUTH_EDIT);
+            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.manage', 'event', $this->Tournament->event_id, AUTH_EDIT);
         }
         if (valid_id($this->Tournament->park_id)) {
-            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.bracket.manage', 'park', $this->Tournament->park_id, AUTH_EDIT);
+            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.manage', 'park', $this->Tournament->park_id, AUTH_EDIT);
         }
         if (valid_id($this->Tournament->kingdom_id)) {
-            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.bracket.manage', 'kingdom', $this->Tournament->kingdom_id, AUTH_EDIT);
+            return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.manage', 'kingdom', $this->Tournament->kingdom_id, AUTH_EDIT);
         }
 
         // A tournament attached to nothing has no scope to authorize against. Refuse
@@ -257,7 +256,7 @@ class Tournament extends Ork3
 
             // check_auth() authorizes the request's TournamentId only. The INSERT takes
             // tournament_id from the SOURCE row and bracket_id straight from the caller,
-            // so without these two ownership checks a holder of tournament.bracket.manage
+            // so without these two ownership checks a holder of tournament.manage
             // on any tournament could copy a foreign participant into a foreign bracket.
             $this->Participant->clear();
             $this->Participant->participant_id = $participant_id;
@@ -350,11 +349,11 @@ class Tournament extends Ork3
         // why widest-first locked park officers out of their own park's tournaments.
         $authorized = false;
         if (valid_id($this->Tournament->event_id)) {
-            $authorized = Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.delete', 'event', $this->Tournament->event_id, AUTH_EDIT);
+            $authorized = Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.manage', 'event', $this->Tournament->event_id, AUTH_EDIT);
         } elseif (valid_id($this->Tournament->park_id)) {
-            $authorized = Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.delete', 'park', $this->Tournament->park_id, AUTH_EDIT);
+            $authorized = Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.manage', 'park', $this->Tournament->park_id, AUTH_EDIT);
         } elseif (valid_id($this->Tournament->kingdom_id)) {
-            $authorized = Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.delete', 'kingdom', $this->Tournament->kingdom_id, AUTH_EDIT);
+            $authorized = Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'tournament.manage', 'kingdom', $this->Tournament->kingdom_id, AUTH_EDIT);
         }
         if (!$authorized) {
             return NoAuthorization();

@@ -47,6 +47,7 @@ class AccountRecovery
     public const USERNAME_SHORT = 'Your username must be at least 4 characters.';
     public const USERNAME_TAKEN = 'That username is already in use. Please choose another.';
     public const EMAIL_REQUIRED = 'To complete account recovery, you are required to provide a valid email address.';
+    public const SIGN_IN_OUT_OF_REACH = 'This player holds an office or access beyond yours, so you cannot change their password, username or email. Ask a kingdom officer, or an ORK admin if the player is one.';
     public const SAVE_FAILED = 'Your account could not be updated. Please try again, or ask the officer for a new code.';
     public const RESTRICTED = "Your access to the ORK has been restricted. If you believe this is a mistake, contact your kingdom's officers.";
 
@@ -80,12 +81,27 @@ class AccountRecovery
         if (Legend::isOrkAdmin($uid)) {
             return true;
         }
-        if (!valid_id($parkId) || Legend::isOrkAdmin($mundaneId)
-            || Ork3::$Lib->rbacservice->GetUserRoles($mundaneId, 'global', 0) !== []) {
+        return valid_id($parkId)
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'player.recovery.issue', 'park', $parkId, AUTH_EDIT)
+            && self::mayControlSignIn($uid, $mundaneId);
+    }
+
+    /**
+     * Is this player within $uid's reach for changing how they sign in: a recovery code, or
+     * their password, username or email? Whoever controls those holds the account and all it
+     * may do, so a park officer reaches people whose access is at that park, a kingdom officer
+     * is needed for a kingdom officer, and only an ORK admin reaches an ORK admin. This does
+     * not say that $uid may edit the player at all; callers check that too.
+     */
+    public static function mayControlSignIn(int $uid, int $mundaneId): bool
+    {
+        if ($uid <= 0 || $mundaneId <= 0) {
             return false;
         }
-        return Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'player.recovery.issue', 'park', $parkId, AUTH_EDIT)
-            && !Legend::holdsMoreThan($uid, $mundaneId);
+        return $uid === $mundaneId || Legend::isOrkAdmin($uid)
+            || (!Legend::isOrkAdmin($mundaneId)
+                && Ork3::$Lib->rbacservice->GetUserRoles($mundaneId, 'global', 0) === []
+                && !Legend::holdsMoreThan($uid, $mundaneId));
     }
 
     /**

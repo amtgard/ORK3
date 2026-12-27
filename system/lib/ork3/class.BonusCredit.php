@@ -51,8 +51,7 @@
  * with the legacy role it always had, so the authority rows above keep working and RBAC
  * roles are added beside them: global.bonus_credit.manage (Amtgard-wide credits),
  * kingdom.bonus_credit.define (kingdom CREATE: define, appoint granters, adopt, the
- * outside-credit setting), kingdom.bonus_credit.grant (kingdom EDIT) and
- * park.bonus_credit.grant (park EDIT). The granter list is not a role and stays.
+ * outside-credit setting), park.bonus_credit.grant (kingdom or park EDIT). The granter list is not a role and stays.
  *
  * A category is granted once per player unless marked repeatable. An automated
  * source (a survey) is a category with source_type/source_id set, so "once per
@@ -95,34 +94,23 @@ class BonusCredit
     }
 
     /**
-     * Kingdom EDIT-level grant power: kingdom EDIT, or kingdom.bonus_credit.grant on it.
+     * Kingdom EDIT-level grant power: kingdom EDIT, or park.bonus_credit.grant held there.
      * Granter rows are a separate question (isGranter) and callers ask it themselves.
      */
     private function holdsKingdomGrant(int $uid, int $kingdomId): bool
     {
         return valid_id($kingdomId)
-            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'kingdom.bonus_credit.grant', 'kingdom', $kingdomId, AUTH_EDIT);
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'park.bonus_credit.grant', 'kingdom', $kingdomId, AUTH_EDIT);
     }
 
     /**
      * Park EDIT-level grant power: park EDIT (which kingdom EDIT satisfies), or
-     * park.bonus_credit.grant on it (a kingdom assignment cascades), or
-     * kingdom.bonus_credit.grant on the park's kingdom. The last arm is RBAC only: its
-     * legacy half, kingdom EDIT, already passes the park check, but a role carrying only
-     * the kingdom key would otherwise give credits from the kingdom page and not from
-     * the parks inside it -- a split the legacy rows never had.
+     * park.bonus_credit.grant on it (a kingdom assignment cascades).
      */
     private function holdsParkGrant(int $uid, int $parkId): bool
     {
-        if (!valid_id($parkId)) {
-            return false;
-        }
-        if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'park.bonus_credit.grant', 'park', $parkId, AUTH_EDIT)) {
-            return true;
-        }
-        $kingdomId = $this->parkKingdom($parkId);
-        return valid_id($kingdomId)
-            && Ork3::$Lib->authorizationgate->checkPermission($uid, 'kingdom.bonus_credit.grant', 'kingdom', $kingdomId);
+        return valid_id($parkId)
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'park.bonus_credit.grant', 'park', $parkId, AUTH_EDIT);
     }
 
     /**

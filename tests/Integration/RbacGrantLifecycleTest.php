@@ -277,7 +277,7 @@ final class RbacGrantLifecycleTest extends TestCase
     public function testConfigAndDetailsEachNeedTheirOwnPermission(): void
     {
         [, $config] = $this->actorWith(['kingdom.config.edit'], 'config');
-        [, $details] = $this->actorWith(['kingdom.details.edit'], 'details');
+        [, $details] = $this->actorWith(['park.details.edit'], 'details');
         $base = ['KingdomId' => self::KINGDOM_A, 'Name' => '', 'Abbreviation' => '', 'Heraldry' => ''];
         $withConfig = ['KingdomConfiguration' => [['Action' => 'none']]];
         $kingdom = Ork3::$Lib->kingdom;

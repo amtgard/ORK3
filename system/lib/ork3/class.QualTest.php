@@ -35,7 +35,7 @@ class QualTest
     private static $capPermissions = [
         self::CAP_CONFIG    => 'kingdom.qualtest.config',
         self::CAP_QUESTIONS => 'kingdom.qualtest.questions.edit',
-        self::CAP_PUBLISH   => 'kingdom.qualtest.publish',
+        self::CAP_PUBLISH   => 'kingdom.qualtest.config',
         self::CAP_RESULTS   => 'kingdom.qualtest.results.view',
     ];
 

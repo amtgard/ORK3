@@ -1477,6 +1477,8 @@ class Controller_Admin extends Controller
         $this->data[ 'page_title' ] = "Admin: " . $this->data['Player']['Persona'];
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         $_parkId = (int)($this->data['Player']['ParkId'] ?? 0);
+        $this->load_model('AccountRecovery');
+        $this->data['SignInLock'] = $this->AccountRecovery->sign_in_lock($_uid, (int)$id);
         $this->data['CanEditPlayerMedia'] = $_uid > 0 && (
             $_uid === (int)$id
             || $this->Authorization->has_permission_or_authority($_uid, 'player.heraldry.manage', 'park', $_parkId, AUTH_EDIT)
@@ -2080,7 +2082,7 @@ class Controller_Admin extends Controller
 
         // Auth flags for revised admin template
         $uid = $_uid;
-        $this->data['CanEditKingdom']   = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.details.edit', 'kingdom', (int)$id, AUTH_EDIT);
+        $this->data['CanEditKingdom']   = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'kingdom', (int)$id, AUTH_EDIT);
         $this->data['CanManageKingdom'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.officer.set', 'kingdom', (int)$id, AUTH_CREATE);
         // Park creation is global-admin only. Passing a kingdom id as the AUTH_ADMIN scope
         // is meaningless (HasAuthority() has no scoped-admin case and falls to `return
@@ -2118,8 +2120,8 @@ class Controller_Admin extends Controller
         $this->data['CanManageHeraldry']   = $daily['CanManageHeraldry'];
         $this->data['CanManageDues']       = $daily['CanManageDues'];
         $this->data['CanEditConfig']       = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.config.edit', 'kingdom', (int)$id, AUTH_EDIT);
-        $this->data['CanManageParkTitles'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.parktitle.manage', 'kingdom', (int)$id, AUTH_EDIT);
-        $this->data['CanManageAwards']     = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.award.edit', 'kingdom', (int)$id, AUTH_CREATE);
+        $this->data['CanManageParkTitles'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.config.edit', 'kingdom', (int)$id, AUTH_EDIT);
+        $this->data['CanManageAwards']     = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.award.manage', 'kingdom', (int)$id, AUTH_CREATE);
 
         // The front door now admits people whose only standing is the Court Planner or
         // Bonus Credits, so the tiles that used to ride on "you got in, so you are an
@@ -3211,7 +3213,7 @@ class Controller_Admin extends Controller
 
     private function admin_can_edit_kingdom_reports(int $uid, int $kingdomId): bool
     {
-        return $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.details.edit', 'kingdom', $kingdomId, AUTH_EDIT);
+        return $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'kingdom', $kingdomId, AUTH_EDIT);
     }
 
     private function set_admin_kingdom_auth_flags(int $uid, int $kingdomId): void

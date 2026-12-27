@@ -126,11 +126,11 @@ final class RbacGlobalScopeTest extends TestCase
         // A global role that also carries a kingdom-scoped permission. Even so, holding it
         // globally must not confer that permission inside any particular kingdom: global is
         // an operator role, not a super-kingdom.
-        $roleId = $this->seedRoleWith('kingdom.details.edit', 'global');
+        $roleId = $this->seedRoleWith('park.details.edit', 'global');
         $this->assignRole($uid, $roleId);
 
         self::assertFalse(
-            Ork3::$Lib->rbacservice->HasPermission($uid, 'kingdom.details.edit', 'kingdom', self::KINGDOM_ID),
+            Ork3::$Lib->rbacservice->HasPermission($uid, 'park.details.edit', 'kingdom', self::KINGDOM_ID),
             'CheckPermissionCascade deliberately stops at kingdom. If global were its top, one '
             . 'global role would silently become authority over every kingdom in the game.'
         );

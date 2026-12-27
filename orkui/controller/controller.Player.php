@@ -470,6 +470,7 @@ class Controller_Player extends Controller
         // In-person account recovery (QR). The domain refuses own profile, Legends and unauthorised viewers.
         $this->load_model('AccountRecovery');
         $this->data['canIssueRecovery'] = $uid > 0 && $canEdit && $this->AccountRecovery->may_issue($uid, (int)$id);
+        $this->data['SignInLock']      = $canEdit ? $this->AccountRecovery->sign_in_lock((int)$uid, (int)$id) : '';
         $this->data['canEditAwards']   = $legendView['CanEditAwards'];
         $this->data['IsLegend']        = $legendView['IsLegend'];
         $this->data['LegendYear']      = (int)($this->data['Player']['LegendYear'] ?? 0);

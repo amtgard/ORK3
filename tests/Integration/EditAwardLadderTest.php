@@ -24,7 +24,7 @@ final class EditAwardLadderTest extends TestCase
 
     /**
      * Kingdom::EditAward() is Token-gated (IsAuthorized() then
-     * checkPermissionOrAuthority('kingdom.award.edit', ...)); a request with no
+     * checkPermissionOrAuthority('kingdom.award.manage', ...)); a request with no
      * Token resolves mundane_id 0 and is refused before it ever reaches the
      * ladder-writing code this test exercises. setUp() manufactures one officer,
      * authorized on kingdom_id = 1 (the same kingdom every seed() row belongs to).

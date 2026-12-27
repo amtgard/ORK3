@@ -98,7 +98,7 @@ class Unit extends Ork3
         // The officer arm is resolved from the TARGET unit's roster scope, not from
         // the requester's own kingdom record.
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-            && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.convert', 'unit', $request['UnitId'], AUTH_CREATE)
+            && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.edit', 'unit', $request['UnitId'], AUTH_CREATE)
                 || Ork3::$Lib->authorization->HasUnitOfficerAuthority($mundane_id, (int)$request['UnitId']))) {
 
             $this->unit->clear();
@@ -120,7 +120,7 @@ class Unit extends Ork3
         // The officer arm is resolved from the TARGET unit's roster scope, not from
         // the requester's own kingdom record.
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-            && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.convert', 'unit', $request['UnitId'], AUTH_CREATE)
+            && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.edit', 'unit', $request['UnitId'], AUTH_CREATE)
                 || Ork3::$Lib->authorization->HasUnitOfficerAuthority($mundane_id, (int)$request['UnitId']))) {
 
             $this->unit->clear();
@@ -241,7 +241,7 @@ class Unit extends Ork3
         // The officer arm is resolved from the TARGET unit's roster scope, not from
         // the requester's own kingdom record.
         if ($mundane_id > 0
-                && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.member.manage', 'unit', $request['UnitId'], AUTH_CREATE)
+                && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.edit', 'unit', $request['UnitId'], AUTH_CREATE)
                     || Ork3::$Lib->authorization->HasUnitOfficerAuthority($mundane_id, (int)$request['UnitId']))) {
             logtrace("AddMember", $request);
             return $this->add_member_h($request);
@@ -256,7 +256,7 @@ class Unit extends Ork3
         if (valid_id($request['UnitMundaneId']) && $this->members->find()) {
             $unit_id = $this->members->unit_id;
             if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                    && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.member.manage', 'unit', $unit_id, AUTH_CREATE)) {
+                    && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.edit', 'unit', $unit_id, AUTH_CREATE)) {
                 $this->members->clear();
                 $this->members->unit_mundane_id = $request['UnitMundaneId'];
                 $this->members->find();
@@ -292,7 +292,7 @@ class Unit extends Ork3
         list($member_id, $unit_id) = $this->_translate_unitmundane($request['UnitMundaneId']);
         logtrace('Retire Member:', array($member_id, $unit_id));
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.member.manage', 'unit', $unit_id, AUTH_CREATE)
+                && (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.edit', 'unit', $unit_id, AUTH_CREATE)
                     || $mundane_id == $member_id)) {
             $this->members->clear();
             $this->members->unit_mundane_id = $request['UnitMundaneId'];
@@ -342,7 +342,7 @@ class Unit extends Ork3
     public function RemoveMember($request)
     {
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.member.manage', 'unit', $request['UnitId'], AUTH_CREATE)) {
+                && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.edit', 'unit', $request['UnitId'], AUTH_CREATE)) {
             $this->members->clear();
             $this->members->unit_mundane_id = $request['UnitMundaneId'];
             if (!$this->members->find()) {
@@ -646,7 +646,7 @@ class Unit extends Ork3
         }
         $unit_id  = (int)$request['UnitId'];
 
-        $is_manager = Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.lifecycle.manage', 'unit', $unit_id, AUTH_CREATE);
+        $is_manager = Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.auth.manage', 'unit', $unit_id, AUTH_CREATE);
         // Officer authority is evaluated against the parks/kingdoms the unit's
         // roster actually sits in. It used to be evaluated against the
         // requester's own park/kingdom, so any park monarch anywhere could
@@ -675,9 +675,9 @@ class Unit extends Ork3
         }
         // Reactivation is monarchy-only — mirrors the KPM unit-auth bypass scope,
         // evaluated against the unit's own roster scope rather than the
-        // requester's park/kingdom. unit.lifecycle.manage is the delegable form of the
+        // requester's park/kingdom. unit.auth.manage is the delegable form of the
         // same capability, so a role holding it reaches this too.
-        if (Ork3::$Lib->authorizationgate->checkPermission($mundane_id, 'unit.lifecycle.manage', 'unit', (int)$request['UnitId'])
+        if (Ork3::$Lib->authorizationgate->checkPermission($mundane_id, 'unit.auth.manage', 'unit', (int)$request['UnitId'])
             || Ork3::$Lib->authorization->HasUnitOfficerAuthority($mundane_id, (int)$request['UnitId'])) {
             return $this->WaffleUnit($request + ['ActorId' => $mundane_id], 'Active');
         }
@@ -732,7 +732,7 @@ class Unit extends Ork3
             return NoAuthorization(Legend::REFUSED);
         }
 
-        $is_manager = Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.lifecycle.manage', 'unit', $unit_id, AUTH_CREATE);
+        $is_manager = Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'unit.auth.manage', 'unit', $unit_id, AUTH_CREATE);
         // Officer authority is evaluated against the parks/kingdoms the unit's
         // roster actually sits in (as RetireUnit does). It used to be evaluated
         // against the requester's OWN park/kingdom, so a park-scope role holder

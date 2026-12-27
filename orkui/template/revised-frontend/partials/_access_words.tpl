@@ -37,13 +37,13 @@ $acAreas = [
 
 /**
  * Permissions grouped by area, leaving out what no role here can use: installation-wide
- * ones, the two only the ORK team can do, and at a park the kingdom's own.
+ * ones, and at a park the kingdom's own.
  * @return array<string, array<string, array>>  category => [key => definition]
  */
 $acPermsByArea = static function (array $permissions, bool $atPark = false) use ($acAreas): array {
 	$groups = array_fill_keys(array_keys($acAreas), []);
 	foreach ($permissions as $key => $def) {
-		if ($def[2] === 'global' || in_array($key, ['kingdom.park.create', 'kingdom.park.claim'], true) || ($atPark && $def[2] === 'kingdom')) {
+		if ($def[2] === 'global' || ($atPark && $def[2] === 'kingdom')) {
 			continue;
 		}
 		$groups[$def[3]][$key] = $def;

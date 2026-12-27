@@ -208,12 +208,12 @@ class EventPlanning extends Ork3
                 }
                 return $this->staffHasFlag($mundaneId, $eventId, $detailId, 'can_manage');
             case 'create':
-                if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.detail.manage', 'event', $eventId, AUTH_CREATE)) {
+                if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', $eventId, AUTH_CREATE)) {
                     return true;
                 }
                 return $this->staffHasFlag($mundaneId, $eventId, $detailId, 'can_manage');
             case 'manage':
-                if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.detail.manage', 'event', $eventId, AUTH_EDIT)) {
+                if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', $eventId, AUTH_EDIT)) {
                     return true;
                 }
                 return $this->staffHasFlag($mundaneId, $eventId, $detailId, 'can_manage');
@@ -256,12 +256,7 @@ class EventPlanning extends Ork3
         if (!valid_id($eventId) || !in_array($status, ['published', 'draft'], true)) {
             return InvalidParameter('Invalid parameters');
         }
-        // event.publish, not event.detail.manage: moving an event from draft to published
-        // puts it on a kingdom's calendar for everyone, which is a different act from
-        // writing it. The split is only real if event.detail.manage cannot reach this, so
-        // the gate is event.publish (which still honours the legacy event-authority row)
-        // or the per-detail staff delegation -- not an additional OR on event.detail.manage.
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.publish', 'event', $eventId, AUTH_EDIT)
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', $eventId, AUTH_EDIT)
             && !$this->staffHasFlag($mundaneId, $eventId, 0, 'can_manage')) {
             return NoAuthorization();
         }
@@ -524,11 +519,7 @@ class EventPlanning extends Ork3
         if (!$this->detailBelongsToEvent($detailId, $eventId)) {
             return InvalidParameter('Detail does not belong to event');
         }
-        // event.fees.manage: what an attendee is charged, and where they register, is
-        // separable from editing the event's description -- so event.detail.manage is not
-        // an additional arm here, or the separation would be nominal only. The key still
-        // honours the legacy event-authority row; the staff delegation is kept alongside.
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.fees.manage', 'event', $eventId, AUTH_EDIT)
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', $eventId, AUTH_EDIT)
             && !$this->staffHasFlag($mundaneId, $eventId, $detailId, 'can_manage')) {
             return NoAuthorization();
         }
@@ -563,10 +554,6 @@ class EventPlanning extends Ork3
         if (!$this->detailBelongsToEvent($detailId, $eventId)) {
             return InvalidParameter('Detail does not belong to event');
         }
-        // Setting the event type is detail editing, not fee setting: it stays on
-        // event.detail.manage alone. The event.fees.manage arm this used to carry only
-        // widened the gate -- it separated nothing, since event.detail.manage already
-        // passed -- and named the wrong capability for the act.
         if (!$this->CanManageEventDetail($mundaneId, $eventId, $detailId, 'manage')) {
             return NoAuthorization();
         }
@@ -602,11 +589,7 @@ class EventPlanning extends Ork3
         if (!$this->detailBelongsToEvent($detailId, $eventId)) {
             return InvalidParameter('Detail does not belong to event');
         }
-        // event.reconcile finally has the enforcement site it was named for. It was
-        // granted to GMR and Event Coordinator from the first seed while this method --
-        // the only reconciliation of event attendance in the codebase -- checked the
-        // legacy event grant, so the permission granted nothing to either role.
-        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.reconcile', 'event', $eventId, AUTH_CREATE)) {
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.attendance.manage', 'event', $eventId, AUTH_CREATE)) {
             return NoAuthorization();
         }
 
@@ -1264,7 +1247,7 @@ class EventPlanning extends Ork3
     public function CanRemoveRsvp(int $mundaneId, int $eventId, int $detailId): bool
     {
         // Matches the EventAjax delete_rsvp endpoint, which already checked this key.
-        if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.rsvp.manage', 'event', $eventId, AUTH_EDIT)) {
+        if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.attendance.manage', 'event', $eventId, AUTH_EDIT)) {
             return true;
         }
         if ($detailId <= 0) {

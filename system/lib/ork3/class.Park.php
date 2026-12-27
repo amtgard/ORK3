@@ -487,7 +487,7 @@ class Park extends Ork3
     public function AddParkDay($request)
     {
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request[ 'Token' ])) > 0
-            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.parkday.manage', 'park', $request[ 'ParkId' ], AUTH_EDIT)
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.details.edit', 'park', $request[ 'ParkId' ], AUTH_EDIT)
         ) {
             $this->parkday->clear();
             $this->parkday->park_id = $request[ 'ParkId' ];
@@ -575,7 +575,7 @@ class Park extends Ork3
         }
         $park_id = $this->parkday->park_id;
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request[ 'Token' ])) > 0
-            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.parkday.manage', 'park', $park_id, AUTH_EDIT)
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.details.edit', 'park', $park_id, AUTH_EDIT)
         ) {
             // Snapshot the parkday before mutations so the audit log can show a diff.
             $_audit_prior = [
@@ -674,7 +674,7 @@ class Park extends Ork3
             return InvalidParameter();
         }
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request[ 'Token' ])) > 0
-            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.parkday.manage', 'park', $park_id, AUTH_EDIT)
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.details.edit', 'park', $park_id, AUTH_EDIT)
         ) {
             $_audit_prior = [
                 'parkday_id'         => (int)$this->parkday->parkday_id,
@@ -1481,7 +1481,7 @@ class Park extends Ork3
     {
         $response = [ ];
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request[ 'Token' ])) > 0
-            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.officer.vacate', 'park', $request[ 'ParkId' ], AUTH_EDIT)
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'park.officer.set', 'park', $request[ 'ParkId' ], AUTH_EDIT)
         ) {
             $kingdomId = $this->GetParkKingdomId($request[ 'ParkId' ]);
             [$_positionId, $_canonicalKey, $_priorMundaneId] = Ork3::$Lib->officerposition->seat_for_role((int)$kingdomId, (int)$request[ 'ParkId' ], $request[ 'Role' ]);

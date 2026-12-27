@@ -423,7 +423,7 @@ class Controller
         return [
             'CanEnterAttendance' => $may('park.attendance.manage', AUTH_EDIT),
             'CanCreateEvent'     => $may('park.event.create', AUTH_CREATE),
-            'CanManageHeraldry'  => $may($scopeType . '.heraldry.manage', AUTH_EDIT),
+            'CanManageHeraldry'  => $may('park.heraldry.manage', AUTH_EDIT),
             'CanManageDues'      => $may('park.dues.manage', AUTH_EDIT),
         ];
     }
@@ -455,7 +455,7 @@ class Controller
         if ($this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
             return true;
         }
-        return $this->Authorization->has_permission_or_authority($uid, 'kingdom.details.edit', 'kingdom', $kingdomId, AUTH_EDIT)
+        return $this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'kingdom', $kingdomId, AUTH_EDIT)
             || $this->Authorization->has_permission_or_authority($uid, 'kingdom.officer.set', 'kingdom', $kingdomId, AUTH_CREATE)
             || $this->Authorization->has_permission_or_authority($uid, 'kingdom.officer.position.manage', 'kingdom', $kingdomId, AUTH_EDIT);
     }

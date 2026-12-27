@@ -90,13 +90,12 @@ final class OfficerRoleCanonicalTest extends TestCase
         $this->assertNull(PermissionRegistry::OfficerRoleToRbacRole('not_an_office'));
     }
 
-    /** The four qualification-test permissions must exist and be kingdom-scoped. */
+    /** The three qualification-test permissions must exist and be kingdom-scoped. */
     public function testQualTestPermissionsAreRegistered(): void
     {
         foreach ([
             'kingdom.qualtest.config',
             'kingdom.qualtest.questions.edit',
-            'kingdom.qualtest.publish',
             'kingdom.qualtest.results.view',
         ] as $key) {
             $this->assertTrue(PermissionRegistry::Exists($key), "$key must be registered");

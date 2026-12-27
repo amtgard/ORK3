@@ -1980,9 +1980,9 @@ class Controller_Reports extends Controller
         if ($_isOrkAdmin) {
             $can_edit = true;
         } elseif ($type === 'Park' && valid_id($this->request->id)) {
-            $can_edit = $this->Authorization->has_permission_or_authority($_uid, 'player.active_status.set', 'park', $this->request->id, AUTH_CREATE);
+            $can_edit = $this->Authorization->has_permission_or_authority($_uid, 'player.edit', 'park', $this->request->id, AUTH_CREATE);
         } elseif ($type === 'Kingdom' && valid_id($this->request->id)) {
-            $can_edit = $this->Authorization->has_permission_or_authority($_uid, 'player.active_status.set', 'kingdom', $this->request->id, AUTH_EDIT);
+            $can_edit = $this->Authorization->has_permission_or_authority($_uid, 'player.edit', 'kingdom', $this->request->id, AUTH_EDIT);
         }
         $this->data['can_edit'] = $can_edit;
 

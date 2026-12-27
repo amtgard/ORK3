@@ -8,7 +8,7 @@ final class OfficerPermissionKeyTest extends TestCase
     public function testKingdomScopeUsesKingdomKeys(): void
     {
         self::assertSame('kingdom.officer.set', OfficerPosition::PermissionKeyFor('set', 0));
-        self::assertSame('kingdom.officer.vacate', OfficerPosition::PermissionKeyFor('vacate', 0));
+        self::assertSame('kingdom.officer.set', OfficerPosition::PermissionKeyFor('vacate', 0));
         self::assertSame('kingdom.officer.position.manage', OfficerPosition::PermissionKeyFor('position', 0));
         self::assertSame('kingdom.officer_history.manage', OfficerPosition::PermissionKeyFor('history', 0));
     }
@@ -16,7 +16,7 @@ final class OfficerPermissionKeyTest extends TestCase
     public function testParkScopeUsesParkKeysForOccupancy(): void
     {
         self::assertSame('park.officer.set', OfficerPosition::PermissionKeyFor('set', 42));
-        self::assertSame('park.officer.vacate', OfficerPosition::PermissionKeyFor('vacate', 42));
+        self::assertSame('park.officer.set', OfficerPosition::PermissionKeyFor('vacate', 42));
         self::assertSame('park.officer_history.manage', OfficerPosition::PermissionKeyFor('history', 42));
     }
 

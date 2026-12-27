@@ -220,10 +220,6 @@ final class RbacRegistryParityTest extends TestCase
      * offers an officer and that grants them nothing.
      */
     private const UNENFORCED_BY_DESIGN = [
-        // Park creation and claiming are gated by their own legacy authority rules; the
-        // keys exist so the catalogue can describe the capability.
-        'kingdom.park.create',
-        'kingdom.park.claim',
     ];
 
     /**
@@ -332,10 +328,10 @@ final class RbacRegistryParityTest extends TestCase
             // Blank every comment before scanning, preserving byte offsets so the method
             // boundaries below still line up. Scanning the raw text counted a DOCBLOCK that
             // merely NAMES a key as a call site -- which defeats the whole point of this
-            // test. Proven by mutation: replacing event.reconcile's sole real gate in
+            // test. Proven by mutation: replacing event.schedule.manage's sole real gate in
             // EventPlanning while leaving the comment three lines above it naming the key
             // left both usage tests green, so the key was dead and the net did not notice.
-            // event.reconcile and unit.auth.manage each have as many comment references as
+            // event.schedule.manage and unit.auth.manage each have as many comment references as
             // code references today, so this is the live case, not a hypothetical.
             $src = '';
             foreach (token_get_all($raw) as $token) {

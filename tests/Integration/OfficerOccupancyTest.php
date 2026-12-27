@@ -258,7 +258,7 @@ final class OfficerOccupancyTest extends TestCase
         $base = ['Token' => $this->fixture->createAuthorizedOfficer(), 'KingdomId' => self::KINGDOM_ID, 'ParkId' => 0, 'PositionId' => $positionId];
         self::assertSame(0, (int) $this->positions->SetOccupant($base + ['MundaneId' => $this->seededMundanes[0]])['Status']);
 
-        $r = $this->positions->EditPosition($base + ['Fields' => ['permission_keys' => ['kingdom.details.edit']]]);
+        $r = $this->positions->EditPosition($base + ['Fields' => ['permission_keys' => ['park.details.edit']]]);
         self::assertSame(0, (int) $r['Status'], (string) ($r['Error'] ?? ''));
 
         $keys = $this->pdo->query(
@@ -269,7 +269,7 @@ final class OfficerOccupancyTest extends TestCase
                JOIN ork_user_role ur ON ur.role_id = r.role_id AND ur.mundane_id = " . $this->seededMundanes[0] . "
               WHERE p.position_id = $positionId"
         )->fetchAll(PDO::FETCH_COLUMN);
-        self::assertSame(['kingdom.details.edit'], $keys);
+        self::assertSame(['park.details.edit'], $keys);
     }
 
     /** Dates and note land on the term of either kind of office. */

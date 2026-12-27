@@ -26,7 +26,7 @@ class AuthorizationGate extends Ork3
      * whatever their local $mundane_id / scope id happens to be.
      *
      * @param int|string $mundaneId     User ID
-     * @param string     $permissionKey Permission key, e.g. 'kingdom.award.create'
+     * @param string     $permissionKey Permission key, e.g. 'kingdom.award.manage'
      * @param string     $scopeType     One of: 'global', 'kingdom', 'park', 'event', 'unit'
      * @param int|string $scopeId       The ID of the scoped entity
      * @return bool

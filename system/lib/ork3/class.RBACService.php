@@ -53,7 +53,7 @@ class RBACService extends Ork3
      *   6. Cache result
      *
      * @param int    $mundane_id     User ID
-     * @param string $permission_key Permission key, e.g. 'kingdom.award.create'
+     * @param string $permission_key Permission key, e.g. 'kingdom.award.manage'
      * @param string $scope_type     One of: 'global', 'kingdom', 'park', 'event', 'unit'
      * @param int    $scope_id       The ID of the scoped entity; ignored for 'global'
      * @return bool

@@ -95,8 +95,8 @@ class Court
 
     /**
      * Returns true if $uid may manage courts for this kingdom/park.
-     * Grants access to: kingdom.court.manage (legacy kingdom editors),
-     * park.court.manage for park courts (legacy park editors), and officers
+     * Grants access to: player.recommendation.manage at the kingdom or, for a park
+     * court, the park (legacy editors there), and officers
      * with role Monarch/Regent/Prime Minister.
      */
     public function canManage($uid, $kingdom_id, $park_id = 0)
@@ -106,11 +106,11 @@ class Court
         }
 
         $gate = Ork3::$Lib->authorizationgate;
-        if ($gate->checkPermissionOrAuthority($uid, 'kingdom.court.manage', 'kingdom', (int)$kingdom_id, AUTH_EDIT)) {
+        if ($gate->checkPermissionOrAuthority($uid, 'player.recommendation.manage', 'kingdom', (int)$kingdom_id, AUTH_EDIT)) {
             return true;
         }
 
-        if ($park_id > 0 && $gate->checkPermissionOrAuthority($uid, 'park.court.manage', 'park', (int)$park_id, AUTH_EDIT)) {
+        if ($park_id > 0 && $gate->checkPermissionOrAuthority($uid, 'player.recommendation.manage', 'park', (int)$park_id, AUTH_EDIT)) {
             return true;
         }
 

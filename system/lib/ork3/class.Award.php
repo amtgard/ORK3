@@ -352,7 +352,7 @@ class Award extends Ork3
     public function CreateAward($request)
     {
         // This is the SHARED award catalog every kingdom reads -- not Kingdom::CreateAward,
-        // which is a kingdom's own definitions and has always had kingdom.award.create.
+        // which is a kingdom's own definitions and has always had kingdom.award.manage.
         // Editing it affects the whole installation, hence a global permission.
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
                 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundane_id, 'global.award_catalog.manage', 'global', 0, AUTH_CREATE)) {

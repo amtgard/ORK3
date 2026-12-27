@@ -82,13 +82,11 @@ final class OfficerAuthorizationTest extends TestCase
         self::assertSame(5, (int) $r['Status']);
     }
 
-    public function testVacateChecksTheVacatePermissionNotTheSetPermission(): void
+    public function testVacateChecksTheOfficerPermissionOfItsScope(): void
     {
-        // Documents the gate the console never applied: OfficerAdminAjax mapped
-        // every vacate action to kingdom.officer.set, so kingdom.officer.vacate
-        // existed and was checked by nothing.
-        self::assertSame('kingdom.officer.vacate', OfficerPosition::PermissionKeyFor('vacate', 0));
-        self::assertSame('park.officer.vacate', OfficerPosition::PermissionKeyFor('vacate', 7));
+        // Appointing and removing an officer are one permission, at the scope of the seat.
+        self::assertSame('kingdom.officer.set', OfficerPosition::PermissionKeyFor('vacate', 0));
+        self::assertSame('park.officer.set', OfficerPosition::PermissionKeyFor('vacate', 7));
     }
 
     public function testTheOldEntryPointsAreNoLongerPublic(): void
@@ -512,7 +510,7 @@ final class OfficerAuthorizationTest extends TestCase
      *
      * positionMethodProvider above proves only that an INVALID token is refused, which
      * every method would do even with no gate at all. This actor is fully authenticated
-     * and genuinely holds park.officer.set / park.officer.vacate for a real park in this
+     * and genuinely holds park.officer.set for a real park in this
      * kingdom -- and still must not reach the kingdom-wide position registry, because
      * RetirePosition vacates every holder of a position in every park.
      *
@@ -524,7 +522,7 @@ final class OfficerAuthorizationTest extends TestCase
         $rbac = $this->rbacFixture();
         [$id, $token] = $rbac->seedPlayer('parkofficer', true, self::PARK_ID, self::KINGDOM_ID);
         $roleId = $rbac->seedRoleWith(
-            ['park.officer.set', 'park.officer.vacate'],
+            ['park.officer.set'],
             'park',
             self::KINGDOM_ID
         );

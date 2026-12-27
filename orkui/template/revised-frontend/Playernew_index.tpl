@@ -132,6 +132,8 @@
 	// Display privacy: monarchy/admin always see; others see if player opted in
 	$isLoggedIn = isset($this->__session->user_id) && (int)$this->__session->user_id > 0;
 	$canSeePrivate = $isOwnProfile || $canViewAdmin;
+	// Why this viewer can't change the player's password, username or email; '' when they can.
+	$_signInLock = (string)($SignInLock ?? '');
 	// Hides a modal field that does not apply to a Legend. The inputs stay in the DOM so a
 	// save resubmits their values unchanged; the server refuses a change to most of them.
 	$_lgHide = $isLegend ? ' style="display:none"' : '';
@@ -3214,7 +3216,8 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			</div>
 			<div class="pn-acct-field"<?= $_lgHide ?>>
 				<label for="pn-acct-email">Email</label>
-				<input type="email" id="pn-acct-email" name="Email" value="<?= htmlspecialchars($Player['Email'] ?? '') ?>" />
+				<input type="email" id="pn-acct-email" name="Email" value="<?= htmlspecialchars($Player['Email'] ?? '') ?>"<?= $_signInLock !== '' ? ' readonly' : '' ?> />
+				<?php if ($_signInLock !== '' && !$isLegend): ?><div class="pn-acct-hint"><i class="fas fa-lock"></i> <?= htmlspecialchars($_signInLock) ?></div><?php endif; ?>
 				<div id="pn-acct-email-warn" style="display:none;color:#e53e3e;font-size:0.82rem;margin-top:4px;">Double check the format of your email address.</div>
 				<div id="pn-acct-email-suggestion" class="esc-suggestion" role="alert">
 					<i class="fas fa-magic"></i>
@@ -3225,10 +3228,10 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			</div>
 			<div class="pn-acct-field"<?= $_lgHide ?>>
 				<label for="pn-acct-username">Username <span class="required-indicator">*</span></label>
-				<input type="text" id="pn-acct-username" name="UserName" value="<?= htmlspecialchars($Player['UserName']) ?>" />
+				<input type="text" id="pn-acct-username" name="UserName" value="<?= htmlspecialchars($Player['UserName']) ?>"<?= $_signInLock !== '' ? ' readonly' : '' ?> />
 					<div class="pn-acct-hint" id="pn-acct-username-status" style="display:none"></div>
 			</div>
-			<div class="pn-acct-two-col"<?= $_lgHide ?>>
+			<div class="pn-acct-two-col"<?= $_signInLock !== '' ? ' style="display:none"' : $_lgHide ?>>
 				<div class="pn-acct-field">
 					<label for="pn-acct-password">New Password</label>
 					<input type="password" id="pn-acct-password" name="Password" autocomplete="new-password" />
