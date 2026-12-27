@@ -38,14 +38,17 @@ channels. Officers set them up on the **Channels & settings** page. Until there 
 ### Connecting a channel
 
 An officer can connect a channel so that anyone on the team can send a post with one button. On
-**Channels & settings**, tap **Connect** on the channel and paste its webhook link:
+**Channels & settings**, tap **Connect** on the channel. It walks you through the setup one step at a
+time:
 
-- **Discord:** open the Discord channel's settings, then **Integrations**, then **Webhooks**. Make
-  one and copy its link.
-- **Zapier or Make:** use this for Facebook Pages, Instagram and most other sites. In Zapier, start
-  a Zap with **Webhooks by Zapier** and pick **Catch Hook**; in Make, add a **Custom webhook**. Paste
-  the link here and tap **Send a test**, so Zapier or Make has a sample to set up with. Then add the
-  step there that posts to your account.
+- **Discord:** make a webhook in the Discord channel's settings and paste its link. That is all.
+- **Zapier or Make:** use one of these for a Facebook page, Instagram or Bluesky. You get a link from
+  them, send a test post, choose where it should go, and turn it on. The steps name what to pick for
+  your channel. Zapier usually needs a paid plan for this; Make's free plan has it.
+
+Leave the ORK open in one tab and the other site in another. If you have to stop after connecting, tap
+**Connection**, then **Show the setup steps**, to carry on. Facebook doesn't let other apps post to
+groups, so a Facebook group can't be connected.
 
 Anyone with a webhook link can post with it, so the ORK keeps it encrypted and never shows it
 again. **Disconnect** makes the ORK forget it. Changing a channel to a different site or app also

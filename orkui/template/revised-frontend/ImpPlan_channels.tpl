@@ -18,8 +18,9 @@
  *                     image size, posts a week (open at once when the group
  *                     has no channels).
  *   #impla-chconnect-tpl  Connect / Connection on an active channel's row, only
- *                     when the server can store connections ($CanConnect): paste a
- *                     webhook link, send a test, disconnect. The stored link is
+ *                     when the server can store connections ($CanConnect): a step by
+ *                     step wizard for Discord, Zapier and Make, then test, change and
+ *                     disconnect (imp-plan-connect.js). The stored link is
  *                     never printed back.
  *   the Channels lede says "The ORK never posts by itself and never needs your
  *                     account password." No password field exists.
@@ -445,23 +446,27 @@ $chConfig = [
         </template>
         <template id="impla-chconnect-tpl">
             <form class="imp-inline-form imp-child-form" data-form="connect" novalidate>
-                <div data-part="link">
-                    <p class="imp-hint" data-fill="how"></p>
-                    <div class="imp-field">
-                        <label class="imp-label" data-for="url">Webhook link</label>
-                        <input type="url" class="imp-input" data-field="url" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://">
-                        <p class="imp-hint">Anyone with this link can post to the channel, so the ORK stores it encrypted and never shows it again.</p>
-                    </div>
+                <p class="impla-cw-progress" data-fill="progress"></p>
+                <h3 class="impla-cw-title" data-fill="title" tabindex="-1"></h3>
+                <div class="impla-cw-body" data-fill="body"></div>
+                <div class="imp-field" data-part="link" hidden>
+                    <label class="imp-label" data-for="url">Webhook link</label>
+                    <input type="url" class="imp-input" data-field="url" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://">
+                    <p class="imp-hint">Anyone with this link can post to the channel, so the ORK stores it encrypted and never shows it again.</p>
                 </div>
-                <div data-part="secret" hidden>
-                    <p><strong>Connected.</strong> Signing secret, shown only this once. You need it only if your own system checks that posts really come from the ORK.</p>
+                <details class="impla-cw-secret" data-part="secret" hidden>
+                    <summary>Signing secret (Zapier and Make don't need it)</summary>
+                    <p class="imp-hint">Shown only this once. It lets a system of your own check that a post really came from the ORK.</p>
                     <p><code data-fill="secret"></code></p>
-                </div>
+                </details>
                 <div class="imp-msg imp-msg-ok" role="status" hidden></div>
                 <div class="imp-msg imp-msg-error" role="alert" hidden></div>
                 <div class="imp-form-actions">
-                    <button type="submit" class="imp-btn imp-btn-primary">Connect</button>
+                    <button type="button" class="imp-btn imp-btn-secondary" data-act="back" hidden>Back</button>
                     <button type="button" class="imp-btn imp-btn-secondary" data-act="test" hidden>Send a test</button>
+                    <button type="submit" class="imp-btn imp-btn-primary" hidden>Next</button>
+                    <button type="button" class="imp-btn imp-btn-secondary" data-act="steps" hidden>Show the setup steps</button>
+                    <button type="button" class="imp-btn imp-btn-secondary" data-act="change" hidden>Change connection</button>
                     <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="disconnect" hidden>Disconnect</button>
                     <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Close</button>
                 </div>
@@ -501,4 +506,5 @@ $chConfig = [
 <script src="<?= $chH($chJs('imp/imp-core.js')) ?>"></script>
 <script src="<?= $chH($chJs('imp/imp-api.js')) ?>"></script>
 <script src="<?= $chH($chJs('imp/imp-plan-core.js')) ?>"></script>
+<script src="<?= $chH($chJs('imp/imp-plan-connect.js')) ?>"></script>
 <script src="<?= $chH($chJs('imp/imp-plan-channels.js')) ?>"></script>

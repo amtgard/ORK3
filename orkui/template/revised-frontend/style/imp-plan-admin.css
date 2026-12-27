@@ -86,6 +86,25 @@
 .impla-chname { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
 .impla-chname i { width: 16px; text-align: center; color: var(--ork-text-secondary); }
 .impla-chconn { display: block; font-size: 12px; color: var(--ork-text-muted); overflow-wrap: anywhere; }
+[data-form="connect"] { scroll-margin: 64px 0 12px; }
+.impla-cw-progress { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--ork-text-muted); }
+.impla-cw-title { margin: 0 0 8px; font-size: 16px; }
+.impla-cw-title:focus { outline: none; }
+.impla-cw-body { font-size: 14px; line-height: 1.5; }
+.impla-cw-body > * { margin: 0 0 12px; }
+.impla-cw-lines { padding-left: 22px; }
+.impla-cw-lines li { margin-bottom: 6px; }
+.impla-cw-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 10px; }
+.impla-cw-choice { display: flex; flex-direction: column; gap: 4px; padding: 12px; font: inherit; text-align: left; color: var(--ork-text); background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; cursor: pointer; }
+.impla-cw-choice:hover, .impla-cw-choice:focus-visible { border-color: var(--ork-link); }
+.impla-cw-choice span { font-size: 13px; color: var(--ork-text-secondary); }
+.impla-cw-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--ork-border); border-radius: 6px; }
+.impla-cw-pairs > * { margin: 0; padding: 6px 10px; border-top: 1px solid var(--ork-border); font-weight: 400; }
+.impla-cw-pairs > .impla-cw-pairhead { border-top: 0; font-size: 12px; font-weight: 600; color: var(--ork-text-muted); }
+.impla-cw-pairs > dd:not(.impla-cw-pairhead) { font-weight: 600; }
+.impla-cw-warn { padding: 8px 12px; border-left: 3px solid #d69e2e; background: var(--ork-bg-secondary); }
+.impla-cw-secret { margin-bottom: 12px; font-size: 13px; }
+.impla-cw-secret code { overflow-wrap: anywhere; }
 #impla-channels .imp-col-name { min-width: 130px; }
 #impla-channels .impla-col-platform { min-width: 105px; }
 #impla-channels th { white-space: normal; overflow-wrap: normal; word-break: normal; }

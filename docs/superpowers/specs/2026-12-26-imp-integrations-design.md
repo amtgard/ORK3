@@ -17,6 +17,7 @@ instead of copying the post over by hand.
 
 ## Rules
 
+- A step by step wizard (`imp-plan-connect.js`) walks officers through Discord, Zapier or Make.
 - Officers and marketing leads connect, test and disconnect. Anyone who may mark a channel posted
   may send to it, including the officer's OK where the group asks for one.
 - What goes out is the saved item at the version the sender saw. An older copy is refused.

@@ -315,7 +315,7 @@ final class ImpPlanAdminTplTest extends TestCase
     public function testChannelsScriptsAndStyles(): void
     {
         $html = $this->impRender('ImpPlan_channels.tpl', $this->channelsData());
-        $this->assertScriptsInOrder($html, ['revised.js', 'jquery.dataTables.min.js', 'imp/imp-core.js', 'imp/imp-api.js', 'imp/imp-plan-core.js', 'imp/imp-plan-channels.js']);
+        $this->assertScriptsInOrder($html, ['revised.js', 'jquery.dataTables.min.js', 'imp/imp-core.js', 'imp/imp-api.js', 'imp/imp-plan-core.js', 'imp/imp-plan-connect.js', 'imp/imp-plan-channels.js']);
         $this->assertStringContainsString('style/imp-plan.css', $html);
         $this->assertStringContainsString('style/imp-plan-admin.css', $html);
         $this->assertLessThan(strpos($html, 'imp-plan-admin.css'), strpos($html, 'style/imp-plan.css'), 'the shared Planner sheet loads first');
