@@ -22,6 +22,7 @@ class ApiAudit extends Ork3
     // that is not followed by another write is still there when cron runs.
     private const COUNTER_TTL = 259200;
     private const FLUSH_LOCK_TTL = 120;
+    private const INDEX_LOCK_TTL = 5;
     private const DETAIL_MAX = 60000;
 
     /** @var object|null memcached-like: get, set, add, increment, delete */
@@ -178,27 +179,30 @@ class ApiAudit extends Ork3
             }
             $minute = intdiv($this->now(), 60);
             $index = $this->index($store);
-            $keep = [];
             foreach ($index as $h) {
                 $meta = $this->meta($store, $h);
-                if ($meta === null) {
-                    continue;
-                }
-                if ($meta['minute'] < $minute) {
+                if ($meta !== null) {
+                    if ($meta['minute'] >= $minute) {
+                        continue;
+                    }
                     $r = $this->flush_one($store, $h, $meta);
+                    if ($r === 'failed') {
+                        continue; // meta and counter stay; the next flush retries
+                    }
                     if ($r === 'written') {
                         $written++;
                     }
-                    if ($r === 'failed') {
-                        $keep[] = $h; // keep meta and counter; the next flush retries
-                    } else {
-                        $store->delete($this->k('meta.' . $h));
-                    }
-                } else {
-                    $keep[] = $h;
                 }
+                // Drop the entry, unless a new minute was opened for it meanwhile.
+                $this->with_index_lock($store, function () use ($store, $h, $minute): void {
+                    $now = $this->meta($store, $h);
+                    if ($now !== null && $now['minute'] >= $minute) {
+                        return;
+                    }
+                    $store->delete($this->k('meta.' . $h));
+                    $store->set($this->k('idx'), json_encode(array_values(array_diff($this->index($store), [$h]))), self::COUNTER_TTL);
+                });
             }
-            $store->set($this->k('idx'), json_encode(array_values($keep)), self::COUNTER_TTL);
         } catch (\Throwable $e) {
             // swallowed: maintenance retries on the next run
         }
@@ -337,13 +341,18 @@ class ApiAudit extends Ork3
         }
         if ($meta === null) {
             $payload = json_encode(['minute' => $minute, 'row' => $row], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
-            if (!is_string($payload) || $store->set($this->k('meta.' . $h), $payload, self::COUNTER_TTL) === false) {
+            $opened = is_string($payload) && $this->with_index_lock($store, function () use ($store, $h, $payload): bool {
+                $index = $this->index($store);
+                if (!in_array($h, $index, true)) {
+                    $index[] = $h;
+                    if ($store->set($this->k('idx'), json_encode($index), self::COUNTER_TTL) === false) {
+                        return false;
+                    }
+                }
+                return $store->set($this->k('meta.' . $h), $payload, self::COUNTER_TTL) !== false;
+            });
+            if ($opened !== true) {
                 return false;
-            }
-            $index = $this->index($store);
-            if (!in_array($h, $index, true)) {
-                $index[] = $h;
-                $store->set($this->k('idx'), json_encode($index), self::COUNTER_TTL);
             }
             $minute_of_meta = $minute;
         } else {
@@ -385,6 +394,26 @@ class ApiAudit extends Ork3
         }
         $store->delete($ck);
         return 'written';
+    }
+
+    /**
+     * Runs $work as the only writer of the index: two unlocked read-change-writes would lose an entry, and with it a burst.
+     * Null when the lock was not free within about 100 ms.
+     */
+    private function with_index_lock($store, callable $work): mixed
+    {
+        $lock = $this->k('idxlock');
+        for ($i = 0; !$store->add($lock, 1, self::INDEX_LOCK_TTL); $i++) {
+            if ($i >= 20) {
+                return null;
+            }
+            usleep(5000);
+        }
+        try {
+            return $work();
+        } finally {
+            $store->delete($lock);
+        }
     }
 
     private function meta($store, string $h): ?array

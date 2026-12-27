@@ -808,6 +808,22 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertNotSame([], $this->occRow($this->w->draftOcc));
     }
 
+    public function testAnOccurrenceWhoseFeesCannotBeSavedIsRemovedAgain(): void
+    {
+        $e = $this->fxEvent('FeeFail');
+        $was = $this->w->occurrence($e, '2027-01-01 10:00:00', '2027-01-01 12:00:00', ['current' => 1]);
+        $p = DB_PREFIX;
+        $this->pdo->exec("CREATE TRIGGER {$p}fee_fail BEFORE INSERT ON {$p}event_fees FOR EACH ROW BEGIN IF NEW.admission_type = 'REFUSED' THEN SIGNAL SQLSTATE '45000'; END IF; END");
+        try {
+            $r = @$this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $this->occBody(['fees' => [['admission_type' => 'REFUSED', 'cost' => 1]]]));
+        } finally {
+            $this->pdo->exec("DROP TRIGGER {$p}fee_fail");
+        }
+        $this->assertSame(500, $r->status, (string) $r->body);
+        $left = $this->pdo->query("SELECT event_calendardetail_id, current FROM {$p}event_calendardetail WHERE event_id = $e")->fetchAll(PDO::FETCH_NUM);
+        $this->assertEquals([[$was, 1]], $left);
+    }
+
     public function testSetCurrentMakesTheOccurrenceTheOnlyCurrentOne(): void
     {
         $e = $this->fxEvent('SetCur');

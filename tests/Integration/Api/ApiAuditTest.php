@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /** In-memory stand-in for Memcached with the five methods ApiAudit uses. */
-final class ApiAuditArrayStore
+class ApiAuditArrayStore
 {
     public array $d = [];
     public function get($k)
@@ -181,6 +181,32 @@ final class ApiAuditTest extends TestCase
         $rows = $this->rows('auth.denied_burst');
         $this->assertCount(3, $rows);
         $this->assertSame(0, $audit->flush_pending());
+    }
+
+    public function testABurstOpenedDuringAFlushIsNotLost(): void
+    {
+        $store = new class () extends ApiAuditArrayStore {
+            public $onFlush = null;
+
+            public function add($k, $v, $ttl = 0)
+            {
+                $ok = parent::add($k, $v, $ttl);
+                if ($ok && str_contains($k, '.lock.') && $this->onFlush !== null) {
+                    [$f, $this->onFlush] = [$this->onFlush, null];
+                    $f(); // another request, while this flush is writing its row
+                }
+                return $ok;
+            }
+        };
+        $f = ['operation' => $this->marker, 'api_key_id' => 12, 'ip' => '203.0.113.12'];
+        $audit = $this->audit($store);
+        $audit->write_event('auth.login_failed', $f);
+        $this->now += 61;
+        $store->onFlush = fn () => $this->audit($store)->write_event('auth.login_failed', ['ip' => '198.51.100.12'] + $f);
+        $this->assertSame(1, $audit->flush_pending());
+        $this->now += 61;
+        $this->assertSame(1, $audit->flush_pending());
+        $this->assertCount(2, $this->rows('auth.login_failed'));
     }
 
     public function testBurstWithNoFollowUpSurvivesUntilDailyFlush(): void

@@ -355,7 +355,8 @@ class ApiDataEvents extends Ork3
      * SetCalendarDetailFeesAndLinks, lists through array_values() and capped at 20 each: the array keys are concatenated into
      * the domain's SQL). Returns the domain's FLAT status with the new id as Detail on success. The domain always calls the
      * geocoder, whatever the address, so its result is never relied on here. A save the database dropped (id 0) is an
-     * internal error, never success.
+     * internal error, never success. When the fees or links cannot be saved the occurrence is removed again, so a retry never
+     * leaves two.
      *
      * @param array<string,mixed> $request the domain's CreateEventDetails request
      * @param list<array{admission_type:string,cost:float|int}>|null $fees
@@ -363,6 +364,8 @@ class ApiDataEvents extends Ork3
      */
     public function create_occurrence(array $request, ?array $fees, ?array $links): array
     {
+        $event_id = (int)$request['EventId'];
+        $current = $this->current_occurrences($event_id);
         $event = new Event();
         $r = $event->CreateEventDetails($request);
         if (self::status_of($r) !== 0) {
@@ -373,13 +376,47 @@ class ApiDataEvents extends Ork3
             return ['Status' => 1, 'Error' => 'The occurrence could not be saved.', 'Detail' => 'The save was dropped by the database.'];
         }
         if ($fees !== null || $links !== null) {
-            $sync = $this->sync_fees_links((string)$request['Token'], (int)$request['EventId'], $id, $fees ?? [], $links ?? []);
+            $sync = $this->sync_fees_links((string)$request['Token'], $event_id, $id, $fees ?? [], $links ?? []);
             if ($sync['Status'] !== 0) {
+                $this->remove_new_occurrence($event_id, $id, $current);
                 return $sync;
             }
         }
 
         return Success($id);
+    }
+
+    /** @return list<int> the event's occurrences flagged current */
+    private function current_occurrences(int $event_id): array
+    {
+        $this->db->Clear();
+        $this->db->eid = $event_id;
+        $rs = $this->db->DataSet('SELECT event_calendardetail_id AS id FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = :eid AND current <> 0');
+        return array_map(static fn (array $r): int => (int)$r['id'], $this->rows($rs, 'current_occurrences'));
+    }
+
+    /** Undoes CreateEventDetails for an occurrence nobody has been told about. @param list<int> $current the ids that were current before it */
+    private function remove_new_occurrence(int $event_id, int $occurrence_id, array $current): void
+    {
+        $deletes = [
+            'DELETE FROM ' . DB_PREFIX . 'event_fees WHERE event_calendardetail_id = :oid',
+            'DELETE FROM ' . DB_PREFIX . 'event_links WHERE event_calendardetail_id = :oid',
+            'DELETE FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = :oid',
+        ];
+        foreach ($deletes as $sql) {
+            $this->db->Clear();
+            $this->db->oid = $occurrence_id;
+            if (!$this->db->ExecuteChecked($sql)) {
+                throw new \RuntimeException('ApiDataEvents::remove_new_occurrence failed');
+            }
+        }
+        foreach ($current as $id) {
+            $this->db->Clear();
+            $this->db->oid = $id;
+            $this->db->now = date('Y-m-d H:i:s');
+            $this->db->ExecuteChecked('UPDATE ' . DB_PREFIX . 'event_calendardetail SET current = 1, modified = :now WHERE event_calendardetail_id = :oid');
+        }
+        Ork3::$Lib->ghettocache->bust_event_search($event_id);
     }
 
     /**
@@ -624,7 +661,16 @@ class ApiDataEvents extends Ork3
         if (self::status_of($r) !== 0) {
             return self::flat_status($r);
         }
-        if (empty($r['FeesOk']) || empty($r['LinksOk'])) {
+        // The domain's own FeesOk and LinksOk are always true: Execute() does not report a failed statement.
+        $this->db->Clear();
+        $this->db->f1 = $occurrence_id;
+        $this->db->l1 = $occurrence_id;
+        $rs = $this->db->DataSet(
+            'SELECT (SELECT COUNT(*) FROM ' . DB_PREFIX . 'event_fees WHERE event_calendardetail_id = :f1) AS fees,'
+            . ' (SELECT COUNT(*) FROM ' . DB_PREFIX . 'event_links WHERE event_calendardetail_id = :l1) AS links'
+        );
+        $saved = $this->rows($rs, 'sync_fees_links')[0] ?? [];
+        if ((int)($saved['fees'] ?? -1) !== count($domainFees) || (int)($saved['links'] ?? -1) !== count($domainLinks)) {
             return ['Status' => 1, 'Error' => 'The fees or links could not be saved.', 'Detail' => null];
         }
 

@@ -430,6 +430,14 @@ final class LimiterTest extends TestCase
         $this->assertSame(200, $guard->handle($other, fn () => new Response(200))->status);
     }
 
+    public function testASlotTokenIsNeverReadBackAsANumber(): void
+    {
+        $store = $this->createMock(\Ork\Api\RateLimit\Store::class);
+        $store->method('add')->willReturn(true);
+        $token = (new \Ork\Api\RateLimit\Semaphore($store))->acquire('report', 1);
+        $this->assertFalse(is_numeric(explode(':', (string) $token)[2]));
+    }
+
     public function testMemcachedStubIncrementAndAddSemantics(): void
     {
         require_once dirname(__DIR__, 3) . '/Support/MemcachedStub.php';

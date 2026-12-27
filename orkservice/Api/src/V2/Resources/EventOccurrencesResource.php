@@ -219,7 +219,7 @@ final class EventOccurrencesResource
         $q = $request->input['query'];
         $from = isset($q['from']) ? (string) $q['from'] : date('Y-m-d');
         $to = isset($q['to']) ? (string) $q['to'] : date('Y-m-d', (int) strtotime($from . ' +90 days'));
-        if ($to < $from || (strtotime($to) - strtotime($from)) > 366 * 86400) {
+        if ($to < $from || round((strtotime($to) - strtotime($from)) / 86400) > 366) {
             throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Invalid window', null, [
                 ['field' => 'query.to', 'code' => 'range', 'message' => '`to` must be on or after `from` and at most 366 days later.'],
             ]);

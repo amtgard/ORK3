@@ -18,7 +18,7 @@ use Ork\Api\Kernel\SensitiveName;
  * the response from $next is the final presented one; that is what is stored and replayed.
  *
  * Stored outcomes are the handler's own: 2xx, and a 409/410/422 Problem it raised. An unexpected failure (another
- * exception, or a 5xx other than 503) may come after the write was made, so its record answers a retry with 409
+ * exception, a 5xx other than 503, or a process that died) may come after the write was made, so a retry gets 409
  * `idempotency_outcome_unknown` instead of writing again. Anything else (503, 429, streams) wrote nothing or has nothing
  * to replay: the record is deleted so the same key can retry.
  *
@@ -128,6 +128,8 @@ final class Idempotency implements MiddlewareContract
                     [],
                     ['Retry-After' => '1']
                 );
+            case 'unknown':
+                throw self::outcomeUnknown();
         }
 
         $id = (int) $rec['id'];
@@ -163,13 +165,18 @@ final class Idempotency implements MiddlewareContract
             $this->abandon($store, $id);
             return;
         }
-        $p = new Problem(
+        $p = self::outcomeUnknown();
+        $this->finish($store, $id, $p->status, $this->problemBody($p, $request->requestId), [], $respondent ? $request : null);
+    }
+
+    private static function outcomeUnknown(): Problem
+    {
+        return new Problem(
             409,
             ErrorCodes::IDEMPOTENCY_OUTCOME_UNKNOWN,
             ErrorCodes::TITLES[ErrorCodes::IDEMPOTENCY_OUTCOME_UNKNOWN],
             'The first request with this Idempotency-Key failed unexpectedly and may have been applied. Check the resource, then send a new key if it was not.'
         );
-        $this->finish($store, $id, $p->status, $this->problemBody($p, $request->requestId), [], $respondent ? $request : null);
     }
 
     /**
@@ -482,7 +489,8 @@ final class Idempotency implements MiddlewareContract
         try {
             $store->complete_request($id, $status, $body, $keep);
         } catch (\Throwable $e) {
-            $this->abandon($store, $id);
+            // The write stands. The record stays in progress, so a retry is refused rather than run again.
+            error_log('ORK API idempotency: record ' . $id . ' could not be completed: ' . $e->getMessage());
         }
     }
 

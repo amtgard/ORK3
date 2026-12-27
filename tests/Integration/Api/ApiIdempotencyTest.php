@@ -128,15 +128,13 @@ final class ApiIdempotencyTest extends TestCase
         $this->assertSame('in_progress', $b['state']);
     }
 
-    public function testInProgressOlderThanLeaseIsReclaimedOnce(): void
+    public function testInProgressOlderThanLeaseIsNeverRunAgain(): void
     {
         $a = $this->store->begin_request($this->keyId, 0, 'op', 'key-lease-02', 'h');
         $this->ageRecord($a['id'], 130);
         $b = $this->store->begin_request($this->keyId, 0, 'op', 'key-lease-02', 'h');
-        $this->assertSame('new', $b['state']);
+        $this->assertSame('unknown', $b['state'], 'the first process may have died after its write');
         $this->assertSame($a['id'], $b['id']);
-        // the claim refreshed the lease, so a concurrent second caller is held off
-        $this->assertSame('in_progress', $this->store->begin_request($this->keyId, 0, 'op', 'key-lease-02', 'h')['state']);
     }
 
     public function testStaleInProgressWithDifferentHashIsStillMismatch(): void

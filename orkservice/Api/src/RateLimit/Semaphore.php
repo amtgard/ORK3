@@ -22,7 +22,7 @@ final class Semaphore
     public function acquire(string $name, int $slots, ?int $lease = null): ?string
     {
         $lease ??= Limits::SEMAPHORE_LEASE;
-        $token = bin2hex(random_bytes(8));
+        $token = 'h' . bin2hex(random_bytes(8)); // never all digits: the store reads those back as an int
         try {
             for ($i = 0; $i < $slots; $i++) {
                 if ($this->store->add($this->slotKey($name, $i), $token, $lease)) {

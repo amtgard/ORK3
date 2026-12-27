@@ -303,6 +303,13 @@ final class ReportsAttendanceTest extends ApiTestCase
         $this->assertSame(404, $this->get('/v2/reports/monthly-chart', $w + ['park_id' => 4294967290])->status);
     }
 
+    public function testAWindowOverAClockChangeKeepsEveryDay(): void
+    {
+        $this->assertSame(32, \Ork\Api\V2\Support\ReportSupport::days('2026-03-01', '2026-04-01'));
+        $this->assertSame(32, \Ork\Api\V2\Support\ReportSupport::days('2026-10-15', '2026-11-15'));
+        $this->assertSame(1, \Ork\Api\V2\Support\ReportSupport::days('2026-03-08', '2026-03-08'));
+    }
+
     public function testMonthlyChart(): void
     {
         $r = $this->get('/v2/reports/monthly-chart', $this->window(120) + ['kingdom_id' => $this->kingdom]);

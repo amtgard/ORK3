@@ -67,7 +67,7 @@ final class CourtReportsResource
         }
         $to = (string) ($q['to'] ?? date('Y-m-d'));
         $from = (string) ($q['from'] ?? date('Y-m-d', (int) strtotime('-6 months', (int) strtotime($to))));
-        $days = ((int) strtotime($to) - (int) strtotime($from)) / 86400;
+        $days = (int) round(((int) strtotime($to) - (int) strtotime($from)) / 86400);
         if ($days < 0 || $days > self::MAX_DAYS) {
             throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'the date window is out of range', null, [
                 ['field' => 'query.from', 'code' => 'out_of_range', 'message' => 'from must not be after to, and the window is at most ' . self::MAX_DAYS . ' days.'],

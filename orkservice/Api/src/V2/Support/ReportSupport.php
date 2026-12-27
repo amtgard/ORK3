@@ -104,7 +104,7 @@ final class ReportSupport
     /** Days a [from, to] window covers, both ends included (what the domain's `Periods` counts back from `to`). */
     public static function days(string $from, string $to): int
     {
-        return (int) ((strtotime($to) - strtotime($from)) / 86400) + 1;
+        return (int) round((strtotime($to) - strtotime($from)) / 86400) + 1; // rounded: a day the clocks change has 23 or 25 hours
     }
 
     /** At most one of the named scope ids may be present (422 `conflict` on the second). @param array<string,int> $ids name => id (0 when absent) */

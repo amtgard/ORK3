@@ -8,13 +8,13 @@ class ApiIdempotency extends Ork3
 {
     public const MAX_STORED_BODY = 65536;
 
-    /** Seconds an in_progress record is trusted; an older one belongs to a dead process and can be reclaimed. */
+    /** Seconds an in_progress record is trusted; an older one belongs to a process that died, before or after its write. */
     public const LEASE_SECONDS = 120;
 
     /**
      * Opens (or finds) the record for this key.
      *
-     * @return array ['state' => new|replay|in_progress|mismatch, 'id', 'status', 'body', 'headers']
+     * @return array ['state' => new|replay|in_progress|unknown|mismatch, 'id', 'status', 'body', 'headers']
      */
     public function begin_request(int $key_id, int $actor_id, string $operation, string $idem_key, string $request_hash): array
     {
@@ -61,18 +61,8 @@ class ApiIdempotency extends Ork3
             return $result;
         }
         if ($row['state'] !== 'done') {
-            // Same request, still in progress: reclaim it once the lease has run out. The conditional UPDATE is
-            // the atomic claim; only the caller that changes the row (rowCount 1) proceeds as 'new'.
-            $this->db->Clear();
-            $this->db->id = $result['id'];
-            $this->db->now = date('Y-m-d H:i:s');
-            $this->db->lease = date('Y-m-d H:i:s', time() - self::LEASE_SECONDS);
-            $claim = $this->db->DataSet('UPDATE ' . DB_PREFIX . 'api_idempotency SET created_at = :now WHERE api_idempotency_id = :id'
-                . " AND state = 'in_progress' AND created_at < :lease");
-            if ($claim->Size() === 1) {
-                return $result;
-            }
-            $result['state'] = 'in_progress';
+            // Past the lease nobody can say whether the write was made, so the request is never run again under this key.
+            $result['state'] = (string) $row['created_at'] < date('Y-m-d H:i:s', time() - self::LEASE_SECONDS) ? 'unknown' : 'in_progress';
             return $result;
         }
         $headers = json_decode((string) $row['response_headers'], true);
@@ -85,7 +75,7 @@ class ApiIdempotency extends Ork3
 
     /**
      * The stored answer of a COMPLETED, unexpired record for this key whose request hash matches, or null. Read-only: it never
-     * claims, reclaims or deletes a record (the kernel calls it before the policy; `begin_request` runs after it).
+     * claims or deletes a record (the kernel calls it before the policy; `begin_request` runs after it).
      *
      * @return array{status:int,body:string,headers:array<string,string>}|null
      */
@@ -102,7 +92,10 @@ class ApiIdempotency extends Ork3
         return ['status' => (int) $row['response_status'], 'body' => (string) $row['response_body'], 'headers' => is_array($headers) ? $headers : []];
     }
 
-    /** $headers: only Location and ETag are kept. A body over 64 KiB is dropped (status and headers only). */
+    /**
+     * $headers: only Location and ETag are kept. A body over 64 KiB is dropped (status and headers only). Throws when the
+     * record could not be written; it then stays `in_progress`, and a retry past the lease is answered `unknown`.
+     */
     public function complete_request(int $id, int $status, string $body, array $headers): void
     {
         $keep = [];
@@ -121,8 +114,10 @@ class ApiIdempotency extends Ork3
         $this->db->status = $status;
         $this->db->body = $body;
         $this->db->headers = $keep === [] ? '{}' : json_encode($keep, JSON_UNESCAPED_SLASHES);
-        $this->db->Execute('UPDATE ' . DB_PREFIX . "api_idempotency SET state = 'done', response_status = :status,"
-            . ' response_body = :body, response_headers = :headers WHERE api_idempotency_id = :id');
+        if (!$this->db->ExecuteChecked('UPDATE ' . DB_PREFIX . "api_idempotency SET state = 'done', response_status = :status,"
+            . ' response_body = :body, response_headers = :headers WHERE api_idempotency_id = :id')) {
+            throw new RuntimeException('Idempotency record could not be completed.');
+        }
     }
 
     public function abandon_request(int $id): void

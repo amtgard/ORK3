@@ -10,7 +10,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Response;
 use PHPUnit\Framework\TestCase;
 
-final class FakeIdempotencyStore
+class FakeIdempotencyStore
 {
     public array $rows = [];
     public array $abandoned = [];
@@ -261,6 +261,36 @@ final class IdempotencyPreconditionsTest extends TestCase
         $this->assertSame(409, $r->status);
         $this->assertSame('application/problem+json', $r->headers['Content-Type']);
         $this->assertSame('true', $r->headers['Idempotent-Replayed']);
+    }
+
+    public function testARetryAfterTheRecordCouldNotBeCompletedIsRefused(): void
+    {
+        $store = new class () extends FakeIdempotencyStore {
+            public function begin_request(int $key_id, int $actor_id, string $operation, string $idem_key, string $request_hash): array
+            {
+                $r = parent::begin_request($key_id, $actor_id, $operation, $idem_key, $request_hash);
+                return $r['state'] === 'in_progress' ? ['state' => 'unknown'] + $r : $r; // the lease has run out
+            }
+
+            public function complete_request(int $id, int $status, string $body, array $headers): void
+            {
+                throw new \RuntimeException('lost connection');
+            }
+        };
+        $mw = new Idempotency($store);
+        $calls = 0;
+        $next = function () use (&$calls) {
+            $calls++;
+            return $this->created();
+        };
+        $this->assertSame(201, $mw->handle($this->req('required', $this->key()), $next)->status);
+        try {
+            $mw->handle($this->req('required', $this->key()), $next);
+            $this->fail('ran again');
+        } catch (Problem $p) {
+            $this->assertSame([409, 'idempotency_outcome_unknown'], [$p->status, $p->errorCode]);
+        }
+        $this->assertSame(1, $calls);
     }
 
     public function testProblemOutsideStoredSetAbandons(): void
