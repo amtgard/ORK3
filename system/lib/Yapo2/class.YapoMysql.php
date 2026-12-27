@@ -44,6 +44,22 @@ class YapoMysql extends YapoDb
         return array(trim((string) $host, " \t;"), $port);
     }
 
+    /**
+     * Escapes a value for use between single quotes in hand-built SQL, using the
+     * connection's own rules (character set, sql_mode). PDO::quote() returns the
+     * value WITH its surrounding quotes; callers here already write their own,
+     * so those are stripped. Returns null if the driver cannot quote, and the
+     * caller falls back. Prefer bound parameters in new code.
+     */
+    public function EscapeString($value)
+    {
+        $quoted = $this->DBH->quote((string) $value);
+        if (!is_string($quoted) || strlen($quoted) < 2 || $quoted[0] !== "'" || substr($quoted, -1) !== "'") {
+            return null;
+        }
+        return substr($quoted, 1, -1);
+    }
+
     public function TableDescription($table)
     {
         if (isset(self::$schema_cache[$table])) {

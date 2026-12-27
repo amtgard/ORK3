@@ -33,6 +33,9 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
         $membersFull = array_map(function ($m) {
             return [
                 'By'      => $m['RecommendedByName'] ?? (!empty($m['IsAnonymous']) ? 'Anonymous' : ''),
+                // Giver id: the bulk bar lets an Edit-only officer dismiss a
+                // cluster only when every filing in it is their own.
+                'ById'    => (int)($m['RecommendedById'] ?? 0),
                 'Date'    => rmNiceDate($m['DateRecommended'] ?? ''),
                 'Reason'  => $m['Reason'] ?? '',
                 'MonarchyOnlyLevel' => (int)($m['MonarchyOnlyLevel'] ?? 0),
@@ -42,6 +45,20 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
             ];
         }, $group['Members']);
         $membersFullJson = htmlspecialchars(json_encode($membersFull), ENT_QUOTES);
+        // Closing a rec (grant, dismiss, restore) needs CREATE on the recipient's
+        // park; the screen itself opens at EDIT. Lock those buttons for a viewer
+        // without it, with the reason as the tip, instead of letting the lib
+        // refuse each click. Dismiss stays open on a cluster the viewer filed
+        // entirely themselves (the lib's giver exception).
+        $rmViewer  = (int)($Uid ?? 0);
+        $rmOwn     = $rmViewer > 0 && $membersFull !== [] && count(array_filter($membersFull, function ($m) use ($rmViewer) {
+            return (int)$m['ById'] !== $rmViewer;
+        })) === 0;
+        $rmCanClose    = !empty($CanCloseRecs);
+        $rmLockTip     = 'Needs Monarch, Regent or Prime Minister rights';
+        $rmLockClose   = !$rmCanClose;             // grant, restore
+        $rmLockDismiss = !$rmCanClose && !$rmOwn;  // dismiss keeps the giver exception
+        $rmLockAttrs   = ' rm-act-locked" aria-disabled="true';
         // Group action payload (grant keys on recipient/award/rank; RepRecId for Add-to-Court).
         $gpayload = htmlspecialchars(json_encode([
             'MundaneId'      => $gMid,
@@ -116,7 +133,7 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
           ?><span class="rm-badge <?= $granted ? 'rm-badge-granted' : 'rm-badge-dismissed' ?>" data-tip="<?= htmlspecialchars($dTip) ?>"><?= $granted ? 'Granted' : 'Dismissed' ?></span><?php } ?>
         </td>
         <td class="rm-col-rank">
-          <?php if ($isLad) { ?><span class="ladder-rank" data-lvl="<?= min($gRank, 10) ?>"><?= $gRank ?></span><?php } else { ?><span class="rm-rank rm-nonladder">non-ladder</span><?php } ?>
+          <?php if (!empty($group['IsMaster'])) { ?><span class="ladder-rank ladder-rank-master" data-tip="Master award">M</span><?php } elseif ($isLad) { ?><span class="ladder-rank" data-lvl="<?= min($gRank, 10) ?>"><?= $gRank ?></span><?php } else { ?><span class="rm-rank rm-nonladder">non-ladder</span><?php } ?>
         </td>
         <td class="rm-col-rec">
           <span class="rm-date"><?= htmlspecialchars(rmNiceDate($group['OldestDate'] ?? '')) ?></span>
@@ -158,15 +175,15 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
           <a class="rm-act rm-act-link" href="<?= UIR ?>Scrollery/render&amp;awards=<?= $gAwId ?>&amp;print=1" target="_blank" rel="noopener" data-tip="Print scroll" aria-label="Print scroll for <?= $rowLabelEsc ?>"><i class="fas fa-print" aria-hidden="true"></i></a>
           <?php } } ?>
           <?php } elseif ($dismissed) { ?>
-          <button type="button" class="rm-act rm-act-undelete" data-tip="Restore &mdash; return this recommendation to the pending list" aria-label="Restore recommendation"><i class="fas fa-undo"></i></button>
+          <button type="button" class="rm-act rm-act-undelete<?= $rmLockClose ? $rmLockAttrs : '' ?>" data-tip="<?= $rmLockClose ? $rmLockTip : 'Restore &mdash; return this recommendation to the pending list' ?>" aria-label="Restore recommendation"><i class="fas fa-undo"></i></button>
           <?php } else { ?>
-          <button type="button" class="rm-act rm-act-grant"  data-tip="Grant now" aria-label="Grant this award now">&#9889;</button>
+          <button type="button" class="rm-act rm-act-grant<?= $rmLockClose ? $rmLockAttrs : '' ?>"  data-tip="<?= $rmLockClose ? $rmLockTip : 'Grant now' ?>" aria-label="Grant this award now">&#9889;</button>
           <button type="button" class="rm-act rm-act-court"  data-tip="Add to court" aria-label="Add to a court plan">&#65291;</button>
           <button type="button" class="rm-act rm-act-snooze" aria-label="<?= $snoozed ? 'Unsnooze this recommendation' : 'Snooze until the next monarchy' ?>"><span class="rm-snooze-ico" aria-hidden="true"><?= $snoozed ? '&#128276;' : '&#128164;' ?></span><span class="rm-snooze-tip" aria-hidden="true"><?php if ($snoozed) { ?><strong>Unsnooze</strong>Restore this recommendation to the active list.<?php } else { ?><strong>Snooze to Next Monarchy</strong>Temporarily dismiss this recommendation until either the Monarch or Regent officer at this level changes.<?php } ?></span></button>
           <?php if (($Context ?? '') === 'kingdom') { ?><button type="button" class="rm-act rm-act-passlocal<?= !empty($group['PassedToLocal']) ? ' rm-act-active' : '' ?>" aria-label="<?= !empty($group['PassedToLocal']) ? 'Remove the pass to the local park' : 'Pass to the local park' ?>"><i class="fas fa-arrow-down" aria-hidden="true"></i><span class="rm-passlocal-tip" aria-hidden="true"><strong>Send to Local Park</strong>For recommendations at a higher level than the park can provide, you are granting authority for that park to award at this level.</span></button><?php } ?>
           <?php $moAll = !empty($group['MonarchyOnlyAll']); ?>
           <button type="button" class="rm-act rm-act-monarchy<?= $moAll ? ' rm-act-active' : '' ?>" data-tip="<?= $moAll ? 'Make visible &mdash; remove Monarchy Only' : 'Monarchy Only &mdash; hide from everyone but officers' ?>" aria-label="<?= $moAll ? 'Remove Monarchy Only' : 'Mark Monarchy Only' ?>"><i class="fas <?= $moAll ? 'fa-eye' : 'fa-eye-slash' ?>" aria-hidden="true"></i></button>
-          <button type="button" class="rm-act rm-act-dismiss" aria-label="Dismiss recommendation" data-tip="Already given out previously? No plans to award this? You can dismiss this rec.">&#10005;</button>
+          <button type="button" class="rm-act rm-act-dismiss<?= $rmLockDismiss ? $rmLockAttrs : '' ?>" aria-label="Dismiss recommendation" data-tip="<?= $rmLockDismiss ? $rmLockTip . ' &mdash; you may dismiss only recommendations you filed yourself' : 'Already given out previously? No plans to award this? You can dismiss this rec.' ?>">&#10005;</button>
           <button type="button" class="rm-act rm-act-more" data-tip="More actions" aria-label="More actions" aria-expanded="false">&hellip;</button>
           <?php } ?>
           <div class="rm-act-help" hidden>

@@ -122,11 +122,10 @@ class Attendance extends Ork3
             return NoAuthorization('Type is not specified.');
         }
 
-        if (valid_id($request['MundaneId']) && valid_id($request['ClassId']) and strtotime($request['Date']) && valid_id($request['Credits']))
-        ;
-        else {
+        $date = self::NormalizeAttendanceDate($request['Date'] ?? null);
+        if (!valid_id($request['MundaneId']) || !valid_id($request['ClassId']) || $date === null || !valid_id($request['Credits'])) {
             logtrace("Attendance->AddAttendance: Invalid Request", $request);
-            return InvalidParameter();
+            return InvalidParameter($date === null ? 'Attendance date is not valid.' : null);
         }
 
         // Refused for everyone, ORK admins included: undo is the way back for an exception.
@@ -140,7 +139,7 @@ class Attendance extends Ork3
         $this->attendance->mundane_id = $request['MundaneId'];
         $this->attendance->persona = $request['Persona'] ?? '';
         $this->attendance->class_id = $request['ClassId'];
-        $this->attendance->date = $request['Date'];
+        $this->attendance->date = $date;
         $this->attendance->credits = $request['Credits'];
         $this->attendance->note = $request['Note'] ?? '';
         $this->attendance->flavor = $request['Flavor'] ?? '';
@@ -182,7 +181,15 @@ class Attendance extends Ork3
                 if (valid_id($detail['CalendarEventDetails'][0]['AtParkId'])) {
                     $this->attendance->park_id = $detail['CalendarEventDetails'][0]['AtParkId'];
                 }
-                $this->attendance->date = $detail['CalendarEventDetails'][0]['EventStart'];
+                // Credit the row to a day the event ran: the posted date when it falls
+                // inside the event, otherwise the event's first day. An event saved
+                // without a date (event_start 0000-00-00) used to stamp every sign-in
+                // with a zero date; now the posted date (or today) stands.
+                $this->attendance->date = Event::ClampAttendanceDate(
+                    $this->attendance->date,
+                    $detail['CalendarEventDetails'][0]['EventStart'] ?? null,
+                    $detail['CalendarEventDetails'][0]['EventEnd'] ?? null
+                );
                 $this->attendance->event_id = $detail['CalendarEventDetails'][0]['EventId'];
                 $this->attendance->event_calendardetail_id = $request['EventCalendarDetailId'];
                 break;
@@ -238,6 +245,11 @@ class Attendance extends Ork3
             return InvalidParameter();
         }
 
+        $date = self::NormalizeAttendanceDate($request['Date'] ?? null);
+        if ($date === null) {
+            return InvalidParameter('Attendance date is not valid.');
+        }
+
         // A Legend's own rows are corrected by kingdom officers and ORK admins only.
         if (Legend::blocksEdit((int)Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int)$this->attendance->mundane_id)) {
             return NoAuthorization(Legend::REFUSED);
@@ -268,7 +280,7 @@ class Attendance extends Ork3
 
         $this->attendance->mundane_id = $request['MundaneId'];
         $this->attendance->class_id = $request['ClassId'];
-        $this->attendance->date = $request['Date'];
+        $this->attendance->date = $date;
         $this->attendance->credits = $request['Credits'];
         $this->attendance->by_whom_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
         $this->attendance->entered_at = date("Y-m-d H:i:s");
@@ -437,6 +449,27 @@ class Attendance extends Ork3
         }
 
         return Success($this->attendance->attendance_id);
+    }
+
+    /**
+     * A posted attendance date as 'Y-m-d', or null when it is not a real day.
+     * strtotime() accepts '0000-00-00' (year -1) and MariaDB turns any string it
+     * cannot read into 0000-00-00 without an error, so both are refused here,
+     * along with anything before Amtgard existed. Accepts any strtotime() form
+     * ('7/6/2024' is July 6) so the API and the legacy forms keep working.
+     */
+    public static function NormalizeAttendanceDate($raw): ?string
+    {
+        $raw = trim((string)$raw);
+        if ($raw === '') {
+            return null;
+        }
+        $ts = strtotime($raw);
+        if ($ts === false) {
+            return null;
+        }
+        $date = date('Y-m-d', $ts);
+        return $date >= '1983-01-01' ? $date : null;
     }
 
     private function _computeDatePartitions($date_str)

@@ -262,6 +262,11 @@ window.RmConfig = {
   parkId: <?= (int)$ParkId ?>,
   context: '<?= $Context === 'park' ? 'park' : 'kingdom' ?>',
   userId: <?= (int)$Uid ?>,
+  // May this viewer close recs here (grant, dismiss, restore)? The lib wants
+  // CREATE on the recipient's park; the screen opens at EDIT. See rmLockClose().
+  canClose: <?= !empty($CanCloseRecs) ? 'true' : 'false' ?>,
+  lockTip:  'Needs Monarch, Regent or Prime Minister rights',
+  lockTipDismiss: 'Needs Monarch, Regent or Prime Minister rights \u2014 you may dismiss only recommendations you filed yourself',
   userName: <?= json_encode((string)($UserName ?? '')) ?>,
   httpService: <?= json_encode((string)(defined('HTTP_SERVICE') ? HTTP_SERVICE : '')) ?>,
   locationName: <?= json_encode((string)($LocationName ?? '')) ?>,
@@ -766,6 +771,40 @@ function rmSelectedLive() {
 function rmSelectedDismissed() {
     return rmSelected().filter(function (tr) { return tr.getAttribute('data-dismissed') === '1'; });
 }
+// ---- Close rights (grant / dismiss / restore need CREATE on the recipient's park) ----
+// Every filing in the cluster was made by this viewer: the lib lets a giver
+// dismiss their own recommendation whatever their office.
+function rmRowOwn(tr) {
+    var uid = parseInt(RmConfig.userId, 10) || 0;
+    if (!uid) return false;
+    var members = []; try { members = JSON.parse(tr.getAttribute('data-membersfull') || '[]'); } catch (x) {}
+    return members.length > 0 && members.every(function (m) { return (parseInt(m.ById, 10) || 0) === uid; });
+}
+function rmIsLocked(btn) {
+    return !!btn && btn.getAttribute('aria-disabled') === 'true';
+}
+// Lock or unlock a bulk-bar button. A locked button keeps its hover tip (a
+// `disabled` control would not show one), explains itself, and its click
+// handler refuses with the same words.
+function rmSetBulkLock(btn, locked, tip) {
+    if (!btn) return;
+    if (locked) {
+        if (!btn.hasAttribute('data-tip-orig')) btn.setAttribute('data-tip-orig', btn.getAttribute('data-tip') || '');
+        btn.setAttribute('data-tip', tip);
+        btn.setAttribute('aria-disabled', 'true');
+        btn.classList.add('rm-bulk-locked');
+    } else if (btn.hasAttribute('data-tip-orig')) {
+        btn.setAttribute('data-tip', btn.getAttribute('data-tip-orig'));
+        btn.removeAttribute('data-tip-orig');
+        btn.removeAttribute('aria-disabled');
+        btn.classList.remove('rm-bulk-locked');
+    }
+}
+function rmRefuseLocked(btn) {
+    if (!rmIsLocked(btn)) return false;
+    rmToast(btn.getAttribute('data-tip') || RmConfig.lockTip, true);
+    return true;
+}
 function rmUpdateSelCount() {
     var n = rmState.selCount;
     document.getElementById('rm-selcount').textContent = n;
@@ -785,6 +824,13 @@ function rmUpdateSelCount() {
         if (b.classList.contains('rm-bulk-clear')) return;
         b.disabled = b.classList.contains('rm-bulk-undelete') ? nDismissed === 0 : nLive === 0;
     });
+    // Close rights: Restore needs CREATE outright; Dismiss also passes when every
+    // selected live cluster is the viewer's own filing.
+    if (!RmConfig.canClose) {
+        var allOwn = nLive > 0 && rmSelectedLive().every(rmRowOwn);
+        rmSetBulkLock(document.querySelector('.rm-bulk-dismiss'), !allOwn, RmConfig.lockTipDismiss);
+        rmSetBulkLock(document.querySelector('.rm-bulk-undelete'), true, RmConfig.lockTip);
+    }
 
     var note = document.getElementById('rm-loadnote');
     if (note) {
@@ -1052,6 +1098,7 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
     }
     var ds = e.target.closest('.rm-act-dismiss');
     if (ds) {
+        if (rmRefuseLocked(ds)) return;
         var tr2 = ds.closest('tr');
         // Count what actually gets retired: the row is a cluster and this acts on
         // every member filing, so confirming "the recommendation(s)" understated a
@@ -1087,6 +1134,7 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
 // undelete path, and reports a partial cluster restore honestly.
 document.getElementById('rm-tbody').addEventListener('click', function (e) {
     var ud = e.target.closest('.rm-act-undelete'); if (!ud) return;
+    if (rmRefuseLocked(ud)) return;
     var tr = ud.closest('tr');
     var ids = rmMemberIds(tr);
     if (!ids.length) { rmToast('No recommendations found.', true); return; }
@@ -1317,6 +1365,7 @@ document.querySelector('.rm-bulk-snooze').addEventListener('click', function () 
     });
 })();
 document.querySelector('.rm-bulk-dismiss').addEventListener('click', function () {
+    if (rmRefuseLocked(this)) return;
     var rows = rmSelectedLive();
     // Selected rows are clusters; the write goes to every member filing. Ten
     // rows averaging four recommenders retires forty people's recommendations,
@@ -1549,6 +1598,7 @@ function rmCloseGrantModal() {
 // The row's lightning-bolt always opens the modal (pre-filled). Never insta-grant.
 document.getElementById('rm-tbody').addEventListener('click', function (e) {
     var g = e.target.closest('.rm-act-grant'); if (!g) return;
+    if (rmRefuseLocked(g)) return;
     var tr = g.closest('tr');
     var rec = rmRecOf(tr);
     // The reason is no longer duplicated into data-rec (it is already in
@@ -1845,6 +1895,7 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
 // Bulk Undelete — only ever runs on the dismissed half of the selection, so a
 // mixed selection restores what it can and leaves live rows alone.
 document.querySelector('.rm-bulk-undelete').addEventListener('click', function () {
+    if (rmRefuseLocked(this)) return;
     var rows = rmSelectedDismissed();
     rmBulkRun('undelete', rows, {
         // The row rejoins the live list, so it leaves the closed view it was listed

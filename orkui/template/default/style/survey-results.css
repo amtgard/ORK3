@@ -81,7 +81,7 @@
 }
 
 .svr-consent-part {
-    font-size: 11px;
+    font-size: 12px;
     color    : var(--svr-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -115,7 +115,7 @@
 
 .svr-field-label {
     display       : block;
-    font-size     : 11px;
+    font-size     : 12px;
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -125,7 +125,7 @@
 
 .svr-field-hint {
     margin    : 6px 0 0;
-    font-size : 11px;
+    font-size : 12px;
     line-height: 1.45;
     color     : var(--svr-text-muted);
 }
@@ -403,7 +403,7 @@
 .svr-caption p { margin: 4px 0 0; }
 
 .svr-caption-title {
-    font-size     : 11px;
+    font-size     : 12px;
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -484,9 +484,8 @@
 
 .svr-callout-label {
     margin-top    : 2px;
-    font-size     : 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size     : 12px;
+    line-height   : 1.35;
     color         : var(--svr-text-muted);
 }
 
@@ -521,12 +520,21 @@
     color      : var(--svr-accent);
 }
 
+/* "12 comments" above a written-answer list. */
+.svr-textlist-count {
+    margin     : 4px 0 0;
+    font-size  : var(--ork-font-size-base);
+    font-weight: 600;
+    color      : var(--svr-text-muted);
+}
+
+/* No inner scroller: the list shows the first few comments and grows with
+   the page through "Show all", never a scroll box inside the scrolling page
+   that cuts a comment off mid-line. */
 .svr-textlist {
     margin    : 8px 0 0;
     padding   : 0;
     list-style: none;
-    max-height: 260px;
-    overflow-y: auto;
 }
 
 .svr-textlist li {
@@ -573,7 +581,12 @@
     border        : none;
     padding       : 0;
     border-radius : 0;
+    text-shadow   : none;
 }
+
+/* "Results by question": the H2 over the chart cards, as modest as the
+   "Responses" H2 below them. */
+.svr-root .svr-results-title { margin: 0 0 10px; }
 
 .svr-table-scroll {
     overflow-x: auto;
@@ -588,10 +601,38 @@
 #svr-rows tbody tr.svr-row:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: -2px; }
 #svr-rows tbody tr.svr-row-active > td { background: var(--sv-accent-soft) !important; }
 
-.svr-qhead {
-    border-bottom: 1px dotted currentColor;
-    cursor       : help;
-    white-space  : nowrap;
+/* Question headers: Q-number over the prompt, clamped to two lines in a
+   fixed-width column; the full prompt is in the tip. These outrank
+   reports.css's nowrap, uppercase micro-type header. */
+.svr-root #svr-rows thead th.svr-qcol {
+    min-width     : 150px;
+    max-width     : 220px;
+    white-space   : normal;
+    vertical-align: bottom;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.svr-qhead { display: block; cursor: help; }
+
+.svr-qhead-num {
+    display        : block;
+    font-size      : 12px;
+    font-weight    : 700;
+    letter-spacing : 0.04em;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+}
+
+.svr-qhead-prompt {
+    display           : -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow          : hidden;
+    margin-top        : 2px;
+    font-size         : 12px;
+    font-weight       : 600;
+    line-height       : 1.35;
 }
 
 .svr-when { white-space: nowrap; }
@@ -599,13 +640,295 @@
 .svr-when-icon { font-size: 11px; color: var(--svr-text-muted); margin-left: 2px; }
 .svr-masked { cursor: help; font-style: italic; }
 
-/* Long answers wrap inside a readable column instead of stretching the table. */
+/* Long answers wrap inside a readable column instead of stretching the table,
+   and stop at three lines (.svr-cell-clamp, end of file): the response panel
+   shows them whole. A matrix cell is a one-line "4 of 5 answered". */
 .svr-cell-answer {
     display    : inline-block;
     min-width  : 120px;
-    max-width  : 260px;
+    max-width  : 240px;
     white-space: normal;
     overflow-wrap: anywhere;
+}
+
+.svr-cell-matrix { white-space: nowrap; color: var(--svr-text); }
+
+/* Matrix answers in the response panel: statement → answer, one pair a row. */
+.svr-panel-matrix { margin: 6px 0 0; }
+.svr-panel-matrix-row {
+    display              : grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap                  : 10px;
+    padding              : 5px 0;
+    border-top           : 1px solid var(--sv-line-2);
+    font-size            : var(--ork-font-size-base);
+    line-height          : 1.4;
+}
+.svr-panel-matrix-row:first-child { border-top: 0; }
+.svr-panel-matrix dt { color: var(--svr-text-muted); overflow-wrap: anywhere; }
+.svr-panel-matrix dd { margin: 0; font-weight: 600; color: var(--svr-text); overflow-wrap: anywhere; }
+
+
+/* ── Header actions: links · view actions + Export · danger ── */
+
+.svr-root .rp-header { flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
+
+.svr-actions {
+    flex-wrap      : wrap;
+    align-items    : center;
+    justify-content: flex-end;
+    gap            : 8px 14px;
+    flex-shrink    : 1;
+}
+
+.svr-actions-links,
+.svr-actions-main,
+.svr-actions-danger { display: flex; align-items: center; gap: 8px; }
+.svr-actions-links { gap: 2px; }
+
+/* Builder / Preview: quiet text links, not buttons. */
+.svr-hdr-link {
+    display        : inline-flex;
+    align-items    : center;
+    gap            : 6px;
+    min-height     : 30px;
+    box-sizing     : border-box;
+    padding        : 4px 8px;
+    border-radius  : var(--ork-radius-md, 6px);
+    font-size      : 13px;
+    font-weight    : 600;
+    color          : rgba(255, 255, 255, 0.88);
+    text-decoration: none;
+}
+.svr-hdr-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.svr-hdr-link:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+/* Clear Results sits apart, behind a divider. */
+.svr-actions-danger {
+    padding-left: 14px;
+    border-left : 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.svr-export-menu { position: relative; }
+.svr-export-menu .svr-chev { font-size: 10px; transition: transform 0.15s; }
+#svr-export-toggle[aria-expanded="true"] .svr-chev { transform: rotate(180deg); }
+
+.svr-export-list {
+    position     : absolute;
+    top          : calc(100% + 6px);
+    right        : 0;
+    z-index      : var(--z-dropdown, 1000);
+    width        : 320px;
+    max-width    : calc(100vw - 32px);
+    box-sizing   : border-box;
+    padding      : 6px;
+    background   : var(--ork-card-bg, #fff);
+    border       : 1px solid var(--ork-border, #d3dae3);
+    border-radius: 8px;
+    box-shadow   : var(--ork-shadow-dropdown, 0 8px 24px rgba(0,0,0,0.16));
+    text-align   : left;
+}
+
+.svr-root .svr-export-item {
+    display        : block;
+    padding        : 8px 10px;
+    border-radius  : var(--ork-radius-md, 6px);
+    color          : var(--svr-text);
+    text-decoration: none;
+}
+.svr-root .svr-export-item:hover,
+.svr-root .svr-export-item:focus { background: var(--ork-surface-hover, #edf2f7); }
+.svr-root .svr-export-item:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: -2px; }
+
+.svr-export-name {
+    display    : flex;
+    align-items: center;
+    gap        : 8px;
+    font-size  : 13px;
+    font-weight: 700;
+    color      : var(--svr-text);
+}
+.svr-export-name i { width: 14px; text-align: center; color: var(--svr-accent); }
+
+.svr-export-desc {
+    display    : block;
+    margin     : 2px 0 0 22px;
+    font-size  : 12px;
+    line-height: 1.4;
+    color      : var(--svr-text-muted);
+}
+
+.svr-export-foot {
+    margin     : 4px 10px 2px;
+    padding-top: 7px;
+    border-top : 1px solid var(--ork-divider, #e2e8f0);
+    font-size  : 12px;
+    line-height: 1.4;
+    color      : var(--svr-text-muted);
+}
+
+/* default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2)
+   repaints every anchor link-blue; these are a link row and menu items. */
+html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link { color: rgba(255, 255, 255, 0.88); }
+html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link:hover { color: #fff; }
+html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color: var(--svr-text); }
+
+
+/* ── Context strip: the guide link ───────────────────────── */
+
+.svr-guide-link {
+    margin-left          : auto;
+    flex-shrink          : 0;
+    align-self           : center;
+    border               : 0;
+    background           : none;
+    padding              : 2px 4px;
+    font                 : inherit;
+    font-weight          : 600;
+    white-space          : nowrap;
+    color                : var(--ork-link, #2b6cb0);
+    text-decoration      : underline;
+    text-underline-offset: 3px;
+    cursor               : pointer;
+    border-radius        : 4px;
+}
+.svr-guide-link:hover { text-decoration-thickness: 2px; }
+.svr-guide-link:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; }
+
+/* Title and Close stay put; only the guide text scrolls. */
+.svr-guide-modal {
+    max-width     : 640px;
+    display       : flex;
+    flex-direction: column;
+    overflow      : hidden;
+}
+.svr-guide-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.svr-guide-body:focus { outline: none; }
+.svr-guide-modal .sv-modal-footer { padding-top: 10px; border-top: 1px solid var(--sv-line-1); }
+
+
+/* ── Stat cards: 12px floor, AA contrast, first-load placeholders ── */
+
+/* reports.css paints the label 11px #718096 (4.02:1) and the hint 10px
+   #a0aec0 (2.26:1); on this page both take the survey's darker muted
+   (6.2:1 light; the global token in dark). */
+.svr-root .rp-stat-label { font-size: 12px; color: var(--svr-text-muted); }
+.svr-root .rp-stat-hint  { font-size: 12px; color: var(--svr-text-muted); line-height: 1.35; }
+
+/* Each figure is a bar of the same size until the first load lands. */
+.svr-loading .rp-stat-number,
+.svr-loading .svr-consent-part b {
+    color        : transparent;
+    background   : var(--svr-badge-bg);
+    border-radius: 4px;
+    width        : 64px;
+    margin-left  : auto;
+    margin-right : auto;
+}
+.svr-loading .svr-consent-part b { width: 28px; }
+
+.svr-card-skeleton { min-height: calc(var(--svr-chart-height) + 64px); box-sizing: border-box; }
+.svr-skel-line {
+    height       : 14px;
+    width        : 70%;
+    margin-bottom: 8px;
+    border-radius: 4px;
+    background   : var(--svr-badge-bg);
+}
+.svr-skel-short { width: 35%; }
+.svr-skel-chart {
+    height       : var(--svr-chart-height);
+    margin-top   : 14px;
+    border-radius: 6px;
+    background   : var(--svr-badge-bg);
+    opacity      : 0.6;
+}
+.svr-loading .rp-stat-number,
+.svr-card-skeleton > div { animation: svr-pulse 1.4s ease-in-out infinite alternate; }
+@keyframes svr-pulse { from { opacity: 1; } to { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+    .svr-loading .rp-stat-number,
+    .svr-card-skeleton > div { animation: none; }
+}
+
+/* Small-sample note under the stat row: neutral, a fact not a warning. */
+.svr-sample-note {
+    display      : flex;
+    align-items  : flex-start;
+    gap          : 8px;
+    margin       : -4px 0 14px;
+    padding      : 8px 12px;
+    font-size    : 13px;
+    line-height  : 1.45;
+    color        : var(--svr-text);
+    background   : var(--ork-card-bg, #fff);
+    border       : 1px solid var(--svr-border);
+    border-radius: 8px;
+}
+.svr-sample-note i { margin-top: 3px; color: var(--svr-text-muted); }
+
+
+/* ── Filter card: header contrast, sticky on wide layouts ── */
+
+/* reports.css: 11px #718096 on the grey band (3.68:1). */
+.svr-root .rp-filter-card-header { font-size: 12px; color: var(--svr-text-muted); }
+/* Its dark rule (#a0aec0 on #374151) is under 4.5:1. */
+html[data-theme="dark"] .svr-root .rp-filter-card-header { color: var(--rp-text-body, #cbd5e0); }
+
+/* The filters stay in reach while the charts and table scroll past. Below
+   900px the card stacks above the charts behind its disclosure instead. */
+@media (min-width: 901px) {
+    .svr-root .svr-sidebar {
+        position  : sticky;
+        top       : 60px;   /* the 48px fixed nav + 12px */
+        max-height: calc(100vh - 72px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+
+/* Consent numbers: #818cf8 on the dark card is 3.95:1; the lighter indigo
+   step clears 4.5:1. */
+html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4fc); }
+
+.svr-root .rp-scope-chip { font-size: 12px; }
+
+
+/* ── Phones: one row of view actions, links and danger under it ── */
+
+@media (max-width: 600px) {
+    .svr-actions { justify-content: flex-start; gap: 8px; }
+    .svr-actions-main { order: 1; flex: 1 1 100%; flex-wrap: wrap; }
+    .svr-actions-links { order: 2; flex: 1 1 auto; }
+    .svr-actions-danger { order: 3; padding-left: 0; border-left: 0; margin-left: auto; }
+    .svr-root .rp-header-actions .svr-actions-main .rp-btn-ghost { flex: 1 1 auto; justify-content: center; }
+    .svr-actions-main .svr-export-menu { flex: 1 1 auto; display: flex; }
+    .svr-root .rp-header-actions .svr-export-menu .rp-btn-ghost { width: 100%; }
+    .svr-hdr-link { min-height: 44px; padding: 4px 10px; }
+    .svr-root .rp-header-creator .rp-scope-chip { min-height: 44px; box-sizing: border-box; }
+
+    /* The title, its status pill and the scope / creator chips wrap rather
+       than run off the header's right edge. */
+    .svr-root .rp-header-left { max-width: 100%; min-width: 0; }
+    .svr-root .rp-header-icon-title,
+    .svr-root .rp-header-scope { flex-wrap: wrap; row-gap: 6px; }
+    .svr-root .rp-header-creator { white-space: normal; flex-wrap: wrap; }
+
+    .svr-root .rp-context { flex-wrap: wrap; }
+    .svr-root .rp-context > span { flex: 1 1 0; min-width: 0; }
+    .svr-guide-link { flex: 1 0 calc(100% - 22px); margin-left: 22px; min-height: 44px; text-align: left; }
+
+    .svr-rows-area .dataTables_wrapper .dataTables_paginate .paginate_button {
+        display        : inline-flex;
+        align-items    : center;
+        justify-content: center;
+        min-width      : 44px;
+        min-height     : 44px;
+        box-sizing     : border-box;
+    }
+}
+@media (pointer: coarse) {
+    .svr-hdr-link { min-height: 44px; }
 }
 
 
@@ -678,7 +1001,7 @@
 }
 
 .svr-panel-meta dt {
-    font-size     : 11px;
+    font-size     : 12px;
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -714,7 +1037,7 @@
     padding      : 0 6px;
     border-radius: 20px;
     background   : var(--svr-badge-bg);
-    font-size    : 11px;
+    font-size    : 12px;
     font-weight  : 700;
     color        : var(--svr-text-muted);
 }
@@ -739,7 +1062,7 @@
 
 .svr-tag {
     display       : inline-block;
-    font-size     : 11px;
+    font-size     : 12px;
     font-weight    : 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -797,19 +1120,31 @@ html[data-theme="dark"] .svr-root .svr-panel-title {
     border          : none !important;
     padding         : 0 !important;
     color           : var(--svr-text) !important;
+    text-shadow     : none !important;
 }
 
-/* Same trap, second instance: orkui.css:2106 forces
+/* Data labels. Same trap, second instance: orkui.css forces
    `html[data-theme="dark"] .highcharts-data-label text { fill: … !important }`,
-   which repaints EVERY data label the theme foreground — including the labels
-   printed inside a stacked segment, where survey-results.js has already picked
-   a colour that contrasts with that segment's own fill (near-white on the
-   ramp's lightest steps is illegible). Highcharts writes both `color` and
-   `fill` inline, so handing the fill back to `currentColor` restores the
-   per-segment choice without hardcoding a colour here. */
+   which repaints EVERY data label — including the ones printed inside a
+   stacked segment, where survey-results.js has picked whichever ink contrasts
+   with that segment's own fill. Highcharts 12 writes that choice as an inline
+   `fill` only (no `color`), so `currentColor` cannot recover it and an
+   !important rule always beats the inline value. labelOn() therefore names
+   the chosen ink in a class, restated here; every other label sits on the
+   card and takes the card ink. */
 html[data-theme="dark"] .svr-card .highcharts-data-label text,
 html[data-theme="dark"] .svr-card .highcharts-data-label tspan {
-    fill: currentColor !important;
+    fill: var(--svr-text) !important;
+}
+
+html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-dark text,
+html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-dark tspan {
+    fill: #1a202c !important;
+}
+
+html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light text,
+html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light tspan {
+    fill: #ffffff !important;
 }
 
 

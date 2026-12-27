@@ -332,6 +332,9 @@ html[data-theme="dark"] .rm-trk-done    { background: #48bb78; }
     color: var(--rm-fg);
 }
 .rm-act:hover { border-color: var(--rm-accent); background: var(--rm-bg2); }
+/* Locked for this viewer (no CREATE on the recipient's park): still hoverable so
+   the tip can say why, but reads as unavailable and the handler refuses. */
+.rm-act.rm-act-locked, .rm-act.rm-act-locked:hover { opacity: 0.4; cursor: not-allowed; border-color: var(--rm-line); background: var(--rm-bg); }
 .rm-act-dismiss:hover { border-color: var(--rm-danger); }
 /* Granted rows' profile / scroll links wear the button look; two classes beat the
    app's global link colour. */
@@ -437,6 +440,8 @@ html[data-theme="dark"] .rm-bulkbar { background: #23557f; border-color: #16344d
 .rm-bulk-dismiss:hover { border-color: #ffd4d4; background: rgba(176, 48, 48, 0.55); color: #fff; }
 /* Disabled while a bulk batch is in flight (same in light and dark: the bar is navy). */
 .rm-bulk:disabled, .rm-bulk:disabled:hover { opacity: 0.5; cursor: default; border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.12); }
+/* Locked by rights (see .rm-act-locked): hoverable for the tip, refused on click. */
+.rm-bulk.rm-bulk-locked, .rm-bulk.rm-bulk-locked:hover { opacity: 0.5; cursor: not-allowed; border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.12); color: #fff; }
 
 /* Empty / error state row (a blank tbody is indistinguishable from a failed load) */
 .rm-staterow td {
