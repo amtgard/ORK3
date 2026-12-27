@@ -653,7 +653,7 @@
                 cctx.translate(-it.print.cx * k, -it.print.cy * k);
             }
             if (it.empty) {
-                if (!it.print) {   // a loose print already shows as blank paper, and others may lie over it
+                if (!it.print && !it.mask) {   // a loose print or a cut-out already shows as blank
                     cctx.fillStyle = '#ffffff';
                     cctx.fillRect(x, y, w, h);
                     cctx.strokeStyle = '#5b6472';
@@ -1000,7 +1000,7 @@
     function panBy(dxCss, dyCss) {
         var it = photoItem(), rec = photoRec(), ref = photoRef();
         if (!it || !rec || !ref || !rec.Width) return;
-        var crop = PC.photoCrop(rec, ref, { w: it.w, h: it.h });
+        var crop = PC.photoCrop(rec, ref, it);
         if (!crop) return;
         var perCss = view.T.w / view.cssW;                 // layout px per CSS px
         if (it.print) {   // the drag as the tilted print sees it
@@ -1011,8 +1011,9 @@
         var dxSrc = -dxCss * perCss * crop.w / it.w, dySrc = -dyCss * perCss * crop.h / it.h;
         var n = sel();
         change(function (d) {
-            var cx = Math.min(Math.max(crop.x + dxSrc, 0), rec.Width - crop.w) + crop.w / 2;
-            var cy = Math.min(Math.max(crop.y + dySrc, 0), rec.Height - crop.h) + crop.h / 2;
+            var ax = it.ax === undefined ? 0.5 : it.ax, ay = it.ay === undefined ? 0.5 : it.ay;   // where in its shape the subject sits
+            var cx = Math.min(Math.max(crop.x + dxSrc, 0), rec.Width - crop.w) + crop.w * ax;
+            var cy = Math.min(Math.max(crop.y + dySrc, 0), rec.Height - crop.h) + crop.h * ay;
             d.photos[n].fx = Math.round(cx / rec.Width * 10000) / 10000;
             d.photos[n].fy = Math.round(cy / rec.Height * 10000) / 10000;
         }, 'photo-move' + n);
@@ -1645,6 +1646,22 @@
                     + '<canvas width="150" height="150" data-lay="' + k + '" aria-hidden="true"></canvas><span>' + esc(PC.LAYOUTS[k].label) + '</span></label>';
             }).join('') + '</div></fieldset>';
     }
+    // Shape, edge and pattern: the ones this layout takes, each as a small picture.
+    function artCards(kind, legend, options, on) {
+        return '<fieldset class="imp-fieldset impp-choices"><legend class="imp-label">' + esc(legend) + '</legend><div class="impp-lays impp-arts">'
+            + options.map(function (o) {
+                return '<label class="impp-lay"><input type="radio" class="rp-sr-only" name="impp-' + kind + '" data-f="style.' + kind + '" value="' + o.key + '"' + (o.key === on ? ' checked' : '') + '>'
+                    + '<canvas class="imp-art-pic" width="160" height="112" data-art="' + kind + '" data-key="' + o.key + '" aria-hidden="true"></canvas><span>' + esc(o.label) + '</span></label>';
+            }).join('') + '</div></fieldset>';
+    }
+    function artPictures(body) {
+        var st = S.doc.style, ground = st.fill.stops[0];
+        var cols = { ground: ground, accent: st.accent || '#f2b233', light: Core.readableText([ground]).color };
+        body.querySelectorAll('canvas[data-art]').forEach(function (cv) {
+            var key = cv.getAttribute('data-key');
+            root.ImpPostArt.picture(cv, cv.getAttribute('data-art'), key, getComputedStyle(cv).color, cols, Core.SHAPES.filter(function (x) { return x.key === key; })[0]);
+        });
+    }
     function layoutThumbs() {
         var body = panelBody('layout');
         if (!body) return;
@@ -1654,6 +1671,7 @@
             if (PC.isMulti(d.layout)) d.photos = d.photos.concat(S.spare);
             thumbOf(cv, PC.normalizeDoc(d));
         });
+        artPictures(body);
     }
     // The Photo tool on a layout with several: a numbered picture for each, and
     // the controls for the one being worked on.
@@ -1695,9 +1713,16 @@
         layout: function () {
             var offered = PC.layoutsFor(S.doc.product, S.doc.orient, S.doc.job);
             var several = offered.filter(PC.isMulti);
-            var h = !several.length ? layoutCards('Layout', offered)
+            var art = PC.artFor(S.doc), st = S.doc.style;
+            var h = !canShuffle() ? '' : '<button type="button" class="imp-btn imp-btn-secondary imp-shuffle-phone" data-act="surprise" aria-describedby="impp-shuffle-hint"><i class="fas fa-dice" aria-hidden="true"></i><span>Surprise me</span></button>'
+                + '<p class="imp-hint imp-shuffle-phone" id="impp-shuffle-hint">A new layout, shape and font. Your words, colors and photos stay.</p>';
+            h += !several.length ? layoutCards('Layout', offered)
                 : layoutCards('One photo, or none', offered.filter(function (k) { return !PC.isMulti(k); })) + layoutCards('Several photos', several);
-            if (PC.LAYOUTS[S.doc.layout].share && S.doc.photos.length && (S.doc.orient === 'portrait' || S.doc.layout === 'photo_ends')) {
+            if (art.shape) h += artCards('shape', S.doc.photos.length ? 'Shape of the photo' : 'Shape', Core.SHAPES, st.shape);
+            if (art.edge) h += artCards('edge', S.doc.layout === 'poster' || S.doc.layout === 'poster_row' ? 'Edge above the details' : 'Edge of the photo', PC.EDGES, art.edge);
+            if (art.pattern) h += artCards('pattern', 'Pattern on the color', Core.PATTERNS, st.pattern);
+            if (art.ground) h += segField('style.ground', 'Behind the words', [['color', 'Color'], ['paper', 'White paper (saves ink)']], st.ground);
+            if (PC.LAYOUTS[S.doc.layout].share && (S.doc.photos.length || art.shape) && (S.doc.orient === 'portrait' || S.doc.layout === 'photo_ends')) {
                 h += segField('style.hero', 'Photo share', [['S', 'Smaller'], ['M', 'Medium'], ['L', 'Larger']], S.doc.style.hero);
             }
             h += '<div class="impp-field"><label class="imp-label" for="impp-title-scale">Title size</label>'
@@ -1899,6 +1924,7 @@
         var photos = PC.jobTakesPhoto(S.doc.job);
         els.studio.classList.toggle('impp-nophoto', !photos);
         $('impp-strip').hidden = !photos;
+        $('impp-shuffle').hidden = !photos;
         $('impp-t-photo').parentNode.hidden = !photos;
         var ask = !!S.askClaims && S.L.cls !== 'card';
         claimsBar.hidden = !ask;
@@ -2021,6 +2047,7 @@
         change(function (d) { d.photos.unshift(d.photos.splice(n, 1)[0]); S.sel = 0; }, null);
     };
     actions['photo-mix'] = function () { change(function (d) { d.style.mix = (d.style.mix + 1) % PC.MIXES; }, null); };
+    actions.surprise = surprise;
     actions['photo-out'] = function () { takeOut(sel()); };
     actions['badge-small'] = function () { change(function (d) { d.style.badge.size = 'S'; }, null); };
     actions['park-fill'] = function () { loadPark(true); };
@@ -2124,6 +2151,33 @@
             return true;
         });
         if (PC.isMulti(k) && S.doc.photos.length < 2) status('This layout holds 2 to ' + maxPhotos() + ' photos. Add them under Photo.');
+    }
+    // ---- Surprise me ----
+
+    var seenLays = [], turn = 0;
+    function canShuffle() { return PC.jobTakesPhoto(S.doc.job); }   // a sign has one layout
+    /** Another look for the same words, colors and photos: one step to undo. */
+    function surprise() {
+        if (!S.doc || !canShuffle()) return;
+        closePop();
+        // Script faces are left to be chosen by hand: hard to read from across a room.
+        var faces = Fonts ? Fonts.FONTS.filter(function (f) { return f.group !== 'script'; }) : [];
+        var font = faces.length ? faces[Math.floor(Math.random() * faces.length)].key : '', mine = ++turn;
+        Promise.resolve(font ? Fonts.load(font) : false).then(function () { return !!font; }, function () { return false; }).then(function (ok) {
+            if (mine !== turn || !S.doc) return;
+            var was = S.doc, best = null, least = Infinity;
+            var o = { fonts: ok ? [font] : [], avoid: seenLays.concat(was.layout) };
+            // The one that leaves out the fewest words; the first that keeps them all.
+            for (var i = 0; i < 12 && least > 0; i++) {
+                var d = PC.shuffleLook(was, o), L = layoutOf(d), lost = L.cut.length * 3 + L.dropped.length + (L.creditBlocked ? 20 : 0);
+                if (lost < least) { least = lost; best = d; }
+            }
+            seenLays = seenLays.concat(best.layout).slice(-4);
+            hist.seal();
+            change(function () { return best; }, null);
+            hist.seal();   // press it twice, undo twice
+            status('New look: ' + PC.LAYOUTS[best.layout].label + '. Your words, colors and photos are the same. Undo brings the last look back.');
+        });
     }
     function takeOut(i) {
         S.sel = Math.max(0, i - 1);
@@ -2518,6 +2572,7 @@
         change(function () { return JSON.parse(S.startJson); }, null);
         status('Back to how this flyer started. Undo brings your changes back.');
     });
+    $('impp-shuffle').addEventListener('click', surprise);
     $('impp-gray').addEventListener('click', function () {
         S.gray = !S.gray;
         this.setAttribute('aria-pressed', S.gray ? 'true' : 'false');

@@ -65,11 +65,11 @@
     if (typeof module === 'object' && module.exports) {
         var fonts = null;
         try { fonts = require('./imp-fonts.js'); } catch (e) { fonts = null; }
-        module.exports = factory(require('./imp-core.js'), require('./imp-print-core.js'), fonts, root);
+        module.exports = factory(require('./imp-core.js'), require('./imp-print-core.js'), fonts, require('./imp-post-art.js'), root);
     } else {
-        root.ImpPrintPaint = factory(root.ImpCore, root.ImpPrintCore, null, root);
+        root.ImpPrintPaint = factory(root.ImpCore, root.ImpPrintCore, null, root.ImpPostArt, root);
     }
-})(this, function (ImpCore, PrintCore, nodeFonts, root) {
+})(this, function (ImpCore, PrintCore, nodeFonts, Art, root) {
     'use strict';
 
     var CAPS_TRACK = 0.12;            // the tracking ImpPrintCore gives tracked caps (rank, month), per px
@@ -145,7 +145,11 @@
             }
             case 'border': return null;
             case 'sheet': return tiltedY(it.x + it.w / 2, it.y + it.h / 2, it.w, it.h, it.angle, it.u);
+            case 'pattern': return it.edge ? extentY(it.edge) : { y0: it.y, y1: it.y + it.h };
+            case 'plaque': return { y0: it.y - 5 * it.u, y1: it.y + it.h + 5 * it.u };
             case 'photo':
+            case 'shape':
+                if (it.mask) return { y0: it.y - it.rim, y1: it.y + it.h + it.rim };
                 if (it.print) return tiltedY(it.print.cx, it.print.cy, it.print.w, it.print.h, it.print.angle, it.print.u);
                 return { y0: it.y, y1: it.y + it.h };
             default: return { y0: it.y, y1: it.y + it.h };
@@ -168,16 +172,18 @@
         if (!isObj(it)) return null;
         if (it.kind === 'text') return it.edit && it.box ? it.box : null;
         if (it.kind === 'qr') return { x: it.x, y: it.y, w: it.size, h: it.size };
-        if (it.kind === 'photo' || it.kind === 'badge' || it.kind === 'arrow' || it.kind === 'sheet') return { x: it.x, y: it.y, w: it.w, h: it.h };
+        if (it.kind === 'photo' || it.kind === 'badge' || it.kind === 'arrow' || isPaper(it)) return { x: it.x, y: it.y, w: it.w, h: it.h };
         return null;
     }
+
+    function isPaper(it) { return it.kind === 'sheet' || it.kind === 'plaque'; }
 
     /** The topmost editable item at layout point (x, y), or null. */
     function hit(L, x, y) {
         if (!isObj(L) || !Array.isArray(L.items)) return null;
         for (var i = L.items.length - 1; i >= 0; i--) {
             var it = L.items[i], b = hitBox(it), q = it && it.print ? untilt(it.print, x, y) : { x: x, y: y };
-            if (b && q.x >= b.x && q.x <= b.x + b.w && q.y >= b.y && q.y <= b.y + b.h) return it.kind === 'sheet' ? null : it;
+            if (b && q.x >= b.x && q.x <= b.x + b.w && q.y >= b.y && q.y <= b.y + b.h) return isPaper(it) ? null : it;
         }
         return null;
     }
@@ -349,22 +355,113 @@
         paper(c, w, h, it.color, it.line, us);
         if (it.hold) [-1, 1].forEach(function (side) { holder(c, it.hold, side * (w / 2 - (it.hold === 'tape' ? 6 : 2) * us), -h / 2 + (it.hold === 'tape' ? 0 : 1.6) * us, it.pin, us, !!it.line); });
     }
-    // A tilted print. A look is applied on a canvas of its own, so what lies under the print keeps its colors.
+    // The photo into (x, y, w, h), pw x ph on the page. A look is applied on a canvas
+    // of its own, so what lies round a tilted or cut-out photo keeps its colors.
+    function drawLooked(c, img, crop, x, y, w, h, pw, ph, look) {
+        if (!crop) { c.fillStyle = PLACEHOLDER; c.fillRect(x, y, w, h); return; }
+        if (!look || !root || !root.document) { c.drawImage(img, crop.x, crop.y, crop.w, crop.h, x, y, w, h); return; }
+        var cv = root.document.createElement('canvas');
+        cv.width = Math.max(1, Math.ceil(pw));
+        cv.height = Math.max(1, Math.ceil(ph));
+        var g = cv.getContext('2d');
+        g.drawImage(img, crop.x, crop.y, crop.w, crop.h, 0, 0, cv.width, cv.height);
+        applyLookTo(g, { x: 0, y: 0, w: cv.width, h: cv.height }, { clipPx: null }, look);
+        c.drawImage(cv, x, y, w, h);
+    }
+    // it's shape as the path of its own w x h box: -> {p, w, h}, with the canvas set to draw in that box.
+    function intoShape(c, it, M) {
+        var S = core().SHAPES.filter(function (x) { return x.key === it.mask; })[0];
+        c.translate(M.X(it.x), M.Y(it.y));
+        c.lineJoin = 'round';
+        if (it.tail) {   // a banner of any length keeps the cut of its foot
+            var w = it.w * M.s, h = it.h * M.s, t = h - it.tail * M.s;
+            return { p: new Path2D('M0 0H' + w + 'V' + h + 'L' + w * 0.75 + ' ' + t + 'L' + w / 2 + ' ' + h + 'L' + w / 4 + ' ' + t + 'L0 ' + h + 'Z'), w: w, h: h };
+        }
+        c.scale(it.w * M.s / S.w, it.h * M.s / S.h);
+        return { p: Art.path(it.mask), w: S.w, h: S.h };
+    }
+    // The outline is stroked first, so only its outer half shows round the artwork.
+    function rimShape(c, it, S) {
+        if (!it.rim) return;
+        c.strokeStyle = it.rimColor;
+        c.lineWidth = 2 * it.rim * S.w / it.w;
+        c.stroke(S.p);
+    }
+    function paintShape(c, it, M) {
+        var S = intoShape(c, it, M);
+        rimShape(c, it, S);
+        c.fillStyle = it.color;
+        c.fill(S.p, 'evenodd');
+    }
+    function paintCutout(c, it, img, crop, M, look) {
+        var S = intoShape(c, it, M);
+        rimShape(c, it, S);
+        c.clip(S.p, 'evenodd');
+        drawLooked(c, img, crop, 0, 0, S.w, S.h, it.w * M.s, it.h * M.s, look);
+    }
+    // The path of an edge item's colored side, clipped to the item.
+    function edgeSide(c, it, M, out) {
+        var y = it.side === 'top', b = it.box;
+        c.translate(M.X(b.x), M.Y(b.y));
+        Art.edgePath(c, it.look, { axis: y ? 'y' : 'x', at: (it.at - (y ? b.y : b.x)) * M.s, amp: it.amp * M.s, W: b.w * M.s, H: b.h * M.s, right: true }, out * M.s);
+        c.translate(-M.X(b.x), -M.Y(b.y));
+    }
+    function clipTo(c, it, M) {
+        var r = M.rect(it.x, it.y, it.w, it.h);
+        c.beginPath();
+        c.rect(r.x, r.y, r.w, r.h);
+        c.clip();
+    }
+    function paintEdge(c, it, M) {
+        clipTo(c, it, M);
+        edgeSide(c, it, M, it.rim);
+        c.fillStyle = it.rimColor;
+        c.fill();
+        edgeSide(c, it, M, 0);
+        c.fillStyle = fillStyleFor(c, it.stops, it.angle, M.rect(it.box.x, it.box.y, it.box.w, it.box.h));
+        c.fill();
+    }
+    function paintPattern(c, it, M) {
+        var s = M.s;
+        clipTo(c, it.edge || it, M);
+        if (it.edge) { edgeSide(c, it.edge, M, 0); c.clip(); }
+        c.translate(M.X(it.x), M.Y(it.y));
+        Art.pattern(c, it.look, {
+            W: it.w * s, H: it.h * s, u: it.u * s, x: it.px * s, y: it.py * s, accent: it.accent, light: it.light,
+            busy: it.busy.map(function (b) { return { x: b.x * s, y: b.y * s, w: b.w * s, h: b.h * s }; })
+        });
+    }
+    // White paper with scooped corners and a line inside its edge.
+    function paintPlaque(c, it, M) {
+        var us = it.u * M.s;
+        function outline(d) {
+            var r = M.rect(it.x + d, it.y + d, it.w - 2 * d, it.h - 2 * d), q = it.r * M.s, P = Math.PI;
+            c.beginPath();
+            c.arc(r.x, r.y, q, P / 2, 0, true);
+            c.arc(r.x + r.w, r.y, q, P, P / 2, true);
+            c.arc(r.x + r.w, r.y + r.h, q, -P / 2, P, true);
+            c.arc(r.x, r.y + r.h, q, 0, -P / 2, true);
+            c.closePath();
+        }
+        if (!it.flat) { c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 2 * us; c.shadowOffsetY = 0.6 * us; }
+        c.fillStyle = it.color;
+        outline(0);
+        c.fill();
+        c.shadowColor = 'rgba(0,0,0,0)';
+        c.strokeStyle = it.line;
+        c.lineWidth = Math.max(1, 0.35 * us);
+        if (it.flat) c.stroke();
+        outline(1.4 * it.u);
+        c.stroke();
+    }
+    // A tilted print.
     function paintPrint(c, it, img, crop, M, look) {
         var p = it.print, s = M.s, us = p.u * s;
         var x = (it.x - p.cx) * s, y = (it.y - p.cy) * s, w = it.w * s, h = it.h * s;
         c.translate(M.X(p.cx), M.Y(p.cy));
         c.rotate(p.angle * Math.PI / 180);
         paper(c, p.w * s, p.h * s, PAPER, p.line, us);
-        if (!crop) { c.fillStyle = PLACEHOLDER; c.fillRect(x, y, w, h); } else if (look && root && root.document) {
-            var cv = root.document.createElement('canvas');
-            cv.width = Math.max(1, Math.ceil(w));
-            cv.height = Math.max(1, Math.ceil(h));
-            var g = cv.getContext('2d');
-            g.drawImage(img, crop.x, crop.y, crop.w, crop.h, 0, 0, cv.width, cv.height);
-            applyLookTo(g, { x: 0, y: 0, w: cv.width, h: cv.height }, { clipPx: null }, look);
-            c.drawImage(cv, x, y, w, h);
-        } else c.drawImage(img, crop.x, crop.y, crop.w, crop.h, x, y, w, h);
+        drawLooked(c, img, crop, x, y, w, h, w, h, look);
         holder(c, p.hold, 0, -p.h * s / 2 + (p.hold === 'pin' ? 1.3 : 0) * us, p.pin, us, !!p.line);
     }
 
@@ -373,8 +470,9 @@
         var img = Array.isArray(assets.photo) ? assets.photo[num(it.ref, 0)] : assets.photo;
         var sz = it.empty ? null : sourceSize(img);
         var P = pcore();
-        var crop = sz && P ? P.photoCrop({ Width: sz.w, Height: sz.h }, refFor(it, assets), { w: it.w, h: it.h }) : null;
+        var crop = sz && P ? P.photoCrop({ Width: sz.w, Height: sz.h }, refFor(it, assets), it) : null;
         if (it.print) { paintPrint(c, it, img, crop, M, look); return; }
+        if (it.mask) { paintCutout(c, it, img, crop, M, look); return; }
         if (!crop) {
             c.fillStyle = PLACEHOLDER;
             c.fillRect(r.x, r.y, r.w, r.h);
@@ -727,6 +825,10 @@
                 case 'surface': (SURFACES[it.look] || SURFACES.board)(c, it, M); break;
                 case 'sheet': paintSheet(c, it, M); break;
                 case 'photo': paintPhoto(c, it, assets, M, look); break;
+                case 'shape': paintShape(c, it, M); break;
+                case 'edge': paintEdge(c, it, M); break;
+                case 'pattern': paintPattern(c, it, M); break;
+                case 'plaque': paintPlaque(c, it, M); break;
                 case 'badge': paintBadge(c, it, assets, M); break;
                 case 'text': paintText(c, it, M, style); break;
                 case 'qr': paintQr(c, it, M, qrMode); break;

@@ -502,6 +502,7 @@ html[data-theme="dark"] .impp-canvas { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5),
 .impp-choice input:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 .impp-lays { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .impp-lay {
+    position: relative;   /* holds the hidden radio, so choosing it doesn't scroll the page */
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -520,6 +521,9 @@ html[data-theme="dark"] .impp-canvas { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5),
 .impp-lay:has(input:checked) { border-color: var(--imp-focus); box-shadow: 0 0 0 1px var(--imp-focus); }
 .impp-lay:has(input:focus-visible) { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 .impp-lay canvas { width: 75px; height: 75px; }
+.impp-arts { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.impp-lay canvas.imp-art-pic { width: 50px; height: 35px; }
+.impp-lay canvas.imp-art-pic[data-art="pattern"] { width: 68px; height: 48px; }
 .impp-places { display: flex; flex-wrap: wrap; gap: 8px; }
 .impp-place { position: relative; width: 64px; height: 64px; padding: 0; border: 2px solid var(--rp-border-strong); border-radius: 8px; overflow: hidden; background: var(--imp-tile-bg); cursor: pointer; }
 .impp-place img { display: block; width: 100%; height: 100%; object-fit: cover; }

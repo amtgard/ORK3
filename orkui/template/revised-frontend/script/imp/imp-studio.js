@@ -2190,25 +2190,8 @@
     }
     function drawArtChoices() {
         Array.prototype.forEach.call(pop('layout').querySelectorAll('.imp-art-pic'), function (cv) {
-            var c = cv.getContext('2d'), key = cv.getAttribute('data-key'), kind = cv.getAttribute('data-art');
-            var ink = window.getComputedStyle(cv).color;
-            c.setTransform(1, 0, 0, 1, 0, 0);
-            c.clearRect(0, 0, 160, 112);
-            c.setTransform(2, 0, 0, 2, 0, 0);
-            c.fillStyle = ink;
-            if (kind === 'shape') {
-                var s = Core.SHAPES.filter(function (x) { return x.key === key; })[0], k = 52 / s.h;
-                c.setTransform(2 * k, 0, 0, 2 * k, 80 - s.w * k, 4);
-                c.fill(Art.path(key), 'evenodd');
-            } else if (kind === 'edge') {
-                Art.edgePath(c, key, { axis: 'y', at: 36, amp: 17, W: 80, H: 56 });
-                c.fill();
-            } else {
-                var cols = posterCols();
-                c.fillStyle = cols.ground;
-                c.fillRect(0, 0, 80, 56);
-                Art.pattern(c, key, { W: 80, H: 56, u: 1.1, x: 40, y: 28, accent: cols.accent, light: '#ffffff' });
-            }
+            var key = cv.getAttribute('data-key');
+            Art.picture(cv, cv.getAttribute('data-art'), key, window.getComputedStyle(cv).color, posterCols(), Core.SHAPES.filter(function (x) { return x.key === key; })[0]);
         });
     }
     renderArtChoices();

@@ -1,9 +1,9 @@
 /*
- * The artwork of a post (Imp/studio): the shapes a photo can be cut to, the
- * edges between a photo and the colour, and the patterns on the colour.
- * Everything is drawn from paths, so it is sharp at any size and takes the
- * post's own colours. The geometry of a layout is ImpCore's; this file only
- * draws. Pure data plus canvas calls: Node loads it for the tests.
+ * The artwork of a post (Imp/studio) and a flyer (ImpPrint/index): the shapes
+ * a photo can be cut to, the edges between a photo and the colour, and the
+ * patterns on the colour. Everything is drawn from paths, so it is sharp at
+ * any size and takes the design's own colours. The geometry of a layout is
+ * ImpCore's and ImpPrintCore's; this file only draws. Pure data plus canvas calls: Node loads it for the tests.
  */
 (function (root, factory) {
     var api = factory();
@@ -129,8 +129,11 @@
             c.fillStyle = d.accent;
             c.globalAlpha = 0.75;
             [[d.W - 7.5 * g, 1.2 * g], [1.2 * g, d.H - 5.5 * g]].forEach(function (p) {
+                var at = [];
+                for (var i = 0; i < 7; i++) for (var j = 0; j < 5; j++) if (free(d, p[0] + i * g, p[1] + j * g)) at.push([p[0] + i * g, p[1] + j * g]);
+                if (at.length < 18) return;   // half a block of dots reads as a mistake
                 c.beginPath();
-                for (var i = 0; i < 7; i++) for (var j = 0; j < 5; j++) if (free(d, p[0] + i * g, p[1] + j * g)) { c.moveTo(p[0] + i * g + r, p[1] + j * g); c.arc(p[0] + i * g, p[1] + j * g, r, 0, Math.PI * 2); }
+                at.forEach(function (q) { c.moveTo(q[0] + r, q[1]); c.arc(q[0], q[1], r, 0, Math.PI * 2); });
                 c.fill();
             });
         },
@@ -165,7 +168,7 @@
             c.globalAlpha = 0.17;
             for (var y = -20 * d.u, i = 0; y < d.H + 20 * d.u; y += step, i++) {
                 c.beginPath();
-                for (var x = 0; x <= d.W + 3 * d.u; x += 3 * d.u) {
+                for (var x = 0; x <= d.W + d.u; x += d.u) {
                     var t = x / d.u, v = y + d.u * (6 * Math.sin(t / 17 + i * 0.21) + 4 * Math.sin(t / 9.5 - i * 0.33));
                     if (x) c.lineTo(x, v); else c.moveTo(x, v);
                 }
@@ -222,8 +225,29 @@
         c.restore();
     }
 
+    // The picture on a choice, on a 160 x 112 canvas: a shape or an edge in `ink`,
+    // a pattern on cols.ground. size: the shape's own box.
+    function picture(cv, kind, key, ink, cols, size) {
+        var c = cv.getContext('2d');
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, 160, 112);
+        c.setTransform(2, 0, 0, 2, 0, 0);
+        c.fillStyle = ink;
+        if (kind === 'shape') {
+            var k = 52 / size.h;
+            c.setTransform(2 * k, 0, 0, 2 * k, 80 - size.w * k, 4);
+            c.fill(path(key), 'evenodd');
+        } else if (kind === 'edge') {
+            if (EDGES[key]) { edgePath(c, key, { axis: 'y', at: 36, amp: 17, W: 80, H: 56 }); c.fill(); } else c.fillRect(0, 28, 80, 28);
+        } else {
+            c.fillStyle = cols.ground;
+            c.fillRect(0, 0, 80, 56);
+            pattern(c, key, { W: 80, H: 56, u: 1.1, x: 40, y: 28, accent: cols.accent, light: cols.light || '#ffffff' });
+        }
+    }
+
     return {
         PATHS: PATHS, EDGE_KEYS: Object.keys(EDGES), PATTERN_KEYS: Object.keys(PATTERNS),
-        path: path, edgePath: edgePath, pattern: pattern
+        path: path, edgePath: edgePath, pattern: pattern, picture: picture
     };
 });

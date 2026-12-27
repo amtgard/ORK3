@@ -31,7 +31,7 @@ You end up with a PDF the exact size of the paper, or a picture to print or to p
 4. **Details.** Tap any words on the preview to change them. Event and recruiting flyers fill in
    the date, time and place from the ORK; the weekday is worked out for you, so it can't be
    wrong. If you type a date yourself, check the weekday once more.
-5. **Layout and Style.** Style holds the color, fonts, logo, photo look and border. Your Brand
+5. **Layout and Style.** Layout shows your flyer in each layout. Style holds the color, fonts, logo, photo look and border. Your Brand
    colors and fonts come first. **See it photocopied** shows how a black-and-white copier prints it.
 6. **QR code.** Choose where the code goes (see *QR codes* below).
 7. **Ready to print?** Read the check list, fix anything it blocks, then download.
@@ -41,21 +41,40 @@ the details and code on white below. On a photo, the color fades in under the wo
 readable. Words grow to fill the page. A **pocket card** prints only the title, the day and time,
 and the code.
 
+### Shapes, edges and patterns
+
+The choices under the layout pictures change with the layout:
+
+- **Photo in a shape** cuts the photo to a **shield, round shield, fireball, flame, phoenix, castle
+  gate, tower** or **banner**. Without a photo, your logo sits in the shape.
+- **Words on a plaque** puts the words on a white plaque over the photo. Without a photo the plaque
+  fills the page.
+- **Edge of the photo** is the line where the photo meets the words: straight, **flames, castle
+  wall, wave, torn paper** or **points**. On **Poster** it is the edge above the details.
+- **Pattern on the color** adds dots, rings, rays, lines, embers, diamonds or a phoenix, faint enough to
+  read over. There is none on a photocopy-friendly flyer, a pocket card or white paper.
+- **Behind the words: White paper** leaves the color out, which saves a lot of ink at home.
+
+**Surprise me** picks a new layout, shape, edge, pattern and title font. Your words, colors, photos,
+QR code and paper stay as they are. Undo brings the last look back. On a phone it is at the top of
+**Layout**.
+
 ### Flyers with several photos
 
-Under **Layout**, the **Several photos** row shows your flyer in seven ways. Each changes shape to
+Under **Layout**, the **Several photos** row shows your flyer in eight ways. Each changes shape to
 fit the number of photos you give it:
 
 - **Poster, side by side**: the poster, with 2 or 3 photos across the top.
 - **Photo grid**: 2 to 4 photos of about the same size.
 - **One big, more small**: a large photo with up to 3 small ones.
 - **Photos around the words**: 2 to 4 photos above and below the words, or on both sides of a wide flyer.
+- **Hanging banners**: 2 or 3 photos as banners hung from the top. Of three, photo 1 is the long one in the middle.
 - **Pinned to a board**, **Taped to a wall** and **Laid on a table**: 2 to 6 printed photos on cork,
   castle stone or wood, tilted and overlapping, with the words on a sheet of paper. Tap
   **Mix them up** under **Photo** until you like how they fall.
 
 Tap photos to add them, and tap one again to take it out. The numbers show their order; in the
-first four, photo 1 gets the best place. When the flyer is full, the next photo you tap takes the place of
+first five, photo 1 gets the best place. When the flyer is full, the next photo you tap takes the place of
 the one you are working on. Tap a photo on the flyer to work on it, then drag, pinch or zoom it.
 Under **Photo** you can also **Put first** or **Take out**.
 

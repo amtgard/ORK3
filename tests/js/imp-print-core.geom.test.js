@@ -126,7 +126,7 @@ test('table and site sign layouts are landscape only', () => {
   assert.deepEqual(P.LAYOUTS.site_sign.orients, ['landscape']);
   assert.deepEqual(P.layoutsFor('letter', 'portrait', 'table_sign'), []);
   assert.deepEqual(P.layoutsFor('letter', 'landscape', 'table_sign'), ['table_sign']);
-  assert.deepEqual(P.layoutsFor('quarter_letter', 'portrait', 'event_handbill'), ['poster', 'photo_hero', 'event_card', 'poster_row', 'photo_grid', 'photo_strip', 'photo_ends', 'photo_board', 'photo_wall', 'photo_table', 'type_only']);
+  assert.deepEqual(P.layoutsFor('quarter_letter', 'portrait', 'event_handbill'), ['poster', 'photo_hero', 'photo_shape', 'photo_plaque', 'event_card', 'poster_row', 'photo_grid', 'photo_strip', 'photo_ends', 'photo_banners', 'photo_board', 'photo_wall', 'photo_table', 'type_only']);
   assert.deepEqual(P.layoutsFor('card_us', 'landscape', 'recruit'), ['photo_hero', 'event_card', 'type_only'], 'a pocket card holds one photo');
   assert.deepEqual(P.layoutsFor('quarter_letter', 'landscape', 'event_handbill'), []);
 });

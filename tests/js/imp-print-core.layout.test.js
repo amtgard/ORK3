@@ -135,9 +135,9 @@ function checkInvariants(L, o) {
     assert.ok(phs.every(i => i.w > 200 && i.h > 200), 'no sliver of a photo');
   }
   // Words on a photo (the poster) always have the ground faded in under them.
-  // On loose prints they lie on a sheet of paper over the photos.
-  if (loose) {
-    const paper = L.items.filter(i => i.kind === 'sheet').pop();
+  // On loose prints and a plaque they lie on paper over the photos.
+  if (loose || (o.layout === 'photo_plaque' && ph)) {
+    const paper = L.items.filter(i => i.kind === 'sheet' || i.kind === 'plaque').pop();
     for (const t of texts) assert.ok(inside(t.box, paper), t.role + ' is on the paper');
     assert.ok(L.items.indexOf(paper) > Math.max(...phs.map(p => L.items.indexOf(p))), 'the paper lies over the prints');
   } else for (const p of phs) for (const t of texts) if (meets(t.box, p)) {
