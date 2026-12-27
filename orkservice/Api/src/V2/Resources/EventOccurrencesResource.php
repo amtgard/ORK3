@@ -232,7 +232,7 @@ final class EventOccurrencesResource
             'longitude' => (float) $q['lng'],
             'distance' => (float) ($q['distance_km'] ?? 40) / self::KM_PER_MILE,
             'start' => $from,
-            'end' => $to,
+            'end' => date('Y-m-d', (int) strtotime($to . ' +1 day')), // the domain stops at this day's midnight, and `to` is inclusive
             'limit' => (int) ($q['limit'] ?? 12),
         ]));
         $rows = $r->isOk() ? (array) ($r->payload()['ParkDays'] ?? []) : self::emptyOnNoRows($r);
@@ -240,7 +240,7 @@ final class EventOccurrencesResource
         $published = array_flip(EventVisibility::publishedOnly($ctx, array_map(static fn (array $x): int => (int) $x['EventId'], $rows)));
         $items = [];
         foreach ($rows as $x) {
-            if (!isset($published[(int) $x['EventId']])) {
+            if (!isset($published[(int) $x['EventId']]) || substr((string) $x['Start'], 0, 10) > $to) {
                 continue;
             }
             $items[] = [

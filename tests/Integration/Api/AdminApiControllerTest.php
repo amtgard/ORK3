@@ -203,6 +203,12 @@ final class AdminApiControllerTest extends TestCase
         $this->assertSame(0, $r['status'], json_encode($r));
         $this->assertSame([5, 'step_up_required'], $this->pair($this->call("update/$id", 'POST', ['scopes' => ['players:read', 'awards:read']])));
         $this->assertSame([5, 'step_up_required'], $this->pair($this->call("update/$id", 'POST', ['allowed_origins' => []])), 'lifting a restriction widens');
+        $soon = gmdate('Y-m-d H:i:s', time() + 86400);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "api_key SET expires_at = '$soon', rate_per_minute = 50 WHERE api_key_id = $id");
+        foreach ([['expires_at' => ''], ['expires_at' => gmdate('Y-m-d H:i:s', time() + 9 * 86400)], ['rate_per_minute' => 51], ['rate_per_minute' => 0], ['quota_per_day' => 9]] as $wider) {
+            $this->assertSame([5, 'step_up_required'], $this->pair($this->call("update/$id", 'POST', $wider)), json_encode($wider));
+        }
+        $this->assertSame(0, $this->call("update/$id", 'POST', ['expires_at' => $soon, 'rate_per_minute' => 40])['status']);
         $this->stepUp();
         $this->assertSame(0, $this->call("update/$id", 'POST', ['allowed_origins' => ['https://a.example', 'https://b.example']])['status']);
     }

@@ -578,7 +578,8 @@ class ApiKey extends Ork3
 
     /**
      * Rotation. An ordinary key: a successor with the same settings (key returned once) is created
-     * at once and the old key's expiry becomes now + grace (or its own, if earlier). An acting key:
+     * at once and the old key's expiry becomes now + grace (or its own, if earlier); it cannot be
+     * rotated again, since its own expiry is no longer the one a successor should copy. An acting key:
      * the successor is a new pending request carrying the grace days; the old key stays active
      * until the owner confirms the successor, then expires after the grace.
      */
@@ -657,8 +658,26 @@ class ApiKey extends Ork3
         if (isset($v['error'])) {
             return $v;
         }
-        // The successor and the old key's grace commit or roll back together.
+        // The successor and the old key's grace commit or roll back together, under a lock on the old key, so a rotate sent
+        // twice cannot leave two live successors.
         $this->db->BeginTrans();
+        try {
+            $locked = $this->rows(
+                'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = :id AND status = \'active\' FOR UPDATE',
+                ['id' => $id]
+            );
+            $earlier = $this->rows(
+                'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = :id LIMIT 1',
+                ['id' => $id]
+            );
+        } catch (\Throwable $e) {
+            $this->db->RollbackTrans();
+            throw $e;
+        }
+        if (!$locked || $earlier) {
+            $this->db->RollbackTrans();
+            return $this->fail('conflict', !$locked ? 'Only an active key can be rotated' : 'This key was already rotated; rotate its successor, or issue a new key');
+        }
         $made = $this->insert_new($v['spec'], 'active', $actor_id, $id, 0, true);
         if (!$made['ok']) {
             $this->db->RollbackTrans();

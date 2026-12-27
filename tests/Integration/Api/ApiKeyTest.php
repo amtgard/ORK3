@@ -683,6 +683,19 @@ final class ApiKeyTest extends TestCase
         $this->assertArrayNotHasKey('secret_hash', $new['record']);
     }
 
+    public function testAKeyIsRotatedOnlyOnce(): void
+    {
+        $id = $this->issue()['record']['api_key_id'];
+        $first = $this->api->rotate_key($id, 7, $this->admin);
+        $this->kf->track($first['record']['api_key_id']);
+        $this->assertNull($first['record']['expires_at']);
+        $this->assertSame('conflict', $this->api->rotate_key($id, 7, $this->admin)['error']);
+        $next = $this->api->rotate_key($first['record']['api_key_id'], 7, $this->admin);
+        $this->assertTrue($next['ok'], json_encode($next));
+        $this->kf->track($next['record']['api_key_id']);
+        $this->assertNull($next['record']['expires_at'], 'the successor carries the real expiry on');
+    }
+
     public function testRotateKeepsAnEarlierOldExpiry(): void
     {
         $soon = gmdate('Y-m-d H:i:s', time() + 3600);

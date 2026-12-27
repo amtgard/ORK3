@@ -682,8 +682,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame('https://example.org/orig', $row['url'], 'an unsent property is kept');
         $this->assertSame('https://maps.example.org/o', $row['map_url']);
         $this->assertSame('2027-03-01 10:00:00', $row['event_start']);
-        // the domain keeps a country only beside an address, city, province or postal code: with none, it is blanked
-        $this->assertSame('', $row['country']);
+        $this->assertSame('US', $row['country'], 'a country with no other address part is kept');
         $this->assertSame('Meeting', $row['event_type'], 'the type is kept');
         $this->assertSame(1, (int) $row['current'], 'current is untouched');
         $this->assertSame([['Orig fee', 5.0]], $this->feesOf($o));

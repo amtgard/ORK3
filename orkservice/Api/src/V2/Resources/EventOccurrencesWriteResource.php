@@ -136,7 +136,7 @@ final class EventOccurrencesWriteResource
             . 'the occurrence is created. The change is read, merged and written in one request, so two simultaneous changes can overwrite '
             . 'each other, and it is made in up to three steps (details, then fees and links, then type): a failure after the first leaves '
             . 'the earlier steps in place. An address is looked up on the map whenever the occurrence has one, which can refresh the '
-            . 'coordinates; an occurrence with no address, city, province or postal code keeps no country either.  Needs manage authority over the event: its officers and staff holding the manage flag. An occurrence that is not '
+            . 'coordinates. Needs manage authority over the event: its officers and staff holding the manage flag. An occurrence that is not '
             . 'this event\'s, or belongs to a draft the caller may not see, is 404.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],

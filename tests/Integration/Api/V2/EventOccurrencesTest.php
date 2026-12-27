@@ -244,6 +244,10 @@ final class EventOccurrencesTest extends ApiTestCase
         $row = array_values(array_filter($this->json($r)['data'], fn ($x) => $x['occurrence_id'] === $this->w->publishedOcc))[0];
         $this->assertSame('2026-12-12T10:00:00', $row['start']);
         $this->assertLessThan(1.0, $row['distance_km']);
+        foreach (['2026-12-12' => true, '2026-12-11' => false] as $day => $listed) {
+            $r = $this->call('GET', '/v2/events/nearby', ['key' => self::ACCOUNT_KEY, 'actor' => $this->w->creator, 'query' => ['from' => '2026-12-01', 'to' => $day] + $query]);
+            $this->assertSame($listed, in_array($this->w->publishedOcc, array_column($this->json($r)['data'], 'occurrence_id'), true), "to $day is inclusive");
+        }
     }
 
     public function testNearbyValidation(): void

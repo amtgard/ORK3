@@ -278,7 +278,7 @@ class Model_AdminApi extends Model
         return $c;
     }
 
-    /** True when the change adds scopes, origins or IPs, or lifts a restriction (a list emptied). */
+    /** True when the change adds scopes, origins or IPs, lifts a restriction (a list emptied), extends the expiry or raises a limit. */
     public function update_widens(int $id, array $changes): bool
     {
         $cur = $this->keys()->find_by_id($id);
@@ -297,6 +297,18 @@ class Model_AdminApi extends Model
             if ($f !== 'scopes' && $old && !$new) {
                 return true;
             }
+        }
+        foreach (['rate_per_minute', 'quota_per_day'] as $f) {
+            // 0 is the default limit, which may be above or below a set one: moving to or from it counts as raising.
+            $new = (int)($changes[$f] ?? $cur[$f]);
+            $old = (int)$cur[$f];
+            if ($new !== $old && ($new === 0 || $old === 0 || $new > $old)) {
+                return true;
+            }
+        }
+        if (array_key_exists('expires_at', $changes) && $cur['expires_at'] !== null) {
+            $new = $changes['expires_at'] === null ? false : strtotime((string)$changes['expires_at'] . ' UTC');
+            return $new === false || $new > strtotime($cur['expires_at'] . ' UTC');
         }
         return false;
     }

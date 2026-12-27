@@ -469,6 +469,16 @@ class ApiDataEvents extends Ork3
         if (self::status_of($r) !== 0) {
             return self::flat_status($r);
         }
+        if ($req['Country'] !== '' && trim($req['Address'] . $req['City'] . $req['Province'] . $req['PostalCode']) === '') {
+            // The domain blanks the country with an empty address; a country alone is a location here.
+            $this->db->Clear();
+            $this->db->country = $req['Country'];
+            $this->db->oid = $occurrence_id;
+            $this->db->now = date('Y-m-d H:i:s');
+            if (!$this->db->ExecuteChecked('UPDATE ' . DB_PREFIX . 'event_calendardetail SET country = :country, modified = :now WHERE event_calendardetail_id = :oid')) {
+                return ProcessingError('The country could not be saved.');
+            }
+        }
         if (array_key_exists('fees', $changes) || array_key_exists('links', $changes)) {
             $sync = $this->sync_fees_links(
                 $token,
