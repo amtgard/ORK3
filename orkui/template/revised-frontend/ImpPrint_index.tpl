@@ -255,7 +255,8 @@ foreach ($ppTemplates as $ppT):
                 <div class="imp-stage-bar impp-stage-bar" id="impp-stage-bar" role="group" aria-label="Edit history and checks">
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="impp-undo" aria-keyshortcuts="Control+Z Meta+Z" data-tip="Undo (Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i><span class="imp-btn-label">Undo</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="impp-redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" data-tip="Redo (Shift + Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i><span class="imp-btn-label">Redo</span></button>
-                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-reset" data-tip="Back to how this flyer started. Undo brings it back."><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Reset all</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-shuffle" data-tip="A new layout, shape and font. Your words, colors and photos stay, and Undo brings the last look back."><i class="fas fa-dice" aria-hidden="true"></i><span>Surprise me</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="impp-reset" aria-label="Reset all" data-tip="Reset all: back to how this flyer started. Undo brings it back."><i class="fas fa-eraser" aria-hidden="true"></i><span class="imp-btn-label">Reset all</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm impp-preflight-btn" id="impp-preflight-btn" aria-expanded="false" aria-controls="impp-preflight"><i class="fas fa-list-check" aria-hidden="true"></i><span>Ready to print?</span><span class="impp-count" id="impp-preflight-count" hidden></span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-gray" aria-pressed="false" data-tip="How the flyer looks on a black-and-white copier"><i class="fas fa-circle-half-stroke" aria-hidden="true"></i><span>See it photocopied</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-guides" aria-pressed="false" data-tip="Keep words and QR codes inside the blue line, so none are cut off"><i class="fas fa-expand" aria-hidden="true"></i><span>Show where it gets cut</span></button>
@@ -468,6 +469,7 @@ foreach ($ppTemplates as $ppT):
 <script src="<?= $ppH($ppJs('imp/imp-brand-core.js')) ?>"></script>
 <?php endif; ?>
 <script src="<?= $ppH($ppJs('imp/imp-print-core.js')) ?>"></script>
+<script src="<?= $ppH($ppJs('imp/imp-post-art.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-print-paint.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-file.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-print-export.js')) ?>"></script>

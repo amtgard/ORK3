@@ -267,5 +267,6 @@ $pdConfig = [
 <script src="<?= $pdH($pdJs('imp/imp-brand-core.js')) ?>"></script>
 <?php endif; ?>
 <script src="<?= $pdH($pdJs('imp/imp-print-core.js')) ?>"></script>
+<script src="<?= $pdH($pdJs('imp/imp-post-art.js')) ?>"></script>
 <script src="<?= $pdH($pdJs('imp/imp-print-paint.js')) ?>"></script>
 <script src="<?= $pdH($pdJs('imp/imp-print-designs.js')) ?>"></script>

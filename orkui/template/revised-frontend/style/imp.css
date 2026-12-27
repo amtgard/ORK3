@@ -2780,7 +2780,7 @@ html[data-theme="dark"] .imp-plan-uses { color: var(--ork-text); }
 html[data-theme="dark"] .imp-root [data-press-count][data-over="1"] { color: var(--ork-badge-red-text); }
 .imp-font-sample { font-size: 16px; line-height: 1.25; color: var(--ork-text); }
 
-/* Layout picker: a grid of mini diagrams (photo outline, colour fill, shield). */
+/* Layout picker: this very post, small, in each layout; then the shapes, edges and patterns. */
 .imp-layout-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2810,14 +2810,18 @@ html[data-theme="dark"] .imp-root [data-press-count][data-over="1"] { color: var
 .imp-layout-opt input:checked + .imp-layout-card { border-color: var(--imp-btn-bg); box-shadow: inset 0 0 0 1px var(--imp-btn-bg); color: var(--ork-text); }
 .imp-layout-opt input:focus-visible + .imp-layout-card { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 html[data-theme="dark"] .imp-layout-opt input:checked + .imp-layout-card { border-color: var(--imp-focus); box-shadow: inset 0 0 0 1px var(--imp-focus); }
-.imp-layout-icon { display: block; color: var(--imp-btn-bg); }
-html[data-theme="dark"] .imp-layout-icon { color: var(--imp-focus); }
-.imp-li-photo { fill: var(--ork-bg-inset); stroke: var(--ork-text-muted); stroke-width: 1; }
-.imp-li-fill { fill: currentColor; }
-.imp-li-tint { fill: currentColor; opacity: 0.35; }
-.imp-li-ink { fill: var(--ork-card-bg); }
-.imp-li-rule { fill: none; stroke: var(--ork-card-bg); stroke-width: 0.8; }
-.imp-li-shield { fill: var(--ork-text-secondary); stroke: var(--ork-card-bg); stroke-width: 0.6; }
+/* On a phone "Surprise me" is in the Layout sheet, with the picture in view above it. */
+.imp-shuffle-phone { display: none; }
+/* One height for every size's picture, so the names line up. */
+.imp-layout-pic { display: flex; align-items: center; justify-content: center; width: 100%; height: 92px; }
+.imp-layout-pic canvas { display: block; max-width: 100%; border-radius: 2px; }
+.imp-layout-h { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
+.imp-layout-h:first-child { margin-top: 0; }
+.imp-art-pic { display: block; width: 40px; height: 28px; color: var(--imp-btn-bg); }
+html[data-theme="dark"] .imp-art-pic { color: var(--imp-focus); }
+.imp-art-pic[data-art="pattern"] { width: 68px; height: 48px; border-radius: 3px; }
+.imp-art-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+
 
 /* The text fields a layout uses. */
 .imp-fields { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
@@ -3092,6 +3096,11 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
     color: var(--ork-text-secondary);
 }
 .imp-stage-hist { display: flex; gap: 4px; flex: 0 0 auto; }
+/* Beside the narrow canvas of a tablet, the dice alone. */
+@media (min-width: 701px) and (max-width: 1100px) {
+    #imp-shuffle > i, #impp-shuffle > i { margin-right: 0; }
+    #imp-shuffle > span, #impp-shuffle > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 
 @media (min-width: 701px) {
     /* The history bar is the canvas panel's head. */
@@ -3193,7 +3202,7 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
         padding: 2px;
     }
     #imp-studio .imp-size-tb { max-width: none; width: 100%; }
-    #imp-studio .imp-layout-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #imp-studio .imp-layout-grid:not(.imp-art-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* The caption panel in two columns. */
@@ -3375,7 +3384,9 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
     .imp-range input[type="range"] { min-height: 44px; }
     .imp-event-opt { min-height: 44px; }
     .imp-field .imp-input { min-height: 44px; font-size: 16px; }
-    .imp-layout-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+    .imp-layout-grid:not(.imp-art-grid) { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+    .imp-btn.imp-shuffle-phone { display: flex; width: 100%; justify-content: center; }
+    .imp-hint.imp-shuffle-phone { display: block; margin: 6px 0 10px; }
     .imp-caption-row .imp-btn { min-height: 44px; }
     .imp-sw { width: 44px; height: 44px; }
     .imp-stage-bar { justify-content: stretch; padding: 0 2px; }

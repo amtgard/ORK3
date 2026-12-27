@@ -151,7 +151,7 @@ test('every layout x size x side x badge x shield setting x wordmark keeps the c
 });
 
 test('layout list: the picker order and the fields each layout asks for', () => {
-  assert.deepEqual(LAYOUTS, ['poster_event', 'poster_headline', 'poster_award', 'lower_third', 'top_banner', 'side_panel', 'crest_card', 'event_card', 'award_card', 'corner_tag', 'split', 'watermark', 'none']);
+  assert.deepEqual(LAYOUTS, ['poster_event', 'poster_headline', 'poster_award', 'lower_third', 'top_banner', 'side_panel', 'crest_card', 'event_card', 'award_card', 'corner_tag', 'split', 'shape', 'bleed', 'spotlight', 'banners', 'edge', 'notch', 'block', 'prints', 'letters', 'plaque', 'watermark', 'none']);
   const f = Object.fromEntries(C.LAYOUTS.map(l => [l.key, l.fields]));
   assert.deepEqual(f.event_card, ['title', 'date', 'place']);
   assert.deepEqual(f.award_card, ['rank', 'title', 'award']);
@@ -160,7 +160,7 @@ test('layout list: the picker order and the fields each layout asks for', () => 
   assert.deepEqual(f.poster_headline, ['title', 'subtitle']);
   assert.deepEqual(f.poster_award, ['eyebrow', 'title', 'award']);
   // Retired layouts leave the picker but stay in the list: a saved post still opens on them.
-  assert.deepEqual(C.LAYOUTS.filter(l => !l.retired).map(l => l.key), ['poster_event', 'poster_headline', 'poster_award', 'lower_third', 'split', 'none']);
+  assert.deepEqual(C.LAYOUTS.filter(l => !l.retired).map(l => l.key), ['poster_event', 'poster_headline', 'poster_award', 'lower_third', 'split', 'shape', 'bleed', 'spotlight', 'banners', 'edge', 'notch', 'block', 'prints', 'letters', 'plaque', 'none']);
 });
 
 test('round-1 frames are the lower third with the band or break placement', () => {

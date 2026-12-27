@@ -29,7 +29,7 @@ class ImpPrint
 
     public const PRODUCTS = ['letter', 'a4', 'tabloid', 'a3', 'half_letter', 'quarter_letter', 'a5', 'a6', 'card_us', 'card_iso'];
 
-    public const LAYOUTS = ['poster', 'photo_hero', 'event_card', 'poster_row', 'photo_grid', 'photo_strip', 'photo_ends', 'photo_board', 'photo_wall', 'photo_table', 'type_only', 'table_sign', 'site_sign'];
+    public const LAYOUTS = ['poster', 'photo_hero', 'photo_shape', 'photo_plaque', 'event_card', 'poster_row', 'photo_grid', 'photo_strip', 'photo_ends', 'photo_banners', 'photo_board', 'photo_wall', 'photo_table', 'type_only', 'table_sign', 'site_sign'];
 
     public const EVENT_LIST_LIMIT = 25;
 

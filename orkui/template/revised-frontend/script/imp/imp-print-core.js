@@ -12,7 +12,10 @@
  * floor and grown to fill its room, the drop order, the cut fallback). Words
  * go on a photo only in the poster layout, and only where the ground color is
  * faded in under them (item kind 'fade'; the poster also draws 'pill', its
- * date, and 'poly', its crossed swords). Then the enforced photo credit (`creditBlocked` instead of a
+ * date, and 'poly', its crossed swords). Artwork (artFor(): which a layout
+ * takes): a photo item's `mask` (a shape of ImpCore.SHAPES), 'shape', 'edge',
+ * 'pattern' (under the words, with the boxes to keep clear) and 'plaque';
+ * shuffleLook() is "Surprise me". Then the enforced photo credit (`creditBlocked` instead of a
  * credit under 7 pt), photo crop and the resolution meter, QR sizing,
  * matrices and runs (the printed address whole or absent, never cut),
  * the "Ready to print?" preflight and the printing instructions.
@@ -194,26 +197,50 @@
     var FLYER_JOBS = ['recruit', 'event_poster', 'event_handbill', 'custom'];
     // max: how many photos a layout holds. One that holds several needs at least
     // PHOTOS_MIN, and arranges as many as it is given. share: Photo share sizes it.
-    // scatter: loose prints on that SCATTER surface, which may overlap.
+    // scatter: loose prints on that SCATTER surface, which may overlap. shape, ground,
+    // pattern: the layout takes that style. edge: it takes one, and this is its own.
     var PHOTOS_MIN = 2;
     var LAYOUTS = {
-        poster: { key: 'poster', label: 'Poster', orients: BOTH, photo: true, max: 1, jobs: FLYER_JOBS, notCards: true },
-        photo_hero: { key: 'photo_hero', label: 'Photo on top', orients: BOTH, photo: true, max: 1, share: true, jobs: FLYER_JOBS },
-        event_card: { key: 'event_card', label: 'Event card', orients: BOTH, photo: true, max: 1, jobs: FLYER_JOBS },
-        poster_row: { key: 'poster_row', label: 'Poster, side by side', orients: BOTH, photo: true, max: 3, jobs: FLYER_JOBS, notCards: true },
-        photo_grid: { key: 'photo_grid', label: 'Photo grid', orients: BOTH, photo: true, max: 4, share: true, jobs: FLYER_JOBS, notCards: true },
-        photo_strip: { key: 'photo_strip', label: 'One big, more small', orients: BOTH, photo: true, max: 4, share: true, jobs: FLYER_JOBS, notCards: true },
-        photo_ends: { key: 'photo_ends', label: 'Photos around the words', orients: BOTH, photo: true, max: 4, share: true, jobs: FLYER_JOBS, notCards: true },
+        poster: { key: 'poster', label: 'Poster', orients: BOTH, photo: true, max: 1, edge: 'battlements', pattern: true, jobs: FLYER_JOBS, notCards: true },
+        photo_hero: { key: 'photo_hero', label: 'Photo on top', orients: BOTH, photo: true, max: 1, share: true, edge: 'straight', ground: true, pattern: true, jobs: FLYER_JOBS },
+        event_card: { key: 'event_card', label: 'Event card', orients: BOTH, photo: true, max: 1, edge: 'straight', ground: true, pattern: true, jobs: FLYER_JOBS },
+        photo_shape: { key: 'photo_shape', label: 'Photo in a shape', orients: BOTH, photo: true, max: 1, share: true, shape: true, ground: true, pattern: true, jobs: FLYER_JOBS, notCards: true },
+        photo_plaque: { key: 'photo_plaque', label: 'Words on a plaque', orients: BOTH, photo: true, max: 1, share: true, pattern: true, jobs: FLYER_JOBS, notCards: true },
+        poster_row: { key: 'poster_row', label: 'Poster, side by side', orients: BOTH, photo: true, max: 3, edge: 'battlements', jobs: FLYER_JOBS, notCards: true },
+        photo_grid: { key: 'photo_grid', label: 'Photo grid', orients: BOTH, photo: true, max: 4, share: true, edge: 'straight', ground: true, pattern: true, jobs: FLYER_JOBS, notCards: true },
+        photo_strip: { key: 'photo_strip', label: 'One big, more small', orients: BOTH, photo: true, max: 4, share: true, edge: 'straight', ground: true, pattern: true, jobs: FLYER_JOBS, notCards: true },
+        photo_ends: { key: 'photo_ends', label: 'Photos around the words', orients: BOTH, photo: true, max: 4, share: true, ground: true, pattern: true, jobs: FLYER_JOBS, notCards: true },
+        photo_banners: { key: 'photo_banners', label: 'Hanging banners', orients: BOTH, photo: true, max: 3, share: true, ground: true, pattern: true, jobs: FLYER_JOBS, notCards: true },
         photo_board: { key: 'photo_board', label: 'Pinned to a board', orients: BOTH, photo: true, max: 6, share: true, scatter: 'board', jobs: FLYER_JOBS, notCards: true },
         photo_wall: { key: 'photo_wall', label: 'Taped to a wall', orients: BOTH, photo: true, max: 6, share: true, scatter: 'wall', jobs: FLYER_JOBS, notCards: true },
         photo_table: { key: 'photo_table', label: 'Laid on a table', orients: BOTH, photo: true, max: 6, share: true, scatter: 'table', jobs: FLYER_JOBS, notCards: true },
-        type_only: { key: 'type_only', label: 'Words only', orients: BOTH, photo: false, jobs: FLYER_JOBS },
+        type_only: { key: 'type_only', label: 'Words only', orients: BOTH, photo: false, pattern: true, jobs: FLYER_JOBS },
         table_sign: { key: 'table_sign', label: 'Table sign', orients: ['landscape'], photo: false, jobs: ['table_sign'] },
         site_sign: { key: 'site_sign', label: 'Site sign', orients: ['landscape'], photo: false, jobs: ['site_sign'] }
     };
-    var LAYOUT_KEYS = ['poster', 'photo_hero', 'event_card', 'poster_row', 'photo_grid', 'photo_strip', 'photo_ends', 'photo_board', 'photo_wall', 'photo_table', 'type_only', 'table_sign', 'site_sign'];
+    var LAYOUT_KEYS = ['poster', 'photo_hero', 'photo_shape', 'photo_plaque', 'event_card', 'poster_row', 'photo_grid', 'photo_strip', 'photo_ends', 'photo_banners', 'photo_board', 'photo_wall', 'photo_table', 'type_only', 'table_sign', 'site_sign'];
     /** True for a layout that holds several photos. */
     function isMulti(layoutKey) { return !!LAYOUTS[layoutKey] && LAYOUTS[layoutKey].max > 1; }
+
+    var SHAPE_KEYS = ImpCore.SHAPES.map(keyOf), PATTERN_KEYS = ImpCore.PATTERNS.map(keyOf);
+    var EDGES = [{ key: 'straight', label: 'Straight' }].concat(ImpCore.EDGES), EDGE_KEYS = EDGES.map(keyOf);
+    function keyOf(o) { return o.key; }
+    function shapeOf(key) { return ImpCore.SHAPES[SHAPE_KEYS.indexOf(key)]; }
+    /**
+     * Which art choices change this design: {shape, edge (the one in use, or ''),
+     * ground, pattern}. A photocopy-friendly flyer is always bare white paper, and
+     * a pocket card is too small for a pattern.
+     */
+    function artFor(d) {
+        var F = LAYOUTS[d.layout], n = d.photos.length, color = !d.style.mono;
+        var ground = !!F.ground && color && (n > 0 || F.shape || F.max > 1);
+        return {
+            shape: !!F.shape,
+            edge: F.edge ? d.style.edge || F.edge : '',
+            ground: ground,
+            pattern: !!F.pattern && color && PRODUCTS[d.product].cls !== 'card' && !(F.key === 'poster' && n) && !(ground && d.style.ground === 'paper')
+        };
+    }
 
     function jobProducts(job) {
         var J = JOBS[job];
@@ -851,7 +878,8 @@
                 accent: '', look: defaultLook(),
                 border: 'none', hero: 'M',
                 badge: { show: true, side: 'left', size: 'M', mark: '', markTouched: false },
-                wordmark: true, mono: false, layoutTouched: false, mix: 0
+                wordmark: true, mono: false, layoutTouched: false, mix: 0,
+                shape: 'shield', edge: '', pattern: 'none', ground: 'color'
             },
             fill: { kind: 'none', eventId: 0, detailId: 0, parkId: 0, snapshot: null }
         };
@@ -959,7 +987,11 @@
             wordmark: s.wordmark !== false,
             mono: bool(s.mono),
             layoutTouched: bool(s.layoutTouched),
-            mix: int(s.mix, 0, MIXES - 1)
+            mix: int(s.mix, 0, MIXES - 1),
+            shape: oneOf(s.shape, SHAPE_KEYS, 'shield'),
+            edge: oneOf(s.edge, EDGE_KEYS, ''),   // '': the layout's own
+            pattern: oneOf(s.pattern, PATTERN_KEYS, 'none'),
+            ground: oneOf(s.ground, ['color', 'paper'], 'color')
         };
 
         var f = isObj(r.fill) ? r.fill : {};
@@ -1370,8 +1402,9 @@
         var z = num(isObj(ref) ? ref.zoom : 1, 1, 4, 1);
         var w = bw / z, h = bh / z;
         var fx = num(isObj(ref) ? ref.fx : 0.5, 0, 1, 0.5), fy = num(isObj(ref) ? ref.fy : 0.5, 0, 1, 0.5);
-        var x = Math.min(Math.max(fx * d.w - w / 2, 0), d.w - w);
-        var y = Math.min(Math.max(fy * d.h - h / 2, 0), d.h - h);
+        // The subject goes to the middle of the slot, or to (ax, ay) of it: a fireball's middle is not its box's.
+        var x = Math.min(Math.max(fx * d.w - w * num(slot.ax, 0, 1, 0.5), 0), d.w - w);
+        var y = Math.min(Math.max(fy * d.h - h * num(slot.ay, 0, 1, 0.5), 0), d.h - h);
         return { x: x, y: y, w: w, h: h };
     }
     function refCopy(ref) {
@@ -1618,6 +1651,8 @@
         return out;
     }
     var BADGE_U = { S: 9, M: 12, L: 15 };
+    // How far each edge reaches over the photo (u), and how far its line dips the other way, as a part of that.
+    var EDGE_AMP = { flames: 6.5, battlements: 4, waves: 4, torn: 3, points: 3.5 }, EDGE_DIP = { waves: 0.36 };
     var GROW = 2.4;                    // how far past its start size text may grow into free space (k)
     var ACCENT = '#f2b233';            // the date pill when the group has no accent of its own
 
@@ -2276,6 +2311,7 @@
                 if (cls === 'card') return cardBlocks(area);
                 var bl = [];
                 if (o.badgeRow) bl.push(badgeRowBlock(area));
+                else if (o.nameRow) bl.push(wordmarkBlock(area));
                 var at = bl.length;
                 if (o.header) bl = bl.concat(headerBlock(area));
                 else bl.push(textBlock('title', d.text.title, 'title', sz.title, fl.titlePx, 3, { area: area, ink: o.titleInk, edit: 'text.title' }));
@@ -2308,6 +2344,43 @@
             });
         }
         var tileN = Math.max(PHOTOS_MIN, d.photos.length);
+        var art = artFor(d), PATTERN = null;
+        // The ground behind the words, and the color that outlines artwork lying on it.
+        var GROUND = art.ground && d.style.ground === 'paper' ? PAPER_AREA : BAND;
+        function rimOn(area) { return mono ? INK : (area === PAPER_AREA ? ruleColor : brightOn(area.on, area.ink)); }
+        // The group's accent where it shows on this color, else the house gold, else the ink.
+        function brightOn(base, ink) {
+            var a = d.style.accent && ImpCore.contrastRatio(d.style.accent, base) >= 1.8 ? d.style.accent : ACCENT;
+            return ImpCore.contrastRatio(a, base) >= 1.8 ? a : ink;
+        }
+        // A shade off the color r is filled with. (x, y): where rings and rays start.
+        // Light enough that words on it stay as easy to read; its specks keep clear of them.
+        function pattern(r, x, y, cut) {
+            if (!art.pattern || d.style.pattern === 'none') return;
+            PATTERN = push({ kind: 'pattern', look: d.style.pattern, x: r.x, y: r.y, w: r.w, h: r.h, u: u, px: x - r.x, py: y - r.y,
+                accent: brightOn(BAND.on, BAND.ink), light: mixHex(BAND.on, BAND.ink, 0.6), edge: cut || null, busy: [] });
+        }
+        function keepClear() {
+            if (!PATTERN) return;
+            L.items.forEach(function (i) {
+                var b = i.kind === 'text' ? i.box : (i.kind === 'qr' ? rect(i.x, i.y, i.size, i.size) : (['badge', 'pill', 'plaque', 'shape'].indexOf(i.kind) >= 0 || i.mask ? i : null));
+                if (b) PATTERN.busy.push(rect(b.x - PATTERN.x, b.y - PATTERN.y, b.w, b.h));
+            });
+        }
+        // The colored side r of a cut edge, reaching over what is above it (or left of it).
+        function cutEdge(r, side, stops, rimColor) {
+            var amp = EDGE_AMP[art.edge] * u, rim = mono ? pt(2.5) : 0.8 * u, up = amp * 1.3 + rim, y = side === 'top';
+            return push({
+                kind: 'edge', look: art.edge, side: side, at: (y ? r.y : r.x) - (EDGE_DIP[art.edge] || 0) * amp, amp: amp, box: r,
+                x: r.x - (y ? 0 : up), y: r.y - (y ? up : 0), w: r.w + (y ? 0 : up), h: r.h + (y ? up : 0),
+                stops: mono ? [PAPER] : stops.slice(), angle: d.style.fill.angle, rim: rim, rimColor: rimColor, role: 'edge'
+            });
+        }
+        function cutBand(r, role, area, side) {
+            var it = fillItem(bg(r), role, area.stops);
+            if (area === PAPER_AREA || art.edge !== 'straight') delete it.stroke;
+            return art.edge && art.edge !== 'straight' ? cutEdge(bg(r), side, area.stops, rimOn(area)) : null;
+        }
         var PINS = [d.style.accent || '#d62828', '#1f6fb2', '#f0b429', '#2f8f4e'];
         // The landscape photo share, narrowed only when the panel would be too
         // narrow for the QR block at its size (qrColumn keeps the plate to 60%
@@ -2332,17 +2405,19 @@
             var area;
             if (hasPhoto) {
                 photoArea(top, split, 0, tileN);
-                fillItem(bg(rest), 'band', BAND.stops);
-                area = BAND;
+                area = GROUND;
             } else {
                 fillItem(bg(top), 'panel', BAND.stops);
-                markPanel(inner(top), BAND, 0.4);
+                pattern(bg(top), top.x + top.w / 2, top.y + top.h / 2);
                 area = PAPER_AREA;
             }
+            var cut = cutBand(rest, 'band', area, portraitArr ? 'top' : 'left');
+            if (hasPhoto) pattern(bg(rest), portraitArr ? rest.x + rest.w / 2 : rest.x, rest.y, cut);
+            else markPanel(inner(top), BAND, 0.4);
             content(inner(rest), {
                 area: area, credit: hasPhoto,
                 creditAt: portraitArr ? 'top' : 'bottom', creditAlign: portraitArr ? 'right' : 'left',
-                qr: 'column', blocks: flyerBlocks({ badgeRow: hasPhoto, header: isEvent })
+                qr: 'column', blocks: flyerBlocks({ badgeRow: hasPhoto, header: isEvent, titleInk: area === PAPER_AREA && hasPhoto ? onPaper : undefined })
             });
         }
         // The words on a band across the middle, photos above and below (beside, when it's wide).
@@ -2355,10 +2430,83 @@
             var mid = tall ? rect(frame.x, frame.y + side, frame.w, frame.h - 2 * side) : rect(frame.x + side, frame.y, frame.w - 2 * side, frame.h);
             photoArea(a, 'even', 0, first);
             photoArea(b, 'even', first, tileN - first);
-            fillItem(bg(mid), 'band', BAND.stops);
+            var it = fillItem(bg(mid), 'band', GROUND.stops);
+            if (GROUND === PAPER_AREA) delete it.stroke;
+            pattern(bg(mid), mid.x + mid.w / 2, mid.y + mid.h / 2);
             content(inner(mid), {
-                area: BAND, credit: true, creditAt: 'bottom', creditAlign: 'left',
+                area: GROUND, credit: true, creditAt: 'bottom', creditAlign: 'left',
                 qr: 'column', blocks: flyerBlocks({ badgeRow: true })
+            });
+        }
+        // The page is one color; the artwork takes the top of it (the left, when it's wide). -> the two parts.
+        function artPage(share, across) {
+            fillItem(bg(frame), GROUND === PAPER_AREA || mono ? 'paper' : 'band', mono ? [PAPER] : GROUND.stops);
+            var a = portraitArr ? frame.h * share : frame.w * landShare(across || 0.46);
+            return portraitArr ? { art: rect(frame.x, frame.y, frame.w, a), words: rect(frame.x, frame.y + a, frame.w, frame.h - a) }
+                : { art: rect(frame.x, frame.y, a, frame.h), words: rect(frame.x + a, frame.y, frame.w - a, frame.h) };
+        }
+        // One photo cut to a shape. Without a photo the shape carries the group's mark.
+        function photoShape() {
+            var parts = artPage(HERO_SHARE[d.style.hero] - 0.07), Z = interR(insetR(parts.art, 1.5 * u), TS), S = shapeOf(d.style.shape);
+            var k = Math.min(Z.w / S.w, Z.h / S.h), w = S.w * k, h = S.h * k, rim = (S.key === 'phoenix' ? 0.5 : 1.1) * u;   // its feathers are finer than a full outline
+            var x = Z.x + (Z.w - w) / 2, y = Z.y + (Z.h - h) / 2, color = rimOn(GROUND);
+            pattern(bg(frame), x + w * S.fx, y + h * S.fy);
+            var o = { ref: 0, x: x, y: y, w: w, h: h, mask: S.key, rim: rim, rimColor: color };
+            if (hasPhoto) {
+                L.photoRects.push(insetR(o, -rim));
+                o.kind = 'photo'; o.ax = S.fx; o.ay = S.fy;
+                push(o);
+            } else {
+                var on = mono ? PAPER : (GROUND === PAPER_AREA ? BAND.on : color), bd = badgeDims(), side = Math.min(w, h) * 0.46;
+                o.kind = 'shape'; o.color = on; o.rim = mono ? rim : 0;
+                push(o);
+                if (bd && S.key !== 'phoenix') {
+                    var bw = Math.min(side, side * bd.ar), bh = bw / bd.ar;
+                    badgeItem(x + w * S.fx - bw / 2, y + h * S.fy - bh / 2, bw, bh);
+                }
+            }
+            content(inner(parts.words), {
+                area: GROUND, credit: hasPhoto, creditAt: 'bottom', creditAlign: 'left', qr: 'column',
+                blocks: flyerBlocks({ badgeRow: !L.badge, nameRow: !!L.badge, titleInk: GROUND === PAPER_AREA ? onPaper : undefined })
+            });
+        }
+        // Two or three photos as banners hung from the top edge, the first of three in the middle.
+        function photoBanners() {
+            var parts = artPage(HERO_SHARE[d.style.hero] - 0.08, 0.5), Z = interR(insetR(parts.art, pad), TS), rim = 0.9 * u, g0 = 3.5 * u;
+            var top = bg(frame).y, w = (Z.w - g0 * (tileN - 1)) / tileN, long = Z.y + Z.h * (portraitArr ? 1 : 0.94) - top;
+            pattern(bg(frame), parts.art.x + parts.art.w / 2, frame.y);
+            (tileN === 3 ? [1, 0, 2] : [0, 1]).forEach(function (ref, i) {
+                var it = { kind: 'photo', x: Z.x + i * (w + g0), y: top, w: w, h: ref ? long * 0.88 : long, ref: ref, mask: 'banner', tail: 0.16 * w, rim: rim, rimColor: rimOn(GROUND) };
+                L.photoRects.push(insetR(it, -rim));
+                if (!d.photos[ref]) it.empty = true;
+                push(it);
+            });
+            content(inner(parts.words), {
+                area: GROUND, credit: true, creditAt: 'bottom', creditAlign: 'left', qr: 'column',
+                blocks: flyerBlocks({ badgeRow: true, titleInk: GROUND === PAPER_AREA ? onPaper : undefined })
+            });
+        }
+        // The words on a white plaque over the photo's edge and the color; without a photo it fills the page.
+        function photoPlaque() {
+            var m = Math.max(SF.x, 3 * u), tall = portraitArr, lap = 7 * u, F = frame, P = null, full = bg(F);
+            var note = insetR(F, isMat ? 2 * u : m);
+            var it = fillItem(full, 'band', BAND.stops);
+            if (mono) delete it.stroke;
+            if (hasPhoto) {
+                var share = tall ? HERO_SHARE[d.style.hero] - 0.04 : landShare(0.5);
+                P = bg(tall ? rect(F.x, F.y, F.w, F.h * share) : rect(F.x, F.y, F.w * share, F.h));
+                var cut = (tall ? P.y + P.h : P.x + P.w) - lap;
+                note = tall ? rect(note.x, cut, note.w, note.y + note.h - cut) : rect(cut, note.y, note.x + note.w - cut, note.h);
+                // The PDF keeps the plaque and its words sharp; the photo round it is a photo.
+                if (tall) L.photoRects.push(rect(P.x, P.y, P.w, note.y - P.y), rect(P.x, note.y, note.x - P.x, lap), rect(note.x + note.w, note.y, P.x + P.w - note.x - note.w, lap));
+                else L.photoRects.push(rect(P.x, P.y, note.x - P.x, P.h), rect(note.x, P.y, lap, note.y - P.y), rect(note.x, note.y + note.h, lap, P.y + P.h - note.y - note.h));
+            }
+            pattern(full, F.x + F.w / 2, tall && P ? P.y + P.h : F.y + F.h / 2);
+            if (P) push({ kind: 'photo', x: P.x, y: P.y, w: P.w, h: P.h, ref: 0, ax: tall ? 0.5 : 0.5 - lap / P.w / 2, ay: tall ? 0.5 - lap / P.h / 2 : 0.5 });   // the subject in the part that shows
+            push({ kind: 'plaque', x: note.x, y: note.y, w: note.w, h: note.h, r: 4.5 * u, u: u, color: PAPER, line: mono ? INK : ruleColor, flat: mono });
+            content(interR(insetR(note, pad + 2 * u), TS), {
+                area: PAPER_AREA, credit: hasPhoto, creditAt: 'bottom', creditAlign: 'left', qr: 'column', centre: !hasPhoto,
+                blocks: flyerBlocks({ badgeRow: true, titleInk: onPaper, taglineLines: 3 })
             });
         }
         // Loose prints on a board, wall or table, with the words on a sheet of paper over them.
@@ -2484,13 +2632,10 @@
             var tall = portraitArr;
             var base = mono ? PAPER : BAND.on, ink = mono ? INK : BAND.ink;
             var G = { stops: [base], ink: ink, on: base };
-            var acc = INK;
-            if (!mono) {
-                acc = d.style.accent && ImpCore.contrastRatio(d.style.accent, base) >= 1.8 ? d.style.accent : ACCENT;
-                if (ImpCore.contrastRatio(acc, base) < 1.8) acc = ink;
-            }
+            var acc = mono ? INK : brightOn(base, ink);
             var qs = d.qr.kind === 'none' ? 0 : qrBoxPx(d.product, d.job, d.qr.size);
-            var info, up, tooth = 3 * u, i;
+            var info, up, i;
+            var tooth = art.edge === 'straight' ? 0 : (art.edge === 'battlements' ? 3 * u : EDGE_AMP[art.edge] * u);
             if (tall) {
                 var need = qs ? qs + 5 * blockH(1, sz.body, LK) + 2 * gap + 2 * pad : 6 * blockH(1, sz.body * 1.3, LK) + 2 * pad;
                 if (creditText) need += blockH(1, fl.creditPx, LK) + gap;
@@ -2548,7 +2693,8 @@
                 fade(rect(pr.x, solidAt - run, pr.w, run + 2), base, [[0, 0], [at * 0.6, 0.4], [at, 0.86], [0.96, 1], [1, 1]]);
                 if (mh) fade(rect(pr.x, pr.y, pr.w, Math.min(pr.h, (U.y + mh - pr.y) * 1.6)), base, [[0, 0.74], [0.6, 0.62], [1, 0]]);
             } else if (!mono) {
-                swords(rect(up.x, up.y, up.w, up.h), mixHex(base, ink, 0.09));
+                if (d.style.pattern === 'none') swords(rect(up.x, up.y, up.w, up.h), mixHex(base, ink, 0.09));
+                else pattern(bg(up), up.x + up.w * 0.5, up.y + up.h * 0.45);
             }
             if (bd) badgeItem(right ? U.x + U.w - bw : U.x, U.y + (mh - bh) / 2, bw, bh);
             if (mt) mt.place(right || !bd ? U.x : U.x + bw + gap, U.y + (mh - mt.h) / 2, G);
@@ -2561,18 +2707,19 @@
             if (th) { textItem('title', tf0, 'title', rect(U.x, y, U.w, th), 'left', ink, base, 'text.title', lk); y += th; }
             if (gf) textItem('tagline', gf, 'body', rect(U.x, y + gap, U.w, gH - gap), 'left', ink, base, 'text.tagline', LK);
 
-            // the paper panel and its battlements
+            // the paper panel and its edge
             ground(bg(info), PAPER, 'sheet');
+            if (tooth && art.edge !== 'battlements') cutEdge(bg(info), tall ? 'top' : 'left', [PAPER], acc);
             var len = tall ? frame.w : frame.h, cnt = Math.max(5, Math.round(len / (4.2 * u))), step;
             if (cnt % 2 === 0) cnt++;
             step = len / cnt;
-            for (i = 0; i < cnt; i += 2) {
+            for (i = 0; art.edge === 'battlements' && i < cnt; i += 2) {
                 var e = (i === 0 || i === cnt - 1) && !isMat ? B : 0;   // the end merlons reach the bleed
                 var o0 = i * step - (i === 0 ? e : 0), o1 = (i + 1) * step + (i === cnt - 1 ? e : 0);
                 var q = tall ? rect(info.x + o0, info.y - tooth, o1 - o0, tooth + 1) : rect(info.x - tooth, info.y + o0, tooth + 1, o1 - o0);
                 ground(q, mono ? INK : PAPER, 'merlon');
             }
-            if (mono) ground(tall ? rect(bg(info).x, info.y - 1, bg(info).w, pt(3)) : rect(info.x - 1, bg(info).y, pt(3), bg(info).h), INK, 'edge');
+            if (mono && (!tooth || art.edge === 'battlements')) ground(tall ? rect(bg(info).x, info.y - 1, bg(info).w, pt(3)) : rect(info.x - 1, bg(info).y, pt(3), bg(info).h), INK, 'edge');
             var A = inner(info);
             function facts(area) {
                 var bl = detailBlocks(area, true, pill.skip);
@@ -2592,11 +2739,13 @@
                 head = rect(frame.x, frame.y, frame.w, frame.h * 0.18);
                 rest = rect(frame.x, frame.y + head.h, frame.w, frame.h - head.h);
                 fillItem(bg(head), 'band', BAND.stops);
+                pattern(bg(head), head.x + head.w / 2, head.y + head.h);
                 markRow(inner(head), BAND);
             } else {
                 head = rect(frame.x, frame.y, frame.w * 0.28, frame.h);
                 rest = rect(frame.x + head.w, frame.y, frame.w - head.w, frame.h);
                 fillItem(bg(head), 'panel', BAND.stops);
+                pattern(bg(head), head.x + head.w / 2, head.y + head.h / 2);
                 markPanel(inner(head), BAND, 0.6);
             }
             content(inner(rest), { area: PAPER_AREA, credit: false, qr: 'column', blocks: flyerBlocks({ rule: true }) });
@@ -2684,13 +2833,47 @@
         else if (d.layout === 'photo_grid') hero(false, 'grid');
         else if (d.layout === 'photo_strip') hero(false, 'strip');
         else if (d.layout === 'photo_ends') photoEnds();
+        else if (d.layout === 'photo_shape') photoShape();
+        else if (d.layout === 'photo_plaque') photoPlaque();
+        else if (d.layout === 'photo_banners') photoBanners();
         else if (LAYOUTS[d.layout].scatter) photoScatter(LAYOUTS[d.layout].scatter);
         else if (d.layout === 'type_only') typeOnly();
         else if (d.layout === 'table_sign') tableSign();
         else siteSign();
+        keepClear();
         if (d.style.border === 'keyline') push({ kind: 'border', style: 'keyline', inset: SF.x, lw: pt(1), color: mono ? INK : ruleColor });
         else if (isMat) push({ kind: 'border', style: 'mat', inset: SF.x, lw: 0, color: PAPER });
         return L;
+    }
+
+    // ---- Surprise me ----
+
+    /**
+     * Another look for the same flyer: layout, shape, edge, pattern, title font and
+     * how the photos and the logo sit. The words, colors, photos, code, paper and
+     * printer choices (white edge, white paper, photocopy-friendly) stay. o: {rand,
+     * fonts: [keys], avoid: [layout keys seen lately]}.
+     */
+    function shuffleLook(doc, o) {
+        o = isObj(o) ? o : {};
+        var d = normalizeDoc(doc), s = d.style, n = d.photos.length, rand = o.rand || Math.random;
+        function pick(a) { return a[Math.min(a.length - 1, Math.floor(rand() * a.length))]; }
+        var fits = layoutsFor(d.product, d.orient, d.job).filter(function (k) {
+            return n > 1 ? LAYOUTS[k].max >= n : !isMulti(k) && (!n || LAYOUTS[k].photo);
+        });
+        var fresh = fits.filter(function (k) { return list(o.avoid).indexOf(k) < 0; });
+        if (fits.length) d.layout = pick(fresh.length ? fresh : fits);
+        s.layoutTouched = true;
+        s.shape = pick(SHAPE_KEYS);
+        s.edge = pick(EDGE_KEYS);
+        s.pattern = pick(['none', pick(PATTERN_KEYS), pick(PATTERN_KEYS)]);
+        s.hero = pick(SIZES3);
+        s.mix = pick([0, 1, 2, 3, 4, 5, 6, 7]);
+        s.badge.side = pick(['left', 'right']);
+        s.badge.size = pick(['S', 'M', 'M', 'L']);
+        if (s.border !== 'mat') s.border = pick(['none', 'none', 'none', 'keyline']);
+        if (list(o.fonts).length) { s.font = pick(o.fonts); s.fontTouched = true; }
+        return normalizeDoc(d);
     }
 
     // ---- words (alt text, PDF metadata) ----
@@ -2898,6 +3081,9 @@
         layoutsFor: layoutsFor,
         isMulti: isMulti,
         MIXES: MIXES,
+        EDGES: EDGES,
+        artFor: artFor,
+        shuffleLook: shuffleLook,
         jobTakesPhoto: jobTakesPhoto,
         jobsFor: jobsFor,
         floorKey: floorKey,

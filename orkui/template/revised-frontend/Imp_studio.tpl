@@ -164,6 +164,7 @@ $impConfig = [
             <div class="imp-stage-bar" id="imp-stage-bar" hidden>
                 <span class="imp-stage-title" id="imp-stage-title"></span>
                 <div class="imp-stage-hist" role="group" aria-label="Edit history">
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-shuffle" data-tip="A new layout, shape and font. Your words and colors stay, and Undo brings the last look back."><i class="fas fa-dice" aria-hidden="true"></i><span>Surprise me</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="imp-undo" aria-keyshortcuts="Control+Z Meta+Z" data-tip="Undo (Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i><span class="imp-btn-label">Undo</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="imp-redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" data-tip="Redo (Shift + Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i><span class="imp-btn-label">Redo</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="imp-reset-all" aria-label="Reset all" data-tip="Every size back to the default look. Your words stay, and Undo brings it back."><i class="fas fa-eraser" aria-hidden="true"></i><span class="imp-btn-label">Reset all</span></button>
@@ -305,9 +306,23 @@ $impConfig = [
                         <i class="fas fa-table-cells-large" aria-hidden="true"></i><span class="imp-tool-name">Layout</span><span class="imp-tool-val" id="imp-v-layout"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
                     </button>
                     <div class="imp-pop" id="imp-p-layout" role="group" aria-label="Layout" hidden>
+                        <button type="button" class="imp-btn imp-btn-secondary imp-shuffle-phone" id="imp-shuffle-phone" aria-describedby="imp-shuffle-hint"><i class="fas fa-dice" aria-hidden="true"></i><span>Surprise me</span></button>
+                        <p class="imp-hint imp-shuffle-phone" id="imp-shuffle-hint">A new layout, shape and font. Your words and colors stay.</p>
                         <fieldset class="imp-fieldset">
                             <legend class="imp-pop-title">Layout</legend>
                             <div class="imp-layout-grid" id="imp-layout-grid"></div>
+                        </fieldset>
+                        <fieldset class="imp-fieldset" id="imp-shape-row" hidden>
+                            <legend class="imp-pop-sub">Shape</legend>
+                            <div class="imp-layout-grid imp-art-grid" id="imp-shape-list"></div>
+                        </fieldset>
+                        <fieldset class="imp-fieldset" id="imp-edge-row" hidden>
+                            <legend class="imp-pop-sub">Edge</legend>
+                            <div class="imp-layout-grid imp-art-grid" id="imp-edge-list"></div>
+                        </fieldset>
+                        <fieldset class="imp-fieldset" id="imp-pattern-row" hidden>
+                            <legend class="imp-pop-sub">Pattern on the color</legend>
+                            <div class="imp-layout-grid imp-art-grid" id="imp-pattern-list"></div>
                         </fieldset>
                         <fieldset class="imp-fieldset" id="imp-band-row">
                             <legend class="imp-pop-sub">Banner height</legend>
@@ -620,6 +635,7 @@ $impConfig = [
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-post-words.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-post-art.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>
 <?php if (!is_array($ImpBrand ?? null)) : /* no brand object: the header's partial printed nothing, so load ImpBrandCore here */ ?>
 <script src="<?= $impJs('imp/imp-brand-core.js') ?>"></script>

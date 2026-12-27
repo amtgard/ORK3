@@ -58,6 +58,7 @@
     var C = window.ImpConfig;
     var Core = window.ImpCore;
     var Words = window.ImpPostWords;
+    var Art = window.ImpPostArt;
     var Api = window.ImpApi;
     var canvas = document.getElementById('imp-canvas');
     if (!C || !Core || !Words || !Api || !window.ImpFonts || !canvas) return;
@@ -133,6 +134,7 @@
         undo: $('imp-undo'),
         redo: $('imp-redo'),
         resetAll: $('imp-reset-all'),
+        shuffles: [$('imp-shuffle'), $('imp-shuffle-phone')],
         sizes: $('imp-sizes'),
         sizesRow: $('imp-sizes-row'),
         alt: $('imp-alt'),
@@ -188,6 +190,10 @@
             fits: {},              // size key -> {mode: fill|blur|solid, flip, rot}; crops follow the orientation
             layouts: {},           // size key -> the layout chosen on that size
             lastLayout: 'poster_headline',
+            words: '',             // the words an art layout sets: event | headline | award; '' = by the post's purpose
+            shape: 'shield',       // Core.SHAPES, EDGES and PATTERNS keys, for the art layouts
+            edge: 'flames',
+            pattern: 'none',
             sides: {},             // layout -> 'left'|'right' once moved; until then automatic
             // mark: '' = automatic (the brand's primary mark), else a brand mark id.
             shield: { size: 'M', placement: 'band', backing: 'none', color: '#ffffff', shadow: 'auto', mark: '' },
@@ -283,6 +289,7 @@
         if (els.undo) els.undo.disabled = !S.open || !hist.canUndo();
         if (els.redo) els.redo.disabled = !S.open || !hist.canRedo();
         if (els.resetAll) els.resetAll.disabled = !S.open;
+        els.shuffles.forEach(function (b) { b.disabled = !S.open; });
     }
     // The size a step changed (its crop, fit or own layout), preferring the
     // one in view.
@@ -345,6 +352,49 @@
         reloadBadgeIfChanged();
         loadFont(S.doc.font).then(function () { if (S.open) draw(); });
         say('Every size is back to the default look. Undo brings your changes back.');
+    }
+
+    // "Surprise me": a new style for every size (ImpCore.shuffleLook). The words,
+    // the colours, the photo and its crops stay. One undo step.
+    var seen = [], turn = 0;
+    function surprise() {
+        if (!S.open) return;
+        if (S.editing) closeEditor(true);
+        // Script faces are left to be chosen by hand: a credit or an address set small in one is hard to read.
+        var faces = FONTS.filter(function (f) { return f.group !== 'script'; });
+        var mine = ++turn, font = faces[Math.floor(Math.random() * faces.length)].key;
+        loadFont(font).then(function () {   // never rejects: a face that couldn't load says so in its state
+            if (!S.open || mine !== turn) return;
+            var ok = fontState[font] === 'ready';
+            checkpoint();   // what was there is a step of its own
+            var was = S.doc, want = imageWant(), lay = curLayout(), keys = SIZE_KEYS.filter(function (k) { return groupOf(k) === groupOf(was.size); });
+            var o = {
+                photo: !!S.photo, words: wordsKind(), fonts: [ok ? font : was.font], avoid: seen.concat(lay),
+                fields: fieldsFor(lay).filter(function (f) { return !!String(want[f] || '').trim(); })
+            };
+            // The one that loses the fewest words, over every size; the first that loses none.
+            var best = null, least = Infinity;
+            for (var i = 0; i < 12 && least > 0; i++) {
+                S.doc = Core.shuffleLook(was, o);
+                // A size with a default layout of its own (the profile picture) takes the new one only while it is in view.
+                SIZE_KEYS.forEach(function (k) {
+                    if (!Core.SIZES[k].frame) return;
+                    if (k === was.size) S.doc.layouts[k] = S.doc.lastLayout;
+                    else if (was.layouts[k]) S.doc.layouts[k] = was.layouts[k];
+                });
+                var lost = keys.reduce(function (n, k) { return n + Core.layoutIssues(layout(ctx, k), want).length * (k === was.size ? 10 : 1); }, 0);
+                if (lost < least) { least = lost; best = S.doc; }
+            }
+            S.doc = best;
+            if (ok) S.brandTouched.font = true;
+            seen = seen.concat(best.lastLayout).slice(-5);
+            syncControls();
+            rebuildLooked();
+            draw();
+            reloadBadgeIfChanged();
+            hist.seal();   // press it twice, undo twice
+            say('New look: ' + layoutInfo(best.lastLayout).label + '. Your words and colors are the same. Undo brings the last look back.');
+        });
     }
 
     function size() { return Core.SIZES[S.doc.size]; }
@@ -588,6 +638,12 @@
         return Core.LAYOUTS[0];
     }
     function hasTitle(lay) { return layoutInfo(lay).fields.indexOf('title') >= 0; }
+    // Which words the art layouts set: those of the last headline layout chosen, else the purpose's.
+    function wordsKind() {
+        var p = Words.purpose(S.doc.purpose);
+        return S.doc.words || (p && /^poster_/.test(p.layout) ? p.layout.slice(7) : 'headline');
+    }
+    function fieldsFor(lay) { return Core.fieldsOf(lay, wordsKind()); }
 
     // Each size keeps its own layout once one is chosen on it; until then it
     // takes its own default (the profile picture: no frame) or the last
@@ -600,6 +656,7 @@
     function setLayout(v) {
         S.doc.lastLayout = v;
         S.doc.layouts[S.doc.size] = v;
+        if (/^poster_/.test(v)) S.doc.words = v.slice(7);
     }
     // The badge (or panel) side: where it was moved to for this layout, else
     // away from the photo's focal point as it falls in this size's crop.
@@ -637,6 +694,9 @@
             when: d.fields.when,
             eyebrow: d.fields.eyebrow,
             noPhoto: !S.photo,
+            words: wordsKind(),
+            shape: d.shape,
+            edge: d.edge,
             rank: d.fields.rank,
             award: d.fields.award,
             credit: showCredit() ? creditText() : '',
@@ -732,7 +792,7 @@
         c.imageSmoothingEnabled = true;
         c.imageSmoothingQuality = 'high';
         if (L.blur || f.mode === 'fill') {
-            var sc = Core.regionCrop(cropFor(key), L.W, R, { x: o.fx * o.w, y: o.fy * o.h });
+            var sc = L.region ? cropFor(key, R, L.at) : Core.regionCrop(cropFor(key), L.W, R, { x: o.fx * o.w, y: o.fy * o.h });
             if (L.blur) softDraw(c, src, sc, scale, R, f);
             else drawOriented(c, src, sc, scale, f, R);
             return;
@@ -800,7 +860,7 @@
         r.addColorStop(1, g);
         c.fillStyle = r;
         c.fillRect(0, 0, L.W, L.H);
-        if (!S.badge || S.badge.opaque || !layoutInfo(L.layout).poster) return;
+        if (!S.badge || S.badge.opaque || !layoutInfo(L.layout).poster || S.doc.pattern !== 'none') return;
         var im = S.badge.img, iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
         var side = Math.min(L.W, L.H) * (L.W > L.H * 1.4 ? 1.25 : 1.05), k = side / Math.max(iw, ih);
         var left = L.side === 'right' && L.W > L.H * 1.4;
@@ -842,16 +902,223 @@
         });
     }
 
+    // The pattern on the colour, under everything set on it.
+    function drawPattern(c, L) {
+        var A = L.art;
+        Art.pattern(c, S.doc.pattern, {
+            W: L.W, H: L.H, u: Math.min(L.W, L.H) / 100, x: A ? A.cx : L.W, y: A ? A.cy : 0, accent: posterCols().accent, light: '#ffffff',
+            busy: L.texts.map(function (b) { return b.box; }).concat(L.badge || [])
+        });
+    }
+
+    // How bright the photo is where it shows in an art layout (its own rect,
+    // from the preview's copy, so the export matches). part: how much of the
+    // light end counts. 0..1
+    function photoLight(key, L) {
+        if (!meter) meter = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        meter.canvas.width = meter.canvas.height = 32;
+        meter.setTransform(32 / L.photo.w, 0, 0, 32 / L.photo.h, -L.photo.x * 32 / L.photo.w, -L.photo.y * 32 / L.photo.h);
+        drawPhoto(meter, key, L, S.looked || S.display, S.display.naturalWidth / S.photo.Width);
+        return meter.getImageData(0, 0, 32, 32).data;
+    }
+
+    // What fills the photo's place on a post without one: the accent colour, shaded.
+    function drawStandIn(c, L) {
+        var R = L.photo, h = Core.hexToHsl(posterCols().accent);
+        var g = c.createLinearGradient(R.x, R.y, R.x + R.w * 0.4, R.y + R.h);
+        g.addColorStop(0, Core.hslToHex(h[0], h[1], Math.min(0.92, h[2] + 0.1)));
+        g.addColorStop(1, Core.hslToHex(h[0], h[1], h[2] * 0.72));
+        c.fillStyle = g;
+        c.fillRect(R.x, R.y, R.w, R.h);
+    }
+
+    // The photo as an art layout shows it: its colour edge, the look and the
+    // overlays, all within its own rect. On export the look is put on a canvas
+    // of the photo alone, so the colours around it keep theirs.
+    function drawArtPhoto(c, key, L, src, scale, mode) {
+        if (!S.photo) { drawStandIn(c, L); return; }
+        var lk = lookFor(), R = L.photo;
+        if (fitFor(key).mode === 'solid') { c.fillStyle = fillFor(c, R); c.fillRect(R.x, R.y, R.w, R.h); }
+        if (mode === 'export' && !Core.lookIsNeutral(lk)) {
+            var t = document.createElement('canvas');
+            t.width = L.W;
+            t.height = L.H;
+            var x = t.getContext('2d', { willReadFrequently: true });
+            drawPhoto(x, key, L, src, scale);
+            var data = x.getImageData(0, 0, L.W, L.H);
+            Core.applyLook(data.data, lk);
+            x.putImageData(data, 0, 0);
+            c.drawImage(t, 0, 0);
+        } else drawPhoto(c, key, L, src, scale);
+        drawOverlays(c, key, L);
+    }
+
+    // Brightens a photo cut to fine shapes until its darker parts stand clear of the colour.
+    function brighten(c, key, L, need) {
+        if (!S.photo) return;
+        var up = Core.liftAlpha(posterCols().ground, Core.darkest(photoLight(key, L), 32, 32), need), R = L.photo, g = Math.round(up.dodge * 255);
+        c.save();
+        c.globalCompositeOperation = 'color-dodge';
+        c.fillStyle = 'rgb(' + g + ',' + g + ',' + g + ')';
+        c.fillRect(R.x, R.y, R.w, R.h);
+        c.globalCompositeOperation = 'source-over';
+        c.fillStyle = 'rgba(255,255,255,' + up.white + ')';
+        c.fillRect(R.x, R.y, R.w, R.h);
+        c.restore();
+    }
+
+    // The path of a mask of banners or a frame.
+    function maskPath(c, M) {
+        c.beginPath();
+        if (M.kind === 'banners') {
+            M.list.forEach(function (b) {
+                var tail = b.w * 0.28;
+                c.moveTo(b.x, b.y);
+                c.lineTo(b.x + b.w, b.y);
+                c.lineTo(b.x + b.w, b.y + b.h);
+                c.lineTo(b.x + b.w / 2, b.y + b.h - tail);
+                c.lineTo(b.x, b.y + b.h);
+                c.closePath();
+            });
+        } else if (M.kind === 'poly') {
+            var n = M.pts.length, a = M.pts[n - 1], z = M.pts[0];
+            c.moveTo((a[0] + z[0]) / 2, (a[1] + z[1]) / 2);
+            M.pts.forEach(function (p, i) { var q = M.pts[(i + 1) % n]; c.arcTo(p[0], p[1], q[0], q[1], Math.min(M.r, Math.hypot(q[0] - p[0], q[1] - p[1]) / 2)); });
+            c.closePath();
+        }
+    }
+    function turned(c, r, fn) {
+        c.save();
+        c.translate(r.x + r.w / 2, r.y + r.h / 2);
+        c.rotate(r.deg * Math.PI / 180);
+        c.translate(-r.x - r.w / 2, -r.y - r.h / 2);
+        fn();
+        c.restore();
+    }
+
+    // Everything of an art layout under its words (ImpCore.artLayout).
+    function paintArt(c, key, L, k, src, scale, mode) {
+        var A = L.art, M = A.mask, cols = posterCols();
+        var photo = function () { drawArtPhoto(c, key, L, src, scale, mode); };
+        var ground = function () { drawGround(c, L); drawPattern(c, L); };
+        if (A.edge) {
+            photo();
+            c.save();
+            Art.edgePath(c, S.doc.edge, A.edge, A.edge.amp * 0.22);
+            c.fillStyle = cols.accent;
+            c.fill();
+            Art.edgePath(c, S.doc.edge, A.edge, 0);
+            c.clip();
+            ground();
+            c.restore();
+            return;
+        }
+        if (!M) { photo(); return; }
+        if (A.dim) {
+            // The same photo over the whole canvas; the shape shows it closer.
+            var all = Object.assign({}, L, { photo: { x: 0, y: 0, w: L.W, h: L.H }, at: null });
+            drawArtPhoto(c, key, all, src, scale, mode);
+            c.save();
+            c.globalAlpha = S.photo ? clamp(Core.veilAlpha(cols.ground, Core.brightest(photoLight(key, all), 32, 32, { x: 0, y: 0, w: 32, h: 32 }), 4.5), 0.72, 0.92) : 1;
+            c.fillStyle = cols.ground;
+            c.fillRect(0, 0, L.W, L.H);
+            c.restore();
+            drawPattern(c, L);
+        } else ground();
+        if (M.kind === 'letters') {
+            if (L.ghost || (mode === 'preview' && S.editing)) return;   // the editor or the stand-in shows them; a thumbnail still needs them
+            var t = document.createElement('canvas');
+            t.width = c.canvas.width;
+            t.height = c.canvas.height;
+            var x = t.getContext('2d');
+            x.setTransform(k, 0, 0, k, 0, 0);
+            drawArtPhoto(x, key, L, src, scale, mode);
+            brighten(x, key, L, 4.5);
+            x.globalCompositeOperation = 'destination-in';
+            // One layer for all the lines: each fillText alone would wipe the others.
+            var w = document.createElement('canvas');
+            w.width = t.width;
+            w.height = t.height;
+            var y = w.getContext('2d');
+            y.setTransform(k, 0, 0, k, 0, 0);
+            drawBlock(y, L.title, L, k);
+            x.setTransform(1, 0, 0, 1, 0, 0);
+            x.drawImage(w, 0, 0);
+            c.save();
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            c.drawImage(t, 0, 0);
+            c.restore();
+            return;
+        }
+        if (M.kind === 'print') {
+            turned(c, A.slab, function () { c.fillStyle = cols.accent; c.fillRect(A.slab.x, A.slab.y, A.slab.w, A.slab.h); });
+            turned(c, M, function () {
+                c.save();
+                c.shadowColor = 'rgba(0,0,0,0.35)';
+                c.shadowBlur = 18 * L.s * k;
+                c.shadowOffsetY = 5 * L.s * k;
+                c.fillStyle = '#ffffff';
+                c.fillRect(M.x, M.y, M.w, M.h);
+                c.restore();
+                c.beginPath();
+                c.rect(M.x + M.edge, M.y + M.edge, M.w - 2 * M.edge, M.h - 2 * M.edge);
+                c.clip();
+                photo();
+            });
+            return;
+        }
+        c.save();
+        if (M.kind === 'shape') {
+            var sh = Core.SHAPES.filter(function (z) { return z.key === M.shape; })[0], u = M.w / sh.w, path = Art.path(M.shape);
+            c.translate(M.x, M.y);
+            c.scale(u, u);
+            // A ring of the accent, a gap of the colour, then the photo. The phoenix
+            // is all edges already: a fine line around them, over the photo.
+            if (M.shape !== 'phoenix') {
+                c.lineJoin = 'round';
+                c.strokeStyle = cols.accent;
+                c.lineWidth = 4.4;
+                c.stroke(path);
+                c.strokeStyle = cols.ground;
+                c.lineWidth = 2.8;
+                c.stroke(path);
+            }
+            c.clip(path, 'evenodd');
+            c.scale(1 / u, 1 / u);
+            c.translate(-M.x, -M.y);
+        } else {
+            maskPath(c, M);
+            c.clip();
+        }
+        photo();
+        if (M.shape === 'phoenix') {
+            brighten(c, key, L, 2.6);
+            c.translate(M.x, M.y);
+            c.scale(M.w / 1000, M.w / 1000);
+            c.strokeStyle = cols.accent;
+            c.lineWidth = 9;
+            c.stroke(Art.path('phoenix'));
+        }
+        c.restore();
+    }
+
     // One path for the preview, the size strip and every export: the photo,
     // the look (export only: the preview's source is already looked), the
     // solid fit's colour, the vignette and scrim, the frame, then (preview
     // only) the guides. Returns the layout.
     function paint(c, key, k, src, scale, mode) {
         var ghost = mode === 'preview' && !S.doc.title && !S.editing && hasTitle(layoutFor(key));
-        var L = layout(c, key, ghost ? (layoutInfo(layoutFor(key)).fields.indexOf('award') >= 0 ? 'Their name' : 'Your headline') : '');
+        var L = layout(c, key, ghost ? (fieldsFor(layoutFor(key)).indexOf('award') >= 0 ? 'Their name' : 'Your headline') : '');
         L.ghost = ghost;
+        if (L.art) {
+            paintArt(c, key, L, k, src, scale, mode);
+            drawFrame(c, L, k, mode === 'preview');
+            if (mode === 'preview') drawGuides(c, key, k);
+            return L;
+        }
         if (!S.photo) {
             drawGround(c, L);
+            drawPattern(c, L);
             drawFrame(c, L, k, mode === 'preview');
             if (mode === 'preview') drawGuides(c, key, k);
             return L;
@@ -878,6 +1145,8 @@
     function inkFor(kind) {
         var r;
         if (kind === 'photo') return { color: '#ffffff', halo: 'rgba(0,0,0,0.7)' };
+        if (kind === 'ground' || kind === 'letters') return { color: '#ffffff', halo: null };
+        if (kind === 'paper') return { color: posterCols().ground, halo: null };
         if (kind === 'veil') return { color: '#ffffff', halo: S.photo ? 'rgba(0,0,0,0.35)' : null };
         if (kind === 'pill') return { color: posterCols().ink, halo: null };
         if (kind === 'accent') return { color: posterCols().accent, halo: null };
@@ -1011,8 +1280,9 @@
     function badgeEdge(L) {
         var b = L && L.badge;
         if (!b || !S.badge || !S.badge.rim || b.backing !== 'none') return null;
-        if (layoutInfo(L.layout).poster) {
-            var s = Core.badgeSeparation(S.badge.rim, [posterCols().ground]);
+        // On the ground colour, or the plaque's white card.
+        if (layoutInfo(L.layout).poster || L.art) {
+            var s = Core.badgeSeparation(S.badge.rim, [L.layout === 'plaque' ? '#ffffff' : posterCols().ground]);
             return s.ok ? null : s.edge;
         }
         var a = b.art, on = null;
@@ -1080,6 +1350,30 @@
         c.restore();
     }
 
+    // A card with scooped corners and a thin line inside, like a proclamation.
+    function drawPlaque(c, f, L, k) {
+        var draw = function (d) {
+            var x = f.x + d, y = f.y + d, w = f.w - 2 * d, h = f.h - 2 * d, r = f.scoop;
+            c.beginPath();
+            c.arc(x, y, r, Math.PI / 2, 0, true);
+            c.arc(x + w, y, r, Math.PI, Math.PI / 2, true);
+            c.arc(x + w, y + h, r, -Math.PI / 2, Math.PI, true);
+            c.arc(x, y + h, r, 0, -Math.PI / 2, true);
+            c.closePath();
+        };
+        c.shadowColor = 'rgba(0,0,0,0.35)';
+        c.shadowBlur = 20 * L.s * k;
+        c.shadowOffsetY = 5 * L.s * k;
+        c.fillStyle = '#ffffff';
+        draw(0);
+        c.fill();
+        c.shadowColor = 'transparent';
+        c.strokeStyle = posterCols().ground;
+        c.lineWidth = 2.5 * L.s;
+        draw(11 * L.s);
+        c.stroke();
+    }
+
     // Draws the frame over a photo already on the canvas: fills, the award
     // card's rule, the border, the date tile, the text, then the badge.
     function drawFrame(c, L, k, preview) {
@@ -1104,7 +1398,17 @@
         L.fills.forEach(function (f) {
             c.save();
             if (f.kind === 'tint') c.globalAlpha = f.alpha;
-            c.fillStyle = f.kind === 'pill' ? posterCols().accent : fillFor(c, f);
+            if (f.kind === 'ground') {
+                c.beginPath();
+                c.rect(f.x, f.y, f.w, f.h);
+                c.clip();
+                drawGround(c, L);
+                drawPattern(c, L);
+                c.restore();
+                return;
+            }
+            if (f.kind === 'paper') { drawPlaque(c, f, L, k); c.restore(); return; }
+            c.fillStyle = f.kind === 'pill' || f.kind === 'accent' ? posterCols().accent : fillFor(c, f);
             if (f.r) { roundRect(c, f.x, f.y, f.w, f.h, f.r); c.fill(); } else c.fillRect(f.x, f.y, f.w, f.h);
             c.restore();
         });
@@ -1125,7 +1429,7 @@
             c.restore();
         }
         L.texts.forEach(function (b) {
-            if (b === L.title && preview && (S.editing || L.ghost)) return;
+            if (b === L.title && ((preview && (S.editing || L.ghost)) || b.ink === 'letters')) return;   // letters: paintArt cut them from the photo
             drawBlock(c, b, L, k);
         });
         // An empty title shows where to tap, in the preview only.
@@ -1202,10 +1506,16 @@
     // A size's crop (in its oriented photo): stored once panned or zoomed,
     // else the largest crop centred on the focal point (not stored, so
     // looking at a size is never an undo step).
-    function cropFor(key) {
-        if (S.doc.crops[key]) return S.doc.crops[key];
-        var z = Core.SIZES[key], o = od(key);
-        return Core.initialCrop(o.w, o.h, z.w, z.h, o.fx, o.fy);
+    // R: the frame the crop fills, when it isn't the canvas (an art layout's
+    // photo); at: where in it the subject goes.
+    function cropFor(key, R, at) {
+        var z = R || Core.SIZES[key], o = od(key), c = S.doc.crops[key];
+        return c ? Core.fitCrop(c, o.w, o.h, z.w, z.h) : Core.initialCrop(o.w, o.h, z.w, z.h, o.fx, o.fy, at);
+    }
+    // The frame of the photo on the canvas in view.
+    function photoFrame() {
+        var L = S.lastLayout, z = size();
+        return L && L.region ? { x: L.photo.x, y: L.photo.y, w: L.photo.w, h: L.photo.h, at: L.at } : { x: 0, y: 0, w: z.w, h: z.h };
     }
 
     function fitCanvas() {
@@ -1251,6 +1561,7 @@
         canvas.setAttribute('aria-label', 'Post preview, ' + z.label + ': ' + (S.doc.title || (S.photo && S.photo.Title) || 'untitled')
             + (L.credit ? '. ' + L.credit.lines.join(' ') : ''));
         if (S.editing) placeEditor();
+        drawLayoutThumbs();
         syncShieldNote(L);
         syncPhotoControls();
         syncAlt();
@@ -1305,19 +1616,19 @@
     }
     function panBy(dxCss, dyCss) {
         if (!S.photo || !canMove()) return;
-        var crop = cropFor(S.doc.size), o = od(S.doc.size);
-        S.doc.crops[S.doc.size] = Core.panCrop(crop, -dxCss * crop.w / view.cssW, -dyCss * crop.h / view.cssH, o.w, o.h);
+        var R = photoFrame(), crop = cropFor(S.doc.size, R, R.at), o = od(S.doc.size), k = size().w / view.cssW;
+        S.doc.crops[S.doc.size] = Core.panCrop(crop, -dxCss * k * crop.w / R.w, -dyCss * k * crop.h / R.h, o.w, o.h);
         mark('crop:' + S.doc.size);
         redraw();
     }
     function zoomAt(factor, clientX, clientY) {
         if (!S.photo || !canMove()) return;
-        var crop = cropFor(S.doc.size), o = od(S.doc.size);
+        var R = photoFrame(), crop = cropFor(S.doc.size, R, R.at), o = od(S.doc.size);
         var z = size();
         var rect = canvas.getBoundingClientRect();
-        var fx = clientX == null ? 0.5 : clamp((clientX - rect.left) / rect.width, 0, 1);
-        var fy = clientY == null ? 0.5 : clamp((clientY - rect.top) / rect.height, 0, 1);
-        S.doc.crops[S.doc.size] = Core.zoomCrop(crop, factor, crop.x + fx * crop.w, crop.y + fy * crop.h, o.w, o.h, z.w, z.h);
+        var fx = clientX == null ? 0.5 : clamp(((clientX - rect.left) * z.w / rect.width - R.x) / R.w, 0, 1);
+        var fy = clientY == null ? 0.5 : clamp(((clientY - rect.top) * z.h / rect.height - R.y) / R.h, 0, 1);
+        S.doc.crops[S.doc.size] = Core.zoomCrop(crop, factor, crop.x + fx * crop.w, crop.y + fy * crop.h, o.w, o.h, R.w, R.h);
         mark('crop:' + S.doc.size);
         redraw();
     }
@@ -1491,11 +1802,12 @@
     function flipBadge() {
         if (!S.open) return;
         var lay = curLayout();
-        if (layoutInfo(lay).poster && size().w / size().h < 1.5) { say('The mark stays at the top on this size.'); return; }
+        var wide = size().w / size().h >= 1.5, art = layoutInfo(lay).art;
+        if ((layoutInfo(lay).poster && !wide) || (art && (!wide ? ['bleed', 'notch', 'block'].indexOf(lay) < 0 : lay === 'letters'))) { say('The mark stays at the top on this size.'); return; }
         if (lay === 'crest_card') { say('The shield is centred in this layout.'); return; }
         var to = sideFor(lay, S.doc.size) === 'left' ? 'right' : 'left';
         S.doc.sides[lay] = to;
-        say((lay === 'side_panel' || lay === 'split' || layoutInfo(lay).poster ? 'Panel' : 'Shield') + ' moved to the ' + to + '.');
+        say((lay === 'side_panel' || lay === 'split' || art || layoutInfo(lay).poster ? 'Panel' : 'Shield') + ' moved to the ' + to + '.');
         draw();
     }
 
@@ -1567,6 +1879,7 @@
         // On a phone, focus in a text field would put the keyboard over the sheet before anything is read.
         if (phone.on()) first = p.querySelector('.imp-sheet-done') || first;
         if (name === 'photo') phone.photos();
+        if (name === 'layout') { drawArtChoices(); drawLayoutThumbs(); }
         if (first) first.focus({ preventScroll: true });
         phone.measure();
     }
@@ -1830,30 +2143,6 @@
     // band height, and the credit.
     // Each icon is a 40 x 28 sketch: the photo is the outline, the colour is
     // currentColor, the shield a small pointed shape.
-    function shieldPath(x, y, w) {
-        var h = w * 1.15;
-        return '<path d="M' + x + ' ' + y + 'h' + w + 'v' + (h * 0.55) + 'q0 ' + (h * 0.3) + ' -' + (w / 2) + ' ' + (h * 0.45)
-            + 'q-' + (w / 2) + ' -' + (h * 0.15) + ' -' + (w / 2) + ' -' + (h * 0.45) + 'z" class="imp-li-shield"/>';
-    }
-    var LAYOUT_ICONS = {
-        poster_event: shieldPath(4, 3, 5) + '<rect x="4" y="13" width="12" height="3" rx="1" class="imp-li-fill"/><rect x="4" y="18" width="26" height="4" class="imp-li-fill"/><rect x="4" y="24" width="15" height="1.5" class="imp-li-fill"/>',
-        poster_headline: shieldPath(4, 3, 5) + '<rect x="4" y="14" width="30" height="4" class="imp-li-fill"/><rect x="4" y="19.5" width="22" height="4" class="imp-li-fill"/>',
-        poster_award: shieldPath(17, 2, 6) + '<rect x="14" y="12" width="12" height="1.5" class="imp-li-fill"/><rect x="8" y="15.5" width="24" height="4.5" class="imp-li-fill"/><rect x="12" y="22" width="16" height="2" class="imp-li-fill"/>',
-        lower_third: '<rect x="0" y="17" width="40" height="6" class="imp-li-fill"/>' + shieldPath(4, 14, 7),
-        top_banner: '<rect x="0" y="4" width="40" height="6" class="imp-li-fill"/>' + shieldPath(4, 2, 7),
-        side_panel: '<rect x="0" y="0" width="15" height="28" class="imp-li-fill"/>' + shieldPath(3, 4, 5) + '<rect x="3" y="14" width="9" height="2" class="imp-li-ink"/><rect x="3" y="18" width="7" height="2" class="imp-li-ink"/>',
-        crest_card: '<rect x="0" y="0" width="40" height="28" class="imp-li-tint"/>' + shieldPath(16, 4, 8) + '<rect x="12" y="19" width="16" height="2" class="imp-li-ink"/>',
-        event_card: '<rect x="0" y="16" width="40" height="8" class="imp-li-fill"/><rect x="4" y="17" width="6" height="6" class="imp-li-ink"/><rect x="13" y="18" width="14" height="2" class="imp-li-ink"/>',
-        award_card: '<rect x="9" y="12" width="22" height="13" rx="1" class="imp-li-fill"/><rect x="11" y="14" width="18" height="9" class="imp-li-rule"/>' + shieldPath(17, 6, 6),
-        corner_tag: '<rect x="3" y="3" width="17" height="8" rx="1.5" class="imp-li-fill"/>' + shieldPath(5, 4.5, 4) + '<rect x="11" y="6" width="7" height="2" class="imp-li-ink"/>',
-        split: '<rect x="20" y="0" width="20" height="28" class="imp-li-fill"/>' + shieldPath(27, 6, 6) + '<rect x="24" y="17" width="12" height="2" class="imp-li-ink"/>',
-        watermark: shieldPath(31, 17, 6),
-        none: ''
-    };
-    function layoutIcon(key) {
-        return '<svg class="imp-layout-icon" viewBox="0 0 40 28" width="40" height="28" aria-hidden="true" focusable="false">'
-            + '<rect x="0.5" y="0.5" width="39" height="27" rx="2" class="imp-li-photo"/>' + (LAYOUT_ICONS[key] || '') + '</svg>';
-    }
     // The layouts on offer, plus the one in use when a saved post is on a retired one.
     function renderLayouts(cur) {
         var grid = $('imp-layout-grid');
@@ -1861,11 +2150,63 @@
         var sig = list.map(function (l) { return l.key; }).join();
         if (grid.getAttribute('data-list') === sig) return;
         grid.setAttribute('data-list', sig);
-        grid.innerHTML = list.map(function (l) {
-            return '<label class="imp-layout-opt"><input type="radio" name="imp-layout" value="' + l.key + '">'
-                + '<span class="imp-layout-card">' + layoutIcon(l.key) + '<span class="imp-layout-name">' + esc(l.label) + '</span></span></label>';
-        }).join('');
+        laySig = '';
+        var group = function (name, art) {
+            return '<p class="imp-layout-h">' + name + '</p>' + list.filter(function (l) { return !!l.art === art; }).map(function (l) {
+                return '<label class="imp-layout-opt"><input type="radio" name="imp-layout" value="' + l.key + '">'
+                    + '<span class="imp-layout-card"><span class="imp-layout-pic"><canvas data-layout="' + l.key + '" aria-hidden="true"></canvas></span>'
+                    + '<span class="imp-layout-name">' + esc(l.label) + '</span></span></label>';
+            }).join('');
+        };
+        grid.innerHTML = group('Classic', false) + group('Shapes and frames', true);
     }
+    // Each choice drawn as this very post in that layout, one per frame, while the picker is open.
+    var laySig = '', layQueue = [], layRaf = 0;
+    function drawLayoutThumbs() {
+        if (openTool !== 'layout' || !S.open || (S.photo && !S.display)) return;
+        var sig = sizeSig(S.doc.size) + S.doc.size;
+        if (sig === laySig) return;
+        laySig = sig;
+        layQueue = Array.prototype.slice.call($('imp-layout-grid').querySelectorAll('canvas'));
+        if (!layRaf) layRaf = window.requestAnimationFrame(layStep);
+    }
+    function layStep() {
+        layRaf = 0;
+        var cv = layQueue.shift();
+        if (!cv || !S.open || openTool !== 'layout' || (S.photo && !S.display)) { layQueue = []; laySig = ''; return; }
+        var d = S.doc, key = d.size, z = size(), k = Math.min(116 / z.w, 92 / z.h), dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cv.style.width = Math.round(z.w * k) + 'px';
+        cv.style.height = Math.round(z.h * k) + 'px';
+        cv.width = Math.round(z.w * k * dpr);
+        cv.height = Math.round(z.h * k * dpr);
+        var x = cv.getContext('2d');
+        k = cv.width / z.w;
+        x.setTransform(k, 0, 0, k, 0, 0);
+        // As if it were chosen, with a sample headline when there is none yet.
+        var lays = {};
+        lays[key] = cv.getAttribute('data-layout');   // set on the size itself: the profile picture has a default of its own
+        S.doc = Object.assign({}, d, { layouts: lays, title: d.title || 'Your headline' });
+        try { paint(x, key, k, S.looked || S.display, S.photo ? S.display.naturalWidth / S.photo.Width : 1, 'thumb'); } finally { S.doc = d; }
+        if (layQueue.length) layRaf = window.requestAnimationFrame(layStep);
+    }
+
+    // The shape, edge and pattern choices, drawn in the page's own ink.
+    function renderArtChoices() {
+        [['shape', Core.SHAPES], ['edge', Core.EDGES], ['pattern', Core.PATTERNS]].forEach(function (p) {
+            $('imp-' + p[0] + '-list').innerHTML = p[1].map(function (o) {
+                return '<label class="imp-layout-opt"><input type="radio" name="imp-' + p[0] + '" value="' + o.key + '">'
+                    + '<span class="imp-layout-card"><canvas class="imp-art-pic" data-art="' + p[0] + '" data-key="' + o.key + '" width="160" height="112" aria-hidden="true"></canvas>'
+                    + '<span class="imp-layout-name">' + esc(o.label) + '</span></span></label>';
+            }).join('');
+        });
+    }
+    function drawArtChoices() {
+        Array.prototype.forEach.call(pop('layout').querySelectorAll('.imp-art-pic'), function (cv) {
+            var key = cv.getAttribute('data-key');
+            Art.picture(cv, cv.getAttribute('data-art'), key, window.getComputedStyle(cv).color, posterCols(), Core.SHAPES.filter(function (x) { return x.key === key; })[0]);
+        });
+    }
+    renderArtChoices();
 
     // Words: only the fields the layout sets. On an award the headline is the
     // person's name. (The headline can also be typed on the canvas.)
@@ -1901,24 +2242,32 @@
         }
     })();
     function syncLayoutControls() {
-        var lay = curLayout(), info = layoutInfo(lay);
+        var lay = curLayout(), info = layoutInfo(lay), fields = fieldsFor(lay);
         renderLayouts(lay);
         var r = pop('layout').querySelector('input[name="imp-layout"][value="' + lay + '"]');
         if (r) r.checked = true;
         var any = false;
         Array.prototype.forEach.call(document.querySelectorAll('#imp-fields .imp-field[data-field]'), function (el) {
-            var on = info.fields.indexOf(el.getAttribute('data-field')) >= 0;
+            var on = fields.indexOf(el.getAttribute('data-field')) >= 0;
             el.hidden = !on;
             any = any || on;
         });
         show($('imp-words-none'), !any);
-        show($('imp-fill-row'), !!els.fill && els.fill.options.length > 1 && info.fields.indexOf('place') >= 0);
-        $('imp-f-title-l').textContent = info.fields.indexOf('award') >= 0 ? 'Name' : 'Headline';
+        show($('imp-fill-row'), !!els.fill && els.fill.options.length > 1 && fields.indexOf('place') >= 0);
+        $('imp-f-title-l').textContent = fields.indexOf('award') >= 0 ? 'Name' : 'Headline';
         show($('imp-band-row'), !!info.band);
         var br = pop('layout').querySelector('input[name="imp-band"][value="' + S.doc.band + '"]');
         if (br) br.checked = true;
         $('imp-flip-badge').disabled = lay === 'none' || lay === 'crest_card';
         show($('imp-sh-place-row'), !!info.band);
+        show($('imp-shape-row'), !!info.shape);
+        show($('imp-edge-row'), !!info.edge);
+        // The pattern shows where a good part of the picture is plain colour.
+        show($('imp-pattern-row'), info.art ? lay !== 'plaque' : !!info.poster && !S.photo);
+        ['shape', 'edge', 'pattern'].forEach(function (k) {
+            var c = pop('layout').querySelector('input[name="imp-' + k + '"][value="' + S.doc[k] + '"]');
+            if (c) c.checked = true;
+        });
         syncFieldInputs();
     }
     pop('layout').addEventListener('change', function (ev) {
@@ -1929,6 +2278,8 @@
             say('Layout: ' + layoutInfo(ev.target.value).label + '.');
         } else if (ev.target.name === 'imp-band') {
             S.doc.band = ev.target.value;
+        } else if (/^imp-(shape|edge|pattern)$/.test(ev.target.name)) {
+            S.doc[ev.target.name.slice(4)] = ev.target.value;
         } else {
             return;
         }
@@ -2579,6 +2930,10 @@
         var known = function (key) { return Core.LAYOUTS.some(function (l) { return l.key === key; }); };
         if (!Core.SIZES[d.size]) d.size = 'ig_portrait';
         if (!known(d.lastLayout)) d.lastLayout = 'poster_headline';
+        if (!Core.WORDS[d.words]) d.words = /^poster_/.test(d.lastLayout) ? d.lastLayout.slice(7) : '';   // saved before posts kept it
+        [['shape', Core.SHAPES], ['edge', Core.EDGES], ['pattern', Core.PATTERNS]].forEach(function (p) {
+            if (!p[1].some(function (x) { return x.key === d[p[0]]; })) d[p[0]] = p[1][0].key;
+        });
         ['crops', 'fits', 'layouts'].forEach(function (k) {
             Object.keys(d[k]).forEach(function (s) {
                 var v = d[k][s];
@@ -2870,6 +3225,11 @@
         d.v = [S.photo ? S.photo.PhotoId : 0, lookedVer, S.badge ? S.badgeUrl : '', fontState[S.doc.font] || '', S.photo ? S.photo.Credit : '', creditRequired()];
         return JSON.stringify(d);
     }
+    // The words the image should carry (ImpCore.layoutIssues).
+    function imageWant() {
+        var f = S.doc.fields;
+        return { title: S.doc.title, subtitle: f.subtitle, place: f.place, rank: f.rank, award: f.award, when: f.when, eyebrow: f.eyebrow };
+    }
     function renderSizes() {
         if (!S.open || (S.photo && !S.display) || !els.sizesRow) return;
         var g = groupOf(S.doc.size);
@@ -2916,7 +3276,7 @@
     function renderThumb(b, key) {
         var r = S.photo ? S.display.naturalWidth / S.photo.Width : 1;
         var dpr = Math.min(window.devicePixelRatio || 1, 2);
-        var want = { title: S.doc.title, subtitle: S.doc.fields.subtitle, place: S.doc.fields.place, rank: S.doc.fields.rank, award: S.doc.fields.award, when: S.doc.fields.when, eyebrow: S.doc.fields.eyebrow };
+        var want = imageWant();
         var z = Core.SIZES[key];
         // In the 132px rail (a column) thumbnails are smaller: 56px tall, 104px wide at most,
         // and never wider than the rail's inside; in the strip below 1280px, 68 and 160.
@@ -3644,6 +4004,7 @@
     if (els.undo) els.undo.addEventListener('click', undo);
     if (els.redo) els.redo.addEventListener('click', redo);
     if (els.resetAll) els.resetAll.addEventListener('click', resetAll);
+    els.shuffles.forEach(function (b) { b.addEventListener('click', surprise); });
     document.addEventListener('keydown', function (ev) {
         if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
         var key = String(ev.key || '').toLowerCase();
@@ -3825,13 +4186,17 @@
         if (!Shell || typeof Shell.url !== 'function') return '';
         try { return String(Shell.url('print', query) || ''); } catch (e) { return ''; }
     }
-    // Where the view's crop is centred, as a point on the unturned photo (0..1).
+    // Where the subject is, as a point on the unturned photo (0..1): the photo's
+    // own focal point, until the view is framed by hand; then the middle of that
+    // crop, or an art layout's own point in it.
     function cropFocus() {
-        var key = S.doc.size, f = fitFor(key);
-        var r = cropFor(key);
+        var key = S.doc.size, f = fitFor(key), own = { fx: clamp(+S.photo.FocalX || 0.5, 0, 1), fy: clamp(+S.photo.FocalY || 0.5, 0, 1) };
+        if (!S.doc.crops[key]) return own;
+        var R = photoFrame(), r = cropFor(key, R, R.at);
+        if (R.at) r = { x: r.x + r.w * R.at.x, y: r.y + r.h * R.at.y, w: 0, h: 0 };
         if (f.rot || f.flip) r = Core.unorientRect(r, S.photo.Width, S.photo.Height, f.rot, f.flip);
         var fx = (r.x + r.w / 2) / S.photo.Width, fy = (r.y + r.h / 2) / S.photo.Height;
-        if (!isFinite(fx) || !isFinite(fy)) return { fx: clamp(+S.photo.FocalX || 0.5, 0, 1), fy: clamp(+S.photo.FocalY || 0.5, 0, 1) };
+        if (!isFinite(fx) || !isFinite(fy)) return own;
         return { fx: clamp(fx, 0, 1), fy: clamp(fy, 0, 1) };
     }
     function studioHandoff() {
