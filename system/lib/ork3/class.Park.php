@@ -792,12 +792,14 @@ class Park extends Ork3
         $distance = min(12500.0, max(1.0, (float) ($request['distance'] ?? 25)));
         $limit = min(100, max(1, (int) ($request['limit'] ?? 12)));
 
+        // least(1, ...): rounding can push the value just past 1 when someone searches
+        // a park's exact location, and acos() then gives NULL, which hid that park.
         $sql = "select * 
               from (
                 SELECT 
-                  d.*, p.kingdom_id, p.name park_name, k.name kingdom_name,
+                  d.*, p.kingdom_id, p.name park_name, p.has_heraldry, k.name kingdom_name,
                   '$start' + interval mod(((c.day - weekday('$start')) + 7), 7) day next_day,
-                  ( 3959 * acos( cos( radians($latitude) ) * cos( radians( d.latitude_d ) ) * cos( radians( d.longitude_d ) - radians($longitude) ) + sin( radians($latitude) ) * sin(radians(d.latitude_d)) ) ) AS distance 
+                  ( 3959 * acos( least( 1, cos( radians($latitude) ) * cos( radians( d.latitude_d ) ) * cos( radians( d.longitude_d ) - radians($longitude) ) + sin( radians($latitude) ) * sin(radians(d.latitude_d)) ) ) ) AS distance 
                 from 
                   ( select 
                       case sd.latitude when 0 then sp.latitude else sd.latitude end latitude_d,
@@ -818,6 +820,15 @@ class Park extends Ork3
         if ($r !== false && $r->size() > 0) {
             $response['ParkDays'] = array();
             while ($r->next()) {
+                // NextDay only looks at the weekday; this follows the park's real schedule.
+                $meetings = ork_parkday_next_occurrences([
+                    'Recurrence' => $r->recurrence,
+                    'WeekDay' => $r->week_day,
+                    'WeekOfMonth' => $r->week_of_month,
+                    'MonthDay' => $r->month_day,
+                    'StartDate' => $r->start_date,
+                    'WeekInterval' => $r->week_interval,
+                ], $start, 1);
                 $response['ParkDays'][] = array(
                         'ParkdayId' => $r->parkday_id,
                         'KingdomId' => $r->kingdom_id,
@@ -843,7 +854,12 @@ class Park extends Ork3
                         'MapUrl' => $r->map_url,
                         'LocationUrl' => $r->location_url,
                         'Distance' => $r->distance,
-                        'NextDay' => $r->next_day
+                        'NextDay' => $r->next_day,
+                        'NextMeeting' => $meetings[0] ?? '',
+                        'Online' => (int)$r->online,
+                        'HeraldryUrl' => $r->has_heraldry
+                            ? Ork3::$Lib->heraldry->GetHeraldryUrl(['Type' => 'Park', 'Id' => $r->park_id])['Url']
+                            : ''
                     );
             }
             $response['Status'] = Success();
