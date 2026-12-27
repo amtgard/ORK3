@@ -432,10 +432,8 @@ final class LimiterTest extends TestCase
 
     public function testMemcachedStubIncrementAndAddSemantics(): void
     {
-        if (!class_exists('Memcached')) {
-            $this->markTestSkipped('Memcached stub is only loaded by tests/bootstrap.php (phpunit.xml.dist).');
-        }
-        $m = new \Memcached();
+        require_once dirname(__DIR__, 3) . '/Support/MemcachedStub.php';
+        $m = new \MemcachedStub();
         $this->assertFalse($m->increment('k'));
         $this->assertFalse($m->decrement('k'));
         $this->assertTrue($m->add('k', 5, 120));
@@ -444,7 +442,26 @@ final class LimiterTest extends TestCase
         $this->assertSame(10, $m->increment('k', 4));
         $this->assertSame(7, $m->decrement('k', 3));
 
-        $store = new MemcachedStore($m);
+        if (!class_exists('Memcached')) {
+            class_alias(\MemcachedStub::class, 'Memcached');
+        }
+        // The real extension would need a server, so its client is backed by the stub here.
+        $client = new class ($m) extends \Memcached {
+            public function __construct(private \MemcachedStub $stub)
+            {
+            }
+
+            public function increment(string $key, int $offset = 1, int $initial_value = 0, int $expiry = 0): int|false
+            {
+                return $this->stub->increment($key, $offset);
+            }
+
+            public function add(string $key, mixed $value, int $expiration = 0): bool
+            {
+                return $this->stub->add($key, $value, $expiration);
+            }
+        };
+        $store = new MemcachedStore($client);
         $this->assertSame(1, $store->increment('rl:x', 1, 120));
         $this->assertSame(3, $store->increment('rl:x', 2, 120));
     }

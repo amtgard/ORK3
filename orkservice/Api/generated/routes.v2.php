@@ -6961,7 +6961,7 @@ return [
                 'collection' => false,
             ],
             'replaces' => [
-                'Court/UpdateAwardTrackingStatus',
+                'Court/SetAwardTrackingStatus',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -25356,7 +25356,7 @@ return [
             ],
             'scope' => 'recommendations:read',
             'policy' => [
-                'name' => 'key',
+                'name' => 'authenticated',
             ],
             'cost' => 5,
             'cache' => null,
@@ -25424,7 +25424,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => true,
         ],
         [
             'id' => 'createRecommendation',

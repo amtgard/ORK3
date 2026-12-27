@@ -95,6 +95,15 @@ final class StateOfAmtgardApiTest extends ApiTestCase
         }
     }
 
+    public function testAKingdomWithNoComparablePriorWindowReportsNullNotZero(): void
+    {
+        $map = new ReflectionMethod(\Ork\Api\V2\Resources\StateOfAmtgardResource::class, 'map');
+        $row = ['kingdom_id' => 1, 'kingdom_name' => 'K', 'sign_in_count' => 5, 'percentage' => 100.0, 'rank' => 1];
+        $change = StateOfAmtgard::PriorChange(5, null);
+        $k = $map->invoke(null, ['section' => 'kingdoms'], [$row + ['prior_period_count' => $change['prior'], 'yoy_change' => $change['change'], 'yoy_pct_change' => $change['pct']]])['kingdoms'][0];
+        $this->assertSame([null, null, null], [$k['prior_period_count'], $k['yoy_change'], $k['yoy_pct_change']]);
+    }
+
     public function testSectionFigures(): void
     {
         $k = $this->json($this->get('/v2/reports/state-of-amtgard/kingdoms', $this->window()))['data']['kingdoms'];

@@ -146,17 +146,23 @@ final class RecommendationsTest extends ApiTestCase
 
     // ---- GET /recommendations: the kingdom gate ---------------------------------------------------------------
 
-    public function testPublicKingdomListsVisibleRecommendationsToAnAnonymousKey(): void
+    public function testPublicKingdomListsVisibleRecommendationsToAnySignedInPlayer(): void
     {
-        $body = $this->ok('/v2/recommendations', 'RecommendationGroup', ['kingdom_id' => $this->pubKingdom]);
+        // Public means public to signed-in players, as on the website: a key alone is not enough.
+        $this->assertProblem($this->get('/v2/recommendations', ['kingdom_id' => $this->pubKingdom]), 401, 'actor_required');
+        $body = $this->ok('/v2/recommendations', 'RecommendationGroup', ['kingdom_id' => $this->pubKingdom], $this->stranger);
         $this->assertSame([$this->rec['pub'], $this->rec['pubAnon']], self::recIds($body));
         $raw = json_encode($body);
         $this->assertStringNotContainsString('HIDDEN-REASON', $raw, 'a Monarchy Only reason never leaks to the public');
         $this->assertStringNotContainsString('DISMISSED-REASON', $raw);
         $this->assertStringContainsString('PUBLIC-REASON', $raw);
-        // officer-tier triage fields are absent for an anonymous caller
+        // officer-tier fields are absent for a plain player
+        $this->assertStringNotContainsString('passed_to_local', $raw);
         $this->assertArrayNotHasKey('is_snoozed', $body['data'][0]);
         $this->assertArrayNotHasKey('is_snoozed', $body['data'][0]['members'][0]);
+        $officer = $this->ok('/v2/recommendations', 'RecommendationGroup', ['kingdom_id' => $this->pubKingdom], $this->pubOfficer)['data'][0];
+        $this->assertFalse($officer['passed_to_local']);
+        $this->assertFalse($officer['members'][0]['passed_to_local']);
     }
 
     public function testAnonymousRecommenderNeverLeaksBelowTheAdminTier(): void
@@ -236,7 +242,7 @@ final class RecommendationsTest extends ApiTestCase
         $this->assertProblem($this->get('/v2/recommendations', ['kingdom_id' => $prin]), 401, 'actor_required');
         $this->assertProblem($this->get('/v2/recommendations', ['kingdom_id' => $prin], $this->stranger), 403, 'forbidden');
         $this->assertSame([$prinRec], self::recIds($this->ok('/v2/recommendations', 'RecommendationGroup', ['kingdom_id' => $prin], $this->pubOfficer)));
-        $this->assertSame([$this->rec['pub'], $this->rec['pubAnon']], self::recIds($this->ok('/v2/recommendations', 'RecommendationGroup', ['park_id' => $this->pubPark])));
+        $this->assertSame([$this->rec['pub'], $this->rec['pubAnon']], self::recIds($this->ok('/v2/recommendations', 'RecommendationGroup', ['park_id' => $this->pubPark], $this->stranger)));
     }
 
     public function testMonarchyOnlyRecommendationIsListedToTheKingdomOfficerOnly(): void
@@ -283,9 +289,9 @@ final class RecommendationsTest extends ApiTestCase
 
     public function testParkAndPlayerScopesOfAPublicKingdom(): void
     {
-        $park = $this->ok('/v2/recommendations', 'RecommendationGroup', ['park_id' => $this->pubPark]);
+        $park = $this->ok('/v2/recommendations', 'RecommendationGroup', ['park_id' => $this->pubPark], $this->stranger);
         $this->assertSame([$this->rec['pub'], $this->rec['pubAnon']], self::recIds($park));
-        $player = $this->ok('/v2/recommendations', 'RecommendationGroup', ['player_id' => $this->pubRecipient]);
+        $player = $this->ok('/v2/recommendations', 'RecommendationGroup', ['player_id' => $this->pubRecipient], $this->stranger);
         $this->assertSame([$this->rec['pub'], $this->rec['pubAnon']], self::recIds($player));
         $this->assertSame([$this->rec['pub']], $player['data'][0]['recommendation_ids'], 'newest group first');
         $officer = $this->ok('/v2/recommendations', 'RecommendationGroup', ['player_id' => $this->pubRecipient], $this->pubOfficer);
@@ -295,15 +301,15 @@ final class RecommendationsTest extends ApiTestCase
     public function testScopeValidationAndUnknownIds(): void
     {
         foreach ([[], ['kingdom_id' => $this->pubKingdom, 'park_id' => $this->pubPark]] as $q) {
-            $r = $this->get('/v2/recommendations', $q);
+            $r = $this->get('/v2/recommendations', $q, $this->stranger);
             $this->assertProblem($r, 422, 'validation_failed');
             $this->assertSame('query.kingdom_id', $this->json($r)['errors'][0]['field']);
         }
-        $this->assertProblem($this->get('/v2/recommendations', ['kingdom_id' => 2147000000]), 404, 'not_found');
-        $this->assertProblem($this->get('/v2/recommendations', ['park_id' => 2147000000]), 404, 'not_found');
-        $this->assertProblem($this->get('/v2/recommendations', ['player_id' => 2147000000]), 404, 'not_found');
-        $this->assertProblem($this->get('/v2/recommendations', ['kingdom_id' => $this->pubKingdom], null, self::NO_SCOPE_KEY), 403, 'insufficient_scope');
-        $this->assertProblem($this->get('/v2/recommendations', ['kingdom_id' => $this->pubKingdom, 'limit' => 201]), 422, 'validation_failed');
+        $this->assertProblem($this->get('/v2/recommendations', ['kingdom_id' => 2147000000], $this->stranger), 404, 'not_found');
+        $this->assertProblem($this->get('/v2/recommendations', ['park_id' => 2147000000], $this->stranger), 404, 'not_found');
+        $this->assertProblem($this->get('/v2/recommendations', ['player_id' => 2147000000], $this->stranger), 404, 'not_found');
+        $this->assertProblem($this->get('/v2/recommendations', ['kingdom_id' => $this->pubKingdom], $this->stranger, self::NO_SCOPE_KEY), 403, 'insufficient_scope');
+        $this->assertProblem($this->get('/v2/recommendations', ['kingdom_id' => $this->pubKingdom, 'limit' => 201], $this->stranger), 422, 'validation_failed');
     }
 
     public function testDismissedRecommendationsNeedAnOfficer(): void

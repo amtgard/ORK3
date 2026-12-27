@@ -33,7 +33,7 @@ use Ork\Api\Kernel\Subject;
  * Court::setCourtFinalized (void).
  * Domain request keys sent (P3-12), all server-derived: commitStagedAward the line id with `Token` (the caller's), `Row` (the domain's
  * own staged read) and `EventId` (the court's occurrence's event); AddAward (inside commitStagedAward) takes every field from the line
- * and the court; close_granted_cluster the actor, `Token`, the committed line's recipient, kingdom award and rank, and the new award's date (DeleteAwardRecommendation `Token`, `RecommendationsId`, `Granted` = 1 per member); setCourtFinalized
+ * and the court; close_granted_cluster the actor, `Token`, the committed line's recipient, kingdom award and rank, and the new award's date (Player::grant_recommendation_by_id per member); setCourtFinalized
  * the court id and the ACTOR. The only input is `skip_remaining`. None is a fetch-by-URL key.
  */
 final class CourtFinalizeWriteResource

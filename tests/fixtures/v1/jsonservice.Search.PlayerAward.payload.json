@@ -9,6 +9,7 @@
         "AwardId": 1,
         "KingdomAwardId": "{int:kingdomAward}",
         "MundaneId": "{int:member}",
+        "Revoked": 0,
         "Rank": 1,
         "Date": "2025-03-15",
         "GivenById": "{int:officer}",

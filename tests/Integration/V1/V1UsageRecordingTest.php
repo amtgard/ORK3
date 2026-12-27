@@ -9,12 +9,12 @@ require_once dirname(__DIR__, 2) . '/Support/V1Harness.php';
 /** Bridge-callable probe for the usage tests; never touches data. */
 final class V1UsageProbe
 {
-    public function Ok()
+    public function Ok($request = [])
     {
         return ['Answer' => 42];
     }
 
-    public function Fails()
+    public function Fails($request = [])
     {
         return ['Status' => ['Status' => 5, 'Error' => 'nope', 'Detail' => null]];
     }

@@ -65,7 +65,7 @@ final class PlayerAwardsWriteResource
         summary: 'Grant an award to a player',
         description: 'Records an award or title for the player and returns the new record with what the grant did besides. The award must '
             . 'belong to the player\'s kingdom (or a principality of the same kingdom); an `event_id` must be an event the caller may see, '
-            . 'from any kingdom. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, '
+            . 'from any kingdom, and sent alone it also records the park and kingdom that host it. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, '
             . 'the same call does what the website\'s grant from the Recommendations Manager does: a Monarchy Only recommendation\'s reason is '
             . 'never saved as the note, open court lines for the honor on courts the caller manages are marked given or cancelled '
             . '(`court_action`) and linked to the new record, and the recommendation is closed as granted together with the others for the same '
@@ -161,7 +161,7 @@ final class PlayerAwardsWriteResource
         summary: 'Change an award record',
         description: 'Changes the properties sent and leaves the others as they are (`note: null` clears the note); returns the record. '
             . 'The place is one group: sending `park_id`, `kingdom_id` or `event_id` replaces the whole place with what was sent, and an '
-            . 'award at an event keeps only the event. The award itself is not changed here. Only officers with create authority over the '
+            . 'award at an event also takes the park and kingdom that host it. The award itself is not changed here. Only officers with create authority over the '
             . 'player\'s home park (or its kingdom) and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403). '
             . 'An award id that is not this player\'s is 404. Two concurrent changes to the same record: the last one wins.' . self::RT45,
         security: [['orkKey' => [], 'bearer' => []]],

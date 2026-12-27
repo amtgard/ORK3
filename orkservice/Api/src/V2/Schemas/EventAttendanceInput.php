@@ -8,7 +8,7 @@ use OpenApi\Attributes as OA;
 
 /**
  * Body of POST /v2/events/{event_id}/occurrences/{occurrence_id}/attendance. Attributes only. A request schema: no date (the
- * sign-in takes the occurrence's own date), no scope (the path names it), no identity field (who entered the row is the caller).
+ * server dates the sign-in), no scope (the path names it), no identity field (who entered the row is the caller).
  */
 #[OA\Schema(
     schema: 'EventAttendanceInput',

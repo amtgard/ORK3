@@ -793,6 +793,9 @@ final class KingdomsWriteTest extends ApiTestCase
         $this->assertProblem($this->patchConfig(['DuesAmount' => 3], ['actor' => $prOfficer]), 403, 'forbidden');
         $this->assertProblem($this->seat('monarch', $this->w->kingdom, $this->w->member, 'PUT', ['actor' => $prOfficer]), 403, 'forbidden');
         $this->assertProblem($this->put($pr, 'parent', ['parent_kingdom_id' => null], ['actor' => $prOfficer]), 403, 'forbidden');
+        // a member of a principality may hold the parent kingdom's office, but not the other way round
+        $this->assertSame(200, $this->seat('gmr', $this->w->kingdom, $prOfficer)->status);
+        $this->assertProblem($this->seat('gmr', $pr, $this->w->member), 422, 'validation_failed');
         // the parent's officers: the domain's cascade decides, and the route says what it did
         $r = $this->patchConfig(['DuesAmount' => 3], ['actor' => $this->w->edit], $pr);
         $this->assertSame(200, $r->status, (string) $r->body);
@@ -837,11 +840,11 @@ final class KingdomsWriteTest extends ApiTestCase
             public int $flushes = 0;
             /** @var list<string> */
             public array $deleted = [];
-            public function addServer($host, $port): bool
+            public function addServer(string $host, int $port, int $weight = 0): bool
             {
                 return true;
             }
-            public function get(string $key): mixed
+            public function get(string $key, ?callable $cache_cb = null, int $get_flags = 0): mixed
             {
                 return false;
             }
@@ -849,12 +852,12 @@ final class KingdomsWriteTest extends ApiTestCase
             {
                 return true;
             }
-            public function delete(string $key): bool
+            public function delete(string $key, int $time = 0): bool
             {
                 $this->deleted[] = $key;
                 return true;
             }
-            public function flush(): bool
+            public function flush(int $delay = 0): bool
             {
                 $this->flushes++;
                 return true;

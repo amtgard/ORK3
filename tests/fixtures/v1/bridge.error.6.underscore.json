@@ -9,8 +9,8 @@
         "Result": null,
         "Status": false,
         "Code": 2,
-        "ClassCode": 6,
-        "ErrorMessage": "Method Get_Kingdoms requires a different HTTP Request Method (2); ",
+        "ClassCode": 3,
+        "ErrorMessage": "Class Kingdom or method Get_Kingdoms does not exist; ",
         "Trace": null
     }
 }

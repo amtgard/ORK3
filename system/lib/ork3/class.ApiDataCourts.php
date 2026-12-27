@@ -1029,7 +1029,7 @@ class ApiDataCourts extends Ork3
     }
 
     /**
-     * Undoes a stage (`Court::unstageAward`): `staged` back to `planned`, clearing the captured giver and citation, with the caller's
+     * Undoes a stage (`Court::unstageAward`): `staged` back to `planned`, clearing the captured giver and keeping the public comment, with the caller's
      * version. A line that is not staged is Status 3; a moved version is Status 3 with `Stale`.
      *
      * @return array<string,mixed>

@@ -636,8 +636,8 @@ class ApiDataEvents extends Ork3
      *    time read in the configured PHP zone, exactly as the controller reads it (`strtotime`); only "now" comes from the
      *    DATABASE clock (`UNIX_TIMESTAMP()`, an absolute instant, so the database's UTC zone does not matter). A refusal answers
      *    `['Status' => 4, 'NotOpen' => true, 'Detail' => <the website's wording>]`.
-     *  - `ParkId` is the occurrence's `at_park_id` (0 when none), `ReactivateInactive` is true, `Date` is the occurrence's start
-     *    day (the domain overrides it with the occurrence start anyway).
+     *  - `ParkId` is the occurrence's `at_park_id` (0 when none), `ReactivateInactive` is true, `Date` is today while the
+     *    occurrence is running, otherwise its first day (`Event::DefaultAttendanceDate`).
      * Domain request keys sent: Token, AttendanceId (0), EventId (0), EventCalendarDetailId, ParkId, KingdomId (0), MundaneId,
      * ClassId, Date, Credits, Persona (''), Note (''), Online, ReactivateInactive (true). The domain re-checks the caller's authority
      * (event edit, or staff with the attendance flag). Returns the FLAT standard status (the new attendance id in `Detail`); -1 when
@@ -664,6 +664,7 @@ class ApiDataEvents extends Ork3
             }
         }
         $atPark = (int)($cur['at_park_id'] ?? 0);
+        $date = Event::DefaultAttendanceDate($cur['event_start'], $cur['event_end']);
         $r = $this->domain_add_attendance([
             'Token' => $token,
             'AttendanceId' => 0,
@@ -673,7 +674,7 @@ class ApiDataEvents extends Ork3
             'KingdomId' => 0,
             'MundaneId' => $player_id,
             'ClassId' => $class_id,
-            'Date' => $startTs > 0 ? date('Y-m-d', $startTs) : date('Y-m-d'),
+            'Date' => $date,
             'Credits' => $credits,
             'Persona' => '',
             'Note' => '',
@@ -686,7 +687,7 @@ class ApiDataEvents extends Ork3
         }
         // CL-P3B: the domain says InvalidParameter both for the row's unique key and for anything else it refuses. Every input
         // was validated before the call, so only the duplicate, proven by re-reading it, is a conflict; anything else is a failure.
-        if ($this->sign_in_exists($occurrence_id, $player_id, $class_id)) {
+        if ((new ApiDataAttendance())->sign_in_exists('occurrence_id', $occurrence_id, $player_id, $class_id, $date)) {
             return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'This sign-in is already recorded.'];
         }
         error_log('ApiDataEvents::add_occurrence_attendance: the domain refused a validated sign-in: ' . (string)($flat['Detail'] ?? $flat['Error'] ?? ''));
@@ -700,22 +701,6 @@ class ApiDataEvents extends Ork3
         $r = (new Attendance())->AddAttendance($request);
 
         return is_array($r) ? $r : ['Status' => 1, 'Error' => '', 'Detail' => null];
-    }
-
-    /**
-     * Whether the sign-in `add_occurrence_attendance` makes already exists: the columns of the row's unique key that vary for one
-     * occurrence (player, class; persona and note are always '' here; date, park, kingdom and event follow from the occurrence).
-     */
-    private function sign_in_exists(int $occurrence_id, int $player_id, int $class_id): bool
-    {
-        $this->db->Clear();
-        $this->db->oid = $occurrence_id;
-        $this->db->mid = $player_id;
-        $this->db->cid = $class_id;
-
-        return $this->rows($this->db->DataSet(
-            'SELECT attendance_id FROM ' . DB_PREFIX . "attendance WHERE mundane_id = :mid AND event_calendardetail_id = :oid AND class_id = :cid AND persona = '' AND note = '' LIMIT 1"
-        ), 'sign_in_exists') !== [];
     }
 
     /**

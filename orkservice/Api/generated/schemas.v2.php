@@ -22294,7 +22294,7 @@ return [
             'passed_to_local' => [
                 'type' => 'boolean',
                 'nullable' => false,
-                'visibility' => 'public',
+                'visibility' => 'officer',
             ],
             'monarchy_only' => [
                 'type' => 'string',
@@ -22366,7 +22366,6 @@ return [
             'is_anonymous',
             'recommended_by_id',
             'recommended_by_persona',
-            'passed_to_local',
             'monarchy_only',
             'already_has',
             'is_retired',
@@ -22844,7 +22843,7 @@ return [
             'passed_to_local' => [
                 'type' => 'boolean',
                 'nullable' => false,
-                'visibility' => 'public',
+                'visibility' => 'officer',
             ],
             'monarchy_only' => [
                 'type' => 'string',
@@ -22985,7 +22984,7 @@ return [
                         'passed_to_local' => [
                             'type' => 'boolean',
                             'nullable' => false,
-                            'visibility' => 'public',
+                            'visibility' => 'officer',
                         ],
                         'monarchy_only' => [
                             'type' => 'string',
@@ -23057,7 +23056,6 @@ return [
                         'is_anonymous',
                         'recommended_by_id',
                         'recommended_by_persona',
-                        'passed_to_local',
                         'monarchy_only',
                         'already_has',
                         'is_retired',
@@ -23086,7 +23084,6 @@ return [
             'oldest_date',
             'oldest_age_days',
             'support_count',
-            'passed_to_local',
             'monarchy_only',
             'is_dismissed',
             'dismissed_at',
@@ -28238,12 +28235,12 @@ return [
             ],
             'prior_period_count' => [
                 'type' => 'integer',
-                'nullable' => false,
+                'nullable' => true,
                 'visibility' => 'public',
             ],
             'yoy_change' => [
                 'type' => 'integer',
-                'nullable' => false,
+                'nullable' => true,
                 'visibility' => 'public',
             ],
             'yoy_pct_change' => [
@@ -29221,12 +29218,12 @@ return [
                         ],
                         'prior_period_count' => [
                             'type' => 'integer',
-                            'nullable' => false,
+                            'nullable' => true,
                             'visibility' => 'public',
                         ],
                         'yoy_change' => [
                             'type' => 'integer',
-                            'nullable' => false,
+                            'nullable' => true,
                             'visibility' => 'public',
                         ],
                         'yoy_pct_change' => [

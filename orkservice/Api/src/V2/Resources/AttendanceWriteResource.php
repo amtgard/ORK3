@@ -57,7 +57,7 @@ final class AttendanceWriteResource
             . '`occurrence_id`, `park_id` and `kingdom_id`; more than one is 422. Allowed for officers with edit authority over that park or kingdom, '
             . 'and for the event\'s officers and the staff of that occurrence who hold the attendance flag (a refused caller of a draft event gets 404). '
             . 'The class must be an active one, credits are above 0 and at most 99.99, and the date is never after today by the server\'s database clock '
-            . '(an occurrence sign-in takes the occurrence\'s own date). The player must exist and must not be a Legend. Like the website, an inactive '
+            . 'or before 1983. An occurrence sign-in is dated on a day the occurrence runs: by default today while it is running, otherwise its first day. The player must exist and must not be a Legend. Like the website, an inactive '
             . 'player is reactivated by the sign-in. Recording the identical sign-in twice (same player, day, scope, class, note and persona) is 409. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. '
             . 'The Location header names the player\'s attendance list: a single sign-in has no route of its own. One call records one player: there is no batch sign-in, so loop over the players with a fresh `Idempotency-Key` for each.',
         security: [['orkKey' => [], 'bearer' => []]],
@@ -105,14 +105,15 @@ final class AttendanceWriteResource
 
         $data = $ctx->domain(\ApiDataAttendance::class);
         if ($scope === 'occurrence_id') {
-            $date = $data->occurrence_date((int) $in['occurrence_id']);
-            if ($date === null) {
+            $span = $data->occurrence_span((int) $in['occurrence_id']);
+            if ($span === null) {
                 throw new Problem(404, ErrorCodes::NOT_FOUND, 'Occurrence not found');
             }
+            $date = \Event::ClampAttendanceDate($in['date'] ?? null, $span['start'], $span['end'], $data->database_today());
             if (isset($in['date']) && $in['date'] !== $date) {
-                throw M::invalid('body.date', 'conflict', 'An event sign-in takes the occurrence\'s own date (' . $date . '); leave `date` out.');
+                throw M::invalid('body.date', 'conflict', 'An event sign-in is dated on a day the event runs; leave `date` out for ' . $date . '.');
             }
-            $dateField = 'body.occurrence_id';
+            $dateField = isset($in['date']) ? 'body.date' : 'body.occurrence_id';
         } else {
             if (!isset($in['date'])) {
                 throw M::invalid('body.date', 'required', 'A park or kingdom sign-in needs a `date`.');
@@ -123,6 +124,7 @@ final class AttendanceWriteResource
         if ($date > $data->database_today()) {
             throw M::invalid($dateField, 'date_in_future', 'A sign-in cannot be recorded for a day after today.');
         }
+        self::requireRealDate($dateField, $date);
 
         // Attendance::AddAttendance: FLAT status, the new id in `Detail`. It re-checks the caller's authority with the token, and reads every
         // request key unguarded, so each is passed explicitly. ReactivateInactive is true as on the website (Model_Attendance::add_attendance).
@@ -144,9 +146,8 @@ final class AttendanceWriteResource
                 'ReactivateInactive' => true,
             ]))->orThrow();
         } catch (Problem $e) {
-            // Every input was validated above and the policy admitted the scope, so the one refusal the domain still reports as "invalid
-            // parameter" (422 here) is the row's unique key: the same player, day, scope, class, note and persona is already recorded.
-            if ($e->status === 422) {
+            // The domain reports a duplicate (the row's unique key) as "invalid parameter", like any other refusal.
+            if ($e->status === 422 && $data->sign_in_exists($scope, (int) $in[$scope], $playerId, $classId, $date, (string) ($in['persona'] ?? ''), (string) ($in['note'] ?? ''))) {
                 throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'This sign-in is already recorded.');
             }
             throw $e;
@@ -206,6 +207,7 @@ final class AttendanceWriteResource
             if ((string) $in['date'] > $data->database_today()) {
                 throw M::invalid('body.date', 'date_in_future', 'A sign-in cannot be dated after today.');
             }
+            self::requireRealDate('body.date', (string) $in['date']);
             $changes['date'] = (string) $in['date'];
         }
 
@@ -315,5 +317,12 @@ final class AttendanceWriteResource
         $showEvent = $eventId > 0 && EventVisibility::canView($ctx, $eventId);
 
         return [M::entry($row, $showEvent), (int) ($row['MundaneId'] ?? 0)];
+    }
+
+    private static function requireRealDate(string $field, string $date): void
+    {
+        if (\Attendance::NormalizeAttendanceDate($date) !== $date) {
+            throw M::invalid($field, 'invalid', 'A sign-in needs a real date, 1983-01-01 or later.');
+        }
     }
 }

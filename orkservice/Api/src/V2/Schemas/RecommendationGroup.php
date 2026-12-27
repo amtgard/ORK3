@@ -16,7 +16,7 @@ use OpenApi\Attributes as OA;
     required: [
         'player_id', 'persona', 'park_id', 'kingdom_award_id', 'award_name', 'rank', 'is_ladder', 'already_has',
         'covered_by_master', 'current_rank', 'is_retired', 'is_legend', 'oldest_date', 'oldest_age_days', 'support_count',
-        'passed_to_local', 'monarchy_only', 'is_dismissed', 'dismissed_at', 'recommendation_ids', 'members',
+        'monarchy_only', 'is_dismissed', 'dismissed_at', 'recommendation_ids', 'members',
     ],
     properties: [
         new OA\Property(property: 'player_id', type: 'integer', format: 'int64', description: 'Id of the recommended player.', example: 12, x: ['ork-visibility' => 'public']),
@@ -34,7 +34,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'oldest_date', type: ['string', 'null'], format: 'date', description: 'Date of the oldest member recommendation; null when unknown.', example: '2026-06-01', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'oldest_age_days', type: 'integer', description: 'Age of the oldest member recommendation, in days.', example: 183, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'support_count', type: 'integer', description: 'Distinct supporters beyond the first named recommender (other recommenders and seconders).', example: 3, x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'passed_to_local', type: 'boolean', description: 'True when every member was passed down to the local park.', example: false, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'passed_to_local', type: 'boolean', description: 'True when every member was passed down to the local park.', example: false, x: ['ork-visibility' => 'officer']),
         new OA\Property(property: 'monarchy_only', type: 'string', enum: ['public', 'park', 'kingdom'], description: 'The most restricted visibility level among the members.', example: 'public', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'is_dismissed', type: 'boolean', description: 'True when every member was dismissed (only listed when dismissed recommendations were asked for).', example: false, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'dismissed_at', type: ['string', 'null'], format: 'date-time', description: 'Latest dismissal time of a dismissed group; null when live.', example: null, x: ['ork-visibility' => 'public']),

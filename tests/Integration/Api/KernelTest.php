@@ -510,7 +510,8 @@ final class KernelTest extends ApiTestCase
 
         $denied = $this->call('POST', '/v2/_t/things-admin', ['key' => $this->key(), 'actor' => $this->stranger, 'body' => ['name' => 'x']]);
         $this->assertSame(403, $denied->status, (string) $denied->body);
-        $rows = $this->auditRows($this->lastRequest->requestId);
+        // the denial is also counted in an authz.denied_burst row, which is not this test's subject
+        $rows = array_values(array_filter($this->auditRows($this->lastRequest->requestId), static fn (array $r): bool => $r['event'] !== 'authz.denied_burst'));
         $this->assertCount(1, $rows, 'a policy 403 is audited');
         $this->assertSame([403, 'request.write'], [(int) $rows[0]['status'], $rows[0]['event']]);
 

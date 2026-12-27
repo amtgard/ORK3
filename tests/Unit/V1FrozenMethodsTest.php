@@ -13,17 +13,17 @@ require_once dirname(__DIR__) . '/Support/V1Harness.php';
  */
 final class V1FrozenFixture
 {
-    public function GetThing()
+    public function GetThing($request = [])
     {
         return ['Thing' => 'old'];
     }
 
-    public static function Legacy()
+    public static function Legacy($request = [])
     {
         return 'static';
     }
 
-    public function GetAddedLater()
+    public function GetAddedLater($request = [])
     {
         return ['Thing' => 'new'];
     }
@@ -91,14 +91,17 @@ final class V1FrozenMethodsTest extends TestCase
     public function testAMethodAddedAfterTheFreezeIsRefusedLikeAMissingMethod(): void
     {
         $hook = [new V1FrozenMethods(self::FROZEN)];
-        foreach (['GetAddedLater', 'GetAddedLater0', 'GETADDEDLATER', 'getAddedLater'] as $name) {
+        foreach (['GetAddedLater', 'GetAddedLater0', 'GETADDEDLATER'] as $name) {
             $missing = 'NoSuchMethod' . (substr($name, -1) === '0' ? '0' : '');
-            $missing = ctype_lower($name[0]) ? lcfirst($missing) : $missing;
             $refused = self::call("V1FrozenFixture/$name", $hook);
             $baseline = self::call("V1FrozenFixture/$missing", $hook);
             $this->assertNull($refused['threw'], $name);
             $this->assertSame(str_replace($missing, $name, $baseline['body']), $refused['body'], $name);
         }
+        // A lower-case name never gets as far as the freeze: the bridge's own name rule refuses it.
+        $lower = self::call('V1FrozenFixture/getAddedLater', $hook);
+        $this->assertSame(self::call('V1FrozenFixture/getAddedLater', [])['body'], $lower['body']);
+        $this->assertSame(6, $lower['json']['ClassCode']);
         $refused = self::call('V1FrozenFixture/GetAddedLater0', $hook);
         $this->assertSame(
             ['Result' => null, 'Status' => false, 'Code' => Errors::CLASS_ERROR, 'ClassCode' => 3,

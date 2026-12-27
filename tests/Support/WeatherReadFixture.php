@@ -128,6 +128,16 @@ final class ArchiveTestMemcache
         return true;
     }
 
+    public function add(string $key, mixed $value, int $expiration = 0): bool
+    {
+        return !array_key_exists($key, $this->store) && $this->set($key, $value, $expiration);
+    }
+
+    public function increment(string $key, int $offset = 1): int|false
+    {
+        return array_key_exists($key, $this->store) ? $this->store[$key] = (int) $this->store[$key] + $offset : false;
+    }
+
     public function delete(string $key): bool
     {
         unset($this->store[$key]);

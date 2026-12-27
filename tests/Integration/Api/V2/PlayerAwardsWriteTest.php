@@ -354,8 +354,13 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $r = $this->send('PATCH', $base, $this->w->officer, ['event_id' => $event]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $row = $this->w->row('awards', 'awards_id', $id);
-        $this->assertSame([0, 0, $event], [(int) $row['at_park_id'], (int) $row['at_kingdom_id'], (int) $row['at_event_id']]);
+        $here = [$this->w->park, $this->w->kingdom, $event]; // the event's host
+        $this->assertSame($here, [(int) $row['at_park_id'], (int) $row['at_kingdom_id'], (int) $row['at_event_id']]);
         $this->assertSame($event, $this->json($r)['data']['event_id']);
+        $r = $this->grant($this->w->officer, $this->grantBody(['event_id' => $event]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $made = $this->json($r)['data']['award'];
+        $this->assertSame($here, [$made['park_id'], $made['kingdom_id'], $made['event_id']]);
         $this->send('PATCH', $base, $this->w->officer, ['rank' => 6]);
         $this->assertSame($event, (int) $this->w->row('awards', 'awards_id', $id)['at_event_id'], 'an untouched place is kept');
     }

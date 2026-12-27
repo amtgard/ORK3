@@ -352,7 +352,7 @@ class ApiDataKingdoms extends Ork3
 
     /**
      * PUT /kingdoms/{id}/officers/{role} (P3-28b): seats a player, with the checks the domain skips (the player exists,
-     * is not a Legend and belongs to this kingdom) and the read-back the domain lacks (it answers `[]` on success, and
+     * is not a Legend and belongs to this kingdom or one of its principalities) and the read-back the domain lacks (it answers `[]` on success, and
      * does nothing when the seat has no row). `$office` is the domain name (`Prime Minister`).
      *
      * @return array{Status:int,Error:string,Detail:string}
@@ -366,10 +366,11 @@ class ApiDataKingdoms extends Ork3
         if ($player['is_legend']) {
             return $this->fail(4, 'A Legend cannot hold an office.');
         }
-        if ($player['kingdom_id'] !== $kingdom_id) {
-            return $this->fail(4, 'The new officer must be a member of this kingdom.');
+        $kingdom = new Kingdom();
+        if (!in_array($player['kingdom_id'], $kingdom->GetFamilyKingdomIds($kingdom_id), true)) {
+            return $this->fail(4, 'The new officer must be a member of this kingdom or one of its principalities.');
         }
-        $r = (new Kingdom())->SetOfficer(['Token' => $token, 'KingdomId' => $kingdom_id, 'MundaneId' => $player_id, 'Role' => $office]);
+        $r = $kingdom->SetOfficer(['Token' => $token, 'KingdomId' => $kingdom_id, 'MundaneId' => $player_id, 'Role' => $office]);
         if (is_array($r) && isset($r['Status']) && !is_array($r['Status']) && (int)$r['Status'] !== 0) {
             return $this->fail((int)$r['Status'], (string)($r['Detail'] ?? $r['Error'] ?? ''));
         }

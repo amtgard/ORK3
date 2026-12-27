@@ -567,8 +567,8 @@ class ApiDataAwards extends Ork3
     }
 
     /**
-     * The place of an award after a PATCH: the stored one when no place key was sent, else exactly the sent one, checked
-     * (a park's kingdom is derived from the park; an event may be of any kingdom, since awards given at inter-kingdom
+     * The place of an award after a PATCH: the stored one when no place key was sent, else the sent one, checked
+     * (a park's kingdom is derived from the park, and an event's host is filled in; an event may be of any kingdom, since awards given at inter-kingdom
      * events are normal, and the handler has already required that the caller may see it). Returns a 422 result on an unknown park, kingdom or event.
      *
      * @return array{park_id:int,kingdom_id:int,event_id:int}|array{Status:int}
@@ -590,8 +590,16 @@ class ApiDataAwards extends Ork3
         } elseif ($kingdom > 0 && !$this->kingdom_exists($kingdom)) {
             return self::invalid('kingdom_id', 'No such kingdom.');
         }
-        if ($event > 0 && !$this->event_exists($event)) {
-            return self::invalid('event_id', 'No such event.');
+        if ($event > 0) {
+            $host = $this->event_host($event);
+            if ($host === null) {
+                return self::invalid('event_id', 'No such event.');
+            }
+            // Named by the event alone, the award is filed under its host, as on the website: park and kingdom lists read these.
+            if ($park === 0 && $kingdom === 0) {
+                $park = $host['park_id'];
+                $kingdom = $park > 0 && $host['kingdom_id'] === 0 ? $this->park_kingdom($park) : $host['kingdom_id'];
+            }
         }
         return ['park_id' => $park, 'kingdom_id' => $kingdom, 'event_id' => $event];
     }
@@ -723,9 +731,14 @@ class ApiDataAwards extends Ork3
         return $this->one('SELECT kingdom_id AS id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = :id', $kingdom_id) > 0;
     }
 
-    private function event_exists(int $event_id): bool
+    /** The event's own park and kingdom (0 for none), null when there is no such event. @return array{park_id:int,kingdom_id:int}|null */
+    private function event_host(int $event_id): ?array
     {
-        return $this->one('SELECT event_id AS id FROM ' . DB_PREFIX . 'event WHERE event_id = :id', $event_id) > 0;
+        $this->db->Clear();
+        $this->db->id = $event_id;
+        $rs = $this->db->DataSet('SELECT park_id, kingdom_id FROM ' . DB_PREFIX . 'event WHERE event_id = :id');
+        $this->assertOk($rs, 'event_host');
+        return $rs && $rs->Next() ? ['park_id' => (int)$rs->park_id, 'kingdom_id' => (int)$rs->kingdom_id] : null;
     }
 
     /** The park's kingdom, 0 when there is no such park. */

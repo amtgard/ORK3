@@ -33,8 +33,8 @@ use Ork\Api\V2\Support\RecommendationWriteSupport;
  * fulfilled (made on or before it), and runs under the honor's grant lock.
  *
  * Domain request keys (P3-12): as the single operations (W-15.1, W-15.2) per action, snooze with ScopeKingdomId and
- * ScopeParkId 0 for a kingdom batch or ScopeParkId for a park batch; cluster resolution DeleteAwardRecommendation
- * Token, RecommendationsId, Granted (1, fixed in the wrapper) per closed member.
+ * ScopeParkId 0 for a kingdom batch or ScopeParkId for a park batch; cluster resolution
+ * Player::grant_recommendation_by_id per closed member.
  */
 final class RecommendationsBatchWriteResource extends RecommendationMapping
 {

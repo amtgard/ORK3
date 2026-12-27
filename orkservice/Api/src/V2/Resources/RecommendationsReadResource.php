@@ -40,11 +40,11 @@ final class RecommendationsReadResource extends RecommendationMapping
         description: 'Returns the award recommendations of one kingdom (with its counted principalities), one park or one player, grouped by '
             . 'player, award and rank, oldest-first groups last (newest recommendation date first). Exactly one of `kingdom_id`, `park_id` or '
             . '`player_id` is required. A kingdom that has not made its recommendations public (its `award_recs_public` setting), or whose counted principalities include '
-            . 'one that has not, shows them only to its officers with create authority and to admins: anyone else gets 401 without a session token and 403 (404 for a '
-            . 'park or player scope) with one. Monarchy Only recommendations are listed only to the officers they are meant for. Dismissed '
+            . 'one that has not, shows them only to its officers with create authority and to admins: any other player gets 403 (404 for a '
+            . 'park or player scope). A session token is always required: public means public to signed-in players. Monarchy Only recommendations are listed only to the officers they are meant for. Dismissed '
             . 'recommendations are included only with `include_dismissed=true`, which needs the same officer authority. Pages use an offset '
             . 'held in the signed cursor: a recommendation added or removed while a client pages through may shift one row.',
-        security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
+        security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'List the recommendations of this kingdom.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
             new OA\Parameter(name: 'park_id', in: 'query', required: false, description: 'List the recommendations of players whose home park is this park.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 7)),
@@ -64,9 +64,8 @@ final class RecommendationsReadResource extends RecommendationMapping
         ],
         x: [
             'ork-scope' => 'recommendations:read',
-            'ork-policy' => ['name' => 'key'],
+            'ork-policy' => ['name' => 'authenticated'],
             'ork-cost' => 5,
-            'ork-person-level' => true,
             'ork-replaces' => ['Report/PlayerAwardRecommendations', 'Report/PlayerAwardRecommendationsPage'],
         ]
     )]

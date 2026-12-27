@@ -50,6 +50,15 @@ final class EventScheduleTest extends ApiTestCase
         parent::tearDown();
     }
 
+    /** The fixture's published occurrence has a fixed date; tests about "upcoming" move it ahead of today. */
+    private function makePublishedUpcoming(): void
+    {
+        $pdo = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE), DB_USERNAME, DB_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $day = date('Y-m-d', strtotime('+30 days'));
+        $pdo->prepare('UPDATE ' . DB_PREFIX . 'event_calendardetail SET event_start = ?, event_end = ? WHERE event_calendardetail_id = ?')
+            ->execute(["$day 10:00:00", "$day 18:00:00", $this->w->publishedOcc]);
+    }
+
     private function path(int $event, int $occ, string $tail): string
     {
         return "/v2/events/$event/occurrences/$occ/$tail";
@@ -157,6 +166,7 @@ final class EventScheduleTest extends ApiTestCase
     public function testEmbed(): void
     {
         $w = $this->w;
+        $this->makePublishedUpcoming();
         $r = $this->call('GET', "/v2/events/{$w->published}/embed", ['headers' => ['Origin' => 'https://someone-elses-site.example']]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'EventEmbed');
@@ -177,6 +187,7 @@ final class EventScheduleTest extends ApiTestCase
     public function testEventCopySources(): void
     {
         $w = $this->w;
+        $this->makePublishedUpcoming();
         $opts = ['key' => self::WRITE_KEY, 'actor' => $this->parkCreator];
         $r = $this->call('GET', '/v2/events/copy-sources', $opts + ['query' => ['scope_type' => 'park', 'scope_id' => $w->park]]);
         $this->assertSame(200, $r->status, (string) $r->body);

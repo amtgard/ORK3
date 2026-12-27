@@ -71,7 +71,7 @@ class ApiDataSearch extends Ork3
             $sql .= ' AND m.is_legend = 0';
         }
         if (!$include_inactive) {
-            $sql .= ' AND m.active = 1';
+            $sql .= $include_legends ? ' AND (m.active = 1 OR m.is_legend = 1)' : ' AND m.active = 1';
         }
         if (!$include_suspended) {
             $sql .= ' AND m.suspended = 0';

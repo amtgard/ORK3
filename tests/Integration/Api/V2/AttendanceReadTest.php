@@ -218,6 +218,7 @@ final class AttendanceReadTest extends ApiTestCase
         $this->attend($w->scheduleStaff, $today, $w->park, $w->kingdom, ['class_id' => 5, 'note' => 'x']); // same player twice: counted once
         $this->attend($w->creator, $today, $w->park, $w->kingdom, ['class_id' => 2, 'online' => 1]); // online: not in the field count
         $this->attend($w->stranger, $this->dbDate(-10), $w->park, $w->kingdom, ['class_id' => 6]);
+        $this->attend($w->stranger, $this->dbDate(-1), $w->park, $w->kingdom, ['class_id' => 5]);
         $this->attend($w->farOfficer, $today, $w->farPark, $w->farKingdom);
 
         $f = $this->get("/v2/parks/{$w->park}/attendance/field-count");
@@ -234,7 +235,7 @@ final class AttendanceReadTest extends ApiTestCase
         $by = array_column($b['data'], null, 'player_id');
         $this->assertSame(5, $by[$w->scheduleStaff]['last_class_id']); // the later row of the same day
         $this->assertSame($today, $by[$w->scheduleStaff]['last_sign_in']);
-        $this->assertSame(5, $by[$w->stranger]['last_class_id']); // the 2026-12-12 event row is the latest
+        $this->assertSame(5, $by[$w->stranger]['last_class_id']); // yesterday's row, not the older one
         $this->assertArrayNotHasKey($w->farOfficer, $by);
         $this->assertSame(count($b['data']), $b['meta']['count']);
         foreach ($w->usernames as $u) {

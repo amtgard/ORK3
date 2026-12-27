@@ -323,7 +323,7 @@ final class CourtLinesWriteResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'courts:write', 'ork-policy' => self::LINE_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Court/UpdateAwardTrackingStatus']]
+        x: ['ork-scope' => 'courts:write', 'ork-policy' => self::LINE_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Court/SetAwardTrackingStatus']]
     )]
     public function setCourtLineTracking(Request $request, Context $ctx): Result
     {

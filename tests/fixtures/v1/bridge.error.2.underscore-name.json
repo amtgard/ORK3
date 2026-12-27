@@ -9,8 +9,8 @@
         "Result": null,
         "Status": false,
         "Code": 2,
-        "ClassCode": 6,
-        "ErrorMessage": "Method _Hidden requires a different HTTP Request Method (2); ",
+        "ClassCode": 3,
+        "ErrorMessage": "Class Kingdom or method _Hidden does not exist; ",
         "Trace": null
     }
 }

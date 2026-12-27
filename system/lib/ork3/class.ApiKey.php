@@ -321,6 +321,9 @@ class ApiKey extends Ork3
         if ($this->ts($row['created_at']) <= $this->now() - self::PENDING_DAYS * 86400) {
             return $this->fail('conflict', 'The request has lapsed');
         }
+        if ($row['expires_at'] !== null && $this->ts($row['expires_at']) <= $this->now()) {
+            return $this->fail('conflict', 'The expiry requested for this key has passed');
+        }
         $state = $this->facts()->account_state($owner_id);
         if ($state === null || !empty($state['restricted_now'])) {
             return $this->fail('owner_restricted', 'The owner account is restricted');
@@ -603,7 +606,8 @@ class ApiKey extends Ork3
             'expires_at' => $old['expires_at'],
         ];
         if ($old['acts_as_owner']) {
-            if ($old['expires_at'] === null || $this->ts($old['expires_at']) <= $this->now()) {
+            // The owner has PENDING_DAYS to confirm, so an expiry inside that window would hand them a dead key.
+            if ($old['expires_at'] === null || $this->ts($old['expires_at']) <= $this->now() + self::PENDING_DAYS * 86400) {
                 $spec['expires_at'] = gmdate('Y-m-d H:i:s', $this->now() + self::ACTING_MAX_DAYS * 86400);
             }
             // The "already pending" check and the insert run under a row lock on the old key, so a
@@ -647,7 +651,7 @@ class ApiKey extends Ork3
         }
 
         if ($old['expires_at'] !== null && $this->ts($old['expires_at']) <= $this->now()) {
-            $spec['expires_at'] = null;
+            return $this->fail('conflict', 'An expired key cannot be rotated; issue a new one');
         }
         $v = $this->validate_spec($spec, false);
         if (isset($v['error'])) {
@@ -681,6 +685,25 @@ class ApiKey extends Ork3
         return ['ok' => true, 'key' => $made['key'], 'record' => $made['record'], 'previous' => $prev];
     }
 
+    /**
+     * Follows a player merge: the merged-away player's keys move to the survivor. A key that acts as its
+     * owner is revoked first, because the survivor never agreed to it.
+     */
+    public function merge_owner(int $from_id, int $to_id, int $actor_id): void
+    {
+        foreach ($this->rows('SELECT ' . self::COLUMNS . ' FROM ' . DB_PREFIX . 'api_key WHERE owner_mundane_id = :o', ['o' => $from_id]) as $row) {
+            $id = (int)$row['api_key_id'];
+            if ((int)$row['acts_as_owner'] === 1 && $row['status'] !== 'revoked') {
+                $this->set_status($id, 'revoked', 'owner merged into another player', $actor_id);
+            }
+            $before = $this->find_by_id($id);
+            if ($this->write('UPDATE ' . DB_PREFIX . 'api_key SET owner_mundane_id = :o WHERE api_key_id = :id', ['o' => $to_id, 'id' => $id]) !== 1) {
+                throw new \RuntimeException('ApiKey::merge_owner could not move key ' . $id);
+            }
+            $this->write_audit('key.updated', $id, $actor_id, $before, $this->find_by_id($id), ['reason' => 'owner merged']);
+        }
+    }
+
     // ---- internals --------------------------------------------------------
 
     /** @param bool $defer_audit the caller owns a transaction: it audits (key.requested) after commit */
@@ -708,7 +731,6 @@ class ApiKey extends Ork3
         return ['ok' => true, 'record' => $made['record']];
     }
 
-    /** Sets the predecessor's expiry to now + grace (never later than it already is). */
     /**
      * Sets the predecessor's expiry to now + grace (never later than it already is). Runs inside the
      * caller's transaction and writes no audit row: the caller audits after commit.

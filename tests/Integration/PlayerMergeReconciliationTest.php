@@ -77,6 +77,28 @@ final class PlayerMergeReconciliationTest extends TestCase
         return $a;
     }
 
+    public function testMergeMovesTheSourcePlayersApiKeysToTheSurvivor(): void
+    {
+        $parkId = $this->fixture->firstParkId();
+        $admin = $this->fixture->createPlayer($parkId, 'mrg-admin');
+        $this->fixture->insertScopedAuth($admin['mundane_id'], $parkId, $this->fixture->kingdomIdForPark($parkId), 'admin');
+        $from = $this->fixture->createPlayer($parkId, 'mrg-from');
+        $to = $this->fixture->createPlayer($parkId, 'mrg-to');
+        $this->mundaneIds = [$from['mundane_id'], $to['mundane_id']];
+        $prefix = strtoupper(bin2hex(random_bytes(6)));
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "api_key (key_prefix, key_type, name, owner_mundane_id, scopes, allowed_origins, allowed_ips, created_by, created_at) VALUES (?, 'secret', 'merge test', ?, '[]', '[]', '[]', ?, NOW())")
+            ->execute([$prefix, $from['mundane_id'], $from['mundane_id']]);
+        $id = (int) $this->pdo->lastInsertId();
+        try {
+            $r = Ork3::$Lib->player->MergePlayer(['Token' => $admin['token'], 'FromMundaneId' => $from['mundane_id'], 'ToMundaneId' => $to['mundane_id']]);
+            $this->assertSame(0, (int) $r['Status'], json_encode($r));
+            $this->assertSame($to['mundane_id'], (int) $this->pdo->query('SELECT owner_mundane_id FROM ' . DB_PREFIX . "api_key WHERE api_key_id = $id")->fetchColumn());
+        } finally {
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "api_key WHERE api_key_id = $id");
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "api_audit WHERE api_key_id = $id");
+        }
+    }
+
     public function testMergeSumsSharedClassAndMovesOthers(): void
     {
         $parkId = $this->fixture->firstParkId();

@@ -7832,7 +7832,7 @@
         "/v2/kingdoms/{kingdom_id}/officers/{role}": {
             "put": {
                 "summary": "Seat a kingdom officer",
-                "description": "Puts the player in the office (`monarch`, `regent`, `prime_minister`, `champion` or `gmr`) and returns the officer. The player must exist, belong to this kingdom and not be a Legend (422). For the Monarch, Regent and Prime Minister the seat's create authority moves to the new holder. Seating the person already in the seat succeeds. Only officers with create authority over the kingdom and ORK admins may call this; this is stricter than the website, which lets an edit officer do it.\n\n| Access | |\n|---|---|\n| Scope | `org:write` |\n| Policy | create authority over the kingdom (id `path.kingdom_id`) |\n| Cost | 1 |",
+                "description": "Puts the player in the office (`monarch`, `regent`, `prime_minister`, `champion` or `gmr`) and returns the officer. The player must exist, belong to this kingdom or one of its principalities, and not be a Legend (422). For the Monarch, Regent and Prime Minister the seat's create authority moves to the new holder. Seating the person already in the seat succeeds. Only officers with create authority over the kingdom and ORK admins may call this; this is stricter than the website, which lets an edit officer do it.\n\n| Access | |\n|---|---|\n| Scope | `org:write` |\n| Policy | create authority over the kingdom (id `path.kingdom_id`) |\n| Cost | 1 |",
                 "operationId": "setKingdomOfficer",
                 "parameters": [
                     {
@@ -9259,7 +9259,7 @@
         "/v2/attendance": {
             "post": {
                 "summary": "Record a sign-in for a player",
-                "description": "Records one sign-in of `player_id` at a park, a kingdom or an event occurrence and returns it. An event owned by a player or a unit (an old record, with no kingdom or park) takes no attendance through the API: 409, manage it on the website. Name exactly one of `occurrence_id`, `park_id` and `kingdom_id`; more than one is 422. Allowed for officers with edit authority over that park or kingdom, and for the event's officers and the staff of that occurrence who hold the attendance flag (a refused caller of a draft event gets 404). The class must be an active one, credits are above 0 and at most 99.99, and the date is never after today by the server's database clock (an occurrence sign-in takes the occurrence's own date). The player must exist and must not be a Legend. Like the website, an inactive player is reactivated by the sign-in. Recording the identical sign-in twice (same player, day, scope, class, note and persona) is 409. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. The Location header names the player's attendance list: a single sign-in has no route of its own. One call records one player: there is no batch sign-in, so loop over the players with a fresh `Idempotency-Key` for each.\n\n| Access | |\n|---|---|\n| Scope | `attendance:write` |\n| Policy | authority over the park, kingdom or event named in the body (occurrence `body.occurrence_id`, park `body.park_id`, kingdom `body.kingdom_id`) |\n| Cost | 1 |\n| `Idempotency-Key` | required |",
+                "description": "Records one sign-in of `player_id` at a park, a kingdom or an event occurrence and returns it. An event owned by a player or a unit (an old record, with no kingdom or park) takes no attendance through the API: 409, manage it on the website. Name exactly one of `occurrence_id`, `park_id` and `kingdom_id`; more than one is 422. Allowed for officers with edit authority over that park or kingdom, and for the event's officers and the staff of that occurrence who hold the attendance flag (a refused caller of a draft event gets 404). The class must be an active one, credits are above 0 and at most 99.99, and the date is never after today by the server's database clock or before 1983. An occurrence sign-in is dated on a day the occurrence runs: by default today while it is running, otherwise its first day. The player must exist and must not be a Legend. Like the website, an inactive player is reactivated by the sign-in. Recording the identical sign-in twice (same player, day, scope, class, note and persona) is 409. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. The Location header names the player's attendance list: a single sign-in has no route of its own. One call records one player: there is no batch sign-in, so loop over the players with a fresh `Idempotency-Key` for each.\n\n| Access | |\n|---|---|\n| Scope | `attendance:write` |\n| Policy | authority over the park, kingdom or event named in the body (occurrence `body.occurrence_id`, park `body.park_id`, kingdom `body.kingdom_id`) |\n| Cost | 1 |\n| `Idempotency-Key` | required |",
                 "operationId": "createAttendance",
                 "parameters": [
                     {
@@ -13446,7 +13446,7 @@
             },
             "post": {
                 "summary": "Record a sign-in at an occurrence",
-                "description": "Records one sign-in of `player_id` at the occurrence and returns it, as the event page's \"add attendance\" does: the sign-in takes the occurrence's own date, is credited to the occurrence's park, and reactivates an inactive player. Sign-ins open 24 hours before the occurrence starts (422, code `sign_in_not_open`, before that). The class must be an active one, credits are above 0 and at most 99.99 (default 1), and the player must exist and must not be a Legend. Recording the identical sign-in twice is 409, and so is a sign-in at an event owned by a player or a unit (an old record; manage it on the website). Needs the event's officers or staff holding the attendance flag; a draft the caller may not see is 404. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. The Location header names the player's attendance list.\n\n| Access | |\n|---|---|\n| Scope | `attendance:write` |\n| Policy | an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap attendance) |\n| Cost | 1 |\n| `Idempotency-Key` | required |",
+                "description": "Records one sign-in of `player_id` at the occurrence and returns it, as the event page's \"add attendance\" does: the sign-in is dated today while the occurrence is running, otherwise its first day, is credited to the occurrence's park, and reactivates an inactive player. Sign-ins open 24 hours before the occurrence starts (422, code `sign_in_not_open`, before that). The class must be an active one, credits are above 0 and at most 99.99 (default 1), and the player must exist and must not be a Legend. Recording the identical sign-in twice is 409, and so is a sign-in at an event owned by a player or a unit (an old record; manage it on the website). Needs the event's officers or staff holding the attendance flag; a draft the caller may not see is 404. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. The Location header names the player's attendance list.\n\n| Access | |\n|---|---|\n| Scope | `attendance:write` |\n| Policy | an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap attendance) |\n| Cost | 1 |\n| `Idempotency-Key` | required |",
                 "operationId": "createEventOccurrenceAttendance",
                 "parameters": [
                     {
@@ -15454,7 +15454,7 @@
         "/v2/recommendations": {
             "get": {
                 "summary": "List award recommendations for a kingdom, park or player",
-                "description": "Returns the award recommendations of one kingdom (with its counted principalities), one park or one player, grouped by player, award and rank, oldest-first groups last (newest recommendation date first). Exactly one of `kingdom_id`, `park_id` or `player_id` is required. A kingdom that has not made its recommendations public (its `award_recs_public` setting), or whose counted principalities include one that has not, shows them only to its officers with create authority and to admins: anyone else gets 401 without a session token and 403 (404 for a park or player scope) with one. Monarchy Only recommendations are listed only to the officers they are meant for. Dismissed recommendations are included only with `include_dismissed=true`, which needs the same officer authority. Pages use an offset held in the signed cursor: a recommendation added or removed while a client pages through may shift one row.\n\n| Access | |\n|---|---|\n| Scope | `recommendations:read` |\n| Policy | any valid application key, no signed-in user needed |\n| Cost | 5 |",
+                "description": "Returns the award recommendations of one kingdom (with its counted principalities), one park or one player, grouped by player, award and rank, oldest-first groups last (newest recommendation date first). Exactly one of `kingdom_id`, `park_id` or `player_id` is required. A kingdom that has not made its recommendations public (its `award_recs_public` setting), or whose counted principalities include one that has not, shows them only to its officers with create authority and to admins: any other player gets 403 (404 for a park or player scope). A session token is always required: public means public to signed-in players. Monarchy Only recommendations are listed only to the officers they are meant for. Dismissed recommendations are included only with `include_dismissed=true`, which needs the same officer authority. Pages use an offset held in the signed cursor: a recommendation added or removed while a client pages through may shift one row.\n\n| Access | |\n|---|---|\n| Scope | `recommendations:read` |\n| Policy | any signed-in user |\n| Cost | 5 |",
                 "operationId": "listRecommendations",
                 "parameters": [
                     {
@@ -15546,19 +15546,15 @@
                 },
                 "security": [
                     {
-                        "orkKey": []
-                    },
-                    {
                         "orkKey": [],
                         "bearer": []
                     }
                 ],
                 "x-ork-scope": "recommendations:read",
                 "x-ork-policy": {
-                    "name": "key"
+                    "name": "authenticated"
                 },
                 "x-ork-cost": 5,
-                "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Report/PlayerAwardRecommendations",
                     "Report/PlayerAwardRecommendationsPage"
@@ -16613,7 +16609,7 @@
         "/v2/recommendations/{recommendation_id}/restore": {
             "post": {
                 "summary": "Restore a dismissed recommendation",
-                "description": "Makes a dismissed recommendation live again, with the seconds that were withdrawn together with it, and returns it. Officers with create authority over the recommended player's park may. A live recommendation is returned unchanged. For a dismissed recommendation anyone else gets 404, as for one that does not exist; for a live one they can see, 403. Only a dismissal can be undone: a recommendation closed as granted (by a grant, a finalized court line or a cluster resolution), or one whose award and rank the player has been given on or after the day it was made, is 409 and stays closed. A recommendation closed as granted reopens only when a grant of that award at its rank or higher was revoked and none stands; one closed by a grant of a lower rank or another award, or by an undated grant, stays closed.\n\n| Access | |\n|---|---|\n| Scope | `recommendations:write` |\n| Policy | a signed-in user; the domain method enforces its own rule |\n| Cost | 1 |",
+                "description": "Makes a dismissed recommendation live again, with the seconds that were withdrawn together with it, and returns it. Officers with create authority over the recommended player's park may. A live recommendation is returned unchanged. For a dismissed recommendation anyone else gets 404, as for one that does not exist; for a live one they can see, 403. Only a dismissal can be undone: a recommendation closed as granted (by a grant, a finalized court line or a cluster resolution), or one whose award and rank the player has been given on or after the day it was made, is 409 and stays closed. A grant given in error is undone on the award itself, not here.\n\n| Access | |\n|---|---|\n| Scope | `recommendations:write` |\n| Policy | a signed-in user; the domain method enforces its own rule |\n| Cost | 1 |",
                 "operationId": "restoreRecommendation",
                 "parameters": [
                     {
@@ -18854,7 +18850,7 @@
             },
             "delete": {
                 "summary": "Unstage a court line",
-                "description": "Undoes a stage before the court is finalized: the line goes back to `planned` and the giver and citation it captured are cleared. `If-Match` is required and carries the line's `etag`: when someone else changed the line since, nothing is changed and the answer is 412. Only a staged line can be unstaged (409 otherwise), and the court must be published (a complete court or a draft is 409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\n| Access | |\n|---|---|\n| Scope | `courts:write` |\n| Policy | a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`) |\n| Cost | 1 |\n| `If-Match` | required |",
+                "description": "Undoes a stage before the court is finalized: the line goes back to `planned` and the giver it captured is cleared; its public comment stays. `If-Match` is required and carries the line's `etag`: when someone else changed the line since, nothing is changed and the answer is 412. Only a staged line can be unstaged (409 otherwise), and the court must be published (a complete court or a draft is 409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\n| Access | |\n|---|---|\n| Scope | `courts:write` |\n| Policy | a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`) |\n| Cost | 1 |\n| `If-Match` | required |",
                 "operationId": "deleteCourtLineStage",
                 "parameters": [
                     {
@@ -19214,7 +19210,7 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
-                    "Court/UpdateAwardTrackingStatus"
+                    "Court/SetAwardTrackingStatus"
                 ],
                 "tags": [
                     "Court lines"
@@ -19440,7 +19436,7 @@
             },
             "post": {
                 "summary": "Grant an award to a player",
-                "description": "Records an award or title for the player and returns the new record with what the grant did besides. The award must belong to the player's kingdom (or a principality of the same kingdom); an `event_id` must be an event the caller may see, from any kingdom. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, the same call does what the website's grant from the Recommendations Manager does: a Monarchy Only recommendation's reason is never saved as the note, open court lines for the honor on courts the caller manages are marked given or cancelled (`court_action`) and linked to the new record, and the recommendation is closed as granted together with the others for the same player, award and rank that the caller may see and that were made on or before the grant's date (their authors are notified; `cluster_warning` counts the visible ones left open, never one the caller may not see). A grant from a recommendation must be for the recommended award, at its rank or higher (422); a recommendation the caller may not see (Monarchy Only, or a kingdom that keeps recommendations private and over which the caller has no create authority) is 422 on `recommendation_id` as for an unknown id; one that is already granted or dismissed, or a ladder award or title the player already holds at that rank, is 409 (`already_awarded` on the field). Grants of the same award and rank to the same player are serialised: two officers working the same backlog cannot grant it twice, and a grant that waits too long for another is 503 with Retry-After. Without a recommendation, if the player already has the same ladder award or title at the same rank on the same date the grant is still saved and `duplicate_warning` says so. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). Idempotency-Key is required: a retry with the same key replays the first response and never grants twice. Pass any `recommendation_id` of a group that `GET /v2/recommendations` returns: the group's other recommendations for that award and rank are closed with it. `given_by_id` is the player who conferred the award, usually the Monarch (`GET /v2/kingdoms/{kingdom_id}/officers`).\n\n| Access | |\n|---|---|\n| Scope | `awards:write` |\n| Policy | officer with create authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`) |\n| Cost | 1 |\n| `Idempotency-Key` | required |",
+                "description": "Records an award or title for the player and returns the new record with what the grant did besides. The award must belong to the player's kingdom (or a principality of the same kingdom); an `event_id` must be an event the caller may see, from any kingdom, and sent alone it also records the park and kingdom that host it. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, the same call does what the website's grant from the Recommendations Manager does: a Monarchy Only recommendation's reason is never saved as the note, open court lines for the honor on courts the caller manages are marked given or cancelled (`court_action`) and linked to the new record, and the recommendation is closed as granted together with the others for the same player, award and rank that the caller may see and that were made on or before the grant's date (their authors are notified; `cluster_warning` counts the visible ones left open, never one the caller may not see). A grant from a recommendation must be for the recommended award, at its rank or higher (422); a recommendation the caller may not see (Monarchy Only, or a kingdom that keeps recommendations private and over which the caller has no create authority) is 422 on `recommendation_id` as for an unknown id; one that is already granted or dismissed, or a ladder award or title the player already holds at that rank, is 409 (`already_awarded` on the field). Grants of the same award and rank to the same player are serialised: two officers working the same backlog cannot grant it twice, and a grant that waits too long for another is 503 with Retry-After. Without a recommendation, if the player already has the same ladder award or title at the same rank on the same date the grant is still saved and `duplicate_warning` says so. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). Idempotency-Key is required: a retry with the same key replays the first response and never grants twice. Pass any `recommendation_id` of a group that `GET /v2/recommendations` returns: the group's other recommendations for that award and rank are closed with it. `given_by_id` is the player who conferred the award, usually the Monarch (`GET /v2/kingdoms/{kingdom_id}/officers`).\n\n| Access | |\n|---|---|\n| Scope | `awards:write` |\n| Policy | officer with create authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`) |\n| Cost | 1 |\n| `Idempotency-Key` | required |",
                 "operationId": "createPlayerAward",
                 "parameters": [
                     {
@@ -19592,7 +19588,7 @@
             },
             "patch": {
                 "summary": "Change an award record",
-                "description": "Changes the properties sent and leaves the others as they are (`note: null` clears the note); returns the record. The place is one group: sending `park_id`, `kingdom_id` or `event_id` replaces the whole place with what was sent, and an award at an event keeps only the event. The award itself is not changed here. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not this player's is 404. Two concurrent changes to the same record: the last one wins. As on the website, the player's own grants and offices are not weighed here: a park officer may take away or change the awards of a player with more authority than theirs (a Monarch homed in their park, for example), although they may not edit or deactivate that player.\n\n| Access | |\n|---|---|\n| Scope | `awards:write` |\n| Policy | officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`) |\n| Cost | 1 |",
+                "description": "Changes the properties sent and leaves the others as they are (`note: null` clears the note); returns the record. The place is one group: sending `park_id`, `kingdom_id` or `event_id` replaces the whole place with what was sent, and an award at an event also takes the park and kingdom that host it. The award itself is not changed here. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not this player's is 404. Two concurrent changes to the same record: the last one wins. As on the website, the player's own grants and offices are not weighed here: a park officer may take away or change the awards of a player with more authority than theirs (a Monarch homed in their park, for example), although they may not edit or deactivate that player.\n\n| Access | |\n|---|---|\n| Scope | `awards:write` |\n| Policy | officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`) |\n| Cost | 1 |",
                 "operationId": "updatePlayerAward",
                 "parameters": [
                     {
@@ -37669,7 +37665,7 @@
                 ],
                 "properties": {
                     "occurrence_id": {
-                        "description": "Event occurrence to sign the player in at. The sign-in takes the occurrence's own date; a `date` that differs is refused. Give exactly one of `occurrence_id`, `park_id`, `kingdom_id`.",
+                        "description": "Event occurrence to sign the player in at. A `date` outside the days it runs is refused. Give exactly one of `occurrence_id`, `park_id`, `kingdom_id`.",
                         "type": "integer",
                         "format": "int64",
                         "maximum": 4294967295,
@@ -37716,7 +37712,7 @@
                         "example": 1
                     },
                     "date": {
-                        "description": "Day of the sign-in; never after today by the server's database clock. Required for a park or kingdom; for an occurrence it is optional and must equal the occurrence's date.",
+                        "description": "Day of the sign-in; never after today by the server's database clock. Required for a park or kingdom; for an occurrence it is optional and must be a day the occurrence runs (default: today while it is running, otherwise its first day).",
                         "type": "string",
                         "format": "date",
                         "example": "2026-11-21"
@@ -62764,7 +62760,6 @@
                     "is_anonymous",
                     "recommended_by_id",
                     "recommended_by_persona",
-                    "passed_to_local",
                     "monarchy_only",
                     "already_has",
                     "is_retired",
@@ -62924,7 +62919,7 @@
                         "description": "True when the kingdom passed the recommendation down to the local park.",
                         "type": "boolean",
                         "example": false,
-                        "x-ork-visibility": "public"
+                        "x-ork-visibility": "officer"
                     },
                     "monarchy_only": {
                         "description": "Who may see it: everyone allowed to see the kingdom's recommendations, park and kingdom officers, or kingdom officers only.",
@@ -63660,7 +63655,6 @@
                     "oldest_date",
                     "oldest_age_days",
                     "support_count",
-                    "passed_to_local",
                     "monarchy_only",
                     "is_dismissed",
                     "dismissed_at",
@@ -63784,7 +63778,7 @@
                         "description": "True when every member was passed down to the local park.",
                         "type": "boolean",
                         "example": false,
-                        "x-ork-visibility": "public"
+                        "x-ork-visibility": "officer"
                     },
                     "monarchy_only": {
                         "description": "The most restricted visibility level among the members.",
@@ -70897,19 +70891,25 @@
                         "x-ork-visibility": "public"
                     },
                     "prior_period_count": {
-                        "description": "Sign-ins in the previous window of the same length.",
-                        "type": "integer",
+                        "description": "Sign-ins in the previous window of the same length; null when that window has no comparable data.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
                         "example": 17210,
                         "x-ork-visibility": "public"
                     },
                     "yoy_change": {
-                        "description": "This window minus the previous one.",
-                        "type": "integer",
+                        "description": "This window minus the previous one; null when that window has no comparable data.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
                         "example": 1212,
                         "x-ork-visibility": "public"
                     },
                     "yoy_pct_change": {
-                        "description": "The change in percent of the previous window; null when it had none.",
+                        "description": "The change in percent of the previous window; null when that window has no comparable data or fewer than 10 sign-ins.",
                         "type": [
                             "number",
                             "null"

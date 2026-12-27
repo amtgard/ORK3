@@ -121,8 +121,8 @@ final class StateOfAmtgardResource
             case 'kingdoms':
                 $out['kingdoms'] = self::rows($s, static fn (array $r): array => [
                     'kingdom_id' => (int) $r['kingdom_id'], 'kingdom_name' => (string) $r['kingdom_name'], 'sign_in_count' => (int) $r['sign_in_count'],
-                    'percentage' => (float) $r['percentage'], 'rank' => (int) $r['rank'], 'prior_period_count' => (int) ($r['prior_period_count'] ?? 0),
-                    'yoy_change' => (int) ($r['yoy_change'] ?? 0), 'yoy_pct_change' => self::num($r['yoy_pct_change'] ?? null),
+                    'percentage' => (float) $r['percentage'], 'rank' => (int) $r['rank'], 'prior_period_count' => self::whole($r['prior_period_count'] ?? null),
+                    'yoy_change' => self::whole($r['yoy_change'] ?? null), 'yoy_pct_change' => self::num($r['yoy_pct_change'] ?? null),
                 ]);
                 break;
             case 'classes':
@@ -253,5 +253,10 @@ final class StateOfAmtgardResource
     private static function num(mixed $v): ?float
     {
         return is_numeric($v) ? (float) $v : null;
+    }
+
+    private static function whole(mixed $v): ?int
+    {
+        return is_numeric($v) ? (int) $v : null;
     }
 }

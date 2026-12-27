@@ -3,7 +3,9 @@
         "method": "GET",
         "params": {
             "call": "V1EnvelopeProbe/CodeOnly",
-            "code": 3
+            "request": {
+                "code": 3
+            }
         }
     },
     "response": {

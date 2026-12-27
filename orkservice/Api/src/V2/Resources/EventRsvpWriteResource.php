@@ -158,7 +158,7 @@ final class EventRsvpWriteResource
         operationId: 'createEventOccurrenceAttendance',
         summary: 'Record a sign-in at an occurrence',
         description: 'Records one sign-in of `player_id` at the occurrence and returns it, as the event page\'s "add attendance" does: the sign-in '
-            . 'takes the occurrence\'s own date, is credited to the occurrence\'s park, and reactivates an inactive player. Sign-ins open 24 hours '
+            . 'is dated today while the occurrence is running, otherwise its first day, is credited to the occurrence\'s park, and reactivates an inactive player. Sign-ins open 24 hours '
             . 'before the occurrence starts (422, code `sign_in_not_open`, before that). The class must be an active one, credits are '
             . 'above 0 and at most 99.99 (default 1), and the player must exist and must not be a Legend. Recording the identical sign-in twice is '
             . '409, and so is a sign-in at an event owned by a player or a unit (an old record; manage it on the website). Needs the event\'s officers or staff holding the attendance flag; a draft the caller may not see is 404. The row is attributed to '

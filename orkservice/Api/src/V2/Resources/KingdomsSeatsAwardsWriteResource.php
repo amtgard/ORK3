@@ -36,7 +36,7 @@ final class KingdomsSeatsAwardsWriteResource
         operationId: 'setKingdomOfficer',
         summary: 'Seat a kingdom officer',
         description: 'Puts the player in the office (`monarch`, `regent`, `prime_minister`, `champion` or `gmr`) and returns the officer. The player '
-            . 'must exist, belong to this kingdom and not be a Legend (422). For the Monarch, Regent and Prime Minister the seat\'s create '
+            . 'must exist, belong to this kingdom or one of its principalities, and not be a Legend (422). For the Monarch, Regent and Prime Minister the seat\'s create '
             . 'authority moves to the new holder. Seating the person already in the seat succeeds. Only officers with create authority over the '
             . 'kingdom and ORK admins may call this; this is stricter than the website, which lets an edit officer do it.',
         security: [['orkKey' => [], 'bearer' => []]],

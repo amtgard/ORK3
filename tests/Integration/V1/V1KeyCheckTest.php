@@ -11,7 +11,7 @@ final class V1KeyProbe
 {
     public static int $ran = 0;
 
-    public function Ok()
+    public function Ok($request = [])
     {
         self::$ran++;
         return ['Answer' => 42];

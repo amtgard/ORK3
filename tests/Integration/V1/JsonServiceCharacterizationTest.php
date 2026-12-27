@@ -118,6 +118,9 @@ final class JsonServiceCharacterizationTest extends TestCase
         $decoded = json_decode($parts['payload'], true);
         $isJson = $parts['payload'] !== '' && json_last_error() === JSON_ERROR_NONE;
         $payload = $isJson ? $decoded : ['raw' => $parts['payload']];
+        if (isset($payload['holiday'])) {
+            $payload['holiday'] = null; // a name on some days of the year, null on the rest
+        }
         $payload = match ($mode) {
             'outline' => V1Harness::outline($payload, 2),
             'omit' => '<not recorded: follows shared data>',

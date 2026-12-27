@@ -19,7 +19,7 @@ use OpenApi\Attributes as OA;
     required: [
         'recommendation_id', 'player_id', 'persona', 'park_id', 'park_name', 'kingdom_id', 'kingdom_name', 'award_id',
         'kingdom_award_id', 'award_name', 'rank', 'is_ladder', 'date_recommended', 'reason', 'is_anonymous',
-        'recommended_by_id', 'recommended_by_persona', 'passed_to_local', 'monarchy_only', 'already_has', 'is_retired',
+        'recommended_by_id', 'recommended_by_persona', 'monarchy_only', 'already_has', 'is_retired',
         'is_legend', 'seconds_count', 'is_dismissed', 'dismissed_at',
     ],
     properties: [
@@ -40,7 +40,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'is_anonymous', type: 'boolean', description: 'True when the recommender asked to stay anonymous.', example: false, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'recommended_by_id', type: ['integer', 'null'], format: 'int64', description: 'Player id of the recommender; null when anonymous (except for admins) or unknown.', example: 4412, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'recommended_by_persona', type: ['string', 'null'], description: 'Persona of the recommender; null when anonymous (except for admins) or unknown.', example: 'Alys of the Vale', x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'passed_to_local', type: 'boolean', description: 'True when the kingdom passed the recommendation down to the local park.', example: false, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'passed_to_local', type: 'boolean', description: 'True when the kingdom passed the recommendation down to the local park.', example: false, x: ['ork-visibility' => 'officer']),
         new OA\Property(property: 'monarchy_only', type: 'string', enum: ['public', 'park', 'kingdom'], description: 'Who may see it: everyone allowed to see the kingdom\'s recommendations, park and kingdom officers, or kingdom officers only.', example: 'public', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'already_has', type: 'boolean', description: 'True when the player already holds the award at or above the recommended rank.', example: false, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'is_retired', type: 'boolean', description: 'True when the recommended player is inactive.', example: false, x: ['ork-visibility' => 'public']),

@@ -9,8 +9,8 @@
         "Result": null,
         "Status": false,
         "Code": 2,
-        "ClassCode": 1,
-        "ErrorMessage": "The class Pronoun is not a callable object at this endpoint.",
-        "Trace": ""
+        "ClassCode": 3,
+        "ErrorMessage": "Class Pronoun or method GetPronounList does not exist; ",
+        "Trace": null
     }
 }

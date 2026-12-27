@@ -9,55 +9,56 @@ require_once dirname(__DIR__, 2) . '/Support/V1Harness.php';
 
 /**
  * Test double for the envelope rules: a whitelisted-for-the-test class whose
- * methods return each result shape JsonServer::run_call distinguishes.
+ * methods return each result shape JsonServer::run_call distinguishes. The
+ * bridge only exposes methods whose first parameter is `$request`.
  */
 final class V1EnvelopeProbe
 {
-    public function Scalar()
+    public function Scalar($request = [])
     {
         return 'plain';
     }
 
-    public function Plain()
+    public function Plain($request = [])
     {
         return ['Answer' => 42];
     }
 
-    public function StatusAndCode()
+    public function StatusAndCode($request = [])
     {
         return ['Status' => false, 'Code' => 3, 'Result' => 'domain'];
     }
 
-    public function DomainStatus()
+    public function DomainStatus($request = [])
     {
         return ['Status' => ['Status' => 0, 'Error' => 'Success', 'Detail' => null], 'Thing' => 1];
     }
 
-    public function FlatSuccess()
+    public function FlatSuccess($request = [])
     {
         echo 'echoed-by-method; ';
         return ['Status' => 0, 'Error' => 'Success', 'Detail' => null];
     }
 
-    public function FlatFailure()
+    public function FlatFailure($request = [])
     {
         return ['Status' => 5, 'Error' => 'Not authorized.', 'Detail' => null];
     }
 
-    public function StatusFalse()
+    public function StatusFalse($request = [])
     {
         echo 'echoed-by-method; ';
         return ['Status' => false];
     }
 
-    public function CodeOnly($code = 0)
+    public function CodeOnly($request = [])
     {
-        return ['Code' => (int)$code];
+        return ['Code' => (int)($request['code'] ?? 0)];
     }
 
-    public function Echoes($value = null)
+    public function Echoes($request = [])
     {
-        return ['Status' => ['Status' => 0], 'Value' => $value];
+        return ['Status' => ['Status' => 0], 'Value' => $request['value'] ?? null];
     }
 }
 
@@ -152,7 +153,7 @@ final class BridgeCharacterizationTest extends TestCase
         // No slash, or an unknown class: falls through to the general error.
         $this->assertRecorded('discovery.describe.no-slash', ['describe' => 'Player']);
         $this->assertRecorded('discovery.describe.unknown-class', ['describe' => 'NoSuchClass/Foo']);
-        // Oddity: describe does not check the whitelist.
+        // Describe does not check the whitelist, but the exposure gate hides the method.
         $this->assertRecorded('discovery.describe.not-whitelisted', ['describe' => 'Pronoun/GetPronounList']);
     }
 
@@ -180,7 +181,7 @@ final class BridgeCharacterizationTest extends TestCase
     public function testCodeOnlyNonZeroDerivesFalseStatus(): void
     {
         $opts = ['whitelist' => [...V1Harness::whitelist(), 'V1EnvelopeProbe']];
-        $this->assertRecorded('envelope.CodeOnly.nonzero', ['call' => 'V1EnvelopeProbe/CodeOnly', 'code' => 3], $opts);
+        $this->assertRecorded('envelope.CodeOnly.nonzero', ['call' => 'V1EnvelopeProbe/CodeOnly', 'request' => ['code' => 3]], $opts);
     }
 
     public function testTraceModes(): void
@@ -202,19 +203,20 @@ final class BridgeCharacterizationTest extends TestCase
         $this->assertSame(0, $r['json']['ClassCode']);
     }
 
-    public function testErrorCode1RestrictedClass(): void
+    public function testARestrictedClassIsReportedAsMissing(): void
     {
+        // The exposure gate answers first, so code 1 no longer reaches the wire.
         $r = $this->assertRecorded('error.1.restricted-class', ['call' => 'Pronoun/GetPronounList']);
-        $this->assertSame(1, $r['json']['ClassCode']);
+        $this->assertSame(3, $r['json']['ClassCode']);
     }
 
     public function testErrorCode2RestrictedMethodIsUnreachable(): void
     {
-        // valid_method() only refuses __construct and "_"-prefixed names, and
-        // validate_method() refuses both earlier with code 6. Code 2 therefore
-        // never reaches the wire; its text is pinned through run_call directly.
+        // valid_method() only refuses __construct and "_"-prefixed names, and the
+        // exposure gate refuses both earlier with code 3. Code 2 therefore never
+        // reaches the wire; its text is pinned through run_call directly.
         $r = $this->assertRecorded('error.2.underscore-name', ['call' => 'Kingdom/_Hidden']);
-        $this->assertSame(6, $r['json']['ClassCode']);
+        $this->assertSame(3, $r['json']['ClassCode']);
         $run = new ReflectionMethod(JsonServer::class, 'run_call');
         $direct = $run->invoke(new JsonServer(V1Harness::whitelist()), 'Kingdom', '_Hidden', []);
         $this->assertSame(
@@ -244,8 +246,9 @@ final class BridgeCharacterizationTest extends TestCase
 
     public function testErrorCode6InvalidHttpMethod(): void
     {
-        // Under METHOD_ANY the only trigger is the name rule: a lower-case
-        // first letter or an underscore. The text still blames the HTTP method.
+        // Under METHOD_ANY the only trigger is the name rule: a lower-case first
+        // letter. The text still blames the HTTP method. An underscore name is not
+        // an exposed method, so it reads as missing.
         $this->assertRecorded('error.6.lowercase', ['call' => 'Kingdom/getKingdoms']);
         $this->assertRecorded('error.6.underscore', ['call' => 'Kingdom/Get_Kingdoms']);
         $this->assertRecorded('error.6.construct', ['call' => 'Kingdom/__construct']);
@@ -335,7 +338,7 @@ final class BridgeCharacterizationTest extends TestCase
 
         // JSON_NUMERIC_CHECK applies to every string in the envelope.
         $opts = ['whitelist' => [...V1Harness::whitelist(), 'V1EnvelopeProbe']];
-        $this->assertRecorded('numeric-check.values', ['call' => 'V1EnvelopeProbe/Echoes', 'value' => ['007', '1e3', '12.50', '0x1A', ' 42', '-0', '12345678901234567890', 'abc']], $opts);
+        $this->assertRecorded('numeric-check.values', ['call' => 'V1EnvelopeProbe/Echoes', 'request' => ['value' => ['007', '1e3', '12.50', '0x1A', ' 42', '-0', '12345678901234567890', 'abc']]], $opts);
     }
 
     // ------------------------------------------------------------------

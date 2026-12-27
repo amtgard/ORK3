@@ -274,7 +274,7 @@ final class ApiKeyOwnerControllerTest extends TestCase
     {
         $arg = json_encode(['route' => $route, 'method' => $method, 'uid' => $uid, 'csrf_session' => $sessionCsrf, 'csrf_header' => $csrfHeader, 'post' => $post]);
         $cmd = [PHP_BINARY, __DIR__ . '/../../Support/admin_api_endpoint_driver.php', $arg];
-        $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['ENVIRONMENT' => 'TEST', 'PATH' => (string)getenv('PATH')]);
+        $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['ENVIRONMENT' => 'TEST', 'PATH' => (string)getenv('PATH')] + array_intersect_key(getenv(), ['ORK3_TEST_DB_HOST' => 1, 'ORK3_TEST_DB_PORT' => 1]));
         $out = stream_get_contents($pipes[1]);
         $err = stream_get_contents($pipes[2]);
         proc_close($p);

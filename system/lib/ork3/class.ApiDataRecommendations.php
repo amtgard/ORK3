@@ -11,8 +11,7 @@
  * refuse after that gate is an authority or state refusal, which they report as InvalidParameter (4); each wrapper
  * remaps it (the per-method map is in each docblock).
  *
- * Request keys are built one by one (P3-12): `FromProfile` (the Legend bypass) is never sent, and `Granted` (the
- * "granted" notification) only by resolve_cluster, fixed here after its own checks, never from a request.
+ * Request keys are built one by one (P3-12): `FromProfile` (the Legend bypass) is never sent.
  *
  * `ork_recommendations` is MyISAM: row locks and rollback do not exist for it, so the writes that must not run twice
  * at once take a named lock (ApiNamedLock).
@@ -201,7 +200,7 @@ class ApiDataRecommendations extends Ork3
     }
 
     /**
-     * DELETE /recommendations/{id}: dismiss, never as granted (`Granted` is not sent, P3-12). The author, the recipient
+     * DELETE /recommendations/{id}: dismiss, never as granted (P3-12). The author, the recipient
      * and officers with create over the recipient's park may (RT-23). Domain map: 0 -> 0; 4 (after the read gate the
      * only one left is the authority refusal) -> 5; 5 -> 5.
      */
@@ -235,94 +234,22 @@ class ApiDataRecommendations extends Ork3
     }
 
     /**
-     * Whether a closed recommendation was closed as granted. The domain keeps no flag on the row: a granted close is a soft
-     * delete like a dismissal, told apart only by its `danger_audit` row (`Player::DeleteAwardRecommendation` with `Granted`
-     * set, which every API and website grant path, cluster resolution and court finalize send; or
-     * `Player::resolve_court_line_recommendation` / the older `close_recommendation_as_granted`, a court commit). So:
-     *   1. the newest of those audit rows for this recommendation records a granted close, unless the recipient holds no unrevoked
-     *      grant of the kingdom award at its rank or higher (of any date) and a grant at that rank or higher has been revoked
-     *      (CL-P3D, Phase 3 gate F-2: only a grant revoked as given in error reopens it); or
-     *   2. the recipient holds an unrevoked grant of the same kingdom award at its rank or higher (`rank_fulfils`) dated on or after
-     *      the day it was recommended: the honour was given since, so the recommendation is fulfilled whatever its close says. This covers
-     *      closes written before the `Granted` flag existed (October 2026) and is the same "fulfils" rule as cluster resolution.
+     * Whether a dismissed recommendation counts as granted: its `resolution` says so, or the recipient holds an unrevoked
+     * grant of the same kingdom award at its rank or higher (`rank_fulfils`) dated on or after the day it was recommended.
+     * The first is final, as on the website: a grant given in error is undone on the award.
      */
     private function closed_as_granted(int $rec_id): bool
     {
         $this->db->Clear();
         $this->db->rid = $rec_id;
+        $this->db->granted = Player::REC_RESOLUTION_GRANTED;
         $rs = $this->db->DataSet(
-            'SELECT r.mundane_id, r.kingdomaward_id, COALESCE(r.rank, 0) AS rk, r.date_recommended FROM ' . DB_PREFIX . 'recommendations r'
-            . ' WHERE r.recommendations_id = :rid'
+            'SELECT 1 AS hit FROM ' . DB_PREFIX . 'recommendations r WHERE r.recommendations_id = :rid AND (r.resolution = :granted'
+            . ' OR EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'awards a WHERE a.mundane_id = r.mundane_id AND a.kingdomaward_id = r.kingdomaward_id'
+            . " AND COALESCE(a.rank, 0) >= COALESCE(r.rank, 0) AND a.revoked = 0 AND a.date > '0000-00-00' AND a.date >= DATE(r.date_recommended)))"
         );
         $this->check($rs, 'closed_as_granted');
-        if (!$rs || !$rs->Next()) {
-            return false;
-        }
-        $rec = $rs->CurrentFieldSet();
-        $recipient = (int)$rec['mundane_id'];
-
-        // 1. The newest recorded close of this recommendation (served by idx_entity_id: the recipient's audit rows).
-        $this->db->Clear();
-        $this->db->pid = $recipient;
-        $rs = $this->db->DataSet(
-            'SELECT method_call, parameters FROM ' . DB_PREFIX . 'danger_audit WHERE entity_id = :pid AND entity = \'Player\''
-            . " AND method_call IN ('Player::DeleteAwardRecommendation', 'Player::resolve_court_line_recommendation', 'Player::close_recommendation_as_granted')"
-            . ' ORDER BY danger_audit_id DESC'
-        );
-        $this->check($rs, 'closed_as_granted');
-        while ($rs && $rs->Next()) {
-            $a = $rs->CurrentFieldSet();
-            $p = json_decode((string)$a['parameters'], true);
-            if (!is_array($p) || (int)($p['RecommendationsId'] ?? 0) !== $rec_id) {
-                continue;
-            }
-            if ((string)$a['method_call'] !== 'Player::DeleteAwardRecommendation' || !empty($p['Granted'])) {
-                // The recorded close holds while a grant that fulfils it stands, whatever its date (a backdated grant closes
-                // the recommendation it names). It reopens only when a grant that fulfilled it has since been revoked and none
-                // stands: the honour was given in error (CL-P3D, Phase 3 gate F-2). A close that left no fulfilling grant (a
-                // court line of a lower rank or another award, an undated legacy grant) stays closed: nothing was revoked.
-                if ($this->holds_fulfilling($recipient, (int)$rec['kingdomaward_id'], (int)$rec['rk'], '0000-00-00')) {
-                    return true;
-                }
-                return !$this->had_revoked_fulfilling($recipient, (int)$rec['kingdomaward_id'], (int)$rec['rk']);
-            }
-            break; // the newest close was a plain dismissal
-        }
-
-        // 2. The honour was given on or after the day it was recommended.
-        $since = substr(trim((string)$rec['date_recommended']), 0, 10);
-        return $this->holds_fulfilling($recipient, (int)$rec['kingdomaward_id'], (int)$rec['rk'], preg_match('/^\d{4}-\d{2}-\d{2}$/', $since) ? $since : '0000-00-00');
-    }
-
-    /** Does the player hold an unrevoked, dated grant of the kingdom award at this rank or higher (`rank_fulfils`), dated on or after $since? */
-    private function holds_fulfilling(int $player, int $kingdom_award, int $rank, string $since): bool
-    {
-        $this->db->Clear();
-        $this->db->pid = $player;
-        $this->db->ka = $kingdom_award;
-        $this->db->rk = $rank;
-        $this->db->since = $since;
-        $rs = $this->db->DataSet(
-            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'awards WHERE mundane_id = :pid AND kingdomaward_id = :ka AND COALESCE(rank, 0) >= :rk'
-            . " AND revoked = 0 AND date > '0000-00-00' AND date >= :since"
-        );
-        $this->check($rs, 'closed_as_granted');
-        return $rs && $rs->Next() && (int)$rs->CurrentFieldSet()['n'] > 0;
-    }
-
-    /** Was a grant of the kingdom award at this rank or higher (`rank_fulfils`) given to the player and later revoked? */
-    private function had_revoked_fulfilling(int $player, int $kingdom_award, int $rank): bool
-    {
-        $this->db->Clear();
-        $this->db->pid = $player;
-        $this->db->ka = $kingdom_award;
-        $this->db->rk = $rank;
-        $rs = $this->db->DataSet(
-            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'awards WHERE mundane_id = :pid AND kingdomaward_id = :ka AND COALESCE(rank, 0) >= :rk'
-            . ' AND revoked = 1'
-        );
-        $this->check($rs, 'closed_as_granted');
-        return $rs && $rs->Next() && (int)$rs->CurrentFieldSet()['n'] > 0;
+        return $rs && $rs->Next();
     }
 
     /**
@@ -467,9 +394,8 @@ class ApiDataRecommendations extends Ork3
      * grant of the honor dated on or after the oldest live recommendation the caller may see (409 otherwise: no
      * "granted" notice for an old instance of a repeatable award, fix round 1 I-2). Only the recommendations the caller
      * may see (Monarchy Only; the handler has already refused a private kingdom's recommendations to a caller without
-     * kingdom create, I-3) and made on or before that grant are closed, each through DeleteAwardRecommendation with the
-     * caller's token, as Player::ResolveRecommendationCluster does it, and with its `Granted` flag set here, never taken
-     * from the request (P3-12). ResolveRecommendationCluster itself is not called: it closes every live member whatever
+     * kingdom create, I-3) and made on or before that grant are closed, each through Player::grant_recommendation_by_id with
+     * the caller's token, the grant path Player::ResolveRecommendationCluster uses (P3-12). ResolveRecommendationCluster itself is not called: it closes every live member whatever
      * its date.
      *
      * @return array flat status; on success Resolved (closed now) and Remaining (live members the caller may see, left
@@ -513,7 +439,7 @@ class ApiDataRecommendations extends Ork3
      * THE close path for a granted honour's recommendations, shared by `resolve_cluster` and court finalize
      * (`ApiDataCourts::finalize_court`, W-17 follow-up): closes, as granted, each live recommendation of the (recipient, kingdom
      * award, rank) cluster that $actor_id may see (Monarchy Only) and that was made on or before $granted (the grant's date,
-     * Y-m-d, capped at today on the database clock), through DeleteAwardRecommendation with the caller's token and `Granted` = 1 set here. Each one's liveness is
+     * Y-m-d, capped at today on the database clock), through Player::grant_recommendation_by_id with the caller's token. Each one's liveness is
      * re-read just before it is closed and a recommendation closed meanwhile is skipped (review N-3: no second "granted"
      * notice). When the recipient's kingdom keeps recommendations private, only its kingdom create officers may close them
      * (the read gate's private-kingdom step, P2-13): anyone else closes nothing (`Gated`), and is told nothing.
@@ -542,8 +468,8 @@ class ApiDataRecommendations extends Ork3
             if ($now === null || $now['Deleted']) {
                 continue;
             }
-            $r = $this->player()->DeleteAwardRecommendation(['Token' => $token, 'RecommendationsId' => $id, 'Granted' => 1]);
-            if (self::statusOf($r) === 0) {
+            $r = $this->player()->grant_recommendation_by_id($token, $id);
+            if (self::statusOf($r) === 0 && !empty($r['Detail'])) {
                 $resolved++;
             }
         }

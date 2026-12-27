@@ -245,6 +245,10 @@ final class PlayerSearchTest extends ApiTestCase
         $this->assertSame($this->ids('legend'), $this->found($q, ['include_legends' => 'true']));
         [, $data] = $this->search($q, ['include_legends' => 'true']);
         $this->assertTrue($data[0]['is_legend']);
+        // Most Legends no longer play: asking for Legends finds an inactive one too.
+        $this->fx->updatePlayer($this->p['legend'], ['active' => 0]);
+        $this->assertSame($this->ids('legend'), $this->found($q, ['include_legends' => 'true']));
+        $this->assertSame([], $this->found($q, ['include_inactive' => 'true']));
     }
 
     public function testKingdomOwnIncludesPrincipalitiesAndAParentOfficerMatchesTheirNames(): void

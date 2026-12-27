@@ -103,6 +103,7 @@ table.dataTable.hover tbody tr:hover, table.dataTable.display tbody tr:hover { b
 
 /* modals */
 .ak-overlay { display: none; position: fixed; inset: 0; background: var(--ork-overlay); z-index: var(--z-modal, 10100); align-items: flex-start; justify-content: center; padding: 24px 12px; overflow-y: auto; }
+#ak-stepup-overlay { z-index: var(--z-modal-top, 10200); }  /* opens over the key form */
 .ak-overlay.ak-open { display: flex; }
 .ak-overlay[hidden] { display: none; }
 .ak-modal { background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border); border-radius: 10px; width: 100%; max-width: 720px; box-shadow: var(--ork-shadow-dropdown); margin: auto; }

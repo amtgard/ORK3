@@ -198,7 +198,7 @@ final class CourtRunWriteTest extends ApiTestCase
 
     // ---- unstage ----------------------------------------------------------------------------------------------------
 
-    public function testUnstageReturnsTheLineToPlannedAndClearsTheCapture(): void
+    public function testUnstageReturnsTheLineToPlannedAndKeepsTheComment(): void
     {
         $w = $this->w;
         $etag = $this->json($this->stage($w->court, $w->line1, $w->officer, '"rv-4"', ['public_comment' => 'Read']))['data']['etag'];
@@ -209,7 +209,7 @@ final class CourtRunWriteTest extends ApiTestCase
         $d = $this->json($r)['data'];
         $this->assertSame('planned', $d['status']);
         $this->assertNull($d['given_by_id']);
-        $this->assertNull($d['public_comment']);
+        $this->assertSame('Read', $d['public_comment']);
         $this->assertSame('"rv-6"', $this->header($r, 'ETag'));
         // Not staged any more: 409, nothing changes.
         $before = $this->r->snapshot();

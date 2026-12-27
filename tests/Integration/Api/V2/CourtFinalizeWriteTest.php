@@ -420,6 +420,8 @@ final class CourtFinalizeWriteTest extends ApiTestCase
         $w = $this->w;
         $first = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'First', 0, '2026-01-01');
         $second = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Second', 0, '2026-02-01');
+        $awardId = (int) $this->pdo->query('SELECT award_id FROM ' . DB_PREFIX . 'kingdomaward WHERE kingdomaward_id = ' . $this->r->ladderKa)->fetchColumn();
+        $this->fx->insert('awards', ['mundane_id' => $w->recipient, 'kingdomaward_id' => $this->r->ladderKa, 'award_id' => $awardId, 'rank' => 3, 'date' => self::COURT_DATE, 'given_by_id' => $this->r->monarch, 'revoked' => 0]);
         $pdo = $this->pdo;
         // A Player whose first close also closes the second recommendation behind the listing's back (a concurrent dismissal).
         $player = new class ($pdo, $second, $w->officer) extends Player {
@@ -431,13 +433,13 @@ final class CourtFinalizeWriteTest extends ApiTestCase
                 parent::__construct();
             }
 
-            public function DeleteAwardRecommendation($request)
+            public function grant_recommendation_by_id($token, $rec_id)
             {
-                $this->closed[] = (int) $request['RecommendationsId'];
+                $this->closed[] = (int) $rec_id;
                 if (count($this->closed) === 1) {
                     $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'recommendations SET deleted_at = NOW(), deleted_by = ? WHERE recommendations_id = ?')->execute([$this->by, $this->other]);
                 }
-                return parent::DeleteAwardRecommendation($request);
+                return parent::grant_recommendation_by_id($token, $rec_id);
             }
         };
         $data = new class ($player) extends ApiDataRecommendations {

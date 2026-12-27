@@ -12,7 +12,7 @@
         "Status": {
             "Status": 4,
             "Error": "You have set a parameter incorrectly.",
-            "Detail": null
+            "Detail": "A numeric latitude and longitude are required."
         },
         "Code": 0,
         "Details": "The status indicated failure but no code was returned."

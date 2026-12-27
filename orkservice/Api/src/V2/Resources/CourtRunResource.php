@@ -110,7 +110,7 @@ final class CourtRunResource
         path: '/v2/courts/{court_id}/lines/{line_id}/stage',
         operationId: 'deleteCourtLineStage',
         summary: 'Unstage a court line',
-        description: 'Undoes a stage before the court is finalized: the line goes back to `planned` and the giver and citation it captured are cleared. '
+        description: 'Undoes a stage before the court is finalized: the line goes back to `planned` and the giver it captured is cleared; its public comment stays. '
             . '`If-Match` is required and carries the line\'s `etag`: when someone else changed the line since, nothing is changed and the answer is 412. '
             . 'Only a staged line can be unstaged (409 otherwise), and the court must be published (a complete court or a draft is 409). Allowed for whoever '
             . 'manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.',

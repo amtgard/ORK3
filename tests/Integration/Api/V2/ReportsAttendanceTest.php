@@ -426,6 +426,7 @@ final class ReportsAttendanceTest extends ApiTestCase
         $this->p['officer'] = $this->fx->player(['persona' => "RA{$this->tag} Officer", 'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'is_legend' => 0, 'penalty_box' => 0, 'restricted' => 0, 'suspended' => 0, 'active' => 1]);
         $this->fx->insert('authorization', ['mundane_id' => $this->p['officer'], 'park_id' => $this->park, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);
         $this->fx->updatePlayer($this->p['alice'], ['waivered' => 1]);
+        $this->fx->updatePlayer($this->p['bob'], ['waivered' => 0]);
         $this->fx->insert('dues', ['mundane_id' => $this->p['alice'], 'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'dues_from' => date('Y-m-d', strtotime('-100 days')), 'dues_until' => date('Y-m-d', strtotime('+100 days')), 'dues_for_life' => 0, 'revoked' => 0]);
     }
 

@@ -692,6 +692,50 @@ final class ApiKeyTest extends TestCase
         $this->assertSame($soon, $this->api->find_by_id($old['record']['api_key_id'])['expires_at']);
     }
 
+    public function testAnExpiredOrdinaryKeyCannotBeRotated(): void
+    {
+        $id = $this->issue(['expires_at' => gmdate('Y-m-d H:i:s', time() + 3600)])['record']['api_key_id'];
+        $this->offset = 7200;
+        $r = $this->makeApi()->rotate_key($id, 0, $this->admin);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('conflict', $r['error']);
+        $n = $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = ' . $id)->fetchColumn();
+        $this->assertSame(0, (int)$n);
+    }
+
+    public function testRotatingAnActingKeyNearItsExpiryGivesTheSuccessorAFreshOne(): void
+    {
+        $r = $this->request(['expires_at' => gmdate('Y-m-d H:i:s', time() + 2 * 86400)]);
+        $this->assertTrue($this->api->confirm_owner_key($r['record']['api_key_id'], $this->owner)['ok']);
+        $rot = $this->api->rotate_key($r['record']['api_key_id'], 0, $this->admin);
+        $this->assertTrue($rot['ok'], json_encode($rot));
+        $this->kf->track($rot['record']['api_key_id']);
+        $this->assertEqualsWithDelta(ApiKey::ACTING_MAX_DAYS * 86400, $this->ts($rot['record']['expires_at']) - time(), 5);
+    }
+
+    public function testARequestWhoseExpiryHasPassedCannotBeConfirmed(): void
+    {
+        $id = $this->request(['expires_at' => gmdate('Y-m-d H:i:s', time() + 3600)])['record']['api_key_id'];
+        $this->offset = 7200;
+        $r = $this->makeApi()->confirm_owner_key($id, $this->owner);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('conflict', $r['error']);
+        $this->assertSame('pending', $this->api->find_by_id($id)['status']);
+    }
+
+    public function testMergingTheOwnerMovesKeysAndRevokesActingOnes(): void
+    {
+        $plain = $this->issue();
+        $acting = $this->request()['record']['api_key_id'];
+        $this->assertTrue($this->api->confirm_owner_key($acting, $this->owner)['ok']);
+        $this->api->merge_owner($this->owner, $this->admin, $this->admin);
+        $kept = $this->api->find_by_id($plain['record']['api_key_id']);
+        $this->assertSame([$this->admin, 'active'], [$kept['owner_mundane_id'], $kept['status']]);
+        $this->assertSame('active', $this->makeApi()->verify_key($plain['key'])['state']);
+        $gone = $this->api->find_by_id($acting);
+        $this->assertSame([$this->admin, 'revoked'], [$gone['owner_mundane_id'], $gone['status']]);
+    }
+
     public function testRotatingActingKeyLeavesOldWorkingUntilSuccessorConfirmed(): void
     {
         $r = $this->request();

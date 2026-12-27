@@ -144,6 +144,35 @@ final class AttendanceWriteApiTest extends ApiTestCase
         $this->assertCount(1, $this->rowsOf($w->attendee));
     }
 
+    public function testAnEventSignInMayBeDatedOnAnyDayTheEventHasRun(): void
+    {
+        $w = $this->w;
+        $occ = $w->occurrence($w->event, $this->dbDate(-2) . ' 09:00:00', $this->dbDate(1) . ' 17:00:00');
+        $body = ['occurrence_id' => $occ, 'player_id' => $w->attendee, 'class_id' => $w->classA, 'credits' => 1];
+        foreach ([[], ['date' => $this->dbDate(-2)], ['date' => $this->dbDate(-1)]] as $over) {
+            $r = $this->post($body + $over, $w->eventOfficer);
+            $this->assertSame(201, $r->status, (string) $r->body);
+            $this->assertSame($over['date'] ?? $this->today, $this->json($r)['data']['date']);
+        }
+        foreach ([$this->dbDate(-3), $this->dbDate(1), $this->dbDate(2)] as $bad) {
+            $r = $this->post($body + ['date' => $bad], $w->eventOfficer);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertSame(['body.date'], array_column($this->json($r)['errors'], 'field'), $bad);
+        }
+        $this->assertProblem($this->post($body, $w->eventOfficer), 409, 'conflict');
+        $this->assertCount(3, $this->rowsOf($w->attendee));
+    }
+
+    public function testAnImpossibleDateIsInvalidNotAConflict(): void
+    {
+        foreach (['1982-12-31', '0000-00-00'] as $date) {
+            $r = $this->post($this->parkBody(['date' => $date]), $this->w->parkOfficer);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertSame(['body.date'], array_column($this->json($r)['errors'], 'field'), $date);
+        }
+        $this->assertSame([], $this->rowsOf($this->w->attendee));
+    }
+
     public function testEventOfficerRecordsAtADraftOccurrenceAndAStrangerGetsA404(): void
     {
         $w = $this->w;

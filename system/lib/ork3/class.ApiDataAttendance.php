@@ -59,15 +59,33 @@ class ApiDataAttendance extends Ork3
         return (string)($rows[0]['today'] ?? '');
     }
 
-    /** The calendar date an occurrence starts on, `Y-m-d`; null for an unknown occurrence. */
-    public function occurrence_date(int $occurrence_id): ?string
+    /** When an occurrence starts and ends, as stored; null for an unknown occurrence. @return array{start:?string,end:?string}|null */
+    public function occurrence_span(int $occurrence_id): ?array
     {
         $rows = $this->rows(
-            'SELECT DATE(event_start) AS start_date FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = :id',
-            'occurrence_date',
+            'SELECT event_start, event_end FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = :id',
+            'occurrence_span',
             ['id' => $occurrence_id]
         );
-        return $rows === [] ? null : (string)$rows[0]['start_date'];
+        return $rows === [] ? null : ['start' => $rows[0]['event_start'], 'end' => $rows[0]['event_end']];
+    }
+
+    /**
+     * Whether this exact sign-in is already recorded (the row's unique key), which `Attendance::AddAttendance` reports no
+     * differently from any other refusal. $scope is `occurrence_id`, `park_id` or `kingdom_id`.
+     */
+    public function sign_in_exists(string $scope, int $scope_id, int $player_id, int $class_id, string $date, string $persona = '', string $note = ''): bool
+    {
+        $occurrence = $scope === 'occurrence_id' ? $scope_id : 0;
+        $park = $scope === 'park_id' ? $scope_id : 0;
+        return $this->rows(
+            'SELECT attendance_id FROM ' . DB_PREFIX . 'attendance WHERE mundane_id = :mid AND class_id = :cid AND date = :day'
+            . ' AND persona = :persona AND note = :note AND event_calendardetail_id = :occ'
+            . ' AND (:is_occ > 0 OR (park_id = :pid AND (:is_park > 0 OR kingdom_id = :kid))) LIMIT 1',
+            'sign_in_exists',
+            ['mid' => $player_id, 'cid' => $class_id, 'day' => $date, 'persona' => $persona, 'note' => $note,
+                'occ' => $occurrence, 'is_occ' => $occurrence, 'pid' => $park, 'is_park' => $park, 'kid' => $scope_id]
+        ) !== [];
     }
 
     /**

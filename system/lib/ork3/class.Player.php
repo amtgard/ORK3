@@ -2725,6 +2725,13 @@ class Player extends Ork3
                 }
             }
 
+            try {
+                (new ApiKey())->merge_owner($_lf, $_lt, (int)$mundane_id);
+            } catch (\Throwable $e) {
+                error_log('MergePlayer: ' . $e->getMessage());
+                return ProcessingError('The merge was stopped before the player was removed: API keys could not be moved.');
+            }
+
             $sql = "DELETE FROM
 						" . DB_PREFIX . "attendance
 					WHERE
@@ -5341,6 +5348,30 @@ class Player extends Ork3
         }
         $res = $this->grant_recommendation($awardRec, $actor_uid, $audit, __FUNCTION__);
         return $res['ok'];
+    }
+
+    /**
+     * Grant one live recommendation by id for the API's cluster close: authorized from
+     * the Token (load_rec_for_close), recorded through grant_recommendation, so it needs
+     * a backing award. In-process only: the underscore keeps it off the JSON service.
+     * Returns a flat status; Detail is true when this call closed the rec.
+     */
+    public function grant_recommendation_by_id($token, $rec_id)
+    {
+        if (($actor = (int)Ork3::$Lib->authorization->IsAuthorized($token)) == 0) {
+            return NoAuthorization();
+        }
+        $awardRec = $this->load_rec_for_close($actor, (int)$rec_id);
+        if (is_array($awardRec)) {
+            return $awardRec;
+        }
+        if ((int)$awardRec->deleted_by > 0) {
+            return Success(false);
+        }
+        $res = $this->grant_recommendation($awardRec, $actor, [
+            'RecommendationsId' => (int)$rec_id, 'Source' => 'ApiClusterClose',
+        ], __FUNCTION__);
+        return $res['ok'] ? Success(true) : InvalidParameter('The recommendation was left open: ' . $res['error'] . '.');
     }
 
     /**
