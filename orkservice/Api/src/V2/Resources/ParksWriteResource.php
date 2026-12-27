@@ -13,7 +13,6 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\ParkMapping;
-use Ork\Api\V2\Support\ParkWriteSupport;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
@@ -101,10 +100,10 @@ final class ParksWriteResource
         $in = $request->input['body'];
         $kingdomId = (int) $in['kingdom_id'];
         if ($ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
-            throw ParkWriteSupport::invalid('body.kingdom_id', 'not_found', 'There is no kingdom with this id.');
+            throw Problem::field('body.kingdom_id', 'not_found', 'There is no kingdom with this id.');
         }
         if ($ctx->domain(\ApiDataParks::class)->park_title_kingdom((int) $in['park_title_id']) !== $kingdomId) {
-            throw ParkWriteSupport::invalid('body.park_title_id', 'invalid', 'This park title does not belong to the kingdom.');
+            throw Problem::field('body.park_title_id', 'invalid', 'This park title does not belong to the kingdom.');
         }
         $name = trim((string) $in['name']);
         // The table is unique on (kingdom, name): a clash is refused here, never handed to the domain, whose suffix for a
@@ -116,7 +115,7 @@ final class ParksWriteResource
         }
         $abbreviation = strtoupper((string) $in['abbreviation']);
         if ($ctx->domain(\ParkProfile::class)->CheckParkAbbreviationTaken($kingdomId, $abbreviation, 0)) {
-            throw ParkWriteSupport::invalid('body.abbreviation', 'conflict', 'This abbreviation is already used by another park of the kingdom.');
+            throw Problem::field('body.abbreviation', 'conflict', 'This abbreviation is already used by another park of the kingdom.');
         }
 
         $created = DomainResult::flat($ctx->domain(\Park::class)->CreatePark([
@@ -169,11 +168,11 @@ final class ParksWriteResource
         WriteSupport::fieldTiers($in, self::PATCH_TIERS, fn (string $tier): bool => $tier === 'kingdom' && $this->holdsKingdomEdit($ctx));
 
         if (array_key_exists('park_title_id', $in) && $ctx->domain(\ApiDataParks::class)->park_title_kingdom((int) $in['park_title_id']) !== $kingdomId) {
-            throw ParkWriteSupport::invalid('body.park_title_id', 'invalid', 'This park title does not belong to the park\'s kingdom.');
+            throw Problem::field('body.park_title_id', 'invalid', 'This park title does not belong to the park\'s kingdom.');
         }
         $abbreviation = isset($in['abbreviation']) ? strtoupper((string) $in['abbreviation']) : '';
         if ($abbreviation !== '' && $ctx->domain(\ParkProfile::class)->CheckParkAbbreviationTaken($kingdomId, $abbreviation, $parkId)) {
-            throw ParkWriteSupport::invalid('body.abbreviation', 'conflict', 'This abbreviation is already used by another park of the kingdom.');
+            throw Problem::field('body.abbreviation', 'conflict', 'This abbreviation is already used by another park of the kingdom.');
         }
 
         // The domain reads Name, Abbreviation, Active, KingdomId and Heraldry without isset: they are always present and

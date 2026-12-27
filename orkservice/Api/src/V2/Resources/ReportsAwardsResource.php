@@ -6,11 +6,11 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
-use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\ReportSupport as RS;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Reports family, aggregate reports B, the signed-in player lists (catalog section 13). Each is a thin
@@ -53,9 +53,9 @@ final class ReportsAwardsResource
             static fn (array $r): array => [
                 'player_id' => (int) $r['MundaneId'],
                 'persona' => (string) $r['Persona'],
-                'park_id' => RS::id($r['ParkId'] ?? null),
+                'park_id' => Values::id($r['ParkId'] ?? null),
                 'park_name' => RS::text($r['ParkName'] ?? null),
-                'kingdom_id' => RS::id($r['KingdomId'] ?? null),
+                'kingdom_id' => Values::id($r['KingdomId'] ?? null),
                 'kingdom_name' => RS::text($r['KingdomName'] ?? null),
                 'award_name' => (string) $r['AwardName'],
                 'rank' => (int) ($r['Rank'] ?? 0),
@@ -147,9 +147,9 @@ final class ReportsAwardsResource
             static fn (array $r): array => [
                 'player_id' => (int) $r['MundaneId'],
                 'persona' => (string) $r['Persona'],
-                'park_id' => RS::id($r['ParkId'] ?? null),
+                'park_id' => Values::id($r['ParkId'] ?? null),
                 'park_name' => RS::text($r['ParkName'] ?? null),
-                'kingdom_id' => RS::id($r['KingdomId'] ?? null),
+                'kingdom_id' => Values::id($r['KingdomId'] ?? null),
                 'kingdom_name' => RS::text($r['KingdomName'] ?? null),
                 'class_id' => (int) $r['ClassId'],
                 'class_name' => (string) $r['ClassName'],
@@ -278,9 +278,9 @@ final class ReportsAwardsResource
             static fn (array $r): array => [
                 'player_id' => (int) $r['MundaneId'],
                 'persona' => (string) $r['Persona'],
-                'park_id' => RS::id($r['ParkId'] ?? null),
+                'park_id' => Values::id($r['ParkId'] ?? null),
                 'park_name' => RS::text($r['ParkName'] ?? null),
-                'kingdom_id' => RS::id($r['KingdomId'] ?? null),
+                'kingdom_id' => Values::id($r['KingdomId'] ?? null),
                 'kingdom_name' => RS::text($r['KingdomName'] ?? null),
                 'qualified_until' => RS::date($r[$untilKey] ?? null),
             ],

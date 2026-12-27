@@ -100,8 +100,8 @@ final class AttendanceLinksWriteResource
         $eventForm = WriteSupport::bothOrNeither($in, ['event_id', 'occurrence_id']);
         if ($scopeForm === $eventForm) {
             throw $scopeForm
-                ? M::invalid('body.event_id', 'conflict', 'Give either scope_type with scope_id, or event_id with occurrence_id, not both.')
-                : M::invalid('body.scope_type', 'required', 'Give scope_type with scope_id, or event_id with occurrence_id.');
+                ? Problem::field('body.event_id', 'conflict', 'Give either scope_type with scope_id, or event_id with occurrence_id, not both.')
+                : Problem::field('body.scope_type', 'required', 'Give scope_type with scope_id, or event_id with occurrence_id.');
         }
         if ($eventForm) {
             EventMapping::requireOrgOwned($ctx, (int) $in['event_id']); // a legacy player- or unit-owned event takes no link
@@ -109,7 +109,7 @@ final class AttendanceLinksWriteResource
         $credits = (float) $in['credits'];
         M::requireCreditScale($credits);
         if ($eventForm && isset($in['hours'])) {
-            throw M::invalid('body.hours', 'conflict', 'An event link expires a day after the occurrence ends; leave `hours` out.');
+            throw Problem::field('body.hours', 'conflict', 'An event link expires a day after the occurrence ends; leave `hours` out.');
         }
 
         $req = [
@@ -258,7 +258,7 @@ final class AttendanceLinksWriteResource
             }
         });
         if ($locked['busy']) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another sign-in of yours is in progress; retry shortly.', [], ['Retry-After' => '2']);
+            throw Problem::busy('Another sign-in of yours is in progress; retry shortly.', 2);
         }
         $created = $locked['result'];
 

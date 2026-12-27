@@ -287,14 +287,6 @@ class ApiDataSearch extends Ork3
             $this->db->{(string)$name} = $value;
         }
         $rs = $this->db->DataSet($sql);
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataSearch::' . $what . ' failed: SQLSTATE ' . $err[1]);
-        }
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataSearch::' . $what);
     }
 }

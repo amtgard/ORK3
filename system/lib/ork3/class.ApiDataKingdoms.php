@@ -486,9 +486,9 @@ class ApiDataKingdoms extends Ork3
     public function create_kingdom_award(int $kingdom_id, int $award_id, string $name, int $reign_limit, int $month_limit, bool $is_title, int $title_class, string $token): array
     {
         $locks = new ApiNamedLock();
-        $lock = ApiNamedLock::lock_name('awardcatalog');
-        if (!$locks->acquire_lock($lock, 5)) {
-            return ['Status' => 1, 'Error' => '', 'Detail' => 'The award catalogue is being changed.', 'Busy' => true];
+        $lock = ApiDataAwardCatalog::lock_name();
+        if (!$locks->acquire_lock($lock, ApiDataAwardCatalog::LOCK_WAIT)) {
+            return ApiDataAwardCatalog::busy_result();
         }
         try {
             if (!$this->award_exists($award_id)) {
@@ -659,14 +659,6 @@ class ApiDataKingdoms extends Ork3
     /** @return list<array<string,mixed>> */
     private function rows($rs, string $method): array
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataKingdoms::' . $method . ' failed: SQLSTATE ' . $err[1]);
-        }
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataKingdoms::' . $method);
     }
 }

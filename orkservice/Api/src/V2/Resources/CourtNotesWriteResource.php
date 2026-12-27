@@ -118,9 +118,7 @@ final class CourtNotesWriteResource
             }
         }
         if ($changes === []) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => 'body', 'code' => 'required', 'message' => 'Send at least one property to change.'],
-            ]);
+            throw Problem::field('body', 'required', 'Send at least one property to change.');
         }
         DomainResult::flat($ctx->domain(\ApiDataCourts::class)->update_note($courtId, $noteId, $changes))->orThrow();
 

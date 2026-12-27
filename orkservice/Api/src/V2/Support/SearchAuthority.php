@@ -42,12 +42,6 @@ final class SearchAuthority
         return $none;
     }
 
-    /** A legacy id column: 0 and empty mean "none". */
-    public static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
-    }
-
     /** A legacy text column: empty means "none". */
     public static function text(mixed $v): ?string
     {

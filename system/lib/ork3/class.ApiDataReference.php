@@ -61,14 +61,6 @@ class ApiDataReference extends Ork3
      */
     private function rows($rs, string $method): array
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataReference::' . $method . ' failed: SQLSTATE ' . $err[1]);
-        }
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataReference::' . $method);
     }
 }

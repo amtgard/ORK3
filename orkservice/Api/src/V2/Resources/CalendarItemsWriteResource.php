@@ -130,9 +130,7 @@ final class CalendarItemsWriteResource
         $id = $request->params['calendar_item_id'];
         $in = $request->input['body'];
         if ($in === []) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => 'body', 'code' => 'required', 'message' => 'Send at least one property to change.'],
-            ]);
+            throw Problem::field('body', 'required', 'Send at least one property to change.');
         }
         $changes = [];
         foreach (['name', 'description', 'all_day', 'start', 'end', 'is_officer_only', 'is_locals_only', 'color'] as $k) {

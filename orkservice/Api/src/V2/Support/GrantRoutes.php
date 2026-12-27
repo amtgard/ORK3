@@ -60,10 +60,10 @@ final class GrantRoutes
         }
         $player = $ctx->playerScope($playerId);
         if ($player === null) {
-            throw self::invalid('body.player_id', 'not_found', 'There is no player with this id.');
+            throw Problem::field('body.player_id', 'not_found', 'There is no player with this id.');
         }
         if ($player['is_legend'] === true) {
-            throw self::invalid('body.player_id', 'invalid', 'A Legend cannot receive a grant.');
+            throw Problem::field('body.player_id', 'invalid', 'A Legend cannot receive a grant.');
         }
 
         $data = $ctx->domain(\ApiDataGrants::class);
@@ -75,9 +75,7 @@ final class GrantRoutes
             'Role' => $role,
         ]);
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another grant to this player over this scope is in progress; retry shortly.', [], [
-                'Retry-After' => (string) \ApiDataGrants::BUSY_RETRY_AFTER,
-            ]);
+            throw Problem::busy('Another grant to this player over this scope is in progress; retry shortly.', \ApiDataGrants::BUSY_RETRY_AFTER);
         }
         $added = DomainResult::flat($r)->orThrow();
         $authorizationId = (int) $added->detail();
@@ -116,12 +114,5 @@ final class GrantRoutes
             'unit' => Subject::unit($id),
             default => Subject::none(),
         };
-    }
-
-    private static function invalid(string $field, string $code, string $message): Problem
-    {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => $field, 'code' => $code, 'message' => $message],
-        ]);
     }
 }

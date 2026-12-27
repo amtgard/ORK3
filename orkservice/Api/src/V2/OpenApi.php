@@ -172,12 +172,6 @@ final class OpenApi
 
     /** `ref:` prefixes, usable in attribute arguments: `ref: OpenApi::SCHEMA . 'Player'`. */
     public const SCHEMA = '#/components/schemas/';
-    public const PARAMETER = '#/components/parameters/';
-    public const RESPONSE = '#/components/responses/';
-
-    /** Envelope name suffixes: `ref: OpenApi::SCHEMA . 'Player' . OpenApi::ENVELOPE`. */
-    public const ENVELOPE = 'Envelope';
-    public const LIST_ENVELOPE = 'ListEnvelope';
 
     /** Base of every Problem `type` URI; the code is appended. */
     public const PROBLEM_TYPE_BASE = 'https://ork.amtgard.com/api/v2/problems/';

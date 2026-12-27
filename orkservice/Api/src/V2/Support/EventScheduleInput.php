@@ -31,7 +31,7 @@ final class EventScheduleInput
         $known = \EventPlanning::ScheduleCategories();
         foreach (['category', 'secondary_category'] as $k) {
             if (isset($body[$k]) && !isset($known[(string) $body[$k]])) {
-                throw self::invalid($path . '.' . $k, 'enum', 'Not a schedule category; see the schedule categories reference list.');
+                throw Problem::field($path . '.' . $k, 'enum', 'Not a schedule category; see the schedule categories reference list.');
             }
         }
 
@@ -42,7 +42,7 @@ final class EventScheduleInput
     public static function orderedTimes(string $start, string $end, string $field = 'body.end'): void
     {
         if ($end < $start) {
-            throw self::invalid($field, 'minimum', '`end` must not be before `start`.');
+            throw Problem::field($field, 'minimum', '`end` must not be before `start`.');
         }
     }
 
@@ -63,13 +63,6 @@ final class EventScheduleInput
     public static function stale(): Problem
     {
         return new Problem(412, ErrorCodes::STALE_RESOURCE, 'Stale resource', 'The resource changed since you read it; fetch it again and retry.');
-    }
-
-    public static function invalid(string $field, string $code, string $message): Problem
-    {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => $field, 'code' => $code, 'message' => $message],
-        ]);
     }
 
     /**

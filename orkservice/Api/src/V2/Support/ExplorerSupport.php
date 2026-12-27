@@ -25,16 +25,11 @@ final class ExplorerSupport
 {
     public const MAX_DEPTH = 6;
     public const MAX_LEAVES = 40;
-    /** `criteria` maxItems: MAX_LEAVES rules plus as many groups. */
-    public const MAX_NODES = 80;
-    /** Most values one rule takes (the domain's MAX_LIST). */
-    public const MAX_VALUES = 100;
     /** Seconds a caller whose previous run is still going waits (the website's PE_BUSY_RETRY_AFTER). */
     public const BUSY_RETRY_AFTER = 5;
     /** `ServiceErrorIds::InvalidParameter` (orkservice/Common.definitions.php), held here so this class loads without the legacy runtime. */
     private const INVALID_PARAMETER = 4;
 
-    public const OPERATORS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'between', 'is', 'is_not', 'in', 'not_in', 'has_any', 'has_all', 'has_none'];
     /** Operators whose value is a list; `between` takes exactly two values; every other operator takes one. */
     private const LIST_OPERATORS = ['in', 'not_in', 'has_any', 'has_all', 'has_none'];
 
@@ -45,9 +40,7 @@ final class ExplorerSupport
     /** A 422 on one body field (`$field` without the `body.` prefix). */
     public static function invalid(string $field, string $message, string $code = 'invalid'): Problem
     {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => 'body.' . $field, 'code' => $code, 'message' => $message],
-        ]);
+        return Problem::field('body.' . $field, $code, $message);
     }
 
     /**

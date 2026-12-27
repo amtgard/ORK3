@@ -99,7 +99,7 @@ final class EventOccurrencesWriteResource
         self::orderedDates($start, $end);
         $atParkId = (int) ($in['at_park_id'] ?? 0);
         if ($atParkId > 0 && $ctx->domain(\ApiFacts::class)->park_scope($atParkId) === null) {
-            throw self::invalid('body.at_park_id', 'not_found', 'There is no park with this id.');
+            throw Problem::field('body.at_park_id', 'not_found', 'There is no park with this id.');
         }
 
         $req = [
@@ -245,14 +245,7 @@ final class EventOccurrencesWriteResource
     private static function orderedDates(string $start, string $end, string $field = 'body.end'): void
     {
         if ($end < $start) {
-            throw self::invalid($field, 'minimum', '`end` must not be before `start`.');
+            throw Problem::field($field, 'minimum', '`end` must not be before `start`.');
         }
-    }
-
-    private static function invalid(string $field, string $code, string $message): Problem
-    {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => $field, 'code' => $code, 'message' => $message],
-        ]);
     }
 }

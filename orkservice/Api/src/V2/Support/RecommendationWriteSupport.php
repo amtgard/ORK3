@@ -20,9 +20,7 @@ final class RecommendationWriteSupport
     public static function unwrap(array $r, string $notFound = 'Recommendation not found'): array
     {
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'The same change is already in progress; retry shortly.', [], [
-                'Retry-After' => (string) \ApiDataRecommendations::BUSY_RETRY_AFTER,
-            ]);
+            throw Problem::busy('The same change is already in progress; retry shortly.', \ApiDataRecommendations::BUSY_RETRY_AFTER);
         }
         $status = (int) ($r['Status'] ?? 1);
         $detail = DomainResult::sanitise((string) ($r['Detail'] ?? ''));

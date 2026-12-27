@@ -12,6 +12,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\CourtMapping;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Court reports (catalog section 11): the honors given at completed courts. The website serves these to signed-in
@@ -90,7 +91,7 @@ final class CourtReportsResource
             'name' => (string) $r['Name'],
             'court_date' => CourtMapping::date($r['CourtDate']),
             'kingdom_id' => (int) $r['KingdomId'],
-            'park_id' => CourtMapping::id($r['ParkId']),
+            'park_id' => Values::id($r['ParkId']),
             'park_name' => CourtMapping::text($r['ParkName']),
             'event_name' => CourtMapping::text($r['EventName']),
             'given_count' => (int) $r['GivenCount'],
@@ -131,19 +132,19 @@ final class CourtReportsResource
         $c = $r['Court'];
         $awards = array_map(static fn (array $a): array => [
             'line_id' => (int) $a['CourtAwardId'],
-            'recipient_id' => CourtMapping::id($a['MundaneId']),
+            'recipient_id' => Values::id($a['MundaneId']),
             'recipient_persona' => CourtMapping::text($a['Persona']),
             'recipient_park_abbreviation' => CourtMapping::text($a['ParkAbbrev']),
             'award_name' => CourtMapping::text($a['AwardName']),
             'is_ladder' => (bool) $a['IsLadder'],
             'rank' => (int) $a['Rank'],
             'citation' => CourtMapping::text($a['PublicComment']),
-            'given_by_id' => CourtMapping::id($a['GivenByMundaneId']),
+            'given_by_id' => Values::id($a['GivenByMundaneId']),
             'given_by_persona' => CourtMapping::text($a['GivenByPersona']),
             'scroll_maker_persona' => CourtMapping::text($a['ScrollMakerPersona']),
             'regalia_maker_persona' => CourtMapping::text($a['RegaliaMakerPersona']),
             'artisans' => array_map(static fn (array $x): array => [
-                'player_id' => CourtMapping::id($x['MundaneId']),
+                'player_id' => Values::id($x['MundaneId']),
                 'persona' => CourtMapping::text($x['Persona']),
                 'contribution' => (string) $x['Contribution'],
             ], $a['Artisans']),
@@ -154,7 +155,7 @@ final class CourtReportsResource
             'court_date' => CourtMapping::date($c['CourtDate']),
             'kingdom_id' => (int) $c['KingdomId'],
             'kingdom_name' => CourtMapping::text($c['KingdomName']),
-            'park_id' => CourtMapping::id($c['ParkId']),
+            'park_id' => Values::id($c['ParkId']),
             'park_name' => CourtMapping::text($c['ParkName']),
             'event_name' => CourtMapping::text($c['EventName']),
             'awards' => $awards,

@@ -7,6 +7,7 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
+use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
@@ -70,10 +71,10 @@ final class KingdomsWriteResource
         if ($parent !== null) {
             $scope = $ctx->domain(\ApiFacts::class)->kingdom_scope($parent);
             if ($scope === null) {
-                throw W::invalid('body.parent_kingdom_id', 'invalid', 'The parent kingdom does not exist.');
+                throw Problem::field('body.parent_kingdom_id', 'invalid', 'The parent kingdom does not exist.');
             }
             if ($scope['parent_kingdom_id'] > 0) {
-                throw W::invalid('body.parent_kingdom_id', 'invalid', 'The parent kingdom is itself a principality.');
+                throw Problem::field('body.parent_kingdom_id', 'invalid', 'The parent kingdom is itself a principality.');
             }
         }
         if ($data->name_taken($name)) {
@@ -207,18 +208,18 @@ final class KingdomsWriteResource
         $parent = $request->input['body']['parent_kingdom_id'];
         if ($parent !== null) {
             if ($parent === $kingdomId) {
-                throw W::invalid('body.parent_kingdom_id', 'invalid', 'A kingdom cannot be its own parent.');
+                throw Problem::field('body.parent_kingdom_id', 'invalid', 'A kingdom cannot be its own parent.');
             }
             $scope = $ctx->domain(\ApiFacts::class)->kingdom_scope($parent);
             if ($scope === null) {
-                throw W::invalid('body.parent_kingdom_id', 'invalid', 'The parent kingdom does not exist.');
+                throw Problem::field('body.parent_kingdom_id', 'invalid', 'The parent kingdom does not exist.');
             }
             if ($scope['parent_kingdom_id'] > 0) {
-                throw W::invalid('body.parent_kingdom_id', 'invalid', 'The parent kingdom is itself a principality.');
+                throw Problem::field('body.parent_kingdom_id', 'invalid', 'The parent kingdom is itself a principality.');
             }
             // A kingdom that has principalities of its own cannot become one: that would build a two-level chain.
             if ($ctx->domain(\ApiDataKingdoms::class)->has_principalities($kingdomId)) {
-                throw W::invalid('body.parent_kingdom_id', 'invalid', 'This kingdom has principalities of its own, so it cannot become a principality.');
+                throw Problem::field('body.parent_kingdom_id', 'invalid', 'This kingdom has principalities of its own, so it cannot become a principality.');
             }
         }
         DomainResult::flat($ctx->domain(\Kingdom::class)->SetKingdomParent([

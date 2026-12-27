@@ -22,8 +22,6 @@ class ApiDataRecommendations extends Ork3
     /** Seconds a write waits for a concurrent one on the same lock (503 `busy`, Retry-After this long). */
     public const BUSY_RETRY_AFTER = 5;
     private const LOCK_WAIT = 5;
-    /** Width of `reason` and of a second's `notes`. */
-    public const TEXT_MAX = 400;
     /** Highest rank of a ladder the catalog's ladder map does not know (kingdom-original ladders). */
     private const DEFAULT_LADDER_MAX = 10;
 
@@ -687,9 +685,6 @@ class ApiDataRecommendations extends Ork3
 
     private function check(mixed $rs, string $method): void
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataRecommendations::' . $method . ' failed: SQLSTATE ' . $err[1]);
-        }
+        ApiDb::assert_ok($rs, 'ApiDataRecommendations::' . $method);
     }
 }

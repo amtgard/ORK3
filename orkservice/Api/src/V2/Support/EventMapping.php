@@ -17,12 +17,6 @@ use Ork\Api\Kernel\Problem;
  */
 final class EventMapping
 {
-    /** A legacy id column: 0, '' and null mean "none". */
-    public static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
-    }
-
     /** A legacy text column: '' (or only whitespace) means "none". */
     public static function text(mixed $v): ?string
     {
@@ -145,7 +139,7 @@ final class EventMapping
             'location' => self::text($d['Location'] ?? null),
             'map_url' => self::text($d['MapURL'] ?? null),
             'map_url_name' => self::text($d['MapUrlName'] ?? null),
-            'at_park_id' => self::id($d['AtParkId'] ?? null),
+            'at_park_id' => Values::id($d['AtParkId'] ?? null),
             'event_type' => self::eventType($d['EventType'] ?? null),
             'modified' => $modified !== null && !str_starts_with($modified, '0000') ? $modified : null, // the Presenter converts to UTC
         ];
@@ -198,9 +192,9 @@ final class EventMapping
         return [
             'event_id' => (int) $r['event_id'],
             'name' => (string) $r['name'],
-            'kingdom_id' => self::id($r['kingdom_id'] ?? null),
+            'kingdom_id' => Values::id($r['kingdom_id'] ?? null),
             'kingdom_name' => self::text($r['kingdom_name'] ?? null),
-            'park_id' => self::id($r['park_id'] ?? null),
+            'park_id' => Values::id($r['park_id'] ?? null),
             'park_name' => self::text($r['park_name'] ?? null),
         ];
     }
@@ -223,14 +217,14 @@ final class EventMapping
         return [
             'event_id' => $eventId,
             'name' => (string) $row['name'],
-            'kingdom_id' => self::id($row['kingdom_id'] ?? null),
+            'kingdom_id' => Values::id($row['kingdom_id'] ?? null),
             'kingdom_name' => self::text($row['kingdom_name'] ?? null),
-            'park_id' => self::id($row['park_id'] ?? null),
+            'park_id' => Values::id($row['park_id'] ?? null),
             'park_name' => self::text($row['park_name'] ?? null),
-            'unit_id' => self::id($row['unit_id'] ?? null),
+            'unit_id' => Values::id($row['unit_id'] ?? null),
             'unit_name' => self::text($row['unit_name'] ?? null),
             'heraldry_url' => $heraldry,
-            'creator_player_id' => self::id($row['mundane_id'] ?? null),
+            'creator_player_id' => Values::id($row['mundane_id'] ?? null),
         ];
     }
 

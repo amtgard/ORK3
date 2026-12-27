@@ -153,7 +153,7 @@ final class KingdomsSeatsAwardsWriteResource
         $data = $ctx->domain(\ApiDataKingdoms::class);
         $name = W::text('body.name', $in['name']);
         if (!$data->award_exists($in['award_id'])) {
-            throw W::invalid('body.award_id', 'invalid', 'That award definition does not exist.');
+            throw Problem::field('body.award_id', 'invalid', 'That award definition does not exist.');
         }
         if ($data->kingdom_award_name_taken($kingdomId, $name)) {
             throw W::conflict('The kingdom already has an award with that name.');
@@ -169,12 +169,10 @@ final class KingdomsSeatsAwardsWriteResource
             $ctx->token()
         );
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'The award catalogue is being changed; retry shortly.', [], [
-                'Retry-After' => (string) \ApiDataAwardCatalog::BUSY_RETRY_AFTER,
-            ]);
+            throw Problem::busy('The award catalogue is being changed; retry shortly.', \ApiDataAwardCatalog::BUSY_RETRY_AFTER);
         }
         if (!empty($r['MissingAward'])) { // removed between the check above and the lock
-            throw W::invalid('body.award_id', 'invalid', 'That award definition does not exist.');
+            throw Problem::field('body.award_id', 'invalid', 'That award definition does not exist.');
         }
         $created = DomainResult::flat($r)->orThrow();
         $id = (int) $created->detail(); // the wrapper reads the new id back: CreateAward answers null

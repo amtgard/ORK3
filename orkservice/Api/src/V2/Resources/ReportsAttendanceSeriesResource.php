@@ -9,8 +9,9 @@ use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
-use Ork\Api\V2\Support\ReportsAttendanceSupport as Rep;
+use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\ReportSupport as RS;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Attendance reports, part 2 (catalog section 13): counts over a date window and the event attendance list.
@@ -216,7 +217,7 @@ final class ReportsAttendanceSeriesResource
         $kingdomId = RS::queryId($q, 'kingdom_id');
         $parkId = RS::queryId($q, 'park_id');
         RS::exactlyOne(['kingdom_id' => $kingdomId, 'park_id' => $parkId]);
-        $kingdomId > 0 ? Rep::requireKingdom($ctx, $kingdomId) : Rep::requirePark($ctx, $parkId);
+        $kingdomId > 0 ? Exists::kingdom($ctx, $kingdomId) : Exists::park($ctx, $parkId);
         // Not Report::EventAttendanceReport: it lists draft events. The bound replacement applies the P2-28 predicate.
         $rows = RS::runObject($ctx, ['kingdom_id' => $kingdomId, 'park_id' => $parkId], self::TTL, function () use ($ctx, $kingdomId, $parkId): array {
             $out = [];
@@ -227,14 +228,14 @@ final class ReportsAttendanceSeriesResource
                     'event_name' => (string) $r['event_name'],
                     'has_heraldry' => (int) $r['has_heraldry'] === 1,
                     'park_id' => $park > 0 ? $park : null,
-                    'park_name' => $park > 0 ? self::text($r['park_name']) : null,
-                    'park_abbreviation' => $park > 0 ? self::text($r['park_abbr']) : null,
+                    'park_name' => $park > 0 ? Values::text($r['park_name']) : null,
+                    'park_abbreviation' => $park > 0 ? Values::text($r['park_abbr']) : null,
                     'occurrence_id' => (int) $r['event_calendardetail_id'],
                     'start' => RS::dateTime($r['event_start']),
                     'end' => RS::dateTime($r['event_end']),
                     'price' => $r['price'] === null || $r['price'] === '' ? null : (float) $r['price'],
-                    'city' => self::text($r['city']),
-                    'province' => self::text($r['province']),
+                    'city' => Values::text($r['city']),
+                    'province' => Values::text($r['province']),
                     'attendance_count' => (int) $r['attendance_count'],
                     'rsvp_count' => (int) $r['rsvp_count'],
                 ];
@@ -259,20 +260,14 @@ final class ReportsAttendanceSeriesResource
         RS::atMostOne($ids);
         $ids += ['event_id' => 0];
         if ($ids['kingdom_id'] > 0) {
-            Rep::requireKingdom($ctx, $ids['kingdom_id']);
+            Exists::kingdom($ctx, $ids['kingdom_id']);
         }
         if ($ids['park_id'] > 0) {
-            Rep::requirePark($ctx, $ids['park_id']);
+            Exists::park($ctx, $ids['park_id']);
         }
         if ($ids['event_id'] > 0) {
-            Rep::requireEvent($ctx, $ids['event_id']);
+            Exists::publishedEvent($ctx, $ids['event_id']);
         }
         return $ids;
-    }
-
-    private static function text(mixed $v): ?string
-    {
-        $s = trim((string) $v);
-        return $s === '' ? null : $s;
     }
 }

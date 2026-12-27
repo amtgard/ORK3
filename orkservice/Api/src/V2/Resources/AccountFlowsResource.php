@@ -77,8 +77,6 @@ final class AccountFlowsResource
 
     private static function invalid(string $message): Problem
     {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => 'path.username', 'code' => 'invalid', 'message' => $message],
-        ]);
+        return Problem::field('path.username', 'invalid', $message);
     }
 }

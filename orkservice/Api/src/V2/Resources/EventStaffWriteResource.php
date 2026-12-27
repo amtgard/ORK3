@@ -7,11 +7,11 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
+use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\EventMapping as M;
-use Ork\Api\V2\Support\EventScheduleInput as In;
 
 /**
  * Events family, write side, part 5 (catalog section 7): the staff of an occurrence, added (or replaced) and removed.
@@ -81,12 +81,12 @@ final class EventStaffWriteResource
         $occurrenceId = $request->params['occurrence_id'];
         $in = $request->input['body'];
         if ($ctx->playerScope((int) $in['player_id']) === null) {
-            throw In::invalid('body.player_id', 'not_found', 'There is no player with this id.');
+            throw Problem::field('body.player_id', 'not_found', 'There is no player with this id.');
         }
         $known = \EventPlanning::ScheduleCategories();
         foreach ((array) ($in['lead_categories'] ?? []) as $i => $name) {
             if (!isset($known[(string) $name])) {
-                throw In::invalid("body.lead_categories[$i]", 'enum', 'Not a schedule category; see the schedule categories reference list.');
+                throw Problem::field("body.lead_categories[$i]", 'enum', 'Not a schedule category; see the schedule categories reference list.');
             }
         }
         $r = $ctx->domain(\ApiDataEventSchedule::class)->add_staff($ctx->token(), $eventId, $occurrenceId, $in);

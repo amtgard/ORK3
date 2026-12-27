@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ork\Api\V2\Support;
 
-use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
 /**
@@ -12,14 +11,6 @@ use Ork\Api\Kernel\Problem;
  */
 final class ParkWriteSupport
 {
-    /** A 422 naming one body field. The code is a short machine word (`not_found`, `invalid`, `conflict`, `required`). */
-    public static function invalid(string $field, string $code, string $message): Problem
-    {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => $field, 'code' => $code, 'message' => $message],
-        ]);
-    }
-
     /** API role value => the domain's office name (the inverse of OfficerRoles::map). */
     private const DOMAIN_ROLES = ['monarch' => 'Monarch', 'regent' => 'Regent', 'prime_minister' => 'Prime Minister', 'champion' => 'Champion', 'gmr' => 'GMR'];
 
@@ -28,8 +19,6 @@ final class ParkWriteSupport
     {
         return self::DOMAIN_ROLES[$role] ?? throw new \InvalidArgumentException('unknown officer role ' . $role);
     }
-
-    private const WEEK_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
     /**
      * The final state of a park day (a POST body over the defaults, or a PATCH body over the stored day), checked and
@@ -52,7 +41,7 @@ final class ParkWriteSupport
         $day['alternate_location'] = !$day['online'] && ($day['alternate_location'] ?? false) === true;
         $need = static function (string $field) use (&$day): void {
             if (!isset($day[$field]) || $day[$field] === '') {
-                throw self::invalid('body.' . $field, 'required', 'This recurrence needs `' . $field . '`.');
+                throw Problem::field('body.' . $field, 'required', 'This recurrence needs `' . $field . '`.');
             }
         };
         $uses = [
@@ -60,7 +49,7 @@ final class ParkWriteSupport
             'week_of_month' => ['week_of_month', 'week_day'],
             'monthly' => ['month_day'],
             'every_x_weeks' => ['week_interval', 'start_date'],
-        ][$day['recurrence']] ?? throw self::invalid('body.recurrence', 'invalid', 'Unknown recurrence.');
+        ][$day['recurrence']] ?? throw Problem::field('body.recurrence', 'invalid', 'Unknown recurrence.');
         foreach ($uses as $field) {
             $need($field);
         }
@@ -73,7 +62,7 @@ final class ParkWriteSupport
             $day['week_day'] = strtolower(date('l', (int) strtotime((string) $day['start_date'])));
         }
         if ($day['alternate_location'] && trim((string) ($day['address'] ?? '')) === '' && trim((string) ($day['city'] ?? '')) === '') {
-            throw self::invalid('body.address', 'required', 'An alternate location needs an address or a city.');
+            throw Problem::field('body.address', 'required', 'An alternate location needs an address or a city.');
         }
         if (!$day['alternate_location']) {
             foreach (['address', 'city', 'province', 'postal_code', 'map_url'] as $field) {

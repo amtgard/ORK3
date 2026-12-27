@@ -253,12 +253,12 @@ final class EventsWriteResource
             ? (int) $source['park_id'] === $parkId
             : (int) $source['kingdom_id'] === $kingdomId && (int) $source['park_id'] === 0;
         if (!$inScope) {
-            throw self::invalid('body.copy_from.event_id', 'invalid', 'This event does not belong to the ' . ($owner === 'park_id' ? 'park' : 'kingdom (kingdom-level events only)') . ' the new event is created in.');
+            throw Problem::field('body.copy_from.event_id', 'invalid', 'This event does not belong to the ' . ($owner === 'park_id' ? 'park' : 'kingdom (kingdom-level events only)') . ' the new event is created in.');
         }
         $start = M::domainDateTime((string) $copy['start']);
         $end = M::domainDateTime((string) $copy['end']);
         if ($end < $start) {
-            throw self::invalid('body.copy_from.end', 'minimum', '`end` must not be before `start`.');
+            throw Problem::field('body.copy_from.end', 'minimum', '`end` must not be before `start`.');
         }
         $modules = [];
         foreach (['details', 'schedule', 'staff', 'feast', 'banner'] as $m) {
@@ -278,12 +278,5 @@ final class EventsWriteResource
         ]))->orThrow();
 
         return (int) ($r->payload()['EventId'] ?? 0);
-    }
-
-    private static function invalid(string $field, string $code, string $message): Problem
-    {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => $field, 'code' => $code, 'message' => $message],
-        ]);
     }
 }

@@ -7,12 +7,11 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
-use Ork\Api\Kernel\ErrorCodes;
-use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\KingdomMapping;
+use Ork\Api\V2\Support\KingdomWriteSupport;
 use Ork\Api\V2\Support\Values;
 
 /**
@@ -85,7 +84,7 @@ final class KingdomsResource
     public function get(Request $request, Context $ctx): Result
     {
         $kingdomId = $request->params['kingdom_id'];
-        $row = $this->kingdomRow($ctx, $kingdomId);
+        $row = KingdomWriteSupport::kingdomRow($ctx, $kingdomId);
 
         return Result::ok(KingdomMapping::detail($ctx, $kingdomId, $row), 'Kingdom', Subject::kingdom($kingdomId));
     }
@@ -144,7 +143,7 @@ final class KingdomsResource
     public function listPrincipalities(Request $request, Context $ctx): Result
     {
         $kingdomId = $request->params['kingdom_id'];
-        $this->kingdomRow($ctx, $kingdomId);
+        KingdomWriteSupport::kingdomRow($ctx, $kingdomId);
         // GetPrincipalities names the children (active ones) but not their abbreviations; the summaries are completed from the bound list.
         $found = DomainResult::nested($ctx->domain(\Kingdom::class)->GetPrincipalities(['KingdomId' => $kingdomId]))->orThrow()->payload();
         $ids = array_map(static fn (array $p): int => (int) $p['KingdomId'], (array) ($found['Principalities'] ?? []));
@@ -186,7 +185,7 @@ final class KingdomsResource
     public function listParks(Request $request, Context $ctx): Result
     {
         $kingdomId = $request->params['kingdom_id'];
-        $kingdom = $this->kingdomRow($ctx, $kingdomId);
+        $kingdom = KingdomWriteSupport::kingdomRow($ctx, $kingdomId);
         $includeInactive = (bool) ($request->input['query']['include_inactive'] ?? false);
 
         // GetParks answers status 4 (InvalidParameter) with an empty Parks list when there are no rows: after the
@@ -217,15 +216,4 @@ final class KingdomsResource
         return Result::collection($items, 'ParkSummary', null, null, ['count' => count($items)]);
     }
 
-    // ---- helpers ---------------------------------------------------------------------------------------------------
-
-    /** The kingdom's row, or 404: a public policy has no fact reference to do it. */
-    private function kingdomRow(Context $ctx, int $kingdomId): array
-    {
-        $row = $ctx->domain(\ApiDataKingdoms::class)->kingdom_row($kingdomId);
-        if ($row === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
-        }
-        return $row;
-    }
 }

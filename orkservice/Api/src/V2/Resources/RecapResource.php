@@ -281,7 +281,7 @@ final class RecapResource
                 'park_id' => (int) ($r['ParkId'] ?? 0),
                 'park_name' => self::text($r['ParkName'] ?? null),
                 'has_heraldry' => (int) ($r['HasHeraldry'] ?? 0) === 1,
-                'kingdom_id' => self::id($r['KingdomId'] ?? null),
+                'kingdom_id' => Values::id($r['KingdomId'] ?? null),
                 'kingdom_name' => self::text($r['KingdomName'] ?? null),
                 'attendance' => (int) ($r['Attendance'] ?? 0),
             ], array_values((array) ($p['TopParks'] ?? []))),
@@ -323,9 +323,9 @@ final class RecapResource
     private static function place(array $r): array
     {
         return [
-            'park_id' => self::id($r['ParkId'] ?? null),
+            'park_id' => Values::id($r['ParkId'] ?? null),
             'park_name' => self::text($r['ParkName'] ?? null),
-            'kingdom_id' => self::id($r['KingdomId'] ?? null),
+            'kingdom_id' => Values::id($r['KingdomId'] ?? null),
             'kingdom_name' => self::text($r['KingdomName'] ?? null),
         ];
     }
@@ -349,11 +349,6 @@ final class RecapResource
             ? ['host' => (string) $h['Host'], 'requests' => (int) ($h['Requests'] ?? 0), 'stopped' => (int) ($h['Stopped'] ?? 0)]
             : null;
         return $out;
-    }
-
-    private static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
     }
 
     private static function num(mixed $v): int|float|null

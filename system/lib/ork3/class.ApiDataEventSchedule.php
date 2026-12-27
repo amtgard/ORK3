@@ -402,15 +402,6 @@ class ApiDataEventSchedule extends Ork3
     /** Rows of a result set; a failed query (db->query never returns false) is an exception, never "no rows". */
     private function rows($rs, string $what): array
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataEventSchedule::' . $what . ' failed: SQLSTATE ' . $err[1]);
-        }
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataEventSchedule::' . $what);
     }
 }

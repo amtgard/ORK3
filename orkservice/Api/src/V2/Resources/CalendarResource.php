@@ -14,6 +14,7 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\Kernel\Tier;
 use Ork\Api\V2\Support\CalendarItemMapping;
+use Ork\Api\V2\Support\Exists;
 
 /**
  * Calendar family (catalog sections 5 and 8): the range listing, calendar items, and the kingdom and park
@@ -27,7 +28,6 @@ use Ork\Api\V2\Support\CalendarItemMapping;
 final class CalendarResource
 {
     private const MAX_DAYS = 366;
-    private const ZERO = '0000-00-00 00:00:00';
 
     #[OA\Get(
         path: '/v2/calendar',
@@ -173,10 +173,7 @@ final class CalendarResource
     public function listPark(Request $request, Context $ctx): Result
     {
         $parkId = (int) $request->params['park_id'];
-        $scope = $ctx->domain(\ApiFacts::class)->park_scope($parkId);
-        if ($scope === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
-        }
+        $scope = Exists::park($ctx, $parkId);
         $q = $request->input['query'];
         [$from, $end] = $this->range((string) $q['from'], (string) $q['to']);
 
@@ -324,11 +321,5 @@ final class CalendarResource
     {
         $i = (int) $v;
         return $i > 0 ? $i : null;
-    }
-
-    private function text(mixed $v): ?string
-    {
-        $s = trim((string) $v);
-        return $s === '' ? null : $s;
     }
 }

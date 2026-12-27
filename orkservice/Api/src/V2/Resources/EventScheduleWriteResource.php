@@ -145,7 +145,7 @@ final class EventScheduleWriteResource
         $changes = In::prepared($request->input['body']);
         foreach (['title', 'start', 'end', 'category'] as $required) {
             if (array_key_exists($required, $changes) && $changes[$required] === null) {
-                throw In::invalid('body.' . $required, 'type', '`' . $required . '` cannot be null.');
+                throw Problem::field('body.' . $required, 'type', '`' . $required . '` cannot be null.');
             }
         }
         In::orderedTimes((string) ($changes['start'] ?? $cur['start_time']), (string) ($changes['end'] ?? $cur['end_time']), 'body.end');

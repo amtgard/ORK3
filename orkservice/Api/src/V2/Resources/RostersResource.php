@@ -12,6 +12,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\OfficerRoles;
 
 /**
@@ -67,9 +68,7 @@ final class RostersResource
     public function listKingdomPlayers(Request $request, Context $ctx): Result
     {
         $kingdomId = $request->params['kingdom_id'];
-        if ($ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
-        }
+        Exists::kingdom($ctx, $kingdomId);
         return $this->roster($ctx, 'listKingdomPlayers', 'kingdom', $kingdomId, $request->input['query']);
     }
 
@@ -112,9 +111,7 @@ final class RostersResource
     public function listParkPlayers(Request $request, Context $ctx): Result
     {
         $parkId = $request->params['park_id'];
-        if ($ctx->domain(\ApiFacts::class)->park_scope($parkId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
-        }
+        Exists::park($ctx, $parkId);
         return $this->roster($ctx, 'listParkPlayers', 'park', $parkId, $request->input['query']);
     }
 

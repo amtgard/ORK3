@@ -6,6 +6,7 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
+use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
@@ -71,10 +72,10 @@ final class BonusCreditsCategoriesWriteResource extends BonusCreditsMapping
         $type = (string) $in['scope_type'];
         $hasId = array_key_exists('scope_id', $in);
         if ($type === 'kingdom' && !$hasId) {
-            throw B::invalid('body.scope_id', 'required', 'Name the kingdom that defines the credit.');
+            throw Problem::field('body.scope_id', 'required', 'Name the kingdom that defines the credit.');
         }
         if ($type === 'ork' && $hasId) {
-            throw B::invalid('body.scope_id', 'conflict', 'An Amtgard-wide credit has no kingdom; leave scope_id out.');
+            throw Problem::field('body.scope_id', 'conflict', 'An Amtgard-wide credit has no kingdom; leave scope_id out.');
         }
         $scopeId = $type === 'ork' ? 0 : (int) $in['scope_id'];
         $r = B::done($ctx->domain(\ApiDataBonusCredits::class)->create_category(

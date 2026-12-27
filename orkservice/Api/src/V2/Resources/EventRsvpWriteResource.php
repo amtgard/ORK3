@@ -80,7 +80,7 @@ final class EventRsvpWriteResource
         EventVisibility::visibleOccurrence($ctx, $occurrenceId, $eventId);
         $status = (string) $request->input['body']['status'];
         if (!\Event::IsAllowedRsvpStatus($status)) {
-            throw AM::invalid('body.status', 'invalid_value', 'Use `going` or `interested`.');
+            throw Problem::field('body.status', 'invalid_value', 'Use `going` or `interested`.');
         }
         $r = EventPageData::mixed($ctx->domain(\Event::class)->SetRsvp([
             'Token' => $ctx->token(),
@@ -194,10 +194,10 @@ final class EventRsvpWriteResource
         $playerId = (int) $in['player_id'];
         $credits = (float) ($in['credits'] ?? 1);
         if ($ctx->playerScope($playerId) === null) {
-            throw AM::invalid('body.player_id', 'not_found', 'No such player.');
+            throw Problem::field('body.player_id', 'not_found', 'No such player.');
         }
         if (\Legend::isLegend($playerId)) {
-            throw AM::invalid('body.player_id', 'legend', 'A Legend cannot be signed in.');
+            throw Problem::field('body.player_id', 'legend', 'A Legend cannot be signed in.');
         }
         AM::requireActiveClass($ctx, (int) $in['class_id']);
         AM::requireCreditScale($credits);
@@ -212,7 +212,7 @@ final class EventRsvpWriteResource
             ($in['online'] ?? false) === true
         );
         if (!empty($r['NotOpen'])) {
-            throw AM::invalid('path.occurrence_id', 'sign_in_not_open', (string) $r['Detail']);
+            throw Problem::field('path.occurrence_id', 'sign_in_not_open', (string) $r['Detail']);
         }
         // The wrapper answers 3 (409) only for the duplicate it re-read, 1 (500) for any other refusal of the validated input.
         $created = DomainResult::flat($r)->orThrow();

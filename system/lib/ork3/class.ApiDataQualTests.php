@@ -17,9 +17,6 @@
  */
 class ApiDataQualTests extends Ork3
 {
-    public const MAX_QUESTION_TEXT = 2000;
-    public const MAX_ANSWER_TEXT = 500;
-    public const MAX_ANSWERS = 10;
     /** The domain's own cap on one import (`QualTest::saveQuestionBatch`). */
     public const MAX_IMPORT = 200;
     /** Most question ids one bulk status change takes. */
@@ -555,8 +552,6 @@ class ApiDataQualTests extends Ork3
 
     // ---------------------------------------------------------------- versions (sets)
 
-    /** Longest version name and rules edition; matches qual_question_set.name and rules_version. */
-    public const MAX_SET_TEXT = 100;
 
     /**
      * Starts the next version (the draft) through `QualTest::createDraft`, which clones the live version's questions. A kingdom with
@@ -907,15 +902,7 @@ class ApiDataQualTests extends Ork3
             $this->db->{$k} = $v;
         }
         $rs = $this->db->DataSet($sql);
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataQualTests::' . $what . ' failed: SQLSTATE ' . $err[1]);
-        }
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataQualTests::' . $what);
     }
 
     /** @return array{Status:int,Error:string,Detail:mixed} */

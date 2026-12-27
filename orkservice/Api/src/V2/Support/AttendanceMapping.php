@@ -29,11 +29,6 @@ final class AttendanceMapping
         throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'Internal error');
     }
 
-    public static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
-    }
-
     public static function text(mixed $v): ?string
     {
         if ($v === null) {
@@ -66,35 +61,29 @@ final class AttendanceMapping
     {
         return [
             'attendance_id' => (int) $x['AttendanceId'],
-            'player_id' => self::id($x['MundaneId'] ?? null),
+            'player_id' => Values::id($x['MundaneId'] ?? null),
             'persona' => self::text($x['Persona'] ?? null),
             'date' => self::date($x['Date'] ?? null),
-            'class_id' => self::id($x['ClassId'] ?? null),
+            'class_id' => Values::id($x['ClassId'] ?? null),
             'class_name' => self::text($x['ClassName'] ?? null),
             'flavor' => self::text($x['Flavor'] ?? null),
             'credits' => (float) ($x['Credits'] ?? 0),
             'online' => (int) ($x['Online'] ?? 0) === 1,
-            'park_id' => self::id($x['ParkId'] ?? null),
+            'park_id' => Values::id($x['ParkId'] ?? null),
             'park_name' => self::text($x['ParkName'] ?? null),
-            'kingdom_id' => self::id($x['KingdomId'] ?? null),
+            'kingdom_id' => Values::id($x['KingdomId'] ?? null),
             'kingdom_name' => self::text($x['KingdomName'] ?? null),
-            'home_park_id' => self::id($x['FromParkId'] ?? null),
+            'home_park_id' => Values::id($x['FromParkId'] ?? null),
             'home_park_name' => self::text($x['FromParkName'] ?? null),
-            'home_kingdom_id' => self::id($x['FromKingdomId'] ?? null),
+            'home_kingdom_id' => Values::id($x['FromKingdomId'] ?? null),
             'home_kingdom_name' => self::text($x['FromKingdomName'] ?? null),
             'event_id' => $showEvent ? (int) ($x['EventId'] ?? 0) : null,
             'event_name' => $showEvent ? self::text($x['EventName'] ?? null) : null,
-            'occurrence_id' => $showEvent ? self::id($x['EventCalendarDetailId'] ?? null) : null,
+            'occurrence_id' => $showEvent ? Values::id($x['EventCalendarDetailId'] ?? null) : null,
             'note' => self::text($x['Note'] ?? null),
-            'entered_by_id' => self::id($x['EnteredById'] ?? null),
+            'entered_by_id' => Values::id($x['EnteredById'] ?? null),
             'entered_by' => self::text($x['EnteredBy'] ?? null),
         ];
-    }
-
-    /** A 422 `validation_failed` with one field error (`field` is `body.<name>`). */
-    public static function invalid(string $field, string $code, string $message): Problem
-    {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [['field' => $field, 'code' => $code, 'message' => $message]]);
     }
 
     /**
@@ -109,14 +98,14 @@ final class AttendanceMapping
                 return;
             }
         }
-        throw self::invalid($field, 'invalid', 'Give the id of an active class from /v2/reference/attendance-classes.');
+        throw Problem::field($field, 'invalid', 'Give the id of an active class from /v2/reference/attendance-classes.');
     }
 
     /** Credits are stored as double(4,2): at most two decimals (the schema bounds 0.01 to 99.99). */
     public static function requireCreditScale(float|int $credits): void
     {
         if (abs($credits * 100 - round($credits * 100)) > 1e-6) {
-            throw self::invalid('body.credits', 'invalid', 'Credits take at most two decimal places.');
+            throw Problem::field('body.credits', 'invalid', 'Credits take at most two decimal places.');
         }
     }
 
@@ -135,7 +124,7 @@ final class AttendanceMapping
             'link_token' => self::text($l['Token'] ?? null),
             'credits' => (float) ($l['Credits'] ?? 0),
             'expires_at' => Values::utc($l['ExpiresAt'] ?? null),
-            'park_id' => self::id($l['ParkId'] ?? null),
+            'park_id' => Values::id($l['ParkId'] ?? null),
             'park_name' => self::text($l['ParkName'] ?? null),
             'online' => (int) ($l['Online'] ?? 0) === 1,
         ];

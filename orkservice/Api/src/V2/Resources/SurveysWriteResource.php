@@ -98,10 +98,10 @@ final class SurveysWriteResource
         $type = (string) $in['scope_type'];
         $scopeId = isset($in['scope_id']) ? (int) $in['scope_id'] : 0;
         if ($type === 'ork' && $scopeId !== 0) {
-            throw SurveyWriteSupport::invalid('body.scope_id', 'invalid', 'The Amtgard-wide scope takes no scope_id.');
+            throw Problem::field('body.scope_id', 'invalid', 'The Amtgard-wide scope takes no scope_id.');
         }
         if ($type !== 'ork' && $scopeId < 1) {
-            throw SurveyWriteSupport::invalid('body.scope_id', 'required', 'A kingdom or park scope needs scope_id.');
+            throw Problem::field('body.scope_id', 'required', 'A kingdom or park scope needs scope_id.');
         }
         // survey.create on the named org: 404 for an unknown kingdom or park, 403 for a caller without create authority.
         $ctx->authorize(self::CREATE_POLICY);
@@ -160,12 +160,12 @@ final class SurveysWriteResource
             };
         }
         if (array_key_exists('scope_id', $in) && !array_key_exists('scope_type', $in)) {
-            throw SurveyWriteSupport::invalid('body.scope_type', 'required', 'Send scope_type together with scope_id.');
+            throw Problem::field('body.scope_type', 'required', 'Send scope_type together with scope_id.');
         }
         if (array_key_exists('scope_type', $in)) {
             $scopeId = isset($in['scope_id']) ? (int) $in['scope_id'] : 0;
             if (($in['scope_type'] === 'ork') !== ($scopeId === 0)) {
-                throw SurveyWriteSupport::invalid('body.scope_id', 'invalid', $in['scope_type'] === 'ork' ? 'The Amtgard-wide scope takes no scope_id.' : 'A kingdom or park scope needs scope_id.');
+                throw Problem::field('body.scope_id', 'invalid', $in['scope_type'] === 'ork' ? 'The Amtgard-wide scope takes no scope_id.' : 'A kingdom or park scope needs scope_id.');
             }
             $f['ScopeType'] = (string) $in['scope_type'];
             $f['ScopeId'] = $scopeId;

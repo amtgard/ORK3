@@ -129,7 +129,7 @@ final class MeResource
     )]
     public function listAuthorizations(Request $request, Context $ctx): Result
     {
-        $items = $ctx->domain(\ApiDataAccount::class)->own_authorizations($ctx->actorId());
+        $items = $ctx->domain(\ApiDataPlayerRecords::class)->authorization_list($ctx->actorId());
         $actor = Subject::player($ctx->actorId());
         return Result::collection($items, 'Authorization', null, static fn (): Subject => $actor, ['count' => count($items)]);
     }

@@ -21,8 +21,6 @@ class ApiDataGeocode extends Ork3
     public const PLACE_TTL = 2592000;
     /** An address the geocoder could not place is kept a day. */
     public const NO_PLACE_TTL = 86400;
-    /** Longest address accepted, in characters (the route refuses longer ones before this class is asked). */
-    public const MAX_ADDRESS = 200;
 
     private const CALL = 'ApiDataGeocode.lookup';
 

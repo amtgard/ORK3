@@ -35,14 +35,14 @@ abstract class RecommendationMapping
         return [
             'player_id' => (int) $g['MundaneId'],
             'persona' => (string) ($g['Persona'] ?? ''),
-            'park_id' => self::id($g['ParkId'] ?? 0),
-            'kingdom_award_id' => self::id($g['KingdomAwardId'] ?? 0),
+            'park_id' => Values::id($g['ParkId'] ?? 0),
+            'kingdom_award_id' => Values::id($g['KingdomAwardId'] ?? 0),
             'award_name' => self::text($g['AwardName'] ?? null),
-            'rank' => self::id($g['Rank'] ?? 0),
+            'rank' => Values::id($g['Rank'] ?? 0),
             'is_ladder' => !empty($g['IsLadder']),
             'already_has' => !empty($g['AlreadyHas']),
             'covered_by_master' => !empty($g['CoveredByMaster']),
-            'current_rank' => self::id($g['CurrentRank'] ?? 0),
+            'current_rank' => Values::id($g['CurrentRank'] ?? 0),
             'is_retired' => !empty($g['IsRetired']),
             'is_legend' => !empty($g['IsLegend']),
             'oldest_date' => self::date($g['OldestDate'] ?? null),
@@ -67,19 +67,19 @@ abstract class RecommendationMapping
             'recommendation_id' => (int) $r['RecommendationsId'],
             'player_id' => (int) $r['MundaneId'],
             'persona' => (string) ($r['Persona'] ?? ''),
-            'park_id' => self::id($r['ParkId'] ?? 0),
+            'park_id' => Values::id($r['ParkId'] ?? 0),
             'park_name' => self::text($r['ParkName'] ?? null),
-            'kingdom_id' => self::id($r['KingdomId'] ?? 0),
+            'kingdom_id' => Values::id($r['KingdomId'] ?? 0),
             'kingdom_name' => self::text($r['KingdomName'] ?? null),
-            'award_id' => self::id($r['AwardId'] ?? 0),
-            'kingdom_award_id' => self::id($r['KingdomAwardId'] ?? 0),
+            'award_id' => Values::id($r['AwardId'] ?? 0),
+            'kingdom_award_id' => Values::id($r['KingdomAwardId'] ?? 0),
             'award_name' => self::text($r['AwardName'] ?? null),
-            'rank' => self::id($r['Rank'] ?? 0),
+            'rank' => Values::id($r['Rank'] ?? 0),
             'is_ladder' => !empty($r['IsLadder']),
             'date_recommended' => self::date($r['DateRecommended'] ?? null),
             'reason' => self::text($r['Reason'] ?? null),
             'is_anonymous' => $anon,
-            'recommended_by_id' => $hide ? null : self::id($r['RecommendedById'] ?? 0),
+            'recommended_by_id' => $hide ? null : Values::id($r['RecommendedById'] ?? 0),
             'recommended_by_persona' => $hide ? null : self::text($r['RecommendedByName'] ?? null),
             'passed_to_local' => !empty($r['PassedToLocal']),
             'monarchy_only' => self::level($r['MonarchyOnlyLevel'] ?? 0),
@@ -103,21 +103,21 @@ abstract class RecommendationMapping
             'recommendation_id' => (int) $r['RecommendationsId'],
             'player_id' => (int) $r['MundaneId'],
             'persona' => self::text($r['Persona'] ?? null),
-            'park_id' => self::id($r['ParkId'] ?? 0),
+            'park_id' => Values::id($r['ParkId'] ?? 0),
             'park_name' => self::text($r['ParkName'] ?? null),
-            'kingdom_id' => self::id($r['KingdomId'] ?? 0),
+            'kingdom_id' => Values::id($r['KingdomId'] ?? 0),
             'kingdom_name' => self::text($r['KingdomName'] ?? null),
-            'award_id' => self::id($r['AwardId'] ?? 0),
-            'kingdom_award_id' => self::id($r['KingdomAwardId'] ?? 0),
+            'award_id' => Values::id($r['AwardId'] ?? 0),
+            'kingdom_award_id' => Values::id($r['KingdomAwardId'] ?? 0),
             'award_name' => self::text($r['AwardName'] ?? null),
-            'rank' => self::id($r['Rank'] ?? 0),
+            'rank' => Values::id($r['Rank'] ?? 0),
             'date_recommended' => self::date($r['DateRecommended'] ?? null),
             'reason' => self::text($r['Reason'] ?? null),
             'is_anonymous' => $anon,
-            'recommended_by_id' => $hide ? null : self::id($r['RecommendedById'] ?? 0),
+            'recommended_by_id' => $hide ? null : Values::id($r['RecommendedById'] ?? 0),
             'recommended_by_persona' => $hide ? null : self::text($r['RecommendedByName'] ?? null),
             'dismissed_at' => self::text($r['DeletedAt'] ?? null),
-            'dismissed_by_id' => self::id($r['DeletedById'] ?? 0),
+            'dismissed_by_id' => Values::id($r['DeletedById'] ?? 0),
             'dismissed_by_persona' => self::text($r['DeletedByName'] ?? null),
         ];
     }
@@ -138,11 +138,6 @@ abstract class RecommendationMapping
     protected static function level(mixed $v): string
     {
         return self::LEVELS[(int) $v] ?? 'kingdom';
-    }
-
-    protected static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
     }
 
     protected static function text(mixed $v): ?string
@@ -174,6 +169,18 @@ abstract class RecommendationMapping
         if ($kingdomId <= 0) {
             return true;
         }
+        static $memo = null; // a batch asks once per recommendation
+        $memo ??= new \WeakMap();
+        $known = $memo[$ctx] ?? [];
+        if (!isset($known[$kingdomId])) {
+            $known[$kingdomId] = self::readRecsPublic($ctx, $kingdomId);
+            $memo[$ctx] = $known;
+        }
+        return $known[$kingdomId];
+    }
+
+    private static function readRecsPublic(Context $ctx, int $kingdomId): bool
+    {
         $stored = $ctx->domain(\ApiDataKingdoms::class)->public_configuration($kingdomId, ['AwardRecsPublic']);
         if (!array_key_exists('AwardRecsPublic', $stored)) {
             return true;

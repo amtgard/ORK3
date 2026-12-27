@@ -89,13 +89,11 @@ final class QualTestMapping
     public static function result(array $r): DomainResult
     {
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', DomainResult::sanitise((string) ($r['Error'] ?? '')) . ' Retry shortly.', [], ['Retry-After' => '2']);
+            throw Problem::busy(DomainResult::sanitise((string) ($r['Error'] ?? '')) . ' Retry shortly.', 2);
         }
         $d = $r['Detail'] ?? null;
         if ((int) ($r['Status'] ?? 1) === 4 && is_array($d) && isset($d['field'], $d['message'])) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => (string) $d['field'], 'code' => 'invalid', 'message' => (string) $d['message']],
-            ]);
+            throw Problem::field((string) $d['field'], 'invalid', (string) $d['message']);
         }
         if ((int) ($r['Status'] ?? 1) === 5 && trim((string) ($r['Error'] ?? '')) !== '') {
             throw new Problem(403, ErrorCodes::FORBIDDEN, 'Forbidden', DomainResult::sanitise((string) $r['Error']));

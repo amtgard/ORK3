@@ -12,6 +12,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\RateLimit\Limits;
+use Ork\Api\V2\Support\Exists;
 
 /**
  * Weather family, place-specific reads (catalog section 15): one park's cached forecast, and archived (past)
@@ -50,7 +51,7 @@ final class WeatherParkResource extends WeatherMapping
     public function parkWeather(Request $request, Context $ctx): Result
     {
         $parkId = (int) $request->params['park_id'];
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
         $date = (string) ($request->input['query']['date'] ?? date('Y-m-d'));
         $data = $ctx->cached(['park_id' => $parkId, 'date' => $date], self::TTL, function () use ($ctx, $parkId, $date): array {
             $r = $ctx->domain(\ApiDataWeather::class)->park_forecast_cached($parkId, $date);
@@ -91,7 +92,7 @@ final class WeatherParkResource extends WeatherMapping
     public function parkArchive(Request $request, Context $ctx): Result
     {
         $parkId = (int) $request->params['park_id'];
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
         $date = (string) $request->input['query']['date'];
         $this->requireArchivableDate($date);
         // The park's own coordinates (the domain's resolver, which also reads the legacy location blob), then the same
@@ -138,14 +139,6 @@ final class WeatherParkResource extends WeatherMapping
     }
 
     // ---- helpers ----------------------------------------------------------------------
-
-    /** 404 for an unknown park (a public route has no fact reference to do it, so the handler checks the row). */
-    private function requirePark(Context $ctx, int $parkId): void
-    {
-        if ($ctx->domain(\ApiFacts::class)->park_scope($parkId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
-        }
-    }
 
     /** The domain refuses these dates with an empty answer before any request; say why instead, and charge nothing. */
     private function requireArchivableDate(string $date): void

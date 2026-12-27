@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\EventMapping as M;
 use Ork\Api\V2\Support\EventPageData;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Events family, part 4 (catalog section 7): an occurrence's named RSVP list and its dietary
@@ -77,11 +78,11 @@ final class EventRsvpsResource
             'is_legend' => !empty($x['IsLegend']),
             'status' => ($x['Status'] ?? '') === 'interested' ? 'interested' : 'going',
             'waivered' => !empty($x['Waivered']),
-            'park_id' => M::id($x['ParkId'] ?? null),
+            'park_id' => Values::id($x['ParkId'] ?? null),
             'park_abbreviation' => M::text($x['ParkAbbr'] ?? null),
-            'kingdom_id' => M::id($x['KingdomId'] ?? null),
+            'kingdom_id' => Values::id($x['KingdomId'] ?? null),
             'kingdom_abbreviation' => M::text($x['KingdomAbbr'] ?? null),
-            'last_class_id' => M::id($x['LastClassId'] ?? null),
+            'last_class_id' => Values::id($x['LastClassId'] ?? null),
             'last_class_name' => M::text($x['LastClassName'] ?? null),
         ], (array) ($r->payload()['RsvpPlayers'] ?? []));
         return Result::collection(

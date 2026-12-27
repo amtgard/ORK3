@@ -14,6 +14,7 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\EventMapping as M;
 use Ork\Api\V2\Support\EventVisibility;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Events family, part 2 (catalog section 7): occurrences, the occurrence page bundle, RSVP counts and
@@ -248,11 +249,11 @@ final class EventOccurrencesResource
                 'event_name' => (string) ($x['EventName'] ?? ''),
                 'start' => M::localDateTime($x['Start'] ?? null),
                 'end' => M::localDateTime($x['End'] ?? null),
-                'kingdom_id' => M::id($x['KingdomId'] ?? null),
+                'kingdom_id' => Values::id($x['KingdomId'] ?? null),
                 'kingdom_name' => M::text($x['KingdomName'] ?? null),
-                'park_id' => M::id($x['ParkId'] ?? null),
+                'park_id' => Values::id($x['ParkId'] ?? null),
                 'park_name' => M::text($x['ParkName'] ?? null),
-                'unit_id' => M::id($x['UnitId'] ?? null),
+                'unit_id' => Values::id($x['UnitId'] ?? null),
                 'unit_name' => M::text($x['UnitName'] ?? null),
                 'distance_km' => round((float) ($x['Distance'] ?? 0) * self::KM_PER_MILE, 1),
                 'latitude' => is_numeric($x['Latitude'] ?? null) ? (float) $x['Latitude'] : null,

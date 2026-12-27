@@ -6,8 +6,6 @@ namespace Ork\Api\V2\Support;
 
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
-use Ork\Api\Kernel\ErrorCodes;
-use Ork\Api\Kernel\Problem;
 
 /**
  * Park presentation shared by the read routes (ParksResource) and the write routes (ParksWriteResource): the one place
@@ -25,9 +23,7 @@ final class ParkMapping
      */
     public static function park(Context $ctx, int $parkId): array
     {
-        if ($ctx->domain(\ApiFacts::class)->park_scope($parkId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
-        }
+        Exists::park($ctx, $parkId);
         $park = $ctx->domain(\Park::class);
         // Both return a NESTED status; a failure after the existence check is a real error, not a 404.
         $d = DomainResult::nested($park->GetParkDetails(['ParkId' => $parkId]))->orThrow()->payload();

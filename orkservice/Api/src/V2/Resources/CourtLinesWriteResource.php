@@ -168,9 +168,7 @@ final class CourtLinesWriteResource
             }
         }
         if ($changes === []) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => 'body', 'code' => 'required', 'message' => 'Send at least one property to change.'],
-            ]);
+            throw Problem::field('body', 'required', 'Send at least one property to change.');
         }
         $data = $ctx->domain(\ApiDataCourts::class);
         $expected = CourtLineVersion::expected($request, $data, $courtId, $lineId);

@@ -13,8 +13,8 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\Kernel\Tier;
-use Ork\Api\RateLimit\Limits;
 use Ork\Api\V2\Support\ReportSupport as RS;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Reports family, aggregate reports B, part 2 (catalog section 13): closest-parks and unit-summary (keyless,
@@ -56,7 +56,7 @@ final class ReportsDirectoryResource
                 'rows' => array_map(static fn (array $p): array => [
                     'park_id' => (int) $p['ParkId'],
                     'park_name' => (string) $p['ParkName'],
-                    'kingdom_id' => RS::id($p['KingdomId'] ?? null),
+                    'kingdom_id' => Values::id($p['KingdomId'] ?? null),
                     'kingdom_name' => RS::text($p['KingdomName'] ?? null),
                     'city' => RS::text($p['City'] ?? null),
                     'province' => RS::text($p['Province'] ?? null),
@@ -202,9 +202,9 @@ final class ReportsDirectoryResource
             'player_award_id' => $r['awards_id'],
             'player_id' => $r['player_id'],
             'persona' => $r['persona'],
-            'park_id' => RS::id($r['park_id']),
+            'park_id' => Values::id($r['park_id']),
             'park_name' => RS::text($r['park_name']),
-            'kingdom_id' => RS::id($r['kingdom_id']),
+            'kingdom_id' => Values::id($r['kingdom_id']),
             'kingdom_name' => RS::text($r['kingdom_name']),
             'award_name' => $r['award_name'],
             'peerage' => RS::text($r['peerage']),
@@ -212,7 +212,7 @@ final class ReportsDirectoryResource
             'date' => RS::date($r['date']),
             'suspended' => $r['suspended'],
             'is_legend' => $r['is_legend'],
-            'entered_by_id' => RS::id($r['entered_by_id']),
+            'entered_by_id' => Values::id($r['entered_by_id']),
             'entered_by' => RS::text($r['entered_by']),
         ], $page['items']);
 
@@ -249,14 +249,14 @@ final class ReportsDirectoryResource
             static fn (array $r): array => [
                 'player_id' => (int) $r['MundaneId'],
                 'persona' => (string) $r['Persona'],
-                'park_id' => RS::id($r['ParkId'] ?? null),
+                'park_id' => Values::id($r['ParkId'] ?? null),
                 'park_name' => RS::text($r['ParkName'] ?? null),
-                'kingdom_id' => RS::id($r['KingdomId'] ?? null),
+                'kingdom_id' => Values::id($r['KingdomId'] ?? null),
                 'kingdom_name' => RS::text($r['KingdomName'] ?? null),
                 'custom_award_name' => (string) $r['CustomAwardName'],
                 'date' => RS::date($r['Date'] ?? null),
                 'note' => RS::text($r['Note'] ?? null),
-                'given_by_id' => RS::id($r['GivenById'] ?? null),
+                'given_by_id' => Values::id($r['GivenById'] ?? null),
                 'given_by' => RS::text($r['GivenBy'] ?? null),
                 'is_legend' => (int) ($r['IsLegend'] ?? 0) === 1,
             ],

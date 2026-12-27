@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\Exists;
 
 /**
  * Recommendations read, part 1 (catalog section 10): the list, the badge count, the dismissed list and the
@@ -155,9 +156,7 @@ final class RecommendationsReadResource extends RecommendationMapping
     public function count(Request $request, Context $ctx): Result
     {
         $kingdomId = (int) $request->input['query']['kingdom_id'];
-        if ($ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
-        }
+        Exists::kingdom($ctx, $kingdomId);
         $all = self::rollupPublic($ctx, $kingdomId);
         if (!$all) {
             // Website parity (Kingdom profile): officers see the whole count, everyone else only their own recommendations.

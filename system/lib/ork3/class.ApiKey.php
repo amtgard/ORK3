@@ -1068,15 +1068,7 @@ class ApiKey extends Ork3
             $this->db->$k = $v;
         }
         $rs = $this->db->DataSet($sql);
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiKey query failed: SQLSTATE ' . $err[1]);
-        }
-        $out = [];
-        while ($rs && $rs->Next()) {
-            $out[] = $rs->CurrentFieldSet();
-        }
-        return $out;
+        return ApiDb::rows_of($rs, 'ApiKey query');
     }
 
     /** Bound-parameter write. A null parameter is written as SQL NULL (yapo drops null values). */

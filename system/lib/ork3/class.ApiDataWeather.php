@@ -116,9 +116,6 @@ class ApiDataWeather extends Ork3
     /** DataSet never returns false: a failed query shows only in the SQLSTATE of the result. */
     private function failIfError($rs, string $method): void
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataWeather::' . $method . ' failed: SQLSTATE ' . $err[1]);
-        }
+        ApiDb::assert_ok($rs, 'ApiDataWeather::' . $method);
     }
 }

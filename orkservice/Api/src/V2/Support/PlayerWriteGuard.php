@@ -123,9 +123,7 @@ final class PlayerWriteGuard
             throw new Problem(503, ErrorCodes::UNAVAILABLE, 'username check unavailable', 'The service is temporarily unavailable.', [], ['Retry-After' => '5']);
         }
         if ($weight === '') {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => 'body.username', 'code' => 'invalid', 'message' => 'The username needs visible characters.'],
-            ]);
+            throw Problem::field('body.username', 'invalid', 'The username needs visible characters.');
         }
     }
 }

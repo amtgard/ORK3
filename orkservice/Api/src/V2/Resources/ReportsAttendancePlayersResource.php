@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
-use Ork\Api\V2\Support\ReportsAttendanceSupport as Rep;
+use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\ReportSupport as RS;
 
 /**
@@ -73,13 +73,13 @@ final class ReportsAttendancePlayersResource
         if ($parkId > 0) {
             $scope = $ctx->domain(\ApiFacts::class)->park_scope($parkId);
             if ($scope === null) {
-                Rep::requirePark($ctx, $parkId); // throws 404
+                Exists::park($ctx, $parkId); // throws 404
             }
             $kingdomId = (int) $scope['kingdom_id'];
         } elseif ($kingdomId < 1) {
             throw RS::invalid('kingdom_id', 'Give `kingdom_id` (all-parks form) or `park_id` (single-park form).', 'one_of');
         } else {
-            Rep::requireKingdom($ctx, $kingdomId);
+            Exists::kingdom($ctx, $kingdomId);
         }
         $period = self::PERIODS[(string) ($q['period'] ?? 'monthly')] ?? 'Monthly';
         $local = (bool) ($q['local_players_only'] ?? false);
@@ -181,10 +181,10 @@ final class ReportsAttendancePlayersResource
             throw RS::invalid('include_player_details', 'Listing the new players needs a `kingdom_id` or `park_id`.', 'scope');
         }
         if ($kingdomId > 0) {
-            Rep::requireKingdom($ctx, $kingdomId);
+            Exists::kingdom($ctx, $kingdomId);
         }
         if ($parkId > 0) {
-            Rep::requirePark($ctx, $parkId);
+            Exists::park($ctx, $parkId);
         }
         $type = RS::type($q);
 
@@ -260,7 +260,7 @@ final class ReportsAttendancePlayersResource
         if (isset($q['months'], $q['weeks'])) {
             throw RS::invalid('weeks', 'Give only one of `months` and `weeks`.', 'conflict');
         }
-        $kingdomId > 0 ? Rep::requireKingdom($ctx, $kingdomId) : Rep::requirePark($ctx, $parkId);
+        $kingdomId > 0 ? Exists::kingdom($ctx, $kingdomId) : Exists::park($ctx, $parkId);
         $params = [
             'kingdom_id' => $kingdomId, 'park_id' => $parkId,
             'months' => isset($q['weeks']) ? 0 : max(1, min(24, (int) ($q['months'] ?? 6))),

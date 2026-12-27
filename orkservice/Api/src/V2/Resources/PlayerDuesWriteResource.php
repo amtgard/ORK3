@@ -85,9 +85,7 @@ final class PlayerDuesWriteResource
         $in = $request->input['body'];
         $from = (string) $in['dues_from']; // format: date, validated
         if ($from > date('Y-m-d', (int) strtotime('+1 year'))) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => 'body.dues_from', 'code' => 'maximum', 'message' => 'dues_from may be at most one year in the future.'],
-            ]);
+            throw Problem::field('body.dues_from', 'maximum', 'dues_from may be at most one year in the future.');
         }
         // dues_for_life: false is "not sent", so exactly one of the three bases is chosen.
         $basis = WriteSupport::exactlyOne(
@@ -141,9 +139,7 @@ final class PlayerDuesWriteResource
         $duesId = $request->params['dues_id'];
         $r = $ctx->domain(\ApiDataDues::class)->revoke_dues($ctx->token(), $duesId);
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another revocation of this record is in progress; retry shortly.', [], [
-                'Retry-After' => (string) \ApiDataDues::BUSY_RETRY_AFTER,
-            ]);
+            throw Problem::busy('Another revocation of this record is in progress; retry shortly.', \ApiDataDues::BUSY_RETRY_AFTER);
         }
         DomainResult::flat($r)->orThrow();
 

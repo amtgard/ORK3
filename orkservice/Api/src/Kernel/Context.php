@@ -19,6 +19,7 @@ final class Context
 
     /** @var array<string,array> memoised officer answers per (actor, scope); one authority check per distinct home park */
     private array $officerMemo = [];
+    private ?bool $holdsScopeGrant = null;
     private ?bool $admin = null;
     /** @var array<int,?array> player_scope rows, shared by tierFor and Present's rule facts */
     private array $playerScopes = [];
@@ -252,8 +253,9 @@ final class Context
                 if ($scope === null) {
                     return false;
                 }
-                $memo = 'home:' . $scope['park_id'] . ':' . $scope['kingdom_id'];
-                return $this->officerMemo[$memo] ??= PolicySupport::overHome($actor, $scope, 'edit');
+                // A page of players has many home parks and few kingdoms, so the kingdom is asked first.
+                return ($scope['kingdom_id'] > 0 && $this->isOfficer($actor, Subject::kingdom($scope['kingdom_id'])))
+                    || ($scope['park_id'] > 0 && $this->isOfficer($actor, Subject::park($scope['park_id'])));
             case 'park':
                 $type = 'Park';
                 break;
@@ -268,6 +270,9 @@ final class Context
                 break;
             default:
                 return false;
+        }
+        if (($type === 'Park' || $type === 'Kingdom') && !($this->holdsScopeGrant ??= PolicySupport::facts()->holds_scope_grant($actor))) {
+            return false;
         }
         return $this->officerMemo[$type . ':' . $subject->id] ??= PolicySupport::gate($actor, $type, $subject->id, 'edit');
     }

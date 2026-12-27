@@ -7,13 +7,11 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
-use Ork\Api\Kernel\ErrorCodes;
-use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\KingdomMapping;
-use Ork\Api\V2\Support\Values;
 
 /**
  * Kingdoms family, part 2 (catalog section 4): park titles, officers, the award catalogue and the award picker
@@ -45,7 +43,7 @@ final class KingdomsCatalogueResource
     public function listParkTitles(Request $request, Context $ctx): Result
     {
         $kingdomId = $request->params['kingdom_id'];
-        $this->requireKingdom($ctx, $kingdomId);
+        Exists::kingdom($ctx, $kingdomId);
         $payload = DomainResult::nested($ctx->domain(\Kingdom::class)->GetKingdomParkTitles(['KingdomId' => $kingdomId]))->orThrow()->payload();
         $items = KingdomMapping::parkTitles((array) ($payload['ParkTitles'] ?? []));
 
@@ -78,7 +76,7 @@ final class KingdomsCatalogueResource
     public function listOfficers(Request $request, Context $ctx): Result
     {
         $kingdomId = $request->params['kingdom_id'];
-        $this->requireKingdom($ctx, $kingdomId);
+        Exists::kingdom($ctx, $kingdomId);
 
         // GetOfficers answers status 4 with an empty Officers list when the kingdom has none: an empty list,
         // since the kingdom exists. The token lets the domain include the names for an officer; the Presenter then
@@ -131,7 +129,7 @@ final class KingdomsCatalogueResource
     public function listAwards(Request $request, Context $ctx): Result
     {
         $kingdomId = $request->params['kingdom_id'];
-        $this->requireKingdom($ctx, $kingdomId);
+        Exists::kingdom($ctx, $kingdomId);
         $query = $request->input['query'];
         $items = $ctx->domain(\ApiDataKingdoms::class)->kingdom_award_list(
             $kingdomId,
@@ -167,7 +165,7 @@ final class KingdomsCatalogueResource
     public function listAwardOptions(Request $request, Context $ctx): Result
     {
         $kingdomId = $request->params['kingdom_id'];
-        $this->requireKingdom($ctx, $kingdomId);
+        Exists::kingdom($ctx, $kingdomId);
 
         // GetAwardOptionGroups reads the kingdom's awards through Kingdom::GetAwardList, which answers status 4 when it
         // has none: empty groups after the existence check, not an error. A read only; no side effect.
@@ -191,12 +189,4 @@ final class KingdomsCatalogueResource
     }
 
     // ---- helpers ---------------------------------------------------------------------------------------------------
-
-    /** A public route with a path id answers its own 404 (a public policy has no fact reference to do it). */
-    private function requireKingdom(Context $ctx, int $kingdomId): void
-    {
-        if ($ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
-        }
-    }
 }

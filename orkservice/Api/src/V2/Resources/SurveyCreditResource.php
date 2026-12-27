@@ -6,6 +6,7 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
+use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\SurveyWriteSupport;
@@ -142,7 +143,7 @@ final class SurveyCreditResource
         $in = (array) ($request->input['body'] ?? []);
         $type = array_key_exists('grantor_type', $in);
         if ($type !== array_key_exists('grantor_id', $in)) {
-            throw SurveyWriteSupport::invalid('body.' . ($type ? 'grantor_id' : 'grantor_type'), 'required', 'Send grantor_type and grantor_id together, or neither.');
+            throw Problem::field('body.' . ($type ? 'grantor_id' : 'grantor_type'), 'required', 'Send grantor_type and grantor_id together, or neither.');
         }
         $grantor = $type ? ['type' => (string) $in['grantor_type'], 'id' => (int) $in['grantor_id']] : null;
         $r = SurveyWriteSupport::done($ctx->domain(\ApiDataSurveys::class)->reconcile_credit($ctx->actorId(), (int) $request->params['survey_id'], $grantor));

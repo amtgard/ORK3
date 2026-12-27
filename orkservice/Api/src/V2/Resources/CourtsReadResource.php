@@ -6,12 +6,12 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
-use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\CourtMapping;
 use Ork\Api\V2\Support\CourtReadBack;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Courts family, read side (catalog section 11): the court lists, one court with its agenda, the live state, the
@@ -71,9 +71,9 @@ final class CourtsReadResource
             'mode' => (string) $r['Mode'],
             'award_count' => (int) $r['AwardCount'],
             'staged_count' => (int) $r['StagedCount'],
-            'occurrence_id' => CourtMapping::id($r['EventCalendarDetailId']),
+            'occurrence_id' => Values::id($r['EventCalendarDetailId']),
             'event_name' => CourtMapping::text($r['EventName']),
-            'park_id' => CourtMapping::id($r['ParkId']),
+            'park_id' => Values::id($r['ParkId']),
             'park_name' => CourtMapping::text($r['ParkName']),
         ], $rows);
         return Result::collection(array_slice($items, 0, self::MAX_COURTS), 'CourtSummary', null, null, ['count' => count($items)]);
@@ -211,7 +211,7 @@ final class CourtsReadResource
             'line_id' => (int) $a['court_award_id'],
             'status' => (string) $a['status'],
             'sort_order' => (int) $a['sort_order'],
-            'given_by_id' => CourtMapping::id($a['given_by_mundane_id']),
+            'given_by_id' => Values::id($a['given_by_mundane_id']),
             'etag' => CourtMapping::lineEtag($a['row_version']),
         ], $s['awards']);
         return Result::ok([
@@ -245,11 +245,11 @@ final class CourtsReadResource
             'court_id' => (int) $r['CourtId'],
             'name' => (string) $r['Name'],
             'court_date' => CourtMapping::date($r['CourtDate']),
-            'park_id' => CourtMapping::id($r['ParkId']),
+            'park_id' => Values::id($r['ParkId']),
             'status' => $status ?? (string) $r['Status'],
             'staged_count' => (int) ($r['StagedCount'] ?? 0),
             'days_since' => (int) $r['DaysSince'],
-            'recorder_id' => CourtMapping::id($r['RecorderMundaneId']),
+            'recorder_id' => Values::id($r['RecorderMundaneId']),
         ], $rows);
         return Result::collection(array_slice($items, 0, self::MAX_COURTS), 'CourtAttention', null, null, ['count' => count($items)]);
     }

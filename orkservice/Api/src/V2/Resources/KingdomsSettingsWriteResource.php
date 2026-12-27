@@ -7,6 +7,7 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
+use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\KingdomMapping;
@@ -54,7 +55,7 @@ final class KingdomsSettingsWriteResource
         $kingdomId = $request->params['kingdom_id'];
         $in = $request->input['body'];
         if ($in === []) {
-            throw W::invalid('body', 'required', 'Send at least one setting.');
+            throw Problem::field('body', 'required', 'Send at least one setting.');
         }
         $data = $ctx->domain(\ApiDataKingdoms::class);
         DomainResult::flat($data->set_configuration($kingdomId, $in, $ctx->actorId()))->orThrow();

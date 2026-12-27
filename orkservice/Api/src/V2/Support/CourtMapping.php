@@ -25,18 +25,18 @@ final class CourtMapping
         return [
             'court_id' => (int) $d['CourtId'],
             'kingdom_id' => (int) $d['KingdomId'],
-            'park_id' => self::id($d['ParkId']),
+            'park_id' => Values::id($d['ParkId']),
             'name' => (string) $d['Name'],
             'court_date' => self::date($d['CourtDate']),
             'held_before_today' => (bool) $d['HeldBeforeToday'],
             'status' => (string) $d['Status'],
             'mode' => (string) ($state['mode'] ?? 'run'),
-            'occurrence_id' => self::id($d['EventCalendarDetailId']),
+            'occurrence_id' => Values::id($d['EventCalendarDetailId']),
             'event_name' => self::text($d['EventName']),
             'park_name' => self::text($d['ParkName']),
             'kingdom_name' => self::text($d['KingdomName']),
-            'created_by_id' => self::id($d['CreatedBy']),
-            'recorder_id' => self::id($d['RecorderMundaneId']),
+            'created_by_id' => Values::id($d['CreatedBy']),
+            'recorder_id' => Values::id($d['RecorderMundaneId']),
             'recorder_persona' => self::text($d['RecorderPersona']),
             'last_printed_at' => Values::utc($d['LastPrintedAt']),
             'last_printed_award_count' => $d['LastPrintedAwardCount'] === null ? null : (int) $d['LastPrintedAwardCount'],
@@ -51,21 +51,21 @@ final class CourtMapping
         return [
             'line_id' => (int) $a['CourtAwardId'],
             'etag' => self::lineEtag($a['RowVersion']),
-            'recipient_id' => self::id($a['MundaneId']),
+            'recipient_id' => Values::id($a['MundaneId']),
             'recipient_persona' => self::text($a['Persona']),
             'recipient_is_legend' => (bool) $a['IsLegend'],
             'recipient_park_abbreviation' => self::text($a['ParkAbbrev']),
-            'kingdom_award_id' => self::id($a['KingdomAwardId']),
-            'award_id' => self::id($a['AwardId']),
+            'kingdom_award_id' => Values::id($a['KingdomAwardId']),
+            'award_id' => Values::id($a['AwardId']),
             'award_name' => self::text($a['AwardName']),
             'is_ladder' => (bool) $a['IsLadder'],
             'is_title' => (bool) $a['IsTitle'],
             'peerage' => self::text($a['Peerage']),
             'rank' => (int) $a['Rank'],
-            'recommendation_id' => self::id($a['RecommendationsId']),
+            'recommendation_id' => Values::id($a['RecommendationsId']),
             'is_walk_on' => (bool) $a['IsWalkOn'],
             'sort_order' => (int) $a['SortOrder'],
-            'given_by_id' => self::id($a['GivenByMundaneId']),
+            'given_by_id' => Values::id($a['GivenByMundaneId']),
             'given_by_persona' => self::text($a['GivenByPersona']),
             'pass_to_local' => (bool) $a['PassToLocal'],
             'notes' => self::text($a['Notes']),
@@ -74,9 +74,9 @@ final class CourtMapping
             'status' => (string) $a['Status'],
             'scroll_status' => (int) $a['ScrollStatus'],
             'regalia_status' => (int) $a['RegaliaStatus'],
-            'scroll_maker_id' => self::id($a['ScrollMakerId']),
+            'scroll_maker_id' => Values::id($a['ScrollMakerId']),
             'scroll_maker_persona' => self::text($a['ScrollMakerPersona']),
-            'regalia_maker_id' => self::id($a['RegaliaMakerId']),
+            'regalia_maker_id' => Values::id($a['RegaliaMakerId']),
             'regalia_maker_persona' => self::text($a['RegaliaMakerPersona']),
             'rec_reason' => self::text($a['RecReason']),
             'rec_monarchy_only' => (bool) $a['RecMonarchyOnly'],
@@ -90,7 +90,7 @@ final class CourtMapping
     {
         return [
             'artisan_id' => (int) $r['CourtAwardArtisanId'],
-            'player_id' => self::id($r['MundaneId']),
+            'player_id' => Values::id($r['MundaneId']),
             'persona' => self::text($r['Persona']),
             'is_legend' => (bool) $r['IsLegend'],
             'contribution' => (string) $r['Contribution'],
@@ -111,11 +111,6 @@ final class CourtMapping
     public static function lineEtag(mixed $rowVersion): string
     {
         return '"rv-' . (int) $rowVersion . '"';
-    }
-
-    public static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
     }
 
     public static function text(mixed $v): ?string

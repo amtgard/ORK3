@@ -43,10 +43,10 @@ final class SurveyWriteSupport
             return [];
         }
         if ($q !== $o) {
-            throw self::invalid('body.' . ($q ? 'show_if_option_id' : 'show_if_question_id'), 'required', 'Send show_if_question_id and show_if_option_id together.');
+            throw Problem::field('body.' . ($q ? 'show_if_option_id' : 'show_if_question_id'), 'required', 'Send show_if_question_id and show_if_option_id together.');
         }
         if (($in['show_if_question_id'] === null) !== ($in['show_if_option_id'] === null)) {
-            throw self::invalid('body.show_if_option_id', 'invalid', 'Send both show-if properties as ids, or both as null to remove the condition.');
+            throw Problem::field('body.show_if_option_id', 'invalid', 'Send both show-if properties as ids, or both as null to remove the condition.');
         }
 
         return ['ShowIfQuestionId' => (int) ($in['show_if_question_id'] ?? 0), 'ShowIfOptionId' => (int) ($in['show_if_option_id'] ?? 0)];
@@ -64,9 +64,7 @@ final class SurveyWriteSupport
     public static function done(array $r): array
     {
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', DomainResult::sanitise((string) ($r['Detail'] ?? '')) . ' Retry shortly.', [], [
-                'Retry-After' => (string) \ApiDataSurveys::BUSY_RETRY_AFTER,
-            ]);
+            throw Problem::busy(DomainResult::sanitise((string) ($r['Detail'] ?? '')) . ' Retry shortly.', \ApiDataSurveys::BUSY_RETRY_AFTER);
         }
         $res = DomainResult::flat($r);
         if (!$res->isOk() && (int) ($r['Status'] ?? 0) === 4) {
@@ -171,7 +169,7 @@ final class SurveyWriteSupport
         foreach ($sent as $key => $value) {
             $target = self::settingsKey($type, (string) $key);
             if (!array_key_exists($target, $defaults)) {
-                throw self::invalid('body.settings.' . $key, 'not_applicable', 'This setting does not apply to a ' . $type . ' question.');
+                throw Problem::field('body.settings.' . $key, 'not_applicable', 'This setting does not apply to a ' . $type . ' question.');
             }
             $base[$target] = $value;
         }
@@ -213,13 +211,7 @@ final class SurveyWriteSupport
     public static function requireShallowMarkdown(string $field, ?string $md): void
     {
         if ($md !== null && $md !== '' && self::markdownNesting($md) > self::MAX_MARKDOWN_NESTING) {
-            throw self::invalid($field, 'too_deeply_nested', 'Blockquotes and lists may be nested at most ' . self::MAX_MARKDOWN_NESTING . ' levels deep.');
+            throw Problem::field($field, 'too_deeply_nested', 'Blockquotes and lists may be nested at most ' . self::MAX_MARKDOWN_NESTING . ' levels deep.');
         }
-    }
-
-    /** A 422 on one body field. */
-    public static function invalid(string $field, string $code, string $message): Problem
-    {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [['field' => $field, 'code' => $code, 'message' => $message]]);
     }
 }

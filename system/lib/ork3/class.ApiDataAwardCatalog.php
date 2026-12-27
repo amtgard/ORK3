@@ -37,7 +37,7 @@ class ApiDataAwardCatalog extends Ork3
     /** Seconds a caller should wait after a `Busy` answer (the catalogue lock was not granted in time). */
     public const BUSY_RETRY_AFTER = 5;
     /** Seconds to wait for the catalogue lock. */
-    private const LOCK_WAIT = 5;
+    public const LOCK_WAIT = 5;
     /** 409 texts for the reserved names (no "from": `DomainResult::sanitise` drops such text). */
     private const RESERVED_TAKEN = 'That name is reserved: the site finds a system award by it.';
     private const RESERVED_HELD = 'This award holds a reserved name the site finds it by,';
@@ -129,9 +129,9 @@ class ApiDataAwardCatalog extends Ork3
             return $this->fail(3, self::RESERVED_TAKEN);
         }
         $locks = new ApiNamedLock();
-        $lock = ApiNamedLock::lock_name('awardcatalog');
+        $lock = self::lock_name();
         if (!$locks->acquire_lock($lock, self::LOCK_WAIT)) {
-            return $this->busy();
+            return self::busy_result();
         }
         try {
             if ($this->award_name_taken((string)$in['name'])) {
@@ -181,9 +181,9 @@ class ApiDataAwardCatalog extends Ork3
     public function update_award(int $award_id, array $changes): array
     {
         $locks = new ApiNamedLock();
-        $lock = ApiNamedLock::lock_name('awardcatalog');
+        $lock = self::lock_name();
         if (!$locks->acquire_lock($lock, self::LOCK_WAIT)) {
-            return $this->busy();
+            return self::busy_result();
         }
         try {
             $row = $this->award_row($award_id);
@@ -269,9 +269,9 @@ class ApiDataAwardCatalog extends Ork3
     public function delete_award(int $award_id): array
     {
         $locks = new ApiNamedLock();
-        $lock = ApiNamedLock::lock_name('awardcatalog');
+        $lock = self::lock_name();
         if (!$locks->acquire_lock($lock, self::LOCK_WAIT)) {
-            return $this->busy();
+            return self::busy_result();
         }
         try {
             return $this->delete_locked_($award_id);
@@ -324,13 +324,19 @@ class ApiDataAwardCatalog extends Ork3
         ));
     }
 
+    /** The one lock every write that adds, removes or points at an award definition holds. */
+    public static function lock_name(): string
+    {
+        return ApiNamedLock::lock_name('awardcatalog');
+    }
+
     /**
      * The lock wait ran out: the caller answers 503 `busy` with Retry-After BUSY_RETRY_AFTER (the API's one convention
      * for lock contention, agent-instructions/api-v2-standard.md).
      *
      * @return array{Status:int,Error:string,Detail:mixed,Busy:bool}
      */
-    private function busy(): array
+    public static function busy_result(): array
     {
         return ['Status' => 1, 'Error' => '', 'Detail' => 'The award catalogue is being changed.', 'Busy' => true];
     }
@@ -344,15 +350,6 @@ class ApiDataAwardCatalog extends Ork3
     /** @return list<array<string,mixed>> */
     private function rows($rs, string $method): array
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataAwardCatalog::' . $method . ' failed: SQLSTATE ' . $err[1]);
-        }
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataAwardCatalog::' . $method);
     }
 }

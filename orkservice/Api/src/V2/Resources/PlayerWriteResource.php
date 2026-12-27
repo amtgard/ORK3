@@ -264,8 +264,6 @@ final class PlayerWriteResource
 
     private static function invalid(string $field, string $code, string $message): Problem
     {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => 'body.' . $field, 'code' => $code, 'message' => $message],
-        ]);
+        return Problem::field('body.' . $field, $code, $message);
     }
 }

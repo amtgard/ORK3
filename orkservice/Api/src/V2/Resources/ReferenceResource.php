@@ -11,6 +11,8 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
+use Ork\Api\V2\Support\Exists;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Reference data that changes rarely (catalog section 1): class lists, level thresholds, pronouns, pride flags,
@@ -92,11 +94,11 @@ final class ReferenceResource
         // New query: Pronoun::GetPronounList is not called (it builds SQL from a caller-supplied id list).
         $items = array_map(static fn (array $r): array => [
             'pronoun_id' => (int) $r['pronoun_id'],
-            'subject' => self::text($r['subject'] ?? null),
-            'object' => self::text($r['object'] ?? null),
-            'possessive' => self::text($r['possessive'] ?? null),
-            'possessive_pronoun' => self::text($r['possessivepronoun'] ?? null),
-            'reflexive' => self::text($r['reflexive'] ?? null),
+            'subject' => Values::text($r['subject'] ?? null),
+            'object' => Values::text($r['object'] ?? null),
+            'possessive' => Values::text($r['possessive'] ?? null),
+            'possessive_pronoun' => Values::text($r['possessivepronoun'] ?? null),
+            'reflexive' => Values::text($r['reflexive'] ?? null),
         ], $ctx->domain(\ApiDataReference::class)->pronoun_list());
         return Result::collection($items, 'Pronoun', null, null, ['count' => count($items)]);
     }
@@ -205,9 +207,7 @@ final class ReferenceResource
     {
         $kingdomId = $request->params['kingdom_id'];
         // Public policy has no fact reference, so the handler answers its own 404 (README step 4).
-        if ($ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
-        }
+        Exists::kingdom($ctx, $kingdomId);
         $rules = \VotingRules::rulesForKingdom($kingdomId);
         if ($rules === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'No voting rules', 'This kingdom has no stored voting rule set; the generic defaults apply.');
@@ -311,12 +311,5 @@ final class ReferenceResource
             'office_counts_as_dues' => $bool('OfficeCountsAsDues'),
             'require_kingdom_event' => $bool('RequireKingdomEvent'),
         ];
-    }
-
-    /** Legacy text column to string, or null when blank. */
-    private static function text(mixed $v): ?string
-    {
-        $s = trim((string) $v);
-        return $s === '' ? null : $s;
     }
 }

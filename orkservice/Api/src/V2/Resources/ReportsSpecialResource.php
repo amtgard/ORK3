@@ -12,7 +12,9 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\RateLimit\Limits;
+use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\ReportSupport as RS;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Reports family, aggregate reports B, part 3 (catalog section 13): the beltline explorer data, tournaments and
@@ -66,7 +68,7 @@ final class ReportsSpecialResource
                 'relationships' => array_map(static fn (array $l): array => [
                     'recipient_id' => (int) $l['RecipientId'],
                     'recipient_persona' => (string) $l['RecipientPersona'],
-                    'giver_id' => RS::id($l['GiverId'] ?? null),
+                    'giver_id' => Values::id($l['GiverId'] ?? null),
                     'giver_persona' => RS::text($l['GiverPersona'] ?? null),
                     'title_name' => (string) $l['TitleName'],
                     'peerage' => RS::text($l['Peerage'] ?? null),
@@ -125,11 +127,11 @@ final class ReportsSpecialResource
                     'description' => RS::text($r['description']),
                     'url' => RS::text($r['url']),
                     'date_time' => preg_match('/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/', $dt, $m) === 1 && $m[1] !== '0000-00-00' ? $m[1] . 'T' . $m[2] : null,
-                    'kingdom_id' => RS::id($r['kingdom_id']),
+                    'kingdom_id' => Values::id($r['kingdom_id']),
                     'kingdom_name' => RS::text($r['kingdom_name']),
-                    'park_id' => RS::id($r['park_id']),
+                    'park_id' => Values::id($r['park_id']),
                     'park_name' => RS::text($r['park_name']),
-                    'occurrence_id' => RS::id($r['occurrence_id']),
+                    'occurrence_id' => Values::id($r['occurrence_id']),
                     'event_name' => RS::text($r['event_name']),
                 ];
             },
@@ -165,9 +167,7 @@ final class ReportsSpecialResource
     public function parkDistanceMatrix(Request $request, Context $ctx): Result
     {
         $k = (int) $request->input['query']['kingdom_id'];
-        if ($ctx->domain(\ApiFacts::class)->kingdom_scope($k) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
-        }
+        Exists::kingdom($ctx, $k);
         // The per-actor daily allowance: one unit a call, 50 a day. Charged on every call, cached or not.
         $day = $ctx->limiter()->hitDay('distance_matrix', (string) $ctx->actorId(), Limits::DISTANCE_MATRIX_PER_ACTOR_DAY);
         if (!$day['allowed']) {

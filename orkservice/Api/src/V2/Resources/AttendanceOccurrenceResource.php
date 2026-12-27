@@ -13,6 +13,8 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\AttendanceMapping;
 use Ork\Api\V2\Support\EventVisibility;
+use Ork\Api\V2\Support\Exists;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Attendance reads, part 2 (catalog section 9): a park's averages and day type, an occurrence's attendance
@@ -52,7 +54,7 @@ final class AttendanceOccurrenceResource
         if (!in_array($type, self::TYPES, true)) {
             throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [['field' => 'query.type', 'message' => 'Must be all, in_person or online.']]);
         }
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
 
         // ParkProfile::GetParkAttendanceAverages (RAW array); it takes no viewer, so the result is shared by every caller.
         $d = $ctx->cached(['park_id' => $parkId, 'type' => $type], 600, static function () use ($ctx, $parkId, $type): array {
@@ -86,7 +88,7 @@ final class AttendanceOccurrenceResource
     public function dayType(Request $request, Context $ctx): Result
     {
         $parkId = $request->params['park_id'];
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
 
         // Park::GetParkDayTypeForDate(int, string): nested status, Online and InPerson flags.
         $raw = $ctx->domain(\Park::class)->GetParkDayTypeForDate($parkId, (string) $request->input['query']['date']);
@@ -130,20 +132,20 @@ final class AttendanceOccurrenceResource
         ]);
         $items = array_map(static fn (array $x): array => [
             'attendance_id' => (int) $x['AttendanceId'],
-            'player_id' => AttendanceMapping::id($x['MundaneId'] ?? null),
+            'player_id' => Values::id($x['MundaneId'] ?? null),
             'persona' => AttendanceMapping::text($x['Persona'] ?? null),
             'date' => AttendanceMapping::date($x['Date'] ?? null),
-            'class_id' => AttendanceMapping::id($x['ClassId'] ?? null),
+            'class_id' => Values::id($x['ClassId'] ?? null),
             'class_name' => AttendanceMapping::text($x['ClassName'] ?? null),
             'flavor' => null,
             'credits' => (float) ($x['Credits'] ?? 0),
             'online' => (int) ($x['Online'] ?? 0) === 1,
             'park_id' => null,
             'park_name' => null,
-            'kingdom_id' => AttendanceMapping::id($x['KingdomId'] ?? null),
+            'kingdom_id' => Values::id($x['KingdomId'] ?? null),
             'kingdom_name' => null,
             // AttendanceForEvent joins the player's own park and kingdom names (not the credited ones).
-            'home_park_id' => AttendanceMapping::id($x['ParkId'] ?? null),
+            'home_park_id' => Values::id($x['ParkId'] ?? null),
             'home_park_name' => AttendanceMapping::text($x['ParkName'] ?? null),
             'home_kingdom_id' => null,
             'home_kingdom_name' => AttendanceMapping::text($x['KingdomName'] ?? null),
@@ -151,7 +153,7 @@ final class AttendanceOccurrenceResource
             'event_name' => null,
             'occurrence_id' => $occurrenceId,
             'note' => null,
-            'entered_by_id' => AttendanceMapping::id($x['EnteredById'] ?? null),
+            'entered_by_id' => Values::id($x['EnteredById'] ?? null),
             'entered_by' => null,
         ], AttendanceMapping::rowsOrEmpty($raw, 'Attendance'));
         usort($items, static fn (array $a, array $b): int => [(string) $a['persona'], $a['attendance_id']] <=> [(string) $b['persona'], $b['attendance_id']]);
@@ -197,12 +199,5 @@ final class AttendanceOccurrenceResource
         }
 
         return Result::ok(['class_id' => $classId > 0 ? $classId : null, 'class_name' => $name], 'AttendanceLastClass', Subject::player($actor));
-    }
-
-    private function requirePark(Context $ctx, int $parkId): void
-    {
-        if ($ctx->domain(\ApiFacts::class)->park_scope($parkId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
-        }
     }
 }

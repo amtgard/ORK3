@@ -7,7 +7,6 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
-use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
@@ -146,14 +145,10 @@ final class CourtsWriteResource
             }
         }
         if ($changes === []) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => 'body', 'code' => 'required', 'message' => 'Send at least one property to change.'],
-            ]);
+            throw Problem::field('body', 'required', 'Send at least one property to change.');
         }
         if (isset($changes['name']) && trim((string) $changes['name']) === '') {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => 'body.name', 'code' => 'required', 'message' => 'The name cannot be empty.'],
-            ]);
+            throw Problem::field('body.name', 'required', 'The name cannot be empty.');
         }
         $data = $ctx->domain(\ApiDataCourts::class);
         if (isset($changes['occurrence_id'])) {
@@ -299,9 +294,7 @@ final class CourtsWriteResource
             $scope = null;
         }
         if ($scope === null || (int) $scope['kingdom_id'] !== $kingdomId) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => 'body.occurrence_id', 'code' => 'not_found', 'message' => 'No such occurrence of an event of this court\'s kingdom.'],
-            ]);
+            throw Problem::field('body.occurrence_id', 'not_found', 'No such occurrence of an event of this court\'s kingdom.');
         }
     }
 }

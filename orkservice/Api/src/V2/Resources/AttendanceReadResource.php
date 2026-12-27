@@ -13,6 +13,8 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\AttendanceMapping;
 use Ork\Api\V2\Support\EventVisibility;
+use Ork\Api\V2\Support\Exists;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Attendance reads, part 1 (catalog section 9): a park's attendance on a date, its dates, the neighbouring
@@ -58,7 +60,7 @@ final class AttendanceReadResource
     {
         $parkId = $request->params['park_id'];
         $date = (string) $request->input['query']['date'];
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
 
         // Report::AttendanceForDate: NESTED status. Its keys are read unguarded (and one is misspelt, `MundandeId`), so every
         // one is passed with an explicit 0. A status 4 with no rows is an empty list (the park exists). Its Detail is
@@ -106,7 +108,7 @@ final class AttendanceReadResource
     public function dates(Request $request, Context $ctx): Result
     {
         $parkId = $request->params['park_id'];
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
 
         // Report::GetAttendanceDates: FLAT status, `Dates` newest first; ungated by design (public report).
         $raw = $ctx->domain(\Report::class)->GetAttendanceDates(['Type' => 'Park', 'Id' => $parkId]);
@@ -146,7 +148,7 @@ final class AttendanceReadResource
     public function adjacentDates(Request $request, Context $ctx): Result
     {
         $parkId = $request->params['park_id'];
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
 
         // Attendance::GetAdjacentParkDates: FLAT status, the pair in `Detail` (['prev' => ?date, 'next' => ?date]).
         $raw = $ctx->domain(\Attendance::class)->GetAdjacentParkDates(['ParkId' => $parkId, 'Date' => (string) $request->input['query']['date']]);
@@ -180,7 +182,7 @@ final class AttendanceReadResource
     public function recentAttendees(Request $request, Context $ctx): Result
     {
         $parkId = $request->params['park_id'];
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
 
         // Report::RecentParkAttendees: FLAT-ish (`Status` is a nested Success()), the list in `Attendees`; an unknown park would be status 4.
         $raw = $ctx->domain(\Report::class)->RecentParkAttendees(['ParkId' => $parkId]);
@@ -190,7 +192,7 @@ final class AttendanceReadResource
         $items = array_map(static fn (array $a): array => [
             'player_id' => (int) $a['MundaneId'],
             'persona' => AttendanceMapping::text($a['Persona'] ?? null),
-            'last_class_id' => AttendanceMapping::id($a['ClassId'] ?? null),
+            'last_class_id' => Values::id($a['ClassId'] ?? null),
             'last_class_name' => AttendanceMapping::text($a['ClassName'] ?? null),
             'last_sign_in' => AttendanceMapping::date($a['LastSignIn'] ?? null),
         ], (array) ($raw['Attendees'] ?? []));
@@ -222,7 +224,7 @@ final class AttendanceReadResource
     public function fieldCount(Request $request, Context $ctx): Result
     {
         $parkId = $request->params['park_id'];
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
 
         $raw = $ctx->domain(\Report::class)->GetParkFieldCountToday(['ParkId' => $parkId]);
         if ((int) ($raw['Status']['Status'] ?? 1) !== 0) {
@@ -233,12 +235,4 @@ final class AttendanceReadResource
     }
 
     // ---- helpers -----------------------------------------------------------------------------------------------
-
-    /** A public or key route with a path id answers its own 404. */
-    private function requirePark(Context $ctx, int $parkId): void
-    {
-        if ($ctx->domain(\ApiFacts::class)->park_scope($parkId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
-        }
-    }
 }

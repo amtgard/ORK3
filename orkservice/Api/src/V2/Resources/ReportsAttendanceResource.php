@@ -10,8 +10,9 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\Kernel\Tier;
-use Ork\Api\V2\Support\ReportsAttendanceSupport as Rep;
+use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\ReportSupport as RS;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Attendance reports, part 1 (catalog section 13): kingdom and park aggregates. None names a player. Every
@@ -107,7 +108,7 @@ final class ReportsAttendanceResource
                     'name' => (string) $r['ParkName'],
                     'kingdom_id' => (int) $r['KingdomId'],
                     'kingdom_name' => (string) $r['KingdomName'],
-                    'park_title' => self::text($r['Title'] ?? null),
+                    'park_title' => Values::text($r['Title'] ?? null),
                     'attendance' => (int) $r['AttendanceCount'],
                     'has_heraldry' => (int) $r['HasHeraldry'] === 1,
                 ];
@@ -142,7 +143,7 @@ final class ReportsAttendanceResource
     public function listKingdomParkAverages(Request $request, Context $ctx): Result
     {
         $kingdomId = (int) $request->params['kingdom_id'];
-        Rep::requireKingdom($ctx, $kingdomId);
+        Exists::kingdom($ctx, $kingdomId);
         $q = $request->input['query'];
         $weeks = max(1, min(104, (int) ($q['weeks'] ?? 26)));
         $type = RS::type($q);
@@ -156,7 +157,7 @@ final class ReportsAttendanceResource
                 $out[] = [
                     'park_id' => (int) $r['ParkId'],
                     'name' => (string) $r['ParkName'],
-                    'park_title' => self::text($r['Title'] ?? null),
+                    'park_title' => Values::text($r['Title'] ?? null),
                     'attendance' => (int) $r['AttendanceCount'],
                     'has_heraldry' => (int) $r['HasHeraldry'] === 1,
                 ];
@@ -190,7 +191,7 @@ final class ReportsAttendanceResource
     public function listKingdomParkMonthlyAverages(Request $request, Context $ctx): Result
     {
         $kingdomId = (int) $request->params['kingdom_id'];
-        Rep::requireKingdom($ctx, $kingdomId);
+        Exists::kingdom($ctx, $kingdomId);
         $type = RS::type($request->input['query']);
         $rows = RS::runObject($ctx, ['kingdom_id' => $kingdomId, 'type' => $type], self::TTL, function () use ($ctx, $kingdomId, $type): array {
             $p = RS::payload($ctx->domain(\Report::class)->GetKingdomParkMonthlyAverages(['KingdomId' => $kingdomId, 'AttendanceType' => $type]));
@@ -232,7 +233,7 @@ final class ReportsAttendanceResource
     public function getKingdomExtendedParkAverages(Request $request, Context $ctx): Result
     {
         $kingdomId = (int) $request->params['kingdom_id'];
-        Rep::requireKingdom($ctx, $kingdomId);
+        Exists::kingdom($ctx, $kingdomId);
         $type = RS::type($request->input['query']);
         // The domain's IsAdmin comes from the caller's own tier, never the request; it is part of the cache key.
         $isAdmin = in_array(Tier::ADMIN, $ctx->tierFor(Subject::none()), true);
@@ -268,12 +269,5 @@ final class ReportsAttendanceResource
         });
 
         return Result::ok($data, 'ReportKingdomExtendedAverages', Subject::none());
-    }
-
-    /** A legacy text column: '' means none. */
-    private static function text(mixed $v): ?string
-    {
-        $s = trim((string) $v);
-        return $s === '' ? null : $s;
     }
 }

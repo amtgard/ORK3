@@ -264,9 +264,6 @@ class ApiDataReports extends Ork3
     /** A failed query never returns false (db->query() contract): read the SQLSTATE and throw. */
     private function assertOk($rs, string $what): void
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataReports::' . $what . ' failed: SQLSTATE ' . $err[1]);
-        }
+        ApiDb::assert_ok($rs, 'ApiDataReports::' . $what);
     }
 }

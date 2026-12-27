@@ -130,11 +130,11 @@ final class AttendanceLinksResource
         return Result::ok([
             'attendance_link_id' => (int) $info['LinkId'],
             'scope_type' => in_array($scopeType, ['park', 'kingdom', 'event'], true) ? $scopeType : 'park',
-            'park_id' => M::id($info['ParkId'] ?? null),
-            'kingdom_id' => M::id($info['KingdomId'] ?? null),
-            'event_id' => M::id($info['EventId'] ?? null),
+            'park_id' => Values::id($info['ParkId'] ?? null),
+            'kingdom_id' => Values::id($info['KingdomId'] ?? null),
+            'event_id' => Values::id($info['EventId'] ?? null),
             'event_name' => M::text($info['EventName'] ?? null),
-            'occurrence_id' => M::id($info['EventCalendarDetailId'] ?? null),
+            'occurrence_id' => Values::id($info['EventCalendarDetailId'] ?? null),
             'credits' => (float) ($info['Credits'] ?? 0),
             'expires_at' => Values::utc($info['ExpiresAt'] ?? null),
             'online' => (int) ($info['Online'] ?? 0) === 1,
@@ -168,8 +168,8 @@ final class AttendanceLinksResource
 
         return Result::ok([
             'signed_in' => is_array($found),
-            'attendance_id' => is_array($found) ? M::id($found['AttendanceId'] ?? null) : null,
-            'class_id' => is_array($found) ? M::id($found['ClassId'] ?? null) : null,
+            'attendance_id' => is_array($found) ? Values::id($found['AttendanceId'] ?? null) : null,
+            'class_id' => is_array($found) ? Values::id($found['ClassId'] ?? null) : null,
             'class_name' => is_array($found) ? M::text($found['ClassName'] ?? null) : null,
         ], 'AttendanceExistingSignin', Subject::player($actor));
     }

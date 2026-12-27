@@ -12,7 +12,6 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
-use Ork\Api\V2\Support\ParkWriteSupport;
 use Ork\Api\V2\Support\UnitMapping;
 use Ork\Api\V2\Support\UnitWriteSupport;
 
@@ -79,10 +78,10 @@ final class UnitsMembersWriteResource
         $playerId = (int) $in['player_id'];
         $player = $ctx->playerScope($playerId);
         if ($player === null) {
-            throw ParkWriteSupport::invalid('body.player_id', 'not_found', 'There is no player with this id.');
+            throw Problem::field('body.player_id', 'not_found', 'There is no player with this id.');
         }
         if (($player['is_legend'] ?? false) === true) {
-            throw ParkWriteSupport::invalid('body.player_id', 'invalid', 'A Legend cannot be added to a unit.');
+            throw Problem::field('body.player_id', 'invalid', 'A Legend cannot be added to a unit.');
         }
         if ($ctx->domain(\ApiDataUnits::class)->member_state($unitId, $playerId) === 'Active') {
             throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'The player is already an active member of this unit.', [

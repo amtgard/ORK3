@@ -349,9 +349,7 @@ final class PlayerAwardsWriteResource
     private static function unwrap(array $r): DomainResult
     {
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another grant of this award to this player is in progress; retry shortly.', [], [
-                'Retry-After' => (string) \ApiDataAwards::BUSY_RETRY_AFTER,
-            ]);
+            throw Problem::busy('Another grant of this award to this player is in progress; retry shortly.', \ApiDataAwards::BUSY_RETRY_AFTER);
         }
         $status = (int) ($r['Status'] ?? 1);
         if ($status === 4 && isset($r['Field'])) {
@@ -398,8 +396,6 @@ final class PlayerAwardsWriteResource
 
     private static function fieldProblem(string $field, string $code, string $message): Problem
     {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => 'body.' . $field, 'code' => $code, 'message' => $message],
-        ]);
+        return Problem::field('body.' . $field, $code, $message);
     }
 }

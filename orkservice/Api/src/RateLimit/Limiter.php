@@ -109,17 +109,6 @@ final class Limiter
         }
     }
 
-    /** Current count of a minute window without consuming. */
-    public function peekMinute(string $bucket, string $id): int
-    {
-        try {
-            return (int) $this->store->get('rl:' . $bucket . ':' . $id . ':' . intdiv($this->now(), 60));
-        } catch (\Throwable $e) {
-            $this->storeFailed($bucket, $e);
-            return 0;
-        }
-    }
-
     /**
      * Applies every limit that belongs to the request's principal and returns the
      * RateLimit-* headers of its primary per-minute bucket.
@@ -330,6 +319,7 @@ final class Limiter
         }
     }
 
+    /** Current count of a minute window without consuming. */
     private function peekCount(string $bucket, string $id): int
     {
         try {

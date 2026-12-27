@@ -14,6 +14,7 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\EventMapping as M;
 use Ork\Api\V2\Support\EventVisibility;
+use Ork\Api\V2\Support\Exists;
 
 /**
  * Events family, part 1 (catalog sections 4, 5 and 7): events and the event lists.
@@ -128,7 +129,7 @@ final class EventsResource
     public function listForKingdom(Request $request, Context $ctx): Result
     {
         $kingdomId = $request->params['kingdom_id'];
-        self::kingdomOrFail($ctx, $kingdomId);
+        Exists::kingdom($ctx, $kingdomId);
         $q = $request->input['query'];
         return $this->page($ctx, 'listKingdomEvents', ['kingdom_id' => $kingdomId] + self::window($q), $q);
     }
@@ -159,9 +160,7 @@ final class EventsResource
     public function listForPark(Request $request, Context $ctx): Result
     {
         $parkId = $request->params['park_id'];
-        if ($ctx->domain(\ApiFacts::class)->park_scope($parkId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
-        }
+        Exists::park($ctx, $parkId);
         $q = $request->input['query'];
         return $this->page($ctx, 'listParkEvents', ['park_id' => $parkId] + self::window($q), $q);
     }
@@ -195,7 +194,7 @@ final class EventsResource
     public function listTemplates(Request $request, Context $ctx): Result
     {
         $kingdomId = $request->params['kingdom_id'];
-        self::kingdomOrFail($ctx, $kingdomId);
+        Exists::kingdom($ctx, $kingdomId);
         $q = $request->input['query'];
         $limit = (int) ($q['limit'] ?? self::DEFAULT_LIMIT);
         $filters = ['kingdom_id' => $kingdomId];
@@ -335,12 +334,5 @@ final class EventsResource
     private static function window(array $q): array
     {
         return ['from' => isset($q['from']) ? (string) $q['from'] : null, 'to' => isset($q['to']) ? (string) $q['to'] : null];
-    }
-
-    private static function kingdomOrFail(Context $ctx, int $kingdomId): void
-    {
-        if ($ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
-        }
     }
 }

@@ -93,6 +93,9 @@ Request schemas may use only the keywords the kernel validator supports (see `or
 - Input normalisers and existence checks come from `Support/Values` (`id`, `text`, `date`, `dateTime`) and
   `Support/Exists` (`kingdom`, `park`, `player`, `unit`, `publishedEvent`). Never add a new private copy of `id()`,
   `text()`, `date()` or `requirePark()`; see `orkservice/Api/README.md`.
+- Build a one-field 422 with `Problem::field('body.name', 'code', 'message')` and the lock-wait 503 with
+  `Problem::busy($detail, $seconds)`. In `class.Api*.php`, read a result set with `ApiDb::rows_of($rs, 'Class::method')` or check it
+  with `ApiDb::assert_ok`: `DataSet()` never returns false, so an unchecked failure reads as "no rows".
 - Changing a released operation: additive only (new optional parameter, new property). Anything else is a new
   operation; the old one gets `deprecated: true` and stays at least six months.
 

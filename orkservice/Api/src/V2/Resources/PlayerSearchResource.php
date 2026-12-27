@@ -12,6 +12,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\SearchAuthority;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Player search (catalog section 3, `GET /players`). New bound queries in ApiDataSearch replace the
@@ -120,9 +121,9 @@ final class PlayerSearchResource
         return [
             'player_id' => (int) $r['mundane_id'],
             'persona' => (string) $r['persona'],
-            'park_id' => SearchAuthority::id($r['park_id'] ?? null),
+            'park_id' => Values::id($r['park_id'] ?? null),
             'park_name' => SearchAuthority::text($r['park_name'] ?? null),
-            'kingdom_id' => SearchAuthority::id($r['kingdom_id'] ?? null),
+            'kingdom_id' => Values::id($r['kingdom_id'] ?? null),
             'kingdom_name' => SearchAuthority::text($r['kingdom_name'] ?? null),
             'active' => (int) ($r['active'] ?? 0) === 1,
             'suspended' => (int) ($r['suspended'] ?? 0) === 1,

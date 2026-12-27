@@ -55,9 +55,7 @@ final class GeocodeResource
         $address = trim((string) $request->input['query']['address']);
         $normal = \ApiDataGeocode::normalise_address($address);
         if (preg_match('/[\x00-\x1F\x7F]/', $address) === 1 || mb_strlen($normal, 'UTF-8') < 3) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => 'query.address', 'code' => 'invalid', 'message' => 'Give an address of at least 3 visible characters, with no control characters.'],
-            ]);
+            throw Problem::field('query.address', 'invalid', 'Give an address of at least 3 visible characters, with no control characters.');
         }
 
         $geo = $ctx->domain(\ApiDataGeocode::class);

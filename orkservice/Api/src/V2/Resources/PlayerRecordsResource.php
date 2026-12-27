@@ -14,6 +14,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\PlayerAwardMapping;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Players read II, the records every profile visitor sees (catalog section 3): awards, classes,
@@ -175,7 +176,7 @@ final class PlayerRecordsResource
                 'date' => self::text($m['date'] ?? null),
                 'icon' => (string) ($m['icon'] ?? ''),
                 'description' => (string) ($m['description'] ?? ''),
-                'milestone_id' => self::id($m['milestoneId'] ?? null),
+                'milestone_id' => Values::id($m['milestoneId'] ?? null),
             ];
         }
         return Result::collection($items, 'PlayerMilestone', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
@@ -284,11 +285,6 @@ final class PlayerRecordsResource
     }
 
     // ---- mapping ----------------------------------------------------------------------------------------------
-
-    private static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
-    }
 
     private static function text(mixed $v): ?string
     {

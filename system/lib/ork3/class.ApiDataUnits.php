@@ -521,9 +521,6 @@ class ApiDataUnits extends Ork3
     /** db->DataSet() never returns false: a failed statement is only visible in its SQLSTATE. */
     private function throwOnError($rs, string $method): void
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataUnits::' . $method . ' failed: SQLSTATE ' . $err[1]);
-        }
+        ApiDb::assert_ok($rs, 'ApiDataUnits::' . $method);
     }
 }

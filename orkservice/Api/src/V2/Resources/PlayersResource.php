@@ -13,8 +13,10 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\Policy\EventDraftRule;
 use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\PlayerMapping;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Players family (catalog section 3): profile, attendance and officer notes. This is the reference resource
@@ -151,7 +153,8 @@ final class PlayersResource
                 $eventId = $occEvent[$occId];
             }
             if ($eventId > 0) {
-                $hidden[$eventId] ??= !EventVisibility::canView($ctx, $eventId);
+                $published = (int) ($row['known_event_id'] ?? 0) === $eventId && EventDraftRule::isPublished($row['event_status']);
+                $hidden[$eventId] ??= !$published && !EventVisibility::canView($ctx, $eventId);
                 if ($hidden[$eventId]) {
                     $item['event_id'] = null;
                     $item['event_name'] = null;
@@ -441,29 +444,23 @@ final class PlayersResource
         return [
             'attendance_id' => (int) $r['attendance_id'],
             'date' => (string) $r['date'],
-            'park_id' => self::id($r['park_id'] ?? null),
+            'park_id' => Values::id($r['park_id'] ?? null),
             'park_name' => self::text($r['park_name'] ?? null),
-            'kingdom_id' => self::id($r['kingdom_id'] ?? null),
+            'kingdom_id' => Values::id($r['kingdom_id'] ?? null),
             'kingdom_name' => self::text($r['kingdom_name'] ?? null),
-            'event_id' => self::id($r['event_id'] ?? null),
+            'event_id' => Values::id($r['event_id'] ?? null),
             'event_name' => self::text($r['event_name'] ?? null),
-            'occurrence_id' => self::id($r['event_calendardetail_id'] ?? null),
+            'occurrence_id' => Values::id($r['event_calendardetail_id'] ?? null),
             'class_id' => (int) ($r['class_id'] ?? 0),
             'class_name' => self::text($r['class_name'] ?? null),
             'flavor' => self::text($r['flavor'] ?? null),
             'credits' => (float) ($r['credits'] ?? 0),
             'online' => (int) ($r['online'] ?? 0) === 1,
             'note' => self::text($r['note'] ?? null),
-            'entered_by_id' => self::id($r['by_whom_id'] ?? null),
+            'entered_by_id' => Values::id($r['by_whom_id'] ?? null),
             'entered_by' => self::text($r['entered_by'] ?? null),
             'entry_method' => $method !== '' ? $method : 'manual',
         ];
-    }
-
-    /** A legacy id column: 0 and empty mean "none". */
-    private static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
     }
 
     /** A legacy text column: '' means "none". */

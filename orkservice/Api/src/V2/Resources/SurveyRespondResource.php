@@ -280,7 +280,7 @@ final class SurveyRespondResource
     {
         $a = json_decode($json, true, 64);
         if (!is_array($a) || ($a !== [] && array_is_list($a))) {
-            throw SurveyWriteSupport::invalid('body.answers_json', 'invalid', 'answers_json must be a JSON object keyed by survey_question_id.');
+            throw Problem::field('body.answers_json', 'invalid', 'answers_json must be a JSON object keyed by survey_question_id.');
         }
         return $a;
     }

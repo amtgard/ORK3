@@ -73,6 +73,9 @@ final class Idempotency implements MiddlewareContract
     /** @var object|null ApiIdempotency or a fake with the same four methods */
     private ?object $store;
 
+    /** @var \WeakMap<Request, array{0:string,1:string}>|null secret and hash per request */
+    private ?\WeakMap $hashes = null;
+
     /** @var string[] */
     private array $neverStore;
 
@@ -207,7 +210,12 @@ final class Idempotency implements MiddlewareContract
     public function requestHash(Request $request): string
     {
         $secret = self::secret();
-        return hash_hmac('sha256', self::canonicalInput($request, $secret), $secret);
+        $this->hashes ??= new \WeakMap(); // the replay check and the claim both need it, and an upload is hashed whole
+        $memo = $this->hashes[$request] ?? null;
+        if ($memo === null || $memo[0] !== $secret) {
+            $memo = $this->hashes[$request] = [$secret, hash_hmac('sha256', self::canonicalInput($request, $secret), $secret)];
+        }
+        return $memo[1];
     }
 
     /**

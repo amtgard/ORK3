@@ -163,12 +163,12 @@ final class EventScheduleBatchWriteResource
         $kind = (string) $op['op'];
         foreach (array_diff(array_merge(...array_values(self::OP_KEYS)), self::OP_KEYS[$kind]) as $key) {
             if (array_key_exists($key, $op)) {
-                throw In::invalid("$path.$key", 'conflict', "`$key` is not used by a `$kind` change.");
+                throw Problem::field("$path.$key", 'conflict', "`$key` is not used by a `$kind` change.");
             }
         }
         foreach (['add' => ['item'], 'update' => ['schedule_item_id', 'changes'], 'remove' => ['schedule_item_id']][$kind] as $need) {
             if (!isset($op[$need])) {
-                throw In::invalid("$path.$need", 'required', "A `$kind` change needs `$need`.");
+                throw Problem::field("$path.$need", 'required', "A `$kind` change needs `$need`.");
             }
         }
         $out = ['op' => $kind, 'client_ref' => (string) ($op['client_ref'] ?? '')];
@@ -182,7 +182,7 @@ final class EventScheduleBatchWriteResource
             $changes = In::prepared((array) $op['changes'], "$path.changes");
             foreach (['title', 'start', 'end', 'category'] as $required) {
                 if (array_key_exists($required, $changes) && $changes[$required] === null) {
-                    throw In::invalid("$path.changes.$required", 'type', "`$required` cannot be null.");
+                    throw Problem::field("$path.changes.$required", 'type', "`$required` cannot be null.");
                 }
             }
             if (isset($changes['start'], $changes['end'])) {
@@ -192,7 +192,7 @@ final class EventScheduleBatchWriteResource
             if (isset($op['etag'])) {
                 $seen = WriteSupport::parseQuotedTime((string) $op['etag']);
                 if ($seen === null) {
-                    throw In::invalid("$path.etag", 'format', 'Not an item `etag` (a quoted date and time).');
+                    throw Problem::field("$path.etag", 'format', 'Not an item `etag` (a quoted date and time).');
                 }
                 $out['seen'] = $seen;
             }

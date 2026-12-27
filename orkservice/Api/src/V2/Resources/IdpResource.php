@@ -147,7 +147,7 @@ final class IdpResource
     private static function unavailableIfBusy(array $r): void
     {
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another check of this claim is in progress; retry shortly.', [], ['Retry-After' => (string) \ApiDataIdp::BUSY_RETRY_AFTER]);
+            throw Problem::busy('Another check of this claim is in progress; retry shortly.', \ApiDataIdp::BUSY_RETRY_AFTER);
         }
     }
 }

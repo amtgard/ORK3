@@ -95,10 +95,10 @@ final class AttendanceWriteResource
         $credits = (float) $in['credits'];
 
         if ($ctx->playerScope($playerId) === null) {
-            throw M::invalid('body.player_id', 'not_found', 'No such player.');
+            throw Problem::field('body.player_id', 'not_found', 'No such player.');
         }
         if (\Legend::isLegend($playerId)) {
-            throw M::invalid('body.player_id', 'legend', 'A Legend cannot be signed in.');
+            throw Problem::field('body.player_id', 'legend', 'A Legend cannot be signed in.');
         }
         M::requireActiveClass($ctx, $classId);
         M::requireCreditScale($credits);
@@ -111,18 +111,18 @@ final class AttendanceWriteResource
             }
             $date = \Event::ClampAttendanceDate($in['date'] ?? null, $span['start'], $span['end'], $data->database_today());
             if (isset($in['date']) && $in['date'] !== $date) {
-                throw M::invalid('body.date', 'conflict', 'An event sign-in is dated on a day the event runs; leave `date` out for ' . $date . '.');
+                throw Problem::field('body.date', 'conflict', 'An event sign-in is dated on a day the event runs; leave `date` out for ' . $date . '.');
             }
             $dateField = isset($in['date']) ? 'body.date' : 'body.occurrence_id';
         } else {
             if (!isset($in['date'])) {
-                throw M::invalid('body.date', 'required', 'A park or kingdom sign-in needs a `date`.');
+                throw Problem::field('body.date', 'required', 'A park or kingdom sign-in needs a `date`.');
             }
             $date = (string) $in['date'];
             $dateField = 'body.date';
         }
         if ($date > $data->database_today()) {
-            throw M::invalid($dateField, 'date_in_future', 'A sign-in cannot be recorded for a day after today.');
+            throw Problem::field($dateField, 'date_in_future', 'A sign-in cannot be recorded for a day after today.');
         }
         self::requireRealDate($dateField, $date);
 
@@ -186,7 +186,7 @@ final class AttendanceWriteResource
         $id = $request->params['attendance_id'];
         $in = $request->input['body'];
         if ($in === []) {
-            throw M::invalid('body', 'required', 'Send at least one of `class_id`, `credits` and `date`.');
+            throw Problem::field('body', 'required', 'Send at least one of `class_id`, `credits` and `date`.');
         }
         $data = $ctx->domain(\ApiDataAttendance::class);
         // User decision 2026-12-02 (events are officer-only): a sign-in at a legacy player- or unit-owned event cannot be edited here.
@@ -205,7 +205,7 @@ final class AttendanceWriteResource
         }
         if (array_key_exists('date', $in)) {
             if ((string) $in['date'] > $data->database_today()) {
-                throw M::invalid('body.date', 'date_in_future', 'A sign-in cannot be dated after today.');
+                throw Problem::field('body.date', 'date_in_future', 'A sign-in cannot be dated after today.');
             }
             self::requireRealDate('body.date', (string) $in['date']);
             $changes['date'] = (string) $in['date'];
@@ -322,7 +322,7 @@ final class AttendanceWriteResource
     private static function requireRealDate(string $field, string $date): void
     {
         if (\Attendance::NormalizeAttendanceDate($date) !== $date) {
-            throw M::invalid($field, 'invalid', 'A sign-in needs a real date, 1983-01-01 or later.');
+            throw Problem::field($field, 'invalid', 'A sign-in needs a real date, 1983-01-01 or later.');
         }
     }
 }

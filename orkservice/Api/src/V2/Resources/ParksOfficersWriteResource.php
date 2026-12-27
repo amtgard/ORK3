@@ -61,10 +61,10 @@ final class ParksOfficersWriteResource
 
         $player = $ctx->playerScope($playerId);
         if ($player === null) {
-            throw ParkWriteSupport::invalid('body.player_id', 'not_found', 'There is no player with this id.');
+            throw Problem::field('body.player_id', 'not_found', 'There is no player with this id.');
         }
         if ($player['is_legend'] === true) {
-            throw ParkWriteSupport::invalid('body.player_id', 'invalid', 'A Legend cannot hold an office.');
+            throw Problem::field('body.player_id', 'invalid', 'A Legend cannot hold an office.');
         }
         $facts = $ctx->domain(\ApiFacts::class);
         $parkKingdom = (int) $facts->park_scope($parkId)['kingdom_id'];
@@ -75,7 +75,7 @@ final class ParksOfficersWriteResource
             || (int) ($facts->kingdom_scope($parkKingdom)['parent_kingdom_id'] ?? 0) === $home
         );
         if (!$inFamily) {
-            throw ParkWriteSupport::invalid('body.player_id', 'invalid', 'The player\'s home kingdom is not the park\'s kingdom or one related to it.');
+            throw Problem::field('body.player_id', 'invalid', 'The player\'s home kingdom is not the park\'s kingdom or one related to it.');
         }
 
         DomainResult::flat($ctx->domain(\ApiDataParks::class)->set_park_officer([

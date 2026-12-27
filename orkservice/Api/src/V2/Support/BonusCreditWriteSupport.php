@@ -20,9 +20,7 @@ final class BonusCreditWriteSupport
     public static function done(array $r): array
     {
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another change to this player\'s credit for this category is in progress; retry shortly.', [], [
-                'Retry-After' => (string) \ApiDataBonusCredits::BUSY_RETRY_AFTER,
-            ]);
+            throw Problem::busy('Another change to this player\'s credit for this category is in progress; retry shortly.', \ApiDataBonusCredits::BUSY_RETRY_AFTER);
         }
         if ((int) ($r['Status'] ?? 1) === 4 && isset($r['Field'])) {
             $message = DomainResult::sanitise((string) ($r['Detail'] ?? $r['Error'] ?? ''));
@@ -31,10 +29,5 @@ final class BonusCreditWriteSupport
             ]);
         }
         return (array) DomainResult::flat($r)->orThrow()->payload();
-    }
-
-    public static function invalid(string $field, string $code, string $message): Problem
-    {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [['field' => $field, 'code' => $code, 'message' => $message]]);
     }
 }

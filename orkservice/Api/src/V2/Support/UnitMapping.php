@@ -68,10 +68,10 @@ final class UnitMapping
             'player' => [
                 'player_id' => (int) $r['mundane_id'],
                 'persona' => (string) $r['persona'],
-                'park_id' => self::id($r['park_id'] ?? null),
-                'park_name' => self::id($r['park_id'] ?? null) === null ? null : self::text($r['park_name'] ?? null),
-                'kingdom_id' => self::id($r['kingdom_id'] ?? null),
-                'kingdom_name' => self::id($r['kingdom_id'] ?? null) === null ? null : self::text($r['kingdom_name'] ?? null),
+                'park_id' => Values::id($r['park_id'] ?? null),
+                'park_name' => Values::id($r['park_id'] ?? null) === null ? null : self::text($r['park_name'] ?? null),
+                'kingdom_id' => Values::id($r['kingdom_id'] ?? null),
+                'kingdom_name' => Values::id($r['kingdom_id'] ?? null) === null ? null : self::text($r['kingdom_name'] ?? null),
                 'active' => (int) ($r['active'] ?? 0) === 1,
                 'suspended' => (int) ($r['suspended'] ?? 0) === 1,
                 'is_legend' => (int) ($r['is_legend'] ?? 0) === 1,
@@ -85,11 +85,6 @@ final class UnitMapping
     {
         $t = strtolower(trim((string) $v));
         return in_array($t, ['company', 'household', 'event'], true) ? $t : null;
-    }
-
-    public static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
     }
 
     /** A legacy text column: '' means "none". */

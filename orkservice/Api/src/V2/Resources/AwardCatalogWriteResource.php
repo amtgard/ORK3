@@ -170,9 +170,7 @@ final class AwardCatalogWriteResource
     private static function unwrap(array $r): DomainResult
     {
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another change to the award catalogue is in progress; retry shortly.', [], [
-                'Retry-After' => (string) \ApiDataAwardCatalog::BUSY_RETRY_AFTER,
-            ]);
+            throw Problem::busy('Another change to the award catalogue is in progress; retry shortly.', \ApiDataAwardCatalog::BUSY_RETRY_AFTER);
         }
 
         return DomainResult::flat($r)->orThrow();
@@ -183,7 +181,7 @@ final class AwardCatalogWriteResource
     {
         $name = trim((string) $v);
         if ($name === '') {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [['field' => 'body.name', 'code' => 'required', 'message' => 'This field must not be blank.']]);
+            throw Problem::field('body.name', 'required', 'This field must not be blank.');
         }
 
         return $name;

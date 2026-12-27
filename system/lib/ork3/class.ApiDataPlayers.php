@@ -45,7 +45,7 @@ class ApiDataPlayers extends Ork3
             . ' a.event_id, a.event_calendardetail_id,'
             . ' COALESCE(NULLIF(a.park_id, 0), e.park_id, 0) AS park_id, COALESCE(p.name, ep.name) AS park_name,'
             . ' COALESCE(NULLIF(a.kingdom_id, 0), e.kingdom_id, 0) AS kingdom_id, COALESCE(k.name, ek.name) AS kingdom_name,'
-            . ' e.name AS event_name, c.name AS class_name, bw.persona AS entered_by'
+            . ' e.name AS event_name, e.event_id AS known_event_id, e.status AS event_status, c.name AS class_name, bw.persona AS entered_by'
             . ' FROM ' . DB_PREFIX . 'attendance a'
             . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = a.park_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = a.kingdom_id'
@@ -59,10 +59,7 @@ class ApiDataPlayers extends Ork3
             . ' ORDER BY a.date DESC, a.attendance_id DESC'
             . ' LIMIT ' . (int)($limit + 1)
         );
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataPlayers::attendance_page failed: SQLSTATE ' . $err[1]);
-        }
+        ApiDb::assert_ok($rs, 'ApiDataPlayers::attendance_page');
 
         $rows = [];
         while ($rs && $rs->Next()) {
@@ -335,9 +332,6 @@ class ApiDataPlayers extends Ork3
 
     private function assert_ok($rs, string $what): void
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataPlayers::' . $what . ' failed: SQLSTATE ' . $err[1]);
-        }
+        ApiDb::assert_ok($rs, 'ApiDataPlayers::' . $what);
     }
 }

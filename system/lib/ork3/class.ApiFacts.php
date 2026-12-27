@@ -110,10 +110,7 @@ class ApiFacts extends Ork3
             }
             $this->db->Clear();
             $rs = $this->db->DataSet(self::PLAYER_SCOPE_SELECT . 'm.mundane_id IN (' . implode(',', $list) . ')');
-            $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-            if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-                throw new \RuntimeException('ApiFacts query failed: SQLSTATE ' . $err[1]);
-            }
+            ApiDb::assert_ok($rs, 'ApiFacts query');
             $rows = [];
             while ($rs && $rs->Next()) {
                 $row = $rs->CurrentFieldSet();
@@ -410,6 +407,15 @@ class ApiFacts extends Ork3
         return $this->grantAuthority($player_id, $type, $id, $role, []);
     }
 
+    /** Whether the player holds any park or kingdom grant; without one they have no authority over any park or kingdom unless they are a global admin. */
+    public function holds_scope_grant(int $player_id): bool
+    {
+        return $player_id > 0 && $this->freshRow(
+            'SELECT authorization_id FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid AND (park_id > 0 OR kingdom_id > 0) LIMIT 1',
+            ['mid' => $player_id]
+        ) !== null;
+    }
+
     /** @param list<int> $visited kingdom ids already walked (HasAuthority's guard against a parent cycle) */
     private function grantAuthority(int $actor, string $type, int $id, string $role, array $visited): bool
     {
@@ -472,15 +478,7 @@ class ApiFacts extends Ork3
             $this->db->$name = $value;
         }
         $rs = $this->db->DataSet($sql);
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiFacts query failed: SQLSTATE ' . $err[1]);
-        }
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiFacts query');
     }
 
     /** Most specific non-zero column wins. */
@@ -538,10 +536,7 @@ class ApiFacts extends Ork3
             $this->db->$name = $value;
         }
         $rs = $this->db->DataSet($sql);
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiFacts query failed: SQLSTATE ' . $err[1]);
-        }
+        ApiDb::assert_ok($rs, 'ApiFacts query');
         $row = null;
         if ($rs && $rs->Next()) {
             $row = $rs->CurrentFieldSet();

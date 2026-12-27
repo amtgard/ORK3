@@ -11,12 +11,6 @@ use Ork\Api\Kernel\Problem;
 /** Small helpers shared by the three W-06 kingdom write resources. Static, no SQL. */
 final class KingdomWriteSupport
 {
-    /** 422 naming one body field. */
-    public static function invalid(string $field, string $code, string $message): Problem
-    {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [['field' => $field, 'code' => $code, 'message' => $message]]);
-    }
-
     /** 409 for a state conflict, with the reason as the detail. */
     public static function conflict(string $detail): Problem
     {
@@ -38,7 +32,7 @@ final class KingdomWriteSupport
     {
         $v = trim($value);
         if ($v === '') {
-            throw self::invalid($field, 'required', 'This field must not be blank.');
+            throw Problem::field($field, 'required', 'This field must not be blank.');
         }
         return $v;
     }

@@ -35,4 +35,16 @@ final class Problem extends \RuntimeException
         $out['request_id'] = $requestId;
         return $out;
     }
+
+    /** A 422 naming one input: `$field` is the full name, `body.<name>`, `query.<name>` or `body`. */
+    public static function field(string $field, string $code, string $message): self
+    {
+        return new self(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [['field' => $field, 'code' => $code, 'message' => $message]]);
+    }
+
+    /** The API's one answer to a lock that was not granted in time. */
+    public static function busy(string $detail, int $retryAfter): self
+    {
+        return new self(503, ErrorCodes::BUSY, 'Busy', $detail, [], ['Retry-After' => (string) $retryAfter]);
+    }
 }

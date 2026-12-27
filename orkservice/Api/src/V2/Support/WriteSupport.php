@@ -47,10 +47,10 @@ final class WriteSupport
         $sent = self::sent($body, $keys);
         $list = self::names($keys);
         if ($sent === []) {
-            throw self::invalid('body.' . $keys[0], 'required', 'Give exactly one of ' . $list . '.');
+            throw Problem::field('body.' . $keys[0], 'required', 'Give exactly one of ' . $list . '.');
         }
         if (count($sent) > 1) {
-            throw self::invalid('body.' . $sent[1], 'conflict', 'Give only one of ' . $list . '.');
+            throw Problem::field('body.' . $sent[1], 'conflict', 'Give only one of ' . $list . '.');
         }
         return $sent[0];
     }
@@ -75,7 +75,7 @@ final class WriteSupport
             return true;
         }
         $missing = array_values(array_diff($keys, $sent));
-        throw self::invalid('body.' . $missing[0], 'required', 'Give ' . self::names($keys) . ' together, or none of them.');
+        throw Problem::field('body.' . $missing[0], 'required', 'Give ' . self::names($keys) . ' together, or none of them.');
     }
 
     /**
@@ -90,7 +90,7 @@ final class WriteSupport
         if ($v === true || $v === 'true') {
             return;
         }
-        throw self::invalid('query.confirm', 'required', 'This operation changes or removes many records; repeat it with ?confirm=true.');
+        throw Problem::field('query.confirm', 'required', 'This operation changes or removes many records; repeat it with ?confirm=true.');
     }
 
     /**
@@ -192,12 +192,5 @@ final class WriteSupport
             $t = substr($t, 1, -1);
         }
         return str_contains($t, '"') ? null : $t;
-    }
-
-    private static function invalid(string $field, string $code, string $message): Problem
-    {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => $field, 'code' => $code, 'message' => $message],
-        ]);
     }
 }

@@ -798,10 +798,7 @@ class ApiDataQualAttempts extends Ork3
 
     private function check(mixed $rs, string $what): void
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataQualAttempts::' . $what . ' failed: SQLSTATE ' . $err[1]);
-        }
+        ApiDb::assert_ok($rs, 'ApiDataQualAttempts::' . $what);
     }
 
     /** @return array{Status:int,Error:string,Detail:mixed} */

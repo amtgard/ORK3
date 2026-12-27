@@ -148,53 +148,6 @@ class ApiDataAccount extends Ork3
         ];
     }
 
-    /**
-     * The grants a player holds, with the name of the scope each applies to. At most 500 rows.
-     *
-     * @return list<array{authorization_id:int,role:string,scope_type:string,scope_id:int,scope_name:?string,modified:string}>
-     */
-    public function own_authorizations(int $player_id): array
-    {
-        if ($player_id <= 0) {
-            return [];
-        }
-        $this->db->Clear();
-        $this->db->id = $player_id;
-        $rs = $this->db->DataSet(
-            'SELECT a.authorization_id, a.role, a.park_id, a.kingdom_id, a.event_id, a.unit_id, a.modified, '
-            . 'p.name AS park_name, k.name AS kingdom_name, e.name AS event_name, u.name AS unit_name FROM '
-            . DB_PREFIX . 'authorization a LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = a.park_id AND a.park_id > 0 LEFT JOIN '
-            . DB_PREFIX . 'kingdom k ON k.kingdom_id = a.kingdom_id AND a.kingdom_id > 0 LEFT JOIN '
-            . DB_PREFIX . 'event e ON e.event_id = a.event_id AND a.event_id > 0 LEFT JOIN '
-            . DB_PREFIX . 'unit u ON u.unit_id = a.unit_id AND a.unit_id > 0 '
-            . 'WHERE a.mundane_id = :id ORDER BY a.authorization_id LIMIT 500'
-        );
-        $out = [];
-        while ($rs && $rs->Next()) {
-            // Same precedence as the website's grant listing: unit, event, kingdom, park.
-            if ((int)$rs->unit_id > 0) {
-                [$type, $id, $name] = ['unit', (int)$rs->unit_id, (string)$rs->unit_name];
-            } elseif ((int)$rs->event_id > 0) {
-                [$type, $id, $name] = ['event', (int)$rs->event_id, (string)$rs->event_name];
-            } elseif ((int)$rs->kingdom_id > 0) {
-                [$type, $id, $name] = ['kingdom', (int)$rs->kingdom_id, (string)$rs->kingdom_name];
-            } elseif ((int)$rs->park_id > 0) {
-                [$type, $id, $name] = ['park', (int)$rs->park_id, (string)$rs->park_name];
-            } else {
-                [$type, $id, $name] = ['ork', 0, null];
-            }
-            $out[] = [
-                'authorization_id' => (int)$rs->authorization_id,
-                'role' => (string)$rs->role,
-                'scope_type' => $type,
-                'scope_id' => $id,
-                'scope_name' => $name,
-                'modified' => (string)$rs->modified,
-            ];
-        }
-        return $out;
-    }
-
     // ---- self-registration ------------------------------------------------------------------------
 
     /**
@@ -383,9 +336,6 @@ class ApiDataAccount extends Ork3
     /** DataSet never returns false: a failed query shows only in the SQLSTATE of the result. */
     private function fail_if_error($rs, string $method): void
     {
-        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
-        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
-            throw new \RuntimeException('ApiDataAccount::' . $method . ' failed: SQLSTATE ' . $err[1]);
-        }
+        ApiDb::assert_ok($rs, 'ApiDataAccount::' . $method);
     }
 }

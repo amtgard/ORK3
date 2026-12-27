@@ -119,9 +119,7 @@ final class QualSetsWriteResource
         $id = $request->params['qual_set_id'];
         $in = $request->input['body'];
         if ($in === []) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-                ['field' => 'body', 'code' => 'required', 'message' => 'Send at least one property to change.'],
-            ]);
+            throw Problem::field('body', 'required', 'Send at least one property to change.');
         }
         $changes = [];
         foreach (['name', 'rules_version'] as $k) {

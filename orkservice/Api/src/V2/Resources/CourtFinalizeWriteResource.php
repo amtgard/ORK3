@@ -7,7 +7,6 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
-use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
@@ -81,9 +80,7 @@ final class CourtFinalizeWriteResource
         $skip = is_array($body) && ($body['skip_remaining'] ?? false) === true;
         $r = $ctx->domain(\ApiDataCourts::class)->finalize_court($courtId, $ctx->actorId(), $ctx->token(), $skip);
         if (!empty($r['Busy'])) {
-            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'This court is being finalized by another request; retry shortly.', [], [
-                'Retry-After' => (string) \ApiDataAwards::BUSY_RETRY_AFTER,
-            ]);
+            throw Problem::busy('This court is being finalized by another request; retry shortly.', \ApiDataAwards::BUSY_RETRY_AFTER);
         }
         $d = DomainResult::flat($r)->orThrow()->detail();
 

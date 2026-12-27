@@ -12,6 +12,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\SearchAuthority;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Search (catalog section 14). Every query is a bound ApiDataSearch query; v2 never calls the legacy
@@ -175,9 +176,9 @@ final class SearchResource
             'id' => $id,
             'name' => $name,
             'abbreviation' => SearchAuthority::text($abbr),
-            'kingdom_id' => SearchAuthority::id($kingdomId),
+            'kingdom_id' => Values::id($kingdomId),
             'kingdom_name' => SearchAuthority::text($kingdomName),
-            'park_id' => SearchAuthority::id($parkId),
+            'park_id' => Values::id($parkId),
             'park_name' => SearchAuthority::text($parkName),
             'unit_type' => $unitType === '' ? null : $unitType,
             'active' => $active,
@@ -193,9 +194,9 @@ final class SearchResource
             'kind' => $kind,
             'name' => $name,
             'label' => ltrim($label, ': '),
-            'kingdom_id' => SearchAuthority::id($kingdomId),
+            'kingdom_id' => Values::id($kingdomId),
             'kingdom_name' => $k,
-            'park_id' => SearchAuthority::id($parkId),
+            'park_id' => Values::id($parkId),
             'park_name' => $p,
             'event_id' => $eventId,
             'event_name' => $eventName,

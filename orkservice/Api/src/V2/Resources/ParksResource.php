@@ -6,13 +6,12 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
-use Ork\Api\Kernel\DomainResult;
-use Ork\Api\Kernel\ErrorCodes;
-use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\ParkMapping;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Parks family, read side (catalog section 5): search, one park, its recurring days and its officers.
@@ -62,7 +61,7 @@ final class ParksResource
             'park_id' => $r['park_id'],
             'name' => $r['name'],
             'abbreviation' => self::text($r['abbreviation']),
-            'kingdom_id' => self::id($r['kingdom_id']),
+            'kingdom_id' => Values::id($r['kingdom_id']),
             'kingdom_name' => self::text($r['kingdom_name']),
             'active' => $r['active'] === 'Active',
         ], $rows), 'ParkSummary', null, static fn (): Subject => Subject::none());
@@ -111,7 +110,7 @@ final class ParksResource
     public function listDays(Request $request, Context $ctx): Result
     {
         $parkId = $request->params['park_id'];
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
 
         return Result::collection(ParkMapping::days($ctx, $parkId), 'ParkDay', null, static fn (): Subject => Subject::park($parkId));
     }
@@ -138,7 +137,7 @@ final class ParksResource
     public function listOfficers(Request $request, Context $ctx): Result
     {
         $parkId = $request->params['park_id'];
-        $this->requirePark($ctx, $parkId);
+        Exists::park($ctx, $parkId);
         $items = ParkMapping::officers($ctx, $parkId);
 
         // The officer tier of the real names is edit authority over the park (its own officers and its kingdom's), so
@@ -147,19 +146,6 @@ final class ParksResource
     }
 
     // ---- helpers -----------------------------------------------------------------------------------------------
-
-    /** A public route with a path id answers its own 404. */
-    private function requirePark(Context $ctx, int $parkId): void
-    {
-        if ($ctx->domain(\ApiFacts::class)->park_scope($parkId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
-        }
-    }
-
-    private static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
-    }
 
     private static function text(mixed $v): ?string
     {

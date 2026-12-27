@@ -48,9 +48,7 @@ final class ReportSupport
     /** A 422 on one query field (`$field` is the bare name; `query.` is prefixed here). The one `invalid()` of every report route. */
     public static function invalid(string $field, string $message, string $code = 'invalid'): Problem
     {
-        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
-            ['field' => 'query.' . $field, 'code' => $code, 'message' => $message],
-        ]);
+        return Problem::field('query.' . $field, $code, $message);
     }
 
     /** The `attendance_type` query value, 'all' when absent. @param array<string,mixed> $query */
@@ -216,12 +214,6 @@ final class ReportSupport
         throw new NotCacheable($value);
     }
 
-    /** Ids the legacy code stores as 0 or null map to null. */
-    public static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
-    }
-
     public static function text(mixed $v): ?string
     {
         if ($v === null) {
@@ -238,10 +230,5 @@ final class ReportSupport
         $s = is_string($v) ? substr(trim($v), 0, 10) : '';
 
         return preg_match('/^\d{4}-\d{2}-\d{2}$/', $s) === 1 && $s !== '0000-00-00' ? $s : null;
-    }
-
-    public static function truncationMeta(): array
-    {
-        return ['truncated' => ['type' => 'boolean', 'description' => 'True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.', 'example' => false]];
     }
 }

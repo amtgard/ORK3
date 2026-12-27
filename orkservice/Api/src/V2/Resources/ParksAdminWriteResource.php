@@ -7,12 +7,12 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
+use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\ParkMapping;
-use Ork\Api\V2\Support\ParkWriteSupport;
 
 /**
  * Parks family, write side, part 2: the two cross-kingdom operations, merging a park into another and
@@ -56,11 +56,11 @@ final class ParksAdminWriteResource
         Exists::park($ctx, $fromId);
         $intoId = (int) $request->input['body']['into_park_id'];
         if ($intoId === $fromId) {
-            throw ParkWriteSupport::invalid('body.into_park_id', 'conflict', 'A park cannot be merged into itself.');
+            throw Problem::field('body.into_park_id', 'conflict', 'A park cannot be merged into itself.');
         }
         $into = $ctx->domain(\ApiFacts::class)->park_scope($intoId);
         if ($into === null) {
-            throw ParkWriteSupport::invalid('body.into_park_id', 'not_found', 'There is no park with this id.');
+            throw Problem::field('body.into_park_id', 'not_found', 'There is no park with this id.');
         }
         $moved = $ctx->domain(\ApiDataParks::class)->park_player_count($fromId);
 
@@ -109,15 +109,15 @@ final class ParksAdminWriteResource
         $kingdomId = (int) $in['kingdom_id'];
         $current = $ctx->domain(\ApiDataParks::class)->park_identity($parkId);
         if ($ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
-            throw ParkWriteSupport::invalid('body.kingdom_id', 'not_found', 'There is no kingdom with this id.');
+            throw Problem::field('body.kingdom_id', 'not_found', 'There is no kingdom with this id.');
         }
         if ($current !== null && $current['kingdom_id'] === $kingdomId) {
-            throw ParkWriteSupport::invalid('body.kingdom_id', 'conflict', 'The park already belongs to this kingdom.');
+            throw Problem::field('body.kingdom_id', 'conflict', 'The park already belongs to this kingdom.');
         }
         $sent = isset($in['abbreviation']) ? strtoupper((string) $in['abbreviation']) : '';
         $abbreviation = $sent !== '' ? $sent : strtoupper((string) ($current['abbreviation'] ?? ''));
         if ($abbreviation !== '' && $ctx->domain(\ParkProfile::class)->CheckParkAbbreviationTaken($kingdomId, $abbreviation, $parkId)) {
-            throw ParkWriteSupport::invalid('body.abbreviation', 'conflict', 'This abbreviation is already used by another park of the destination kingdom; send a different one.');
+            throw Problem::field('body.abbreviation', 'conflict', 'This abbreviation is already used by another park of the destination kingdom; send a different one.');
         }
 
         DomainResult::flat($ctx->domain(\ApiDataParks::class)->transfer_park([
