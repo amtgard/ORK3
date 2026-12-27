@@ -31,6 +31,10 @@ class ImpPlanConnection
     /** How long an image link handed to a webhook works. */
     private const IMAGE_SECONDS = 3 * 86400;
 
+    /** The picture in a test post, 1080 x 1080. It ships with the code, so it is there on every server. */
+    private const SAMPLE_IMAGE = '/assets/images/imp-sample-post.jpg';
+    private const SAMPLE_SIZE = 1080;
+
     private const DISCORD_URL = '#^https://(?:(?:canary|ptb)\.)?discord(?:app)?\.com/api/(?:v\d{1,2}/)?webhooks/(\d{15,22})/([A-Za-z0-9_-]{40,100})/?$#D';
     private const DISCORD_API = 'https://discord.com/api/v10/webhooks/';
     private const DISCORD_CAPTION_MAX = 2000;
@@ -184,7 +188,7 @@ class ImpPlanConnection
             'group' => $this->scopeName($k, $p),
             'channel' => ['id' => $channelId, 'name' => (string) $channel['name'], 'platform' => (string) $channel['platform'], 'link' => (string) $channel['link']],
             'post' => ['id' => 0, 'caption' => 'This is a test from ORK Marketing.', 'date' => gmdate('Y-m-d'), 'time' => '18:00', 'time_zone' => 'UTC'],
-            'image' => ['url' => HERALDRY_KINGDOM_DEFAULT, 'alt_text' => 'A sample picture', 'width' => 0, 'height' => 0, 'credit' => ''],
+            'image' => ['url' => self::imageUrl(0), 'alt_text' => 'A sample picture', 'width' => self::SAMPLE_SIZE, 'height' => self::SAMPLE_SIZE, 'credit' => ''],
         ]);
         $sent = $this->deliverWebhook($secret, $body);
         return $sent['State'] === 'sent' ? $this->ok() : $this->fail($sent['Error']);
@@ -196,13 +200,15 @@ class ImpPlanConnection
 
     /**
      * Send the item, as saved at $version, to one of its connected channels.
-     * Refused exactly where Mark posted is (ImpPlanItem::outgoing).
+     * Refused exactly where Mark posted is (ImpPlanItem::outgoing), and when
+     * the image that would go is not $assetId, the one the sender was looking
+     * at (0 = none): a takedown can swap it without a new version.
      *
      * When an earlier send went out, or may have, the answer is Status 1 with
      * Confirm = true; the same call with $again sends anyway.
      * → State 'sent', Kind, Posted (the channel was marked posted), PostUrl.
      */
-    public function send(int $itemId, int $channelId, int $version, bool $again = false): array
+    public function send(int $itemId, int $channelId, int $version, int $assetId, bool $again = false): array
     {
         $items = new ImpPlanItem();
         $items->setActor($this->actor);
@@ -217,7 +223,7 @@ class ImpPlanConnection
             $conn = $refusal === null ? $this->connectionOf($channelId) : null;
             $secret = $conn === null ? null : $this->secretOf($conn);
             if ($refusal === null) {
-                $refusal = $this->sendRefusal($post, $conn, $secret, $again);
+                $refusal = $this->sendRefusal($post, $conn, $secret, $assetId, $again);
             }
             $sendId = 0;
             if ($refusal === null) {
@@ -309,7 +315,8 @@ class ImpPlanConnection
 
     /**
      * The image behind a signed link given to a webhook, for a caller with no
-     * session: {sendId}-{expires}-{signature}. Null once the link has
+     * session: {sendId}-{expires}-{signature}, where send 0 is a test post's
+     * sample picture. Null once the link has
      * expired, the item or image is gone, a photo in it was taken down or
      * Marketing is off for the group, so a takedown stops the link at once.
      *
@@ -320,6 +327,9 @@ class ImpPlanConnection
         if (!ImpSecret::isConfigured() || preg_match('/^(\d{1,10})-(\d{10})-([0-9a-f]{40})$/D', $token, $m) !== 1
             || !hash_equals(ImpSecret::sign($m[1] . '-' . $m[2], 'image'), $m[3]) || (int) $m[2] < time()) {
             return null;
+        }
+        if ((int) $m[1] === 0) {
+            return ['Path' => dirname(__DIR__, 3) . self::SAMPLE_IMAGE, 'Mime' => 'image/jpeg', 'Name' => 'sample.jpg'];
         }
         $px = DB_PREFIX;
         $r = $this->row(
@@ -362,7 +372,7 @@ class ImpPlanConnection
     // -----------------------------------------------------------------------
 
     /** Why this post can't go to this connection now, or null. $post: ImpPlanItem::outgoing(). */
-    private function sendRefusal(array $post, ?array $conn, ?array $secret, bool $again): ?array
+    private function sendRefusal(array $post, ?array $conn, ?array $secret, int $assetId, bool $again): ?array
     {
         if ($conn === null) {
             return $this->fail('This channel is not connected. Copy the post and publish it yourself.');
@@ -373,6 +383,9 @@ class ImpPlanConnection
         $caption = (string) $post['Caption'];
         if ($post['ImageProblem'] !== '') {
             return $this->fail($post['ImageProblem']);
+        }
+        if ((int) ($post['Image']['AssetId'] ?? 0) !== $assetId) {
+            return $this->fail('The picture for this post changed since you opened it. Check the new one, then send it.');
         }
         if (trim($caption) === '' && $post['Image'] === null) {
             return $this->fail('Write a caption or add an image first.');
@@ -508,9 +521,8 @@ class ImpPlanConnection
     {
         $image = null;
         if ($post['Image'] !== null) {
-            $link = $sendId . '-' . (time() + self::IMAGE_SECONDS);
             $image = [
-                'url' => ImpSuite::publicUrl('ImpPlan/sendimage/' . $link . '-' . ImpSecret::sign($link, 'image') . '.jpg'),
+                'url' => self::imageUrl($sendId),
                 'alt_text' => (string) $post['Image']['AltText'],
                 'width' => (int) $post['Image']['Width'],
                 'height' => (int) $post['Image']['Height'],
@@ -528,6 +540,13 @@ class ImpPlanConnection
             ],
             'image' => $image,
         ]);
+    }
+
+    /** The signed link sharedImage() answers. */
+    private static function imageUrl(int $sendId): string
+    {
+        $link = $sendId . '-' . (time() + self::IMAGE_SECONDS);
+        return ImpSuite::postImageUrl($link . '-' . ImpSecret::sign($link, 'image'));
     }
 
     private static function payload(array $data): string

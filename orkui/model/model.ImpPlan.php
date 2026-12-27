@@ -124,9 +124,9 @@ class Model_ImpPlan extends Model
     }
 
     /** → State, Kind, Posted, PostUrl; Status 1 with Confirm when it needs a second yes ($again). */
-    public function item_send(int $itemId, int $channelId, int $version, bool $again = false): array
+    public function item_send(int $itemId, int $channelId, int $version, int $assetId, bool $again = false): array
     {
-        return $this->connections()->send($itemId, $channelId, $version, $again);
+        return $this->connections()->send($itemId, $channelId, $version, $assetId, $again);
     }
 
     /** The image behind a webhook's signed link: Path, Mime, Name; null when the link no longer works. */

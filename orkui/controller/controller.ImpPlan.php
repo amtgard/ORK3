@@ -24,7 +24,8 @@ require_once __DIR__ . '/imp_page.php';
  * Route=ImpPlan/feed/{token40}.ics         a private calendar feed; no login (the token is the key);
  *                                          every refusal is the same bare 404
  * Route=ImpPlan/sendimage/{signed}.jpg     a sent post's image, for the webhook it went to; no login, the
- *                                          link is signed and expires; every refusal is the same bare 404
+ *                                          link is signed and expires, and is given out as
+ *                                          /imp-post/{signed}.jpg (ImpSuite::postImageUrl); every refusal is the same bare 404
  *
  * {s} is one route segment: 'a' (Amtgard), 'k{id}' or 'p{id}'. Every page
  * goes through the shared ImpPage::impGate(); this controller has no gate of

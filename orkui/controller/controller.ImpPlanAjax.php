@@ -27,7 +27,8 @@ require_once __DIR__ . '/imp_ajax.php';
  *   itemquick         scope, title, date, time, tz, channel_ids   -> item_id, chip
  *   itemstatus        item_id, to, unlock, via                    -> item_status, awaiting_ok
  *   itemchannel       item_id, channel_id, state, url, via        -> item_status, channel_state
- *   itemsend          item_id, channel_id, version, again         -> kind, posted, post_url; a refusal that a second
+ *   itemsend          item_id, channel_id, version, asset_id (the image shown, 0 = none), again
+ *                                                                 -> kind, posted, post_url; a refusal that a second
  *                                                                    yes can pass carries confirm: true
  *   itemmove          item_id, date, time (absent = keep), tz     -> item_id
  *   itemassign        item_id, assignee_id                        -> assignee_persona
@@ -286,7 +287,7 @@ class Controller_ImpPlanAjax extends Controller
             session_write_close();
         }
         ignore_user_abort(true);
-        $r = $this->ImpPlan->item_send($this->intPost('item_id'), $this->intPost('channel_id'), $this->intPost('version'), $this->boolPost('again'));
+        $r = $this->ImpPlan->item_send($this->intPost('item_id'), $this->intPost('channel_id'), $this->intPost('version'), $this->intPost('asset_id'), $this->boolPost('again'));
         if ((int) $r['Status'] !== 0 && !empty($r['Confirm'])) {
             $this->jsonOut(['status' => 1, 'confirm' => true, 'error' => (string) $r['Error']]);
         }

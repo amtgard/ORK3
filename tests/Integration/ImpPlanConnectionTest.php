@@ -168,7 +168,7 @@ final class ImpPlanConnectionTest extends TestCase
         [$asset, $key] = $this->image($id);
         $this->http->answers = [ImpPlanFakeHttp::answer(200, '{"id":"900","channel_id":"800"}')];
 
-        $r = $this->as($this->memberY)->send($id, $ch, $v);
+        $r = $this->press($this->memberY, $id, $ch, $v);
         $this->assertSame(0, $r['Status'], (string) $r['Error']);
         $this->assertTrue($r['Posted']);
         $this->assertSame('https://discord.com/channels/700/800/900', $r['PostUrl']);
@@ -187,7 +187,7 @@ final class ImpPlanConnectionTest extends TestCase
         $this->assertSame(['sent', 'discord', (string) $asset], [$send['state'], $send['kind'], (string) $send['imp_plan_asset_id']]);
         $this->assertSame(1, $this->rowCount('imp_plan_log', "entity = 'item' AND entity_id = {$id} AND action = 'channel_sent'"));
 
-        $again = $this->as($this->memberY)->send($id, $ch, (int) $this->item($id)['Version'], true);
+        $again = $this->press($this->memberY, $id, $ch, (int) $this->item($id)['Version'], true);
         $this->assertSame(1, $again['Status'], 'already posted');
         $this->assertCount(1, $this->http->sent);
     }
@@ -199,7 +199,7 @@ final class ImpPlanConnectionTest extends TestCase
         [$id, $v] = $this->post($ch, 'Hello');
         [$asset] = $this->image($id);
 
-        $r = $this->as($this->memberY)->send($id, $ch, $v);
+        $r = $this->press($this->memberY, $id, $ch, $v);
         $this->assertSame([0, 'webhook', false], [$r['Status'], $r['Kind'], $r['Posted']]);
         $this->assertSame('pending', $this->itemChannel($id, $ch)['state']);
 
@@ -213,7 +213,7 @@ final class ImpPlanConnectionTest extends TestCase
         $this->assertSame(['instagram', 'Hello'], [$d['channel']['platform'], $d['post']['caption']]);
         $this->assertStringNotContainsString('Team only title', $req['body']);
 
-        $this->assertSame(1, preg_match('#ImpPlan/sendimage/(.+)\.jpg$#', $d['image']['url'], $u));
+        $this->assertSame(1, preg_match('#/imp-post/(.+)\.jpg$#', $d['image']['url'], $u));
         $f = $this->as(0)->sharedImage($u[1]);
         $this->assertNotNull($f, 'the link works with no login');
         $this->assertSame((new ImpPlanAsset())->file($asset, 'full')['Path'], $f['Path']);
@@ -225,10 +225,10 @@ final class ImpPlanConnectionTest extends TestCase
         $this->assertStringNotContainsString('s3cretpath', (string) json_encode($item));
 
         // A second press asks first.
-        $second = $this->as($this->memberY)->send($id, $ch, (int) $item['Version']);
+        $second = $this->press($this->memberY, $id, $ch, (int) $item['Version']);
         $this->assertSame([1, true], [$second['Status'], $second['Confirm'] ?? false]);
         $this->assertCount(1, $this->http->sent);
-        $this->assertSame(0, $this->as($this->memberY)->send($id, $ch, (int) $item['Version'], true)['Status']);
+        $this->assertSame(0, $this->press($this->memberY, $id, $ch, (int) $item['Version'], true)['Status']);
         $this->assertCount(2, $this->http->sent);
     }
 
@@ -238,8 +238,8 @@ final class ImpPlanConnectionTest extends TestCase
         [$id, $v] = $this->post($ch, 'Hello');
         [$asset] = $this->image($id);
         $this->http->sent = [];
-        $this->as($this->memberY)->send($id, $ch, $v);
-        preg_match('#sendimage/(.+)\.jpg$#', json_decode($this->http->sent[0]['body'], true)['image']['url'], $u);
+        $this->press($this->memberY, $id, $ch, $v);
+        preg_match('#/imp-post/(.+)\.jpg$#', json_decode($this->http->sent[0]['body'], true)['image']['url'], $u);
         [$sendId, $exp, $sig] = explode('-', $u[1]);
         $c = $this->as(0);
         $this->assertNotNull($c->sharedImage($u[1]));
@@ -255,7 +255,7 @@ final class ImpPlanConnectionTest extends TestCase
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'hidden' WHERE imp_photo_id = {$photo}");
         $this->assertNull($c->sharedImage($u[1]), 'taken down');
         $sent = count($this->http->sent);
-        $r = $this->as($this->memberY)->send($id, $ch, (int) $this->item($id)['Version'], true);
+        $r = $this->press($this->memberY, $id, $ch, (int) $this->item($id)['Version'], true);
         $this->assertStringContainsString('taken down', $r['Error']);
         $this->assertCount($sent, $this->http->sent);
 
@@ -272,27 +272,27 @@ final class ImpPlanConnectionTest extends TestCase
         $ok = ImpPlanFakeHttp::answer(200, '{"id":"900","channel_id":"800"}');
         foreach ([ImpPlanFakeHttp::answer(0, '', false), ImpPlanFakeHttp::answer(429), ImpPlanFakeHttp::answer(400), ImpPlanFakeHttp::answer(404), ImpPlanFakeHttp::answer(302)] as $a) {
             $this->http->answers = [$a];
-            $r = $this->as($this->memberY)->send($id, $ch, $v);
+            $r = $this->press($this->memberY, $id, $ch, $v);
             $this->assertSame([1, 'failed'], [$r['Status'], $r['State'] ?? ''], (string) $a['Code']);
             $this->assertSame('pending', $this->itemChannel($id, $ch)['state']);
         }
         foreach ([ImpPlanFakeHttp::answer(502), ImpPlanFakeHttp::answer(0), new RuntimeException('boom')] as $a) {
             $this->http->answers = [$a];
-            $r = $this->as($this->memberY)->send($id, $ch, $v, true);
+            $r = $this->press($this->memberY, $id, $ch, $v, true);
             $this->assertSame([1, 'unknown'], [$r['Status'], $r['State'] ?? '']);
             $n = count($this->http->sent);
-            $this->assertTrue($this->as($this->memberY)->send($id, $ch, $v)['Confirm'] ?? false);
+            $this->assertTrue($this->press($this->memberY, $id, $ch, $v)['Confirm'] ?? false);
             $this->assertCount($n, $this->http->sent);
         }
         // A send still under way blocks another, even a confirmed one; a lost one turns unknown.
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_plan_send SET state = 'sending', sent_at = UTC_TIMESTAMP() WHERE imp_plan_item_id = {$id}");
         $n = count($this->http->sent);
-        $this->assertStringContainsString('right now', $this->as($this->memberY)->send($id, $ch, $v, true)['Error']);
+        $this->assertStringContainsString('right now', $this->press($this->memberY, $id, $ch, $v, true)['Error']);
         $this->assertCount($n, $this->http->sent);
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_plan_send SET sent_at = UTC_TIMESTAMP() - INTERVAL 10 MINUTE WHERE imp_plan_item_id = {$id}");
         $this->assertSame('unknown', $this->item($id)['Channels'][0]['LastSend']['State']);
         $this->http->answers = [$ok];
-        $this->assertTrue($this->as($this->memberY)->send($id, $ch, $v, true)['Posted']);
+        $this->assertTrue($this->press($this->memberY, $id, $ch, $v, true)['Posted']);
     }
 
     public function testSendIsRefusedWhereMarkPostedIsAndForAnOldCopy(): void
@@ -300,24 +300,78 @@ final class ImpPlanConnectionTest extends TestCase
         $ch = $this->connected('discord');
         [$id, $v] = $this->post($ch, 'Hello');
         $this->http->sent = [];
-        $this->assertSame(3, $this->as($this->outsider)->send($id, $ch, $v)['Status']);
-        $this->assertSame(3, $this->as(0)->send($id, $ch, $v)['Status']);
-        $this->assertSame(1, $this->as($this->memberY)->send($id, $ch, $v + 1)['Status'], 'not the version they saw');
+        $this->assertSame(3, $this->press($this->outsider, $id, $ch, $v)['Status']);
+        $this->assertSame(3, $this->press(0, $id, $ch, $v)['Status']);
+        $this->assertSame(1, $this->press($this->memberY, $id, $ch, $v + 1)['Status'], 'not the version they saw');
         $loose = $this->planChannel($this->K, $this->Y, 'discord', 'Loose');
-        $this->assertSame(1, $this->as($this->memberY)->send($id, $loose, $v)['Status'], 'a channel not on the item');
+        $this->assertSame(1, $this->press($this->memberY, $id, $loose, $v)['Status'], 'a channel not on the item');
         [$two, $v2] = $this->post($loose, 'Hi');
-        $this->assertStringContainsString('not connected', $this->as($this->memberY)->send($two, $loose, $v2)['Error']);
+        $this->assertStringContainsString('not connected', $this->press($this->memberY, $two, $loose, $v2)['Error']);
         [$long, $v3] = $this->post($ch, str_repeat('a', 2001));
-        $this->assertStringContainsString('2,000', $this->as($this->memberY)->send($long, $ch, $v3)['Error']);
+        $this->assertStringContainsString('2,000', $this->press($this->memberY, $long, $ch, $v3)['Error']);
 
         $settings = new ImpPlanChannel();
         $settings->setActor($this->yOfficer);
         $this->assertSame(0, $settings->saveSettings($this->K, $this->Y, ['NeedsOk' => true])['Status']);
-        $this->assertSame(1, $this->as($this->memberY)->send($id, $ch, $v)['Status'], 'waits for an OK');
+        $this->assertSame(1, $this->press($this->memberY, $id, $ch, $v)['Status'], 'waits for an OK');
         $this->assertSame([], $this->http->sent);
         $this->http->answers = [ImpPlanFakeHttp::answer(200, '{}')];
-        $r = $this->as($this->yOfficer)->send($id, $ch, $v);
+        $r = $this->press($this->yOfficer, $id, $ch, $v);
         $this->assertSame([0, true, ''], [$r['Status'], $r['Posted'], $r['PostUrl']], 'an officer may, and no link is made up');
+    }
+
+    public function testAPictureTheSenderDidNotSeeIsNeverSent(): void
+    {
+        $ch = $this->connected('discord');
+        [$id, $v] = $this->post($ch, 'Hello');
+        [$a] = $this->image($id);
+        [$b] = $this->image($id);
+        $photo = $this->impPhoto($this->K, $this->Y, $this->memberY);
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "imp_plan_asset_photo (imp_plan_asset_id, imp_photo_id) VALUES ({$a}, {$photo})");
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'hidden' WHERE imp_photo_id = {$photo}");
+        (new ImpPlanAsset())->onPhotoStatus($photo, 'hidden');
+        $this->assertSame($v, (int) $this->item($id)['Version'], 'a draft keeps its version');
+        foreach ([$a, 0] as $seen) {
+            $this->assertStringContainsString('picture for this post changed', $this->press($this->memberY, $id, $ch, $v, true, $seen)['Error']);
+        }
+        $this->assertSame([], $this->http->sent);
+        $this->http->answers = [ImpPlanFakeHttp::answer(200, '{"id":"900","channel_id":"800"}')];
+        $this->assertTrue($this->press($this->memberY, $id, $ch, $v, false, $b)['Posted']);
+    }
+
+    public function testATakedownTellsWhoeverSentAPostNobodyMarkedPosted(): void
+    {
+        $ch = $this->connected('instagram');
+        [$id, $v] = $this->post($ch, 'Hello');
+        [$asset] = $this->image($id);
+        $photo = $this->impPhoto($this->K, $this->Y, $this->memberY);
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "imp_plan_asset_photo (imp_plan_asset_id, imp_photo_id) VALUES ({$asset}, {$photo})");
+        $status = function (string $to) use ($photo): int {
+            $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = '{$to}' WHERE imp_photo_id = {$photo}");
+            return (int) (new ImpPlanAsset())->onPhotoStatus($photo, $to)['Notified'];
+        };
+        $this->assertSame(0, $status('hidden'), 'never sent');
+        $status('active');
+        $this->http->answers = [ImpPlanFakeHttp::answer(400)];
+        $this->press($this->memberY, $id, $ch, $v);
+        $this->assertSame(0, $status('hidden'), 'a send that failed never went out');
+        $status('active');
+        $this->http->answers = [];
+        $this->assertSame(0, $this->press($this->memberY, $id, $ch, $v)['Status']);
+        $this->assertSame(1, $status('hidden'));
+        $this->assertSame(0, $status('hidden'), 'once');
+        $notes = $this->pdo->query('SELECT message, link FROM ' . DB_PREFIX . "notification WHERE mundane_id = {$this->memberY} AND type = 'imp_plan'")->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertCount(1, $notes);
+        $this->assertStringContainsString('A photo you sent to Our instagram on', $notes[0]['message']);
+        $this->assertStringContainsString('&id=' . $id, $notes[0]['link']);
+
+        // Marked posted by someone else: the poster is told, not the sender as well.
+        $status('active');
+        $items = new ImpPlanItem();
+        $items->setActor($this->yOfficer);
+        $this->assertSame(0, $items->markChannel($id, $ch, 'posted', '', 'kit')['Status']);
+        $this->assertSame(1, $status('hidden'));
+        $this->assertSame(1, $this->rowCount('notification', "mundane_id = {$this->yOfficer} AND type = 'imp_plan'"));
     }
 
     public function testATestSendIsMarkedAsOne(): void
@@ -327,6 +381,10 @@ final class ImpPlanConnectionTest extends TestCase
         $d = json_decode($this->http->sent[0]['body'], true);
         $this->assertSame([true, 0], [$d['test'], $d['send_id']]);
         $this->assertSame(['url', 'alt_text', 'width', 'height', 'credit'], array_keys($d['image']), 'every field a real post has');
+        $this->assertSame(1, preg_match('#^http://[^/]+/imp-post/(0-\d+-[0-9a-f]{40})\.jpg$#', $d['image']['url'], $u));
+        $f = $this->as(0)->sharedImage($u[1]);
+        $size = getimagesize((string) $f['Path']);
+        $this->assertSame([$d['image']['width'], $d['image']['height'], 'image/jpeg'], [$size[0], $size[1], $size['mime']]);
         $this->http->answers = [ImpPlanFakeHttp::answer(410)];
         $this->assertStringContainsString('connect the channel again', $this->as($this->yOfficer)->test($this->K, $this->Y, $ch)['Error']);
         $this->assertSame(0, $this->rowCount('imp_plan_send', "imp_plan_channel_id = {$ch}"));
@@ -336,7 +394,7 @@ final class ImpPlanConnectionTest extends TestCase
     {
         $ch = $this->connected('website');
         [$id, $v] = $this->post($ch, 'Hello');
-        $this->assertSame(0, $this->as($this->memberY)->send($id, $ch, $v)['Status']);
+        $this->assertSame(0, $this->press($this->memberY, $id, $ch, $v)['Status']);
         $this->assertSame(1, $this->rowCount('imp_plan_send', "imp_plan_item_id = {$id}"));
         $items = new ImpPlanItem();
         $items->setActor($this->yOfficer);
@@ -364,6 +422,15 @@ final class ImpPlanConnectionTest extends TestCase
         $c->setActor($uid);
         $c->setHttp($this->http);
         return $c;
+    }
+
+    /** Press Send with the image the kit shows now, unless $assetId says otherwise. */
+    private function press(int $uid, int $id, int $ch, int $version, bool $again = false, ?int $assetId = null): array
+    {
+        foreach ($assetId === null ? (new ImpPlanAsset())->forItem($id) : [] as $a) {
+            $assetId ??= $a['Kind'] === 'image' && !$a['Blocked'] ? (int) $a['AssetId'] : null;
+        }
+        return $this->as($uid)->send($id, $ch, $version, $assetId ?? 0, $again);
     }
 
     /** What Discord says about a good webhook link. */

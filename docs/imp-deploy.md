@@ -307,7 +307,22 @@ define('IMP_SECRET_KEY', '<64 hex characters>');     // openssl rand -hex 32
 - The app container must be able to make outbound HTTPS requests to `discord.com`,
   `hooks.zapier.com` and `*.make.com`.
 - `IMP_PUBLIC_URL` must be right: Zapier and Make fetch the post's image from it, through a signed
-  link (`ImpPlan/sendimage/…`) that works for three days and stops at once if a photo is taken down.
+  link (`/imp-post/….jpg`) that works for three days and stops at once if a photo is taken down.
+- **Exempt `/imp-post/` from the bot protection in front of the site.** Zapier, Make and sites such as
+  Instagram fetch the image with no browser, so a Cloudflare challenge there makes posts fail or go out
+  without their picture, while the Planner still says they were sent. Add a rule in the CDN/WAF that
+  skips the challenge, and any bot or rate rule, when the URI path starts with `/imp-post/`, as is done
+  for `/ics/`. It is safe to open: nginx serves only signed links there, and the ORK checks each one.
+- The path itself comes from `nginx.ork3.config`, which is baked into the image: rebuild it (step 3).
+- **Check it from outside**, on a machine that isn't on the server's network. In the setup wizard tap
+  **Send a test**, copy `image: url` from the test in Zapier or Make, and run:
+
+  ```bash
+  curl -s -o /dev/null -w '%{http_code} %{content_type}\n' '<image url>'   # expect: 200 image/jpeg
+  ```
+
+  A `403` or `text/html` means the exemption isn't working yet. A `404` with a fresh link means the
+  image wasn't rebuilt.
 - Webhook links are accepted only for Zapier, Make and the exact hosts in `IMP_WEBHOOK_HOSTS`, so
   the server can't be pointed at an address inside its own network. Add only public hosts you trust.
 - After the deploy, connect a test Discord channel and send one post with an image, then one
@@ -354,6 +369,8 @@ define('IMP_SECRET_KEY', '<64 hex characters>');     // openssl rand -hex 32
 - [ ] `IMP_PUBLIC_URL` defined in production `config.php`
 - [ ] For connected channels only: `IMP_SECRET_KEY` defined and backed up, outbound HTTPS open, and
       one test post sent to Discord and one through Zapier or Make (6a)
+- [ ] For connected channels only: `/imp-post/` exempted from the CDN/WAF challenge, and a test image
+      link answers `200 image/jpeg` from outside (6a)
 - [ ] `/assets/imp/` answers 404; fpm `upload_max_filesize` 8M and `post_max_size` 10M
 - [ ] Upstream proxy body limit ≥ 10 MB
 - [ ] `DIR_IMP` defined in production `config.php`; `assets/imp/` writable by uid 33

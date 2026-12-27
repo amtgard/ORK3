@@ -1872,6 +1872,7 @@
             li.appendChild(head);
 
             var asset = Core.kitImage(item.Assets, r.defaultSize);
+            r.assetId = asset ? Number(asset.AssetId) || 0 : 0;   // what Send says the person saw
             // One tap for the words and the picture, then the channel; the rest waits under More.
             var acts = el('div', 'impl-kit-actions');
             var more = el('details', 'impl-kit-more');
@@ -1977,7 +1978,7 @@
     function sendRow(r, b, li, again) {
         if (isDirty()) { fail('Save your changes first, then send it.'); return; }
         busy(b, true);
-        Api.post('ImpPlanAjax/itemsend', { item_id: itemId, channel_id: r.channelId, version: Number(item.Version) || 0, again: again }).then(function (res) {
+        Api.post('ImpPlanAjax/itemsend', { item_id: itemId, channel_id: r.channelId, version: Number(item.Version) || 0, asset_id: r.assetId, again: again }).then(function (res) {
             say(res.posted ? 'Posted on ' + r.name + '.' : 'Sent. Check that it went out on ' + r.name + ', then tap Mark posted.');
             announce('Sent');
             return reloadQuiet();

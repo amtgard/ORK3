@@ -66,6 +66,9 @@ class ImpPlanAsset
     /** The takedown bell copy (§4.6), exact. */
     public const TAKEDOWN_COPY = 'A photo you posted on {channel} on {date} was taken down. Please remove that post.';
 
+    /** The same, to whoever sent a post that nobody has marked posted: it may be up. */
+    public const TAKEDOWN_SENT_COPY = 'A photo you sent to {channel} on {date} was taken down. If the post went out there, please remove it.';
+
     /** Statuses a takedown drops back to Draft. */
     private const RESET_FROM = ['ready', 'scheduled', 'awaiting_ok'];
 
@@ -669,7 +672,8 @@ class ImpPlanAsset
      * truth ($status names the change; a missing row counts as removed):
      * - hidden / removed: items in Ready, Scheduled or Waiting for OK that use
      *   it drop to Draft (log takedown_reset); each posted channel of those
-     *   items tells its poster once ("takedown" ledger, ref = channel id);
+     *   items tells its poster, and one the image was sent to but not marked
+     *   posted tells its sender, once ("takedown" ledger, ref = channel id);
      *   for removed, the files are deleted and the assets flagged gone.
      * - active (reinstated): the takedown ledger rows of items that are no
      *   longer blocked are cleared so a later takedown notifies again; nobody
@@ -1356,7 +1360,56 @@ class ImpPlanAsset
                 $notified++;
             }
         }
-        return [$reset, $notified];
+        return [$reset, $notified + $this->notifySenders($itemIds, $reminder)];
+    }
+
+    /**
+     * Zapier and Make sends stay pending until a person marks them posted, so
+     * a post can be up on a channel that isn't marked. Tell whoever sent an
+     * image that is now blocked, once per channel. → how many were told.
+     *
+     * @param list<int> $itemIds
+     */
+    private function notifySenders(array $itemIds, ImpPlanReminder $reminder): int
+    {
+        $px = DB_PREFIX;
+        $told = 0;
+        foreach ($itemIds as $itemId) {
+            $blocked = [];
+            foreach ($this->forItem((int) $itemId) as $a) {
+                if ($a['Blocked']) {
+                    $blocked[] = (int) $a['AssetId'];
+                }
+            }
+            if ($blocked === []) {
+                continue;
+            }
+            foreach ($this->rows(
+                "SELECT s.imp_plan_channel_id, s.sent_by, MAX(s.sent_at) AS sent_at, c.name, i.kingdom_id, i.park_id
+                   FROM {$px}imp_plan_send s
+                   JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = s.imp_plan_channel_id
+                   JOIN {$px}imp_plan_item i ON i.imp_plan_item_id = s.imp_plan_item_id
+                   LEFT JOIN {$px}imp_plan_item_channel ic
+                          ON ic.imp_plan_item_id = s.imp_plan_item_id AND ic.imp_plan_channel_id = s.imp_plan_channel_id
+                  WHERE s.imp_plan_item_id = :id AND s.imp_plan_asset_id IN (" . implode(',', $blocked) . ")
+                    AND s.state IN ('sending', 'sent', 'unknown') AND s.sent_by > 0
+                    AND (ic.state IS NULL OR ic.state <> 'posted')
+                  GROUP BY s.imp_plan_channel_id, s.sent_by, c.name, i.kingdom_id, i.park_id",
+                ['id' => (int) $itemId]
+            ) as $r) {
+                $message = strtr(self::TAKEDOWN_SENT_COPY, [
+                    '{channel}' => (string) $r['name'],
+                    '{date}' => gmdate('j M Y', (int) strtotime($r['sent_at'] . ' UTC')),
+                ]);
+                $link = ImpSuite::publicUrl(
+                    'ImpPlan/item/' . ImpAccess::scopeToken((int) $r['kingdom_id'], (int) $r['park_id']) . '&id=' . (int) $itemId
+                );
+                if ($reminder->notifyOnce((int) $itemId, 'takedown', (int) $r['imp_plan_channel_id'], (int) $r['sent_by'], $message, $link)) {
+                    $told++;
+                }
+            }
+        }
+        return $told;
     }
 
     /**

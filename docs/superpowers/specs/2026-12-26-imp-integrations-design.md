@@ -20,7 +20,9 @@ instead of copying the post over by hand.
 - A step by step wizard (`imp-plan-connect.js`) walks officers through Discord, Zapier or Make.
 - Officers and marketing leads connect, test and disconnect. Anyone who may mark a channel posted
   may send to it, including the officer's OK where the group asks for one.
-- What goes out is the saved item at the version the sender saw. An older copy is refused.
+- What goes out is the saved item at the version, and with the image, that the sender saw. Anything else
+  is refused.
+- A photo takedown also tells whoever sent a post that nobody has marked posted yet.
 - One connection per channel. Changing the channel's platform or removing it deletes the connection.
 - Discord posts ping nobody (`allowed_mentions` is empty).
 - The item's title never leaves the ORK, because the Planner says only the team sees it.
@@ -37,7 +39,7 @@ instead of copying the post over by hand.
   "event": "post.send", "version": 1, "test": false, "send_id": 12, "group": "Ambient Forest",
   "channel": {"id": 3, "name": "Park Instagram", "platform": "instagram", "link": "https://www.instagram.com/ambientforest"},
   "post": {"id": 40, "caption": "…", "date": "2027-04-02", "time": "18:00", "time_zone": "America/Chicago"},
-  "image": {"url": "https://…/index.php?Route=ImpPlan/sendimage/….jpg", "alt_text": "…", "width": 1080, "height": 1350, "credit": "Photo: …"}
+  "image": {"url": "https://…/imp-post/….jpg", "alt_text": "…", "width": 1080, "height": 1350, "credit": "Photo: …"}
 }
 ```
 

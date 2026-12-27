@@ -375,6 +375,19 @@ class ImpSuite
         return self::publicBase() . 'index.php?Route=' . $route;
     }
 
+    /**
+     * Where Zapier, Make and the sites behind them fetch a sent post's image.
+     * On a site served from the root it is the clean /imp-post/{token}.jpg
+     * (nginx.ork3.config), so the CDN can let automated fetchers through by
+     * path, as it does for /ics/. Anywhere else, the plain route.
+     */
+    public static function postImageUrl(string $token): string
+    {
+        return preg_match('#^(https?://[^/]+)/orkui/$#Di', self::publicBase(), $m) === 1
+            ? $m[1] . '/imp-post/' . $token . '.jpg'
+            : self::publicUrl('ImpPlan/sendimage/' . $token . '.jpg');
+    }
+
     // -----------------------------------------------------------------------
     // The header, in one call
     // -----------------------------------------------------------------------
