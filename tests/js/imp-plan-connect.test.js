@@ -27,6 +27,10 @@ test('every platform has every step with every service it offers', () => {
 test('the posting step names the app and action, maps image and caption, and warns that a test publishes', () => {
     const z = G.guide('post', 'zapier', 'instagram'), m = G.guide('post', 'make', 'facebook_page');
     assert.match(z.lines[0], /\*\*Instagram for Business\*\*, then \*\*Publish Photo\(s\)\*\*/);
+    // Facebook hides an Instagram account that isn't linked and ticked; the list is then just empty.
+    ['full control', 'tick both the page and the Instagram account', 'isn’t in the list'].forEach(s => assert.ok(z.lines.join(' ').includes(s), s));
+    assert.match(m.lines.join(' '), /full control of the page.*tick the page/);
+    assert.match(z.lines[z.lines.length - 1], /^Fill in its boxes/);
     assert.match(z.lines[1], /Business account/);
     assert.match(m.lines[0], /\*\*Facebook Pages\*\*, then \*\*Create a Post with Photos\*\*/);
     assert.deepEqual(z.pairs.slice(1, 3).map(p => p[1]), ['image: url', 'post: caption']);

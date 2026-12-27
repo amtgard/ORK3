@@ -35,17 +35,24 @@
 
     /*
      * app: the app to pick in Zapier or Make. zapier / make: its action, where
-     * known. need: what the account must be. warn: why it may not work.
+     * known. need: what the account must be. tips: more lines about signing in.
+     * warn: why it may not work.
      */
     var FIND_APP = 'We can’t promise that Zapier or Make can post there. Search their app list first. If it isn’t there, a posting service that you already use may be.';
     var TARGETS = {
         facebook_page: {
             app: 'Facebook Pages', zapier: 'Create Page Photo', make: 'Create a Post with Photos',
-            need: 'Sign in to Facebook as someone who runs the page.', place: ['Page', 'your page']
+            need: 'Sign in to Facebook as someone with full control of the page.',
+            tips: ['If Facebook asks what to share, tick the page.'],
+            place: ['Page', 'your page']
         },
         instagram: {
             app: 'Instagram for Business', zapier: 'Publish Photo(s)', make: 'Create a Photo Post',
             need: 'The Instagram account must be a Business account linked to a Facebook page. A personal account can’t be connected.',
+            tips: [
+                'Sign in to Facebook as someone with full control of that page. If it asks what to share, tick both the page and the Instagram account.',
+                'If your account isn’t in the list to choose from, check that it is linked to the page, then connect again and tick both.'
+            ],
             place: ['Account or page', 'your Instagram account']
         },
         bluesky: { app: 'Bluesky', zapier: 'Create Post' },
@@ -140,9 +147,8 @@
         return page('Tell ' + NAMES[service] + ' where to post', [
             (service === 'make' ? 'After the webhook, add a module' : 'After the trigger, add an action') + '. Pick ' + app + ', then '
                 + (action ? '**' + action + '**.' : 'the action that makes a new post.'),
-            t.need || 'Sign in to the account that posts should go to.',
-            'Fill in its boxes from the test post, like this:'
-        ], {
+            t.need || 'Sign in to the account that posts should go to.'
+        ].concat(t.tips || [], 'Fill in its boxes from the test post, like this:'), {
             pairs: (t.place ? [t.place] : []).concat([
                 ['Photo or image', 'image: url'],
                 ['Caption, message or text', 'post: caption'],
