@@ -731,6 +731,9 @@
             var copy = {};
             Object.keys(lk).forEach(function (k) { copy[k] = lk[k]; });
             copy.dark = band && band.stops ? band.stops[0] : '';
+            // White paper behind the words (or no band at all) is not the design's color.
+            var fill = isObj(opts.style) && isObj(opts.style.fill) ? opts.style.fill.stops : null;
+            if ((!copy.dark || copy.dark === PAPER) && Array.isArray(fill)) copy.dark = fill[0];
             lk = copy;
         }
         return lk;

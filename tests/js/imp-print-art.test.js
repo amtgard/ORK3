@@ -154,3 +154,20 @@ test('a tap on the plaque is not a tap on the photo under it', () => {
   assert.equal(Paint.hit(L, p.x + 2, p.y + p.h / 40), null);
   assert.equal(Paint.hit(L, L.trim.w / 2, p.y - 40).kind, 'photo');
 });
+
+test('a two-color photo keeps the color of the flyer when the words are on white paper', () => {
+  const dark = ground => {
+    const d = mk('photo_hero', 1, { ground, fill: { mode: 'solid', stops: ['#7a1020'], angle: 90 }, look: { kind: 'duotone', strength: 1 } });
+    let put = null;
+    const c = new Proxy({ canvas: { width: 60, height: 80 } }, {
+      get: (o, k) => k in o ? o[k] : k === 'getImageData' ? (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) })
+        : k === 'putImageData' ? i => { put = put || Array.from(i.data.slice(0, 3)); } : k === 'measureText' ? t => ({ width: t.length }) : () => ({ addColorStop() {} }),
+      set: (o, k, v) => { o[k] = v; return true; }
+    });
+    const L = lay(d), fd = Paint.forDoc(d, { photo: [{ naturalWidth: 600, naturalHeight: 400, width: 600, height: 400 }] }, { scale: 60 / L.trim.w, view: { x: 0, y: 0, w: L.trim.w, h: L.trim.h }, look: true });
+    Paint.paint(c, L, fd.assets, fd.opts);
+    return put;
+  };
+  assert.ok(dark('color')[0] > dark('color')[2], 'red, not navy or gray');
+  assert.deepEqual(dark('paper'), dark('color'));
+});

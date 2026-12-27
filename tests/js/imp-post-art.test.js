@@ -48,6 +48,21 @@ test('art layouts: the words stay on the colour, off the cut-out photo', () => {
   }
 });
 
+test('a big shape stops above the words when the mark in the corner is small or missing', () => {
+  for (const size of SIZES) for (const words of Object.keys(C.WORDS)) for (const side of ['left', 'right']) for (const { key: shape } of C.SHAPES) for (const badge of [null, { w: 100, h: 100 }]) for (const title of ['War', 'Rift War XII']) {
+    const L = C.frameLayout(size, 'bleed', opts({ title, words, side, shape, badge, wordmark: null, shield: { size: 'S' } }), m);
+    for (const t of L.texts) assert.ok(!over(L.art.mask, t.box), [size, words, side, shape, !!badge, title, t.role].join(' '));
+  }
+});
+
+test('the mark stays when the headline is long: it is made smaller, not left out with its room empty', () => {
+  const title = 'Kingdom Midreign Coronation Feast and Tournament at the Old Mill Fairground Park, with quests';
+  for (const [size, lay] of [['ig_square', 'bleed'], ['ig_square', 'shape'], ['ig_square', 'prints'], ['landscape', 'poster_headline']]) {
+    const L = C.frameLayout(size, lay, opts({ title, words: 'event', shield: { size: 'M' } }), (t, px) => t.length * px * 0.5);
+    assert.ok(L.badge, size + ' ' + lay);
+  }
+});
+
 test('art layouts: words on a card or a block are inside it', () => {
   for (const c of cases()) {
     if (c.lay !== 'block' && c.lay !== 'plaque') continue;

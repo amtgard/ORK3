@@ -2163,8 +2163,9 @@
         // Script faces are left to be chosen by hand: hard to read from across a room.
         var faces = Fonts ? Fonts.FONTS.filter(function (f) { return f.group !== 'script'; }) : [];
         var font = faces.length ? faces[Math.floor(Math.random() * faces.length)].key : '', mine = ++turn;
-        Promise.resolve(font ? Fonts.load(font) : false).then(function () { return !!font; }, function () { return false; }).then(function (ok) {
+        Promise.resolve(font ? Fonts.load(font) : null).then(function () {   // never rejects: a face that couldn't load says so in its state
             if (mine !== turn || !S.doc) return;
+            var ok = !!font && Fonts.state(font) === 'ready';
             var was = S.doc, best = null, least = Infinity;
             var o = { fonts: ok ? [font] : [], avoid: seenLays.concat(was.layout) };
             // The one that leaves out the fewest words; the first that keeps them all.

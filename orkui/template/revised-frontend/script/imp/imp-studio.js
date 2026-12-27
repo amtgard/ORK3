@@ -363,8 +363,9 @@
         // Script faces are left to be chosen by hand: a credit or an address set small in one is hard to read.
         var faces = FONTS.filter(function (f) { return f.group !== 'script'; });
         var mine = ++turn, font = faces[Math.floor(Math.random() * faces.length)].key;
-        loadFont(font).then(function () { return true; }, function () { return false; }).then(function (ok) {
+        loadFont(font).then(function () {   // never rejects: a face that couldn't load says so in its state
             if (!S.open || mine !== turn) return;
+            var ok = fontState[font] === 'ready';
             checkpoint();   // what was there is a step of its own
             var was = S.doc, want = imageWant(), lay = curLayout(), keys = SIZE_KEYS.filter(function (k) { return groupOf(k) === groupOf(was.size); });
             var o = {
@@ -375,10 +376,17 @@
             var best = null, least = Infinity;
             for (var i = 0; i < 12 && least > 0; i++) {
                 S.doc = Core.shuffleLook(was, o);
+                // A size with a default layout of its own (the profile picture) takes the new one only while it is in view.
+                SIZE_KEYS.forEach(function (k) {
+                    if (!Core.SIZES[k].frame) return;
+                    if (k === was.size) S.doc.layouts[k] = S.doc.lastLayout;
+                    else if (was.layouts[k]) S.doc.layouts[k] = was.layouts[k];
+                });
                 var lost = keys.reduce(function (n, k) { return n + Core.layoutIssues(layout(ctx, k), want).length * (k === was.size ? 10 : 1); }, 0);
                 if (lost < least) { least = lost; best = S.doc; }
             }
             S.doc = best;
+            if (ok) S.brandTouched.font = true;
             seen = seen.concat(best.lastLayout).slice(-5);
             syncControls();
             rebuildLooked();
@@ -1008,16 +1016,17 @@
         if (!M) { photo(); return; }
         if (A.dim) {
             // The same photo over the whole canvas; the shape shows it closer.
-            drawArtPhoto(c, key, Object.assign({}, L, { photo: { x: 0, y: 0, w: L.W, h: L.H }, at: null }), src, scale, mode);
+            var all = Object.assign({}, L, { photo: { x: 0, y: 0, w: L.W, h: L.H }, at: null });
+            drawArtPhoto(c, key, all, src, scale, mode);
             c.save();
-            c.globalAlpha = S.photo ? clamp(Core.veilAlpha(cols.ground, Core.brightest(photoLight(key, L), 32, 32, { x: 0, y: 0, w: 32, h: 32 }), 4.5), 0.72, 0.92) : 1;
+            c.globalAlpha = S.photo ? clamp(Core.veilAlpha(cols.ground, Core.brightest(photoLight(key, all), 32, 32, { x: 0, y: 0, w: 32, h: 32 }), 4.5), 0.72, 0.92) : 1;
             c.fillStyle = cols.ground;
             c.fillRect(0, 0, L.W, L.H);
             c.restore();
             drawPattern(c, L);
         } else ground();
         if (M.kind === 'letters') {
-            if (S.editing || L.ghost) return;
+            if (L.ghost || (mode === 'preview' && S.editing)) return;   // the editor or the stand-in shows them; a thumbnail still needs them
             var t = document.createElement('canvas');
             t.width = c.canvas.width;
             t.height = c.canvas.height;
@@ -1271,8 +1280,9 @@
     function badgeEdge(L) {
         var b = L && L.badge;
         if (!b || !S.badge || !S.badge.rim || b.backing !== 'none') return null;
-        if (layoutInfo(L.layout).poster) {
-            var s = Core.badgeSeparation(S.badge.rim, [posterCols().ground]);
+        // On the ground colour, or the plaque's white card.
+        if (layoutInfo(L.layout).poster || L.art) {
+            var s = Core.badgeSeparation(S.badge.rim, [L.layout === 'plaque' ? '#ffffff' : posterCols().ground]);
             return s.ok ? null : s.edge;
         }
         var a = b.art, on = null;
@@ -2173,7 +2183,9 @@
         k = cv.width / z.w;
         x.setTransform(k, 0, 0, k, 0, 0);
         // As if it were chosen, with a sample headline when there is none yet.
-        S.doc = Object.assign({}, d, { layouts: {}, lastLayout: cv.getAttribute('data-layout'), title: d.title || 'Your headline' });
+        var lays = {};
+        lays[key] = cv.getAttribute('data-layout');   // set on the size itself: the profile picture has a default of its own
+        S.doc = Object.assign({}, d, { layouts: lays, title: d.title || 'Your headline' });
         try { paint(x, key, k, S.looked || S.display, S.photo ? S.display.naturalWidth / S.photo.Width : 1, 'thumb'); } finally { S.doc = d; }
         if (layQueue.length) layRaf = window.requestAnimationFrame(layStep);
     }
@@ -2918,7 +2930,7 @@
         var known = function (key) { return Core.LAYOUTS.some(function (l) { return l.key === key; }); };
         if (!Core.SIZES[d.size]) d.size = 'ig_portrait';
         if (!known(d.lastLayout)) d.lastLayout = 'poster_headline';
-        if (!Core.WORDS[d.words]) d.words = '';
+        if (!Core.WORDS[d.words]) d.words = /^poster_/.test(d.lastLayout) ? d.lastLayout.slice(7) : '';   // saved before posts kept it
         [['shape', Core.SHAPES], ['edge', Core.EDGES], ['pattern', Core.PATTERNS]].forEach(function (p) {
             if (!p[1].some(function (x) { return x.key === d[p[0]]; })) d[p[0]] = p[1][0].key;
         });
@@ -4174,13 +4186,17 @@
         if (!Shell || typeof Shell.url !== 'function') return '';
         try { return String(Shell.url('print', query) || ''); } catch (e) { return ''; }
     }
-    // Where the view's crop is centred, as a point on the unturned photo (0..1).
+    // Where the subject is, as a point on the unturned photo (0..1): the photo's
+    // own focal point, until the view is framed by hand; then the middle of that
+    // crop, or an art layout's own point in it.
     function cropFocus() {
-        var key = S.doc.size, f = fitFor(key);
-        var r = cropFor(key, photoFrame(), photoFrame().at);
+        var key = S.doc.size, f = fitFor(key), own = { fx: clamp(+S.photo.FocalX || 0.5, 0, 1), fy: clamp(+S.photo.FocalY || 0.5, 0, 1) };
+        if (!S.doc.crops[key]) return own;
+        var R = photoFrame(), r = cropFor(key, R, R.at);
+        if (R.at) r = { x: r.x + r.w * R.at.x, y: r.y + r.h * R.at.y, w: 0, h: 0 };
         if (f.rot || f.flip) r = Core.unorientRect(r, S.photo.Width, S.photo.Height, f.rot, f.flip);
         var fx = (r.x + r.w / 2) / S.photo.Width, fy = (r.y + r.h / 2) / S.photo.Height;
-        if (!isFinite(fx) || !isFinite(fy)) return { fx: clamp(+S.photo.FocalX || 0.5, 0, 1), fy: clamp(+S.photo.FocalY || 0.5, 0, 1) };
+        if (!isFinite(fx) || !isFinite(fy)) return own;
         return { fx: clamp(fx, 0, 1), fy: clamp(fy, 0, 1) };
     }
     function studioHandoff() {

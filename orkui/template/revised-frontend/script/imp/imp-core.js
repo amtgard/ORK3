@@ -1097,17 +1097,16 @@
             { k: 0.75, name: false, line: true, pill: true }, { k: 0, name: false, line: true, pill: true },
             { k: 0, name: false, line: false, pill: true }, { k: 0, name: false, line: false, pill: false }
         ];
+        function markFor(t, cap) {
+            return t.k > 0 ? bestLockup(ms, o.badge, q.mark * o.k * t.k, t.name ? o.wordmark : null, q.arr || 'A', R.w, o.shield.backing, s, ink,
+                { nameCap: cap, align: centre ? 'center' : 'left' }) : null;
+        }
         var pick = null, whole = null, c = null;
         // Last, the photo's share: a headline is never cut to leave it room.
         for (var i = 0; i < 2 * tries.length && !pick && (i < tries.length || !whole); i++) {
             var t = tries[i % tries.length];
             c = { t: t };
-            var artH = q.mark * o.k * t.k;
-            c.mark = function (cap) {
-                return t.k > 0 ? bestLockup(ms, o.badge, artH, t.name ? o.wordmark : null, q.arr || 'A', R.w, o.shield.backing, s, ink,
-                    { nameCap: cap, align: centre ? 'center' : 'left' }) : null;
-            };
-            c.lk = c.mark(Math.floor(q.start / TITLE_LEAD));
+            c.lk = markFor(t, Math.floor(q.start / TITLE_LEAD));
             c.pf = t.pill && pillText ? fitCredit(pillFit, pillText, R.w - 0.05 * U, Math.round((award ? 0.032 : 0.04) * U), Math.max(F.caps, Math.round(0.024 * U))) : null;
             c.lf = t.line && lineText ? fitText(ms.sub, lineText, R.w, q.across ? 2 : 3, Math.round(0.045 * U * Math.sqrt(tall)), Math.max(F.text, Math.round(0.026 * U))) : null;
             c.pad = c.pf && !award ? { x: c.pf.px * 0.5, y: c.pf.px * 0.26 } : { x: 0, y: 0 };
@@ -1124,7 +1123,7 @@
         }
         c = pick || whole || c;
         var tH = c.tf.lines.length ? blockH(c.tf.lines.length, c.tf.px, LK) : (hasTitle ? 0 : blockH(1, q.min, LK));
-        if (c.lk && c.lk.namePx * TITLE_LEAD > c.tf.px && hasTitle) c.lk = c.mark(Math.floor(c.tf.px / TITLE_LEAD));
+        if (c.lk && c.lk.namePx * TITLE_LEAD > c.tf.px && hasTitle) c.lk = markFor(c.t, Math.floor(c.tf.px / TITLE_LEAD));
 
         // From the foot up: credit, line, headline, pill.
         var y = R.y + R.h - cH;
@@ -1290,7 +1289,9 @@
                 var from = col.lk ? (right ? W - R.x - R.w + col.lk.w : col.lk.x + col.lk.w) + pad : 0;
                 if (right && col.lk) nudgeLockup(col.lk, R.x + R.w - col.lk.w - col.lk.x, 0);
                 w = Math.min((col.top - pad) / (1 - cutY) * A, (W - from) / (1 - cutX));
-                putShape(right ? -w * cutX : W - w * (1 - cutX), Math.max(-w / A * cutY, (col.top - pad - w / A) / 2), w);
+                // Its foot stops at the words: only its top may run off the picture.
+                var spare = col.top - pad - w / A;
+                putShape(right ? -w * cutX : W - w * (1 - cutX), spare > 0 ? spare / 2 : spare, w);
             }
         } else if (kind === 'banners') {
             R = across ? part(0.5) : full;
