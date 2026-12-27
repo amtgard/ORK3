@@ -34,5 +34,6 @@
 		<li><a href='<?=UIR ?>Admin/parkactivity'>Park Activity</a></li>
 		<li><a href='<?=UIR ?>Admin/new_player_attendance'>New Player Attendance</a></li>
 		<li><a href='<?=UIR ?>Reports/release_utilization'>Release Feature Utilization</a></li>
+		<li><a href='<?=UIR ?>Reports/play_amtgard'>Park Search Activity</a></li>
 	</ul>
 </div>
