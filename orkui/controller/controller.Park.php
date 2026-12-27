@@ -322,6 +322,11 @@ class Controller_Park extends Controller
         $this->data['CanMergePlayers'] = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
 
+        // Marketing (IMP): the hero button, its badge, the profile links and the
+        // recruiting flyer link. Never fails: see Model_Imp::profile_page().
+        $this->load_model('Imp');
+        $this->data = array_merge($this->data, $this->Imp->profile_page('p' . (int)$park_id, $uid));
+
         $knConfigs  = Common::get_configs($this->session->kingdom_id, CFG_KINGDOM);
         $recsPublic = isset($knConfigs['AwardRecsPublic'])
             ? (bool)(int)$knConfigs['AwardRecsPublic']['Value']

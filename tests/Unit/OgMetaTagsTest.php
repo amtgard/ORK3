@@ -68,4 +68,13 @@ final class OgMetaTagsTest extends TestCase
     {
         $this->assertSame(ork_og_meta_tags(), ork_og_meta_tags(null));
     }
+
+    public function testATwitterCardIsAlwaysNamedAndOnlyTheKnownWideOneIsHonoured(): void
+    {
+        $this->assertStringEndsWith("\t\t<meta name=\"twitter:card\" content=\"summary\">\n", ork_og_meta_tags());
+        $wide = ork_og_meta_tags(array('card' => 'summary_large_image'));
+        $this->assertStringContainsString('name="twitter:card" content="summary_large_image"', $wide);
+        $this->assertStringNotContainsString('og:card', $wide);
+        $this->assertStringContainsString('content="summary"', ork_og_meta_tags(array('card' => '"><script>')));
+    }
 }

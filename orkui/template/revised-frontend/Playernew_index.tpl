@@ -1856,6 +1856,18 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 						</div>
 						<?php endif; ?>
 
+						<?php /* imp-entry:start */ ?>
+						<?php if ($isOwnProfile && !empty($ImpMyPhotos)): // Marketing: the player's own side of the photo library ?>
+						<div class="pna-card">
+							<div class="pna-card-title"><i class="fas fa-camera"></i> Photos</div>
+							<?php if (!empty($ImpMyPhotos['Donate'])): ?>
+							<div class="pna-officer-row"><a href="<?= UIR ?>Imp/donate">Share your photos</a></div>
+							<?php endif; ?>
+							<div class="pna-officer-row"><a href="<?= UIR ?>Imp/myphotos">My photos and tags</a></div>
+						</div>
+						<?php endif; ?>
+						<?php /* imp-entry:end */ ?>
+
 						<!-- Available Surveys: last in the column so it never pushes the
 						     player's own data down; the alerts strip above points here. -->
 						<div id="pna-surveys-body"><?php if ($isOwnProfile && !empty($SurveyAvailable)): /* shared card, see _survey_available_card.tpl */

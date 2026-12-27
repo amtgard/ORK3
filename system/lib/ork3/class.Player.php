@@ -2715,11 +2715,32 @@ class Player extends Ork3
                 'UPDATE ' . DB_PREFIX . 'legend_memory SET mundane_id = ' . $_lt . ' WHERE mundane_id = ' . $_lf,
                 'UPDATE ' . DB_PREFIX . 'legend_log SET mundane_id = ' . $_lt . ", cleared_json = CONCAT('{\"mergedFrom\":" . $_lf . ",\"cleared\":', cleared_json, '}') WHERE mundane_id = " . $_lf,
             ];
-            foreach ($_rehome as $_q) {
-                $this->db->Clear();
-                if (!$this->db->ExecuteChecked($_q)) {
-                    return ProcessingError('The merge was stopped before the player was removed: memories could not be moved.');
+            // Marketing (IMP) rows follow the survivor in the same transaction:
+            // both move, or the merge stops with nothing changed.
+            $this->db->BeginTrans();
+            $_stopped = '';
+            try {
+                foreach ($_rehome as $_q) {
+                    $this->db->Clear();
+                    if (!$this->db->ExecuteChecked($_q)) {
+                        $_stopped = 'memories';
+                        break;
+                    }
                 }
+                if ($_stopped === '' && !Ork3::$Lib->impaccess->mergePlayer($_lf, $_lt)) {
+                    $_stopped = 'Marketing records';
+                }
+            } catch (\Throwable $e) {
+                error_log('Player::MergePlayer: ' . $e->getMessage());
+                $_stopped = 'records';
+            }
+            if ($_stopped !== '') {
+                $this->db->RollbackTrans();
+            } elseif (!$this->db->CommitTrans()) {
+                $_stopped = 'records';
+            }
+            if ($_stopped !== '') {
+                return ProcessingError('The merge was stopped before the player was removed: ' . $_stopped . ' could not be moved.');
             }
 
             $sql = "DELETE FROM

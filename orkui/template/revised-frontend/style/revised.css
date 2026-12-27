@@ -3479,6 +3479,26 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 .pk-btn:hover { opacity: 0.85; }
 .pk-btn-white   { background: #fff; color: var(--pk-btn-txt); }
 .pk-btn-outline { background: rgba(255,255,255,0.15); color: #fff !important; border: 1px solid rgba(255,255,255,0.4); }
+/* IMP: requests waiting in the photo library queues, on the Kingdom/Park
+   hero's Marketing button. Solid red with white text reads on every hero
+   colour and banner, in both themes. */
+.imp-mkt-count {
+    display: inline-block;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    margin-left: 6px;
+    border-radius: 9px;
+    background: #c53030;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    vertical-align: 1px;
+    box-sizing: border-box;
+}
+.pk-btn .imp-mkt-count { margin-left: 0; }
 .pk-hero-has-banner .pk-hero-actions .pk-btn-outline:hover {
     background: rgba(0,0,0,0.72);
     opacity: 1;

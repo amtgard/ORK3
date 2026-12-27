@@ -336,6 +336,19 @@ class Controller_Event extends Controller
 
         $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
 
+        // Marketing's Promote menu in the hero: rows Key, Label, Icon, Route for
+        // members of the hosting scope (only shipped modules); [] when signed out.
+        // Everyone else signed in: where to share photos of a recent event ('' = nowhere).
+        $this->data['ImpPromoteActions'] = [];
+        $this->data['ImpDonateRoute'] = '';
+        if ($uid > 0) {
+            $this->load_model('Imp');
+            $this->data['ImpPromoteActions'] = $this->Imp->guarded(fn () => $this->Imp->suite_event_actions((int)$event_id), []);
+            if ($this->data['ImpPromoteActions'] === []) {
+                $this->data['ImpDonateRoute'] = $this->Imp->guarded(fn () => $this->Imp->donation_event_route((int)$event_id), '');
+            }
+        }
+
         $occurrencePage = ($detail_id > 0)
             ? $this->Event->get_occurrence_page_data(
                 $event_id,

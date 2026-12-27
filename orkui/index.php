@@ -45,6 +45,16 @@ if (empty($_REQUEST[ 'Route' ])) {
     $_REQUEST[ 'Route' ] = '';
 }
 
+// A printed code's short link: count the visit, go to where it points. Before
+// any controller, so it works logged out and with Marketing switched off.
+if (preg_match('#^Go/([a-z0-9]+)/?$#i', $_REQUEST['Route'], $_m)) {
+    header('Cache-Control: no-store');
+    header('Referrer-Policy: no-referrer');
+    $_prefetch = preg_match('/prefetch|preview/i', ($_SERVER['HTTP_SEC_PURPOSE'] ?? '') . ($_SERVER['HTTP_PURPOSE'] ?? '')) === 1;
+    header('Location: ' . Ork3::$Lib->implink->visit($_m[1], (string)($_SERVER['HTTP_USER_AGENT'] ?? ''), $_prefetch), true, 302);
+    exit;
+}
+
 // Redirect legacy index routes to their profile equivalents
 $_legacyRedirects = [
     'Park/index/'       => 'Park/profile/',

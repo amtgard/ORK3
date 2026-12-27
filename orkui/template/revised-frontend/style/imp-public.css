@@ -1,0 +1,152 @@
+/* ============================================================
+   IMP public pages: the shared chrome of Imp_public_head.tpl
+   (spec §4.4 "Public page chrome", Ruling R25). Used by the public
+   brand page (ImpBrand_public.tpl) and the Press Kit's public pages;
+   each page adds its own body styles in its own file.
+
+   - Chrome is neutral: --ork-* tokens on a card surface, never the
+     group's colours. The group's accent appears once, as the 4px
+     .imp-public-rule, and no text is ever set on it.
+   - The mark sits on a fixed white tile with a 1px token border, so a
+     dark or transparent mark reads in either theme (the same choice
+     imp-brand.css makes for its light preview ground).
+   - Every colour rule has its html[data-theme="dark"] twin.
+   - Text at least 12px; no sideways scroll at 360-390px; breakpoints
+     600 / 768 / 900.
+   ============================================================ */
+
+.imp-public {
+    max-width: 1100px;
+    margin: 0 auto 40px;
+    color: var(--ork-text);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .imp-public { color: var(--ork-text); }
+
+/* ── Header ───────────────────────────────────────────────── */
+
+.imp-public-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    padding: 12px 16px;
+    background: var(--ork-card-bg);
+    border: 1px solid var(--ork-border);
+    border-bottom: 0;
+    border-radius: var(--ork-radius-lg, 8px) var(--ork-radius-lg, 8px) 0 0;
+}
+html[data-theme="dark"] .imp-public-head {
+    background: var(--ork-card-bg);
+    border-color: var(--ork-border);
+}
+
+.imp-public-mark {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    padding: 4px;
+    box-sizing: border-box;
+    background: #ffffff;
+    border: 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-md, 6px);
+}
+html[data-theme="dark"] .imp-public-mark {
+    background: #ffffff;
+    border-color: var(--ork-border);
+}
+.imp-public-mark-img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+}
+
+.imp-public-titles { min-width: 0; }
+
+/* orkui.css boxes every heading and justifies every <p>: undo both here. */
+.imp-public .imp-public-name {
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    text-shadow: none;
+    font: 700 24px/1.2 "Open Sans", Helvetica, Arial, sans-serif;
+    color: var(--ork-text);
+    text-align: left;
+}
+html[data-theme="dark"] .imp-public .imp-public-name {
+    background: none;
+    border: 0;
+    text-shadow: none;
+    color: var(--ork-text);
+}
+
+.imp-public .imp-public-sub {
+    margin: 4px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ork-text-secondary);
+    text-align: left;
+}
+html[data-theme="dark"] .imp-public .imp-public-sub { color: var(--ork-text-secondary); }
+
+/* The one accent: an empty 4px bar in the group's primary colour.
+   The colour arrives as --imp-public-accent (a checked #rrggbb). */
+.imp-public-rule {
+    height: 4px;
+    margin-bottom: 12px;
+    background: var(--imp-public-accent, #14285a);
+    border-radius: 0 0 2px 2px;
+}
+html[data-theme="dark"] .imp-public-rule { background: var(--imp-public-accent, #14285a); }
+
+/* ── Body ─────────────────────────────────────────────────── */
+
+.imp-public-body { min-width: 0; }
+
+/* ── Not available ────────────────────────────────────────── */
+
+.imp-public-gone {
+    margin-top: 24px;
+    padding: 24px 20px;
+    background: var(--ork-card-bg);
+    border: 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-lg, 8px);
+}
+html[data-theme="dark"] .imp-public-gone {
+    background: var(--ork-card-bg);
+    border-color: var(--ork-border);
+}
+.imp-public .imp-public-gone-text {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ork-text);
+    text-align: left;
+}
+html[data-theme="dark"] .imp-public .imp-public-gone-text { color: var(--ork-text); }
+
+/* ── Narrow screens ───────────────────────────────────────── */
+
+@media (max-width: 768px) {
+    .imp-public .imp-public-name { font-size: 21px; }
+}
+
+@media (max-width: 600px) {
+    .imp-public { margin-bottom: 24px; }
+    .imp-public-head { gap: 12px; padding: 14px 12px; }
+    .imp-public-mark { width: 56px; height: 56px; }
+    .imp-public .imp-public-name { font-size: 19px; }
+    .imp-public .imp-public-sub { font-size: 13px; }
+    .imp-public-rule { margin-bottom: 12px; }
+    .imp-public-gone { padding: 18px 14px; }
+}

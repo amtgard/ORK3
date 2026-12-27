@@ -1,0 +1,112 @@
+[
+  {
+    "name": "weekly: every Saturday in December 2026",
+    "input": { "rule": { "Rule": "weekly", "Weekday": 6 }, "from": "2026-12-01", "to": "2026-12-31" },
+    "expected": ["2026-12-05", "2026-12-12", "2026-12-19", "2026-12-26"]
+  },
+  {
+    "name": "weekly: Mondays across the year end",
+    "input": { "rule": { "Rule": "weekly", "IntervalWeeks": 1, "Weekday": 1 }, "from": "2026-12-20", "to": "2027-01-15" },
+    "expected": ["2026-12-21", "2026-12-28", "2027-01-04", "2027-01-11"]
+  },
+  {
+    "name": "weekly: Start and Until bound the window",
+    "input": { "rule": { "Rule": "weekly", "Weekday": 7, "Start": "2026-12-12", "Until": "2027-01-03" }, "from": "2026-12-10", "to": "2027-01-10" },
+    "expected": ["2026-12-13", "2026-12-20", "2026-12-27", "2027-01-03"]
+  },
+  {
+    "name": "weekly: an IntervalWeeks on a weekly rule is ignored",
+    "input": { "rule": { "Rule": "weekly", "IntervalWeeks": 3, "Weekday": 6 }, "from": "2026-12-01", "to": "2026-12-31" },
+    "expected": ["2026-12-05", "2026-12-12", "2026-12-19", "2026-12-26"]
+  },
+  {
+    "name": "every 3 weeks: Thursdays from a Start inside the window",
+    "input": { "rule": { "Rule": "every_n_weeks", "IntervalWeeks": 3, "Weekday": 4, "Start": "2026-12-03" }, "from": "2026-12-01", "to": "2027-02-28" },
+    "expected": ["2026-12-03", "2026-12-24", "2027-01-14", "2027-02-04", "2027-02-25"]
+  },
+  {
+    "name": "every 3 weeks: the phase comes from a Start before the window",
+    "input": { "rule": { "Rule": "every_n_weeks", "IntervalWeeks": 3, "Weekday": 4, "Start": "2026-11-12" }, "from": "2026-12-01", "to": "2027-01-31" },
+    "expected": ["2026-12-03", "2026-12-24", "2027-01-14"]
+  },
+  {
+    "name": "every 3 weeks: a Start that is not the weekday begins on the next such weekday",
+    "input": { "rule": { "Rule": "every_n_weeks", "IntervalWeeks": 3, "Weekday": 4, "Start": "2026-12-01" }, "from": "2026-11-01", "to": "2027-01-31" },
+    "expected": ["2026-12-03", "2026-12-24", "2027-01-14"]
+  },
+  {
+    "name": "every 2 weeks: Saturdays across the year end",
+    "input": { "rule": { "Rule": "every_n_weeks", "IntervalWeeks": 2, "Weekday": 6, "Start": "2026-12-05" }, "from": "2026-12-01", "to": "2027-01-31" },
+    "expected": ["2026-12-05", "2026-12-19", "2027-01-02", "2027-01-16", "2027-01-30"]
+  },
+  {
+    "name": "monthly weekday: the 2nd Saturday",
+    "input": { "rule": { "Rule": "monthly_weekday", "Weekday": 6, "WeekOfMonth": 2 }, "from": "2026-12-01", "to": "2027-03-31" },
+    "expected": ["2026-12-12", "2027-01-09", "2027-02-13", "2027-03-13"]
+  },
+  {
+    "name": "monthly weekday: the last Friday (WeekOfMonth 5)",
+    "input": { "rule": { "Rule": "monthly_weekday", "Weekday": 5, "WeekOfMonth": 5 }, "from": "2026-12-01", "to": "2027-03-31" },
+    "expected": ["2026-12-25", "2027-01-29", "2027-02-26", "2027-03-26"]
+  },
+  {
+    "name": "monthly weekday: the 1st Monday",
+    "input": { "rule": { "Rule": "monthly_weekday", "Weekday": 1, "WeekOfMonth": 1 }, "from": "2026-12-01", "to": "2027-03-31" },
+    "expected": ["2026-12-07", "2027-01-04", "2027-02-01", "2027-03-01"]
+  },
+  {
+    "name": "monthly weekday: the 4th Sunday",
+    "input": { "rule": { "Rule": "monthly_weekday", "Weekday": 7, "WeekOfMonth": 4 }, "from": "2027-01-01", "to": "2027-04-30" },
+    "expected": ["2027-01-24", "2027-02-28", "2027-03-28", "2027-04-25"]
+  },
+  {
+    "name": "monthly day: day 31 falls on the last day of a shorter month (February)",
+    "input": { "rule": { "Rule": "monthly_day", "MonthDay": 31 }, "from": "2027-01-01", "to": "2027-04-30" },
+    "expected": ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"]
+  },
+  {
+    "name": "monthly day: day 31 in a leap February is the 29th",
+    "input": { "rule": { "Rule": "monthly_day", "MonthDay": 31 }, "from": "2028-01-15", "to": "2028-03-31" },
+    "expected": ["2028-01-31", "2028-02-29", "2028-03-31"]
+  },
+  {
+    "name": "monthly day: day 30",
+    "input": { "rule": { "Rule": "monthly_day", "MonthDay": 30 }, "from": "2027-01-01", "to": "2027-03-31" },
+    "expected": ["2027-01-30", "2027-02-28", "2027-03-30"]
+  },
+  {
+    "name": "monthly day: only the dates inside the window",
+    "input": { "rule": { "Rule": "monthly_day", "MonthDay": 15 }, "from": "2026-12-16", "to": "2027-02-14" },
+    "expected": ["2027-01-15"]
+  },
+  {
+    "name": "a window whose end is before its start is empty",
+    "input": { "rule": { "Rule": "weekly", "Weekday": 6 }, "from": "2026-12-31", "to": "2026-12-01" },
+    "expected": []
+  },
+  {
+    "name": "an unknown rule is empty",
+    "input": { "rule": { "Rule": "yearly", "Weekday": 6 }, "from": "2026-12-01", "to": "2026-12-31" },
+    "expected": []
+  },
+  {
+    "name": "a weekday outside 1-7 is empty",
+    "input": { "rule": { "Rule": "weekly", "Weekday": 0 }, "from": "2026-12-01", "to": "2026-12-31" },
+    "expected": []
+  },
+  {
+    "name": "every_n_weeks with an interval outside 1-12 is empty",
+    "input": { "rule": { "Rule": "every_n_weeks", "IntervalWeeks": 13, "Weekday": 6, "Start": "2026-12-05" }, "from": "2026-12-01", "to": "2026-12-31" },
+    "expected": []
+  },
+  {
+    "name": "an Until before the window is empty",
+    "input": { "rule": { "Rule": "weekly", "Weekday": 6, "Until": "2026-11-30" }, "from": "2026-12-01", "to": "2026-12-31" },
+    "expected": []
+  },
+  {
+    "name": "a bad from date is empty",
+    "input": { "rule": { "Rule": "weekly", "Weekday": 6 }, "from": "2026-02-30", "to": "2026-12-31" },
+    "expected": []
+  }
+]
