@@ -13,8 +13,8 @@
  * (error step_up_required / step_up_locked). Every response is Cache-Control: no-store.
  *
  * Step-up (password re-entry through Model_KeyPageSecurity, F-32 reuses it) is required
- * within the last 10 minutes before issue, request, rotate, and an update that adds scopes,
- * origins or IPs. Acting keys are only ever requested here (state 'pending'); the admin
+ * within the last 10 minutes before issue, request, rotate, and an update that widens the
+ * key (Model_AdminApi::update_widens). Acting keys are only ever requested here (state 'pending'); the admin
  * never sees or sets their secret. Route arguments past the third segment arrive as one
  * string ("update/12"), so the action and id are split here.
  */
@@ -40,15 +40,7 @@ class Controller_AdminApi extends Controller
         if (!$this->require_login('AdminApi/keys')) {
             return;
         }
-        $this->template = '../revised-frontend/AdminApi_keys.tpl';
-        $this->data['page_title'] = 'API Keys';
-        // The key pages load no third-party script (spec U18): the shell drops its tag-manager
-        // and analytics blocks, and the CSP below refuses anything not served from this host.
-        $this->data['suppress_third_party_scripts'] = true;
-        if (!headers_sent()) {
-            header('Cache-Control: no-store');
-            header("Content-Security-Policy: frame-ancestors 'none'; connect-src 'self'");
-        }
+        $this->open_page('AdminApi_keys.tpl', 'API Keys');
         if (!$this->is_admin()) {
             $this->data['KeysDenied'] = true;
             $this->data['Error'] = 'Only ORK admins can manage API keys.';
@@ -65,13 +57,7 @@ class Controller_AdminApi extends Controller
         if (!$this->require_login('AdminApi/usage')) {
             return;
         }
-        $this->template = '../revised-frontend/AdminApi_usage.tpl';
-        $this->data['page_title'] = 'API Usage';
-        $this->data['suppress_third_party_scripts'] = true;
-        if (!headers_sent()) {
-            header('Cache-Control: no-store');
-            header("Content-Security-Policy: frame-ancestors 'none'; connect-src 'self'");
-        }
+        $this->open_page('AdminApi_usage.tpl', 'API Usage');
         if (!$this->is_admin()) {
             $this->data['UsageDenied'] = true;
             $this->data['Error'] = 'Only ORK admins can view API usage.';
@@ -94,12 +80,8 @@ class Controller_AdminApi extends Controller
     /** The usageajax decision without exit(), for tests. Not routable (protected). */
     protected function usage_dispatch(string $path, string $verb, array $input): array
     {
-        $uid = (isset($this->session->user_id)) ? (int)$this->session->user_id : 0;
-        if ($uid <= 0) {
-            return ['status' => 5, 'error' => 'Not logged in.'];
-        }
-        if (!$this->is_admin()) {
-            return ['status' => 5, 'error' => 'Not authorized.'];
+        if (($refused = $this->refusal()) !== null) {
+            return $refused;
         }
         if ($verb !== 'GET') {
             return ['status' => 1, 'error' => 'method_not_allowed', 'detail' => 'usage reads need GET'];
@@ -148,17 +130,14 @@ class Controller_AdminApi extends Controller
      */
     protected function dispatch(string $path, string $verb, array $input, $csrf): array
     {
-        $uid = (isset($this->session->user_id)) ? (int)$this->session->user_id : 0;
-        if ($uid <= 0) {
-            return ['status' => 5, 'error' => 'Not logged in.'];
-        }
-        if (!$this->is_admin()) {
-            return ['status' => 5, 'error' => 'Not authorized.'];
+        if (($refused = $this->refusal()) !== null) {
+            return $refused;
         }
 
         $parts = explode('/', trim($path, '/'), 2);
         $action = strtolower($parts[0]);
         $id = (int)($parts[1] ?? ($input['id'] ?? 0));
+        $uid = (int)$this->session->user_id;
         $isMutation = in_array($action, self::MUTATIONS, true);
         if (!$isMutation && !in_array($action, self::READS, true)) {
             return ['status' => 1, 'error' => 'unknown_action'];
@@ -207,6 +186,27 @@ class Controller_AdminApi extends Controller
     }
 
     // ---- gate helpers -------------------------------------------------------
+
+    /** The key pages load no third-party script (spec U18): the shell drops its tag-manager and analytics blocks. */
+    private function open_page(string $template, string $title): void
+    {
+        $this->template = '../revised-frontend/' . $template;
+        $this->data['page_title'] = $title;
+        $this->data['suppress_third_party_scripts'] = true;
+        if (!headers_sent()) {
+            header('Cache-Control: no-store');
+            header("Content-Security-Policy: frame-ancestors 'none'; connect-src 'self'");
+        }
+    }
+
+    /** The envelope for a caller who is not a signed-in ORK admin, or null. */
+    private function refusal(): ?array
+    {
+        if ((int)($this->session->user_id ?? 0) <= 0) {
+            return ['status' => 5, 'error' => 'Not logged in.'];
+        }
+        return $this->is_admin() ? null : ['status' => 5, 'error' => 'Not authorized.'];
+    }
 
     private function is_admin(): bool
     {
@@ -391,13 +391,7 @@ class Controller_AdminApi extends Controller
         if (!$this->require_login('AdminApi/v1')) {
             return;
         }
-        $this->template = '../revised-frontend/AdminApi_v1.tpl';
-        $this->data['page_title'] = 'API v1 Readiness';
-        $this->data['suppress_third_party_scripts'] = true;
-        if (!headers_sent()) {
-            header('Cache-Control: no-store');
-            header("Content-Security-Policy: frame-ancestors 'none'; connect-src 'self'");
-        }
+        $this->open_page('AdminApi_v1.tpl', 'API v1 Readiness');
         if (!$this->is_admin()) {
             $this->data['V1Denied'] = true;
             $this->data['Error'] = 'Only ORK admins can view v1 usage.';
@@ -420,12 +414,8 @@ class Controller_AdminApi extends Controller
     /** The v1ajax decision without exit(), for tests. Not routable (protected). */
     protected function v1_dispatch(string $path, string $verb): array
     {
-        $uid = (isset($this->session->user_id)) ? (int)$this->session->user_id : 0;
-        if ($uid <= 0) {
-            return ['status' => 5, 'error' => 'Not logged in.'];
-        }
-        if (!$this->is_admin()) {
-            return ['status' => 5, 'error' => 'Not authorized.'];
+        if (($refused = $this->refusal()) !== null) {
+            return $refused;
         }
         if ($verb !== 'GET') {
             return ['status' => 1, 'error' => 'method_not_allowed', 'detail' => 'v1 reads need GET'];

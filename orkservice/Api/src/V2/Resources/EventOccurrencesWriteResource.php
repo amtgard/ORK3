@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\EventMapping as M;
+use Ork\Api\V2\Support\EventScheduleInput;
 
 /**
  * Events family, write side, part 2 (catalog section 7): add, change and delete an occurrence of an event, and
@@ -96,7 +97,7 @@ final class EventOccurrencesWriteResource
         M::requireOrgOwned($ctx, $eventId);
         $start = M::domainDateTime((string) $in['start']);
         $end = M::domainDateTime((string) $in['end']);
-        self::orderedDates($start, $end);
+        EventScheduleInput::orderedTimes($start, $end);
         $atParkId = (int) ($in['at_park_id'] ?? 0);
         if ($atParkId > 0 && $ctx->domain(\ApiFacts::class)->park_scope($atParkId) === null) {
             throw Problem::field('body.at_park_id', 'not_found', 'There is no park with this id.');
@@ -170,7 +171,7 @@ final class EventOccurrencesWriteResource
             $changes['event_type'] = M::EVENT_TYPES[(string) ($changes['event_type'] ?? '')] ?? null; // null clears
         }
         // The merged dates must stay in order (a date sent as null is not allowed by the schema).
-        self::orderedDates((string) ($changes['start'] ?? $cur['event_start']), (string) ($changes['end'] ?? $cur['event_end']), 'body.end');
+        EventScheduleInput::orderedTimes((string) ($changes['start'] ?? $cur['event_start']), (string) ($changes['end'] ?? $cur['event_end']), 'body.end');
 
         DomainResult::flat($data->update_occurrence($ctx->token(), $eventId, $occurrenceId, $changes))->orThrow();
 
@@ -237,15 +238,5 @@ final class EventOccurrencesWriteResource
         DomainResult::flat($ctx->domain(\ApiDataEvents::class)->set_current($ctx->token(), $request->params['event_id'], $request->params['occurrence_id']))->orThrow();
 
         return Result::noContent();
-    }
-
-    // ---- helpers -----------------------------------------------------------------------------------------------
-
-    /** 422 naming `$field` when the end is before the start (both 'Y-m-d H:i:s', so a string comparison orders them). */
-    private static function orderedDates(string $start, string $end, string $field = 'body.end'): void
-    {
-        if ($end < $start) {
-            throw Problem::field($field, 'minimum', '`end` must not be before `start`.');
-        }
     }
 }

@@ -771,12 +771,7 @@ class ApiDataQualAttempts extends Ork3
             $this->db->{$k} = $v;
         }
         $rs = $this->db->DataSet($sql);
-        $this->check($rs, $what);
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataQualAttempts::' . $what);
     }
 
     /**

@@ -8,7 +8,6 @@ use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
-use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\ReportSupport as RS;
 use Ork\Api\V2\Support\Values;
 
@@ -67,7 +66,7 @@ final class ReportsAwardsResource
             RS::legacyRows($ctx->domain(\Report::class)->ClassMasters(['KingdomId' => $k, 'ParkId' => $p]), 'Awards')
         ));
 
-        return self::list($res, 'ReportClassMaster');
+        return RS::collection($res, 'ReportClassMaster');
     }
 
     #[OA\Get(
@@ -106,7 +105,7 @@ final class ReportsAwardsResource
             ], RS::legacyRows($ctx->domain(\Report::class)->CrownQualed($k), 'Awards'));
         });
 
-        return self::list($res, 'ReportCrownQualified');
+        return RS::collection($res, 'ReportCrownQualified');
     }
 
     #[OA\Get(
@@ -162,7 +161,7 @@ final class ReportsAwardsResource
             ]), 'Guilds')
         ));
 
-        return self::list($res, 'ReportGuildEntry');
+        return RS::collection($res, 'ReportGuildEntry');
     }
 
     #[OA\Get(
@@ -211,7 +210,7 @@ final class ReportsAwardsResource
         }
         $res = RS::run($ctx, ['type' => $type, 'show' => $show, 'kingdom_id' => $k, 'park_id' => $p], self::TTL, fn (): array => $data->heraldry_rows($type, $show, $k, $p, RS::MAX_ROWS + 1));
 
-        return self::list($res, 'ReportHeraldryEntry');
+        return RS::collection($res, 'ReportHeraldryEntry');
     }
 
     #[OA\Get(
@@ -287,12 +286,6 @@ final class ReportsAwardsResource
             RS::legacyRows($ctx->domain(\Report::class)->$method(['KingdomId' => $k, 'ParkId' => $p]), $key)
         ));
 
-        return self::list($res, 'ReportQualifiedPlayer');
-    }
-
-    /** @param array{rows:array<int,array<string,mixed>>,truncated:bool} $res */
-    private static function list(array $res, string $schema): Result
-    {
-        return Result::collection($res['rows'], $schema, null, static fn (): Subject => Subject::none(), ['count' => count($res['rows']), 'truncated' => $res['truncated']]);
+        return RS::collection($res, 'ReportQualifiedPlayer');
     }
 }

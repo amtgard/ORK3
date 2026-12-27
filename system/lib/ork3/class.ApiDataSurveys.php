@@ -61,11 +61,7 @@ class ApiDataSurveys extends Ork3
             . ' ORDER BY a.created_at DESC, a.activity_id DESC'
             . ' LIMIT ' . (int)($limit + 1)
         );
-        $this->throwOnError($rs, 'activity_page');
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
+        $rows = ApiDb::rows_of($rs, 'ApiDataSurveys::activity_page');
         $next = null;
         if (count($rows) > $limit) {
             $rows = array_slice($rows, 0, $limit);
@@ -1197,12 +1193,7 @@ class ApiDataSurveys extends Ork3
         $this->db->Clear();
         $this->db->sid = $survey_id;
         $rs = $this->db->DataSet($sql);
-        $this->throwOnError($rs, $method);
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataSurveys::' . $method);
     }
 
     /**

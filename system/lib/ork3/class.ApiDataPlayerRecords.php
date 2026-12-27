@@ -96,12 +96,7 @@ class ApiDataPlayerRecords extends Ork3
             . ' WHERE d.mundane_id = :pid' . ($include_revoked ? '' : ' AND d.revoked = 0')
             . ' ORDER BY d.dues_id DESC LIMIT 200'
         );
-        $this->assertOk($rs, 'dues_list');
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataPlayerRecords::dues_list');
     }
 
     /**
@@ -202,12 +197,7 @@ class ApiDataPlayerRecords extends Ork3
             . ' LEFT JOIN ' . DB_PREFIX . 'mundane m ON a.revoked_by_id = m.mundane_id AND a.revoked_by_id > 0'
             . ' WHERE a.mundane_id = :pid AND a.revoked = 1 ORDER BY a.awards_id DESC LIMIT 200'
         );
-        $this->assertOk($rs, 'revoked_held_awards');
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataPlayerRecords::revoked_held_awards');
     }
 
     private function assertOk($rs, string $method): void

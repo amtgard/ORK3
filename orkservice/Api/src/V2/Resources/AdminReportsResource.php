@@ -55,7 +55,7 @@ final class AdminReportsResource
             'last_attendance' => Values::date($r['LastAttendance']),
         ], RS::legacyRows($ctx->domain(\Report::class)->GetInactiveKingdoms([]), 'Kingdoms')));
 
-        return self::list($res, 'AdminInactiveKingdom');
+        return RS::collection($res, 'AdminInactiveKingdom');
     }
 
     #[OA\Get(
@@ -98,7 +98,7 @@ final class AdminReportsResource
             'last_attendance' => Values::date($r['LastAttendance']),
         ], RS::legacyRows($ctx->domain(\Report::class)->GetInactiveParks(['KingdomId' => $k]), 'Parks')));
 
-        return self::list($res, 'AdminInactivePark');
+        return RS::collection($res, 'AdminInactivePark');
     }
 
     #[OA\Get(
@@ -223,12 +223,6 @@ final class AdminReportsResource
             'avg_visits_per_new_player' => (float) $r['AvgVisitsPerNewPlayer'],
         ], RS::legacyRows($ctx->domain(\Report::class)->GetNewPlayerAttendanceByKingdom(['StartDate' => $from, 'EndDate' => $to, 'AttendanceType' => $type]), 'Summary')));
 
-        return self::list($res, 'AdminNewPlayerKingdom');
-    }
-
-    /** @param array{rows:array<int,array<string,mixed>>,truncated:bool} $res */
-    private static function list(array $res, string $schema): Result
-    {
-        return Result::collection($res['rows'], $schema, null, static fn (): Subject => Subject::none(), ['count' => count($res['rows']), 'truncated' => $res['truncated']]);
+        return RS::collection($res, 'AdminNewPlayerKingdom');
     }
 }

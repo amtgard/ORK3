@@ -216,11 +216,12 @@ class Model_AdminApi extends Model
     /** @return array<int,array{day:string,calls:int,errors_4xx:int,errors_5xx:int,limited_429:int}> one entry per UTC day, zeros included */
     private function usage_daily(ApiUsage $u, array $filters, string $from, string $to): array
     {
+        $byDay = array_column($u->usage_by_day(['from' => $from, 'to' => $to] + $filters), null, 'day');
+        $zero = ['calls' => 0, 'errors_4xx' => 0, 'errors_5xx' => 0, 'limited_429' => 0];
         $out = [];
         for ($t = strtotime($from . ' UTC'), $end = strtotime($to . ' UTC'); $t <= $end; $t += 86400) {
             $day = gmdate('Y-m-d', $t);
-            $s = $u->usage_summary(['from' => $day, 'to' => $day] + $filters);
-            $out[] = ['day' => $day, 'calls' => $s['calls'], 'errors_4xx' => $s['errors_4xx'], 'errors_5xx' => $s['errors_5xx'], 'limited_429' => $s['limited_429']];
+            $out[] = ['day' => $day] + array_intersect_key($byDay[$day] ?? $zero, $zero);
         }
         return $out;
     }

@@ -290,9 +290,7 @@ final class RecommendationsReadResource extends RecommendationMapping
             }
         }
         if (count($given) !== 1) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Exactly one scope is required', null, [
-                ['field' => 'query.kingdom_id', 'code' => 'one_of', 'message' => 'Give exactly one of kingdom_id, park_id or player_id.'],
-            ]);
+            throw Problem::field('query.kingdom_id', 'one_of', 'Give exactly one of kingdom_id, park_id or player_id.');
         }
         return [array_key_first($given), reset($given)];
     }

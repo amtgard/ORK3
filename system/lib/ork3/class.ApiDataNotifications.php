@@ -60,11 +60,7 @@ class ApiDataNotifications extends Ork3
             . ' ORDER BY created_at DESC, notification_id DESC'
             . ' LIMIT ' . (int)($limit + 1)
         );
-        $this->assertOk($rs, 'notifications_page');
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
+        $rows = ApiDb::rows_of($rs, 'ApiDataNotifications::notifications_page');
         $next = null;
         if (count($rows) > $limit) {
             $rows = array_slice($rows, 0, $limit);

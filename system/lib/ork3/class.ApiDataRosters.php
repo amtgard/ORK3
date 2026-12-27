@@ -103,11 +103,7 @@ class ApiDataRosters extends Ork3
             . ' ORDER BY m.mundane_id'
             . ' LIMIT ' . (int)($limit + 1)
         );
-        $this->throwOnError($rs, 'roster_page');
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
+        $rows = ApiDb::rows_of($rs, 'ApiDataRosters::roster_page');
         $next = null;
         if (count($rows) > $limit) {
             $rows = array_slice($rows, 0, $limit);
@@ -164,12 +160,7 @@ class ApiDataRosters extends Ork3
                 . ' LIMIT ' . (int)self::MAX_DIRECTORY
             );
         }
-        $this->throwOnError($rs, 'officer_directory');
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataRosters::officer_directory');
     }
 
     /**
@@ -239,11 +230,7 @@ class ApiDataRosters extends Ork3
             . ' ORDER BY m.mundane_id'
             . ' LIMIT ' . (int)($limit + 1)
         );
-        $this->throwOnError($rs, 'status_reconciliation_page');
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
+        $rows = ApiDb::rows_of($rs, 'ApiDataRosters::status_reconciliation_page');
         $next = null;
         if (count($rows) > $limit) {
             $rows = array_slice($rows, 0, $limit);

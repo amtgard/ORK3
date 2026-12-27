@@ -295,14 +295,10 @@ final class CalendarResource
         $b = new \DateTimeImmutable($to . ' 00:00:00', new \DateTimeZone('UTC'));
         $days = (int) $a->diff($b)->format('%r%a');
         if ($days < 0) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Invalid range', null, [
-                ['field' => 'query.to', 'code' => 'range', 'message' => '`to` must not be before `from`.'],
-            ]);
+            throw Problem::field('query.to', 'range', '`to` must not be before `from`.');
         }
         if ($days + 1 > self::MAX_DAYS) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Range too long', null, [
-                ['field' => 'query.to', 'code' => 'range', 'message' => 'The range is at most ' . self::MAX_DAYS . ' days.'],
-            ]);
+            throw Problem::field('query.to', 'range', 'The range is at most ' . self::MAX_DAYS . ' days.');
         }
         return [$a->format('Y-m-d'), $b->modify('+1 day')->format('Y-m-d')];
     }

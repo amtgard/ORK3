@@ -8,6 +8,8 @@ use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
 use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
+use Ork\Api\Kernel\Result;
+use Ork\Api\Kernel\Subject;
 use Ork\Api\RateLimit\Limits;
 
 /**
@@ -31,9 +33,7 @@ final class ReportSupport
         $k = isset($q['kingdom_id']) ? (int) $q['kingdom_id'] : 0;
         $p = isset($q['park_id']) ? (int) $q['park_id'] : 0;
         if ($k > 0 && $p > 0) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Invalid scope', null, [
-                ['field' => 'query.park_id', 'code' => 'conflict', 'message' => 'Give kingdom_id or park_id, not both.'],
-            ]);
+            throw Problem::field('query.park_id', 'conflict', 'Give kingdom_id or park_id, not both.');
         }
 
         return [$k, $p];
@@ -49,6 +49,12 @@ final class ReportSupport
     public static function invalid(string $field, string $message, string $code = 'invalid'): Problem
     {
         return Problem::field('query.' . $field, $code, $message);
+    }
+
+    /** The collection answer for the output of run(). @param array{rows:array<int,array<string,mixed>>,truncated:bool} $res */
+    public static function collection(array $res, string $schema): Result
+    {
+        return Result::collection($res['rows'], $schema, null, static fn (): Subject => Subject::none(), ['count' => count($res['rows']), 'truncated' => $res['truncated']]);
     }
 
     /** The `attendance_type` query value, 'all' when absent. @param array<string,mixed> $query */

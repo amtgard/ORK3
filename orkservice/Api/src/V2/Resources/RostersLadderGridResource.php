@@ -7,11 +7,11 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
-use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\Exists;
 
 /**
  * Rosters family, part 3 (catalog section 13): the ladder award grid. Parts 1 and 2 are RostersResource and
@@ -76,14 +76,9 @@ final class RostersLadderGridResource
         $kingdomId = isset($q['kingdom_id']) ? (int) $q['kingdom_id'] : 0;
         $parkId = isset($q['park_id']) ? (int) $q['park_id'] : 0;
         if (($kingdomId > 0) === ($parkId > 0)) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Invalid scope', null, [
-                ['field' => 'query.kingdom_id', 'code' => 'required', 'message' => 'Pass exactly one of `kingdom_id` and `park_id`.'],
-            ]);
+            throw Problem::field('query.kingdom_id', 'required', 'Pass exactly one of `kingdom_id` and `park_id`.');
         }
-        $facts = $ctx->domain(\ApiFacts::class);
-        if ($parkId > 0 ? $facts->park_scope($parkId) === null : $facts->kingdom_scope($kingdomId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, $parkId > 0 ? 'Park not found' : 'Kingdom not found');
-        }
+        $parkId > 0 ? Exists::park($ctx, $parkId) : Exists::kingdom($ctx, $kingdomId);
         // GetLadderAwardGrid: RAW on success (ScopeName, LadderAwards, GridRows), a nested error Status otherwise.
         $r = $ctx->domain(\Report::class)->GetLadderAwardGrid(['KingdomId' => $kingdomId, 'ParkId' => $parkId, 'Token' => $ctx->token()]);
         if (is_array($r['Status'] ?? null)) {

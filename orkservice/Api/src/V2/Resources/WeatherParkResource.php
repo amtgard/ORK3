@@ -145,14 +145,10 @@ final class WeatherParkResource extends WeatherMapping
     {
         $newest = date('Y-m-d', time() - \Weather::ARCHIVE_LAG_DAYS * 86400 - 86400);
         if ($date > $newest) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Date too recent', null, [
-                ['field' => 'query.date', 'code' => 'too_recent', 'message' => 'Archive weather is published about ' . \Weather::ARCHIVE_LAG_DAYS . ' days late; ask for ' . $newest . ' or earlier.'],
-            ]);
+            throw Problem::field('query.date', 'too_recent', 'Archive weather is published about ' . \Weather::ARCHIVE_LAG_DAYS . ' days late; ask for ' . $newest . ' or earlier.');
         }
         if ($date < '1940-01-01') {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Date too old', null, [
-                ['field' => 'query.date', 'code' => 'too_old', 'message' => 'The archive starts on 1940-01-01.'],
-            ]);
+            throw Problem::field('query.date', 'too_old', 'The archive starts on 1940-01-01.');
         }
     }
 

@@ -175,11 +175,7 @@ class ApiDataPlayerModeration extends Ork3
         $this->db->Clear();
         $this->db->mid = $target_id;
         $rs = $this->db->DataSet('SELECT park_id, kingdom_id, event_id, unit_id, role FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid');
-        $this->check($rs, 'authority_covered');
-        $grants = [];
-        while ($rs && $rs->Next()) {
-            $grants[] = $rs->CurrentFieldSet();
-        }
+        $grants = ApiDb::rows_of($rs, 'ApiDataPlayerModeration::authority_covered');
         foreach ($grants as $g) {
             $role = (string)$g['role'];
             $park = (int)$g['park_id'];
@@ -246,11 +242,7 @@ class ApiDataPlayerModeration extends Ork3
         $this->db->Clear();
         $this->db->mid = $target_id;
         $rs = $this->db->DataSet('SELECT park_id, kingdom_id, role FROM ' . DB_PREFIX . 'officer WHERE mundane_id = :mid');
-        $this->check($rs, 'authority_covered');
-        $seats = [];
-        while ($rs && $rs->Next()) {
-            $seats[] = $rs->CurrentFieldSet();
-        }
+        $seats = ApiDb::rows_of($rs, 'ApiDataPlayerModeration::authority_covered');
         foreach ($seats as $seat) {
             $need = in_array((string)$seat['role'], ['Monarch', 'Regent', 'Prime Minister'], true) ? AUTH_CREATE : AUTH_EDIT;
             $ok = (int)$seat['park_id'] > 0

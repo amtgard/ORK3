@@ -312,9 +312,7 @@ final class EventsResource
     private function page(Context $ctx, string $opId, array $filters, array $q): Result
     {
         if (isset($filters['from'], $filters['to']) && $filters['from'] > $filters['to']) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Invalid window', null, [
-                ['field' => 'query.to', 'code' => 'minimum', 'message' => '`to` must not be before `from`.'],
-            ]);
+            throw Problem::field('query.to', 'minimum', '`to` must not be before `from`.');
         }
         $limit = (int) ($q['limit'] ?? self::DEFAULT_LIMIT);
         $after = null;

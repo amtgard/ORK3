@@ -158,9 +158,7 @@ final class MeResource
         $role = (string) $body['role'];
         $id = $type === 'admin' ? 0 : (int) ($body['id'] ?? 0);
         if ($type !== 'admin' && $id < 1) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'id required', null, [
-                ['field' => 'body.id', 'code' => 'required', 'message' => 'An id of 1 or more is required unless the type is admin.'],
-            ]);
+            throw Problem::field('body.id', 'required', 'An id of 1 or more is required unless the type is admin.');
         }
         $allowed = $ctx->domain(\AuthorizationGate::class)->check($ctx->actorId(), self::TYPES[$type], $id, $role);
         return Result::ok(['type' => $type, 'id' => $id, 'role' => $role, 'authorized' => $allowed], 'AuthorizationCheck', Subject::player($ctx->actorId()));

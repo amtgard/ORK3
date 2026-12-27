@@ -12,6 +12,8 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\CourtMapping;
+use Ork\Api\V2\Support\Exists;
+use Ork\Api\V2\Support\ReportSupport;
 use Ork\Api\V2\Support\Values;
 
 /**
@@ -61,28 +63,23 @@ final class CourtReportsResource
         $kingdomId = (int) ($q['kingdom_id'] ?? 0);
         $parkId = (int) ($q['park_id'] ?? 0);
         if ($kingdomId < 1 && $parkId < 1) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'a kingdom_id or park_id is required', null, [
-                ['field' => 'query.kingdom_id', 'code' => 'required', 'message' => 'Name a kingdom_id or a park_id.'],
-            ]);
+            throw Problem::field('query.kingdom_id', 'required', 'Name a kingdom_id or a park_id.');
         }
         $to = (string) ($q['to'] ?? date('Y-m-d'));
         $from = (string) ($q['from'] ?? date('Y-m-d', (int) strtotime('-6 months', (int) strtotime($to))));
-        $days = (int) round(((int) strtotime($to) - (int) strtotime($from)) / 86400);
+        $days = ReportSupport::days($from, $to) - 1;
         if ($days < 0 || $days > self::MAX_DAYS) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'the date window is out of range', null, [
-                ['field' => 'query.from', 'code' => 'out_of_range', 'message' => 'from must not be after to, and the window is at most ' . self::MAX_DAYS . ' days.'],
-            ]);
+            throw Problem::field('query.from', 'out_of_range', 'from must not be after to, and the window is at most ' . self::MAX_DAYS . ' days.');
         }
 
-        $facts = $ctx->domain(\ApiFacts::class);
         if ($parkId > 0) {
-            $park = $facts->park_scope($parkId);
-            if ($park === null || ($kingdomId > 0 && $park['kingdom_id'] !== $kingdomId)) {
+            $park = Exists::park($ctx, $parkId);
+            if ($kingdomId > 0 && $park['kingdom_id'] !== $kingdomId) {
                 throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
             }
             $kingdomId = $park['kingdom_id'];
-        } elseif ($facts->kingdom_scope($kingdomId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
+        } else {
+            Exists::kingdom($ctx, $kingdomId);
         }
 
         $rows = $ctx->domain(\Court::class)->getCourtReportList($kingdomId, $parkId, $from, $to);

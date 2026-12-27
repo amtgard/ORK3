@@ -79,12 +79,7 @@ class ApiDataUnits extends Ork3
             . ' ORDER BY u.name, u.unit_id'
             . ' LIMIT ' . (int)($limit + 1)
         );
-        $this->throwOnError($rs, 'unit_page');
-
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
+        $rows = ApiDb::rows_of($rs, 'ApiDataUnits::unit_page');
         $next = null;
         if (count($rows) > $limit) {
             $rows = array_slice($rows, 0, $limit);
@@ -125,12 +120,7 @@ class ApiDataUnits extends Ork3
             . ' ORDER BY m.persona, m.mundane_id'
             . ' LIMIT ' . (int)self::MAX_MEMBERS
         );
-        $this->throwOnError($rs, 'member_list');
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
-        return $rows;
+        return ApiDb::rows_of($rs, 'ApiDataUnits::member_list');
     }
 
     /**

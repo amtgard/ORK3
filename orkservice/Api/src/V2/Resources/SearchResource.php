@@ -6,7 +6,6 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
-use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
@@ -162,9 +161,7 @@ final class SearchResource
     {
         $q = trim((string) $raw);
         if (mb_strlen($q) < 2) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'search text too short', null, [
-                ['field' => 'query.q', 'code' => 'min_length', 'message' => 'Search text must be at least 2 characters after trimming.'],
-            ]);
+            throw Problem::field('query.q', 'min_length', 'Search text must be at least 2 characters after trimming.');
         }
         return $q;
     }

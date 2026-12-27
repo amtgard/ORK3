@@ -6,7 +6,6 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
-use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
@@ -59,9 +58,7 @@ final class ParksNearbyResource
         $to = isset($q['to']) ? (string) $q['to'] : gmdate('Y-m-d', $fromTs + (self::DEFAULT_SPAN_DAYS - 1) * 86400);
         $toTs = strtotime($to . ' 00:00:00 UTC');
         if ($toTs < $fromTs || ($toTs - $fromTs) > self::MAX_SPAN_DAYS * 86400) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Invalid date range', null, [
-                ['field' => 'query.to', 'code' => 'invalid', 'message' => '`to` must be on or after `from` and at most 31 days after it.'],
-            ]);
+            throw Problem::field('query.to', 'invalid', '`to` must be on or after `from` and at most 31 days after it.');
         }
 
         $rows = $ctx->cached(

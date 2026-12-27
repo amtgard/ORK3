@@ -10,6 +10,7 @@ class ApiIdempotency extends Ork3
 
     /** Seconds an in_progress record is trusted; an older one belongs to a process that died, before or after its write. */
     public const LEASE_SECONDS = 120;
+    private const RETENTION_SECONDS = 86400;
 
     /**
      * Opens (or finds) the record for this key.
@@ -26,7 +27,7 @@ class ApiIdempotency extends Ork3
         $this->db->actor_id = $actor_id;
         $this->db->operation = $operation;
         $this->db->key_hash = $key_hash;
-        $this->db->cutoff = date('Y-m-d H:i:s', time() - 24 * 3600);
+        $this->db->cutoff = date('Y-m-d H:i:s', time() - self::RETENTION_SECONDS);
         $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE api_key_id = :key_id AND actor_mundane_id = :actor_id'
             . ' AND operation = :operation AND idem_key_hash = :key_hash AND created_at < :cutoff');
 
@@ -65,12 +66,14 @@ class ApiIdempotency extends Ork3
             $result['state'] = (string) $row['created_at'] < date('Y-m-d H:i:s', time() - self::LEASE_SECONDS) ? 'unknown' : 'in_progress';
             return $result;
         }
+        return ['state' => 'replay'] + self::stored_answer($row) + $result;
+    }
+
+    /** @return array{status:int,body:string,headers:array<string,string>} */
+    private static function stored_answer(array $row): array
+    {
         $headers = json_decode((string) $row['response_headers'], true);
-        $result['state'] = 'replay';
-        $result['status'] = (int) $row['response_status'];
-        $result['body'] = (string) $row['response_body'];
-        $result['headers'] = is_array($headers) ? $headers : [];
-        return $result;
+        return ['status' => (int) $row['response_status'], 'body' => (string) $row['response_body'], 'headers' => is_array($headers) ? $headers : []];
     }
 
     /**
@@ -85,11 +88,10 @@ class ApiIdempotency extends Ork3
         if ($row === null || $row['state'] !== 'done' || !hash_equals((string) $row['request_hash'], $request_hash)) {
             return null;
         }
-        if ((string) $row['created_at'] < date('Y-m-d H:i:s', time() - 24 * 3600)) {
+        if ((string) $row['created_at'] < date('Y-m-d H:i:s', time() - self::RETENTION_SECONDS)) {
             return null; // past its retention: begin_request deletes it and the request runs as new
         }
-        $headers = json_decode((string) $row['response_headers'], true);
-        return ['status' => (int) $row['response_status'], 'body' => (string) $row['response_body'], 'headers' => is_array($headers) ? $headers : []];
+        return self::stored_answer($row);
     }
 
     /**

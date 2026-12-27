@@ -71,18 +71,14 @@ final class SessionsResource
         }
         $client = $client === '' ? 'api' : $client;
         if (stripos($client, 'ApiKey/') === 0) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'reserved client label', null, [
-                ['field' => 'body.client', 'code' => 'reserved', 'message' => 'Labels beginning with ApiKey/ are reserved.'],
-            ]);
+            throw Problem::field('body.client', 'reserved', 'Labels beginning with ApiKey/ are reserved.');
         }
         $keyId = $ctx->principal->keyId();
         $prefix = (string) ($ctx->principal->key['key_prefix'] ?? '');
         $label = substr($prefix === '' ? $client : $client . ' via ' . $prefix, 0, self::LABEL_MAX);
 
         if ($username === '') {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'blank username', null, [
-                ['field' => 'body.username', 'code' => 'required', 'message' => 'The username cannot be blank.'],
-            ]);
+            throw Problem::field('body.username', 'required', 'The username cannot be blank.');
         }
 
         // The address bucket first, so a refused address costs no lookup. Then the username bucket, keyed on the
@@ -103,9 +99,7 @@ final class SessionsResource
             throw new Problem(503, ErrorCodes::UNAVAILABLE, 'login bucket unavailable', 'The service is temporarily unavailable.', [], ['Retry-After' => '5']);
         }
         if ($weight === '') {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'blank username', null, [
-                ['field' => 'body.username', 'code' => 'required', 'message' => 'The username cannot be blank.'],
-            ]);
+            throw Problem::field('body.username', 'required', 'The username cannot be blank.');
         }
         $bucket = hash('sha256', $weight);
         try {

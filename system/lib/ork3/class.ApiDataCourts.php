@@ -96,18 +96,10 @@ class ApiDataCourts extends Ork3
      */
     private function withhold_deleted_recs(array $lines): array
     {
-        $vis = Ork3::$Lib->recommendationvisibility;
-        $dead = [];
+        $dead = $this->deleted_recs($lines);
         foreach ($lines as $i => $row) {
             $rid = (int)($row['RecommendationsId'] ?? 0);
-            if ($rid <= 0) {
-                continue;
-            }
-            if (!array_key_exists($rid, $dead)) {
-                $rec = $vis->loadRec($rid);
-                $dead[$rid] = $rec !== null && $rec['Deleted'];
-            }
-            if ($dead[$rid]) {
+            if (isset($dead[$rid])) {
                 // A citation copied word for word from that reason goes too while the line is not given; a given
                 // line's citation is what was read aloud and stays. (A Monarchy Only reason is already withheld by the domain.)
                 $reason = trim((string)($row['RecReason'] ?? ''));
@@ -120,6 +112,21 @@ class ApiDataCourts extends Ork3
             }
         }
         return $lines;
+    }
+
+    /** @param list<array<string,mixed>> $lines @return array<int,true> the lines' soft-deleted recommendations, by id */
+    private function deleted_recs(array $lines): array
+    {
+        $ids = [];
+        foreach ($lines as $row) {
+            $ids[] = (int)($row['RecommendationsId'] ?? 0);
+        }
+        if (!$ids) {
+            return [];
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT recommendations_id FROM ' . DB_PREFIX . 'recommendations WHERE deleted_by > 0 AND recommendations_id IN (' . implode(',', $ids) . ')');
+        return array_fill_keys(array_map('intval', array_column(ApiDb::rows_of($rs, 'ApiDataCourts::deleted_recs'), 'recommendations_id')), true);
     }
 
     // ---------------------------------------------------------------------------------------------------------

@@ -263,6 +263,6 @@ final class ReportsDirectoryResource
             RS::legacyRows($ctx->domain(\Report::class)->CustomAwards(['KingdomId' => $k, 'ParkId' => $p]), 'Awards')
         ));
 
-        return Result::collection($res['rows'], 'ReportCustomAward', null, static fn (): Subject => Subject::none(), ['count' => count($res['rows']), 'truncated' => $res['truncated']]);
+        return RS::collection($res, 'ReportCustomAward');
     }
 }

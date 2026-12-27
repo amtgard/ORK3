@@ -127,6 +127,12 @@ class ApiUsage extends Ork3
         return $this->grouped('client', $filters, $limit);
     }
 
+    /** @return array<int,array> rows grouped by UTC day; at most 1000 days */
+    public function usage_by_day(array $filters): array
+    {
+        return $this->grouped('day', $filters, 1000);
+    }
+
     // ---- needs-attention panel -------------------------------------
 
     public const ATTN_ERROR_5XX_RATE = 0.02;

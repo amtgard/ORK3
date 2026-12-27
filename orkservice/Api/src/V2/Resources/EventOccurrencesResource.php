@@ -7,13 +7,13 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
-use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\EventMapping as M;
 use Ork\Api\V2\Support\EventVisibility;
+use Ork\Api\V2\Support\ReportSupport;
 use Ork\Api\V2\Support\Values;
 
 /**
@@ -219,10 +219,8 @@ final class EventOccurrencesResource
         $q = $request->input['query'];
         $from = isset($q['from']) ? (string) $q['from'] : date('Y-m-d');
         $to = isset($q['to']) ? (string) $q['to'] : date('Y-m-d', (int) strtotime($from . ' +90 days'));
-        if ($to < $from || round((strtotime($to) - strtotime($from)) / 86400) > 366) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Invalid window', null, [
-                ['field' => 'query.to', 'code' => 'range', 'message' => '`to` must be on or after `from` and at most 366 days later.'],
-            ]);
+        if ($to < $from || ReportSupport::days($from, $to) - 1 > 366) {
+            throw Problem::field('query.to', 'range', '`to` must be on or after `from` and at most 366 days later.');
         }
         // PlayAmtgard needs the caller's Token, measures in miles, and returns status 4 (InvalidParameter, NESTED) for
         // no rows (no parent to confirm, so that is an empty list). All values passed are typed or schema dates.

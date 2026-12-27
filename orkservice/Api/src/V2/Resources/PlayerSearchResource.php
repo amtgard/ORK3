@@ -6,7 +6,6 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
-use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
@@ -71,22 +70,16 @@ final class PlayerSearchResource
         $query = $request->input['query'];
         $q = trim((string) $query['q']);
         if (mb_strlen($q) < 2) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'search text too short', null, [
-                ['field' => 'query.q', 'code' => 'min_length', 'message' => 'Search text must be at least 2 characters after trimming.'],
-            ]);
+            throw Problem::field('query.q', 'min_length', 'Search text must be at least 2 characters after trimming.');
         }
         $scope = (string) ($query['scope'] ?? 'global');
         $kingdomId = (int) ($query['kingdom_id'] ?? 0);
         $parkId = (int) ($query['park_id'] ?? 0);
         if (str_starts_with($scope, 'kingdom_') && $kingdomId < 1) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'kingdom_id required', null, [
-                ['field' => 'query.kingdom_id', 'code' => 'required', 'message' => 'A kingdom_id is required with a kingdom_* scope.'],
-            ]);
+            throw Problem::field('query.kingdom_id', 'required', 'A kingdom_id is required with a kingdom_* scope.');
         }
         if (str_starts_with($scope, 'park_') && $parkId < 1) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'park_id required', null, [
-                ['field' => 'query.park_id', 'code' => 'required', 'message' => 'A park_id is required with a park_* scope.'],
-            ]);
+            throw Problem::field('query.park_id', 'required', 'A park_id is required with a park_* scope.');
         }
 
         // Who may match real names and usernames is decided from the caller's own authority, never the request.

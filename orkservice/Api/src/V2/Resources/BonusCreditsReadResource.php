@@ -7,7 +7,6 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
-use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
@@ -56,9 +55,7 @@ final class BonusCreditsReadResource extends BonusCreditsMapping
         $type = (string) ($q['scope_type'] ?? '');
         $scopeId = Values::id($q['scope_id'] ?? null);
         if (!in_array($type, self::SCOPE_TYPES, true) || ($type !== 'ork' && $scopeId === null)) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'a scope is required', null, [
-                ['field' => 'query.scope_id', 'code' => 'required', 'message' => 'Name a scope_id for a kingdom or park scope.'],
-            ]);
+            throw Problem::field('query.scope_id', 'required', 'Name a scope_id for a kingdom or park scope.');
         }
         $r = DomainResult::flat($ctx->domain(\ApiDataBonusCredits::class)->read_categories($ctx->actorId(), $type, $type === 'ork' ? 0 : (int) $scopeId, (bool) ($q['archived'] ?? false)))->orThrow()->payload();
         // The actor passed the wrapper's gate: now a scope that does not exist (only an ORK admin can reach here with one) is a plain 404.
@@ -140,9 +137,7 @@ final class BonusCreditsReadResource extends BonusCreditsMapping
         $type = (string) ($q['scope_type'] ?? '');
         $hostId = (int) ($q['scope_id'] ?? 0);
         if (($type === '') !== ($hostId < 1)) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'scope_type and scope_id go together', null, [
-                ['field' => 'query.scope_id', 'code' => 'required', 'message' => 'Send scope_type and scope_id together, or neither.'],
-            ]);
+            throw Problem::field('query.scope_id', 'required', 'Send scope_type and scope_id together, or neither.');
         }
         $playerId = (int) $q['player_id'];
         $r = DomainResult::flat($ctx->domain(\ApiDataBonusCredits::class)->read_allowance(

@@ -178,8 +178,8 @@ class ApiAudit extends Ork3
                 return 0;
             }
             $minute = intdiv($this->now(), 60);
-            $index = $this->index($store);
-            foreach ($index as $h) {
+            $done = [];
+            foreach ($this->index($store) as $h) {
                 $meta = $this->meta($store, $h);
                 if ($meta !== null) {
                     if ($meta['minute'] >= $minute) {
@@ -193,14 +193,20 @@ class ApiAudit extends Ork3
                         $written++;
                     }
                 }
-                // Drop the entry, unless a new minute was opened for it meanwhile.
-                $this->with_index_lock($store, function () use ($store, $h, $minute): void {
-                    $now = $this->meta($store, $h);
-                    if ($now !== null && $now['minute'] >= $minute) {
-                        return;
+                $done[] = $h;
+            }
+            if ($done) {
+                // Drop the entries, except one a new minute was opened for meanwhile. When the lock is not had, the next flush drops them.
+                $this->with_index_lock($store, function () use ($store, $done, $minute): void {
+                    $drop = [];
+                    foreach ($done as $h) {
+                        $now = $this->meta($store, $h);
+                        if ($now === null || $now['minute'] < $minute) {
+                            $store->delete($this->k('meta.' . $h));
+                            $drop[] = $h;
+                        }
                     }
-                    $store->delete($this->k('meta.' . $h));
-                    $store->set($this->k('idx'), json_encode(array_values(array_diff($this->index($store), [$h]))), self::COUNTER_TTL);
+                    $store->set($this->k('idx'), json_encode(array_values(array_diff($this->index($store), $drop))), self::COUNTER_TTL);
                 });
             }
         } catch (\Throwable $e) {
@@ -351,15 +357,12 @@ class ApiAudit extends Ork3
                 }
                 return $store->set($this->k('meta.' . $h), $payload, self::COUNTER_TTL) !== false;
             });
-            if ($opened !== true) {
+            if (!$opened) {
                 return false;
             }
-            $minute_of_meta = $minute;
-        } else {
-            $minute_of_meta = $meta['minute'];
         }
 
-        $ck = $this->k('cnt.' . $minute_of_meta . '.' . $h);
+        $ck = $this->k('cnt.' . ($meta['minute'] ?? $minute) . '.' . $h);
         $n = $store->increment($ck, 1);
         if ($n === false) {
             $store->add($ck, 0, self::COUNTER_TTL);
@@ -443,7 +446,10 @@ class ApiAudit extends Ork3
             $this->db->last = $last;
             $rs = $this->db->DataSet(
                 'SELECT api_audit_id, ip FROM ' . DB_PREFIX . 'api_audit '
-                . "WHERE created_at < :cutoff AND ip <> '' AND api_audit_id > :last ORDER BY api_audit_id ASC LIMIT 1000"
+                . "WHERE created_at < :cutoff AND ip <> '' AND api_audit_id > :last"
+                // Already truncated: x.y.z.0, or at most three groups and '::'.
+                . " AND ip NOT REGEXP '^[0-9]+[.][0-9]+[.][0-9]+[.]0$' AND ip NOT REGEXP '^([0-9a-f]+:){1,3}:$'"
+                . ' ORDER BY api_audit_id ASC LIMIT 1000'
             );
             $batch = [];
             while ($rs && $rs->Next()) {

@@ -59,12 +59,7 @@ class ApiDataPlayers extends Ork3
             . ' ORDER BY a.date DESC, a.attendance_id DESC'
             . ' LIMIT ' . (int)($limit + 1)
         );
-        ApiDb::assert_ok($rs, 'ApiDataPlayers::attendance_page');
-
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = $rs->CurrentFieldSet();
-        }
+        $rows = ApiDb::rows_of($rs, 'ApiDataPlayers::attendance_page');
         $next = null;
         if (count($rows) > $limit) {
             $rows = array_slice($rows, 0, $limit);

@@ -178,9 +178,7 @@ final class RecapResource
     {
         $series = (string) ($request->input['query']['series'] ?? '');
         if (!in_array($series, self::SERIES, true)) {
-            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Invalid series', null, [
-                ['field' => 'query.series', 'code' => 'invalid', 'message' => 'The series must be traffic, signins or weekly_active_players.'],
-            ]);
+            throw Problem::field('query.series', 'invalid', 'The series must be traffic, signins or weekly_active_players.');
         }
         $data = $ctx->cached(['series' => $series], self::TTL, fn (): array => $this->guarded($ctx, function () use ($ctx, $series): array {
             $report = $ctx->domain(\Report::class);

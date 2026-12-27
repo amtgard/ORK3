@@ -611,26 +611,10 @@ class ApiKey extends Ork3
             if ($old['expires_at'] === null || $this->ts($old['expires_at']) <= $this->now() + self::PENDING_DAYS * 86400) {
                 $spec['expires_at'] = gmdate('Y-m-d H:i:s', $this->now() + self::ACTING_MAX_DAYS * 86400);
             }
-            // The "already pending" check and the insert run under a row lock on the old key, so a
-            // double-submitted rotate cannot create two pending successors.
-            $this->db->BeginTrans();
+            if (($refused = $this->begin_rotation($id, true)) !== null) {
+                return $refused;
+            }
             try {
-                $locked = $this->rows(
-                    'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = :id AND status = \'active\' FOR UPDATE',
-                    ['id' => $id]
-                );
-                if (!$locked) {
-                    $this->db->RollbackTrans();
-                    return $this->fail('conflict', 'Only an active key can be rotated');
-                }
-                $pending = $this->rows(
-                    'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = :id AND status = \'pending\'',
-                    ['id' => $id]
-                );
-                if ($pending) {
-                    $this->db->RollbackTrans();
-                    return $this->fail('conflict', 'A rotation of this key is already awaiting the owner');
-                }
                 $r = $this->create_request($spec, $actor_id, $id, $grace_days, true);
                 if (!$r['ok']) {
                     $this->db->RollbackTrans();
@@ -644,10 +628,8 @@ class ApiKey extends Ork3
                 return $this->fail('internal_error', 'The rotation could not be saved');
             }
             $this->write_audit('key.requested', $r['record']['api_key_id'], $actor_id, null, $r['record']);
-            if ($r['ok']) {
-                $this->write_audit('key.rotated', $id, $actor_id, $old, $r['record'], ['successor_id' => $r['record']['api_key_id'], 'grace_days' => $grace_days]);
-                $this->notices()->notify_owner_('rotated', $r['record']);
-            }
+            $this->write_audit('key.rotated', $id, $actor_id, $old, $r['record'], ['successor_id' => $r['record']['api_key_id'], 'grace_days' => $grace_days]);
+            $this->notices()->notify_owner_('rotated', $r['record']);
             return $r;
         }
 
@@ -658,43 +640,19 @@ class ApiKey extends Ork3
         if (isset($v['error'])) {
             return $v;
         }
-        // The successor and the old key's grace commit or roll back together, under a lock on the old key, so a rotate sent
-        // twice cannot leave two live successors.
-        $this->db->BeginTrans();
-        try {
-            $locked = $this->rows(
-                'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = :id AND status = \'active\' FOR UPDATE',
-                ['id' => $id]
-            );
-            $earlier = $this->rows(
-                'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = :id LIMIT 1',
-                ['id' => $id]
-            );
-        } catch (\Throwable $e) {
-            $this->db->RollbackTrans();
-            throw $e;
-        }
-        if (!$locked || $earlier) {
-            $this->db->RollbackTrans();
-            return $this->fail('conflict', !$locked ? 'Only an active key can be rotated' : 'This key was already rotated; rotate its successor, or issue a new key');
+        // The successor and the old key's grace commit or roll back together.
+        if (($refused = $this->begin_rotation($id, false)) !== null) {
+            return $refused;
         }
         $made = $this->insert_new($v['spec'], 'active', $actor_id, $id, 0, true);
         if (!$made['ok']) {
             $this->db->RollbackTrans();
             return $made;
         }
-        $graceEnd = $this->now() + $grace_days * 86400;
-        $newExpiry = ($old['expires_at'] !== null && $this->ts($old['expires_at']) < $graceEnd)
-            ? $old['expires_at'] : gmdate('Y-m-d H:i:s', $graceEnd);
-        if ($newExpiry !== $old['expires_at']) {
-            $n = $this->write(
-                'UPDATE ' . DB_PREFIX . 'api_key SET expires_at = :e WHERE api_key_id = :id AND status = \'active\'',
-                ['e' => $newExpiry, 'id' => $id]
-            );
-            if ($n !== 1) {
-                $this->db->RollbackTrans();
-                return $this->write_failed($n, 'The old key was changed concurrently');
-            }
+        $grace = $this->start_predecessor_grace($id, $grace_days);
+        if (!$grace['ok']) {
+            $this->db->RollbackTrans();
+            return $this->write_failed($grace['n'], 'The old key was changed concurrently');
         }
         if (!$this->db->CommitTrans()) {
             return $this->fail('internal_error', 'The rotation could not be saved');
@@ -702,6 +660,36 @@ class ApiKey extends Ork3
         $prev = $this->find_by_id($id);
         $this->write_audit('key.rotated', $id, $actor_id, $old, $prev, ['successor_id' => $made['record']['api_key_id'], 'grace_days' => $grace_days]);
         return ['ok' => true, 'key' => $made['key'], 'record' => $made['record'], 'previous' => $prev];
+    }
+
+    /**
+     * Opens the rotation's transaction with the old key locked, so a rotate sent twice cannot leave two successors. Returns
+     * the refusal, rolled back, or null with the transaction open.
+     */
+    private function begin_rotation(int $id, bool $acting): ?array
+    {
+        $this->db->BeginTrans();
+        try {
+            $locked = $this->rows(
+                'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = :id AND status = \'active\' FOR UPDATE',
+                ['id' => $id]
+            );
+            $successor = $this->rows(
+                'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = :id' . ($acting ? ' AND status = \'pending\'' : '') . ' LIMIT 1',
+                ['id' => $id]
+            );
+        } catch (\Throwable $e) {
+            $this->db->RollbackTrans();
+            throw $e;
+        }
+        if ($locked && !$successor) {
+            return null;
+        }
+        $this->db->RollbackTrans();
+        if (!$locked) {
+            return $this->fail('conflict', 'Only an active key can be rotated');
+        }
+        return $this->fail('conflict', $acting ? 'A rotation of this key is already awaiting the owner' : 'This key was already rotated; rotate its successor, or issue a new key');
     }
 
     /**

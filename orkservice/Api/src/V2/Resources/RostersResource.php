@@ -151,8 +151,8 @@ final class RostersResource
     {
         $q = $request->input['query'];
         $kingdomId = isset($q['kingdom_id']) ? (int) $q['kingdom_id'] : null;
-        if ($kingdomId !== null && $ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
+        if ($kingdomId !== null) {
+            Exists::kingdom($ctx, $kingdomId);
         }
 
         $items = [];
