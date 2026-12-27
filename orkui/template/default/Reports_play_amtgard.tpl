@@ -124,8 +124,8 @@ html[data-theme="dark"] .ps-block h2 { background:none; }
 	</div>
 
 	<div class="rp-table-area ps-block">
-		<h2>Parks people opened</h2>
-		<p class="ps-note">Every click is counted here, so one search can add several.</p>
+		<h2>Parks clicked on play.amtgard.com</h2>
+		<p class="ps-note">Every click in the search results is counted, so one search can add several. Visits to a park&rsquo;s page from anywhere else are not included.</p>
 		<div class="ps-scroll"><table class="ps-table">
 			<thead><tr><th>Park</th><th>Kingdom</th><th>Total</th><th>Map pin</th><th>Directions</th><th>Park page</th><th>Kingdom page</th></tr></thead>
 			<tbody>
