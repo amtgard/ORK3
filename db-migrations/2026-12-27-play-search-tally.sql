@@ -37,3 +37,14 @@ CREATE TABLE IF NOT EXISTS `ork_play_gap_tally` (
   `searches`  int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`day`, `latitude`, `longitude`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- Names for the areas above, looked up from Google once per area when the report
+-- is opened. Empty strings mean Google had no name for it (open water, say).
+CREATE TABLE IF NOT EXISTS `ork_play_area` (
+  `latitude`    decimal(4,1) NOT NULL,
+  `longitude`   decimal(5,1) NOT NULL,
+  `city`        varchar(100) NOT NULL DEFAULT '',
+  `province`    varchar(100) NOT NULL DEFAULT '',
+  `postal_code` varchar(20)  NOT NULL DEFAULT '',
+  PRIMARY KEY (`latitude`, `longitude`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

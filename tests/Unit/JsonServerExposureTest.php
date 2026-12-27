@@ -118,7 +118,7 @@ final class JsonServerExposureTest extends TestCase
             'Authorization/ListSessionsForToken', 'Authorization/HasAuthority', 'Authorization/HasUnitOfficerAuthority',
             'Authorization/IsAuthorized', 'Player/SaveDietaryPreferences', 'Player/GetDietaryPreferences',
             'Player/DismissWhatsNew', 'Player/CheckUsernameAvailable', 'Administration/PurgeLogs',
-            'Kingdom/FlushAllCaches', 'PlayStats/Summary',
+            'Kingdom/FlushAllCaches', 'PlayStats/Summary', 'PlayStats/PlaceFromGeocode',
         );
         foreach ($hidden as $call) {
             [$class, $method] = explode('/', $call);

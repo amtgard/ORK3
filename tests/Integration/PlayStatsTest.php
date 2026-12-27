@@ -18,12 +18,22 @@ final class PlayStatsTest extends TestCase
         }
         global $DB;
         $r = $DB->query("SHOW TABLES LIKE '" . DB_PREFIX . "play_%_tally'");
-        if ($r === false || $r->size() < 3) {
+        if ($r === false || $r->size() < 3 || $DB->query("SHOW TABLES LIKE '" . DB_PREFIX . "play_area'")->size() < 1) {
             $this->markTestSkipped('The play search tally migration is not applied.');
         }
         $this->clean();
         $DB->Execute("INSERT INTO " . DB_PREFIX . "park (park_id, name, active, latitude, longitude) VALUES (" . self::PARK_ID . ", 'Play Test Park', 'Active', 10.0, 10.0)");
-        $this->stats = new PlayStats();
+        // Stands in for Google; each test sets what it answers.
+        $this->stats = new class () extends PlayStats {
+            public string $reply = '';
+            public int $lookups = 0;
+
+            protected function reverseGeocode(float $latitude, float $longitude): string
+            {
+                $this->lookups++;
+                return $this->reply;
+            }
+        };
     }
 
     protected function tearDown(): void
@@ -37,7 +47,7 @@ final class PlayStatsTest extends TestCase
     {
         global $DB;
         $DB->Clear();
-        foreach (['play_search_tally', 'play_click_tally', 'play_gap_tally'] as $t) {
+        foreach (['play_search_tally', 'play_click_tally', 'play_gap_tally', 'play_area'] as $t) {
             $DB->Execute('DELETE FROM ' . DB_PREFIX . $t);
         }
         $DB->Execute('DELETE FROM ' . DB_PREFIX . 'park WHERE park_id = ' . self::PARK_ID);
@@ -75,6 +85,56 @@ final class PlayStatsTest extends TestCase
         $this->assertCount(1, $gaps);
         $this->assertSame([10.5, 10.0, 2, 'Play Test Park'], [$gaps[0]['Latitude'], $gaps[0]['Longitude'], $gaps[0]['Searches'], $gaps[0]['ParkName']]);
         $this->assertEqualsWithDelta(34.5, $gaps[0]['Miles'], 0.5);
+    }
+
+    private static function reply(array ...$results): string
+    {
+        $out = [];
+        foreach ($results as $parts) {
+            $components = [];
+            foreach ($parts as $type => $name) {
+                $components[] = ['long_name' => $name, 'short_name' => $name, 'types' => [$type, 'political']];
+            }
+            $out[] = ['address_components' => $components];
+        }
+        return json_encode(['status' => $out ? 'OK' : 'ZERO_RESULTS', 'results' => $out]);
+    }
+
+    public function testEmptyAreasAreNamedOnceAndSamePlacesJoined(): void
+    {
+        $this->stats->reply = self::reply(
+            ['route' => 'Forest Road', 'administrative_area_level_2' => 'Teton County', 'administrative_area_level_1' => 'Wyoming'],
+            ['postal_code' => '83001', 'locality' => 'Jackson', 'administrative_area_level_1' => 'Wyoming']
+        );
+        $this->step('no_results', 'typed', ['latitude' => '43.5', 'longitude' => '-110.8']);
+        $this->step('no_results', 'typed', ['latitude' => '43.4', 'longitude' => '-110.8']);
+        $this->stats->Summary(7);
+        $gaps = $this->stats->Summary(7)['Gaps'];
+        $this->assertCount(1, $gaps);
+        $this->assertSame(['Jackson', 'Wyoming', '83001', 2], [$gaps[0]['City'], $gaps[0]['Province'], $gaps[0]['PostalCode'], $gaps[0]['Searches']]);
+        $this->assertSame(2, $this->stats->lookups, 'each area is looked up once, then remembered');
+    }
+
+    public function testAFailedLookupIsTriedAgainAndAnUnnamedPlaceIsNot(): void
+    {
+        $this->step('no_results', 'typed', ['latitude' => '0.1', 'longitude' => '0.1']);
+        $this->step('no_results', 'typed', ['latitude' => '0.2', 'longitude' => '0.1']);
+        $this->stats->reply = '{"status":"OVER_QUERY_LIMIT"}';
+        $this->assertNull($this->stats->Summary(7)['Gaps'][0]['City']);
+        $this->assertSame(1, $this->stats->lookups, 'stops asking once Google refuses');
+        $this->stats->reply = self::reply();
+        $this->assertCount(2, $this->stats->Summary(7)['Gaps'], 'unnamed areas are not joined together');
+        $this->stats->Summary(7);
+        $this->assertSame(3, $this->stats->lookups);
+    }
+
+    public function testACountyStandsInWhereThereIsNoCity(): void
+    {
+        $this->assertSame(
+            ['City' => 'Teton County', 'Province' => 'Wyoming', 'PostalCode' => ''],
+            PlayStats::PlaceFromGeocode(self::reply(['administrative_area_level_2' => 'Teton County', 'administrative_area_level_1' => 'Wyoming']))
+        );
+        $this->assertNull(PlayStats::PlaceFromGeocode(''));
     }
 
     public function testLocationIsNotKeptWhenParksAreFound(): void

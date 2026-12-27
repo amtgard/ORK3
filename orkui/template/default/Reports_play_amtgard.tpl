@@ -99,21 +99,25 @@ html[data-theme="dark"] .ps-block h2 { background:none; }
 
 	<div class="rp-table-area ps-block">
 		<h2>Where people found no parks</h2>
-		<p class="ps-note">Top 100 areas, each about 10 km across.</p>
+		<p class="ps-note">Search locations are rounded to about 10 km, so the city and postal code are approximate. Select a place to see it on a map.</p>
 		<div class="ps-scroll"><table class="ps-table">
-			<thead><tr><th>Area</th><th>Searches</th><th>Nearest active park</th><th>Distance</th></tr></thead>
+			<thead><tr><th>City</th><th>Postal code</th><th>Searches</th><th>Nearest active park</th><th>Distance</th></tr></thead>
 			<tbody>
 <?php foreach ($Report['Gaps'] as $_g): ?>
-<?php $_at = sprintf('%.1F,%.1F', $_g['Latitude'], $_g['Longitude']); ?>
+<?php
+	$_at    = sprintf('%.1F,%.1F', $_g['Latitude'], $_g['Longitude']);
+	$_place = implode(', ', array_filter([(string)$_g['City'], $_g['Province']], 'strlen'));
+?>
 				<tr>
-					<td><a href="https://www.google.com/maps?q=<?=$_at?>&amp;z=9" target="_blank" rel="noopener"><?=$_at?></a></td>
+					<td><a href="https://www.google.com/maps?q=<?=$_at?>&amp;z=9" target="_blank" rel="noopener"><?=htmlspecialchars($_place !== '' ? $_place : 'Name not available')?></a></td>
+					<td><?=$_g['PostalCode'] !== '' ? htmlspecialchars($_g['PostalCode']) : '—'?></td>
 					<td><?=number_format($_g['Searches'])?></td>
 					<td><?php if ($_g['ParkId']): ?><a href="<?=UIR?>Park/profile/<?=$_g['ParkId']?>"><?=htmlspecialchars($_g['ParkName'])?></a><?php else: ?>—<?php endif; ?></td>
 					<td><?=$_g['Miles'] === null ? '—' : number_format($_g['Miles']) . ' mi'?></td>
 				</tr>
 <?php endforeach; ?>
 <?php if (!$Report['Gaps']): ?>
-				<tr><td colspan="4">None in this period.</td></tr>
+				<tr><td colspan="5">None in this period.</td></tr>
 <?php endif; ?>
 			</tbody>
 		</table></div>

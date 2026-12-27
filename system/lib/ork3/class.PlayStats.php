@@ -18,6 +18,9 @@ class PlayStats extends Ork3
     /** Most different empty areas kept per day, so the public call cannot fill the table. */
     private const MAX_AREAS_PER_DAY = 500;
 
+    /** Most areas named per report view: each one is a Google request the reader waits for. */
+    private const MAX_LOOKUPS = 25;
+
     /**
      * Count one thing that happened. The JSON service requires every key to be
      * sent (unused ones empty) and drops any key with an underscore in its name.
@@ -167,16 +170,22 @@ class PlayStats extends Ork3
     {
         $gaps = array();
         $r = $this->db->query(
-            "SELECT latitude, longitude, SUM(searches) AS searches FROM " . DB_PREFIX . "play_gap_tally
-              WHERE {$since} GROUP BY latitude, longitude ORDER BY searches DESC, latitude, longitude LIMIT 100"
+            "SELECT g.latitude, g.longitude, SUM(g.searches) AS searches, a.city, a.province, a.postal_code
+               FROM " . DB_PREFIX . "play_gap_tally g
+               LEFT JOIN " . DB_PREFIX . "play_area a ON a.latitude = g.latitude AND a.longitude = g.longitude
+              WHERE g.{$since}
+              GROUP BY g.latitude, g.longitude, a.city, a.province, a.postal_code
+              ORDER BY searches DESC, g.latitude, g.longitude LIMIT 100"
         );
         while ($r !== false && $r->next()) {
             $gaps[] = array('Latitude' => (float)$r->latitude, 'Longitude' => (float)$r->longitude, 'Searches' => (int)$r->searches,
+                'City' => $r->city, 'Province' => (string)$r->province, 'PostalCode' => (string)$r->postal_code,
                 'ParkId' => 0, 'ParkName' => '', 'Miles' => null);
         }
         if (count($gaps) === 0) {
             return $gaps;
         }
+        $gaps = $this->namePlaces($gaps);
         // The nearest active park tells a reader roughly where the area is.
         $r = $this->db->query("SELECT park_id, name, latitude, longitude FROM " . DB_PREFIX . "park WHERE active = 'Active' AND latitude <> 0 AND longitude <> 0");
         while ($r !== false && $r->next()) {
@@ -191,6 +200,97 @@ class PlayStats extends Ork3
             unset($gap);
         }
         return $gaps;
+    }
+
+    /**
+     * Look up areas that have no saved name yet, busiest first, then join areas
+     * that turn out to be the same place. An area still unnamed has City null.
+     */
+    private function namePlaces(array $gaps): array
+    {
+        $lookups = 0;
+        $places  = array();
+        foreach ($gaps as $gap) {
+            if ($gap['City'] === null && $lookups < self::MAX_LOOKUPS) {
+                $lookups++;
+                $place = self::PlaceFromGeocode($this->reverseGeocode($gap['Latitude'], $gap['Longitude']));
+                if ($place === null) {
+                    // Google is refusing or unreachable; try again on the next view.
+                    $lookups = self::MAX_LOOKUPS;
+                } else {
+                    $this->savePlace($gap['Latitude'], $gap['Longitude'], $place);
+                    $gap = $place + $gap;
+                }
+            }
+            $named = (string)$gap['City'] . $gap['Province'] . $gap['PostalCode'] !== '';
+            $key   = $named
+                ? "{$gap['City']}|{$gap['Province']}|{$gap['PostalCode']}"
+                : "{$gap['Latitude']},{$gap['Longitude']}";
+            if (isset($places[$key])) {
+                $places[$key]['Searches'] += $gap['Searches'];
+            } else {
+                $places[$key] = $gap;
+            }
+        }
+        $places = array_values($places);
+        usort($places, fn ($a, $b) => $b['Searches'] <=> $a['Searches']);
+        return $places;
+    }
+
+    /** Google's raw reply for a point, or '' when there was none. */
+    protected function reverseGeocode(float $latitude, float $longitude): string
+    {
+        $details = Common::Geocode('', '', '', '', sprintf('%.1F,%.1F', $latitude, $longitude));
+        return is_array($details) ? (string)($details['Geocode'] ?? '') : '';
+    }
+
+    private function savePlace(float $latitude, float $longitude, array $place): void
+    {
+        $this->db->Clear();
+        $this->db->city = mb_substr($place['City'], 0, 100);
+        $this->db->province = mb_substr($place['Province'], 0, 100);
+        $this->db->postal_code = mb_substr($place['PostalCode'], 0, 20);
+        $this->db->Execute(sprintf(
+            "INSERT IGNORE INTO " . DB_PREFIX . "play_area (latitude, longitude, city, province, postal_code)
+             VALUES (%.1F, %.1F, :city, :province, :postal_code)",
+            $latitude,
+            $longitude
+        ));
+        $this->db->Clear();
+    }
+
+    /**
+     * City, state/province and postal code from a Google reverse-geocode reply.
+     * Null when Google did not answer the question. The best match is often a
+     * road with no city, so every match is searched, and a county stands in
+     * where there is no city at all.
+     */
+    public static function PlaceFromGeocode(string $json): ?array
+    {
+        $reply = json_decode($json, true);
+        if (!in_array($reply['status'] ?? '', array('OK', 'ZERO_RESULTS'), true)) {
+            return null;
+        }
+        $found = array();
+        foreach ($reply['results'] ?? array() as $result) {
+            foreach ($result['address_components'] ?? array() as $part) {
+                foreach ($part['types'] ?? array() as $type) {
+                    $found[$type] = $found[$type] ?? (string)$part['long_name'];
+                }
+            }
+        }
+        $city = '';
+        foreach (array('locality', 'postal_town', 'administrative_area_level_3', 'administrative_area_level_2') as $type) {
+            if (isset($found[$type])) {
+                $city = $found[$type];
+                break;
+            }
+        }
+        return array(
+            'City'       => $city,
+            'Province'   => $found['administrative_area_level_1'] ?? '',
+            'PostalCode' => $found['postal_code'] ?? '',
+        );
     }
 
     private static function Miles(float $lat1, float $lng1, float $lat2, float $lng2): float
