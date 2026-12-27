@@ -59,6 +59,10 @@
     var HEAVY = 300000;                   // a plate file bigger than this is recompressed first
     var LOOSE_DPI = 200;                  // arms, seals and ribbons drawn among the lettering
     var EACH_MS = 30000;                  // give up on one certificate after this
+    var LOOSE_MS = 10000;                 // and on the pictures among one certificate's lettering
+    var FIT_MS = 10000;                   // how long to wait for autofit before starting regardless
+    var MAX_LOOKS = 25;                   // drawings of one sheet, waiting for it to be whole
+    var MARK = 8;                         // px, see markFor()
     var MAX_FAILURES = 2;                 // in a row: this browser cannot do it, stop trying
 
     var body = document.body;
@@ -100,6 +104,14 @@
         var art = paper.cloneNode(true);
         art.removeAttribute('data-sc-flat');
         art.querySelectorAll('.Award, .sc-flat').forEach(function (n) { n.remove(); });
+        /* How far autofit raised the signature follows each citation's length and moves
+           nothing here. Left in, scrolls with one and the same artwork would each be drawn
+           and stored on their own. Writing the style back also evens out its spelling,
+           which changes the first time a script touches it. */
+        art.querySelectorAll('.award-template').forEach(function (n) {
+            n.style.removeProperty('--sc-sign-lift');
+            n.style.cssText = n.style.cssText;
+        });
         return art;
     }
 
@@ -214,6 +226,14 @@
         });
         var copies = art.querySelectorAll('img');
         var shared = [];     // data: URLs, each written once
+        var marks = [];      // see markFor(); not needed in Chromium
+
+        /* Taken now, with the computed styles below. Read after the pictures arrive, the
+           page may have been switched to plain paper and back, and the two would mix. */
+        var root = document.createElement('div');
+        Array.prototype.forEach.call(body.attributes, function (a) {
+            if (/^(class|data-)/.test(a.name)) { root.setAttribute(a.name, a.value); }
+        });
 
         return Promise.all(live.map(function (img, i) {
             var cs = getComputedStyle(img);
@@ -234,21 +254,21 @@
                 : Math.max(img.offsetWidth / img.naturalWidth, img.offsetHeight / img.naturalHeight);
             /* A broken picture draws nothing on the page, so it draws nothing here. */
             if (!swap && img.complete && !img.naturalWidth) { copy.removeAttribute('src'); return null; }
+            var w = parseFloat(cs.width), h = parseFloat(cs.height);
             return inline(url, k).then(function (data) {
                 /* Most plates are there twice, the sheet and its full-bleed copy. Chromium
                    can take both from one line of CSS; WebKit only draws a picture on time
                    (see decoding, above) from the element itself. */
-                if (!chromium) { copy.setAttribute('src', data); return; }
+                if (!chromium) {
+                    copy.setAttribute('src', data);
+                    return markFor(data, w, h).then(function (mark) { if (mark) { marks.push(mark); } });
+                }
                 if (shared.indexOf(data) === -1) { shared.push(data); }
                 copy.style.removeProperty('content');
                 copy.setAttribute('data-sc-plate', shared.indexOf(data));
                 copy.setAttribute('src', BLANK);
             });
         })).then(function () {
-            var root = document.createElement('div');
-            Array.prototype.forEach.call(body.attributes, function (a) {
-                if (/^(class|data-)/.test(a.name)) { root.setAttribute(a.name, a.value); }
-            });
             root.style.cssText = 'margin:0;padding:0;background:none;width:' + PAGE_W + 'px;height:' + PAGE_H + 'px;';
             root.appendChild(art);
             addSharedDefs(root);
@@ -258,26 +278,77 @@
                 return '\n[data-sc-plate="' + i + '"] { content: url("' + data.replace(/"/g, '%22') + '") !important; }';
             }).join('');
             root.insertBefore(style, root.firstChild);
+            marks.forEach(function (mark, i) {
+                mark.style.left = i * MARK + 'px';
+                root.appendChild(mark);
+            });
 
-            return '<svg xmlns="http://www.w3.org/2000/svg" width="' + PAGE_W + '" height="' + PAGE_H + '"'
-                + ' viewBox="0 0 ' + PAGE_W + ' ' + PAGE_H + '"><foreignObject x="0" y="0" width="100%" height="100%">'
-                + new XMLSerializer().serializeToString(root) + '</foreignObject></svg>';
+            var tall = PAGE_H + (chromium ? 0 : MARK);
+            return {
+                marks: marks.length,
+                svg: '<svg xmlns="http://www.w3.org/2000/svg" width="' + PAGE_W + '" height="' + tall + '"'
+                    + ' viewBox="0 0 ' + PAGE_W + ' ' + tall + '"><foreignObject x="0" y="0" width="100%" height="100%">'
+                    + new XMLSerializer().serializeToString(root) + '</foreignObject></svg>'
+            };
         });
+    }
+
+    /*
+     * Proof that a picture was drawn, for wholeSheet(). WebKit can draw a sheet before the
+     * pictures in it are unpacked, and nothing says so. So each picture is in the document
+     * once more, at the same size, below the foot of the page: a MARK-square window onto a
+     * solid part of it, over magenta. While the window shows magenta, the picture is not in.
+     * null for a picture with nowhere solid enough to tell.
+     */
+    function markFor(data, w, h) {
+        var img = new Image();
+        img.src = data;
+        return img.decode().then(function () {
+            var n = 48, canvas = document.createElement('canvas');
+            canvas.width = canvas.height = n;
+            var g = canvas.getContext('2d', { willReadFrequently: true });
+            g.drawImage(img, 0, 0, n, n);
+            var px = g.getImageData(0, 0, n, n).data, best = 0, bx = 0, by = 0;
+            release(canvas);
+            for (var y = 1; y < n - 1; y++) {
+                for (var x = 1; x < n - 1; x++) {
+                    var least = 255;
+                    for (var i = 0; i < 9; i++) {
+                        least = Math.min(least, px[((y - 1 + (i / 3 | 0)) * n + x - 1 + i % 3) * 4 + 3]);
+                    }
+                    if (least > best) { best = least; bx = x; by = y; }
+                }
+            }
+            if (best < 128 || !(w >= MARK) || !(h >= MARK)) { return null; }
+
+            var mark = document.createElement('div'), copy = document.createElement('img');
+            mark.style.cssText = 'position:absolute;top:' + PAGE_H + 'px;width:' + MARK + 'px;height:' + MARK
+                + 'px;overflow:hidden;background:#f0f;';
+            copy.setAttribute('decoding', 'sync');
+            copy.setAttribute('src', data);
+            copy.style.cssText = ['all:initial', 'display:block', 'position:absolute', 'width:' + w + 'px', 'height:' + h + 'px',
+                'left:' + (MARK / 2 - (bx + 0.5) / n * w) + 'px', 'top:' + (MARK / 2 - (by + 0.5) / n * h) + 'px',
+                ''].join('!important;');
+            mark.appendChild(copy);
+            return mark;
+        }, function () { return null; });   // nothing to unpack: it draws nothing on the page either
     }
 
     /* A document keeps every picture it has loaded for as long as it lives, and one of
        these is a certificate's whole set of plates. So each is loaded by a frame of its
        own, which take() throws away with everything in it once it has been drawn.
        data: and not blob: — a canvas is tainted by a <foreignObject> from a blob URL. */
-    function picture(svg, take) {
+    function picture(doc, take, job) {
+        alive(job);
         var frame = document.createElement('iframe');
         frame.setAttribute('aria-hidden', 'true');
         frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden;';
         body.appendChild(frame);
         var img = frame.contentDocument.createElement('img');
         function drop() { img.removeAttribute('src'); frame.remove(); }
-        img.src = 'data:image/svg+xml;charset=utf-8,' + svg.replace(/[%#\r\n\t]/g, encodeURIComponent);
-        return img.decode().then(function () { return take(img); })
+        job.drop = drop;
+        img.src = 'data:image/svg+xml;charset=utf-8,' + doc.svg.replace(/[%#\r\n\t]/g, encodeURIComponent);
+        return img.decode().then(function () { return take(img, job, doc.marks); })
             .then(function (v) { drop(); return v; }, function (e) { drop(); throw e; });
     }
 
@@ -305,9 +376,10 @@
         return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
     }
 
-    function jpeg(img) {
+    function jpeg(img, job) {
         var best = null;
         function step(s) {
+            alive(job);
             var canvas = draw(img, STEPS[s].dpi);
 
             /* The lowest quality first: if even that is over, no better one will fit. */
@@ -451,23 +523,43 @@
         return encode(canvas, 'image/png').then(function (blob) { release(canvas); return blob; });
     }
 
-    /* The sheet at 300 dpi, once two drawings of it agree. A WebKit that ignores
-       decoding="sync" leaves out the pictures it has not unpacked yet, and a sheet
-       missing a plate must never be printed: a blank one is refused outright. */
-    function wholeSheet(img) {
-        var last = null;
+    /* The sheet at 300 dpi, once every mark shows its picture (markFor) and two drawings of
+       it agree. A sheet missing a plate must never be printed, so one that does not get
+       there is given up, and prints from its plates. */
+    function wholeSheet(img, job, marks) {
+        var last = null, looks = 0;
         function look() {
-            var canvas = draw(img, 300), small = draw(canvas, 25);
+            alive(job);
+            if (++looks > MAX_LOOKS) { throw new Error('never settled'); }
+            var canvas = document.createElement('canvas');
+            canvas.width = PAGE_W;
+            canvas.height = PAGE_H + MARK;
+            var g = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+            g.fillStyle = '#fff';
+            g.fillRect(0, 0, canvas.width, canvas.height);
+            g.drawImage(img, 0, 0);
+
+            var whole = true;
+            for (var m = 0; m < marks && whole; m++) {
+                var c = g.getImageData(m * MARK + MARK / 2, PAGE_H + MARK / 2, 1, 1).data;
+                whole = !(c[0] > 245 && c[1] < 10 && c[2] > 245);
+            }
+            var small = document.createElement('canvas');
+            small.width = 212;
+            small.height = 275;
+            small.getContext('2d', { willReadFrequently: true })
+                .drawImage(canvas, 0, 0, PAGE_W, PAGE_H, 0, 0, small.width, small.height);
             var now = pixels(small).data;
             release(small);
-            var same = !!last, blank = true;
+            var same = whole && !!last, blank = true;
             for (var i = 0; i < now.length; i++) {
                 if (last && Math.abs(now[i] - last[i]) > 2) { same = false; }
                 if (now[i] !== now[i & 3]) { blank = false; }
             }
-            if (same && blank) { release(canvas); throw new Error('drew nothing'); }
-            if (same) { var px = pixels(canvas).data; release(canvas); return px; }
+            var px = same && !blank ? g.getImageData(0, 0, PAGE_W, PAGE_H).data : null;
             release(canvas);
+            if (px) { return px; }
+            if (same) { throw new Error('drew nothing'); }
             last = now;
             return new Promise(function (resolve) { setTimeout(resolve, 150); }).then(look);
         }
@@ -481,14 +573,15 @@
      * knotwork, the arms, the beasts) are a few percent of the sheet, mostly flat colour,
      * so a 300 dpi layer that is empty everywhere else packs to very little.
      */
-    function layers(img) {
-        return wholeSheet(img).then(function (sheet) {
+    function layers(img, job, marks) {
+        return Promise.resolve(wholeSheet(img, job, marks)).then(function (sheet) {
             var w = PAGE_W, h = PAGE_H, dpi = 300, sharp = sheet;
             var soft = soften(sharp, w, h, null);
             soft = soften(sharp, w, h, beyond(sharp, enlarge(soft, w, h), LAYER_STEPS[0].off, w, h));
             var under = enlarge(soft, w, h);
 
             function step(s, room) {
+                alive(job);
                 var how = LAYER_STEPS[s], bits = how.bits;
                 if (how.dpi !== dpi) {
                     dpi = how.dpi;
@@ -524,14 +617,31 @@
         });
     }
 
-    function flatFor(paper, key) {
+    /*
+     * One certificate's go at it. A step that hangs or drags is given up from outside
+     * (giveUp), and whatever is still running stops at its next alive(): left to itself it
+     * would hold its plates in memory, and go on drawing, beside the next certificate.
+     */
+    function alive(job) { if (job.dead) { throw new Error('given up'); } }
+
+    function giveUp(job) {
+        job.dead = true;
+        if (job.drop) { job.drop(); }
+        if (job.making && flats[job.key] === job.making) { delete flats[job.key]; }
+    }
+
+    function flatFor(paper, job) {
+        var key = job.key;
         if (!flats[key]) {
-            flats[key] = documentFor(paper).then(function (svg) {
-                return picture(svg, chromium ? jpeg : layers);
+            var making = flats[key] = documentFor(paper).then(function (doc) {
+                return picture(doc, chromium ? jpeg : layers, job);
             }).then(function (blobs) {
+                alive(job);
+                job.making = null;     // finished: good for every other certificate like it
                 return blobs.map(function (blob) { return URL.createObjectURL(blob); });
             });
-            flats[key].catch(function () { delete flats[key]; });
+            job.making = making;
+            making.catch(function () { if (flats[key] === making) { delete flats[key]; } });
         }
         return flats[key];
     }
@@ -543,10 +653,10 @@
         paper.querySelectorAll('.sc-flat').forEach(function (n) { n.remove(); });
     }
 
-    function flatten(paper) {
-        var key = keyOf(paper);
+    function flatten(paper, job) {
+        var key = job.key = keyOf(paper);
         if (paper.scFlatKey === key) { return Promise.resolve(); }
-        return flatFor(paper, key).then(function (urls) {
+        return flatFor(paper, job).then(function (urls) {
             return Promise.all(urls.map(function (url) {
                 /* Loaded, not decode()d: that unpacks it, 32 MB a sheet, and only the
                    printer will ever want it (scrollery.css). */
@@ -560,6 +670,7 @@
                 });
             }));
         }).then(function (imgs) {
+            alive(job);
             /* The page moved on while this was being drawn; the next pass redoes it. */
             if (keyOf(paper) !== key) { again = true; return; }
             restore(paper);
@@ -577,11 +688,44 @@
        uploaded signature) stay where they are, but each would be stored at full size, and
        a member's upload can be thousands of pixels across for a box an inch wide. */
     var loose = {};      // picture + drawn size -> Promise<srcset>, shared by every page
+
+    function looseNeed(img, w, h) {
+        return Math.max(img.offsetWidth / w, img.offsetHeight / h) * LOOSE_DPI / 300;
+    }
+
+    /* Was shrunk for a smaller box than it has now. */
+    function outgrown(img) {
+        var was = img.scLoose;
+        return !!was && img.srcset === was.srcset && looseNeed(img, was.w, was.h) > was.k * 1.05;
+    }
+
+    function unshrink(img) {
+        img.src = img.scLoose.url;
+        img.removeAttribute('srcset');
+        delete img.scLoose;
+    }
+
+    /* A new hand or heading moves the lines, and a signature is refitted to the room it
+       is left. One that grew goes back to the original at once, and is shrunk afresh. */
+    var watcher = window.ResizeObserver ? new ResizeObserver(function (entries) {
+        var any = false;
+        entries.forEach(function (e) {
+            if (!e.target.isConnected) { watcher.unobserve(e.target); return; }
+            if (outgrown(e.target)) { unshrink(e.target); any = true; }
+        });
+        if (any) { prepare(); }
+    }) : null;
+
     function shrinkLoose(img) {
+        if (outgrown(img)) { unshrink(img); }
+        if (!img.srcset && img.src && !img.complete) {
+            return img.decode().then(function () { return shrinkLoose(img); });
+        }
         var url = img.currentSrc || img.src;
         if (img.srcset || !url || /\.svg([?#]|$)|^data:image\/svg/i.test(url)
-            || !img.complete || !img.naturalWidth || !img.offsetWidth) { return Promise.resolve(); }
-        var k = Math.max(img.offsetWidth / img.naturalWidth, img.offsetHeight / img.naturalHeight) * LOOSE_DPI / 300;
+            || !img.naturalWidth || !img.offsetWidth) { return Promise.resolve(); }
+        var full = { url: url, w: img.naturalWidth, h: img.naturalHeight };
+        var k = looseNeed(img, full.w, full.h);
         if (k > 0.8) { return Promise.resolve(); }
 
         var w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
@@ -603,13 +747,18 @@
                    its own size keeps it. */
                 return probe.decode().then(function () { return small + ' ' + k.toFixed(5) + 'x'; });
             });
+            loose[key].catch(function () { delete loose[key]; });
         }
         return loose[key].then(function (srcset) {
             /* A signature replaced meanwhile is a new picture; leave it to the next pass. */
-            if ((img.currentSrc || img.src) !== url) { return; }
+            if (img.srcset || (img.currentSrc || img.src) !== url) { return; }
             /* src has to go: beside a srcset it counts as the 1x picture and wins. */
             img.srcset = srcset;
             img.removeAttribute('src');
+            full.k = k;
+            full.srcset = img.srcset;
+            img.scLoose = full;
+            if (watcher) { watcher.observe(img); }
         });
     }
 
@@ -627,13 +776,17 @@
         return list.reduce(function (chain, paper) {
             return chain.then(function () {
                 if (failures >= MAX_FAILURES) { return; }
-                return within(flatten(paper), EACH_MS).then(function () { failures = 0; }, function () {
+                var job = { dead: false };
+                return within(flatten(paper, job), EACH_MS).then(function () { failures = 0; }, function () {
+                    giveUp(job);
                     failures++;
                     restore(paper);
                 });
             }).then(function () {
                 return Promise.all(Array.prototype.map.call(paper.querySelectorAll('.Award img'), function (img) {
-                    return shrinkLoose(img).catch(function () { /* drawn as it was */ });
+                    /* Inside a then(): a picture the canvas may not read throws at once. */
+                    return within(Promise.resolve(img).then(shrinkLoose), LOOSE_MS)
+                        .catch(function () { /* drawn as it was */ });
                 }));
             }).then(function () {
                 done++;
@@ -644,11 +797,16 @@
         });
     }
 
+    /* Before autofit's first pass no box has its real size. It waits for the fonts, so not
+       for ever: past this the page prints as it stands anyway. */
+    var fit = window.ScrolleryAutofit;
+    var laidOut = within(Promise.resolve(fit && fit.ready), FIT_MS).catch(function () {});
+
     function prepare(onProgress) {
         if (!supported || failures >= MAX_FAILURES) { return Promise.resolve(); }
         if (onProgress) { listeners.push(onProgress); }
         if (running) { again = true; return running; }
-        running = pass().catch(function () { /* the plates are still there */ }).then(function () {
+        running = laidOut.then(pass).catch(function () { /* the plates are still there */ }).then(function () {
             running = null;
             listeners = [];
             sources = {};
@@ -670,8 +828,7 @@
     window.addEventListener('beforeprint', dropStale);
 
     /* Started as soon as the page has settled, so a click on Print seldom waits. */
-    var fit = window.ScrolleryAutofit;
-    Promise.resolve(fit && fit.ready).then(function () { prepare(); });
+    prepare();
 
     /* Plain paper changes every ground on the page. */
     new MutationObserver(function () { dropStale(); prepare(); })
