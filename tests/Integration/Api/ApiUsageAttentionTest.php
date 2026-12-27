@@ -227,10 +227,38 @@ final class ApiUsageAttentionTest extends TestCase
     /** Burst events wait in memcached until something flushes them; the panel must not depend on the daily job for that. */
     public function testBurstsStillInTheCacheAreCounted(): void
     {
-        require_once dirname(__DIR__, 2) . '/Support/MemcachedStub.php';
         $cache = Ork3::$Lib->ghettocache;
         $was = $cache->memcache ?? null;
-        $cache->memcache = new MemcachedStub();
+        $cache->memcache = new class () {
+            private array $v = [];
+
+            public function get(string $k): mixed
+            {
+                return $this->v[$k] ?? false;
+            }
+
+            public function set(string $k, mixed $v, int $ttl = 0): bool
+            {
+                $this->v[$k] = $v;
+                return true;
+            }
+
+            public function add(string $k, mixed $v, int $ttl = 0): bool
+            {
+                return !isset($this->v[$k]) && $this->set($k, $v);
+            }
+
+            public function increment(string $k, int $by = 1): int|false
+            {
+                return isset($this->v[$k]) ? $this->v[$k] += $by : false;
+            }
+
+            public function delete(string $k): bool
+            {
+                unset($this->v[$k]);
+                return true;
+            }
+        };
         try {
             $k = $this->key();
             $audit = new ApiAudit(null, static fn (): int => time() - 120);
