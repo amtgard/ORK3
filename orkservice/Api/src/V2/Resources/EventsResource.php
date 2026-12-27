@@ -199,35 +199,40 @@ final class EventsResource
         $q = $request->input['query'];
         $limit = (int) ($q['limit'] ?? self::DEFAULT_LIMIT);
         $filters = ['kingdom_id' => $kingdomId];
-        $after = null;
+        $after = 0;
+        $hidden = 0;
         if (isset($q['cursor'])) {
-            // The cursor holds only the id of the last row RETURNED to this caller (never a hidden one); the query
-            // re-reads its sort key. Cursors are signed, not encrypted, so they must carry nothing the caller may not see.
+            // The cursor holds the id of the last row RETURNED to this caller (0 for none yet, never a hidden one) and how
+            // many rows after it were already passed over; the query re-reads the row's sort key. Cursors are signed, not
+            // encrypted, so they must carry nothing the caller may not see.
             $pos = Cursor::decode((string) $q['cursor'], 'listKingdomEventTemplates', $filters);
-            if (!is_int($pos['id'] ?? null) || array_keys($pos) !== ['id']) {
+            if (!is_int($pos['id'] ?? null) || !is_int($pos['skip'] ?? null) || count($pos) !== 2 || $pos['id'] < 0 || $pos['skip'] < 0) {
                 throw new Problem(400, ErrorCodes::INVALID_CURSOR, 'Invalid cursor', 'Malformed cursor.');
             }
             $after = $pos['id'];
+            $hidden = $pos['skip'];
             // The anchor's sort key is re-read from the database: an anchor that was deleted cannot be continued from
             // (400, start again). A renamed anchor moves in the order, so the next page may repeat or skip rows.
-            if ($ctx->domain(\ApiFacts::class)->event_scope($after) === null) {
+            if ($after > 0 && $ctx->domain(\ApiFacts::class)->event_scope($after) === null) {
                 throw new Problem(400, ErrorCodes::INVALID_CURSOR, 'Invalid cursor', 'The page this cursor continues from no longer exists; start again.');
             }
         }
         // Replaces Event::GetEventTemplatesForKingdom (one unbounded list; P2-33). Batches of limit + 1 are read and
         // filtered row by row (P2-28c: a draft stays only when this caller may see it) until limit + 1 visible rows are
         // found or the kingdom is exhausted, so a page is full whenever visible rows remain.
-        // The scan is capped at MAX_TEMPLATE_BATCHES batches: past it the page is returned short, continued from its last row.
+        // The scan is capped at MAX_TEMPLATE_BATCHES batches: past it the page is returned short (even empty), with a cursor.
         $data = $ctx->domain(\ApiDataEvents::class);
         $visible = [];
         $scan = $after;
+        $skip = $hidden;
         $batches = 0;
         $exhausted = false;
         do {
             if (++$batches > self::MAX_TEMPLATE_BATCHES) {
                 break;
             }
-            $rows = $data->template_rows($kingdomId, $limit + 1, $scan);
+            $rows = $data->template_rows($kingdomId, $limit + 1, $scan, $skip);
+            $skip = 0;
             $exhausted = count($rows) < $limit + 1;
             foreach ($rows as $r) {
                 $scan = (int) $r['event_id'];
@@ -236,16 +241,19 @@ final class EventsResource
                     if (count($visible) > $limit) {
                         break 2;
                     }
+                    $after = $scan;
+                    $hidden = 0;
+                } else {
+                    $hidden++;
                 }
             }
         } while (!$exhausted);
         $next = null;
         if (count($visible) > $limit) {
-            $visible = array_slice($visible, 0, $limit);
-            $next = Cursor::encode(['id' => (int) $visible[$limit - 1]['event_id']], 'listKingdomEventTemplates', $filters);
-        } elseif (!$exhausted && $visible !== []) {
-            // Scan cap reached: a short page, continued from the last row returned (never from a hidden one).
-            $next = Cursor::encode(['id' => (int) $visible[count($visible) - 1]['event_id']], 'listKingdomEventTemplates', $filters);
+            array_pop($visible);
+            $next = Cursor::encode(['id' => $after, 'skip' => 0], 'listKingdomEventTemplates', $filters);
+        } elseif (!$exhausted) {
+            $next = Cursor::encode(['id' => $after, 'skip' => $hidden], 'listKingdomEventTemplates', $filters);
         }
         $items = array_map(M::summary(...), $visible);
         return Result::collection($items, 'EventSummary', $next);

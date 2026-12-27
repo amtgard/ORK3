@@ -20,6 +20,8 @@ namespace Ork\Api\V2\Support;
  *              others only tested for a '0000' prefix and returned malformed strings as-is.
  *   dateTime() `Y-m-d\TH:i:s` (local-date-time, no offset), from 'Y-m-d H:i:s' or the 'T' form; the time must be valid.
  *              Zero, malformed and non-string values are null.
+ *   utc()      The same instant with `Z` (date-time), for columns the database clock wrote (NOW(), CURRENT_TIMESTAMP): that
+ *              clock is UTC, while the Presenter reads a bare time as PHP's zone, the one date() writes in.
  */
 final class Values
 {
@@ -63,5 +65,11 @@ final class Values
             return null;
         }
         return $m[1] . 'T' . $m[2] . ':' . $m[3] . ':' . $m[4];
+    }
+
+    public static function utc(mixed $v): ?string
+    {
+        $t = self::dateTime($v);
+        return $t === null ? null : $t . 'Z';
     }
 }

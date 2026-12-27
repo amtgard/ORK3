@@ -324,5 +324,21 @@ final class EventsTest extends ApiTestCase
         $this->assertStringNotContainsString('Draft', self::cursorText($one['meta']['next_cursor']));
         $two = $this->json($this->call('GET', $path, $opts + ['query' => ['limit' => 2, 'cursor' => $one['meta']['next_cursor']]]));
         $this->assertSame([$w->published], $this->ids($two));
+
+        for ($i = 30; $i <= 50; $i++) {
+            $w->event(sprintf('%s M Draft %02d', $w->tag, $i), $w->kingdom, $w->park, $w->creator, 'draft');
+        }
+        // limit 1 stops after 20 rows, so one page finds only drafts: it is empty but still leads on to the rest.
+        $seen = [];
+        $sizes = [];
+        $cursor = null;
+        do {
+            $page = $this->json($this->call('GET', $path, $opts + ['query' => ['limit' => 1] + ($cursor === null ? [] : ['cursor' => $cursor])]));
+            $seen = array_merge($seen, $this->ids($page));
+            $sizes[] = count($page['data']);
+            $cursor = $page['meta']['next_cursor'];
+        } while ($cursor !== null && count($sizes) < 20);
+        $this->assertSame([$w->kingdomEvent, $w->published], $seen);
+        $this->assertContains(0, $sizes);
     }
 }

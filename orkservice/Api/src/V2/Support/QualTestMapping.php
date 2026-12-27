@@ -59,7 +59,7 @@ final class QualTestMapping
             'player_id' => (int) $m['MundaneId'],
             'persona' => Values::text($m['Name'] ?? null),
             'park_name' => Values::text($m['Park'] ?? null),
-            'added_at' => self::dateTime($m['AddedAt'] ?? null),
+            'added_at' => Values::utc($m['AddedAt'] ?? null),
         ];
     }
 
@@ -73,21 +73,24 @@ final class QualTestMapping
             'status' => (string) $s['Status'],
             'member_count' => (int) $s['MemberCount'],
             'total_count' => (int) $s['TotalCount'],
-            'created_at' => self::dateTime($s['CreatedAt'] ?? null),
-            'published_at' => self::dateTime($s['PublishedAt'] ?? null),
+            'created_at' => Values::utc($s['CreatedAt'] ?? null),
+            'published_at' => Values::utc($s['PublishedAt'] ?? null),
         ];
     }
 
     /**
      * An `ApiDataQualTests` write result as a DomainResult, or the Problem it stands for. Status 4 with a `Detail` that names its
      * input (`['field' => 'body.answers', 'message' => ...]`) is a 422 carrying that field error; every other status maps through
-     * the standard flat vocabulary (-1 404, 3 409, 4 422, 5 403, with its message when it has one). Never `from`, `select`, `insert`, `update` or `where` followed
+     * the standard flat vocabulary (-1 404, 3 409, 4 422, 5 403, with its message when it has one); `Busy` is a 503. Never `from`, `select`, `insert`, `update` or `where` followed
      * by a space in a message: DomainResult drops such text as SQL.
      *
      * @param array{Status:int,Error:string,Detail:mixed} $r
      */
     public static function result(array $r): DomainResult
     {
+        if (!empty($r['Busy'])) {
+            throw new Problem(503, ErrorCodes::BUSY, 'Busy', DomainResult::sanitise((string) ($r['Error'] ?? '')) . ' Retry shortly.', [], ['Retry-After' => '2']);
+        }
         $d = $r['Detail'] ?? null;
         if ((int) ($r['Status'] ?? 1) === 4 && is_array($d) && isset($d['field'], $d['message'])) {
             throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
@@ -98,11 +101,5 @@ final class QualTestMapping
             throw new Problem(403, ErrorCodes::FORBIDDEN, 'Forbidden', DomainResult::sanitise((string) $r['Error']));
         }
         return DomainResult::flat($r)->orThrow();
-    }
-
-    /** A zero or malformed domain datetime is null. */
-    public static function dateTime(mixed $v): ?string
-    {
-        return Values::dateTime($v);
     }
 }

@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\AttendanceMapping as M;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Attendance reads, part 3 (catalog section 9; task R-10.3): the active sign-in links of a park, kingdom or event, what
@@ -135,7 +136,7 @@ final class AttendanceLinksResource
             'event_name' => M::text($info['EventName'] ?? null),
             'occurrence_id' => M::id($info['EventCalendarDetailId'] ?? null),
             'credits' => (float) ($info['Credits'] ?? 0),
-            'expires_at' => M::utc($info['ExpiresAt'] ?? null),
+            'expires_at' => Values::utc($info['ExpiresAt'] ?? null),
             'online' => (int) ($info['Online'] ?? 0) === 1,
         ], 'AttendanceLinkInfo', $subject);
     }

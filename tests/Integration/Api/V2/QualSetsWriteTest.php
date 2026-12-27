@@ -301,7 +301,7 @@ final class QualSetsWriteTest extends ApiTestCase
         $this->assertSame(1, (int) $other->query('SELECT GET_LOCK(' . $other->quote($name) . ', 0)')->fetchColumn());
         try {
             $r = $this->send('POST', "/v2/qual-sets/{$w->draft}/publish", $w->mgr);
-            $this->assertProblem($r, 409, 'conflict');
+            $this->assertProblem($r, 503, 'busy');
             $this->assertSame('draft', $this->setRow($w->draft)['status'], 'nothing published while another change holds the test');
             $this->assertSame('published', $this->setRow($w->live)['status']);
         } finally {

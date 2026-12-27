@@ -442,19 +442,15 @@ final class CalendarTest extends ApiTestCase
     {
         $etag = fn (): string => $this->header($this->ics(), 'ETag');
         $before = $etag();
-        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event_calendardetail SET modified = '2031-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventK]);
-        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event SET modified = '2031-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventK]);
-        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event_calendardetail SET modified = '2031-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventP]);
-        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event SET modified = '2031-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventP]);
+        // The tag follows the content, not `modified`: that column has been written on two clocks.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'event_calendardetail SET modified = modified, event_start = DATE_ADD(event_start, INTERVAL 1 HOUR) WHERE event_id = ?')->execute([$this->eventK]);
         $edited = $etag();
         $this->assertNotSame($before, $edited, 'an edit changes the tag');
+        $this->assertSame($edited, $etag());
 
-        // Delete the event that is NOT the newest modified: MAX(modified) is unchanged, only the count falls.
-        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event_calendardetail SET modified = '2030-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventP]);
-        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event SET modified = '2030-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventP]);
         $beforeDelete = $etag();
         $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = ?')->execute([$this->eventP]);
-        $this->assertNotSame($beforeDelete, $etag(), 'a deletion changes the tag although MAX(modified) is unchanged');
+        $this->assertNotSame($beforeDelete, $etag(), 'a deletion changes the tag');
     }
 
     public function testIcsEtagIgnoresDrafts(): void

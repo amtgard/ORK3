@@ -157,6 +157,7 @@ class ApiUsage extends Ork3
     {
         $now = $now ?? time();
         $items = [];
+        (new ApiAudit())->flush_pending(); // burst events wait in memcached; the rules below read the table
         $keys = $this->attention_keys();
         $byId = [];
         foreach ($keys as $k) {

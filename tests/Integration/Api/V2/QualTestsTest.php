@@ -240,7 +240,7 @@ final class QualTestsTest extends ApiTestCase
         $this->assertSame([$this->mgr], array_column($rows, 'player_id'));
         $this->assertSame("Mgr{$this->tag}", $rows[0]['persona']);
         $this->assertSame("QTP{$this->tag}", $rows[0]['park_name']);
-        $this->assertSame('2026-03-14T09:00:00', $rows[0]['added_at']);
+        $this->assertSame('2026-03-14T09:00:00Z', $rows[0]['added_at']);
         $this->assertSame(1, $this->json($r)['meta']['count']);
         $this->assertProblem($this->as($this->stranger, $this->base() . '/managers'), 403, 'forbidden');
         $this->assertStringNotContainsString("taker{$this->tag}@", (string) $r->body);
@@ -273,7 +273,7 @@ final class QualTestsTest extends ApiTestCase
         $this->assertSame("QTS{$this->tag}", $rows[$this->q4]['source_kingdom_name']);
         $this->assertNull($rows[$this->q1]['source_question_id']);
         $this->assertNull($rows[$this->q1]['source_kingdom_name']);
-        $this->assertSame('2026-04-01T10:00:00', $rows[$this->q1]['created_at']);
+        $this->assertSame('2026-04-01T10:00:00Z', $rows[$this->q1]['created_at']);
         // the bank is key-free: not one answer text, not the correct text, no key property
         foreach (['Q1KEY', 'Q3KEYA', 'WRONG', 'is_correct', 'correct_text'] as $canary) {
             $this->assertStringNotContainsString($canary, (string) $r->body);
@@ -379,12 +379,12 @@ final class QualTestsTest extends ApiTestCase
         $this->assertSame('RV1', $live['rules_version']);
         $this->assertSame(2, $live['member_count']);
         $this->assertSame(2, $live['total_count']);
-        $this->assertSame('2026-04-03T10:00:00', $live['published_at']);
+        $this->assertSame('2026-04-03T10:00:00Z', $live['published_at']);
         $this->assertSame('draft', $draft['status']);
         $this->assertSame(1, $draft['member_count']); // q2 is archived: not reachable by a draw
         $this->assertSame(2, $draft['total_count']);  // but the version still contained it
         $this->assertNull($draft['published_at']);
-        $this->assertSame('2026-04-02T10:00:00', $draft['created_at']);
+        $this->assertSame('2026-04-02T10:00:00Z', $draft['created_at']);
         $this->assertSame([], $this->json($this->as($this->mgr, $this->base($this->k, 'corpora') . '/sets'))['data']);
         $this->assertProblem($this->as($this->stranger, $this->base() . '/sets'), 403, 'forbidden');
         $this->assertProblem($this->as($this->mgr2, $this->base() . '/sets'), 403, 'forbidden');
@@ -480,7 +480,7 @@ final class QualTestsTest extends ApiTestCase
         $this->assertSame("Taker{$this->tag}", $d['reporters'][0]['persona']);
         $this->assertSame('wording', $d['reporters'][0]['reason']);
         $this->assertSame("REPORTNOTE{$this->tag}", $d['reporters'][0]['comment']);
-        $this->assertSame('2026-05-01T10:00:00', $d['reporters'][0]['created_at']);
+        $this->assertSame('2026-05-01T10:00:00Z', $d['reporters'][0]['created_at']);
         // the reporter's real name and email stay out of it
         foreach (["TGiven{$this->tag}", "TSur{$this->tag}", "taker{$this->tag}@"] as $canary) {
             $this->assertStringNotContainsString($canary, (string) $r->body);
@@ -524,7 +524,7 @@ final class QualTestsTest extends ApiTestCase
         $this->assertSame(50, $d['score_percent']);
         $this->assertFalse($d['passed']);
         $this->assertSame("Live $t", $d['set_name']);
-        $this->assertSame('2026-06-01T10:00:00', $d['taken_at']);
+        $this->assertSame('2026-06-01T10:00:00Z', $d['taken_at']);
         $this->assertTrue($d['answers_withheld']);
         [$q1, $q3, $q2, $q4] = $d['questions'];
         $this->assertSame([$this->q1, $this->q3, $this->q2, $this->q4], array_column($d['questions'], 'qual_question_id'));
@@ -596,7 +596,7 @@ final class QualTestsTest extends ApiTestCase
             $this->assertFalse($rows['reeve']['expired']);
             $this->assertSame(2, $rows['reeve']['retake_count']);
             $this->assertNotNull($rows['reeve']['qual_result_id']);
-            $this->assertSame('2026-06-01T10:00:00', $rows['reeve']['passed_at']);
+            $this->assertSame('2026-06-01T10:00:00Z', $rows['reeve']['passed_at']);
             // only retakes recorded: no pass
             $this->assertNull($rows['corpora']['qual_result_id']);
             $this->assertNull($rows['corpora']['passed_at']);
@@ -655,7 +655,7 @@ final class QualTestsTest extends ApiTestCase
         $this->assertSame(80, $rows[$this->taker]['pass_percent']);
         $this->assertSame("Taker{$this->tag}", $rows[$this->taker]['persona']);
         $this->assertSame("QTP{$this->tag}", $rows[$this->taker]['park_name']);
-        $this->assertSame('2026-06-01T10:00:00', $rows[$this->taker]['last_attempt_at']);
+        $this->assertSame('2026-06-01T10:00:00Z', $rows[$this->taker]['last_attempt_at']);
         $this->assertNotNull($rows[$this->taker]['expires_at']);
         $this->assertTrue($rows[$this->taker2]['passed']);
         $this->assertNull($rows[$this->mgr]['expires_at']);

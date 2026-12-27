@@ -15,8 +15,9 @@
  *   not valid        HTTP 401 and a bridge error envelope, ClassCode 7
  *                    'Invalid API key' (unknown, malformed, wrong secret,
  *                    pending, revoked, suspended and expired alike, and a
- *                    call from outside the key's IP allow-list, so the
- *                    response does not say which);
+ *                    call from outside the key's IP allow-list, from an
+ *                    origin it does not allow, or with a secret key in a
+ *                    browser, so the response does not say which);
  *   over a limit     HTTP 429 and ClassCode 8 'API key rate limit exceeded'.
  *
  * A refusal puts its HTTP status in V1Hooks context 'http_status', so usage
@@ -65,6 +66,9 @@ class V1KeyCheck
         }
         // H-13 F-3: the key's IP allow-list holds on v1 too (refused like any invalid key, so v1 is no validity oracle).
         if (!self::ipAllowed($key, (string)($_SERVER['REMOTE_ADDR'] ?? ''))) {
+            return $this->refuse(401, self::CLASS_CODE_INVALID, self::MESSAGE_INVALID);
+        }
+        if (!self::originAllowed($key, $id)) {
             return $this->refuse(401, self::CLASS_CODE_INVALID, self::MESSAGE_INVALID);
         }
         // A valid key's calls are its own, the limited ones included (as on v2).
@@ -131,6 +135,26 @@ class V1KeyCheck
             if (is_string($cidr) && \Ork\Api\Auth\KeyAuthenticator::ipInCidr($ip, $cidr)) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    /** The key's origin rules, the ones v2 applies; a refusal is recorded as there. */
+    private static function originAllowed(array $key, int $keyId): bool
+    {
+        $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+        self::loadApi();
+        $event = \Ork\Api\Auth\OriginMatcher::refusal($key, $origin);
+        if ($event === null) {
+            return true;
+        }
+        try {
+            (new ApiAudit())->write_event($event, [
+                'api_key_id' => $keyId, 'operation' => 'v1', 'status' => 401,
+                'ip' => (string)($_SERVER['REMOTE_ADDR'] ?? ''), 'detail' => ['origin' => substr($origin, 0, 190)],
+            ]);
+        } catch (Throwable $e) {
+            // auditing never changes the decision
         }
         return false;
     }

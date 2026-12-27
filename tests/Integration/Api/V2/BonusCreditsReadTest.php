@@ -157,7 +157,7 @@ final class BonusCreditsReadTest extends ApiTestCase
         $r = $this->get('/v2/bonus-credit-categories', $this->definer, $q + ['archived' => 'true']);
         $this->assertEqualsCanonicalizing([$this->catLive, $this->catArchived], array_values(array_intersect($this->ids($r, 'bonus_credit_category_id'), [$this->catLive, $this->catArchived])));
         $archived = array_column($this->json($r)['data'], null, 'bonus_credit_category_id')[$this->catArchived];
-        $this->assertSame('2026-11-01T00:00:00', $archived['archived_at']);
+        $this->assertSame('2026-11-01T00:00:00Z', $archived['archived_at']);
         // EDIT grants but does not define: the archived flag is ignored, as on the website (controller line 50).
         $r = $this->get('/v2/bonus-credit-categories', $this->editor, $q + ['archived' => 'true']);
         $this->assertSame(200, $r->status, (string) $r->body);
@@ -210,7 +210,7 @@ final class BonusCreditsReadTest extends ApiTestCase
         $this->assertSame($this->target, $row['player_id']);
         $this->assertSame("Target{$this->tag}", $row['persona']);
         $this->assertSame('2026-11-02', $row['date']);
-        $this->assertSame('2026-11-02T20:15:00', $row['granted_at']);
+        $this->assertSame('2026-11-02T20:15:00Z', $row['granted_at']);
         $this->assertNull($row['revoked_at']);
         $this->assertSame(0.5, $row['credits']);
         $this->assertFalse($this->json($r)['meta']['truncated']);
@@ -375,7 +375,7 @@ final class BonusCreditsReadTest extends ApiTestCase
         $row = $this->json($r)['data'][0];
         $this->assertSame($this->kingdom, $row['kingdom_id']);
         $this->assertSame("BCK{$this->tag}", $row['kingdom_name']);
-        $this->assertSame('2026-11-01T09:00:00', $row['adopted_at']);
+        $this->assertSame('2026-11-01T09:00:00Z', $row['adopted_at']);
         foreach ([$this->definer, $this->farDefiner, $this->editor, $this->parkOfficer, $this->stranger] as $actor) {
             $this->assertProblem($this->get($path, $actor), 403, 'forbidden');
         }
@@ -401,7 +401,7 @@ final class BonusCreditsReadTest extends ApiTestCase
         $this->assertSame('own', $d['source']);
         $this->assertFalse($d['effective']);
         $this->assertFalse($d['accepts_outside']);
-        $this->assertSame('2026-11-05T10:00:00', $d['updated_at']);
+        $this->assertSame('2026-11-05T10:00:00Z', $d['updated_at']);
         foreach ([$this->farDefiner, $this->farOfficer, $this->parkOfficer, $this->stranger] as $actor) {
             $this->assertProblem($this->get($path, $actor), 403, 'forbidden');
         }
@@ -466,7 +466,7 @@ final class BonusCreditsReadTest extends ApiTestCase
             $this->assertEqualsCanonicalizing([$this->creditTarget, $this->creditRevoked], $this->ids($r, 'bonus_credit_id'));
             $rev = array_column($this->json($r)['data'], null, 'bonus_credit_id')[$this->creditRevoked];
             $this->assertSame("Why{$this->tag}", $rev['revoke_note']);
-            $this->assertSame('2026-11-03T00:00:00', $rev['revoked_at']);
+            $this->assertSame('2026-11-03T00:00:00Z', $rev['revoked_at']);
         }
         // The player themself passes self_or_officer but not player.officer: 403, and nothing revoked leaks.
         $r = $this->get($path, $this->target, ['include_revoked' => 'true']);

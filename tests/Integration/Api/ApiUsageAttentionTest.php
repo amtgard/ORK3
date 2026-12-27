@@ -224,6 +224,25 @@ final class ApiUsageAttentionTest extends TestCase
         $this->assertCount(0, $this->items('denied_burst', 0, $ok));
     }
 
+    /** Burst events wait in memcached until something flushes them; the panel must not depend on the daily job for that. */
+    public function testBurstsStillInTheCacheAreCounted(): void
+    {
+        require_once dirname(__DIR__, 2) . '/Support/MemcachedStub.php';
+        $cache = Ork3::$Lib->ghettocache;
+        $was = $cache->memcache ?? null;
+        $cache->memcache = new MemcachedStub();
+        try {
+            $k = $this->key();
+            $audit = new ApiAudit(null, static fn (): int => time() - 120);
+            for ($i = 0; $i < 3; $i++) {
+                $audit->write_event('origin.denied', ['api_key_id' => $k, 'request_id' => $this->tag, 'detail' => ['origin' => 'https://evil.example']]);
+            }
+            $this->assertNotSame([], $this->items('origin_denied', $k));
+        } finally {
+            $cache->memcache = $was;
+        }
+    }
+
     public function testSensitiveReadsTenTimesMedian(): void
     {
         $spike = $this->actor();

@@ -10,6 +10,7 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\Kernel\Tier;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Value mapping, the kingdom gate and the single-recommendation gate shared by the recommendation read resources (R-15)
@@ -129,7 +130,7 @@ abstract class RecommendationMapping
             'supporter_id' => (int) $s['SupporterMundaneId'],
             'supporter_persona' => self::text($s['SupporterName'] ?? null),
             'notes' => self::text($s['Notes'] ?? null),
-            'created_at' => self::text($s['CreatedAt'] ?? null),
+            'created_at' => Values::utc($s['CreatedAt'] ?? null), // the column default, where updated_at is PHP's date()
             'updated_at' => self::text($s['UpdatedAt'] ?? null),
         ];
     }

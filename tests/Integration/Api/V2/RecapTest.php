@@ -100,7 +100,7 @@ final class RecapTest extends ApiTestCase
         $this->assertNull($d['platform_stats']['requests_global']);
         $this->assertSame('wiki.example.org', $d['platform_stats']['top_other_host']['host']);
         $this->assertSame(321, $d['human_users']);
-        $this->assertSame('2099-01-12T06:00:04', $d['computed_at']);
+        $this->assertSame('2099-01-12T06:00:04Z', $d['computed_at']);
     }
 
     public function testWeekWithoutTrafficHasNulls(): void

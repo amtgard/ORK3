@@ -736,6 +736,32 @@ final class ApiKeyTest extends TestCase
         $this->assertSame([$this->admin, 'revoked'], [$gone['owner_mundane_id'], $gone['status']]);
     }
 
+    public function testMergingTheOwnerRevokesAKeyWithAdminHeldScopes(): void
+    {
+        $k = $this->issue();
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_key SET scopes = ? WHERE api_key_id = ?')->execute(['["public","idp:integration"]', $k['record']['api_key_id']]);
+        $this->api->merge_owner($this->owner, $this->admin, $this->admin);
+        $this->assertSame('revoked', $this->api->find_by_id($k['record']['api_key_id'])['status']);
+    }
+
+    public function testAMergeStopsWhenAnActingKeyCannotBeRevoked(): void
+    {
+        $id = $this->request()['record']['api_key_id'];
+        $this->assertTrue($this->api->confirm_owner_key($id, $this->owner)['ok']);
+        $api = new class () extends ApiKey {
+            public function set_status(int $id, string $status, string $reason, int $actor_id): array
+            {
+                return ['ok' => false, 'error' => 'conflict'];
+            }
+        };
+        try {
+            $api->merge_owner($this->owner, $this->admin, $this->admin);
+            $this->fail('the merge went on');
+        } catch (RuntimeException $e) {
+            $this->assertSame($this->owner, $this->api->find_by_id($id)['owner_mundane_id']);
+        }
+    }
+
     public function testRotatingActingKeyLeavesOldWorkingUntilSuccessorConfirmed(): void
     {
         $r = $this->request();

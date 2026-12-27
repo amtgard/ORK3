@@ -17,7 +17,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'player_id', type: 'integer', format: 'int64', description: 'The manager\'s player id.', example: 7002, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'persona', type: ['string', 'null'], description: 'The manager\'s persona; null when the player is gone.', example: 'Sir Alaric', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'park_name', type: ['string', 'null'], description: 'The manager\'s home park; null when none.', example: 'Dragonspire', x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'added_at', type: ['string', 'null'], format: 'local-date-time', description: 'When the manager was added; null when unrecorded.', example: '2026-03-14T09:00:00', x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'added_at', type: ['string', 'null'], format: 'date-time', description: 'When the manager was added; null when unrecorded.', example: '2026-03-14T09:00:00Z', x: ['ork-visibility' => 'authenticated']),
     ]
 )]
 final class QualManager

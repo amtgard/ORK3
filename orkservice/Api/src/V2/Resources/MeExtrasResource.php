@@ -173,7 +173,7 @@ final class MeExtrasResource
     /** @param array<string,mixed> $r */
     private static function mapNotification(array $r): array
     {
-        $readAt = Values::dateTime($r['read_at'] ?? null);
+        $readAt = Values::utc($r['read_at'] ?? null);
         return [
             'notification_id' => (int) $r['notification_id'],
             'type' => (string) $r['type'],
@@ -181,7 +181,7 @@ final class MeExtrasResource
             'link' => Values::text($r['link'] ?? null),
             'read' => $readAt !== null,
             'read_at' => $readAt,
-            'created_at' => Values::dateTime($r['created_at'] ?? null),
+            'created_at' => Values::utc($r['created_at'] ?? null),
         ];
     }
 }

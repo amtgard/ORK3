@@ -259,7 +259,9 @@ class ApiDataQualTests extends Ork3
         $this->db->qt = trim($text);
         $this->db->am = $mode;
         $this->db->qid = $question_id;
-        $this->db->Execute('UPDATE ' . DB_PREFIX . 'qual_question SET question_text = :qt, answer_mode = :am WHERE qual_question_id = :qid');
+        if (!$this->db->ExecuteChecked('UPDATE ' . DB_PREFIX . 'qual_question SET question_text = :qt, answer_mode = :am WHERE qual_question_id = :qid')) {
+            throw new RuntimeException('ApiDataQualTests::update_question failed');
+        }
         return self::ok(null);
     }
 
@@ -456,7 +458,9 @@ class ApiDataQualTests extends Ork3
         $this->db->am = $mode === 'multi' ? 'multi' : 'single';
         $this->db->cb = $actor;
         $this->db->qid = $question_id;
-        $this->db->Execute('UPDATE ' . DB_PREFIX . 'qual_question SET answer_mode = :am, created_by = :cb WHERE qual_question_id = :qid');
+        if (!$this->db->ExecuteChecked('UPDATE ' . DB_PREFIX . 'qual_question SET answer_mode = :am, created_by = :cb WHERE qual_question_id = :qid')) {
+            throw new RuntimeException('ApiDataQualTests::stamp_question failed');
+        }
     }
 
     /**
@@ -705,7 +709,7 @@ class ApiDataQualTests extends Ork3
 
     /**
      * Runs $fn under the kingdom test's `qual-live` named lock (every write that changes the live draw: archiving, removing a
-     * live member, a settings save that raises the draw, and publishing, CL-P3D), or answers 3 when another holds it.
+     * live member, a settings save that raises the draw, and publishing, CL-P3D), or answers `Busy` when another holds it.
      *
      * @param callable(): array $fn
      * @return array{Status:int,Error:string,Detail:mixed}
@@ -715,7 +719,7 @@ class ApiDataQualTests extends Ork3
         $locks = new ApiNamedLock();
         $lock = ApiNamedLock::lock_name('qual-live:' . $kingdom_id . ':' . $type);
         if (!$locks->acquire_lock($lock, 5)) {
-            return self::fail(3, 'Another change to this test is in progress. Try again.');
+            return ['Busy' => true] + self::fail(3, 'Another change to this test is in progress.');
         }
         try {
             return $fn();

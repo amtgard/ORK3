@@ -54,7 +54,8 @@ website shows the same value to a logged-out visitor. When unsure, choose the st
 - No `oneOf`, `anyOf`, `allOf` or `not` in v2.0 schemas, except the nullable reference `oneOf: [{$ref: X}, {type: 'null'}]` (SC-06). A mixed list (calendar entries, search hits) is one flat schema
   with a `kind` enum and kind-specific properties declared nullable.
 - Times: instants (created, modified, expiry, last used) are `format: date-time`, emitted in UTC with `Z`, converted
-  from the server time zone by the Presenter. Wall-clock times people entered for a place (event and occurrence start
+  from the server time zone by the Presenter. That is the zone PHP's `date()` writes in; a column the database clock
+  writes (`NOW()`, `CURRENT_TIMESTAMP`) is already UTC, so map it with `Values::utc`. Wall-clock times people entered for a place (event and occurrence start
   and end, schedule items, park days) are not instants: emit them as `format: local-date-time`
   (`YYYY-MM-DDTHH:MM:SS`, no offset) or, for a time of day, `type: string` with `pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'` (`HH:MM`; not `format: time`, which Redocly validates as RFC 3339 with seconds and an offset), exactly as stored, and never convert them.
 - Resources that take `If-Match` carry their current version in the body as `etag`, so list responses are usable.
@@ -85,10 +86,7 @@ Request schemas may use only the keywords the kernel validator supports (see `or
   `BUSY_RETRY_AFTER`), declaring `Problem503`. Never 409 for a lock wait: 409 means the request conflicts with the
   data and retrying unchanged will fail again, while `busy` means retry the same request shortly (wave 3D review
   minor 4, ruled 2026-12-06). A 503 is never stored under an Idempotency-Key (a 409 is, and would replay), so the same
-  request retried with the same key runs again. `ApiDataSurveys` (status and respond locks) follows the rule since the
-  Phase 3 gate fix (F-3). Older exceptions still answering 409 for a lock wait, to align in Phase 4:
-  `ApiDataQualAttempts` (check and open-attempt locks) and `ApiDataQualTests` (test change lock, including publish and
-  remove-question since CL-P3D).
+  request retried with the same key runs again.
 - Detail text you write for a 409 or 422 must not contain "from <word>" (or "select", "insert", "update", "where"
   followed by a space): `DomainResult::sanitise` drops it as possible SQL and the client gets the generic text.
 - No server-side fetch of a caller-supplied URL. No credentials in URLs.

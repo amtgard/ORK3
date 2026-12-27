@@ -218,7 +218,7 @@ final class QualTestsSetsResource
             'persona' => Values::text($r['Persona'] ?? null),
             'reason' => (string) $r['Reason'],
             'comment' => (string) ($r['Comment'] ?? ''),
-            'created_at' => QualTestMapping::dateTime($r['CreatedAt'] ?? null),
+            'created_at' => Values::utc($r['CreatedAt'] ?? null),
         ], array_slice($qt->getReportDetails($id), 0, self::MAX_REPORTERS));
         return Result::ok([
             'counts' => [

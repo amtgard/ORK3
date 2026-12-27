@@ -287,7 +287,7 @@ final class QualTakeSubmitTest extends ApiTestCase
                 }
             };
             $r = $data->submit_attempt($w->target, $a['qual_open_attempt_id'], $this->answers($a));
-            $this->assertSame(3, $r['Status']);
+            $this->assertTrue($r['Busy']);
         } finally {
             $other->query("SELECT RELEASE_LOCK('$name')");
             $other = null;

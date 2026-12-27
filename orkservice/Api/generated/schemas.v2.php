@@ -4293,7 +4293,7 @@ return [
             'adopted_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -4446,7 +4446,7 @@ return [
             'granted_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
             'revoked_by' => [
@@ -4463,7 +4463,7 @@ return [
             'revoked_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
             'revoke_note' => [
@@ -4554,13 +4554,13 @@ return [
             'created_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
             'archived_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -4708,13 +4708,13 @@ return [
                     'created_at' => [
                         'type' => 'string',
                         'nullable' => true,
-                        'format' => 'local-date-time',
+                        'format' => 'date-time',
                         'visibility' => 'authenticated',
                     ],
                     'archived_at' => [
                         'type' => 'string',
                         'nullable' => true,
-                        'format' => 'local-date-time',
+                        'format' => 'date-time',
                         'visibility' => 'authenticated',
                     ],
                 ],
@@ -4863,7 +4863,7 @@ return [
                     'granted_at' => [
                         'type' => 'string',
                         'nullable' => true,
-                        'format' => 'local-date-time',
+                        'format' => 'date-time',
                         'visibility' => 'authenticated',
                     ],
                     'revoked_by' => [
@@ -4880,7 +4880,7 @@ return [
                     'revoked_at' => [
                         'type' => 'string',
                         'nullable' => true,
-                        'format' => 'local-date-time',
+                        'format' => 'date-time',
                         'visibility' => 'authenticated',
                     ],
                     'revoke_note' => [
@@ -5031,7 +5031,7 @@ return [
             'added_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -5104,7 +5104,7 @@ return [
             'updated_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -5524,7 +5524,7 @@ return [
             'last_printed_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
             'last_printed_award_count' => [
@@ -13180,13 +13180,13 @@ return [
             'read_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'self',
             ],
             'created_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'self',
             ],
         ],
@@ -17876,6 +17876,7 @@ return [
                     'idempotency_key_required',
                     'idempotency_key_reuse',
                     'idempotency_in_progress',
+                    'idempotency_outcome_unknown',
                     'rate_limited',
                     'quota_exceeded',
                     'busy',
@@ -18151,7 +18152,7 @@ return [
             'taken_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -18257,7 +18258,7 @@ return [
             'taken_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
             'player_id' => [
@@ -18480,13 +18481,13 @@ return [
             'last_attempt_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
             'expires_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -18534,7 +18535,7 @@ return [
             'added_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -18836,7 +18837,7 @@ return [
             'created_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
             'answer_count' => [
@@ -19251,7 +19252,7 @@ return [
             'created_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -19336,7 +19337,7 @@ return [
                         'created_at' => [
                             'type' => 'string',
                             'nullable' => true,
-                            'format' => 'local-date-time',
+                            'format' => 'date-time',
                             'visibility' => 'authenticated',
                         ],
                     ],
@@ -19567,13 +19568,13 @@ return [
             'passed_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
             'expires_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
             'expired' => [
@@ -19631,13 +19632,13 @@ return [
             'created_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
             'published_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -20747,7 +20748,7 @@ return [
             'computed_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'public',
             ],
         ],
@@ -22152,7 +22153,7 @@ return [
             'computed_at' => [
                 'type' => 'string',
                 'nullable' => true,
-                'format' => 'local-date-time',
+                'format' => 'date-time',
                 'visibility' => 'public',
             ],
         ],

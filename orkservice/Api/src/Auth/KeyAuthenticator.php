@@ -114,19 +114,14 @@ final class KeyAuthenticator
     private function checkOrigin(Request $request, array $key, int $keyId): void
     {
         $origin = trim((string) ($request->headers['origin'] ?? ''));
-        if ($origin === '') {
+        $event = OriginMatcher::refusal($key, $origin);
+        if ($event === null) {
             return;
         }
-        if (($key['key_type'] ?? '') !== 'publishable') {
-            // A server credential in a browser: refuse and flag it so the key can be rotated.
-            $this->writeAudit('key.secret_in_browser', $request, $keyId, ['origin' => substr($origin, 0, 190)]);
-            throw new Problem(403, ErrorCodes::ORIGIN_NOT_ALLOWED, 'secret key in browser', 'A secret key must not be used from a browser.');
-        }
-        $allowed = OriginMatcher::allowList($key);
-        if ($allowed !== [] && !OriginMatcher::matches($origin, $allowed)) {
-            $this->writeAudit('origin.denied', $request, $keyId, ['origin' => substr($origin, 0, 190)]);
-            throw new Problem(403, ErrorCodes::ORIGIN_NOT_ALLOWED, 'origin not allowed', 'This origin may not use the API key.');
-        }
+        $this->writeAudit($event, $request, $keyId, ['origin' => substr($origin, 0, 190)]);
+        throw $event === 'key.secret_in_browser'
+            ? new Problem(403, ErrorCodes::ORIGIN_NOT_ALLOWED, 'secret key in browser', 'A secret key must not be used from a browser.')
+            : new Problem(403, ErrorCodes::ORIGIN_NOT_ALLOWED, 'origin not allowed', 'This origin may not use the API key.');
     }
 
     /**

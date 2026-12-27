@@ -16,7 +16,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'kingdom_name', type: ['string', 'null'], description: 'Name of that kingdom.', example: 'Emerald Hills', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'adopted_by', type: ['integer', 'null'], format: 'int64', description: 'Player id of whoever adopted it.', example: 4000, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'adopted_by_persona', type: ['string', 'null'], description: 'Persona of whoever adopted it.', example: 'King Aurelian', x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'adopted_at', type: ['string', 'null'], format: 'local-date-time', description: 'When it was adopted.', example: '2026-11-01T09:00:00', x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'adopted_at', type: ['string', 'null'], format: 'date-time', description: 'When it was adopted.', example: '2026-11-01T09:00:00Z', x: ['ork-visibility' => 'authenticated']),
     ]
 )]
 final class BonusAdoption

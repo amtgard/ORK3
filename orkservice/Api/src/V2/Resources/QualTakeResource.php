@@ -77,6 +77,7 @@ final class QualTakeResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'qualtests:take', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-replaces' => ['QualTest/getQuestionsForTest']]
     )]
@@ -144,6 +145,7 @@ final class QualTakeResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'qualtests:take', 'ork-policy' => self::ATTEMPT_POLICY, 'ork-cost' => 1, 'ork-idempotent' => 'required', 'ork-replaces' => ['QualTest/recordAttempt']]
     )]
@@ -193,6 +195,7 @@ final class QualTakeResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'qualtests:take', 'ork-policy' => self::ATTEMPT_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['QualTest/getCorrectAnswers']]
     )]

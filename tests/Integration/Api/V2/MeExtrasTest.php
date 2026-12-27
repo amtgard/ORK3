@@ -76,7 +76,7 @@ final class MeExtrasTest extends ApiTestCase
         $this->assertFalse($body['data'][0]['read']);
         $this->assertNull($body['data'][0]['link']);
         $this->assertSame('/orkui/index.php?Route=Player/profile/1', $body['data'][1]['link']);
-        $this->assertSame('2026-11-04T10:00:00', $body['data'][0]['created_at']);
+        $this->assertSame('2026-11-04T10:00:00Z', $body['data'][0]['created_at']);
         $this->assertSame('private, no-store', $this->header($r, 'Cache-Control'));
 
         $r2 = $this->call('GET', '/v2/me/notifications', $this->opts($p) + ['query' => ['limit' => 2, 'cursor' => $body['meta']['next_cursor']]]);
@@ -84,7 +84,7 @@ final class MeExtrasTest extends ApiTestCase
         $b2 = $this->json($r2);
         $this->assertSame([$b, $a], array_column($b2['data'], 'notification_id'));
         $this->assertTrue($b2['data'][0]['read']);
-        $this->assertSame('2026-11-03T10:00:00', $b2['data'][0]['read_at']);
+        $this->assertSame('2026-11-03T10:00:00Z', $b2['data'][0]['read_at']);
         $this->assertNull($b2['meta']['next_cursor']);
         $this->assertStringNotContainsString('not mine', (string) $r->body . (string) $r2->body);
     }

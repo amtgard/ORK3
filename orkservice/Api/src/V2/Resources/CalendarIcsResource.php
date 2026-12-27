@@ -50,12 +50,11 @@ final class CalendarIcsResource
         if ($name === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
         }
-        $fp = $data->ics_fingerprint($kingdomId);
-        $etag = '"' . hash('sha256', 'ics|' . $kingdomId . '|' . $fp['count'] . '|' . $fp['max_modified'] . '|' . gmdate('Y-m-d')) . '"';
+        $body = self::build($name, $data->published_events_for_ics($kingdomId));
 
-        return Result::stream('text/calendar; charset=utf-8', static function () use ($data, $kingdomId, $name): void {
-            echo self::build($name, $data->published_events_for_ics($kingdomId));
-        })->withEtag($etag);
+        return Result::stream('text/calendar; charset=utf-8', static function () use ($body): void {
+            echo $body;
+        })->withEtag('"' . hash('sha256', $body) . '"');
     }
 
     /**

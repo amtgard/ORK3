@@ -126,7 +126,7 @@ final class QualTestsReadResource
             'question_text' => (string) $q['QuestionText'],
             'answer_mode' => (string) $q['AnswerMode'],
             'status' => (string) $q['Status'],
-            'created_at' => QualTestMapping::dateTime($q['CreatedAt'] ?? null),
+            'created_at' => Values::utc($q['CreatedAt'] ?? null),
             'answer_count' => (int) $q['AnswerCount'],
             'correct_count' => (int) $q['CorrectCount'],
             'times_answered' => (int) $q['TimesAnswered'],

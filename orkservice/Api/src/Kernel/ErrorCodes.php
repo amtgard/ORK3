@@ -35,6 +35,7 @@ final class ErrorCodes
     public const IDEMPOTENCY_KEY_REQUIRED = 'idempotency_key_required';
     public const IDEMPOTENCY_KEY_REUSE = 'idempotency_key_reuse';
     public const IDEMPOTENCY_IN_PROGRESS = 'idempotency_in_progress';
+    public const IDEMPOTENCY_OUTCOME_UNKNOWN = 'idempotency_outcome_unknown';
     public const RATE_LIMITED = 'rate_limited';
     public const QUOTA_EXCEEDED = 'quota_exceeded';
     public const BUSY = 'busy';
@@ -73,6 +74,7 @@ final class ErrorCodes
         'idempotency_key_required' => 'Idempotency key required',
         'idempotency_key_reuse' => 'Idempotency key reused',
         'idempotency_in_progress' => 'Idempotent request in progress',
+        'idempotency_outcome_unknown' => 'Outcome of the first request unknown',
         'rate_limited' => 'Rate limit exceeded',
         'quota_exceeded' => 'Quota exceeded',
         'busy' => 'Service busy',

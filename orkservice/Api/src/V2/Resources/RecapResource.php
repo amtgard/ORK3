@@ -11,6 +11,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\RateLimit\Limits;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Recap family (catalog section 13, P2-36): the stored "Amtgard Week in Review" and its trend series. Only STORED data is read:
@@ -301,7 +302,7 @@ final class RecapResource
             ] + self::place((array) $r), array_values((array) ($p['MilestoneEvents'] ?? []))),
             'platform_stats' => is_array($ps) ? self::platform($ps) : null,
             'human_users' => is_numeric($p['HumanUsers'] ?? null) ? (int) $p['HumanUsers'] : null,
-            'computed_at' => self::dt($p['ComputedAt'] ?? null),
+            'computed_at' => Values::utc($p['ComputedAt'] ?? null),
         ];
     }
 

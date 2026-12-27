@@ -29,8 +29,8 @@ abstract class BonusCreditsMapping
             'granted_count' => (int) ($c['Granted'] ?? 0),
             'adoption_count' => (int) ($c['Adoptions'] ?? 0),
             'created_by' => Values::id($c['CreatedBy'] ?? null),
-            'created_at' => Values::dateTime($c['CreatedAt'] ?? null),
-            'archived_at' => Values::dateTime($c['ArchivedAt'] ?? null),
+            'created_at' => Values::utc($c['CreatedAt'] ?? null),
+            'archived_at' => Values::utc($c['ArchivedAt'] ?? null),
         ];
     }
 
@@ -58,10 +58,10 @@ abstract class BonusCreditsMapping
             'note' => Values::text($c['Note'] ?? null),
             'granted_by' => Values::id($c['GrantedBy'] ?? null),
             'granted_by_persona' => Values::text($c['GrantedByPersona'] ?? null),
-            'granted_at' => Values::dateTime($c['GrantedAt'] ?? null),
+            'granted_at' => Values::utc($c['GrantedAt'] ?? null),
             'revoked_by' => Values::id($c['RevokedBy'] ?? null),
             'revoked_by_persona' => Values::text($c['RevokedByPersona'] ?? null),
-            'revoked_at' => Values::dateTime($c['RevokedAt'] ?? null),
+            'revoked_at' => Values::utc($c['RevokedAt'] ?? null),
             'revoke_note' => Values::text($c['RevokeNote'] ?? null),
         ];
     }
@@ -80,7 +80,7 @@ abstract class BonusCreditsMapping
             'category_archived' => (bool) $g['CategoryArchived'],
             'added_by' => Values::id($g['AddedBy'] ?? null),
             'added_by_persona' => Values::text($g['AddedByPersona'] ?? null),
-            'added_at' => Values::dateTime($g['AddedAt'] ?? null),
+            'added_at' => Values::utc($g['AddedAt'] ?? null),
         ];
     }
 
@@ -93,7 +93,7 @@ abstract class BonusCreditsMapping
             'kingdom_name' => Values::text($a['KingdomName'] ?? null),
             'adopted_by' => Values::id($a['AdoptedBy'] ?? null),
             'adopted_by_persona' => Values::text($a['AdoptedByPersona'] ?? null),
-            'adopted_at' => Values::dateTime($a['AdoptedAt'] ?? null),
+            'adopted_at' => Values::utc($a['AdoptedAt'] ?? null),
         ];
     }
 
@@ -107,7 +107,7 @@ abstract class BonusCreditsMapping
             'inherited_from' => Values::text($s['InheritedFrom'] ?? null),
             'updated_by' => Values::id($s['UpdatedBy'] ?? null),
             'updated_by_persona' => Values::text($s['UpdatedByPersona'] ?? null),
-            'updated_at' => Values::dateTime($s['UpdatedAt'] ?? null),
+            'updated_at' => Values::utc($s['UpdatedAt'] ?? null),
         ];
     }
 }

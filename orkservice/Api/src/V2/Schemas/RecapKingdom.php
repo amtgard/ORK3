@@ -25,7 +25,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'milestone_events', type: 'array', description: 'Events that were a multiple of 25th of their park.', items: new OA\Items(ref: '#/components/schemas/RecapMilestoneEvent'), x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'platform_stats', description: 'Edge traffic figures; null when the week was stored without them.', oneOf: [new OA\Schema(ref: '#/components/schemas/RecapPlatformStats'), new OA\Schema(type: 'null')], x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'human_users', type: ['integer', 'null'], description: 'Distinct human visitors counted by web analytics; null when unavailable that week.', example: 4200, x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'computed_at', type: ['string', 'null'], format: 'local-date-time', description: 'When the weekly job stored this recap, wall-clock.', example: '2026-11-30T06:00:04', x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'computed_at', type: ['string', 'null'], format: 'date-time', description: 'When the weekly job stored this recap.', example: '2026-11-30T06:00:04Z', x: ['ork-visibility' => 'public']),
     ]
 )]
 final class RecapKingdom

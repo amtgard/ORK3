@@ -202,7 +202,7 @@ final class IdempotencyPreconditionsTest extends TestCase
         $this->assertSame('1', $inner->headers['Retry-After']);
     }
 
-    public function testExceptionLeavesNoRecordAndRetryRunsHandlerAgain(): void
+    public function testARetryAfterAnUnexpectedFailureIsRefusedNotRunAgain(): void
     {
         $store = new FakeIdempotencyStore();
         $mw = new Idempotency($store);
@@ -214,14 +214,16 @@ final class IdempotencyPreconditionsTest extends TestCase
             });
             $this->fail('expected exception');
         } catch (\RuntimeException $e) {
-            $this->assertSame([], $store->rows);
+            $this->assertSame('boom', $e->getMessage());
         }
+        // the write may have gone through before the failure
         $r = $mw->handle($this->req('required', $this->key()), function () use (&$calls) {
             $calls++;
             return $this->created();
         });
-        $this->assertSame(2, $calls);
-        $this->assertSame(201, $r->status);
+        $this->assertSame(1, $calls);
+        $this->assertSame(409, $r->status);
+        $this->assertSame('idempotency_outcome_unknown', json_decode((string) $r->body, true)['code']);
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('unstoredStatuses')]
@@ -236,7 +238,7 @@ final class IdempotencyPreconditionsTest extends TestCase
 
     public static function unstoredStatuses(): array
     {
-        return [[500], [503], [429], [404]];
+        return [[503], [429], [404]];
     }
 
     public function testStoredProblemsReplayAsProblem(): void

@@ -171,35 +171,6 @@ class ApiDataCalendar extends Ork3
     }
 
     /**
-     * Cheap fingerprint of the published ICS set: the newest modification and the row count, so that a deletion
-     * (count falls) and an edit (modified rises) both change it. The window is the one published_events_for_ics uses.
-     *
-     * @return array{max_modified: string, count: int}
-     */
-    public function ics_fingerprint(int $kingdom_id): array
-    {
-        $count = 0;
-        $max = '';
-        foreach ($this->family_ids($kingdom_id) as $kid) {
-            $this->db->Clear();
-            $this->db->kid = (int)$kid;
-            $rs = $this->db->DataSet(
-                'SELECT COUNT(*) AS n, MAX(GREATEST(e.modified, cd.modified)) AS m'
-                . ' FROM ' . DB_PREFIX . 'event e'
-                . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
-                . ' AND cd.event_start >= CURDATE() AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 12 MONTH)'
-                . ' WHERE ' . \ApiDataEvents::PUBLISHED . ' AND e.kingdom_id = :kid'
-            );
-            $this->assertOk($rs, 'ics_fingerprint');
-            if ($rs && $rs->Next()) {
-                $count += (int)$rs->n;
-                $max = max($max, (string)$rs->m);
-            }
-        }
-        return ['max_modified' => $max, 'count' => $count];
-    }
-
-    /**
      * Published event occurrences of the kingdom (and its counted principalities) starting from today and within
      * twelve months, soonest first: the window of the website's calendar subscription.
      *

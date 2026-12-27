@@ -32,6 +32,22 @@ final class OriginMatcher
         return $out;
     }
 
+    /**
+     * Why a call with this Origin header may not use the key, as the audit event it is recorded under: a secret key in a
+     * browser, or an origin the key's list leaves out. Null when it may (no Origin header means no browser).
+     */
+    public static function refusal(array $key, string $origin): ?string
+    {
+        if ($origin === '') {
+            return null;
+        }
+        if (($key['key_type'] ?? '') !== 'publishable') {
+            return 'key.secret_in_browser';
+        }
+        $allowed = self::allowList($key);
+        return $allowed === [] || self::matches($origin, $allowed) ? null : 'origin.denied';
+    }
+
     /** Case-insensitive match against the list, ignoring a trailing slash on a stored entry. */
     public static function matches(string $origin, array $allowed): bool
     {

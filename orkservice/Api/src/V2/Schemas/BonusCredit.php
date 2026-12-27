@@ -32,10 +32,10 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'note', type: ['string', 'null'], description: 'The note the granter wrote.', example: 'Ran the novice class.', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'granted_by', type: ['integer', 'null'], format: 'int64', description: 'Player id of the granter.', example: 4021, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'granted_by_persona', type: ['string', 'null'], description: 'Persona of the granter.', example: 'King Aurelian', x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'granted_at', type: ['string', 'null'], format: 'local-date-time', description: 'When it was granted.', example: '2026-11-02T20:15:00', x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'granted_at', type: ['string', 'null'], format: 'date-time', description: 'When it was granted.', example: '2026-11-02T20:15:00Z', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'revoked_by', type: ['integer', 'null'], format: 'int64', description: 'Player id of whoever revoked it; null while live.', example: null, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'revoked_by_persona', type: ['string', 'null'], description: 'Persona of whoever revoked it.', example: null, x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'revoked_at', type: ['string', 'null'], format: 'local-date-time', description: 'When it was revoked; null while live.', example: null, x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'revoked_at', type: ['string', 'null'], format: 'date-time', description: 'When it was revoked; null while live.', example: null, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'revoke_note', type: ['string', 'null'], description: 'The reason given for revoking it.', example: null, x: ['ork-visibility' => 'authenticated']),
     ]
 )]

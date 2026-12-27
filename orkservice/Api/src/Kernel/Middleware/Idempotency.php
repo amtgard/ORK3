@@ -17,8 +17,10 @@ use Ork\Api\Kernel\SensitiveName;
  * Idempotency (plan 3.10 position 17). Wraps CacheHeaders, Present and the handler, so
  * the response from $next is the final presented one; that is what is stored and replayed.
  *
- * Stored outcomes are the handler's own: 2xx, and a 409/410/422 Problem it raised. Anything
- * else (5xx, 429, other exceptions, streams) deletes the record so the same key can retry.
+ * Stored outcomes are the handler's own: 2xx, and a 409/410/422 Problem it raised. An unexpected failure (another
+ * exception, or a 5xx other than 503) may come after the write was made, so its record answers a retry with 409
+ * `idempotency_outcome_unknown` instead of writing again. Anything else (503, 429, streams) wrote nothing or has nothing
+ * to replay: the record is deleted so the same key can retry.
  *
  * CL-IDEM: nothing stored in `ork_api_idempotency` may serve as an offline oracle for a credential. The request hash
  * is an HMAC-SHA256 under ORK_API_IDEMPOTENCY_SECRET over a canonical body whose credential-named fields
@@ -132,11 +134,11 @@ final class Idempotency implements MiddlewareContract
             if (in_array($p->status, self::STORED_PROBLEMS, true) && !in_array($operation, $this->neverStore, true)) {
                 $this->finish($store, $id, $p->status, $this->problemBody($p, $request->requestId), $p->headers, $respondent ? $request : null);
             } else {
-                $this->abandon($store, $id);
+                $this->unstored($store, $id, $p->status, $request, $operation, $respondent);
             }
             throw $p;
         } catch (\Throwable $e) {
-            $this->abandon($store, $id);
+            $this->unstored($store, $id, 500, $request, $operation, $respondent);
             throw $e;
         }
 
@@ -146,9 +148,25 @@ final class Idempotency implements MiddlewareContract
         if ($storable) {
             $this->finish($store, $id, $response->status, (string) ($response->body ?? ''), $response->headers, $respondent ? $request : null);
         } else {
-            $this->abandon($store, $id);
+            $this->unstored($store, $id, $response->status, $request, $operation, $respondent);
         }
         return $response;
+    }
+
+    /** Settles the record of an answer that is not itself stored: see the class docblock. */
+    private function unstored(object $store, int $id, int $status, Request $request, string $operation, bool $respondent): void
+    {
+        if ($status < 500 || $status === 503 || in_array($operation, $this->neverStore, true)) {
+            $this->abandon($store, $id);
+            return;
+        }
+        $p = new Problem(
+            409,
+            ErrorCodes::IDEMPOTENCY_OUTCOME_UNKNOWN,
+            ErrorCodes::TITLES[ErrorCodes::IDEMPOTENCY_OUTCOME_UNKNOWN],
+            'The first request with this Idempotency-Key failed unexpectedly and may have been applied. Check the resource, then send a new key if it was not.'
+        );
+        $this->finish($store, $id, $p->status, $this->problemBody($p, $request->requestId), [], $respondent ? $request : null);
     }
 
     /**

@@ -20,8 +20,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'score_percent', type: 'integer', description: 'Score of the latest attempt.', example: 90, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'pass_percent', type: 'integer', description: 'The pass mark that attempt was judged by.', example: 70, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'passed', type: 'boolean', description: 'True when the latest attempt passed.', example: true, x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'last_attempt_at', type: ['string', 'null'], format: 'local-date-time', description: 'When the latest attempt was submitted; null when unrecorded.', example: '2026-06-01T10:00:00', x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'expires_at', type: ['string', 'null'], format: 'local-date-time', description: 'When the current pass lapses; null when the player holds no passing result.', example: '2027-06-01T10:00:00', x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'last_attempt_at', type: ['string', 'null'], format: 'date-time', description: 'When the latest attempt was submitted; null when unrecorded.', example: '2026-06-01T10:00:00Z', x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'expires_at', type: ['string', 'null'], format: 'date-time', description: 'When the current pass lapses; null when the player holds no passing result.', example: '2027-06-01T10:00:00Z', x: ['ork-visibility' => 'authenticated']),
     ]
 )]
 final class QualKingdomResult

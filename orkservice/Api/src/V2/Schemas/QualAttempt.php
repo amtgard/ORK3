@@ -21,7 +21,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'rules_version', type: 'string', description: 'Edition of the rules the test was built on; empty when none.', example: 'Rules of Play 7.0', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'set_name', type: 'string', description: 'Name of the test version that was drawn from; empty when none.', example: 'Version 3', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'passed', type: 'boolean', description: 'True when the score met the pass mark.', example: true, x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'taken_at', type: ['string', 'null'], format: 'local-date-time', description: 'When the attempt was submitted; null when unrecorded.', example: '2026-06-01T10:00:00', x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'taken_at', type: ['string', 'null'], format: 'date-time', description: 'When the attempt was submitted; null when unrecorded.', example: '2026-06-01T10:00:00Z', x: ['ork-visibility' => 'authenticated']),
     ]
 )]
 final class QualAttempt

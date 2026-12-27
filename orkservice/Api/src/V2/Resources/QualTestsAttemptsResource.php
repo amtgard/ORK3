@@ -146,8 +146,8 @@ final class QualTestsAttemptsResource
             'test_type' => (string) $r['TestType'],
             'qual_result_id' => Values::id($r['QualResultId'] ?? null),
             'score_percent' => (int) $r['ScorePercent'],
-            'passed_at' => QualTestMapping::dateTime($r['PassedAt'] ?? null),
-            'expires_at' => QualTestMapping::dateTime($r['ExpiresAt'] ?? null),
+            'passed_at' => Values::utc($r['PassedAt'] ?? null),
+            'expires_at' => Values::utc($r['ExpiresAt'] ?? null),
             'expired' => !empty($r['Expired']),
             'retake_count' => (int) $r['RetakeCount'],
         ], array_values($rows));
@@ -248,8 +248,8 @@ final class QualTestsAttemptsResource
             'score_percent' => (int) $r['ScorePercent'],
             'pass_percent' => (int) $r['PassPercent'],
             'passed' => !empty($r['Passed']),
-            'last_attempt_at' => QualTestMapping::dateTime($r['PassedAt'] ?? null),
-            'expires_at' => QualTestMapping::dateTime($r['ExpiresAt'] ?? null),
+            'last_attempt_at' => Values::utc($r['PassedAt'] ?? null),
+            'expires_at' => Values::utc($r['ExpiresAt'] ?? null),
         ], (array) $report['rows']);
         $s = (array) $report['stats'];
         return Result::collection($items, 'QualKingdomResult', null, static fn (array $i): Subject => Subject::player($i['player_id']), [
@@ -276,7 +276,7 @@ final class QualTestsAttemptsResource
             'rules_version' => (string) ($a['RulesVersion'] ?? ''),
             'set_name' => (string) ($a['SetName'] ?? ''),
             'passed' => !empty($a['Passed']),
-            'taken_at' => QualTestMapping::dateTime($a['TakenAt'] ?? null),
+            'taken_at' => Values::utc($a['TakenAt'] ?? null),
         ];
     }
 }

@@ -76,7 +76,8 @@ website shows the same value to a logged-out visitor. When unsure, choose the st
 - No `oneOf`, `anyOf`, `allOf` or `not` in v2.0 schemas, except the nullable reference `oneOf: [{$ref: X}, {type: 'null'}]` (SC-06). A mixed list (calendar entries, search hits) is one flat schema
   with a `kind` enum and kind-specific properties declared nullable.
 - Times: instants (created, modified, expiry, last used) are `format: date-time`, emitted in UTC with `Z`, converted
-  from the server time zone by the Presenter. Wall-clock times people entered for a place (event and occurrence start
+  from the server time zone by the Presenter. That is the zone PHP's `date()` writes in; a column the database clock
+  writes (`NOW()`, `CURRENT_TIMESTAMP`) is already UTC, so map it with `Values::utc`. Wall-clock times people entered for a place (event and occurrence start
   and end, schedule items, park days) are not instants: emit them as `format: local-date-time`
   (`YYYY-MM-DDTHH:MM:SS`, no offset) or, for a time of day, `type: string` with `pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'` (`HH:MM`; not `format: time`, which Redocly validates as RFC 3339 with seconds and an offset), exactly as stored, and never convert them.
 - Resources that take `If-Match` carry their current version in the body as `etag`, so list responses are usable.

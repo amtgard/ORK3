@@ -137,7 +137,7 @@ class ApiDataEvents extends Ork3
 
     /**
      * Up to $batch of a kingdom's events as templates (the tournament and copy pickers), by name then id, ANY status,
-     * starting strictly after the event $after_id in that order: the handler drops the drafts the viewer may not see row
+     * starting strictly after the event $after_id (0: at the start) in that order and then past $skip more rows: the handler drops the drafts the viewer may not see row
      * by row (P2-28c) and keeps reading batches until a page is full. The position is only an event id; its sort key
      * (name, event_id) is re-read here, so a cursor never has to carry a name. An anchor that no longer exists ends the
      * listing. Replaces Event::GetEventTemplatesForKingdom, which returns every event of the kingdom in one list (8,145
@@ -145,12 +145,12 @@ class ApiDataEvents extends Ork3
      *
      * @return list<array<string,mixed>>
      */
-    public function template_rows(int $kingdom_id, int $batch, ?int $after_id): array
+    public function template_rows(int $kingdom_id, int $batch, int $after_id = 0, int $skip = 0): array
     {
         $batch = max(1, min(500, $batch));
         $this->db->Clear();
         $this->db->kid = $kingdom_id;
-        if ($after_id !== null) {
+        if ($after_id > 0) {
             $this->db->a1 = $after_id;
             $this->db->a2 = $after_id;
             $this->db->a3 = $after_id;
@@ -158,11 +158,11 @@ class ApiDataEvents extends Ork3
         $rs = $this->db->DataSet(
             'SELECT ' . self::SUMMARY_COLUMNS . ' FROM ' . DB_PREFIX . 'event e' . self::SUMMARY_JOINS
             . ' WHERE e.kingdom_id = :kid'
-            . ($after_id !== null
+            . ($after_id > 0
                 ? ' AND (e.name > (SELECT x1.name FROM ' . DB_PREFIX . 'event x1 WHERE x1.event_id = :a1)'
                 . ' OR (e.name = (SELECT x2.name FROM ' . DB_PREFIX . 'event x2 WHERE x2.event_id = :a2) AND e.event_id > :a3))'
                 : '')
-            . ' ORDER BY e.name ASC, e.event_id ASC LIMIT ' . (int)$batch
+            . ' ORDER BY e.name ASC, e.event_id ASC LIMIT ' . (int)$batch . ' OFFSET ' . (int)$skip
         );
         return $this->rows($rs, 'template_rows');
     }
@@ -486,8 +486,12 @@ class ApiDataEvents extends Ork3
         $this->db->Clear();
         $this->db->eid = $event_id;
         $this->db->oid = $occurrence_id;
+        $this->db->oid2 = $occurrence_id;
+        $this->db->now = date('Y-m-d H:i:s');
+        // `modified` in PHP's zone, as every domain write leaves it; ON UPDATE would stamp the database's (UTC).
         if (!$this->db->ExecuteChecked(
-            'UPDATE ' . DB_PREFIX . 'event_calendardetail SET current = IF(event_calendardetail_id = :oid, 1, 0) WHERE event_id = :eid'
+            'UPDATE ' . DB_PREFIX . 'event_calendardetail SET modified = IF(current = IF(event_calendardetail_id = :oid, 1, 0), modified, :now),'
+            . ' current = IF(event_calendardetail_id = :oid2, 1, 0) WHERE event_id = :eid'
         )) {
             return ProcessingError('Failed to set current detail.');
         }

@@ -16,8 +16,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'message', type: 'string', description: 'The text shown to the player.', example: 'Your recommendation for Bob the Bold was granted.', x: ['ork-visibility' => 'self']),
         new OA\Property(property: 'link', type: ['string', 'null'], description: 'Website path the notice points to; null when it has none.', example: '/orkui/index.php?Route=Player/profile/12', x: ['ork-visibility' => 'self']),
         new OA\Property(property: 'read', type: 'boolean', description: 'True once the notice has been marked read.', example: false, x: ['ork-visibility' => 'self']),
-        new OA\Property(property: 'read_at', type: ['string', 'null'], format: 'local-date-time', description: 'When it was marked read, wall-clock; null while unread.', example: '2026-11-25T08:30:00', x: ['ork-visibility' => 'self']),
-        new OA\Property(property: 'created_at', type: ['string', 'null'], format: 'local-date-time', description: 'When the notice was created, wall-clock.', example: '2026-11-24T19:05:00', x: ['ork-visibility' => 'self']),
+        new OA\Property(property: 'read_at', type: ['string', 'null'], format: 'date-time', description: 'When it was marked read; null while unread.', example: '2026-11-25T08:30:00Z', x: ['ork-visibility' => 'self']),
+        new OA\Property(property: 'created_at', type: ['string', 'null'], format: 'date-time', description: 'When the notice was created.', example: '2026-11-24T19:05:00Z', x: ['ork-visibility' => 'self']),
     ]
 )]
 final class Notification

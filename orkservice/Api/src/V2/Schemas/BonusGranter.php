@@ -21,7 +21,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'category_archived', type: 'boolean', description: 'True when the row\'s category is archived (the row is dormant until it is restored).', example: false, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'added_by', type: ['integer', 'null'], format: 'int64', description: 'Player id of whoever appointed them.', example: 4000, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'added_by_persona', type: ['string', 'null'], description: 'Persona of whoever appointed them.', example: 'King Aurelian', x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'added_at', type: ['string', 'null'], format: 'local-date-time', description: 'When they were appointed.', example: '2026-11-01T09:00:00', x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'added_at', type: ['string', 'null'], format: 'date-time', description: 'When they were appointed.', example: '2026-11-01T09:00:00Z', x: ['ork-visibility' => 'authenticated']),
     ]
 )]
 final class BonusGranter

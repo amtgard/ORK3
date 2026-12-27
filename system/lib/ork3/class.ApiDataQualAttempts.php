@@ -362,7 +362,7 @@ class ApiDataQualAttempts extends Ork3
                 'check_answer'
             );
             if ($stored !== 1) {
-                return self::fail(3, 'Another check of this attempt was running; try again.');
+                return ['Busy' => true] + self::fail(3, 'Another check of this attempt was running.');
             }
             $score = $qt->scoreTest($key, [$question_id => $row['served'][$question_id]['mode'] === 'multi' ? $given : $given[0]]);
             $correct = $key[$question_id]['AnswerIds'];
@@ -581,7 +581,7 @@ class ApiDataQualAttempts extends Ork3
 
     /**
      * Runs `$fn` holding the player's lock (`qual-take:<player>`), so one player's opens, checks and submissions never interleave.
-     * Busy past `lock_wait()` seconds is 3 (try again).
+     * Not granted within `lock_wait()` seconds: `Busy`.
      *
      * @param callable(): array{Status:int,Error:string,Detail:mixed} $fn
      * @return array{Status:int,Error:string,Detail:mixed}
@@ -591,7 +591,7 @@ class ApiDataQualAttempts extends Ork3
         $locks = new ApiNamedLock();
         $lock = ApiNamedLock::lock_name('qual-take:' . $player_id);
         if (!$locks->acquire_lock($lock, $this->lock_wait())) {
-            return self::fail(3, 'Another request for your test is still running; try again.');
+            return ['Busy' => true] + self::fail(3, 'Another request for your test is still running.');
         }
         try {
             return $fn();

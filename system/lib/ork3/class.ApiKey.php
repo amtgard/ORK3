@@ -686,15 +686,20 @@ class ApiKey extends Ork3
     }
 
     /**
-     * Follows a player merge: the merged-away player's keys move to the survivor. A key that acts as its
-     * owner is revoked first, because the survivor never agreed to it.
+     * Follows a player merge: the merged-away player's keys move to the survivor. A key whose power comes from its
+     * owner (it acts as them, or holds a scope that works only while they are an ORK admin) is revoked first, because
+     * the survivor never agreed to it.
      */
     public function merge_owner(int $from_id, int $to_id, int $actor_id): void
     {
         foreach ($this->rows('SELECT ' . self::COLUMNS . ' FROM ' . DB_PREFIX . 'api_key WHERE owner_mundane_id = :o', ['o' => $from_id]) as $row) {
             $id = (int)$row['api_key_id'];
-            if ((int)$row['acts_as_owner'] === 1 && $row['status'] !== 'revoked') {
-                $this->set_status($id, 'revoked', 'owner merged into another player', $actor_id);
+            $scopes = json_decode((string)$row['scopes'], true);
+            $personal = (int)$row['acts_as_owner'] === 1
+                || array_filter(is_array($scopes) ? $scopes : [], static fn ($s): bool => is_string($s) && self::is_admin_scope($s)) !== [];
+            if ($personal && $row['status'] !== 'revoked'
+                && !$this->set_status($id, 'revoked', 'owner merged into another player', $actor_id)['ok']) {
+                throw new \RuntimeException('ApiKey::merge_owner could not revoke key ' . $id);
             }
             $before = $this->find_by_id($id);
             if ($this->write('UPDATE ' . DB_PREFIX . 'api_key SET owner_mundane_id = :o WHERE api_key_id = :id', ['o' => $to_id, 'id' => $id]) !== 1) {
@@ -705,6 +710,12 @@ class ApiKey extends Ork3
     }
 
     // ---- internals --------------------------------------------------------
+
+    /** A scope that works only while the key's owner is an ORK admin. */
+    private static function is_admin_scope(string $scope): bool
+    {
+        return strpos($scope, 'admin:') === 0 || $scope === self::IDP_SCOPE;
+    }
 
     /** @param bool $defer_audit the caller owns a transaction: it audits (key.requested) after commit */
     private function create_request(array $spec, int $actor_id, int $rotated_from, int $grace, bool $defer_audit = false): array
@@ -872,7 +883,7 @@ class ApiKey extends Ork3
         }
         foreach ($scopes as $sc) {
             // CL-P3D: idp:integration links players to identity-provider accounts, so it is held like an admin scope.
-            if (strpos($sc, 'admin:') === 0 || $sc === self::IDP_SCOPE) {
+            if (self::is_admin_scope($sc)) {
                 $isNew = $existing === null || !in_array($sc, $existing['scopes'], true);
                 if ($isNew && !$this->is_admin($owner)) {
                     return $bad('scopes', 'Only an ORK admin can own a key with ' . $sc);

@@ -25,8 +25,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'granted_count', type: 'integer', description: 'Live (not revoked) credits granted for this category.', example: 37, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'adoption_count', type: 'integer', description: 'Kingdoms that have adopted it (Amtgard-wide categories only).', example: 0, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'created_by', type: ['integer', 'null'], format: 'int64', description: 'Player id of whoever defined it; null when unknown.', example: 4021, x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'created_at', type: ['string', 'null'], format: 'local-date-time', description: 'When it was defined.', example: '2026-10-14T09:30:00', x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'archived_at', type: ['string', 'null'], format: 'local-date-time', description: 'When it was archived; null while live.', example: null, x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'created_at', type: ['string', 'null'], format: 'date-time', description: 'When it was defined.', example: '2026-10-14T09:30:00Z', x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'archived_at', type: ['string', 'null'], format: 'date-time', description: 'When it was archived; null while live.', example: null, x: ['ork-visibility' => 'authenticated']),
     ]
 )]
 final class BonusCreditCategory

@@ -148,7 +148,7 @@ final class ValueClassesTest extends TestCase
 
     public function testEveryErrorCodeHasATitle(): void
     {
-        $expected = ['bad_request', 'credentials_in_query', 'invalid_cursor', 'unsupported_media_type', 'payload_too_large', 'key_required', 'invalid_key', 'key_revoked', 'key_expired', 'key_suspended', 'origin_not_allowed', 'ip_not_allowed', 'invalid_token', 'token_expired', 'actor_required', 'invalid_credentials', 'account_restricted', 'insufficient_scope', 'forbidden', 'not_found', 'method_not_allowed', 'conflict', 'stale_resource', 'precondition_required', 'validation_failed', 'idempotency_key_required', 'idempotency_key_reuse', 'idempotency_in_progress', 'rate_limited', 'quota_exceeded', 'busy', 'timeout', 'internal_error', 'unavailable', 'gone'];
+        $expected = ['bad_request', 'credentials_in_query', 'invalid_cursor', 'unsupported_media_type', 'payload_too_large', 'key_required', 'invalid_key', 'key_revoked', 'key_expired', 'key_suspended', 'origin_not_allowed', 'ip_not_allowed', 'invalid_token', 'token_expired', 'actor_required', 'invalid_credentials', 'account_restricted', 'insufficient_scope', 'forbidden', 'not_found', 'method_not_allowed', 'conflict', 'stale_resource', 'precondition_required', 'validation_failed', 'idempotency_key_required', 'idempotency_key_reuse', 'idempotency_in_progress', 'idempotency_outcome_unknown', 'rate_limited', 'quota_exceeded', 'busy', 'timeout', 'internal_error', 'unavailable', 'gone'];
         $this->assertSame($expected, array_keys(ErrorCodes::TITLES));
         $consts = (new \ReflectionClass(ErrorCodes::class))->getConstants();
         unset($consts['TITLES']);

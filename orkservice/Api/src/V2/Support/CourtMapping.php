@@ -38,7 +38,7 @@ final class CourtMapping
             'created_by_id' => self::id($d['CreatedBy']),
             'recorder_id' => self::id($d['RecorderMundaneId']),
             'recorder_persona' => self::text($d['RecorderPersona']),
-            'last_printed_at' => self::dateTime($d['LastPrintedAt']),
+            'last_printed_at' => Values::utc($d['LastPrintedAt']),
             'last_printed_award_count' => $d['LastPrintedAwardCount'] === null ? null : (int) $d['LastPrintedAwardCount'],
             'lines' => array_map(self::mapLine(...), $lines),
             'notes' => array_map(self::mapNote(...), $notes),
@@ -131,11 +131,5 @@ final class CourtMapping
     {
         $s = is_string($v) ? substr($v, 0, 10) : '';
         return $s === '' || str_starts_with($s, '0000') ? null : $s;
-    }
-
-    public static function dateTime(mixed $v): ?string
-    {
-        $s = is_string($v) ? trim($v) : '';
-        return $s === '' || str_starts_with($s, '0000') ? null : str_replace(' ', 'T', substr($s, 0, 19));
     }
 }

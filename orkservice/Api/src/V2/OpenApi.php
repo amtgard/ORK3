@@ -110,7 +110,7 @@ use OpenApi\Attributes as OA;
 #[OA\Response(response: 'Problem403', description: 'The credentials are valid but not enough: missing scope, origin or IP not allowed, account restricted, or no authority over this resource.', content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: OpenApi::SCHEMA . 'Problem')))]
 #[OA\Response(response: 'Problem404', description: 'Not found, or hidden from this caller.', content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: OpenApi::SCHEMA . 'Problem')))]
 #[OA\Response(response: 'Problem405', description: 'Method not allowed on this path; the `Allow` header lists the allowed methods.', headers: [new OA\Header(header: 'Allow', description: 'Allowed methods.', schema: new OA\Schema(type: 'string'))], content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: OpenApi::SCHEMA . 'Problem')))]
-#[OA\Response(response: 'Problem409', description: 'The request conflicts with the current state of the resource (`conflict`, `idempotency_in_progress`).', content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: OpenApi::SCHEMA . 'Problem')))]
+#[OA\Response(response: 'Problem409', description: 'The request conflicts with the current state of the resource (`conflict`, `idempotency_in_progress`, `idempotency_outcome_unknown`).', content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: OpenApi::SCHEMA . 'Problem')))]
 #[OA\Response(response: 'Problem410', description: 'Gone: the operation or resource no longer exists.', content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: OpenApi::SCHEMA . 'Problem')))]
 #[OA\Response(response: 'Problem412', description: '`If-Match` no longer matches the resource (`stale_resource`); fetch it again and retry.', content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: OpenApi::SCHEMA . 'Problem')))]
 #[OA\Response(response: 'Problem413', description: 'The request body is larger than this operation accepts.', content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: OpenApi::SCHEMA . 'Problem')))]
@@ -224,7 +224,7 @@ final class OpenApi
         . "with no key are limited per address. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a `429` "
         . "carries `Retry-After`, and so does a `503 busy`.\n\n"
         . "**Retries.** Where the Access table lists `Idempotency-Key` as required, send a fresh random key (a UUID) per write: a retry with the "
-        . "same key and body replays the first answer instead of writing twice, and a call without one is refused (`idempotency_key_required`). "
+        . "same key and body replays the first answer instead of writing twice, and a call without one is refused (`idempotency_key_required`). If the first request failed with a 500, the retry is `409 idempotency_outcome_unknown`: look whether the write was made before sending it with a new key. "
         . "Where it says optional, a key makes a retry safe; without one, a retried call may write twice.\n\n"
         . "**Concurrent changes.** Resources that carry an `etag` take it back in `If-Match` on the writes that declare that header: a missing "
         . "one is `428`, a stale one `412` (someone else changed it first; read it again). Writes without it say \"There is no If-Match\".\n\n"

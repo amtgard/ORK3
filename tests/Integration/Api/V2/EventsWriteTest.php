@@ -817,9 +817,15 @@ final class EventsWriteTest extends ApiTestCase
         $r = $this->send('PUT', "/v2/events/$e/occurrences/$b/current", $this->kingdomCreator);
         $this->assertSame(204, $r->status, (string) $r->body);
         $this->assertSame([0, 1, 0], [(int) $this->occRow($a)['current'], (int) $this->occRow($b)['current'], (int) $this->occRow($c)['current']]);
+        // `modified` is in PHP's zone like every other write, and only on the rows that changed
+        foreach ([$a, $b] as $changed) {
+            $this->assertEqualsWithDelta(time(), strtotime($this->occRow($changed)['modified']), 60);
+        }
+        $was = $this->occRow($b)['modified'];
         // repeating is harmless
         $this->assertSame(204, $this->send('PUT', "/v2/events/$e/occurrences/$b/current", $this->kingdomCreator)->status);
         $this->assertSame([0, 1, 0], [(int) $this->occRow($a)['current'], (int) $this->occRow($b)['current'], (int) $this->occRow($c)['current']]);
+        $this->assertSame($was, $this->occRow($b)['modified']);
         // there is no body
         $withBody = $this->send('PUT', "/v2/events/$e/occurrences/$c/current", $this->kingdomCreator, ['current' => false]);
         $this->assertContains($withBody->status, [400, 415, 422], (string) $withBody->body);

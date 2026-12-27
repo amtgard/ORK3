@@ -18,7 +18,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'question_text', type: 'string', description: 'The question as asked.', example: 'Which weapon may a Reeve measure first?', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'answer_mode', type: 'string', description: 'One right answer, or several.', enum: ['single', 'multi'], example: 'single', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'status', type: 'string', description: 'Active questions can be drawn; archived ones cannot.', enum: ['active', 'archived'], example: 'active', x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'created_at', type: ['string', 'null'], format: 'local-date-time', description: 'When the question was written; null when unrecorded.', example: '2026-03-14T09:00:00', x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'created_at', type: ['string', 'null'], format: 'date-time', description: 'When the question was written; null when unrecorded.', example: '2026-03-14T09:00:00Z', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'answer_count', type: 'integer', description: 'How many answer options the question has.', example: 4, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'correct_count', type: 'integer', description: 'How many of those options are correct.', example: 1, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'times_answered', type: 'integer', description: 'Times the question has been asked in a submitted attempt.', example: 31, x: ['ork-visibility' => 'authenticated']),

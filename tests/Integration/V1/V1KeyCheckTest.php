@@ -275,6 +275,21 @@ final class V1KeyCheckTest extends TestCase
         $this->assertSame(42, $ok['json']['Result']['Answer']);
     }
 
+    /** The key's origin rules are v2's: another site cannot spend a publishable key, and a secret key never works in a browser. */
+    public function testKeyIsRefusedFromAnOriginItDoesNotAllow(): void
+    {
+        $call = fn (string $key, string $origin): array => V1Harness::bridge(['call' => 'V1KeyProbe/Ok'], ['server' => ['HTTP_X_ORK_KEY' => $key, 'HTTP_X_ORK_CLIENT' => $this->client, 'HTTP_ORIGIN' => $origin]] + $this->opts);
+        $pub = $this->kf->seedApiKey(['key_type' => 'publishable', 'allowed_origins' => ['https://kingdom.example']]);
+        $secret = $this->kf->seedApiKey();
+        foreach ([[$pub, 'https://evil.example'], [$secret, 'https://kingdom.example']] as [$k, $origin]) {
+            $this->assertRefused($call($k['key'], $origin), 7, 'Invalid API key');
+            $this->assertSame(0, $this->usage($k['row']['api_key_id'])['calls']);
+        }
+        http_response_code(200);
+        $ok = $call($pub['key'], 'https://kingdom.example');
+        $this->assertSame(42, $ok['json']['Result']['Answer']);
+    }
+
     /**
      * H-13 F-3: v1 charged only the key-wide minute bucket, so one address holding a publishable key (public by design)
      * could take the whole bucket, which v2 shares, and lock the key's real users out. v1 now applies the same limits as

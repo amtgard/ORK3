@@ -145,12 +145,4 @@ final class AdminSupport
 
         return $pos['offset'];
     }
-
-    /** A UTC `Y-m-d H:i:s` stamp as `Y-m-d\TH:i:s\Z`; null when empty or zero. */
-    public static function utc(mixed $v): ?string
-    {
-        $t = Values::dateTime($v);
-
-        return $t === null ? null : $t . 'Z';
-    }
 }

@@ -158,7 +158,7 @@ final class ApiIdempotencyTest extends TestCase
         $this->assertSame('new', $this->store->begin_request($this->keyId, 0, 'op', 'key-stale-01', 'h')['state']);
     }
 
-    public function testMiddlewareReplayAndExceptionRetryAgainstRealStore(): void
+    public function testMiddlewareReplayAndRetryAfterBusyAgainstRealStore(): void
     {
         $mw = new Idempotency($this->store);
         $mk = function (): Request {
@@ -175,9 +175,9 @@ final class ApiIdempotencyTest extends TestCase
         try {
             $mw->handle($mk(), function () use (&$calls) {
                 $calls++;
-                throw new \RuntimeException('boom');
+                throw new \Ork\Api\Kernel\Problem(503, 'busy', 'Busy');
             });
-        } catch (\RuntimeException $e) {
+        } catch (\Ork\Api\Kernel\Problem $e) {
         }
         $this->assertSame([], $this->row('createThing', 'int-key-0001'));
 
@@ -187,7 +187,7 @@ final class ApiIdempotencyTest extends TestCase
         };
         $first = $mw->handle($mk(), $ok);
         $replay = $mw->handle($mk(), $ok);
-        $this->assertSame(2, $calls); // one failed run, one successful run, replay did not run
+        $this->assertSame(2, $calls); // one busy run, one successful run, replay did not run
         $this->assertSame(201, $replay->status);
         $this->assertSame($first->body, $replay->body);
         $this->assertSame('/v2/things/1', $replay->headers['Location']);

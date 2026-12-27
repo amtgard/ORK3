@@ -97,7 +97,7 @@ final class AdminReadResource
         $rows = array_slice($rows, 0, $limit);
         $items = array_map(static fn (array $r): array => [
             'api_audit_id' => (int) $r['api_audit_id'],
-            'created_at' => Adm::utc($r['created_at']),
+            'created_at' => Values::utc($r['created_at']),
             'event' => (string) $r['event'],
             'key_prefix' => Adm::keyLabel($ctx, (int) $r['api_key_id'])['prefix'],
             'actor_player_id' => Values::id($r['actor_mundane_id']),

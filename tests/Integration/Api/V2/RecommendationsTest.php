@@ -471,7 +471,7 @@ final class RecommendationsTest extends ApiTestCase
         $this->assertSame([$this->sec['pub']], array_column($body['data'], 'second_id'));
         $this->assertSame($this->pubOfficer, $body['data'][0]['supporter_id']);
         $this->assertSame("{$this->tag} PUB-SECOND", $body['data'][0]['notes']);
-        $this->assertSame('2026-11-05T', substr((string) $body['data'][0]['created_at'], 0, 11));
+        $this->assertSame('2026-11-05T12:00:00Z', $body['data'][0]['created_at']); // stored by the database clock, so already UTC
         $this->assertSame(1, $body['meta']['count']);
 
         foreach ([[$path('pubHidden'), 'HIDDEN-SECOND', [$this->stranger, $this->farOfficer]], [$path('priv'), 'PRIV-SECOND', [$this->stranger, $this->farOfficer, $this->pubOfficer]]] as [$p, $canary, $refused]) {

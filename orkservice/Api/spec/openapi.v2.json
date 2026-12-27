@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "ORK API",
-        "description": "The ORK REST API, version 2.\n\n**Keys.** Every call that is not public sends an application key in `X-Ork-Key`. ORK administrators issue keys on the website's API key pages; the API itself cannot create, list or revoke keys. A key is publishable (`ork_pk_…`, for browsers and mobile apps, locked to the origins it lists) or secret (`ork_sk_…`, for servers only; a secret key sent from a browser is refused). Each key holds scopes, and every operation's Access table names the one it needs: a key without it gets `403 insufficient_scope`. Ask the administrator for the scopes your app's operations name. A publishable key never holds `admin:read`, `admin:write` or `idp:integration`. Credentials are never accepted in the query string (`400 credentials_in_query`).\n\n**Signed-in players.** Calls made for a player also send `Authorization: Bearer <token>`, the token from `POST /v2/sessions`. An *acting key* (also called \"a key that acts as its owner\", or a service key: `acting_via: service_key` in `GET /v2/me`) is a secret key that acts as one player without a token. An ORK administrator requests it on the website, and it works only after that player confirms it there with their password and sees it once; the administrator never sees it. It is locked to IP ranges, expires within a year and never holds `admin:write` or `idp:integration`. Operations that refuse an acting key say so (answering surveys, changing credentials or email, for example). It is sent in `X-Ork-Key` alone, with no Bearer token.\n\n**Scopes.** `account` (the signed-in player's own account, sessions and notifications); `players:read`, `players:write`, `players:sensitive` (profiles, accounts, notes and other officer-only player data); `attendance:read`, `attendance:write` (sign-ins and sign-in links); `awards:write` (awards on player records); `recommendations:read`, `recommendations:write`; `courts:read`, `courts:write`; `org:write` (kingdoms, parks, units, officers, grants and award catalogues); `events:write` (events, schedules, staff, calendar); `rsvps:write` (the player's own RSVPs); `media:write` (heraldry, banners, photos); `reports:read`; `explorers:run`; `surveys:read`, `surveys:write`, `surveys:respond`; `qualtests:manage`, `qualtests:take`; `credits:read`, `credits:write` (bonus credits); `dues:write`; `admin:read`, `admin:write` (ORK administrators); `idp:integration` (the Amtgard identity provider only).\n\n**Who may call.** Authority comes from grants over a kingdom, park, event or unit: `edit` (\"edit authority\": sign players in, keep records) and `create` (\"create authority\": everything `edit` allows, plus officer-level changes). Seating a Monarch, Regent or Prime Minister gives that office's `create` grant; \"officer\" in these descriptions means a holder of such a grant, and a unit's \"managers\" hold `create` over it. `GET /v2/me/authorizations` lists the caller's own. When the Access table's Policy row says \"a signed-in user\" and the description names an authority, the route checks that authority itself. An ORK admin passes every rule, but admin reads need `admin:read`, and a write that rests only on the admin grant needs a secret key with `admin:write`. Something the caller may not see usually answers 404 rather than 403; descriptions name the exceptions.\n\n**Public operations.** An Access table with Scope `none (public)` needs no credentials; a key, when sent, raises the rate limit. The self-registration and sign-in link routes that take a `link_token` also work with no key, although their security list shows one.\n\n**Client label.** Send `X-ORK-Client: <App>/<version> (<platform>)` on every call, so usage can be attributed and problems traced to a client version.\n\n**Responses.** Success bodies are an envelope: `{data, meta?, links: {self}}` for one resource and `{data: [...], meta: {next_cursor, count?}, links: {self, next}}` for a list (`links` are paths from the server root). Errors are RFC 9457 `application/problem+json` with a stable `code` (the `Problem` schema lists them). Every operation's description ends with an Access table stating the scope, policy, cost and caching the server enforces.\n\n**Pagination.** `?limit=&cursor=`; follow `links.next` until it is null. A list whose description says \"at most N\" comes in one response, with `meta.count` or `meta.truncated` saying whether it was cut.\n\n**Limits.** Each call is charged its cost (1, 5 or 25, in the Access table's Cost row) against the key's per-minute and daily allowances; calls with no key are limited per address. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a `429` carries `Retry-After`, and so does a `503 busy`.\n\n**Retries.** Where the Access table lists `Idempotency-Key` as required, send a fresh random key (a UUID) per write: a retry with the same key and body replays the first answer instead of writing twice, and a call without one is refused (`idempotency_key_required`). Where it says optional, a key makes a retry safe; without one, a retried call may write twice.\n\n**Concurrent changes.** Resources that carry an `etag` take it back in `If-Match` on the writes that declare that header: a missing one is `428`, a stale one `412` (someone else changed it first; read it again). Writes without it say \"There is no If-Match\".\n\n**Times.** Instants (`format: date-time`) are UTC, with `Z`. Times people entered for a place (event, occurrence and schedule times, park days) are `format: local-date-time`, `YYYY-MM-DDTHH:MM:SS` with no offset, local to that place and never converted. Dates are `YYYY-MM-DD`. \"Today\" in a write's date checks is the server's UTC date, so early in the day a client east of UTC may see its own today refused as a future date.\n\n**Compatibility.** Within v2 changes are additive only. Clients must tolerate unknown properties and unknown enum values.",
+        "description": "The ORK REST API, version 2.\n\n**Keys.** Every call that is not public sends an application key in `X-Ork-Key`. ORK administrators issue keys on the website's API key pages; the API itself cannot create, list or revoke keys. A key is publishable (`ork_pk_…`, for browsers and mobile apps, locked to the origins it lists) or secret (`ork_sk_…`, for servers only; a secret key sent from a browser is refused). Each key holds scopes, and every operation's Access table names the one it needs: a key without it gets `403 insufficient_scope`. Ask the administrator for the scopes your app's operations name. A publishable key never holds `admin:read`, `admin:write` or `idp:integration`. Credentials are never accepted in the query string (`400 credentials_in_query`).\n\n**Signed-in players.** Calls made for a player also send `Authorization: Bearer <token>`, the token from `POST /v2/sessions`. An *acting key* (also called \"a key that acts as its owner\", or a service key: `acting_via: service_key` in `GET /v2/me`) is a secret key that acts as one player without a token. An ORK administrator requests it on the website, and it works only after that player confirms it there with their password and sees it once; the administrator never sees it. It is locked to IP ranges, expires within a year and never holds `admin:write` or `idp:integration`. Operations that refuse an acting key say so (answering surveys, changing credentials or email, for example). It is sent in `X-Ork-Key` alone, with no Bearer token.\n\n**Scopes.** `account` (the signed-in player's own account, sessions and notifications); `players:read`, `players:write`, `players:sensitive` (profiles, accounts, notes and other officer-only player data); `attendance:read`, `attendance:write` (sign-ins and sign-in links); `awards:write` (awards on player records); `recommendations:read`, `recommendations:write`; `courts:read`, `courts:write`; `org:write` (kingdoms, parks, units, officers, grants and award catalogues); `events:write` (events, schedules, staff, calendar); `rsvps:write` (the player's own RSVPs); `media:write` (heraldry, banners, photos); `reports:read`; `explorers:run`; `surveys:read`, `surveys:write`, `surveys:respond`; `qualtests:manage`, `qualtests:take`; `credits:read`, `credits:write` (bonus credits); `dues:write`; `admin:read`, `admin:write` (ORK administrators); `idp:integration` (the Amtgard identity provider only).\n\n**Who may call.** Authority comes from grants over a kingdom, park, event or unit: `edit` (\"edit authority\": sign players in, keep records) and `create` (\"create authority\": everything `edit` allows, plus officer-level changes). Seating a Monarch, Regent or Prime Minister gives that office's `create` grant; \"officer\" in these descriptions means a holder of such a grant, and a unit's \"managers\" hold `create` over it. `GET /v2/me/authorizations` lists the caller's own. When the Access table's Policy row says \"a signed-in user\" and the description names an authority, the route checks that authority itself. An ORK admin passes every rule, but admin reads need `admin:read`, and a write that rests only on the admin grant needs a secret key with `admin:write`. Something the caller may not see usually answers 404 rather than 403; descriptions name the exceptions.\n\n**Public operations.** An Access table with Scope `none (public)` needs no credentials; a key, when sent, raises the rate limit. The self-registration and sign-in link routes that take a `link_token` also work with no key, although their security list shows one.\n\n**Client label.** Send `X-ORK-Client: <App>/<version> (<platform>)` on every call, so usage can be attributed and problems traced to a client version.\n\n**Responses.** Success bodies are an envelope: `{data, meta?, links: {self}}` for one resource and `{data: [...], meta: {next_cursor, count?}, links: {self, next}}` for a list (`links` are paths from the server root). Errors are RFC 9457 `application/problem+json` with a stable `code` (the `Problem` schema lists them). Every operation's description ends with an Access table stating the scope, policy, cost and caching the server enforces.\n\n**Pagination.** `?limit=&cursor=`; follow `links.next` until it is null. A list whose description says \"at most N\" comes in one response, with `meta.count` or `meta.truncated` saying whether it was cut.\n\n**Limits.** Each call is charged its cost (1, 5 or 25, in the Access table's Cost row) against the key's per-minute and daily allowances; calls with no key are limited per address. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a `429` carries `Retry-After`, and so does a `503 busy`.\n\n**Retries.** Where the Access table lists `Idempotency-Key` as required, send a fresh random key (a UUID) per write: a retry with the same key and body replays the first answer instead of writing twice, and a call without one is refused (`idempotency_key_required`). If the first request failed with a 500, the retry is `409 idempotency_outcome_unknown`: look whether the write was made before sending it with a new key. Where it says optional, a key makes a retry safe; without one, a retried call may write twice.\n\n**Concurrent changes.** Resources that carry an `etag` take it back in `If-Match` on the writes that declare that header: a missing one is `428`, a stale one `412` (someone else changed it first; read it again). Writes without it say \"There is no If-Match\".\n\n**Times.** Instants (`format: date-time`) are UTC, with `Z`. Times people entered for a place (event, occurrence and schedule times, park days) are `format: local-date-time`, `YYYY-MM-DDTHH:MM:SS` with no offset, local to that place and never converted. Dates are `YYYY-MM-DD`. \"Today\" in a write's date checks is the server's UTC date, so early in the day a client east of UTC may see its own today refused as a future date.\n\n**Compatibility.** Within v2 changes are additive only. Clients must tolerate unknown properties and unknown enum values.",
         "contact": {
             "name": "ORK maintainers",
             "url": "https://github.com/amtgard/ORK3"
@@ -24760,6 +24760,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -25184,6 +25187,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -26360,6 +26366,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -26424,6 +26433,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -26552,6 +26564,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -26621,6 +26636,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -26718,6 +26736,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -39701,8 +39722,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-11-01T09:00:00",
+                        "format": "date-time",
+                        "example": "2026-11-01T09:00:00Z",
                         "x-ork-visibility": "authenticated"
                     }
                 },
@@ -40013,8 +40034,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-11-02T20:15:00",
+                        "format": "date-time",
+                        "example": "2026-11-02T20:15:00Z",
                         "x-ork-visibility": "authenticated"
                     },
                     "revoked_by": {
@@ -40042,7 +40063,7 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
+                        "format": "date-time",
                         "example": null,
                         "x-ork-visibility": "authenticated"
                     },
@@ -40163,8 +40184,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-10-14T09:30:00",
+                        "format": "date-time",
+                        "example": "2026-10-14T09:30:00Z",
                         "x-ork-visibility": "authenticated"
                     },
                     "archived_at": {
@@ -40173,7 +40194,7 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
+                        "format": "date-time",
                         "example": null,
                         "x-ork-visibility": "authenticated"
                     }
@@ -40709,8 +40730,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-11-01T09:00:00",
+                        "format": "date-time",
+                        "example": "2026-11-01T09:00:00Z",
                         "x-ork-visibility": "authenticated"
                     }
                 },
@@ -40905,7 +40926,7 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
+                        "format": "date-time",
                         "example": null,
                         "x-ork-visibility": "authenticated"
                     }
@@ -41658,8 +41679,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-12-01T10:30:00",
+                        "format": "date-time",
+                        "example": "2026-12-01T10:30:00Z",
                         "x-ork-visibility": "authenticated"
                     },
                     "last_printed_award_count": {
@@ -50859,23 +50880,23 @@
                         "x-ork-visibility": "self"
                     },
                     "read_at": {
-                        "description": "When it was marked read, wall-clock; null while unread.",
+                        "description": "When it was marked read; null while unread.",
                         "type": [
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-11-25T08:30:00",
+                        "format": "date-time",
+                        "example": "2026-11-25T08:30:00Z",
                         "x-ork-visibility": "self"
                     },
                     "created_at": {
-                        "description": "When the notice was created, wall-clock.",
+                        "description": "When the notice was created.",
                         "type": [
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-11-24T19:05:00",
+                        "format": "date-time",
+                        "example": "2026-11-24T19:05:00Z",
                         "x-ork-visibility": "self"
                     }
                 },
@@ -58432,7 +58453,7 @@
                         "x-ork-visibility": "public"
                     },
                     "code": {
-                        "description": "Stable error code. Clients must tolerate codes added later.\n\nEach code has one fixed `title`:\n\n- `bad_request`: Bad request\n- `credentials_in_query`: Credentials in query string\n- `invalid_cursor`: Invalid cursor\n- `unsupported_media_type`: Unsupported media type\n- `payload_too_large`: Payload too large\n- `key_required`: API key required\n- `invalid_key`: Invalid API key\n- `key_revoked`: API key revoked\n- `key_expired`: API key expired\n- `key_suspended`: API key suspended\n- `origin_not_allowed`: Origin not allowed\n- `ip_not_allowed`: IP address not allowed\n- `invalid_token`: Invalid token\n- `token_expired`: Token expired\n- `actor_required`: Signed-in user required\n- `invalid_credentials`: Invalid credentials\n- `account_restricted`: Account restricted\n- `insufficient_scope`: Insufficient scope\n- `forbidden`: Forbidden\n- `not_found`: Not found\n- `method_not_allowed`: Method not allowed\n- `conflict`: Conflict\n- `stale_resource`: Stale resource\n- `precondition_required`: Precondition required\n- `validation_failed`: Validation failed\n- `idempotency_key_required`: Idempotency key required\n- `idempotency_key_reuse`: Idempotency key reused\n- `idempotency_in_progress`: Idempotent request in progress\n- `rate_limited`: Rate limit exceeded\n- `quota_exceeded`: Quota exceeded\n- `busy`: Service busy\n- `timeout`: Request timed out\n- `internal_error`: Internal error\n- `unavailable`: Service unavailable\n- `gone`: Gone",
+                        "description": "Stable error code. Clients must tolerate codes added later.\n\nEach code has one fixed `title`:\n\n- `bad_request`: Bad request\n- `credentials_in_query`: Credentials in query string\n- `invalid_cursor`: Invalid cursor\n- `unsupported_media_type`: Unsupported media type\n- `payload_too_large`: Payload too large\n- `key_required`: API key required\n- `invalid_key`: Invalid API key\n- `key_revoked`: API key revoked\n- `key_expired`: API key expired\n- `key_suspended`: API key suspended\n- `origin_not_allowed`: Origin not allowed\n- `ip_not_allowed`: IP address not allowed\n- `invalid_token`: Invalid token\n- `token_expired`: Token expired\n- `actor_required`: Signed-in user required\n- `invalid_credentials`: Invalid credentials\n- `account_restricted`: Account restricted\n- `insufficient_scope`: Insufficient scope\n- `forbidden`: Forbidden\n- `not_found`: Not found\n- `method_not_allowed`: Method not allowed\n- `conflict`: Conflict\n- `stale_resource`: Stale resource\n- `precondition_required`: Precondition required\n- `validation_failed`: Validation failed\n- `idempotency_key_required`: Idempotency key required\n- `idempotency_key_reuse`: Idempotency key reused\n- `idempotency_in_progress`: Idempotent request in progress\n- `idempotency_outcome_unknown`: Outcome of the first request unknown\n- `rate_limited`: Rate limit exceeded\n- `quota_exceeded`: Quota exceeded\n- `busy`: Service busy\n- `timeout`: Request timed out\n- `internal_error`: Internal error\n- `unavailable`: Service unavailable\n- `gone`: Gone",
                         "type": "string",
                         "enum": [
                             "bad_request",
@@ -58463,6 +58484,7 @@
                             "idempotency_key_required",
                             "idempotency_key_reuse",
                             "idempotency_in_progress",
+                            "idempotency_outcome_unknown",
                             "rate_limited",
                             "quota_exceeded",
                             "busy",
@@ -58859,8 +58881,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-06-01T10:00:00",
+                        "format": "date-time",
+                        "example": "2026-06-01T10:00:00Z",
                         "x-ork-visibility": "authenticated"
                     }
                 },
@@ -58965,8 +58987,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-06-01T10:00:00",
+                        "format": "date-time",
+                        "example": "2026-06-01T10:00:00Z",
                         "x-ork-visibility": "authenticated"
                     },
                     "player_id": {
@@ -59239,8 +59261,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-06-01T10:00:00",
+                        "format": "date-time",
+                        "example": "2026-06-01T10:00:00Z",
                         "x-ork-visibility": "authenticated"
                     },
                     "expires_at": {
@@ -59249,8 +59271,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2027-06-01T10:00:00",
+                        "format": "date-time",
+                        "example": "2027-06-01T10:00:00Z",
                         "x-ork-visibility": "authenticated"
                     }
                 },
@@ -59379,8 +59401,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-03-14T09:00:00",
+                        "format": "date-time",
+                        "example": "2026-03-14T09:00:00Z",
                         "x-ork-visibility": "authenticated"
                     }
                 },
@@ -59781,8 +59803,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-03-14T09:00:00",
+                        "format": "date-time",
+                        "example": "2026-03-14T09:00:00Z",
                         "x-ork-visibility": "authenticated"
                     },
                     "answer_count": {
@@ -60360,8 +60382,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-05-01T10:00:00",
+                        "format": "date-time",
+                        "example": "2026-05-01T10:00:00Z",
                         "x-ork-visibility": "authenticated"
                     }
                 },
@@ -60754,8 +60776,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-06-01T10:00:00",
+                        "format": "date-time",
+                        "example": "2026-06-01T10:00:00Z",
                         "x-ork-visibility": "authenticated"
                     },
                     "expires_at": {
@@ -60764,8 +60786,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2027-06-01T10:00:00",
+                        "format": "date-time",
+                        "example": "2027-06-01T10:00:00Z",
                         "x-ork-visibility": "authenticated"
                     },
                     "expired": {
@@ -60898,8 +60920,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-04-02T10:00:00",
+                        "format": "date-time",
+                        "example": "2026-04-02T10:00:00Z",
                         "x-ork-visibility": "authenticated"
                     },
                     "published_at": {
@@ -60908,8 +60930,8 @@
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-04-03T10:00:00",
+                        "format": "date-time",
+                        "example": "2026-04-03T10:00:00Z",
                         "x-ork-visibility": "authenticated"
                     }
                 },
@@ -61578,13 +61600,13 @@
                         "x-ork-visibility": "public"
                     },
                     "computed_at": {
-                        "description": "When the weekly job stored this recap, wall-clock.",
+                        "description": "When the weekly job stored this recap.",
                         "type": [
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-11-30T06:00:04",
+                        "format": "date-time",
+                        "example": "2026-11-30T06:00:04Z",
                         "x-ork-visibility": "public"
                     }
                 },
@@ -62609,13 +62631,13 @@
                         "x-ork-visibility": "public"
                     },
                     "computed_at": {
-                        "description": "When the weekly job stored this recap, wall-clock.",
+                        "description": "When the weekly job stored this recap.",
                         "type": [
                             "string",
                             "null"
                         ],
-                        "format": "local-date-time",
-                        "example": "2026-11-30T06:00:04",
+                        "format": "date-time",
+                        "example": "2026-11-30T06:00:04Z",
                         "x-ork-visibility": "public"
                     }
                 },
@@ -79959,7 +79981,7 @@
                 }
             },
             "Problem409": {
-                "description": "The request conflicts with the current state of the resource (`conflict`, `idempotency_in_progress`).",
+                "description": "The request conflicts with the current state of the resource (`conflict`, `idempotency_in_progress`, `idempotency_outcome_unknown`).",
                 "content": {
                     "application/problem+json": {
                         "schema": {

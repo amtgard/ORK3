@@ -260,7 +260,7 @@ class EventPlanning extends Ork3
 
         $this->db->Clear();
         $this->db->Execute(
-            "UPDATE " . DB_PREFIX . "event SET status = '" . $status . "' WHERE event_id = " . $eventId
+            "UPDATE " . DB_PREFIX . "event SET status = '" . $status . "', modified = '" . date('Y-m-d H:i:s') . "' WHERE event_id = " . $eventId
         );
         $this->bustEventScopeCaches($eventId);
 
@@ -562,7 +562,7 @@ class EventPlanning extends Ork3
         $typeSql = ($eventType === '') ? 'NULL' : "'" . $this->sq($eventType) . "'";
         $this->db->Clear();
         $this->db->Execute(
-            'UPDATE ' . DB_PREFIX . 'event_calendardetail SET event_type = ' . $typeSql
+            'UPDATE ' . DB_PREFIX . 'event_calendardetail SET event_type = ' . $typeSql . ', modified = \'' . date('Y-m-d H:i:s') . '\''
             . ' WHERE event_calendardetail_id = ' . $detailId
         );
 
@@ -2727,7 +2727,7 @@ class EventPlanning extends Ork3
         unset($_v);
 
         $this->db->Clear();
-        $this->db->Execute('UPDATE ' . DB_PREFIX . 'event_calendardetail SET current = 0 WHERE event_id = ' . $newEventId);
+        $this->db->Execute('UPDATE ' . DB_PREFIX . 'event_calendardetail SET current = 0, modified = \'' . date('Y-m-d H:i:s') . '\' WHERE current <> 0 AND event_id = ' . $newEventId);
         $this->db->Clear();
         $this->db->Execute(
             'INSERT INTO ' . DB_PREFIX . "event_calendardetail
