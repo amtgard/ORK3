@@ -164,13 +164,14 @@
   <div class="rm-bulkbar" id="rm-bulkbar" hidden>
     <span id="rm-bulklabel">0 selected</span>
     <!-- Each verb only when the viewer passes its server gate; the handlers below
-         skip any button that is absent. -->
+         skip any button that is absent. Dismiss is always here, because anyone may
+         dismiss their own filings: it locks while the selection holds others'. -->
     <?php if (!empty($RmCan['Court'])) { ?><button type="button" class="rm-bulk rm-bulk-court">Add to Court</button><?php } ?>
     <?php if (!empty($RmCan['Snooze'])) { ?><button type="button" class="rm-bulk rm-bulk-snooze">Snooze</button><?php } ?>
     <?php if ($rmCanPass) { ?><button type="button" class="rm-bulk rm-bulk-passlocal" data-tip="For recommendations at a higher level than the park can provide, you are granting authority for that park to award at this level.">Pass down</button><?php } ?>
     <?php if (!empty($RmCan['MonarchyOnly'])) { ?><button type="button" class="rm-bulk rm-bulk-monarchy" data-tip="Hide the selected recommendations from everyone but officers.">Monarchy Only</button>
     <button type="button" class="rm-bulk rm-bulk-unmonarchy" data-tip="Make the selected recommendations visible again.">Unhide</button><?php } ?>
-    <?php if (!empty($RmCan['Dismiss'])) { ?><button type="button" class="rm-bulk rm-bulk-dismiss" data-tip="Already given out previously? No plans to award this? You can dismiss this rec.">Dismiss</button><?php } ?>
+    <button type="button" class="rm-bulk rm-bulk-dismiss" data-tip="Already given out previously? No plans to award this? You can dismiss this rec.">Dismiss</button>
     <?php if (!empty($RmCan['Restore'])) { ?><button type="button" class="rm-bulk rm-bulk-undelete"><i class="fas fa-undo"></i> Restore</button><?php } ?>
     <button type="button" class="rm-bulk rm-bulk-clear">Clear</button>
   </div>

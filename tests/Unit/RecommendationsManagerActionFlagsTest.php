@@ -131,6 +131,15 @@ final class RecommendationsManagerActionFlagsTest extends TestCase
         $this->assertStringContainsString('rm-act-monarchy', $this->render($park, 'park'));
     }
 
+    /** Dismissing one's own filing needs no office, so bulk Dismiss is offered like the row's. */
+    public function testBulkDismissIsOfferedToEveryoneButLocksOnOthersFilings(): void
+    {
+        $page = (string)file_get_contents(ORK3_ROOT . '/orkui/template/revised-frontend/Recommendations_manage.tpl');
+        $this->assertMatchesRegularExpression('/^\s*<button type="button" class="rm-bulk rm-bulk-dismiss"/m', $page);
+        $this->assertStringContainsString("rmSetBulkLock(document.querySelector('.rm-bulk-dismiss'), !allOwn", $page);
+        $this->assertMatchesRegularExpression('/\\$RmCan\[\'Restore\'\]\)\) \{ \?><button type="button" class="rm-bulk rm-bulk-undelete"/', $page);
+    }
+
     public function testRowsEndpointRendersWithTheSameFlags(): void
     {
         // rows() re-renders _rm_row.tpl outside manage(); it must hand it the flags
