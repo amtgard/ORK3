@@ -7,9 +7,9 @@ namespace Ork\Api\V2\Support;
 use Ork\Api\Kernel\Subject;
 
 /**
- * The calendar-item mapper (schema `CalendarItem`), shared by the Phase 2 read (`GET /calendar-items/{calendar_item_id}`)
- * and the W-13 writes, whose 201 and 200 bodies re-read the item and present it exactly as the GET does (P3-14).
- * Moved from `CalendarResource::getItem`; the normalisers are `Values` (J-7).
+ * The calendar-item mapper (schema `CalendarItem`), shared by the read (`GET /calendar-items/{calendar_item_id}`)
+ * and the writes, whose 201 and 200 bodies re-read the item and present it exactly as the GET does.
+ * Moved from `CalendarResource::getItem`; the normalisers are `Values`.
  */
 final class CalendarItemMapping
 {

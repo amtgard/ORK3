@@ -1,12 +1,12 @@
 <?php
 
 /**
- * Controller_ApiDocs - the in-app API v2 documentation explorer (F-26).
+ * Controller_ApiDocs - the in-app API v2 documentation explorer.
  *
  * Route=ApiDocs                the RapiDoc explorer, rendered from the committed spec
  * Route=ApiDocs/spec           streams orkservice/Api/spec/openapi.v2.json to the explorer (same origin)
- * Route=ApiDocs/legacy         the v1 reference: docs/api/v1-reference.md and the list of v1 methods (V-08)
- * Route=ApiDocs/migration      the v1 to v2 migration guide: docs/api/v2-migration.md and the full map (V-09)
+ * Route=ApiDocs/legacy         the v1 reference: docs/api/v1-reference.md and the list of v1 methods
+ * Route=ApiDocs/migration      the v1 to v2 migration guide: docs/api/v2-migration.md and the full map
  *
  * Access (decision U9): every action needs an ORK login (any logged-in player; logged out
  * goes to the login page and returns here), is noindex, and loads no third-party script (F-33

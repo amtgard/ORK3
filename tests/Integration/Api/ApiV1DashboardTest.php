@@ -9,7 +9,7 @@ require_once DIR_UI . 'model/model.AdminApi.php';
 require_once DIR_UI . 'model/model.KeyPageSecurity.php';
 require_once DIR_UI . 'model/model.Authorization.php';
 
-/** V-10: the model assembles both windows with key names; the v1ajax action is admin only. */
+/** The model assembles both windows with key names; the v1ajax action is admin only. */
 final class ApiV1DashboardTest extends TestCase
 {
     use ApiReleasesConnections;

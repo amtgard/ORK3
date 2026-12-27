@@ -18,16 +18,16 @@ use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Court writes, the court itself (catalog section 11, task W-16.1; rulings P3-39, P3-10, P3-13): create, change, status, mode and
+ * Court writes, the court itself (catalog section 11): create, change, status, mode and
  * printed. The lines, artisans and presence are `CourtLinesWriteResource`; the notes `CourtNotesWriteResource`.
  *
- * Authorization (P3-10): `Court::*` checks NOTHING, so the route's static policy is the whole gate and no route uses policy `domain`.
+ * Authorization: `Court::*` checks NOTHING, so the route's static policy is the whole gate and no route uses policy `domain`.
  * The create is `court.scope` (`Court::canManage` on the body's park, else kingdom: a kingdom editor, the park's editor for a park
  * court, or a Monarch, Regent or Prime Minister of that scope; ORK admins with `admin:write`). Every other route is `court.manage`
  * on the path court (the same rule on the court's own kingdom and park). A refused caller gets 403 for an existing court and 404 for
- * an unknown one (CO-4, a plain path reference).
+ * an unknown one (a plain path reference).
  *
- * Per-call status map (P3-06). Every call goes through `ApiDataCourts` (the domain returns a bare id, bool or nothing), which
+ * Per-call status map. Every call goes through `ApiDataCourts` (the domain returns a bare id, bool or nothing), which
  * returns the standard FLAT status: 0 success, -1 not found (404), 3 state conflict (409; a complete court is never changed again
  * and `PUT /status` never accepts `complete`), 4 invalid (422).
  *   create_court   Court::createCourt (0 = bad date) then setCourtMode: 0 -> 201 with the re-read court; 4 -> 422.
@@ -36,12 +36,12 @@ use Ork\Api\V2\Support\WriteSupport;
  *                  sequence): 0 -> 200; -1; 3; 4 as above.
  *   set_mode       Court::setCourtMode: 0 -> 200; -1; 3.
  *   mark_printed   Court::markCourtPrinted: 0 -> 200; -1; 3.
- * Domain request keys sent (P3-12), built key by key from validated input, never the body: createCourt `kingdom_id` (always derived from
+ * Domain request keys sent, built key by key from validated input, never the body: createCourt `kingdom_id` (always derived from
  * the park when a park is named), `park_id`, `name`, `court_date`, `event_calendardetail_id` (the occurrence, checked against the
  * kingdom and the draft rule first), `created_by` (the ACTOR); updateCourt `Name`, `CourtDate`, `EventCalendarDetailId`,
  * `RecorderMundaneId` (only the sent keys); setCourtMode `mode`. None is a fetch-by-URL key.
  *
- * Read-back (P3-14): every success body is the `Court` of `GET /courts/{id}` (CourtMapping::mapCourt, through the uncached domain
+ * Read-back: every success body is the `Court` of `GET /courts/{id}` (CourtMapping::mapCourt, through the uncached domain
  * getters). Idempotency is optional on the create (the domain does not dedupe courts).
  */
 final class CourtsWriteResource
@@ -288,7 +288,7 @@ final class CourtsWriteResource
     }
 
     /**
-     * The occurrence must be one the caller may see (the draft rule, P3-04) of an event of the court's kingdom (P3-39b); anything
+     * The occurrence must be one the caller may see (the draft rule) of an event of the court's kingdom; anything
      * else is the same 422, so the answer never reveals that a hidden draft exists.
      */
     private static function checkOccurrence(Context $ctx, int $occurrenceId, int $kingdomId): void

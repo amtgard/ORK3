@@ -1,18 +1,18 @@
 <?php
 
 /**
- * Authorization grants for API v2 (Phase 3 W-08; orkservice/Api/src/V2/Support/GrantRoutes.php). The scoped grant lists,
+ * Authorization grants for API v2 (orkservice/Api/src/V2/Support/GrantRoutes.php). The scoped grant lists,
  * the global-admin list, and the two write wrappers over Authorization::AddAuthorization / RemoveAuthorization. New SQL for
  * grants lives here, never in the API layer: bound parameters only (gate 5), public methods carry an underscore, the
  * constructor does no I/O.
  *
- * Scope of a row (P3-13). A grant row has four scope columns; its scope is the most specific non-zero one in the order
+ * Scope of a row. A grant row has four scope columns; its scope is the most specific non-zero one in the order
  * event, unit, park, kingdom, exactly the `grant` fact's rule (ApiFacts::child_scope), so every row a scoped list shows is
  * the row the matching DELETE path accepts, and a row of one type never appears under another type's path. A row with
  * every scope column zero is `ork` (the global-admin grant when its role is admin).
  *
- * Domain calls (P3-06, P3-18). Both wrappers go through `Ork3::$Lib->authorization`, which is the masked instance on a
- * write whose key lacks `admin:write` (U-P3-2), so the domain's own HasAuthority sees exactly what the policy saw. Both
+ * Domain calls. Both wrappers go through `Ork3::$Lib->authorization`, which is the masked instance on a
+ * write whose key lacks `admin:write`, so the domain's own HasAuthority sees exactly what the policy saw. Both
  * return the standard FLAT shape: 0; -1 -> 404; 3 -> 409; 4 -> 422; 5 -> 403.
  */
 class ApiDataGrants extends Ork3
@@ -40,7 +40,7 @@ class ApiDataGrants extends Ork3
     /**
      * Every grant whose scope is `$type` `$id` (see the class comment for the precedence), with the holder's persona and the
      * office the grant backs, ordered by persona then id, capped at MAX_LIST. Officer-tier fields only: never a username or
-     * a real name (P3-30e; Report::GetAuthorizations and Park::GetParkAuthorizations are not used).
+     * a real name (Report::GetAuthorizations and Park::GetParkAuthorizations are not used).
      *
      * @return list<array{authorization_id:int,role:string,player_id:int,persona:?string,officer_role:?string,is_office:bool,scope_type:string,scope_id:int,modified:?string}>
      */
@@ -134,9 +134,9 @@ class ApiDataGrants extends Ork3
     }
 
     /**
-     * Authorization::AddAuthorization through a wrapper (P3-30, P3-18), with the website's DangerAudit row
+     * Authorization::AddAuthorization through a wrapper, with the website's DangerAudit row
      * (`Model_Authorization::audit`, controller.KingdomAjax.php addauth) written on success only. For a unit grant the
-     * grantee is also added to the unit's roster as a Member, as controller.Unit.php addauth does (P3-30d).
+     * grantee is also added to the unit's roster as a Member, as controller.Unit.php addauth does.
      *
      * Request keys: Token, MundaneId, Type (park|kingdom|event|unit), Id, Role (edit|create). Keys sent to the domain:
      * Token, MundaneId, Type (the domain's constant), Id, Role. Unit::AddMember receives Token, UnitId, MundaneId,
@@ -234,8 +234,8 @@ class ApiDataGrants extends Ork3
     }
 
     /**
-     * Authorization::RemoveAuthorization through a wrapper (P3-30b, P3-06). The domain writes its own DangerAudit row, so
-     * none is added here (P3-18). Before the call:
+     * Authorization::RemoveAuthorization through a wrapper. The domain writes its own DangerAudit row, so
+     * none is added here. Before the call:
      *   - an unknown grant is -1 (404);
      *   - a grant that backs an officer seat is 3 (409), the domain's own refusal, answered without calling it;
      *   - a row naming more than one scope needs `create` over EVERY scope it names (5 otherwise). The domain checks only

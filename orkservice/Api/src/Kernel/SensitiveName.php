@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Ork\Api\Kernel;
 
 /**
- * The shared rule for field names that carry a credential (CL-IDEM). Names are compared lowercased with `_` and
+ * The shared rule for field names that carry a credential. Names are compared lowercased with `_` and
  * `-` removed.
  *
  * - `matches()` is the broad rule: the audit redaction list plus any name containing one of FRAGMENTS. It is used
- *   where over-matching costs nothing: the R-21 admin JSON redaction (AdminSupport) and the idempotency request
+ *   where over-matching costs nothing: the admin JSON redaction (AdminSupport) and the idempotency request
  *   hash, which replaces a matching value with a keyed digest that still tells two values apart.
  * - `isCredential()` is the narrow rule for data that must keep working when it matches: a response body that
  *   would be stored for replay. It skips the broad fragments that hit ordinary names (`pin` in `ping_url`,
@@ -17,7 +17,7 @@ namespace Ork\Api\Kernel;
  */
 final class SensitiveName
 {
-    /** Name fragments that mark a credential. AdminSupport's list (R-21), moved here unchanged. */
+    /** Name fragments that mark a credential. AdminSupport's list, moved here unchanged. */
     public const FRAGMENTS = ['token', 'secret', 'password', 'passwd', 'pwd', 'salt', 'hash', 'editkey', 'authkey', 'apikey', 'session', 'csrf', 'authorization', 'cookie', 'otp', 'pin'];
 
     /** Exact names from the audit list (`Dangeraudit::REDACTED_KEYS`) that no fragment covers. */

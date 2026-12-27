@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../../Support/WeatherReadFixture.php';
 
 /**
- * R-07.1: the public weather page reads (summary, play, upcoming events, freshness, severities). Run
+ * The public weather page reads (summary, play, upcoming events, freshness, severities). Run
  * `php tools/api-spec/build.php` first. Every route is cache-only: no test here (or route) reaches an upstream
  * weather service. Rows come from WeatherReadFixture; assertions use the fixture's own ids, never table counts.
  */

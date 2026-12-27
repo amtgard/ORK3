@@ -14,19 +14,19 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\QualTestMapping;
 
 /**
- * Qualification test management writes, the kingdom-level part (catalog section 17, task W-20, ruling P3-43): the test
+ * Qualification test management writes, the kingdom-level part (catalog section 17): the test
  * settings, the managers, and the player-facing counters a manager resets (retakes, question reports).
  *
  * `QualTest` checks no authority, so the policy is the whole gate and every route here uses `qualtest.manage` on the kingdom
  * in the path (a plain path reference: a refused caller gets 403, an unknown kingdom 404). Every write goes through
  * `ApiDataQualTests`, which returns the standard flat status (the domain returns bare `true`/`false`/`0`).
  *
- * Per-call status map (P3-06):
+ * Per-call status map:
  *   save_config     QualTest::saveConfig (always true): 0 -> 200 with the re-read settings; 4 (sharing on the corpora test) -> 422.
  *   add_manager     QualTest::addManager (a no-op for an existing manager; false for a Legend): 0 -> 200 with the manager row; -1 (wrapper: no such
  *                   player) -> 404; 4 (a Legend) -> 422.
  *   remove_manager  QualTest::removeManager (always true): 0 -> 204; -1 (wrapper: not on the list) -> 404.
- * Domain request keys sent (P3-12): saveConfig `kingdom_id`, `test_type` (path), `question_count`, `pass_percent`, `valid_days`,
+ * Domain request keys sent: saveConfig `kingdom_id`, `test_type` (path), `question_count`, `pass_percent`, `valid_days`,
  * `valid_until`, `max_retakes`, `share_questions`, `instructions`, `show_correct_on_incorrect`, and the stored `rules_version`
  * (never an input: the version owns it); addManager `kingdom_id` (path), `mundane_id` (path).
  */

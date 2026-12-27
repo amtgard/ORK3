@@ -19,7 +19,7 @@ use Ork\Api\V2\Support\CalendarItemMapping;
  * Calendar family (catalog sections 5 and 8): the range listing, calendar items, and the kingdom and park
  * calendars. The ICS feed is in CalendarIcsResource.
  *
- * Sources (P2-29): `/calendar` uses ApiDataCalendar::range_entries (published events and public items only,
+ * Sources: `/calendar` uses ApiDataCalendar::range_entries (published events and public items only,
  * shared by every caller, so cached); the kingdom and park calendars use KingdomProfile::GetKingdomCalendarFeed
  * with the caller as `mundaneId` and `isAdmin` from the admin tier, so item visibility and the feed's own,
  * narrower draft rule (own drafts, admin all) follow the caller. Nothing viewer-related comes from the request.
@@ -310,7 +310,7 @@ final class CalendarResource
         return [$a->format('Y-m-d'), $b->modify('+1 day')->format('Y-m-d')];
     }
 
-    /** 'Y-m-d H:i:s' or 'Y-m-dTH:i:s' to 'Y-m-dTH:i:s'; zero or empty to null (P2-31). */
+    /** 'Y-m-d H:i:s' or 'Y-m-dTH:i:s' to 'Y-m-dTH:i:s'; zero or empty to null. */
     private function dt(mixed $v): ?string
     {
         $s = trim((string) $v);

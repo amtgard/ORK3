@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-13 report schema. Attributes only. */
+/** Report schema. Attributes only. */
 #[OA\Schema(
     schema: 'ReportGuildEntry',
     description: 'A player\'s attendance count in one class (guild) over the report window.',

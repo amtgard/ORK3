@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Phase 3 W-26: the global award catalogue writes (POST/PATCH/DELETE /awards) through the real kernel. Fixtures are the
+ * The global award catalogue writes (POST/PATCH/DELETE /awards) through the real kernel. Fixtures are the
  * test's own admin and stranger players, award definitions named with a per-test tag, and the rows that reference one.
  */
 final class AwardCatalogWriteTest extends ApiTestCase
@@ -177,7 +177,7 @@ final class AwardCatalogWriteTest extends ApiTestCase
 
     public function testAnActingKeyNeverReachesTheRoutes(): void
     {
-        // CO-5: admin:write is forbidden on acting keys, so the scope is dropped and the route refuses before the policy.
+        // Admin:write is forbidden on acting keys, so the scope is dropped and the route refuses before the policy.
         $id = $this->newAward();
         $acting = ['key_type' => 'secret', 'scopes' => ['admin:write', 'org:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->admin];
         $this->assertProblem($this->call('POST', '/v2/awards', ['key' => $acting, 'body' => ['name' => "AC{$this->tag} nope"], 'headers' => $this->idem()]), 403, 'insufficient_scope');

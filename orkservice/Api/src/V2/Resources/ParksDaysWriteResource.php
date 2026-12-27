@@ -16,16 +16,16 @@ use Ork\Api\V2\Support\ParkMapping;
 use Ork\Api\V2\Support\ParkWriteSupport;
 
 /**
- * Parks family, write side, part 3a (Phase 3 W-07.3): recurring park days. A day carries one of four recurrence rules; the
+ * Parks family, write side, part 3a: recurring park days. A day carries one of four recurrence rules; the
  * body is checked and cleaned by ParkWriteSupport::normaliseDay (the fields the rule needs are required, the others are
- * cleared) and turned into the domain request by ParkWriteSupport::dayRequest, key by key (P3-12). Times are wall-clock
+ * cleared) and turned into the domain request by ParkWriteSupport::dayRequest, key by key. Times are wall-clock
  * `HH:MM` and are never converted.
  *
- * Domain calls (P3-06 map): Park::AddParkDay answers null on success, so ApiDataParks::add_park_day reads the new id back
+ * Domain calls: Park::AddParkDay answers null on success, so ApiDataParks::add_park_day reads the new id back
  * by the row's unique values (a duplicate of the table's key, which the domain drops silently, is a 409). Park::EditParkDay
  * answers a FLAT standard status (0, 4 -> 422, 5 -> 403); the table's unique key is checked first so a clash is a 409
  * instead of a silent no-op. Park::RemoveParkDay goes through ApiDataParks::remove_park_day (its 403-for-not-found is -1,
- * 404). PATCH is read, merge, write (P3-11): EditParkDay replaces every field, so the stored day is read first.
+ * 404). PATCH is read, merge, write: EditParkDay replaces every field, so the stored day is read first.
  */
 final class ParksDaysWriteResource
 {
@@ -110,7 +110,7 @@ final class ParksDaysWriteResource
         $parkId = $request->params['park_id'];
         $dayId = $request->params['park_day_id'];
         $current = $this->dayOf($ctx, $parkId, $dayId);
-        // EditParkDay replaces every field, so the stored day is the base and the body overlays it (P3-11).
+        // EditParkDay replaces every field, so the stored day is the base and the body overlays it.
         $merged = array_intersect_key($current, array_flip(self::DAY_FIELDS));
         $day = ParkWriteSupport::normaliseDay(array_replace($merged, $request->input['body']));
         $req = ParkWriteSupport::dayRequest($day);

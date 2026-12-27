@@ -1,7 +1,7 @@
 <?php
 
 /**
- * v1 honours in-app API keys when presented (API v2 Phase 5, V-03).
+ * v1 honours in-app API keys when presented.
  *
  * Only an X-Ork-Key value that starts with `ork_` is looked at; anything else
  * (no header, or a legacy edge key) leaves the call exactly as it was. A
@@ -9,7 +9,7 @@
  *
  *   valid            the key id goes into V1Hooks context 'key_id' (so the usage
  *                    hook attributes the call, a limited one included) and v2's
- *                    limits are applied (Limiter::enforce, H-13 F-3): the key-wide
+ *                    limits are applied (Limiter::enforce): the key-wide
  *                    minute bucket the v2 API shares, the per-address sub-limits
  *                    of a publishable key, and the daily quota;
  *   not valid        HTTP 401 and a bridge error envelope, ClassCode 7
@@ -64,7 +64,7 @@ class V1KeyCheck
         if ($id <= 0) {
             return $this->refuse(401, self::CLASS_CODE_INVALID, self::MESSAGE_INVALID);
         }
-        // H-13 F-3: the key's IP allow-list holds on v1 too (refused like any invalid key, so v1 is no validity oracle).
+        // The key's IP allow-list holds on v1 too (refused like any invalid key, so v1 is no validity oracle).
         if (!self::ipAllowed($key, (string)($_SERVER['REMOTE_ADDR'] ?? ''))) {
             return $this->refuse(401, self::CLASS_CODE_INVALID, self::MESSAGE_INVALID);
         }
@@ -95,7 +95,7 @@ class V1KeyCheck
     }
 
     /**
-     * Seconds to wait when a limit refuses the call, else null. The same limits as v2 (`Limiter::enforce`, H-13 F-3): the
+     * Seconds to wait when a limit refuses the call, else null. The same limits as v2 (`Limiter::enforce`): the
      * key-wide minute bucket v2 shares, the per-address sub-limits inside a publishable key (with the refund, so one
      * address cannot drain the shared bucket) and the key's daily quota. Fails open.
      */

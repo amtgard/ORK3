@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ork\Api\Auth;
 
 /**
- * The one origin-matching function (R-10). KeyAuth decides refusals with it and Cors
+ * The one origin-matching function. KeyAuth decides refusals with it and Cors
  * decides Access-Control-Allow-Origin with it, so the two can never disagree.
  * No I/O; usable with only autoload.php loaded.
  */

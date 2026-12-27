@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-20.2 State of Amtgard report schema. Attributes only. */
+/** State of Amtgard report schema. Attributes only. */
 #[OA\Schema(
     schema: 'StateOfAmtgardRetention',
     description: 'Conversion and retention of a mature cohort of new players (first sign-in before `cutoff`, followed to `ref_end`). Percentages have one decimal; values are null when the cohort is empty.',

@@ -14,12 +14,12 @@ use Ork\Api\V2\Support\SurveyWriteSupport;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Surveys family, respondent writes (catalog section 16, W-19.1): record a start, save a draft, send a response, and read
+ * Surveys family, respondent writes (catalog section 16): record a start, save a draft, send a response, and read
  * or change the caller's own response (`…/responses/mine`, carry-over CO-1).
  *
  * The respondent is always the caller (`$ctx->actorId()`, P3-10): no body or query value names a player, and an unknown
  * property is a 422. SurveyResponse decides eligibility, consent and anonymity; every call goes through an
- * `ApiDataSurveys` wrapper that answers the standard flat vocabulary (P3-06):
+ * `ApiDataSurveys` wrapper that answers the standard flat vocabulary:
  *
  *   POST /surveys/{id}/starts              eligibility, then ApiDataSurveys::record_start (the start marker) -> 200 SurveyEligibility
  *   PUT  /surveys/{id}/draft               SurveyResponse::draftSave(id, actor, answers, page, editing)      -> 200 SurveyDraftSave
@@ -31,13 +31,13 @@ use Ork\Api\V2\Support\Values;
  * and 403 otherwise (outside the audience, banned, ...); a draft is 404 to anyone who does not manage it (the respondent
  * reads' rule); unknown survey 404; answers the survey cannot take 422 with one `errors[]` entry per question; a submit or
  * an edit that waits out the respondent's own other submission (the per-respondent lock) 503 `busy` with Retry-After, never
- * stored under the Idempotency-Key (Phase 3 gate F-3).
+ * stored under the Idempotency-Key.
  *
- * Ruling (W-19): answering is the player's own act, like sitting a qualification test, so a key that acts as its owner
+ * Answering is the player's own act, like sitting a qualification test, so a key that acts as its owner
  * may not start, draft, send, read back or change a response (403). Only a Bearer session answers.
  *
- * Fix rounds 1 and 2 (C-1): start, draft, submit and edit carry `x-ork-audit: respondent`, so only a 403 or a 5xx writes a
- * `request.write` audit row, and the idempotency record keeps no body, key, player or survey and is purged hourly (CL-P3C); an exact, actor-named
+ * Fix rounds 1 and 2: start, draft, submit and edit carry `x-ork-audit: respondent`, so only a 403 or a 5xx writes a
+ * `request.write` audit row, and the idempotency record keeps no body, key, player or survey and is purged hourly; an exact, actor-named
  * timestamp per submission (or per refused first attempt) would order the anonymous, day-stamped responses.
  *
  * No route here can tie answers to a player beyond what the respondent chose: no body carries the response id, the
@@ -47,7 +47,7 @@ use Ork\Api\V2\Support\Values;
  */
 final class SurveyRespondResource
 {
-    /** Said on every respondent route (CL-P3C round 2): what answering leaves behind, and the quota exemption. */
+    /** Said on every respondent route: what answering leaves behind, and the quota exemption. */
     private const RESPONDENT_DOC = 'Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call '
         . 'under no key and no client, the key\'s last-used time and client label are not updated, and an Idempotency-Key record keeps no body (a refusal only its problem type), key, player or survey and is purged within about an hour. '
         . 'So answering does not count toward a key\'s daily quota (the per-minute limits still apply).';

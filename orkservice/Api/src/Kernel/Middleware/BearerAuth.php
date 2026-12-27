@@ -12,7 +12,7 @@ use Ork\Api\Kernel\Response;
 
 /**
  * 3.10 position 11: Bearer token or acts_as_owner actor; replaces the Principal.
- * An actor session begun here is ended by EndActorSession (F-20) in its finally, and by
+ * An actor session begun here is ended by EndActorSession in its finally, and by
  * the ApiActorSession shutdown hook; this layer also ends it when an inner layer throws.
  */
 final class BearerAuth implements Middleware

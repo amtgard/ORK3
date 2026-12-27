@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Geocoding for API v2 (W-23, P3-46e): the cache and the upstream call behind GET /v2/geocode. No SQL.
+ * Geocoding for API v2: the cache and the upstream call behind GET /v2/geocode. No SQL.
  *
  * - Map::Geocode is not used: it reads request keys literally named `$city`, `$state` and `$postal_code`, and returns
  *   the raw upstream answer. lookup() calls Common::Geocode($address, '', '', '') and keeps only the fields the route

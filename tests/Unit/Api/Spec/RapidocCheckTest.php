@@ -6,7 +6,7 @@ namespace Tests\Unit\Api\Spec;
 
 use PHPUnit\Framework\TestCase;
 
-/** F-27: tools/api-spec/check-rapidoc.sh compares the template comment, the integrity attribute and the vendored file. */
+/** Tools/api-spec/check-rapidoc.sh compares the template comment, the integrity attribute and the vendored file. */
 final class RapidocCheckTest extends TestCase
 {
     private const ROOT = __DIR__ . '/../../../..';

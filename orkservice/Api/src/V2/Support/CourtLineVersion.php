@@ -9,14 +9,14 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 
 /**
- * The `If-Match` flow of a versioned court line write (P3-16), shared by `CourtLinesWriteResource` (W-16: PATCH, DELETE, status) and
- * `CourtRunResource` (W-17: stage, unstage, skip). Moved verbatim out of `CourtLinesWriteResource` when W-17 needed it, so there is one
- * copy (J-7).
+ * The `If-Match` flow of a versioned court line write, shared by `CourtLinesWriteResource` (PATCH, DELETE, status) and
+ * `CourtRunResource` (stage, unstage, skip). Moved verbatim out of `CourtLinesWriteResource` when W-17 needed it, so there is one
+ * copy.
  */
 final class CourtLineVersion
 {
     /**
-     * Compares the request's `If-Match` with the line's current version (428 when missing, 412 when stale: P3-16) and returns the
+     * Compares the request's `If-Match` with the line's current version (428 when missing, 412 when stale) and returns the
      * version to hand the domain. `If-Match: *` matches any line and is passed as the version just read.
      */
     public static function expected(Request $request, \ApiDataCourts $data, int $courtId, int $lineId): int

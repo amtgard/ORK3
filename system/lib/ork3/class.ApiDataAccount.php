@@ -195,7 +195,7 @@ class ApiDataAccount extends Ork3
         return $out;
     }
 
-    // ---- self-registration (W-23.2, P3-46) ------------------------------------------------------------------------
+    // ---- self-registration ------------------------------------------------------------------------
 
     /**
      * A self-registration link that can still register someone, or null: the token is 48 lower-case hex characters,
@@ -267,8 +267,8 @@ class ApiDataAccount extends Ork3
                 return Success(['token' => (string)$r['Detail']['token'], 'park_id' => $park_id, 'expires_at' => $link['expires_at']]);
             }
             // The domain's reuse check compares `expires_at` (written on PHP's clock) with the database's NOW(). On a database
-            // whose clock runs behind PHP's it can hand back a link PHP already counts as expired (W-23 review minor 4). Retire
-            // the park's unused links that PHP counts as expired, never one it counts as live, and ask once more (CL-P3D).
+            // whose clock runs behind PHP's it can hand back a link PHP already counts as expired. Retire
+            // the park's unused links that PHP counts as expired, never one it counts as live, and ask once more.
             if ($try >= 1 || $this->retire_stale_selfreg_links($park_id) === 0) {
                 throw new \RuntimeException('ApiDataAccount::create_selfreg_link: the new link did not read back');
             }
@@ -316,11 +316,11 @@ class ApiDataAccount extends Ork3
 
     /**
      * Registers a new player through a live self-registration link (Player::SelfRegister) and returns who was created,
-     * never a session: the session the domain mints for the website's auto-login is destroyed at once (P3-46a), so it
+     * never a session: the session the domain mints for the website's auto-login is destroyed at once, so it
      * never counts against the device cap and nothing a client or the idempotency store keeps can sign in.
      *
      * The park, the kingdom and every flag of the account (active, not restricted, not suspended, no waiver, no grant,
-     * not a Legend) come from the link and the domain, never from the caller. The fields are sent key by key (P3-12).
+     * not a Legend) come from the link and the domain, never from the caller. The fields are sent key by key.
      *
      * Standard flat status: 0 with Detail {player_id, username, park_id, kingdom_id}; -1 the link is unknown, used,
      * expired or its park retired (one answer for all, so a probe learns nothing); 3 the email address already has an

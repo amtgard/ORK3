@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The outcome of a survey credit reconciliation (W-19.2). Attributes only. Every property is `authenticated`: the route
+ * The outcome of a survey credit reconciliation. Attributes only. Every property is `authenticated`: the route
  * needs a signed-in caller who may read the credit panel. Counts cover only the switches the caller's panel shows.
  */
 #[OA\Schema(

@@ -4,11 +4,11 @@
  * Roster and officer-report queries for API v2 (orkservice/Api/src/V2/Resources/Rosters*Resource.php). New SQL for
  * the Rosters family lives here, never in the API layer: bound parameters or (int) casts only (gate 5), public
  * methods have an underscore in their name, the constructor does no I/O. Every method is a read: none of them
- * writes, and none uses the ghettocache (results that differ by viewer tier are filtered by the Presenter, P2-34).
+ * writes, and none uses the ghettocache (results that differ by viewer tier are filtered by the Presenter).
  *
  * Replaces, for the API:
  *   - Report::GetPlayerRoster, which runs a global suspension-sweep UPDATE on a read and builds its SQL from
- *     strings (P2-22). Expired suspensions are instead read as "not suspended" here; the sweep is a job (W-25).
+ *     strings. Expired suspensions are instead read as "not suspended" here; the sweep is a job.
  *   - Report::KingdomOfficerDirectory, which interpolates its kingdom id.
  */
 class ApiDataRosters extends Ork3
@@ -175,7 +175,7 @@ class ApiDataRosters extends Ork3
     /**
      * One page of the player-status reconciliation report, keyset-paginated on the player id. Replaces
      * Report::GetPlayerStatusReconciliation, whose ghettocache key drops the parameter names, so a park and a kingdom
-     * with the same id share one cached answer for 120 s (P2-22), and which returns both lists unbounded.
+     * with the same id share one cached answer for 120 s, and which returns both lists unbounded.
      *
      * Categories (the legacy method's two lists, same rules):
      *   - `inactive_with_attendance`: inactive players with at least one sign-in in the last 6 months; carries the

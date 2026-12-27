@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/kingdoms/{kingdom_id}/configuration (P3-28a). Attributes only. The properties ARE the stored setting
+ * Body of PATCH /v2/kingdoms/{kingdom_id}/configuration. Attributes only. The properties ARE the stored setting
  * names (`AveragePeriod`, not `average_period`): the response lists settings by `key`, and the key is the identity of a
  * setting. Only the settings named here can be written; any other name, `AccountPointers` (the treasury map) included, is
  * an unknown property (422). `OrgUnitTerm` is not here: nothing reads it. Absent settings are left unchanged.

@@ -14,7 +14,7 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\SearchAuthority;
 
 /**
- * Player search (catalog section 3, `GET /players`, ruling P2-12). New bound queries in ApiDataSearch replace the
+ * Player search (catalog section 3, `GET /players`). New bound queries in ApiDataSearch replace the
  * legacy SearchService::ScopedPlayerSearch, which matched real names and usernames for anyone.
  *
  * Matching rule: persona for every caller; given name, surname and username only for an admin, or an officer over

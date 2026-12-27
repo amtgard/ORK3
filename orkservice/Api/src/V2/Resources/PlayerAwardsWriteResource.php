@@ -17,13 +17,13 @@ use Ork\Api\V2\Support\PlayerAwardMapping;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Player award writes (catalog section 3, task W-03): grant, change, delete, revoke and reactivate, revoke all
- * (`?confirm=true`, P3-17), and reconcile a historical award. Every route is policy `player.officer` on the path player
+ * Player award writes (catalog section 3): grant, change, delete, revoke and reactivate, revoke all
+ * (`?confirm=true`), and reconcile a historical award. Every route is policy `player.officer` on the path player
  * (role `create`, as the domain checks, except revoke-all and reconcile which the domain gates on `edit`); a
  * `player_award_id` that is not the path player's is 404 through the `award_row` fact (reactivation through its owner_id). The domain re-checks authority with the actor's token, including the
  * Legend rule (403).
  *
- * Status shapes (P3-06): everything goes through ApiDataAwards, which answers the standard FLAT status. The legacy
+ * Status shapes: everything goes through ApiDataAwards, which answers the standard FLAT status. The legacy
  * Player::AddAward is FLAT with the new id in `AwardId`; reading it as nested (`Status['Status']`) once made a
  * successful grant look failed and the officer granted it again.
  */
@@ -38,7 +38,7 @@ final class PlayerAwardsWriteResource
         'role' => 'create',
     ];
     /**
-     * Reactivation (CL-P3A, W-03 C-1): a revoked award is held by nobody, so it is tied to the path player through the fact's
+     * Reactivation: a revoked award is held by nobody, so it is tied to the path player through the fact's
      * owner_id (the holder, else stripped_from). An award held by the path player passes here and is 409 in the wrapper.
      */
     private const AWARD_OWNER_CREATE = [
@@ -47,7 +47,7 @@ final class PlayerAwardsWriteResource
         'role' => 'create',
     ];
     /**
-     * RT-45 (H-13 R-1, accepted as website parity, W-03 ruling): ApiDataAwards revoke, revoke-all, delete and update do not
+     * RT-45 (accepted as website parity): ApiDataAwards revoke, revoke-all, delete and update do not
      * call authority_covered, unlike the player edit and moderation writes.
      */
     private const RT45 = ' As on the website, the player\'s own grants and offices are not weighed here: a park officer may take away '
@@ -367,7 +367,7 @@ final class PlayerAwardsWriteResource
     }
 
     /**
-     * An event_id in the body must be an event the caller may see (P3-26 M4): an unknown event and a draft they may not
+     * An event_id in the body must be an event the caller may see: an unknown event and a draft they may not
      * see get the same 422. An event of any kingdom is accepted (awards given at inter-kingdom events are normal).
      */
     private static function visibleEvent(Context $ctx, array $in): void
@@ -386,7 +386,7 @@ final class PlayerAwardsWriteResource
         }
     }
 
-    /** The award row, re-read after the write through a bound query (P3-14). */
+    /** The award row, re-read after the write through a bound query. */
     private static function row(Context $ctx, int $awardId): array
     {
         $row = $ctx->domain(\ApiDataAwards::class)->award_row($awardId);

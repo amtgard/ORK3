@@ -15,15 +15,15 @@ use Ork\Api\V2\Support\QualTestMapping;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Taking a qualification test (catalog section 17, task W-21, ruling P3-44). A player opens an attempt at a kingdom's Reeve or
+ * Taking a qualification test (catalog section 17). A player opens an attempt at a kingdom's Reeve or
  * Corpora test, which binds the questions served to them; then checks answers (when the kingdom offers it) and submits once.
  *
  * `QualTest` checks no authority, so the route policies are the whole gate: `authenticated` to open, and
  * `self({fact: qual_open_attempt, field: player_id})` on an open attempt (a parentless fact, so every refusal is 404: an open
  * attempt id is no oracle). Taking a test is a personal act, so a key that acts as its owner is refused with 403 on every
- * taking route (W-21 ruling); only a signed-in player's own session takes a test.
+ * taking route; only a signed-in player's own session takes a test.
  *
- * Per-call status map (P3-06; every call goes through ApiDataQualAttempts, flat 0 / -1 / 3 / 4 / 5):
+ * Per-call status map (every call goes through ApiDataQualAttempts, flat 0 / -1 / 3 / 4 / 5):
  *   start_attempt    QualTest::getConfig, getRetakeCount, getQuestionsForTest (null when too few) + the open-attempt row:
  *                    0 -> 201; 3 (switched off, attempts used up, too few questions, lock busy) -> 409; 5 (a Legend) -> 403.
  *   submit_attempt   getConfig, getCorrectAnswers, the conditional upsert on qual_retake (affected rows), closing the open
@@ -36,9 +36,9 @@ use Ork\Api\V2\Support\Values;
  *                    -1 -> 404; 3 (expired, checks not offered, already checked, changed, busy) -> 409; 4 -> 422; 5 -> 403.
  *   report_question  QualTest::reportQuestion (bool): 0 -> 204 (also a repeat since the latest serving, which files nothing); -1 (never served to the reporter, or unknown) -> 404;
  *                    4 (`other` without a comment) -> 422; false -> 500.
- * Domain request keys sent (P3-12): getConfig / getRetakeCount / getQuestionsForTest / recordAttempt / recordResult
+ * Domain request keys sent: getConfig / getRetakeCount / getQuestionsForTest / recordAttempt / recordResult
  * `kingdom_id`, `test_type` (from the path on open, from the open attempt's own row afterwards, never a body), `player_id` and
- * reportQuestion `$player_id` (the actor, P3-10), `limit` (the stored question count), `score_percent`/`pass_percent`/
+ * reportQuestion `$player_id` (the actor), `limit` (the stored question count), `score_percent`/`pass_percent`/
  * `valid_days`/`valid_until`/`rules_version` (the stored settings), `submitted` (validated answer ids, served order);
  * getCorrectAnswers the served question ids; reportQuestion `question_id` (path), `reason`, `comment`. None is a fetch-by-URL
  * key or a fixed flag of plan section 1 item 1.
@@ -254,7 +254,7 @@ final class QualTakeResource
     }
 
     /**
-     * W-21 ruling: taking a test is a personal act, so only a Bearer session (`actorVia` session) may do it. A key that acts as
+     * Taking a test is a personal act, so only a Bearer session (`actorVia` session) may do it. A key that acts as
      * its owner (service_key), and any actor source added later, is refused (fails closed).
      *
      * @throws Problem 403

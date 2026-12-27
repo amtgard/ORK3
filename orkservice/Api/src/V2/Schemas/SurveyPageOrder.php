@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PUT /v2/surveys/{survey_id}/pages/order (W-18.2). Attributes only. */
+/** Body of PUT /v2/surveys/{survey_id}/pages/order. Attributes only. */
 #[OA\Schema(
     schema: 'SurveyPageOrder',
     description: 'The survey\'s pages in their new order: every page of the survey, each once.',

@@ -2,21 +2,21 @@
 
 /**
  * Bound-parameter queries and write wrappers for the attendance write routes of API v2
- * (orkservice/Api/src/V2/Resources/AttendanceWriteResource.php, AttendanceLinksWriteResource.php). W-05 owns this class (P3-50).
+ * (orkservice/Api/src/V2/Resources/AttendanceWriteResource.php, AttendanceLinksWriteResource.php).
  *
  *  - database_today and occurrence_date feed the "not in the future" rules: the database clock is the one the domain
  *    compares with (CURDATE()/NOW()), PHP runs in another zone;
  *  - attendance_row reads one attendance row back in the key shape of Report::AttendanceForDate, so the write routes
- *    present exactly what GET /parks/{id}/attendance presents (P3-14, Support/AttendanceMapping::entry);
+ *    present exactly what GET /parks/{id}/attendance presents (Support/AttendanceMapping::entry);
  *  - update_attendance is the PATCH merge over Attendance::SetAttendance, which overwrites the player, class, date and
- *    credits (P3-11): it reads the row, overlays only the sent keys, calls the domain once and returns its flat status.
+ *    credits: it reads the row, overlays only the sent keys, calls the domain once and returns its flat status.
  *
  * Every id is bound; no caller text reaches the SQL string. No auth logic lives here: the route's policy and the
  * domain method decide. Public methods have an underscore in their name (the JSON service exposes every other one).
  */
 class ApiDataAttendance extends Ork3
 {
-    /** Seconds a link sign-in waits for the same player's other sign-in (H-13 F-5). */
+    /** Seconds a link sign-in waits for the same player's other sign-in. */
     public const SIGNIN_LOCK_WAIT = 3;
 
     public function __construct()
@@ -31,7 +31,7 @@ class ApiDataAttendance extends Ork3
     }
 
     /**
-     * Runs $work under the player's sign-in lock (H-13 F-5): `Attendance::UseAttendanceLink` checks for an earlier sign-in
+     * Runs $work under the player's sign-in lock: `Attendance::UseAttendanceLink` checks for an earlier sign-in
      * and then inserts, with no lock, and the unique key includes class_id, so two simultaneous sign-ins with different
      * classes both passed. The API has no PHP session to queue one player's requests, as the website's has.
      *
@@ -151,7 +151,7 @@ class ApiDataAttendance extends Ork3
     }
 
     /**
-     * PATCH over Attendance::SetAttendance (P3-11). SetAttendance overwrites the player, class, date and credits with
+     * PATCH over Attendance::SetAttendance. SetAttendance overwrites the player, class, date and credits with
      * whatever it is given, so this reads the row, overlays only the keys in $changes (`class_id`, `credits`, `date`; the
      * player is never reassigned) and calls the domain once with the actor's token. Returns the domain's flat status
      * ([Status, Error, Detail]); an unknown row is Status -1 (404). Without If-Match the read-merge-write race is accepted.

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Archived (past) weather for a place and date. Attributes only (R-07). Signed-in callers only, so every property is authenticated. */
+/** Archived (past) weather for a place and date. Attributes only. Signed-in callers only, so every property is authenticated. */
 #[OA\Schema(
     schema: 'WeatherArchive',
     description: 'Observed weather for one past day at a place (temperatures in degrees Fahrenheit, rain in inches, wind in miles per hour). The place is the requested coordinates rounded to two decimals.',

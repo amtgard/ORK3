@@ -10,13 +10,13 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 
 /**
- * What the media write resources share (W-14, catalog section 12): the five entities, the edit authority of each, and
+ * What the media write resources share (catalog section 12): the five entities, the edit authority of each, and
  * the helpers that read the entity out of the path and say what is on file after a write.
  *
- * Authority (catalog section 12, P3-37): heraldry and the player image use the entity's edit authority; banners use
+ * Authority (catalog section 12): heraldry and the player image use the entity's edit authority; banners use
  * the same except for events, where the domain's `canEditBanner` also admits event staff with `can_manage`, so the
  * policy is `any[event(edit), event.cap(manage)]`. A hidden draft event answers 404 to a refused caller through the
- * `event(...)` and `event.cap` policies (P3-04). The domain checks each of these again; the stricter wins (item 17).
+ * `event(...)` and `event.cap` policies. The domain checks each of these again; the stricter wins (item 17).
  */
 final class MediaWriteSupport
 {
@@ -38,7 +38,7 @@ final class MediaWriteSupport
         'event' => ['name' => 'event', 'id' => 'path.event_id', 'role' => 'edit'],
     ];
 
-    /** Edit authority per entity for banners: as EDIT, and an event's staff with the `manage` capability (P3-37d). */
+    /** Edit authority per entity for banners: as EDIT, and an event's staff with the `manage` capability. */
     public const BANNER_EDIT = [
         'player' => self::PLAYER_EDIT,
         'park' => ['name' => 'park', 'id' => 'path.park_id', 'role' => 'edit'],
@@ -144,12 +144,12 @@ final class MediaWriteSupport
     }
 
     /**
-     * The checks every media write makes before it reads or changes anything (wave 3B review I-1, minor 3).
+     * The checks every media write makes before it reads or changes anything.
      *
      * A player's media of ANOTHER player follows the same rule as W-01's profile PATCH: an ORK admin's record is changed only by an
      * ORK admin (`PlayerWriteGuard::refuseAdminTarget`), and a player who holds authority the actor does not hold or cover (a
      * kingdom grant, a Monarch seat) is refused by the lenient `ApiDataPlayerModeration::authority_covered`. Both are 403, with nothing
-     * changed. Writing your own media is never refused here. A retired unit is 409 (restore it first), as every unit write (W-09).
+     * changed. Writing your own media is never refused here. A retired unit is 409 (restore it first), as every unit write.
      *
      * @throws Problem 403|409
      */

@@ -15,7 +15,7 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\PlayerWriteGuard;
 
 /**
- * Park self-registration (catalog section 3; task W-23.2, P3-46): an officer makes a link, a newcomer reads it and
+ * Park self-registration (catalog section 3): an officer makes a link, a newcomer reads it and
  * registers through it, without a key or an account.
  *
  * The link token is a capability: 48 hex characters (192 random bits, made by the domain), single use, alive 15 minutes,
@@ -25,12 +25,12 @@ use Ork\Api\V2\Support\PlayerWriteGuard;
  * unknown, malformed, used or expired link, or one whose park was retired, is the same 404 everywhere.
  *
  * Registration (POST …/registrations) is keyless (scope public, policy link_token), so the kernel's WriteAudit (verified
- * keys only, G-07) does not record it: the handler writes its own `request.write` row for every outcome it sees when no key
- * was sent (CO-3; a request with a key is audited by the kernel, never twice). It is rationed per IP before anything is
+ * keys only) does not record it: the handler writes its own `request.write` row for every outcome it sees when no key
+ * was sent (a request with a key is audited by the kernel, never twice). It is rationed per IP before anything is
  * looked up (`Limiter::registerGate`, 5 an hour, fail closed), refuses a signed-in caller (the website does too: a player
  * would get a second account), takes only the new player's own fields (the park, kingdom and every account flag come from
  * the link and the domain), and returns who was created, never a session (the domain's auto-login session is destroyed at
- * once, P3-46a). Idempotency is required; keyless callers share one namespace (key 0, actor 0), and the stored request hash
+ * once). Idempotency is required; keyless callers share one namespace (key 0, actor 0), and the stored request hash
  * covers the path token and the body (the password only as a keyed digest), so clients must use random keys.
  */
 final class SelfRegistrationResource
@@ -187,7 +187,7 @@ final class SelfRegistrationResource
         PlayerWriteGuard::requireVisibleUsername($ctx, $username);
 
         // ApiDataAccount::self_register: standard flat status (0; -1 dead link → 404; 3 email taken → 409; 4 → 422). Only these keys
-        // reach the domain (P3-12); the park and every account flag are the link's and the domain's.
+        // reach the domain; the park and every account flag are the link's and the domain's.
         $made = DomainResult::flat($ctx->domain(\ApiDataAccount::class)->self_register($token, [
             'persona' => $persona,
             'given_name' => trim((string) ($in['given_name'] ?? '')),
@@ -229,7 +229,7 @@ final class SelfRegistrationResource
     }
 
     /**
-     * CO-3: the keyless write's own `request.write` row, in the shape WriteAudit writes (method only in the detail, ids as the
+     * The keyless write's own `request.write` row, in the shape WriteAudit writes (method only in the detail, ids as the
      * target), plus the redacted path. Never the body, a header, the client label or the token. A request that sent a key is the
      * kernel's to audit (WriteAudit), so it is skipped here. Never throws.
      */

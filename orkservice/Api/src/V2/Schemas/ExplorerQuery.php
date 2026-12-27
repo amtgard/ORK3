@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/reports/population/query and /exports (R-20, P2-24). Attributes only. A request schema: the
+ * Body of POST /v2/reports/population/query and /exports. Attributes only. A request schema: the
  * filter is a flat `criteria` node list (the compiler rejects a recursive schema), every rule value is a string, and
  * there is no identity field (who runs it is the actor).
  */

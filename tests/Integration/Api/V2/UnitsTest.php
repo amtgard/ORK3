@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-04: the Units read routes (catalog section 6) through the real kernel and the compiled routes. Run
+ * The Units read routes (catalog section 6) through the real kernel and the compiled routes. Run
  * `php tools/api-spec/build.php` first (assertBoundary reads the built spec).
  *
  * Fixtures: three active units and one retired unit under a private tag; members in two parks of one kingdom
@@ -286,7 +286,7 @@ final class UnitsTest extends ApiTestCase
         $officer = $this->json($or)['data'];
         $banned = array_column(array_column($officer, 'player'), 'banned', 'player_id');
         // m1 and the Legend live in $park (the officer's park); m2 lives in another park of the kingdom, so the
-        // park officer sees no flag for them: the tier is decided per person (P2-16).
+        // park officer sees no flag for them: the tier is decided per person.
         $this->assertSame(false, $banned[$this->m1]);
         $this->assertArrayNotHasKey($this->m2, $banned);
         $stranger = $this->json($this->members($this->stranger))['data'];

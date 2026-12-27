@@ -16,20 +16,20 @@ use Ork\Api\V2\Support\EventScheduleInput as In;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Events family, write side, part 4 (catalog section 7; Phase 3 W-11.2): a batch of schedule changes and a copy of another
+ * Events family, write side, part 4 (catalog section 7): a batch of schedule changes and a copy of another
  * occurrence's schedule. Both are noun-named actions that create no addressable record, so they answer 200 with the outcome.
  *
  * Authorisation: `event.cap(schedule)` with the path occurrence (the pair is checked, a hidden draft is 404 to a refused caller).
  * Staff with only the feast flag may not batch or copy (the domain's schedule capability, not the feast one).
  *
- * Idempotency (P3-15). Both routes require an `Idempotency-Key`. The domain's own `BatchToken`/`RequestToken` (stored per
+ * Idempotency. Both routes require an `Idempotency-Key`. The domain's own `BatchToken`/`RequestToken` (stored per
  * occurrence for a day) is DERIVED from it, never the raw header, because the domain accepts only `^[A-Za-z0-9_-]{16,64}$`:
  * `substr(hash('sha256', key_id . ':' . actor_id . ':' . operation_id . ':' . Idempotency-Key), 0, 64)`. So a retry after the kernel's
  * stored response expired still applies once.
  *
- * Domain calls (P3-06 map). Both answer NESTED (`Status => ['Status' => int, ...]`) for success and failure; ApiDataEventSchedule::flat_standard()
+ * Domain calls. Both answer NESTED (`Status => ['Status' => int, ...]`) for success and failure; ApiDataEventSchedule::flat_standard()
  * flattens them: 0 ok, 4 -> 422 (a batch's refused change names its index, `body.ops[i]`), 5 -> 403 (a copy source that is not one of the
- * copy sources, or no schedule capability), 1 -> 500. Domain request keys sent (P3-12), built key by key, never the body:
+ * copy sources, or no schedule capability), 1 -> 500. Domain request keys sent, built key by key, never the body:
  *   ApplyScheduleOps  Token, EventId, EventCalendarDetailId, BatchToken, Ops: list of
  *                     {op:'add', cid, item:{Title, StartTime, EndTime, Location, Description, Category, SecondaryCategory, Menu, Cost, Dietary, Allergens, Leads?}} |
  *                     {op:'update', cid, id, seen?, fields:{only the keys sent}} | {op:'remove', cid, id}

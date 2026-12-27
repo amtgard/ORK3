@@ -388,7 +388,7 @@ final class SchemaValidatorTest extends TestCase
         } while ($size < 64 * 1024);
         $body = ['items' => $items];
         $this->v->validateBody($body, $node); // warm up
-        // CL-P3A: the best of up to 20 runs, stopping at the first under budget. One run measured on a loaded machine (other suites
+        // The best of up to 20 runs, stopping at the first under budget. One run measured on a loaded machine (other suites
         // in parallel) includes whatever the scheduler took from it; the fastest run is the validator's own cost, which is what the
         // 5 ms budget is about (a run typically measures about 2 ms, and single runs reached 12 ms at load average 20 on 10 cores). A short
         // pause between runs lets a burst of contention pass. A validator that is really slower than the budget is slower on every

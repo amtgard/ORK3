@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The attendance write world (W-05), seeded through ApiFactsFixture and removed by cleanup():
+ * The attendance write world, seeded through ApiFactsFixture and removed by cleanup():
  *
  *   kingdom $kingdom with park $park; a second kingdom $farKingdom with park $farPark
  *   players: $parkOfficer (park edit grant on $park), $kingdomOfficer (kingdom edit on $kingdom), $stranger (no authority),

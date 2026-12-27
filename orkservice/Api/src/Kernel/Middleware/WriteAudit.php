@@ -16,9 +16,9 @@ use Ork\Api\Kernel\Response;
  * route with scope players:sensitive or admin:read, an export or explorer route, or a person-level response
  * (subject kind player) whose presented tier set held officer or admin (Present records that on the response).
  * Detail carries method and reason only: never a body, query, header, token or path string. A replayed response
- * is not audited again. A route compiled with `audit => respondent` (survey respondent writes, W-19 fix rounds 1 and 2)
+ * is not audited again. A route compiled with `audit => respondent` (survey respondent writes)
  * writes a `request.write` row only for a 403 or a 5xx, and neither names the survey (no `target`); a 5xx row, which may
- * follow a stored answer, names no player, key or address either (CL-P3D). Never throws.
+ * follow a stored answer, names no player, key or address either. Never throws.
  */
 final class WriteAudit implements Middleware
 {
@@ -67,7 +67,7 @@ final class WriteAudit implements Middleware
             }
         }
         $read = $request->method === 'GET' || $request->method === 'HEAD';
-        // W-19 fix rounds 1 and 2 (C-1): a survey respondent write (route `audit => respondent`) leaves no row unless it
+        // A survey respondent write (route `audit => respondent`) leaves no row unless it
         // was refused with 403 or failed with a 5xx. An exact, actor-named row per submission would order and date answers
         // the survey stores anonymously or by day only (`ork_survey_participation` already says who answered, deliberately
         // without a time), and so would a refused first attempt (409, 422, 404) followed seconds later by a successful
@@ -80,7 +80,7 @@ final class WriteAudit implements Middleware
             if ($request->method === 'OPTIONS') {
                 return;
             }
-            // G-07: pre-auth refusals (401, 429, 400 from outer layers) are counted by usage rows and
+            // Pre-auth refusals (401, 429, 400 from outer layers) are counted by usage rows and
             // auth.denied_burst; a per-request row is for requests that reached PolicyCheck with a verified key.
             if (!$request->policyReached || $request->principal === null || !$request->principal->hasKey()) {
                 return;
@@ -118,7 +118,7 @@ final class WriteAudit implements Middleware
             'detail' => $detail,
         ];
         if (!$read && ($route['audit'] ?? null) === 'respondent') {
-            // CL-P3D (wave 3C review Minor 8): the row's exact time beside the survey id would date an attempt at that survey.
+            // The row's exact time beside the survey id would date an attempt at that survey.
             // A 403 is refused before anything is stored, so it keeps who and which key (the abuse trail) but not the survey.
             // A 5xx may come after the answer was stored: it keeps only the operation, status and request id (which ties it to
             // the error log), and names no player, key, address or survey.

@@ -38,7 +38,7 @@ final class LinterHandlers
 }
 
 /**
- * F-19: the ORK lint rules (standard section 3). One clean document, then one
+ * The ORK lint rules (standard section 3). One clean document, then one
  * failing mutation per rule: a rule that cannot be made to fail is not a rule.
  */
 final class LinterTest extends TestCase
@@ -173,7 +173,7 @@ final class LinterTest extends TestCase
         $this->assertSame('', Linter::format(Linter::lint(self::baseline(), self::handlers())));
     }
 
-    /** OP-18 and OP-19 (CL-P3D): a flagged surveys:respond route and a redact list naming body properties lint clean. */
+    /** OP-18 and OP-19: a flagged surveys:respond route and a redact list naming body properties lint clean. */
     public function testRespondentAndRedactDeclarationsAreClean(): void
     {
         $d = self::baseline();
@@ -574,7 +574,7 @@ final class LinterTest extends TestCase
         }
     }
 
-    /** A-2: a policy that decides for itself needs no 401/403 declared (the route cannot produce them). */
+    /** A policy that decides for itself needs no 401/403 declared (the route cannot produce them). */
     public function testSelfDecidingPoliciesNeedNoAuthResponses(): void
     {
         foreach ([['name' => 'calendar_item.view', 'item' => 'path.player_id'], ['name' => 'link_token', 'token' => 'path.player_id']] as $policy) {
@@ -592,7 +592,7 @@ final class LinterTest extends TestCase
         $this->assertContains('RS-02', self::rules($doc), 'an any(self, admin) route still needs 401 and 403');
     }
 
-    /** A-1: a document whose getThing is a list with declared extra meta, as the build publishes it. */
+    /** A document whose getThing is a list with declared extra meta, as the build publishes it. */
     private static function withListMeta(array $declared): array
     {
         $doc = self::baseline();

@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W01WriteFixture.php';
 
 /**
- * Wave 3B fix (W-09 review ruling) of the canonical `ApiDataPlayerModeration::authority_covered`, through the strict
+ * Wave 3B fix of the canonical `ApiDataPlayerModeration::authority_covered`, through the strict
  * caller `PUT /players/{id}/credentials`. A unit grant counts as covered when the actor holds unit-officer authority
  * over that unit (`Authorization::HasUnitOfficerAuthority`), so a unit grant planted on a player (create a unit, add
  * them, hand them ownership) no longer locks the player's own park officer out of their credentials. Uses W-01's
@@ -87,7 +87,7 @@ final class PlayerAuthorityCoverTest extends ApiTestCase
         $this->assertTrue($m->authority_covered($this->w->officer, $leader, false), 'the lenient set never counts unit grants');
     }
 
-    // ---- W-08 review: I-1 (a foreign grant in the lenient set), I-2 (a personal event grant in the strict set) -------
+    // ---- a foreign grant in the lenient set, I-2 (a personal event grant in the strict set) -------
 
     private function suspend(int $player, int $actor): \Ork\Api\Kernel\Response
     {
@@ -143,7 +143,7 @@ final class PlayerAuthorityCoverTest extends ApiTestCase
         $this->assertTrue((new ApiDataAccount())->verify_password($victim, self::NEW));
     }
 
-    // ---- CL-P3B: managing event staff count in the strict set ------------------------------------------------------
+    // ---- managing event staff count in the strict set ------------------------------------------------------
 
     /** An occurrence of an event of the far kingdom (not the victim's), with $player on its staff with the given flags. */
     private function staffOnForeignEvent(int $player, array $flags): int

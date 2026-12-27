@@ -10,7 +10,7 @@ use Ork\Api\RateLimit\Semaphore;
 use Ork\Api\RateLimit\Store;
 
 /**
- * H-05: limits and lockout, measured through the real kernel (overview 6.4, 5.3).
+ * Limits and lockout, measured through the real kernel (overview 6.4, 5.3).
  *
  * Every test builds the kernel on its own ArrayStore (ApiTestCase) and uses its own random client addresses and
  * freshly seeded keys, so nothing is shared with other agents and no memcached key is touched. Counters that

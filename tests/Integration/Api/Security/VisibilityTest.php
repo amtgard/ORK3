@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Response;
 use Ork\Api\RateLimit\ArrayStore;
 
 /**
- * H-03: the visibility suite. Where F-28 tests prove one route at a time, this sweeps the whole compiled API.
+ * The visibility suite. Where F-28 tests prove one route at a time, this sweeps the whole compiled API.
  *
  *   1. Static, over every compiled schema (generated/schemas.v2.php): each response property names a known tier or
  *      registered rule, and no property named like a personal field is declared less strictly than its floor. A new
@@ -20,7 +20,7 @@ use Ork\Api\RateLimit\ArrayStore;
  *      session tokens and waiver URLs never appear at all. Person items must not carry a property the tier table
  *      does not grant that viewer (the property set is a subset of the prediction; GET /players/{id} is checked for
  *      equality).
- *   3. Restricted players are never hidden (P2-03), and survey respondent identity follows stored consent (P2-26).
+ *   3. Restricted players are never hidden, and survey respondent identity follows stored consent.
  *
  * The tier table below is written independently of the Presenter and RuleRegistry: it must be re-derived from
  * J-5 (docs/api-v2/plan/02-phase-2-read-fanout.md section 1.2a), not copied from the code.
@@ -601,7 +601,7 @@ final class VisibilityTest extends ApiTestCase
         $this->assertSame([], $mismatch);
     }
 
-    // ---- 4. restricted players are never hidden (P2-03) ----------------------------------------------------
+    // ---- 4. restricted players are never hidden ----------------------------------------------------
 
     public function testRestrictedPlayerIsNeverHiddenAndNamesFollowTheirRules(): void
     {
@@ -694,7 +694,7 @@ final class VisibilityTest extends ApiTestCase
         }
     }
 
-    // ---- 6. survey anonymity is consent-based (P2-26) -------------------------------------------------------
+    // ---- 6. survey anonymity is consent-based -------------------------------------------------------
 
     public function testSurveyRespondentIdentityFollowsStoredConsent(): void
     {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../../Support/KingdomsWriteFixture.php';
 
 /**
- * W-06: the Kingdoms write routes through the real kernel and the compiled routes (run `php tools/api-spec/build.php`
+ * The Kingdoms write routes through the real kernel and the compiled routes (run `php tools/api-spec/build.php`
  * first). Sub-dispatch .1: create, edit, re-parent, retire and restore.
  *
  * Fixture: one realm with its seats, an `edit` officer, a `create` officer, an officer of another kingdom, a stranger and
@@ -221,7 +221,7 @@ final class KingdomsWriteTest extends ApiTestCase
         }
         $this->assertSame($before, $this->w->row('SELECT name, description FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ?', [$this->w->kingdom]));
         $this->assertProblem($this->patch(2147000000, ['description' => 'x']), 404, 'not_found');
-        // a create officer may edit too, an admin needs the admin scope on the key to count as one (U-P3-2)
+        // a create officer may edit too, an admin needs the admin scope on the key to count as one
         $this->assertSame(200, $this->patch($this->w->kingdom, ['description' => 'by the create officer'], ['actor' => $this->w->create])->status);
         $this->assertProblem($this->patch($this->w->kingdom, ['description' => 'masked'], ['actor' => $this->w->admin]), 403, 'insufficient_scope');
         $this->assertSame(200, $this->patch($this->w->kingdom, ['description' => 'by the admin'], ['actor' => $this->w->admin, 'key' => self::ADMIN_KEY])->status);
@@ -311,7 +311,7 @@ final class KingdomsWriteTest extends ApiTestCase
         $this->assertProblem($this->put($this->w->kingdom, 'active', ['active' => 'no']), 422, 'validation_failed');
     }
 
-    // ---- W-06.2: configuration, park titles, recommendation visibility -----------------------------------------
+    // ---- configuration, park titles, recommendation visibility -----------------------------------------
 
     private function cfgRow(int $kingdom, string $key, string $value, string $type = 'string'): int
     {
@@ -524,7 +524,7 @@ final class KingdomsWriteTest extends ApiTestCase
         $this->assertProblem($bad, 422, 'validation_failed');
     }
 
-    // ---- W-06.3: officer seats and the award catalogue ---------------------------------------------------------
+    // ---- officer seats and the award catalogue ---------------------------------------------------------
 
     private function seat(string $role, int $kingdom, ?int $player, string $method = 'PUT', array $opts = []): \Ork\Api\Kernel\Response
     {

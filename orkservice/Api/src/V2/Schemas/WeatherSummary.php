@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The weather rundown for one day: how many parks playing that day carry each warning badge, the worst-hit park and a count of upcoming events. Attributes only (R-07). All properties are public: the website's weather page shows them to a logged-out visitor. */
+/** The weather rundown for one day: how many parks playing that day carry each warning badge, the worst-hit park and a count of upcoming events. Attributes only. All properties are public: the website's weather page shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherSummary',
     description: 'The weather rundown for one day: how many parks playing that day carry each warning badge, the worst-hit park and a count of upcoming events.',

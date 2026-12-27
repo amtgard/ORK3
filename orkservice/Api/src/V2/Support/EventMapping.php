@@ -10,9 +10,9 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
 /**
- * Output mapping shared by the Events resources (R-05, W-10): legacy values to schema values (P2-31). The row mappers are
+ * Output mapping shared by the Events resources: legacy values to schema values. The row mappers are
  * pure; event(), occurrenceRow() and occurrenceDetail() read the stored row through the domain and are used by both the
- * GET handlers and the write handlers, so a write answers with exactly the body the matching GET gives (P3-14).
+ * GET handlers and the write handlers, so a write answers with exactly the body the matching GET gives.
  * None of them decides visibility: the caller has already passed the draft rule or the write policy.
  */
 final class EventMapping
@@ -59,7 +59,7 @@ final class EventMapping
     }
 
     /**
-     * User decision (2026-12-02), widened in fix round 3 (review R-1): events belong to a kingdom or a park. A legacy event owned by
+     * User decision (2026-12-02), widened in fix round 3: events belong to a kingdom or a park. A legacy event owned by
      * a player or a unit has neither, and the API neither extends it nor records attendance credit at it, by ANY route: the one
      * place that rule lives is here. Every route that writes attendance, a sign-in link or an occurrence for an event calls one of
      * these three (by event id, by occurrence id, or by the link's event id): 409 telling the caller to manage it on the website,
@@ -97,7 +97,7 @@ final class EventMapping
 
     /**
      * A stored event type as its API value: null for none (NULL or ''), the matching key for a listed type, and `other` for a
-     * stored legacy value outside the list (the column is free text), so a typed occurrence never reads as untyped (CL-P3B).
+     * stored legacy value outside the list (the column is free text), so a typed occurrence never reads as untyped.
      */
     public static function eventType(mixed $v): ?string
     {
@@ -206,7 +206,7 @@ final class EventMapping
     }
 
     /**
-     * The Event schema body of one event (moved verbatim from EventsResource::get, P3-14). 404 when the event is gone.
+     * The Event schema body of one event (moved verbatim from EventsResource::get). 404 when the event is gone.
      *
      * @return array<string,mixed>
      */
@@ -234,7 +234,7 @@ final class EventMapping
         ];
     }
 
-    /** One occurrence through GetEventDetail (NESTED status), moved verbatim from EventOccurrencesResource (P3-14). */
+    /** One occurrence through GetEventDetail (NESTED status), moved verbatim from EventOccurrencesResource. */
     public static function occurrenceRow(Context $ctx, int $occurrenceId): array
     {
         $r = DomainResult::nested($ctx->domain(\Event::class)->GetEventDetail(['EventCalendarDetailId' => $occurrenceId]));
@@ -247,7 +247,7 @@ final class EventMapping
 
     /**
      * The EventOccurrenceDetail body of one occurrence under its event (moved verbatim from
-     * EventOccurrencesResource::getForEvent, P3-14): the event, the venue, fees, links, staff and schedule.
+     * EventOccurrencesResource::getForEvent): the event, the venue, fees, links, staff and schedule.
      *
      * @return array<string,mixed>
      */

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** New players of one park (or one kingdom) in a window (GET /v2/reports/new-player-attendance). Attributes only (R-12). */
+/** New players of one park (or one kingdom) in a window (GET /v2/reports/new-player-attendance). Attributes only. */
 #[OA\Schema(
     schema: 'ReportNewPlayerSummaryRow',
     description: 'New players of one park (or one kingdom) in a window (GET /v2/reports/new-player-attendance).',

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * In-app notices to the owner of an acting API key (overview 5.2; F-30 G-03). Called by ApiKey
+ * In-app notices to the owner of an acting API key (overview 5.2). Called by ApiKey
  * after the change has committed, so the CLI and the web pages share one set of notices.
  * Only acting keys notify: the owner is told on request, activation, rotation, suspend, resume,
  * revoke and request expiry. A notice is never allowed to fail the change it reports, and never

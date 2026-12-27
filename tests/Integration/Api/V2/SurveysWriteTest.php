@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W18WriteFixture.php';
 
 /**
- * W-18.1: create, change, delete, clone and set the status of a survey (run `php tools/api-spec/build.php` first:
+ * Create, change, delete, clone and set the status of a survey (run `php tools/api-spec/build.php` first:
  * assertBoundary reads the built spec). World: W18WriteFixture. Every count is scoped to fixture ids.
  */
 final class SurveysWriteTest extends ApiTestCase
@@ -452,7 +452,7 @@ final class SurveysWriteTest extends ApiTestCase
         $this->assertTrue($d['locked']);
         $this->assertNotNull($d['opened_at']);
         $this->assertSame((string) $w->kOfficer, (string) $this->activity($sid, 'status')[0]['mundane_id']);
-        // CL-P3C: the status it already has is a 200 no-op, so a retried PUT is safe: nothing is written or logged.
+        // The status it already has is a 200 no-op, so a retried PUT is safe: nothing is written or logged.
         $before = [$w->row('survey', 'survey_id', $sid), count($this->activity($sid, 'status'))];
         $again = $set('open');
         $this->assertSame(200, $again->status, (string) $again->body);
@@ -505,9 +505,9 @@ final class SurveysWriteTest extends ApiTestCase
     }
 
     /**
-     * CL-P3D: a status change (opening, the survey's publish) runs under the survey's named lock with the row read again
+     * A status change (opening, the survey's publish) runs under the survey's named lock with the row read again
      * under it, so two moves never both pass the transition check on one early read. A held lock is 503 `busy` with
-     * Retry-After (Phase 3 gate F-3: the API's one answer to lock contention).
+     * Retry-After (the API's one answer to lock contention).
      */
     public function testAStatusChangeWaitsForTheSurveysLock(): void
     {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * F-33: the two shared-shell edits in orkui/template/default/default.theme.
+ * The two shared-shell edits in orkui/template/default/default.theme.
  *  - the "API documentation" Resources item, logged-in players only (U6)
  *  - the suppress_third_party_scripts flag (U18)
  * The theme is rendered the way View::render does (extract($data), $this = the view),

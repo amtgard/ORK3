@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Current weather of a park as the live view shows it, from the ORK weather cache (degrees Fahrenheit, miles per hour). Attributes only (R-07). All properties are public: the website shows them to a logged-out visitor. */
+/** Current weather of a park as the live view shows it, from the ORK weather cache (degrees Fahrenheit, miles per hour). Attributes only. All properties are public: the website shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'LiveParkWeather',
     description: 'Current weather of a park as the live view shows it, from the ORK weather cache (degrees Fahrenheit, miles per hour).',

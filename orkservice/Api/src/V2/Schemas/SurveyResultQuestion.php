@@ -9,7 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * Results of one question. Attributes only. Every property is `authenticated`: the routes that return it are decided
  * by their policy (survey.results or survey.manage), so the tier only keeps the fields from an anonymous caller.
- * Aggregates carry no respondent identity (P2-26).
+ * Aggregates carry no respondent identity.
  */
 #[OA\Schema(
     schema: 'SurveyResultQuestion',

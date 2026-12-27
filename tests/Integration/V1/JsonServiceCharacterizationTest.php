@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 require_once dirname(__DIR__, 2) . '/Support/V1Harness.php';
 
 /**
- * V-01: locks today's wire behaviour of the JSONService endpoints
+ * Locks today's wire behaviour of the JSONService endpoints
  * (orkservice/{Search,Live,Weather,EraPhoenice}/<Svc>Service.php?Action=...).
  * Cases are generated from the registration files, so a newly registered
  * operation fails here until its payload case is added.

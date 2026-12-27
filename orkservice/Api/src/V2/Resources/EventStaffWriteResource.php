@@ -14,18 +14,18 @@ use Ork\Api\V2\Support\EventMapping as M;
 use Ork\Api\V2\Support\EventScheduleInput as In;
 
 /**
- * Events family, write side, part 5 (catalog section 7; Phase 3 W-11.2): the staff of an occurrence, added (or replaced) and removed.
+ * Events family, write side, part 5 (catalog section 7): the staff of an occurrence, added (or replaced) and removed.
  * Staff grants confer power over the occurrence (the flags below), so both writes leave a DangerAudit row exactly as the website's
- * event page does (P3-18); the audit is written by ApiDataEventSchedule on success only.
+ * event page does; the audit is written by ApiDataEventSchedule on success only.
  *
  * Authorisation: `event.cap(create)` on the path occurrence, which is what the domain checks: event officers with create authority,
  * admins, and staff holding the `can_manage` flag. A `can_manage` staff member may therefore grant `can_manage` to others (website
- * parity, P3-33). The staff id in the delete path is proved to belong to the path occurrence by a fact reference with a parent
+ * parity). The staff id in the delete path is proved to belong to the path occurrence by a fact reference with a parent
  * (`event_staff`), so an unknown or foreign id is 404 (the domain answers Success for a foreign row without removing it). A hidden draft
  * is 404 to a refused caller.
  *
- * Domain calls (P3-06 map). The family answers FLAT on error and NESTED on success; ApiDataEventSchedule::flat_standard() makes one flat
- * status: 0 ok, 4 -> 422, 5 -> 403 (no authority, or the player is a Legend), 1 -> 500. Domain request keys sent (P3-12), built key by key:
+ * Domain calls. The family answers FLAT on error and NESTED on success; ApiDataEventSchedule::flat_standard() makes one flat
+ * status: 0 ok, 4 -> 422, 5 -> 403 (no authority, or the player is a Legend), 1 -> 500. Domain request keys sent, built key by key:
  *   AddEventStaff     Token, EventId, EventCalendarDetailId, StaffId (the player's existing entry on this occurrence, else 0), MundaneId, RoleName,
  *                     CanManage, CanAttendance, CanSchedule, CanFeast, LeadCategories (only when `lead_categories` is given)
  *   RemoveEventStaff  Token, EventId, EventCalendarDetailId, StaffId

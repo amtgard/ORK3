@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/courts/{court_id}/lines/{line_id}/stage (W-17.1, P3-40). Attributes only. A request schema: `additionalProperties:
+ * Body of POST /v2/courts/{court_id}/lines/{line_id}/stage. Attributes only. A request schema: `additionalProperties:
  * false`, an example, validator keywords only. The status is not here: staging sets it, and only finalizing makes a line `given`.
  */
 #[OA\Schema(

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The answer of POST /v2/courts/{court_id}/finalize (W-17.3). Attributes only. Every property is `authenticated`: the route's policy (court.manage) is the gate. */
+/** The answer of POST /v2/courts/{court_id}/finalize. Attributes only. Every property is `authenticated`: the route's policy (court.manage) is the gate. */
 #[OA\Schema(
     schema: 'CourtFinalization',
     description: 'The outcome of finalizing a court: one entry per line it considered, and whether the court is now complete. Partial success is a normal outcome: `completed` is false while any line is `error`, and finalize can be run again.',

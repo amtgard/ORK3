@@ -375,7 +375,7 @@ final class CourtFinalizeWriteTest extends ApiTestCase
         $this->assertNull($this->r->recRow($hidden)['deleted_by']);
     }
 
-    // ---- the cluster close rule (W-15's close path; coordinator follow-up) ------------------------------------------
+    // ---- the cluster close rule (the close path of recommendations; coordinator follow-up) ------------------------------------------
 
     public function testOnlyRecommendationsMadeOnOrBeforeTheCourtDateAreClosed(): void
     {
@@ -460,7 +460,7 @@ final class CourtFinalizeWriteTest extends ApiTestCase
         $this->assertNotNull($this->r->recRow($first)['deleted_by']);
     }
 
-    // ---- fix round 1: a line changed while finalize runs (review I-1, M-2, M-4) --------------------------------------
+    // ---- a line changed while finalize runs --------------------------------------
 
     /** Probe A: a co-manager unstages and restages the line at another rank between finalize's first read and its lock. */
     public function testALineRestagedAtAnotherRankMidFinalizeIsGrantedAtTheNewRankUnderThatRanksLock(): void
@@ -585,7 +585,7 @@ final class CourtFinalizeWriteTest extends ApiTestCase
         $this->assertStringContainsString('website', $res[$orphan]['detail']);
     }
 
-    /** M-3: a recipient finalizing their own line, backed by a recommendation hidden from them and since closed, learns nothing of it. */
+    /** A recipient finalizing their own line, backed by a recommendation hidden from them and since closed, learns nothing of it. */
     public function testARecipientsOwnLineWithAHiddenClosedRecommendationFailsNeutrally(): void
     {
         $w = $this->w;

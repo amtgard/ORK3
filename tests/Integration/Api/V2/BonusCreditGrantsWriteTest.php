@@ -166,7 +166,7 @@ final class BonusCreditGrantsWriteTest extends ApiTestCase
     public function testTheKingdomFamilyAndOutsideCredits(): void
     {
         $w = $this->w;
-        // RT-21: from a park page, to any player of the credit's kingdom family (a principality's player, another park's).
+        // From a park page, to any player of the credit's kingdom family (a principality's player, another park's).
         $this->assertSame(201, $this->grant($w->prinPlayer, $this->body($w->catRepeat, ['scope_type' => 'park', 'scope_id' => $w->park]), $w->parkOfficer)->status);
         $this->assertSame(201, $this->grant($w->target2, $this->body($w->catRepeat, ['scope_type' => 'park', 'scope_id' => $w->park]), $w->parkOfficer)->status);
         // Without a page, the player's own park decides, and this officer holds nothing there.
@@ -360,7 +360,7 @@ final class BonusCreditGrantsWriteTest extends ApiTestCase
     public function testTheGiverKeepsTheirCreditAfterTheirOffice(): void
     {
         $w = $this->w;
-        // RT-25: a kingdom EDIT officer grants, loses the office, and may still change and revoke what they gave (only that).
+        // A kingdom EDIT officer grants, loses the office, and may still change and revoke what they gave (only that).
         $officer = $w->person($w->k, $w->park, 'Former');
         $grant = $w->grant($officer, ['kingdom_id' => $w->k], 'edit');
         $r = $this->grant($w->target2, $this->body($w->catRepeat, ['credits' => 0.5]), $officer);

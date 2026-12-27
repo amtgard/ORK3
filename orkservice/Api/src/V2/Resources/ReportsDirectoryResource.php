@@ -17,7 +17,7 @@ use Ork\Api\RateLimit\Limits;
 use Ork\Api\V2\Support\ReportSupport as RS;
 
 /**
- * Reports family, aggregate reports B, part 2 (catalog section 13, R-13.2): closest-parks and unit-summary (keyless,
+ * Reports family, aggregate reports B, part 2 (catalog section 13): closest-parks and unit-summary (keyless,
  * cached), player-awards (keyset pages over a new bound query) and custom-awards (signed-in). Same rules as
  * ReportsAwardsResource: policy before cache, compute under the report semaphore, legacy text never copied.
  */
@@ -182,7 +182,7 @@ final class ReportsDirectoryResource
             throw RS::invalid('include_knights', 'Choose at least one kind of award to include.');
         }
         $min = (int) ($q['ladder_minimum'] ?? self::MAX_LADDER_FLOOR);
-        // Validated before the cache, so a cached page never answers a caller this rule refuses. The admin tier needs admin:read (G-17).
+        // Validated before the cache, so a cached page never answers a caller this rule refuses. The admin tier needs admin:read.
         if ($include['ladder'] && $k === 0 && $p === 0 && $min < self::MAX_LADDER_FLOOR && !in_array(Tier::ADMIN, $ctx->tierFor(Subject::none()), true)) {
             throw RS::invalid('ladder_minimum', 'Without kingdom_id or park_id the ladder minimum is at least 7.');
         }

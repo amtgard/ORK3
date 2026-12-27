@@ -19,12 +19,12 @@ use Ork\Api\V2\Support\OfficerRoles;
  * Rosters family, part 2 (catalog section 13): the officer reports over a park's or kingdom's players.
  * Part 1 (rosters, officer directory) is RostersResource; part 3 (the ladder grid) is RostersLadderGridResource.
  *
- * Sources (P2-22): authorizations are the bound ApiDataGrants::roster_authorizations (CL-P3B; it replaced
+ * Sources: authorizations are the bound ApiDataGrants::roster_authorizations (it replaced
  * Report::GetAuthorizations, whose id went through the no-op escape, with identical output; never a username); dues paid is
  * Report::GetDuesPaidList (the `ork_dues` source; RAW: a bare [] when nothing is paid, else rows plus a status);
  * voting eligibility is Report::GetVotingEligible (RAW, no status on success); the status reconciliation is the bound
  * query ApiDataRosters::status_reconciliation_page (the legacy method's cache key collides park and kingdom ids).
- * Every list of people is a per-person collection (P2-16). No handler here uses `cached()`.
+ * Every list of people is a per-person collection. No handler here uses `cached()`.
  */
 final class RostersReportsResource
 {
@@ -66,7 +66,7 @@ final class RostersReportsResource
     public function listAuthorizations(Request $request, Context $ctx): Result
     {
         [$type, $id] = $this->scope($ctx, $request->input['query']);
-        // CL-P3B: the bound ApiDataGrants query keeps Report::GetAuthorizations' semantics (a row under every scope it names,
+        // The bound ApiDataGrants query keeps Report::GetAuthorizations' semantics (a row under every scope it names,
         // one row per office, real names only for a viewer with edit over the org and an unrestricted holder).
         $items = [];
         foreach ($ctx->domain(\ApiDataGrants::class)->roster_authorizations($type, $id, $ctx->actorId()) as $a) {
@@ -191,7 +191,7 @@ final class RostersReportsResource
         if (!in_array($kingdomId, array_map('intval', \VotingRules::supportedKingdomIds()), true)) {
             return Result::collection([], 'VotingEligiblePlayer', null, null, ['count' => 0, 'supported' => false]);
         }
-        // GetVotingEligible is RAW with no Status on success (P2-22); only typed ids are passed, and no rule flag, so
+        // GetVotingEligible is RAW with no Status on success; only typed ids are passed, and no rule flag, so
         // the kingdom's stored rules apply.
         $r = DomainResult::raw($ctx->domain(\Report::class)->GetVotingEligible([
             'KingdomId' => $kingdomId, 'ParkId' => $type === 'park' ? $id : 0,
@@ -325,7 +325,7 @@ final class RostersReportsResource
     }
 
     /**
-     * J-5: these reports are officer-only for the org the route names (`org(edit)`), so every row is evaluated against
+     * These reports are officer-only for the org the route names (`org(edit)`), so every row is evaluated against
      * that org: a park officer sees the names, waiver and dues of every row of their park's report, wherever the
      * player is homed.
      *

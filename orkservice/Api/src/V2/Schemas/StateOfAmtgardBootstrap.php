@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-20.2 State of Amtgard report schema. Attributes only. */
+/** State of Amtgard report schema. Attributes only. */
 #[OA\Schema(
     schema: 'StateOfAmtgardBootstrap',
     description: 'What the State of Amtgard report page needs before any section is drawn: the active kingdoms to filter by and the dates sign-ins span.',

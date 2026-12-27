@@ -1,7 +1,7 @@
 <?php
 
 /**
- * v1 deprecation headers (API v2 Phase 5, V-05).
+ * v1 deprecation headers.
  *
  * When ORK_API_V1_DEPRECATION_DATE is set (a unix time, or any date strtotime
  * reads, taken as UTC) every dispatched v1 call, bridge or JSONService,

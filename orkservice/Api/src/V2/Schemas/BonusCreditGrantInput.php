@@ -7,8 +7,8 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/players/{player_id}/bonus-credits (W-22.3). Attributes only. The player is the path's; the giver is
- * the caller. `scope_type` and `scope_id` name the page the grant is made from (both or neither, M-7), as the website's
+ * Body of POST /v2/players/{player_id}/bonus-credits. Attributes only. The player is the path's; the giver is
+ * the caller. `scope_type` and `scope_id` name the page the grant is made from (both or neither), as the website's
  * modal sends `ScopeType`/`ScopeId`.
  */
 #[OA\Schema(

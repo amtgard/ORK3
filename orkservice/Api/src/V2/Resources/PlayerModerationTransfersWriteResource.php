@@ -16,16 +16,15 @@ use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\PlayerModerationState;
 
 /**
- * Player moderation writes III (W-02.3, catalog section 3): merges and moves. Both are actions that create no
+ * Player moderation writes III (catalog section 3): merges and moves. Both are actions that create no
  * addressable record, so they answer 200 with the outcome (catalog section 0). Each has two policy entries:
  *   - merge, under `all`: officer (edit) of the surviving player and of the merged one; the domain then applies its own
  *     rule (park edit within a park, kingdom edit across parks, ORK admin across kingdoms);
- *   - move, under `any`: park create over the player's current park (a parentless player fact, so a refusal is 404,
- *     P3-21) or over the destination park. Either end is enough, exactly as `Player::MovePlayer` and the website
+ *   - move, under `any`: park create over the player's current park (a parentless player fact, so a refusal is 404) or over the destination park. Either end is enough, exactly as `Player::MovePlayer` and the website
  *     (the user's decision of 2026-10-04 recorded there; orchestrator ruling on W-02).
  *
  * Both go through `ApiDataPlayerModeration` (merge: the source-authority refusal of P3-25d: grants, officer seats, owned events and the status map; move: the
- * `Waivered` reset and the roster busts). Domain request keys sent (P3-12): `Token`, `FromMundaneId`, `ToMundaneId`;
+ * `Waivered` reset and the roster busts). Domain request keys sent: `Token`, `FromMundaneId`, `ToMundaneId`;
  * `Token`, `MundaneId`, `ParkId`, `Waivered` (always 0).
  */
 final class PlayerModerationTransfersWriteResource

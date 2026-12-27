@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-21: the admin reads (catalog section 19). Every route is policy `admin` on scope `admin:read`. Fixtures are the
+ * The admin reads (catalog section 19). Every route is policy `admin` on scope `admin:read`. Fixtures are the
  * test's own admin and stranger players, key, usage rows (days in 2001, which no real usage reaches), audit rows
  * with a unique event name, and sessions with a unique community-app user agent.
  */
@@ -99,7 +99,7 @@ final class AdminReadTest extends ApiTestCase
             $this->assertProblem($this->get($path, $q, false), 403, 'forbidden');
             $pub = $this->call('GET', $path, ['key' => ['key_type' => 'publishable', 'scopes' => ['players:read']], 'actor' => $this->admin, 'query' => $q]);
             $this->assertContains($pub->status, [401, 403], 'a publishable key never reaches an admin route: ' . $path);
-            // an admin on a key that lacks admin:read never reaches the policy (G-17)
+            // an admin on a key that lacks admin:read never reaches the policy
             $r = $this->call('GET', $path, ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']], 'actor' => $this->admin, 'query' => $q]);
             $this->assertProblem($r, 403, 'insufficient_scope');
         }

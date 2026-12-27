@@ -63,7 +63,7 @@ final class V1EnvelopeProbe
 }
 
 /**
- * V-01: locks today's wire behaviour of the v1 JSON-RPC bridge
+ * Locks today's wire behaviour of the v1 JSON-RPC bridge
  * (orkservice/Json/index.php -> JsonServer::RunServer). Recorded envelopes are
  * in tests/fixtures/v1/bridge.*.json. A diff here means v1 changed: that is a
  * consumer-visible break unless the change is intended and re-recorded.

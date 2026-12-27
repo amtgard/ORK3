@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/players/{player_id}/dues (W-04, P3-27). Attributes only. No identity or scope field: the park and
+ * Body of POST /v2/players/{player_id}/dues. Attributes only. No identity or scope field: the park and
  * kingdom are the player's own (the domain stamps them), and who entered the dues is the actor.
  */
 #[OA\Schema(

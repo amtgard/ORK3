@@ -3,8 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-13.1: the signed-in player reports (class-masters, crown-qualified, guilds, reeve-qualified) and heraldry
- * (U-P2-1, P2-21, P2-35). Fixtures are the test's own kingdom, park and players; every assertion filters on them.
+ * The signed-in player reports (class-masters, crown-qualified, guilds, reeve-qualified) and heraldry. Fixtures are the test's own kingdom, park and players; every assertion filters on them.
  */
 final class ReportsAwardsTest extends ApiTestCase
 {

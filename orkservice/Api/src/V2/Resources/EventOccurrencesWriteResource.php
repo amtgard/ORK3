@@ -15,25 +15,24 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\EventMapping as M;
 
 /**
- * Events family, write side, part 2 (catalog section 7; Phase 3 W-10.2): add, change and delete an occurrence of an event, and
+ * Events family, write side, part 2 (catalog section 7): add, change and delete an occurrence of an event, and
  * make one current. Create and change answer with the occurrence exactly as `GET /v2/events/{event_id}/occurrences/{occurrence_id}`
- * presents it (EventMapping::occurrenceDetail, P3-14).
+ * presents it (EventMapping::occurrenceDetail).
  *
- * Authorisation (P3-32, P3-13, P3-04). Create is `event(create)` on the path event; change is `event.cap(manage)` with the path
+ * Authorisation. Create is `event(create)` on the path event; change is `event.cap(manage)` with the path
  * occurrence (the pair is checked, so an occurrence of another event is 404); delete and current are `event(create)` whose id is
  * the occurrence's own event, proved to be the path event by a fact reference with a parent. Every one of these answers 404 to a
  * refused caller for a hidden draft.
  *
- * Domain calls (P3-06 map). All flat standard statuses (0 ok, 4 -> 422, 5 -> 403, 1 -> 500) through ApiDataEvents wrappers or
+ * Domain calls. All flat standard statuses (0 ok, 4 -> 422, 5 -> 403, 1 -> 500) through ApiDataEvents wrappers or
  * DomainResult::flat(); the two refusals the domain words as a bad parameter but that are state conflicts (an occurrence with
- * RSVPs or attendance) are 409 here, checked before the call, because the domain would otherwise cascade-delete the RSVPs
- * (P3-32e). Domain request keys sent (P3-12), built key by key and never forwarded from the body:
+ * RSVPs or attendance) are 409 here, checked before the call, because the domain would otherwise cascade-delete the RSVPs. Domain request keys sent, built key by key and never forwarded from the body:
  *   CreateEventDetails  Token, EventId, AtParkId, Current, Price, EventStart, EventEnd, Description, Url, UrlName, Address, City,
  *                       Province, PostalCode, Country, MapUrl, MapUrlName, EventType
  *   SetEventDetails     Token, EventId, EventCalendarDetailId, Price, EventStart, EventEnd, Description, Url, UrlName, Address, City,
  *                       Province, PostalCode, Country, MapUrl, MapUrlName, EventType (the stored one), Current (always 0: it has its
  *                       own route), Heraldry/HeraldryMimeType/HeraldryUrl (always '') -- every key the body does not send is read from
- *                       the stored row (ApiDataEvents::update_occurrence, P3-11)
+ *                       the stored row (ApiDataEvents::update_occurrence)
  *   SetCalendarDetailFeesAndLinks  Token, EventId, EventCalendarDetailId, Fees, Links (both lists, re-keyed with array_values(),
  *                       at most 20 each)
  *   SetCalendarDetailEventType     Token, EventId, EventCalendarDetailId, EventType
@@ -201,7 +200,7 @@ final class EventOccurrencesWriteResource
     public function delete(Request $request, Context $ctx): Result
     {
         $occurrenceId = $request->params['occurrence_id'];
-        // The domain would cascade-delete the RSVPs and refuses attendance with a bad-parameter status: both are conflicts (P3-32e).
+        // The domain would cascade-delete the RSVPs and refuses attendance with a bad-parameter status: both are conflicts.
         $deps = $ctx->domain(\ApiDataEvents::class)->occurrence_dependents($occurrenceId);
         if ($deps['rsvps'] > 0) {
             throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'The occurrence has RSVPs; remove them first.');

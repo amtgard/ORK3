@@ -5,9 +5,9 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/PlayerModerationWriteFixture.php';
 
 /**
- * W-02.2: PUT /players/{id}/waiver (JSON flag or multipart upload), PUT /players/{id}/classes/reconciled-credits,
+ * PUT /players/{id}/waiver (JSON flag or multipart upload), PUT /players/{id}/classes/reconciled-credits,
  * POST /kingdoms/{id}/waiver-resets and /parks/{id}/waiver-resets. Every uploaded waiver file of a fixture player is
- * removed in tearDown (P3-19); counts are scoped to fixture ids.
+ * removed in tearDown; counts are scoped to fixture ids.
  */
 final class PlayerModerationRecordsWriteTest extends ApiTestCase
 {
@@ -305,7 +305,7 @@ final class PlayerModerationRecordsWriteTest extends ApiTestCase
     public function testResetRefusals(): void
     {
         $this->seedWaivers();
-        // a park officer may not clear the whole kingdom (P3-13); a foreign officer neither scope
+        // a park officer may not clear the whole kingdom; a foreign officer neither scope
         $this->assertProblem($this->reset('kingdoms', $this->w->kA, $this->w->parkCreate), 403, 'forbidden');
         $this->assertProblem($this->reset('kingdoms', $this->w->kA, $this->w->foreign), 403, 'forbidden');
         $this->assertProblem($this->reset('parks', $this->w->parkA, $this->w->foreign), 403, 'forbidden');

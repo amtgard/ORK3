@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PUT /v2/surveys/{survey_id}/credit (W-19.2). Attributes only. The category is never an input: the survey's own
+ * Body of PUT /v2/surveys/{survey_id}/credit. Attributes only. The category is never an input: the survey's own
  * bonus-credit category is made (or reused) by the domain in the kingdom that owns the survey, or Amtgard-wide.
  */
 #[OA\Schema(

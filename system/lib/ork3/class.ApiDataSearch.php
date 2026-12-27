@@ -204,7 +204,7 @@ class ApiDataSearch extends Ork3
 
     /**
      * Places for the location picker: kingdoms and parks by name (retired ones too, with their `active` flag: they matter for past dates), and published events that have an
-     * occurrence covering $date (the P2-28 list rule: a draft is never listed here).
+     * occurrence covering $date (the list rule: a draft is never listed here).
      *
      * @param string $date Y-m-d, validated by the caller
      * @return array{kingdoms: list<array<string,mixed>>, parks: list<array<string,mixed>>, events: list<array<string,mixed>>}

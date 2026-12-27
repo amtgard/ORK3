@@ -12,7 +12,7 @@
  * created by an admin (request_owner_key: no secret, no key material returned);
  * the secret is generated when the owning player confirms (confirm_owner_key)
  * and is shown only to that player. The caller verifies the owner's password
- * before calling confirm_owner_key (F-32).
+ * before calling confirm_owner_key.
  *
  * Errors are returned, not thrown: ['ok' => false, 'error' => <code>, 'detail' => <text>]
  * with codes validation_failed (plus 'field'), not_found, forbidden, conflict,
@@ -20,9 +20,9 @@
  */
 class ApiKey extends Ork3
 {
-    /** The identity provider's scope: an ORK admin owns such a key, and it always carries allowed IP ranges (CL-P3D). */
+    /** The identity provider's scope: an ORK admin owns such a key, and it always carries allowed IP ranges. */
     public const IDP_SCOPE = 'idp:integration';
-    /** Widest allowed range of an idp:integration key (Phase 3 gate F-1): a /16 for IPv4, a /48 site for IPv6. */
+    /** Widest allowed range of an idp:integration key: a /16 for IPv4, a /48 site for IPv6. */
     public const IDP_MIN_PREFIX_V4 = 16;
     public const IDP_MIN_PREFIX_V6 = 48;
 
@@ -525,7 +525,7 @@ class ApiKey extends Ork3
     }
 
     /**
-     * No ownership check: a caller acting for an owner (F-32) verifies owner_mundane_id === actor first.
+     * No ownership check: a caller acting for an owner verifies owner_mundane_id === actor first.
      * pending -> revoked; active <-> suspended; active|suspended -> revoked. Revoked is final.
      */
     public function set_status(int $id, string $status, string $reason, int $actor_id): array
@@ -882,7 +882,7 @@ class ApiKey extends Ork3
             $owner = (int)$existing['owner_mundane_id'];
         }
         foreach ($scopes as $sc) {
-            // CL-P3D: idp:integration links players to identity-provider accounts, so it is held like an admin scope.
+            // Idp:integration links players to identity-provider accounts, so it is held like an admin scope.
             if (self::is_admin_scope($sc)) {
                 $isNew = $existing === null || !in_array($sc, $existing['scopes'], true);
                 if ($isNew && !$this->is_admin($owner)) {
@@ -891,11 +891,11 @@ class ApiKey extends Ork3
             }
         }
         if (in_array(self::IDP_SCOPE, $scopes, true)) {
-            // The identity provider calls from known servers: the key works only from them (CL-P3D, W-24 gate note).
+            // The identity provider calls from known servers: the key works only from them (W-24 gate note).
             if (!$ips) {
                 return $bad('allowed_ips', 'A key with ' . self::IDP_SCOPE . ' needs at least one allowed IP range');
             }
-            // Phase 3 gate F-1: a range that covers a large part of the internet (0.0.0.0/0, ::/0, a /8) meets "has a
+            // A range that covers a large part of the internet (0.0.0.0/0, ::/0, a /8) meets "has a
             // range" while defeating it. Every range must be at least as narrow as a /16 (IPv4) or a /48 (IPv6 site).
             foreach ($ips as $cidr) {
                 [$addr, $prefix] = explode('/', $cidr, 2);

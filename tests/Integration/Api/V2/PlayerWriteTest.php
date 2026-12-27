@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W01WriteFixture.php';
 
 /**
- * W-01.1: POST /v2/players and PATCH /v2/players/{player_id} through the real kernel and the compiled routes (run
+ * POST /v2/players and PATCH /v2/players/{player_id} through the real kernel and the compiled routes (run
  * `php tools/api-spec/build.php` first). Players are created through the domain and removed in tearDown; every count
  * is scoped to this test's fixture ids or its unique usernames (parallel worktrees share the sandbox).
  */
@@ -216,7 +216,7 @@ final class PlayerWriteTest extends ApiTestCase
             $this->assertProblem($this->patch($this->w->target, ['persona' => 'Hijack'], ['key' => self::KEY, 'actor' => $actor]), 403, 'forbidden');
         }
         $this->assertProblem($this->patch(2147000000, ['persona' => 'x'], ['key' => self::KEY, 'actor' => $this->w->officer]), 404, 'not_found');
-        // an admin acting only through the admin grant needs admin:write (U-P3-2)
+        // an admin acting only through the admin grant needs admin:write
         $this->assertProblem($this->patch($this->w->target, ['given_name' => 'Hijack'], ['key' => self::KEY, 'actor' => $this->w->admin]), 403, 'insufficient_scope');
         $this->assertSame('Given', $this->w->column($this->w->target, 'given_name'));
         $this->assertSame('Target Persona', $this->w->column($this->w->target, 'persona'));
@@ -286,7 +286,7 @@ final class PlayerWriteTest extends ApiTestCase
         $this->assertSame(0, $this->w->countUsernamesLike($name));
     }
 
-    /** C-1: your own email changes only through PUT /v2/me/email (password step-up), whatever your tier. */
+    /** Your own email changes only through PUT /v2/me/email (password step-up), whatever your tier. */
     public function testYourOwnEmailIsNeverChangedThroughPatch(): void
     {
         $adminKey = ['key_type' => 'secret', 'scopes' => ['players:read', 'players:write', 'admin:read', 'admin:write'], 'owner_mundane_id' => $this->w->adminWithPark];
@@ -299,7 +299,7 @@ final class PlayerWriteTest extends ApiTestCase
         }
     }
 
-    /** I-2: another player's email needs authority covering every grant they hold. */
+    /** Another player's email needs authority covering every grant they hold. */
     public function testAnotherPlayersEmailNeedsCoverForTheirGrants(): void
     {
         $monarch = $this->w->officerHomedInPark(['kingdom_id' => $this->w->kingdom]);
@@ -316,7 +316,7 @@ final class PlayerWriteTest extends ApiTestCase
         $this->assertSame('new-monarch@example.org', $this->w->column($monarch, 'email'));
     }
 
-    /** M-1: automation (an acts_as_owner key) never changes an email. */
+    /** Automation (an acts_as_owner key) never changes an email. */
     public function testAnActingKeyCannotChangeAnEmail(): void
     {
         $acting = ['key_type' => 'secret', 'acts_as_owner' => 1, 'owner_mundane_id' => $this->w->officer, 'scopes' => ['players:read', 'players:write'],
@@ -328,7 +328,7 @@ final class PlayerWriteTest extends ApiTestCase
         $this->assertSame(200, $this->patch($this->w->target, ['given_name' => 'Bot Set'], ['key' => $acting])->status, 'other officer fields are fine');
     }
 
-    /** M-5: Legend targets. A park officer is refused with a reason; a kingdom officer may edit the profile, never the email. */
+    /** Legend targets. A park officer is refused with a reason; a kingdom officer may edit the profile, never the email. */
     public function testLegendTargets(): void
     {
         $legend = $this->w->officerHomedInPark([], 'edit', ['is_legend' => 1, 'legend_year' => 2020, 'email' => 'legend@example.org']);

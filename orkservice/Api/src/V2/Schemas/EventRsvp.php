@@ -7,8 +7,8 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * One RSVP of an occurrence (GET …/occurrences/{occurrence_id}/rsvps). Attributes only. A per-person item (P2-16,
- * Subject::player). The route itself is limited to the event's managers and attendance staff (event.cap), which is
+ * One RSVP of an occurrence (GET …/occurrences/{occurrence_id}/rsvps). Attributes only. A per-person item
+ * (Subject::player). The route itself is limited to the event's managers and attendance staff (event.cap), which is
  * who sees this list on the website (Eventnew_index.tpl RSVP tab, CanManageAttendance), so the waiver flag is
  * `authenticated` here: a per-person `officer` tier would be decided against each player's home park and hide it from
  * the event staff the route exists for. No real name, email or username is ever mapped. Every property is `authenticated`: the list is never shown logged out, and the route already requires event staff.

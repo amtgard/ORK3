@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The link a verified claim made (W-24): the pair the identity provider sent, confirmed. Attributes only. */
+/** The link a verified claim made: the pair the identity provider sent, confirmed. Attributes only. */
 #[OA\Schema(
     schema: 'IdpClaimVerification',
     description: 'The identity provider account and the ORK player it is now linked to.',

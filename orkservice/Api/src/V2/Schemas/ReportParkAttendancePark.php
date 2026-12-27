@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One park in one period of the park attendance report (GET /v2/reports/park-attendance, all-parks form). Attributes only (R-12). */
+/** One park in one period of the park attendance report (GET /v2/reports/park-attendance, all-parks form). Attributes only. */
 #[OA\Schema(
     schema: 'ReportParkAttendancePark',
     description: 'One park in one period of the park attendance report (GET /v2/reports/park-attendance, all-parks form).',

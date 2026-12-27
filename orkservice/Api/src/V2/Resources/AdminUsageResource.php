@@ -14,8 +14,8 @@ use Ork\Api\V2\Support\ReportSupport as RS;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Admin usage reads (catalog section 19, R-21.1): v2 call counters, the per-key view, the older v1 tally and the
- * community-app versions. Every route is policy `admin` on scope `admin:read` (G-17: a key without `admin:read` never
+ * Admin usage reads (catalog section 19): v2 call counters, the per-key view, the older v1 tally and the
+ * community-app versions. Every route is policy `admin` on scope `admin:read` (a key without `admin:read` never
  * reaches the handler). Nothing here shows a key hash or secret: keys are named by their public 12-character prefix.
  */
 final class AdminUsageResource

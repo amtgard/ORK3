@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W14MediaTestCase.php';
 
 /**
- * W-14.3: DELETE /{entity}/{id}/banner and POST /{entity}/{id}/banner/copies for players, parks, kingdoms, units and events
+ * DELETE /{entity}/{id}/banner and POST /{entity}/{id}/banner/copies for players, parks, kingdoms, units and events
  * (ten operations, two shared handlers). Every file a test makes is removed by the fixture; counts are scoped to fixture ids.
  */
 final class MediaBannerRemoveCopyWriteTest extends W14MediaTestCase

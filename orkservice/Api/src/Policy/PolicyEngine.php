@@ -12,7 +12,7 @@ use Ork\Api\Kernel\Request;
 /**
  * Evaluates a route's x-ork-policy (a policy, or an `all`/`any` tree of them) before
  * the handler, in steps that keep a refused caller from learning which rows exist or
- * belong together (F-30 G-05, plan 3.6):
+ * belong together (plan 3.6):
  *
  * 1. Every leaf is checked against its policy's declared ARGS and, for an actor policy,
  *    against the caller's actor (missing, gone or restricted). When no branch of the tree
@@ -30,7 +30,7 @@ use Ork\Api\Kernel\Request;
  *    even under `any` with an allowing sibling (BOLA defence: nothing is allowed before the
  *    parents are verified). A refused caller never causes a child-row lookup.
  *
- * Admin-only authority on writes (W-00.2, P3-22, U-P3-2): before step 1, PolicySupport::beginRequest
+ * Admin-only authority on writes: before step 1, PolicySupport::beginRequest
  * masks the global-admin grant for a write whose key lacks `admin:write`, for the policies and for every
  * domain check of the request (see PolicySupport). When the masked tree refuses (403 or 404) and the same
  * tree with the grant visible would allow, the parent-bound facts are still verified (404 for a child
@@ -76,7 +76,7 @@ final class PolicyEngine
         $decision = $this->evaluate($plan, $p, $r);
         if (!$decision->isAllowed() && $decision->outcome !== 'unauthenticated' && PolicySupport::adminMasked()
             && PolicySupport::unmasked(fn (): Decision => $this->evaluate($plan, $p, $r))->isAllowed()) {
-            // Refused only because the global-admin grant is masked on this write (U-P3-2).
+            // Refused only because the global-admin grant is masked on this write.
             try {
                 foreach ($deferred as $f) {
                     $this->fact($f, $r);

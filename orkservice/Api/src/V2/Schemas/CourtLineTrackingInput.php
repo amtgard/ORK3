@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PUT /v2/courts/{court_id}/lines/{line_id}/tracking/{kind} (W-16.3). Attributes only. */
+/** Body of PUT /v2/courts/{court_id}/lines/{line_id}/tracking/{kind}. Attributes only. */
 #[OA\Schema(
     schema: 'CourtLineTrackingInput',
     description: 'How far the scroll or the regalia for a line has got.',

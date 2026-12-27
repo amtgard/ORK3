@@ -9,7 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * One player with dues paid in a park or kingdom (GET /v2/reports/rosters/dues-paid), from `ork_dues`. Attributes
  * only. Only officers with edit authority over the org reach the route. Each row is evaluated against the org the
- * report is for (J-5): names, waiver and dues are officer tier over that org, whatever the player's home park.
+ * report is for: names, waiver and dues are officer tier over that org, whatever the player's home park.
  */
 #[OA\Schema(
     schema: 'DuesPaidEntry',

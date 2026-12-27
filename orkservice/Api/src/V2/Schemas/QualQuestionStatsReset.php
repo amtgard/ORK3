@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The outcome of resetting a question's success-rate counters (W-20). Manager routes only. Attributes only. */
+/** The outcome of resetting a question's success-rate counters. Manager routes only. Attributes only. */
 #[OA\Schema(
     schema: 'QualQuestionStatsReset',
     description: 'A question\'s success-rate counters after a reset.',

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/idp/claims (W-24). Attributes only. */
+/** Body of POST /v2/idp/claims. Attributes only. */
 #[OA\Schema(
     schema: 'IdpClaimInput',
     description: 'The send nonce the identity provider minted for this claim.',

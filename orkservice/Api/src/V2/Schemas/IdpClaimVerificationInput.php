@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/idp/claims/verify (W-24, P3-47: the identity provider names its account, the player and the code). Attributes only. */
+/** Body of POST /v2/idp/claims/verify (the identity provider names its account, the player and the code). Attributes only. */
 #[OA\Schema(
     schema: 'IdpClaimVerificationInput',
     description: 'A claim code the player received, with the account and player it was mailed for.',

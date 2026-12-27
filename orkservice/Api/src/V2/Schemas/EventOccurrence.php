@@ -9,8 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * One dated occurrence of an event (GET /v2/events/{event_id}/occurrences, /v2/occurrences/{occurrence_id}).
  * Attributes only. Everything here is on the website's public event page (Eventnew_index.tpl: dates, price,
- * description, address, site link, map link). Start and end are wall-clock `local-date-time` values, never converted
- * (P2-31); 305 rows of the production copy have a zero start and 593 a zero end, so both are nullable.
+ * description, address, site link, map link). Start and end are wall-clock `local-date-time` values, never converted; 305 rows of the production copy have a zero start and 593 a zero end, so both are nullable.
  */
 #[OA\Schema(
     schema: 'EventOccurrence',

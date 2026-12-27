@@ -14,9 +14,8 @@ use Ork\Api\V2\Support\ReportsAttendanceSupport as Rep;
 use Ork\Api\V2\Support\ReportSupport as RS;
 
 /**
- * Attendance reports, part 1 (catalog section 13, R-12.1): kingdom and park aggregates. None names a player. Every
- * route is charged 5, runs on a report slot and is cached on the server (P2-35). Only typed values reach the domain
- * (P2-21). Parts 2 and 3 are ReportsAttendanceSeriesResource and ReportsAttendancePlayersResource.
+ * Attendance reports, part 1 (catalog section 13): kingdom and park aggregates. None names a player. Every
+ * route is charged 5, runs on a report slot and is cached on the server. Only typed values reach the domain. Parts 2 and 3 are ReportsAttendanceSeriesResource and ReportsAttendancePlayersResource.
  */
 final class ReportsAttendanceResource
 {
@@ -235,7 +234,7 @@ final class ReportsAttendanceResource
         $kingdomId = (int) $request->params['kingdom_id'];
         Rep::requireKingdom($ctx, $kingdomId);
         $type = RS::type($request->input['query']);
-        // The domain's IsAdmin comes from the caller's own tier, never the request (G-17); it is part of the cache key.
+        // The domain's IsAdmin comes from the caller's own tier, never the request; it is part of the cache key.
         $isAdmin = in_array(Tier::ADMIN, $ctx->tierFor(Subject::none()), true);
         $data = RS::runObject($ctx, ['kingdom_id' => $kingdomId, 'type' => $type, 'admin' => $isAdmin], 1200, function () use ($ctx, $kingdomId, $type, $isAdmin): array {
             $r = (array) $ctx->domain(\Report::class)->GetKingdomExtendedParkAverages(['KingdomId' => $kingdomId, 'IsAdmin' => $isAdmin, 'AttendanceType' => $type]);

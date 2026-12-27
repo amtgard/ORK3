@@ -15,16 +15,16 @@ use Ork\Api\V2\Support\MediaWriteSupport;
 use Ork\Api\V2\Support\UploadReader;
 
 /**
- * The player photo (W-14.4, catalog section 12): `PUT` and `DELETE /players/{player_id}/image`.
+ * The player photo (catalog section 12): `PUT` and `DELETE /players/{player_id}/image`.
  *
  * Upload: `UploadReader::PLAYER_IMAGE` sniffs the bytes, re-encodes (EXIF and GPS gone, polyglots defeated, SVG and non-images 415) and enforces
- * 1,000,000 bytes on the input and on the re-encoded output (the domain's 1,365,334 base64 characters, P3-03). No address is ever taken: the domain's
+ * 1,000,000 bytes on the input and on the re-encoded output (the domain's 1,365,334 base64 characters). No address is ever taken: the domain's
  * `ImageUrl` request key is always ''. `Player::SetImage` answers a real flat status (4 -> 422, 5 -> 403) but writes its media audit even when the
- * write fails (P3-37e, accepted); the wrapper re-reads `has_image` and answers 500 if the photo is not on file.
+ * write fails (accepted); the wrapper re-reads `has_image` and answers 500 if the photo is not on file.
  * Domain keys: `Token`, `MundaneId`, `Image` (base64), `ImageMimeType`, `ImageUrl` ('').
  *
  * Remove: `Player::RemoveImage` with `Token` and `MundaneId`; it deletes only the `.jpg`, so `ApiDataMedia::remove_player_image_files` deletes the
- * rest (P3-37c). Removing a photo that is not there succeeds. A Legend's record is refused by the domain (403).
+ * rest. Removing a photo that is not there succeeds. A Legend's record is refused by the domain (403).
  */
 final class MediaImageWriteResource
 {
@@ -53,7 +53,7 @@ final class MediaImageWriteResource
     {
         $playerId = $request->params['player_id'];
         MediaWriteSupport::guard($ctx, 'player', $playerId);
-        // One upload slot for the read and the domain's own decode (H-13 F-6).
+        // One upload slot for the read and the domain's own decode.
         $r = UploadReader::withSlot(static function () use ($request, $ctx, $playerId): mixed {
             $upload = UploadReader::read($request, UploadReader::PLAYER_IMAGE);
             return $ctx->domain(\Player::class)->SetImage([

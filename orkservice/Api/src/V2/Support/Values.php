@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ork\Api\V2\Support;
 
 /**
- * The one set of input normalisers for v2 resources and mappers (wave 2B review K-1, ruling J-7). Legacy columns hold
+ * The one set of input normalisers for v2 resources and mappers. Legacy columns hold
  * '' / 0 / '0000-00-00' for "none"; every method here turns that into null and anything usable into its canonical
  * form. Pure functions: no I/O, no Context.
  *

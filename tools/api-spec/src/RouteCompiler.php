@@ -11,7 +11,7 @@ namespace Ork\ApiSpec;
  *
  * Decisions the plan leaves to the compiler (documented in the F-16 report):
  * - Bodyless operations: `body => null`, `body_types => []`, `max_body` the
- *   default 65536. BodyLimits (F-10) then answers any non-empty body with 415
+ *   default 65536. BodyLimits then answers any non-empty body with 415
  *   "does not accept a request body" (a body over 64 KiB is 413 first).
  * - `max_body` comes from `x-ork-max-body` (bytes), default 65536.
  * - A multipart-only body compiles to `body => null` (the form is not JSON;
@@ -23,15 +23,15 @@ namespace Ork\ApiSpec;
  *   parameter segments, then by path).
  * - `x-ork-audit: respondent` compiles to `audit => 'respondent'` (only when declared).
  * - `x-ork-redact` (a list of top-level body property names) compiles to `redact => [...]` (only when declared): the
- *   idempotency request hash digests those values (CL-P3D).
+ *   idempotency request hash digests those values.
  * - `x-ork-scope` and `x-ork-policy` are mandatory here (fail closed); the rest of
- *   the declaration rules are the linter's (F-19).
+ *   the declaration rules are the linter's.
  */
 final class RouteCompiler
 {
     public const DEFAULT_MAX_BODY = 65536;
 
-    /** Values of `x-ork-audit` (W-19 fix round 1): `respondent`, a survey respondent route, write or read (see WriteAudit, Idempotency, UsageRecorder; lint OP-18). */
+    /** Values of `x-ork-audit`: `respondent`, a survey respondent route, write or read (see WriteAudit, Idempotency, UsageRecorder; lint OP-18). */
     public const AUDIT_MODES = ['respondent'];
 
     private SchemaCompiler $schemas;
@@ -240,13 +240,13 @@ final class RouteCompiler
         if ($personLevel !== null) {
             $entry['person_level'] = $personLevel;
         }
-        // `audit` (W-19 fix round 1, C-1): emitted only when declared. `respondent` marks a survey respondent write: the
+        // `audit`: emitted only when declared. `respondent` marks a survey respondent write: the
         // kernel writes no `request.write` row for its success and keeps no idempotency body, so nothing time-stamps a
         // player's answering beside the day-stamped anonymous responses.
         if ($audit !== null) {
             $entry['audit'] = $audit;
         }
-        // `redact` (CL-P3D): emitted only when declared. Idempotency digests these top-level body values in the request hash,
+        // `redact`: emitted only when declared. Idempotency digests these top-level body values in the request hash,
         // like credential-named fields, for one-time secrets no name rule recognises (the IdP claim `code`, `send_nonce`).
         if ($redact !== null) {
             $entry['redact'] = array_values($redact);
@@ -392,7 +392,7 @@ final class RouteCompiler
         if ($content === []) {
             return ['schema' => null, 'collection' => false];
         }
-        // A-1: an operation with declared extra meta publishes allOf: [{$ref envelope}, {meta extension}].
+        // An operation with declared extra meta publishes allOf: [{$ref envelope}, {meta extension}].
         $schema = $content['application/json']['schema'] ?? [];
         $ref = $schema['$ref'] ?? ($schema['allOf'][0]['$ref'] ?? null);
         if (!is_string($ref) || preg_match('#^\#/components/schemas/([A-Za-z0-9]+)$#', $ref, $m) !== 1

@@ -26,7 +26,7 @@ final class CachingPassThrough implements Middleware
 }
 
 /**
- * H-09: HTTP and server-side caching conformance, data-driven off the compiled route table
+ * HTTP and server-side caching conformance, data-driven off the compiled route table
  * (`orkservice/Api/generated/routes.v2.php`), so a route added later is covered with no change here.
  *
  * Header sweeps (one RouteSampler request per operation through the real kernel onion; the handler is a stub that

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** A lead of a schedule item. Attributes only. A person nested in a non-player item: persona public (P2-16), as on the event page. */
+/** A lead of a schedule item. Attributes only. A person nested in a non-player item: persona public, as on the event page. */
 #[OA\Schema(
     schema: 'EventScheduleLead',
     description: 'A player leading a schedule item.',

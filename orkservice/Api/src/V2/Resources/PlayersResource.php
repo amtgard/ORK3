@@ -137,7 +137,7 @@ final class PlayersResource
         $page = $ctx->domain(\ApiDataPlayers::class)->attendance_page($playerId, $limit, $after);
         $next = $page['next'] === null ? null : Cursor::encode($page['next'], 'listPlayerAttendance', $filters);
 
-        // Drafts (P2-28, H-13 F-4): a sign-in at an event the caller may not see keeps its row, without the event.
+        // Drafts: a sign-in at an event the caller may not see keeps its row, without the event.
         $hidden = [];
         $occEvent = [];
         $items = [];

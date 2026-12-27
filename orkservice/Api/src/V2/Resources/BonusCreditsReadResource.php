@@ -16,9 +16,9 @@ use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Bonus credits, reads (catalog section 18, task R-19). The BonusCredit readers take no actor and check nothing, so
+ * Bonus credits, reads (catalog section 18). The BonusCredit readers take no actor and check nothing, so
  * EVERY read here goes through an ApiDataBonusCredits wrapper that takes `$ctx->actorId()` and applies the same
- * BonusCredit can* predicates as controller.BonusCreditAjax.php (ruling P2-07); the policy is `domain` (or `admin` /
+ * BonusCredit can* predicates as controller.BonusCreditAjax.php; the policy is `domain` (or `admin` /
  * `self_or_officer` where the catalog says so) and the wrapper's flat status 5 becomes 403. Nothing a request supplies
  * is ever used as the viewer.
  */

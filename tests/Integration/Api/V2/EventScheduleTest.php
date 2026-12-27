@@ -5,8 +5,8 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/EventsReadFixture.php';
 
 /**
- * R-05.3: GET …/occurrences/{occurrence_id}/schedule, …/schedule/copy-sources, …/staff, /events/{event_id}/embed and
- * /events/copy-sources. Run `php tools/api-spec/build.php` first. The draft fixture (P2-28d) is EventsReadFixture::$draft.
+ * GET …/occurrences/{occurrence_id}/schedule, …/schedule/copy-sources, …/staff, /events/{event_id}/embed and
+ * /events/copy-sources. Run `php tools/api-spec/build.php` first. The draft fixture is EventsReadFixture::$draft.
  */
 final class EventScheduleTest extends ApiTestCase
 {

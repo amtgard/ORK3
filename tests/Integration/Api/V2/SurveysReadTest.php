@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/SurveysReadFixture.php';
 
 /**
- * R-17.1: the survey manager reads (list, one survey, scopes, event options, activity) through the real kernel and the
+ * The survey manager reads (list, one survey, scopes, event options, activity) through the real kernel and the
  * compiled routes (run `php tools/api-spec/build.php` first).
  *
  * Fixtures: kingdom K with park P, a principality-free far kingdom F. Officers: kingdom officer of K (create), park

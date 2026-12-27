@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PUT /v2/kingdoms/{kingdom_id}/bonus-credit-outside-setting (W-22.2). Attributes only. */
+/** Body of PUT /v2/kingdoms/{kingdom_id}/bonus-credit-outside-setting. Attributes only. */
 #[OA\Schema(
     schema: 'BonusOutsideSettingInput',
     description: 'Whether other kingdoms\' bonus credits may reach this kingdom\'s players.',

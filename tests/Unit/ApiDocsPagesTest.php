@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * V-08 / V-09: the v1 reference and the migration guide. Model rules (what may be listed),
+ * The v1 reference and the migration guide. Model rules (what may be listed),
  * the two Markdown sources, the rendered templates (both themes are by inspection: only
  * var(--ork-*) tokens and html[data-theme="dark"] overrides), and the acceptance check that
  * every v1 call of catalog section 21 appears in the rendered migration table with its own
@@ -189,7 +189,7 @@ final class ApiDocsPagesTest extends TestCase
     }
 
     /**
-     * V-12: v1-map.json also names domain, model and AJAX methods (x-ork-replaces) that were never
+     * V1-map.json also names domain, model and AJAX methods (x-ork-replaces) that were never
      * v1 endpoints (e.g. Court/StageAward). Neither list calls them v1 methods.
      */
     public function testOnlyMethodsCallableOnV1AreListed(): void

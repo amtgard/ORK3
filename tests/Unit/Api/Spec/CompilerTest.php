@@ -25,7 +25,7 @@ foreach (['BuildError', 'Scanner', 'SchemaCompiler', 'RouteCompiler', 'NavManife
 }
 
 /**
- * F-16: the spec generator compiles the attribute fixture under
+ * The spec generator compiles the attribute fixture under
  * tests/fixtures/api-spec/ into the plan 3.9 route table and the 3.13 schema
  * shape, and F-04's Router, F-05's SchemaValidator, F-06's Presenter and
  * F-10's BodyLimits accept the compiled output as it is.
@@ -131,7 +131,7 @@ final class CompilerTest extends TestCase
         ], self::op('getFixturePlayer'));
     }
 
-    /** G-21: the compiler's copied keywords are the validator's list minus the structural keys, not a second list. */
+    /** The compiler's copied keywords are the validator's list minus the structural keys, not a second list. */
     public function testCopiedKeywordsAreDerivedFromTheValidatorList(): void
     {
         $copied = new \ReflectionMethod(SchemaCompiler::class, 'copied');
@@ -538,14 +538,14 @@ final class CompilerTest extends TestCase
         $this->assertStringContainsString('x-ork-idempotent', self::routeError(['x-ork-idempotent' => 'always']));
         $this->assertStringContainsString('is neither an operationId nor a path', self::routeError(['x-ork-successor' => 'noSuchOperation']));
         $this->assertStringContainsString('x-ork-successor must be an operationId or a path', self::routeError(['x-ork-successor' => 7]));
-        // CL-P3D: x-ork-redact is a non-empty list of names.
+        // X-ork-redact is a non-empty list of names.
         foreach (['code', [], ['code' => 'x'], [''], [3]] as $bad) {
             $this->assertStringContainsString('x-ork-redact must be a non-empty list', self::routeError(['x-ork-redact' => $bad]), json_encode($bad));
         }
         $this->assertSame('', self::routeError(['x-ork-redact' => ['code', 'send_nonce']]));
     }
 
-    /** CL-P3D: x-ork-redact compiles to `redact`, only where declared; the IdP claim routes (real table) declare their one-time secrets. */
+    /** X-ork-redact compiles to `redact`, only where declared; the IdP claim routes (real table) declare their one-time secrets. */
     public function testRedactCompilesOnlyWhereDeclared(): void
     {
         $ops = array_column((require self::ROOT . '/orkservice/Api/generated/routes.v2.php')['ops'], null, 'id');
@@ -554,7 +554,7 @@ final class CompilerTest extends TestCase
         $this->assertSame(['createIdpClaim', 'verifyIdpClaim'], array_keys(array_filter($ops, static fn (array $o): bool => isset($o['redact']))));
     }
 
-    // ------------------------------------------------------- F-16.2: envelopes
+    // ------------------------------------------------------- envelopes
 
     public function testEnvelopesAreSynthesisedFromTheDataSchema(): void
     {
@@ -580,7 +580,7 @@ final class CompilerTest extends TestCase
         }
     }
 
-    /** A-1: declared extra meta is merged into the list envelope of that operation only. */
+    /** Declared extra meta is merged into the list envelope of that operation only. */
     public function testListMetaIsPublishedAndCompiled(): void
     {
         $spec = self::spec();
@@ -636,7 +636,7 @@ final class CompilerTest extends TestCase
         $this->assertStringContainsString("data schema 'Y' does not exist", self::composeError(['X' => $x], '#/components/schemas/YListEnvelope'));
     }
 
-    // ------------------------------------------------- F-16.2: Problem schema
+    // ------------------------------------------------- Problem schema
 
     public function testProblemCodeEnumAndTitlesComeFromErrorCodes(): void
     {
@@ -654,7 +654,7 @@ final class CompilerTest extends TestCase
         $this->assertStringStartsWith(OpenApi::PROBLEM_TYPE_BASE, (new Problem(404, 'not_found', 'x'))->toArray('r')['type']);
     }
 
-    // ---------------------------------------------------- F-16.2: OpenApi.php
+    // ---------------------------------------------------- OpenApi.php
 
     public function testDocumentRoot(): void
     {
@@ -698,7 +698,7 @@ final class CompilerTest extends TestCase
         $byName = [];
         foreach ($params as $component => $p) {
             if ($component === 'ConfirmOptional' || $component === 'IdempotencyKeyOptional') {
-                // The allowed twins: the optional forms of Confirm (W-00.2 fix round 2) and of IdempotencyKey (H-15, for
+                // The allowed twins: the optional forms of Confirm and of IdempotencyKey (for
                 // `x-ork-idempotent: optional` routes); a route uses one or the other.
                 continue;
             }
@@ -735,14 +735,14 @@ final class CompilerTest extends TestCase
         foreach (['IdempotencyKey', 'IfMatch', 'IfNoneMatch'] as $h) {
             $this->assertSame('header', $params[$h]['in']);
         }
-        // W-00.2 (P3-17): the shared ?confirm=true of mass-destructive routes, read by WriteSupport::requireConfirm.
+        // The shared ?confirm=true of mass-destructive routes, read by WriteSupport::requireConfirm.
         $this->assertSame(['query', 'confirm', true], [$params['Confirm']['in'], $params['Confirm']['name'], $params['Confirm']['required']]);
         $this->assertSame('boolean', $params['Confirm']['schema']['type']);
-        // Fix round 2: the optional form, for a route whose default is a dry run (W-18).
+        // Fix round 2: the optional form, for a route whose default is a dry run.
         $this->assertSame(['query', 'confirm', false, 'boolean'], [$params['ConfirmOptional']['in'], $params['ConfirmOptional']['name'], $params['ConfirmOptional']['required'] ?? false, $params['ConfirmOptional']['schema']['type']]);
     }
 
-    // -------------------------------------------------- F-16.2: access line
+    // -------------------------------------------------- access line
 
     public function testAccessLineStatesTheEnforcedRule(): void
     {

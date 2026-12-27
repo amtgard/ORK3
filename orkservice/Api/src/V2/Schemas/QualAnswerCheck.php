@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The verdict on one checked answer inside an open attempt (W-21). Only reachable when the kingdom shows correct answers on a
+ * The verdict on one checked answer inside an open attempt. Only reachable when the kingdom shows correct answers on a
  * missed question, within a budget of one check per served question. Attributes only.
  */
 #[OA\Schema(

@@ -14,24 +14,24 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 
 /**
- * Finalizing a court (catalog section 11, task W-17.3; rulings P3-40, P3-10): every staged line is granted on the player's record, the
+ * Finalizing a court (catalog section 11): every staged line is granted on the player's record, the
  * honours' recommendation clusters are closed, and the court is completed. The whole sequence is `ApiDataCourts::finalize_court` (plan
  * section 4 item 7: no orchestration in a handler); this handler validates, calls it once and presents the outcome.
  *
- * Authorization (P3-10): `Court::*` checks NOTHING, so `court.manage` on the path court is the gate for the route (403 to a refused
- * caller for an existing court, 404 for an unknown one, CO-4). Each grant is also made with the caller's token through
+ * Authorization: `Court::*` checks NOTHING, so `court.manage` on the path court is the gate for the route (403 to a refused
+ * caller for an existing court, 404 for an unknown one). Each grant is also made with the caller's token through
  * `Player::AddAward`, which authorizes on the RECIPIENT's home park: a recipient outside the caller's authority is a per-line `error`
- * (`not_authorized`), never a 403 for the whole court (website parity, P3-40b).
+ * (`not_authorized`), never a 403 for the whole court (website parity).
  *
  * Idempotency is required (catalog). A replay with the same key returns the stored answer; a run with a new key is safe too, because
  * each line is claimed atomically and only lines still staged are tried, and a run on a completed court is 409 with nothing written.
  *
- * Per-call status map (P3-06): finalize_court (FLAT; partial success is Status 0): 0 -> 200 `CourtFinalization`; -1 -> 404; 3 (a draft
+ * Per-call status map: finalize_court (FLAT; partial success is Status 0): 0 -> 200 `CourtFinalization`; -1 -> 404; 3 (a draft
  * court, a court dated after today, or a court already complete) -> 409; `Busy` (another finalize of this court held its lock past the wait) -> 503 with
  * Retry-After. Inside it, per line: Court::commitStagedAward (`ok`, `noop`, `duplicate`, `error` with the domain's text, mapped to a
- * fixed code and message, never echoed), ApiDataRecommendations::close_granted_cluster (W-15's close path, under the honour lock; a failure or open members is a cluster warning),
+ * fixed code and message, never echoed), ApiDataRecommendations::close_granted_cluster (the close path of recommendations, under the honour lock; a failure or open members is a cluster warning),
  * Court::setCourtFinalized (void).
- * Domain request keys sent (P3-12), all server-derived: commitStagedAward the line id with `Token` (the caller's), `Row` (the domain's
+ * Domain request keys sent, all server-derived: commitStagedAward the line id with `Token` (the caller's), `Row` (the domain's
  * own staged read) and `EventId` (the court's occurrence's event); AddAward (inside commitStagedAward) takes every field from the line
  * and the court; close_granted_cluster the actor, `Token`, the committed line's recipient, kingdom award and rank, and the new award's date (Player::grant_recommendation_by_id per member); setCourtFinalized
  * the court id and the ACTOR. The only input is `skip_remaining`. None is a fetch-by-URL key.

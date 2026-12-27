@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Response;
 
 /**
- * 3.10 layer 2: ends the actor session an acts_as_owner key began (BearerAuth, F-17) in a `finally`, on
+ * 3.10 layer 2: ends the actor session an acts_as_owner key began (BearerAuth) in a `finally`, on
  * every path including an exception. Ending is idempotent (BearerAuth and ApiActorSession's shutdown
  * hook may end the same token).
  */

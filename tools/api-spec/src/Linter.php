@@ -303,7 +303,7 @@ final class Linter
 
     private function opPath(string $where, string $path): void
     {
-        // `/v2` itself is the API root (F-24); every other path is /v2/<something>, never with a trailing slash.
+        // `/v2` itself is the API root; every other path is /v2/<something>, never with a trailing slash.
         if ($path !== '/v2' && (preg_match('#^/v2/[a-z0-9{}_./-]+$#', $path) !== 1 || substr($path, -1) === '/')) {
             $this->add('OP-11', $where, 'path must match ^/v2/[a-z0-9{}_./-]+$ and have no trailing slash');
         }
@@ -434,7 +434,7 @@ final class Linter
             }
         }
         $isPublic = $top === 'public';
-        // P2-05: calendar_item.view decides for itself (it answers a key-less caller), like link_token.
+        // Calendar_item.view decides for itself (it answers a key-less caller), like link_token.
         $viewDecides = $top === 'calendar_item.view';
         $two = [[], ['orkKey' => []]];
         $three = [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]];
@@ -509,7 +509,7 @@ final class Linter
 
     /**
      * OP-13: every operation whose policy tree includes `key` declares x-ork-person-level (boolean), and no other
-     * operation declares it (the flag only prices anonymous `key` calls, J-4).
+     * operation declares it (the flag only prices anonymous `key` calls).
      */
     private function opPersonLevel(string $where, array $op, array $leaves): void
     {
@@ -524,7 +524,7 @@ final class Linter
     }
 
     /**
-     * OP-18 (CL-P3D, wave 3C review Minor 9): `x-ork-audit` is `respondent` or absent, and it is declared exactly on the
+     * OP-18: `x-ork-audit` is `respondent` or absent, and it is declared exactly on the
      * `surveys:respond` operations. Every such route, a write or a read, would otherwise leave an audit, idempotency or usage
      * row that dates a player's answering; on any other route the flag would drop that route's own audit trail.
      */
@@ -541,7 +541,7 @@ final class Linter
     }
 
     /**
-     * OP-19 (CL-P3D): `x-ork-redact` is a non-empty list of top-level JSON request body property names (each one the body
+     * OP-19: `x-ork-redact` is a non-empty list of top-level JSON request body property names (each one the body
      * schema declares). The idempotency request hash replaces their values with a keyed digest, as it does for
      * credential-named fields (SensitiveName), for one-time secrets whose names no rule recognises (`code`, `send_nonce`).
      */
@@ -998,7 +998,7 @@ final class Linter
             }
         }
         $need = [];
-        // A-2: a route whose every policy leaf decides for itself (public, link_token, calendar_item.view) answers a
+        // A route whose every policy leaf decides for itself (public, link_token, calendar_item.view) answers a
         // key-less or actor-less caller, so it has no 401 or 403 to declare.
         if (array_diff($leaves, self::SELF_DECIDING) !== []) {
             array_push($need, '401', '403');
@@ -1019,7 +1019,7 @@ final class Linter
     }
 
     /**
-     * RS-01 (A-1): `x-ork-list-meta` is `key => property schema`. A key is snake_case and not one the list envelope
+     * RS-01: `x-ork-list-meta` is `key => property schema`. A key is snake_case and not one the list envelope
      * already carries; a property declares a type, a description and an example (null is a valid example only for a
      * nullable type), like every response property.
      */
@@ -1272,7 +1272,7 @@ final class Linter
             }
             yield from $media("$where request", $op['requestBody'] ?? null);
             foreach ((array) ($op['responses'] ?? []) as $code => $r) {
-                // A-1: the published list-meta wrapper is the one sanctioned allOf; its declared properties are
+                // The published list-meta wrapper is the one sanctioned allOf; its declared properties are
                 // checked by RS-01, and the envelope it wraps is walked as the bare reference.
                 if (array_key_exists('x-ork-list-meta', $op) && isset($r['content']['application/json']['schema']['allOf'][0]['$ref'])) {
                     $r['content']['application/json']['schema'] = ['$ref' => $r['content']['application/json']['schema']['allOf'][0]['$ref']];

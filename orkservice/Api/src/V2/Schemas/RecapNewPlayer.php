@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** A player whose first ever sign-in fell in the week. Attributes only (R-14). Every property is public: the website's public Recap page and its JSON show the same aggregates and award personas to a logged-out visitor. */
+/** A player whose first ever sign-in fell in the week. Attributes only. Every property is public: the website's public Recap page and its JSON show the same aggregates and award personas to a logged-out visitor. */
 #[OA\Schema(
     schema: 'RecapNewPlayer',
     description: 'A player whose first ever sign-in fell in the week.',

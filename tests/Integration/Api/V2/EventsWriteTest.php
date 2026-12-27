@@ -5,13 +5,13 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/EventsReadFixture.php';
 
 /**
- * Phase 3 W-10: the Events write routes through the real kernel and the compiled routes (run
- * `php tools/api-spec/build.php` first). W-10.1: POST /events, PATCH and DELETE /events/{event_id}, PUT .../status.
- * W-10.2: occurrences (POST, PATCH, DELETE, PUT .../current).
+ * The Events write routes through the real kernel and the compiled routes (run
+ * `php tools/api-spec/build.php` first). POST /events, PATCH and DELETE /events/{event_id}, PUT .../status.
+ * Occurrences (POST, PATCH, DELETE, PUT .../current).
  *
  * The world is EventsReadFixture (kingdom, park, a far kingdom, a draft event with its creator and event officer) plus a
  * unit, and one player per authority level. Events and occurrences the API creates are removed with their rows.
- * The geocoder (P3-19) is never relied on: every fixture here is address-free, and the occurrence tests assert only
+ * The geocoder is never relied on: every fixture here is address-free, and the occurrence tests assert only
  * that the write succeeded.
  */
 final class EventsWriteTest extends ApiTestCase
@@ -140,7 +140,7 @@ final class EventsWriteTest extends ApiTestCase
         return $this->track($this->json($r)['data']['event_id']);
     }
 
-    // ---- W-10.1: POST /events -----------------------------------------------------------------------------------
+    // ---- POST /events -----------------------------------------------------------------------------------
 
     public function testCreateEventBoundaryCases(): void
     {
@@ -264,7 +264,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(200, $read($this->kingdomCreator)->status);
     }
 
-    // ---- W-10.1: copy_from --------------------------------------------------------------------------------------
+    // ---- copy_from --------------------------------------------------------------------------------------
 
     private function copyFrom(int $source, array $over = []): array
     {
@@ -306,7 +306,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(0, $this->eventsNamed($name));
     }
 
-    // ---- W-10.1: PATCH /events/{event_id} -----------------------------------------------------------------------
+    // ---- PATCH /events/{event_id} -----------------------------------------------------------------------
 
     public function testBoundaryCasesForTheEventRoutes(): void
     {
@@ -373,7 +373,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(200, $this->send('PATCH', "/v2/events/$d", $this->w->eventOfficer, ['name' => $before['name']])->status);
     }
 
-    // ---- W-10.1: DELETE /events/{event_id} ----------------------------------------------------------------------
+    // ---- DELETE /events/{event_id} ----------------------------------------------------------------------
 
     public function testDeleteRemovesAnEventWithoutOccurrences(): void
     {
@@ -396,7 +396,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(204, $this->send('DELETE', "/v2/events/$id", $this->parkCreator)->status);
     }
 
-    // ---- W-10.1: PUT /events/{event_id}/status ------------------------------------------------------------------
+    // ---- PUT /events/{event_id}/status ------------------------------------------------------------------
 
     public function testSetStatusPublishesAndUnpublishes(): void
     {
@@ -424,7 +424,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(204, $this->send('PUT', "/v2/events/{$this->w->published}/status", $this->manager, ['status' => 'published'])->status);
     }
 
-    // ---- W-10.1: an acting key writes as its owner ----------------------------------------------------------------
+    // ---- an acting key writes as its owner ----------------------------------------------------------------
 
     public function testAnActingKeyCreatesAParkEventAsItsOwner(): void
     {
@@ -441,7 +441,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(0, $this->eventsNamed($this->nm('ActingNo')));
     }
 
-    // ---- fix round 2 (user decision 2026-12-02): legacy player- or unit-owned events and event deletion --------------
+    // ---- user decision 2026-12-02): legacy player- or unit-owned events and event deletion --------------
 
     /** A legacy event owned by a player (no kingdom, no park), inserted directly, with one occurrence. */
     private function legacyEvent(int $owner = 0): int
@@ -506,7 +506,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "authorization WHERE authorization_id = $auth")->fetchColumn());
     }
 
-    // ---- W-10.2: occurrences --------------------------------------------------------------------------------------
+    // ---- occurrences --------------------------------------------------------------------------------------
 
     /** A fixture event of the kingdom (creator $kingdomCreator), tracked so API-created occurrences are removed. */
     private function fxEvent(string $suffix = '', string $status = 'published'): int
@@ -654,7 +654,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(1, $this->occCount($e), 'one occurrence, not two');
     }
 
-    // ---- W-10.2: PATCH an occurrence ------------------------------------------------------------------------------
+    // ---- PATCH an occurrence ------------------------------------------------------------------------------
 
     /** An occurrence with every merge-relevant column set, fees, links and a type, by fixture rows (the geocoder is not involved). */
     private function richOccurrence(string $suffix): array
@@ -755,7 +755,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(200, $this->send('PATCH', "/v2/events/{$this->w->published}/occurrences/{$this->w->publishedOcc}", $this->w->eventOfficer, ['price' => 5])->status);
     }
 
-    // ---- W-10.2: DELETE an occurrence and PUT .../current ---------------------------------------------------------
+    // ---- DELETE an occurrence and PUT .../current ---------------------------------------------------------
 
     public function testDeleteAnOccurrence(): void
     {
@@ -863,7 +863,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(1, $this->occCount($e));
     }
 
-    /** P3-19: an address reaches the geocoder (an external call the test cannot control); only the success and a clean body are asserted. */
+    /** An address reaches the geocoder (an external call the test cannot control); only the success and a clean body are asserted. */
     public function testAnAddressCrossesTheGeocoderAndTheWriteStillSucceeds(): void
     {
         $e = $this->fxEvent('Geo');
@@ -876,7 +876,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertIsArray(json_decode((string) $p->body, true));
     }
 
-    /** P3-32d: the lists reach the domain through array_values(), so a key in a list can never be concatenated into its SQL. */
+    /** The lists reach the domain through array_values(), so a key in a list can never be concatenated into its SQL. */
     public function testTheMergeRekeysFeesAndLinksBeforeTheDomain(): void
     {
         [$e, $o] = $this->richOccurrence('Rekey');
@@ -911,7 +911,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertNull($this->json($this->call('GET', "/v2/occurrences/$occ", $read))['data']['event_type']);
     }
 
-    /** CL-P3B: a stored legacy type outside the list reads as `other`, never as none; an empty one is none. */
+    /** A stored legacy type outside the list reads as `other`, never as none; an empty one is none. */
     public function testALegacyStoredEventTypeReadsAsOther(): void
     {
         $e = $this->fxEvent('LegacyType');
@@ -933,7 +933,7 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame([$occ => null], $types);
     }
 
-    // ---- fix round 3: a legacy event takes no attendance credit through ANY route (review R-1) -------------------------
+    // ---- a legacy event takes no attendance credit through ANY route -------------------------
 
     /** @return array{0:int,1:int} a legacy player-owned event and its occurrence yesterday (database clock) */
     private function legacyWithOccurrence(): array

@@ -15,10 +15,10 @@ use Ork\Api\V2\Support\SurveyWriteSupport;
 use Ork\Api\V2\Support\UploadReader;
 
 /**
- * Surveys family, write side part 4 (catalog section 16, W-18): the options of a question, the survey's images and the Markdown
- * preview. Authority as in the other structure resources (P3-41a): the writers check none, so `survey.manage` (the path survey,
+ * Surveys family, write side part 4 (catalog section 16): the options of a question, the survey's images and the Markdown
+ * preview. Authority as in the other structure resources: the writers check none, so `survey.manage` (the path survey,
  * or a PARENTLESS question or image fact, 404 on any refusal) is the whole gate; the preview is policy `authenticated` and
- * touches no survey (P3-41g).
+ * touches no survey.
  *
  * Per-call map (through `ApiDataSurveys`, standard flat vocabulary):
  *   PUT    /survey-questions/{id}/options/{option_role}   Survey::optionSet(question, role, options)
@@ -26,7 +26,7 @@ use Ork\Api\V2\Support\UploadReader;
  *   DELETE /survey-images/{id}                            Survey::imageDelete(image)
  *   POST   /survey-markdown-previews                      Survey::renderMarkdown(markdown)   (pure)
  *
- * Image upload (P3-41f): `Survey::imageAdd` requires `is_uploaded_file()` outside the CLI, so the route is a POST multipart and
+ * Image upload: `Survey::imageAdd` requires `is_uploaded_file()` outside the CLI, so the route is a POST multipart and
  * uses `UploadReader::validateOnly` (part, size at most 2,000,000 bytes, sniffed JPEG/PNG type and decode checks, 413/415/422),
  * then hands the domain PHP's own upload path; the domain sniffs again and re-encodes through GD (EXIF and GPS are dropped,
  * the longest edge is clamped, a phone rendition is written). The client's file name and type are never used and no address is
@@ -116,7 +116,7 @@ final class SurveyStructureMediaWriteResource
     {
         $surveyId = (int) $request->params['survey_id'];
         $data = $ctx->domain(\ApiDataSurveys::class);
-        // One upload slot for the checks and the domain's re-encode (H-13 F-6).
+        // One upload slot for the checks and the domain's re-encode.
         $r = UploadReader::withSlot(static function () use ($request, $ctx, $data, $surveyId): array {
             $upload = UploadReader::validateOnly($request, UploadReader::SURVEY_IMAGE);
             return SurveyWriteSupport::done($data->add_image($ctx->actorId(), $surveyId, $upload['path']));

@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W23WriteFixture.php';
 
 /**
- * W-23.1: GET /v2/usernames/{username}/availability. Run `php tools/api-spec/build.php` first: assertBoundary reads the built spec.
+ * GET /v2/usernames/{username}/availability. Run `php tools/api-spec/build.php` first: assertBoundary reads the built spec.
  */
 final class AccountFlowsTest extends ApiTestCase
 {

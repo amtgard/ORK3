@@ -5,9 +5,9 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/EventsReadFixture.php';
 
 /**
- * R-05.2: occurrences (GET /events/{event_id}/occurrences, /occurrences/{occurrence_id},
+ * Occurrences (GET /events/{event_id}/occurrences, /occurrences/{occurrence_id},
  * /events/{event_id}/occurrences/{occurrence_id}), /occurrences/rsvp-counts and /events/nearby.
- * Run `php tools/api-spec/build.php` first. The draft fixture (P2-28d) is EventsReadFixture::$draft.
+ * Run `php tools/api-spec/build.php` first. The draft fixture is EventsReadFixture::$draft.
  */
 final class EventOccurrencesTest extends ApiTestCase
 {
@@ -175,7 +175,7 @@ final class EventOccurrencesTest extends ApiTestCase
 
     public function testOccurrenceBundleChildIdAndDraft(): void
     {
-        // An occurrence that exists but belongs to another event: 404 (P2-04).
+        // An occurrence that exists but belongs to another event: 404.
         $this->assertProblem($this->call('GET', "/v2/events/{$this->w->kingdomEvent}/occurrences/{$this->w->publishedOcc}"), 404, 'not_found');
         $this->assertProblem($this->call('GET', "/v2/events/{$this->w->published}/occurrences/2147000000"), 404, 'not_found');
         $path = "/v2/events/{$this->w->draft}/occurrences/{$this->w->draftOcc}";
@@ -222,7 +222,7 @@ final class EventOccurrencesTest extends ApiTestCase
 
     public function testNearbyListsPublishedOccurrencesOnly(): void
     {
-        // CL-P3D item 7: every EventsReadFixture occurrence sits at one shared point, so other tests' rows there could push this
+        // Every EventsReadFixture occurrence sits at one shared point, so other tests' rows there could push this
         // test's past the 100-row limit. Move this fixture's four to a point of their own, in the open ocean, and search there.
         $lat = -50 - random_int(0, 99999) / 10000;
         $lng = -140 - random_int(0, 99999) / 10000;
@@ -238,7 +238,7 @@ final class EventOccurrencesTest extends ApiTestCase
             sort($mine);
             $expect = [$this->w->publishedOcc, $this->w->kingdomOcc, $this->w->farOcc];
             sort($expect);
-            $this->assertSame($expect, $mine, "actor $actor"); // never the draft, even for its creator (P2-28b)
+            $this->assertSame($expect, $mine, "actor $actor"); // never the draft, even for its creator
             $this->assertStringNotContainsString('Secret Draft', (string) $r->body);
         }
         $row = array_values(array_filter($this->json($r)['data'], fn ($x) => $x['occurrence_id'] === $this->w->publishedOcc))[0];

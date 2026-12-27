@@ -19,7 +19,7 @@ use Ork\Api\V2\Support\ReportSupport as RS;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Admin reads, part 1 (catalog section 19, R-21.1 and R-21.2): the v2 API audit log, the danger audit log and its
+ * Admin reads, part 1 (catalog section 19): the v2 API audit log, the danger audit log and its
  * method list, the dashboard stats and release utilization. Policy `admin` on scope `admin:read` everywhere.
  */
 final class AdminReadResource

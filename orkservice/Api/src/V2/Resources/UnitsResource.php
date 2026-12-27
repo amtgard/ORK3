@@ -17,7 +17,7 @@ use Ork\Api\V2\Support\UnitMapping;
 /**
  * Units family, read routes (catalog section 6): the list, activity counts, one unit and its members.
  *
- * Source notes (P2-12, P2-40): v2 never calls SearchService. The list is the bound keyset query
+ * Source notes: v2 never calls SearchService. The list is the bound keyset query
  * ApiDataUnits::unit_page; the member list is ApiDataUnits::member_list (there is no unit-member reader and
  * Report::GetPlayerRoster(AUTH_UNIT) is a write-capable method that returns real names); the activity counts are
  * ApiDataUnits::unit_activity_counts, the same figure as SearchService::GetUnitActivityCounts. One unit is
@@ -178,7 +178,7 @@ final class UnitsResource
         }
         $items = array_map(UnitMapping::member(...), $rows);
 
-        // A per-person collection (P2-16): tiers and opt-ins are evaluated against each member, not the unit.
+        // A per-person collection: tiers and opt-ins are evaluated against each member, not the unit.
         return Result::collection(
             $items,
             'UnitMember',

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Phase 3 W-07: the Parks write routes through the real kernel and the compiled routes (run
+ * The Parks write routes through the real kernel and the compiled routes (run
  * `php tools/api-spec/build.php` first). Fixtures: two kingdoms, a park in each, a park title, and one player per
  * authority level. Parks the API creates are removed with the rows the domain adds beside them (officer seats and
  * their grants, the kingdom's standard events, audit rows).
@@ -135,7 +135,7 @@ final class ParksWriteTest extends ApiTestCase
         return $over + ['kingdom_id' => $this->kingdom, 'name' => "PWnew{$this->tag}", 'abbreviation' => 'N' . substr($this->tag, 0, 2), 'park_title_id' => $this->title];
     }
 
-    // ---- W-07.1: POST /parks ------------------------------------------------------------------------------------
+    // ---- POST /parks ------------------------------------------------------------------------------------
 
     public function testCreateParkBoundaryCases(): void
     {
@@ -191,7 +191,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertSame(0, $this->parksNamed("PWnone{$this->tag}"));
     }
 
-    /** POST /parks is admin-only (P3-29a): a kingdom officer passes the key scope and is refused by the policy. */
+    /** POST /parks is admin-only: a kingdom officer passes the key scope and is refused by the policy. */
     public function testOnlyAnAdminWithAnAdminWriteKeyMayCreateAPark(): void
     {
         $h = $this->idem();
@@ -237,11 +237,11 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertStringStartsWith("PWfar{$this->tag}-", $d['name']);
     }
 
-    /** I-1: a name the kingdom already uses is refused before the domain runs, whatever its length, and nothing is written. */
+    /** A name the kingdom already uses is refused before the domain runs, whatever its length, and nothing is written. */
     public function testASameKingdomNameClashWritesNothing(): void
     {
         $count = fn (string $table): int => (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "$table WHERE kingdom_id = {$this->kingdom}")->fetchColumn();
-        // Grants are counted for this fixture's kingdom and its parks only (CL-P3C, wave 3C review T-1: a global clause flaked).
+        // Grants are counted for this fixture's kingdom and its parks only (a global clause flaked).
         foreach ([96, 100] as $len) {
             $name = substr(str_pad("PWlong{$this->tag}", $len, 'x'), 0, $len);
             $this->fx->insert('park', ['kingdom_id' => $this->kingdom, 'name' => $name, 'abbreviation' => 'PL', 'active' => 'Active', 'parktitle_id' => $this->title]);
@@ -269,7 +269,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertSame("PWpark{$this->tag}", $this->row($this->park)['name']);
     }
 
-    // ---- W-07.1: PATCH /parks/{park_id} -------------------------------------------------------------------------
+    // ---- PATCH /parks/{park_id} -------------------------------------------------------------------------
 
     public function testUpdateParkBoundaryCases(): void
     {
@@ -356,7 +356,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertSame($before, $this->row($this->park));
     }
 
-    /** An address reaches the geocoder (P3-19): the test only asserts the write succeeded and no warning reached the response. */
+    /** An address reaches the geocoder: the test only asserts the write succeeded and no warning reached the response. */
     public function testAChangedAddressStillSucceedsWhenTheGeocoderIsUnavailable(): void
     {
         $r = $this->send('PATCH', "/v2/parks/{$this->park}", $this->parkOfficer, ['address' => '12 Oak Street']);
@@ -366,7 +366,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertStringNotContainsString('Notice', (string) $r->body);
     }
 
-    // ---- W-07.1: PUT /parks/{park_id}/active ---------------------------------------------------------------------
+    // ---- PUT /parks/{park_id}/active ---------------------------------------------------------------------
 
     public function testAKingdomOfficerRetiresAndRestoresAPark(): void
     {
@@ -382,7 +382,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertSame('Active', $this->row($this->park)['active']);
     }
 
-    /** The kingdom is derived from the park, so a refused caller gets 404, not 403 (P3-21). */
+    /** The kingdom is derived from the park, so a refused caller gets 404, not 403. */
     public function testSetParkActiveIsNotFoundForAnyoneWithoutKingdomAuthority(): void
     {
         foreach ([$this->parkOfficer, $this->parkCreator, $this->farOfficer, $this->stranger] as $who) {
@@ -393,7 +393,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertProblem($this->send('PUT', "/v2/parks/{$this->park}/active", $this->kingdomOfficer, ['active' => 'no']), 422, 'validation_failed');
     }
 
-    // ---- W-07.1: an acting key attributes the write to its owner --------------------------------------------------
+    // ---- an acting key attributes the write to its owner --------------------------------------------------
 
     public function testAnActingKeyWritesAsItsOwner(): void
     {
@@ -409,7 +409,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertSame($this->parkOfficer, (int) $write[0]['actor_mundane_id'], 'the request.write row names the owner');
     }
 
-    // ---- W-07.2: POST /parks/{park_id}/merges and /transfers ----------------------------------------------------
+    // ---- POST /parks/{park_id}/merges and /transfers ----------------------------------------------------
 
     private function parkOf(int $player): array
     {
@@ -525,7 +525,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertSame($this->kingdom, (int) $this->row($this->park)['kingdom_id']);
     }
 
-    // ---- W-07.3: park days ---------------------------------------------------------------------------------------
+    // ---- park days ---------------------------------------------------------------------------------------
 
     private const DAY = ['recurrence' => 'weekly', 'week_day' => 'saturday', 'time' => '13:00', 'purpose' => 'park_day', 'description' => 'Bring a lawn chair.'];
 
@@ -630,7 +630,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertNull($d['address']);
         $this->assertSame('https://meet.example.org/ds', $d['location_url']);
 
-        // An alternate address reaches the geocoder (P3-19). The sandbox has no geocoder key, and AddParkDay then saves
+        // An alternate address reaches the geocoder. The sandbox has no geocoder key, and AddParkDay then saves
         // nothing (the row's NOT NULL coordinates come back NULL), which the wrapper reports as an internal error rather
         // than a created day. Only that the answer is one of the two clean ones, with no warning in it, is asserted.
         $alt = $this->days('POST', $this->park, $this->parkOfficer, ['alternate_location' => true, 'address' => '500 Elm Avenue', 'city' => 'Springfield', 'description' => 'Elsewhere'] + self::DAY);
@@ -724,7 +724,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertSame($this->parkOfficer, (int) ($write[0]['actor_mundane_id'] ?? 0));
     }
 
-    // ---- W-07.3: officer seats ------------------------------------------------------------------------------------
+    // ---- officer seats ------------------------------------------------------------------------------------
 
     /** The five seats of $park, vacant, the first three with a create grant (as CreatePark makes them). */
     private function seats(int $parkId, int $kingdomId): void
@@ -781,7 +781,7 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertContains('prime_minister', array_column($list, 'role'));
     }
 
-    /** Seating needs `create`, stricter than the website's edit (P3-28b). */
+    /** Seating needs `create`, stricter than the website's edit. */
     public function testSeatsNeedCreateAuthorityOverThePark(): void
     {
         $this->seats($this->park, $this->kingdom);

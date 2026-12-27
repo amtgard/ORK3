@@ -6,7 +6,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 
 /**
- * A-1: a list's `meta` may carry next_cursor, count and the keys its operation declares with `x-ork-list-meta`
+ * A list's `meta` may carry next_cursor, count and the keys its operation declares with `x-ork-list-meta`
  * (compiled to `response.meta`). Any other key is a contract bug, which DEV and TEST turn into an error so a route
  * cannot ship undocumented meta. Synthetic routes over the real kernel.
  */

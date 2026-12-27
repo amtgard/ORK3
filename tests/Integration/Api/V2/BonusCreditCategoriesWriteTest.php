@@ -7,7 +7,7 @@ require_once dirname(__DIR__, 3) . '/Support/W22WriteFixture.php';
 /**
  * W-22.1 (Bonus credits write I): category create, archive and restore, through the real kernel and the compiled routes
  * (run `php tools/api-spec/build.php` first). Policy `domain`: BonusCredit decides (CREATE on the defining kingdom, an ORK
- * admin for an Amtgard-wide category); the wrapper normalises its 1/3 vocabulary (P3-06). Every refusal asserts that no
+ * admin for an Amtgard-wide category); the wrapper normalises its 1/3 vocabulary. Every refusal asserts that no
  * fixture row changed; counts are scoped to the fixture's kingdoms and names.
  */
 final class BonusCreditCategoriesWriteTest extends ApiTestCase

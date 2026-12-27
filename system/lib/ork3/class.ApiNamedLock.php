@@ -1,7 +1,7 @@
 <?php
 
 /**
- * MariaDB named locks (GET_LOCK / RELEASE_LOCK) for API v2 write wrappers (wave 3A review minor 2): the one helper
+ * MariaDB named locks (GET_LOCK / RELEASE_LOCK) for API v2 write wrappers: the one helper
  * `ApiDataAwards` (one lock per honor) and `ApiDataDues` (one lock per dues row) share, instead of two private copies.
  *
  * Named locks are server-wide, not per database, so every name carries the database: `ork` and `ork_test` (or a

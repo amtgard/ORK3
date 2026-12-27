@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Park attendance over a window (GET /v2/reports/park-attendance). Attributes only (R-12). */
+/** Park attendance over a window (GET /v2/reports/park-attendance). Attributes only. */
 #[OA\Schema(
     schema: 'ReportParkAttendance',
     description: 'Park attendance over a window (GET /v2/reports/park-attendance).',

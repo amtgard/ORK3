@@ -9,7 +9,7 @@ require_once DIR_UI . 'model/model.AdminApi.php';
 require_once DIR_UI . 'model/model.KeyPageSecurity.php';
 require_once DIR_UI . 'model/model.Authorization.php';
 
-/** H-06: usage model figures reconcile with ork_api_usage; the usageajax actions are admin only. */
+/** Usage model figures reconcile with ork_api_usage; the usageajax actions are admin only. */
 final class ApiUsageDashboardTest extends TestCase
 {
     use ApiReleasesConnections;
@@ -73,7 +73,7 @@ final class ApiUsageDashboardTest extends TestCase
         $this->assertSame(15, $d7['summary']['errors_4xx']);
         $this->assertSame(2, $d7['summary']['errors_5xx']);
         $this->assertSame(1, $d7['summary']['limited_429']);
-        // today's 140 calls less the one rate-limited (H-13 F-1: a 429 does not spend the quota)
+        // today's 140 calls less the one rate-limited (a 429 does not spend the quota)
         $this->assertSame(139, $d7['quota']['calls_today']);
         $this->assertSame(200, $d7['quota']['per_day']);
         $this->assertSame(69.5, $d7['quota']['percent']);

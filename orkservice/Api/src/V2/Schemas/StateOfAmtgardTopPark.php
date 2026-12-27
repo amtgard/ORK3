@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-20.2 State of Amtgard report schema. Attributes only. */
+/** State of Amtgard report schema. Attributes only. */
 #[OA\Schema(
     schema: 'StateOfAmtgardTopPark',
     description: 'One of the parks with the most sign-ins in the window.',

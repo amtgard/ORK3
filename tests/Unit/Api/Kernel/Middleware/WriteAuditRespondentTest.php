@@ -24,7 +24,7 @@ final class RecordingAuditEvents
 }
 
 /**
- * CL-P3D item 1 (wave 3C review Minor 8): a respondent route (`x-ork-audit: respondent`) still writes a `request.write` row
+ * A respondent route (`x-ork-audit: respondent`) still writes a `request.write` row
  * for a 403 (the acting-key and scope-abuse trail) and a 5xx, but neither names the survey; a 5xx row (which may follow a
  * stored answer) names no player, key or address either. Every other route keeps its full row.
  */

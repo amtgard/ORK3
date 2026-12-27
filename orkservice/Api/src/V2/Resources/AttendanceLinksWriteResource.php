@@ -18,7 +18,7 @@ use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Attendance writes, part 2 (catalog section 9; task W-05.2): create and revoke a sign-in link, and sign in with a link.
+ * Attendance writes, part 2 (catalog section 9): create and revoke a sign-in link, and sign in with a link.
  *
  * Link secrets. A link's token is a capability: whoever holds it may sign in. It is returned exactly once, as `link_token` in
  * the 201 of POST /attendance-links (private, no-store: a Bearer response), and it is accepted only in the path of the sign-in
@@ -28,9 +28,9 @@ use Ork\Api\V2\Support\WriteSupport;
  *
  * Statuses. POST: the policy is `any[org(scope), event.cap(attendance)]` over the validated body. An `any` answers the not-found of a branch
  * that does not apply, so a refused caller of the park or kingdom form gets 404 (as on GET /attendance-links, accepted in the catalog); a
- * refused caller of a published event gets 403, of a draft they may not see 404 (P3-04), and an occurrence that is not the event's is 404.
+ * refused caller of a published event gets 403, of a draft they may not see 404, and an occurrence that is not the event's is 404.
  * A body naming neither form, or half of one, reaches no branch: 404. DELETE: a link row is a
- * PARENTLESS fact (nothing in the path names its scope), so a refused caller gets 404 (CO-4).
+ * PARENTLESS fact (nothing in the path names its scope), so a refused caller gets 404.
  */
 final class AttendanceLinksWriteResource
 {
@@ -42,7 +42,7 @@ final class AttendanceLinksWriteResource
 
     /**
      * As create, with the scope taken from the link row (child_scope('attendance_link')), never from the request. The read of the
-     * parentless row makes every refusal a 404 (G-05, CO-4). An event link carries its occurrence (CL-P3A), so event.cap admits the
+     * parentless row makes every refusal a 404. An event link carries its occurrence, so event.cap admits the
      * attendance staff of that occurrence, as Attendance::DeleteAttendanceLink does; staff of another occurrence are refused. A park or
      * kingdom link reads event 0 and occurrence 0, so the event branch never applies to it.
      */
@@ -95,7 +95,7 @@ final class AttendanceLinksWriteResource
     public function create(Request $request, Context $ctx): Result
     {
         $in = $request->input['body'];
-        // A pair travels together; the event form needs its occurrence (P3-13: the domain never checks the pair, the policy does).
+        // A pair travels together; the event form needs its occurrence (the domain never checks the pair, the policy does).
         $scopeForm = WriteSupport::bothOrNeither($in, ['scope_type', 'scope_id']);
         $eventForm = WriteSupport::bothOrNeither($in, ['event_id', 'occurrence_id']);
         if ($scopeForm === $eventForm) {
@@ -225,7 +225,7 @@ final class AttendanceLinksWriteResource
         $token = (string) $request->params['link_token'];
         $classId = (int) $request->input['body']['class_id'];
 
-        // Clocks (CL-P3A): unlike the rest of W-05, which compares dates with the database clock (UTC), a link sign-in is dated by the
+        // Clocks: unlike the rest of W-05, which compares dates with the database clock (UTC), a link sign-in is dated by the
         // domain on the PHP clock (America/Chicago): UseAttendanceLink takes no date, and GetExistingSignin, the duplicate pre-check below,
         // uses the same clock, so the two always agree with each other and with the website. Checking the duplicate on the database clock
         // instead would disagree with the insert for the hours each evening when the UTC date is already tomorrow.
@@ -235,7 +235,7 @@ final class AttendanceLinksWriteResource
         EventMapping::requireOrgOwned($ctx, (int) ($info['EventId'] ?? 0));
         M::requireActiveClass($ctx, $classId);
 
-        // H-13 F-5: the duplicate check and the domain's own check-then-insert run under the player's sign-in lock, so two
+        // The duplicate check and the domain's own check-then-insert run under the player's sign-in lock, so two
         // simultaneous sign-ins (with different classes, which the unique key allows) cannot both pass.
         $locked = $ctx->domain(\ApiDataAttendance::class)->under_signin_lock($actor, static function () use ($ctx, $actor, $info, $token, $classId): DomainResult {
             // Already signed in for this link's scope (the domain's own duplicate check says the same, in text that is dropped): 409.

@@ -7,7 +7,7 @@ namespace Tests\Unit\Api\Spec;
 use PHPUnit\Framework\TestCase;
 
 /**
- * F-19: `build.php` refuses documentation the standard rejects, and `--check` fails (exit 1) on drift,
+ * `build.php` refuses documentation the standard rejects, and `--check` fails (exit 1) on drift,
  * exits 2 on a tool error. Runs the real script, so it needs swagger-php (ORK_API_TOOLS_ROOT or a local vendor/).
  */
 final class BuildCheckTest extends TestCase

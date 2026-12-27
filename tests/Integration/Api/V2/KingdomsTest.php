@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-02: the Kingdoms read routes through the real kernel and the compiled routes (run `php tools/api-spec/build.php`
+ * The Kingdoms read routes through the real kernel and the compiled routes (run `php tools/api-spec/build.php`
  * first). Fixtures: a kingdom with a principality, an active and a retired park and a configuration that mixes
  * public and officer-only settings; a second kingdom with nothing in it; officers over each; a stranger and an admin.
  */
@@ -285,7 +285,7 @@ final class KingdomsTest extends ApiTestCase
 
     public function testAKingdomWithoutParksListsNothing(): void
     {
-        // Kingdom::GetParks answers status 4 for no rows (P2-32): an empty list after the kingdom is confirmed to exist.
+        // Kingdom::GetParks answers status 4 for no rows: an empty list after the kingdom is confirmed to exist.
         $r = $this->get("/v2/kingdoms/{$this->emptyKingdom}/parks");
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertSame([], $this->json($r)['data']);

@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/reports/awards/query (R-20.2, P2-24). Attributes only. A request schema: the filter is the same flat
+ * Body of POST /v2/reports/awards/query. Attributes only. A request schema: the filter is the same flat
  * `criteria` node list as `ExplorerQuery`, every rule value is a string, and there is no identity field.
  */
 #[OA\Schema(

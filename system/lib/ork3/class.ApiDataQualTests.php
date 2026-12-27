@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Qualification test management writes for API v2 (Phase 3 W-20; orkservice/Api/src/V2/Resources/QualTests*WriteResource.php
+ * Qualification test management writes for API v2 (orkservice/Api/src/V2/Resources/QualTests*WriteResource.php
  * and QualQuestionsWriteResource.php). `QualTest` checks no authority at all, so the route policy (`qualtest.manage`, with
  * the kingdom of a question or version taken from its own row) is the whole authorization; every method here assumes the
  * caller already passed it and only guards what the domain does not: that a child row belongs to the kingdom AND the test
@@ -49,7 +49,7 @@ class ApiDataQualTests extends Ork3
         if (($f['share_questions'] ?? false) === true && $type !== 'reeve') {
             return self::invalid('body.share_questions', 'Question sharing exists for the reeve test only.');
         }
-        // CL-P3C round 2: a raised draw may not pass the live version's active questions (the same guard and lock as archiving).
+        // A raised draw may not pass the live version's active questions (the same guard and lock as archiving).
         return $this->keeping_live_draw($kingdom_id, $type, [], fn (): array => $this->write_config($kingdom_id, $type, $f), (int)$f['question_count']);
     }
 
@@ -218,7 +218,7 @@ class ApiDataQualTests extends Ork3
     }
 
     /**
-     * PATCH over `QualTest::saveQuestion` (P3-11): reads the question, overlays the sent keys (`question_text`, `answer_mode`,
+     * PATCH over `QualTest::saveQuestion`: reads the question, overlays the sent keys (`question_text`, `answer_mode`,
      * `answers`), checks the merged question, then saves. Sending `answers` replaces the whole option list through the domain
      * (new answer rows); sending only the text or the mode updates the question row alone and keeps its answer rows, so an
      * attempt in progress keeps the ids it was served. The kingdom, test type, status and version membership never change
@@ -581,7 +581,7 @@ class ApiDataQualTests extends Ork3
     }
 
     /**
-     * PATCH over `QualTest::updateSet` (P3-11), which writes both columns: reads the version, overlays the sent `name` and
+     * PATCH over `QualTest::updateSet`, which writes both columns: reads the version, overlays the sent `name` and
      * `rules_version`, writes. Unknown version -1; a retired one 3. The rules edition of a PUBLISHED version cannot be blanked:
      * publishing demands it, and a PATCH must not undo that guard (4). The status never changes here (publish and discard own it).
      *
@@ -663,7 +663,7 @@ class ApiDataQualTests extends Ork3
             return self::fail(-1, 'Version not found');
         }
         // The early read only names the lock (a version's kingdom and test never change). The membership and the version's
-        // status, which decide whether the live draw shrinks, are read again under it (CL-P3D; wave 3C lesson).
+        // status, which decide whether the live draw shrinks, are read again under it (wave 3C lesson).
         return $this->under_live_lock((int)$set['KingdomId'], (string)$set['TestType'], function () use ($set_id, $question_id): array {
             $now = (new QualTest())->getSetById($set_id);
             if ($now === null) {
@@ -685,9 +685,8 @@ class ApiDataQualTests extends Ork3
 
     /**
      * Runs $write unless it would leave the live (published) version of the kingdom's test with fewer active questions than the test
-     * draws (`QualTest::getConfig` QuestionCount, what `start_attempt` draws), or ($new_draw, a settings save, CL-P3C round 2) raise
-     * the number drawn above the live version's active questions while a version is live: 3 (409) then, and nothing is written
-     * (CL-P3C). The website allows both, and players then get no test at all. $leaving: the question ids the write takes out of the
+     * draws (`QualTest::getConfig` QuestionCount, what `start_attempt` draws), or ($new_draw, a settings save) raise
+     * the number drawn above the live version's active questions while a version is live: 3 (409) then, and nothing is written. The website allows both, and players then get no test at all. $leaving: the question ids the write takes out of the
      * draw (archived, or removed from the live version). Only shrinking the pool and raising the draw are checked, so bringing
      * questions back, lowering the draw, or re-saving a count the test already has is never refused, even when the live test is
      * already short. The check and the write run under one named lock per kingdom and test, so two managers cannot each pass the
@@ -709,7 +708,7 @@ class ApiDataQualTests extends Ork3
 
     /**
      * Runs $fn under the kingdom test's `qual-live` named lock (every write that changes the live draw: archiving, removing a
-     * live member, a settings save that raises the draw, and publishing, CL-P3D), or answers `Busy` when another holds it.
+     * live member, a settings save that raises the draw, and publishing), or answers `Busy` when another holds it.
      *
      * @param callable(): array $fn
      * @return array{Status:int,Error:string,Detail:mixed}
@@ -732,7 +731,7 @@ class ApiDataQualTests extends Ork3
      * The 409 keeping_live_draw answers, or null when the change keeps the live test drawable. Read under the caller's
      * `qual-live` lock. Counts only the live version's active questions the draw can serve: the draw drops one with fewer
      * than two answers or no correct answer (`QualTest::getQuestionsForTest`), so such a legacy question never makes up the
-     * count (CL-P3D).
+     * count.
      *
      * @param list<int> $leaving
      * @return array{Status:int,Error:string,Detail:mixed}|null
@@ -761,7 +760,7 @@ class ApiDataQualTests extends Ork3
                     . $left . ' active. Add questions to the live version, or lower the number drawn, first.');
             }
         }
-        // A raised draw (CL-P3C round 2), only when a version is live: a test with none yet may be set up freely.
+        // A raised draw, only when a version is live: a test with none yet may be set up freely.
         if ($new_draw !== null && $new_draw > $current && $new_draw > count($live) && $this->has_live_version($kingdom_id, $type)) {
             return self::fail(3, 'The live test has ' . count($live) . ' active questions, so it cannot draw ' . $new_draw
                 . '. Add questions to the live version first, or draw fewer.');
@@ -793,7 +792,7 @@ class ApiDataQualTests extends Ork3
         if ($set === null) {
             return self::fail(-1, 'Version not found');
         }
-        // Under the kingdom test's `qual-live` lock (CL-P3D), with the version read again under it: publishing swaps the live
+        // Under the kingdom test's `qual-live` lock, with the version read again under it: publishing swaps the live
         // version, so an archive or removal counting the old one cannot interleave with it.
         return $this->under_live_lock((int)$set['KingdomId'], (string)$set['TestType'], function () use ($qt, $set_id): array {
             $set = $qt->getSetById($set_id);

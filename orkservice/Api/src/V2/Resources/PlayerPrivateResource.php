@@ -13,7 +13,7 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\DuesMapping;
 
 /**
- * Players read II, the sensitive reads (catalog section 3, task R-09): revoked awards, reconciliation, officer
+ * Players read II, the sensitive reads (catalog section 3): revoked awards, reconciliation, officer
  * roles, beltline, grants, dues and dietary preferences. Every route is `players:sensitive` (the reconciliation
  * read needs `awards:write`) and every policy is decided before the handler runs: `self_or_officer`, `self`, or
  * `player.officer(edit)`. Fields carry the named rule `player.self_or_officer` (or `self`), so the Presenter agrees
@@ -148,7 +148,7 @@ final class PlayerPrivateResource
     {
         $playerId = $request->params['player_id'];
         $scope = $ctx->playerScope($playerId);
-        // FLAT and pure: the DTO is the result's Detail (P2-41). It has no viewer input.
+        // FLAT and pure: the DTO is the result's Detail. It has no viewer input.
         $d = DomainResult::flat($ctx->domain(\Player::class)->GetReconcilePageData([
             'MundaneId' => $playerId,
             'KingdomId' => (int) ($scope['kingdom_id'] ?? 0),
@@ -231,7 +231,7 @@ final class PlayerPrivateResource
     public function getBeltline(Request $request, Context $ctx): Result
     {
         $playerId = $request->params['player_id'];
-        // ViewerMundaneId is the actor, never a request value (P2-10): the domain would otherwise trust a client-supplied viewer.
+        // ViewerMundaneId is the actor, never a request value: the domain would otherwise trust a client-supplied viewer.
         $r = $ctx->domain(\Player::class)->GetBeltlineForPlayer(['MundaneId' => $playerId, 'ViewerMundaneId' => $ctx->actorId(), 'Token' => $ctx->token()]);
         if (isset($r['Status'])) {
             DomainResult::flat($r)->orThrow();

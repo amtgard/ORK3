@@ -7,7 +7,7 @@ use Ork\Api\Kernel\Middleware\Idempotency;
 require_once dirname(__DIR__, 3) . '/Support/W19WriteFixture.php';
 
 /**
- * W-19.1: the respondent writes (start, draft, submit) and the respondent's own response (GET and PUT
+ * The respondent writes (start, draft, submit) and the respondent's own response (GET and PUT
  * `…/responses/mine`), through the real kernel and the compiled routes (run `php tools/api-spec/build.php` first).
  * World: W19WriteFixture. Every count is scoped to fixture ids.
  */
@@ -29,7 +29,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
     {
         foreach ($this->idemKeys as $k) {
             $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', $k)]);
-            // A respondent record is stored under key id 0 and actor 0, both folded into the key (CL-P3C item 4, round 2 R-2).
+            // A respondent record is stored under key id 0 and actor 0, both folded into the key.
             foreach ($this->recordKeyHashes($k) as $h) {
                 $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([$h]);
             }
@@ -294,7 +294,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertSame(201, $first->status, (string) $first->body);
         $this->assertSame(201, $second->status);
         $this->assertSame('true', $this->header($second, 'Idempotent-Replayed'));
-        // The replay carries the status and Location only: a respondent write keeps no body (fix round 1, C-1).
+        // The replay carries the status and Location only: a respondent write keeps no body.
         $this->assertSame($this->header($first, 'Location'), $this->header($second, 'Location'));
         $this->assertSame('', (string) $second->body);
         $this->assertCount(1, $this->responses($sid));
@@ -319,7 +319,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
     }
 
     /**
-     * Phase 3 gate F-3: a submit or an edit that waits out another submission's lock is 503 `busy` with Retry-After, never
+     * A submit or an edit that waits out another submission's lock is 503 `busy` with Retry-After, never
      * 409, and nothing about it is stored under the Idempotency-Key: the same key retried after the lock is free sends the
      * response.
      */
@@ -496,7 +496,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertCount(1, $audit);
         $this->assertSame((string) $w->resp, (string) $audit[0]['actor_mundane_id']);
         $this->assertSame(403, (int) $audit[0]['status']);
-        // I-1: the definition read gives a session the owner's saved edit draft, and an acting key none.
+        // The definition read gives a session the owner's saved edit draft, and an acting key none.
         $edit = $this->req('PUT', "/v2/surveys/$sid/draft", ['answers_json' => self::answers([$s['single'] => $s['no']]), 'editing' => true], $w->resp);
         $this->assertTrue($this->json($edit)['data']['saved'], (string) $edit->body);
         $own = $this->json($this->req('GET', "/v2/surveys/$sid/definition", null, $w->resp))['data']['runner'];
@@ -508,7 +508,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
 
     // ---- fix round 1 ------------------------------------------------------------------------------------------------
 
-    /** A respondent's records for one Idempotency-Key: stored under actor 0, the actor folded into the key (CL-P3C item 4). @return list<array<string,mixed>> */
+    /** A respondent's records for one Idempotency-Key: stored under actor 0, the actor folded into the key. @return list<array<string,mixed>> */
     private function idemRows(string $key, int $actor): array
     {
         $hashes = $this->recordKeyHashes($key, $actor) ?: [''];
@@ -522,7 +522,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
     }
 
     /**
-     * C-1: a respondent write that succeeds leaves no `request.write` row and no idempotency body, so nothing orders or
+     * A respondent write that succeeds leaves no `request.write` row and no idempotency body, so nothing orders or
      * dates players' answering beside the day-stamped anonymous responses; a retry still replays the 201.
      */
     public function testRespondentSuccessesLeaveNoAuditRowAndNoStoredBody(): void
@@ -583,7 +583,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
     }
 
     /**
-     * C-1 / CL-P3C item 4: a respondent operation's records live about ten minutes, removed by the maintenance job
+     * A respondent operation's records live about ten minutes, removed by the maintenance job
      * (`bin/api-maintenance.php --only=respondent-idempotency`); a submit no longer scans for them inline.
      */
     public function testRespondentIdempotencyRecordsArePurgedByTheMaintenanceJob(): void
@@ -606,7 +606,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
     }
 
     /**
-     * CL-P3D item 1: a replayed respondent refusal (409 already answered, the domain's 422) keeps its status and problem type,
+     * A replayed respondent refusal (409 already answered, the domain's 422) keeps its status and problem type,
      * so a retrying client can tell "already answered" from another conflict; the stored body is the bare problem (type,
      * title, status, code): no detail, no field errors (which name the survey's questions), no request id.
      */
@@ -641,7 +641,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertStringNotContainsString((string) $fresh['single'], (string) $this->idemRows($h2['Idempotency-Key'], $w->resp)[0]['response_body']);
     }
 
-    /** CL-P3C item 4: one app key, one Idempotency-Key, two players: each has their own record; neither replays the other's. */
+    /** One app key, one Idempotency-Key, two players: each has their own record; neither replays the other's. */
     public function testTwoPlayersUnderOneKeyNeverShareARespondentRecord(): void
     {
         $w = $this->w;
@@ -657,7 +657,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertCount(1, $this->idemRows($h['Idempotency-Key'], $w->resp2));
     }
 
-    /** M-2: an edit whose response vanished after the check (a results clear) is refused and never becomes a new response. */
+    /** An edit whose response vanished after the check (a results clear) is refused and never becomes a new response. */
     public function testAnEditNeverFallsThroughToAFirstResponse(): void
     {
         $w = $this->w;
@@ -691,8 +691,8 @@ final class SurveyRespondWriteTest extends ApiTestCase
     }
 
     /**
-     * CL-P3C item 5: the respondent routes' usage rows carry no key and no client label (the no-key, unknown-client bucket),
-     * so neither a key's daily rows nor an app's own label dates its user's answer. CL-P3D item 1: the respondent reads too
+     * The respondent routes' usage rows carry no key and no client label (the no-key, unknown-client bucket),
+     * so neither a key's daily rows nor an app's own label dates its user's answer. The respondent reads too
      * (every `surveys:respond` route is flagged, lint OP-18). A non-respondent read keeps both.
      */
     public function testRespondentUsageRowsCarryNoKeyOrClient(): void
@@ -705,7 +705,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertSame(200, $this->req('POST', "/v2/surveys/$sid/starts", null, $w->resp)->status);
         $this->assertSame(201, $this->submit($sid, $this->full($s), $w->resp)->status);
         $this->assertSame(200, $this->req('GET', "/v2/surveys/$sid/responses/mine", null, $w->resp)->status);
-        // Phase 3 gate F-4: no respondent call dated the key row (last_used_at, last_client).
+        // No respondent call dated the key row (last_used_at, last_client).
         $respondentKeys = array_keys($this->usedKeyIds);
         $this->assertNotSame([], $respondentKeys);
         foreach ($respondentKeys as $kid) {

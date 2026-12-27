@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-08.1: GET /v2/players (listPlayers), ruling P2-12. The matching rule is the point: persona for everyone;
+ * GET /v2/players (listPlayers), ruling P2-12. The matching rule is the point: persona for everyone;
  * given name, surname and username only for an admin or an officer of the kingdom or park the request names, and
  * only for that kingdom's or park's own players. The leak canaries assert the raw body never carries a username,
  * email or real name, and that a non-officer cannot find a player by one.
@@ -11,7 +11,7 @@ declare(strict_types=1);
 final class PlayerSearchTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'secret', 'scopes' => ['players:read']];
-    /** The admin tier needs admin:read among the effective scopes (G-17). */
+    /** The admin tier needs admin:read among the effective scopes. */
     private const ADMIN_KEY = ['key_type' => 'secret', 'scopes' => ['players:read', 'admin:read']];
 
     private ApiFactsFixture $fx;
@@ -228,7 +228,7 @@ final class PlayerSearchTest extends ApiTestCase
     public function testAdminOnAKeyWithoutAdminReadMustNameAnOrgLikeAnOfficer(): void
     {
         $t = $this->tag;
-        // No site-wide matching (G-17): the admin tier needs admin:read.
+        // No site-wide matching: the admin tier needs admin:read.
         $this->assertSame([], $this->found("Zorbatch$t", [], 'admin'));
         $this->assertSame([], $this->found($this->user['farp'], [], 'admin'));
         // Naming an org still works: an admin is an officer of every org.

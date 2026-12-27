@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/courts/{court_id}/lines (W-16.2, P3-39). Attributes only. A request schema: `additionalProperties: false`, an
+ * Body of POST /v2/courts/{court_id}/lines. Attributes only. A request schema: `additionalProperties: false`, an
  * example, validator keywords only. The line's status, giver, version and makers are not here: a new line is `planned`, and those
  * change through their own routes.
  */

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/** F-24.3: /me, /me/sessions, /me/authorizations and /me/authorization-checks through the real kernel. */
+/** /me, /me/sessions, /me/authorizations and /me/authorization-checks through the real kernel. */
 final class MeTest extends ApiTestCase
 {
     private ?ApiFactsFixture $fx = null;

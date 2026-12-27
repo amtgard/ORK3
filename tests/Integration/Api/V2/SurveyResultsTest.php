@@ -7,8 +7,8 @@ require_once dirname(__DIR__, 3) . '/Support/SurveysReadFixture.php';
 use Ork\Api\V2\Support\SurveyResultsMapping;
 
 /**
- * R-17.3: results, results kingdoms, response rows and the CSV export through the real kernel and the compiled routes
- * (run `php tools/api-spec/build.php` first). Identity follows each response's stored consent (P2-26).
+ * Results, results kingdoms, response rows and the CSV export through the real kernel and the compiled routes
+ * (run `php tools/api-spec/build.php` first). Identity follows each response's stored consent.
  *
  * Fixtures: kingdom K with park P, far kingdom F. Survey S (K, data gate on): a single-choice question (Alpha, Bravo)
  * and a paragraph question, with three stored responses as SurveyResponse stores them: FULL by respondent R (identity
@@ -329,7 +329,7 @@ final class SurveyResultsTest extends ApiTestCase
 
     public function testExportKeepsEveryRowWithVeryLongCells(): void
     {
-        // R-17 review C1: a regex escaper overflowed the PCRE JIT stack on a cell of a few KB and dropped the batch.
+        // A regex escaper overflowed the PCRE JIT stack on a cell of a few KB and dropped the batch.
         $sf = $this->sf;
         $long = $sf->question($this->survey, $sf->page($this->survey, 1), 'paragraph', str_repeat('問', 3000) . ' LONGPROMPT', ['sort_order' => 0]);
         $ids = $this->pdo->query('SELECT response_id FROM ' . DB_PREFIX . "survey_response WHERE survey_id = {$this->survey} ORDER BY response_id")->fetchAll(PDO::FETCH_COLUMN);

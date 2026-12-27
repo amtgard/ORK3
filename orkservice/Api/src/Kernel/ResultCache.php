@@ -7,7 +7,7 @@ namespace Ork\Api\Kernel;
 use Ork\Api\RateLimit\Store;
 
 /**
- * Server-side cache for report and admin results that do NOT depend on the viewer (P2-01b, P2-34): the domain
+ * Server-side cache for report and admin results that do NOT depend on the viewer: the domain
  * call takes no viewer input and the Presenter applies the tiers to the cached payload afterwards. Never cache
  * a value that differs by caller. JSON in the rate-limit Store (memcached in production, ArrayStore in tests).
  *

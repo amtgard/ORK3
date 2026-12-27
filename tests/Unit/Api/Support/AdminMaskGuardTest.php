@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * U-P3-2: on a write without admin:write, PolicySupport masks the global-admin grant in `\Ork3::$Lib->authorization`,
+ * On a write without admin:write, PolicySupport masks the global-admin grant in `\Ork3::$Lib->authorization`,
  * `->authorizationgate` and what Context::domain hands out. The one path the mask cannot see is a handler or support
  * class that builds its own Authorization or AuthorizationGate; this guard keeps src/V2 free of it.
  */
@@ -14,7 +14,7 @@ final class AdminMaskGuardTest extends TestCase
     /** `new \Authorization` / `new AuthorizationGate` with or without parentheses, a Lib slot assignment, a subclass. */
     private const PATTERN = '/new\s+\\\\?Authorization(Gate)?\b|Lib->authorization(gate)?\s*=(?!=)|extends\s+\\\\?Authorization(Gate)?\b/i';
 
-    /** src/V2 and the API's own data classes (system/lib/ork3/class.ApiData*.php; fix round 2, I1). */
+    /** src/V2 and the API's own data classes (system/lib/ork3/class.ApiData*.php). */
     public function testNoV2OrApiDataCodeBuildsItsOwnAuthorizationObject(): void
     {
         $repo = dirname(__DIR__, 4);

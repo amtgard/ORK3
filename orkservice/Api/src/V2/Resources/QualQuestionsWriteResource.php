@@ -13,16 +13,16 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\QualTestMapping;
 
 /**
- * Qualification test question writes (catalog section 17, task W-20, ruling P3-43): create, edit, duplicate, bulk status,
+ * Qualification test question writes (catalog section 17): create, edit, duplicate, bulk status,
  * import, reset statistics and copy from the Global Question Library.
  *
  * `QualTest` checks no authority, so the policy is the whole gate: `qualtest.manage` on the kingdom in the path for the
  * routes under `/kingdoms/{kingdom_id}/qual-tests/{type}` (a refused caller gets 403), and on the kingdom resolved from the
  * question's own row for `/qual-questions/{qual_question_id}...` (a parentless fact: every refusal is 404, so the route is no
- * oracle for a question of another kingdom; CO-4). A manager sees the answer key of a question of their own kingdom
+ * oracle for a question of another kingdom). A manager sees the answer key of a question of their own kingdom
  * (QualQuestionWithKey, the shape `GET /qual-questions/{id}` already returns); no other caller reaches these responses.
  *
- * Per-call status map (P3-06; the domain returns raw ids and booleans, so every call goes through ApiDataQualTests):
+ * Per-call status map (the domain returns raw ids and booleans, so every call goes through ApiDataQualTests):
  *   create_question  QualTest::saveQuestion(0, ...) (new id, or 0): 0 -> 201 with the re-read question; 4 (a rule the wrapper
  *                    recomputes: text, answer count, a correct answer, mode, version) -> 422 naming the field; 3 (retired version) -> 409.
  *   update_question  QualTest::saveQuestion(id, ...) or a bound write of the text and mode alone: 0 -> 200; -1 -> 404; 4 -> 422.
@@ -30,8 +30,8 @@ use Ork\Api\V2\Support\QualTestMapping;
  *                    The clone's mode and author are set by a bound follow-up (the domain drops both).
  *   set_question_statuses  QualTest::setQuestionStatusBatch (count, or false): 0 -> 200 with the outcome; 4 (an id that is not this
  *                    kingdom's question of this test, checked by the wrapper because the domain checks only the kingdom) -> 422; 3 (the
- *                    live version would be left fewer active questions than the test draws, CL-P3C) -> 409.
- * Domain request keys sent (P3-12): saveQuestion `KingdomId` and `TestType` (path, or the question's own row), `QuestionText`,
+ *                    live version would be left fewer active questions than the test draws) -> 409.
+ * Domain request keys sent: saveQuestion `KingdomId` and `TestType` (path, or the question's own row), `QuestionText`,
  * `AnswerMode`, `Answers[].AnswerText`/`IsCorrect`, `CreatedBy` (the actor, never an input) and `SetId`;
  * duplicateQuestion `question_id`, `kingdom_id` (the question's own row); setQuestionStatusBatch `kingdom_id` (path), `question_ids`, `status`.
  */

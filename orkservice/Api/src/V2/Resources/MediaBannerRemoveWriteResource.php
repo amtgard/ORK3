@@ -12,12 +12,12 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\MediaWriteSupport;
 
 /**
- * Banner removal (W-14.3, catalog section 12): `DELETE /{entity}/{id}/banner`, five concrete paths on one handler.
+ * Banner removal (catalog section 12): `DELETE /{entity}/{id}/banner`, five concrete paths on one handler.
  *
  * Domain call (flat vocabulary, 4 -> 422, 5 -> 403): `Banner::RemoveBanner` with `Token`, `Type` (`Player` | `Park` | `Kingdom` | `Unit` | `Event`) and
  * `Id`. It deletes the `.jpg` and the `.png`, resets the flag and the settings (logo on, vignette on, 50/50), busts the event search cache for an event
  * and writes its own audit row, so the wrapper adds none. Removing a banner that is not there succeeds. Authority is the route's policy (the entity's edit
- * authority; events also admit staff who can manage, P3-37d) and the domain's `canEditBanner`, which refuses a Legend's record.
+ * authority; events also admit staff who can manage) and the domain's `canEditBanner`, which refuses a Legend's record.
  */
 final class MediaBannerRemoveWriteResource
 {

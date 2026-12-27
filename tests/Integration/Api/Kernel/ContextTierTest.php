@@ -13,7 +13,7 @@ use Ork\Api\Kernel\Tier;
 use Ork\Api\Policy\PolicySupport;
 use PHPUnit\Framework\TestCase;
 
-/** G-17: the admin tier needs admin:read among the effective scopes; otherwise the tier is capped at officer. */
+/** The admin tier needs admin:read among the effective scopes; otherwise the tier is capped at officer. */
 final class ContextTierTest extends TestCase
 {
     private mixed $gate = null;

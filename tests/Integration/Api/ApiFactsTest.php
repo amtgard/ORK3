@@ -110,7 +110,7 @@ final class ApiFactsTest extends TestCase
         $this->assertNull($this->facts->player_scope(self::MISS));
     }
 
-    /** H-08: the batch read answers exactly what player_scope answers per id, and primes its memo. */
+    /** The batch read answers exactly what player_scope answers per id, and primes its memo. */
     public function testPlayerScopesBatchMatchesPlayerScope(): void
     {
         $designed = $this->player(['restricted' => 1]);
@@ -194,7 +194,7 @@ final class ApiFactsTest extends TestCase
     }
 
     /**
-     * CL-P3A (W-03 C-1): a revoked award is held by nobody (mundane_id 0), so its owner falls back to stripped_from, the
+     * A revoked award is held by nobody (mundane_id 0), so its owner falls back to stripped_from, the
      * player it was taken from. player_id stays the holder, so a revoked row is never "held" by the fallback.
      */
     public function testAwardRowOwnerFallsBackToStrippedFrom(): void
@@ -221,7 +221,7 @@ final class ApiFactsTest extends TestCase
             $this->assertSame(['court_id' => $c], $this->facts->court_child_scope($kind, $id), $kind);
             $this->assertNull($this->facts->court_child_scope($kind, self::MISS), $kind);
         }
-        // W-00.2 (P3-05): an artisan also names its line, so /courts/{c}/lines/{l}/artisans/{a} can prove a belongs to l.
+        // An artisan also names its line, so /courts/{c}/lines/{l}/artisans/{a} can prove a belongs to l.
         $this->assertSame(['court_id' => $c, 'line_id' => $line], $this->facts->court_child_scope('artisan', $art));
         $this->assertNull($this->facts->court_child_scope('artisan', self::MISS));
         $this->expectException(InvalidArgumentException::class);
@@ -316,7 +316,7 @@ final class ApiFactsTest extends TestCase
                 ['scope_type' => 'ork', 'scope_id' => 0, 'kingdom_id' => 0],
             ],
             'notification' => [$this->fx->insert('notification', ['mundane_id' => $p]), ['player_id' => $p]],
-            // W-00.2 (P3-05): a kingdom's bonus-credit granter row.
+            // A kingdom's bonus-credit granter row.
             'bonus_granter' => [
                 $this->fx->insert('bonus_credit_granter', ['kingdom_id' => $this->kingdom, 'mundane_id' => $p, 'category_id' => 0, 'added_by' => $author, 'added_at' => '2026-12-01 00:00:00']),
                 ['kingdom_id' => $this->kingdom, 'player_id' => $p],
@@ -356,7 +356,7 @@ final class ApiFactsTest extends TestCase
         $kl = $this->facts->child_scope('attendance_link', $kingdomLink);
         $this->assertSame([7, 0], [$pl['park_id'], $pl['kingdom_id']]);
         $this->assertSame([0, 7], [$kl['park_id'], $kl['kingdom_id']]);
-        // CL-P3A: only an event link carries its occurrence; a park or kingdom link reads 0, as do its other typed ids.
+        // Only an event link carries its occurrence; a park or kingdom link reads 0, as do its other typed ids.
         $this->assertSame([0, 0], [$pl['occurrence_id'], $kl['occurrence_id']]);
 
         // A grant carrying both ids is a park grant: the kingdom id must read 0.

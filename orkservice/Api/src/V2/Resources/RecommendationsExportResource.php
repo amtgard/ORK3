@@ -11,9 +11,9 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\Csv;
 
 /**
- * Recommendations read, part 3 (catalog section 10, R-15.2): the CSV export of the Recommendations Manager.
+ * Recommendations read, part 3 (catalog section 10): the CSV export of the Recommendations Manager.
  *
- * The operation id keeps `Export` so the sensitive-read audit tags every call (P2-37). Rows come from the same paged
+ * The operation id keeps `Export` so the sensitive-read audit tags every call. Rows come from the same paged
  * reader as the list, with the Principal's token (Monarchy Only rows only for the officers they are meant for),
  * streamed in 500-group batches as the website's export does. Every free-text cell (personas, park, award and court
  * names, reasons) is formula-escaped: a cell starting with `=`, `+`, `-`, `@` gets a

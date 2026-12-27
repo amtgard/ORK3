@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * A second (a supporting voice) on a recommendation (R-15). Attributes only. Seconds are read only after the
+ * A second (a supporting voice) on a recommendation. Attributes only. Seconds are read only after the
  * recommendation itself passed RecommendationVisibility and the kingdom gate; the website's recommendations panel shows
  * the supporter and the notes to everyone who may see the recommendation, so the fields are `public`.
  */

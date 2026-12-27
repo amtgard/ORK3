@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/courts/{court_id} (W-16.1, P3-39). Attributes only. The court's scope, status, mode, print stamp and creator are
+ * Body of PATCH /v2/courts/{court_id}. Attributes only. The court's scope, status, mode, print stamp and creator are
  * not here: status, mode and printed have their own routes, and the scope never changes (`additionalProperties: false` makes any of
  * them a 422).
  */

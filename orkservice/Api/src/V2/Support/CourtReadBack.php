@@ -9,7 +9,7 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
 /**
- * The read-back every court write ends with (P3-14, W-16; reused by W-17): the court, or one of its lines, as `GET /courts/{id}`
+ * The read-back every court write ends with (reused by W-17): the court, or one of its lines, as `GET /courts/{id}`
  * and `GET /courts/{id}/lines` present them to the same caller, through the uncached domain getters of `ApiDataCourts::court_agenda`
  * (never `Context::cached()`), so the body carries the line's NEW `etag` and the viewer's own recommendation masking. A row that
  * is gone after a successful write is a 404 (a concurrent delete), never a 500.

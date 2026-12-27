@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/kingdoms/{kingdom_id}/bonus-credit-granters (W-22.2). Attributes only. The appointing officer is the
+ * Body of POST /v2/kingdoms/{kingdom_id}/bonus-credit-granters. Attributes only. The appointing officer is the
  * caller, never an input.
  */
 #[OA\Schema(

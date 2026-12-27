@@ -13,14 +13,14 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\SurveyWriteSupport;
 
 /**
- * Surveys family, write side part 2 (catalog section 16, W-18): the pages and questions of a survey's structure. Images, options
+ * Surveys family, write side part 2 (catalog section 16): the pages and questions of a survey's structure. Images, options
  * and the Markdown preview are in `SurveyStructureMediaWriteResource`.
  *
- * Authority (P3-41a): the Survey structure writers check NONE. The route's `survey.manage` policy is the whole gate:
+ * Authority: the Survey structure writers check NONE. The route's `survey.manage` policy is the whole gate:
  * `/surveys/{survey_id}/...` routes name the survey in the path (403 to a refused caller of an existing survey, 404 for an
- * unknown one), and a page or question id is resolved to its survey through a PARENTLESS fact (404 on any refusal, CO-4), so
+ * unknown one), and a page or question id is resolved to its survey through a PARENTLESS fact (404 on any refusal), so
  * another kingdom's page answers exactly as a missing one. Every route sends the domain only the keys it validated, hands it
- * `$ctx->actorId()` through the wrapper (`setActor`, so the activity log names the actor, CO-8) and reads the result back
+ * `$ctx->actorId()` through the wrapper (`setActor`, so the activity log names the actor) and reads the result back
  * through `SurveyMapping` (the same mapper as `GET /surveys/{survey_id}`).
  *
  * Per-call map (all through `ApiDataSurveys`, standard flat vocabulary; the structure lock text and `A survey needs at least one

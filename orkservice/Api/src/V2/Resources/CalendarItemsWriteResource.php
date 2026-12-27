@@ -16,24 +16,24 @@ use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Calendar item writes (catalog section 8, task W-13, ruling P3-35): create, update and delete a park or kingdom item.
+ * Calendar item writes (catalog section 8): create, update and delete a park or kingdom item.
  *
  * Policy `calendar_item.manage`, the same rule as `CalendarItem::canManage` (create authority on the item's park, else its
  * kingdom). The create names its scope in the body (`park: body.park_id, kingdom: body.kingdom_id`, the park wins); the handler
- * then rejects both (422, P3-13), so only the authorised scope reaches the domain, and fills the kingdom in from the park (the
+ * then rejects both (422), so only the authorised scope reaches the domain, and fills the kingdom in from the park (the
  * domain trusts the kingdom over the park when both are sent). With neither id the policy has nothing to authorise: 404.
  * The row routes take the scope from the stored item (`item: path.calendar_item_id`), never from the request.
  *
- * Per-call status map (P3-06), every call through `ApiDataCalendar`, which returns the standard FLAT status:
+ * Per-call status map, every call through `ApiDataCalendar`, which returns the standard FLAT status:
  *   create_item  CalendarItem::CreateCalendarItem (flat, the new id in Detail): 0 -> 201 with the re-read item; 4 (an end before
  *                the start, the wrapper's check; the domain's own name/date refusals) -> 422; 5 -> 403.
  *   update_item  CalendarItem::UpdateCalendarItem (flat): 0 -> 200 with the re-read item; -1 (wrapper: item gone) -> 404; 4 -> 422; 5 -> 403.
  *   delete_item  CalendarItem::DeleteCalendarItem (flat): 0 -> 204; -1 (wrapper) -> 404; 5 -> 403.
- * Domain request keys sent (P3-12): CreateCalendarItem `Token`, `KingdomId`, `ParkId`, `Name`, `Description`, `AllDay`,
+ * Domain request keys sent: CreateCalendarItem `Token`, `KingdomId`, `ParkId`, `Name`, `Description`, `AllDay`,
  * `EventStart`, `EventEnd`, `IsOfficerOnly`, `IsLocalsOnly`, `Color`; UpdateCalendarItem the same without the two scope ids and
  * with `CalendarItemId`; DeleteCalendarItem `Token`, `CalendarItemId`. `created_by` is the actor (the domain's own).
  *
- * Read-back (P3-14): every success body is the `CalendarItem` of `GET /calendar-items/{id}`, mapped by `Support/CalendarItemMapping`
+ * Read-back: every success body is the `CalendarItem` of `GET /calendar-items/{id}`, mapped by `Support/CalendarItemMapping`
  * and presented with the same Subject, through the uncached `CalendarItem::GetCalendarItem`.
  */
 final class CalendarItemsWriteResource

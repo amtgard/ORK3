@@ -15,13 +15,13 @@ use Ork\Api\V2\Support\UnitMapping;
 use Ork\Api\V2\Support\UnitWriteSupport;
 
 /**
- * Units family, write side, part 1 (catalog section 6; Phase 3 W-09.1): create a unit, change its details, retire or
+ * Units family, write side, part 1 (catalog section 6): create a unit, change its details, retire or
  * restore it, convert it between household and company. Every route that returns a unit answers exactly as
  * `GET /v2/units/{unit_id}` does (UnitMapping).
  *
- * Domain calls (P3-06 map): Unit::CreateUnit, SetUnit, RetireUnit, RestoreUnit, ConvertToHousehold and ConvertToCompany
+ * Domain calls: Unit::CreateUnit, SetUnit, RetireUnit, RestoreUnit, ConvertToHousehold and ConvertToCompany
  * all answer a FLAT standard status (0 ok, 4 -> 422, 5 -> 403), so they go through DomainResult::flat()->orThrow().
- * CreateUnit's Success($id) carries the new id in Detail. Domain request keys sent (P3-12), built key by key:
+ * CreateUnit's Success($id) carries the new id in Detail. Domain request keys sent, built key by key:
  *   CreateUnit      Token, Name, Type ('Company'|'Household'), Description, History, Url, Heraldry (always '': a heraldry upload is
  *                   its own route), Anonymous (always false: the creator is never left off the roster)
  *   SetUnit         through ApiDataUnits::update_unit (read, merge, write: the domain blanks absent keys): Token, UnitId, Name,

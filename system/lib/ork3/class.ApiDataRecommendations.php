@@ -1,17 +1,16 @@
 <?php
 
 /**
- * Award recommendation writes for API v2 (orkservice/Api/src/V2/Resources/Recommendations*WriteResource.php, task W-15).
- * Every call into a Player recommendation method goes through here, so the handler sees the standard FLAT status
- * (P3-06): ['Status' => 0|3|4|5|-1, 'Detail' => ...]; a 422 may name its input in 'Field' (the API property name);
+ * Award recommendation writes for API v2 (orkservice/Api/src/V2/Resources/Recommendations*WriteResource.php).
+ * Every call into a Player recommendation method goes through here, so the handler sees the standard FLAT status: ['Status' => 0|3|4|5|-1, 'Detail' => ...]; a 422 may name its input in 'Field' (the API property name);
  * 'Busy' => true when a named lock was not granted in time (503).
  *
  * The handler runs the read gate first (RecommendationMapping::requireVisible: Monarchy Only plus the private-kingdom
- * gate, P3-38a), so a recommendation the caller may not see never reaches a method here. What the Player methods still
+ * gate), so a recommendation the caller may not see never reaches a method here. What the Player methods still
  * refuse after that gate is an authority or state refusal, which they report as InvalidParameter (4); each wrapper
  * remaps it (the per-method map is in each docblock).
  *
- * Request keys are built one by one (P3-12): `FromProfile` (the Legend bypass) is never sent.
+ * Request keys are built one by one: `FromProfile` (the Legend bypass) is never sent.
  *
  * `ork_recommendations` is MyISAM: row locks and rollback do not exist for it, so the writes that must not run twice
  * at once take a named lock (ApiNamedLock).
@@ -114,10 +113,10 @@ class ApiDataRecommendations extends Ork3
     /**
      * POST /recommendations. Checks first (422 on the field): the recipient exists and is not suspended, is not the
      * caller; the kingdom award exists and belongs to the recipient's kingdom family (their home kingdom, or its parent
-     * when it is a principality; the domain checks neither, P3-38c); the rank is 0 (none) or, for a ladder, at most the
+     * when it is a principality; the domain checks neither); the rank is 0 (none) or, for a ladder, at most the
      * ladder's top rank. Then, under a named lock per (author, recipient, kingdom award, rank) so two concurrent
      * requests cannot both pass the domain's duplicate check, Player::AddAwardRecommendation, and the new id is read
-     * back by (author, recipient, kingdom award, rank, live) (the domain returns none, P3-38c).
+     * back by (author, recipient, kingdom award, rank, live) (the domain returns none).
      *
      * Domain map: 0 -> 0 with RecommendationId; 4 naming Monarchy Only -> 422 on monarchy_only; any other 4 (already
      * recommended by this author, already held, ladder topped out) -> 3 (409); 5 (a Legend, Legend::REFUSED) -> 5.
@@ -200,8 +199,8 @@ class ApiDataRecommendations extends Ork3
     }
 
     /**
-     * DELETE /recommendations/{id}: dismiss, never as granted (P3-12). The author, the recipient
-     * and officers with create over the recipient's park may (RT-23). Domain map: 0 -> 0; 4 (after the read gate the
+     * DELETE /recommendations/{id}: dismiss, never as granted. The author, the recipient
+     * and officers with create over the recipient's park may. Domain map: 0 -> 0; 4 (after the read gate the
      * only one left is the authority refusal) -> 5; 5 -> 5.
      */
     public function dismiss_rec(string $token, int $rec_id): array
@@ -216,7 +215,7 @@ class ApiDataRecommendations extends Ork3
      * recommendation, where it is -1: dismissed recommendations are listed to officers only, so a refused caller must
      * not tell a dismissed one from a missing one.
      *
-     * Only a dismissal is restored (CL-P3C, W-15 M-3): a recommendation closed as granted is 3 (409) to an officer who could
+     * Only a dismissal is restored: a recommendation closed as granted is 3 (409) to an officer who could
      * otherwise restore it (-1 to anyone else, as above), so it can never go onto a court line or be granted a second time.
      * See `closed_as_granted` for what counts.
      */
@@ -392,10 +391,10 @@ class ApiDataRecommendations extends Ork3
      * fulfilled. Checks: the kingdom award is the recipient's (422); under the honor's grant lock
      * (ApiDataAwards::grant_lock_name, so it serialises with grants of the same honor), the recipient holds an unrevoked
      * grant of the honor dated on or after the oldest live recommendation the caller may see (409 otherwise: no
-     * "granted" notice for an old instance of a repeatable award, fix round 1 I-2). Only the recommendations the caller
+     * "granted" notice for an old instance of a repeatable award). Only the recommendations the caller
      * may see (Monarchy Only; the handler has already refused a private kingdom's recommendations to a caller without
-     * kingdom create, I-3) and made on or before that grant are closed, each through Player::grant_recommendation_by_id with
-     * the caller's token, the grant path Player::ResolveRecommendationCluster uses (P3-12). ResolveRecommendationCluster itself is not called: it closes every live member whatever
+     * kingdom create) and made on or before that grant are closed, each through Player::grant_recommendation_by_id with
+     * the caller's token, the grant path Player::ResolveRecommendationCluster uses. ResolveRecommendationCluster itself is not called: it closes every live member whatever
      * its date.
      *
      * @return array flat status; on success Resolved (closed now) and Remaining (live members the caller may see, left
@@ -423,7 +422,7 @@ class ApiDataRecommendations extends Ork3
             }
             $granted = $this->latest_grant_date($player_id, $ka_id, $rank);
             if ($granted !== null) {
-                $granted = min($granted, $this->today()); // a (legacy) future-dated grant counts as given today (CL-P3C)
+                $granted = min($granted, $this->today()); // a (legacy) future-dated grant counts as given today
             }
             if ($granted === null || strcmp($granted, (string)reset($live)) < 0) {
                 return ['Status' => 3, 'Detail' => 'The player holds no grant of this award and rank given on or after its open recommendations; grant it first.'];
@@ -437,17 +436,17 @@ class ApiDataRecommendations extends Ork3
 
     /**
      * THE close path for a granted honour's recommendations, shared by `resolve_cluster` and court finalize
-     * (`ApiDataCourts::finalize_court`, W-17 follow-up): closes, as granted, each live recommendation of the (recipient, kingdom
+     * (`ApiDataCourts::finalize_court`): closes, as granted, each live recommendation of the (recipient, kingdom
      * award, rank) cluster that $actor_id may see (Monarchy Only) and that was made on or before $granted (the grant's date,
      * Y-m-d, capped at today on the database clock), through Player::grant_recommendation_by_id with the caller's token. Each one's liveness is
-     * re-read just before it is closed and a recommendation closed meanwhile is skipped (review N-3: no second "granted"
+     * re-read just before it is closed and a recommendation closed meanwhile is skipped (no second "granted"
      * notice). When the recipient's kingdom keeps recommendations private, only its kingdom create officers may close them
-     * (the read gate's private-kingdom step, P2-13): anyone else closes nothing (`Gated`), and is told nothing.
+     * (the read gate's private-kingdom step): anyone else closes nothing (`Gated`), and is told nothing.
      *
      * The CALLER MUST HOLD the honour's grant lock (ApiDataAwards::grant_lock_name); this method never takes it, because
      * GET_LOCK is re-entrant per connection and one release would leave a second acquisition held.
      *
-     * $named_rec (W-03, wave 3C review I-3): the recommendation a grant names is closed whatever its date: it is the one granted.
+     * $named_rec: the recommendation a grant names is closed whatever its date: it is the one granted.
      *
      * @return array{Resolved:int,Remaining:int,Gated:bool} Remaining: live members the caller may see still open afterwards
      */
@@ -456,7 +455,7 @@ class ApiDataRecommendations extends Ork3
         if (!$this->private_gate_allows($actor_id, $player_id)) {
             return ['Resolved' => 0, 'Remaining' => 0, 'Gated' => true];
         }
-        // The grant counts as given no later than today (CL-P3C): a future date never closes a recommendation made after today.
+        // The grant counts as given no later than today: a future date never closes a recommendation made after today.
         $granted = min(substr($granted, 0, 10), $this->today());
         $vis = Ork3::$Lib->recommendationvisibility;
         $resolved = 0;
@@ -477,7 +476,7 @@ class ApiDataRecommendations extends Ork3
     }
 
     /**
-     * THE rank rule (wave 3C review I-1), one rule for a court line drawn from a recommendation (add and stage), a W-03 grant
+     * THE rank rule, one rule for a court line drawn from a recommendation (add and stage), an award grant
      * from one, and what fulfils one (restore, `closed_as_granted`): a grant or line at $rank answers a recommendation at
      * $rec_rank when it is that rank or higher. Unranked awards are rank 0 on both sides, so they always match.
      */
@@ -487,10 +486,10 @@ class ApiDataRecommendations extends Ork3
     }
 
     /**
-     * The private-kingdom step of the read gate (RecommendationMapping::recsPublic, P2-13) for any route that reads or closes
+     * The private-kingdom step of the read gate (RecommendationMapping::recsPublic) for any route that reads or closes
      * a recipient's recommendations outside `/recommendations/{id}`: true when the recipient's kingdom keeps them public
      * (`AwardRecsPublic`, default public), or $actor_id has kingdom create authority there; false for an unknown or suspended
-     * recipient. Shared by the cluster close, court lines (`ApiDataCourts::add_line`) and W-03 grants (wave 3C review I-2).
+     * recipient. Shared by the cluster close, court lines (`ApiDataCourts::add_line`) and award grants.
      */
     public function private_gate_allows(int $actor_id, int $player_id): bool
     {
@@ -552,7 +551,7 @@ class ApiDataRecommendations extends Ork3
 
     /**
      * The kingdom award: whether it is the recipient's (an award of their own home kingdom, or of its parent kingdom when
-     * the home is a principality; never a child or sibling principality's, fix round 1 M-2), and its top rank (0 for an
+     * the home is a principality; never a child or sibling principality's), and its top rank (0 for an
      * unranked award).
      */
     private function kingdom_award(int $ka_id, array $who): ?array
@@ -624,7 +623,7 @@ class ApiDataRecommendations extends Ork3
      * The live recommendations of one (recipient, kingdom award, rank) cluster that `$actor` may see
      * (RecommendationVisibility::canSee, the gate requireVisible starts with; the private-kingdom gate is the handler's),
      * oldest first: [recommendation id => date recommended (Y-m-d, '' when none)]. Rank as the domain reads it,
-     * COALESCE(rank, 0) (fix round 1 M-1).
+     * COALESCE(rank, 0).
      */
     private function live_cluster(int $actor_id, int $player_id, int $ka_id, int $rank): array
     {

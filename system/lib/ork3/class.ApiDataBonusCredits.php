@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Bonus-credit READ wrappers for API v2 (orkservice/Api/src/V2/Resources/BonusCreditsReadResource.php, ruling P2-07).
+ * Bonus-credit READ wrappers for API v2 (orkservice/Api/src/V2/Resources/BonusCreditsReadResource.php).
  *
  * The BonusCredit readers (categories, forPlayer, allowance, adoptions, granters, outsideCreditSetting) take no actor
  * and check nothing: the website enforces who may read through controller.BonusCreditAjax.php. Every method here takes
@@ -11,16 +11,16 @@
  *   - missing: ['Status' => -1, 'Error' => ...]               (maps to 404; only after the actor passed the gate where the
  *                                                              controller looks the row up first)
  *   - success: ['Status' => 0, 'Detail' => null, ...rows]
- * Each method quotes the controller lines (orkui/controller/controller.BonusCreditAjax.php) it mirrors. W-22 (Phase 3)
+ * Each method quotes the controller lines (orkui/controller/controller.BonusCreditAjax.php) it mirrors. W-22
  * reuses these. No SQL here: all reads go through BonusCredit. Public methods have an underscore (gate 5).
  *
- * Phase 4 refusal table (H-02): read_categories, read_category_credits, read_allowance, read_adoptions,
+ * Phase 4 refusal table: read_categories, read_category_credits, read_allowance, read_adoptions,
  * read_outside_setting, read_granters, read_player_credits.
  *
- * WRITE wrappers (Phase 3, W-22) follow the reads below. BonusCredit's writers take the actor and check authority
+ * WRITE wrappers follow the reads below. BonusCredit's writers take the actor and check authority
  * themselves (canDefine, canAppoint, canGrantFrom, mayChange); they answer 1 = bad request and 3 = NOT AUTHORIZED. Each
  * wrapper passes `$actor` (the handler's `$ctx->actorId()`), builds the domain request key by key (never SourceType or
- * SourceId, P3-12) and returns the standard flat vocabulary (P3-06): 0; -1 -> 404; 3 -> 409; 4 -> 422 with `Field`;
+ * SourceId) and returns the standard flat vocabulary: 0; -1 -> 404; 3 -> 409; 4 -> 422 with `Field`;
  * 5 -> 403; 1 -> 500 (logged); `Busy` -> 503. The text map is WRITE_TEXTS / WRITE_PATTERNS (write_code); the drift test
  * ApiDataBonusCreditsWriteMapTest reads every BonusCredit refusal text so a new one cannot turn into a silent 500.
  */
@@ -250,7 +250,7 @@ class ApiDataBonusCredits extends Ork3
     }
 
     // -----------------------------------------------------------------------------------------------------------------
-    // Writes (Phase 3, W-22)
+    // Writes
     // -----------------------------------------------------------------------------------------------------------------
 
     /** Seconds a write waits for the per-player, per-category lock before answering 503. */
@@ -273,7 +273,7 @@ class ApiDataBonusCredits extends Ork3
         'Credits are defined by a Kingdom or Amtgard-wide; choose which.' => [4, 'body.scope_type'],
         'Give the credit a name (up to 100 characters).' => [4, 'body.name'],
         'This Kingdom already has a credit with that name.' => [3, null],
-        // unreachable: the wrapper never sends a source (P3-12), so these would be a fault
+        // unreachable: the wrapper never sends a source, so these would be a fault
         'Bad credit source.' => [1, null],
         'Bad credit source id.' => [1, null],
         'That source already has a credit set up for this Kingdom.' => [1, null],
@@ -306,7 +306,7 @@ class ApiDataBonusCredits extends Ork3
     public const SOURCE_NAME_TAKEN = 'An archived credit with that name belongs to an automated source (a survey); choose another name.';
 
     /**
-     * The wrapper's own refusal of a hand-made change to a category an automated source owns (W-22 fix round 1, I-1):
+     * The wrapper's own refusal of a hand-made change to a category an automated source owns:
      * grant, archive, restore, a credit's class or amount, a granter row. The survey's ledger points at the category and
      * its credits, and the recorded giver is whoever switched the survey's credit on. Revoking stays allowed.
      */
@@ -314,11 +314,11 @@ class ApiDataBonusCredits extends Ork3
 
     /**
      * The wrapper's own refusal to withdraw a kingdom's adoption of a survey's Amtgard-wide category while the survey's credit
-     * is switched on in that kingdom (CL-P3D, W-22 review 2 finding 1): the survey would show credit on and grant nothing.
+     * is switched on in that kingdom (W-22 review 2 finding 1): the survey would show credit on and grant nothing.
      */
     public const SOURCE_ADOPTION_IN_USE = 'A survey\'s credit is switched on in this kingdom; switch it off on the survey before withdrawing this credit.';
 
-    /** The wrapper's own refusal of a raise on a credit whose category is archived (fix round 1, M-2). */
+    /** The wrapper's own refusal of a raise on a credit whose category is archived. */
     public const ARCHIVED_RAISE = 'This credit\'s category is archived; its amount can be lowered but not raised.';
 
     /** The wrapper's own refusal of a self-appointment. */
@@ -356,7 +356,7 @@ class ApiDataBonusCredits extends Ork3
         return [1, null];
     }
 
-    /** The named lock that serialises every grant and amount change of one category for one player (RT-22, closed for API calls). */
+    /** The named lock that serialises every grant and amount change of one category for one player (closed for API calls). */
     public static function credit_lock_name(int $category_id, int $player_id): string
     {
         return ApiNamedLock::lock_name('bonus-credit:' . $category_id . ':' . $player_id);
@@ -398,7 +398,7 @@ class ApiDataBonusCredits extends Ork3
         return $out;
     }
 
-    /** True for a category an automated source owns (a survey's): system-only through the API (I-1). */
+    /** True for a category an automated source owns (a survey's): system-only through the API. */
     private static function source_owned(?array $category): bool
     {
         return $category !== null && (string)($category['SourceType'] ?? BonusCredit::SOURCE_MANUAL) !== BonusCredit::SOURCE_MANUAL;
@@ -432,7 +432,7 @@ class ApiDataBonusCredits extends Ork3
     /**
      * BonusCredit::createCategory (Controller_BonusCreditAjax::category_create). CREATE on the kingdom, or an ORK admin
      * for an Amtgard-wide category (canDefine), checked here first so a refused caller learns nothing about the names a
-     * kingdom holds. The source is never sent (P3-12), so the category is always `manual`. The same name as an archived
+     * kingdom holds. The source is never sent, so the category is always `manual`. The same name as an archived
      * category brings that one back (Restored), with the description, amount and repeatable flag given; but an archived
      * category an automated source owns (a survey's) is never brought back or changed this way (409), so a source's
      * category cannot be re-minted by hand.
@@ -612,7 +612,7 @@ class ApiDataBonusCredits extends Ork3
 
     /**
      * BonusCredit::removeGranter (granter_remove). Kingdom CREATE (canAppoint), checked first; the route's policy has
-     * already proved the row belongs to the path's kingdom (`bonus_granter` fact, P3-05). Idempotent.
+     * already proved the row belongs to the path's kingdom (`bonus_granter` fact). Idempotent.
      *
      * @return array<string,mixed>
      */
@@ -630,8 +630,8 @@ class ApiDataBonusCredits extends Ork3
     /**
      * BonusCredit::mayChangeCredit, the one rule revoke() and update() apply (the giver, an officer or covering granter
      * over the player's own park, or the defining kingdom's people for a credit that crossed kingdoms), asked before
-     * the domain tells a revoked or archived state (M-1). One rule, one path: the domain's own public predicate (CL-P3D;
-     * it replaced a closure bound into the private mayChange).
+     * the domain tells a revoked or archived state. One rule, one path: the domain's own public predicate
+     * (it replaced a closure bound into the private mayChange).
      *
      * @param array<string,mixed> $row BonusCredit::credit()
      */
@@ -698,13 +698,13 @@ class ApiDataBonusCredits extends Ork3
         }
         if (Legend::isLegend($player_id)) {
             // The domain refuses a Legend first, for everyone (403, Legend::REFUSED; the flag is public): let it, so the
-            // pre-gate below never answers a Legend with a source's 409 (CL-P3D, W-22 review 2 finding 3). Nothing is written.
+            // pre-gate below never answers a Legend with a source's 409 (W-22 review 2 finding 3). Nothing is written.
             return $this->write_std($bc->grant($actor, $req));
         }
         $category = $bc->category($category_id);
         if ($category !== null) {
             // Authority first, with the domain's own predicates (offeredAt + canGrantFrom on the host page, the player's
-            // home park when none is named), so a caller without it gets 403 whatever the category's state (M-1).
+            // home park when none is named), so a caller without it gets 403 whatever the category's state.
             // The host default repeats BonusCredit::grant's (a named park or kingdom page, else the player's home park). The two
             // agree only because the route's schema already refuses the domain's invalid-host fallback (`scope_type` is an enum
             // of park|kingdom and `scope_id` has minimum 1): change one, change both.
@@ -733,7 +733,7 @@ class ApiDataBonusCredits extends Ork3
      * BonusCredit::update (Controller_BonusCreditAjax::update): a live credit's class or amount, nothing else (its date,
      * note, category and player stay; a credit for something else is a new grant). Who may: the officers over the
      * player's own park, the defining kingdom's people for a credit that crossed into another kingdom, or whoever gave it,
-     * for as long as it lives (mayChange, RT-25). The amount stays within the allowance with this credit's own amount not
+     * for as long as it lives (mayChange). The amount stays within the allowance with this credit's own amount not
      * counted. An absent field is unchanged; nothing to change answers Changed false. Serialised with grants of the same
      * category for the same player (the category and player of a credit never change, so the early read only picks the
      * lock; the domain re-reads everything under it).
@@ -751,7 +751,7 @@ class ApiDataBonusCredits extends Ork3
             return self::missing('Credit not found.');
         }
         if (!$this->may_change($bc, $actor, $row)) {
-            return self::refuse(); // before any revoked or archived state is told (M-1)
+            return self::refuse(); // before any revoked or archived state is told
         }
         $req = [];
         if ($class_id !== null) {
@@ -779,7 +779,7 @@ class ApiDataBonusCredits extends Ork3
     }
 
     /**
-     * BonusCredit::revoke (Controller_BonusCreditAjax::revoke): the same people who may change it (mayChange, RT-25), and
+     * BonusCredit::revoke (Controller_BonusCreditAjax::revoke): the same people who may change it (mayChange), and
      * a Legend's credit only by those who may manage the Legend. Idempotent: revoking a revoked credit changes nothing.
      *
      * @return array<string,mixed> on success BonusCreditId

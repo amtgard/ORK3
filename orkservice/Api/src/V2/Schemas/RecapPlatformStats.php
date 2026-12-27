@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Edge-network traffic figures for the week, as stored by the weekly job. Any figure is null when its source was unavailable. Attributes only (R-14). Every property is public: the website's public Recap page and its JSON show the same aggregates and award personas to a logged-out visitor. */
+/** Edge-network traffic figures for the week, as stored by the weekly job. Any figure is null when its source was unavailable. Attributes only. Every property is public: the website's public Recap page and its JSON show the same aggregates and award personas to a logged-out visitor. */
 #[OA\Schema(
     schema: 'RecapPlatformStats',
     description: 'Edge-network traffic figures for the week, as stored by the weekly job. Any figure is null when its source was unavailable.',

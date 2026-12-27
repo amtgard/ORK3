@@ -3,7 +3,7 @@
 /**
  * API v2 usage counters: one row per (UTC day, API version, key, client,
  * endpoint) in ork_api_usage, upserted per request. Day boundaries are UTC,
- * the same as the rate limiter's day windows (F-09).
+ * the same as the rate limiter's day windows.
  *
  * Counter semantics: every call counts in `calls`; a 429 counts in
  * `limited_429` only, other 4xx in `errors_4xx`, 5xx in `errors_5xx`.
@@ -71,7 +71,7 @@ class ApiUsage extends Ork3
 
     /**
      * Calls recorded for the key since 00:00 UTC today (all versions, clients and endpoints), less the ones a rate
-     * limiter refused (H-13 F-1): a 429 was never served, and counting it would let one address that keeps hammering a
+     * limiter refused: a 429 was never served, and counting it would let one address that keeps hammering a
      * published key turn its own refusals into a lockout of the key's every user until midnight UTC.
      */
     public function calls_today(int $key_id): int
@@ -127,7 +127,7 @@ class ApiUsage extends Ork3
         return $this->grouped('client', $filters, $limit);
     }
 
-    // ---- needs-attention panel (H-07) -------------------------------------
+    // ---- needs-attention panel -------------------------------------
 
     public const ATTN_ERROR_5XX_RATE = 0.02;
     public const ATTN_ERROR_4XX_RATE = 0.30;
@@ -193,7 +193,7 @@ class ApiUsage extends Ork3
                 }
             }
             $quota = $this->effective_quota($byId[$id]);
-            $served = max(0, $calls - (int)$u['limited_429']); // what the quota counts (calls_today, H-13 F-1)
+            $served = max(0, $calls - (int)$u['limited_429']); // what the quota counts (calls_today)
             if ($quota > 0 && $served >= $quota * self::ATTN_QUOTA_FRACTION) {
                 $add('quota_near', $served >= $quota ? 'high' : 'medium', $id, 0, sprintf('%d of %d daily calls used (%.0f%%).', $served, $quota, $served / $quota * 100));
             }
@@ -516,7 +516,7 @@ class ApiUsage extends Ork3
         return $parts ? ' WHERE ' . implode(' AND ', $parts) : '';
     }
 
-    // ---- v1 usage and readiness (V-10) ----------------------------------------------------
+    // ---- v1 usage and readiness ----------------------------------------------------
     // Information for the ORK-admin retirement dashboard. It measures; it never schedules
     // anything (decision U2: v1 is deprecated, with no Sunset date). v1 rows are
     // ork_api_usage rows with api_version = 1; v2 rows have api_version = 2.

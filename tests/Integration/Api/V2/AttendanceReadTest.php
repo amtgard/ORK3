@@ -62,7 +62,7 @@ final class AttendanceReadTest extends ApiTestCase
         return $this->call('GET', $path, $opts);
     }
 
-    // ---- R-10.1: park attendance ------------------------------------------------------------------------------------
+    // ---- park attendance ------------------------------------------------------------------------------------
 
     public function testBoundaryCasesParkRoutes(): void
     {
@@ -115,7 +115,7 @@ final class AttendanceReadTest extends ApiTestCase
         $r = $this->get("/v2/parks/{$w->park}/attendance", ['key' => self::READ_KEY, 'actor' => $w->admin, 'query' => ['date' => self::D1]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $by = array_column($this->json($r)['data'], null, 'attendance_id');
-        // The admin key lacks admin:read (G-17), so the admin is an officer: sees the note, and the draft.
+        // The admin key lacks admin:read, so the admin is an officer: sees the note, and the draft.
         $this->assertSame('late arrival', $by[$this->att['stranger']]['note']);
         $this->assertSame($w->eventOfficer, $by[$this->att['stranger']]['entered_by_id']);
         $this->assertSame($w->draft, $by[$this->att['draft']]['event_id']);
@@ -128,8 +128,8 @@ final class AttendanceReadTest extends ApiTestCase
     }
 
     /**
-     * H-13 F-4: a player's attendance list named a draft event (id, name and occurrence) to any key holder, while every
-     * other list hides drafts (P2-28). Hidden unless the caller may see the draft; published events are unchanged.
+     * A player's attendance list named a draft event (id, name and occurrence) to any key holder, while every
+     * other list hides drafts. Hidden unless the caller may see the draft; published events are unchanged.
      */
     public function testPlayerAttendanceHidesADraftEventFromThoseWhoMayNotSeeIt(): void
     {
@@ -245,7 +245,7 @@ final class AttendanceReadTest extends ApiTestCase
         $this->assertProblem($this->get('/v2/parks/2147000000/attendance/field-count'), 404, 'not_found');
     }
 
-    // ---- R-10.2: averages, day type, occurrence attendance, last class ---------------------------------------------
+    // ---- averages, day type, occurrence attendance, last class ---------------------------------------------
 
     private const ACCOUNT_KEY = ['key_type' => 'secret', 'scopes' => ['account']];
 
@@ -328,11 +328,11 @@ final class AttendanceReadTest extends ApiTestCase
     {
         $w = $this->w;
         $ok = ['key' => self::READ_KEY];
-        // A child id under the wrong parent, an unknown occurrence and an unknown event: 404 (P2-04).
+        // A child id under the wrong parent, an unknown occurrence and an unknown event: 404.
         $this->assertProblem($this->get("/v2/events/{$w->kingdomEvent}/occurrences/{$w->publishedOcc}/attendance", $ok), 404, 'not_found');
         $this->assertProblem($this->get("/v2/events/{$w->published}/occurrences/2147000000/attendance", $ok), 404, 'not_found');
         $this->assertProblem($this->get("/v2/events/2147000000/occurrences/{$w->publishedOcc}/attendance", $ok), 404, 'not_found');
-        // The draft occurrence (P2-28d): 404 with no actor and for a stranger, 200 for its creator and for an event officer.
+        // The draft occurrence: 404 with no actor and for a stranger, 200 for its creator and for an event officer.
         $draft = "/v2/events/{$w->draft}/occurrences/{$w->draftOcc}/attendance";
         $this->assertProblem($this->get($draft, $ok), 404, 'not_found');
         $this->assertProblem($this->get($draft, $ok + ['actor' => $w->stranger]), 404, 'not_found');
@@ -359,7 +359,7 @@ final class AttendanceReadTest extends ApiTestCase
         $this->assertSame(['class_id' => null, 'class_name' => null], $this->json($other)['data']);
     }
 
-    // ---- R-10.3: attendance links ----------------------------------------------------------------------------------
+    // ---- attendance links ----------------------------------------------------------------------------------
 
     private const WRITE_KEY = ['key_type' => 'secret', 'scopes' => ['attendance:write']];
 
@@ -449,7 +449,7 @@ final class AttendanceReadTest extends ApiTestCase
         $withOcc = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $staff, 'query' => ['event_id' => $w->published, 'occurrence_id' => $w->publishedOcc]]);
         $this->assertSame(200, $withOcc->status, (string) $withOcc->body);
         $this->assertCount(1, $this->json($withOcc)['data']);
-        // link_token is authenticated tier (fix round 1): everyone the policy admits, event staff included, sees it.
+        // link_token is authenticated tier: everyone the policy admits, event staff included, sees it.
         $this->assertSame([$this->tok['event']], array_column($this->json($withOcc)['data'], 'link_token'));
         $this->assertArrayHasKey('link_token', $this->json($e)['data'][0]);
         $noOcc = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $staff, 'query' => ['event_id' => $w->published]]);
@@ -468,7 +468,7 @@ final class AttendanceReadTest extends ApiTestCase
                 }
             }
         }
-        // An occurrence that is not the event's: 404 for a caller the event allows (P2-04).
+        // An occurrence that is not the event's: 404 for a caller the event allows.
         $this->assertProblem($this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $this->eventCreateHolder, 'query' => ['event_id' => $w->published, 'occurrence_id' => $w->kingdomOcc]]), 404, 'not_found');
         $this->assertProblem($this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $w->admin, 'query' => ['scope_type' => 'park', 'scope_id' => 2147000000]]), 404, 'not_found');
     }

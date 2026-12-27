@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * An artisan credited on a reported honor. Attributes only. Every property is `authenticated`: court reports are login-only on the website (P2-08), so
+ * An artisan credited on a reported honor. Attributes only. Every property is `authenticated`: court reports are login-only on the website, so
  * the route requires a signed-in caller and the tier keeps the fields from an anonymous one.
  */
 #[OA\Schema(

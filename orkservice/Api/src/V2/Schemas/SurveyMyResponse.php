@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The caller's own sent answers, while they may change them (W-19.1, CO-1). Attributes only. Every property is
+ * The caller's own sent answers, while they may change them. Attributes only. Every property is
  * `authenticated`: the route needs a signed-in caller and finds the response by the caller alone.
  */
 #[OA\Schema(

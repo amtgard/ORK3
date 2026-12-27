@@ -11,7 +11,7 @@ declare(strict_types=1);
  * Personas (all homed at park P1 of kingdom K1):
  *   closed      no opt-ins                       the default stranger-facing case
  *   open        opted in to given name + email   (not surname)
- *   restricted  restricted=1, opted in to all    names must vanish for strangers, the player is never hidden (P2-03)
+ *   restricted  restricted=1, opted in to all    names must vanish for strangers, the player is never hidden
  *   suspended   suspended=1 with a reason        suspended_until is public, the reason and start are not
  *
  * Viewers: anon (a key, no actor), stranger (signed in, home K2/P2, no authority), self (the persona itself),

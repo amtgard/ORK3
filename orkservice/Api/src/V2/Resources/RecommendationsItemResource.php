@@ -12,11 +12,11 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 
 /**
- * Recommendations read, part 2 (catalog section 10, R-15.2): one recommendation and its seconds.
+ * Recommendations read, part 2 (catalog section 10): one recommendation and its seconds.
  *
  * Both answer 404, never 403, for a recommendation the caller may not see, so neither is an existence oracle: the gate
  * is RecommendationMapping::requireVisible (Monarchy Only; a dismissed recommendation or a suspended recipient is not
- * live; the P2-13 private-kingdom gate, without which rec ids, being sequential, would read a private kingdom one by
+ * live; the private-kingdom gate, without which rec ids, being sequential, would read a private kingdom one by
  * one). Officers list dismissed ones through /recommendations/deleted.
  * Seconds are fetched only after all three, through the in-process reader `seconds_for_recommendations` (the
  * JSON-exposed GetSecondsForRecommendations drops Monarchy Only recommendations the caller already proved it may see).

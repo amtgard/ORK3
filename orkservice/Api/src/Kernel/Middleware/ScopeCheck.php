@@ -13,7 +13,7 @@ use Ork\Api\Kernel\Response;
 /**
  * 3.10 position 13: the matched route's scope must be among the principal's effective scopes.
  * Only an explicit 'public' is public; a route without a scope fails closed (a LogicException,
- * rendered as 500), as PolicyCheck does for a route without a policy (F-30 G-16).
+ * rendered as 500), as PolicyCheck does for a route without a policy.
  */
 final class ScopeCheck implements Middleware
 {

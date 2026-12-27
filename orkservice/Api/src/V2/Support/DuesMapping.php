@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Ork\Api\V2\Support;
 
 /**
- * The dues-entry mapper (schema `PlayerDuesEntry`), shared by the Phase 2 read (`GET /players/{player_id}/dues`)
- * and the W-04 writes, whose 201 and 200 bodies re-read the row and present it exactly as the list does (P3-14).
- * Moved from `PlayerPrivateResource::listDues`; the normalisers are `Values` (J-7).
+ * The dues-entry mapper (schema `PlayerDuesEntry`), shared by the read (`GET /players/{player_id}/dues`)
+ * and the writes, whose 201 and 200 bodies re-read the row and present it exactly as the list does.
+ * Moved from `PlayerPrivateResource::listDues`; the normalisers are `Values`.
  */
 final class DuesMapping
 {

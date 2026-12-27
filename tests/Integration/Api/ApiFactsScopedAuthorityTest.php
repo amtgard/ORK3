@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * ApiFacts::scoped_authority (W-00.2, U-P3-2): Authorization::HasAuthority without the global-admin short-circuit.
+ * ApiFacts::scoped_authority: Authorization::HasAuthority without the global-admin short-circuit.
  * For every caller who is not a global admin it must give exactly HasAuthority's answer, over every scope type, role,
  * cascade (park -> kingdom, principality -> parent, event -> kingdom/park/owner) and refusal; for a global admin it
  * must give the answer of the same person without the global grant.

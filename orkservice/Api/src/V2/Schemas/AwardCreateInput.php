@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/awards (W-26). Attributes only. */
+/** Body of POST /v2/awards. Attributes only. */
 #[OA\Schema(
     schema: 'AwardCreateInput',
     description: 'A new award or title for the global catalogue. `is_ladder` and `is_title` are fixed at creation: they cannot be changed afterwards.',

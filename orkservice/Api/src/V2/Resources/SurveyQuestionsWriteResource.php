@@ -13,9 +13,9 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\SurveyWriteSupport;
 
 /**
- * Surveys family, write side part 3 (catalog section 16, W-18): the questions of a survey page. Same authority rule as
- * `SurveyStructureWriteResource` (P3-41a): the writers check no authority, so a `survey.manage` policy through a PARENTLESS
- * page or question fact is the whole gate (404 on any refusal, CO-4) and every route reads back through `SurveyMapping`.
+ * Surveys family, write side part 3 (catalog section 16): the questions of a survey page. Same authority rule as
+ * `SurveyStructureWriteResource`: the writers check no authority, so a `survey.manage` policy through a PARENTLESS
+ * page or question fact is the whole gate (404 on any refusal) and every route reads back through `SurveyMapping`.
  *
  * Per-call map (all through `ApiDataSurveys`, standard flat vocabulary):
  *   POST   /survey-pages/{id}/questions         Survey::questionAdd(survey, page, type, after)
@@ -24,7 +24,7 @@ use Ork\Api\V2\Support\SurveyWriteSupport;
  *   DELETE /survey-questions/{id}               Survey::questionDelete(question)
  *   POST   /survey-questions/{id}/duplicate    Survey::questionDuplicate(question)
  *   POST   /survey-questions/{id}/moves        Survey::questionMove(question, page, index)   (the page must be the question's own survey's)
- * `questionUpdate` retypes FIRST and commits before it validates the other fields (P3-41h), so the wrapper validates every field
+ * `questionUpdate` retypes FIRST and commits before it validates the other fields, so the wrapper validates every field
  * (prompt, image, settings for the resulting type, show-if) before the call: a refusal leaves the question as it was.
  */
 final class SurveyQuestionsWriteResource

@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 require_once DIR_UI . 'controller/controller.ApiDocs.php';
 
 /**
- * Controller_ApiDocs (F-26): logged-in rendering data, the third-party-script flag, and the
+ * Controller_ApiDocs: logged-in rendering data, the third-party-script flag, and the
  * template's pinned RapiDoc integrity. The constructor is skipped (it boots every model), and
  * require_login() sees a session with a user id. Logged-out redirects exit(), so they are not
  * driven here: the source-level guard in tests/Unit/ApiDocsLoginGateTest.php proves every action

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-08.2: GET /v2/search (searchAll) and GET /v2/search/locations (searchLocations), ruling P2-12. Both are public
+ * GET /v2/search (searchAll) and GET /v2/search/locations (searchLocations), ruling P2-12. Both are public
  * routes whose answer widens with a session token only in what MATCHES (never in what is returned): the leak
  * canaries assert no username, email or real name is ever in a response, and that a stranger, an anonymous caller
  * and another kingdom's officer cannot find a player by one.
@@ -11,7 +11,7 @@ declare(strict_types=1);
 final class SearchTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'publishable', 'scopes' => []];
-    /** The admin tier needs admin:read among the effective scopes (G-17). */
+    /** The admin tier needs admin:read among the effective scopes. */
     private const ADMIN_KEY = ['key_type' => 'secret', 'scopes' => ['admin:read']];
 
     private ApiFactsFixture $fx;
@@ -220,7 +220,7 @@ final class SearchTest extends ApiTestCase
         $this->assertSame([], $this->hits("Zorbatch$t", $own, 'farOfficer'));
         $this->assertSame($this->playerKeys('bold'), $this->keys($this->hits("Zorbatch$t", [], 'admin', true, self::ADMIN_KEY)));
         $this->assertSame($this->playerKeys('farp'), $this->keys($this->hits("Distant$t", [], 'admin', true, self::ADMIN_KEY)));
-        // An admin on a key without admin:read (G-17) matches only inside a named org, like an officer.
+        // An admin on a key without admin:read matches only inside a named org, like an officer.
         $this->assertSame([], $this->hits("Zorbatch$t", [], 'admin'));
         $this->assertSame($this->playerKeys('bold'), $this->keys($this->hits("Zorbatch$t", ['park_id' => $this->park], 'admin')));
         $this->assertSame([], $this->hits("Distant$t", ['park_id' => $this->park], 'admin'));

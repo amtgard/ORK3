@@ -11,8 +11,8 @@ use Ork\Api\Kernel\Problem;
 
 /**
  * Park presentation shared by the read routes (ParksResource) and the write routes (ParksWriteResource): the one place
- * a park, a park day and a park's officers are loaded from the domain and mapped to the API shape (Phase 3 P3-14:
- * moved verbatim out of ParksResource so a write answers with exactly what the matching GET returns; Phase 2 tests are
+ * a park, a park day and a park's officers are loaded from the domain and mapped to the API shape
+ * (moved verbatim out of ParksResource so a write answers with exactly what the matching GET returns; Phase 2 tests are
  * unchanged). Every loader reads uncached domain getters (GetParkDetails, GetParkDays, GetOfficers are direct reads),
  * so a write's read-back never shows stale data.
  */
@@ -82,7 +82,7 @@ final class ParkMapping
     }
 
     /**
-     * The park's officers in the five shared roles (J-2), as `GET /v2/parks/{park_id}/officers` lists them.
+     * The park's officers in the five shared roles, as `GET /v2/parks/{park_id}/officers` lists them.
      *
      * @return list<array<string,mixed>>
      */

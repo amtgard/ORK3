@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** A date in one of Amtgard's in-world year counts: the year, the month and the day of the month. Attributes only (R-07). All properties are public: the website shows them to a logged-out visitor. */
+/** A date in one of Amtgard's in-world year counts: the year, the month and the day of the month. Attributes only. All properties are public: the website shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'EraPhoeniceReckoning',
     description: 'A date in one of the in-world year counts of Amtgard: the year, the month and the day of the month.',

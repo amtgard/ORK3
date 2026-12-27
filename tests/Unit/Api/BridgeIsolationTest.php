@@ -90,7 +90,7 @@ final class BridgeIsolationTest extends TestCase
     }
 
     /**
-     * V-06: the frozen v1 method list is generated once and never again. A
+     * The frozen v1 method list is generated once and never again. A
      * changed hash means it was regenerated or hand-edited; that is a Phase 6/7
      * decision (removing entries), so it requires editing this pin on purpose.
      */

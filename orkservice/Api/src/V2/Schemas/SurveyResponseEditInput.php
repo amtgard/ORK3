@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PUT /v2/surveys/{survey_id}/responses/mine (W-19.1). Attributes only. */
+/** Body of PUT /v2/surveys/{survey_id}/responses/mine. Attributes only. */
 #[OA\Schema(
     schema: 'SurveyResponseEditInput',
     description: 'The caller\'s new answers to a response they already sent. The consent first given stays.',

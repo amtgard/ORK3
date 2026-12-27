@@ -17,19 +17,19 @@ use Ork\Api\V2\Support\UploadReader;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Player moderation writes II (W-02.2, catalog sections 3, 4 and 5): the waiver, reconciled class credits and the
+ * Player moderation writes II (catalog sections 3, 4 and 5): the waiver, reconciled class credits and the
  * kingdom and park waiver resets.
  *
- * Waiver files (P3-25c, W-00.1 review): the upload goes through `UploadReader::WAIVER` only (images re-encoded, PDFs
+ * Waiver files: the upload goes through `UploadReader::WAIVER` only (images re-encoded, PDFs
  * checked for `%PDF-` and a trailing `%%EOF` and stored unchanged, 348,000 bytes); `WaiverUrl` is always `''` (no
  * server-side fetch); the response is the `waivered` flag only, never a URL or path. This API has no waiver download
  * route: any future one must check authority first and send `Content-Type: application/pdf`, `Content-Disposition:
  * attachment`, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`, and never hand a stored waiver
- * path to a file function a `phar://` wrapper could reach (Phase 6 S-10).
+ * path to a file function a `phar://` wrapper could reach.
  *
- * Domain calls and the status map (P3-06): `Player::SetWaiver` answers the standard FLAT vocabulary (4 → 422, 5 → 403);
+ * Domain calls and the status map: `Player::SetWaiver` answers the standard FLAT vocabulary (4 → 422, 5 → 403);
  * `SetPlayerReconciledCredits` and `ResetWaivers` go through `ApiDataPlayerModeration` (class-id check and profile
- * bust; one scope id and the count). Domain request keys sent (P3-12): `Token`, `MundaneId`, `Waivered`, `Waiver`,
+ * bust; one scope id and the count). Domain request keys sent: `Token`, `MundaneId`, `Waivered`, `Waiver`,
  * `WaiverMimeType`, `WaiverUrl` (always ''); `Reconcile` [`ClassId`, `Quantity`]; `KingdomId` | `ParkId` (the other 0).
  */
 final class PlayerModerationRecordsWriteResource

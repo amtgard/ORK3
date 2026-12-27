@@ -16,20 +16,20 @@ use Ork\Api\V2\Support\UploadReader;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Heraldry uploads (W-14.1, catalog section 12): `PUT /{entity}/{id}/heraldry`, published as five concrete paths, one
+ * Heraldry uploads (catalog section 12): `PUT /{entity}/{id}/heraldry`, published as five concrete paths, one
  * per entity, each with its own id parameter and operation id; all five attribute blocks sit on the one handler below.
  *
  * Input: one multipart part named `file` and nothing else. No URL is ever taken: the domain's `HeraldryUrl` request key is
  * always sent as '' (the domain would otherwise fetch the address server side). `UploadReader::HERALDRY` sniffs the bytes,
  * re-encodes the image (EXIF and GPS gone, polyglots defeated, SVG and non-images 415) and enforces the 348,000-byte cap on
- * the input and on the re-encoded output (P3-03); the domain receives the result as its base64 `Heraldry` field with the
+ * the input and on the re-encoded output; the domain receives the result as its base64 `Heraldry` field with the
  * matching `HeraldryMimeType`, never the client's.
  *
- * Domain calls and the status map (P3-06; all answer the flat vocabulary, 4 -> 422, 5 -> 403, -1 -> 404):
- * - player: `Player::SetHeraldry` (carries the media audit, P3-37a), keys `Token`, `MundaneId`, `Heraldry`, `HeraldryMimeType`, `HeraldryUrl` ('');
+ * Domain calls and the status map (all answer the flat vocabulary, 4 -> 422, 5 -> 403, -1 -> 404):
+ * - player: `Player::SetHeraldry` (carries the media audit), keys `Token`, `MundaneId`, `Heraldry`, `HeraldryMimeType`, `HeraldryUrl` ('');
  * - park / kingdom / unit / event: `Heraldry::SetParkHeraldry` / `SetKingdomHeraldry` / `SetUnitHeraldry` / `SetEventHeraldry`, keys
  *   `Token`, `ParkId` | `KingdomId` | `UnitId` | `EventId`, `Heraldry`, `HeraldryMimeType`, `HeraldryUrl` ('').
- * The domain answers Success when nothing was stored (P3-37b), so the wrapper re-reads the flag and the file through
+ * The domain answers Success when nothing was stored, so the wrapper re-reads the flag and the file through
  * `ApiDataMedia::media_state` and answers 500 when either is missing. Authority is the route's policy and the domain's own check.
  */
 final class MediaHeraldryUploadWriteResource
@@ -139,7 +139,7 @@ final class MediaHeraldryUploadWriteResource
     {
         [$entity, $id] = MediaWriteSupport::target($request);
         MediaWriteSupport::guard($ctx, $entity, $id);
-        // One upload slot for the read and the domain's own decode (H-13 F-6).
+        // One upload slot for the read and the domain's own decode.
         $r = UploadReader::withSlot(static function () use ($request, $ctx, $entity, $id): mixed {
             $upload = UploadReader::read($request, UploadReader::HERALDRY);
             $keys = ['Token' => $ctx->token(), 'Heraldry' => $upload['base64'], 'HeraldryMimeType' => $upload['mime'], 'HeraldryUrl' => ''];
@@ -152,7 +152,7 @@ final class MediaHeraldryUploadWriteResource
             };
         });
         DomainResult::flat($r)->orThrow();
-        // Success does not prove a file was stored (P3-37b): read the flag and the file back.
+        // Success does not prove a file was stored: read the flag and the file back.
         if (!MediaWriteSupport::state($ctx, $entity, $id)['heraldry_stored']) {
             throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'Internal error');
         }

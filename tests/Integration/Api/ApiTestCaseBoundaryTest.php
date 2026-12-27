@@ -6,7 +6,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 
 /**
- * R-00.2 (P2-11): assertBoundary skips its no-key case on every scope-public route, whatever the policy, and
+ * AssertBoundary skips its no-key case on every scope-public route, whatever the policy, and
  * treats calendar_item.view as actor-optional. Synthetic routes (link_token, calendar_item.view, public, and a
  * key control) over the real kernel; the operations are not in the built spec, so operationPath is overridden.
  */
@@ -82,7 +82,7 @@ final class ApiTestCaseBoundaryTest extends ApiTestCase
         $this->assertProblem($this->call('GET', self::PATHS['fxKeyed']), 401, 'key_required');
     }
 
-    /** A-3: a valid query is merged into every case, so a route with a required query parameter can use the helper. */
+    /** A valid query is merged into every case, so a route with a required query parameter can use the helper. */
     public function testRequiredQueryParameterIsMergedIntoEveryCase(): void
     {
         $actorless = ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]];
@@ -91,7 +91,7 @@ final class ApiTestCaseBoundaryTest extends ApiTestCase
     }
 
     /**
-     * CL-P3A: $headers are sent with every case, so an idempotency-required route (whose missing key is a 400 before
+     * $headers are sent with every case, so an idempotency-required route (whose missing key is a 400 before
      * the policy's actor check) can use the helper. Without them, case 3 gets idempotency_key_required.
      */
     public function testHeadersAreSentWithEveryCase(): void

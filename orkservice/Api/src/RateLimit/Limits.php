@@ -29,7 +29,7 @@ final class Limits
 
     public const REPORT_CONCURRENCY = 4;
     public const EXPLORER_CONCURRENCY = 4;
-    /** Site-wide image decodes at once (H-13 F-6): GD's buffers sit outside memory_limit, about 10 bytes a pixel each. */
+    /** Site-wide image decodes at once: GD's buffers sit outside memory_limit, about 10 bytes a pixel each. */
     public const UPLOAD_CONCURRENCY = 4;
     public const SEMAPHORE_LEASE = 30;
     /** An explorer run is up to three statements of 10 s each plus PHP time; the slot must outlive the worst case. */
@@ -39,7 +39,7 @@ final class Limits
     public const EXPLORER_PER_ACTOR_DAY = 300; // population and awards explorers, query and export share it
     public const DISTANCE_MATRIX_PER_ACTOR_DAY = 50;
     public const WEATHER_ARCHIVE_PER_ACTOR_DAY = 50;
-    /** `GET /geocode` lookups per actor per day (W-23, P3-08); the site-wide upstream cap is ORK_API_GEOCODE_DAILY_GLOBAL. */
+    /** `GET /geocode` lookups per actor per day; the site-wide upstream cap is ORK_API_GEOCODE_DAILY_GLOBAL. */
     public const GEOCODE_PER_ACTOR_DAY = 20;
 
     public const MINUTE_TTL = 120;

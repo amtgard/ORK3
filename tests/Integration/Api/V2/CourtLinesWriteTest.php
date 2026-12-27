@@ -591,7 +591,7 @@ final class CourtLinesWriteTest extends ApiTestCase
         $this->assertStringNotContainsString("GONE{$w->tag}", (string) $r->body);
     }
 
-    /** CL-P3C item 1: the Phase 2 reads withhold a later-deleted recommendation exactly as the write read-back does. */
+    /** The Phase 2 reads withhold a later-deleted recommendation exactly as the write read-back does. */
     public function testThePhaseTwoCourtReadsWithholdARecommendationDeletedAfterItsLineWasAdded(): void
     {
         $w = $this->w;
@@ -620,7 +620,7 @@ final class CourtLinesWriteTest extends ApiTestCase
         $this->assertStringNotContainsString("GONE{$w->tag}", (string) $r->body);
     }
 
-    /** CL-P3C item 1: a given line is the record of what was read aloud; its citation stays. */
+    /** A given line is the record of what was read aloud; its citation stays. */
     public function testAGivenLineKeepsACitationThatCopiedADeletedRecommendation(): void
     {
         $w = $this->w;
@@ -631,7 +631,7 @@ final class CourtLinesWriteTest extends ApiTestCase
         $this->assertNull($mine[0]['rec_reason']);
     }
 
-    /** Wave 3C review I-1: a line drawn from a recommendation is for its award, at its rank or higher (the one rank rule). */
+    /** A line drawn from a recommendation is for its award, at its rank or higher (the one rank rule). */
     public function testALineMustBeForItsRecommendationsAwardAtItsRankOrHigher(): void
     {
         $w = $this->w;
@@ -647,7 +647,7 @@ final class CourtLinesWriteTest extends ApiTestCase
         $this->assertSame(201, $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['recommendation_id' => $rec, 'rank' => 6]))->status);
     }
 
-    /** Wave 3C review I-2: a court line is no way round the private-kingdom gate GET /recommendations/{id} applies. */
+    /** A court line is no way round the private-kingdom gate GET /recommendations/{id} applies. */
     public function testAPrivateKingdomsRecommendationNeedsItsKingdomAuthorityOnACourtLine(): void
     {
         $w = $this->w;

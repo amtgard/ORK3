@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One park's cached forecast for a day, with its safety badges. Attributes only (R-07). Public: the park pages show it to a logged-out visitor. */
+/** One park's cached forecast for a day, with its safety badges. Attributes only. Public: the park pages show it to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherPark',
     description: 'A park forecast for one day, read from the ORK weather cache, with the safety badges of that forecast.',

@@ -18,7 +18,7 @@ use Ork\Api\V2\Support\OfficerRoles;
  * Rosters family, part 1 (catalog sections 4, 5 and 13): the kingdom and park rosters and the officer directory.
  * Part 2 (the officer reports) is RostersReportsResource.
  *
- * Source notes (P2-22, P2-34): the rosters are the bound keyset query ApiDataRosters::roster_page, never
+ * Source notes: the rosters are the bound keyset query ApiDataRosters::roster_page, never
  * Report::GetPlayerRoster (which clears expired suspensions site-wide as a side effect of a read). The directory is
  * ApiDataRosters::officer_directory, never Report::KingdomOfficerDirectory (interpolated SQL, returns the username).
  * Nothing here uses a server cache: the rows carry viewer-tiered fields, which the Presenter filters per request.
@@ -144,7 +144,7 @@ final class RostersResource
             'ork-scope' => 'reports:read',
             'ork-policy' => ['name' => 'key'],
             'ork-cost' => 1,
-            // HTTP cache only (J-2): the keyless body is the same for every viewer; with a Bearer it is private, no-store.
+            // HTTP cache only: the keyless body is the same for every viewer; with a Bearer it is private, no-store.
             'ork-cache' => 300,
             'ork-person-level' => true,
             'ork-replaces' => ['Report/KingdomOfficerDirectory', 'Report/GetKingdomOfficerDirectoryMerged'],
@@ -163,7 +163,7 @@ final class RostersResource
             $role = OfficerRoles::map($r['role'] ?? null);
             $playerId = (int) ($r['mundane_id'] ?? 0);
             if ($role === null || $playerId <= 0) {
-                continue; // an office outside the five shared roles, or a row whose holder is gone (J-2)
+                continue; // an office outside the five shared roles, or a row whose holder is gone
             }
             $parkId = (int) ($r['park_id'] ?? 0);
             $items[] = [
@@ -181,7 +181,7 @@ final class RostersResource
             ];
         }
 
-        // J-2: an org officer list is presented against the org (the kingdom seat or the park), never the player.
+        // An org officer list is presented against the org (the kingdom seat or the park), never the player.
         // The names and email are admin tier, which does not depend on the Subject; the org Subject only keeps the
         // officer-tier semantics of the shared officer lists should a field ever be added at that tier.
         return Result::collection(
@@ -206,7 +206,7 @@ final class RostersResource
         ];
         $after = null;
         if (isset($q['cursor'])) {
-            // The cursor holds only the id of the last row returned (J-3); every row of a page is returned.
+            // The cursor holds only the id of the last row returned; every row of a page is returned.
             $pos = Cursor::decode((string) $q['cursor'], $opId, $filters);
             if (!is_int($pos['id'] ?? null)) {
                 throw new Problem(400, ErrorCodes::INVALID_CURSOR, 'Invalid cursor', 'Malformed cursor.');
@@ -216,7 +216,7 @@ final class RostersResource
         $page = $ctx->domain(\ApiDataRosters::class)->roster_page($scopeType, $scopeId, $filters, (int) ($q['limit'] ?? self::DEFAULT_LIMIT), $after);
         $next = $page['next'] === null ? null : Cursor::encode($page['next'], $opId, $filters);
 
-        // P2-16: a list of people is a per-person collection, so the name rules and the officer tier are evaluated
+        // A list of people is a per-person collection, so the name rules and the officer tier are evaluated
         // against each player.
         return Result::collection(
             array_map(self::mapRosterPlayer(...), $page['items']),

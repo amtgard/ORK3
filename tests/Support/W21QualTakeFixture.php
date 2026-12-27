@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/W20QualWriteFixture.php';
 
 /**
- * The qualification-test taking world (W-21): W-20's world (see W20QualWriteFixture) plus
+ * The qualification-test taking world: W-20's world (see W20QualWriteFixture) plus
  *
  *   the reeve test of $w->k switched on for players (QualTestReeveEnabled); its corpora test and $w->k2's tests stay off
  *   a principality $kp of $w->k (park $pp) with a player $prince, so the family rule can be shown

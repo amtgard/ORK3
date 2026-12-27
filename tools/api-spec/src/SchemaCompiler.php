@@ -10,7 +10,7 @@ use Ork\Api\Kernel\Visibility\RuleRegistry;
 
 /**
  * Compiles OpenAPI schema objects (decoded as associative arrays) into the
- * node shape of plan 3.13, which SchemaValidator (F-05) and Presenter (F-06)
+ * node shape of plan 3.13, which SchemaValidator and Presenter
  * consume. Pure: no swagger-php, no I/O.
  *
  * - `$ref`s are inlined; a cycle fails the build. Siblings of a `$ref`
@@ -25,7 +25,7 @@ final class SchemaCompiler
 {
     /**
      * Structural keywords the compiler handles itself; every other validator keyword is copied to the node.
-     * The copied list is derived from SchemaValidator::SUPPORTED_KEYWORDS (one copy of the keyword list, G-21).
+     * The copied list is derived from SchemaValidator::SUPPORTED_KEYWORDS (one copy of the keyword list).
      */
     private const STRUCTURAL = ['type', 'nullable', 'items', 'properties', 'required', 'additionalProperties', 'default'];
 

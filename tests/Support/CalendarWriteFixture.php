@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The calendar-item write world (W-13), seeded through ApiFactsFixture and removed by cleanup():
+ * The calendar-item write world, seeded through ApiFactsFixture and removed by cleanup():
  *
  *   kingdom $kingdom with parks $park and $park2; a second kingdom $farKingdom with park $farPark
  *   players: $parkOfficer (park create on $park), $kingdomOfficer (kingdom create on $kingdom), $stranger (no authority),

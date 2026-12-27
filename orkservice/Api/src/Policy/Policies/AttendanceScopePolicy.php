@@ -16,7 +16,7 @@ use Ork\Api\Policy\PolicySupport;
  * `kingdom` that names a scope. An event scope takes edit authority on the event or a staff
  * entry with can_attendance (EventPlanning::CanManageEventDetail 'attendance').
  *
- * Draft rule (W-00.2, P3-04): a refusal on an event scope whose event is a DRAFT the actor may not see is 404, as
+ * Draft rule: a refusal on an event scope whose event is a DRAFT the actor may not see is 404, as
  * EventCapPolicy answers (EventDraftRule). Attendance staff of a draft occurrence are allowed, as before.
  */
 final class AttendanceScopePolicy extends ActorPolicy

@@ -9,7 +9,7 @@ namespace Ork\Api\Policy;
  * ApiFacts instance and argument readers. No SQL: every fact comes from ApiFacts
  * or a named domain method.
  *
- * Admin-only authority on writes (Phase 3 W-00.2, ruling P3-22, user decision U-P3-2). On a write (any method but
+ * Admin-only authority on writes (user decision U-P3-2). On a write (any method but
  * GET and HEAD, except the read-only operations listed in READ_ONLY_OPERATIONS), an allow that rests ONLY on the global-admin grant needs `admin:write` among the key's effective
  * scopes. PolicyEngine::enforce calls beginRequest() first on every request; when the request is a write, has an actor
  * who is a global admin, and the key lacks `admin:write`, the global-admin grant is MASKED for the rest of the request:
@@ -23,14 +23,14 @@ namespace Ork\Api\Policy;
  *   - `\Ork3::$Lib->authorizationgate` is swapped the same way, so a handler that asks the gate directly (as
  *     `POST /me/authorization-checks` does) gets the answer the write would get.
  *
- * The mask hides the ACTOR's global grant only (fix round 2, C1): every check about any other player (a target
+ * The mask hides the ACTOR's global grant only: every check about any other player (a target
  * admin in "only an admin may update an admin", Legend::holdsRoleBeyond, ...) is answered by the real objects, so
  * the domain's protections of admin targets keep working against a masked admin.
  *
  * So the admin keeps exactly the authority of their real grants, nothing is threaded through call sites, and a new
  * policy cannot forget the rule. The mask lasts until the next beginRequest() (one request per PHP process in
  * production) or useFacts(null) (the per-request reset tests use). PolicyEngine answers 403 `insufficient_scope`
- * when the masked tree refuses and the unmasked one would allow. Reads are never masked (P2-28, RT-13).
+ * when the masked tree refuses and the unmasked one would allow. Reads are never masked.
  */
 final class PolicySupport
 {
@@ -39,7 +39,7 @@ final class PolicySupport
     /** Methods that are reads for the admin-write rule; every other method is a write (as WriteAudit counts them). */
     public const READ_METHODS = ['GET', 'HEAD'];
 
-    /** The scope that lets a global admin's grant act on a write (U-P3-2). */
+    /** The scope that lets a global admin's grant act on a write. */
     public const ADMIN_WRITE_SCOPE = 'admin:write';
 
     /**
@@ -93,7 +93,7 @@ final class PolicySupport
     }
 
     /**
-     * Sets the admin mask for the request (U-P3-2). Called by PolicyEngine::enforce before anything is evaluated, so
+     * Sets the admin mask for the request. Called by PolicyEngine::enforce before anything is evaluated, so
      * every route (PolicyCheck) and every handler-time Context::authorize() is judged the same way.
      */
     public static function beginRequest(\Ork\Api\Auth\Principal $principal, \Ork\Api\Kernel\Request $request): void

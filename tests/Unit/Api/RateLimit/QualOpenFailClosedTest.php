@@ -11,7 +11,7 @@ use Ork\Api\RateLimit\Store;
 use PHPUnit\Framework\TestCase;
 
 /**
- * W-21 fix round (M-2): the daily cap on starting qualification tests (bucket `qual_open`) fails CLOSED. With the store down a
+ * W-21 fix round: the daily cap on starting qualification tests (bucket `qual_open`) fails CLOSED. With the store down a
  * fail-open cap would let a script start unlimited attempts and harvest the bank, so the limiter answers 503 instead.
  */
 final class QualOpenFailClosedTest extends TestCase

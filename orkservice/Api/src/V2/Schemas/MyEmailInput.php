@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PUT /v2/me/email (W-01.2, P3-24, U-P3-3). Attributes only. The email is the password-reset address, so a
+ * Body of PUT /v2/me/email. Attributes only. The email is the password-reset address, so a
  * change needs the current password: a stolen session token alone cannot take the account over.
  */
 #[OA\Schema(

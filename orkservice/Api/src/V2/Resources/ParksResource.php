@@ -142,7 +142,7 @@ final class ParksResource
         $items = ParkMapping::officers($ctx, $parkId);
 
         // The officer tier of the real names is edit authority over the park (its own officers and its kingdom's), so
-        // the Subject is the park, as the kingdom list uses the kingdom (ruling J-2).
+        // the Subject is the park, as the kingdom list uses the kingdom.
         return Result::collection($items, 'Officer', null, static fn (): Subject => Subject::park($parkId), ['count' => count($items)]);
     }
 

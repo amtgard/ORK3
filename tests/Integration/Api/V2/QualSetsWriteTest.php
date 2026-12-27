@@ -75,7 +75,7 @@ final class QualSetsWriteTest extends ApiTestCase
         $this->assertSame(201, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'QualSet');
         $d = $this->json($r)['data'];
-        // CL-P3C: the Location is the version list (a single version has no GET), and it lists the new draft.
+        // The Location is the version list (a single version has no GET), and it lists the new draft.
         $this->assertSame("/api/v2/kingdoms/{$w->k}/qual-tests/reeve/sets", $this->header($r, 'Location'));
         $listed = $this->json($this->send('GET', "/v2/kingdoms/{$w->k}/qual-tests/reeve/sets", $w->mgr))['data'] ?? [];
         $this->assertContains($d['qual_set_id'], array_column($listed, 'qual_set_id'));
@@ -249,7 +249,7 @@ final class QualSetsWriteTest extends ApiTestCase
         $this->assertSame('active', $w->questionRow($w->q2)['status']);
     }
 
-    /** CL-P3C item 6: taking a question out of the live version may not leave it with fewer active questions than the test draws. */
+    /** Taking a question out of the live version may not leave it with fewer active questions than the test draws. */
     public function testTheLiveVersionKeepsEnoughQuestionsForItsDraw(): void
     {
         $w = $this->w;
@@ -291,7 +291,7 @@ final class QualSetsWriteTest extends ApiTestCase
         $this->assertSame([$w->q1, $w->q2, $noKey], $w->members($w->live));
     }
 
-    /** CL-P3D: publishing runs under the kingdom test's `qual-live` lock, like every write that changes the live draw. */
+    /** Publishing runs under the kingdom test's `qual-live` lock, like every write that changes the live draw. */
     public function testPublishWaitsForTheLiveTestLock(): void
     {
         $w = $this->w;

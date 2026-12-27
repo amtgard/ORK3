@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The bonus-credit write world (W-22). Two kingdoms, so "the other kingdom's officer" is always a real, powerful,
+ * The bonus-credit write world. Two kingdoms, so "the other kingdom's officer" is always a real, powerful,
  * wrong-tenant actor:
  *   $k (parks $park, $park2; principality $prin with $prinPark) and $far (park $farPark).
  * People: $admin (global admin, homed far), $definer (CREATE on $k), $editor (EDIT on $k), $parkOfficer (EDIT on $park),

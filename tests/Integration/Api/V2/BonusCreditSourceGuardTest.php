@@ -5,10 +5,10 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W22WriteFixture.php';
 
 /**
- * W-22 fix round 1. I-1: a category an automated source owns (a survey's) is system-only through the API: grant,
+ * W-22 fix round 1. A category an automated source owns (a survey's) is system-only through the API: grant,
  * archive, restore, PATCH of its credits and naming a granter for it are 409 (after the caller's authority, so a refused
- * caller still gets 403); revoking one of its credits stays an officer's correction. M-1: grant and PATCH answer 403 to a
- * caller without authority whatever the target's state (live, revoked, archived). M-2: PATCH never raises a credit of
+ * caller still gets 403); revoking one of its credits stays an officer's correction. Grant and PATCH answer 403 to a
+ * caller without authority whatever the target's state (live, revoked, archived). PATCH never raises a credit of
  * an archived category.
  */
 final class BonusCreditSourceGuardTest extends ApiTestCase
@@ -145,7 +145,7 @@ final class BonusCreditSourceGuardTest extends ApiTestCase
         }
     }
 
-    // ---- CL-P3D item 6 (W-22 review 2, findings 1 to 3): Amtgard-wide survey categories -------------------------------
+    // ---- W-22 review 2, findings 1 to 3): Amtgard-wide survey categories -------------------------------
 
     /** An Amtgard-wide survey-owned category, adopted in $k (as switching the survey's credit on for $k records it). */
     private function adoptedOrkSurveyCategory(): int

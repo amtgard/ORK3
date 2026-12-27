@@ -180,7 +180,7 @@ final class AttendanceWriteApiTest extends ApiTestCase
         $this->assertSame(201, $this->post($body, $w->eventOfficer)->status);
         $staff = $this->post(['class_id' => $w->classB] + $body, $w->eventStaff);
         $this->assertSame(201, $staff->status, 'attendance staff of a draft keep their write (P3-04): ' . $staff->body);
-        // P3-04: a refused caller of a draft they may not see gets 404 (not a 403 that shows the draft exists); a published event stays 403.
+        // A refused caller of a draft they may not see gets 404 (not a 403 that shows the draft exists); a published event stays 403.
         $this->assertProblem($this->post($body, $w->stranger), 404, 'not_found');
         $pub = ['occurrence_id' => $w->occ] + $body;
         $this->assertProblem($this->post($pub, $w->stranger), 403, 'forbidden');
@@ -460,7 +460,7 @@ final class AttendanceWriteApiTest extends ApiTestCase
     public function testAnAdminWithoutAGrantNeedsTheAdminWriteScope(): void
     {
         $w = $this->w;
-        // The admin holds no grant over the park: on a write, authority that rests only on the global grant needs admin:write (U-P3-2).
+        // The admin holds no grant over the park: on a write, authority that rests only on the global grant needs admin:write.
         $r = $this->post($this->parkBody(), $w->admin);
         $this->assertProblem($r, 403, 'insufficient_scope');
         $this->assertSame([], $this->rowsOf($w->attendee));

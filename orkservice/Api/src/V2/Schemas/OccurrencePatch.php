@@ -10,7 +10,7 @@ use OpenApi\Attributes as OA;
  * Body of PATCH /v2/events/{event_id}/occurrences/{occurrence_id}. Attributes only. PATCH merge semantics (standard 2.6): no
  * `required` list; an absent property is left unchanged, `null` clears a nullable one, `fees` and `links` replace the whole
  * list when sent. There is no `current` (its own route) and no `at_park_id` (the domain does not change it). Start and end are
- * wall-clock `local-date-time` values, never converted (P2-31).
+ * wall-clock `local-date-time` values, never converted.
  */
 #[OA\Schema(
     schema: 'OccurrencePatch',

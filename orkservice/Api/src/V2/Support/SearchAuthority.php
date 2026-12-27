@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\Kernel\Tier;
 
 /**
- * Who may match players by real name and username in a search (ruling P2-12).
+ * Who may match players by real name and username in a search.
  *
  * Persona matches for every caller. given_name, surname and username match only for an admin (anywhere) or an
  * officer, and then only for players whose home kingdom or park is the one the caller is an officer of AND named
@@ -28,7 +28,7 @@ final class SearchAuthority
         if ($ctx->actorId() <= 0) {
             return $none;
         }
-        // Site-wide matching needs the ADMIN tier: an admin whose key lacks admin:read (G-17) holds only the officer
+        // Site-wide matching needs the ADMIN tier: an admin whose key lacks admin:read holds only the officer
         // tier, so they fall through to the officer checks below and must name an org like any other officer.
         if (in_array(Tier::ADMIN, $ctx->tierFor(Subject::none()), true)) {
             return ['all' => true, 'kingdom_id' => 0, 'park_id' => 0];

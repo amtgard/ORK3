@@ -21,7 +21,7 @@ final class V1UsageProbe
 }
 
 /**
- * V-02: v1 calls land in ork_api_usage (version 1) beside the untouched
+ * V1 calls land in ork_api_usage (version 1) beside the untouched
  * ork_api_tally write; hooks run in order and can never change a response.
  */
 final class V1UsageRecordingTest extends TestCase

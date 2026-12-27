@@ -12,7 +12,7 @@ use Ork\Api\Kernel\Result;
 /**
  * Weather family (catalog section 15): the public weather page reads. Every route here serves only what the
  * cron-warmed `ork_park_weather` cache and the park-day and event tables already hold: no route can reach the
- * upstream weather service (P2-23). Park weather and the two archive routes are in WeatherParkResource.
+ * upstream weather service. Park weather and the two archive routes are in WeatherParkResource.
  *
  * The answers do not depend on the viewer, so each is kept in the server-side result cache for 300 seconds
  * (`$ctx->cached`) and the Presenter has nothing to filter (every property is public, as on the website's
@@ -104,7 +104,7 @@ final class WeatherResource extends WeatherMapping
     {
         $days = (int) ($request->input['query']['days'] ?? self::DEFAULT_DAYS);
         $rows = $ctx->cached(['days' => $days], self::TTL, function () use ($ctx, $days): array {
-            // The domain method has no draft filter (P2-28), so keep only the occurrences of published events.
+            // The domain method has no draft filter, so keep only the occurrences of published events.
             $published = array_flip($ctx->domain(\ApiDataWeather::class)->upcoming_published_events($days));
             $out = [];
             foreach ((array) $ctx->domain(\WeatherService::class)->GetUpcomingEventsWithForecast('', $days) as $e) {

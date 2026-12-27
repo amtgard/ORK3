@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Ork\Api\RateLimit\Limits;
 
 /**
- * R-20.2: Award Explorer registry and query (catalog section 13; P2-24, P2-01d). Every query filters on the test's own
+ * Award Explorer registry and query (catalog section 13). Every query filters on the test's own
  * kingdom (the award's `kingdom` rule), so the shared sandbox's other grants never enter a result.
  */
 final class ExplorersAwardsTest extends ApiTestCase

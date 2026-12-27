@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PUT /v2/players/{player_id}/credentials (W-01.2, P3-23c). Attributes only. Send `username`, `password` or
+ * Body of PUT /v2/players/{player_id}/credentials. Attributes only. Send `username`, `password` or
  * both. Changing your own credentials needs `current_password`; an officer changing another player's needs none, but
  * must send a new `password` with a new `username` (the stored password is keyed on the username).
  */

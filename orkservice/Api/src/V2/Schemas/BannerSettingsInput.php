@@ -9,7 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * Body of PATCH /v2/{players,parks,kingdoms,units,events}/{id}/banner. Attributes only. No `required` list: a PATCH
  * changes only the settings it names, and the handler answers 422 when it names none (the domain would turn every
- * missing key into 0 or 50, so the wrapper merges, P3-11).
+ * missing key into 0 or 50, so the wrapper merges).
  */
 #[OA\Schema(
     schema: 'BannerSettingsInput',

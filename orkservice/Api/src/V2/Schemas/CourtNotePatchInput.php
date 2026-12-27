@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PATCH /v2/courts/{court_id}/notes/{court_note_id} (W-16.4). Attributes only. A note's place in the order changes through the reorder route. */
+/** Body of PATCH /v2/courts/{court_id}/notes/{court_note_id}. Attributes only. A note's place in the order changes through the reorder route. */
 #[OA\Schema(
     schema: 'CourtNotePatchInput',
     description: 'Changes to a court note. Only the properties you send change.',

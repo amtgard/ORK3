@@ -16,7 +16,7 @@ class ApiDataWeather extends Ork3
     /**
      * Calendar-detail (occurrence) ids of PUBLISHED events that are under way or start within the next $days days.
      * `Weather::upcoming_events_with_forecast` has no draft filter, so the handler keeps only the rows of its answer
-     * whose occurrence id is in this list (P2-28 list predicate: COALESCE(status, 'published') = 'published').
+     * whose occurrence id is in this list (list predicate: COALESCE(status, 'published') = 'published').
      * The window is the one the domain method uses: the start day is on or before today + $days and the end day
      * (the start day when there is no end) is today or later. Served by event_calendardetail's event_id index; the
      * window is a handful of rows.
@@ -46,7 +46,7 @@ class ApiDataWeather extends Ork3
     }
 
     /**
-     * One park's cached forecast for a day, read straight from `ork_park_weather` (P2-23). It never calls
+     * One park's cached forecast for a day, read straight from `ork_park_weather`. It never calls
      * `Weather::for_park`, `forecast_for_date` or `badges_for_date`: those refresh every active park inline (an
      * upstream request and an upsert) when the row is over 90 minutes old. Here an old row is served as it is, as the
      * cron's last word, unless the park is dormant (no sign-in in the last ACTIVE_DAYS days), where it counts as no

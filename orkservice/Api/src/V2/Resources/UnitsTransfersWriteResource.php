@@ -21,11 +21,10 @@ use Ork\Api\V2\Support\UnitWriteSupport;
  * hand a unit to another player, merge one unit into another. No route here creates an addressable record.
  *
  * Every call answers a FLAT standard status (0 ok, 4 -> 422, 5 -> 403), so each goes through
- * DomainResult::flat()->orThrow(); MergeUnits answers `['Status' => 1, ...]` when its transaction fails, which stays 500
- * (P3-31f). Domain request keys sent (P3-12):
+ * DomainResult::flat()->orThrow(); MergeUnits answers `['Status' => 1, ...]` when its transaction fails, which stays 500. Domain request keys sent:
  *   ClaimUnit          Token, UnitId
  *   TransferOwnership  Token, UnitId, MundaneId (an active member who is not a Legend, banned or suspended). The route's `unit(create)` policy is the gate and bypasses the domain's
- *                      officer branch, which authorizes on the actor's own park and kingdom, never the unit's (P3-31d).
+ *                      officer branch, which authorizes on the actor's own park and kingdom, never the unit's.
  *   MergeUnits         Token, FromUnitId (the path unit, deleted), ToUnitId (the body's); through ApiDataUnits::merge_units, which first
  *                      resolves players on both rosters and afterwards de-duplicates grants, all in one READ COMMITTED transaction
  *                      (`ork_participant`, the legacy tournament table, is MyISAM: its unit move is the one write a rollback cannot undo)

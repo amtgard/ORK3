@@ -9,8 +9,8 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 
 /**
- * Input helpers shared by the schedule write resources (W-11): the body's times and categories in the domain's form, the
- * order check, and the `If-Match` check of a schedule item (P3-16). Static, no SQL, no Context.
+ * Input helpers shared by the schedule write resources: the body's times and categories in the domain's form, the
+ * order check, and the `If-Match` check of a schedule item. Static, no SQL, no Context.
  */
 final class EventScheduleInput
 {
@@ -47,7 +47,7 @@ final class EventScheduleInput
     }
 
     /**
-     * The `If-Match` check of an item (P3-16): 428 when missing, 412 when it is not the item's current `etag`; returns the version the
+     * The `If-Match` check of an item: 428 when missing, 412 when it is not the item's current `etag`; returns the version the
      * domain takes as `Seen`. `*` matches any item and is passed as the version just read.
      *
      * @param array<string,mixed> $cur the stored item (ApiDataEventSchedule::item_row)
@@ -73,7 +73,7 @@ final class EventScheduleInput
     }
 
     /**
-     * The domain's BatchToken / RequestToken for this request (P3-15): derived from the key, the actor, the operation and the
+     * The domain's BatchToken / RequestToken for this request: derived from the key, the actor, the operation and the
      * `Idempotency-Key`, 64 hex characters, so two clients that pick the same key never collide in the domain's per-occurrence table.
      */
     public static function derivedToken(Request $request, \Ork\Api\Kernel\Context $ctx): string

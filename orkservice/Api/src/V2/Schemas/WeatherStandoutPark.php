@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The park with the worst weather in the day rundown. Attributes only (R-07). All properties are public: the website's weather page shows them to a logged-out visitor. */
+/** The park with the worst weather in the day rundown. Attributes only. All properties are public: the website's weather page shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherStandoutPark',
     description: 'The park with the worst weather in the day rundown.',

@@ -6,7 +6,7 @@ require_once dirname(__DIR__, 3) . '/Support/W23WriteFixture.php';
 require_once dirname(__DIR__, 3) . '/Support/WeatherReadFixture.php'; // ArchiveTestMemcache, the in-memory Ghettocache client
 
 /**
- * W-23.1: GET /v2/geocode. No test calls Google: Ghettocache talks to an in-memory client, and the upstream is the
+ * GET /v2/geocode. No test calls Google: Ghettocache talks to an in-memory client, and the upstream is the
  * injected callable (ApiDataGeocode::use_upstream), which counts its calls. Run `php tools/api-spec/build.php` first.
  */
 final class GeocodeTest extends ApiTestCase
@@ -173,7 +173,7 @@ final class GeocodeTest extends ApiTestCase
         $this->assertSame('', (string) GOOGLE_MAPS_ACCESS_API_KEY, 'the test configuration has no Maps key');
         $this->assertProblem($this->geocode('1 Test Way'), 503, 'unavailable');
         $this->assertSame(0, $this->counter('upstream', 'geocode'));
-        // CL-P3D (W-23 review minor 2): nor the caller's own daily allowance, so turning the key on later finds it untouched.
+        // Nor the caller's own daily allowance, so turning the key on later finds it untouched.
         $this->assertSame(0, $this->counter('geocode', (string) $this->w->stranger));
     }
 

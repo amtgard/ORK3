@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The outcome of a bulk question status change (W-20). Manager routes only. Attributes only. */
+/** The outcome of a bulk question status change. Manager routes only. Attributes only. */
 #[OA\Schema(
     schema: 'QualQuestionStatusChange',
     description: 'The outcome of a bulk status change.',

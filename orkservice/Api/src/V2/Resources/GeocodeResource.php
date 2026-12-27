@@ -13,10 +13,10 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\RateLimit\Limits;
 
 /**
- * GET /v2/geocode (W-23.1, P3-46e): an address to coordinates, for a park or event location picker.
+ * GET /v2/geocode: an address to coordinates, for a park or event location picker.
  *
- * Geocoding is a paid upstream, so the order is fixed (P3-46e): a server with no upstream configured answers 503 first and
- * charges nothing (CL-P3D); then the caller's daily allowance (Limits::GEOCODE_PER_ACTOR_DAY)
+ * Geocoding is a paid upstream, so the order is fixed: a server with no upstream configured answers 503 first and
+ * charges nothing; then the caller's daily allowance (Limits::GEOCODE_PER_ACTOR_DAY)
  * is charged on EVERY lookup, cached or not, so a caller cannot use the route to learn which addresses others asked for at
  * no cost; then the cache (ApiDataGeocode, 30 days per normalised address); then, on a miss only, the site-wide upstream
  * allowance (ORK_API_GEOCODE_DAILY_GLOBAL) and one upstream call. The route answers only the fields it publishes, never
@@ -61,7 +61,7 @@ final class GeocodeResource
         }
 
         $geo = $ctx->domain(\ApiDataGeocode::class);
-        // A server without a Maps key answers 503 before anything is charged (CL-P3D, W-23 review minor 2): otherwise each
+        // A server without a Maps key answers 503 before anything is charged: otherwise each
         // caller's daily allowance would be spent on lookups that cannot happen, and stay spent once the key is set.
         if (!$geo->upstream_configured()) {
             throw self::unavailable('Address lookup is not configured on this server.', 3600);

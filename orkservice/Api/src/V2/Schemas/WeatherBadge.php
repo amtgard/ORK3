@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** A safety badge derived from a forecast: a warning (dangerous anywhere) or a caution (unusual for the local week). Attributes only (R-07). All properties are public: the website's weather page shows them to a logged-out visitor. */
+/** A safety badge derived from a forecast: a warning (dangerous anywhere) or a caution (unusual for the local week). Attributes only. All properties are public: the website's weather page shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherBadge',
     description: 'A safety badge derived from a forecast: a warning (dangerous anywhere) or a caution (unusual for the local week).',

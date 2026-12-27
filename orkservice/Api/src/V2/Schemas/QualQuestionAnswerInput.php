@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The options picked for one served question (W-21): one element of a submission, and the body of an answer check. Attributes only. */
+/** The options picked for one served question: one element of a submission, and the body of an answer check. Attributes only. */
 #[OA\Schema(
     schema: 'QualQuestionAnswerInput',
     description: 'The options you pick for one question of your open attempt.',

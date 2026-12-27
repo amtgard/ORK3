@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W14MediaTestCase.php';
 
 /**
- * W-14.2: PUT (upload) and PATCH (settings) /{players,parks,kingdoms,units,events}/{id}/banner, ten operations on two shared handlers.
+ * PUT (upload) and PATCH (settings) /{players,parks,kingdoms,units,events}/{id}/banner, ten operations on two shared handlers.
  * Every upload test removes its files (fixture cleanup); counts are scoped to fixture ids.
  */
 final class MediaBannerWriteTest extends W14MediaTestCase

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Taking a qualification test through API v2 (Phase 3 W-21, ruling P3-44; orkservice/Api/src/V2/Resources/QualTakeResource.php).
+ * Taking a qualification test through API v2 (orkservice/Api/src/V2/Resources/QualTakeResource.php).
  *
  * An OPEN attempt (`ork_qual_open_attempt`, its own id space, never a `qual_attempt_id`) binds the questions served to a player
  * (and each question's answer options and mode as served) until the player submits. One per (player, kingdom, test type):
@@ -119,7 +119,7 @@ class ApiDataQualAttempts extends Ork3
             $locks = self::decode_checked((string)$old['checked_answers']);
         }
         // A carried lock whose pick names options that no longer exist, or no longer fits the question's mode, can never be
-        // submitted: drop it (fix round 2, I-1). It frees nothing: the key a check revealed named options that are gone.
+        // submitted: drop it. It frees nothing: the key a check revealed named options that are gone.
         $locks = self::prune_locks($locks, $this->current_options(array_keys($locks), $kingdom_id, $type), true);
         $used = count(array_intersect($ids, array_keys($locks)));
         $this->run('DELETE FROM ' . DB_PREFIX . 'qual_open_attempt WHERE player_id = :pid AND kingdom_id = :kid AND test_type = :tt', $key, 'open_attempt');
@@ -533,7 +533,7 @@ class ApiDataQualAttempts extends Ork3
     }
 
     /**
-     * Consumes one attempt with ONE conditional upsert whose affected-row count decides (P3-44; `QualTest::tryConsumeRetake`
+     * Consumes one attempt with ONE conditional upsert whose affected-row count decides (`QualTest::tryConsumeRetake`
      * returns true unconditionally): 1 (a first row) or 2 (a raised count) is consumed; 0 means the count was already at the
      * limit and stayed there. With no limit (0) the count simply rises.
      */
@@ -671,7 +671,7 @@ class ApiDataQualAttempts extends Ork3
     }
 
     /**
-     * Drops the locks that can never be submitted (fix round 2, I-1): a pick that names an option the question does not have, or
+     * Drops the locks that can never be submitted: a pick that names an option the question does not have, or
      * more than one option on a single-answer question. `$options` is qid => ['mode', 'answer_ids']. A lock on a question absent
      * from `$options` is dropped when `$drop_unknown` (the options are the question's current ones, so it is gone), and kept
      * otherwise (the options are only the served questions; the lock belongs to a question this draw left out).

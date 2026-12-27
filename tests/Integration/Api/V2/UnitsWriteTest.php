@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W09WriteFixture.php';
 
 /**
- * Phase 3 W-09: the Units write routes through the real kernel and the compiled routes (run
+ * The Units write routes through the real kernel and the compiled routes (run
  * `php tools/api-spec/build.php` first). The fixture (W09WriteFixture) is one kingdom with a park, a household with a
  * manager and a member, and one player per authority level; units the API creates are removed with their rosters,
  * grants and audit rows.
@@ -85,7 +85,7 @@ final class UnitsWriteTest extends ApiTestCase
         return ['key_type' => 'secret', 'scopes' => $scopes, 'acts_as_owner' => 1, 'owner_mundane_id' => $owner];
     }
 
-    // ---- W-09.1: POST /units ------------------------------------------------------------------------------------
+    // ---- POST /units ------------------------------------------------------------------------------------
 
     public function testCreateUnitBoundaryCases(): void
     {
@@ -167,7 +167,7 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame($this->w->stranger, (int) $write[0]['actor_mundane_id'], 'the request.write row names the owner');
     }
 
-    // ---- W-09.1: PATCH /units/{unit_id} -------------------------------------------------------------------------
+    // ---- PATCH /units/{unit_id} -------------------------------------------------------------------------
 
     public function testUpdateUnitBoundaryCases(): void
     {
@@ -246,7 +246,7 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertProblem($this->send('PATCH', "/v2/units/$u", null, ['url' => 'https://example.org/x'], $this->actingKey($this->w->stranger)), 403, 'forbidden');
     }
 
-    // ---- W-09.1: PUT/DELETE /units/{unit_id}/retirement ---------------------------------------------------------
+    // ---- PUT/DELETE /units/{unit_id}/retirement ---------------------------------------------------------
 
     public function testRetirementBoundaryCases(): void
     {
@@ -302,7 +302,7 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame($this->w->manager, (int) $write[0]['actor_mundane_id']);
     }
 
-    // ---- W-09.1: PUT /units/{unit_id}/type ----------------------------------------------------------------------
+    // ---- PUT /units/{unit_id}/type ----------------------------------------------------------------------
 
     public function testSetUnitTypeBoundaryCases(): void
     {
@@ -354,7 +354,7 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame($this->w->manager, (int) $write[0]['actor_mundane_id']);
     }
 
-    // ---- W-09.2: members ----------------------------------------------------------------------------------------
+    // ---- members ----------------------------------------------------------------------------------------
 
     private function memberRow(int $memberId): array
     {
@@ -572,7 +572,7 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertProblem($this->send('POST', "/v2/units/$u/members", null, ['player_id' => $p, 'role' => 'member'], $this->actingKey($this->w->stranger)), 403, 'forbidden');
     }
 
-    // ---- W-09.3: claims, owner, merges --------------------------------------------------------------------------
+    // ---- claims, owner, merges --------------------------------------------------------------------------
 
     /** A unit with no manager and a captain on its roster. @return array{0:int,1:int} unit id, captain id */
     private function claimable(string $label): array
@@ -738,7 +738,7 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame(1, $this->unitGrants($b, $this->w->manager), 'a manager of both units ends with one grant');
         $this->assertSame(0, $this->w->count('unit_mundane', 'unit_id = ?', [$a]));
         $this->assertSame($this->w->manager, (int) $this->w->audit('Unit::MergeUnits', 'Unit', $a)['by_whom_id']);
-        // A retry with the same key replays the stored answer although the merged unit is gone (CL-P3B: a completed record is
+        // A retry with the same key replays the stored answer although the merged unit is gone (a completed record is
         // replayed before the policy); another player presenting the same key gets the policy's answer, not the replay.
         $retry = $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $h);
         $this->assertSame(200, $retry->status, (string) $retry->body);
@@ -831,7 +831,7 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame(1, $this->w->count('unit', 'unit_id = ?', [$a]));
     }
 
-    // ---- CL-P3B: the merge is one READ COMMITTED transaction ----------------------------------------------------
+    // ---- the merge is one READ COMMITTED transaction ----------------------------------------------------
 
     /** The state a failed merge must leave untouched: both units, both rosters (with state), every unit grant, the audit. */
     private function mergeState(int $a, int $b): array
@@ -982,7 +982,7 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame($changed, $read(), 'outside the transaction the commit is visible');
     }
 
-    // ---- fix round 1: grants, retired units ---------------------------------------------------------------------
+    // ---- grants, retired units ---------------------------------------------------------------------
 
     public function testRetiringOrRemovingAMemberStripsEveryUnitGrant(): void
     {

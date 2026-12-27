@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * W-22: the status map of the bonus-credit write wrappers (P3-06). BonusCredit answers 1 = bad request and 3 = not
+ * The status map of the bonus-credit write wrappers. BonusCredit answers 1 = bad request and 3 = not
  * authorized; `ApiDataBonusCredits::write_code` turns a refusal into the standard flat vocabulary. The drift test reads
  * every refusal text BonusCredit writes, so a new or reworded message fails here instead of turning into a silent 500
  * (or a 409 into a 422).

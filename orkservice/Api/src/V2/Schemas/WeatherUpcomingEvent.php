@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** A published event or occurrence in the next days, with the forecast for its start day. Attributes only (R-07). All properties are public: the website's weather page shows them to a logged-out visitor. */
+/** A published event or occurrence in the next days, with the forecast for its start day. Attributes only. All properties are public: the website's weather page shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherUpcomingEvent',
     description: 'A published event or occurrence in the next days, with the forecast for its start day.',

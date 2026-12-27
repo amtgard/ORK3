@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The nearest holiday before or after a date. Attributes only (R-07). All properties are public: the website shows them to a logged-out visitor. */
+/** The nearest holiday before or after a date. Attributes only. All properties are public: the website shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'EraPhoeniceHolidayDate',
     description: 'The nearest holiday before or after a date.',

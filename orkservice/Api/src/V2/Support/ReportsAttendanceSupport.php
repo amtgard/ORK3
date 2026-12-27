@@ -10,7 +10,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Policy\EventDraftRule;
 
 /**
- * Existence checks of the attendance report routes (R-12). Everything else a report needs (the guarded and cached run,
+ * Existence checks of the attendance report routes. Everything else a report needs (the guarded and cached run,
  * input validation, the payload reader, the mappers) is `ReportSupport`'s, shared with R-13.
  */
 final class ReportsAttendanceSupport
@@ -29,7 +29,7 @@ final class ReportsAttendanceSupport
         }
     }
 
-    /** A published event only (P2-28): a draft or unknown event is 404. */
+    /** A published event only: a draft or unknown event is 404. */
     public static function requireEvent(Context $ctx, int $eventId): void
     {
         $scope = $eventId > 0 ? $ctx->domain(\ApiFacts::class)->event_scope($eventId) : null;

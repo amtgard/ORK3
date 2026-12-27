@@ -12,12 +12,12 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\MediaWriteSupport;
 
 /**
- * Heraldry removal (W-14.1, catalog section 12): `DELETE /{entity}/{id}/heraldry`, five concrete paths on one handler.
+ * Heraldry removal (catalog section 12): `DELETE /{entity}/{id}/heraldry`, five concrete paths on one handler.
  *
- * Domain calls (flat vocabulary, 4 -> 422, 5 -> 403): `Player::RemoveHeraldry` (carries the media audit, P3-37a) with `Token`,
+ * Domain calls (flat vocabulary, 4 -> 422, 5 -> 403): `Player::RemoveHeraldry` (carries the media audit) with `Token`,
  * `MundaneId`; `Heraldry::RemoveParkHeraldry` | `RemoveKingdomHeraldry` | `RemoveUnitHeraldry` | `RemoveEventHeraldry` with `Token` and
  * `ParkId` | `KingdomId` | `UnitId` | `EventId`. The player remover deletes only the `.jpg`, so after it succeeds the wrapper
- * calls `ApiDataMedia::remove_player_heraldry_files` (P3-37c): an uploaded PNG would otherwise stay on disk and keep answering the
+ * calls `ApiDataMedia::remove_player_heraldry_files`: an uploaded PNG would otherwise stay on disk and keep answering the
  * heraldry read.
  */
 final class MediaHeraldryRemoveWriteResource

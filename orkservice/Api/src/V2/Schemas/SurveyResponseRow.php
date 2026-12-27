@@ -10,7 +10,7 @@ use OpenApi\Attributes as OA;
  * One survey response row (SurveyReport::rows). Attributes only. Every property is `authenticated`: the routes that
  * return it are decided by their policy (survey.results or survey.manage), so the tier only keeps the fields from an
  * anonymous caller. Identity (`player_id`, `persona`) and exact times are filled only for a response whose stored
- * consent is `full` while the survey's data gate is on, for every caller, admins included (P2-26, H03-1); a partial response shows its kingdom and years-played
+ * consent is `full` while the survey's data gate is on, for every caller, admins included (H03-1); a partial response shows its kingdom and years-played
  * band only when at least the minimum cell of partial responses share them (`masked` says when one was withheld). The
  * database id is never shown: `ordinal` is the row's place in a keyed order that does not follow submission order.
  */

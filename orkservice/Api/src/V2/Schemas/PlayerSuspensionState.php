@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * A player's suspension after PUT /v2/players/{player_id}/suspension. The tiers are the profile's (J-5): the flag and
+ * A player's suspension after PUT /v2/players/{player_id}/suspension. The tiers are the profile's: the flag and
  * the end date are public (the website shows them to everyone), start, reason and scope are for the player, their
  * officers and admins. Who suspended is never shown here.
  */

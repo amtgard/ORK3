@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One warning badge in the day rundown, with how many parks carry it. Attributes only (R-07). All properties are public: the website's weather page shows them to a logged-out visitor. */
+/** One warning badge in the day rundown, with how many parks carry it. Attributes only. All properties are public: the website's weather page shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherBadgeCount',
     description: 'One warning badge in the day rundown, with how many parks carry it.',

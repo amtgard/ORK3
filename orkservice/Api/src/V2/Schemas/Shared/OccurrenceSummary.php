@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas\Shared;
 
 use OpenApi\Attributes as OA;
 
-/** Shared schema (R-00.1, P2-15): read-only for every later task. Attributes only. */
+/** Shared schema: read-only for every later task. Attributes only. */
 #[OA\Schema(
     schema: 'OccurrenceSummary',
     description: 'One dated occurrence of an event as another item embeds or lists it. Start and end are wall-clock times at the event, with no zone.',

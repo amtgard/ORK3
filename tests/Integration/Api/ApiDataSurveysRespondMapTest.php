@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * W-19.1: the status map of the respondent wrappers (P3-06). SurveyResponse answers 1 = bad request (with a `Reason` for
+ * The status map of the respondent wrappers. SurveyResponse answers 1 = bad request (with a `Reason` for
  * an ineligible caller) and 3 = not authorized; `ApiDataSurveys::respond_code` turns a refusal into the standard flat
  * vocabulary. The drift test reads every refusal text SurveyResponse writes, so a new or reworded message fails here
  * instead of turning into a 500 (or a 409 into a 422) unnoticed.
@@ -53,7 +53,7 @@ final class ApiDataSurveysRespondMapTest extends TestCase
         $this->assertSame(5, ApiDataSurveys::RESPOND_TEXTS['This survey is open to players who have been playing longer.']);
     }
 
-    /** W-19.2: every SurveyCredit refusal text is classified; "Could not ..." texts are server faults. */
+    /** Every SurveyCredit refusal text is classified; "Could not ..." texts are server faults. */
     public function testEveryCreditDomainMessageIsClassified(): void
     {
         $src = (string) file_get_contents(dirname(__DIR__, 3) . '/system/lib/ork3/class.SurveyCredit.php');

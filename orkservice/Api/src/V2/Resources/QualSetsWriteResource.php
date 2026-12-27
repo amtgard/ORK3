@@ -13,24 +13,24 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\QualTestMapping;
 
 /**
- * Qualification test version (set) writes (catalog section 17, task W-20, ruling P3-43): start the next version, rename or re-edition it,
+ * Qualification test version (set) writes (catalog section 17): start the next version, rename or re-edition it,
  * discard a draft, put questions in and take them out, and publish.
  *
  * `QualTest` checks no authority, so the policy is the whole gate. Creating a version uses `qualtest.manage` on the kingdom in the path
  * (a refused caller gets 403). Every route under `/qual-sets/{qual_set_id}` resolves the kingdom from the version's own row, a parentless
- * fact, so every refusal there is 404 and the route is no oracle for another kingdom's versions (CO-4).
+ * fact, so every refusal there is 404 and the route is no oracle for another kingdom's versions.
  *
- * Per-call status map (P3-06; the domain returns raw ids, booleans and `['ok', 'error']`, so every call goes through ApiDataQualTests):
+ * Per-call status map (the domain returns raw ids, booleans and `['ok', 'error']`, so every call goes through ApiDataQualTests):
  *   create_draft         QualTest::createDraft (new id, or 0): 0 -> 201 with the re-read version; 3 (no live version yet, or a draft already exists) -> 409.
  *   update_set           QualTest::updateSet (always true): 0 -> 200 with the re-read version; -1 -> 404; 3 (retired) -> 409; 4 (blank name, or a blank
  *                        rules edition on the live version) -> 422.
  *   discard_draft        QualTest::discardDraft (bool): 0 -> 204; -1 -> 404; 3 (not a draft) -> 409.
  *   add_set_question     QualTest::addQuestionToSet (always true): 0 -> 204; -1 (no such version, or a question of another kingdom or test) -> 404; 3 (retired) -> 409.
  *   remove_set_question  QualTest::removeQuestionFromSet (always true): 0 -> 204; -1 (also a question that is not in the version) -> 404; 3 (retired,
- *                        or the live version would be left fewer active questions than the test draws, CL-P3C) -> 409.
+ *                        or the live version would be left fewer active questions than the test draws) -> 409.
  *   publish_set          QualTest::publishSet (['ok', 'error']): 0 -> 200 with the published version; -1 -> 404; 3 (not a draft, too few active questions,
  *                        a question without a correct answer) -> 409 with the domain's message; 4 (blank rules edition) -> 422.
- * Domain request keys sent (P3-12): createDraft `kingdom_id`, `test_type` (path), `name`, `rules_version`, `created_by` (the actor); updateSet `set_id`,
+ * Domain request keys sent: createDraft `kingdom_id`, `test_type` (path), `name`, `rules_version`, `created_by` (the actor); updateSet `set_id`,
  * `name`, `rules_version`; discardDraft/publishSet `set_id`; addQuestionToSet/removeQuestionFromSet `set_id`, `question_id`. The kingdom and
  * test type of a version and of its questions always come from their own rows.
  */
@@ -88,7 +88,7 @@ final class QualSetsWriteResource
         $kingdomId = (int) $request->params['kingdom_id'];
         $type = (string) $request->params['type'];
 
-        // CL-P3C: /qual-sets/{id} has no GET, so the Location names the version list that lists it.
+        // /qual-sets/{id} has no GET, so the Location names the version list that lists it.
         return Result::created($this->readBack($ctx, $id), 'QualSet', "/api/v2/kingdoms/$kingdomId/qual-tests/$type/sets");
     }
 

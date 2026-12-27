@@ -1,18 +1,18 @@
 <?php
 
 /**
- * Identity-provider claim wrappers for API v2 (orkservice/Api/src/V2/Resources/IdpResource.php, task W-24, ruling P3-47).
+ * Identity-provider claim wrappers for API v2 (orkservice/Api/src/V2/Resources/IdpResource.php).
  *
  * The identity provider (a secret key with `idp:integration`, no actor) links one of its accounts to an ORK player by
  * proving the player's mailbox: `begin_claim` has `IdpIntegration::BeginClaimOrkMail` check the IdP's send nonce and mail a
  * code; `verify_claim` has `IdpIntegration::ValidateClaimOrkCode` check it and write the `ork_idp_auth` link. Both
- * return the standard FLAT status (0; 3 -> 409; 4 -> 422; P3-06), plus `Busy`/`Unavailable` flags for 503.
+ * return the standard FLAT status (0; 3 -> 409; 4 -> 422), plus `Busy`/`Unavailable` flags for 503.
  *
  * What the wrappers add to the domain:
  * - begin: refuses (Unavailable) unless the IdP and outbound mail are configured, so no environment without mail ever
  *   mints a code nobody can receive (and no test reaches `Mail`); an accepted nonce answers no sooner than
  *   MIN_ACCEPTED_SECONDS after the call began, whatever the domain did (mailed, skipped, throttled); one that took longer
- *   than that is logged (CL-P3D), since its time is then not padded.
+ *   than that is logged, since its time is then not padded.
  * - verify: one named lock per player and per IdP account, so the attempt count and the one-account-one-player rule are
  *   decided under the lock; every refusal is the same status 4 and costs about one hash check; an IdP account already
  *   linked to another player is status 3 before the code is tried (the link table's unique key would otherwise make the
@@ -63,7 +63,7 @@ class ApiDataIdp extends Ork3
                 usleep((int)ceil(($floor - $took) * 1000000));
             } else {
                 // The domain's work outlasted the floor, so this answer's time is not padded and may tell a mailed player from a
-                // skipped one (CL-P3D, W-24 gate note): log it so a floor too low for production shows up. Names nothing.
+                // skipped one (W-24 gate note): log it so a floor too low for production shows up. Names nothing.
                 error_log(sprintf('ApiDataIdp::begin_claim: an accepted claim took %.3f s, over the %.3f s floor', $took, $floor));
             }
             return ['Status' => 0, 'Error' => '', 'Detail' => null];

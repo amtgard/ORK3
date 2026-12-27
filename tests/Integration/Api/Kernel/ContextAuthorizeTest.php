@@ -15,7 +15,7 @@ use Ork\Api\Policy\PolicySupport;
 use Ork\Api\RateLimit\ArrayStore;
 use PHPUnit\Framework\TestCase;
 
-/** R-00.2 (P2-01c): Context::authorize refusals, the fact-reference 404 conversion, hidden, and the engine override. */
+/** Context::authorize refusals, the fact-reference 404 conversion, hidden, and the engine override. */
 final class ContextAuthorizeTest extends TestCase
 {
     private mixed $gate = null;

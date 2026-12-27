@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PUT /v2/kingdoms/{kingdom_id}/qual-tests/{type}/config (W-20). Attributes only. A request schema:
+ * Body of PUT /v2/kingdoms/{kingdom_id}/qual-tests/{type}/config. Attributes only. A request schema:
  * `additionalProperties: false`, an example, validator keywords only. Named `...Configuration...`: the repo's
  * `.gitignore` ignores files that end in `config.php`. The rules edition (`rules_version`) is deliberately not an
  * input: it belongs to the version (set) and publishing writes it down; saving the settings keeps it as it is.

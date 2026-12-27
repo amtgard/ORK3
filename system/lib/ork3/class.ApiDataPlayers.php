@@ -77,10 +77,10 @@ class ApiDataPlayers extends Ork3
         return ['rows' => $rows, 'next' => $next];
     }
 
-    // ---- Phase 3 writes (W-01) -------------------------------------------------------------------------------------
+    // ---- Phase 3 writes -------------------------------------------------------------------------------------
 
     /**
-     * The profile keys of Player::UpdatePlayer the API may send (P3-23a, P3-12). Everything else the method reads is
+     * The profile keys of Player::UpdatePlayer the API may send. Everything else the method reads is
      * fixed by call_update(): the login fields only through update_credentials(), the media and fetch-by-URL keys
      * empty, Restricted / DuesDate / Waivered / Active never set (retiring is PUT …/active, W-02's set_active).
      */
@@ -94,11 +94,11 @@ class ApiDataPlayers extends Ork3
     ];
 
     /**
-     * PATCH /players/{id}: Player::UpdatePlayer with only the given profile keys (P3-23a, b). Flat standard status.
+     * PATCH /players/{id}: Player::UpdatePlayer with only the given profile keys. Flat standard status.
      *
      *   - 5 when the target is an ORK admin and the actor is not, BEFORE the domain call: UpdatePlayer die()s in that
      *     case (class.Player.php "Only an Admin may update an Admin"). The check asks the same Authorization object the
-     *     domain asks, so under the admin-write mask (U-P3-2) a masked admin counts as a non-admin exactly as there.
+     *     domain asks, so under the admin-write mask a masked admin counts as a non-admin exactly as there.
      *   - 4 with `Field` (the domain key) for a profanity refusal or an unknown pride flag (the domain would store '').
      *   - on success the profile and roster caches are busted, as Model_Player::update_player does.
      *
@@ -124,7 +124,7 @@ class ApiDataPlayers extends Ork3
     }
 
     /**
-     * PUT /players/{id}/credentials: Player::UpdatePlayer with the login fields only (P3-23c). $password is always
+     * PUT /players/{id}/credentials: Player::UpdatePlayer with the login fields only. $password is always
      * sent with a username change (the hash is keyed on the upper-cased username, so a rename without a re-salt
      * locks the account out). Same admin-target guard and cache busts as update_profile(). Flat standard status;
      * a username already taken is 3 (state conflict) before the domain is called.
@@ -146,10 +146,10 @@ class ApiDataPlayers extends Ork3
     }
 
     /**
-     * Ends every session of a player (an officer changed their login, P3-23c). Authorization::DestroySessionsForUser
+     * Ends every session of a player (an officer changed their login). Authorization::DestroySessionsForUser
      * works only on the caller's own token, so this is its "all sessions" branch for another player: the session rows
      * and the vestigial ork_mundane.token pointer. Returns the number of sessions ended, or null when a statement failed
-     * (the caller must not report success, fix round 1 M-3).
+     * (the caller must not report success).
      */
     public function end_all_sessions(int $player_id): ?int
     {
@@ -176,7 +176,7 @@ class ApiDataPlayers extends Ork3
 
     /**
      * PUT /me/email: Player::SaveOwnEmail (it writes the token's own player) and, on success, the profile and roster
-     * cache busts the website's profile save does (P3-24). Flat standard status.
+     * cache busts the website's profile save does. Flat standard status.
      */
     public function save_own_email(string $token, int $actor_id, string $email): array
     {
@@ -203,7 +203,7 @@ class ApiDataPlayers extends Ork3
 
     /**
      * PUT …/dietary-preferences: Player::SaveDietaryPreferences for $player_id (the route's `self` policy is the whole
-     * gate; the domain checks nothing and returns true, P3-06/P3-10). Every key is sent (int), so the set is replaced
+     * gate; the domain checks nothing and returns true). Every key is sent (int), so the set is replaced
      * whole, as the website's form does. Flat standard status; the saved row is read back to confirm the write.
      *
      * @param array<string,int> $data DIETARY_KEYS => int (unknown keys: InvalidArgumentException)
@@ -257,7 +257,7 @@ class ApiDataPlayers extends Ork3
     }
 
     /**
-     * PUT …/credentials, the whole write (wave 3A review, minor 3): update_credentials(), then the session purge that is
+     * PUT …/credentials, the whole write: update_credentials(), then the session purge that is
      * part of the change: for a self change every OTHER session of the caller (DestroySessionsForUser with KeepCurrent on
      * $token), for an officer change every session of the player (end_all_sessions). Flat standard status as
      * update_credentials returns it; on success `SessionsEnded` says whether the purge worked (false: the caller must
@@ -300,7 +300,7 @@ class ApiDataPlayers extends Ork3
         return (bool)($rs && $rs->Next());
     }
 
-    /** UpdatePlayer with every key it reads present: the given ones, everything else null or empty (P3-12). */
+    /** UpdatePlayer with every key it reads present: the given ones, everything else null or empty. */
     private function call_update(string $token, int $actor_id, int $player_id, array $fields): array
     {
         $auth = Ork3::$Lib->authorization;

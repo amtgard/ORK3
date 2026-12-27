@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-21 admin read schema. Attributes only; every property is admin tier (the routes are admin-only). */
+/** Admin read schema. Attributes only; every property is admin tier (the routes are admin-only). */
 #[OA\Schema(
     schema: 'AdminReleaseChart',
     description: 'A chart of a release feature: a bar or column chart carries `series`, a pie chart carries `data`.',

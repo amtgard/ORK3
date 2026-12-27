@@ -9,7 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * One authorization grant in an org's authorization roster (GET /v2/reports/rosters/authorizations). Attributes only.
  * Only officers with edit authority over the org reach the route. Each row is evaluated against the org the
- * report is for (J-5): real names are officer tier over that org. The username is never mapped (P2-22).
+ * report is for: real names are officer tier over that org. The username is never mapped.
  */
 #[OA\Schema(
     schema: 'RosterAuthorization',

@@ -9,7 +9,7 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
 /**
- * The status map of `ApiDataRecommendations` results at the handler boundary (W-15, P3-06). Results are the standard
+ * The status map of `ApiDataRecommendations` results at the handler boundary. Results are the standard
  * flat shape: 0 success; -1 -> 404; 3 -> 409 with the detail; 4 -> 422 (a field error on `body.<Field>` when the
  * result names its input); 5 -> 403 with the detail; `Busy` (a named lock not granted in time) -> 503 `busy` with
  * Retry-After; anything else -> 500.

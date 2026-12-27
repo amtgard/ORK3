@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /**
- * W-24: the identity provider links an ORK player to one of its accounts by a mailbox challenge
+ * The identity provider links an ORK player to one of its accounts by a mailbox challenge
  * (POST /v2/idp/claims, POST /v2/idp/claims/verify). Run `php tools/api-spec/build.php` first.
  *
- * No test reaches `Mail` or the IdP's nonce endpoint (P3-19): the claim route is exercised through a stub domain
+ * No test reaches `Mail` or the IdP's nonce endpoint: the claim route is exercised through a stub domain
  * (`IdpIntegration::BeginClaimOrkMail` replaced), and in this environment the real route answers 503 because outbound
  * mail is not configured. The verify route runs the real domain against seeded `ork_idp_mailbox_challenge` rows.
  * Every count is scoped to this test's players and IdP user ids.
@@ -435,7 +435,7 @@ final class IdpClaimsWriteTest extends ApiTestCase
         $this->assertSame([], $this->linkedTo($this->v));
     }
 
-    /** W-24 ruling: linking is the IdP's server-to-server act, never a person's: an acting key and a Bearer session are both refused. */
+    /** Linking is the IdP's server-to-server act, never a person's: an acting key and a Bearer session are both refused. */
     public function testAnActingKeyOrASessionIsRefused(): void
     {
         $code = self::code('act' . $this->tag);

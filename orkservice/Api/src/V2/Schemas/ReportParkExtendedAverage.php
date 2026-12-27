@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One park in the extended averages overlay (GET /v2/reports/kingdoms/{kingdom_id}/extended-park-averages). Attributes only (R-12). */
+/** One park in the extended averages overlay (GET /v2/reports/kingdoms/{kingdom_id}/extended-park-averages). Attributes only. */
 #[OA\Schema(
     schema: 'ReportParkExtendedAverage',
     description: 'One park in the extended averages overlay (GET /v2/reports/kingdoms/{kingdom_id}/extended-park-averages).',

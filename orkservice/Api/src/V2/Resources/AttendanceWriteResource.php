@@ -18,18 +18,18 @@ use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Attendance writes, part 1 (catalog section 9; task W-05.1): record, correct and remove a sign-in, and a player's own
+ * Attendance writes, part 1 (catalog section 9): record, correct and remove a sign-in, and a player's own
  * class change. The links and by-token sign-ins are AttendanceLinksWriteResource.
  *
- * Statuses (G-05, CO-4). An attendance row is a PARENTLESS fact: nothing in `/attendance/{attendance_id}` names its owner.
+ * Statuses. An attendance row is a PARENTLESS fact: nothing in `/attendance/{attendance_id}` names its owner.
  * Both row routes therefore resolve the row's own scope through fact references in the policy, so a refused caller gets
- * 404, never a 403 that would show the row exists. The same draft rule as the event routes applies (P3-04): an attendance
+ * 404, never a 403 that would show the row exists. The same draft rule as the event routes applies: an attendance
  * scope on a draft the caller may not see is 404.
  *
  * Dates. "Not in the future" is judged by the DATABASE clock (`ApiDataAttendance::database_today`), the clock the domain
  * and the reports compare with: PHP runs in the configured local zone, the database in UTC.
  *
- * Read-back (P3-14). Every success body is the same AttendanceEntry the park attendance list returns, mapped by
+ * Read-back. Every success body is the same AttendanceEntry the park attendance list returns, mapped by
  * `Support/AttendanceMapping::entry` and presented with the same Subject (the player), so tiers are identical.
  */
 final class AttendanceWriteResource
@@ -38,7 +38,7 @@ final class AttendanceWriteResource
     private const CREATE_POLICY = ['name' => 'attendance.scope', 'occurrence' => 'body.occurrence_id', 'park' => 'body.park_id', 'kingdom' => 'body.kingdom_id'];
 
     /**
-     * The scope the row was recorded on, read through the parentless `attendance` fact (404 on any refusal, CO-4). The
+     * The scope the row was recorded on, read through the parentless `attendance` fact (404 on any refusal). The
      * occurrence wins when the row has one, then the event, park and kingdom, as AttendanceScopePolicy and the domain order them.
      */
     private const ROW_POLICY = [
@@ -211,7 +211,7 @@ final class AttendanceWriteResource
             $changes['date'] = (string) $in['date'];
         }
 
-        // ApiDataAttendance::update_attendance: reads the row, overlays the sent keys and calls Attendance::SetAttendance once (P3-11); FLAT status.
+        // ApiDataAttendance::update_attendance: reads the row, overlays the sent keys and calls Attendance::SetAttendance once; FLAT status.
         DomainResult::flat($data->update_attendance($ctx->token(), $id, $changes))->orThrow();
         [$entry, $playerId] = $this->readBack($ctx, $id);
         // SetAttendance ignores a failed save and answers success. The only way for the row's save to fail is its unique key (the same

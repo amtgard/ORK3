@@ -14,7 +14,7 @@ use Ork\Api\RateLimit\Limiter;
 /**
  * Failed-authentication bucket (30/min per IP, 3.10 position 9). Checked before any
  * key or token lookup so guessing costs no database work. Every 401 from the layers inside
- * counts as one failure except a known non-credential refusal (F-30 G-18): `actor_required`
+ * counts as one failure except a known non-credential refusal: `actor_required`
  * is a keyed caller using an actor route without a token, not a guess. A 401 with an empty,
  * unknown or unreadable code counts.
  */

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** An event occurrence that was a park's 25th, 50th, 75th (and so on) event. Attributes only (R-14). Every property is public: the website's public Recap page and its JSON show the same aggregates and award personas to a logged-out visitor. */
+/** An event occurrence that was a park's 25th, 50th, 75th (and so on) event. Attributes only. Every property is public: the website's public Recap page and its JSON show the same aggregates and award personas to a logged-out visitor. */
 #[OA\Schema(
     schema: 'RecapMilestoneEvent',
     description: 'An event occurrence that was a park\'s 25th, 50th, 75th (and so on) event.',

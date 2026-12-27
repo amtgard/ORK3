@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * ApiUsage::v1_readiness / v1_criteria (V-10) against fixture rows in ork_api_usage.
+ * ApiUsage::v1_readiness / v1_criteria against fixture rows in ork_api_usage.
  * Fixture days sit in 2031 so no real or parallel-agent row falls inside the windows; every
  * number is also reconciled with a direct SQL SUM over the same days.
  */

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-20 explorer result (P2-24): dynamic columns, rows of string cells. Attributes only. */
+/** R-20 explorer result: dynamic columns, rows of string cells. Attributes only. */
 #[OA\Schema(
     schema: 'ExplorerResult',
     description: 'One explorer run: the columns asked for and one row per match, each cell a string (or null) typed by its column.',

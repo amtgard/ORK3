@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-13 report schema. Attributes only. */
+/** Report schema. Attributes only. */
 #[OA\Schema(
     schema: 'ReportUnitSummary',
     description: 'One unit in the unit summary: a company, household or event team, with its roster size.',

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One park day of a park playing on the requested date. Attributes only (R-07). All properties are public: the website's weather page shows them to a logged-out visitor. */
+/** One park day of a park playing on the requested date. Attributes only. All properties are public: the website's weather page shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherParkSchedule',
     description: 'One park day of a park playing on the requested date.',

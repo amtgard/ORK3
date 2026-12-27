@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Distinct players over a window (GET /v2/reports/distinct-player-stats). Attributes only (R-12). */
+/** Distinct players over a window (GET /v2/reports/distinct-player-stats). Attributes only. */
 #[OA\Schema(
     schema: 'ReportDistinctPlayerStats',
     description: 'Distinct players over a window (GET /v2/reports/distinct-player-stats).',

@@ -12,13 +12,13 @@ use Ork\Api\V2\Support\RecommendationWriteSupport;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Recommendations write, part 2 (catalog section 10, W-15.2): the officer's triage state of one recommendation:
+ * Recommendations write, part 2 (catalog section 10): the officer's triage state of one recommendation:
  * snooze, Monarchy Only, pass to local. Policy `domain`: the read gate (RecommendationMapping::requireVisible, 404 for
- * a recommendation the caller may not see, P3-38a) runs first, then the domain's own authority rule (snooze: edit over
+ * a recommendation the caller may not see) runs first, then the domain's own authority rule (snooze: edit over
  * the recipient's park; Monarchy Only: an officer over the recipient, at the stored level to lift it; pass to local:
- * create over the recipient's kingdom). ApiDataRecommendations maps its refusals (P3-06).
+ * create over the recipient's kingdom). ApiDataRecommendations maps its refusals.
  *
- * Domain request keys (P3-12): SnoozeAwardRecommendation Token, RecommendationsId, and ScopeKingdomId with ScopeParkId 0,
+ * Domain request keys: SnoozeAwardRecommendation Token, RecommendationsId, and ScopeKingdomId with ScopeParkId 0,
  * or ScopeParkId; UnsnoozeAwardRecommendation Token, RecommendationsId; SetRecommendationMonarchyOnly Token,
  * RecommendationsId, Hidden; SetRecommendationPassedToLocal Token, RecommendationsId, Passed.
  */

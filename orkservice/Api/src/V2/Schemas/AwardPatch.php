@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/awards/{award_id} (W-26). Attributes only. PATCH merge semantics (standard 2.6). `is_ladder` and
+ * Body of PATCH /v2/awards/{award_id}. Attributes only. PATCH merge semantics (standard 2.6). `is_ladder` and
  * `is_title` are deliberately absent: flipping either would silently re-rank or re-label every award already given,
  * so a body that sends one is a 422 (additionalProperties false).
  */

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One active park of a kingdom with its weekly attendance (GET /v2/reports/kingdoms/{kingdom_id}/park-averages). Attributes only (R-12). */
+/** One active park of a kingdom with its weekly attendance (GET /v2/reports/kingdoms/{kingdom_id}/park-averages). Attributes only. */
 #[OA\Schema(
     schema: 'ReportParkAverage',
     description: 'One active park of a kingdom with its weekly attendance (GET /v2/reports/kingdoms/{kingdom_id}/park-averages).',

@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W15WriteFixture.php';
 
 /**
- * W-15.4: POST /recommendations/batches and POST /recommendations/cluster-resolutions through the real kernel and the
+ * POST /recommendations/batches and POST /recommendations/cluster-resolutions through the real kernel and the
  * compiled routes (run `php tools/api-spec/build.php` first). Every count is scoped to fixture ids.
  */
 final class RecommendationsBatchWriteTest extends ApiTestCase
@@ -259,7 +259,7 @@ final class RecommendationsBatchWriteTest extends ApiTestCase
 
     // ---- fix round 1 ----------------------------------------------------------------------------------------------
 
-    /** I-2: an old instance of a repeatable award fulfils nothing recommended after it; a new grant (W-03, no recommendation) does. */
+    /** An old instance of a repeatable award fulfils nothing recommended after it; a new grant (no recommendation) does. */
     public function testClusterResolutionNeedsAGrantNoOlderThanTheRecommendation(): void
     {
         $this->w->award($this->w->recipient, $this->w->custom, 0, ['award_id' => $this->w->customAwardId, 'date' => '2020-05-01', 'entered_at' => '2020-05-01 10:00:00']);
@@ -284,7 +284,7 @@ final class RecommendationsBatchWriteTest extends ApiTestCase
         $this->assertGreaterThan(0, $this->w->grantedNotices($this->w->author2));
     }
 
-    /** I-2: only recommendations made on or before the grant are fulfilled by it. */
+    /** Only recommendations made on or before the grant are fulfilled by it. */
     public function testClusterResolutionLeavesRecommendationsNewerThanTheGrant(): void
     {
         $this->w->award($this->w->recipient, $this->w->ladder, 3, ['date' => '2026-02-01']);
@@ -306,7 +306,7 @@ final class RecommendationsBatchWriteTest extends ApiTestCase
         $this->assertNull($this->dismissedBy($only));
     }
 
-    /** I-3: a private kingdom's recommendations are closed only by callers who may see them (404 for the whole call). */
+    /** A private kingdom's recommendations are closed only by callers who may see them (404 for the whole call). */
     public function testClusterResolutionHonoursThePrivateKingdomGate(): void
     {
         $privParkOfficer = $this->w->player(['kingdom_id' => $this->w->privKingdom, 'park_id' => $this->w->privPark]);
@@ -325,7 +325,7 @@ final class RecommendationsBatchWriteTest extends ApiTestCase
         $this->assertSame(1, $this->json($r)['data']['resolved']);
     }
 
-    /** M-2: a sibling principality's award is not the player's. */
+    /** A sibling principality's award is not the player's. */
     public function testClusterResolutionRefusesASiblingPrincipalitysAward(): void
     {
         $this->w->award($this->w->princeRecipient, $this->w->siblingAward, 2, ['date' => '2026-02-01']);
@@ -334,7 +334,7 @@ final class RecommendationsBatchWriteTest extends ApiTestCase
         $this->assertSame(['body.kingdom_award_id'], array_column($this->json($r)['errors'], 'field'));
     }
 
-    /** CL-P3C item 3: a (legacy) grant dated after today counts as given today, so it never fulfils a later-dated recommendation. */
+    /** A (legacy) grant dated after today counts as given today, so it never fulfils a later-dated recommendation. */
     public function testClusterResolutionCapsAFutureGrantDateAtToday(): void
     {
         $w = $this->w;

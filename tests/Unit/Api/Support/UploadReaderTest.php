@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\V2\Support\UploadReader;
 use PHPUnit\Framework\TestCase;
 
-/** W-00.1 (P3-02, P3-03): one file part, declared fields, sniffed type, GD re-encode, caps on input and output. */
+/** One file part, declared fields, sniffed type, GD re-encode, caps on input and output. */
 final class UploadReaderTest extends TestCase
 {
     private const B = 'UpB0undary';
@@ -461,7 +461,7 @@ final class UploadReaderTest extends TestCase
         $this->problem(400, fn () => UploadReader::read(self::post(['file' => $good], $form), UploadReader::HERALDRY, array_keys($form)));
     }
 
-    // -- validate-only (survey image, P3-41) ----------------------------------------------------------
+    // -- validate-only (survey image) ----------------------------------------------------------
 
     public function testValidateOnlyReturnsTheOriginalUploadPath(): void
     {
@@ -519,7 +519,7 @@ final class UploadReaderTest extends TestCase
     }
 
     /**
-     * H-13 F-6: GD decodes with the system libgd allocate outside PHP's memory accounting (memory_limit never sees them),
+     * GD decodes with the system libgd allocate outside PHP's memory accounting (memory_limit never sees them),
      * so concurrent large uploads were bounded only by the FPM worker count. Decoding and re-encoding now hold a slot of
      * the site-wide upload semaphore: with every slot taken, an upload is 503 busy before GD allocates anything.
      */

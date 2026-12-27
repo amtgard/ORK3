@@ -15,7 +15,7 @@ use Ork\Api\Policy\PolicySupport;
  * the named scope. The row must exist (404); HasAuthority walks park to kingdom,
  * principality to parent kingdom and event to its owner.
  *
- * Draft rule (W-00.2, P3-04, P2-28): for the Event type only (`event`, and `org` with type event), a refusal for a
+ * Draft rule: for the Event type only (`event`, and `org` with type event), a refusal for a
  * DRAFT event the actor may not see is 404, the answer for a missing row, so no refused caller learns that the draft
  * exists. Exactly EventCapPolicy's rule (EventDraftRule); whoever may see the draft keeps the plain 403.
  */

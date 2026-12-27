@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/surveys/{survey_id} (W-18.1). Attributes only. PATCH merge semantics (standard 2.6): an absent
+ * Body of PATCH /v2/surveys/{survey_id}. Attributes only. PATCH merge semantics (standard 2.6): an absent
  * property is left unchanged; `null` clears a nullable one. The lifecycle `status` and the credit category are not
  * properties: they have their own routes. `scope_type` and `scope_id` are sent together and move a draft that has never
  * opened.

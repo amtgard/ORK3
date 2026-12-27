@@ -1,7 +1,7 @@
 <?php
 
 /**
- * API v2 performance probes (H-08). Defines one class and has no side effects when loaded.
+ * API v2 performance probes. Defines one class and has no side effects when loaded.
  *
  * Every probe is read-only: the kernel is built with a no-op usage recorder, a no-op audit writer, a key
  * authenticator that never touches `ork_api_key`, and an in-memory rate-limit store, so a run against the local

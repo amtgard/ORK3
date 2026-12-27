@@ -15,18 +15,18 @@ use Ork\Api\V2\Support\AttendanceMapping;
 use Ork\Api\V2\Support\EventVisibility;
 
 /**
- * Attendance reads, part 1 (catalog section 9; task R-10): a park's attendance on a date, its dates, the neighbouring
+ * Attendance reads, part 1 (catalog section 9): a park's attendance on a date, its dates, the neighbouring
  * dates, recent attendees and today's field count. Every route answers its own 404 for an unknown park (public and
  * key routes carry no fact reference).
  *
- * `Report::AttendanceForDate` puts its SQL in `Status.Detail` even on success (P2-21, P2-38): nothing from its
+ * `Report::AttendanceForDate` puts its SQL in `Status.Detail` even on success: nothing from its
  * `Detail` or `Error` ever reaches a response. A failure is a generic 500, never the domain text.
  */
 final class AttendanceReadResource
 {
-    /** AttendanceForDate and AttendanceForEvent have no LIMIT; one date at one park or one occurrence is far below this (P2-33). */
+    /** AttendanceForDate and AttendanceForEvent have no LIMIT; one date at one park or one occurrence is far below this. */
     private const MAX_ROWS = 1000;
-    /** GetAttendanceDates has no LIMIT; it returns one row per distinct day (P2-33). */
+    /** GetAttendanceDates has no LIMIT; it returns one row per distinct day. */
     private const MAX_DATES = 5000;
 
     #[OA\Get(
@@ -61,7 +61,7 @@ final class AttendanceReadResource
         $this->requirePark($ctx, $parkId);
 
         // Report::AttendanceForDate: NESTED status. Its keys are read unguarded (and one is misspelt, `MundandeId`), so every
-        // one is passed with an explicit 0. A status 4 with no rows is an empty list (the park exists, P2-32). Its Detail is
+        // one is passed with an explicit 0. A status 4 with no rows is an empty list (the park exists). Its Detail is
         // the SQL: it is never read.
         $raw = $ctx->domain(\Report::class)->AttendanceForDate([
             'Date' => $date, 'ParkId' => $parkId, 'KingdomId' => 0, 'UnitId' => 0, 'MundandeId' => 0, 'MundaneId' => 0, 'ClassId' => 0,

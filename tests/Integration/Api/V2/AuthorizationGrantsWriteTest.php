@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/GrantsWriteFixture.php';
 
 /**
- * Phase 3 W-08.1: kingdom and park authorization grants (list, grant, revoke) through the real kernel and the compiled
+ * Kingdom and park authorization grants (list, grant, revoke) through the real kernel and the compiled
  * routes (run `php tools/api-spec/build.php` first). Every count is scoped to fixture ids.
  */
 final class AuthorizationGrantsWriteTest extends ApiTestCase

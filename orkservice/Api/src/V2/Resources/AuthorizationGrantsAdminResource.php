@@ -12,10 +12,10 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\GrantRoutes;
 
 /**
- * Admin grant reads (Phase 3 W-08.3; catalog section 19): the global-admin list and any one scope's grants. Both are
- * policy `admin` on scope `admin:read`. Granting and revoking global admin is Admin UI only (U-P3-1): there is no POST or
+ * Admin grant reads (catalog section 19): the global-admin list and any one scope's grants. Both are
+ * policy `admin` on scope `admin:read`. Granting and revoking global admin is Admin UI only: there is no POST or
  * DELETE on /v2/admin/global-admins, and the scoped `…/authorizations` routes never reach the global-admin grant (404).
- * Rows come from ApiDataGrants only (P3-30e): no username, real name, login time or credit date.
+ * Rows come from ApiDataGrants only: no username, real name, login time or credit date.
  */
 final class AuthorizationGrantsAdminResource
 {

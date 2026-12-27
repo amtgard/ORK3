@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W15WriteFixture.php';
 
 /**
- * W-15.1: POST /recommendations, PATCH and DELETE /recommendations/{id}, POST /recommendations/{id}/restore through the
+ * POST /recommendations, PATCH and DELETE /recommendations/{id}, POST /recommendations/{id}/restore through the
  * real kernel and the compiled routes (run `php tools/api-spec/build.php` first). Every count is scoped to fixture ids.
  */
 final class RecommendationsWriteTest extends ApiTestCase
@@ -317,7 +317,7 @@ final class RecommendationsWriteTest extends ApiTestCase
         $this->assertProblem($this->as('POST', "/v2/recommendations/$rec/restore", $this->w->plain), 403, 'forbidden');
     }
 
-    // ---- CL-P3C item 2 (W-15 M-3): a recommendation closed as granted stays closed -----------------------------
+    // ---- a recommendation closed as granted stays closed -----------------------------
 
     /** Closed by a cluster resolution (Player::grant_recommendation_by_id). */
     public function testRestoreRefusesARecommendationClosedAsGranted(): void

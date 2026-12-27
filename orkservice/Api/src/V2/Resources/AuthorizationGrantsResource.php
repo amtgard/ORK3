@@ -11,11 +11,11 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\GrantRoutes as G;
 
 /**
- * Authorization grants over kingdoms, parks, events and units (Phase 3 W-08; catalog sections 4 to 7). One handler class
+ * Authorization grants over kingdoms, parks, events and units (catalog sections 4 to 7). One handler class
  * registers the three routes of every scope type, and every route delegates to the shared GrantRoutes handler, so the
  * scope types cannot drift apart.
  *
- * Privilege rules (P3-30, U-P3-1):
+ * Privilege rules:
  *   - the role is `edit` or `create` (schema enum): no API route grants `admin`, so nobody but a global admin can be handed
  *     a row only a global admin can remove;
  *   - every route needs `create` over the scope, and `create` is the highest role a grant route accepts, so a caller can
@@ -23,9 +23,9 @@ use Ork\Api\V2\Support\GrantRoutes as G;
  *   - the grantee must exist and must not be a Legend (422);
  *   - a revoke is proved to belong to the path scope by the `grant` fact with its typed parent (404), a grant that backs an
  *     officer seat is 409, and a legacy row naming several scopes needs `create` over each of them (403);
- *   - on a write, authority resting only on the global-admin grant needs a secret key with `admin:write` (U-P3-2).
- * Granting adds the website's DangerAudit row (P3-18); revoking is audited by the domain. A unit grant also puts the grantee
- * on the unit's roster as a Member (P3-30d).
+ *   - on a write, authority resting only on the global-admin grant needs a secret key with `admin:write`.
+ * Granting adds the website's DangerAudit row; revoking is audited by the domain. A unit grant also puts the grantee
+ * on the unit's roster as a Member.
  */
 final class AuthorizationGrantsResource
 {

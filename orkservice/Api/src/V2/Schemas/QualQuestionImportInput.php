@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions/imports (W-20). Attributes only. */
+/** Body of POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions/imports. Attributes only. */
 #[OA\Schema(
     schema: 'QualQuestionImportInput',
     description: 'Up to 200 new questions for a kingdom\'s test, and optionally the version they join.',

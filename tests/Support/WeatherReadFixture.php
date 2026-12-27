@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Rows for the R-07 weather tests: a kingdom and park with coordinates, a park day on a chosen date, a cached
  * `ork_park_weather` row (a hot week, so the day carries an Extreme heat warning), one published event and one
- * draft event starting tomorrow (P2-28). Nothing here calls an upstream weather service. Seed through
+ * draft event starting tomorrow. Nothing here calls an upstream weather service. Seed through
  * ApiFactsFixture; cleanup() removes the park_weather rows, which the generic fixture cannot track (its key is
  * not auto-increment), and the rest through ApiFactsFixture::cleanup().
  */

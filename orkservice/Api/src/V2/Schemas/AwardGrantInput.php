@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/players/{player_id}/awards (W-03). Attributes only. No identity field: who entered the award is the
+ * Body of POST /v2/players/{player_id}/awards. Attributes only. No identity field: who entered the award is the
  * actor; `given_by_id` is the award's own "given by" attribute (P3 item 6). The place is a park OR a kingdom (a park's
  * kingdom is derived from the park), optionally with an event.
  */

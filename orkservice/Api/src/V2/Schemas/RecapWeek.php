@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The stored "Amtgard Week in Review" for one week, across the whole ORK. Attributes only (R-14). Every property is public: the website's public Recap page and its JSON show the same aggregates and award personas to a logged-out visitor. */
+/** The stored "Amtgard Week in Review" for one week, across the whole ORK. Attributes only. Every property is public: the website's public Recap page and its JSON show the same aggregates and award personas to a logged-out visitor. */
 #[OA\Schema(
     schema: 'RecapWeek',
     description: 'The stored "Amtgard Week in Review" for one week, across the whole ORK.',

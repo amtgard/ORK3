@@ -43,7 +43,7 @@ final class KeyAuthenticator
         $this->touch = $touch ?? static function (int $id, string $client): void {
             (new \ApiKey())->touch_last_used($id, $client);
         };
-        // A new ApiFacts per call: it memoises, and restriction must be read live (R-30).
+        // A new ApiFacts per call: it memoises, and restriction must be read live.
         $this->accountState = $accountState ?? static fn (int $id): ?array => (new \ApiFacts())->account_state($id);
         $this->isAdmin = $isAdmin ?? static fn (int $id): bool => $id > 0
             && (new \AuthorizationGate())->check($id, AUTH_ADMIN, 0, AUTH_CREATE);
@@ -89,7 +89,7 @@ final class KeyAuthenticator
 
         // Owner state is read (fresh, every request) only where 5.2 makes it matter: an acting key
         // is the owner's standing credential, and admin:* and idp:integration need an owner who is
-        // still an admin and not restricted (R-30, Phase 3 gate F-1). Any other key does not depend
+        // still an admin and not restricted. Any other key does not depend
         // on its owner's account state.
         $owner = (int) ($key['owner_mundane_id'] ?? 0);
         $acting = !empty($key['acts_as_owner']);
@@ -103,7 +103,7 @@ final class KeyAuthenticator
             $ownerIsAdmin = $hasAdminScope && ($this->isAdmin)($owner);
         }
 
-        // Phase 3 gate F-4: a respondent route (RouteMatch runs first) leaves no minute-precise last_used_at or client label on
+        // A respondent route (RouteMatch runs first) leaves no minute-precise last_used_at or client label on
         // the key row, which would date a player's answering; every other route records the key's use.
         if (($request->route['audit'] ?? null) !== 'respondent') {
             ($this->touch)($keyId, substr((string) ($request->headers['x-ork-client'] ?? ''), 0, 40));
@@ -129,7 +129,7 @@ final class KeyAuthenticator
      * expiry no more than 365 days out.
      * The domain enforces this when the key is written; a row that breaks it anyway (a hand edit,
      * a bad migration, a corrupt allow-list) is refused here too, as if it were not a key, and
-     * recorded so it can be found and fixed (F-30 G-09). Checked before the owner's state is read.
+     * recorded so it can be found and fixed. Checked before the owner's state is read.
      */
     private function checkActingInvariants(Request $request, array $key, int $keyId): void
     {

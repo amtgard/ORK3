@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/players/{player_id}/milestones (W-01.3). Attributes only. */
+/** Body of POST /v2/players/{player_id}/milestones. Attributes only. */
 #[OA\Schema(
     schema: 'PlayerMilestoneInput',
     description: 'A new custom milestone on your profile timeline.',

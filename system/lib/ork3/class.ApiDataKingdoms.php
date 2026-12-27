@@ -168,11 +168,11 @@ class ApiDataKingdoms extends Ork3
         return $out;
     }
 
-    // ---- writes (W-06). Every method below that calls a domain class returns the standard FLAT shape
+    // ---- writes. Every method below that calls a domain class returns the standard FLAT shape
     // ['Status' => int, 'Error' => string, 'Detail' => mixed] (0 ok; -1 not found; 3 conflict; 4 invalid; 5 not
-    // authorized), so the handler unwraps it with DomainResult::flat()->orThrow() (P3-06).
+    // authorized), so the handler unwraps it with DomainResult::flat()->orThrow().
 
-    /** Configuration keys a PATCH may write (P3-28a). `AccountPointers` (the treasury map) is never one. `OrgUnitTerm` is absent: no code reads it. */
+    /** Configuration keys a PATCH may write. `AccountPointers` (the treasury map) is never one. `OrgUnitTerm` is absent: no code reads it. */
     public const WRITABLE_CONFIGURATION = [
         'AveragePeriod', 'AttendanceWeeklyMinimum', 'AttendanceDailyMinimum', 'AttendanceCreditMinimum', 'MonthlyCreditMaximum',
         'DuesPeriod', 'DuesAmount', 'KingdomDuesTake', 'AtlasColor', 'AwardRecsPublic', 'IncludePrincipalityInStatistics',
@@ -213,7 +213,7 @@ class ApiDataKingdoms extends Ork3
     }
 
     /**
-     * PATCH /kingdoms/{id}/configuration (P3-09, P3-28a): writes each key through `Common::update_config` (or
+     * PATCH /kingdoms/{id}/configuration: writes each key through `Common::update_config` (or
      * `add_config` when the kingdom has no row for it yet), addressed by kingdom and key, never by a client row id.
      * Each write is audited by Common (`audit_config`). Then it busts only this kingdom's GhettoCache keys. It never
      * reaches `SetKingdomDetails(KingdomConfiguration)` and never flushes memcached: the rate limiter shares that store.
@@ -319,7 +319,7 @@ class ApiDataKingdoms extends Ork3
     }
 
     /**
-     * PUT /kingdoms/{id}/recommendation-visibility (P3-28c): `KingdomProfile::SetAwardRecsPublic` has no authorization
+     * PUT /kingdoms/{id}/recommendation-visibility: `KingdomProfile::SetAwardRecsPublic` has no authorization
      * and no audit of its own, so this wrapper re-checks edit authority over the kingdom (the route's policy is the first
      * gate) and busts only this kingdom's keys.
      *
@@ -351,7 +351,7 @@ class ApiDataKingdoms extends Ork3
     }
 
     /**
-     * PUT /kingdoms/{id}/officers/{role} (P3-28b): seats a player, with the checks the domain skips (the player exists,
+     * PUT /kingdoms/{id}/officers/{role}: seats a player, with the checks the domain skips (the player exists,
      * is not a Legend and belongs to this kingdom or one of its principalities) and the read-back the domain lacks (it answers `[]` on success, and
      * does nothing when the seat has no row). `$office` is the domain name (`Prime Minister`).
      *
@@ -454,7 +454,7 @@ class ApiDataKingdoms extends Ork3
 
     /**
      * How many rows point at one kingdom award: player awards, recommendations and court awards. `Kingdom::RemoveAward`
-     * hard-deletes with no foreign key, so a referenced award must not be deleted (P3-28d).
+     * hard-deletes with no foreign key, so a referenced award must not be deleted.
      *
      * @return array{awards:int,recommendations:int,court_awards:int}
      */
@@ -478,7 +478,7 @@ class ApiDataKingdoms extends Ork3
      *
      * The existence check of the award definition and the insert run under the award catalogue lock that
      * `ApiDataAwardCatalog::delete_award` takes, so a definition removed in the same moment cannot be left with a new
-     * kingdom award pointing at it (wave 3D review minor 2). `MissingAward` when the definition is gone under the lock
+     * kingdom award pointing at it. `MissingAward` when the definition is gone under the lock
      * (the caller answers 422 `body.award_id`); `Busy` when the lock is not granted in time (503 `busy`).
      *
      * @return array{Status:int,Error:string,Detail:mixed}
@@ -526,7 +526,7 @@ class ApiDataKingdoms extends Ork3
 
     /**
      * PATCH /kingdoms/{id}/awards/{kingdom_award_id}: `Kingdom::EditAward` overwrites name, limits, title flag and class,
-     * so this reads the row (bound), overlays only the sent keys and calls the domain once (P3-11). `$changes` keys:
+     * so this reads the row (bound), overlays only the sent keys and calls the domain once. `$changes` keys:
      * name, reign_limit, month_limit, is_title, title_class.
      *
      * @param array<string,mixed> $changes

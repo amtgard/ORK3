@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ork\Api\V2\Support;
 
 /**
- * Player mappers shared by the Players read resource and the Players write resources (Phase 3 W-01, ruling P3-14):
+ * Player mappers shared by the Players read resource and the Players write resources:
  * the 200/201 bodies of a write reuse the GET mapper, so every tier sees exactly what the GET would show.
  *
  *   player()          the `Player` schema from Player::GetPlayer's `Player` payload (moved from

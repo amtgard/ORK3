@@ -13,8 +13,8 @@ use Ork\Api\Kernel\Result;
 
 /**
  * The kingdom's subscribable ICS feed (catalog section 5). Source: ApiDataCalendar::published_events_for_ics, so a
- * draft event is never listed (P2-28), and the ETag hashes the newest modification AND the row count of the
- * published set, so a deletion changes it (P2-29). The body is built only when the answer is not a 304.
+ * draft event is never listed, and the ETag hashes the newest modification AND the row count of the
+ * published set, so a deletion changes it. The body is built only when the answer is not a 304.
  */
 final class CalendarIcsResource
 {

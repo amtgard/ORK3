@@ -11,7 +11,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\SensitiveName;
 
 /**
- * Shared plumbing of the R-21 admin read routes: key prefix lookups (a key is named by its public prefix, never
+ * Shared plumbing of the admin read routes: key prefix lookups (a key is named by its public prefix, never
  * by its hash) and the redaction of credential-bearing JSON text.
  */
 final class AdminSupport
@@ -91,7 +91,7 @@ final class AdminSupport
         return mb_strlen($out) > self::MAX_JSON ? mb_substr($out, 0, self::MAX_JSON) : $out;
     }
 
-    /** The audit list's exact names, or the shared fragment rule (Kernel\SensitiveName, CL-IDEM). */
+    /** The audit list's exact names, or the shared fragment rule (Kernel\SensitiveName). */
     private static function sensitiveKey(string $key): bool
     {
         return in_array(SensitiveName::normalise($key), \Dangeraudit::REDACTED_KEYS, true) || SensitiveName::matches($key);

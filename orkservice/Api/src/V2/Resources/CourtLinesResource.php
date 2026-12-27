@@ -51,7 +51,7 @@ final class CourtLinesResource
     )]
     public function listCourtLines(Request $request, Context $ctx): Result
     {
-        // The same read as every court write's read-back (CL-P3C): a line whose recommendation was dismissed or granted after it
+        // The same read as every court write's read-back: a line whose recommendation was dismissed or granted after it
         // was added shows no reason or recommender.
         $agenda = $ctx->domain(\ApiDataCourts::class)->court_agenda((int) $request->params['court_id'], $ctx->actorId());
         if ($agenda === null) {

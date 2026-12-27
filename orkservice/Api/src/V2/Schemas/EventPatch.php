@@ -8,7 +8,7 @@ use OpenApi\Attributes as OA;
 
 /**
  * Body of PATCH /v2/events/{event_id}. Attributes only. PATCH merge semantics (standard 2.6): an absent property is left
- * unchanged. The event's name is the only thing that changes here (P3-32b): the owner is fixed at creation, the status has
+ * unchanged. The event's name is the only thing that changes here: the owner is fixed at creation, the status has
  * `PUT /events/{event_id}/status`, and the heraldry and banner are uploads.
  */
 #[OA\Schema(

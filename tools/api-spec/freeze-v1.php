@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Generates orkservice/Json/v1-methods.frozen.php (API v2 Phase 5, V-06):
+ * Generates orkservice/Json/v1-methods.frozen.php:
  * for each class whitelisted in orkservice/Json/index.php, every public method
  * that passes the v1 bridge's current name rule, lower-cased "class/method".
  * See system/lib/system/class.V1FrozenMethods.php.
@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *   ENVIRONMENT=TEST php tools/api-spec/freeze-v1.php            write the file if it does not exist yet
  *   ENVIRONMENT=TEST php tools/api-spec/freeze-v1.php --dry-run  print what would be generated today and
- *                                                                a diff against the committed file (V-12)
+ *                                                                a diff against the committed file
  *   ENVIRONMENT=TEST php tools/api-spec/freeze-v1.php --force    overwrite an existing file (needs the
  *                                                                hash in BridgeIsolationTest updated)
  *

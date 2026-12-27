@@ -10,10 +10,10 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\RateLimit\Limits;
 
 /**
- * Shared plumbing of the explorer routes (catalog section 13, R-20, rulings P2-14, P2-24, P2-01d).
+ * Shared plumbing of the explorer routes (catalog section 13).
  *
  * - `tree()` rebuilds the domain filter tree (`{op, children}` groups, `{c, o, v, p}` leaves) from the flat `criteria`
- *   node list of a request (P2-24: the compiler rejects a recursive schema), checking the depth (6) and rule (40) limits
+ *   node list of a request (the compiler rejects a recursive schema), checking the depth (6) and rule (40) limits
  *   of `PopulationExplorer` and `AwardExplorer` itself so a bad tree is a 422 that names the node.
  * - `charge()` spends one unit of the per-caller daily explorer allowance (query and export share it).
  * - `guard()` runs the domain under the site-wide explorer semaphore (4 slots, 503 `busy` when none is free).
@@ -38,7 +38,7 @@ final class ExplorerSupport
     /** Operators whose value is a list; `between` takes exactly two values; every other operator takes one. */
     private const LIST_OPERATORS = ['in', 'not_in', 'has_any', 'has_all', 'has_none'];
 
-    /** Population Explorer criteria and columns only a scope officer may use (P2-14; `suspended`, `banned` per the domain). */
+    /** Population Explorer criteria and columns only a scope officer may use (`suspended`, `banned` per the domain). */
     public const OFFICER_CRITERIA = ['dues_paid', 'dues_through', 'waivered', 'suspended', 'banned'];
     public const OFFICER_COLUMNS = ['dues_paid', 'dues_through', 'waivered'];
 
@@ -131,7 +131,7 @@ final class ExplorerSupport
         return $out;
     }
 
-    /** One unit of the per-caller daily explorer allowance (P2-01d), or 429 with `Retry-After` when it is spent. */
+    /** One unit of the per-caller daily explorer allowance, or 429 with `Retry-After` when it is spent. */
     public static function charge(Context $ctx): void
     {
         $day = $ctx->limiter()->hitDay('explorer', (string) $ctx->actorId(), Limits::EXPLORER_PER_ACTOR_DAY);

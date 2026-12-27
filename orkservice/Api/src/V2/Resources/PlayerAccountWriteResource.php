@@ -15,20 +15,20 @@ use Ork\Api\RateLimit\Limits;
 use Ork\Api\V2\Support\PlayerWriteGuard;
 
 /**
- * Players write I, account part (W-01.2): login credentials, the player's own email and dietary preferences.
+ * Players write I, account part: login credentials, the player's own email and dietary preferences.
  *
- * Password step-up (P3-23c, P3-24): `current_password` is checked with ApiDataAccount::verify_password (never
+ * Password step-up: `current_password` is checked with ApiDataAccount::verify_password (never
  * Authorize, which would mint a session and can evict the player's devices) behind the per-username login bucket of the
  * player's username (5 per 15 minutes, shared with POST /v2/sessions; a spent bucket refuses even the right password).
  * A wrong password counts as a failed login (per-key and site-wide counters, `auth.login_failed` audit) and is 403 on
  * `body.current_password`. Passwords are never echoed, logged or stored in an audit row. The bucket is cleared only when
- * the whole change succeeds (fix round 1, M-4).
+ * the whole change succeeds.
  *
- * Fix round 1 (W-01 review): a key that acts as its owner never changes credentials or an email (M-1); another
- * player's credentials need authority covering each of their grants (I-2, PlayerWriteGuard::refuseUncoveredGrants);
- * a Legend refusal carries its reason (M-5); invisible-only usernames are 422 (M-7); a failed session purge is 500 (M-3).
+ * Fix round 1: a key that acts as its owner never changes credentials or an email; another
+ * player's credentials need authority covering each of their grants (PlayerWriteGuard::refuseUncoveredGrants);
+ * a Legend refusal carries its reason; invisible-only usernames are 422; a failed session purge is 500.
  *
- * Domain calls (P3-06): UpdatePlayer and the session purge through ApiDataPlayers::change_credentials (flat standard; 3 with `Field` for a
+ * Domain calls: UpdatePlayer and the session purge through ApiDataPlayers::change_credentials (flat standard; 3 with `Field` for a
  * taken username -> 409); SaveOwnEmail through ApiDataPlayers::save_own_email (flat standard); SaveDietaryPreferences
  * (returns true) through ApiDataPlayers::save_dietary (flat standard); DestroySessionsForUser (flat standard, ignored
  * beyond the call: the change already happened).
@@ -113,23 +113,23 @@ final class PlayerAccountWriteResource
                 throw self::invalid('current_password', 'required', 'Changing your own credentials needs your current password.');
             }
             $bucket = $this->stepUp($ctx, $request, $playerId, $current, 'setPlayerCredentials');
-            // A rename alone re-salts with the verified current password, so the account never locks out (P3-23c).
+            // A rename alone re-salts with the verified current password, so the account never locks out.
             $password ??= trim($current);
         } elseif ($password === null) {
             throw self::invalid('password', 'required', 'A new username needs a new password: the stored password is keyed on the username.');
         }
 
-        // The credential write and its session purge are one ApiData method (wave 3A review, minor 3).
+        // The credential write and its session purge are one ApiData method.
         $r = $ctx->domain(\ApiDataPlayers::class)->change_credentials($ctx->token(), $ctx->actorId(), $playerId, $username, $password);
         PlayerWriteGuard::throwFieldError($r, ['UserName' => 'username']);
         PlayerWriteGuard::throwForbiddenWithReason($r);
         DomainResult::flat($r)->orThrow();
         if (($r['SessionsEnded'] ?? false) !== true) {
-            // M-3: the purge is part of the change; if it failed the caller must not read success.
+            // The purge is part of the change; if it failed the caller must not read success.
             throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'sessions not ended', 'The credentials were changed but the other sessions could not be ended; sign out everywhere and try again.');
         }
         if ($bucket !== null) {
-            $ctx->limiter()->loginSucceeded($bucket); // M-4: only once the whole change succeeded
+            $ctx->limiter()->loginSucceeded($bucket); // Only once the whole change succeeded
         }
         return Result::noContent();
     }
@@ -210,7 +210,7 @@ final class PlayerAccountWriteResource
         foreach (self::ALLERGENS as $prop => $key) {
             $data[$key] = self::SEVERITY[(string) ($in[$prop] ?? 'none')];
         }
-        // The domain checks nothing: the `self` policy is the gate, and the id written is the actor's (P3-10).
+        // The domain checks nothing: the `self` policy is the gate, and the id written is the actor's.
         DomainResult::flat($ctx->domain(\ApiDataPlayers::class)->save_dietary($ctx->actorId(), $data))->orThrow();
         return Result::noContent();
     }
@@ -245,7 +245,7 @@ final class PlayerAccountWriteResource
             $keyId = $ctx->principal->keyId();
             $crossed = $limiter->loginFailed($bucket, $keyId);
             $this->audit($ctx, $request, 'auth.login_failed', $bucket, $operation, 403);
-            // M-2: the hourly per-key and site-wide lines, exactly as POST /v2/sessions records them.
+            // The hourly per-key and site-wide lines, exactly as POST /v2/sessions records them.
             if ($crossed['key_threshold']) {
                 $this->audit($ctx, $request, 'auth.login_failed', 'key:' . $keyId, $operation, 403, ['threshold' => 'key', 'limit' => Limits::LOGIN_KEY_FAILURES_PER_HOUR]);
             }
@@ -255,7 +255,7 @@ final class PlayerAccountWriteResource
             $msg = 'The current password is not correct.';
             throw new Problem(403, ErrorCodes::FORBIDDEN, 'Forbidden', $msg, [['field' => 'body.current_password', 'code' => 'invalid', 'message' => $msg]]);
         }
-        // M-4: the bucket is cleared by the caller only once the whole change has succeeded, so a correct password that
+        // The bucket is cleared by the caller only once the whole change has succeeded, so a correct password that
         // ends in a refusal (a taken username) still counts as an attempt.
         return $bucket;
     }

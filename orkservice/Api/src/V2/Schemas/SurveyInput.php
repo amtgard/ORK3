@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/surveys (W-18.1). Attributes only; a request schema (`additionalProperties: false`). */
+/** Body of POST /v2/surveys. Attributes only; a request schema (`additionalProperties: false`). */
 #[OA\Schema(
     schema: 'SurveyInput',
     description: 'A new draft survey: who runs it and its title. Every other setting is changed afterwards with `PATCH /surveys/{survey_id}`.',

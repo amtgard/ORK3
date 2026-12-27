@@ -17,33 +17,33 @@ use Ork\Api\V2\Support\CourtMapping;
 use Ork\Api\V2\Support\CourtReadBack;
 
 /**
- * Court line writes (catalog section 11, task W-16.2 to W-16.3; rulings P3-39, P3-10, P3-13, P3-16): add, change, delete and set the status
- * of a line, and (W-16.3) its order, tracking and artisans. Staging, skipping, passing to local, bulk staging, prepopulation and finalize
- * are `CourtRunResource` (W-17).
+ * Court line writes (catalog section 11): add, change, delete and set the status
+ * of a line, and its order, tracking and artisans. Staging, skipping, passing to local, bulk staging, prepopulation and finalize
+ * are `CourtRunResource`.
  *
- * Authorization (P3-10): `Court::*` checks NOTHING, so the route's static policy is the whole gate: `court.manage` on the path court,
+ * Authorization: `Court::*` checks NOTHING, so the route's static policy is the whole gate: `court.manage` on the path court,
  * the same rule as `Court::canManage` on the court's own kingdom and park. A line id is proved to belong to the path court by a
  * fact reference (`court_line`, parent `path.court_id`): a line of another court is 404 whoever asks; a refused caller gets 403 for an
- * existing court and 404 for an unknown one (CO-4, a plain path reference). `ApiDataCourts` checks the line against the court again.
+ * existing court and 404 for an unknown one (a plain path reference). `ApiDataCourts` checks the line against the court again.
  *
- * Versions (P3-16): the line PATCH, DELETE and status carry `If-Match: "rv-<n>"`, the line's `etag` (its `row_version`). The handler
+ * Versions: the line PATCH, DELETE and status carry `If-Match: "rv-<n>"`, the line's `etag` (its `row_version`). The handler
  * compares the header with the line's current version first (428 missing, 412 stale) and passes the number to the domain, which
  * guards the write with it (`updateAward`, `setAwardStatus`); a write that still loses a race is 412 too. `removeAward` takes no
  * version, so the DELETE compares just before the call and the residual race is documented. Every line in a response carries its new
  * `etag` in the body and a single line also in the `ETag` header.
  *
- * Per-call status map (P3-06), every call through `ApiDataCourts`, which returns the standard FLAT status:
+ * Per-call status map, every call through `ApiDataCourts`, which returns the standard FLAT status:
  *   add_line          Court::addAward (a bare false or an agenda row): 0 -> 201 with the re-read line (200 when the recommendation or honor
  *                     was already on the court); 3 (complete court) -> 409; 4 (unknown recipient, an award of another kingdom, an unusable
  *                     recommendation, a citation that is a hidden recommendation's text) -> 422.
  *   update_line       Court::updateAward (bool): 0 -> 200; -1 -> 404; 3 -> 409 (a complete court, a given line) or, with `Stale`, 412; 4 -> 422.
  *   set_line_status   Court::setAwardStatus (bool): the same map.
  *   delete_line       Court::removeAward (bool): 0 -> 204; -1 -> 404; 3 (complete court, given line) -> 409.
- * Domain request keys sent (P3-12), built key by key from validated input, never the body: addAward `court_id` and `kingdom_id` (the
+ * Domain request keys sent, built key by key from validated input, never the body: addAward `court_id` and `kingdom_id` (the
  * court's own), `mundane_id`, `kingdomaward_id`, `rank`, `rec_id`, `pass_to_local`, `notes`, `public_comment`, `caller_uid` (the ACTOR);
  * updateAward `Notes`, `PublicComment`, `PublicCommentCleared`, `PassToLocal`, `ScrollMakerId`, `RegaliaMakerId` (only the sent keys) and the
  * expected row version; setAwardStatus the status and the expected row version. A line's status and giver are never reachable through
- * the PATCH, and `staged`/`given` never through the status route (P3-39). None is a fetch-by-URL key.
+ * the PATCH, and `staged`/`given` never through the status route. None is a fetch-by-URL key.
  */
 final class CourtLinesWriteResource
 {
@@ -56,7 +56,7 @@ final class CourtLinesWriteResource
 
     /**
      * The artisan's own court, proved to be the path court. That the artisan is credited on the PATH LINE is checked again by
-     * `ApiDataCourts::delete_artisan` (an artisan of another line is 404), against the same `line_id` the artisan fact carries (P3-05).
+     * `ApiDataCourts::delete_artisan` (an artisan of another line is 404), against the same `line_id` the artisan fact carries.
      */
     private const ARTISAN_POLICY = [
         'name' => 'court.manage',

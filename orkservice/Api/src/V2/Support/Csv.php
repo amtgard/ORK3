@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ork\Api\V2\Support;
 
 /**
- * The one CSV cell escaper for v2 exports (wave 2C review M-10, C-5).
+ * The one CSV cell escaper for v2 exports.
  *
  * Spreadsheets run a cell that begins with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula (OWASP CSV
  * injection); a leading line feed is treated the same, and Excel also folds the full-width forms ＝ ＋ － ＠. Such a

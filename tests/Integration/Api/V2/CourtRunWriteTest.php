@@ -101,7 +101,7 @@ final class CourtRunWriteTest extends ApiTestCase
         $this->assertSame([], $this->r->awardsOf($w->recipient));
     }
 
-    /** Wave 3C review I-1: a line drawn from a recommendation is staged at the recommendation's rank or higher. */
+    /** A line drawn from a recommendation is staged at the recommendation's rank or higher. */
     public function testStageKeepsALineAtItsRecommendationsRankOrHigher(): void
     {
         $w = $this->w;

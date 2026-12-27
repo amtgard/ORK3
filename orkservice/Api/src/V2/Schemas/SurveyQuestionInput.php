@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/survey-pages/{survey_page_id}/questions (W-18.3). Attributes only. */
+/** Body of POST /v2/survey-pages/{survey_page_id}/questions. Attributes only. */
 #[OA\Schema(
     schema: 'SurveyQuestionInput',
     description: 'A new question: its type, and optionally the question it goes after. The question starts with a placeholder prompt and the type\'s starter options and settings; change them with `PATCH /survey-questions/{survey_question_id}` and the options route.',

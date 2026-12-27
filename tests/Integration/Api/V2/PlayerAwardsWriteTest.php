@@ -209,7 +209,7 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertNull($this->json($r)['data']['duplicate_warning']);
     }
 
-    // ---- POST: grant from a recommendation (P3-26 b) ------------------------------------------------------------
+    // ---- POST: grant from a recommendation ------------------------------------------------------------
 
     public function testGrantFromARecommendationReconcilesTheCourtAndClosesTheCluster(): void
     {
@@ -278,7 +278,7 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertNull($d['award']['note']);
         $this->assertSame('', $this->w->awardsOf($this->w->target)[0]['note']);
         $this->assertSame(1, $d['recommendations_resolved']);
-        // Wave 3C review I-3: a recommendation the caller may not see is neither closed nor counted.
+        // A recommendation the caller may not see is neither closed nor counted.
         $this->assertNull($d['cluster_warning'], 'no warning reveals a hidden recommendation');
         $this->assertNull($this->w->row('recommendations', 'recommendations_id', $hidden)['deleted_by']);
     }
@@ -294,7 +294,7 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertSame($this->w->officer, (int) $audit[0]['actor_mundane_id']);
     }
 
-    // ---- W-03.2: PATCH, DELETE, revocation PUT/DELETE -------------------------------------------------------------
+    // ---- PATCH, DELETE, revocation PUT/DELETE -------------------------------------------------------------
 
     private function send(string $method, string $path, int $actor, ?array $body = null): \Ork\Api\Kernel\Response
     {
@@ -435,9 +435,8 @@ final class PlayerAwardsWriteTest extends ApiTestCase
     }
 
     /**
-     * CL-P3A (W-03 C-1): reactivation resolves the award through the `award_row` fact's owner_id (the holder, or stripped_from once
-     * revoked), like every other award route, instead of in the wrapper. A parent-bound fact is read only once the policy allows
-     * (G-05): a refused officer gets 403 whatever the id, an allowed one 404 for an id that is not the path player's.
+     * Reactivation resolves the award through the `award_row` fact's owner_id (the holder, or stripped_from once
+     * revoked), like every other award route, instead of in the wrapper. A parent-bound fact is read only once the policy allows: a refused officer gets 403 whatever the id, an allowed one 404 for an id that is not the path player's.
      */
     public function testReactivationResolvesTheAwardThroughTheFactOwner(): void
     {
@@ -457,7 +456,7 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertSame($this->w->target, (int) $this->w->row('awards', 'awards_id', $revoked)['mundane_id']);
     }
 
-    // ---- W-03.3: revoke all (confirm), reconciliation ------------------------------------------------------------
+    // ---- revoke all (confirm), reconciliation ------------------------------------------------------------
 
     public function testBoundaryCasesDispatch3(): void
     {
@@ -544,7 +543,7 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertSame("W03PRose{$this->w->tag}", $this->json($r)['data']['name']);
     }
 
-    // ---- fix round 1 (Opus review) ---------------------------------------------------------------------------------
+    // ---- Opus review ---------------------------------------------------------------------------------
 
     /** C1: `ork_recommendations` is MyISAM; the honor's named lock is what serialises grants, for every grant. */
     public function testAGrantWhileAnotherHoldsTheHonorLockIs503NeverASecondGrant(): void
@@ -667,7 +666,7 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertProblem($r, 403, 'forbidden');
     }
 
-    // ---- CL-P3C item 3: no award carries a future date (today is the database clock's, UTC) ----------------------
+    // ---- no award carries a future date (today is the database clock's, UTC) ----------------------
 
     public function testAGrantOrAChangeDatedAfterTodayIs422(): void
     {
@@ -691,7 +690,7 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertSame(200, $this->send('PATCH', $base, $this->w->officer, ['rank' => 4])->status);
     }
 
-    // ---- Wave 3C review: one rank rule and one cluster close (ApiDataRecommendations::close_granted_cluster) -----------
+    // ---- one rank rule and one cluster close (ApiDataRecommendations::close_granted_cluster) -----------
 
     public function testAGrantFromARecommendationIsAtItsRankOrHigher(): void
     {

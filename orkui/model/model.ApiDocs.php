@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Model for the API v1 reference and v1 to v2 migration pages (V-08, V-09). The only place
+ * Model for the API v1 reference and v1 to v2 migration pages. The only place
  * those pages reach the frozen method list, the generated v1 map and route table, the usage
  * tables and GuideDoc; no SQL here (the recorded-traffic read is ApiUsage::v1_traffic_endpoints).
  *
@@ -154,7 +154,7 @@ class Model_ApiDocs extends Model
         return $rows;
     }
 
-    /** Same anchor format the deprecation Link header emits (V-05): lower case, non-alphanumerics to "-". */
+    /** Same anchor format the deprecation Link header emits: lower case, non-alphanumerics to "-". */
     public static function anchor(string $method): string
     {
         return strtolower(preg_replace('/[^A-Za-z0-9]+/', '-', $method));

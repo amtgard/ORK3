@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * Session tokens hashed at rest (F-31, decision U8 / D23).
+ * Session tokens hashed at rest (decision U8 / D23).
  *
  * ork_session.token and the ork_mundane.token mirror store
  * SessionTokenDigest::digest_token($token); clients still receive and send

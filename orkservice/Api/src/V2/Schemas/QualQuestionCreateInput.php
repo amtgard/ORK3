@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions (W-20): a QualQuestionInput plus the version the question joins.
+ * Body of POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions: a QualQuestionInput plus the version the question joins.
  * Attributes only. The kingdom and test type come from the path, the author is the caller, and a question starts `active`.
  */
 #[OA\Schema(

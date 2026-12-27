@@ -35,7 +35,7 @@ final class AuthMatrixPassThrough implements Middleware
 }
 
 /**
- * H-01: the authentication boundary of EVERY compiled operation, data-driven off
+ * The authentication boundary of EVERY compiled operation, data-driven off
  * `orkservice/Api/generated/routes.v2.php` (a route added later is covered with no change here).
  *
  * Each sweep sends one RouteSampler request per operation through the real kernel onion (RouteMatch, BodyLimits,
@@ -270,7 +270,7 @@ final class AuthMatrixTest extends ApiTestCase
             'expired session' => ['expired', '401 invalid_token'],
             'session past the absolute maximum age' => ['too_old', '401 token_expired'],
             'stored digest presented as the token (F-31)' => ['digest', '401 invalid_token'],
-            // Deviation from the plan's "403 account_restricted": Authorization::IsAuthorized (F-31) already refuses a
+            // Deviation from the plan's "403 account_restricted": Authorization::IsAuthorized already refuses a
             // restricted player's token, so BearerAuthenticator never reaches its account_state check for a fresh token.
             // The request is refused either way; see the H-01 report.
             'player with an effective suspension' => ['suspended', '401 invalid_token'],
@@ -485,7 +485,7 @@ final class AuthMatrixTest extends ApiTestCase
         $this->assertSame('403 key_suspended', $this->outcome($this->send($s, ['key' => $seed['key']])));
     }
 
-    /** F-31: the session row stores the digest; the raw token authenticates and the stored digest does not. */
+    /** The session row stores the digest; the raw token authenticates and the stored digest does not. */
     public function testBearerTokenWorksAgainstItsStoredDigestAndTheDigestIsNotAToken(): void
     {
         $token = $this->sessions->seedSession($this->actor);

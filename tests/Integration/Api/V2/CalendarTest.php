@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /**
- * R-06: /calendar, /calendar-items/{id}, /kingdoms/{id}/calendar, /parks/{id}/calendar (run
+ * /calendar, /calendar-items/{id}, /kingdoms/{id}/calendar, /parks/{id}/calendar (run
  * `php tools/api-spec/build.php` first). The ICS feed is covered at the end of the file.
  *
  * Fixtures (all dates are relative to today, so the ICS window holds them):
  *   kingdom K with park P, and a far kingdom F;
  *   published events: K-level (day 1), at P (day 2), at F (day 3);
- *   a DRAFT event of K by $creator (day 4) with an occurrence, a schedule item and a staff row (P2-28d);
+ *   a DRAFT event of K by $creator (day 4) with an occurrence, a schedule item and a staff row;
  *   calendar items: public kingdom item (day 5), officer-only item at P (day 6), locals-only item at P (day 7),
  *     public item at F (day 8);
  *   a weekly park day at P.

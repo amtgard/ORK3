@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/players/{player_id} (W-01, P3-23a). Attributes only. PATCH merge semantics (standard 2.6): an
+ * Body of PATCH /v2/players/{player_id}. Attributes only. PATCH merge semantics (standard 2.6): an
  * absent property is left unchanged; `null` clears a property declared nullable. Each property declares who may
  * change it in `x-ork-writable`:
  *   - `self`: the player themself (an ORK admin also passes): persona, pronouns, the about texts, the profile design,

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas\Shared;
 
 use OpenApi\Attributes as OA;
 
-/** Shared schema (R-00.1, P2-15): read-only for every later task. Attributes only. */
+/** Shared schema: read-only for every later task. Attributes only. */
 #[OA\Schema(
     schema: 'Officer',
     description: 'A kingdom or park officer. Real names are officer tier; there is no email property and the username is never mapped.',

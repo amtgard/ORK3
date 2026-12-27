@@ -9,7 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * One held office in the officer directory (GET /v2/reports/officer-directory). Attributes only. Office, org and
  * persona are public; the real names and the email are admin only (the website shows them only to ORK admins;
- * the admin tier needs `admin:read` among the key's effective scopes, P2-09). The username is never mapped.
+ * the admin tier needs `admin:read` among the key's effective scopes). The username is never mapped.
  */
 #[OA\Schema(
     schema: 'OfficerDirectoryEntry',

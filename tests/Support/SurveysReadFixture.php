@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Rows for the R-17 survey read tests (SurveysReadTest, SurveyResultsTest). Seeds through ApiFactsFixture::insert
  * on the test's own connection; every survey it creates is torn down with all of its child rows (pages, questions,
  * options, responses, answers, starts, drafts, activity, credit configs) before ApiFactsFixture removes the rest.
- * Personas carry a per-test tag so a leak canary can search for them. Never a real account (P2-43).
+ * Personas carry a per-test tag so a leak canary can search for them. Never a real account.
  */
 final class SurveysReadFixture
 {

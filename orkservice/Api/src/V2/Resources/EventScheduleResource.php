@@ -17,13 +17,13 @@ use Ork\Api\V2\Support\EventPageData;
 use Ork\Api\V2\Support\EventVisibility;
 
 /**
- * Events family, part 3 (catalog section 7; task R-05.3): an occurrence's schedule, schedule copy sources and staff,
- * and the embeddable published schedule. The draft rule (P2-28) and the event/occurrence pair check (P2-04) run
+ * Events family, part 3 (catalog section 7): an occurrence's schedule, schedule copy sources and staff,
+ * and the embeddable published schedule. The draft rule and the event/occurrence pair check run
  * through EventVisibility on the public routes; the copy-sources route's `event.cap` policy checks the pair itself.
  */
 final class EventScheduleResource
 {
-    /** No LIMIT in the domain readers; production maxima are 47 schedule items and 19 staff per occurrence (P2-33). */
+    /** No LIMIT in the domain readers; production maxima are 47 schedule items and 19 staff per occurrence. */
     private const MAX_ITEMS = 500;
 
     #[OA\Get(
@@ -127,7 +127,7 @@ final class EventScheduleResource
         $eventId = $request->params['event_id'];
         $occurrenceId = $request->params['occurrence_id'];
         EventVisibility::visibleOccurrence($ctx, $occurrenceId, $eventId);
-        // The staff list has no public getter (fetchStaffList is private): it comes from the page bundle (P2-30).
+        // The staff list has no public getter (fetchStaffList is private): it comes from the page bundle.
         $staff = array_map(M::staff(...), (array) (EventPageData::get($ctx, $eventId, $occurrenceId)['StaffList'] ?? []));
         // Flags are `officer` against the EVENT (catalog section 7), not per person: every item's subject is the event.
         return Result::collection(

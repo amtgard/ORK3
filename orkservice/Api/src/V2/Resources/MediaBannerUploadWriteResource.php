@@ -15,9 +15,9 @@ use Ork\Api\V2\Support\MediaWriteSupport;
 use Ork\Api\V2\Support\UploadReader;
 
 /**
- * Banner uploads (W-14.2, catalog section 12): `PUT /{entity}/{id}/banner`, five concrete paths on one handler.
+ * Banner uploads (catalog section 12): `PUT /{entity}/{id}/banner`, five concrete paths on one handler.
  *
- * `Banner::SetBanner` stores the bytes it is given without re-encoding (P3-37d), so `UploadReader::BANNER` is mandatory here: it
+ * `Banner::SetBanner` stores the bytes it is given without re-encoding, so `UploadReader::BANNER` is mandatory here: it
  * sniffs the type, re-encodes (JPEG or PNG; EXIF, GPS and trailing payloads gone; SVG and non-images 415) and enforces the
  * 1,048,576-byte cap on the input and on the re-encoded output. The optional text parts `show_logo`, `vignette`, `offset_x` and
  * `offset_y` set the display settings; a part not sent takes the default (logo on, vignette on, 50/50), so the upload does not depend on
@@ -26,7 +26,7 @@ use Ork\Api\V2\Support\UploadReader;
  * Domain call and status map (flat vocabulary: 4 -> 422, 5 -> 403, 2 -> 401, 3 -> 409): `Banner::SetBanner` with `Token`, `Type`
  * (`Player` | `Park` | `Kingdom` | `Unit` | `Event`), `Id`, `Banner` (base64 of the re-encoded bytes), `BannerMimeType`, `ShowLogo`,
  * `Vignette`, `OffsetX`, `OffsetY`. A retired park is 409 before the call. The wrapper re-reads the flag and answers 500 if the banner is
- * not on file. Authority is the route's policy (the entity's edit authority; events also admit staff who can manage, P3-37d) and the domain's
+ * not on file. Authority is the route's policy (the entity's edit authority; events also admit staff who can manage) and the domain's
  * own `canEditBanner`, which refuses a Legend's record.
  */
 final class MediaBannerUploadWriteResource
@@ -185,7 +185,7 @@ final class MediaBannerUploadWriteResource
     {
         [$entity, $id] = MediaWriteSupport::target($request);
         MediaWriteSupport::guard($ctx, $entity, $id);
-        // One upload slot for the read and the domain's own decode (H-13 F-6).
+        // One upload slot for the read and the domain's own decode.
         $r = UploadReader::withSlot(static function () use ($request, $ctx, $entity, $id): mixed {
             $upload = UploadReader::read($request, UploadReader::BANNER, ['show_logo', 'vignette', 'offset_x', 'offset_y']);
             $settings = MediaWriteSupport::bannerFields($upload['fields']);

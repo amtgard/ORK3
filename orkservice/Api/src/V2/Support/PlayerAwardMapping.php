@@ -6,9 +6,8 @@ namespace Ork\Api\V2\Support;
 
 /**
  * One award row (the shape of ApiDataPlayerRecords::awards_page and ApiDataAwards::award_row) as a PlayerAward. Moved
- * verbatim out of PlayerRecordsResource by W-03 (P3-14) so the award writes present the row exactly as
- * GET /players/{player_id}/awards does; the only change is that the id/text normalisers are the shared Values ones
- * (J-7) instead of the resource's private copies.
+ * verbatim out of PlayerRecordsResource by W-03 so the award writes present the row exactly as
+ * GET /players/{player_id}/awards does; the only change is that the id/text normalisers are the shared Values ones instead of the resource's private copies.
  */
 final class PlayerAwardMapping
 {

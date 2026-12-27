@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/bonus-credits/{bonus_credit_id} (W-22.3). Attributes only. Only the class and the amount change; the
+ * Body of PATCH /v2/bonus-credits/{bonus_credit_id}. Attributes only. Only the class and the amount change; the
  * date, note, category, player and revocation are not properties here (a credit for something else is a new grant,
  * and revoking is DELETE).
  */

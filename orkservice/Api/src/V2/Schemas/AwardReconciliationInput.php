@@ -7,8 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PUT /v2/players/{player_id}/awards/{player_award_id}/reconciliation (W-03). Attributes only. Merge semantics
- * (P3-11): an absent property keeps the stored value; `note: null` clears the note. The date is never changed by a
+ * Body of PUT /v2/players/{player_id}/awards/{player_award_id}/reconciliation. Attributes only. Merge semantics: an absent property keeps the stored value; `note: null` clears the note. The date is never changed by a
  * reconciliation. The place (park_id, kingdom_id, event_id) is one group, as in AwardUpdateInput.
  */
 #[OA\Schema(

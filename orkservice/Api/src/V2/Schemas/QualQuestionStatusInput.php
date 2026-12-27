@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PATCH /v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions/status (W-20). Attributes only. */
+/** Body of PATCH /v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions/status. Attributes only. */
 #[OA\Schema(
     schema: 'QualQuestionStatusInput',
     description: 'A status to give to a set of the kingdom\'s questions.',

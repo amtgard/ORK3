@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PUT /v2/survey-questions/{survey_question_id}/options/{option_role} (W-18.4). Attributes only. */
+/** Body of PUT /v2/survey-questions/{survey_question_id}/options/{option_role}. Attributes only. */
 #[OA\Schema(
     schema: 'SurveyOptionsInput',
     description: 'The complete list of options of one role, in the order they should have.',

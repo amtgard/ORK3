@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * A cluster of recommendations for the same player, award and rank (R-15, the Recommendations Manager's row).
+ * A cluster of recommendations for the same player, award and rank (the Recommendations Manager's row).
  * Attributes only. Only recommendations the caller may see are members; the summary fields are computed from them.
  */
 #[OA\Schema(

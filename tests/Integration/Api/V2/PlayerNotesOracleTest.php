@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /**
- * F-30 G-05: the note routes are not an ownership oracle. For each caller that may not use a note, the status is the
+ * The note routes are not an ownership oracle. For each caller that may not use a note, the status is the
  * same whether the (player, note) pair matches, does not match, or names a missing note, so sequential note ids cannot
  * be scanned for each player's note count.
  *
  *   - a key holding players:sensitive with no actor: 401 actor_required for every pair;
  *   - a signed-in non-officer (and an officer of another kingdom): 403 forbidden for every pair, decided on the path
- *     player before the note row is read, so neither the status nor the time taken depends on the note (fix round 1).
+ *     player before the note row is read, so neither the status nor the time taken depends on the note.
  */
 use Ork\Api\Auth\Principal;
 use Ork\Api\Kernel\Problem;
@@ -117,7 +117,7 @@ final class PlayerNotesOracleTest extends ApiTestCase
     }
 
     /**
-     * I-1: no timing channel. Driving the compiled policy of each note-id route through the engine with a facts spy,
+     * No timing channel. Driving the compiled policy of each note-id route through the engine with a facts spy,
      * a refused caller never causes the note row to be read, for any pair; the home officer does.
      */
     public function testARefusedCallerNeverReadsTheNoteRow(): void

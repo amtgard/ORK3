@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * One award recommendation (R-15). Attributes only. Who may see a recommendation at all is decided before the
+ * One award recommendation. Attributes only. Who may see a recommendation at all is decided before the
  * Presenter runs (RecommendationVisibility for Monarchy Only rows, the kingdom's AwardRecsPublic setting for the
  * route), so the fields the website's recommendations panel shows to whoever may see the row are `public`; the
  * Manager-only triage fields are `officer`. An anonymous recommender's id and persona are null for everyone but an

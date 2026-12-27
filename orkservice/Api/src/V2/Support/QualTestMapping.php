@@ -9,7 +9,7 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
 /**
- * Domain-row to schema-field mapping shared by the qualification test read resources (R-18). Pure functions: no I/O.
+ * Domain-row to schema-field mapping shared by the qualification test read resources. Pure functions: no I/O.
  * Input normalisers are the shared Values helpers; this class only adds what is specific to the QualTest rows.
  */
 final class QualTestMapping
@@ -32,7 +32,7 @@ final class QualTestMapping
         ];
     }
 
-    /** The settings of one test, from QualTest::getConfig (moved verbatim from QualTestsReadResource::getConfig, P3-14). */
+    /** The settings of one test, from QualTest::getConfig (moved verbatim from QualTestsReadResource::getConfig). */
     public static function configuration(array $c): array
     {
         return [

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** How many parks of one kingdom carry a badge. Attributes only (R-07). All properties are public: the website's weather page shows them to a logged-out visitor. */
+/** How many parks of one kingdom carry a badge. Attributes only. All properties are public: the website's weather page shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherBadgeKingdom',
     description: 'How many parks of one kingdom carry a badge.',

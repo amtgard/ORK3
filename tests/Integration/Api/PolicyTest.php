@@ -14,7 +14,7 @@ use Ork\Api\Policy\PolicySupport;
 use PHPUnit\Framework\TestCase;
 
 /**
- * PolicyEngine and the policies (F-18). Kingdoms A and B, a principality P under A, a park in
+ * PolicyEngine and the policies. Kingdoms A and B, a principality P under A, a park in
  * each, and players whose authorization rows are inserted directly; no login of any real account.
  */
 final class PolicyTest extends TestCase
@@ -347,7 +347,7 @@ final class PolicyTest extends TestCase
         $this->assertSame(401, $this->http(['name' => 'admin'], 0));
     }
 
-    // ---- policies that call a domain check (F-18.2) ---------------------------------------
+    // ---- policies that call a domain check ---------------------------------------
 
     public function testUnitOfficer(): void
     {
@@ -592,7 +592,7 @@ final class PolicyTest extends TestCase
     }
 
     /**
-     * G-05 fix round 1 (I-1, M-2): a fact reference with a `parent` is authorised against the parent value, and the
+     * A fact reference with a `parent` is authorised against the parent value, and the
      * child row is read only once the tree would allow. A refused caller gets the parent leaf's own status (403 for a
      * signed-in non-officer) whatever the child is, and never causes a child lookup (no timing channel).
      */
@@ -669,7 +669,7 @@ final class PolicyTest extends TestCase
     }
 
     /**
-     * M-3: once a parentless fact has been read, a final denial is 404, so a sibling path leaf's 403 cannot reveal
+     * Once a parentless fact has been read, a final denial is 404, so a sibling path leaf's 403 cannot reveal
      * that the row exists (a missing row is 404 from the lookup itself).
      */
     public function testDenialAfterAParentlessFactIsReadIs404EvenFromAPathLeaf(): void

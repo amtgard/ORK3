@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/Support/W25WriteFixture.php';
 
 /**
- * W-25.2: the two side-effect jobs behind bin/notify-unrecorded-courts.php and bin/clear-expired-suspensions.php. The jobs
+ * The two side-effect jobs behind bin/notify-unrecorded-courts.php and bin/clear-expired-suspensions.php. The jobs
  * are CLI-only (no route calls them), so these tests call ApiDataJobs directly. Counts are scoped to fixture ids.
  */
 final class ApiDataJobsTest extends ApiTestCase

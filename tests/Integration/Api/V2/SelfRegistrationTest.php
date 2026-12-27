@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W23WriteFixture.php';
 
 /**
- * W-23.2: park self-registration links and keyless self-registration. Run `php tools/api-spec/build.php` first:
+ * Park self-registration links and keyless self-registration. Run `php tools/api-spec/build.php` first:
  * assertBoundary reads the built spec. Link secrets and passwords are never put in failure messages. Every address
  * is under example.invalid; SelfRegister sends no mail.
  */
@@ -128,7 +128,7 @@ final class SelfRegistrationTest extends ApiTestCase
     }
 
     /**
-     * CL-P3D (W-23 review minor 4): on a database whose clock runs behind PHP's, the domain's reuse check (`expires_at > NOW()`)
+     * On a database whose clock runs behind PHP's, the domain's reuse check (`expires_at > NOW()`)
      * hands back a link PHP already counts as expired. The wrapper retires that stale link (never one PHP counts as live) and
      * asks once more, so the officer gets a fresh link instead of a 500.
      */
@@ -157,7 +157,7 @@ final class SelfRegistrationTest extends ApiTestCase
         $this->assertProblem($this->createLink($this->w->park, $this->w->farCreator), 403, 'forbidden');
         $this->assertProblem($this->createLink($this->w->park, $this->w->editor), 403, 'forbidden');
         $this->assertProblem($this->createLink($this->w->park, $this->w->stranger), 403, 'forbidden');
-        // An ORK admin whose only authority is the global grant needs a secret key with admin:write (U-P3-2).
+        // An ORK admin whose only authority is the global grant needs a secret key with admin:write.
         $this->assertProblem($this->createLink($this->w->park, $this->w->admin), 403, 'insufficient_scope');
         $this->assertSame(0, $this->w->linkCount());
         $this->assertProblem($this->createLink(2147000000, $this->w->creator), 404, 'not_found');

@@ -5,8 +5,8 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/EventScheduleWriteFixture.php';
 
 /**
- * Phase 3 W-11: the event schedule and staff write routes through the real kernel and the compiled routes (run
- * `php tools/api-spec/build.php` first). W-11.1: schedule items (POST, PATCH, DELETE). W-11.2: batches, copies, staff.
+ * The event schedule and staff write routes through the real kernel and the compiled routes (run
+ * `php tools/api-spec/build.php` first). Schedule items (POST, PATCH, DELETE). Batches, copies, staff.
  *
  * The world is EventScheduleWriteFixture (the Events read world plus one player per staff capability). Items the API
  * creates sit on the fixture's occurrences and go with them when the fixture cleans up.
@@ -108,7 +108,7 @@ final class EventScheduleWriteTest extends ApiTestCase
         return $this->send('POST', $this->scheduleUrl($occ), $actor, $this->itemBody($body));
     }
 
-    // ---- W-11.1: POST .../schedule --------------------------------------------------------------------------------
+    // ---- POST .../schedule --------------------------------------------------------------------------------
 
     public function testCreateItemBoundaryCases(): void
     {
@@ -213,7 +213,7 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame([], $this->json($r)['data']['leads']);
     }
 
-    // ---- W-11.1: PATCH .../schedule/{schedule_item_id} --------------------------------------------------------------
+    // ---- PATCH .../schedule/{schedule_item_id} --------------------------------------------------------------
 
     public function testUpdateItemBoundaryCases(): void
     {
@@ -260,7 +260,7 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame('Star', $this->row($item)['location']);
     }
 
-    /** The domain's own `Seen` check (P3-16): a version that moved between the pre-read and the write is reported, not applied. */
+    /** The domain's own `Seen` check: a version that moved between the pre-read and the write is reported, not applied. */
     public function testTheDomainSeenCheckIsReportedAsStale(): void
     {
         $item = $this->s->item("{$this->s->w->tag} seen");
@@ -323,7 +323,7 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame([], $this->json($r)['data']['leads']);
     }
 
-    // ---- W-11.1: DELETE .../schedule/{schedule_item_id} -------------------------------------------------------------
+    // ---- DELETE .../schedule/{schedule_item_id} -------------------------------------------------------------
 
     public function testDeleteItemBoundaryCases(): void
     {
@@ -400,7 +400,7 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame($before, $this->itemCount());
     }
 
-    // ---- W-11.2: POST .../schedule/batches ----------------------------------------------------------------------------
+    // ---- POST .../schedule/batches ----------------------------------------------------------------------------
 
     private function batchUrl(?int $occ = null): string
     {
@@ -499,7 +499,7 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame(['gone', 'gone'], array_column($this->json($r)['data']['results'], 'status'));
     }
 
-    /** CL-P3B: an item of ANOTHER occurrence answers exactly like one that does not exist, so a batch is no existence oracle. */
+    /** An item of ANOTHER occurrence answers exactly like one that does not exist, so a batch is no existence oracle. */
     public function testABatchTreatsAnotherOccurrencesItemExactlyLikeAMissingOne(): void
     {
         $otherOcc = $this->s->w->occurrence($this->e, '2026-12-12 10:00:00', '2026-12-12 18:00:00');
@@ -638,7 +638,7 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame($before, $this->itemCount());
     }
 
-    // ---- W-11.2: POST .../schedule/copies -----------------------------------------------------------------------------
+    // ---- POST .../schedule/copies -----------------------------------------------------------------------------
 
     /** @return array{0:int,1:int} [a source occurrence of the published event with a plain and a feast item, an empty target occurrence] */
     private function copyWorld(): array
@@ -723,7 +723,7 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame(2, $this->itemCount($target));
     }
 
-    // ---- W-11.2: staff --------------------------------------------------------------------------------------------
+    // ---- staff --------------------------------------------------------------------------------------------
 
     private function staffUrl(?int $occ = null, ?int $event = null): string
     {
@@ -772,7 +772,7 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame("/api/v2/events/{$this->e}/occurrences/{$this->occ}/staff/{$d['staff_id']}", $this->header($r, 'Location'));
         $list = $this->json($this->call('GET', $this->staffUrl(), ['key' => self::KEY, 'actor' => $this->s->creator]))['data'];
         $this->assertContains($d, $list, 'the add body equals the list entry');
-        // the website's audit shape (P3-18), the actor named by the token
+        // the website's audit shape, the actor named by the token
         $rows = $this->dangerRows('EventStaff::Add');
         $this->assertCount(1, $rows);
         $this->assertSame($this->s->creator, (int) $rows[0]['by_whom_id']);

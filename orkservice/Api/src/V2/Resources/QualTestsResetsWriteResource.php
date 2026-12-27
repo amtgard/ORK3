@@ -12,8 +12,8 @@ use Ork\Api\V2\Support\QualTestMapping;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * The qualification test clears (catalog section 17, task W-20, ruling P3-43): clear the reports on a question, reset every player's retakes,
- * reset one player's retakes. Each removes records that cannot be recovered, so each requires `?confirm=true` (P3-17) and is audited by the
+ * The qualification test clears (catalog section 17): clear the reports on a question, reset every player's retakes,
+ * reset one player's retakes. Each removes records that cannot be recovered, so each requires `?confirm=true` and is audited by the
  * kernel's `request.write` row (the manager, or the owner of an acting key).
  *
  * `QualTest` checks no authority, so the policy is the whole gate. This also fixes the website's confused deputy on `clearreports` and
@@ -21,12 +21,12 @@ use Ork\Api\V2\Support\WriteSupport;
  * from the question's own row (a parentless fact, so every refusal on `/qual-questions/...` is 404), and the retake routes use the kingdom
  * in the path (a plain path reference: a refused caller gets 403).
  *
- * Per-call status map (P3-06):
+ * Per-call status map:
  *   clear_reports         QualTest::clearReports (always true): 0 -> 204; -1 (wrapper: unknown question) -> 404.
  *   reset_all_retakes     QualTest::resetAllRetakes (void): 0 -> 204.
  *   reset_player_retakes  QualTest::resetPlayerRetakes (void): 0 -> 204; -1 (wrapper: the player is unknown or their home kingdom is outside the
  *                         test kingdom's family) -> 404.
- * Domain request keys sent (P3-12): clearReports `question_id`; resetAllRetakes `kingdom_id`, `test_type` (path); resetPlayerRetakes `player_id`
+ * Domain request keys sent: clearReports `question_id`; resetAllRetakes `kingdom_id`, `test_type` (path); resetPlayerRetakes `player_id`
  * (path), `kingdom_id`, `test_type` (path).
  */
 final class QualTestsResetsWriteResource

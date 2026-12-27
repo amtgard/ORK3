@@ -15,22 +15,22 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\RecommendationWriteSupport;
 
 /**
- * Recommendations write, part 3 (catalog section 10, W-15.3): seconds (supporting voices) on a recommendation.
+ * Recommendations write, part 3 (catalog section 10): seconds (supporting voices) on a recommendation.
  *
- * The parent recommendation passes the read gate first (RecommendationMapping::requireVisible, 404, P3-38a). A
+ * The parent recommendation passes the read gate first (RecommendationMapping::requireVisible, 404). A
  * `second_id` under another recommendation is 404 from the policy: its `rec_second` fact is nested, with `parent`
  * on the path recommendation, inside the `recommendation` fact that names the park, and a nested fact checks its
  * parent when it is read, so every caller gets 404 for it (item 7). PATCH and DELETE admit the supporter (`self` on
  * the second's supporter) or an officer with create over the recommended player's park (the domain's WithdrawSecond
  * rule); PATCH is then the supporter's alone (ApiDataRecommendations::edit_second, 403). Anyone else gets 404: the
- * `self` leaf reads a parentless fact (G-05).
+ * `self` leaf reads a parentless fact.
  *
  * One second per player per recommendation (the domain, the table's unique key, and a named lock so a concurrent pair
  * answers 409): one player cannot stack seconds. The recommended player cannot second (403).
  *
- * Domain request keys (P3-12): AddSecondToRecommendation Token, RecommendationsId, Notes; EditSecondNotes Token,
+ * Domain request keys: AddSecondToRecommendation Token, RecommendationsId, Notes; EditSecondNotes Token,
  * RecommendationSecondsId, Notes; WithdrawSecond Token, RecommendationSecondsId. The read-back is
- * Player::seconds_for_recommendations through the Phase 2 mapper (P3-14).
+ * Player::seconds_for_recommendations through the mapper.
  */
 final class RecommendationsSecondsWriteResource extends RecommendationMapping
 {

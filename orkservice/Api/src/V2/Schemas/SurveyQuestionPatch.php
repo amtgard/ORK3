@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/survey-questions/{survey_question_id} (W-18.3). Attributes only. PATCH merge semantics: an absent property
+ * Body of PATCH /v2/survey-questions/{survey_question_id}. Attributes only. PATCH merge semantics: an absent property
  * is left unchanged and `null` clears a nullable one. The show-if pair is sent together.
  */
 #[OA\Schema(

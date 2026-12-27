@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-12: the attendance aggregate reports. Each test seeds its own kingdom, park and players (ids are asserted, never
+ * The attendance aggregate reports. Each test seeds its own kingdom, park and players (ids are asserted, never
  * whole-table counts: parallel worktrees share the database) and removes them in tearDown.
  */
 final class ReportsAttendanceTest extends ApiTestCase
@@ -140,7 +140,7 @@ final class ReportsAttendanceTest extends ApiTestCase
         $this->assertSame($this->kingdom, $row['kingdom_id']);
         $this->assertIsString($row['park_title']);
         // A window that ends before the sign-ins does not count them. The park then ranks among every active park with nothing
-        // in the window, in no set order, so it may fall past the 100-row page once other tests' parks exist (CL-P3D item 7):
+        // in the window, in no set order, so it may fall past the 100-row page once other tests' parks exist:
         // assert only that it is never listed with attendance.
         $r = $this->get('/v2/reports/top-parks', ['limit' => 100, 'from' => date('Y-m-d', strtotime('-200 days')), 'to' => date('Y-m-d', strtotime('-100 days'))]);
         $this->assertSame(200, $r->status, (string) $r->body);

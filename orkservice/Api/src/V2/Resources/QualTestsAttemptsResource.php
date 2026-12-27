@@ -22,9 +22,9 @@ use Ork\Api\V2\Support\Values;
  * Attempt detail follows the website rule (QualTestAjax::attemptdetail): the legacy reader checks nothing itself, the
  * route policy (qualtest.attempt: the owner or a manager) is the gate, and then a caller who is NOT a manager of the
  * attempt's kingdom gets no key on the questions they missed unless the kingdom's test settings (qual_config
- * `show_correct_on_incorrect`, not ork_configuration; P2-27) allow it. A manager always sees everything.
+ * `show_correct_on_incorrect`, not ork_configuration) allow it. A manager always sees everything.
  *
- * The player routes take a required `kingdom_id` (P2-27): the results reader covers one kingdom, and the manager branch of
+ * The player routes take a required `kingdom_id`: the results reader covers one kingdom, and the manager branch of
  * the policy must name the kingdom it manages.
  */
 final class QualTestsAttemptsResource

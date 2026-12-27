@@ -12,7 +12,7 @@ require_once dirname(__DIR__, 2) . '/Support/OpenApiResponseValidator.php';
 require_once dirname(__DIR__, 2) . '/Support/TwoKingdomFixture.php';
 
 /**
- * H-10: the published document (`orkservice/Api/spec/openapi.v2.json`) is what the server actually does.
+ * The published document (`orkservice/Api/spec/openapi.v2.json`) is what the server actually does.
  *
  *  1. Every documented example (about 4000: property, object, parameter and media-type examples) validates against the
  *     schema it sits on, in the kernel's strict mode (OpenApiResponseValidator).
@@ -25,8 +25,7 @@ require_once dirname(__DIR__, 2) . '/Support/TwoKingdomFixture.php';
  *     curated set is sent for real (SUCCESS_WRITES). A route the fixture cannot reach (a 4xx on the happy path) is
  *     counted, listed in the failure message of the coverage test, and held under an explicit ceiling, so coverage can
  *     only go up.
- *  4. Every `x-ork-replaces` entry names a v1 method that exists: in the frozen list (`orkservice/Json/v1-methods.frozen.php`,
- *     V-06 of Phase 5) when that file is present, otherwise in the callable set of the JSON bridge (every public,
+ *  4. Every `x-ork-replaces` entry names a v1 method that exists: in the frozen list (`orkservice/Json/v1-methods.frozen.php`) when that file is present, otherwise in the callable set of the JSON bridge (every public,
  *     capitalised, underscore-free method of a whitelisted class). Both sets are checked the moment the Phase 5 branch is
  *     merged: the frozen list is then the stricter one and the test switches to it by itself (the callable set is still
  *     asserted to contain it, so a frozen entry whose method disappeared is a failure too).
@@ -403,7 +402,7 @@ final class ContractConformanceTest extends ApiTestCase
     }
 
     /**
-     * The frozen list of Phase 5 (V-06), when this branch has it. It is not in the Phase 4 base, so the test degrades
+     * The frozen list of Phase 5, when this branch has it. It is not in the Phase 4 base, so the test degrades
      * to the callable set; after Phase 5 merges, the file is found and becomes the reference with no change here.
      *
      * @return list<string>|null

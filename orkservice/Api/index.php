@@ -1,7 +1,7 @@
 <?php
 
 /**
- * v2 API front controller (F-20; replaces F-01's stub).
+ * v2 API front controller.
  *
  * OPTIONS is answered by Cors::preflight() after loading autoload.php only (never startup.php, the database
  * or Ork3). Every other request loads bootstrap.php, builds the Request from the globals, runs the kernel

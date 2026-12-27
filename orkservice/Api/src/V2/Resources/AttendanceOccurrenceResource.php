@@ -15,10 +15,10 @@ use Ork\Api\V2\Support\AttendanceMapping;
 use Ork\Api\V2\Support\EventVisibility;
 
 /**
- * Attendance reads, part 2 (catalog section 9; task R-10.2): a park's averages and day type, an occurrence's attendance
- * list and the caller's last class. The occurrence list uses the one draft rule (P2-28): a draft the caller may not see,
+ * Attendance reads, part 2 (catalog section 9): a park's averages and day type, an occurrence's attendance
+ * list and the caller's last class. The occurrence list uses the one draft rule: a draft the caller may not see,
  * an unknown occurrence and an occurrence under the wrong event all answer 404; the pair is checked here because a
- * `key` route cannot carry a fact reference (P2-04).
+ * `key` route cannot carry a fact reference.
  */
 final class AttendanceOccurrenceResource
 {
@@ -122,7 +122,7 @@ final class AttendanceOccurrenceResource
         // The one draft rule and the P2-04 pair check: 404 for a hidden draft, an unknown occurrence or a wrong parent.
         EventVisibility::visibleOccurrence($ctx, $occurrenceId, $eventId);
 
-        // Report::AttendanceForEvent: NESTED status, no ORDER BY; status 4 with no rows is an empty list (the occurrence exists, P2-32).
+        // Report::AttendanceForEvent: NESTED status, no ORDER BY; status 4 with no rows is an empty list (the occurrence exists).
         // Its keys are read unguarded, so each is passed with an explicit 0. It carries no SQL or note.
         $raw = $ctx->domain(\Report::class)->AttendanceForEvent([
             'EventId' => $eventId, 'EventCalendarDetailId' => $occurrenceId,

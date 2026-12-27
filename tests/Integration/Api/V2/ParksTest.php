@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-03: Parks read routes through the real kernel and the compiled routes (run `php tools/api-spec/build.php`
+ * Parks read routes through the real kernel and the compiled routes (run `php tools/api-spec/build.php`
  * first). Seeds its own kingdoms, parks, park days, officers and players; nothing counts whole tables.
  */
 final class ParksTest extends ApiTestCase

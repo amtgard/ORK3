@@ -5,14 +5,14 @@
  * lives here, never in the API layer: bound parameters or (int) casts only (gate 5), public methods have an
  * underscore in their name, the constructor does no I/O, and there is no authorization logic.
  *
- * Drafts (P2-28): every LIST query here applies the one list predicate PUBLISHED below and nothing else (no
+ * Drafts: every LIST query here applies the one list predicate PUBLISHED below and nothing else (no
  * "manageable ids" parameter). Callers that need a viewer-dependent draft decision use
  * Ork\Api\V2\Support\EventVisibility, which asks the domain predicate (EventPlanning::IsDraftBlockedForViewer).
  */
 class ApiDataEvents extends Ork3
 {
     /**
-     * The one list predicate for published events (P2-28b), for any query that aliases ork_event as `e`.
+     * The one list predicate for published events, for any query that aliases ork_event as `e`.
      * `status` is NOT NULL DEFAULT 'published' today; COALESCE keeps a NULL (pre-migration rows) published.
      * Other ApiData classes may concatenate this constant into their SQL (gate 5 accepts class constants).
      */
@@ -138,10 +138,10 @@ class ApiDataEvents extends Ork3
     /**
      * Up to $batch of a kingdom's events as templates (the tournament and copy pickers), by name then id, ANY status,
      * starting strictly after the event $after_id (0: at the start) in that order and then past $skip more rows: the handler drops the drafts the viewer may not see row
-     * by row (P2-28c) and keeps reading batches until a page is full. The position is only an event id; its sort key
+     * by row and keeps reading batches until a page is full. The position is only an event id; its sort key
      * (name, event_id) is re-read here, so a cursor never has to carry a name. An anchor that no longer exists ends the
      * listing. Replaces Event::GetEventTemplatesForKingdom, which returns every event of the kingdom in one list (8,145
-     * rows for the largest kingdom in the production copy, P2-33). Served by the kingdom_id index plus a filesort.
+     * rows for the largest kingdom in the production copy). Served by the kingdom_id index plus a filesort.
      *
      * @return list<array<string,mixed>>
      */
@@ -237,8 +237,7 @@ class ApiDataEvents extends Ork3
     /**
      * Past PUBLISHED events of a park (when $park_id > 0) or of a kingdom's own kingdom-level events (no park) that a
      * new event can be copied from: the 25 whose latest past occurrence is newest, optionally narrowed by a name
-     * fragment. The bound replacement for EventPlanning::ListCopySourceEvents, which hand-escapes `Query` into its SQL
-     * (P2-30); same scope rule, same ordering, same cap.
+     * fragment. The bound replacement for EventPlanning::ListCopySourceEvents, which hand-escapes `Query` into its SQL; same scope rule, same ordering, same cap.
      *
      * @return list<array{event_id:int,name:string,last_start:string,last_end:string,occ_count:int}>
      */
@@ -313,7 +312,7 @@ class ApiDataEvents extends Ork3
         if ($ids === []) {
             return [];
         }
-        // one bound placeholder per id (CL-P3B; no string-built list)
+        // one bound placeholder per id (no string-built list)
         $this->db->Clear();
         $names = [];
         foreach ($ids as $n => $id) {
@@ -355,7 +354,7 @@ class ApiDataEvents extends Ork3
      * Event::CreateEventDetails through a wrapper, then the occurrence's fees and links (EventPlanning::
      * SetCalendarDetailFeesAndLinks, lists through array_values() and capped at 20 each: the array keys are concatenated into
      * the domain's SQL). Returns the domain's FLAT status with the new id as Detail on success. The domain always calls the
-     * geocoder (P3-19), whatever the address, so its result is never relied on here. A save the database dropped (id 0) is an
+     * geocoder, whatever the address, so its result is never relied on here. A save the database dropped (id 0) is an
      * internal error, never success.
      *
      * @param array<string,mixed> $request the domain's CreateEventDetails request
@@ -384,7 +383,7 @@ class ApiDataEvents extends Ork3
     }
 
     /**
-     * The merge behind PATCH /events/{event_id}/occurrences/{occurrence_id} (P3-11, P3-32d). Event::SetEventDetails overwrites
+     * The merge behind PATCH /events/{event_id}/occurrences/{occurrence_id}. Event::SetEventDetails overwrites
      * every field and blanks the address block when it is empty, so the stored row is read first and the sent keys are laid over
      * it; the domain is then called once. `fees` and `links`, when sent, go through SetCalendarDetailFeesAndLinks (which replaces
      * both lists, so the one not sent is re-read and passed back); `event_type` goes through SetCalendarDetailEventType (which
@@ -464,7 +463,7 @@ class ApiDataEvents extends Ork3
     /**
      * Makes one occurrence the event's only current one, with the authority rule of Event::SetCurrent (create authority over the
      * event). Event::SetCurrent itself cannot be called: it ends with `if (!$this->detail->save())`, and Yapo::save() always
-     * returns null on an update, so it rolls its own change back and answers ProcessingError every time (W-10.2). Coordinator ruling: keep this wrapper and do not edit the
+     * returns null on an update, so it rolls its own change back and answers ProcessingError every time. Coordinator ruling: keep this wrapper and do not edit the
      * domain; the broken SetCurrent (and the website's dropped "current" checkbox, which calls it from SetEventDetails) is on the website bug
      * list for a separate upstream fix, after which this could call it again. This
      * does what it was written to do in one atomic statement, then reads the result back. Returns the FLAT standard status
@@ -510,9 +509,9 @@ class ApiDataEvents extends Ork3
     /**
      * Event::DeleteEvent plus the clean-up the domain leaves out: it deletes only the event row, so the grants held on the event
      * (`ork_authorization.event_id`) stayed behind, could not be revoked through the API (their event is gone, 404) and kept
-     * blocking merges and credential cover (W-10 fix round 2, review minor 1). Both happen in ONE transaction opened at READ
+     * blocking merges and credential cover. Both happen in ONE transaction opened at READ
      * COMMITTED (the domain opens none of its own; the level is the wave 3B pattern for wrapping domain statements), and one DangerAudit row per
-     * removed grant is written as RemoveAuthorization writes it (fix round 3), so a refusal
+     * removed grant is written as RemoveAuthorization writes it, so a refusal
      * or a failed statement leaves every grant in place. The domain refuses an event with occurrences, and staff rows hang off
      * occurrences, so none remain to delete. Returns the domain's flat result.
      *
@@ -633,7 +632,7 @@ class ApiDataEvents extends Ork3
     }
 
     /**
-     * Records one sign-in at an occurrence as the website's "add attendance" does (P3-34; W-12): the controller
+     * Records one sign-in at an occurrence as the website's "add attendance" does: the controller
      * (`EventAjax::add_attendance`) and `Model_Attendance::add_attendance` replicated here, because the domain
      * `Attendance::AddAttendance` has neither rule.
      *  - The "not yet open" window: sign-ins open 24 hours before the occurrence starts. The occurrence's start is a wall-clock
@@ -689,7 +688,7 @@ class ApiDataEvents extends Ork3
         if ((int)$flat['Status'] !== 4) {
             return $flat;
         }
-        // CL-P3B: the domain says InvalidParameter both for the row's unique key and for anything else it refuses. Every input
+        // The domain says InvalidParameter both for the row's unique key and for anything else it refuses. Every input
         // was validated before the call, so only the duplicate, proven by re-reading it, is a conflict; anything else is a failure.
         if ((new ApiDataAttendance())->sign_in_exists('occurrence_id', $occurrence_id, $player_id, $class_id, $date)) {
             return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'This sign-in is already recorded.'];
@@ -708,9 +707,9 @@ class ApiDataEvents extends Ork3
     }
 
     /**
-     * `EventPlanning::ReconcilePastAttendance` (W-12): moves an occurrence's past-dated sign-ins to a new, non-current occurrence.
+     * `EventPlanning::ReconcilePastAttendance`: moves an occurrence's past-dated sign-ins to a new, non-current occurrence.
      * The domain has no transaction, compares "past" with the PHP date (a legacy path this wrapper cannot change) and calls the
-     * geocoder through CreateEventDetails when the occurrence has an address (P3-19); the route requires an Idempotency-Key.
+     * geocoder through CreateEventDetails when the occurrence has an address; the route requires an Idempotency-Key.
      * Its answers are mixed: a refusal is flat, "nothing to reconcile" nests a flat status under `Status`, and success nests
      * `Success()` too, so the status is normalised here. Request keys sent: Token, EventId, EventCalendarDetailId. Returns the
      * FLAT standard status, with the new occurrence id as `Detail` on success.

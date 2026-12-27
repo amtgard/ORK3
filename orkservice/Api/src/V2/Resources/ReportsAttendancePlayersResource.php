@@ -13,10 +13,10 @@ use Ork\Api\V2\Support\ReportsAttendanceSupport as Rep;
 use Ork\Api\V2\Support\ReportSupport as RS;
 
 /**
- * Attendance reports, part 3 (catalog section 13, R-12.3): the reports that can name players. park-attendance and
+ * Attendance reports, part 3 (catalog section 13): the reports that can name players. park-attendance and
  * new-player-attendance are keyless aggregates; the form of each that names players needs a signed-in caller
- * (U-P2-1, checked here with Context::authorize before the server cache is read). active-players is signed-in only.
- * Every route is charged 5, runs on a report slot and is cached on the server (P2-35); the cached payload holds no
+ * (checked here with Context::authorize before the server cache is read). active-players is signed-in only.
+ * Every route is charged 5, runs on a report slot and is cached on the server; the cached payload holds no
  * viewer data and the Presenter applies the tiers to it.
  */
 final class ReportsAttendancePlayersResource
@@ -65,7 +65,7 @@ final class ReportsAttendancePlayersResource
         $q = $request->input['query'];
         $parkId = RS::queryId($q, 'park_id');
         if ($parkId > 0) {
-            // The form that names players needs a signed-in caller (U-P2-1). Before the cache is read.
+            // The form that names players needs a signed-in caller. Before the cache is read.
             $ctx->authorize(['name' => 'authenticated']);
         }
         [$from, $to] = RS::range($q, true);

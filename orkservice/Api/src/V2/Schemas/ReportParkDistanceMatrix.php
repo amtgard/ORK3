@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-13 report schema. Attributes only. */
+/** Report schema. Attributes only. */
 #[OA\Schema(
     schema: 'ReportParkDistanceMatrix',
     description: 'Straight-line distances in miles between the active, geocoded parks of one kingdom.',

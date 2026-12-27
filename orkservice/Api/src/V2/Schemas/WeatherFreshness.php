@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** How fresh the cached park forecasts are, as one sentence. Attributes only (R-07). All properties are public: the website's weather page shows them to a logged-out visitor. */
+/** How fresh the cached park forecasts are, as one sentence. Attributes only. All properties are public: the website's weather page shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherFreshness',
     description: 'How fresh the cached park forecasts are, as one sentence.',

@@ -8,7 +8,7 @@ use OpenApi\Attributes as OA;
 
 /**
  * Body of POST /v2/events/{event_id}/occurrences. Attributes only. A request schema: `additionalProperties: false`, an example
- * and validator keywords only. Start and end are wall-clock `local-date-time` values, never converted (P2-31).
+ * and validator keywords only. Start and end are wall-clock `local-date-time` values, never converted.
  */
 #[OA\Schema(
     schema: 'OccurrenceInput',

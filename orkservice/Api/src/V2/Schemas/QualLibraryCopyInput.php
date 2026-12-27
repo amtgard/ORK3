@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Optional body of POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/library/{qual_question_id}/copies (W-20). Attributes only. */
+/** Optional body of POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/library/{qual_question_id}/copies. Attributes only. */
 #[OA\Schema(
     schema: 'QualLibraryCopyInput',
     description: 'Where a question copied from the Global Question Library goes.',

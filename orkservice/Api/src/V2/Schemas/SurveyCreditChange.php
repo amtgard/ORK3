@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The outcome of turning a survey's bonus-credit switch on (W-19.2). Attributes only. Every property is `authenticated`:
+ * The outcome of turning a survey's bonus-credit switch on. Attributes only. Every property is `authenticated`:
  * the route needs a signed-in caller who may act for the org. Counts cover only the switches the caller's credit panel
  * shows, never another kingdom's.
  */

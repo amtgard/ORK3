@@ -11,14 +11,14 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Policy\PolicySupport;
 
 /**
- * Checks shared by the Players write resources that call Player::UpdatePlayer (W-01): the profile PATCH and the
+ * Checks shared by the Players write resources that call Player::UpdatePlayer: the profile PATCH and the
  * credentials PUT.
  */
 final class PlayerWriteGuard
 {
     /**
      * Player::UpdatePlayer die()s when a non-admin changes an ORK admin ("Only an Admin may update an Admin"). Under the
-     * admin-write mask (U-P3-2) a masked admin counts as a non-admin there, so refuse first with 403. Changing yourself
+     * admin-write mask a masked admin counts as a non-admin there, so refuse first with 403. Changing yourself
      * is never refused here (the domain compares the actor with the same masked answer). ApiDataPlayers repeats the
      * check against the domain's own Authorization object, so no path reaches the die().
      *
@@ -67,7 +67,7 @@ final class PlayerWriteGuard
      */
     public static function refuseActingKey(Context $ctx, string $field): void
     {
-        if ($ctx->principal->actorVia !== 'session') { // fail closed: only a Bearer session may (fix round 2)
+        if ($ctx->principal->actorVia !== 'session') { // fail closed: only a Bearer session may
             self::forbidden($field, 'A key that acts as its owner cannot change login credentials or an email address; sign in and use a session.');
         }
     }
@@ -75,9 +75,9 @@ final class PlayerWriteGuard
     /**
      * I-2 (W-01 fix round; stricter than the website): changing ANOTHER player's username, password or email needs
      * authority covering every grant and officer seat that player holds. The one implementation is the canonical
-     * ApiDataPlayerModeration::authority_covered (W-02; its docblock is the reference: park and kingdom scopes of each
+     * ApiDataPlayerModeration::authority_covered (its docblock is the reference: park and kingdom scopes of each
      * grant with the grant's role, the global admin row only by an admin with admin:write, seats by role; unit and event
-     * grants and inert rows do not count) with its STRICT set (fix round 2): the target's event grants, unit grants and
+     * grants and inert rows do not count) with its STRICT set: the target's event grants, unit grants and
      * owned events must be covered too, because a credential or email change hands over the whole account. A park
      * officer therefore cannot take over a kingdom officer, another kingdom's event staff or owner, or a unit leader
      * homed in their park.
@@ -92,7 +92,7 @@ final class PlayerWriteGuard
     }
 
     /**
-     * M-5: a domain NoAuthorization (5) that carries a reason (a Legend's record, for example) becomes 403 with that
+     * A domain NoAuthorization (5) that carries a reason (a Legend's record, for example) becomes 403 with that
      * reason as `detail` (sanitised); any other result is left to orThrow().
      *
      * @throws Problem 403
@@ -111,7 +111,7 @@ final class PlayerWriteGuard
     }
 
     /**
-     * M-7: a login name must have comparable characters under the login collation (the sign-in bucket helper,
+     * A login name must have comparable characters under the login collation (the sign-in bucket helper,
      * ApiDataAccount::username_weight): invisible-only names are 422; an uncomputable weight is 503 (fail closed).
      *
      * @throws Problem 422|503

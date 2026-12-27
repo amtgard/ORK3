@@ -16,7 +16,7 @@ final class RateLimit implements Middleware
     /** @var callable|null fn(Request $request, int $routeCost): int  the cost actually charged */
     private $costFor;
 
-    /** @param callable|null $costFor lets the kernel raise the cost (anonymous person-level reads, R-44) */
+    /** @param callable|null $costFor lets the kernel raise the cost (anonymous person-level reads) */
     public function __construct(private readonly Limiter $limiter, ?callable $costFor = null)
     {
         $this->costFor = $costFor;

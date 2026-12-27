@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/W16CourtsWriteFixture.php';
 
 /**
- * The run-of-court world (W-17): the W-16 court world ($w, unchanged) plus
+ * The run-of-court world: the W-16 court world ($w, unchanged) plus
  *
  *   $monarch      a player of $w->kingdom seated as the kingdom's Monarch (the court's default giver)
  *   $farRecipient a player homed in the far kingdom, outside the kingdom officer's authority

@@ -10,7 +10,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 
 /**
- * The one reader of an upload (W-00.1, P3-02, P3-03). Every upload handler calls it; none reads `$_FILES`,
+ * The one reader of an upload. Every upload handler calls it; none reads `$_FILES`,
  * `$request->files`, `$request->form` or a multipart `rawBody` itself.
  *
  * It reads exactly one file part named `file` and, optionally, the scalar fields the route declares:
@@ -40,7 +40,7 @@ use Ork\Api\Kernel\Request;
  * and MAX_SIDE before decoding, so a small file cannot expand into gigabytes of pixels. GD (the system libgd in the
  * images) allocates its pixel buffers with malloc, outside PHP's memory accounting, so `memory_limit` does not bound
  * a decode: every decode and re-encode holds a slot of the site-wide `upload` semaphore (Limits::UPLOAD_CONCURRENCY,
- * 503 `busy` when none is free; H-13 F-6), which bounds that memory across workers.
+ * 503 `busy` when none is free), which bounds that memory across workers.
  *
  * Caps (CAPS, decoded bytes; the domain limits are in base64 characters) apply to the input and to the
  * re-encoded output: an output over the cap is 413 "too large after re-encoding" and never reaches the domain.
@@ -49,7 +49,7 @@ use Ork\Api\Kernel\Request;
  *
  * No temporary files: the parser works on the in-memory body, GD reads from and writes to strings. A POST upload's
  * temp file belongs to PHP, which deletes it at the end of the request; validate-only mode hands its path to the
- * domain (survey images, P3-41) and never moves or copies it.
+ * domain (survey images) and never moves or copies it.
  */
 final class UploadReader
 {
@@ -59,7 +59,7 @@ final class UploadReader
     public const BANNER = 'banner';
     public const SURVEY_IMAGE = 'survey_image';
 
-    /** Decoded byte caps per upload kind (P3-03). */
+    /** Decoded byte caps per upload kind. */
     public const CAPS = [
         self::HERALDRY => 348000,
         self::WAIVER => 348000,
@@ -167,7 +167,7 @@ final class UploadReader
     }
 
     /**
-     * Validate-only mode (survey images, P3-41): the same part, field, cap, type and decode checks as `read`, but
+     * Validate-only mode (survey images): the same part, field, cap, type and decode checks as `read`, but
      * the domain re-encodes, so this returns PHP's upload path instead of bytes. POST only: the domain requires
      * `is_uploaded_file()`, which a PUT body can never satisfy.
      *

@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Who a self-registration created (W-23.2, P3-46a). Attributes only. Returned once, to the newcomer who registered, who has
+ * Who a self-registration created. Attributes only. Returned once, to the newcomer who registered, who has
  * no account yet and so is an anonymous caller: every property is public in that sense. No read returns the username
  * (lint SC-03 reviewed exception). Never a session token.
  */

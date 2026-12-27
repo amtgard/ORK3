@@ -1,19 +1,19 @@
 <?php
 
 /**
- * Heraldry, banner and player-image writes for API v2 (W-14; orkservice/Api/src/V2/Resources/Media*WriteResource.php).
+ * Heraldry, banner and player-image writes for API v2 (orkservice/Api/src/V2/Resources/Media*WriteResource.php).
  *
  * Bound readers and the two file removers P3-37(c) names:
- *   - `media_state` is the read-back after every media write: it reads the row fresh, never a GhettoCache'd getter (P3-14),
+ *   - `media_state` is the read-back after every media write: it reads the row fresh, never a GhettoCache'd getter,
  *     and answers whether the heraldry flag AND its file are present (the domain answers Success when nothing was stored);
  *   - `remove_player_heraldry_files` and `remove_player_image_files` delete what the legacy removers leave behind
  *     (both delete only `.jpg`, so an uploaded PNG would stay on disk and keep answering GET .../heraldry);
- *   - `merge_banner_settings` is PATCH's read-merge-write (P3-11): `Banner::UpdateBannerConfig` turns a missing key into
+ *   - `merge_banner_settings` is PATCH's read-merge-write: `Banner::UpdateBannerConfig` turns a missing key into
  *     0 or 50, so the wrapper sends the whole merged set.
  *
  * Wrapper methods answer the standard flat shape `['Status' => int, 'Error' => string, 'Detail' => mixed]` (0 ok,
  * -1 not found, 3 conflict, 4 invalid, 5 not authorized), so the handler unwraps them with `DomainResult::flat`.
- * Every domain request is built key by key (P3-12). No fetch-by-URL key ever carries a value: the legacy `*Url`
+ * Every domain request is built key by key. No fetch-by-URL key ever carries a value: the legacy `*Url`
  * request keys are sent as '' by the handlers. New SQL: literals, DB_PREFIX and bound parameters only (gate 5).
  */
 class ApiDataMedia extends Ork3
@@ -73,7 +73,7 @@ class ApiDataMedia extends Ork3
 
     /**
      * Removes an entity's heraldry through the domain and then cleans up what the legacy remover leaves: the player remover deletes only
-     * the `.jpg`, so a player's `.png` is deleted here after the domain succeeds (P3-37c). One call per remove, the handler orchestrates nothing.
+     * the `.jpg`, so a player's `.png` is deleted here after the domain succeeds. One call per remove, the handler orchestrates nothing.
      * Domain keys: `Token` and `MundaneId` | `ParkId` | `KingdomId` | `UnitId` | `EventId`. Flat result.
      */
     public function remove_heraldry(string $entity, int $id, string $token): array

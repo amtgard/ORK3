@@ -8,9 +8,9 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Response;
 
 /**
- * W-18.4: question moves, option lists, survey images (multipart POST through UploadReader::validateOnly) and the Markdown
+ * Question moves, option lists, survey images (multipart POST through UploadReader::validateOnly) and the Markdown
  * preview. Run `php tools/api-spec/build.php` first. World: W18WriteFixture. Every upload test removes the files it made
- * (fixture cleanup by image id, plus the temp files it wrote, P3-19); every count is scoped to fixture survey ids.
+ * (fixture cleanup by image id, plus the temp files it wrote); every count is scoped to fixture survey ids.
  */
 final class SurveyStructureMediaWriteTest extends ApiTestCase
 {

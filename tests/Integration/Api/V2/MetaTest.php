@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/** F-24.1: /v2, /v2/ping and /v2/openapi.json through the real kernel. */
+/** /v2, /v2/ping and /v2/openapi.json through the real kernel. */
 final class MetaTest extends ApiTestCase
 {
     private ?ApiFactsFixture $fx = null;

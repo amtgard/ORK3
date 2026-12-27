@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One player in one period of the single-park attendance report (GET /v2/reports/park-attendance with park_id). Needs a signed-in caller. Attributes only (R-12). */
+/** One player in one period of the single-park attendance report (GET /v2/reports/park-attendance with park_id). Needs a signed-in caller. Attributes only. */
 #[OA\Schema(
     schema: 'ReportParkAttendancePlayer',
     description: 'One player in one period of the single-park attendance report (GET /v2/reports/park-attendance with park_id). Needs a signed-in caller.',

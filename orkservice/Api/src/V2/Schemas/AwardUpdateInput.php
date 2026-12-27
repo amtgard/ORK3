@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/players/{player_id}/awards/{player_award_id} (W-03). Attributes only. PATCH merge semantics
+ * Body of PATCH /v2/players/{player_id}/awards/{player_award_id}. Attributes only. PATCH merge semantics
  * (standard 2.6): no `required` list; an absent property is left unchanged and `note: null` clears the note. The place
  * (park_id, kingdom_id, event_id) is one group: sending any of them replaces the whole place with what was sent, and
  * `null` leaves that part empty.

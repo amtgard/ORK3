@@ -12,18 +12,18 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\BonusCreditWriteSupport as B;
 
 /**
- * Bonus credits, category writes (catalog section 18, W-22.1). Policy `domain`: BonusCredit checks authority itself
+ * Bonus credits, category writes (catalog section 18). Policy `domain`: BonusCredit checks authority itself
  * (`canDefine`: CREATE on the defining kingdom, which ADMIN satisfies and EDIT does not; an ORK admin for an
- * Amtgard-wide category). The admin-write mask (U-P3-2) covers that check, so a global admin whose only authority is the
+ * Amtgard-wide category). The admin-write mask covers that check, so a global admin whose only authority is the
  * grant needs a key with `admin:write`. Every call goes through an `ApiDataBonusCredits` wrapper with
- * `$ctx->actorId()`, which answers the standard flat vocabulary (P3-06):
+ * `$ctx->actorId()`, which answers the standard flat vocabulary:
  *
  *   POST /bonus-credit-categories              create_category(actor, scope, name, description, amount, repeatable)
- *                                              -> 201 (new) or 200 (an archived one of that name restored, P3-45c)
+ *                                              -> 201 (new) or 200 (an archived one of that name restored)
  *   POST /bonus-credit-categories/{id}/archive set_category_archived(actor, id, true)  -> 200 BonusCreditCategory
  *   POST /bonus-credit-categories/{id}/restore set_category_archived(actor, id, false) -> 200 BonusCreditCategory
  *
- * The source (`source_type`, `source_id`) is never an input (P3-12), and an archived category a survey owns is never
+ * The source (`source_type`, `source_id`) is never an input, and an archived category a survey owns is never
  * brought back by name (409), so no route re-mints a source's category by hand.
  */
 final class BonusCreditsCategoriesWriteResource extends BonusCreditsMapping

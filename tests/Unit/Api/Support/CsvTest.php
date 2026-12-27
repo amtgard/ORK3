@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Ork\Api\V2\Support\Csv;
 use PHPUnit\Framework\TestCase;
 
-/** The one CSV formula-injection escaper (wave 2C review M-10), shared by the recommendations and survey exports. */
+/** The one CSV formula-injection escaper, shared by the recommendations and survey exports. */
 final class CsvTest extends TestCase
 {
     public function testEveryOwaspPrefixAndTheFullWidthFormsGetAQuote(): void

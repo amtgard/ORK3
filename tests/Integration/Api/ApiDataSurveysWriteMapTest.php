@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * W-18: the status map of the `ApiDataSurveys` write wrappers (P3-06). The Survey domain answers 1 = bad request and
+ * The status map of the `ApiDataSurveys` write wrappers. The Survey domain answers 1 = bad request and
  * 3 = NOT authorized; the wrapper turns every result into the standard flat vocabulary. A stub domain (through the
  * wrapper's `survey_domain` seam) returns canned results, so no row is touched.
  */

@@ -9,7 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * A staff member of an occurrence. Attributes only. Catalog section 7: role and persona public, capability flags
  * `officer`, decided against Subject::event (the event's officers and admins). A person nested in a non-player item
- * uses plain tiers (P2-16); no real name or username is ever mapped.
+ * uses plain tiers; no real name or username is ever mapped.
  */
 #[OA\Schema(
     schema: 'EventStaffMember',

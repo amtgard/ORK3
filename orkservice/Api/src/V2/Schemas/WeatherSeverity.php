@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The worst badge severity among the parks playing on one date. Attributes only (R-07). All properties are public: the website's weather page shows them to a logged-out visitor. */
+/** The worst badge severity among the parks playing on one date. Attributes only. All properties are public: the website's weather page shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherSeverity',
     description: 'The worst badge severity among the parks playing on one date.',

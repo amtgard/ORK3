@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/self-registration-links/{link_token}/registrations (W-23.2, P3-46b). Attributes only. Only the newcomer's own
+ * Body of POST /v2/self-registration-links/{link_token}/registrations. Attributes only. Only the newcomer's own
  * fields: the park, the kingdom and every account flag come from the link and the domain, never from the body.
  */
 #[OA\Schema(

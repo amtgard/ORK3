@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Where a self-registration link creates an account, by its token (W-23.2). Never carries the token. Attributes only. */
+/** Where a self-registration link creates an account, by its token. Never carries the token. Attributes only. */
 #[OA\Schema(
     schema: 'SelfRegistrationLinkInfo',
     description: 'The park and kingdom a self-registration link creates an account in, and when the link expires. Never carries the token itself.',

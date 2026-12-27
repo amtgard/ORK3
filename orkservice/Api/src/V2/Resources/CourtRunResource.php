@@ -14,20 +14,20 @@ use Ork\Api\V2\Support\CourtLineVersion;
 use Ork\Api\V2\Support\CourtReadBack;
 
 /**
- * Running court, line by line (catalog section 11, tasks W-17.1 and W-17.2; rulings P3-40, P3-16, P3-10): stage a line (who gave it,
+ * Running court, line by line (catalog section 11): stage a line (who gave it,
  * rank and citation), undo the stage, skip it, or pass a recommendation-backed line to the recipient's local park; stage every planned
  * line at once, and copy what the last completed court left ungiven. Finalize is `CourtFinalizeWriteResource`.
  *
- * Authorization (P3-10): `Court::*` checks NOTHING, so the route's static policy is the whole gate: `court.manage` on the line's own
+ * Authorization: `Court::*` checks NOTHING, so the route's static policy is the whole gate: `court.manage` on the line's own
  * court, proved to be the path court by the `court_line` fact (a line of another court is 404 whoever asks; a refused caller gets 403
- * for an existing court and 404 for an unknown one, CO-4). The one exception is pass to local, where the recommendation's own rule
- * (`SetRecommendationPassedToLocal`: kingdom create over the RECIPIENT's kingdom) also applies, so the stricter of the two stands (P3-20).
+ * for an existing court and 404 for an unknown one). The one exception is pass to local, where the recommendation's own rule
+ * (`SetRecommendationPassedToLocal`: kingdom create over the RECIPIENT's kingdom) also applies, so the stricter of the two stands.
  *
- * Versions (P3-16): stage, unstage and skip carry `If-Match: "rv-<n>"`; the handler compares first (428 missing, 412 stale) and passes
+ * Versions: stage, unstage and skip carry `If-Match: "rv-<n>"`; the handler compares first (428 missing, 412 stale) and passes
  * the number to the domain (`stageAward`, `unstageAward`, `skipAward` check it in the same statement that writes), and a write that still loses a race
  * is 412 too. Pass to local takes no `If-Match` (catalog). Each answer carries the line's new `etag`.
  *
- * Per-call status map (P3-06), every call through `ApiDataCourts`, which returns the standard FLAT status:
+ * Per-call status map, every call through `ApiDataCourts`, which returns the standard FLAT status:
  *   stage_line          Court::stageAward (bool, versioned): 0 -> 200 line; -1 -> 404; 3 (complete or draft court; a line already staged,
  *                       given or skipped; a recommendation granted or dismissed since) -> 409, with `Stale` -> 412; 4 (unknown giver, a
  *                       Legend giver at a court held today or later, a hidden recommendation's text as the citation) -> 422.
@@ -41,7 +41,7 @@ use Ork\Api\V2\Support\CourtReadBack;
  *   pass_line_to_local  Player::SetRecommendationPassedToLocal (FLAT: 0; 5 refused; 4 hidden or unknown recommendation, answered 5) then
  *                       Court::removeAward (bool): 0 -> 204; -1 -> 404; 3 (walk-on, staged, given or skipped line, closed recommendation,
  *                       complete court) -> 409; 5 -> 403.
- * Domain request keys sent (P3-12), built from validated input, never the body: stageAward line id, `given_by_mundane_id`,
+ * Domain request keys sent, built from validated input, never the body: stageAward line id, `given_by_mundane_id`,
  * `public_comment` (the line's own when none is sent), `rank` (the line's own when none is sent) and the expected row version;
  * unstageAward and skipAward the line id and the expected row version; SetRecommendationPassedToLocal `Token` (the caller's),
  * `RecommendationsId` (read from the line, never the body) and `Passed` = 1 (fixed); bulkStagePlanned the court id and the court's default

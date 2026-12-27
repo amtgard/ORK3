@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Player award writes for API v2 (orkservice/Api/src/V2/Resources/PlayerAwardsWriteResource.php, task W-03). The
+ * Player award writes for API v2 (orkservice/Api/src/V2/Resources/PlayerAwardsWriteResource.php). The
  * orchestration the website keeps in controllers (PlayerAjax::grantaward and the Recommendations Manager's second
  * client POST) lives here so it is not in the transport tier, and every call into a legacy method that does not answer
- * the standard flat status goes through a wrapper that does (P3-06).
+ * the standard flat status goes through a wrapper that does.
  *
  * Results are the standard FLAT shape: ['Status' => 0|3|4|5|-1, 'Error' => ..., 'Detail' => ...]; a 422 can name the
  * offending input in 'Field' (the API property name, e.g. 'kingdom_award_id'). Success carries extra keys per method.
@@ -25,7 +25,7 @@ class ApiDataAwards extends Ork3
     /**
      * Today, Y-m-d, on the DATABASE clock (UTC). PHP runs on America/Chicago, so `date('Y-m-d')` is a different day for six hours
      * every evening; every "no award dated after today" rule of API v2 (grant, PATCH, the cluster close's cap, court finalize) reads
-     * this one clock instead (CL-P3C). UTC is the later of the two, so it refuses fewer real "today"s (only zones east of UTC, early in
+     * this one clock instead. UTC is the later of the two, so it refuses fewer real "today"s (only zones east of UTC, early in
      * their morning, are a day ahead of it).
      */
     public function db_today(): string
@@ -56,7 +56,7 @@ class ApiDataAwards extends Ork3
 
     /**
      * The database server's clock as Unix seconds (UNIX_TIMESTAMP(), independent of time_zone). `bin/api-maintenance.php`
-     * compares it with PHP's time() (Phase 3 gate F-5): PHP writes times (an `expires_at`) that the database compares with
+     * compares it with PHP's time(): PHP writes times (an `expires_at`) that the database compares with
      * NOW(), so the two hosts must agree.
      */
     public function db_unix_time(): int
@@ -72,8 +72,7 @@ class ApiDataAwards extends Ork3
 
     /**
      * One award row in the shape of ApiDataPlayerRecords::awards_page (PlayerAwardMapping::mapAward reads it), whoever
-     * holds it now, plus `mundane_id`, `stripped_from` and `revoked`. Read through a bound query, never a cached getter
-     * (P3-14), so a write's read-back sees the write. Null when the row does not exist.
+     * holds it now, plus `mundane_id`, `stripped_from` and `revoked`. Read through a bound query, never a cached getter, so a write's read-back sees the write. Null when the row does not exist.
      */
     public function award_row(int $awards_id): ?array
     {
@@ -118,7 +117,7 @@ class ApiDataAwards extends Ork3
 
     /**
      * Grant an award, and when it is given from a recommendation, run the whole website sequence server-side in this
-     * one call (P3-26 b):
+     * one call:
      *
      *   0. checks: the actor may edit the recipient (Legend::blocksEdit, as every other award write); the kingdom award
      *      exists and belongs to the recipient's kingdom family (their kingdom's root and its principalities); the giver
@@ -141,8 +140,7 @@ class ApiDataAwards extends Ork3
      *      must never re-grant). If the transaction was lost (a deadlock rolls it back), the result is `Busy` and
      *      nothing is reported as granted.
      *   5. after the commit, still under the lock: ApiDataRecommendations::close_granted_cluster for the recommendation's
-     *      (recipient, kingdom award, rank), the one close path of W-03, cluster resolution and court finalize (wave 3C review
-     *      I-3): the named recommendation, and the others the actor may see that were made on or before the grant's date. It
+     *      (recipient, kingdom award, rank), the one close path of W-03, cluster resolution and court finalize: the named recommendation, and the others the actor may see that were made on or before the grant's date. It
      *      writes MyISAM rows, so it runs only once the grant is durable.
      *
      * Step 4's court reconcile and step 5 never undo the grant; their failures are reported (`CourtWarning`,
@@ -231,8 +229,7 @@ class ApiDataAwards extends Ork3
         $duplicate = null;
         if ($recId > 0) {
             $rec = $this->recommendation($recId);
-            // The private-kingdom gate GET /recommendations/{id} applies comes first, so its refusal reads as an unknown id
-            // (wave 3C review I-2, Minor 3).
+            // The private-kingdom gate GET /recommendations/{id} applies comes first, so its refusal reads as an unknown id.
             $visible = $rec !== null && (int)$rec['mundane_id'] === $recipient
                 && Ork3::$Lib->recommendationvisibility->canSeeRecId($actor_id, $recId)
                 && (new ApiDataRecommendations())->private_gate_allows($actor_id, $recipient);
@@ -332,7 +329,7 @@ class ApiDataAwards extends Ork3
             $recKa = (int)$rec['kingdomaward_id'];
             $recRank = (int)$rec['rec_rank'];
             try {
-                // THE close path (wave 3C review I-3), shared with cluster resolution and court finalize: the named
+                // THE close path, shared with cluster resolution and court finalize: the named
                 // recommendation, and the visible ones made on or before the grant's date; private-kingdom gated. The honour
                 // locks for the recommendation's rank are held here (grant_with_reconciliation took them), as it requires.
                 $res = (new ApiDataRecommendations())->close_granted_cluster($actor_id, $token, $mundane, $recKa, $recRank, $date, $recId);
@@ -370,7 +367,7 @@ class ApiDataAwards extends Ork3
     }
 
     /**
-     * PATCH over Player::UpdateAward, which replaces rank, date, giver, note and place on every call (P3-11): the stored
+     * PATCH over Player::UpdateAward, which replaces rank, date, giver, note and place on every call: the stored
      * row is read through a bound query, the sent keys are laid over it, and the domain is called once. `note: null`
      * clears the note. The place (park, kingdom, event) is one group: when any of its keys is sent, the place becomes
      * exactly what was sent (a park's kingdom is derived from the park); otherwise the stored place is kept. Without
@@ -419,7 +416,7 @@ class ApiDataAwards extends Ork3
         return $this->after((array)$r, (int)$cur['mundane_id']);
     }
 
-    /** Player::RemoveAward, which answers null on success (P3-06). */
+    /** Player::RemoveAward, which answers null on success. */
     public function remove_award(int $awards_id, string $token): array
     {
         $cur = $this->award_raw($awards_id);
@@ -462,7 +459,7 @@ class ApiDataAwards extends Ork3
 
     /**
      * Player::RevokeAllAwards in one transaction (the domain revokes row by row with none; `ork_awards` is InnoDB). A
-     * player who holds no award answers success with `Revoked` 0, not the domain's InvalidParameter (P3-17), after the
+     * player who holds no award answers success with `Revoked` 0, not the domain's InvalidParameter, after the
      * Legend check.
      *
      * @return array flat status; on success also Revoked (int)
@@ -498,7 +495,7 @@ class ApiDataAwards extends Ork3
     /**
      * Player::ReconcileAward with P3-11's merge: it replaces the award, rank, giver, note and place on every call (and
      * never writes the date), so the stored row is read, the sent keys laid over it, and the domain called once. A new
-     * `kingdom_award_id` must exist and belong to the holder's kingdom family (P3-26 e) and clears the custom name, as
+     * `kingdom_award_id` must exist and belong to the holder's kingdom family and clears the custom name, as
      * the website's reconcile does; otherwise the custom name is kept. The place is one group, as in update_award. The
      * domain stamps the record as entered by the actor (by_whom_id) unless nothing changed and it already had an enterer.
      */
@@ -666,7 +663,7 @@ class ApiDataAwards extends Ork3
 
     /**
      * Does the player hold this honor (not revoked)? On that date only when $date is given (the website's advisory
-     * ledger probe), any date when null (a grant from a recommendation, P3-26 I3). Served by idx_awards_mundane_ka_rank_date.
+     * ledger probe), any date when null (a grant from a recommendation). Served by idx_awards_mundane_ka_rank_date.
      */
     private function holds(int $player_id, int $ka_id, int $rank, ?string $date): bool
     {

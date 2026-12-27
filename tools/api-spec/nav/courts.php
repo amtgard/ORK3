@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Navigation manifest tag (DOC-IA). Operations in workflow order: find, create, read, update, lifecycle, remove.
 // The explorer shows one path's methods together, in the order GET, PUT, POST, DELETE, PATCH (lint NAV-04).
-// H-15: the former "Court records" tag (4 operations: the follow-up lists and court reports) joined this one, as the
+// The former "Court records" tag (4 operations: the follow-up lists and court reports) joined this one, as the
 // last step of the same workflow.
 
 return [

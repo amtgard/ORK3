@@ -11,15 +11,15 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\RecommendationWriteSupport;
 
 /**
- * Recommendations write, part 1 (catalog section 10, W-15.1): recommend, change the reason, dismiss, restore.
+ * Recommendations write, part 1 (catalog section 10): recommend, change the reason, dismiss, restore.
  *
  * Every `/{recommendation_id}` write first runs the read gate (RecommendationMapping::requireVisible: Monarchy Only,
  * liveness, a suspended recipient, the private-kingdom gate) and answers 404 for a recommendation the caller may not
- * see (P3-38a). The domain then applies its own rule; ApiDataRecommendations maps its refusals to the standard status
- * (P3-06; the per-call map is in each wrapper's docblock). The 200 and 201 bodies are the Recommendation GET
- * returns, read through the same uncached reader and mapper (P3-14).
+ * see. The domain then applies its own rule; ApiDataRecommendations maps its refusals to the standard status
+ * (the per-call map is in each wrapper's docblock). The 200 and 201 bodies are the Recommendation GET
+ * returns, read through the same uncached reader and mapper.
  *
- * Domain request keys (P3-12): AddAwardRecommendation Token, MundaneId, KingdomAwardId, AwardId (0), Rank, Reason,
+ * Domain request keys: AddAwardRecommendation Token, MundaneId, KingdomAwardId, AwardId (0), Rank, Reason,
  * Anonymous, MonarchyOnly (never FromProfile); EditAwardRecommendationReason Token, RecommendationsId, Reason;
  * DeleteAwardRecommendation Token, RecommendationsId; RestoreAwardRecommendation Token,
  * RecommendationsId.

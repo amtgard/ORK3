@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/qual-open-attempts/{qual_open_attempt_id}/answers (W-21). Attributes only. */
+/** Body of POST /v2/qual-open-attempts/{qual_open_attempt_id}/answers. Attributes only. */
 #[OA\Schema(
     schema: 'QualAttemptAnswersInput',
     description: 'Your answers to every question of an open attempt, once each.',

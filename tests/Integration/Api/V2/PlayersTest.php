@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * F-28: the Players reference resource through the real kernel and the compiled routes (run
+ * The Players reference resource through the real kernel and the compiled routes (run
  * `php tools/api-spec/build.php` first). This is the shape every v2 resource test copies:
  *
  *   - extends ApiTestCase (one connection, keys and sessions from the fixtures, cleanup in tearDown);
@@ -372,7 +372,7 @@ final class PlayersTest extends ApiTestCase
             // the scope check runs before the policy: an officer with a key lacking the scope is still refused
             $this->assertProblem($this->call($method, $path, $o + ['key' => $noScope, 'actor' => $this->officer]), 403, 'insufficient_scope');
             $this->assertProblem($this->call($method, $path, $o + ['key' => self::KEY]), 401, 'actor_required');
-            // A note route is decided on the path player before the note is read (F-30 G-05): a refused caller gets 403.
+            // A note route is decided on the path player before the note is read: a refused caller gets 403.
             foreach ([$this->stranger, $this->target, $this->farOfficer] as $actor) {
                 $this->assertProblem($this->call($method, $path, $o + ['key' => self::KEY, 'actor' => $actor]), 403, 'forbidden');
             }
@@ -381,7 +381,7 @@ final class PlayersTest extends ApiTestCase
         }
         $this->assertSame(1, $this->noteCount($this->target), 'no refused request changed anything');
 
-        // W-00.2 (U-P3-2): the admin holds no grant over the target, so their writes need a key with admin:write.
+        // The admin holds no grant over the target, so their writes need a key with admin:write.
         foreach ($routes as [$method, $path, $body, $ok]) {
             $r = $this->call($method, $path, ($body !== null ? ['body' => $body] : []) + ['key' => self::KEY, 'actor' => $this->admin]);
             if ($method === 'GET') {
@@ -515,7 +515,7 @@ final class PlayersTest extends ApiTestCase
         $this->assertSame(201, $this->call('POST', $this->notesPath(), ['key' => $this->adminWriteKey(), 'actor' => $this->admin, 'body' => self::NOTE])->status);
     }
 
-    /** A secret key owned by the admin with admin:write (W-00.2, U-P3-2: an admin's write without a scoped grant needs it). */
+    /** A secret key owned by the admin with admin:write (an admin's write without a scoped grant needs it). */
     private function adminWriteKey(): array
     {
         return ['key_type' => 'secret', 'scopes' => ['players:read', 'attendance:read', 'players:sensitive', 'admin:write'], 'owner_mundane_id' => $this->admin];

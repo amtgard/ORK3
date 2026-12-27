@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PUT /v2/courts/{court_id}/status (W-16.1). Attributes only. `complete` is not a value: only finalizing completes a court. */
+/** Body of PUT /v2/courts/{court_id}/status. Attributes only. `complete` is not a value: only finalizing completes a court. */
 #[OA\Schema(
     schema: 'CourtStatusInput',
     description: 'The court\'s workflow status. A court is completed only by finalizing it.',

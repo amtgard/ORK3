@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One entry of the list in PUT /v2/survey-questions/{survey_question_id}/options/{option_role} (W-18.4). Attributes only. */
+/** One entry of the list in PUT /v2/survey-questions/{survey_question_id}/options/{option_role}. Attributes only. */
 #[OA\Schema(
     schema: 'SurveyOptionInput',
     description: 'One option of a survey question: an existing one (with its `option_id`) or a new one (without).',

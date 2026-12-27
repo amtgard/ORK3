@@ -19,7 +19,7 @@ use Ork\Api\Kernel\Subject;
  *
  * Source: Report::GetLadderAwardGrid. Its ghettocache holds only the grid rows, keyed by scope and the award columns;
  * they are persona-level award data, the same for every signed-in viewer (the token only gates the call), so the
- * cache does not depend on the viewer (P2-34). The rows are a per-person collection (P2-16); no `cached()`.
+ * cache does not depend on the viewer. The rows are a per-person collection; no `cached()`.
  */
 final class RostersLadderGridResource
 {
@@ -137,7 +137,7 @@ final class RostersLadderGridResource
 
     // ---- helpers ------------------------------------------------------------------------------------------------
 
-    /** P2-16: a list of people is evaluated against each person. */
+    /** A list of people is evaluated against each person. */
     private static function perPlayer(array $item): Subject
     {
         return Subject::player((int) $item['player_id']);

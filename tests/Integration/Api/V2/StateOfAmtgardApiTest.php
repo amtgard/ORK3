@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-20.2: State of Amtgard bootstrap and sections (catalog section 13). Sections are limited to the test's own kingdom
+ * State of Amtgard bootstrap and sections (catalog section 13). Sections are limited to the test's own kingdom
  * through `kingdom_ids`, so counts are the fixture's.
  */
 final class StateOfAmtgardApiTest extends ApiTestCase

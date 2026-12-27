@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One active player (GET /v2/reports/active-players). Needs a signed-in caller. Attributes only (R-12). */
+/** One active player (GET /v2/reports/active-players). Needs a signed-in caller. Attributes only. */
 #[OA\Schema(
     schema: 'ReportActivePlayer',
     description: 'One active player (GET /v2/reports/active-players). Needs a signed-in caller.',

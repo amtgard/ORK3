@@ -8,7 +8,7 @@ use OpenApi\Attributes as OA;
 
 /**
  * Body of PUT /v2/players/{player_id}/suspension. Attributes only. Who suspended and when the suspension started are
- * not inputs: the server fills them from the signed-in actor and the server date (P3-25a, P3-10).
+ * not inputs: the server fills them from the signed-in actor and the server date.
  */
 #[OA\Schema(
     schema: 'PlayerSuspensionInput',

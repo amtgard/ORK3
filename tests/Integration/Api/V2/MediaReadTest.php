@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/EventsReadFixture.php';
 
 /**
- * R-22.2: the five GET …/heraldry routes (player, park, kingdom, unit, event), one shared handler.
+ * The five GET …/heraldry routes (player, park, kingdom, unit, event), one shared handler.
  * Run `php tools/api-spec/build.php` first (assertBoundary reads the built spec).
  */
 final class MediaReadTest extends ApiTestCase

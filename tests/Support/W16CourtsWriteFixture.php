@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The court write world (W-16), seeded through ApiFactsFixture and removed by cleanup():
+ * The court write world, seeded through ApiFactsFixture and removed by cleanup():
  *
  *   kingdom $kingdom with park $park; a second kingdom $farKingdom with park $farPark
  *   players: $officer (kingdom edit), $parkOfficer (park edit on $park), $recorder (kingdom edit; a valid recorder), $farOfficer (far

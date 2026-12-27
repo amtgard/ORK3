@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-16: the Courts read routes (catalog section 11) through the real kernel and the compiled routes. Run
+ * The Courts read routes (catalog section 11) through the real kernel and the compiled routes. Run
  * `php tools/api-spec/build.php` first (assertBoundary reads the built spec).
  *
  * Fixtures: a kingdom with a park, a kingdom-court set, a park court, a court with lines, notes and an artisan; a
@@ -375,7 +375,7 @@ final class CourtsTest extends ApiTestCase
         $this->assertBoundary('listCourtNotes', ['court_id' => $this->kcourt]);
     }
 
-    // ---- court reports (login-only, P2-08) --------------------------------------------------------------------
+    // ---- court reports (login-only) --------------------------------------------------------------------
 
     private function report(?int $actor, string $path, array $query = []): \Ork\Api\Kernel\Response
     {

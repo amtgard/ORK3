@@ -10,7 +10,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Policy\EventDraftRule;
 
 /**
- * The one set of "404 when the row is missing" checks for v2 resources (wave 2B review K-1, ruling J-7). Each method
+ * The one set of "404 when the row is missing" checks for v2 resources. Each method
  * returns the row's ApiFacts scope on success, so a caller that needs the parent ids does not fetch them twice, and
  * throws Problem 404 `not_found` otherwise. An id below 1 is a miss without a query.
  *
@@ -20,7 +20,7 @@ use Ork\Api\Policy\EventDraftRule;
  *
  * Where the previous copies differed: the park and kingdom checks in four resources skipped the `< 1` guard and
  * queried with 0 or a negative id; the guard is kept here (no query, same 404). The event check compared status to
- * a literal 'published'; this one uses EventDraftRule::isPublished, the single source of the predicate (M-1, J-3).
+ * a literal 'published'; this one uses EventDraftRule::isPublished, the single source of the predicate.
  * The optional $title keeps a route's own 404 wording.
  */
 final class Exists

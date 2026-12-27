@@ -10,7 +10,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Policy\EventDraftRule;
 
 /**
- * The one draft rule for every v2 route that shows an event (P2-28). Built by R-05; reused by every task whose
+ * The one draft rule for every v2 route that shows an event. Built by R-05; reused by every task whose
  * routes carry events (R-06 calendar, R-07 weather and live, R-08 search, R-10 occurrence attendance, R-12
  * event-attendance, R-22 /me/rsvps).
  *
@@ -26,7 +26,7 @@ use Ork\Api\Policy\EventDraftRule;
  *       (`not_found`), exactly like a missing row. EventCapPolicy uses the same EventDraftRule, so a refused caller of a
  *       hidden draft gets 404 there too, never a 403 that would reveal it.
  *
- *   (b) Lists: published only, for every caller (P2-28b). SQL lists use the single predicate \ApiDataEvents::PUBLISHED
+ *   (b) Lists: published only, for every caller. SQL lists use the single predicate \ApiDataEvents::PUBLISHED
  *       (`COALESCE(e.status,'published') = 'published'`) inside their own ApiData class, with no "manageable ids"
  *       parameter. A list built from a domain method that cannot filter in SQL (PlayAmtgard, ...) keeps only the
  *       ids publishedOnly() returns. Managers see their drafts through the single-event routes.
@@ -83,7 +83,7 @@ final class EventVisibility
     }
 
     /**
-     * The list filter for domain lists that cannot apply \ApiDataEvents::PUBLISHED in SQL (P2-28b): of these event ids,
+     * The list filter for domain lists that cannot apply \ApiDataEvents::PUBLISHED in SQL: of these event ids,
      * those that exist and are published, de-duplicated, in input order. Unknown ids are dropped, never passed
      * through. The same for every caller. At most 200 distinct ids.
      *

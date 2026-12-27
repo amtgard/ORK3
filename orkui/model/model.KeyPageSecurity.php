@@ -1,8 +1,8 @@
 <?php
 
 /**
- * Shared security helper for the API key pages: the admin keys backend (F-22) and the
- * owner key page (F-32). One copy; the older survey token in Model_Survey is separate.
+ * Shared security helper for the API key pages: the admin keys backend and the
+ * owner key page. One copy; the older survey token in Model_Survey is separate.
  *
  *  - CSRF: one random token per PHP session, sent back as X-CSRF-Token.
  *  - Step-up: password re-entry before issuing, requesting, rotating or revealing a key.

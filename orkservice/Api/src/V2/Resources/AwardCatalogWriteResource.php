@@ -15,12 +15,11 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\AwardCatalogMapping;
 
 /**
- * Global award catalogue writes (Phase 3 W-26, catalog section 19): create, change and remove an award definition.
+ * Global award catalogue writes (catalog section 19): create, change and remove an award definition.
  * Policy `admin` on scope `admin:write`; that scope is forbidden on acting keys (`Scopes::ACTS_AS_OWNER_FORBIDDEN`), so
- * no acting key reaches these routes (CO-5, U-P3-2).
+ * no acting key reaches these routes.
  *
- * `Award::CreateAward` answers null, `Award::EditAward` fatals and `Award::RemoveAward` orphans every kingdom's rows
- * (P3-49), so `ApiDataAwardCatalog` does the three writes. Domain request keys sent (P3-12): none; the wrapper takes the
+ * `Award::CreateAward` answers null, `Award::EditAward` fatals and `Award::RemoveAward` orphans every kingdom's rows, so `ApiDataAwardCatalog` does the three writes. Domain request keys sent: none; the wrapper takes the
  * validated API values only, and nothing from the body reaches it unvalidated. No path used here flushes memcached.
  *
  * Writable fields. `is_ladder` and `is_title` are set at creation and never again: they decide which awards are ranked

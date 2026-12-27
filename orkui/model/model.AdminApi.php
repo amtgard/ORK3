@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Model for the ORK-Admin API key pages (F-22). The only place the controller reaches
+ * Model for the ORK-Admin API key pages. The only place the controller reaches
  * ApiKey, ApiUsage, ApiAudit and the owner notifications; no SQL and no authorisation
  * decisions here (the controller gates every action on ORK admin).
  *
@@ -79,7 +79,7 @@ class Model_AdminApi extends Model
         return ['summary' => $u->usage_summary($f), 'by_endpoint' => $u->usage_by_endpoint($f, 20)];
     }
 
-    // ---- usage dashboards (H-06) ---------------------------------------------
+    // ---- usage dashboards ---------------------------------------------
 
     /** Range presets of the usage page, in days; 1 is the current UTC day. */
     public const USAGE_RANGES = [1, 7, 30, 90];
@@ -322,7 +322,7 @@ class Model_AdminApi extends Model
     public function request(array $spec, int $actor_id): array
     {
         $spec['acts_as_owner'] = true;
-        $r = $this->keys()->request_owner_key($spec, $actor_id);   // ApiKey notifies the owner (F-30 G-03)
+        $r = $this->keys()->request_owner_key($spec, $actor_id);   // ApiKey notifies the owner
         unset($r['key']);
         return $this->redact($r);
     }
@@ -335,7 +335,7 @@ class Model_AdminApi extends Model
     public function rotate(int $id, int $grace_days, int $actor_id): array
     {
         $r = $this->keys()->rotate_key($id, $grace_days, $actor_id);
-        // An acting key's owner is notified by ApiKey (F-30 G-03); an ordinary key's here.
+        // An acting key's owner is notified by ApiKey; an ordinary key's here.
         if (!empty($r['ok']) && empty($r['record']['acts_as_owner'])) {
             $rec = $r['record'];
             $this->notify(
@@ -414,7 +414,7 @@ class Model_AdminApi extends Model
         return is_string($value) ? $value : (is_scalar($value) ? (string)$value : $value);
     }
 
-    // ---- v1 usage and readiness dashboard (V-10) -------------------------------------------
+    // ---- v1 usage and readiness dashboard -------------------------------------------
 
     /** Windows shown side by side on the v1 page, in days. */
     public const V1_WINDOWS = [30, 90];

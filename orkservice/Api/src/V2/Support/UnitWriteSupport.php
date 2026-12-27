@@ -8,7 +8,7 @@ use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
-/** Checks shared by the Units write routes (Phase 3 W-09). No SQL: it reads through `Exists::unit`. */
+/** Checks shared by the Units write routes. No SQL: it reads through `Exists::unit`. */
 final class UnitWriteSupport
 {
     /**

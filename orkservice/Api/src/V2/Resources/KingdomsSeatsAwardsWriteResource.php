@@ -16,15 +16,15 @@ use Ork\Api\V2\Support\KingdomMapping;
 use Ork\Api\V2\Support\KingdomWriteSupport as W;
 
 /**
- * Kingdoms write family, part 3 (W-06.3, catalog section 4): the officer seats and the kingdom award catalogue. Both
+ * Kingdoms write family, part 3 (catalog section 4): the officer seats and the kingdom award catalogue. Both
  * are `kingdom(create)` routes (scope `org:write`): seating a Monarch, Regent or Prime Minister moves that seat's create
- * grant to the new holder (P3-28b), and the domain's award writes need create authority. Stricter than the website, which
+ * grant to the new holder, and the domain's award writes need create authority. Stricter than the website, which
  * lets an edit officer seat the offices.
  */
 final class KingdomsSeatsAwardsWriteResource
 {
     private const CREATE = ['name' => 'kingdom', 'id' => 'path.kingdom_id', 'role' => 'create'];
-    /** The award's kingdom comes from the award row and must be the kingdom in the path (a mismatch is 404, P3-13). */
+    /** The award's kingdom comes from the award row and must be the kingdom in the path (a mismatch is 404). */
     private const AWARD_CREATE = [
         'name' => 'kingdom',
         'id' => ['fact' => 'kingdom_award', 'id' => 'path.kingdom_award_id', 'field' => 'kingdom_id', 'parent' => 'path.kingdom_id'],
@@ -63,7 +63,7 @@ final class KingdomsSeatsAwardsWriteResource
         $kingdomId = $request->params['kingdom_id'];
         $office = $this->office($request);
         $data = $ctx->domain(\ApiDataKingdoms::class);
-        // The wrapper checks the player, calls the domain (which answers `[]` for success) and reads the seat back (P3-06).
+        // The wrapper checks the player, calls the domain (which answers `[]` for success) and reads the seat back.
         DomainResult::flat($data->set_officer($kingdomId, $office, $request->input['body']['player_id'], $ctx->token()))->orThrow();
 
         return Result::ok($this->officerBody($data, $kingdomId, $office), 'Officer', Subject::kingdom($kingdomId));
@@ -223,7 +223,7 @@ final class KingdomsSeatsAwardsWriteResource
                 throw W::conflict('The kingdom already has an award with that name.');
             }
         }
-        // EditAward overwrites every field, so the wrapper reads the row and overlays only the sent keys (P3-11).
+        // EditAward overwrites every field, so the wrapper reads the row and overlays only the sent keys.
         DomainResult::flat($data->update_kingdom_award($kingdomId, $awardId, $in, $ctx->token()))->orThrow();
 
         return Result::ok($this->awardBody($data, $kingdomId, $awardId), 'KingdomAward');

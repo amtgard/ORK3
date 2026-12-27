@@ -2,7 +2,7 @@
 
 /**
  * Controller_ApiKeyOwner - the page where a player confirms, declines or revokes the
- * "acts as owner" API keys an ORK admin requested for them (F-32).
+ * "acts as owner" API keys an ORK admin requested for them.
  *
  * Route=ApiKeyOwner                          the page (any logged-in player)
  * Route=ApiKeyOwner/ajax/{action}[/{id}]

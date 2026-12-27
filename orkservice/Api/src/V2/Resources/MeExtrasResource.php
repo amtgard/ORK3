@@ -17,7 +17,7 @@ use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\Values;
 
 /**
- * The signed-in player's notifications, upcoming RSVPs and dues notice (catalog section 2, R-22.1). Every row is the
+ * The signed-in player's notifications, upcoming RSVPs and dues notice (catalog section 2). Every row is the
  * caller's own: the actor is always the Principal's, never an input. Nothing here writes; reading a notification
  * never marks it read (that is POST /me/notifications/read).
  */
@@ -110,7 +110,7 @@ final class MeExtrasResource
         $res = DomainResult::nested($ctx->domain(\Event::class)->GetUpcomingRsvps(['MundaneId' => $actor]))->orThrow();
         $rows = $res->payload()['UpcomingRsvps'] ?? [];
 
-        // The domain lists drafts too (it has no draft filter). Keep only events the caller may see (P2-28).
+        // The domain lists drafts too (it has no draft filter). Keep only events the caller may see.
         $items = [];
         foreach ($rows as $r) {
             $eventId = Values::id($r['EventId'] ?? null);

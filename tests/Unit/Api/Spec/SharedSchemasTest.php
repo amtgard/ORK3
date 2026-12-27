@@ -7,7 +7,7 @@ namespace Tests\Unit\Api\Spec;
 use PHPUnit\Framework\TestCase;
 
 /**
- * R-00.1 (P2-09, P2-15, P2-16, P2-28): the eight shared schemas keep their property sets and tiers.
+ * The eight shared schemas keep their property sets and tiers.
  * Reads the built `generated/schemas.v2.php`, so run `php tools/api-spec/build.php` first.
  */
 final class SharedSchemasTest extends TestCase

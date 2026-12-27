@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PUT /v2/players/{player_id}/dietary-preferences (W-01.2). Attributes only. The whole set is replaced, as the
+ * Body of PUT /v2/players/{player_id}/dietary-preferences. Attributes only. The whole set is replaced, as the
  * website's form does: a flag left out is false and an allergy left out is `none`. `is_anonymous` is required because
  * it decides whether organisers see your name next to these needs.
  */

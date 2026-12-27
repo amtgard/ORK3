@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas\Shared;
 
 use OpenApi\Attributes as OA;
 
-/** Shared schema (R-00.1, P2-15): read-only for every later task. Attributes only. */
+/** Shared schema: read-only for every later task. Attributes only. */
 #[OA\Schema(
     schema: 'AuthorizationGrant',
     description: 'One grant a player holds: a role over a park, kingdom, event or unit (or over the whole ORK). Every property follows rule `player.self_or_officer`, so the player themself and the officers over them see grants.',

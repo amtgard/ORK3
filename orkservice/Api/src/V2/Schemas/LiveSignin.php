@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One recent sign-in for the live ticker. The player is never named. Attributes only (R-07). All properties are public: the website shows them to a logged-out visitor. */
+/** One recent sign-in for the live ticker. The player is never named. Attributes only. All properties are public: the website shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'LiveSignin',
     description: 'One recent sign-in for the live ticker. The player is never named.',

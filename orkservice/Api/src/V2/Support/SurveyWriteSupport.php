@@ -10,19 +10,19 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
 /**
- * Shared pieces of the survey write routes (W-18): the `survey.manage` policy nodes, the status check of an
+ * Shared pieces of the survey write routes: the `survey.manage` policy nodes, the status check of an
  * `ApiDataSurveys` write result and the read-back of a survey.
  *
- * The Survey structure writers check no authority (P3-41a): the policy on the route is the whole gate. A route on
+ * The Survey structure writers check no authority: the policy on the route is the whole gate. A route on
  * `/surveys/{survey_id}` names the survey in the path (a refused caller of an existing survey gets 403, an unknown id 404);
- * a page, question or image id is resolved to its survey through a PARENTLESS fact (404 on any refusal, CO-4 and G-05).
+ * a page, question or image id is resolved to its survey through a PARENTLESS fact (404 on any refusal).
  */
 final class SurveyWriteSupport
 {
     /** survey.manage on the survey named in the path. */
     public const MANAGE_SURVEY = ['name' => 'survey.manage', 'survey' => 'path.survey_id'];
 
-    /** survey.manage on the survey a page, question or image id belongs to: a PARENTLESS fact, so a refusal is 404 (CO-4). */
+    /** survey.manage on the survey a page, question or image id belongs to: a PARENTLESS fact, so a refusal is 404. */
     public const MANAGE_PAGE = ['name' => 'survey.manage', 'survey' => ['fact' => 'survey_page', 'id' => 'path.survey_page_id', 'field' => 'survey_id']];
     public const MANAGE_QUESTION = ['name' => 'survey.manage', 'survey' => ['fact' => 'survey_question', 'id' => 'path.survey_question_id', 'field' => 'survey_id']];
     public const MANAGE_IMAGE = ['name' => 'survey.manage', 'survey' => ['fact' => 'survey_image', 'id' => 'path.survey_image_id', 'field' => 'survey_id']];
@@ -104,7 +104,7 @@ final class SurveyWriteSupport
 
     /**
      * Every page of the survey with its questions, exactly as `GET /surveys/{survey_id}` nests them (the same mapper, a fresh
-     * bound read: never a cached domain getter, P3-14).
+     * bound read: never a cached domain getter).
      *
      * @return list<array<string,mixed>>
      */

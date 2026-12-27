@@ -8,12 +8,12 @@ use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
-/** Value mapping shared by the attendance resources (R-10): nullable ids, text and dates, and the status of the attendance reports. */
+/** Value mapping shared by the attendance resources: nullable ids, text and dates, and the status of the attendance reports. */
 final class AttendanceMapping
 {
     /**
      * The list of a NESTED-status attendance report: status 0 gives it, status 4 with no rows is an empty list (the
-     * parent was confirmed to exist, P2-32), anything else is a generic failure. Domain `Detail` and `Error` are never read.
+     * parent was confirmed to exist), anything else is a generic failure. Domain `Detail` and `Error` are never read.
      *
      * @return list<array<string,mixed>>
      */
@@ -44,7 +44,7 @@ final class AttendanceMapping
         return $s === '' ? null : $s;
     }
 
-    /** `Y-m-d` (or the date part of a datetime); a zero or missing date is null (P2-31). */
+    /** `Y-m-d` (or the date part of a datetime); a zero or missing date is null. */
     public static function date(mixed $v): ?string
     {
         if (!is_string($v) || preg_match('/^(\d{4}-\d{2}-\d{2})/', $v, $m) !== 1 || $m[1] < '1000-01-01') {
@@ -55,8 +55,8 @@ final class AttendanceMapping
     }
 
     /**
-     * One AttendanceEntry from a `Report::AttendanceForDate` row (R-10.1; moved verbatim out of AttendanceReadResource by
-     * W-05.1, P3-14, so the write routes read back the same shape, J-7). `$showEvent` is false for a draft the caller may
+     * One AttendanceEntry from a `Report::AttendanceForDate` row (moved verbatim out of AttendanceReadResource by
+     * W-05.1, P3-14, so the write routes read back the same shape). `$showEvent` is false for a draft the caller may
      * not see (the event id, name and occurrence are then null).
      *
      * @param array<string,mixed> $x
@@ -122,7 +122,7 @@ final class AttendanceMapping
 
     /**
      * One AttendanceLink from a domain link row (`Attendance::GetAttendanceLinks` keys LinkId, Token, Credits, ExpiresAt, ParkId, ParkName,
-     * Online; `ApiDataAttendance::link_row` returns the same keys). Moved out of AttendanceLinksResource by W-05.2 (P3-14). The secret is
+     * Online; `ApiDataAttendance::link_row` returns the same keys). Moved out of AttendanceLinksResource The secret is
      * emitted as `link_token`, only by routes whose policy admits the caller; it is never logged or copied anywhere else.
      *
      * @param array<string,mixed> $l
@@ -142,7 +142,7 @@ final class AttendanceMapping
     }
 
     /**
-     * The domain's link info for a token (moved verbatim out of AttendanceLinksResource by W-05.2, P3-14, so the sign-in write shares it).
+     * The domain's link info for a token (moved verbatim out of AttendanceLinksResource, P3-14, so the sign-in write shares it).
      * Attendance::GetAttendanceLinkInfo answers FLAT status 4 for an unknown, malformed, expired or revoked link, with text that names
      * which; every one of them is the same generic 404 here, and no domain text is read.
      *

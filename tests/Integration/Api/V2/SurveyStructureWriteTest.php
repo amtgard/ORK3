@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W18WriteFixture.php';
 
 /**
- * W-18.2 to W-18.4: the pages, questions, options, images and Markdown preview of a survey's structure (run
+ * The pages, questions, options, images and Markdown preview of a survey's structure (run
  * `php tools/api-spec/build.php` first: assertBoundary reads the built spec). World: W18WriteFixture; every count is scoped
  * to fixture survey ids.
  */

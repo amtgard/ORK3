@@ -2,7 +2,7 @@
 <?php
 
 /**
- * Clears suspensions whose end date has passed (API v2 W-25.2). CLI only.
+ * Clears suspensions whose end date has passed (API v2). CLI only.
  *
  * The website's roster read ran this sweep (Player::_ClearSuspensions) on every load; the v2 roster is a pure read, so the
  * sweep runs here instead. It only touches players whose `suspended_until` is before today, and a second run finds nothing.

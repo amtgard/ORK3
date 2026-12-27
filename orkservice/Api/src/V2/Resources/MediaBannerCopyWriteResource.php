@@ -13,7 +13,7 @@ use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\MediaWriteSupport;
 
 /**
- * Banner copies (W-14.3, catalog section 12): `POST /{entity}/{id}/banner/copies`, five concrete paths on one handler. The path names the TARGET and
+ * Banner copies (catalog section 12): `POST /{entity}/{id}/banner/copies`, five concrete paths on one handler. The path names the TARGET and
  * the policy is the target's banner authority; `Banner::CopyBanner` checks the caller's authority on the source itself (403). The body names the source as
  * `source_<entity>_id`. It creates no addressable record, so it answers 200 with the target's banner (catalog section 0), and takes no idempotency key
  * (a retry copies the same files again).

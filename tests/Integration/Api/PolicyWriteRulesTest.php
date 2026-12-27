@@ -121,7 +121,7 @@ final class PolicyWriteRulesTest extends TestCase
         }
     }
 
-    // ---- U-P3-2: admin-only authority on writes ---------------------------------------------------
+    // ---- admin-only authority on writes ---------------------------------------------------
 
     public function testAnAdminWithoutAScopedGrantIsRefusedEveryWriteMethodWithoutAdminWrite(): void
     {
@@ -428,7 +428,7 @@ final class PolicyWriteRulesTest extends TestCase
         $this->assertFalse((bool) \Ork3::$Lib->authorization->HasAuthority($this->admin, 'Park', $this->parkB, 'edit'));
     }
 
-    // ---- P3-04: the draft rule on event( ... ) and attendance.scope -----------------------------------
+    // ---- the draft rule on event( ... ) and attendance.scope -----------------------------------
 
     public function testEventPolicyAnswersAHiddenDraftLikeAMissingRow(): void
     {
@@ -484,7 +484,7 @@ final class PolicyWriteRulesTest extends TestCase
         $this->assertSame('403 forbidden', $this->answer(['name' => 'attendance.scope', 'park' => 'body.park_id'], $this->offB, 'POST', 'pub', [], ['park_id' => $this->parkA]));
     }
 
-    // ---- P3-05: fact kinds ---------------------------------------------------------------------------
+    // ---- fact kinds ---------------------------------------------------------------------------
 
     public function testBonusGranterFactKind(): void
     {

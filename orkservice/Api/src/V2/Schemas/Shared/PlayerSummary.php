@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas\Shared;
 
 use OpenApi\Attributes as OA;
 
-/** Shared schema (R-00.1, P2-15): read-only for every later task. Attributes only. */
+/** Shared schema: read-only for every later task. Attributes only. */
 #[OA\Schema(
     schema: 'PlayerSummary',
     description: 'A player as another item embeds or lists them: identity, home park and kingdom, and status flags. Parent ids and names are null when the player has none (0 or an empty name never leaks).',

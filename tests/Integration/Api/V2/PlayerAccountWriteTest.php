@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W01WriteFixture.php';
 
 /**
- * W-01.2: PUT /v2/players/{player_id}/credentials, PUT /v2/me/email and PUT /v2/players/{player_id}/dietary-preferences
+ * PUT /v2/players/{player_id}/credentials, PUT /v2/me/email and PUT /v2/players/{player_id}/dietary-preferences
  * through the real kernel and the compiled routes (run `php tools/api-spec/build.php` first). The login throttle lives
  * in the test's own ArrayStore, so buckets never leak between tests. No route here sends email.
  */
@@ -220,7 +220,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
 
     // ---- fix round 1 ------------------------------------------------------------------------------------------------
 
-    /** I-2: a park officer cannot take over a kingdom officer homed in their park; a kingdom officer can reset them. */
+    /** A park officer cannot take over a kingdom officer homed in their park; a kingdom officer can reset them. */
     public function testCredentialsOfAPlayerWithGrantsNeedCoverForEachGrant(): void
     {
         $monarch = $this->w->officerHomedInPark(['kingdom_id' => $this->w->kingdom]);
@@ -247,7 +247,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $this->assertSame(0, $this->w->sessionCount($monarch));
     }
 
-    /** M-1: an acts_as_owner key never changes credentials or the email, not even its owner's own with the password. */
+    /** An acts_as_owner key never changes credentials or the email, not even its owner's own with the password. */
     public function testAnActingKeyCannotChangeCredentialsOrEmail(): void
     {
         $acting = ['key_type' => 'secret', 'acts_as_owner' => 1, 'owner_mundane_id' => $this->w->target, 'scopes' => ['players:write', 'account'],
@@ -262,7 +262,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $this->assertSame('w01@example.org', $this->w->column($this->w->target, 'email'));
     }
 
-    /** M-4: a correct current password that ends in a refusal (taken username) does not reset the attempt bucket. */
+    /** A correct current password that ends in a refusal (taken username) does not reset the attempt bucket. */
     public function testTheBucketClearsOnlyWhenTheWholeChangeSucceeds(): void
     {
         $taken = (string) $this->w->column($this->w->stranger, 'username');
@@ -274,7 +274,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $this->assertTrue($this->verify($this->w->target, self::OLD));
     }
 
-    /** M-7: a username with no comparable characters (invisible only) is refused. */
+    /** A username with no comparable characters (invisible only) is refused. */
     public function testAnInvisibleUsernameIs422(): void
     {
         $r = $this->credentials($this->w->target, ['username' => "\u{200B}\u{200B}\u{200B}\u{200B}", 'password' => self::NEW], ['key' => self::KEY, 'actor' => $this->w->officer]);
@@ -283,7 +283,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $this->assertSame($this->username, $this->w->column($this->w->target, 'username'));
     }
 
-    /** M-2: a step-up failure that crosses the per-key or site-wide hourly line writes the threshold rows, as sign-in does. */
+    /** A step-up failure that crosses the per-key or site-wide hourly line writes the threshold rows, as sign-in does. */
     public function testStepUpFailuresWriteTheThresholdRows(): void
     {
         $key = $this->seedKey(self::KEY);
@@ -342,7 +342,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $this->assertEqualsCanonicalizing(['key', 'site'], $thresholds);
     }
 
-    /** M-5: a Legend's login never changes; the refusal says why and no session ends. */
+    /** A Legend's login never changes; the refusal says why and no session ends. */
     public function testALegendsLoginCannotBeChanged(): void
     {
         $legend = $this->w->officerHomedInPark([], 'edit', ['is_legend' => 1, 'legend_year' => 2020]);
@@ -362,7 +362,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $this->assertSame(1, $this->w->sessionCount($legend));
     }
 
-    /** M-8: the credential rows a test causes are removed. */
+    /** The credential rows a test causes are removed. */
     public function testCredentialRowsAreCleanedUp(): void
     {
         $keys = $this->w->credentialKeys();
@@ -378,7 +378,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $this->w = new W01WriteFixture($this->pdo);
     }
 
-    // ---- fix round 2: the STRICT cover set for credentials and email ---------------------------------------------
+    // ---- the STRICT cover set for credentials and email ---------------------------------------------
 
     /**
      * Targets homed in the fixture park whose only authority is outside the park officer's reach: event staff of another

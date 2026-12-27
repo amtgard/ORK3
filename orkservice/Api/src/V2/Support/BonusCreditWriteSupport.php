@@ -9,8 +9,8 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
 /**
- * Bonus-credit write helpers (W-22). Static, no SQL. `done()` turns an `ApiDataBonusCredits` write result (the standard
- * flat vocabulary, P3-06) into its payload or the Problem it stands for: `Busy` is 503 `busy` with Retry-After, a 422
+ * Bonus-credit write helpers. Static, no SQL. `done()` turns an `ApiDataBonusCredits` write result (the standard
+ * flat vocabulary) into its payload or the Problem it stands for: `Busy` is 503 `busy` with Retry-After, a 422
  * that names its input is a field error on that input, and everything else goes through DomainResult::flat()->orThrow()
  * (-1 404, 3 409 with the domain's sanitised text, 5 403, anything else 500).
  */

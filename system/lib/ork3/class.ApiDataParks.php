@@ -195,7 +195,7 @@ class ApiDataParks extends Ork3
     }
 
     /**
-     * Park::TransferPark through a wrapper (P3-06, P3-13): ids are cast to int, a destination that already has a park of
+     * Park::TransferPark through a wrapper: ids are cast to int, a destination that already has a park of
      * the same name is refused before anything moves (the table's unique key would drop the save silently while the
      * players and officers still moved), and the result is read back, because the domain answers Success when the park
      * did not change. Returns the domain's FLAT status: 0 ok, 3 conflict, anything else as the domain gave it.
@@ -266,7 +266,7 @@ class ApiDataParks extends Ork3
     }
 
     /**
-     * Park::AddParkDay through a wrapper (P3-06): the domain answers null on success, so the new id is read back by the
+     * Park::AddParkDay through a wrapper: the domain answers null on success, so the new id is read back by the
      * row's unique values among the rows inserted after the call began. Returns the domain's FLAT status, with the new id
      * as Detail on success; 3 (conflict) when a concurrent request took the table's unique key first, and 1 (internal) when the save was dropped.
      *
@@ -311,7 +311,7 @@ class ApiDataParks extends Ork3
     }
 
     /**
-     * Park::RemoveParkDay through a wrapper (P3-06): the domain answers 403 for a day that does not exist (its existence
+     * Park::RemoveParkDay through a wrapper: the domain answers 403 for a day that does not exist (its existence
      * test is misparenthesised), so a refusal for a day that is gone is reported as -1 (not found). The caller's policy has
      * already proved the day existed, so this only covers a delete that raced another.
      */
@@ -339,7 +339,7 @@ class ApiDataParks extends Ork3
     }
 
     /**
-     * Park::SetOfficer through a wrapper (P3-06): the domain answers `[]` on success and does nothing, silently, when the
+     * Park::SetOfficer through a wrapper: the domain answers `[]` on success and does nothing, silently, when the
      * park has no such seat or the seat's grant row is missing, so the seat is read before and after. Returns a FLAT
      * status: 0 on success; 3 (conflict) when the seat does not exist or could not be filled; 5 as the domain gave it.
      * KingdomId is never sent: the domain derives it from the park.
@@ -368,7 +368,7 @@ class ApiDataParks extends Ork3
     }
 
     /**
-     * Park::VacateOfficer through a wrapper (P3-06): `[]` on success. A seat that is already vacant, or does not exist,
+     * Park::VacateOfficer through a wrapper: `[]` on success. A seat that is already vacant, or does not exist,
      * is a success (the park has no holder of that office either way). Returns a FLAT status.
      *
      * @param array{Token:string,ParkId:int,Role:string} $request

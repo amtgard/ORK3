@@ -14,8 +14,7 @@ use Ork\Api\V2\Support\QualTestMapping;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Qualification test question writes that move many questions or other kingdoms' questions (catalog section 17, task W-20,
- * ruling P3-43): import, reset a question's statistics, and copy from the Global Question Library.
+ * Qualification test question writes that move many questions or other kingdoms' questions (catalog section 17): import, reset a question's statistics, and copy from the Global Question Library.
  *
  * `QualTest` checks no authority, so the policy is the whole gate (see QualQuestionsWriteResource): `qualtest.manage` on the kingdom in
  * the path for import and library copy (a refused caller gets 403), and on the kingdom resolved from the question's own row for the
@@ -24,13 +23,13 @@ use Ork\Api\V2\Support\WriteSupport;
  * Library copy is the one route that reads another kingdom's rows. It copies only what the library offers (a live, active Reeve
  * question of a kingdom that shares, in that kingdom's published version), never an arbitrary id: see ApiDataQualTests::copy_from_library.
  *
- * Per-call status map (P3-06):
+ * Per-call status map:
  *   import_questions    QualTest::saveQuestionBatch (['imported', 'errors']): 0 -> 200 with the outcome (an invalid element is rejected by
  *                       position, the rest imported); 4 (a version that is not this test's) -> 422; 3 (retired version) -> 409.
  *   reset_question_stats QualTest::resetQuestionStats (always true): 0 -> 200 with the zeroed counters; -1 (wrapper) -> 404.
  *   copy_from_library   QualTest::copyQuestionToKingdom (new id, or 0): 0 -> 201 with the re-read copy; -1 (not offered, or unknown) -> 404;
  *                       5 (this kingdom does not share) -> 403; 3 (already held, an own question, or a retired version) -> 409.
- * Domain request keys sent (P3-12): saveQuestionBatch `kingdom_id`, `test_type` (path), `questions[].QuestionText`/`AnswerMode`/`Answers`,
+ * Domain request keys sent: saveQuestionBatch `kingdom_id`, `test_type` (path), `questions[].QuestionText`/`AnswerMode`/`Answers`,
  * `created_by` (the actor), `set_id`; resetQuestionStats `question_id`; copyQuestionToKingdom `source_question_id` (path), `dest_kingdom_id`
  * (path), `created_by` (the actor), `set_id`.
  */

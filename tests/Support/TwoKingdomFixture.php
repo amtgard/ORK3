@@ -32,7 +32,7 @@ final class TwoKingdomFixture
     /** @var array<string,array<string,int>> side label => name => id */
     public array $sides = [];
     public int $admin;
-    /** A second ORK admin who also holds a real create grant on kingdom A (RT-28). */
+    /** A second ORK admin who also holds a real create grant on kingdom A. */
     public int $adminWithGrant;
     /** A real award id (the kingdom awards point at it). */
     public int $awardId;
@@ -83,7 +83,7 @@ final class TwoKingdomFixture
         'bonus_credit_adoption' => 'kingdom_id IN (:kingdoms)',
         'bonus_credit_kingdom_setting' => 'kingdom_id IN (:kingdoms)',
         'notification' => 'mundane_id IN (:players)',
-        // H-13: write routes whose refusal comes from the domain wrote here unwatched.
+        // Write routes whose refusal comes from the domain wrote here unwatched.
         'event_rsvp' => 'event_calendardetail_id IN (SELECT event_calendardetail_id FROM ork_event_calendardetail WHERE event_id IN (:events)) OR mundane_id IN (:players)',
         'qual_config' => 'kingdom_id IN (:kingdoms)',
         'survey_response' => 'survey_id IN (:surveys) OR mundane_id IN (:players)',

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PUT /v2/courts/{court_id}/lines/order (W-16.3). Attributes only. */
+/** Body of PUT /v2/courts/{court_id}/lines/order. Attributes only. */
 #[OA\Schema(
     schema: 'CourtLineOrderInput',
     description: 'The running order of a court, lines and notes together, top to bottom.',

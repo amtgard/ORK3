@@ -8,7 +8,7 @@ use OpenApi\Attributes as OA;
 
 /**
  * The respondent view of a survey (GET /surveys/{survey_id}/definition), composed from pure readers: reading it
- * records no start (POST /surveys/{survey_id}/starts does, P2-25). Attributes only. Every property is `authenticated`:
+ * records no start (POST /surveys/{survey_id}/starts does). Attributes only. Every property is `authenticated`:
  * the routes that return it need a signed-in caller and are decided by their policy, so the tier only keeps the fields
  * from an anonymous caller.
  */

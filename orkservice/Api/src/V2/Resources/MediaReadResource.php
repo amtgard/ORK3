@@ -15,12 +15,12 @@ use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Heraldry reads (catalog section 12, R-22.2). The row `GET /{entity}/{id}/heraldry` is published as five concrete
+ * Heraldry reads (catalog section 12). The row `GET /{entity}/{id}/heraldry` is published as five concrete
  * paths, one per entity, each with its own id parameter and operation id; all five attribute blocks sit on the one
  * handler method below, which finds its entity from whichever id parameter the router filled in.
  *
  * Public, cached, keyless. An unknown entity is 404 (never `{has_heraldry:false}`, which would make every integer
- * look like a valid id). A draft event is 404 for a caller who may not see it (the one P2-28 rule).
+ * look like a valid id). A draft event is 404 for a caller who may not see it (the one draft rule).
  */
 final class MediaReadResource
 {

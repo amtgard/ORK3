@@ -13,8 +13,8 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\Exists;
 
 /**
- * Bonus credits, reads II (catalog section 18, task R-19.2): adoptions, a kingdom's outside-credit setting, its granters
- * and a player's credits. Same rule as BonusCreditsReadResource (ruling P2-07): every read goes through an
+ * Bonus credits, reads II (catalog section 18): adoptions, a kingdom's outside-credit setting, its granters
+ * and a player's credits. Same rule as BonusCreditsReadResource: every read goes through an
  * ApiDataBonusCredits wrapper that takes `$ctx->actorId()` and applies the BonusCredit can* predicates the website
  * controller uses; a flat status 5 is 403. The player route is `self_or_officer` (website parity) and `include_revoked`
  * additionally needs player.officer(edit) through `$ctx->authorize`.
@@ -126,7 +126,7 @@ final class BonusCreditsOrgReadResource extends BonusCreditsMapping
         $playerId = (int) $request->params['player_id'];
         $revoked = (bool) ($request->input['query']['include_revoked'] ?? false);
         if ($revoked) {
-            // Revoked credits are an officer's view, whoever the player is (P2-07): a fact reference, not an id resolved here.
+            // Revoked credits are an officer's view, whoever the player is: a fact reference, not an id resolved here.
             $ctx->authorize(['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'edit']);
         }
         $r = DomainResult::flat($ctx->domain(\ApiDataBonusCredits::class)->read_player_credits($ctx->actorId(), $playerId, $revoked))->orThrow()->payload();

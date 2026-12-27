@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ork\Api\V2\Support;
 
 /**
- * The one allow-list of `Officer.role` values (wave 2A review, ruling J-2), shared by the kingdom and park officer
+ * The one allow-list of `Officer.role` values, shared by the kingdom and park officer
  * lists and, later, the officer directory. The domain's office names map to the five API values; any other office
  * name is dropped, so a role outside the schema enum can never be emitted.
  */

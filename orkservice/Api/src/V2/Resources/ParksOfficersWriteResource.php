@@ -16,15 +16,15 @@ use Ork\Api\V2\Support\ParkMapping;
 use Ork\Api\V2\Support\ParkWriteSupport;
 
 /**
- * Parks family, write side, part 3b (Phase 3 W-07.3): the park's officer seats. Seating a Monarch, Regent or Prime Minister
+ * Parks family, write side, part 3b: the park's officer seats. Seating a Monarch, Regent or Prime Minister
  * moves that seat's `create` grant to the new holder, so both routes need `create` over the park, which is stricter than the
- * website (P3-28b, P3-29d). The new holder must exist, must not be a Legend and must have a home kingdom in the park's
+ * website. The new holder must exist, must not be a Legend and must have a home kingdom in the park's
  * kingdom family (the park's own kingdom, its parent when that is a principality, or one of its principalities): the domain
  * checks none of this beyond the Legend refusal.
  *
- * Domain calls (P3-06 map): Park::SetOfficer and VacateOfficer answer `[]` on success and do nothing, silently, for a missing
+ * Domain calls: Park::SetOfficer and VacateOfficer answer `[]` on success and do nothing, silently, for a missing
  * seat, so both go through ApiDataParks::set_park_officer / vacate_park_officer, which read the seat back (0, or 3 -> 409
- * when the seat is missing or could not be filled, or the domain's 5 -> 403). Domain request keys sent (P3-12): SetOfficer
+ * when the seat is missing or could not be filled, or the domain's 5 -> 403). Domain request keys sent: SetOfficer
  * Token, ParkId, MundaneId, Role; VacateOfficer Token, ParkId, Role. KingdomId is never sent (the domain derives it).
  */
 final class ParksOfficersWriteResource

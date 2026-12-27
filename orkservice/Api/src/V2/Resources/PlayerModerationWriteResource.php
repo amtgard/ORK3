@@ -17,23 +17,23 @@ use Ork\Api\V2\Support\PlayerModerationState;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Player moderation writes I (W-02.1, catalog section 3): the active flag, the restriction, the suspension and the
+ * Player moderation writes I (catalog section 3): the active flag, the restriction, the suspension and the
  * ban. Each is a state-setting PUT that answers 200 with the state read back fresh through
- * `ApiDataPlayerModeration::moderation_state` (a bound primary-key read, never a cached getter; P3-14), presented
- * with the player as Subject so the tiers are the profile's (J-5).
+ * `ApiDataPlayerModeration::moderation_state` (a bound primary-key read, never a cached getter), presented
+ * with the player as Subject so the tiers are the profile's.
  *
- * Target authority (orchestrator ruling on W-02): every route here refuses with 403 a change to ANOTHER player who holds
+ * Target authority: every route here refuses with 403 a change to ANOTHER player who holds
  * a grant or officer seat the actor does not hold or cover (`ApiDataPlayerModeration::authority_covered`); a global-admin
  * target only for an admin through `admin:write`. Stricter than the website.
  *
- * Domain calls and the status map (P3-06):
+ * Domain calls and the status map:
  *   - `Report::SetPlayerActiveStatus` and `Player::SetBan` answer the standard FLAT vocabulary, through
  *     `ApiDataPlayerModeration::set_active` / `set_ban` for the target-authority guard (4 → 422, 5 → 403);
  *   - `Player::SetRestriction` goes through `ApiDataPlayerModeration::set_restriction` (flat; adds the roster and
  *     profile busts the website's model does);
  *   - `Player::SetPlayerSuspension` answers `null` on success, so it goes through
- *     `ApiDataPlayerModeration::set_suspension`, which also fills the actor fields (P3-25a).
- * Domain request keys sent (P3-12): `Token`, `MundaneId`, and `Active` | `Restricted` | `Banned` |
+ *     `ApiDataPlayerModeration::set_suspension`, which also fills the actor fields.
+ * Domain request keys sent: `Token`, `MundaneId`, and `Active` | `Restricted` | `Banned` |
  * `Suspended`, `SuspendedById`, `SuspendedAt`, `SuspendedUntil`, `Suspension`, `SuspensionPropagates` (the wrapper
  * fills the actor and the start date; nothing is forwarded from the body as is).
  */
@@ -41,7 +41,7 @@ final class PlayerModerationWriteResource
 {
     private const OFFICER_EDIT = ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'edit'];
 
-    /** The suspension subject comes from a parentless player fact, so a refusal is 404 (P3-21, H-02 RT-27). */
+    /** The suspension subject comes from a parentless player fact, so a refusal is 404. */
     private const SUSPENSION_POLICY = ['name' => 'kingdom', 'id' => ['fact' => 'player', 'id' => 'path.player_id', 'field' => 'kingdom_id'], 'role' => 'edit'];
 
     private const REPORT_LAG = ' Report aggregates under `/reports` that count active or suspended players pick the change up when '
@@ -71,7 +71,7 @@ final class PlayerModerationWriteResource
     public function setActive(Request $request, Context $ctx): Result
     {
         $playerId = $request->params['player_id'];
-        // FLAT; the domain needs park create or kingdom edit (stricter than the policy, P3-20) and busts the profile
+        // FLAT; the domain needs park create or kingdom edit (stricter than the policy) and busts the profile
         // and status-reconciliation caches itself.
         DomainResult::flat($ctx->domain(\ApiDataPlayerModeration::class)->set_active(
             $playerId,

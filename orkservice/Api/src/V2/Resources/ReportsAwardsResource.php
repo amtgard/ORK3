@@ -13,10 +13,10 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\ReportSupport as RS;
 
 /**
- * Reports family, aggregate reports B, the signed-in player lists (catalog section 13, R-13.1 and R-13.2). Each is a thin
- * wrapper over the real `Report` method (P2-21): only ints reach it, an empty or failed legacy answer is an empty list
- * (never the legacy text), the policy runs before the server cache (U-P2-1), and the compute runs under the report
- * semaphore (P2-35). Persona is public; the rest of a person's row is authenticated. Rows are capped at 2000 with
+ * Reports family, aggregate reports B, the signed-in player lists (catalog section 13). Each is a thin
+ * wrapper over the real `Report` method: only ints reach it, an empty or failed legacy answer is an empty list
+ * (never the legacy text), the policy runs before the server cache, and the compute runs under the report
+ * semaphore. Persona is public; the rest of a person's row is authenticated. Rows are capped at 2000 with
  * `meta.truncated`.
  */
 final class ReportsAwardsResource
@@ -203,7 +203,7 @@ final class ReportsAwardsResource
             throw RS::invalid('park_id', 'park_id does not apply to type ' . $type . '.');
         }
         if ($type === 'player') {
-            // Player personas are members-only on the website (U-P2-1): the policy first, then the cache.
+            // Player personas are members-only on the website: the policy first, then the cache.
             $ctx->authorize(['name' => 'authenticated']);
             if ($k === 0 && $p === 0) {
                 throw RS::invalid('kingdom_id', 'The player list needs kingdom_id or park_id.');

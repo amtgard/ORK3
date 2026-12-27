@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-11: rosters and officer reports (catalog sections 4, 5 and 13) through the real kernel and the compiled routes.
+ * Rosters and officer reports (catalog sections 4, 5 and 13) through the real kernel and the compiled routes.
  * Run `php tools/api-spec/build.php` first (assertBoundary reads the built spec).
  *
  * Fixtures: one kingdom with two parks, one far kingdom with one park, players of every status, officers and
@@ -14,7 +14,7 @@ declare(strict_types=1);
 final class RostersTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'secret', 'scopes' => ['reports:read']];
-    /** The admin tier needs admin:read among the effective scopes (G-17). */
+    /** The admin tier needs admin:read among the effective scopes. */
     private const ADMIN_KEY = ['key_type' => 'secret', 'scopes' => ['reports:read', 'admin:read']];
 
     private ApiFactsFixture $fx;
@@ -102,7 +102,7 @@ final class RostersTest extends ApiTestCase
             'by_whom_id' => 0, 'entry_method' => 'manual', 'online' => 0, 'entered_at' => '2026-11-22 10:00:00',
         ]);
 
-        // R-11.2: a retired player who still signs in; an active player gone for years; a park grant; dues.
+        // A retired player who still signs in; an active player gone for years; a park grant; dues.
         $this->fx->insert('attendance', [
             'mundane_id' => $this->p['retired'], 'class_id' => $class, 'date' => date('Y-m-d', strtotime('-10 days')), 'park_id' => $this->park,
             'kingdom_id' => $this->kingdom, 'event_id' => 0, 'event_calendardetail_id' => 0, 'credits' => 1, 'persona' => '', 'flavor' => '',
@@ -258,7 +258,7 @@ final class RostersTest extends ApiTestCase
 
     public function testRosterIsReadOnly(): void
     {
-        // GetPlayerRoster cleared expired suspensions site-wide on a read; the v2 roster never writes (P2-22).
+        // GetPlayerRoster cleared expired suspensions site-wide on a read; the v2 roster never writes.
         $before = $this->pdo->query('SELECT suspended, suspended_until FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $this->p['expired'])->fetch(PDO::FETCH_ASSOC);
         $this->call('GET', "/v2/kingdoms/{$this->kingdom}/players", ['key' => self::KEY, 'query' => ['suspended' => 'true']]);
         $this->call('GET', "/v2/parks/{$this->park}/players", ['key' => self::KEY, 'query' => ['suspended' => 'true']]);
@@ -305,7 +305,7 @@ final class RostersTest extends ApiTestCase
         $rows = $this->byPlayer($r);
         $this->assertSame("Givenoptin{$this->t}", $rows[$this->p['optin']]['given_name']);
         $this->assertSame("Suroptin{$this->t}", $rows[$this->p['optin']]['surname']);
-        // A restricted player is listed (never hidden, P2-03) but without names, opt-in or not.
+        // A restricted player is listed (never hidden) but without names, opt-in or not.
         $this->assertArrayHasKey($this->p['restricted'], $rows);
         $this->assertArrayNotHasKey('given_name', $rows[$this->p['restricted']]);
         $this->assertArrayNotHasKey('given_name', $rows[$this->p['plain']]);
@@ -435,7 +435,7 @@ final class RostersTest extends ApiTestCase
         $this->assertNoLeak((string) $r->body, [], true);
     }
 
-    // ---- R-11.2: officer reports ---------------------------------------------------------------------------
+    // ---- officer reports ---------------------------------------------------------------------------
 
     public function testReportBoundaryCases(): void
     {
@@ -485,7 +485,7 @@ final class RostersTest extends ApiTestCase
         $k = $this->call('GET', '/v2/reports/rosters/authorizations', ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['scope_type' => 'kingdom', 'scope_id' => $this->kingdom]]);
         $this->assertSame(200, $k->status, (string) $k->body);
         $this->assertContains($this->p['officer'], array_column($this->json($k)['data'], 'player_id'));
-        // J-5: the report is judged on the kingdom it is for, so the kingdom officer sees the names of every holder
+        // The report is judged on the kingdom it is for, so the kingdom officer sees the names of every holder
         // even though the holder is homeless.
         $kRow = array_column($this->json($k)['data'], null, 'player_id')[$this->p['officer']];
         $this->assertSame("Givenofficer{$this->t}", $kRow['given_name']);
@@ -505,7 +505,7 @@ final class RostersTest extends ApiTestCase
         $this->assertSame("Givenplain{$this->t}", $data[0]['given_name']);
         $this->assertNoLeak((string) $r->body, [], true);
 
-        // Admin on a key without admin:read is capped at officer (G-17), which still sees the names of the org's players.
+        // Admin on a key without admin:read is capped at officer, which still sees the names of the org's players.
         $a = $this->call('GET', '/v2/reports/rosters/dues-paid', ['key' => self::KEY, 'actor' => $this->p['admin'], 'query' => ['scope_type' => 'kingdom', 'scope_id' => $this->kingdom]]);
         $this->assertSame(200, $a->status, (string) $a->body);
         $this->assertSame([$this->p['plain']], array_column($this->json($a)['data'], 'player_id'));
@@ -572,7 +572,7 @@ final class RostersTest extends ApiTestCase
         $this->assertSame(date('Y-m-d', strtotime('-10 days')), $data[0]['last_sign_in']);
         $this->assertSame("Givenretired{$this->t}", $data[0]['given_name']);
 
-        // Same id as a kingdom must not answer the park's list (the legacy cache collided them, P2-22).
+        // Same id as a kingdom must not answer the park's list (the legacy cache collided them).
         $k = $this->call('GET', $path, ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['scope_type' => 'kingdom', 'scope_id' => $this->kingdom, 'category' => 'inactive_with_attendance']]);
         $this->assertSame([$this->p['retired']], array_column($this->json($k)['data'], 'player_id'));
 
@@ -631,7 +631,7 @@ final class RostersTest extends ApiTestCase
         $this->assertProblem($this->call('GET', '/v2/reports/ladder-grid', ['key' => self::KEY, 'actor' => $this->p['stranger'], 'query' => ['park_id' => 2147000000]]), 404, 'not_found');
     }
 
-    // ---- fix round 1: the reviewer's tier probe, as assertions --------------------------------------------
+    // ---- the reviewer's tier probe, as assertions --------------------------------------------
 
     /** @return array{0:int,1:int} a home-park officer and an officer of the other park of the same kingdom */
     private function parkOfficers(): array
@@ -667,7 +667,7 @@ final class RostersTest extends ApiTestCase
         $r = $this->call('GET', "/v2/kingdoms/{$this->kingdom}/players", ['key' => self::KEY, 'actor' => $this->p['other'], 'query' => ['limit' => 200]]);
         $rows = $this->byPlayer($r);
         $this->assertSame("Givenother{$this->t}", $rows[$this->p['other']]['given_name']);
-        // J-5: waiver is `player.self_or_officer`, so the player sees their own and nobody else's.
+        // Waiver is `player.self_or_officer`, so the player sees their own and nobody else's.
         $this->assertTrue($rows[$this->p['other']]['waivered']);
         $this->assertArrayNotHasKey('waivered', $rows[$this->p['plain']]);
         $this->assertNoLeak((string) $r->body, array_diff(array_keys($this->p), ['optin', 'other']));
@@ -682,7 +682,7 @@ final class RostersTest extends ApiTestCase
         }
         $this->assertNoLeak((string) $r->body, array_keys($this->p));
 
-        // A publishable key never holds admin:read, so even an admin's Bearer sees no directory names or email (G-17).
+        // A publishable key never holds admin:read, so even an admin's Bearer sees no directory names or email.
         $r = $this->call('GET', '/v2/reports/officer-directory', ['key' => $pub, 'headers' => ['Origin' => 'https://example.org'], 'actor' => $this->p['admin'], 'query' => ['kingdom_id' => $this->kingdom]]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertNotSame([], $this->json($r)['data']);
@@ -710,7 +710,7 @@ final class RostersTest extends ApiTestCase
             $this->assertSame(403, $this->call('GET', $path, ['key' => self::KEY, 'actor' => $otherOff, 'query' => $park + $extra])->status, $path);
         }
 
-        // A restricted player is listed on every officer report (never hidden, P2-03).
+        // A restricted player is listed on every officer report (never hidden).
         $dues = $this->call('GET', '/v2/reports/rosters/dues-paid', ['key' => self::KEY, 'actor' => $homeOff, 'query' => $park]);
         $this->assertSame(200, $dues->status, (string) $dues->body);
         $row = array_column($this->json($dues)['data'], null, 'player_id')[$this->p['restricted']] ?? null;
@@ -736,7 +736,7 @@ final class RostersTest extends ApiTestCase
         $this->assertNoLeak((string) $auth->body, ['restricted']);
     }
 
-    /** J-5: an officer report is judged on the org it is for, so a park officer sees every row, wherever it is homed. */
+    /** An officer report is judged on the org it is for, so a park officer sees every row, wherever it is homed. */
     public function testDuesPaidIsJudgedOnTheReportOrgNotTheHomePark(): void
     {
         [$homeOff, $otherOff] = $this->parkOfficers();
@@ -774,7 +774,7 @@ final class RostersTest extends ApiTestCase
         $this->assertArrayNotHasKey('waivered', $ro[$this->p['other']]);
     }
 
-    /** J-5: a player on the roster sees their own waiver, and only theirs. */
+    /** A player on the roster sees their own waiver, and only theirs. */
     public function testPlayerSeesOwnWaiverOnTheRoster(): void
     {
         $r = $this->call('GET', "/v2/parks/{$this->park}/players", ['key' => self::KEY, 'actor' => $this->p['optin'], 'query' => ['limit' => 200]]);

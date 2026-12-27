@@ -7,10 +7,10 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * One grant held over a park, kingdom, event or unit, or a global-admin grant, with its holder (W-08). Attributes only.
+ * One grant held over a park, kingdom, event or unit, or a global-admin grant, with its holder. Attributes only.
  * The scoped lists, POST responses, GET /v2/admin/permissions and GET /v2/admin/global-admins return it. Only officers with
  * `create` over the scope (and admins) reach those routes; every property is officer tier over the scope the list is for,
- * and never a username or real name (P3-30e).
+ * and never a username or real name.
  */
 #[OA\Schema(
     schema: 'AuthorizationScopeGrant',

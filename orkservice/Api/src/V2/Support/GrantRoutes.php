@@ -13,13 +13,13 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 
 /**
- * The shared grants handler (W-08, catalog sections 4 to 7 and 19): list, grant and revoke over one scope type, used by
+ * The shared grants handler (catalog sections 4 to 7 and 19): list, grant and revoke over one scope type, used by
  * every `…/authorizations` route so the four scope types behave identically. Policies live on the routes:
  *   - list and grant: `<type>(path.<type>_id, create)`;
  *   - revoke: `<type>({fact: grant, id: path.authorization_id, field: <type>_id, parent: path.<type>_id}, create)`, so a grant
- *     of another scope, of another type, or the global-admin grant is 404 under that path (P3-13, P3-30b).
+ *     of another scope, of another type, or the global-admin grant is 404 under that path.
  *
- * Domain calls (P3-06 map), both through ApiDataGrants (the masked `Ork3::$Lib->authorization`):
+ * Domain calls, both through ApiDataGrants (the masked `Ork3::$Lib->authorization`):
  *   - add_grant -> Authorization::AddAuthorization: 0 (Detail = new id); 3 duplicate -> 409; 4 -> 422; 5 -> 403; `Busy`
  *     (the grantee's named lock not granted in time) -> 503 `busy` with Retry-After.
  *   - remove_grant -> Authorization::RemoveAuthorization: 0; -1 -> 404; 3 officer-backed -> 409; 5 -> 403.
@@ -100,7 +100,7 @@ final class GrantRoutes
         return Result::noContent();
     }
 
-    /** A row of ApiDataGrants as the AuthorizationScopeGrant schema has it (the domain office name mapped, J-2). */
+    /** A row of ApiDataGrants as the AuthorizationScopeGrant schema has it (the domain office name mapped). */
     public static function present(array $row): array
     {
         $row['officer_role'] = OfficerRoles::map($row['officer_role'] ?? null);

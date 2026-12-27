@@ -7,8 +7,8 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/bonus-credit-categories (W-22.1). Attributes only. The source of a category (`source_type`,
- * `source_id`) is never an input (P3-12): only the system makes a survey's category, so a category made here is always
+ * Body of POST /v2/bonus-credit-categories. Attributes only. The source of a category (`source_type`,
+ * `source_id`) is never an input: only the system makes a survey's category, so a category made here is always
  * `manual`. The author is the caller.
  */
 #[OA\Schema(

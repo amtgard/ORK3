@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Attendance and RSVPs of one event occurrence (GET /v2/reports/event-attendance). Attributes only (R-12). */
+/** Attendance and RSVPs of one event occurrence (GET /v2/reports/event-attendance). Attributes only. */
 #[OA\Schema(
     schema: 'ReportEventAttendanceRow',
     description: 'Attendance and RSVPs of one event occurrence (GET /v2/reports/event-attendance).',

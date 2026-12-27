@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One line of a finalize answer (W-17.3). Attributes only. Every property is `authenticated`: the route's policy (court.manage) is the gate. */
+/** One line of a finalize answer. Attributes only. Every property is `authenticated`: the route's policy (court.manage) is the gate. */
 #[OA\Schema(
     schema: 'CourtFinalizationLine',
     description: 'What finalize did with one line.',

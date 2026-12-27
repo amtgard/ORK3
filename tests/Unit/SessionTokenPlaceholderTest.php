@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * F-31 / G-24: no raw token-shaped placeholder may be written to the
+ * No raw token-shaped placeholder may be written to the
  * ork_mundane.token mirror, and a fresh install must have token columns wide
  * enough for a SHA-256 digest (64 hex characters).
  */

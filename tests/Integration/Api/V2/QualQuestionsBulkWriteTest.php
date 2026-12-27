@@ -139,7 +139,7 @@ final class QualQuestionsBulkWriteTest extends ApiTestCase
         $this->assertSame(200, $this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$w->q1], 'status' => 'active'])->status);
     }
 
-    /** CL-P3C item 6: archiving may not leave the live version with fewer active questions than the test draws. */
+    /** Archiving may not leave the live version with fewer active questions than the test draws. */
     public function testBulkStatusNeverLeavesTheLiveTestShortOfItsDraw(): void
     {
         $w = $this->w;

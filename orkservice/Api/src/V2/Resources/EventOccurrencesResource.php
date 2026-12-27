@@ -16,13 +16,13 @@ use Ork\Api\V2\Support\EventMapping as M;
 use Ork\Api\V2\Support\EventVisibility;
 
 /**
- * Events family, part 2 (catalog section 7; task R-05.2): occurrences, the occurrence page bundle, RSVP counts and
- * nearby occurrences. Every occurrence route applies the one draft rule (P2-28) through EventVisibility, and a child
- * occurrence id under an event path is pair-checked here (public routes carry no fact reference, P2-04).
+ * Events family, part 2 (catalog section 7): occurrences, the occurrence page bundle, RSVP counts and
+ * nearby occurrences. Every occurrence route applies the one draft rule through EventVisibility, and a child
+ * occurrence id under an event path is pair-checked here (public routes carry no fact reference).
  */
 final class EventOccurrencesResource
 {
-    /** GetEventDetails has no LIMIT; the largest event in the production copy has 199 occurrences (P2-33). */
+    /** GetEventDetails has no LIMIT; the largest event in the production copy has 199 occurrences. */
     private const MAX_OCCURRENCES = 1000;
     private const KM_PER_MILE = 1.609344;
 
@@ -52,8 +52,8 @@ final class EventOccurrencesResource
     {
         $eventId = $request->params['event_id'];
         EventVisibility::visibleEvent($ctx, $eventId);
-        // GetEventDetails: NESTED status; InvalidParameter (4) when the event has no occurrence (P2-32: the event exists,
-        // checked above, so that is an empty list). `Current => 0` always: the key is read unguarded (P2-30).
+        // GetEventDetails: NESTED status; InvalidParameter (4) when the event has no occurrence (the event exists,
+        // checked above, so that is an empty list). `Current => 0` always: the key is read unguarded.
         $r = DomainResult::nested($ctx->domain(\Event::class)->GetEventDetails(['EventId' => $eventId, 'Current' => 0]));
         $rows = $r->isOk() ? (array) ($r->payload()['CalendarEventDetails'] ?? []) : self::emptyOnNoRows($r);
         $items = array_map(M::occurrence(...), M::withEventTypes($ctx, $rows));
@@ -162,7 +162,7 @@ final class EventOccurrencesResource
             $ids[(int) $id] = (int) $id; // de-duplicated, order kept
         }
         $ids = array_values($ids);
-        // Keep only existing occurrences whose event this caller may see (P2-28c): unknown and hidden look the same.
+        // Keep only existing occurrences whose event this caller may see: unknown and hidden look the same.
         $events = $ctx->domain(\ApiDataEvents::class)->occurrence_events($ids);
         $visible = [];
         foreach ($ids as $id) {
@@ -224,7 +224,7 @@ final class EventOccurrencesResource
             ]);
         }
         // PlayAmtgard needs the caller's Token, measures in miles, and returns status 4 (InvalidParameter, NESTED) for
-        // no rows (P2-32: no parent to confirm, so that is an empty list). All values passed are typed or schema dates.
+        // no rows (no parent to confirm, so that is an empty list). All values passed are typed or schema dates.
         $r = DomainResult::nested($ctx->domain(\Event::class)->PlayAmtgard([
             'Token' => $ctx->token(),
             'latitude' => (float) $q['lat'],
@@ -235,7 +235,7 @@ final class EventOccurrencesResource
             'limit' => (int) ($q['limit'] ?? 12),
         ]));
         $rows = $r->isOk() ? (array) ($r->payload()['ParkDays'] ?? []) : self::emptyOnNoRows($r);
-        // PlayAmtgard has no draft filter: a list shows published events only (P2-28b).
+        // PlayAmtgard has no draft filter: a list shows published events only.
         $published = array_flip(EventVisibility::publishedOnly($ctx, array_map(static fn (array $x): int => (int) $x['EventId'], $rows)));
         $items = [];
         foreach ($rows as $x) {

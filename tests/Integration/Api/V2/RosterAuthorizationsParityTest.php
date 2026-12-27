@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * CL-P3B item 3: GET /v2/reports/rosters/authorizations reads the bound `ApiDataGrants::roster_authorizations` instead of
+ * GET /v2/reports/rosters/authorizations reads the bound `ApiDataGrants::roster_authorizations` instead of
  * `Report::GetAuthorizations` (which concatenated the id through the no-op escape). Parity: on fixture data covering
  * every case the legacy query distinguishes, the new rows equal the legacy rows as the old handler mapped them, for each
  * scope type and for a viewer with and without edit authority over the org. The legacy order is `<scope name>, o.role`

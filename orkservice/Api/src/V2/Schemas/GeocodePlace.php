@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One geocoded place (W-23, GET /v2/geocode). Attributes only. Signed-in callers only, so every property is authenticated. */
+/** One geocoded place (GET /v2/geocode). Attributes only. Signed-in callers only, so every property is authenticated. */
 #[OA\Schema(
     schema: 'GeocodePlace',
     description: 'The place an address resolves to: the geocoder\'s best match, with its coordinates and the parts of the address the ORK stores for a park.',

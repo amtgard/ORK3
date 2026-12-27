@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/qual-questions/{qual_question_id}/reports (W-21). Attributes only. */
+/** Body of POST /v2/qual-questions/{qual_question_id}/reports. Attributes only. */
 #[OA\Schema(
     schema: 'QualQuestionReportInput',
     description: 'What is wrong with a question you were asked.',

@@ -135,7 +135,7 @@ final class SpecWriter
     }
 
     /**
-     * A-1: an operation that declares `x-ork-list-meta` publishes its 200 schema as
+     * An operation that declares `x-ork-list-meta` publishes its 200 schema as
      * `allOf: [{$ref: <Name>ListEnvelope}, {meta extension}]` (OpenApi::listMetaExtension). The declaration
      * is kept on the operation, where the linter and the route compiler read it.
      */

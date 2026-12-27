@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Average distinct players per month of one park over the last year (GET /v2/reports/kingdoms/{kingdom_id}/park-monthly-averages). Attributes only (R-12). */
+/** Average distinct players per month of one park over the last year (GET /v2/reports/kingdoms/{kingdom_id}/park-monthly-averages). Attributes only. */
 #[OA\Schema(
     schema: 'ReportParkMonthlyAverage',
     description: 'Average distinct players per month of one park over the last year (GET /v2/reports/kingdoms/{kingdom_id}/park-monthly-averages).',

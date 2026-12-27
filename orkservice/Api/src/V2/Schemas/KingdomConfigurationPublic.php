@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The public part of a kingdom's configuration: an allow-list of seven keys (P2-39). Every other configuration row,
+ * The public part of a kingdom's configuration: an allow-list of seven keys. Every other configuration row,
  * dues money included, is omitted. Attributes only.
  */
 #[OA\Schema(

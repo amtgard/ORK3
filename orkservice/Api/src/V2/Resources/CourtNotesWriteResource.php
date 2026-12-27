@@ -15,22 +15,22 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\CourtMapping;
 
 /**
- * Court note writes (catalog section 11, task W-16.4; rulings P3-39, P3-10, P3-13): add, change and delete a note of a court's agenda.
+ * Court note writes (catalog section 11): add, change and delete a note of a court's agenda.
  * Notes are the non-award entries (announcements, officer changeover) that share the running order with the lines and are never
- * part of the grant pipeline. A note has no version in the API: notes carry no `If-Match` (catalog, P3-16).
+ * part of the grant pipeline. A note has no version in the API: notes carry no `If-Match` (catalog).
  *
- * Authorization (P3-10): `Court::*` checks NOTHING, so the route's static policy is the whole gate: `court.manage` on the path court
+ * Authorization: `Court::*` checks NOTHING, so the route's static policy is the whole gate: `court.manage` on the path court
  * (`Court::canManage` on the court's own kingdom and park). A note id is proved to belong to the path court by a fact reference
  * (`court_note`, parent `path.court_id`): a note of another court is 404 whoever asks; a refused caller gets 403 for an existing
- * court and 404 for an unknown one (CO-4). `ApiDataCourts` checks the note against the court again.
+ * court and 404 for an unknown one. `ApiDataCourts` checks the note against the court again.
  *
- * Per-call status map (P3-06), every call through `ApiDataCourts`, which returns the standard FLAT status (0, -1 -> 404, 3 -> 409,
+ * Per-call status map, every call through `ApiDataCourts`, which returns the standard FLAT status (0, -1 -> 404, 3 -> 409,
  * 4 -> 422):
  *   add_note     Court::addNote (the note array, or false for a blank title): 0 -> 201 with the re-read note; 3 (complete court) -> 409; 4 -> 422.
  *   update_note  Court::updateNote (bool; it rewrites title AND details, so the wrapper overlays the sent keys on the stored note): 0 -> 200;
  *                -1 -> 404; 3 -> 409; 4 -> 422.
  *   delete_note  Court::removeNote (void): 0 -> 204; -1 -> 404; 3 -> 409.
- * Domain request keys sent (P3-12), built key by key from validated input, never the body: addNote `court_id`, `title`, `details`,
+ * Domain request keys sent, built key by key from validated input, never the body: addNote `court_id`, `title`, `details`,
  * `position` (`top`|`bottom`), `created_by` (the ACTOR); updateNote `court_note_id`, `title`, `details`; removeNote `court_note_id`.
  * Every note write is refused on a complete court (the website refuses them too). Idempotency is optional on the add.
  */
@@ -152,7 +152,7 @@ final class CourtNotesWriteResource
         return Result::noContent();
     }
 
-    /** The note as `GET /courts/{id}/notes` presents it, through the uncached domain getter (P3-14). @return array<string,mixed> */
+    /** The note as `GET /courts/{id}/notes` presents it, through the uncached domain getter. @return array<string,mixed> */
     private static function readBack(Context $ctx, int $courtId, int $noteId): array
     {
         $n = $ctx->domain(\ApiDataCourts::class)->note_view($courtId, $noteId);

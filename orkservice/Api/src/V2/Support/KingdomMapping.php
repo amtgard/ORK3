@@ -7,15 +7,15 @@ namespace Ork\Api\V2\Support;
 use Ork\Api\Kernel\Context;
 
 /**
- * Kingdom output mapping shared by the Phase 2 reads and the Phase 3 writes (W-06, ruling P3-14): the kingdom detail
+ * Kingdom output mapping shared by the reads and the writes: the kingdom detail
  * with its public configuration, the summary, the award catalogue row, the park title and the officer. Moved verbatim
  * out of `KingdomsResource` and `KingdomsCatalogueResource`; a write's 201 or 200 body is built by the same functions
- * as the matching GET, so the tiers are identical (J-5, J-7). Static, no SQL.
+ * as the matching GET, so the tiers are identical. Static, no SQL.
  */
 final class KingdomMapping
 {
     /**
-     * The public configuration allow-list (P2-39): exactly these keys, nothing else. A key added here becomes
+     * The public configuration allow-list: exactly these keys, nothing else. A key added here becomes
      * readable by every caller, so dues money, minimums and any future setting stay out unless reviewed.
      */
     public const PUBLIC_CONFIG_KEYS = [

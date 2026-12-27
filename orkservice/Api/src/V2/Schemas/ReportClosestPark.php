@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-13 report schema. Attributes only. */
+/** Report schema. Attributes only. */
 #[OA\Schema(
     schema: 'ReportClosestPark',
     description: 'An active park near a given park, with the distance between them.',

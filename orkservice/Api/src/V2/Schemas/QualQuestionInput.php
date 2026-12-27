@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions, and one element of an import (W-20). Attributes
+ * Body of POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions, and one element of an import. Attributes
  * only. The kingdom and test type come from the path, the author is the caller, and a question starts `active`.
  */
 #[OA\Schema(

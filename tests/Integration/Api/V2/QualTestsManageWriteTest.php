@@ -149,7 +149,7 @@ final class QualTestsManageWriteTest extends ApiTestCase
         $this->assertSame('2', (string) $this->configRow($w->k)['question_count'], 'nothing changed');
     }
 
-    /** CL-P3C round 2: the number drawn is never raised above the live version's active questions; a test with no live version may. */
+    /** The number drawn is never raised above the live version's active questions; a test with no live version may. */
     public function testTheDrawIsNeverRaisedAboveTheLiveVersionsActiveQuestions(): void
     {
         $w = $this->w;

@@ -15,11 +15,11 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\PlayerMapping;
 
 /**
- * Players write I, custom milestones (W-01.3, catalog section 3: self(player_id)). The domain methods check the same
+ * Players write I, custom milestones (catalog section 3: self(player_id)). The domain methods check the same
  * rule themselves (the token's player must be the path player). A milestone id under another player is 404 from the
- * policy's `milestone` fact with `parent` (P3-13), never resolved here.
+ * policy's `milestone` fact with `parent`, never resolved here.
  *
- * Domain calls (P3-06): AddCustomMilestone, UpdateCustomMilestone, DeleteCustomMilestone are flat standard
+ * Domain calls: AddCustomMilestone, UpdateCustomMilestone, DeleteCustomMilestone are flat standard
  * (Success | InvalidParameter 4 | NoAuthorization 5) -> orThrow; a profanity refusal (4, Detail `Description`) is 422 on
  * `body.description`. Read-back: ApiDataPlayers::custom_milestone (bound, uncached) through PlayerMapping::customMilestone.
  */

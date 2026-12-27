@@ -17,7 +17,7 @@
  * 6.6); ApiKey::expire_pending_requests() (revokes acting-key requests the owner did not answer
  * in 7 days, writes the key.request_expired audit row and tells the owner); ApiIdempotency::
  * purge_expired(); the respondent purge below; ApiActorSession::purge_stale() (the crash
- * backstop for actor sessions); and the database clock check (CL-P3D, Phase 3 gate F-5), two steps:
+ * backstop for actor sessions); and the database clock check, two steps:
  * every "today" rule of the API reads the database clock as UTC, so the first fails when NOW() is
  * more than a minute off UTC_TIMESTAMP(); PHP writes times (an `expires_at`) that the database
  * compares with NOW(), so the second fails when the database's UNIX_TIMESTAMP() is more than a
@@ -29,14 +29,14 @@
  * Any failed step makes the run exit 1 and writes one `api-maintenance: <step> FAILED (...)` line
  * to the PHP error log (stderr in the CLI, so the cron line's 2>&1 keeps it), so a log alert can
  * find it. PHP itself runs on America/Chicago (config) while the database is UTC: a domain rule
- * comparing a PHP date() string with NOW() is hours off by design (RT-36); this check does not
+ * comparing a PHP date() string with NOW() is hours off by design; this check does not
  * flag that, only a database that is not UTC or a host clock that drifted.
  *
  * Nothing checks the clock at boot: a per-request query would cost every call, and a failing
  * check there could only refuse requests.
  *
- * Two steps also have their own hourly lines. The actor-session backstop (F-15 ruling),
- * `--only=actor-sessions`; and the respondent purge (CL-P3C), `--only=respondent-idempotency`:
+ * Two steps also have their own hourly lines. The actor-session backstop,
+ * `--only=actor-sessions`; and the respondent purge, `--only=respondent-idempotency`:
  * the idempotency records of the survey-answering operations (routes flagged
  * `x-ork-audit: respondent`, read from the compiled route table; the flagged reads keep no
  * records, so they purge nothing) older than the kernel's
@@ -64,7 +64,7 @@ const API_MAINTENANCE_ONLY = ['actor-sessions', 'respondent-idempotency', 'db-cl
 const API_MAINTENANCE_DB_CLOCK_TOLERANCE = 60;
 
 /**
- * CL-P3D: every "today" rule of API v2 (no award dated after today, court finalize, the cluster cap) reads the DATABASE
+ * Every "today" rule of API v2 (no award dated after today, court finalize, the cluster cap) reads the DATABASE
  * clock and assumes it is UTC (ApiDataAwards::db_today). Returns the offset in seconds (about 0 for a UTC clock); throws when the
  * database's NOW() is more than a minute away from UTC, so the step fails and the run exits 1.
  *
@@ -80,7 +80,7 @@ function api_maintenance_check_db_clock(?callable $offset = null): int
 }
 
 /**
- * Phase 3 gate F-5: the database host's clock (UNIX_TIMESTAMP(), independent of time_zone) against PHP's time(). Returns the
+ * The database host's clock (UNIX_TIMESTAMP(), independent of time_zone) against PHP's time(). Returns the
  * skew in seconds (database minus PHP); throws when it is more than API_MAINTENANCE_DB_CLOCK_TOLERANCE, so the step fails.
  *
  * @param callable|null $dbUnix test seam: fn(): int, replacing ApiDataAwards::db_unix_time()
@@ -160,7 +160,7 @@ function api_maintenance_run(string $only = '', ?array $steps = null): array
         } catch (\Throwable $e) {
             $failed++;
             $parts[] = $label . ' FAILED (' . get_class($e) . ': ' . $e->getMessage() . ')';
-            // Phase 3 gate F-5: the exit status alone goes unnoticed inside a cron line; one clear line in the error log.
+            // The exit status alone goes unnoticed inside a cron line; one clear line in the error log.
             error_log('api-maintenance: ' . $label . ' FAILED (' . get_class($e) . ': ' . $e->getMessage() . ')');
         }
     }

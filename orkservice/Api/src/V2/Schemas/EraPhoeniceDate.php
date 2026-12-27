@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** A calendar date written in Era Phoenice and Era Imperium, with the holiday on it and the nearest ones either side. Attributes only (R-07). All properties are public: the website shows them to a logged-out visitor. */
+/** A calendar date written in Era Phoenice and Era Imperium, with the holiday on it and the nearest ones either side. Attributes only. All properties are public: the website shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'EraPhoeniceDate',
     description: 'A calendar date written in Era Phoenice and Era Imperium, with the holiday on it and the nearest ones either side.',

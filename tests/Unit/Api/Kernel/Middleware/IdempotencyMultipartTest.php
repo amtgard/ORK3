@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Request;
 use PHPUnit\Framework\TestCase;
 
 /**
- * W-00.1 (P3-02): the multipart request hash covers the sorted field names and values and the sha256 of each
+ * The multipart request hash covers the sorted field names and values and the sha256 of each
  * file's bytes, on POST (PHP's $_FILES/$_POST, where rawBody is '') and on PUT/PATCH (the raw body, parsed).
  */
 final class IdempotencyMultipartTest extends TestCase
@@ -127,7 +127,7 @@ final class IdempotencyMultipartTest extends TestCase
     {
         $r = new Request('POST', '/v2/things', [], ['content-type' => 'application/json'], '{"b":1,"a":2}', [], '127.0.0.1', '01HZZZZZZZZZZZZZZZZZZZZZZZ');
         $r->input = ['query' => [], 'body' => ['b' => 1, 'a' => 2]];
-        // CL-IDEM: the same canonical text as before, now signed with ORK_API_IDEMPOTENCY_SECRET instead of a bare SHA-256
+        // The same canonical text as before, now signed with ORK_API_IDEMPOTENCY_SECRET instead of a bare SHA-256
         $this->assertSame("POST\n/v2/things\n" . '{"a":2,"b":1}', (new Idempotency())->hashInput($r));
         $this->assertSame(hash_hmac('sha256', "POST\n/v2/things\n" . '{"a":2,"b":1}', ORK_API_IDEMPOTENCY_SECRET), (new Idempotency())->requestHash($r));
     }

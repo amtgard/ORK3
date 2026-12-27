@@ -15,15 +15,15 @@ use Ork\Api\V2\Support\ParkMapping;
 use Ork\Api\V2\Support\ParkWriteSupport;
 
 /**
- * Parks family, write side, part 2 (Phase 3 W-07.2): the two cross-kingdom operations, merging a park into another and
+ * Parks family, write side, part 2: the two cross-kingdom operations, merging a park into another and
  * moving a park to another kingdom. Both are global-admin only in the domain (HasAuthority AUTH_ADMIN), so both routes
  * use policy `admin` and scope `admin:write`; the path park is checked for existence by the handler because the admin
  * policy resolves no row.
  *
- * Domain calls (P3-06 map): Park::MergeParks answers a FLAT standard status (0, 4 -> 422, 5 -> 403, 3 -> 409).
+ * Domain calls: Park::MergeParks answers a FLAT standard status (0, 4 -> 422, 5 -> 403, 3 -> 409).
  * Park::TransferPark goes through ApiDataParks::transfer_park (name collision check, int ids, read-back; 3 -> 409).
- * Domain request keys sent (P3-12): MergeParks Token, FromParkId, ToParkId; TransferPark Token, ParkId (int),
- * KingdomId (int), Abbreviation. Nothing else is forwarded. Neither call runs in a transaction (accepted, P3-29e).
+ * Domain request keys sent: MergeParks Token, FromParkId, ToParkId; TransferPark Token, ParkId (int),
+ * KingdomId (int), Abbreviation. Nothing else is forwarded. Neither call runs in a transaction (accepted).
  */
 final class ParksAdminWriteResource
 {

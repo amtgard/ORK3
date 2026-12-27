@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * F-30 G-03 / G-04: the domain notifies the owner of an acting key (so the CLI and the web
+ * The domain notifies the owner of an acting key (so the CLI and the web
  * share it), and an owner still sees and can revoke a key an admin suspended.
  */
 final class ApiKeyNoticesTest extends TestCase

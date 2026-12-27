@@ -16,12 +16,12 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\PlayerAwardMapping;
 
 /**
- * Players read II, the records every profile visitor sees (catalog section 3, task R-09): awards, classes,
+ * Players read II, the records every profile visitor sees (catalog section 3): awards, classes,
  * milestones, ladder progress and the voting badge. Every route is policy `key` with a `player` argument, so an
  * unknown player is 404 before the handler runs. The sensitive reads (dues, dietary preferences, grants, beltline,
  * revoked awards, officer roles) are in PlayerPrivateResource.
  *
- * Source shapes (P2-41), so no handler reads the wrong one: GetPlayerClasses is NESTED; GetPlayerMilestones and
+ * Source shapes, so no handler reads the wrong one: GetPlayerClasses is NESTED; GetPlayerMilestones and
  * GetLadderProgress are FLAT with the list in `Detail` (DomainResult::detail()); GetVotingEligibleForPlayer is RAW.
  */
 final class PlayerRecordsResource
@@ -161,7 +161,7 @@ final class PlayerRecordsResource
     public function listMilestones(Request $request, Context $ctx): Result
     {
         $playerId = $request->params['player_id'];
-        // FLAT: the list is the result's Detail (P2-41). No beltline rows are passed, so no associate milestones.
+        // FLAT: the list is the result's Detail. No beltline rows are passed, so no associate milestones.
         $rows = DomainResult::flat($ctx->domain(\Player::class)->GetPlayerMilestones(['MundaneId' => $playerId, 'Awards' => $this->awardRows($ctx, $playerId)]))->orThrow()->detail();
         // The player's own hide settings apply to every viewer, custom milestones included (profile template).
         $hidden = $ctx->domain(\ApiDataPlayerRecords::class)->milestone_hidden_types($playerId);
@@ -208,7 +208,7 @@ final class PlayerRecordsResource
     public function listLadderProgress(Request $request, Context $ctx): Result
     {
         $playerId = $request->params['player_id'];
-        // FLAT: the tiles are the result's Detail (P2-41).
+        // FLAT: the tiles are the result's Detail.
         $rows = DomainResult::flat($ctx->domain(\Player::class)->GetLadderProgress(['MundaneId' => $playerId, 'Awards' => $this->awardRows($ctx, $playerId)]))->orThrow()->detail();
         $items = [];
         foreach (is_array($rows) ? $rows : [] as $t) {

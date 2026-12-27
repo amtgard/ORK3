@@ -15,14 +15,14 @@ use Ork\Api\V2\Support\EventMapping as M;
 use Ork\Api\V2\Support\EventPageData;
 
 /**
- * Events family, part 4 (catalog section 7; task R-05.4, ruling P2-18): an occurrence's named RSVP list and its dietary
+ * Events family, part 4 (catalog section 7): an occurrence's named RSVP list and its dietary
  * summary. Both are staff-only (event.cap, which also 404s an occurrence that is not the event's) and both domain
  * methods re-check the same capability with the caller's token. Both are lists of people, so each row's Subject is its
- * player (P2-16); an anonymous dietary row has no player and uses Subject::none().
+ * player; an anonymous dietary row has no player and uses Subject::none().
  */
 final class EventRsvpsResource
 {
-    /** No LIMIT in the domain readers; the largest occurrence in the production copy has 54 RSVPs (P2-33). */
+    /** No LIMIT in the domain readers; the largest occurrence in the production copy has 54 RSVPs. */
     private const MAX_ROWS = 1000;
 
     private const DIETS = ['DietVegetarian' => 'vegetarian', 'DietVegan' => 'vegan', 'DietHalal' => 'halal', 'DietKosher' => 'kosher', 'DietKeto' => 'keto', 'DietPaleo' => 'paleo'];
@@ -149,7 +149,7 @@ final class EventRsvpsResource
     {
         $eventId = $request->params['event_id'];
         $occurrenceId = $request->params['occurrence_id'];
-        // I2 (R-05 fix round 1): the website shows the dietary summary to its CanManageFeast set only: event authority or
+        // I2: the website shows the dietary summary to its CanManageFeast set only: event authority or
         // staff `manage` (CanManageEventDetail 'manage') or the staff `feast` flag on this occurrence. The policy's
         // event.cap(feast) also admits schedule-only staff (EventPlanning maps schedule to feast), so they are refused
         // here; they can see the occurrence anyway, so a 403 reveals nothing.

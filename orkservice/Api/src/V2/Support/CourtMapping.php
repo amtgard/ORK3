@@ -6,13 +6,13 @@ namespace Ork\Api\V2\Support;
 
 /**
  * Court domain rows to API field sets, and the legacy zero-value conversions, shared by the Courts read and write resources.
- * First editor: W-16 (P3-50); read-only to W-17.
+ * First editor: W-16; read-only to W-17.
  */
 final class CourtMapping
 {
     /**
      * One court with its agenda, as `GET /courts/{court_id}` and every court write present it. Moved verbatim out of
-     * `CourtsReadResource::getCourt` (P3-14).
+     * `CourtsReadResource::getCourt`.
      *
      * @param array<string,mixed> $d `Court::getCourtDetail`
      * @param array<string,mixed> $state `Court::getCourtState` (only `mode` is read)

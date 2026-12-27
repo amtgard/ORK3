@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Controller_AdminApi - ORK-Admin-only backend for API v2 key management (F-22).
+ * Controller_AdminApi - ORK-Admin-only backend for API v2 key management.
  *
  * Route=AdminApi/keys                    the key management page (template by F-23)
  * Route=AdminApi/keysajax/{action}[/{id}] JSON actions:
@@ -59,7 +59,7 @@ class Controller_AdminApi extends Controller
         $this->data['KeyPageAjax'] = UIR . 'AdminApi/keysajax/';
     }
 
-    /** Route=AdminApi/usage: usage dashboards and the needs-attention panel (H-06, H-07). */
+    /** Route=AdminApi/usage: usage dashboards and the needs-attention panel. */
     public function usage($p = null)
     {
         if (!$this->require_login('AdminApi/usage')) {
@@ -382,7 +382,7 @@ class Controller_AdminApi extends Controller
     }
 
     // -----------------------------------------------------------------------
-    // v1 usage and readiness dashboard (V-10)
+    // v1 usage and readiness dashboard
     // -----------------------------------------------------------------------
 
     /** Route=AdminApi/v1: how much v1 is still used and where the Phase 7 numbers stand. Measures only. */

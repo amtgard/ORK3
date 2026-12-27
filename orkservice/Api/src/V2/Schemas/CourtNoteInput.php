@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/courts/{court_id}/notes (W-16.4). Attributes only. The author is the actor, never a body value. */
+/** Body of POST /v2/courts/{court_id}/notes. Attributes only. The author is the actor, never a body value. */
 #[OA\Schema(
     schema: 'CourtNoteInput',
     description: 'A new note on a court agenda: an announcement or reminder that shares the running order with the lines but is never an award.',

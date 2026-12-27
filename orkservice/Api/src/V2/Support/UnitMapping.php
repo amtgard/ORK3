@@ -11,7 +11,7 @@ use Ork\Api\Kernel\Problem;
 
 /**
  * Unit presentation shared by the read routes (UnitsResource) and the write routes (UnitsWriteResource and its
- * siblings): the one place a unit, a unit member and a unit summary are mapped to the API shape (Phase 3 P3-14: moved
+ * siblings): the one place a unit, a unit member and a unit summary are mapped to the API shape (moved
  * verbatim out of UnitsResource so a write answers with exactly what the matching GET returns; the Phase 2 tests are
  * unchanged). The unit loader reads the uncached `Unit::GetUnit`, so a write's read-back never shows stale data.
  */

@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/W18WriteFixture.php';
 
 /**
- * The survey respondent and credit write world (W-19). It reuses the W-18 world (W18WriteFixture: kingdom $k with parks
+ * The survey respondent and credit write world. It reuses the W-18 world (W18WriteFixture: kingdom $k with parks
  * $park and $park2, far kingdom $far with $farPark, $kOfficer, $parkOfficer, $farOfficer, $stranger, $admin) and adds
  * respondents and an open, answerable survey. cleanup() also removes the bonus-credit rows a survey's credit made
  * (categories by source, their credits and adoptions), found by the fixture's survey ids, never by a whole-table count.

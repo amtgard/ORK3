@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Report queries for API v2 (R-13, orkservice/Api/src/V2/Resources/Reports*Resource.php). New SQL for the aggregate
+ * Report queries for API v2 (orkservice/Api/src/V2/Resources/Reports*Resource.php). New SQL for the aggregate
  * reports B lives here, never in the API layer: bound parameters or (int) casts only (gate 5), public methods have an
  * underscore in their name, the constructor does no I/O.
  */
@@ -25,7 +25,7 @@ class ApiDataReports extends Ork3
      * The heraldry report (replaces Report::HeraldryReport, which turns its Type into a table name, lists draft
      * events and runs one query per player). $type is one of player, park, kingdom, unit, event; $show is
      * `with` (has heraldry), `all` or `missing`. Players: not suspended. Parks: not retired. Events: published
-     * only (P2-28). Ordered by name then id, at most $limit rows.
+     * only. Ordered by name then id, at most $limit rows.
      *
      * @return list<array{id:int,name:string,has_heraldry:bool,heraldry_url:?string}>
      */
@@ -192,7 +192,7 @@ class ApiDataReports extends Ork3
      * Tournaments for the Tournaments report (replaces Report::TournamentReport, whose filters mix AND and OR
      * without grouping, read some filters from the wrong request key and listed the names of draft events).
      * Each given filter narrows: the kingdom or park of the tournament or of its event, the event, or one
-     * occurrence. A tournament of a draft event (P2-28) is listed without its event. Newest first, at most $limit.
+     * occurrence. A tournament of a draft event is listed without its event. Newest first, at most $limit.
      *
      * @return list<array<string,mixed>>
      */

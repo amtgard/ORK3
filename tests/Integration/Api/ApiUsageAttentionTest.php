@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * H-07: ApiUsage::attention_items(), one fixture-backed case per rule. Only fixture key and
+ * ApiUsage::attention_items(), one fixture-backed case per rule. Only fixture key and
  * player ids are asserted on, since the shared sandbox holds other agents' rows.
  */
 final class ApiUsageAttentionTest extends TestCase

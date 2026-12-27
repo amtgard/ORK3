@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W21QualTakeFixture.php';
 
 /**
- * W-21.1: opening a qualification test attempt (POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/attempts) and the
+ * Opening a qualification test attempt (POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/attempts) and the
  * `qual_open_attempt` fact. Run `php tools/api-spec/build.php` first. The world is W21QualTakeFixture; every count is
  * scoped to its kingdoms and players.
  */

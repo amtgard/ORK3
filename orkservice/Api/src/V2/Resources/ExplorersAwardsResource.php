@@ -14,13 +14,13 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\ExplorerSupport as ES;
 
 /**
- * Award Explorer (catalog section 13, R-20.2): the registry and a query, one row per award grant. Award data is public,
+ * Award Explorer (catalog section 13): the registry and a query, one row per award grant. Award data is public,
  * but the explorer is members-only on the website (`AwardExplorer::Authorize`: a crawler would walk 397k rows through
- * it), so a signed-in caller is required; there is no scope and no officer-only data. No export (P2-24).
+ * it), so a signed-in caller is required; there is no scope and no officer-only data. No export.
  *
  * Limits as the Population Explorer: the domain's single-flight lock (429 with `Retry-After`), 10 s statement timeout
  * (503 `timeout`) and 5000-row page cap, plus the site-wide explorer semaphore (503 `busy`) and the per-caller daily
- * allowance shared with the Population Explorer (P2-01d).
+ * allowance shared with the Population Explorer.
  *
  * The one free-text input, `search`, reaches the domain's `_searchClause`, which whitelists it before it is used:
  * `preg_replace('/[^\p{L}\p{N} \'\-\.]/u', '', $search)`, capped at 64 characters, then `str_replace("'", "''", $s)`

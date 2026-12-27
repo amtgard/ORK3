@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/sets (W-20). Attributes only. */
+/** Body of POST /v2/kingdoms/{kingdom_id}/qual-tests/{type}/sets. Attributes only. */
 #[OA\Schema(
     schema: 'QualSetInput',
     description: 'A new draft version of a test. Both properties are optional.',

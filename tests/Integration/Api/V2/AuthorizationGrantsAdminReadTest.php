@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/GrantsWriteFixture.php';
 
 /**
- * Phase 3 W-08.3: the admin grant reads (GET /v2/admin/global-admins, GET /v2/admin/permissions) through the real kernel
+ * The admin grant reads (GET /v2/admin/global-admins, GET /v2/admin/permissions) through the real kernel
  * and the compiled routes (run `php tools/api-spec/build.php` first). The global-admin list is not fixture-scoped (every
  * global admin in the sandbox is on it), so assertions look for the fixture's rows, never at the whole list's size.
  */
@@ -120,7 +120,7 @@ final class AuthorizationGrantsAdminReadTest extends ApiTestCase
 
     public function testNoRouteWritesAGlobalAdminGrant(): void
     {
-        // U-P3-1: there is no write on /v2/admin/global-admins, and the scoped routes never reach the global-admin grant
+        // There is no write on /v2/admin/global-admins, and the scoped routes never reach the global-admin grant
         foreach (['POST', 'PUT', 'DELETE', 'PATCH'] as $method) {
             $r = $this->call($method, '/v2/admin/global-admins', ['key' => ['key_type' => 'secret', 'scopes' => ['admin:write', 'admin:read'], 'owner_mundane_id' => $this->w->admin], 'actor' => $this->w->admin, 'body' => ['player_id' => $this->w->grantee]]);
             $this->assertContains($r->status, [404, 405], $method . ' ' . $r->body);

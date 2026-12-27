@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-21 admin read schema. Attributes only; every property is admin tier (the routes are admin-only). */
+/** Admin read schema. Attributes only; every property is admin tier (the routes are admin-only). */
 #[OA\Schema(
     schema: 'AdminReleaseTotals',
     description: 'The denominators the percentages of the release figures use.',

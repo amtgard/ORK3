@@ -5,9 +5,9 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/EventsReadFixture.php';
 
 /**
- * R-05.1: events and the event lists (GET /events, /events/{event_id}, /kingdoms/{kingdom_id}/events,
+ * Events and the event lists (GET /events, /events/{event_id}, /kingdoms/{kingdom_id}/events,
  * /parks/{park_id}/events, /kingdoms/{kingdom_id}/event-templates) through the real kernel and compiled routes.
- * Run `php tools/api-spec/build.php` first. The draft fixture (P2-28d) is EventsReadFixture::$draft.
+ * Run `php tools/api-spec/build.php` first. The draft fixture is EventsReadFixture::$draft.
  */
 final class EventsTest extends ApiTestCase
 {
@@ -68,7 +68,7 @@ final class EventsTest extends ApiTestCase
         $this->assertSame([$this->w->kingdomEvent, $this->w->published], $this->ids($this->json($r)));
         $this->assertStringNotContainsString('Secret Draft', (string) $r->body);
 
-        // The draft's own creator and an admin do not see it in a list either (P2-28b).
+        // The draft's own creator and an admin do not see it in a list either.
         foreach ([$this->w->creator, $this->w->admin] as $actor) {
             $r = $this->call('GET', '/v2/events', ['key' => self::KEY, 'actor' => $actor, 'query' => ['kingdom_id' => $this->w->kingdom]]);
             $this->assertNotContains($this->w->draft, $this->ids($this->json($r)));
@@ -156,7 +156,7 @@ final class EventsTest extends ApiTestCase
             $r = $this->call('GET', $path, ['key' => self::KEY, 'actor' => $actor]);
             $this->assertSame(200, $r->status, "actor $actor: " . $r->body);
             $this->assertSame($this->w->draft, $this->json($r)['data']['event_id']);
-            $this->assertArrayNotHasKey('status', $this->json($r)['data']); // no draft flag (P2-28)
+            $this->assertArrayNotHasKey('status', $this->json($r)['data']); // no draft flag
             $this->assertSame('private, no-store', $this->header($r, 'Cache-Control'));
         }
     }
@@ -284,7 +284,7 @@ final class EventsTest extends ApiTestCase
         $this->assertSame(200, $this->call('GET', "/v2/events/$blank", ['key' => self::KEY, 'actor' => $w->creator])->status);
     }
 
-    /** Reviewer gaps: an officer of another park of the same kingdom is a stranger; an admin on a key without admin:read still sees drafts (accepted, P2-28). */
+    /** Reviewer gaps: an officer of another park of the same kingdom is a stranger; an admin on a key without admin:read still sees drafts (accepted). */
     public function testDraftVisibilityForOtherParkOfficerAndCappedAdmin(): void
     {
         $w = $this->w;

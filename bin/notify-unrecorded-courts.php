@@ -2,7 +2,7 @@
 <?php
 
 /**
- * Daily court reminder (API v2 W-25.2). CLI only.
+ * Daily court reminder (API v2). CLI only.
  *
  * Sends the "court has not been recorded" and "grants marked but never finalized" notifications that the website's court
  * list used to send on page load, for every kingdom and park that has an open court. The domain sends at most one notice per

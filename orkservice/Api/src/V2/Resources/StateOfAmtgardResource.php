@@ -13,11 +13,11 @@ use Ork\Api\V2\Support\ReportSupport as RS;
 use Ork\Api\V2\Support\Values;
 
 /**
- * State of Amtgard (catalog section 13, R-20.2): the page bootstrap and its eight sections. Members-only on the website
+ * State of Amtgard (catalog section 13): the page bootstrap and its eight sections. Members-only on the website
  * (`Admin/stateofamtgard` and its AJAX sections ask only for a login), so a signed-in caller is required. Aggregates
  * only: no section names a player.
  *
- * The domain caches every section itself for 30 minutes keyed by its inputs only (no viewer, P2-34); the route adds
+ * The domain caches every section itself for 30 minutes keyed by its inputs only (no viewer); the route adds
  * the server result cache and the report semaphore (`ReportSupport::runObject`). The window is at most 12 months in
  * every environment (the website lifts the cap in DEV; the API does not).
  */

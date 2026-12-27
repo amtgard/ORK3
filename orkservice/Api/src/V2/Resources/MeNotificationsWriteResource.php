@@ -11,15 +11,14 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 
 /**
- * The signed-in player's notification writes (W-25.1, catalog section 2). Each route acts on the caller's own
- * notifications only: the actor is the Principal's, never an input, and `Notification::*` takes that actor (P3-10), so the
+ * The signed-in player's notification writes (catalog section 2). Each route acts on the caller's own
+ * notifications only: the actor is the Principal's, never an input, and `Notification::*` takes that actor, so the
  * route's static policy is the whole authorization. The two collection routes use policy `authenticated`; the one-row
- * route uses `self` over the parentless `notification` fact, so another player's notification id (or an unknown one) is 404
- * (CO-4) and nothing changes.
+ * route uses `self` over the parentless `notification` fact, so another player's notification id (or an unknown one) is 404 and nothing changes.
  *
- * Domain calls (P3-06): `Notification::MarkAllRead`, `Dismiss`, `DismissAll` return void, so they go through
+ * Domain calls: `Notification::MarkAllRead`, `Dismiss`, `DismissAll` return void, so they go through
  * `ApiDataNotifications::mark_all_read`, `dismiss_one`, `dismiss_all` (flat: 0 ok, -1 not found -> 404). Every route is 204:
- * the writes are naturally idempotent (no Idempotency-Key, catalog), and there is nothing to return, so no mapper moved (P3-14).
+ * the writes are naturally idempotent (no Idempotency-Key, catalog), and there is nothing to return, so no mapper moved.
  *
  * Dismiss-all only sets `dismissed_at` on the caller's own rows, exactly what the website's bell menu does without asking, so
  * it does not need `?confirm=true` (P3-17 lists the mass-destructive routes and this is not one).

@@ -7,8 +7,8 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The outcome of POST /v2/bonus-credit-categories (W-22.1): the category, and whether an archived category of the same
- * name was brought back instead of a new one made (ruling P3-45c). Attributes only. Every property is `authenticated`:
+ * The outcome of POST /v2/bonus-credit-categories: the category, and whether an archived category of the same
+ * name was brought back instead of a new one made. Attributes only. Every property is `authenticated`:
  * only a caller who may define credits in the scope gets here.
  */
 #[OA\Schema(

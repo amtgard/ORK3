@@ -17,7 +17,7 @@ use Ork\Api\RateLimit\Limits;
  * Weather family, place-specific reads (catalog section 15): one park's cached forecast, and archived (past)
  * weather for a park or for coordinates.
  *
- * P2-23: the forecast route reads `ork_park_weather` through `ApiDataWeather::park_forecast_cached` and never calls
+ * The forecast route reads `ork_park_weather` through `ApiDataWeather::park_forecast_cached` and never calls
  * `Weather::for_park` / `for_parks` (they refresh inline: an upstream request and an upsert). The archive routes can
  * cost an upstream request, so they are signed-in only, peek the cache first (`archive_cache_peek`: free) and, only on
  * a miss, charge the caller's daily allowance and then the site-wide one before `Weather::GetArchiveForCoords`.
@@ -164,7 +164,7 @@ final class WeatherParkResource extends WeatherMapping
     }
 
     /**
-     * The shared archive path (P2-23). Order: peek the cache (free) -> the caller's daily allowance (429) -> the
+     * The shared archive path. Order: peek the cache (free) -> the caller's daily allowance (429) -> the
      * site-wide daily allowance (503 unavailable) -> the domain fetch. A cache hit never touches either allowance.
      */
     private function archive(Context $ctx, float $lat, float $lng, string $date): Result

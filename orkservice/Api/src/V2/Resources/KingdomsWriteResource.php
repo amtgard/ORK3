@@ -14,13 +14,13 @@ use Ork\Api\V2\Support\KingdomMapping;
 use Ork\Api\V2\Support\KingdomWriteSupport as W;
 
 /**
- * Kingdoms write family, part 1 (W-06.1, catalog section 4): create, edit, re-parent and retire or restore a kingdom.
+ * Kingdoms write family, part 1 (catalog section 4): create, edit, re-parent and retire or restore a kingdom.
  * Part 2 (configuration, park titles, recommendation visibility) is KingdomsSettingsWriteResource, part 3 (officer
  * seats and the award catalogue) KingdomsSeatsAwardsWriteResource.
  *
  * Create, re-parent and active are admin routes (scope `admin:write`); the domain flushes memcached on each, which is
- * accepted for an admin-only route (P3-09, H-02 RT-20) and stated in their descriptions. Every handler builds the
- * domain request key by key (P3-12): the fetch-by-URL and upload heraldry keys are always empty.
+ * accepted for an admin-only route and stated in their descriptions. Every handler builds the
+ * domain request key by key: the fetch-by-URL and upload heraldry keys are always empty.
  */
 final class KingdomsWriteResource
 {
@@ -98,7 +98,7 @@ final class KingdomsWriteResource
             'DuesPeriod' => $in['dues_period'],
             'DuesAmount' => $in['dues_amount'],
             'KingdomDuesTake' => $in['kingdom_dues_take'],
-            // Heraldry is its own operation; the domain reads these keys unguarded, and the URL fetch is never allowed (P3-12).
+            // Heraldry is its own operation; the domain reads these keys unguarded, and the URL fetch is never allowed.
             'Heraldry' => '',
             'HeraldryUrl' => '',
             'HeraldryMimeType' => '',
@@ -152,7 +152,7 @@ final class KingdomsWriteResource
         }
 
         // The domain keeps the current name and abbreviation when it is sent '' and the description and website when the
-        // key is absent, so an unsent property is simply not sent. KingdomConfiguration is never passed (P3-09).
+        // key is absent, so an unsent property is simply not sent. KingdomConfiguration is never passed.
         $domain = [
             'Token' => $ctx->token(),
             'KingdomId' => $kingdomId,
@@ -267,7 +267,7 @@ final class KingdomsWriteResource
         return Result::ok($this->kingdomBody($ctx, $kingdomId), 'Kingdom', Subject::kingdom($kingdomId));
     }
 
-    /** The kingdom as GET /kingdoms/{id} returns it (the shared mapper, P3-14), read straight from the database. */
+    /** The kingdom as GET /kingdoms/{id} returns it (the shared mapper), read straight from the database. */
     private function kingdomBody(Context $ctx, int $kingdomId): array
     {
         return KingdomMapping::detail($ctx, $kingdomId, W::kingdomRow($ctx, $kingdomId));

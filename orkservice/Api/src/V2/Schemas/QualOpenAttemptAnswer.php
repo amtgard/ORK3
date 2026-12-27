@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One option of a served question: its id and text, never whether it is correct (W-21). Attributes only. */
+/** One option of a served question: its id and text, never whether it is correct. Attributes only. */
 #[OA\Schema(
     schema: 'QualOpenAttemptAnswer',
     description: 'One option of a served question. Whether it is correct is never included.',

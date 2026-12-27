@@ -13,9 +13,9 @@ use Ork\Api\V2\Support\ReportsAttendanceSupport as Rep;
 use Ork\Api\V2\Support\ReportSupport as RS;
 
 /**
- * Attendance reports, part 2 (catalog section 13, R-12.2): counts over a date window and the event attendance list.
+ * Attendance reports, part 2 (catalog section 13): counts over a date window and the event attendance list.
  * None names a player. `from` and `to` are required (at most 366 days). Every route is charged 5, runs on a report
- * slot and is cached on the server (P2-35). Only typed values reach the domain (P2-21).
+ * slot and is cached on the server. Only typed values reach the domain.
  */
 final class ReportsAttendanceSeriesResource
 {
@@ -167,7 +167,7 @@ final class ReportsAttendanceSeriesResource
             foreach ($dates as $d) {
                 $eventId = (int) $d['EventId'];
                 if (isset($drafts[$eventId])) {
-                    continue; // P2-28: a draft event is never listed
+                    continue; // A draft event is never listed
                 }
                 $withEvent = $by === 'date' && $eventId > 0;
                 $out[] = [

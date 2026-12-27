@@ -11,12 +11,12 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\SurveyWriteSupport;
 
 /**
- * Surveys family, credit writes (catalog section 16, W-19.2): turn one org's bonus-credit switch on or off, and post owed
+ * Surveys family, credit writes (catalog section 16): turn one org's bonus-credit switch on or off, and post owed
  * credits. Policy `domain`: SurveyCredit checks that the survey reaches the grantor and that the actor holds create
- * authority over it (or, for a reconciliation, may read the credit panel). The admin-write mask (U-P3-2) covers that
+ * authority over it (or, for a reconciliation, may read the credit panel). The admin-write mask covers that
  * check, so a global admin whose only authority is the grant needs `admin:write`. Every call goes through an
  * `ApiDataSurveys` wrapper that answers the standard flat vocabulary (SurveyCredit's own 1 = bad request, 3 = not
- * authorized; P3-06):
+ * authorized):
  *
  *   PUT    /surveys/{id}/credit                     SurveyCredit::enable(actor, id, {type, id})       -> 200 SurveyCreditChange
  *   DELETE /surveys/{id}/credit?grantor_type=&grantor_id=   SurveyCredit::disable(actor, id, {type, id})  -> 204

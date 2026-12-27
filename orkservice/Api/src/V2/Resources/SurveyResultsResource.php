@@ -14,20 +14,20 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\SurveyResultsMapping;
 
 /**
- * Surveys family, read side part 3 (catalog section 16, R-17.3): results, the results kingdom filter, response rows and
+ * Surveys family, read side part 3 (catalog section 16): results, the results kingdom filter, response rows and
  * the CSV export.
  *
- * P2-26: anonymity is consent-based (`data_gate_enabled` plus each response's stored `consent`). Results go through
+ * Anonymity is consent-based (`data_gate_enabled` plus each response's stored `consent`). Results go through
  * Survey::resultsAccess and then SurveyReport::resultsFor with the access it returned (a manager's full view, or a
  * shared lens one org level down with small-cell suppression and no verbatim text); results never carry identity.
  * Respondent identity appears only on the survey.manage routes (rows, export) and only for responses whose stored
- * consent is `full` while the survey's data gate is on now (H03-1 ruling: a gate switched off after consent hides the
+ * consent is `full` while the survey's data gate is on now (a gate switched off after consent hides the
  * respondent; the website still follows the stored consent alone), for every caller, admins included; partial rows follow SurveyReport::partialVisibility.
  *
- * Audit (P2-37): rows and export pass the Principal's actor to SurveyReport::rows / csvStream / analysisStream, which
+ * Audit: rows and export pass the Principal's actor to SurveyReport::rows / csvStream / analysisStream, which
  * write the survey's own `rows_view` / `export` activity row (any view that can carry identity or demographics); the
  * export's operation id keeps `Export`, so the API's sensitive-read audit tags it too. SurveyReport::resultsFor and
- * ::csvStream run SurveyResponse::sweepEditKeys (lazy, idempotent edit-link expiry, accepted on read paths, P2-25).
+ * ::csvStream run SurveyResponse::sweepEditKeys (lazy, idempotent edit-link expiry, accepted on read paths).
  */
 final class SurveyResultsResource
 {

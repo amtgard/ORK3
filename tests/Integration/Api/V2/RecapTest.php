@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-14: the stored recap routes through the real kernel (run `php tools/api-spec/build.php` first). Seeds its own
+ * The stored recap routes through the real kernel (run `php tools/api-spec/build.php` first). Seeds its own
  * ork_weekly_recap rows in far-future weeks (the table's primary key is the week) and its own signin_tally days;
  * assertions on the series look only at those rows, never whole tables.
  */

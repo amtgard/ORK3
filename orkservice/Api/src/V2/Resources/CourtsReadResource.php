@@ -174,7 +174,7 @@ final class CourtsReadResource
     )]
     public function getCourt(Request $request, Context $ctx): Result
     {
-        // The same read as every court write's read-back (CL-P3C): a line whose recommendation was dismissed or granted after it
+        // The same read as every court write's read-back: a line whose recommendation was dismissed or granted after it
         // was added shows no reason or recommender.
         return Result::ok(CourtReadBack::court($ctx, (int) $request->params['court_id']), 'Court', Subject::none());
     }

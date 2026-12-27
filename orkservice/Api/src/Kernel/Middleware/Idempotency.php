@@ -22,14 +22,14 @@ use Ork\Api\Kernel\SensitiveName;
  * `idempotency_outcome_unknown` instead of writing again. Anything else (503, 429, streams) wrote nothing or has nothing
  * to replay: the record is deleted so the same key can retry.
  *
- * CL-IDEM: nothing stored in `ork_api_idempotency` may serve as an offline oracle for a credential. The request hash
+ * Nothing stored in `ork_api_idempotency` may serve as an offline oracle for a credential. The request hash
  * is an HMAC-SHA256 under ORK_API_IDEMPOTENCY_SECRET over a canonical body whose credential-named fields
  * (`SensitiveName::matches`) were first replaced by a keyed digest; a response or Problem body that carries a
  * credential (`SensitiveName::isCredential`, non-empty string value) is stored without its body, like an oversize
  * one (status, Location and ETag only), so a retry still replays instead of repeating the write. A survey respondent
- * write (route `audit => respondent`, W-19 fix round 1) is always stored that way (a refusal keeps only its bare problem:
- * type, title, status and code; CL-P3D), and its record holds neither the player
- * nor the key nor the survey (CL-P3C item 4 and round 2 R-2): it is stored under key id 0 and actor 0, with both folded into
+ * write (route `audit => respondent`) is always stored that way (a refusal keeps only its bare problem:
+ * type, title, status and code), and its record holds neither the player
+ * nor the key nor the survey: it is stored under key id 0 and actor 0, with both folded into
  * the key (`respondentRecordKey`, an HMAC under the secret), and its `Location` is kept only as the part after the request
  * path, rebuilt from the path on replay (a replay always arrives on the same path). So the same player retrying with the same
  * key and app key still replays, two players or two keys never share a record, and nothing in the row joins to a player
@@ -42,8 +42,8 @@ final class Idempotency implements MiddlewareContract
     private const STORED_PROBLEMS = [409, 410, 422];
 
     /**
-     * W-19 fix round 1 (C-1): how long a survey respondent write's record is kept. The hourly maintenance step
-     * (`bin/api-maintenance.php --only=respondent-idempotency`, CL-P3C) deletes older ones.
+     * How long a survey respondent write's record is kept. The hourly maintenance step
+     * (`bin/api-maintenance.php --only=respondent-idempotency`) deletes older ones.
      */
     public const RESPONDENT_RETENTION_SECONDS = 600;
 
@@ -214,7 +214,7 @@ final class Idempotency implements MiddlewareContract
      * The text `requestHash()` signs: method, matched path and the canonical body, every credential-named field's
      * value replaced by a keyed digest. Public so tests can prove no plaintext secret reaches the hash input.
      *
-     * JSON: the validated body with sorted keys. Multipart (W-00.1, P3-02): the sorted field names and values and
+     * JSON: the validated body with sorted keys. Multipart: the sorted field names and values and
      * the sha256 of each file part's bytes, so the hash ignores the boundary, part order and the client's
      * filename and part type, and is the same whether PHP parsed a POST (`$form`/`$files`, `rawBody` is '') or
      * `Multipart` parses a PUT/PATCH body. A raw body `Multipart` refuses hashes as its keyed digest (the handler
@@ -257,7 +257,7 @@ final class Idempotency implements MiddlewareContract
     }
 
     /**
-     * CL-P3D: the route's own `redact` list (`x-ork-redact`, lint OP-19): top-level body fields that carry a one-time secret
+     * The route's own `redact` list (`x-ork-redact`, lint OP-19): top-level body fields that carry a one-time secret
      * no name rule recognises (the IdP claim's `code` and `send_nonce`) get the same keyed digest, so the signed text never
      * holds them either.
      */
@@ -383,7 +383,7 @@ final class Idempotency implements MiddlewareContract
         foreach ((array) $rec['headers'] as $name => $value) {
             $value = (string) $value;
             if (strcasecmp((string) $name, 'Location') === 0 && str_starts_with($value, self::PATH_RELATIVE)) {
-                $value = self::pathPrefix($request) . substr($value, strlen(self::PATH_RELATIVE)); // a respondent record (R-2)
+                $value = self::pathPrefix($request) . substr($value, strlen(self::PATH_RELATIVE)); // a respondent record
             }
             $headers[$name] = $value;
         }
@@ -394,7 +394,7 @@ final class Idempotency implements MiddlewareContract
         if ($status >= 400 && $body !== '') {
             $problem = json_decode($body, true);
             if (is_array($problem) && !array_key_exists('request_id', $problem)) {
-                // A bare respondent problem (CL-P3D) names the replaying request, as every problem does.
+                // A bare respondent problem names the replaying request, as every problem does.
                 $problem['request_id'] = $request->requestId;
                 $body = json_encode($problem, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: $body;
             }
@@ -408,8 +408,7 @@ final class Idempotency implements MiddlewareContract
     }
 
     /**
-     * The key id, actor and key a record is stored under. A respondent route's record names no player or key (CL-P3C item 4,
-     * R-2): key id 0, actor 0, and both folded into the key by `respondentRecordKey`.
+     * The key id, actor and key a record is stored under. A respondent route's record names no player or key: key id 0, actor 0, and both folded into the key by `respondentRecordKey`.
      *
      * @return array{0:int,1:int,2:string}
      */
@@ -420,7 +419,7 @@ final class Idempotency implements MiddlewareContract
         return $respondent ? [0, 0, self::respondentRecordKey($keyId, $actorId, $idemKey)] : [$keyId, $actorId, $idemKey];
     }
 
-    /** Marks a stored `Location` that is relative to the request path (respondent records, R-2). */
+    /** Marks a stored `Location` that is relative to the request path (respondent records). */
     private const PATH_RELATIVE = '~';
 
     /** The public path a `Location` of this request starts with: `/api` and the request path. */
@@ -440,7 +439,7 @@ final class Idempotency implements MiddlewareContract
         return 'respondent:' . hash_hmac('sha256', $keyId . "\n" . $actorId . "\n" . $idemKey, self::secret());
     }
 
-    /** A survey respondent write (route `audit => respondent`, W-19 fix round 1). */
+    /** A survey respondent write (route `audit => respondent`). */
     private static function isRespondent(array $route): bool
     {
         return ($route['audit'] ?? null) === 'respondent';
@@ -464,8 +463,8 @@ final class Idempotency implements MiddlewareContract
             }
         }
         if ($respondent !== null) {
-            // A respondent write keeps status and Location only (C-1): the body would date and describe a player's
-            // answering. A refusal keeps its bare problem (type, title, status, code; CL-P3D), which names nothing, so a
+            // A respondent write keeps status and Location only: the body would date and describe a player's
+            // answering. A refusal keeps its bare problem (type, title, status, code), which names nothing, so a
             // retrying client can still tell "already answered" from another conflict; never the detail, the field errors
             // (they name the survey's questions) or the request id.
             $body = $status >= 400 ? self::bareProblem($body) : '';
@@ -479,7 +478,7 @@ final class Idempotency implements MiddlewareContract
         }
     }
 
-    /** The type, title, status and code of a stored problem body, or '' when it is not one (CL-P3D). */
+    /** The type, title, status and code of a stored problem body, or '' when it is not one. */
     private static function bareProblem(string $body): string
     {
         $data = json_decode($body, true);

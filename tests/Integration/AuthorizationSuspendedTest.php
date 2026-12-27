@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * IsAuthorized refuses an effectively suspended account (F-31, decision U8).
+ * IsAuthorized refuses an effectively suspended account (decision U8).
  *
  * Effective suspension, the token-check rule of API v2 overview 5.2:
  * penalty_box = 1, or suspended = 1 with suspended_until empty, zero, or

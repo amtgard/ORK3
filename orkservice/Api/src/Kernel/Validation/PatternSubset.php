@@ -7,7 +7,7 @@ namespace Ork\Api\Kernel\Validation;
 /**
  * The subset of regular-expression syntax on which PCRE (the server) and
  * ECMA-262 (browser clients, generated SDKs) agree. Request schemas may only
- * use `pattern` values that pass violation(); the spec linter (F-19) calls the
+ * use `pattern` values that pass violation(); the spec linter calls the
  * same method. No I/O, no framework dependencies.
  *
  * Rejected: \\d \\w \\s \\b (and negations) and "." (Unicode-aware under /u, ASCII in ECMA-262: write

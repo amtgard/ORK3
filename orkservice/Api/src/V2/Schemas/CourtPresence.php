@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One manager on a court's presence roster (W-16.2). Every property is `authenticated`: the route's policy (court.manage) is the gate. */
+/** One manager on a court's presence roster. Every property is `authenticated`: the route's policy (court.manage) is the gate. */
 #[OA\Schema(
     schema: 'CourtPresence',
     description: 'A manager who is currently looking at a court.',

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Navigation manifest tag (DOC-IA). Operations in workflow order: find, create, read, update, lifecycle, remove.
 // The explorer shows one path's methods together, in the order GET, PUT, POST, DELETE, PATCH (lint NAV-04).
-// H-15: 4 operations, below the usual 5 on purpose: the newcomer's keyless sign-up is its own entry point (a QR code at a
+// 4 operations, below the usual 5 on purpose: the newcomer's keyless sign-up is its own entry point (a QR code at a
 // park day) and readers look for it by name; folding it into Player accounts would hide it among officer tools.
 
 return [

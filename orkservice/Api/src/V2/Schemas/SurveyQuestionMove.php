@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/survey-questions/{survey_question_id}/moves (W-18.4). Attributes only. */
+/** Body of POST /v2/survey-questions/{survey_question_id}/moves. Attributes only. */
 #[OA\Schema(
     schema: 'SurveyQuestionMove',
     description: 'Where to put the question: a page of the same survey and a place on it.',

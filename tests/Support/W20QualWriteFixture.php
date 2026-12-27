@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The qualification-test management write world (W-20), seeded through ApiFactsFixture and removed by cleanup():
+ * The qualification-test management write world, seeded through ApiFactsFixture and removed by cleanup():
  *
  *   kingdom $k (with park $park) and a second, unrelated kingdom $k2 (with park $park2)
  *   players: $mgr (named manager of $k), $editor (kingdom edit authority of $k), $stranger (no authority anywhere),

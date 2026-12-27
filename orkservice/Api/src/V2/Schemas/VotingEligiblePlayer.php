@@ -9,7 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * One player of a kingdom or park evaluated against the kingdom's voting rules (GET /v2/reports/voting-eligible).
  * Attributes only. Only officers with edit authority over the org reach the route, and every listed player lives
- * in it. Each row is evaluated against the org the report is for (J-5): waiver and dues are officer tier over that org.
+ * in it. Each row is evaluated against the org the report is for: waiver and dues are officer tier over that org.
  */
 #[OA\Schema(
     schema: 'VotingEligiblePlayer',

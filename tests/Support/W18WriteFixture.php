@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /**
- * The survey definition and structure write world (W-18), seeded through ApiFactsFixture and removed by cleanup():
+ * The survey definition and structure write world, seeded through ApiFactsFixture and removed by cleanup():
  *
  *   kingdom $k with parks $park and $park2; a far kingdom $far with park $farPark
  *   players: $kOfficer (kingdom create on $k), $parkOfficer (park create on $park), $farOfficer (kingdom create on $far),
  *            $stranger (no authority, home $k), $admin (global admin grant, home $far)
  *
  * Surveys the routes create are found at cleanup by the fixture's scope ids and creators, never by a whole-table count.
- * Cleanup removes every child row of those surveys and every image file they wrote under DIR_SURVEY_IMAGE (P3-19).
+ * Cleanup removes every child row of those surveys and every image file they wrote under DIR_SURVEY_IMAGE.
  */
 final class W18WriteFixture
 {

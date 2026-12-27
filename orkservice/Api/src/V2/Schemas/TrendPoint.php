@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One point of a trend series. Only `date` is always present; the other members belong to one series each, as their descriptions say, and a point carries only its own series' members. Attributes only (R-14). Every property is public: the website's public Recap page and its JSON show the same aggregates and award personas to a logged-out visitor. */
+/** One point of a trend series. Only `date` is always present; the other members belong to one series each, as their descriptions say, and a point carries only its own series' members. Attributes only. Every property is public: the website's public Recap page and its JSON show the same aggregates and award personas to a logged-out visitor. */
 #[OA\Schema(
     schema: 'TrendPoint',
     description: 'One point of a trend series. Only `date` is always present; the other members belong to one series each, as their descriptions say, and a point carries only its own series\' members.',

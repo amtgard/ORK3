@@ -3,8 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-13.2: corpora-qualified, closest-parks, unit-summary, player-awards (keyset) and custom-awards (U-P2-1, P2-21,
- * P2-35). Fixtures are the test's own kingdom, parks, units and players; every assertion filters on them.
+ * Corpora-qualified, closest-parks, unit-summary, player-awards (keyset) and custom-awards. Fixtures are the test's own kingdom, parks, units and players; every assertion filters on them.
  */
 final class ReportsDirectoryTest extends ApiTestCase
 {

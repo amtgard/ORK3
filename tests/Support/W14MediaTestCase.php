@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Response;
 /**
  * Shared harness of the W-14 media write tests: the fixture, a multipart PUT/POST builder, and small generated images
  * (a PNG, a JPEG with an EXIF/GPS segment, an SVG, a PNG with a trailing payload). Upload tests remove the files they
- * made (fixture cleanup, P3-19); every count is scoped to fixture ids.
+ * made (fixture cleanup); every count is scoped to fixture ids.
  */
 abstract class W14MediaTestCase extends ApiTestCase
 {

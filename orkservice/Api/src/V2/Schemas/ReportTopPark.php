@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One park in the top parks by attendance (GET /v2/reports/top-parks). Attributes only (R-12). */
+/** One park in the top parks by attendance (GET /v2/reports/top-parks). Attributes only. */
 #[OA\Schema(
     schema: 'ReportTopPark',
     description: 'One park in the top parks by attendance (GET /v2/reports/top-parks).',

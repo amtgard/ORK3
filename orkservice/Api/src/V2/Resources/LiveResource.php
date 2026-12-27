@@ -14,7 +14,7 @@ use Ork\Api\V2\Support\EventVisibility;
  * Live family (catalog section 15): the rolling 24-hour attendance feeds behind the website's live page. Both
  * are park-level and event-level aggregates; the domain strips the player id before the answer leaves it, and no
  * player is named here. The domain keeps its own short server-side cache (60 s and 20 s), which holds the raw
- * answer for every caller alike; the draft rule (P2-28) is applied AFTER that cache is read.
+ * answer for every caller alike; the draft rule is applied AFTER that cache is read.
  */
 final class LiveResource
 {
@@ -132,7 +132,7 @@ final class LiveResource
     }
 
     /**
-     * P2-28: a closure answering whether an event id is published, from one batched EventVisibility::publishedOnly
+     * A closure answering whether an event id is published, from one batched EventVisibility::publishedOnly
      * over the ids the answer mentions (at most 200 per call, so chunked). A missing event is not published (its name
      * is never shown).
      *

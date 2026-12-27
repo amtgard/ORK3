@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W25WriteFixture.php';
 
 /**
- * W-25.1: notification writes (POST /v2/me/notifications/read, DELETE /v2/me/notifications[/{notification_id}]) through
+ * Notification writes (POST /v2/me/notifications/read, DELETE /v2/me/notifications[/{notification_id}]) through
  * the real kernel and the compiled routes (run `php tools/api-spec/build.php` first). Every route acts only on the
  * signed-in player's own notifications; counts are scoped to the two fixture players.
  */

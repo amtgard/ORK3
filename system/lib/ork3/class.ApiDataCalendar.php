@@ -5,7 +5,7 @@
  * New SQL for the Calendar family lives here, never in the API layer: bound parameters or (int) casts only
  * (gate 5), public methods have an underscore in their name, the constructor does no I/O.
  *
- * Draft rule (P2-28): every list here uses the one predicate COALESCE(e.status,'published') = 'published',
+ * Draft rule: every list here uses the one predicate COALESCE(e.status,'published') = 'published',
  * with no "manageable ids" parameter.
  */
 class ApiDataCalendar extends Ork3
@@ -204,7 +204,7 @@ class ApiDataCalendar extends Ork3
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Writes (W-13). Each returns the standard FLAT status [Status, Error, Detail]: 0 success, -1 not found (the wrapper's
+    // Writes. Each returns the standard FLAT status [Status, Error, Detail]: 0 success, -1 not found (the wrapper's
     // own check, because the domain answers "invalid parameter" for an unknown item), 4 invalid, 5 not authorised.
     // ---------------------------------------------------------------------------------------------------------
 
@@ -258,7 +258,7 @@ class ApiDataCalendar extends Ork3
     }
 
     /**
-     * PATCH over CalendarItem::UpdateCalendarItem (P3-11), which blanks every absent key: reads the row, overlays only the keys in
+     * PATCH over CalendarItem::UpdateCalendarItem, which blanks every absent key: reads the row, overlays only the keys in
      * $changes (`name`, `description` (null clears it), `all_day`, `start`, `end`, `is_officer_only`, `is_locals_only`, `color`) and
      * calls the domain once with the actor's token. The item's park and kingdom never change. Unknown item: Status -1. An end before
      * the merged start is Status 4. Without If-Match the read-merge-write race is accepted.

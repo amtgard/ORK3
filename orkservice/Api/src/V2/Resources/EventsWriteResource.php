@@ -18,24 +18,23 @@ use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Events family, write side, part 1 (catalog section 7; Phase 3 W-10.1): create an event, rename it, delete it, publish or
- * unpublish it. Every write answers with the event exactly as `GET /v2/events/{event_id}` presents it (EventMapping::event,
- * P3-14). The occurrence routes are EventOccurrencesWriteResource.
+ * Events family, write side, part 1 (catalog section 7): create an event, rename it, delete it, publish or
+ * unpublish it. Every write answers with the event exactly as `GET /v2/events/{event_id}` presents it (EventMapping::event). The occurrence routes are EventOccurrencesWriteResource.
  *
- * Authorisation (P3-32, P3-04). POST /events has policy `authenticated`; the handler then authorises the ONE chosen owner
+ * Authorisation. POST /events has policy `authenticated`; the handler then authorises the ONE chosen owner
  * scope through Context::authorize with a body reference (kingdom(create) or park(create)). User decision 2026-12-02: events are
  * locked down to officers, so exactly one of kingdom_id and park_id is required: no personal events, no unit events. The other routes use static `event(...)` policies, which answer 404 to
  * a refused caller for a draft they may not see, so a hidden draft is 404 on every write.
  *
- * Domain calls (P3-06 map). Every event-family writer here answers a FLAT standard status (0 ok, 4 -> 422, 5 -> 403,
+ * Domain calls. Every event-family writer here answers a FLAT standard status (0 ok, 4 -> 422, 5 -> 403,
  * 1 -> 500), so DomainResult::flat()->orThrow() is the whole map; `CreateEventWithCopy` answers NESTED on success and FLAT
  * on error (EventPageData::mixed). The two state refusals the domain words as 422 are answered 409 here, before the call:
- * DeleteEvent while occurrences exist. Domain request keys sent (P3-12), built key by key and never forwarded from the body:
+ * DeleteEvent while occurrences exist. Domain request keys sent, built key by key and never forwarded from the body:
  *   CreateEvent         Token, Name, KingdomId, ParkId, MundaneId (0), UnitId (0), Status, Heraldry/HeraldryMimeType/HeraldryUrl ('':
  *                       heraldry is its own route). KingdomId is the body's, or the park's own.
  *   CreateEventWithCopy Token, Name, KingdomId, ParkId (the park's kingdom is derived), SourceEventId, NewStart, NewEnd, Modules,
  *                       Status
- *   SetEvent            Token, EventId, Name; KingdomId, ParkId, MundaneId, UnitId always '' (the owner never changes, P3-12),
+ *   SetEvent            Token, EventId, Name; KingdomId, ParkId, MundaneId, UnitId always '' (the owner never changes),
  *                       Heraldry/HeraldryMimeType/HeraldryUrl always ''
  *   SetEventStatus      Token, EventId, Status
  *   DeleteEvent         Token, EventId
@@ -91,7 +90,7 @@ final class EventsWriteResource
         $in = $request->input['body'];
         $owner = WriteSupport::exactlyOne($in, self::OWNER_KEYS); // 422 `required` for none, `conflict` for both
         $kingdomId = $parkId = 0;
-        // The one chosen scope is authorised with a body reference: an unknown id is 404, a refusal 403 (P3-32a).
+        // The one chosen scope is authorised with a body reference: an unknown id is 404, a refusal 403.
         if ($owner === 'kingdom_id') {
             $ctx->authorize(['name' => 'kingdom', 'id' => 'body.kingdom_id', 'role' => 'create']);
             $kingdomId = (int) $in['kingdom_id'];

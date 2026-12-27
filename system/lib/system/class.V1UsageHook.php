@@ -1,7 +1,7 @@
 <?php
 
 /**
- * v1 usage recording (API v2 Phase 5, V-02): one ork_api_usage row per
+ * v1 usage recording: one ork_api_usage row per
  * dispatched v1 call, alongside the untouched ork_api_tally write.
  *
  * Client comes from V1ClientLabel (same-origin website calls are 'ORK-Web').

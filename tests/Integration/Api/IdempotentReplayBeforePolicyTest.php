@@ -8,7 +8,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 
 /**
- * CL-P3B item 2: a retry of a COMPLETED idempotent write replays its stored answer after authentication, the scope check
+ * A retry of a COMPLETED idempotent write replays its stored answer after authentication, the scope check
  * and input validation, but before the policy (IdempotencyReplay). Without it a write that deletes the resource its path
  * names (a unit merge, a delete) answers the retry 404 or 403 instead of the stored response. Claiming a key, and a
  * record in progress or with another request hash, stay after the policy.

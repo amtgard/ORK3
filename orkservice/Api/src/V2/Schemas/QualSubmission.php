@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The outcome of submitting an open attempt (W-21): the recorded attempt and the score. It carries no answer key; the attempt
+ * The outcome of submitting an open attempt: the recorded attempt and the score. It carries no answer key; the attempt
  * itself is read through GET /qual-attempts/{qual_attempt_id}, which applies the kingdom's rule on showing correct answers.
  * Attributes only.
  */

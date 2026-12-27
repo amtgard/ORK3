@@ -356,7 +356,7 @@ final class ApiKeyTest extends TestCase
     }
 
     /**
-     * Phase 3 gate F-1: "at least one allowed IP range" is not met by a range that covers the internet. An idp:integration key's
+     * "at least one allowed IP range" is not met by a range that covers the internet. An idp:integration key's
      * every range must be no wider than ApiKey::IDP_MIN_PREFIX_V4 (IPv4) / IDP_MIN_PREFIX_V6 (IPv6).
      */
     public function testAnIdpIntegrationKeyRefusesOverWideIpRanges(): void
@@ -800,7 +800,7 @@ final class ApiKeyTest extends TestCase
         $this->assertFalse($this->api->rotate_key(2000000000, 0, $this->admin)['ok']);
     }
 
-    // ---- fix round 1: guarded transitions, checked writes, transactions ------
+    // ---- guarded transitions, checked writes, transactions ------
 
     private function faulty(): ApiKeyFaultInjecting
     {

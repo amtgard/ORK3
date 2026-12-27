@@ -7,8 +7,8 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/players (W-01, P3-23d). Attributes only. No media, no restriction flag and no image flag: those are
- * fixed server-side (P3-12); heraldry, photo and waiver have their own routes.
+ * Body of POST /v2/players. Attributes only. No media, no restriction flag and no image flag: those are
+ * fixed server-side; heraldry, photo and waiver have their own routes.
  */
 #[OA\Schema(
     schema: 'PlayerCreateInput',

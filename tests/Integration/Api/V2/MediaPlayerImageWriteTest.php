@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 3) . '/Support/W14MediaTestCase.php';
 
-/** W-14.4: PUT and DELETE /players/{player_id}/image. Uploaded files are removed by the fixture; counts are scoped to fixture ids. */
+/** PUT and DELETE /players/{player_id}/image. Uploaded files are removed by the fixture; counts are scoped to fixture ids. */
 final class MediaPlayerImageWriteTest extends W14MediaTestCase
 {
     private function url(int $id): string

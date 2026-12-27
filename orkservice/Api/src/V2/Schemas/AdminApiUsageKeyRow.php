@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-21 admin read schema. Attributes only; every property is admin tier (the routes are admin-only). */
+/** Admin read schema. Attributes only; every property is admin tier (the routes are admin-only). */
 #[OA\Schema(
     schema: 'AdminApiUsageKeyRow',
     description: 'Usage by one application key, named by its public prefix. Hashes and secrets are never shown.',

@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/AttendanceWriteFixture.php';
 
 /**
- * Phase 3 W-12: RSVPs, event attendance and reconciliation. Run `php tools/api-spec/build.php` first (assertBoundary reads
+ * RSVPs, event attendance and reconciliation. Run `php tools/api-spec/build.php` first (assertBoundary reads
  * the built spec).
  *
  * World: AttendanceWriteFixture (park and kingdom officers, event staff with and without the attendance flag, an event officer,
@@ -342,7 +342,7 @@ final class EventRsvpWriteApiTest extends ApiTestCase
         $this->assertProblem($this->send('POST', $this->signInPath($far), $this->creator, $this->signInBody(), null, $this->idem()), 422, 'validation_failed');
     }
 
-    /** CL-P3B: the exact edges of the 24-hour window, on the database clock (the instant), written as the PHP wall clock reads it. */
+    /** The exact edges of the 24-hour window, on the database clock (the instant), written as the PHP wall clock reads it. */
     public function testTheSignInWindowEdgesOnTheDatabaseClock(): void
     {
         $w = $this->w;
@@ -360,7 +360,7 @@ final class EventRsvpWriteApiTest extends ApiTestCase
     }
 
     /**
-     * CL-P3B: the domain answers InvalidParameter for a duplicate (the row's unique key) and for other failures alike. Only the
+     * The domain answers InvalidParameter for a duplicate (the row's unique key) and for other failures alike. Only the
      * duplicate, proven by re-reading the row, is 409 (flat 3); any other refusal of pre-validated input is a 500 (flat 1).
      */
     public function testOnlyTheDuplicateSignInIsAConflict(): void

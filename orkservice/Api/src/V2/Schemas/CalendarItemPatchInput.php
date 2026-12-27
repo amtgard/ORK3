@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PATCH /v2/calendar-items/{calendar_item_id} (W-13). Attributes only. No `required` list: an absent property is left unchanged. The scope never changes. */
+/** Body of PATCH /v2/calendar-items/{calendar_item_id}. Attributes only. No `required` list: an absent property is left unchanged. The scope never changes. */
 #[OA\Schema(
     schema: 'CalendarItemPatchInput',
     description: 'Changes to a calendar item. Only the properties you send change; the park and kingdom never do.',

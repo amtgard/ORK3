@@ -14,25 +14,25 @@ use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Bonus credits, grants (catalog section 18, W-22.3). Policy `domain`: BonusCredit decides who may grant, change and
+ * Bonus credits, grants (catalog section 18). Policy `domain`: BonusCredit decides who may grant, change and
  * revoke (canGrantFrom on the host page; mayChange: the officers over the player's own park, the defining kingdom's
  * people for a credit that crossed kingdoms, or the giver). Every call goes through an `ApiDataBonusCredits` wrapper with
- * `$ctx->actorId()` (P3-06 vocabulary):
+ * `$ctx->actorId()`:
  *
  *   POST   /players/{p}/bonus-credits  grant_credit(actor, p, category, class, credits?, date?, note, host?)  -> 201
  *   PATCH  /bonus-credits/{id}         update_credit(actor, id, class?, credits?)                           -> 200
  *   DELETE /bonus-credits/{id}?note=   revoke_credit(actor, id, note)                                       -> 204
  *
  * Grants and amount changes of one category for one player are serialised by a named lock in the wrapper, so two API
- * grants cannot both pass the once-only allowance check (RT-22, closed for API callers). Kept looseness, recorded in
- * H-02: a grant from a park page may go to any player of the credit's kingdom family (RT-21), and the giver may change or
- * revoke their credit for as long as it lives (RT-25). The admin-write mask (U-P3-2) covers every authority check here.
+ * grants cannot both pass the once-only allowance check (closed for API callers). Kept looseness, recorded in
+ * A grant from a park page may go to any player of the credit's kingdom family, and the giver may change or
+ * revoke their credit for as long as it lives. The admin-write mask covers every authority check here.
  *
- * Categories an automated source owns are system-only here (fix round 1): grant and PATCH answer 409, revoke stays an
+ * Categories an automated source owns are system-only here: grant and PATCH answer 409, revoke stays an
  * officer's correction. The wrapper checks authority before any state, so a refused caller gets 403 for a live, revoked or
  * archived target alike, and PATCH never raises a credit of an archived category (409).
  *
- * `authority_covered` does not apply (ruling W-22): a bonus credit is a class credit like an attendance row, not a
+ * `authority_covered` does not apply: a bonus credit is a class credit like an attendance row, not a
  * player's standing, identity or account, and the domain already limits who may take one away to the player's own park
  * officers, the defining kingdom's people and the giver (the same rule the website applies).
  */

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One active kingdom or principality with its attendance figures (GET /v2/reports/active-kingdoms). Attributes only (R-12). */
+/** One active kingdom or principality with its attendance figures (GET /v2/reports/active-kingdoms). Attributes only. */
 #[OA\Schema(
     schema: 'ReportActiveKingdom',
     description: 'One active kingdom or principality with its attendance figures (GET /v2/reports/active-kingdoms).',

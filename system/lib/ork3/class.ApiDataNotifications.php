@@ -19,7 +19,7 @@ class ApiDataNotifications extends Ork3
 
     /**
      * One page of a player's non-dismissed notifications, newest first, keyset-paginated on
-     * (created_at DESC, notification_id DESC). Notification::GetForUser has an uncapped LIMIT and no offset (P2-33).
+     * (created_at DESC, notification_id DESC). Notification::GetForUser has an uncapped LIMIT and no offset.
      *
      * The position is the id of the last notification RETURNED to the caller; the sort key is re-read here, so a
      * cursor carries nothing but an id. Every row belongs to the caller, so nothing is dropped after the query.

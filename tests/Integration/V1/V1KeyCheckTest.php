@@ -19,7 +19,7 @@ final class V1KeyProbe
 }
 
 /**
- * V-03: v1 honours an in-app key (ork_...) when one is presented, and leaves
+ * V1 honours an in-app key (ork_...) when one is presented, and leaves
  * every other call exactly as it was.
  */
 final class V1KeyCheckTest extends TestCase
@@ -181,7 +181,7 @@ final class V1KeyCheckTest extends TestCase
         $this->assertSame(42, $this->call(null)['json']['Result']['Answer']);
     }
 
-    /** V-12: a rate-limited call is a 429 under its key in ork_api_usage, as on v2, not a 400 under key 0. */
+    /** A rate-limited call is a 429 under its key in ork_api_usage, as on v2, not a 400 under key 0. */
     public function testRateLimitedCallIsRecordedAs429UnderTheKey(): void
     {
         $limited = $this->kf->seedApiKey(['rate_per_minute' => 1]);
@@ -201,7 +201,7 @@ final class V1KeyCheckTest extends TestCase
         $this->assertSame(0, (int)$rs->e4);
     }
 
-    /** V-12: a JSONService call refused by the key check is recorded, as the bridge's refusal is. */
+    /** A JSONService call refused by the key check is recorded, as the bridge's refusal is. */
     public function testJsonServiceRefusalIsRecorded(): void
     {
         $_SERVER['HTTP_X_ORK_KEY'] = 'ork_garbage';
@@ -257,7 +257,7 @@ final class V1KeyCheckTest extends TestCase
     }
 
     /**
-     * H-13 F-3: v1 honoured a key from any address, so a leaked IP-restricted key still worked (and could spend the real
+     * V1 honoured a key from any address, so a leaked IP-restricted key still worked (and could spend the real
      * integration's minute bucket) from anywhere. Outside its allow-list it is refused like any invalid key.
      */
     public function testKeyIsRefusedOutsideItsIpAllowList(): void
@@ -291,7 +291,7 @@ final class V1KeyCheckTest extends TestCase
     }
 
     /**
-     * H-13 F-3: v1 charged only the key-wide minute bucket, so one address holding a publishable key (public by design)
+     * V1 charged only the key-wide minute bucket, so one address holding a publishable key (public by design)
      * could take the whole bucket, which v2 shares, and lock the key's real users out. v1 now applies the same limits as
      * v2: the per-address sub-limit inside a publishable key, with the refund.
      */
@@ -321,7 +321,7 @@ final class V1KeyCheckTest extends TestCase
         $this->assertGreaterThan(0, $id);
     }
 
-    /** H-13 F-3: v1 never checked the daily quota (its calls count toward it, but it never refused on it). */
+    /** V1 never checked the daily quota (its calls count toward it, but it never refused on it). */
     public function testDailyQuotaAppliesOnV1(): void
     {
         $k = $this->kf->seedApiKey(['quota_per_day' => 1]);

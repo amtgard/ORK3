@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Ork\Api\RateLimit\Limits;
 
 /**
- * R-20.1: Population Explorer registry, query and .xlsx export (catalog section 13; P2-14, P2-24, P2-01d). Fixtures
+ * Population Explorer registry, query and .xlsx export (catalog section 13). Fixtures
  * are the test's own kingdom, park and players; every assertion is on that scope, so the shared sandbox's other rows
  * never enter a result.
  */

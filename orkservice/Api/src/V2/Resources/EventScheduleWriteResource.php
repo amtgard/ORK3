@@ -16,22 +16,22 @@ use Ork\Api\V2\Support\EventMapping as M;
 use Ork\Api\V2\Support\EventScheduleInput as In;
 
 /**
- * Events family, write side, part 3 (catalog section 7; Phase 3 W-11.1): one schedule item of an occurrence, created, changed
- * and deleted. Every answer is the item exactly as `GET .../schedule` presents it (EventMapping::scheduleItem, P3-14), with its new
+ * Events family, write side, part 3 (catalog section 7): one schedule item of an occurrence, created, changed
+ * and deleted. Every answer is the item exactly as `GET .../schedule` presents it (EventMapping::scheduleItem), with its new
  * `etag` (also the ETag header). The batch and copy routes are in EventScheduleBatchWriteResource, staff in EventStaffWriteResource.
  *
- * Authorisation (P3-13, P3-04). `event.cap(feast)` is "may edit the schedule or the feast items": event officers and admins, staff
+ * Authorisation. `event.cap(feast)` is "may edit the schedule or the feast items": event officers and admins, staff
  * with the schedule or manage flag (any item), and staff with only the feast flag (feast items only, which the domain checks). The
  * pair (event, occurrence) is proved by the policy; the item id in the path is proved to belong to the path occurrence by a fact
  * reference with a parent, so an unknown item or one of another occurrence is 404. A hidden draft is 404 for a refused caller.
  *
- * Domain calls (P3-06 map). The family answers FLAT on error and NESTED on success; ApiDataEventSchedule::flat_standard() makes them one
+ * Domain calls. The family answers FLAT on error and NESTED on success; ApiDataEventSchedule::flat_standard() makes them one
  * flat standard status: 0 ok, 4 -> 422 (an invalid item, the ceiling of 500 items, a lead who cannot be a lead), 5 -> 403 (not
- * allowed to edit that item or category), 1 -> 500. Domain request keys sent (P3-12), built key by key, never the body:
+ * allowed to edit that item or category), 1 -> 500. Domain request keys sent, built key by key, never the body:
  *   AddEventSchedule     Token, EventId, EventCalendarDetailId, Title, StartTime, EndTime, Location, Description, Category,
  *                        SecondaryCategory, Menu, Cost, Dietary, Allergens, Leads (only when `leads` is given)
- *   UpdateEventSchedule  the same plus ScheduleId and Seen (the If-Match version, P3-16), over the stored item overlaid with the body
- *                        (ApiDataEventSchedule::update_item, P3-11); Leads only when the body gives `leads`
+ *   UpdateEventSchedule  the same plus ScheduleId and Seen (the If-Match version), over the stored item overlaid with the body
+ *                        (ApiDataEventSchedule::update_item); Leads only when the body gives `leads`
  *   RemoveEventSchedule  Token, EventId, EventCalendarDetailId, ScheduleId (no version in the domain: the item's version is read and
  *                        compared just before the call)
  */

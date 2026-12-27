@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One question of an open attempt, without its key (W-21). Attributes only. */
+/** One question of an open attempt, without its key. Attributes only. */
 #[OA\Schema(
     schema: 'QualOpenAttemptQuestion',
     description: 'One served question and its options. Which options are correct is never included.',

@@ -18,17 +18,17 @@ use Ork\Api\V2\Support\EventPageData;
 use Ork\Api\V2\Support\EventVisibility;
 
 /**
- * Events family, write side, part 3 (catalog section 7; Phase 3 W-12): the caller's own RSVP, removing someone else's RSVP,
+ * Events family, write side, part 3 (catalog section 7): the caller's own RSVP, removing someone else's RSVP,
  * recording a sign-in at an occurrence, and reconciling past-dated sign-ins.
  *
- * Authorisation (P3-34, P3-04). The self routes act on the Principal and nobody else: the player is never a request value. They
+ * Authorisation. The self routes act on the Principal and nobody else: the player is never a request value. They
  * are `authenticated`, and a draft the caller may not see is 404 (`EventVisibility::visibleOccurrence`, which also pairs the
  * occurrence with the path event). Removing another player's RSVP is `any[event.cap(manage), event.cap(attendance)]` (the same
  * set that lists them), and the domain re-checks edit authority or the staff attendance flag with the caller's token. Sign-ins are
  * `event.cap(attendance)`, reconciliation `event(create)` whose id is proved to be the path event's by a fact reference.
- * The event policies answer 404 for a hidden draft (W-00.2).
+ * The event policies answer 404 for a hidden draft.
  *
- * Domain calls (P3-06 map) and request keys (P3-12), built key by key and never forwarded from the body:
+ * Domain calls and request keys, built key by key and never forwarded from the body:
  *   Event::SetRsvp          MIXED (flat refusal, nested success). 4 (invalid status, "Event has ended.") -> 422, 5 (a Legend) -> 403.
  *                           Token, EventCalendarDetailId, MundaneId (always the actor), Status, EndDateGate ('datetime'); never
  *                           CoerceInvalidStatus or AllowToggleOff (no coercion, no toggle-off)

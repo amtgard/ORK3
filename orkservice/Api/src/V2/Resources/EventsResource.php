@@ -16,9 +16,9 @@ use Ork\Api\V2\Support\EventMapping as M;
 use Ork\Api\V2\Support\EventVisibility;
 
 /**
- * Events family, part 1 (catalog sections 4, 5 and 7; task R-05): events and the event lists.
+ * Events family, part 1 (catalog sections 4, 5 and 7): events and the event lists.
  *
- * Drafts follow the one rule (P2-28, Ork\Api\V2\Support\EventVisibility): a single event answers 404 to a caller
+ * Drafts follow the one rule (Ork\Api\V2\Support\EventVisibility): a single event answers 404 to a caller
  * who may not see its draft; every list is published-only through \ApiDataEvents::PUBLISHED, except the kingdom's
  * event templates, which are filtered row by row so a manager's own drafts stay in their picker.
  */
@@ -217,8 +217,8 @@ final class EventsResource
                 throw new Problem(400, ErrorCodes::INVALID_CURSOR, 'Invalid cursor', 'The page this cursor continues from no longer exists; start again.');
             }
         }
-        // Replaces Event::GetEventTemplatesForKingdom (one unbounded list; P2-33). Batches of limit + 1 are read and
-        // filtered row by row (P2-28c: a draft stays only when this caller may see it) until limit + 1 visible rows are
+        // Replaces Event::GetEventTemplatesForKingdom (one unbounded list). Batches of limit + 1 are read and
+        // filtered row by row (a draft stays only when this caller may see it) until limit + 1 visible rows are
         // found or the kingdom is exhausted, so a page is full whenever visible rows remain.
         // The scan is capped at MAX_TEMPLATE_BATCHES batches: past it the page is returned short (even empty), with a cursor.
         $data = $ctx->domain(\ApiDataEvents::class);
@@ -295,8 +295,8 @@ final class EventsResource
         if (($isPark ? $facts->park_scope($id) : $facts->kingdom_scope($id)) === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, $isPark ? 'Park not found' : 'Kingdom not found');
         }
-        // Bound replacement for EventPlanning::ListCopySourceEvents, which hand-escapes `Query` (P2-30, taint rule);
-        // published events only (P2-28b, as the domain method).
+        // Bound replacement for EventPlanning::ListCopySourceEvents, which hand-escapes `Query` (taint rule);
+        // published events only (as the domain method).
         $rows = $ctx->domain(\ApiDataEvents::class)->copy_sources($isPark ? 0 : $id, $isPark ? $id : 0, isset($q['q']) ? (string) $q['q'] : null);
         return Result::collection(array_map(static fn (array $r): array => [
             'event_id' => (int) $r['event_id'],

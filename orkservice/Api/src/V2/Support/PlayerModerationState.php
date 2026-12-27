@@ -9,7 +9,7 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
 /**
- * The read-back of the player moderation writes (W-02, P3-14): the player's moderation columns, read fresh through
+ * The read-back of the player moderation writes: the player's moderation columns, read fresh through
  * `ApiDataPlayerModeration::moderation_state` (a bound primary-key read, never a cached getter or `Context::cached()`).
  * One helper for every W-02 resource, so none keeps a private copy.
  */

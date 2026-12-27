@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/EventsReadFixture.php';
 
 /**
- * R-22.1: GET /me/notifications, /me/rsvps and /me/dues-notice through the real kernel.
+ * GET /me/notifications, /me/rsvps and /me/dues-notice through the real kernel.
  * Run `php tools/api-spec/build.php` first (assertBoundary reads the built spec).
  */
 final class MeExtrasTest extends ApiTestCase

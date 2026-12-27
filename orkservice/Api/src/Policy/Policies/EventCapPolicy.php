@@ -14,7 +14,7 @@ use Ork\Api\Policy\PolicySupport;
  * EventPlanning::CanManageEventDetail for `cap` (manage|attendance|schedule|feast|create|edit) on `event`
  * and optional `occurrence`. With only an occurrence the event is the occurrence's own; when both are
  * given the occurrence must belong to the event, else 404. A refusal for an occurrence of a DRAFT event that the actor
- * may not see (EventDraftRule, the one draft rule of P2-28) is also 404, never 403.
+ * may not see (EventDraftRule, the one draft rule) is also 404, never 403.
  */
 final class EventCapPolicy extends ActorPolicy
 {

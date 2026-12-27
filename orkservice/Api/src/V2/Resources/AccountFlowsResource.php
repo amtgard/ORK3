@@ -12,14 +12,14 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 
 /**
- * Account flows (catalog section 2; task W-23): username availability.
+ * Account flows (catalog section 2): username availability.
  *
  * Enumeration. Whether a username is taken says that an account exists, and usernames are never shown to anyone but the
  * player and their officers, so the probe is rationed before anything is looked up: `Limiter::usernameAvailabilityGate`
  * (5 an hour per IP and 30 an hour per actor; it fails closed, 503, when the limiter store is down) runs first, for every
  * request that reached the handler, valid or not. The route needs a signed-in player (the website's own check needs a
  * login too). The answer is the domain's (`Player::CheckUsernameAvailable`, the same lookup CreatePlayer and SelfRegister
- * use to decide on a suffix), with the caller as the excluded player (P3-10), so your own name reads as available.
+ * use to decide on a suffix), with the caller as the excluded player, so your own name reads as available.
  */
 final class AccountFlowsResource
 {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * F-30 G-02: bin/api-maintenance.php runs the key-request expiry, the idempotency purge and
+ * Bin/api-maintenance.php runs the key-request expiry, the idempotency purge and
  * the actor-session purge as well as the audit purge, with counts in its log line.
  */
 final class ApiMaintenanceScriptTest extends TestCase
@@ -24,7 +24,7 @@ final class ApiMaintenanceScriptTest extends TestCase
     {
         require_once dirname(__DIR__, 3) . '/bin/api-maintenance.php';
         $ran = [];
-        $old = ini_set('error_log', '/dev/null'); // the failed step's error_log line (F-5) is asserted in its own test
+        $old = ini_set('error_log', '/dev/null'); // the failed step's error_log line is asserted in its own test
         $run = api_maintenance_run('', [
             'first' => function () use (&$ran) {
                 $ran[] = 'first';
@@ -79,7 +79,7 @@ final class ApiMaintenanceScriptTest extends TestCase
     }
 
     /**
-     * CL-P3D item 3: every "today" rule of API v2 reads the database clock as UTC (ApiDataAwards::db_today). The daily run and
+     * Every "today" rule of API v2 reads the database clock as UTC (ApiDataAwards::db_today). The daily run and
      * `--only=db-clock` (a deploy check) fail the step, and so exit 1, when the database clock is not UTC; nothing checks it at boot.
      */
     public function testTheDatabaseClockCheckFailsUnlessTheClockIsUtc(): void
@@ -100,7 +100,7 @@ final class ApiMaintenanceScriptTest extends TestCase
     }
 
     /**
-     * Phase 3 gate F-5: the clock check also compares the database's UNIX_TIMESTAMP() with PHP's time() (host-vs-database skew:
+     * The clock check also compares the database's UNIX_TIMESTAMP() with PHP's time() (host-vs-database skew:
      * PHP writes expiry times that the database compares with NOW()), with the same one-minute tolerance.
      */
     public function testTheDatabaseClockCheckAlsoFailsOnHostSkew(): void
@@ -122,7 +122,7 @@ final class ApiMaintenanceScriptTest extends TestCase
         $this->assertMatchesRegularExpression('/^database clock offset seconds 0, database host skew seconds -?\d+$/', $run['line']);
     }
 
-    /** Phase 3 gate F-5: a failed step writes one clear error_log line naming the step (the exit status alone went unnoticed in cron). */
+    /** A failed step writes one clear error_log line naming the step (the exit status alone went unnoticed in cron). */
     public function testAFailedStepIsWrittenToTheErrorLog(): void
     {
         require_once dirname(__DIR__, 3) . '/bin/api-maintenance.php';
@@ -144,19 +144,19 @@ final class ApiMaintenanceScriptTest extends TestCase
         $this->assertStringNotContainsString('host skew', $written, 'only the failed step is logged');
     }
 
-    /** CL-P3C item 4: the operations flagged `x-ork-audit: respondent` are read from the compiled route table. */
+    /** The operations flagged `x-ork-audit: respondent` are read from the compiled route table. */
     public function testRespondentOperationsComeFromTheRouteTable(): void
     {
         require_once dirname(__DIR__, 3) . '/bin/api-maintenance.php';
         $ops = api_maintenance_respondent_operations();
         sort($ops);
-        // CL-P3D: the respondent reads are flagged too (their usage rows); a purge finds none of their records, which is harmless.
+        // The respondent reads are flagged too (their usage rows); a purge finds none of their records, which is harmless.
         $this->assertSame(['createSurveyResponse', 'createSurveyStart', 'getSurveyDefinition', 'getSurveyEligibility', 'getSurveyResponsesMine', 'listMySurveysAvailable', 'replaceSurveyResponsesMine', 'setSurveyDraft'], $ops);
         $this->assertSame(['a'], api_maintenance_respondent_operations(['ops' => [['id' => 'a', 'audit' => 'respondent'], ['id' => 'b'], ['id' => 'c', 'audit' => 'other']]]));
     }
 
     /**
-     * CL-P3C item 4: `--only=respondent-idempotency` (hourly) removes the respondent operations' records older than the
+     * `--only=respondent-idempotency` (hourly) removes the respondent operations' records older than the
      * kernel's retention (ten minutes) and nothing else; the daily run includes the step.
      */
     public function testTheRespondentPurgeRemovesOnlyOldRespondentRecords(): void

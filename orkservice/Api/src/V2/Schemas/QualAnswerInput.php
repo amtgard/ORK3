@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One answer option inside a question body (W-20). Attributes only. */
+/** One answer option inside a question body. Attributes only. */
 #[OA\Schema(
     schema: 'QualAnswerInput',
     description: 'One answer option of a question and whether it is correct.',

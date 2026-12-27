@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Problem;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** The strict RFC 7578 parser behind PUT/PATCH uploads (W-00.1, P3-02). */
+/** The strict RFC 7578 parser behind PUT/PATCH uploads. */
 final class MultipartTest extends TestCase
 {
     private const CT = 'multipart/form-data; boundary=XyZ123';

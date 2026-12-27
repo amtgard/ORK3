@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The outcome of sending or changing a survey response (W-19.1). Attributes only. Every property is `authenticated`: the
+ * The outcome of sending or changing a survey response. Attributes only. Every property is `authenticated`: the
  * routes need a signed-in caller and describe only the caller's own response. It never carries the response id or
  * anything else that could tie the answers to a person.
  */

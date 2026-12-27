@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/players/{player_id}/milestones/{milestone_id} (W-01.3). Attributes only. PATCH merge semantics:
+ * Body of PATCH /v2/players/{player_id}/milestones/{milestone_id}. Attributes only. PATCH merge semantics:
  * an absent property is left unchanged; none can be cleared.
  */
 #[OA\Schema(

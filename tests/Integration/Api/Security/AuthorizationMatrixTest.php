@@ -12,7 +12,7 @@ use Ork\Api\Policy\PolicyRegistry;
 use Ork\Api\Policy\PolicySupport;
 
 /**
- * H-02: authorization and object-reference suite (plan docs/api-v2/plan/02-phase-4-hardening.md, H-02).
+ * Authorization and object-reference suite (plan docs/api-v2/plan/02-phase-4-hardening.md).
  *
  * Data-driven off the compiled route table: every operation whose policy is not `public` or `key` is one case of
  * testRouteMatrix. On a TwoKingdomFixture (kingdoms A and B, principality P under A), each case builds a
@@ -30,7 +30,7 @@ use Ork\Api\Policy\PolicySupport;
  * The expectations live in two tables: POLICIES (policy name => who is refused, with what status, who passes) and
  * OPS (by operation id, for every route whose policy is `domain`, uses a fact reference or combines policies; and
  * for the RT-table rulings). A new policy name, or a new domain / fact / combinator route, with no entry fails the
- * suite, and so does an OPS row for an operation that is not compiled. The RT rulings of the plan (RT-1 to RT-45)
+ * suite, and so does an OPS row for an operation that is not compiled. The RT rulings of the plan
  * are asserted by operation id in the testRt* methods (the suite asserts the ruling; it does not "fix" it); the rows
  * that are a race or a limit, not a refusal, are recorded where they would be asserted, with the reason.
  *
@@ -102,7 +102,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
      * An OPS row may also only tune a policy-only route (its POLICIES row still applies under it).
      * Required for every `domain` route, every route whose policy uses a fact reference, and every any/all tree.
      * Parent-bound facts (`parent:`) are read only after the policy allows, so a refusal is the leaf's own 403;
-     * parentless facts are read first, so any refusal is 404 (G-05).
+     * parentless facts are read first, so any refusal is 404.
      */
     private const OPS = [
         // --- combinators without facts -------------------------------------------------------------------------
@@ -115,7 +115,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'updateEventBanner' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'listEventOccurrenceRsvps' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'removeEventOccurrenceRsvp' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
-        // RT-18: the event.cap branch has no event, so a refusal is 404 even for a real park or kingdom.
+        // The event.cap branch has no event, so a refusal is 404 even for a real park or kingdom.
         'createAttendanceLink' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true, 'rt' => 'RT-18',
             'shape' => ['body' => ['event_id' => null, 'occurrence_id' => null]]],
         'listAttendanceLinks' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true, 'rt' => 'RT-18',
@@ -128,7 +128,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'setPlayerHeraldry' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
         'setPlayerImage' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
         'updatePlayerBanner' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2'], 'down' => true],
-        // RT-16: both branches deny for a real kingdom (403); see testRt16 for the unknown-kingdom 404.
+        // Both branches deny for a real kingdom (403); see testRt16 for the unknown-kingdom 404.
         'listPlayerQualAttempts' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2', 'A.parkOfficer'], 'down' => true, 'rt' => 'RT-16'],
         'listPlayerQualResults' => ['status' => 403, 'correct' => 'A.member', 'also' => ['A.member2', 'A.parkOfficer'], 'down' => true, 'rt' => 'RT-16'],
 
@@ -173,14 +173,14 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'deleteUnitMember' => ['status' => 403, 'correct' => 'A.unitOwner', 'also' => ['A.kingdomOfficer']],
         'updateUnitMember' => ['status' => 403, 'correct' => 'A.unitOwner', 'also' => ['A.kingdomOfficer']],
 
-        // --- parentless facts: the row is read first, so every refusal is 404 (G-05) ----------------------------
+        // --- parentless facts: the row is read first, so every refusal is 404 ----------------------------
         'deleteAttendance' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
         'updateAttendance' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true],
-        // RT-24: a player may change the class on any of their own attendance rows.
+        // A player may change the class on any of their own attendance rows.
         'updateMyAttendance' => ['status' => 404, 'correct' => 'A.member', 'also' => ['A.member2', 'A.kingdomOfficer'], 'rt' => 'RT-24'],
         'createQualOpenAttemptAnswer' => ['status' => 404, 'correct' => 'A.member', 'also' => ['A.member2', 'A.kingdomOfficer']],
         'createQualOpenAttemptCheck' => ['status' => 404, 'correct' => 'A.member', 'also' => ['A.member2', 'A.kingdomOfficer']],
-        // RT-15: qual_question / qual_set are parentless facts and answer 404 on any refusal.
+        // Qual_question / qual_set are parentless facts and answer 404 on any refusal.
         'createQualQuestionDuplicate' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true, 'rt' => 'RT-15'],
         'createQualQuestionStatsReset' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true, 'rt' => 'RT-15'],
         'deleteQualQuestionReports' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true, 'rt' => 'RT-15'],
@@ -203,11 +203,11 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'moveSurveyQuestion' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
         'setSurveyQuestionOptions' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
         'updateSurveyQuestion' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
-        // RT-27: the subject is a parentless fact on a public row, so a refusal is 404 although the row visibly exists.
+        // The subject is a parentless fact on a public row, so a refusal is 404 although the row visibly exists.
         'setParkActive' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true, 'rt' => 'RT-27'],
         'setPlayerSuspension' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true, 'rt' => 'RT-27'],
         'createRecommendationClusterResolution' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'also' => ['A.member'], 'down' => true, 'rt' => 'RT-27'],
-        // RT-27 and RT-29: a park officer may move a player of ANY kingdom into their own park ('swap' => 'allow').
+        // A park officer may move a player of ANY kingdom into their own park ('swap' => 'allow').
         'movePlayer' => ['status' => 404, 'correct' => 'A.parkOfficer', 'also' => ['A.member'], 'down' => true, 'swap' => 'allow', 'rt' => 'RT-27, RT-29'],
         'deleteAttendanceLink' => ['status' => 404, 'correct' => 'A.parkOfficer', 'also' => ['A.member'], 'down' => true],
         'deleteRecommendationSecond' => ['status' => 404, 'correct' => 'A.parkOfficer', 'also' => ['A.member'], 'down' => true],
@@ -218,7 +218,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'deleteSurveyCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
         'setSurveyCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
         'getSurveyCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'rt' => 'RT-15'],
-        // RT-23: the recommendation's author or recipient may dismiss it.
+        // The recommendation's author or recipient may dismiss it.
         'deleteRecommendation' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-23', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']]],
         'deleteRecommendationSnooze' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']]],
         'passRecommendationToLocal' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']],
@@ -230,17 +230,17 @@ final class AuthorizationMatrixTest extends ApiTestCase
             'shape' => ['body' => ['kingdom_id' => '@kingdom']]],
         'setRecommendationVisibility' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']],
             'shape' => ['body' => ['monarchy_only' => true]]],
-        // Only the recommender may change the reason. RT-44: an empty PATCH answers 200 to whoever may see the row (testRt44).
+        // Only the recommender may change the reason. An empty PATCH answers 200 to whoever may see the row (testRt44).
         'updateRecommendation' => ['status' => 403, 'correct' => 'A.author', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']],
             'shape' => ['body' => ['reason' => 'H02 reason']], 'rt' => 'RT-44'],
-        // RT-1, RT-2, RT-5: bonus credit reads.
+        // Bonus credit reads.
         'getBonusCreditCategoryAllowance' => ['status' => 403, 'correct' => 'A.parkOfficer', 'real' => true, 'rt' => 'RT-1, RT-2, RT-5'],
         'listBonusCreditCategoryCredits' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'rt' => 'RT-2, RT-5'],
         'getKingdomBonusCreditOutsideSetting' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'rt' => 'RT-5'],
         'listKingdomBonusCreditGranters' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'rt' => 'RT-5'],
         'listBonusCreditCategories' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'rt' => 'RT-5'],
 
-        // --- W-22 bonus credit writes (RT-21, RT-25, RT-30 .. RT-34) and W-25 ----------------------------------
+        // --- W-22 bonus credit writes (RT-30 .. RT-34) and W-25 ----------------------------------
         'createBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'ok' => 201, 'rt' => 'RT-33'],
         'archiveBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'bonus_category']]],
         'restoreBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'archived_category']]],
@@ -249,11 +249,11 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'deleteKingdomBonusCreditAdoption' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'adopted_ork_category']]],
         'setKingdomBonusCreditOutsideSetting' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33', 'shape' => ['body' => ['accepts_outside' => true]]],
         'createKingdomBonusCreditGranter' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'ok' => 201, 'rt' => 'RT-33, RT-34', 'shape' => ['body' => ['player_id' => '@member2']]],
-        // RT-33: kingdom(create) over a parent-bound fact, so a masked admin gets insufficient_scope here, not forbidden.
+        // Kingdom(create) over a parent-bound fact, so a masked admin gets insufficient_scope here, not forbidden.
         'deleteKingdomBonusCreditGranter' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true, 'rt' => 'RT-33'],
-        // RT-21: from a park host a credit may go to any player of the credit's kingdom family. RT-30: also to oneself.
+        // From a park host a credit may go to any player of the credit's kingdom family. Also to oneself.
         'createPlayerBonusCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'ok' => 201, 'rt' => 'RT-21, RT-22, RT-30, RT-31, RT-33, RT-34'],
-        // RT-25, RT-32: the giver may edit (also move between classes) or revoke indefinitely.
+        // The giver may edit (also move between classes) or revoke indefinitely.
         'updateBonusCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-25, RT-31, RT-32, RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_id' => 'bonus_credit']],
             'shape' => ['body' => ['class_id' => 2]]],
         'deleteBonusCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-25, RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_id' => 'bonus_credit']]],
@@ -554,33 +554,33 @@ final class AuthorizationMatrixTest extends ApiTestCase
     //                 admitted at all.
     //   RT-41 (caches) the website option lists and the GET /awards HTTP cache expire on their own (20 min, 1 h).
     //   RT-42         CLI jobs, not routes: asserted only as "no route reaches ApiDataJobs".
-    //   RT-43 (usage) the no-key usage bucket for respondent calls: UsageRecorder's tests (CL-P3D); here the flag set.
+    //   RT-43 (usage) the no-key usage bucket for respondent calls: UsageRecorder's tests; here the flag set.
 
-    /** RT-1, RT-2, RT-3, RT-4, RT-5: bonus credit reads (website parity). */
+    /** Bonus credit reads (website parity). */
     public function testRt01To05BonusCreditReads(): void
     {
         $A = self::$world->sides['A'];
         $B = self::$world->sides['B'];
         $unknown = 2147000000;
-        // RT-1: any park officer of the DEFINING kingdom reads any player's holdings, even a player of another kingdom.
+        // Any park officer of the DEFINING kingdom reads any player's holdings, even a player of another kingdom.
         $this->assertSame(200, $this->api('GET', "/v2/bonus-credit-categories/{$A['bonus_category']}/allowance", 'A.parkOfficer', 'credits:read', ['query' => ['player_id' => (string) $B['member']]])->status);
-        // RT-2: an unknown category is 404 before authority; an existing one the caller may not read is 403.
+        // An unknown category is 404 before authority; an existing one the caller may not read is 403.
         foreach (["/v2/bonus-credit-categories/%d/allowance", "/v2/bonus-credit-categories/%d/credits"] as $path) {
             $q = ['query' => ['player_id' => (string) $A['member']]];
             $this->assertSame(404, $this->api('GET', sprintf($path, $unknown), 'B.kingdomOfficer', 'credits:read', $q)->status, $path);
             $this->assertSame(403, $this->api('GET', sprintf($path, $A['bonus_category']), 'B.kingdomOfficer', 'credits:read', $q)->status, $path);
         }
-        // RT-3: a granter of ONE category (A.author, no grant) reaches every category of the kingdom from its host page.
+        // A granter of ONE category (A.author, no grant) reaches every category of the kingdom from its host page.
         $host = ['query' => ['kingdom_id' => (string) $A['kingdom']]];
         $this->assertSame(200, $this->api('GET', "/v2/bonus-credit-categories/{$A['bonus_category2']}/credits", 'A.author', 'credits:read', $host)->status);
         $this->assertSame(403, $this->api('GET', "/v2/bonus-credit-categories/{$A['bonus_category2']}/credits", 'A.member', 'credits:read', $host)->status);
-        // RT-4: policy `admin` with scope credits:read: an ORK admin passes without admin:read.
+        // Policy `admin` with scope credits:read: an ORK admin passes without admin:read.
         $op = $this->compiledRoute('listBonusCreditCategoryAdoptions');
         $this->assertSame(['credits:read', ['name' => 'admin']], [$op['scope'], $op['policy']]);
         $req = ['method' => 'GET', 'path' => "/v2/bonus-credit-categories/{$A['bonus_category']}/adoptions", 'query' => [], 'body' => null, 'headers' => [], 'write' => false];
         $this->assertReached($this->send($op, $req, 'admin', true, $this->key(['credits:read'])), 'RT-4 admin without admin:read');
         $this->assertRefused($this->send($op, $req, 'A.kingdomOfficer', false), 403, 'RT-4 a kingdom officer', 'policy');
-        // RT-5: existence is checked after the gate: a refused caller gets 403 for a missing kingdom or player; an admin 404.
+        // Existence is checked after the gate: a refused caller gets 403 for a missing kingdom or player; an admin 404.
         foreach (["/v2/kingdoms/$unknown/bonus-credit-outside-setting", "/v2/kingdoms/$unknown/bonus-credit-granters"] as $path) {
             $this->assertSame(403, $this->api('GET', $path, 'B.member', 'credits:read')->status, $path);
             $this->assertSame(404, $this->api('GET', $path, 'admin', 'credits:read')->status, $path);
@@ -598,7 +598,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         }
     }
 
-    /** RT-6: peers are ungated on a private kingdom. RT-7: a non-officer gets their own count there (mine_only). */
+    /** Peers are ungated on a private kingdom. A non-officer gets their own count there (mine_only). */
     public function testRt06Rt07PrivateKingdomRecommendations(): void
     {
         $q = self::$world->privateKingdom();
@@ -609,7 +609,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertTrue($this->json($r)['data']['mine_only'] ?? null, 'RT-7: mine_only');
     }
 
-    /** RT-8: every kingdom's beltline report for any signed-in reports:read caller; one player's beltline is self_or_officer. */
+    /** Every kingdom's beltline report for any signed-in reports:read caller; one player's beltline is self_or_officer. */
     public function testRt08Beltline(): void
     {
         $A = self::$world->sides['A'];
@@ -619,7 +619,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame(403, $this->api('GET', "/v2/players/{$A['member']}/beltline", 'B.member', 'players:sensitive')->status);
     }
 
-    /** RT-9: officer lists and the directory are public or key; one player's officer roles are self_or_officer. */
+    /** Officer lists and the directory are public or key; one player's officer roles are self_or_officer. */
     public function testRt09OfficerLists(): void
     {
         $A = self::$world->sides['A'];
@@ -630,7 +630,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame(403, $this->api('GET', "/v2/players/{$A['member']}/officer-roles", 'B.member', 'players:sensitive')->status);
     }
 
-    /** RT-10: listPlayerAwards lists revoked rows still held by the player (parity). */
+    /** ListPlayerAwards lists revoked rows still held by the player (parity). */
     public function testRt10RevokedAwardsAreListed(): void
     {
         $A = self::$world->sides['A'];
@@ -639,7 +639,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertContains($A['revoked_award'], array_column($this->json($r)['data'], 'player_award_id'));
     }
 
-    /** RT-11: /recap/* is public (it names draft events in its top and milestone lists; accepted, not asserted here). */
+    /** /recap/* is public (it names draft events in its top and milestone lists; accepted, not asserted here). */
     public function testRt11RecapIsPublic(): void
     {
         $seen = 0;
@@ -652,7 +652,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertGreaterThan(0, $seen);
     }
 
-    /** RT-12: the population registry answers any signed-in caller for any existing kingdom. */
+    /** The population registry answers any signed-in caller for any existing kingdom. */
     public function testRt12PopulationRegistryAnyKingdom(): void
     {
         $A = self::$world->sides['A'];
@@ -661,7 +661,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame('authenticated', $this->compiledRoute('queryReportsPopulation')['policy']['name']);
     }
 
-    /** RT-13: an admin whose key lacks admin:read still sees a draft event; another kingdom's officer gets 404. */
+    /** An admin whose key lacks admin:read still sees a draft event; another kingdom's officer gets 404. */
     public function testRt13AdminSeesDraftsWithoutAdminRead(): void
     {
         $A = self::$world->sides['A'];
@@ -672,7 +672,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
     }
 
     /**
-     * RT-14: a mismatched event and occurrence is 404 even for a refused caller; every event-scoped write answers 404 to
+     * A mismatched event and occurrence is 404 even for a refused caller; every event-scoped write answers 404 to
      * a refused caller of a draft they may not see (policy routes and the self RSVP routes alike), and so does
      * POST /events with a hidden copy_from.
      */
@@ -719,7 +719,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame($before, self::$world->fingerprint());
     }
 
-    /** RT-15: a survey path reference is 403 for an existing (draft) survey and 404 for an unknown one. */
+    /** A survey path reference is 403 for an existing (draft) survey and 404 for an unknown one. */
     public function testRt15SurveyReferences(): void
     {
         $A = self::$world->sides['A'];
@@ -734,7 +734,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame(404, $this->api('GET', "/v2/qual-questions/{$A['qual_question']}", 'B.kingdomOfficer', 'qualtests:manage')->status);
     }
 
-    /** RT-16: a non-manager gets 404 for an unknown kingdom_id and 403 for a real one (the any[...] branches); self passes. */
+    /** A non-manager gets 404 for an unknown kingdom_id and 403 for a real one (the any[...] branches); self passes. */
     public function testRt16PlayerQualResults(): void
     {
         $A = self::$world->sides['A'];
@@ -747,7 +747,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         }
     }
 
-    /** RT-17: listCourts with no scope is 404 from the policy. */
+    /** ListCourts with no scope is 404 from the policy. */
     public function testRt17CourtsWithoutScope(): void
     {
         $op = $this->compiledRoute('listCourts');
@@ -755,7 +755,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertRefused($this->send($op, $req, 'A.kingdomOfficer', false), 404, 'RT-17', 'policy');
     }
 
-    /** RT-18: listAttendanceLinks gives a stranger 404 for a real park (stricter than the domain). */
+    /** ListAttendanceLinks gives a stranger 404 for a real park (stricter than the domain). */
     public function testRt18AttendanceLinksStranger(): void
     {
         $A = self::$world->sides['A'];
@@ -765,7 +765,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertReached($this->send($op, $req, 'A.parkOfficer', true), 'RT-18 the park officer');
     }
 
-    /** RT-19: every `admin` route needs its admin:* scope, so an admin on a key without it gets 403 insufficient_scope. */
+    /** Every `admin` route needs its admin:* scope, so an admin on a key without it gets 403 insufficient_scope. */
     public function testRt19AdminRoutesNeedTheirScope(): void
     {
         $nonAdminScope = [];
@@ -786,7 +786,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame(['listBonusCreditCategoryAdoptions'], $nonAdminScope);
     }
 
-    /** RT-20: only admin routes keep the domain's memcached flush; the kingdom configuration write goes through set_configuration. */
+    /** Only admin routes keep the domain's memcached flush; the kingdom configuration write goes through set_configuration. */
     public function testRt20NoFlushOnNonAdminRoutes(): void
     {
         foreach (['createKingdom', 'setKingdomParent', 'setKingdomActive'] as $id) {
@@ -801,8 +801,8 @@ final class AuthorizationMatrixTest extends ApiTestCase
     }
 
     /**
-     * RT-21: from a park host page a credit may go to a player of the credit's kingdom family (a principality player).
-     * RT-25, RT-32: the giver (no grant at all) may still edit the credit they gave, move it between classes again and
+     * From a park host page a credit may go to a player of the credit's kingdom family (a principality player).
+     * The giver (no grant at all) may still edit the credit they gave, move it between classes again and
      * again, and revoke it.
      */
     public function testRt21Rt25Rt32BonusCreditWrites(): void
@@ -825,7 +825,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertNotNull(self::$world->row('bonus_credit', 'bonus_credit_id', $credit)['revoked_at']);
     }
 
-    /** RT-30: an officer or a granter may grant a bonus credit to themself (website parity). */
+    /** An officer or a granter may grant a bonus credit to themself (website parity). */
     public function testRt30SelfGrant(): void
     {
         $A = self::$world->sides['A'];
@@ -848,7 +848,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
     }
 
     /**
-     * RT-33: an ORK admin on a key without admin:write is judged by real grants: 403 insufficient_scope on the granter
+     * An ORK admin on a key without admin:write is judged by real grants: 403 insufficient_scope on the granter
      * DELETE (policy kingdom(create)), 403 forbidden on the ten bonus `domain` writes. Category and credit ids are
      * enumerable there (404 unknown, 403 existing, as RT-2); the granter DELETE is parent-bound, so a refused caller gets
      * 403 for any granter id, and a grant naming an unknown category is 422 on body.bonus_credit_category_id.
@@ -887,7 +887,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
     }
 
     /**
-     * RT-34: a category a survey owns is system-only: 409 on grant, PATCH, archive, restore and granter add, with no
+     * A category a survey owns is system-only: 409 on grant, PATCH, archive, restore and granter add, with no
      * row changed; revoke stays open, and so do adopting and withdrawing an Amtgard-wide one (withdraw is 409 only while
      * the survey's credit is on in the kingdom: BonusCreditSourceGuardTest).
      */
@@ -917,7 +917,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
     }
 
     /**
-     * RT-35: the self-registration write takes no key at all; a signed-in caller is refused 409 before the link or the
+     * The self-registration write takes no key at all; a signed-in caller is refused 409 before the link or the
      * body is looked at; a caller with neither key nor session reaches the link check (404 for a dead link).
      */
     public function testRt35SelfRegistrationIsKeyless(): void
@@ -934,7 +934,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame($before, self::$world->fingerprint());
     }
 
-    /** RT-36: a retired park takes no self-registration link (409, stricter than the website); nothing is written. */
+    /** A retired park takes no self-registration link (409, stricter than the website); nothing is written. */
     public function testRt36RetiredParkLink(): void
     {
         $A = self::$world->sides['A'];
@@ -947,7 +947,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
     }
 
     /**
-     * RT-37: the username check needs a signed-in caller; the caller's own name reads as available, another's as taken;
+     * The username check needs a signed-in caller; the caller's own name reads as available, another's as taken;
      * the answer's data does not echo the name (the self link is the request path and does carry it).
      */
     public function testRt37UsernameAvailability(): void
@@ -964,7 +964,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         }
     }
 
-    /** RT-38: geocoding needs a signed-in caller (the allowance is per actor); the buckets are GeocodeTest's. */
+    /** Geocoding needs a signed-in caller (the allowance is per actor); the buckets are GeocodeTest's. */
     public function testRt38GeocodeNeedsAnActor(): void
     {
         $this->assertSame('authenticated', $this->compiledRoute('getGeocode')['policy']['name']);
@@ -972,7 +972,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame([401, 'actor_required'], [$r->status, $this->json($r)['code'] ?? null]);
     }
 
-    /** RT-39: the IdP claim routes take the IdP's own key and no actor: a Bearer is 403; an acting key never holds the scope. */
+    /** The IdP claim routes take the IdP's own key and no actor: a Bearer is 403; an acting key never holds the scope. */
     public function testRt39IdpClaimsRefuseActors(): void
     {
         $this->assertContains('idp:integration', \Ork\Api\Auth\Scopes::ACTS_AS_OWNER_FORBIDDEN);
@@ -989,7 +989,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         }
     }
 
-    /** RT-40: DELETE /me/notifications dismisses all of the caller's own notifications without ?confirm=true, and no one else's. */
+    /** DELETE /me/notifications dismisses all of the caller's own notifications without ?confirm=true, and no one else's. */
     public function testRt40DismissAllOwnNotifications(): void
     {
         $A = self::$world->sides['A'];
@@ -1008,7 +1008,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
     }
 
     /**
-     * RT-41: the award catalogue is admin-only (admin:write); an award still referenced is not deleted; a reserved name
+     * The award catalogue is admin-only (admin:write); an award still referenced is not deleted; a reserved name
      * cannot be taken (case and spacing ignored); is_ladder is not writable after create. Each refusal changes nothing.
      */
     public function testRt41AwardCatalogue(): void
@@ -1035,7 +1035,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame($row, self::$world->row('award', 'award_id', $award), 'RT-41: the award row is unchanged');
     }
 
-    /** RT-42: the two CLI jobs are reachable from no route (they run from bin/ only). */
+    /** The two CLI jobs are reachable from no route (they run from bin/ only). */
     public function testRt42JobsAreNotRoutes(): void
     {
         $classes = [];
@@ -1048,7 +1048,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         }
     }
 
-    /** RT-43: exactly the 8 surveys:respond operations are respondent-audited (the no-key usage bucket, no last_used_at). */
+    /** Exactly the 8 surveys:respond operations are respondent-audited (the no-key usage bucket, no last_used_at). */
     public function testRt43RespondentOperations(): void
     {
         $flagged = [];
@@ -1083,7 +1083,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
     }
 
     /**
-     * RT-45 (H-13 R-1, accepted as website parity; W-03 ruling): the award writes (ApiDataAwards revoke, revoke-all,
+     * RT-45 (accepted as website parity): the award writes (ApiDataAwards revoke, revoke-all,
      * delete, update) do not call authority_covered, so a park officer may strip the awards of a Monarch homed in their
      * park: an EDIT-level park officer revokes them all, a park officer with create revokes, changes and deletes single
      * records. The same officers are refused editing (updatePlayer) and deactivating (setPlayerActive) that Monarch (403).
@@ -1136,7 +1136,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame([1, 1], [$revoked($three), $revoked($four)]);
     }
 
-    /** RT-23: the recommendation's author or recipient may dismiss it; a stranger may not. */
+    /** The recommendation's author or recipient may dismiss it; a stranger may not. */
     public function testRt23AuthorOrRecipientDismisses(): void
     {
         $A = self::$world->sides['A'];
@@ -1150,7 +1150,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertNotNull(self::$world->row('recommendations', 'recommendations_id', $byAuthor)['deleted_at']);
     }
 
-    /** RT-24: a player may change the class on any of their own attendance rows; another player's row is 404. */
+    /** A player may change the class on any of their own attendance rows; another player's row is 404. */
     public function testRt24OwnAttendanceClass(): void
     {
         $A = self::$world->sides['A'];
@@ -1167,7 +1167,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
     }
 
     /**
-     * RT-26, RT-29: a park officer moves an ordinary player of ANOTHER kingdom into their own park; the move resets
+     * A park officer moves an ordinary player of ANOTHER kingdom into their own park; the move resets
      * `waivered`; the officer may then set that player's credentials. A player holding a grant stays protected.
      */
     public function testRt26Rt29MoveFromAnyKingdom(): void
@@ -1188,7 +1188,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertSame($B['park'], (int) self::$world->row('mundane', 'mundane_id', $B['parkOfficer'])['park_id']);
     }
 
-    /** RT-27: a refused caller gets 404 for a player or park that visibly exists. */
+    /** A refused caller gets 404 for a player or park that visibly exists. */
     public function testRt27ParentlessFactOnPublicRow(): void
     {
         $A = self::$world->sides['A'];
@@ -1199,7 +1199,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
     }
 
     /**
-     * RT-28: on every write an ORK admin passes only through the global-admin grant, a key without admin:write is 403
+     * On every write an ORK admin passes only through the global-admin grant, a key without admin:write is 403
      * insufficient_scope; with admin:write it passes; an admin who also holds a real grant passes without it; reads
      * are unchanged. Writes an admin passes WITHOUT the cascade (authenticated, domain, link_token) are unaffected.
      */

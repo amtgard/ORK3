@@ -8,7 +8,7 @@ use OpenApi\Attributes as OA;
 
 /**
  * One player on a kingdom or park roster (GET /v2/kingdoms/{kingdom_id}/players, /v2/parks/{park_id}/players).
- * Attributes only. Each row is evaluated against its own player (P2-16), so the named name rules and the officer
+ * Attributes only. Each row is evaluated against its own player, so the named name rules and the officer
  * tier follow that player's opt-ins and the viewer's authority over that player's home park or kingdom.
  */
 #[OA\Schema(

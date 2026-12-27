@@ -9,11 +9,11 @@ use Ork\Api\Kernel\DomainResult;
 use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
-/** The occurrence page bundle read shared by the Events resources (R-05): the occurrence bundle and its staff list. */
+/** The occurrence page bundle read shared by the Events resources: the occurrence bundle and its staff list. */
 final class EventPageData
 {
     /**
-     * EventPlanning::GetOccurrencePageData (P2-30). It is FLAT on error (InvalidParameter, BadToken, NoAuthorization:
+     * EventPlanning::GetOccurrencePageData. It is FLAT on error (InvalidParameter, BadToken, NoAuthorization:
      * `['Status' => int, ...]`) and NESTED on success (`['Status' => Success(), ...]`), so the shape is told apart by
      * `is_array($r['Status'])`. It applies the draft rule itself; the caller ran EventVisibility first, so a refusal
      * here (a race with a status change) is answered 404 like the pre-check, never 401/403. So is BadToken (2) for a
@@ -48,7 +48,7 @@ final class EventPageData
 
     /**
      * A domain result that is FLAT on error (InvalidParameter, BadToken, NoAuthorization: `['Status' => int, ...]`) and
-     * NESTED on success (`['Status' => Success(), ...]`), told apart by `is_array($r['Status'])` (P2-30): the success
+     * NESTED on success (`['Status' => Success(), ...]`), told apart by `is_array($r['Status'])`: the success
      * branch through DomainResult::nested, the error branch through DomainResult::flat.
      */
     public static function mixed(mixed $r): DomainResult

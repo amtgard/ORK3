@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W01WriteFixture.php';
 
 /**
- * W-01.3: custom milestone writes (POST/PATCH/DELETE /v2/players/{player_id}/milestones[/{milestone_id}]) through the
+ * Custom milestone writes (POST/PATCH/DELETE /v2/players/{player_id}/milestones[/{milestone_id}]) through the
  * real kernel and the compiled routes (run `php tools/api-spec/build.php` first). Counts are scoped to fixture players.
  */
 final class PlayerMilestonesWriteTest extends ApiTestCase

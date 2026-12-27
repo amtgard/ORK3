@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Support;
 /**
  * Maps the `ReleaseFeatureUtilization` tree to the `AdminReleaseUtilization` schema (plain arrays and scalars, so it can be
  * cached). Every list is cut to its schema's `maxItems` (the constants below), so the answer stays on-spec however large
- * the data grows; a link tile that was cut says so in `truncated` (wave 3D review T-1: a tile listing every row of a
+ * the data grows; a link tile that was cut says so in `truncated` (a tile listing every row of a
  * table passed 500 links on a busy database). The tree is one cached report, not a paged list, so a cut is the answer.
  */
 final class AdminReleaseMapping

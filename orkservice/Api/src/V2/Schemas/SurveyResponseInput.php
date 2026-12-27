@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/surveys/{survey_id}/responses (W-19.1). Attributes only. The respondent is always the caller. */
+/** Body of POST /v2/surveys/{survey_id}/responses. Attributes only. The respondent is always the caller. */
 #[OA\Schema(
     schema: 'SurveyResponseInput',
     description: 'The caller\'s answers and how much of their ORK data the response may carry.',

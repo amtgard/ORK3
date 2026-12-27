@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The kingdom recommendations badge count (R-15). Attributes only. */
+/** The kingdom recommendations badge count. Attributes only. */
 #[OA\Schema(
     schema: 'RecommendationCount',
     description: 'How many live recommendations of a kingdom the caller may see.',

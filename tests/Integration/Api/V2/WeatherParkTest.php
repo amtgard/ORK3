@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../../Support/WeatherReadFixture.php';
 
 /**
- * R-07.2: park weather (cached reader) and the two archive routes (peek first, caps, no upstream calls). No test
+ * Park weather (cached reader) and the two archive routes (peek first, caps, no upstream calls). No test
  * reaches an upstream weather service: the archive cache is an in-memory stub, and the one test that lets
  * Weather::archive_for_coords run sets its 429 cooldown first, which returns before any socket is opened.
  */

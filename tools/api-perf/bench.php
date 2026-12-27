@@ -1,7 +1,7 @@
 <?php
 
 /**
- * API v2 performance bench (H-08). CLI only; writes nothing to any database.
+ * API v2 performance bench. CLI only; writes nothing to any database.
  *
  * Run it in the PHP 8.1 app container with opcache on, so table loads are measured the way PHP-FPM serves them:
  *

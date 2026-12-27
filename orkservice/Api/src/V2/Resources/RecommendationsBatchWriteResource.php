@@ -14,10 +14,10 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\RecommendationWriteSupport;
 
 /**
- * Recommendations write, part 4 (catalog section 10, W-15.4): the Recommendations Manager's bulk actions, and closing
+ * Recommendations write, part 4 (catalog section 10): the Recommendations Manager's bulk actions, and closing
  * the recommendations an award fulfilled.
  *
- * Batches (P3-38e): policy `court.scope` on the body's kingdom and park, the pair the website's Manager route carries
+ * Batches: policy `court.scope` on the body's kingdom and park, the pair the website's Manager route carries
  * (controller.Recommendations.php bulk, Court::canManage). Each id is then handled exactly as its single operation
  * handles it, and answers on its own (per-id `ok` or the error code that operation would give): it must lie in the
  * batch's scope (the recipient homed in the park, or in the kingdom or a principality its lists fold in; stricter
@@ -25,14 +25,14 @@ use Ork\Api\V2\Support\RecommendationWriteSupport;
  * private-kingdom answer is asked once per kingdom), and then the same ApiDataRecommendations call. Out of scope,
  * unknown and hidden all read `not_found`. At most 1000 ids (the schema), no repeats.
  *
- * Cluster resolutions (P3-38d): policy any[kingdom create, park create] over the player of `body.player_id`, a
- * fact-derived subject, so every refusal is 404 (P3-21, H-02 RT-27). When the player's kingdom keeps recommendations
+ * Cluster resolutions: policy any[kingdom create, park create] over the player of `body.player_id`, a
+ * fact-derived subject, so every refusal is 404. When the player's kingdom keeps recommendations
  * private, the caller also needs kingdom create there (the read gate's private-kingdom step; 404 otherwise).
  * ApiDataRecommendations::resolve_cluster checks the award is the player's, needs a grant of the honor dated on or
  * after the oldest open recommendation (409), closes only the recommendations the caller may see that the grant
  * fulfilled (made on or before it), and runs under the honor's grant lock.
  *
- * Domain request keys (P3-12): as the single operations (W-15.1, W-15.2) per action, snooze with ScopeKingdomId and
+ * Domain request keys: as the single operations per action, snooze with ScopeKingdomId and
  * ScopeParkId 0 for a kingdom batch or ScopeParkId for a park batch; cluster resolution
  * Player::grant_recommendation_by_id per closed member.
  */
@@ -139,8 +139,8 @@ final class RecommendationsBatchWriteResource extends RecommendationMapping
         $playerId = (int) $in['player_id'];
         $kaId = (int) $in['kingdom_award_id'];
         $rank = (int) ($in['rank'] ?? 0);
-        // The read gate's private-kingdom step (requireVisible, P2-13) for the whole cluster: the recipient's kingdom
-        // keeps its recommendations private, so only its create officers may close them (404 otherwise, fix round 1 I-3).
+        // The read gate's private-kingdom step (requireVisible) for the whole cluster: the recipient's kingdom
+        // keeps its recommendations private, so only its create officers may close them (404 otherwise).
         $scope = $ctx->playerScope($playerId);
         if ($scope !== null && !self::recsPublic($ctx, (int) $scope['kingdom_id'])) {
             $ctx->authorize(['name' => 'kingdom', 'id' => ['fact' => 'player', 'id' => 'body.player_id', 'field' => 'kingdom_id'], 'role' => 'create'], true);

@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 require_once dirname(__DIR__, 2) . '/Support/V1Harness.php';
 
 /**
- * V-05: the Deprecation and Link headers on real v1 responses (php-cgi), with
+ * The Deprecation and Link headers on real v1 responses (php-cgi), with
  * ORK_API_V1_DEPRECATION_DATE set and empty. The body is never altered, and no
  * response ever carries Sunset.
  */
@@ -75,7 +75,7 @@ final class V1DeprecationHeadersTest extends TestCase
     }
 
     /**
-     * V-12: a cross-origin browser client (mORK's WebView) can read a response
+     * A cross-origin browser client (mORK's WebView) can read a response
      * header only when the response names it in Access-Control-Expose-Headers.
      * nginx adds CORS headers to preflights only, so the hook sends it.
      */
@@ -87,7 +87,7 @@ final class V1DeprecationHeadersTest extends TestCase
         }
     }
 
-    /** V-12: a call refused by a hook (invalid ork_ key) is still a v1 response and carries the headers. */
+    /** A call refused by a hook (invalid ork_ key) is still a v1 response and carries the headers. */
     public function testRefusedCallCarriesTheHeaders(): void
     {
         foreach ($this->calls() as $name => [$entry, $query]) {

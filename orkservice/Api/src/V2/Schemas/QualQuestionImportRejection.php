@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One rejected question inside QualQuestionImportResult (W-20). Attributes only. */
+/** One rejected question inside QualQuestionImportResult. Attributes only. */
 #[OA\Schema(
     schema: 'QualQuestionImportRejection',
     description: 'A question an import did not write, and why.',

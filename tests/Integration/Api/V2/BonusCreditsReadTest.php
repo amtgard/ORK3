@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * R-19 (Bonus credits, reads), through the real kernel and the compiled routes (run `php tools/api-spec/build.php`
- * first). The BonusCredit readers take no actor and check nothing (ruling P2-07), so every route here goes through an
+ * first). The BonusCredit readers take no actor and check nothing, so every route here goes through an
  * ApiDataBonusCredits wrapper: the tests below are the NEGATIVE test of each wrapper (a cross-tenant actor is refused
  * 403, a stranger is refused 403) plus the happy path of each authority tier. Two kingdoms are seeded so "the other
  * kingdom's officer" is always a real, powerful, wrong-tenant actor.
@@ -452,7 +452,7 @@ final class BonusCreditsReadTest extends ApiTestCase
             $this->assertProblem($r, 403, 'forbidden');
             $this->assertStringNotContainsString("Note{$this->tag}", (string) $r->body, 'the refusal carries no credit data');
         }
-        // A granter who holds no authorization row is not an "officer" for self_or_officer (catalog, P2-07): refused here though the website shows them.
+        // A granter who holds no authorization row is not an "officer" for self_or_officer (catalog): refused here though the website shows them.
         $this->assertProblem($this->get($path, $this->granterAll), 403, 'forbidden');
         $this->assertProblem($this->get('/v2/players/4294967290/bonus-credits', $this->admin), 404, 'not_found');
     }

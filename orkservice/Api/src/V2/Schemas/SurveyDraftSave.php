@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The outcome of PUT /v2/surveys/{survey_id}/draft (W-19.1). Attributes only. Every property is `authenticated`: the
+ * The outcome of PUT /v2/surveys/{survey_id}/draft. Attributes only. Every property is `authenticated`: the
  * route needs a signed-in caller and returns only the caller's own draft.
  */
 #[OA\Schema(

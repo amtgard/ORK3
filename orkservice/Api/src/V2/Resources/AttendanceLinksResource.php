@@ -16,10 +16,10 @@ use Ork\Api\V2\Support\AttendanceMapping as M;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Attendance reads, part 3 (catalog section 9; task R-10.3): the active sign-in links of a park, kingdom or event, what
+ * Attendance reads, part 3 (catalog section 9): the active sign-in links of a park, kingdom or event, what
  * a link is for by its token, and the caller's own existing sign-in for a link.
  *
- * Link secrets (P2-38): the list route is the only place a secret is emitted, as `link_token` (authenticated tier: the route's policy admits only managers, and the route is
+ * Link secrets: the list route is the only place a secret is emitted, as `link_token` (authenticated tier: the route's policy admits only managers, and the route is
  * never cached). The by-token routes take the secret in the path and never put it, or any domain text, in a body or a
  * problem: every link that is unknown, expired or revoked answers the same generic 404, so a probe learns nothing.
  */
@@ -74,7 +74,7 @@ final class AttendanceLinksResource
             $eventId = (int) $q['event_id'];
             $occ = (int) ($q['occurrence_id'] ?? 0);
             if ($occ > 0) {
-                // The policy already refused a mismatched pair for its allowing branch; the handler pair-checks too (P2-04).
+                // The policy already refused a mismatched pair for its allowing branch; the handler pair-checks too.
                 $scope = $ctx->domain(\ApiFacts::class)->occurrence_scope($occ);
                 if ($scope === null || $scope['event_id'] !== $eventId) {
                     throw new Problem(404, ErrorCodes::NOT_FOUND, 'Occurrence not found');
@@ -163,7 +163,7 @@ final class AttendanceLinksResource
     {
         $actor = $ctx->actorId();
         $info = M::linkInfo($ctx, (string) $request->params['link_token']);
-        // Attendance::GetExistingSignin($mundane_id, $link_info) trusts its id: it is always the actor, never a request value (P2-38).
+        // Attendance::GetExistingSignin($mundane_id, $link_info) trusts its id: it is always the actor, never a request value.
         $found = $ctx->domain(\Attendance::class)->GetExistingSignin($actor, $info);
 
         return Result::ok([

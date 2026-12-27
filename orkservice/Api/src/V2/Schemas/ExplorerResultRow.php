@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-20 explorer result row (P2-16: per person; P2-24: string cells). Attributes only. */
+/** R-20 explorer result row (per person; string cells). Attributes only. */
 #[OA\Schema(
     schema: 'ExplorerResultRow',
     description: 'One match: the player (and, for awards, the grant) and one cell per column.',

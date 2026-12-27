@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/surveys/{survey_id}/credit/reconciliations (W-19.2). Attributes only. */
+/** Body of POST /v2/surveys/{survey_id}/credit/reconciliations. Attributes only. */
 #[OA\Schema(
     schema: 'SurveyCreditReconciliationInput',
     description: 'The org the caller acts for, when they do not manage the survey. Send both properties or neither.',

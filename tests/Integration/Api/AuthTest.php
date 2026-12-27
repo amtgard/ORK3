@@ -122,7 +122,7 @@ final class AuthTest extends TestCase
         $p = $this->through(['x-ork-key' => $k['key']], 'players:read');
         $this->assertFalse($p->hasActor());
         $this->assertTrue($p->hasKey());
-        // Phase 3 gate F-1: idp:integration is held like admin:*, so it has no effect while the owner (a plain fixture
+        // Idp:integration is held like admin:*, so it has no effect while the owner (a plain fixture
         // player, checked against the real authorization gate) is not an ORK admin.
         $this->assertSame(['players:read'], $p->scopes);
         $this->assertSame('403 insufficient_scope', $this->code(fn () => $this->through(['x-ork-key' => $k['key']], 'idp:integration')));
@@ -183,7 +183,7 @@ final class AuthTest extends TestCase
         $k = $this->seed(['key_type' => 'secret']);
         $id = $k['row']['api_key_id'];
         $this->assertSame('403 origin_not_allowed', $this->code(fn () => $this->through(['x-ork-key' => $k['key'], 'origin' => 'https://a.example'], 'public', $this->recording())));
-        // burst events are counted in the store and flushed to ork_api_audit by the daily job (F-12)
+        // burst events are counted in the store and flushed to ork_api_audit by the daily job
         $this->assertSame(1, $this->eventCount('key.secret_in_browser', $id));
         $this->assertNull($this->keyRow($id)['last_used_at'], 'a refused request does not count as use');
     }
@@ -274,7 +274,7 @@ final class AuthTest extends TestCase
         $t = $this->sessions->seedSession($actor);
         $h = ['x-ork-key' => $this->seed()['key'], 'authorization' => 'Bearer ' . $t];
         $this->players->updatePlayer($actor, ['suspended' => 1, 'suspended_until' => date('Y-m-d', time() + 5 * 86400)]);
-        // F-31: IsAuthorized itself already refuses a suspended player's token (401), before account_state
+        // IsAuthorized itself already refuses a suspended player's token (401), before account_state
         $this->assertSame('401 invalid_token', $this->code(fn () => $this->through($h)));
         $this->players->updatePlayer($actor, ['suspended' => 1, 'suspended_until' => date('Y-m-d', time() - 5 * 86400)]);
         $this->assertSame('ok', $this->code(fn () => $this->through($h)));

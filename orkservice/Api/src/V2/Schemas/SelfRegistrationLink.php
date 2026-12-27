@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** A park's self-registration link, as its creating officer receives it (W-23.2). The link_token is a capability secret. Attributes only. */
+/** A park's self-registration link, as its creating officer receives it. The link_token is a capability secret. Attributes only. */
 #[OA\Schema(
     schema: 'SelfRegistrationLink',
     description: 'A self-registration link of a park. The `link_token` is a secret: whoever holds it may create one account in the park until the link expires.',

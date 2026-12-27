@@ -2,10 +2,10 @@
 
 /**
  * Bound-parameter queries for the attendance report routes of API v2 (orkservice/Api/src/V2/Resources/ReportsAttendance*.php).
- * R-12 owns this class (P2-20); R-13 owns class.ApiDataReports.php.
+ * R-12 owns this class; R-13 owns class.ApiDataReports.php.
  *
  * Each method replaces a legacy Report method that cannot be called as it is:
- *  - event_attendance replaces Report::EventAttendanceReport, which lists draft events (P2-28);
+ *  - event_attendance replaces Report::EventAttendanceReport, which lists draft events;
  *  - draft_event_ids lets a route drop the rows of draft events from a report whose domain method has no such filter.
  *
  * Every id is bound; no caller text reaches the SQL string. No auth logic lives here. Public methods have an underscore

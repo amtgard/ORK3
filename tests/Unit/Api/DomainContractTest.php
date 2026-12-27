@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * G-22: the plan 3.5 domain signatures, asserted by reflection. The test parses the php block under
+ * The plan 3.5 domain signatures, asserted by reflection. The test parses the php block under
  * "### 3.5" of docs/api-v2/plan/02-phase-1-foundation.md (the same source the gate script read), so a drift
  * in either the plan or the class fails here. DB-free: it loads class files, never an instance or a connection.
  * Extra methods on a class (override_config_, flush_pending, run_shutdown_cleanup) are allowed; a method or a

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Side-effect jobs that v2 moved out of read paths (W-25.2, P3-48). They are run from the CLI scripts
+ * Side-effect jobs that v2 moved out of read paths. They are run from the CLI scripts
  * `bin/notify-unrecorded-courts.php` and `bin/clear-expired-suspensions.php`, never from an HTTP route: nothing here is
  * reachable by an API key, so no caller can trigger, repeat or aim a job (no actor, no scope input).
  *

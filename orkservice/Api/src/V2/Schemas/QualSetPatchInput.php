@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PATCH /v2/qual-sets/{qual_set_id} (W-20). Attributes only. No `required` list: an absent property is left alone. The status never changes here. */
+/** Body of PATCH /v2/qual-sets/{qual_set_id}. Attributes only. No `required` list: an absent property is left alone. The status never changes here. */
 #[OA\Schema(
     schema: 'QualSetPatchInput',
     description: 'Changes to a test version. Only the properties you send change; the version\'s status changes only by publishing or discarding it.',

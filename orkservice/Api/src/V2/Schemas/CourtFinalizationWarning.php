@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One cluster warning of a finalize answer (W-17.3). Attributes only. Every property is `authenticated`: the route's policy (court.manage) is the gate. */
+/** One cluster warning of a finalize answer. Attributes only. Every property is `authenticated`: the route's policy (court.manage) is the gate. */
 #[OA\Schema(
     schema: 'CourtFinalizationWarning',
     description: 'An honour granted by finalize whose other recommendations were not all closed. The grant stands.',

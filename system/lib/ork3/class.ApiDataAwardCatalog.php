@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Global award catalogue writes for API v2 (orkservice/Api/src/V2/Resources/AwardCatalogWriteResource.php, W-26).
+ * Global award catalogue writes for API v2 (orkservice/Api/src/V2/Resources/AwardCatalogWriteResource.php).
  *
  * `Award::EditAward` fatals (it finds through `kingdomaward`, which is never constructed) and `Award::RemoveAward`
  * deletes the definition without looking at the rows that point at it, so this wrapper does the three writes itself
@@ -26,7 +26,7 @@ class ApiDataAwardCatalog extends Ork3
         'other_officer' => 'other-officer',
     ];
     /**
-     * Catalogue names the domain finds an award by (wave 3D review I-1), so the rows that hold them must keep them and
+     * Catalogue names the domain finds an award by, so the rows that hold them must keep them and
      * no other row may take one: `Player::getCustomTitleAwardId` (`Custom Title`, officer_role none), `Award::sharedAwardIds`
      * and `Award::aliasableAwards` (`Custom Award`, `Custom Title`), and the award-picker grouping in
      * `Award::GetAwardOptionListHtml` and `AwardExplorer::_awardGroup` (`Defender`, `Master`, `Weaponmaster`,
@@ -261,7 +261,7 @@ class ApiDataAwardCatalog extends Ork3
      * or recommendation points at it, or a Custom Title names it as its alias; nothing is ever cascaded. The reference test and the delete are ONE statement, so
      * a grant that lands between a count and the delete cannot be orphaned. It runs under the catalogue lock, which
      * `ApiDataKingdoms::create_kingdom_award` also takes around its existence check and insert, so a new kingdom award
-     * cannot point at a definition removed in the same moment (wave 3D review minor 2). An award holding a reserved name
+     * cannot point at a definition removed in the same moment. An award holding a reserved name
      * is never removed (status 3). Status 4 when the award does not exist; `Busy` when the lock is not granted in time.
      *
      * @return array{Status:int,Error:string,Detail:mixed}

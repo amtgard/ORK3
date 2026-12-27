@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The outcome of a question import (W-20). Manager routes only. Attributes only. */
+/** The outcome of a question import. Manager routes only. Attributes only. */
 #[OA\Schema(
     schema: 'QualQuestionImportResult',
     description: 'How many questions an import wrote, and which it rejected.',

@@ -11,7 +11,7 @@ use Ork\Api\RateLimit\Limiter;
 use Ork\Api\RateLimit\Limits;
 use PHPUnit\Framework\TestCase;
 
-/** F-30 G-18: the failed-authentication bucket counts credential failures only. DB-free. */
+/** The failed-authentication bucket counts credential failures only. DB-free. */
 final class AuthFailGuardTest extends TestCase
 {
     private int $now = 1_800_000_000;
@@ -54,7 +54,7 @@ final class AuthFailGuardTest extends TestCase
             'invalid_key' => 'invalid_key', 'key_required' => 'key_required', 'key_revoked' => 'key_revoked',
             'key_expired' => 'key_expired', 'invalid_token' => 'invalid_token', 'token_expired' => 'token_expired',
             'invalid_credentials' => 'invalid_credentials',
-            // M-1: only a known non-credential code is exempt; an empty or unknown code counts.
+            // Only a known non-credential code is exempt; an empty or unknown code counts.
             'empty' => '', 'unknown' => 'something_new',
         ]);
     }

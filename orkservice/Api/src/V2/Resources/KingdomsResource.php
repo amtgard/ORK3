@@ -189,7 +189,7 @@ final class KingdomsResource
         $kingdom = $this->kingdomRow($ctx, $kingdomId);
         $includeInactive = (bool) ($request->input['query']['include_inactive'] ?? false);
 
-        // GetParks answers status 4 (InvalidParameter) with an empty Parks list when there are no rows (P2-32): after the
+        // GetParks answers status 4 (InvalidParameter) with an empty Parks list when there are no rows: after the
         // existence check above that is an empty list, not an error. Any other refusal is mapped as usual.
         $r = $ctx->domain(\Kingdom::class)->GetParks(['KingdomId' => $kingdomId]);
         $parks = (array) ($r['Parks'] ?? []);

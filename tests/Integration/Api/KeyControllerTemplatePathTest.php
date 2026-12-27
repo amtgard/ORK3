@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * F-30 G-01: every key-page controller must set a template path that View can resolve under
+ * Every key-page controller must set a template path that View can resolve under
  * template/default/ (the theme directory); a bare name silently falls back to default.tpl and
  * renders an empty page. Static: reads each controller's source, no DB.
  */

@@ -15,12 +15,12 @@ use Ork\Api\V2\Support\SurveyMapping;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Surveys family, read side part 1 (catalog section 16, R-17.1): the survey list, one survey as its managers see it,
+ * Surveys family, read side part 1 (catalog section 16): the survey list, one survey as its managers see it,
  * the scopes the caller may create surveys for, the builder's event picker and the activity log.
  *
  * Every route is for survey managers or officers (policies survey.manage and survey.create, or a signed-in caller for
  * the lists that the domain itself narrows to what the caller manages), so every field is tier `authenticated`. None of
- * these routes reads a response, so none carries respondent identity (P2-26). They are pure reads.
+ * these routes reads a response, so none carries respondent identity. They are pure reads.
  */
 final class SurveysReadResource
 {

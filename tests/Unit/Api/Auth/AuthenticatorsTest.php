@@ -139,7 +139,7 @@ final class AuthenticatorsTest extends TestCase
     }
 
     /**
-     * Phase 3 gate F-4: a respondent route (`x-ork-audit: respondent`) never touches the key's last_used_at or client label,
+     * A respondent route (`x-ork-audit: respondent`) never touches the key's last_used_at or client label,
      * which would date a player's answering to the minute; every other route still does.
      */
     public function testRespondentRoutesDoNotTouchTheKey(): void
@@ -161,7 +161,7 @@ final class AuthenticatorsTest extends TestCase
         $this->assertSame(['players:read'], $p->scopes);
     }
 
-    /** Phase 3 gate F-1: idp:integration is held like admin:* at request time, not only when the key is written. */
+    /** Idp:integration is held like admin:* at request time, not only when the key is written. */
     public function testIdpIntegrationDroppedWhenOwnerNotAdmin(): void
     {
         $k = $this->key(['scopes' => ['players:read', 'idp:integration'], 'allowed_ips' => ['203.0.113.0/24']]);
@@ -247,7 +247,7 @@ final class AuthenticatorsTest extends TestCase
         $this->assertSame([403, 'ip_not_allowed'], [$e->status, $e->errorCode]);
     }
 
-    /** G-09: the acting-key invariants are re-checked on every request, not only when the key is written. */
+    /** The acting-key invariants are re-checked on every request, not only when the key is written. */
     public function testActingKeyInvariantsAreEnforcedAtRequestTime(): void
     {
         $this->assertTrue($this->keyAuth($this->acting())->authenticate($this->req(['x-ork-key' => self::SK]))->hasKey());
@@ -263,10 +263,10 @@ final class AuthenticatorsTest extends TestCase
             'empty expiry' => [$this->acting(['expires_at' => '']), 'no_expiry'],
             'zero-date expiry' => [$this->acting(['expires_at' => '0000-00-00 00:00:00']), 'no_expiry'],
             'unparseable expiry' => [$this->acting(['expires_at' => 'soon']), 'no_expiry'],
-            // M-5: to_record's sentinel for an allow-list that did not decode
+            // To_record's sentinel for an allow-list that did not decode
             'corrupt allow-list sentinel' => [$this->acting(['allowed_ips' => ['deny-all']]), 'no_allowed_ips'],
             'sentinel beside a range' => [$this->acting(['allowed_ips' => ['203.0.113.0/24', 'deny-all']]), 'no_allowed_ips'],
-            // M-5: overview 5.2, an acting key expires no more than 365 days out
+            // Overview 5.2, an acting key expires no more than 365 days out
             'expiry beyond 365 days' => [$this->acting(['expires_at' => gmdate('Y-m-d H:i:s', time() + 366 * 86400)]), 'expiry_too_far'],
         ];
         $missing = $this->acting();
@@ -428,7 +428,7 @@ final class AuthenticatorsTest extends TestCase
             return $r;
         };
         $this->assertSame(200, $mw->handle($req('public', PrincipalFactory::anonymous()), $ok)->status);
-        // G-16: only an explicit 'public' is public; a route without a scope fails closed (LogicException -> 500).
+        // Only an explicit 'public' is public; a route without a scope fails closed (LogicException -> 500).
         foreach ([null, ''] as $missing) {
             try {
                 $mw->handle($req($missing, PrincipalFactory::anonymous()), $ok);

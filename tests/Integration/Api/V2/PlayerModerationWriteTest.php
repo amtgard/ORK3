@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/PlayerModerationWriteFixture.php';
 
 /**
- * W-02.1: PUT /players/{id}/active, /restriction, /suspension, /ban through the real kernel. Counts and reads are
+ * PUT /players/{id}/active, /restriction, /suspension, /ban through the real kernel. Counts and reads are
  * scoped to fixture ids (the sandbox database is shared with parallel worktrees).
  */
 final class PlayerModerationWriteTest extends ApiTestCase
@@ -79,7 +79,7 @@ final class PlayerModerationWriteTest extends ApiTestCase
 
     public function testActiveNeedsWhatTheDomainNeeds(): void
     {
-        // the policy admits a park edit officer; the domain wants park create or kingdom edit (P3-20)
+        // the policy admits a park edit officer; the domain wants park create or kingdom edit
         $this->assertProblem($this->put('active', $this->w->target, ['active' => false], $this->w->parkEdit), 403, 'forbidden');
         $this->assertSame(1, (int) $this->w->column($this->w->target, 'active'));
     }
@@ -187,7 +187,7 @@ final class PlayerModerationWriteTest extends ApiTestCase
         $this->assertSame(0, (int) $this->w->column($this->w->target, 'suspension_propagates'));
     }
 
-    // -- target authority (orchestrator ruling) ------------------------------------------------------------------
+    // -- target authority ------------------------------------------------------------------
 
     public function testAGlobalAdminTargetNeedsAnAdmin(): void
     {
@@ -226,7 +226,7 @@ final class PlayerModerationWriteTest extends ApiTestCase
         $this->w->fx->insert('officer', ['kingdom_id' => $this->w->kA, 'park_id' => 0, 'mundane_id' => $gmr, 'role' => 'GMR', 'system' => 0, 'authorization_id' => 0]);
         $this->assertSame(200, $this->put('suspension', $gmr, ['suspended' => true], $this->w->kingdomEdit)->status);
         // a GMR seat of ANOTHER kingdom: for moderation, the player's home Monarch (kingdom A create) covers it
-        // (wave 3B fix, W-08 review I-1); a kingdom A edit officer does not; the strict set keeps ruling 7
+        // (wave 3B fix); a kingdom A edit officer does not; the strict set keeps ruling 7
         $foreignGmr = $this->w->player($this->w->kA, $this->w->parkA);
         $this->w->fx->insert('officer', ['kingdom_id' => $this->w->kB, 'park_id' => 0, 'mundane_id' => $foreignGmr, 'role' => 'GMR', 'system' => 0, 'authorization_id' => 0]);
         $this->assertProblem($this->put('suspension', $foreignGmr, ['suspended' => true], $this->w->kingdomEdit), 403, 'forbidden');
@@ -272,7 +272,7 @@ final class PlayerModerationWriteTest extends ApiTestCase
     {
         // a legacy row naming park A AND kingdom B: covering park A (park A create) is not enough (ruling 4); the
         // kingdom B scope is outside the target's home family, so for moderation the home Monarch (kingdom A create)
-        // covers it (W-08 review I-1), while the strict set still needs kingdom B
+        // covers it, while the strict set still needs kingdom B
         $t = $this->w->player($this->w->kA, $this->w->parkA);
         $this->w->fx->insert('authorization', ['mundane_id' => $t, 'park_id' => $this->w->parkA, 'kingdom_id' => $this->w->kB, 'event_id' => 0, 'unit_id' => 0, 'role' => 'create']);
         $this->assertProblem($this->put('restriction', $t, ['restricted' => true], $this->w->parkCreate), 403, 'forbidden');
@@ -303,7 +303,7 @@ final class PlayerModerationWriteTest extends ApiTestCase
 
     public function testSuspensionRefusalsAre404(): void
     {
-        // the kingdom comes from a parentless player fact: a refused caller gets 404 (P3-21)
+        // the kingdom comes from a parentless player fact: a refused caller gets 404
         foreach ([$this->w->parkCreate, $this->w->foreign, $this->w->stranger] as $actor) {
             $this->assertProblem($this->put('suspension', $this->w->target, ['suspended' => true], $actor), 404, 'not_found');
         }

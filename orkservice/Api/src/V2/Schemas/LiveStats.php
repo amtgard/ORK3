@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The live attendance picture for the last 24 hours: sign-in counts per park and per event at three windows. No player is named. Attributes only (R-07). All properties are public: the website shows them to a logged-out visitor. */
+/** The live attendance picture for the last 24 hours: sign-in counts per park and per event at three windows. No player is named. Attributes only. All properties are public: the website shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'LiveStats',
     description: 'The live attendance picture for the last 24 hours: sign-in counts per park and per event at three windows. No player is named.',

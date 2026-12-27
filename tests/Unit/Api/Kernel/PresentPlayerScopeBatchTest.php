@@ -15,7 +15,7 @@ use Ork\Api\Policy\PolicySupport;
 use PHPUnit\Framework\TestCase;
 
 /**
- * H-08: a collection of player subjects reads every player's rule facts in one batch (`player_scopes`) instead of
+ * A collection of player subjects reads every player's rule facts in one batch (`player_scopes`) instead of
  * one `player_scope` query per item (the N+1 that cost listParkAttendance ~60 ms for 361 rows on the mirror). The
  * output must be the same as the per-item path, which still serves a facts object without the batch method.
  */
@@ -127,7 +127,7 @@ final class PresentPlayerScopeBatchTest extends TestCase
         $this->assertSame($perItem->internal, $batched->internal);
         $data = json_decode((string) $batched->body, true)['data'];
         $this->assertCount(6, $data);
-        $this->assertSame(['player_id' => 11, 'persona' => 'P11'], $data[0]); // real names are never public (P2-03)
+        $this->assertSame(['player_id' => 11, 'persona' => 'P11'], $data[0]); // real names are never public
         $this->assertTrue($batched->internal['person']);
     }
 

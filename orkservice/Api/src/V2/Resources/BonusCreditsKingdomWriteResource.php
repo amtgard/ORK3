@@ -12,21 +12,19 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\BonusCreditWriteSupport as B;
 
 /**
- * Bonus credits, a kingdom's settings (catalog section 18, W-22.2): adoptions of Amtgard-wide categories, whether outside
+ * Bonus credits, a kingdom's settings (catalog section 18): adoptions of Amtgard-wide categories, whether outside
  * credits reach its players, and its granters. Every call goes through an `ApiDataBonusCredits` wrapper with
- * `$ctx->actorId()` that checks the domain's own predicate first and then calls BonusCredit, which checks it again
- * (P3-06 vocabulary):
+ * `$ctx->actorId()` that checks the domain's own predicate first and then calls BonusCredit, which checks it again:
  *
  *   PUT    /kingdoms/{k}/bonus-credit-adoptions/{c}   set_adoption(actor, k, c, true)    canAppoint || isOrkAdmin -> 204
- *   DELETE /kingdoms/{k}/bonus-credit-adoptions/{c}   set_adoption(actor, k, c, false)   canAppoint || isOrkAdmin -> 204; 409 while its survey's credit is on there (CL-P3D)
+ *   DELETE /kingdoms/{k}/bonus-credit-adoptions/{c}   set_adoption(actor, k, c, false)   canAppoint || isOrkAdmin -> 204; 409 while its survey's credit is on there
  *   PUT    /kingdoms/{k}/bonus-credit-outside-setting set_outside_setting(actor, k, b)   canAppoint || isOrkAdmin -> 200
  *   POST   /kingdoms/{k}/bonus-credit-granters        add_granter(actor, k, player, c)   canAppoint -> 201 (200 when it already applied)
  *   DELETE /kingdoms/{k}/bonus-credit-granters/{g}    remove_granter(actor, k, g)        canAppoint -> 204
  *
  * Policy `domain`, except the granter DELETE: policy `kingdom` (create) on the `bonus_granter` fact with
- * `parent: path.kingdom_id` (P3-05, P3-45d), so a granter id of another kingdom, or none, is 404 and the domain's
- * "Status 0 for an unknown id" never answers 204 for nothing. Kingdom CREATE is exactly `canAppoint`. The admin-write mask
- * (U-P3-2) covers every check here.
+ * `parent: path.kingdom_id`, so a granter id of another kingdom, or none, is 404 and the domain's
+ * "Status 0 for an unknown id" never answers 204 for nothing. Kingdom CREATE is exactly `canAppoint`. The admin-write mask covers every check here.
  */
 final class BonusCreditsKingdomWriteResource extends BonusCreditsMapping
 {

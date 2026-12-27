@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-15: the Recommendations read routes through the real kernel and the compiled routes (run
+ * The Recommendations read routes through the real kernel and the compiled routes (run
  * `php tools/api-spec/build.php` first).
  *
  * Fixtures: a PUBLIC kingdom (no AwardRecsPublic row: the default) and a PRIVATE kingdom (AwardRecsPublic = 0), each
@@ -540,7 +540,7 @@ final class RecommendationsTest extends ApiTestCase
         $this->assertStringContainsString('Anonymous', $csv);
         $this->assertStringContainsString('Kingdom', $csv, 'the Monarchy Only column is filled');
 
-        // the sensitive-read audit tags the export by its operation id (P2-37)
+        // the sensitive-read audit tags the export by its operation id
         $st = $this->pdo->prepare('SELECT operation, actor_mundane_id FROM ' . DB_PREFIX . 'api_audit WHERE request_id = ?');
         $st->execute([$this->lastRequest->requestId]);
         $this->assertSame(['operation' => 'getRecommendationsExportCsv', 'actor_mundane_id' => $this->pubOfficer], array_map(fn ($v) => is_numeric($v) ? (int) $v : $v, (array) $st->fetch(PDO::FETCH_ASSOC)));

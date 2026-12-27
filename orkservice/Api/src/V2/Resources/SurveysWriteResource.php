@@ -14,9 +14,9 @@ use Ork\Api\V2\Support\SurveyWriteSupport;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Surveys family, write side part 1 (catalog section 16, W-18): create, change, delete, clone, set the status of and clear the
+ * Surveys family, write side part 1 (catalog section 16): create, change, delete, clone, set the status of and clear the
  * responses of a survey. Every write goes through an `ApiDataSurveys` wrapper that answers the standard flat vocabulary (the
- * Survey domain's own 1 = bad request and 3 = NOT authorized would turn a refusal into 409 under a plain orThrow, P3-06);
+ * Survey domain's own 1 = bad request and 3 = NOT authorized would turn a refusal into 409 under a plain orThrow);
  * every route hands the domain the acting player's id (`$ctx->actorId()`, P3-10): an acting key is its owner.
  *
  * Per-call map (domain call, request keys it is sent, result handling):
@@ -26,9 +26,9 @@ use Ork\Api\V2\Support\WriteSupport;
  *   POST   /surveys/{id}/clone      Survey::cloneSurvey(id, actor)                            -> 0 + SurveyId
  *   PUT    /surveys/{id}/status     Survey::setStatus(id, status)                             -> a refused move 409; an opening that fails the
  *                                                                                                definition check 422 with errors[] per question;
- *                                                                                                the status lock held 503 busy (gate F-3)
+ *                                                                                                the status lock held 503 busy
  * `survey.create` on the body's scope (create) and `survey.manage` on the path survey are the whole authorization; the domain
- * checks no authority on the writers (P3-41a). The lifecycle status and the bonus credit category are NOT reachable through
+ * checks no authority on the writers. The lifecycle status and the bonus credit category are NOT reachable through
  * PATCH: they have their own routes (status here, credit in W-19).
  */
 final class SurveysWriteResource

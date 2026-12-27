@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-13 report schema. Attributes only. */
+/** Report schema. Attributes only. */
 #[OA\Schema(
     schema: 'ReportBeltline',
     description: 'The squire, page and man-at-arms relationships across the order, the knights of one kingdom, and the kinds of knighthood every knight holds: the data behind the Beltline Explorer.',

@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W15WriteFixture.php';
 
 /**
- * W-15.3: POST /recommendations/{id}/seconds, PATCH and DELETE /recommendations/{id}/seconds/{second_id} through the
+ * POST /recommendations/{id}/seconds, PATCH and DELETE /recommendations/{id}/seconds/{second_id} through the
  * real kernel and the compiled routes (run `php tools/api-spec/build.php` first). Every count is scoped to fixture ids.
  */
 final class RecommendationSecondsWriteTest extends ApiTestCase

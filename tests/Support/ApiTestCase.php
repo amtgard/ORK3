@@ -17,7 +17,7 @@ if (!class_exists(TestCase::class)) {
 }
 
 /**
- * The shared harness every v2 resource test extends (standard section 1, R-36). It drives the real kernel
+ * The shared harness every v2 resource test extends (standard section 1). It drives the real kernel
  * in-process: KernelFactory builds the onion with an ArrayStore, call() makes a Request (the middleware does
  * everything fromGlobals would not), keys come from ApiKeyFixture and sessions from ApiSessionFixture. F-28
  * adds assertBoundary; F-24 and F-28 extend this class.
@@ -54,7 +54,7 @@ abstract class ApiTestCase extends TestCase
     private array $seededKeys = [];
     /**
      * Respondent calls (`audit => respondent`) this test made: they are counted in the shared no-key, unknown-client usage
-     * bucket, which tearDown cannot delete by client, so it takes back exactly these counts (CL-P3D).
+     * bucket, which tearDown cannot delete by client, so it takes back exactly these counts.
      *
      * @var list<array{day:string,endpoint:string,status:int}>
      */
@@ -251,10 +251,10 @@ abstract class ApiTestCase extends TestCase
     }
 
     /**
-     * The generic boundary cases of one compiled route, in one call (F-28). Fan-out tasks call it once per route
+     * The generic boundary cases of one compiled route, in one call. Fan-out tasks call it once per route
      * instead of hand-writing these; the route's own tests then cover tiers, policy outcomes and data.
      *
-     *   1. no key                                                  -> 401 key_required        (skipped when the scope is public, P2-11)
+     *   1. no key                                                  -> 401 key_required        (skipped when the scope is public)
      *   2. a key without the route's scope                         -> 403 insufficient_scope  (skipped for scope public)
      *   3. a key with the scope but no actor, where the policy needs one -> 401 actor_required
      *   4. a credential in the query string                        -> 400 credentials_in_query
@@ -266,7 +266,7 @@ abstract class ApiTestCase extends TestCase
      * and a child id that does not belong to its parent is a 404 before any actor check. $body must be a VALID body
      * for the route; case 5 adds one unknown property to it. $query, when given, is a VALID query for the route
      * (required parameters filled in) and is merged into every case; case 4 adds the credential to it.
-     * $headers are extra request headers sent with every case (CL-P3A): an idempotency-required route passes its
+     * $headers are extra request headers sent with every case: an idempotency-required route passes its
      * `Idempotency-Key` here, because Preconditions answers 400 idempotency_key_required before the policy's
      * actor check (case 3). Every case is refused before Idempotency runs, so one key serves them all.
      */

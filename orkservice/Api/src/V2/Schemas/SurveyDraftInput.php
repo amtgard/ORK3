@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PUT /v2/surveys/{survey_id}/draft (W-19.1). Attributes only. */
+/** Body of PUT /v2/surveys/{survey_id}/draft. Attributes only. */
 #[OA\Schema(
     schema: 'SurveyDraftInput',
     description: 'The caller\'s unsent answers to save for later.',

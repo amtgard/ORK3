@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Attendance of one day or week (GET /v2/reports/attendance-summary). Attributes only (R-12). */
+/** Attendance of one day or week (GET /v2/reports/attendance-summary). Attributes only. */
 #[OA\Schema(
     schema: 'ReportAttendanceSummaryRow',
     description: 'Attendance of one day or week (GET /v2/reports/attendance-summary).',

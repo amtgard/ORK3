@@ -14,7 +14,7 @@ use Ork\Api\V2\Support\ReportSupport as RS;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Admin reports (catalog section 19, R-21.3): inactive kingdoms, inactive parks, park activity and new players by
+ * Admin reports (catalog section 19): inactive kingdoms, inactive parks, park activity and new players by
  * kingdom. All four are policy `admin` on scope `admin:read`, cost 5, run through `ReportSupport` (the report
  * semaphore and the server cache, 10 minutes), and name no player: the policy runs first, the cache holds counts.
  */

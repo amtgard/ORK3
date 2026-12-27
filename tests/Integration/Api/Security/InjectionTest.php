@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Response;
 use Ork\Api\Kernel\Validation\SchemaValidator;
 
 /**
- * H-04: injection and validation fuzz suite. Data-driven off the compiled route table: every string and date member
+ * Injection and validation fuzz suite. Data-driven off the compiled route table: every string and date member
  * (path, query, body) of every route gets the fixed corpus, every integer member the integer corpus, every other member
  * a type-confusion set, and every JSON-body route the structural cases (depth, duplicate keys, oversize bodies, big
  * numbers). Every request must answer without a 5xx, without a database error recorded by the query error tap and

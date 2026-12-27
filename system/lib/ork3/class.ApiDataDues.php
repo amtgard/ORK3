@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Dues writes for API v2 (orkservice/Api/src/V2/Resources/PlayerDuesWriteResource.php, task W-04, ruling P3-27).
+ * Dues writes for API v2 (orkservice/Api/src/V2/Resources/PlayerDuesWriteResource.php).
  * Dues live in `ork_dues` (the GetDuesPaidList source), never the legacy `ork_split`. The two write wrappers guard
  * what `Player::AddDues` and `Player::RevokeDues` do not check, then call them once; both return the standard FLAT
- * status (0; 3 -> 409; 4 -> 422; 5 -> 403; P3-06). New SQL here uses bound parameters only; public methods have an
+ * status (0; 3 -> 409; 4 -> 422; 5 -> 403). New SQL here uses bound parameters only; public methods have an
  * underscore in their name. No authorization logic: the route policy and the domain's own token check decide.
  */
 class ApiDataDues extends Ork3
@@ -26,7 +26,7 @@ class ApiDataDues extends Ork3
      *   'life'   dues for life ($count ignored). Sent as `Terms: 0, Months: 0`, as the website does; it needs no
      *            kingdom period (the domain's `dues_until` is then `dues_from` or unset, which is meaningless for a
      *            lifetime record and which every reader ignores because it ORs in `dues_for_life`).
-     * A kingdom without a usable `DuesPeriod` answers status 3 for 'terms' only (P3-27): the domain would date the
+     * A kingdom without a usable `DuesPeriod` answers status 3 for 'terms' only: the domain would date the
      * row from an empty period (1970-01-01, or `dues_until` equal to `dues_from`).
      *
      * @param string $dues_from `Y-m-d`, already validated by the caller
@@ -43,7 +43,7 @@ class ApiDataDues extends Ork3
                 return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => "The player's kingdom has no dues period configured."];
             }
         }
-        // The explicit allow-list (P3-12): every key the domain reads, from validated values; nothing else.
+        // The explicit allow-list: every key the domain reads, from validated values; nothing else.
         $request = [
             'Token' => $token,
             'MundaneId' => $player_id,
@@ -59,7 +59,7 @@ class ApiDataDues extends Ork3
 
     /**
      * Revokes one dues record through `Player::RevokeDues`, unless it is already revoked: then status 3, never a
-     * second success that overwrites `revoked_on`/`revoked_by` (P3-27). A named lock on the row serialises two
+     * second success that overwrites `revoked_on`/`revoked_by`. A named lock on the row serialises two
      * concurrent revocations, so the check and the domain write cannot interleave. Unknown id: status -1. When the
      * lock is not granted within LOCK_WAIT seconds the result carries `Busy => true` (the handler answers 503).
      *

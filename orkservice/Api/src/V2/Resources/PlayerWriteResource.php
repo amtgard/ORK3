@@ -18,10 +18,10 @@ use Ork\Api\V2\Support\PlayerWriteGuard;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Players write I (W-01.1, catalog section 3): create a player and change a profile. Both build the domain request
- * key by key from the validated body (P3-12); the 200/201 bodies reuse the GET mapper with the GET's Subject (P3-14).
+ * Players write I (catalog section 3): create a player and change a profile. Both build the domain request
+ * key by key from the validated body; the 200/201 bodies reuse the GET mapper with the GET's Subject.
  *
- * Domain calls and status handling (P3-06):
+ * Domain calls and status handling:
  *   - Player::CreatePlayer: flat standard (Success(new id) | InvalidParameter 4 | NoAuthorization 5) -> orThrow.
  *   - Player::UpdatePlayer through ApiDataPlayers::update_profile: flat standard (0 | 4 | 5); 4 with `Field` (a
  *     profanity refusal, an unknown pride flag or pronoun set) -> 422 on that body field.
@@ -30,7 +30,7 @@ use Ork\Api\V2\Support\WriteSupport;
 final class PlayerWriteResource
 {
     /**
-     * x-ork-writable of PlayerProfileInput (P3-23a), in the order a refusal names the first field: body property =>
+     * x-ork-writable of PlayerProfileInput, in the order a refusal names the first field: body property =>
      * [tier, UpdatePlayer key]. The tiers are the Presenter's: `self` is held by the player and by an ORK admin whose
      * key carries admin rights for this write; `officer` by edit authority over the home park or kingdom, and admins.
      */
@@ -131,7 +131,7 @@ final class PlayerWriteResource
         if (strlen($password) < 10) {
             throw self::invalid('password', 'too_short', 'The password needs at least 10 characters, not counting surrounding spaces.');
         }
-        // P3-12: every key named; Restricted, HasImage and every media and URL key are fixed here, never from the body.
+        // Every key named; Restricted, HasImage and every media and URL key are fixed here, never from the body.
         $created = DomainResult::flat($ctx->domain(\Player::class)->CreatePlayer([
             'Token' => $ctx->token(),
             'ParkId' => (int) $in['park_id'],
@@ -203,9 +203,9 @@ final class PlayerWriteResource
         $playerId = $request->params['player_id'];
         $in = (array) $request->input['body'];
         if (array_key_exists('email', $in)) {
-            // C-1: the email is the password-reset address. Your own changes only through PUT /v2/me/email, which asks for
-            // your current password (U-P3-3), whatever your tier. Another player's needs cover for their grants (I-2),
-            // and never comes from automation (M-1).
+            // The email is the password-reset address. Your own changes only through PUT /v2/me/email, which asks for
+            // your current password, whatever your tier. Another player's needs cover for their grants,
+            // and never comes from automation.
             if ($ctx->actorId() === $playerId) {
                 PlayerWriteGuard::forbidden('email', 'Change your own email through PUT /v2/me/email, which asks for your current password.');
             }

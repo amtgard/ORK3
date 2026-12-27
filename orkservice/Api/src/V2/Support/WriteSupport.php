@@ -10,17 +10,17 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 
 /**
- * The shared write helpers (Phase 3 W-00, ruling P3-08). Every write task calls these; none keeps a private copy
+ * The shared write helpers. Every write task calls these; none keeps a private copy
  * (standard section 4). Static, no SQL, no Context: each takes the validated body or the Request and either returns
  * or throws the Problem the plan fixes for it.
  *
  *   exactlyOne($body, $keys)        one of several alternative fields: 422 `required` on the first key when none is
  *                                   sent, 422 `conflict` on the second sent key (in $keys order) when several are.
- *   bothOrNeither($body, $keys)     a pair that travels together (M-7: `grantor_type`/`grantor_id`, `scope_type`/
+ *   bothOrNeither($body, $keys)     a pair that travels together (`grantor_type`/`grantor_id`, `scope_type`/
  *                                   `scope_id`): 422 `required` on the missing half; returns whether the pair was sent.
- *   requireConfirm($request)        mass-destructive routes (P3-17): the validated query must hold `confirm=true`
+ *   requireConfirm($request)        mass-destructive routes: the validated query must hold `confirm=true`
  *                                   (declare the shared `Confirm` parameter), else 422 `required` on `query.confirm`.
- *   ifMatch($request, $current)     `If-Match` against the row's current tag, strong comparison (P3-16): missing is 428,
+ *   ifMatch($request, $current)     `If-Match` against the row's current tag, strong comparison: missing is 428,
  *                                   stale or weak is 412 `stale_resource`.
  *   parseRv($tag)                   court line versions `"rv-<n>"` -> n, else null.
  *   parseQuotedTime($tag)           schedule item versions `"Y-m-d H:i:s"` -> the domain's `Seen` string, else null.

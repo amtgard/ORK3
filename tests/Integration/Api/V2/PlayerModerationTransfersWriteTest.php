@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/PlayerModerationWriteFixture.php';
 
 /**
- * W-02.3: POST /players/{id}/merges and /players/{id}/moves. Counts and reads are scoped to fixture ids.
+ * POST /players/{id}/merges and /players/{id}/moves. Counts and reads are scoped to fixture ids.
  */
 final class PlayerModerationTransfersWriteTest extends ApiTestCase
 {
@@ -101,7 +101,7 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
         $this->assertCount(1, $audit);
         $this->assertSame($this->w->parkEdit, (int) $audit[0]['by_whom_id']);
 
-        // a retry with the same key replays the stored answer although the duplicate is gone (CL-P3B), and merges nothing again
+        // a retry with the same key replays the stored answer although the duplicate is gone, and merges nothing again
         $again = $this->merge($this->w->target, $dup, $this->w->parkEdit, null, $idem);
         $this->assertSame(200, $again->status, (string) $again->body);
         $this->assertSame('true', $this->header($again, 'Idempotent-Replayed'));
@@ -121,7 +121,7 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
         $this->assertTrue($this->exists($dup));
         $this->assertSame(0, $this->grantsOf($this->w->target), 'no grant moved');
 
-        // an admin without admin:write is no admin on a write (U-P3-2): the policy refuses before the grant check
+        // an admin without admin:write is no admin on a write: the policy refuses before the grant check
         $this->assertProblem($this->merge($this->w->target, $dup, $this->w->admin, $this->adminKey(false)), 403, 'insufficient_scope');
         $this->assertTrue($this->exists($dup));
 
@@ -189,7 +189,7 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
     public function testAnAdminWhoAlsoOfficersBothSidesStillNeedsAdminWriteForGrants(): void
     {
         // a park officer who is also an ORK admin, on a publishable key: the policy passes on the park grant, but the
-        // admin exemption of the grant check is masked (U-P3-2), so the merge is refused with 409
+        // admin exemption of the grant check is masked, so the merge is refused with 409
         $both = $this->w->player($this->w->kA, $this->w->parkA);
         $this->w->grant($both, ['park_id' => $this->w->parkA], 'edit');
         $this->w->grant($both, [], 'admin');
@@ -275,7 +275,7 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
 
     public function testMoveRefusals(): void
     {
-        // no create authority over either end: the source is a player fact, so the refusal is 404 (P3-21)
+        // no create authority over either end: the source is a player fact, so the refusal is 404
         foreach ([$this->w->parkEdit, $this->w->kingdomEdit, $this->w->stranger, $this->w->foreign] as $actor) {
             $this->assertProblem($this->move($this->w->target, $this->w->parkA2, $actor), 404, 'not_found');
         }
@@ -286,7 +286,7 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
 
     public function testAnOutsiderCannotMoveAPlayerWhoseAuthorityTheyDoNotCover(): void
     {
-        // wave 3A review I-2: kingdom B's officer (park create over the destination) pulling kingdom A's Monarch into
+        // Kingdom B's officer (park create over the destination) pulling kingdom A's Monarch into
         // kingdom B would change the Monarch's kingdom and make the outsider their officer
         $monarch = $this->w->player($this->w->kA, $this->w->parkA);
         $this->w->grant($monarch, ['kingdom_id' => $this->w->kA], 'create');

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/** R-01: the public, cached reference-data routes through the real kernel (run `php tools/api-spec/build.php` first). */
+/** The public, cached reference-data routes through the real kernel (run `php tools/api-spec/build.php` first). */
 final class ReferenceTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'secret', 'scopes' => ['players:read']];

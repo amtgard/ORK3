@@ -1,12 +1,12 @@
 <?php
 
 /**
- * Survey queries for API v2 (orkservice/Api/src/V2/Resources/Surveys*Resource.php, task R-17). New SQL for the
+ * Survey queries for API v2 (orkservice/Api/src/V2/Resources/Surveys*Resource.php). New SQL for the
  * Surveys family lives here, never in the API layer: bound parameters or (int) casts only (gate 5), public methods
  * have an underscore in their name, the constructor does no I/O. Every method is a pure read, and none selects a
- * response's edit link (`edit_key`, `edit_answers_json`, ruling P2-25).
+ * response's edit link (`edit_key`, `edit_answers_json`).
  *
- * Why these exist (P2-25): the respondent definition must not run SurveyResponse::definitionForRespondent, which
+ * Why these exist: the respondent definition must not run SurveyResponse::definitionForRespondent, which
  * inserts the start marker, so the API composes it from these readers; and nothing read the activity log before.
  */
 class ApiDataSurveys extends Ork3
@@ -156,14 +156,14 @@ class ApiDataSurveys extends Ork3
     }
 
     // ==================================================================================================================
-    // Write side (W-18, Phase 3): definition and structure of a survey.
+    // Write side: definition and structure of a survey.
     //
-    // Every wrapper takes the acting player's id (the domain's actor argument, P3-10), builds a Survey domain object with
-    // `setActor` (activity rows need it, CO-8) and returns the STANDARD flat shape (P3-06): Status 0 ok, -1 not found,
+    // Every wrapper takes the acting player's id (the domain's actor argument), builds a Survey domain object with
+    // `setActor` (activity rows need it) and returns the STANDARD flat shape: Status 0 ok, -1 not found,
     // 3 state conflict (409), 4 validation (422), 5 not authorized (403), 1 anything else (500); `Error`/`Detail` carry the
     // domain's message, `Field` a body field for a 422, `Errors` the per-question problems of an opening. The domain's own
     // vocabulary is 1 = bad request and 3 = NOT authorized, so a caller must never feed these through a plain orThrow().
-    // The Survey structure writers check no authority (P3-41a): the route's survey.manage policy is the whole gate.
+    // The Survey structure writers check no authority: the route's survey.manage policy is the whole gate.
     // ==================================================================================================================
 
     /** The domain's messages that mean "the survey is in the wrong state" (409) rather than "your input is wrong" (422). */
@@ -281,12 +281,11 @@ class ApiDataSurveys extends Ork3
     }
 
     /**
-     * Survey::setStatus. The status the survey already has is a 0 with nothing written or logged (CL-P3C: a retried PUT is
+     * Survey::setStatus. The status the survey already has is a 0 with nothing written or logged (a retried PUT is
      * safe); a move the transition table refuses is a 3 (409) before any write; an opening the definition check refuses is a
      * 4 with `Errors` (survey_question_id or `page_<id>` => message). The whole check and write run under the survey's named
-     * lock (CL-P3D), with the row read under it, so two moves (an open racing a close, two opens) never both pass the transition
-     * check on one early read; a lock not granted in time is `Busy` (503 `busy` with Retry-After BUSY_RETRY_AFTER, Phase 3 gate
-     * F-3). The website's own status changes take no lock.
+     * lock, with the row read under it, so two moves (an open racing a close, two opens) never both pass the transition
+     * check on one early read; a lock not granted in time is `Busy` (503 `busy` with Retry-After BUSY_RETRY_AFTER). The website's own status changes take no lock.
      *
      * @return array<string,mixed>
      */
@@ -323,7 +322,7 @@ class ApiDataSurveys extends Ork3
 
     /**
      * A lock wait that ran out: the handler answers 503 `busy` with Retry-After BUSY_RETRY_AFTER, the API's one answer to lock
-     * contention (Phase 3 gate F-3). Never a 409: a 409 on an idempotency-required route is stored and replayed for its key,
+     * contention. Never a 409: a 409 on an idempotency-required route is stored and replayed for its key,
      * while a 503 is never stored, so the same request retried with the same key runs again.
      *
      * @return array{Status:int,Error:string,Detail:string,Busy:bool}
@@ -333,7 +332,7 @@ class ApiDataSurveys extends Ork3
         return ['Status' => 1, 'Error' => $text, 'Detail' => $text, 'Busy' => true];
     }
 
-    /** The named lock a survey's status changes run under (CL-P3D). */
+    /** The named lock a survey's status changes run under. */
     public static function status_lock_name(int $survey_id): string
     {
         return ApiNamedLock::lock_name('survey-status:' . $survey_id);
@@ -528,7 +527,7 @@ class ApiDataSurveys extends Ork3
 
     /**
      * The domain's show-if rules for a QUESTION, read before a retype (Survey::questionUpdate retypes first and commits, then
-     * validates the show-if, so a refusal after it would leave the type changed: P3-41h). Same rules as Survey::showIfProblem; null
+     * validates the show-if, so a refusal after it would leave the type changed). Same rules as Survey::showIfProblem; null
      * when the condition is acceptable. The option is checked by show_if_refusal.
      */
     private function question_show_if_problem(int $survey_id, int $question_id, int $source_question_id): ?string
@@ -586,7 +585,7 @@ class ApiDataSurveys extends Ork3
     /**
      * Survey::questionUpdate with the keys sent: `Type`, `Prompt`, `HelpMd`, `ImageId` (0 clears), `Required`, `Settings` (the
      * FINAL settings array for the resulting type, validator keys) and `ShowIfQuestionId` with `ShowIfOptionId` (0 and 0 clear).
-     * The domain retypes first and commits before it validates the rest (P3-41h), so every field is validated here before the
+     * The domain retypes first and commits before it validates the rest, so every field is validated here before the
      * call: a refusal leaves the question exactly as it was.
      *
      * @param array<string,mixed> $f
@@ -745,12 +744,12 @@ class ApiDataSurveys extends Ork3
     }
 
     // ==================================================================================================================
-    // Respondent side (W-19.1, Phase 3): start, draft, submit and the respondent's own response.
+    // Respondent side: start, draft, submit and the respondent's own response.
     //
-    // $actor is always the Principal's actor (P3-10): no request value names the respondent. SurveyResponse decides
+    // $actor is always the Principal's actor: no request value names the respondent. SurveyResponse decides
     // eligibility, consent and anonymity (scrubForConsent is the only gate on identity storage); these wrappers only
     // order the calls and translate SurveyResponse's vocabulary (1 = bad request, with a `Reason` for an ineligible
-    // caller; 3 = not authorized) into the standard flat one (P3-06). Nothing here selects the edit-link columns: the
+    // caller; 3 = not authorized) into the standard flat one. Nothing here selects the edit-link columns: the
     // respondent's own answers are read through SurveyResponse::editableResponse, keyed by the actor's HMAC edit key.
     // ==================================================================================================================
 
@@ -851,7 +850,7 @@ class ApiDataSurveys extends Ork3
 
     /**
      * The survey row a respondent route acts on, or null: unknown, or a draft the actor does not manage (a draft is 404 to
-     * everyone else on every respondent route, as the Phase 2 respondent reads answer).
+     * everyone else on every respondent route, as the respondent reads answer).
      *
      * @return array<string,mixed>|null
      */
@@ -888,7 +887,7 @@ class ApiDataSurveys extends Ork3
         return null;
     }
 
-    /** INSERT IGNORE of the start marker (survey, player): the completion-rate denominator, no timestamp (P3-42a). */
+    /** INSERT IGNORE of the start marker (survey, player): the completion-rate denominator, no timestamp. */
     public function record_start(int $survey_id, int $player_id): void
     {
         $this->db->Clear();
@@ -970,7 +969,7 @@ class ApiDataSurveys extends Ork3
      * actor may still change the response (allow_edit on, survey open by status and date, an edit link on their
      * response); otherwise 409. The call goes through `edit_domain()`, an edit-only SurveyResponse: should the response
      * stop being editable between the check and the call (a close, editing switched off, or the survey's responses
-     * cleared), the domain refuses (409) instead of recording a first response (W-19 fix round 1, M-2). The consent and
+     * cleared), the domain refuses (409) instead of recording a first response. The consent and
      * duration passed are never stored on the edit path.
      *
      * @param array<int|string,mixed> $answers
@@ -994,7 +993,7 @@ class ApiDataSurveys extends Ork3
     }
 
     /**
-     * An edit-only SurveyResponse (M-2): its eligibility reports the caller ineligible (`completed`) unless they may change
+     * An edit-only SurveyResponse: its eligibility reports the caller ineligible (`completed`) unless they may change
      * an existing response, so SurveyResponse::submit can only take its edit path (submitEdit, which re-checks the edit
      * link under a row lock) and never records a first response. A seam: tests override it.
      */
@@ -1048,7 +1047,7 @@ class ApiDataSurveys extends Ork3
 
     /**
      * The actor's own sent answers while they may still change them (SurveyResponse::editableResponse, looked up by the
-     * actor's edit key, never by a client value), or -1. Its sweep of a closed survey's edit links is accepted (P2-25).
+     * actor's edit key, never by a client value), or -1. Its sweep of a closed survey's edit links is accepted.
      * Success carries `Consent` and `Answers` (question id => the value as submitted).
      *
      * @return array<string,mixed>
@@ -1064,14 +1063,14 @@ class ApiDataSurveys extends Ork3
     }
 
     // ==================================================================================================================
-    // Credit side (W-19.2, Phase 3): one org's bonus-credit switch on a survey, and reconciliations.
+    // Credit side: one org's bonus-credit switch on a survey, and reconciliations.
     //
-    // SurveyCredit is the authority (P3-10, catalog section 16 "domain"): it checks that the survey reaches the grantor and
+    // SurveyCredit is the authority (catalog section 16 "domain"): it checks that the survey reaches the grantor and
     // that the actor holds create over it (Survey::canCreate, which the admin-write mask covers), writes the switch with the
     // actor as `enabled_by`/`disabled_by`, logs the activity row with `setActor` itself, makes the survey's own category in
     // the owning kingdom (never a client value), and posts every grant through BonusCredit::grantFromSource, whose category
     // rules (archived, adoption, outside credits, one credit per player) decide each grant. Only `reconcileAs` is called,
-    // never the unbounded `reconcile()` (P3-42d).
+    // never the unbounded `reconcile()`.
     // ==================================================================================================================
 
     /** SurveyCredit refusal texts by standard status; any other text (BonusCredit's category set-up, "Could not ...") is a 500. */

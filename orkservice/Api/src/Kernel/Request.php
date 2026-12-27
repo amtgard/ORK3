@@ -6,19 +6,19 @@ namespace Ork\Api\Kernel;
 
 final class Request
 {
-    /** @var array path params, cast and range-checked by the Router (F-04); never coerced again */
+    /** @var array path params, cast and range-checked by the Router; never coerced again */
     public array $params = [];
-    /** @var array validated input (F-05); policy refs query.<name> / body.<name> read these halves */
+    /** @var array validated input; policy refs query.<name> / body.<name> read these halves */
     public array $input = ['query' => [], 'body' => []];
     /** @var array|null matched entry of routes.v2.php 'ops' */
     public ?array $route = null;
-    /** Set by KeyAuth/BearerAuth (F-17); read by Cors, RateLimit, ScopeCheck, PolicyCheck, Context. */
+    /** Set by KeyAuth/BearerAuth; read by Cors, RateLimit, ScopeCheck, PolicyCheck, Context. */
     public ?\Ork\Api\Auth\Principal $principal = null;
-    /** Set by PolicyCheck when the request reaches it with a matched route (WriteAudit, G-07). */
+    /** Set by PolicyCheck when the request reaches it with a matched route (WriteAudit). */
     public bool $policyReached = false;
-    /** Set by RateLimit once the limiter charged the request (UsageRecorder keeps the client label only then, H-13 F-2). */
+    /** Set by RateLimit once the limiter charged the request (UsageRecorder keeps the client label only then). */
     public bool $rateCharged = false;
-    /** Parsed, unvalidated JSON body (BodyLimits, F-10); InputValidation validates it into $input['body']. */
+    /** Parsed, unvalidated JSON body (BodyLimits); InputValidation validates it into $input['body']. */
     public mixed $body = null;
     /** Credential-like query names fromGlobals found; CredentialsInQuery throws the 400. */
     public array $queryCredentials = [];
@@ -33,7 +33,7 @@ final class Request
         public readonly string $clientIp,
         public readonly string $requestId,
         /**
-         * Form fields of a multipart/form-data POST, as PHP parsed them into `$_POST` (W-00.1, P3-02); `[]` for
+         * Form fields of a multipart/form-data POST, as PHP parsed them into `$_POST`; `[]` for
          * any other request. A PUT/PATCH multipart body is never parsed by PHP: it stays in `$rawBody`, and
          * `V2\Support\UploadReader` (through `Multipart`) is the only reader of either form.
          */

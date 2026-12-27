@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Validation\SchemaValidator;
 /**
  * Builds one syntactically valid request for any operation of the compiled route table
  * (`orkservice/Api/generated/routes.v2.php`), from the operation's own compiled path, query and body nodes
- * (H-01; reused by the other Phase 4 security suites). Data-driven: a route added to the table is sampled with no
+ * (reused by the other Phase 4 security suites). Data-driven: a route added to the table is sampled with no
  * change here, so a suite that loops over operationIds() covers it automatically.
  *
  * "Syntactically valid" means the request matches its route in the Router and passes InputValidation

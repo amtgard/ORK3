@@ -7,7 +7,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\V2\Support\WriteSupport;
 use PHPUnit\Framework\TestCase;
 
-/** The shared write helpers (W-00.2, P3-08): every write task calls these instead of a private copy. */
+/** The shared write helpers: every write task calls these instead of a private copy. */
 final class WriteSupportTest extends TestCase
 {
     private static function request(array $headers = [], array $query = []): Request

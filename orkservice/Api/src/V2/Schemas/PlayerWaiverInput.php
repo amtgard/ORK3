@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * JSON body of PUT /v2/players/{player_id}/waiver: the officer's "waiver on file" checkbox without a file (P3-25c).
+ * JSON body of PUT /v2/players/{player_id}/waiver: the officer's "waiver on file" checkbox without a file.
  * Attributes only. No `required` list on purpose: the operation also accepts a multipart upload, and the kernel
  * validates this schema against every body, so the handler itself answers 422 when a JSON body lacks `waivered`.
  * There is no URL property: the ORK never fetches a waiver from a URL (overview 6.3).

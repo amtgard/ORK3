@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The outcome of a bonus credit grant or change (W-22.3): the credit as the player's list shows it, and what the player
+ * The outcome of a bonus credit grant or change: the credit as the player's list shows it, and what the player
  * has left of the category's allowance (what the website's modal reads back). Attributes only. Every property is
  * `authenticated`: only a caller who may grant or change the credit gets here.
  */

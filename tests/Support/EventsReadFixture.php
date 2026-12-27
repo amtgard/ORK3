@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The Events read world (R-05), seeded through ApiFactsFixture and removed by its cleanup():
+ * The Events read world, seeded through ApiFactsFixture and removed by its cleanup():
  *
  *   kingdom $kingdom with park $park; a second kingdom $farKingdom with park $farPark
  *   players: $creator (created the draft), $stranger (signed in, no authority), $eventOfficer (event edit grant on
@@ -11,7 +11,7 @@ declare(strict_types=1);
  *            admin grant), $farOfficer (edit grant on $farPark)
  *   $published (park event) with occurrence $publishedOcc, schedule item $publishedItem, staff row $publishedStaff
  *   $kingdomEvent (kingdom-level, no park) with occurrence $kingdomOcc
- *   $draft (P2-28d: one draft event with one occurrence $draftOcc, schedule item $draftItem, staff row $draftStaff)
+ *   $draft (one draft event with one occurrence $draftOcc, schedule item $draftItem, staff row $draftStaff)
  *   $farEvent (published, in $farKingdom) with occurrence $farOcc
  *
  * Every name carries a per-run tag ($tag) so name searches and leak canaries match only this run's rows.

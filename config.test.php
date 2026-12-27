@@ -148,7 +148,7 @@ define('ORK_API_KEY_PEPPER_VERSION', (int) (getenv('ORK_API_KEY_PEPPER_VERSION')
 define('ORK_API_KEY_PEPPER_PREVIOUS', getenv('ORK_API_KEY_PEPPER_PREVIOUS') ?: '');
 // HMAC secret for pagination cursors; same fail-closed rule as the pepper.
 define('ORK_API_CURSOR_SECRET', getenv('ORK_API_CURSOR_SECRET') ?: ORK_API_DEV_CURSOR_SECRET);
-// HMAC secret for the idempotency request hash (CL-IDEM); same fail-closed rule:
+// HMAC secret for the idempotency request hash; same fail-closed rule:
 // outside DEV/TEST a weak value makes keyed writes answer 503.
 define('ORK_API_IDEMPOTENCY_SECRET', getenv('ORK_API_IDEMPOTENCY_SECRET') ?: ORK_API_DEV_IDEMPOTENCY_SECRET);
 // Absolute session age accepted on v2, in days; 0 = off.

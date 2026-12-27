@@ -16,7 +16,7 @@ use Ork\Api\V2\Support\CourtMapping;
 /**
  * Court reports (catalog section 11): the honors given at completed courts. The website serves these to signed-in
  * members only (upstream decision 2026-10-13: a court report names every recipient at a court), so both routes need a
- * signed-in caller (policy authenticated) and carry no cache hint (P2-08). The readers are Court::getCourtReportList and
+ * signed-in caller (policy authenticated) and carry no cache hint. The readers are Court::getCourtReportList and
  * getCourtReportDetail: read-only, complete courts only, revoked honors excluded, hidden citations suppressed.
  */
 final class CourtReportsResource

@@ -6,7 +6,7 @@ use Ork\Api\Kernel\Validation\PatternSubset;
 use Ork\Api\Kernel\Validation\SchemaValidator;
 
 /**
- * H-10: validates a response body (or an example) against the PUBLISHED OpenAPI document
+ * Validates a response body (or an example) against the PUBLISHED OpenAPI document
  * (`orkservice/Api/spec/openapi.v2.json`), not against the compiled tables, so it catches drift between what the
  * document promises and what the server sends.
  *

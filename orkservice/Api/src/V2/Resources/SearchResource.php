@@ -14,7 +14,7 @@ use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\SearchAuthority;
 
 /**
- * Search (catalog section 14, ruling P2-12). Every query is a bound ApiDataSearch query; v2 never calls the legacy
+ * Search (catalog section 14). Every query is a bound ApiDataSearch query; v2 never calls the legacy
  * SearchService::* methods (they leak usernames and restricted players' real names, concatenate the term into SQL
  * and cache by a truncated prefix).
  *

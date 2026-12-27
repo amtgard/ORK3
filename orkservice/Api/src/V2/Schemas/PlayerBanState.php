@@ -9,7 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * The ban flag after PUT /v2/players/{player_id}/ban (the account's `penalty_box`). Tier `officer`: the route is
  * admin-only and no read exposes the flag; `officer` rather than `admin`, because an admin acting through an
- * `admin:write` key without `admin:read` is capped at officer (G-17) and must still see what they set.
+ * `admin:write` key without `admin:read` is capped at officer and must still see what they set.
  */
 #[OA\Schema(
     schema: 'PlayerBanState',

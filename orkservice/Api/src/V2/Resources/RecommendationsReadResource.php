@@ -15,7 +15,7 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 
 /**
- * Recommendations read, part 1 (catalog section 10, R-15.1): the list, the badge count, the dismissed list and the
+ * Recommendations read, part 1 (catalog section 10): the list, the badge count, the dismissed list and the
  * "already recommended" peers.
  *
  * Viewer identity (why this is the Opus task): the viewer the domain filters for is ALWAYS the Principal. Every domain
@@ -24,7 +24,7 @@ use Ork\Api\Kernel\Subject;
  * value is ever passed as a viewer, and `Search` is never passed (PlayerAwardRecommendationsPage puts it through
  * `addslashes`).
  *
- * The kingdom gate (P2-13): a kingdom whose `AwardRecsPublic` is off shows its recommendations only to its officers
+ * The kingdom gate: a kingdom whose `AwardRecsPublic` is off shows its recommendations only to its officers
  * (`kingdom(create)`, admins pass), as the website's report and panel do. The gate always runs through
  * `$ctx->authorize` with a fact reference to the request's id, never a resolved literal.
  */
@@ -90,7 +90,7 @@ final class RecommendationsReadResource extends RecommendationMapping
         if ($scope === 'player') {
             // PlayerAwardRecommendationsPage has no player filter (it would be unscoped), so a player's list is the
             // per-player reader, grouped the same way. Its cache is viewer-agnostic and the visibility filter runs
-            // after the cache read (P2-34). One player has at most ~120 recommendations (dev snapshot max 117).
+            // after the cache read. One player has at most ~120 recommendations (dev snapshot max 117).
             $raw = DomainResult::raw($report->PlayerAwardRecommendations([
                 'PlayerId' => $id,
                 'KingdomId' => 0,

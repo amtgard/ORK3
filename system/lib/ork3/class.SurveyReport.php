@@ -2815,7 +2815,7 @@ class SurveyReport
 
     /**
      * Whether `full` rows may carry identity. The website ($needsGate false)
-     * follows each response's stored consent alone. API v2 (H03-1 ruling)
+     * follows each response's stored consent alone. API v2
      * also requires the survey's data gate to be on NOW: a manager who
      * switches the gate off after `full` responses were stored hides those
      * respondents until the gate is switched back on.

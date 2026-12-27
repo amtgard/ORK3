@@ -67,7 +67,7 @@ final class Present implements Middleware
                         $playerIds[] = $subject->id;
                     }
                 }
-                // H-08: one facts query for the whole page, not one per item.
+                // One facts query for the whole page, not one per item.
                 $ctx->primePlayerScopes($playerIds);
                 $items = [];
                 foreach ($rows as [$item, $subject]) {
@@ -95,7 +95,7 @@ final class Present implements Middleware
     }
 
     /**
-     * A-1: a list's `meta` carries `next_cursor` and `count` plus the keys the operation declares with
+     * A list's `meta` carries `next_cursor` and `count` plus the keys the operation declares with
      * `x-ork-list-meta` (compiled to `response.meta`); any other key would be published nowhere. A contract bug,
      * so DEV and TEST throw and production only logs, as the Presenter does.
      */

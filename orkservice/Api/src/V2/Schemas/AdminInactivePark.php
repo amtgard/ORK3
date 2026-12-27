@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-21 admin read schema. Attributes only; every property is admin tier (the routes are admin-only). */
+/** Admin read schema. Attributes only; every property is admin tier (the routes are admin-only). */
 #[OA\Schema(
     schema: 'AdminInactivePark',
     description: 'A park that is not active, with the date of its last sign-in.',

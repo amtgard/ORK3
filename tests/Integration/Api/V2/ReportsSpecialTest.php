@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-13.3: beltline, tournaments and park-distance-matrix (U-P2-1, P2-21, P2-35, P2-01d). Fixtures are the test's
+ * Beltline, tournaments and park-distance-matrix. Fixtures are the test's
  * own kingdom, parks, event and players; every assertion filters on them.
  */
 final class ReportsSpecialTest extends ApiTestCase

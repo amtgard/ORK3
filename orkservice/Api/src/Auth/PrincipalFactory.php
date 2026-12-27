@@ -63,7 +63,7 @@ final class PrincipalFactory
     /**
      * Scopes held like an admin scope: they work only while the key's owner is an ORK admin and not
      * restricted, read fresh on every request. idp:integration links players to identity-provider
-     * accounts, so it is one of them (Phase 3 gate F-1).
+     * accounts, so it is one of them.
      */
     public static function isAdminHeld(string $scope): bool
     {

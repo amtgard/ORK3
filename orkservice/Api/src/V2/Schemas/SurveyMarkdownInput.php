@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/survey-markdown-previews (W-18.4). Attributes only. */
+/** Body of POST /v2/survey-markdown-previews. Attributes only. */
 #[OA\Schema(
     schema: 'SurveyMarkdownInput',
     description: 'Survey copy to render.',

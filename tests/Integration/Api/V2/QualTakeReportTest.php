@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W21QualTakeFixture.php';
 
 /**
- * W-21.2: a player reports a question they were served (POST /v2/qual-questions/{qual_question_id}/reports). Run
+ * A player reports a question they were served (POST /v2/qual-questions/{qual_question_id}/reports). Run
  * `php tools/api-spec/build.php` first. The world is W21QualTakeFixture; counts are scoped to its questions and players.
  */
 final class QualTakeReportTest extends ApiTestCase

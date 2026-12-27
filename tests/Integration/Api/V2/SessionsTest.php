@@ -6,7 +6,7 @@ use Ork\Api\Kernel\Response;
 use Ork\Api\RateLimit\Limiter;
 
 /**
- * F-24.2: login, rotate and logout through the real kernel. Run in a clean worktree: the main checkout may carry
+ * Login, rotate and logout through the real kernel. Run in a clean worktree: the main checkout may carry
  * the local password bypass in class.Authorization.php, which would make every login succeed.
  */
 final class SessionsTest extends ApiTestCase
@@ -236,7 +236,7 @@ final class SessionsTest extends ApiTestCase
 
     public function testAddressRefusalIsIndependentOfTheUsername(): void
     {
-        // Frozen clock: the per-minute bucket is a fixed window, so a real minute rollover mid-test split the counts (F-30 N-5).
+        // Frozen clock: the per-minute bucket is a fixed window, so a real minute rollover mid-test split the counts.
         $t = 1_900_000_020;
         $this->kernelOverrides['limiter'] = new Limiter($this->store, null, fn () => $t);
         $ip = '203.0.113.' . random_int(1, 250);

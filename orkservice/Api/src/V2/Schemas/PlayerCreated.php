@@ -7,8 +7,8 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The 201 body of POST /v2/players (W-01, P3-23d): the new player exactly as GET /v2/players/{player_id} presents
- * them (the same mapper and Subject, P3-14), plus the final username, which the domain may have suffixed on a
+ * The 201 body of POST /v2/players: the new player exactly as GET /v2/players/{player_id} presents
+ * them (the same mapper and Subject), plus the final username, which the domain may have suffixed on a
  * collision. The username is officer tier and is returned only here, once, to the creating officer (lint SC-03
  * exception); no read ever returns it (rule J-5).
  */

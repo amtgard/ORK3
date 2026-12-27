@@ -13,9 +13,8 @@ use Ork\Api\V2\Support\KingdomMapping;
 use Ork\Api\V2\Support\KingdomWriteSupport as W;
 
 /**
- * Kingdoms write family, part 2 (W-06.2, catalog section 4): the configuration, the park titles and the award
- * recommendation visibility. All three are `kingdom(edit)` routes (scope `org:write`) and none may flush memcached
- * (P3-09): the limiter, the semaphores and the result cache share that store, and an edit officer is not an admin.
+ * Kingdoms write family, part 2 (catalog section 4): the configuration, the park titles and the award
+ * recommendation visibility. All three are `kingdom(edit)` routes (scope `org:write`) and none may flush memcached: the limiter, the semaphores and the result cache share that store, and an edit officer is not an admin.
  * Configuration goes through `ApiDataKingdoms::set_configuration`, never through `SetKingdomDetails(KingdomConfiguration)`.
  */
 final class KingdomsSettingsWriteResource

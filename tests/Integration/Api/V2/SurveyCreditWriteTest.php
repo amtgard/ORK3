@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W19WriteFixture.php';
 
 /**
- * W-19.2: a survey's bonus-credit switch (PUT and DELETE `…/credit`) and credit reconciliations, through the real kernel
+ * A survey's bonus-credit switch (PUT and DELETE `…/credit`) and credit reconciliations, through the real kernel
  * and the compiled routes (run `php tools/api-spec/build.php` first). World: W19WriteFixture. Every count is scoped to
  * fixture ids.
  */

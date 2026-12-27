@@ -7,7 +7,7 @@ use Ork\Api\RateLimit\ArrayStore;
 use Ork\Api\RateLimit\Store;
 use PHPUnit\Framework\TestCase;
 
-/** DB-free: R-00.2 ResultCache (P2-01b). */
+/** DB-free: R-00.2 ResultCache. */
 final class ResultCacheTest extends TestCase
 {
     public function testRoundTripIgnoresParameterOrder(): void

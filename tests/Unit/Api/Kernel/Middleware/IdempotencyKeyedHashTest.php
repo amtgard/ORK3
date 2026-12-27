@@ -57,7 +57,7 @@ final class RecordingIdemStore
 }
 
 /**
- * CL-IDEM: the stored request hash is an HMAC under ORK_API_IDEMPOTENCY_SECRET, credential-named body fields are
+ * The stored request hash is an HMAC under ORK_API_IDEMPOTENCY_SECRET, credential-named body fields are
  * replaced by a keyed digest before hashing, a response that carries a credential is stored without its body, and
  * outside DEV/TEST a missing, short or dev-default secret stops idempotent writes with 503.
  */
@@ -164,7 +164,7 @@ final class IdempotencyKeyedHashTest extends TestCase
     }
 
     /**
-     * CL-P3D: a route's `redact` list (x-ork-redact) digests one-time secrets no name rule knows. The IdP claim routes, read
+     * A route's `redact` list (x-ork-redact) digests one-time secrets no name rule knows. The IdP claim routes, read
      * from the compiled table, declare `send_nonce` and `code`; neither value reaches the signed text, and two values still differ.
      */
     public function testARoutesRedactListKeepsItsSecretsOutOfTheHash(): void

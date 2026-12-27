@@ -37,7 +37,7 @@ final class BodyLimits implements Middleware
         }
 
         // the same test as BodyCap: a multipart POST arrives with rawBody '' (PHP parsed it), so its declared size,
-        // files or form fields are what show a body is present (W-00.1 review I2)
+        // files or form fields are what show a body is present
         $hasBody = $size > 0 || $request->rawBody !== '' || $request->files !== [] || $request->form !== [];
         if (!$hasBody) {
             return $next($request);

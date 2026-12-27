@@ -15,7 +15,7 @@ use Ork\Api\Auth\PrincipalFactory;
 use Ork\Api\RateLimit\ArrayStore;
 
 /**
- * F-20: the real kernel (every middleware of plan 3.10) over a fixture route table and fixture handlers, against
+ * The real kernel (every middleware of plan 3.10) over a fixture route table and fixture handlers, against
  * the ork_test sandbox. Keys and sessions come from the fixtures; players, a park and an officer grant are inserted
  * directly and removed afterwards. No real account is logged in.
  */
@@ -254,7 +254,7 @@ final class KernelTest extends ApiTestCase
         $this->assertProblem($r, 401, 'key_required');
         $this->assertSame(['calls' => 1, 'errors_4xx' => 1, 'errors_5xx' => 0, 'limited_429' => 0], $this->usage('fxKeyed'));
 
-        // invalid_key comes from KeyAuth, before any limiter: counted, but without its client label (H-13 F-2).
+        // invalid_key comes from KeyAuth, before any limiter: counted, but without its client label.
         $before = $this->unlabelledUsage('fxKeyed');
         $bad = $this->call('GET', '/v2/_t/keyed', ['key' => 'ork_pk_live_nosuchkey_' . str_repeat('a', 40)]);
         $this->assertProblem($bad, 401, 'invalid_key');
@@ -283,7 +283,7 @@ final class KernelTest extends ApiTestCase
     }
 
     /**
-     * H-13 F-2: the client label is part of the usage row's primary key, so a label on a request no limiter bounds (an
+     * The client label is part of the usage row's primary key, so a label on a request no limiter bounds (an
      * unmatched path, a refusal before the rate limiter, a 429) let one address add a usage row per request.
      */
     public function testClientLabelIsRecordedOnlyForRequestsTheLimiterCharged(): void
@@ -314,7 +314,7 @@ final class KernelTest extends ApiTestCase
     }
 
     /**
-     * H-13 F-1: a request the rate limiter refused (429) must not spend the key's daily quota, or one address that keeps
+     * A request the rate limiter refused (429) must not spend the key's daily quota, or one address that keeps
      * hammering a published key (a publishable key is public) turns its own refusals into a lockout of every user of
      * that key until midnight UTC.
      */
@@ -344,7 +344,7 @@ final class KernelTest extends ApiTestCase
         $r = $this->call('DELETE', '/v2/_t/ping');
         $this->assertProblem($r, 405, 'method_not_allowed');
         $this->assertStringContainsString('GET', $this->header($r, 'Allow'));
-        // H-13 F-2: unmatched requests are counted, but never under the caller's label.
+        // Unmatched requests are counted, but never under the caller's label.
         $this->assertSame(['calls' => 0, 'errors_4xx' => 0, 'errors_5xx' => 0, 'limited_429' => 0], $this->usage('unmatched'));
     }
 
@@ -364,7 +364,7 @@ final class KernelTest extends ApiTestCase
         $r = $this->call('GET', '/v2/_t/keyed', ['key' => $key]);
         $this->assertProblem($r, 429, 'rate_limited');
         $this->assertNotSame('', $this->header($r, 'Retry-After'));
-        // The 429 is counted on the key, without the client label (H-13 F-2).
+        // The 429 is counted on the key, without the client label.
         $keyId = (int) $this->pdo->query('SELECT api_key_id FROM ' . DB_PREFIX . 'api_usage WHERE client = ' . $this->pdo->quote($this->client) . " AND endpoint = 'fxKeyed'")->fetchColumn();
         $this->assertSame(['calls' => 1, 'errors_4xx' => 0, 'errors_5xx' => 0, 'limited_429' => 0], $this->usage('fxKeyed'));
         $this->assertSame(['calls' => 1, 'errors_4xx' => 0, 'errors_5xx' => 0, 'limited_429' => 1], $this->unlabelledUsage('fxKeyed', $keyId));

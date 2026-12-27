@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The banner of a player, park, kingdom, unit or event after a banner write (W-14). Attributes only. */
+/** The banner of a player, park, kingdom, unit or event after a banner write. Attributes only. */
 #[OA\Schema(
     schema: 'Banner',
     description: 'Whether a player, park, kingdom, unit or event has a banner image, and how it is shown on the profile. The image address is not part of it: banners are served with the profile page.',

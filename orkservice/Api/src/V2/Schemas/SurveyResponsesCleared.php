@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Outcome of DELETE /v2/surveys/{survey_id}/responses (W-18.2). Attributes only. A count and nothing else: no response, and
+ * Outcome of DELETE /v2/surveys/{survey_id}/responses. Attributes only. A count and nothing else: no response, and
  * no respondent, is ever returned by a write (survey anonymity is consent-based).
  */
 #[OA\Schema(

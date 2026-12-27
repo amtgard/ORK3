@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ork\Api\Kernel;
 
 /**
- * Person-level routes (R-44, overview 6.4): `key` routes whose response exposes where and when named people
+ * Person-level routes (overview 6.4): `key` routes whose response exposes where and when named people
  * play, their awards, rosters or profiles. The author declares it with `x-ork-person-level` (the linter's OP-13
  * requires it on every route whose policy includes `key`) and the compiler emits `person_level`. The kernel
  * charges such a route at least cost 5 while the caller has no actor.

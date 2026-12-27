@@ -6,7 +6,7 @@ namespace Ork\Api\Policy;
 
 /**
  * The one draft rule of P2-28, without a Context: the single copy that EventCapPolicy and
- * the V2 EventVisibility support class both use (R-05). It only gathers the inputs of the website's own predicate,
+ * the V2 EventVisibility support class both use. It only gathers the inputs of the website's own predicate,
  * EventPlanning::IsDraftBlockedForViewer, and never re-implements it.
  *
  * "Published" is exactly the list SQL predicate (\ApiDataEvents::PUBLISHED): status NULL or 'published'. Any other

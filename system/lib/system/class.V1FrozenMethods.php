@@ -1,7 +1,7 @@
 <?php
 
 /**
- * v1 frozen method list (API v2 Phase 5, V-06): from the freeze onward, a new
+ * v1 frozen method list: from the freeze onward, a new
  * public method on a whitelisted bridge class is not a v1 endpoint.
  *
  * The list lives in orkservice/Json/v1-methods.frozen.php, generated once by

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Model for the owner's page of acting ("acts as owner") API keys (F-32). The only place
+ * Model for the owner's page of acting ("acts as owner") API keys. The only place
  * that page reaches ApiKey and the notifications; no SQL here.
  *
  * Ownership is decided here, before ApiKey is called: ApiKey::set_status has no ownership

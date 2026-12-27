@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/calendar-items (W-13, P3-35). Attributes only. A request schema: `additionalProperties: false`, an
+ * Body of POST /v2/calendar-items. Attributes only. A request schema: `additionalProperties: false`, an
  * example, validator keywords only. Exactly one of `park_id` and `kingdom_id` names the scope (the validator has no
  * `oneOf`; the handler enforces it). Who created the item is the actor, never a body value.
  */

@@ -16,21 +16,21 @@ use Ork\Api\V2\Support\DuesMapping;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Dues writes (catalog section 3, task W-04, ruling P3-27): add a dues record and revoke one. Dues are `ork_dues`, the
+ * Dues writes (catalog section 3): add a dues record and revoke one. Dues are `ork_dues`, the
  * source of the dues-paid report (`GetDuesPaidList`); the legacy `ork_split` is never touched.
  *
  * Both routes are `dues:write` with policy `player.officer(edit)`: edit authority over the player's home park,
- * cascading to its kingdom (and to ORK admins, who need a secret `admin:write` key on a write, U-P3-2). The domain
+ * cascading to its kingdom (and to ORK admins, who need a secret `admin:write` key on a write). The domain
  * re-checks the same authority with the actor's token. The revocation's `dues_id` is a fact reference with `parent`,
- * so a record of another player is 404 before the handler runs (P3-13).
+ * so a record of another player is 404 before the handler runs.
  *
- * Per-call status map (P3-06), every call through `ApiDataDues`, which returns the standard FLAT status:
+ * Per-call status map, every call through `ApiDataDues`, which returns the standard FLAT status:
  *   add_dues     Player::AddDues (flat): 0 -> 201 with the re-read record; 3 (`terms` in a kingdom without a dues
  *                period, the wrapper's own check) -> 409; 4 (player has no park) -> 422; 5 (no authority, or a Legend) -> 403.
  *   revoke_dues  Player::RevokeDues (flat): 0 -> 200 with the re-read record; -1 -> 404; 3 (already revoked, the
  *                wrapper's own check) -> 409; 4 -> 422; 5 (no authority, or a Legend a park officer may not edit) -> 403;
  *                `Busy` (another revocation of the row held its lock too long) -> 503 `busy` with `Retry-After`.
- * Domain request keys sent (P3-12): AddDues `Token`, `MundaneId`, `DuesFrom`, `Terms`, `Months`, `DuesPeriodType`
+ * Domain request keys sent: AddDues `Token`, `MundaneId`, `DuesFrom`, `Terms`, `Months`, `DuesPeriodType`
  * (always `month`), `DuesForLife`; RevokeDues `Token`, `DuesId`. No `ParkId`/`KingdomId`: the domain uses the
  * player's own.
  */
@@ -150,7 +150,7 @@ final class PlayerDuesWriteResource
         return Result::ok(DuesMapping::entry($this->reread($ctx, $duesId)), 'PlayerDuesEntry', Subject::player($playerId));
     }
 
-    /** The record as stored, read through a bound query (never a cache; P3-14). */
+    /** The record as stored, read through a bound query (never a cache). */
     private function reread(Context $ctx, int $duesId): array
     {
         $row = $duesId > 0 ? $ctx->domain(\ApiDataDues::class)->dues_entry($duesId) : null;

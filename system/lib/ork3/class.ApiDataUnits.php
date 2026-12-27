@@ -3,9 +3,8 @@
 /**
  * Unit queries for API v2 (orkservice/Api/src/V2/Resources/UnitsResource.php). New SQL for the Units family lives
  * here, never in the API layer: bound parameters or (int) casts only (gate 5), public methods have an underscore
- * in their name, the constructor does no I/O. The read methods serve the Phase 2 routes; the write helpers (Phase 3
- * W-09) are the bound readers a write needs for its checks and read-backs, and `update_unit`, the read-merge-write
- * around the full-replace `Unit::SetUnit` (P3-11).
+ * in their name, the constructor does no I/O. The read methods serve the Phase 2 routes; the write helpers are the bound readers a write needs for its checks and read-backs, and `update_unit`, the read-merge-write
+ * around the full-replace `Unit::SetUnit`.
  */
 class ApiDataUnits extends Ork3
 {

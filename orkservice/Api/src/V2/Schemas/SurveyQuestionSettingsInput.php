@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The `settings` of PATCH /v2/survey-questions/{survey_question_id} (W-18.3). Attributes only. The same flat keys as
+ * The `settings` of PATCH /v2/survey-questions/{survey_question_id}. Attributes only. The same flat keys as
  * `SurveyQuestionSettings`, as a request: only the keys sent change (the rest keep their stored values, or the new type's
  * defaults when the type changes), and a key the question's type does not use is 422.
  */

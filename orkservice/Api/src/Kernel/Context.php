@@ -42,7 +42,7 @@ final class Context
         return self::$limiter;
     }
 
-    /** Wired by KernelFactory::middleware (same Store as the limiter, P2-01). */
+    /** Wired by KernelFactory::middleware (same Store as the limiter). */
     public static function useShared(?\Ork\Api\RateLimit\Semaphore $semaphore, ?ResultCache $resultCache, ?\Ork\Api\Policy\PolicyEngine $engine): void
     {
         self::$semaphore = $semaphore;
@@ -77,7 +77,7 @@ final class Context
     }
 
     /**
-     * The one way a handler uses the server-side result cache (P2-01b, P2-34). Returns the cached value for this
+     * The one way a handler uses the server-side result cache. Returns the cached value for this
      * operation and these parameters, or runs $compute, stores its result and returns it.
      *
      * - The operation id comes from the matched route, never from the handler, so two operations cannot share a key.
@@ -125,8 +125,7 @@ final class Context
     }
 
     /**
-     * Runs a policy literal (the shape of `x-ork-policy`) against this request, for a check that depends on the data
-     * (P2-01c). Returns only when the caller is allowed; the engine refuses with a Problem: 401 actor_required with
+     * Runs a policy literal (the shape of `x-ork-policy`) against this request, for a check that depends on the data. Returns only when the caller is allowed; the engine refuses with a Problem: 401 actor_required with
      * no actor, 403 for a refused actor, 404 for a missing row. Call it BEFORE `cached()`.
      *
      * A request-supplied id MUST be passed as a fact reference, so the engine reads the row and answers 404 for a
@@ -160,20 +159,20 @@ final class Context
         return (string) ($this->principal->sessionToken ?? '');
     }
 
-    /** new $class() for a system/lib/ork3 class (the masked Authorization or AuthorizationGate on a masked write, U-P3-2). */
+    /** new $class() for a system/lib/ork3 class (the masked Authorization or AuthorizationGate on a masked write). */
     public function domain(string $class): object
     {
         if ($class === '' || str_contains($class, '\\') || !class_exists($class)) {
             throw new \InvalidArgumentException('not a system/lib/ork3 class: ' . $class);
         }
-        // A write whose global-admin grant is masked (U-P3-2) gets the masked Authorization / AuthorizationGate, whose
+        // A write whose global-admin grant is masked gets the masked Authorization / AuthorizationGate, whose
         // own methods (AddAuthorization, RemoveAuthorization, check) would otherwise consult the grant through $this.
         return PolicySupport::maskedDomain($class) ?? new $class();
     }
 
     /** ApiFacts::player_scope for the player, memoised for the request. */
     /**
-     * Reads the scope of every listed player not yet known to this context in one batch (H-08), so a collection
+     * Reads the scope of every listed player not yet known to this context in one batch, so a collection
      * of N players costs one query instead of N. Same values as playerScope() per id; a facts object without
      * `player_scopes` (a test fake) is left to the per-id reads.
      *
@@ -209,7 +208,7 @@ final class Context
     /**
      * Every Tier the principal holds for the subject, lower ones included (a set: self and officer never
      * imply each other; an admin's set holds all five), e.g. ['public','authenticated','self'].
-     * Resolves a player's home park/kingdom through ApiFacts (F-20).
+     * Resolves a player's home park/kingdom through ApiFacts.
      */
     public function tierFor(Subject $subject): array
     {

@@ -7,7 +7,7 @@ use Ork\Api\Kernel\Presenter;
 use Ork\Api\Kernel\Request;
 use PHPUnit\Framework\TestCase;
 
-/** DB-free: `links.self` never echoes a capability token (R-10 fix round 1). */
+/** DB-free: `links.self` never echoes a capability token. */
 final class PresentSelfLinkTest extends TestCase
 {
     private function selfLink(string $path, array $params, array $query = [], ?string $cursor = null): string

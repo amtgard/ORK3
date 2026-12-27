@@ -14,9 +14,9 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\MediaWriteSupport;
 
 /**
- * Banner settings (W-14.2, catalog section 12): `PATCH /{entity}/{id}/banner`, five concrete paths on one handler.
+ * Banner settings (catalog section 12): `PATCH /{entity}/{id}/banner`, five concrete paths on one handler.
  *
- * A merge (P3-11): `Banner::UpdateBannerConfig` turns any key not sent into 0 or 50 and rejects a missing banner with a generic 422, so
+ * A merge: `Banner::UpdateBannerConfig` turns any key not sent into 0 or 50 and rejects a missing banner with a generic 422, so
  * `ApiDataMedia::merge_banner_settings` reads the current settings, overlays the keys that were sent and sends the whole set. A body naming
  * no setting is 422; a missing banner or a retired park is 409. Domain call and status map (flat vocabulary): `Banner::UpdateBannerConfig`
  * with `Token`, `Type`, `Id`, `ShowLogo`, `Vignette`, `OffsetX`, `OffsetY` (4 -> 422, 5 -> 403). The image is never touched.

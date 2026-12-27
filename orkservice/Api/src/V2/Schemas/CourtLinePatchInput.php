@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/courts/{court_id}/lines/{line_id} (W-16.2). Attributes only. Field edits only: a line's status, giver, rank and
+ * Body of PATCH /v2/courts/{court_id}/lines/{line_id}. Attributes only. Field edits only: a line's status, giver, rank and
  * recipient have their own routes or never change (`additionalProperties: false` makes any of them a 422).
  */
 #[OA\Schema(

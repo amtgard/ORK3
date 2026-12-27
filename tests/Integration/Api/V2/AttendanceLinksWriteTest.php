@@ -177,7 +177,7 @@ final class AttendanceLinksWriteTest extends ApiTestCase
         // The event form is 403 for a published event (the park branch has nothing to say, and the event branch denies).
         $this->assertProblem($this->createLink($ev, $w->stranger), 403, 'forbidden');
         $this->assertProblem($this->createLink($ev, $w->noFlagStaff), 403, 'forbidden');
-        // A draft the caller may not see is 404 (P3-04); an occurrence that is not the event's is 404 (P3-13).
+        // A draft the caller may not see is 404; an occurrence that is not the event's is 404.
         $this->assertProblem($this->createLink(['event_id' => $w->draft, 'occurrence_id' => $w->draftOcc, 'credits' => 1], $w->stranger), 404, 'not_found');
         $this->assertProblem($this->createLink(['event_id' => $w->draft, 'occurrence_id' => $w->occ, 'credits' => 1], $w->eventStaff), 404, 'not_found');
         // Neither form: nothing to authorise.
@@ -235,7 +235,7 @@ final class AttendanceLinksWriteTest extends ApiTestCase
         $row = $this->rowsOf($w->attendee)[0];
         $this->assertSame('signin_link', $row['entry_method']);
         $this->assertSame((string) $w->attendee, (string) $row['by_whom_id']);
-        // The link says it is used: the existing-sign-in read (Phase 2) now answers signed_in.
+        // The link says it is used: the existing-sign-in read now answers signed_in.
         $me = $this->call('GET', "/v2/attendance-links/by-token/$token/sign-ins/me", ['key' => ['key_type' => 'secret', 'scopes' => ['attendance:read']], 'actor' => $w->attendee]);
         $this->assertTrue($this->json($me)['data']['signed_in']);
         // A second sign-in is 409 and adds nothing.
@@ -284,7 +284,7 @@ final class AttendanceLinksWriteTest extends ApiTestCase
     }
 
     /**
-     * H-13 F-5: the duplicate check and the insert ran with no lock between them, and the API has no PHP session to queue
+     * The duplicate check and the insert ran with no lock between them, and the API has no PHP session to queue
      * one player's requests, so two simultaneous sign-ins with different classes both passed the check and recorded two
      * credited rows (the unique key includes class_id). A player's sign-ins are now serialised under a named lock: while
      * another sign-in of theirs holds it, this one is 503 busy and writes nothing.
@@ -311,7 +311,7 @@ final class AttendanceLinksWriteTest extends ApiTestCase
     }
 
     /**
-     * CL-P3A: a kingdom link has no park, so the existing-sign-in read (park or occurrence) finds nothing and the domain's own
+     * A kingdom link has no park, so the existing-sign-in read (park or occurrence) finds nothing and the domain's own
      * duplicate check (date, park 0, kingdom) refuses the second sign-in: still 409, one row.
      */
     public function testASecondSignInThroughAKingdomLinkIs409(): void
@@ -330,7 +330,7 @@ final class AttendanceLinksWriteTest extends ApiTestCase
     }
 
     /**
-     * CL-P3A: a draft event's link signs its holder in (the token is the capability, as on the website), but the sign-in does not
+     * A draft event's link signs its holder in (the token is the capability, as on the website), but the sign-in does not
      * reveal the draft to a player who may not see it: the event fields of the returned entry are null.
      */
     public function testSigningInThroughADraftEventLinkHidesTheDraft(): void
@@ -426,9 +426,9 @@ final class AttendanceLinksWriteTest extends ApiTestCase
     }
 
     /**
-     * CL-P3A: the link fact carries its occurrence, so event staff holding the attendance flag of THAT occurrence revoke its link
+     * The link fact carries its occurrence, so event staff holding the attendance flag of THAT occurrence revoke its link
      * (website parity: Attendance::DeleteAttendanceLink accepts them). Staff of another event's occurrence are refused like anyone
-     * else on a parentless fact (G-05, CO-4): 404, and the link is untouched.
+     * else on a parentless fact: 404, and the link is untouched.
      */
     public function testEventAttendanceStaffRevokeTheirOwnEventLinkOnly(): void
     {
@@ -455,7 +455,7 @@ final class AttendanceLinksWriteTest extends ApiTestCase
         $this->assertSame((string) $w->eventStaff, (string) $row['revoked_by']);
     }
 
-    /** CL-P3A: a draft event's link. Its attendance staff revoke it; a caller who may not see the draft gets the same 404 as an unknown id. */
+    /** A draft event's link. Its attendance staff revoke it; a caller who may not see the draft gets the same 404 as an unknown id. */
     public function testADraftEventLinkIsRevokedByItsStaffAndHiddenFromOthers(): void
     {
         $w = $this->w;
@@ -476,7 +476,7 @@ final class AttendanceLinksWriteTest extends ApiTestCase
     // ---- secrets and keys ---------------------------------------------------------------------------------------------
 
     /**
-     * CL-P3A: every request scanned here writes an audit row (the old version also scanned a request it described as a refused
+     * Every request scanned here writes an audit row (the old version also scanned a request it described as a refused
      * delete but which was a sign-in 422, so nothing showed the redaction of a policy refusal). The sign-in route's policy
      * (`authenticated`) cannot refuse an actor that passed authentication, so the denial row of a request carrying the token in
      * its path is built by the engine's own row builder; the stranger's refused DELETE goes through the real sink.

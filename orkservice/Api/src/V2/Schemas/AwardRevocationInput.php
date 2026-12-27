@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of PUT /v2/players/{player_id}/awards/{player_award_id}/revocation and POST /v2/players/{player_id}/awards/revocations (W-03). */
+/** Body of PUT /v2/players/{player_id}/awards/{player_award_id}/revocation and POST /v2/players/{player_id}/awards/revocations. */
 #[OA\Schema(
     schema: 'AwardRevocationInput',
     description: 'Why the award is revoked; kept on the revoked record and shown to officers.',

@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/EventsReadFixture.php';
 
 /**
- * R-05.4 (P2-18): GET …/occurrences/{occurrence_id}/rsvps and …/dietary-summary. Run `php tools/api-spec/build.php` first.
+ * GET …/occurrences/{occurrence_id}/rsvps and …/dietary-summary. Run `php tools/api-spec/build.php` first.
  */
 final class EventRsvpsTest extends ApiTestCase
 {
@@ -104,7 +104,7 @@ final class EventRsvpsTest extends ApiTestCase
         foreach ([$w->stranger, $w->farOfficer, $this->feastStaff] as $actor) {
             $this->assertProblem($this->call('GET', $path, ['key' => self::WRITE_KEY, 'actor' => $actor]), 403, 'forbidden');
         }
-        // Child id under the wrong event: 404 for a caller the event allows (P2-04).
+        // Child id under the wrong event: 404 for a caller the event allows.
         $this->assertProblem($this->call('GET', $this->path($w->kingdomEvent, $w->publishedOcc, 'rsvps'), ['key' => self::WRITE_KEY, 'actor' => $w->admin]), 404, 'not_found');
         $this->assertProblem($this->call('GET', $this->path($w->published, 2147000000, 'rsvps'), ['key' => self::WRITE_KEY, 'actor' => $w->admin]), 404, 'not_found');
         // Draft: a stranger is refused; the schedule-only staff member too (wrong capability); the creator's event officer may.

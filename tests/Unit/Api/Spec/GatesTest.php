@@ -6,7 +6,7 @@ namespace Tests\Unit\Api\Spec;
 
 use PHPUnit\Framework\TestCase;
 
-/** F-27: tools/api-spec/gates.sh fails (exit 1, naming the gate) on one deliberate hit per gate and passes a clean tree. */
+/** Tools/api-spec/gates.sh fails (exit 1, naming the gate) on one deliberate hit per gate and passes a clean tree. */
 final class GatesTest extends TestCase
 {
     private const ROOT = __DIR__ . '/../../../..';

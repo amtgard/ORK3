@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of PATCH /v2/qual-questions/{qual_question_id} (W-20). Attributes only. No `required` list: an absent property
+ * Body of PATCH /v2/qual-questions/{qual_question_id}. Attributes only. No `required` list: an absent property
  * is left alone. The question's kingdom, test type and status never change here (status has its own route).
  */
 #[OA\Schema(

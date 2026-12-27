@@ -12,11 +12,10 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 
 /**
- * The identity provider's claim flow (catalog section 2, task W-24, ruling P3-47): the Amtgard IdP links one of its accounts
+ * The identity provider's claim flow (catalog section 2): the Amtgard IdP links one of its accounts
  * to an ORK player by proving the player's mailbox. Server to server: policy `key`, scope `idp:integration`, which a
  * publishable key never holds (`Scopes::PUBLISHABLE_FORBIDDEN`), and which only a key owned by an ORK admin and limited to
- * allowed IP ranges (each /16 or narrower for IPv4, /48 or narrower for IPv6) may hold (`ApiKey::IDP_SCOPE`, CL-P3D, Phase 3
- * gate F-1). At request time the scope works only while the owner is still an admin and not restricted, like `admin:*`
+ * allowed IP ranges (each /16 or narrower for IPv4, /48 or narrower for IPv6) may hold (`ApiKey::IDP_SCOPE`). At request time the scope works only while the owner is still an admin and not restricted, like `admin:*`
  * (`PrincipalFactory::isAdminHeld`). Both bodies' one-time secrets (`send_nonce`, `code`) are listed in
  * `x-ork-redact`, so the idempotency request hash digests them.
  *
@@ -25,7 +24,7 @@ use Ork\Api\Kernel\Result;
  * before the domain is called: an acting key with this scope would let its owner, or anyone holding the key, take over
  * records in their own name, and nothing in the flow needs a person.
  *
- * Per-call status map (P3-06; both calls go through ApiDataIdp, flat 0 / 3 / 4, plus Busy and Unavailable):
+ * Per-call status map (both calls go through ApiDataIdp, flat 0 / 3 / 4, plus Busy and Unavailable):
  *   begin_claim   IdpIntegration::BeginClaimOrkMail (flat Success | NoAuthorization): 0 -> 204 for every player outcome
  *                 (mailed, no mailbox, a Legend, suspended, throttled: no enumeration); 4 (nonce not vouched for) -> 422 on
  *                 body.send_nonce; Unavailable (IdP or outbound mail not configured) -> 503; 1 -> 500.
@@ -33,8 +32,8 @@ use Ork\Api\Kernel\Result;
  *                 IdP account is linked to another player) -> 409; 4 (any refusal of the code, including an id that differs only in case and a player
  *                 suspended or banned since the code was sent) -> 422 on body.code, one fixed
  *                 text; Busy -> 503; 1 -> 500.
- * Domain request keys sent (P3-12): BeginClaimOrkMail `SendNonce`; ValidateClaimOrkCode `IdpUserId`, `MundaneId`, `Code`, each
- * from the validated body (P3-47: the IdP names its own account, the player and the code by design). The domain's `Email`
+ * Domain request keys sent: BeginClaimOrkMail `SendNonce`; ValidateClaimOrkCode `IdpUserId`, `MundaneId`, `Code`, each
+ * from the validated body (the IdP names its own account, the player and the code by design). The domain's `Email`
  * is never returned: a key-only route has no viewer tier that may see it, and the idempotency record would keep it.
  */
 final class IdpResource
@@ -133,7 +132,7 @@ final class IdpResource
     }
 
     /**
-     * W-24 ruling: only the identity provider's own key, with no actor, may claim or link (fails closed for any actor source).
+     * Only the identity provider's own key, with no actor, may claim or link (fails closed for any actor source).
      *
      * @throws Problem 403
      */

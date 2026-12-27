@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ork\Api\V2\Support;
 
 /**
- * Surveys family (R-17): maps domain survey rows, pages, questions, options and images to the v2 schemas
+ * Surveys family: maps domain survey rows, pages, questions, options and images to the v2 schemas
  * (`Survey`, `SurveySummary`, `SurveyPage`, `SurveyQuestion`, `SurveyQuestionSettings`, `SurveyOption`,
  * `SurveyImage`, `SurveyPairwisePlan`). Pure except for the image and Markdown helpers of the `\Survey` object the
  * caller passes in (Survey::imagePayload checks the phone rendition on disk; Survey::renderMarkdown renders with the

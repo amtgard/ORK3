@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One day of forecast for a place, from the ORK weather cache (temperatures in degrees Fahrenheit, wind in miles per hour). Attributes only (R-07). All properties are public: the website's weather page shows them to a logged-out visitor. */
+/** One day of forecast for a place, from the ORK weather cache (temperatures in degrees Fahrenheit, wind in miles per hour). Attributes only. All properties are public: the website's weather page shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'WeatherForecast',
     description: 'One day of forecast for a place, from the ORK weather cache (temperatures in degrees Fahrenheit, wind in miles per hour).',

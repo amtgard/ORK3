@@ -9,8 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * The aggregate of one question (SurveyReport::aggregateType), flattened over every type. Attributes only. Every
  * property is `authenticated`: the routes that return it are decided by their policy (survey.results or
- * survey.manage), so the tier only keeps the fields from an anonymous caller. Aggregates carry no respondent identity
- * (P2-26). Verbatim text (`texts`, `other_texts`) reaches managers only; a shared view gets counts.
+ * survey.manage), so the tier only keeps the fields from an anonymous caller. Aggregates carry no respondent identity. Verbatim text (`texts`, `other_texts`) reaches managers only; a shared view gets counts.
  */
 #[OA\Schema(
     schema: 'SurveyResultAggregate',

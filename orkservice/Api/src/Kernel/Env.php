@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ork\Api\Kernel;
 
 /**
- * One reader for the deployment environment (F-30 G-15). It reads getenv('ENVIRONMENT') only, the same source
+ * One reader for the deployment environment. It reads getenv('ENVIRONMENT') only, the same source
  * startup.php uses, so a stray constant, $_SERVER or $_ENV entry can never make a production process lenient.
  */
 final class Env

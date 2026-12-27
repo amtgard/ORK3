@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Body of POST /v2/courts/{court_id}/lines/{line_id}/artisans (W-16.3). Attributes only. */
+/** Body of POST /v2/courts/{court_id}/lines/{line_id}/artisans. Attributes only. */
 #[OA\Schema(
     schema: 'CourtArtisanInput',
     description: 'An artisan to credit on a court line.',

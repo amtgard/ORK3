@@ -17,12 +17,11 @@ use Ork\Api\V2\Support\ParkWriteSupport;
 use Ork\Api\V2\Support\WriteSupport;
 
 /**
- * Parks family, write side, part 1 (catalog section 5; Phase 3 W-07.1): create a park, change its details, retire or
+ * Parks family, write side, part 1 (catalog section 5): create a park, change its details, retire or
  * restore it. Every write answers with the park exactly as `GET /v2/parks/{park_id}` presents it (ParkMapping).
  *
- * Domain calls (P3-06 map): Park::CreatePark and SetParkDetails and RetirePark/RestorePark answer a FLAT standard status
- * (0 ok, 4 -> 422, 5 -> 403), so they go through DomainResult::flat()->orThrow() directly. Domain request keys sent
- * (P3-12), built key by key and never forwarded from the body:
+ * Domain calls: Park::CreatePark and SetParkDetails and RetirePark/RestorePark answer a FLAT standard status
+ * (0 ok, 4 -> 422, 5 -> 403), so they go through DomainResult::flat()->orThrow() directly. Domain request keys sent, built key by key and never forwarded from the body:
  *   CreatePark          Token, Name, Abbreviation, KingdomId, ParkTitleId, Heraldry ('': a heraldry upload is its own route)
  *   SetParkDetails      Token, ParkId, Name, Abbreviation, Active (always ''), KingdomId (always 0: moves use /transfers),
  *                       Heraldry (always ''), plus ParkTitleId, Url, Address, City, Province, PostalCode, MapUrl,

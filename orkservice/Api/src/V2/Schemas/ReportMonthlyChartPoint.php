@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** Distinct players in one calendar month (GET /v2/reports/monthly-chart). Attributes only (R-12). */
+/** Distinct players in one calendar month (GET /v2/reports/monthly-chart). Attributes only. */
 #[OA\Schema(
     schema: 'ReportMonthlyChartPoint',
     description: 'Distinct players in one calendar month (GET /v2/reports/monthly-chart).',

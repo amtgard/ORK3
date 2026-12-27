@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** A park with sign-ins in the last 24 hours, with counts for three windows. Attributes only (R-07). All properties are public: the website shows them to a logged-out visitor. */
+/** A park with sign-ins in the last 24 hours, with counts for three windows. Attributes only. All properties are public: the website shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'LiveStatsPark',
     description: 'A park with sign-ins in the last 24 hours, with counts for three windows.',

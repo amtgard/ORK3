@@ -80,7 +80,7 @@ final class KingdomsCatalogueResource
         $kingdomId = $request->params['kingdom_id'];
         $this->requireKingdom($ctx, $kingdomId);
 
-        // GetOfficers answers status 4 with an empty Officers list when the kingdom has none (P2-32): an empty list,
+        // GetOfficers answers status 4 with an empty Officers list when the kingdom has none: an empty list,
         // since the kingdom exists. The token lets the domain include the names for an officer; the Presenter then
         // applies the officer tier again, so nothing depends on the domain alone.
         $r = $ctx->domain(\Kingdom::class)->GetOfficers(['KingdomId' => $kingdomId, 'Token' => $ctx->token()]);
@@ -170,7 +170,7 @@ final class KingdomsCatalogueResource
         $this->requireKingdom($ctx, $kingdomId);
 
         // GetAwardOptionGroups reads the kingdom's awards through Kingdom::GetAwardList, which answers status 4 when it
-        // has none (P2-32): empty groups after the existence check, not an error. A read only; no side effect.
+        // has none: empty groups after the existence check, not an error. A read only; no side effect.
         $r = $ctx->domain(\Award::class)->GetAwardOptionGroups(['KingdomId' => $kingdomId]);
         if ((int) ($r['Status']['Status'] ?? 1) === 4 && ($r['Groups'] ?? []) === [] && ($r['StandaloneOptions'] ?? []) === []) {
             return Result::collection([], 'KingdomAwardOptionGroup', null, null, ['count' => 0]);

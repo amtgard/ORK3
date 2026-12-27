@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** One fixed-date Amtgard holiday. Attributes only (R-07). All properties are public: the website shows them to a logged-out visitor. */
+/** One fixed-date Amtgard holiday. Attributes only. All properties are public: the website shows them to a logged-out visitor. */
 #[OA\Schema(
     schema: 'EraPhoeniceHoliday',
     description: 'One fixed-date Amtgard holiday.',

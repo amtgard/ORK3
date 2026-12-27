@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../../Support/WeatherReadFixture.php';
 
 /**
- * R-07.3: Era Phoenice (pure date arithmetic) and the live attendance feeds. The live feeds build their weather
+ * Era Phoenice (pure date arithmetic) and the live attendance feeds. The live feeds build their weather
  * block through Weather::for_parks, which may refresh over the network when a row is old or missing: every live
  * test therefore swaps in an in-memory cache holding the weather service's 429 cooldown, so no socket is opened.
  */
@@ -158,7 +158,7 @@ final class EraLiveTest extends ApiTestCase
         $this->assertSame($this->wx->publishedOccurrence, $events[$this->wx->publishedEvent]['occurrence_id']);
         $this->assertSame('none', $events[$this->wx->publishedEvent]['coord_source']);
         $this->assertNull($events[$this->wx->publishedEvent]['lat']);
-        // P2-28: the draft event is counted, but its name is not given out.
+        // The draft event is counted, but its name is not given out.
         $this->assertArrayHasKey($this->wx->draftEvent, $events);
         $this->assertNull($events[$this->wx->draftEvent]['name']);
         $this->assertStringNotContainsString('WXdraft' . $this->wx->tag, (string) $r->body);
@@ -190,7 +190,7 @@ final class EraLiveTest extends ApiTestCase
             $this->assertTrue($pub['online']);
             $this->assertNull($pub['park_id']);
 
-            // P2-28: a sign-in at a draft event is listed (it happened) but the draft's name is null, even for its creator.
+            // A sign-in at a draft event is listed (it happened) but the draft's name is null, even for its creator.
             $draft = array_values(array_filter($rows, fn ($s) => $s['event_id'] === $this->wx->draftEvent))[0];
             $this->assertNull($draft['event_name']);
             $this->assertStringNotContainsString('WXdraft' . $this->wx->tag, (string) $r->body);

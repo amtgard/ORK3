@@ -12,7 +12,7 @@ use Ork\Api\RateLimit\Limits;
 use Ork\Api\RateLimit\Semaphore;
 use PHPUnit\Framework\TestCase;
 
-/** DB-free: the accessors R-00.2 adds to Context (P2-01 a, b, c, d). */
+/** DB-free: the accessors R-00.2 adds to Context. */
 final class ContextSharedTest extends TestCase
 {
     protected function tearDown(): void

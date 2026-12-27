@@ -10,7 +10,7 @@ use OpenApi\Attributes as OA;
  * Document-level OpenAPI declarations for API v2: info, servers, security
  * schemes, the shared path/query/header parameters, the shared problem
  * responses and the shared schemas Problem, ProblemFieldError and
- * BatchItemResult. Complete on day one (F-16): fan-out tasks never edit it.
+ * BatchItemResult. Complete on day one: fan-out tasks never edit it.
  * Tags come from the navigation manifest in tools/api-spec/nav (DOC-IA).
  *
  * Inert metadata at runtime: nothing in the request path loads this class.
@@ -287,7 +287,7 @@ final class OpenApi
     }
 
     /**
-     * A-1: the extra-meta member a list operation adds to its `<Name>ListEnvelope` (`x-ork-list-meta`). The build
+     * The extra-meta member a list operation adds to its `<Name>ListEnvelope` (`x-ork-list-meta`). The build
      * publishes the operation's 200 schema as `allOf: [{$ref: <Name>ListEnvelope}, <this>]`, so `meta` is the base
      * paging meta plus the declared keys. $declared is `key => property schema` (type, description, example).
      * `Present` refuses, in DEV and TEST, a list response whose meta carries a key that is neither base nor declared.

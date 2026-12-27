@@ -8,7 +8,7 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 
 /**
- * Pieces the Parks write resources share (Phase 3 W-07). Static, no SQL, no Context.
+ * Pieces the Parks write resources share. Static, no SQL, no Context.
  */
 final class ParkWriteSupport
 {
@@ -85,8 +85,7 @@ final class ParkWriteSupport
     }
 
     /**
-     * The domain request keys (without Token and ParkId/ParkDayId) for a normalised park day. Built key by key
-     * (P3-12): the domain's own location copy for a day that meets at the park, its blanking for an online one.
+     * The domain request keys (without Token and ParkId/ParkDayId) for a normalised park day. Built key by key: the domain's own location copy for a day that meets at the park, its blanking for an online one.
      *
      * @param array<string,mixed> $day the result of normaliseDay()
      * @return array<string,mixed>

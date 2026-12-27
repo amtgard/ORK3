@@ -104,9 +104,9 @@ final class KernelFactory
             return !$actor && $personLevel->isPersonLevel($r->route) ? max($cost, 5) : $cost;
         };
         $engine = $o['engine'] ?? new PolicyEngine(new PolicyRegistry());
-        // R-00.2 (P2-01): the semaphore and result cache share the limiter's Store; handlers reach them through Context.
+        // The semaphore and result cache share the limiter's Store; handlers reach them through Context.
         Context::useShared(new Semaphore($store, \Closure::fromCallable($logger)), new ResultCache($store, \Closure::fromCallable($logger)), $engine);
-        // CL-P3B: one Idempotency serves both places; IdempotencyReplay answers a completed record's retry before the policy.
+        // One Idempotency serves both places; IdempotencyReplay answers a completed record's retry before the policy.
         $idempotency = new Idempotency($o['idempotency'] ?? null);
 
         return [

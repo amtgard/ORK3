@@ -14,7 +14,7 @@ use Ork\Api\RateLimit\Limits;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Recap family (catalog section 13, P2-36): the stored "Amtgard Week in Review" and its trend series. Only STORED data is read:
+ * Recap family (catalog section 13): the stored "Amtgard Week in Review" and its trend series. Only STORED data is read:
  * `Report::ReadWeeklyRecap`, `ListRecapWeeks`, `ListRecapKingdoms`, `GetWeeklyRecapForKingdom` (DB aggregates over one stored
  * week, cached by the domain per stored week; no third-party fetch) and the three series readers. `GetWeeklyRecap` (Cloudflare
  * and analytics fetch) and the writers are never called. Every route is public like the website's Recap page, costs 5, runs its
@@ -378,7 +378,7 @@ final class RecapResource
         return $m[1] . '-' . $m[2] . '-' . $m[3];
     }
 
-    /** 'Y-m-d H:i:s' to 'Y-m-d\TH:i:s' (P2-31), null for a zero or malformed value. */
+    /** 'Y-m-d H:i:s' to 'Y-m-d\TH:i:s', null for a zero or malformed value. */
     private static function dt(mixed $v): ?string
     {
         if (!is_string($v) || self::date($v) === null || preg_match('/^\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2}:\d{2})/', $v, $m) !== 1) {

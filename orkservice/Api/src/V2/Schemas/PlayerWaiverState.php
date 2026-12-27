@@ -7,8 +7,8 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * The waiver flag after PUT /v2/players/{player_id}/waiver, and nothing else (P3-25c): never a URL or path to the
- * stored file, at any tier (overview 6.2, lint SC-03, Phase 6 S-10). `player.self_or_officer`, as `Player.waivered`.
+ * The waiver flag after PUT /v2/players/{player_id}/waiver, and nothing else: never a URL or path to the
+ * stored file, at any tier (overview 6.2, lint SC-03). `player.self_or_officer`, as `Player.waivered`.
  */
 #[OA\Schema(
     schema: 'PlayerWaiverState',

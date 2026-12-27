@@ -9,7 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * One player whose active flag disagrees with their attendance (GET /v2/reports/player-status-reconciliation).
  * Attributes only. Only officers with edit authority over the org reach the route. Each row is evaluated against
- * the org the report is for (J-5): real names are officer tier over that org.
+ * the org the report is for: real names are officer tier over that org.
  */
 #[OA\Schema(
     schema: 'RosterStatusEntry',

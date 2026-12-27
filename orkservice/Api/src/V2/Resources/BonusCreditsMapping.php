@@ -8,7 +8,7 @@ use Ork\Api\V2\Support\Values;
 
 /**
  * Value mapping shared by the bonus-credit read resources: BonusCredit domain arrays (PascalCase) to schema properties.
- * No handlers, no SQL. SourceType and SourceId are plain properties (P2-07); a 0 id means "none" and maps to null.
+ * No handlers, no SQL. SourceType and SourceId are plain properties; a 0 id means "none" and maps to null.
  */
 abstract class BonusCreditsMapping
 {

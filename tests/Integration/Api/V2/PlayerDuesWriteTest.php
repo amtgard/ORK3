@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * W-04 (dues write, P3-27): POST /players/{player_id}/dues and PUT /players/{player_id}/dues/{dues_id}/revocation,
+ * W-04 (dues write): POST /players/{player_id}/dues and PUT /players/{player_id}/dues/{dues_id}/revocation,
  * through the real kernel and compiled routes (run `php tools/api-spec/build.php` first). Dues are money and
  * standing: every test scopes its counts to its own fixture players (the sandbox is shared), every response is
  * checked for the leak canary, and every refusal asserts that no fixture row changed.
@@ -214,7 +214,7 @@ final class PlayerDuesWriteTest extends ApiTestCase
         foreach ([$this->target, $this->stranger, $this->farOfficer] as $actor) {
             $this->assertProblem($this->post($this->target, $actor, $body), 403, 'forbidden');
         }
-        // An admin whose only authority is the global grant needs admin:write on a secret key (U-P3-2).
+        // An admin whose only authority is the global grant needs admin:write on a secret key.
         $this->assertProblem($this->post($this->target, $this->admin, $body), 403, 'insufficient_scope');
         $this->assertSame([], $this->duesRows($this->target));
 

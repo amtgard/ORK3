@@ -17,12 +17,12 @@ use Ork\Api\V2\Support\UnitMapping;
 use Ork\Api\V2\Support\UnitWriteSupport;
 
 /**
- * Units family, write side, part 2 (catalog section 6; Phase 3 W-09.2, P3-31b): add, change, retire and remove a
+ * Units family, write side, part 2 (catalog section 6): add, change, retire and remove a
  * unit's members. Every route that returns a member answers exactly as `GET /v2/units/{unit_id}/members` lists it
  * (UnitMapping::member, presented for that player).
  *
  * The three domain methods map onto two routes. All answer a FLAT standard status (0 ok, 4 -> 422, 5 -> 403), so they go
- * through DomainResult::flat()->orThrow(); AddMember's Success($unit_mundane_id) carries the id in Detail. Keys sent (P3-12):
+ * through DomainResult::flat()->orThrow(); AddMember's Success($unit_mundane_id) carries the id in Detail. Keys sent:
  *   AddMember     Token, UnitId, MundaneId, Role, Title, Active (always 'Active')
  *   SetMember     Token, UnitMundaneId, Role, Title, Active (always the membership's resulting state: the domain overwrites
  *                 all three, so a PATCH reads the row and sends the merged values). The PATCH is one call,
@@ -31,7 +31,7 @@ use Ork\Api\V2\Support\UnitWriteSupport;
  *   RemoveMember  Token, UnitMundaneId, UnitId   (a hard delete of the roster row)
  * Both go through ApiDataUnits::retire_member / remove_member, which also delete every remaining unit grant of the player on
  * the unit (the domain deletes only the first, and a merge can leave a player with two).
- * The `unit_member` fact with a parent proves the member id belongs to the path unit (P3-13): the domain authorizes
+ * The `unit_member` fact with a parent proves the member id belongs to the path unit: the domain authorizes
  * SetMember and RetireMember on the row's real unit, never the path's.
  */
 final class UnitsMembersWriteResource

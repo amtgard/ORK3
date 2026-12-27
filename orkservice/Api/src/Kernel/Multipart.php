@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ork\Api\Kernel;
 
 /**
- * Strict, bounded RFC 7578 `multipart/form-data` parser (W-00.1, P3-02).
+ * Strict, bounded RFC 7578 `multipart/form-data` parser.
  *
  * PHP 8.1 fills `$_FILES`/`$_POST` only for POST; a PUT or PATCH upload arrives unparsed in `Request::rawBody`.
  * This parses that body and nothing else. It is deliberately stricter than RFC 2046 so that every reader of the

@@ -15,18 +15,18 @@ use Ork\Api\V2\Support\ExplorerSupport as ES;
 use Ork\Api\V2\Support\Exists;
 
 /**
- * Population Explorer (catalog section 13, R-20.1): the registry, a query and the .xlsx export. Any signed-in caller
+ * Population Explorer (catalog section 13): the registry, a query and the .xlsx export. Any signed-in caller
  * may explore any kingdom or park (website parity, `PopulationExplorer::AuthorizeScope`); the scope clause is the
  * domain's and wraps the whole filter, so no filter widens it.
  *
- * Officer data (P2-14): the domain restricts only the `suspended` and `banned` criteria. Dues and waiver status are
+ * Officer data: the domain restricts only the `suspended` and `banned` criteria. Dues and waiver status are
  * officer data in the catalog, so `dues_paid`, `dues_through` and `waivered` are refused here as criteria (a filter is
  * an oracle) and as columns unless the caller is an officer of the scope (`PopulationExplorer::IsScopeOfficer`), and
  * the registry leaves them out for everyone else.
  *
  * Limits: the domain's single-flight lock (one run per caller; a second is 429 with `Retry-After`), 10 s statement
  * timeout (503 `timeout`) and 5000-row cap are kept; the site-wide explorer semaphore (4 slots, 503 `busy`) and the
- * per-caller daily allowance (`Limits::EXPLORER_PER_ACTOR_DAY`, shared by query and export) are added (P2-01).
+ * per-caller daily allowance (`Limits::EXPLORER_PER_ACTOR_DAY`, shared by query and export) are added.
  */
 final class ExplorersResource
 {

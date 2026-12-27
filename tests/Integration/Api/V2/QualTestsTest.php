@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * R-18: the qualification test read routes (catalog section 17) through the real kernel and the compiled routes. Run
+ * The qualification test read routes (catalog section 17) through the real kernel and the compiled routes. Run
  * `php tools/api-spec/build.php` first (assertBoundary reads the built spec).
  *
  * Fixtures: two kingdoms (K under test, K2 sharing to the library); in K a test manager, a kingdom editor, a stranger and
@@ -182,7 +182,7 @@ final class QualTestsTest extends ApiTestCase
         return '/v2/kingdoms/' . ($kingdom ?? $this->k) . '/qual-tests/' . $type;
     }
 
-    // ---- R-18.1: config, managers, questions, question, library -----------------------------------------------
+    // ---- config, managers, questions, question, library -----------------------------------------------
 
     public function testBoundaryCasesDispatchOne(): void
     {
@@ -312,8 +312,7 @@ final class QualTestsTest extends ApiTestCase
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'QualQuestion');
         $body = $this->json($r);
-        // The library is global: other worktrees' fixtures may share questions too. Assert only on this fixture's kingdoms
-        // (CL-P3C, wave 3C review T-1), and on the meta counts only when nothing foreign is listed.
+        // The library is global: other worktrees' fixtures may share questions too. Assert only on this fixture's kingdoms, and on the meta counts only when nothing foreign is listed.
         $all = $body['data'];
         $body['data'] = array_values(array_filter($all, fn (array $q): bool => in_array($q['kingdom_id'], [$this->k, $this->k2], true)));
         $foreign = count($all) !== count($body['data']);
@@ -346,7 +345,7 @@ final class QualTestsTest extends ApiTestCase
         $this->assertProblem($this->as($this->mgr, $this->base() . '/library'), 403, 'forbidden'); // not opted in
     }
 
-    // ---- R-18.2: sets, export.txt, preview, question reports ---------------------------------------------------
+    // ---- sets, export.txt, preview, question reports ---------------------------------------------------
 
     private function streamBody(\Ork\Api\Kernel\Response $r): string
     {
@@ -496,7 +495,7 @@ final class QualTestsTest extends ApiTestCase
         $this->assertProblem($this->as($this->mgr, '/v2/qual-questions/2147000000/reports'), 404, 'not_found');
     }
 
-    // ---- R-18.3: attempt detail, player results and attempts, the manager report -------------------------------
+    // ---- attempt detail, player results and attempts, the manager report -------------------------------
 
     public function testBoundaryCasesDispatchThree(): void
     {

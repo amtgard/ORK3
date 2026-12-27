@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W14MediaTestCase.php';
 
 /**
- * W-14 fix round 2: media writes on another player follow W-01's guards (an ORK admin's record and a player holding authority the actor
+ * Media writes on another player follow W-01's guards (an ORK admin's record and a player holding authority the actor
  * does not cover are 403 with nothing changed), and a retired unit's media is 409. Counts are scoped to fixture ids.
  */
 final class MediaWriteGuardsTest extends W14MediaTestCase

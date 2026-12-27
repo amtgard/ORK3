@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Event schedule and staff writes for API v2 (orkservice/Api/src/V2/Resources/EventSchedule*WriteResource.php, Phase 3 W-11).
+ * Event schedule and staff writes for API v2 (orkservice/Api/src/V2/Resources/EventSchedule*WriteResource.php).
  * New SQL for the schedule and staff writes lives here, never in the API layer: bound parameters or (int) casts only
  * (gate 5), public methods have an underscore in their name, the constructor does no I/O, and there is no authorization
  * logic: the route policy (`event.cap`) and the domain (EventPlanning) decide who may write.
@@ -47,7 +47,7 @@ class ApiDataEventSchedule extends Ork3
 
     /**
      * EventPlanning::AddEventSchedule: a new item, answered with the item as saved (`Schedule`, the ScheduleList row shape).
-     * Keys sent (P3-12): Token, EventId, EventCalendarDetailId, Title, StartTime, EndTime, Location, Description, Category,
+     * Keys sent: Token, EventId, EventCalendarDetailId, Title, StartTime, EndTime, Location, Description, Category,
      * SecondaryCategory, Menu, Cost, Dietary, Allergens, Leads (only when `leads` is given). The meal keys are sent always and the
      * domain writes them only for a caller who may edit feast items (everyone else's are dropped, silently).
      *
@@ -62,7 +62,7 @@ class ApiDataEventSchedule extends Ork3
     }
 
     /**
-     * EventPlanning::UpdateEventSchedule over the stored item (P3-11): the stored row overlaid with the keys of $changes, written
+     * EventPlanning::UpdateEventSchedule over the stored item: the stored row overlaid with the keys of $changes, written
      * with `Seen` = the version the caller holds, which the domain compares again under its row lock. A change made meanwhile
      * answers Status 4 with `Stale` => true (the caller maps it to 412), after a re-read proved the version moved.
      * Keys sent: Token, EventId, EventCalendarDetailId, ScheduleId, Seen, Title, StartTime, EndTime, Location, Description,
@@ -104,7 +104,7 @@ class ApiDataEventSchedule extends Ork3
 
     /**
      * EventPlanning::RemoveEventSchedule. Keys sent: Token, EventId, EventCalendarDetailId, ScheduleId. The domain takes no version, so
-     * the resource has compared the item's version just before this call (P3-16); the race left is that one call wide.
+     * the resource has compared the item's version just before this call; the race left is that one call wide.
      */
     public function remove_item(string $token, int $event_id, int $occurrence_id, int $item_id): array
     {
@@ -114,7 +114,7 @@ class ApiDataEventSchedule extends Ork3
     }
 
     /**
-     * EventPlanning::ApplyScheduleOps over the validated API changes (all or none, in one transaction). Keys sent (P3-12): Token, EventId,
+     * EventPlanning::ApplyScheduleOps over the validated API changes (all or none, in one transaction). Keys sent: Token, EventId,
      * EventCalendarDetailId, BatchToken, Ops: `add` {op, cid, item: the item keys of add_item}, `update` {op, cid, id, seen (only when the
      * change carries an `etag`), fields: only the keys the change sent}, `remove` {op, cid, id}. Answers the flat standard status with
      * `Results` (the domain's, including a stored replay) and, for a refused change, `FailedIndex`.
@@ -123,7 +123,7 @@ class ApiDataEventSchedule extends Ork3
      */
     public function apply_ops(string $token, int $event_id, int $occurrence_id, array $ops, string $batch_token): array
     {
-        // CL-P3B: the domain refuses (422) an update or remove of another occurrence's item but answers `gone` for an id that
+        // The domain refuses (422) an update or remove of another occurrence's item but answers `gone` for an id that
         // does not exist, which told a caller which ids exist elsewhere. Such a change is taken out before the call and
         // answered `gone` in its place, exactly as a missing item; a refused change's index is mapped back to the request's.
         $foreign = $this->foreign_item_ids($occurrence_id, array_map(
@@ -244,7 +244,7 @@ class ApiDataEventSchedule extends Ork3
     }
 
     /**
-     * EventPlanning::AddEventStaff, then the DangerAudit row the website writes (P3-18), on success only. A player who already has an entry on the
+     * EventPlanning::AddEventStaff, then the DangerAudit row the website writes, on success only. A player who already has an entry on the
      * occurrence is updated through that entry's id (the table has no unique key on the pair, so a plain add would duplicate them). Keys sent:
      * Token, EventId, EventCalendarDetailId, StaffId, MundaneId, RoleName, CanManage, CanAttendance, CanSchedule, CanFeast, LeadCategories (only
      * when `lead_categories` is given). Answers the flat standard status with `Staff`, `PriorState` (null for a new entry), `LeadsAdded`, `LeadsRemoved`.

@@ -8,7 +8,7 @@ use OpenApi\Attributes as OA;
 
 /**
  * Body of POST /v2/events. Attributes only. A request schema: `additionalProperties: false`, an example and validator
- * keywords only. Exactly one of `kingdom_id` and `park_id` names the owner (P3-32a; user decision 2026-12-02: events are
+ * keywords only. Exactly one of `kingdom_id` and `park_id` names the owner (user decision 2026-12-02: events are
  * for officers, so there are no personal or unit events).
  */
 #[OA\Schema(

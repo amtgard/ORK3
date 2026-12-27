@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** An existing recommendation by someone else for the same player, award and rank (R-15). Attributes only. */
+/** An existing recommendation by someone else for the same player, award and rank. Attributes only. */
 #[OA\Schema(
     schema: 'RecommendationPeer',
     description: 'A live recommendation another player already made for the same player, award and rank.',

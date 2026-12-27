@@ -6,7 +6,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\V2\Support\ExplorerSupport as ES;
 use PHPUnit\Framework\TestCase;
 
-/** R-20 (P2-24): the flat criteria list rebuilt into the domain tree, its limits, and the refusal mapping. DB-free. */
+/** The flat criteria list rebuilt into the domain tree, its limits, and the refusal mapping. DB-free. */
 final class ExplorerSupportTest extends TestCase
 {
     private static function g(int $id, ?int $parent, string $op = 'and'): array

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Ork\Api\V2\Support;
 
 /**
- * Surveys family (R-17.3): turns the validated results query into SurveyReport filters, and maps SurveyReport's
+ * Surveys family: turns the validated results query into SurveyReport filters, and maps SurveyReport's
  * summary, per-type aggregates, cross-tabs and response rows to the v2 schemas. Pure.
  *
- * Identity (P2-26, H03-1 ruling): a response row carries `player_id`, `persona`, exact times and exact tenure only when
+ * Identity: a response row carries `player_id`, `persona`, exact times and exact tenure only when
  * its STORED consent is `full` AND the survey's data gate is on now. SurveyReport::responsePage already nulls them
  * otherwise (the API asks it to honour the gate); this mapper enforces it again so a change there cannot widen what the
  * API emits. Aggregates never carry identity.
@@ -170,7 +170,7 @@ final class SurveyResultsMapping
     }
 
     /**
-     * One SurveyReport::rows row for `SurveyResponseRow`; identity only for stored consent `full` (P2-26) while the
+     * One SurveyReport::rows row for `SurveyResponseRow`; identity only for stored consent `full` while the
      * survey's data gate is on ($gateOn, H03-1: a gate switched off after consent hides the respondent).
      */
     public static function row(array $r, bool $gateOn): array
@@ -205,7 +205,7 @@ final class SurveyResultsMapping
      * full-width forms, so this pass completes it; a cell the domain already prefixed starts with `'` and is unchanged.
      *
      * A linear scanner, not a regex: a cell of a few KB overflowed the PCRE JIT stack, preg_replace_callback returned
-     * null and a whole 500-row batch vanished from a 200 response (R-17 review C1). Anything it cannot parse throws, so
+     * null and a whole 500-row batch vanished from a 200 response. Anything it cannot parse throws, so
      * the export's error row is written instead of a silently shortened file.
      *
      * @throws \RuntimeException on an unterminated quoted cell

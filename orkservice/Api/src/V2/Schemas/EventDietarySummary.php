@@ -11,7 +11,7 @@ use OpenApi\Attributes as OA;
  * is going or signed in, recorded dietary preferences and did not ask to stay anonymous. Attributes only.
  *
  * Website parity (Eventnew_index.tpl feast tab, `$_dsNamed`): players who chose anonymity, or recorded nothing, are
- * never listed one by one; the route reports them only as counts in `meta` (R-05 fix round 1, I1), so neither the
+ * never listed one by one; the route reports them only as counts in `meta`, so neither the
  * item order nor `checked_in` says anything about them. The route is limited to the website's CanManageFeast set
  * (event authority, staff `manage` or `feast`). Every property is `authenticated` (never shown logged out; the route
  * already requires feast staff).

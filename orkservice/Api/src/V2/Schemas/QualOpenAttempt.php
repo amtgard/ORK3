@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * An open qualification test attempt as served to the player who opened it (W-21, P3-44). It never carries the answer key.
+ * An open qualification test attempt as served to the player who opened it. It never carries the answer key.
  * Attributes only.
  */
 #[OA\Schema(

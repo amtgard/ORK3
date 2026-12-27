@@ -1,17 +1,17 @@
 <?php
 
 /**
- * Player moderation writes for API v2 (W-02; orkservice/Api/src/V2/Resources/PlayerModeration*WriteResource.php).
+ * Player moderation writes for API v2 (orkservice/Api/src/V2/Resources/PlayerModeration*WriteResource.php).
  *
  * Two kinds of method live here:
- *   - bound readers (`moderation_state`), the read-back after a write: never a GhettoCache'd domain getter (P3-14);
- *   - write wrappers (P3-06) around legacy methods that answer outside the standard flat vocabulary, take an actor
+ *   - bound readers (`moderation_state`), the read-back after a write: never a GhettoCache'd domain getter;
+ *   - write wrappers around legacy methods that answer outside the standard flat vocabulary, take an actor
  *     from input, or need a cache bust or a check the website's controller did. Each returns the standard flat shape
  *     `['Status' => int, 'Error' => string, 'Detail' => mixed]` (0 ok; -1 not found; 3 conflict; 4 invalid; 5 not
  *     authorized; 1 internal) plus named payload keys, so the handler unwraps it with `DomainResult::flat`.
  *
- * Every wrapper builds the domain request key by key (P3-12) and fills "by whom" from the actor it is given, never
- * from input (P3-10). Authority is the route's policy plus the domain's own check; nothing here grants anything.
+ * Every wrapper builds the domain request key by key and fills "by whom" from the actor it is given, never
+ * from input. Authority is the route's policy plus the domain's own check; nothing here grants anything.
  * New SQL: bound parameters or (int) casts only (gate 5); the constructor does no I/O.
  */
 class ApiDataPlayerModeration extends Ork3
@@ -48,7 +48,7 @@ class ApiDataPlayerModeration extends Ork3
             'banned' => (int)$r['penalty_box'] === 1,
             'waivered' => (int)$r['waivered'] === 1,
             'suspended' => (int)$r['suspended'] === 1,
-            // raw column text ('' for NULL); the handler normalises with Support/Values (J-7)
+            // raw column text ('' for NULL); the handler normalises with Support/Values
             'suspended_at' => (string)$r['suspended_at'],
             'suspended_until' => (string)$r['suspended_until'],
             'suspension_reason' => (string)$r['suspension'],
@@ -63,7 +63,7 @@ class ApiDataPlayerModeration extends Ork3
 
     /**
      * `Report::SetPlayerActiveStatus` (standard flat result; the domain busts its own caches), after the
-     * `authority_covered` guard (orchestrator ruling on W-02: retiring another player who holds authority the actor does
+     * `authority_covered` guard (retiring another player who holds authority the actor does
      * not hold or cover is 403).
      */
     public function set_active(int $player_id, bool $active, int $actor_id, string $token): array
@@ -122,7 +122,7 @@ class ApiDataPlayerModeration extends Ork3
      * legitimate and cannot simply be refused). The STRICT set keeps ruling 7: a credential takeover must not hand over
      * another kingdom's power.
      *
-     * Checks run on `Ork3::$Lib->authorization`, which is the masked instance on an API write (U-P3-2): an admin
+     * Checks run on `Ork3::$Lib->authorization`, which is the masked instance on an API write: an admin
      * covers everything only through a key with `admin:write`.
      *
      * STRICT set (`$strict = true`; orchestrator ruling at the W-01 re-review): credential and email writes to another
@@ -132,14 +132,14 @@ class ApiDataPlayerModeration extends Ork3
      *     (`Authorization::HasUnitOfficerAuthority`, the check the kernel's `unit.officer` policy uses: a global admin,
      *     or EDIT authority over a park or kingdom where an ACTIVE member of the unit is homed; for a unit with no
      *     active member, any park or kingdom of anyone ever on its roster), or `HasAuthority(actor, Unit, unit_id,
-     *     <row role>)`. Wave 3B fix (W-09 review): any player can plant a unit manager grant on another (create a unit,
+     *     <row role>)`. Wave 3B fix: any player can plant a unit manager grant on another (create a unit,
      *     add them, hand them ownership); a unit officer already holds the power the grant carries, so the victim's own
      *     park officer is not locked out of their credentials. A unit whose roster sits only elsewhere still needs an
      *     officer of THAT park or kingdom;
      *   - every event the target owns (`ork_event.mundane_id`): `HasAuthority(actor, Event, event_id, edit)`, or
      *     `create` over the target's home kingdom (wave 3B fix part 3: one legacy personal event no longer shields a
      *     player's credentials from their own Monarch; the API itself creates events only for kingdoms and parks);
-     *   - every event on whose occurrence staff the target sits with `can_manage` (`ork_event_staff`; CL-P3B: a managing
+     *   - every event on whose occurrence staff the target sits with `can_manage` (`ork_event_staff`; a managing
      *     staffer adds and removes staff and changes the occurrence) or `can_attendance` (wave 3B fix part 3: attendance
      *     staff record attendance credits): `HasAuthority(actor, Event, event_id, edit)`, or `create` over the target's
      *     home kingdom, the event-grant rule below. Schedule and feast staff are not counted.
@@ -170,7 +170,7 @@ class ApiDataPlayerModeration extends Ork3
             }
             return $kingdom > 0 && !in_array($kingdom, $family, true);
         };
-        // lenient only: an out-of-family park or kingdom scope is also covered by home-kingdom create (I-1)
+        // lenient only: an out-of-family park or kingdom scope is also covered by home-kingdom create
         $foreignCovered = fn (int $kingdom): bool => !$strict && $outsideFamily($kingdom) && $holdsHomeCreate();
         $this->db->Clear();
         $this->db->mid = $target_id;
@@ -225,7 +225,7 @@ class ApiDataPlayerModeration extends Ork3
                     return false;
                 }
             }
-            // CL-P3B: managing staff (`can_manage`) of an occurrence hold that event's power, like an event grant;
+            // Managing staff (`can_manage`) of an occurrence hold that event's power, like an event grant;
             // wave 3B fix part 3: so do attendance staff (`can_attendance`), who record attendance credits.
             $this->db->Clear();
             $this->db->mid = $target_id;
@@ -287,14 +287,14 @@ class ApiDataPlayerModeration extends Ork3
     }
 
     /**
-     * `Player::SetPlayerSuspension` with the actor fields filled on the server (P3-25a, P3-10):
+     * `Player::SetPlayerSuspension` with the actor fields filled on the server:
      *   - a suspension is STANDING when it is set and its end is empty or not yet past by the database clock;
      *   - `SuspendedById`: a new suspension (or one replacing an expired one) names the actor; an edit of a standing
      *     suspension keeps whoever suspended (`InferSuspendedById`, the website's KingdomAjax rule);
      *   - `SuspendedAt`: `CURDATE()` for a new suspension, the standing start for an edit;
      *   - `SuspensionPropagates`: as sent; an edit that omits it keeps the standing value.
      * Refused with 5 (403) when the target holds authority the actor does not cover (`authority_covered`).
-     * The domain answers `null` on success (P3-06), mapped to 0 here. Afterwards the roster and profile busts of the
+     * The domain answers `null` on success, mapped to 0 here. Afterwards the roster and profile busts of the
      * website's `suspend_player`.
      *
      * @param array{suspended: bool, suspended_until?: ?string, reason?: ?string, propagates?: ?bool} $in validated input
@@ -375,7 +375,7 @@ class ApiDataPlayerModeration extends Ork3
     }
 
     /**
-     * `Player::SetPlayerReconciledCredits` for the given classes (P3-25f). Every class id must be in the list
+     * `Player::SetPlayerReconciledCredits` for the given classes. Every class id must be in the list
      * `GET /reference/attendance-classes` serves (`Attendance::GetClasses` with `Active = 1`): otherwise status 4 with
      * `UnknownClassIds`, and nothing is written. The domain busts `Player.GetPlayerClasses`; the profile cache, which
      * embeds the classes, is busted here.
@@ -414,7 +414,7 @@ class ApiDataPlayerModeration extends Ork3
     }
 
     /**
-     * `Player::ResetWaivers` for exactly one scope (P3-13, P3-25b): the other scope id is sent as 0, so the domain
+     * `Player::ResetWaivers` for exactly one scope: the other scope id is sent as 0, so the domain
      * checks authority on, and clears, the same org. `Reset` is the number of waivers the call clears (non-Legend
      * players of the scope with a waiver), counted immediately before the domain's own update; a waiver set between the
      * two statements is cleared but not counted. No roster bust, as on the website (rosters lag up to 20 minutes).
@@ -445,17 +445,17 @@ class ApiDataPlayerModeration extends Ork3
     }
 
     /**
-     * `Player::MergePlayer` of `$from_id` into `$to_id` (P3-25d). Before the domain runs:
+     * `Player::MergePlayer` of `$from_id` into `$to_id`. Before the domain runs:
      *   - the source must still exist, else 3 (409; a retry after a merge that went through);
      *   - the source must hold no authority, unless the actor is a global admin, else 3 (409): no `ork_authorization`
      *     row, no `ork_officer` seat (QualTest, Court and recommendation visibility read seats) and no owned
      *     `ork_event` (ownership gives AUTH_EVENT). `MergePlayer` moves all three to the survivor and checks only the
      *     destination's scope, so without this a park officer could merge a Monarch's (or another kingdom's GMR's)
      *     account into another and inherit its authority.
-     *     **Stricter than the website.** The admin check is the masked `Ork3::$Lib->authorization` (U-P3-2): an admin
+     *     **Stricter than the website.** The admin check is the masked `Ork3::$Lib->authorization`: an admin
      *     without `admin:write` counts as a non-admin here too.
      * The domain's `ProcessingError` (3, "memories could not be moved") is an internal failure, mapped to 1 (500), not
-     * a conflict. No transaction: the domain rewrites about 30 tables in sequence (accepted, P3-25d). Rosters: the
+     * a conflict. No transaction: the domain rewrites about 30 tables in sequence (accepted). Rosters: the
      * source's are busted before the merge (its row is deleted by it), the survivor's roster and profile after.
      */
     public function merge_player(int $to_id, int $from_id, int $actor_id, string $token): array
@@ -486,10 +486,10 @@ class ApiDataPlayerModeration extends Ork3
     }
 
     /**
-     * `Player::MovePlayer` to `$park_id` with `Waivered` fixed to 0, as on the website (P3-12, H-02 RT-26), between the
+     * `Player::MovePlayer` to `$park_id` with `Waivered` fixed to 0, as on the website, between the
      * roster busts of the website's `move_player` (before: the source park's rosters, after: the destination's) and
      * the profile bust. Refused with 5 (403), before anything changes, when the target holds authority the actor does
-     * not cover (lenient `authority_covered`, wave 3A review I-2): otherwise an officer of the destination park alone
+     * not cover (lenient `authority_covered`): otherwise an officer of the destination park alone
      * could pull another kingdom's Monarch into their park and become that Monarch's officer.
      */
     public function move_player(int $player_id, int $park_id, int $actor_id, string $token): array
@@ -550,7 +550,7 @@ class ApiDataPlayerModeration extends Ork3
         return $rs && $rs->Next() ? (int)$rs->kingdom_id : 0;
     }
 
-    /** What authority the player holds, as a phrase for the 409 detail, or null when none (merge guard, P3-25d). */
+    /** What authority the player holds, as a phrase for the 409 detail, or null when none (merge guard). */
     private function authority_held(int $player_id): ?string
     {
         $this->db->Clear();

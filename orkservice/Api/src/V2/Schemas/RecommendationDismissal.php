@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * A dismissed (soft-deleted) recommendation (R-15, GET /recommendations/deleted). Attributes only. The route is for
+ * A dismissed (soft-deleted) recommendation (GET /recommendations/deleted). Attributes only. The route is for
  * officers with create authority over the scope; the fields are those of the website's "Dismissed Recommendations"
  * table. An anonymous recommender's id and persona are null for everyone but an admin.
  */

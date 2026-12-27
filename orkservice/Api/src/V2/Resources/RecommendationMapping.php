@@ -13,15 +13,15 @@ use Ork\Api\Kernel\Tier;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Value mapping, the kingdom gate and the single-recommendation gate shared by the recommendation read resources (R-15)
- * and write resources (W-15). No handlers, no SQL.
+ * Value mapping, the kingdom gate and the single-recommendation gate shared by the recommendation read resources
+ * and write resources. No handlers, no SQL.
  */
 abstract class RecommendationMapping
 {
     private const LEVELS = [0 => 'public', 1 => 'park', 2 => 'kingdom'];
 
     /**
-     * The admin TIER, not the raw admin grant: an admin whose key lacks admin:read is capped at officer (G-17), so
+     * The admin TIER, not the raw admin grant: an admin whose key lacks admin:read is capped at officer, so
      * anonymous recommenders stay masked for them although the domain (which sees only the actor id) unmasked them.
      */
     protected static function viewerIsAdmin(Context $ctx): bool
@@ -150,7 +150,7 @@ abstract class RecommendationMapping
         return $v === null || trim((string) $v) === '' ? null : (string) $v;
     }
 
-    /** 'Y-m-d' (or a datetime) to 'Y-m-d'; empty and zero dates to null (P2-31). */
+    /** 'Y-m-d' (or a datetime) to 'Y-m-d'; empty and zero dates to null. */
     protected static function date(mixed $v): ?string
     {
         $s = trim((string) $v);
@@ -186,7 +186,7 @@ abstract class RecommendationMapping
     /**
      * A kingdom scope reads the kingdom together with the principalities the domain rolls into it
      * (Kingdom::GetStatsKingdomIds, when IncludePrincipalityInStatistics is on). Every kingdom in that set must be
-     * public; one private principality makes the whole rollup officer-only (review I-1). Officers of the parent pass,
+     * public; one private principality makes the whole rollup officer-only. Officers of the parent pass,
      * since their authority covers its principalities.
      */
     protected static function rollupPublic(Context $ctx, int $kingdomId): bool
@@ -200,13 +200,13 @@ abstract class RecommendationMapping
     }
 
     /**
-     * Throws 404 unless the actor may see this recommendation (moved from RecommendationsItemResource::visible by W-15,
-     * so the writes run the same gate, P3-38a). It answers 404, never 403, so it is no existence oracle:
+     * Throws 404 unless the actor may see this recommendation (moved from RecommendationsItemResource::visible,
+     * so the writes run the same gate). It answers 404, never 403, so it is no existence oracle:
      *   1. RecommendationVisibility::canSeeRecId(actor, id) (Monarchy Only, measured against the recipient's own kingdom
      *      and park; the actor is the Principal, never a request value);
      *   2. a dismissed recommendation (unless `$dismissed`, for restore), or one about a suspended player
      *      (mundane.suspended, as the readers filter), is not live and answers 404;
-     *   3. the kingdom gate of P2-13 on the recipient's kingdom: when it keeps its recommendations private, only the
+     *   3. the private-kingdom gate on the recipient's kingdom: when it keeps its recommendations private, only the
      *      author and officers with create authority (and admins) see it, through `$ctx->authorize` with a fact
      *      reference to the recommendation and `hidden: true`.
      * `$idRef` is the fact reference's id: the path parameter on a `/{recommendation_id}` route, the literal id for a
@@ -258,8 +258,7 @@ abstract class RecommendationMapping
 
     /**
      * One live recommendation as Report::PlayerAwardRecommendations returns it to the actor (uncached), or null when
-     * the reader does not return it. Moved from RecommendationsItemResource::get by W-15: the writes read back through it
-     * (P3-14).
+     * the reader does not return it. Moved from RecommendationsItemResource::get: the writes read back through it.
      */
     protected static function recommendationRow(Context $ctx, int $recId): ?array
     {
@@ -280,7 +279,7 @@ abstract class RecommendationMapping
         return null;
     }
 
-    /** A write's read-back (P3-14): the recommendation as GET /recommendations/{id} returns it to the actor, and its Subject. */
+    /** A write's read-back: the recommendation as GET /recommendations/{id} returns it to the actor, and its Subject. */
     protected static function readBack(Context $ctx, int $recId): array
     {
         $row = self::recommendationRow($ctx, $recId);

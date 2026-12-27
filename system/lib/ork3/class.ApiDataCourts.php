@@ -5,11 +5,11 @@
  * after it). The one place the court write guards live: the `Court` domain checks no authorisation at all (the route's policy
  * `court.manage` / `court.scope` is the whole gate) and lacks several state checks, so every write goes through this class.
  *
- * The guards (P3-39a), applied to EVERY child write and to status, mode and printed changes:
+ * The guards, applied to EVERY child write and to status, mode and printed changes:
  *   - a `complete` (finalized) court is never changed again: 409 (Status 3). Its lines are the permanent record of a ceremony.
  *   - an unknown court, line, note or artisan: Status -1 (404).
  *
- * Every method returns the standard FLAT shape [Status, Error, Detail, ...] (P3-06): 0 success (the new id or the post-state in
+ * Every method returns the standard FLAT shape [Status, Error, Detail, ...]: 0 success (the new id or the post-state in
  * `Detail`), -1 not found, 3 state conflict (409), 4 invalid (422). A method that must report a moved line version adds
  * `Stale => true` to a Status 3 answer; the handler turns that into 412. Nothing here reports 5: the policy is the gate.
  *
@@ -65,7 +65,7 @@ class ApiDataCourts extends Ork3
     }
 
     /**
-     * The court as `GET /courts/{id}` shows it, in the domain's own shapes, read through the uncached domain getters (P3-14): the
+     * The court as `GET /courts/{id}` shows it, in the domain's own shapes, read through the uncached domain getters: the
      * header (`Court::getCourtDetail`), the live state (`getCourtState`, for the mode), the lines as $viewer_id may see them
      * (`getCourtAwards`, hidden recommendation text withheld) and the notes. Null for an unknown court.
      *
@@ -108,7 +108,7 @@ class ApiDataCourts extends Ork3
                 $dead[$rid] = $rec !== null && $rec['Deleted'];
             }
             if ($dead[$rid]) {
-                // A citation copied word for word from that reason goes too while the line is not given (CL-P3C item 1); a given
+                // A citation copied word for word from that reason goes too while the line is not given; a given
                 // line's citation is what was read aloud and stays. (A Monarchy Only reason is already withheld by the domain.)
                 $reason = trim((string)($row['RecReason'] ?? ''));
                 if ($reason !== '' && (string)($row['Status'] ?? '') !== 'given' && trim((string)($row['PublicComment'] ?? '')) === $reason) {
@@ -123,7 +123,7 @@ class ApiDataCourts extends Ork3
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Court header writes (W-16.1)
+    // Court header writes
     // ---------------------------------------------------------------------------------------------------------
 
     /**
@@ -161,7 +161,7 @@ class ApiDataCourts extends Ork3
     /**
      * PATCH over `Court::updateCourt`, which writes only the keys it is given. $changes holds any of `name`, `court_date` (null
      * clears), `occurrence_id` (null clears; the caller checked it belongs to the kingdom) and `recorder_id` (null clears). A
-     * recorder must be able to manage this court and must not be a Legend (P3-39c). A complete court is Status 3.
+     * recorder must be able to manage this court and must not be a Legend. A complete court is Status 3.
      *
      * @param array<string,mixed> $changes
      * @return array{Status:int,Error:string,Detail:mixed}
@@ -299,14 +299,14 @@ class ApiDataCourts extends Ork3
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Presence and lines (W-16.2)
+    // Presence and lines
     // ---------------------------------------------------------------------------------------------------------
 
     /** Seconds a presence heartbeat stays on the roster (the website's `CourtAjax.presence` TTL). */
     public const PRESENCE_TTL = 45;
 
     /**
-     * Records $actor_id on the court's roster of managers currently looking at it and returns the roster (P3-39d). It is the SAME
+     * Records $actor_id on the court's roster of managers currently looking at it and returns the roster. It is the SAME
      * GhettoCache entry the website's court heartbeat writes (call `CourtAjax.presence`, key = the court id, 45 s), so API clients
      * and website managers see each other. Best-effort exactly like the website: the read-modify-write is not compare-and-swap, so a
      * rare concurrent heartbeat can drop a peer for one beat, and with no cache the roster degrades to the caller alone. Does not go
@@ -393,7 +393,7 @@ class ApiDataCourts extends Ork3
      * has its own answer: an unknown recipient, an award of another kingdom than the court's, a recommendation that is not about the
      * recipient or that the actor may not see, one the recipient's private kingdom keeps from the actor, or one for another award or a
      * higher rank than the line (one message for all, `rec_fits_line`, so a hidden recommendation never shows), and a citation that is
-     * the text of a hidden recommendation (P3-39, the controller's rule) are all Status 4. A complete court is Status 3.
+     * the text of a hidden recommendation (the controller's rule) are all Status 4. A complete court is Status 3.
      *
      * On success `Detail` is the line id and `AlreadyOnCourt` is true when the recommendation (or its honour: the same recipient,
      * award and rank) was already on the court: that live line is returned unchanged and nothing is written (the domain's own
@@ -451,7 +451,7 @@ class ApiDataCourts extends Ork3
      * Whether a recommendation may back a new line (one neutral refusal for every reason, so none is an oracle): it exists, is
      * live and about the recipient, the actor may use it (`Court::canUseRecForLine`: Monarchy Only), the recipient's kingdom does
      * not keep it private from the actor (`ApiDataRecommendations::private_gate_allows`, the gate GET /recommendations/{id}
-     * applies; wave 3C review I-2), and the line is for its kingdom award at its rank or higher (`rank_fulfils`, I-1): committing
+     * applies), and the line is for its kingdom award at its rank or higher (`rank_fulfils`): committing
      * the line closes it as granted, so a line for another award or a lower rank would close it falsely.
      */
     private function rec_fits_line(int $actor_id, int $rec_id, int $recipient, int $kingdom_award_id, int $rank, Court $domain): bool
@@ -551,7 +551,7 @@ class ApiDataCourts extends Ork3
 
     /**
      * `Court::removeAward` (the line and its artisans). The domain has no version, so the handler compares the line's version just
-     * before this call (P3-16, residual race documented). A line that was given is never removed (Status 3).
+     * before this call (residual race documented). A line that was given is never removed (Status 3).
      *
      * @return array<string,mixed>
      */
@@ -608,7 +608,7 @@ class ApiDataCourts extends Ork3
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Order, tracking and artisans (W-16.3)
+    // Order, tracking and artisans
     // ---------------------------------------------------------------------------------------------------------
 
     /** Most artisans one line can credit (the schema's `maxItems`). */
@@ -664,7 +664,7 @@ class ApiDataCourts extends Ork3
     }
 
     /**
-     * Sets one tracking value by value (P3-39e), instead of the website's cycling toggle (`updateAwardTrackingStatus`, which computes
+     * Sets one tracking value by value, instead of the website's cycling toggle (`updateAwardTrackingStatus`, which computes
      * `(n + 1) % 3` and so cannot be retried safely). $kind is `scroll` or `regalia` and $status 0 (not started), 1 (in progress) or 2
      * (done). Does not bump the line's version, exactly like the website's toggle. True when the line exists and now holds the value,
      * false for an unknown line, kind or status. The guards (complete court, wrong court) are `set_line_tracking`.
@@ -803,7 +803,7 @@ class ApiDataCourts extends Ork3
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Notes (W-16.4)
+    // Notes
     // ---------------------------------------------------------------------------------------------------------
 
     /** Longest note title the column holds. */
@@ -899,11 +899,11 @@ class ApiDataCourts extends Ork3
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Running court: stage, unstage, skip, pass to local (W-17.1)
+    // Running court: stage, unstage, skip, pass to local
     // ---------------------------------------------------------------------------------------------------------
 
     /**
-     * The guard every run-of-court write shares (P3-40c): the line must be on this court (else Status -1), the court must not be
+     * The guard every run-of-court write shares: the line must be on this court (else Status -1), the court must not be
      * complete (Status 3, the one complete-court refusal) and must be published (Status 3: a draft is still being planned, and the
      * website refuses the same). Returns the refusal, or null when the write may go ahead.
      */
@@ -938,7 +938,7 @@ class ApiDataCourts extends Ork3
 
     /**
      * Whether $actor_id is the line's RECIPIENT and its recommendation is one they may not see (Monarchy Only). Such a caller is
-     * answered exactly as for a walk-on, so nothing reveals that a hidden recommendation backs their own line (review M-3; the same
+     * answered exactly as for a walk-on, so nothing reveals that a hidden recommendation backs their own line (the same
      * rule as `Court::withholdHiddenRecs`, which shows them the line as a walk-on).
      */
     private function rec_hidden_from(array $line, int $actor_id): bool
@@ -970,7 +970,7 @@ class ApiDataCourts extends Ork3
      * The domain answers a bare false for every refusal, so each is made visible first: an unknown giver, a Legend giving at a court held
      * today or later, and a citation that is a Monarchy Only recommendation's text are Status 4; a line that is already staged, given or
      * skipped, or whose recommendation was closed, is Status 3 (except for the line's recipient when that recommendation is hidden
-     * from them: they are answered as for a walk-on, M-3); a moved version is Status 3 with `Stale`.
+     * from them: they are answered as for a walk-on); a moved version is Status 3 with `Stale`.
      *
      * @param array{given_by_id:int,rank:?int,public_comment:?string} $f
      * @return array<string,mixed>
@@ -991,7 +991,7 @@ class ApiDataCourts extends Ork3
         if ($line['status'] === 'cancelled') {
             return self::fail(3, 'This line was skipped; set it back to planned before staging it.');
         }
-        // A recipient who may not see the line's recommendation is treated as for a walk-on (M-3); finalize refuses neutrally.
+        // A recipient who may not see the line's recommendation is treated as for a walk-on; finalize refuses neutrally.
         if (!$this->rec_hidden_from($line, $actor_id) && $this->line_rec_closed($line)) {
             return self::rec_closed();
         }
@@ -1015,8 +1015,8 @@ class ApiDataCourts extends Ork3
             }
         }
         $rank = $f['rank'] === null ? $line['rank'] : (int)$f['rank'];
-        // The one rank rule (wave 3C review I-1): a line drawn from a recommendation is given at its rank or higher, since
-        // committing it closes the recommendation as granted. Not for a recipient the recommendation is hidden from (M-3).
+        // The one rank rule: a line drawn from a recommendation is given at its rank or higher, since
+        // committing it closes the recommendation as granted. Not for a recipient the recommendation is hidden from.
         $recRank = $line['recommendations_id'] > 0 && !$this->rec_hidden_from($line, $actor_id)
             ? $this->rec_rank($line['recommendations_id'], $line['mundane_id']) : null;
         if ($recRank !== null && !ApiDataRecommendations::rank_fulfils($rank, $recRank)) {
@@ -1079,7 +1079,7 @@ class ApiDataCourts extends Ork3
      * kingdom (a park officer, or an officer of another kingdom, is Status 5), and a recommendation they may not see is Status 5 too, so
      * a hidden one never shows. A walk-on, a line already staged, given or skipped, and a line whose recommendation was closed are Status
      * 3, checked before anything is written; the line's recipient, when its recommendation is hidden from them, gets the walk-on
-     * answer (M-3). A complete court is Status 3; a draft court may pass lines (website parity).
+     * answer. A complete court is Status 3; a draft court may pass lines (website parity).
      *
      * @return array{Status:int,Error:string,Detail:mixed}
      */
@@ -1092,7 +1092,7 @@ class ApiDataCourts extends Ork3
         if ($line['court_status'] === 'complete') {
             return self::complete();
         }
-        // The recipient of a line whose recommendation is hidden from them gets the walk-on answer (M-3).
+        // The recipient of a line whose recommendation is hidden from them gets the walk-on answer.
         if ($line['recommendations_id'] <= 0 || $this->rec_hidden_from($line, $actor_id)) {
             return self::fail(3, 'This line has no recommendation behind it, so it cannot be passed to the local park.');
         }
@@ -1125,10 +1125,10 @@ class ApiDataCourts extends Ork3
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Bulk staging and prepopulation (W-17.2)
+    // Bulk staging and prepopulation
     // ---------------------------------------------------------------------------------------------------------
 
-    /** The court-level guard of a run-of-court write (P3-40c): -1 unknown, 3 complete, 3 not published; else null. */
+    /** The court-level guard of a run-of-court write: -1 unknown, 3 complete, 3 not published; else null. */
     private function court_run_closed(?array $court): ?array
     {
         if ($court === null) {
@@ -1235,10 +1235,10 @@ class ApiDataCourts extends Ork3
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Finalize (W-17.3)
+    // Finalize
     // ---------------------------------------------------------------------------------------------------------
 
-    /** Seconds a finalize waits for a named lock (the court's, or an honour's) before giving up; the same as a W-03 grant. */
+    /** Seconds a finalize waits for a named lock (the court's, or an honour's) before giving up; the same as an award grant. */
     public const LOCK_WAIT = 5;
 
     /** The fixed per-line texts of a finalize failure: the domain's own text can carry an exception message, so it is never echoed. */
@@ -1273,7 +1273,7 @@ class ApiDataCourts extends Ork3
     }
 
     /**
-     * Closes the granted honour's other recommendations through W-15's one close path (`ApiDataRecommendations::close_granted_cluster`:
+     * Closes the granted honour's other recommendations through the one close path of recommendations (`ApiDataRecommendations::close_granted_cluster`:
      * visible, live, made on or before the grant, private-kingdom gate, liveness re-read). The caller holds the honour's lock. A seam for
      * the tests, which make it fail.
      *
@@ -1285,34 +1285,34 @@ class ApiDataCourts extends Ork3
     }
 
     /**
-     * Finalizes a court: the website's `CourtAjax.finalize_court` sequence, here so no handler orchestrates it (P3-40, plan section 4
+     * Finalizes a court: the website's `CourtAjax.finalize_court` sequence, here so no handler orchestrates it (plan section 4
      * item 7). In order, under the court's own named lock (`finalize_lock_name`; a second finalize of the same court waits, and is
      * `Busy` after LOCK_WAIT seconds):
      *
      *   1. the court must exist (-1), be published (3; a draft is still planned), not complete (3: finalized already, so a re-run
-     *      without the idempotency key grants nothing) and not dated after today (3: no award is granted with a future date, M-4);
+     *      without the idempotency key grants nothing) and not dated after today (3: no award is granted with a future date);
      *   2. with $skip_remaining, every `planned` or `announced` line is cancelled first (`Court::cancelUnresolved`);
      *   3. a line left `given` with no award linked (a crash between the claim and the grant) is reported `error` / `needs_review` and is
-     *      NEVER re-granted (P3-40a);
+     *      NEVER re-granted;
      *   4. every `staged` line in running order (`Court::getStagedAwards`, read once), each through `finalize_line`, which re-reads the
-     *      line under its honour locks and re-locks once for a line restaged meanwhile (review I-1; a line given meanwhile is `noop`,
-     *      unstaged or skipped meanwhile `skipped`, M-2); then:
+     *      line under its honour locks and re-locks once for a line restaged meanwhile (a line given meanwhile is `noop`,
+     *      unstaged or skipped meanwhile `skipped`); then:
      *        - the same honour (recipient, kingdom award, rank) already committed by an earlier line of THIS run: the line is skipped
      *          (`Court::skipAward`, cancelled) and reported `duplicate` / `same_court`;
      *        - a line whose recommendation was granted or dismissed since it was planned: `error` / `recommendation_closed`, left staged
      *          (the honour may already be on the record; nothing is claimed);
      *        - otherwise, under the honour's named lock (`ApiDataAwards::grant_lock_name` for the line's rank and, for a recommendation-
-     *          backed line, the recommendation's own rank, taken in sorted order: exactly the locks a W-03 grant of that honour takes, so a
+     *          backed line, the recommendation's own rank, taken in sorted order: exactly the locks an award grant of that honour takes, so a
      *          finalize and an API grant of one honour never run at the same time), `Court::commitStagedAward`: the atomic claim (`staged`
      *          to `given`; a line another finalize claimed first is `noop`), the giver backstop (`no_giver`), the permanent-record
      *          duplicate guard (the same honour on the court's date: the line is cancelled, `duplicate` / `ledger`), `Player::AddAward`
      *          with the caller's token (it authorizes on the RECIPIENT's home park, so a recipient outside the caller's authority is
-     *          `error` / `not_authorized`, website parity, P3-40b), the award linked to the line, and the line's own recommendation closed.
+     *          `error` / `not_authorized`, website parity), the award linked to the line, and the line's own recommendation closed.
      *          A failed grant leaves the line staged, its reason recorded on the line by the domain. A lock not granted in time is
      *          `error` / `busy`, the line untouched;
      *   5. right after each successful commit, still under the honour's lock (never taken twice: GET_LOCK is re-entrant per connection),
-     *      the honour's other recommendations are closed as granted through W-15's one close path,
-     *      `ApiDataRecommendations::close_granted_cluster` (coordinator ruling, replacing the domain's unbounded
+     *      the honour's other recommendations are closed as granted through the one close path of recommendations,
+     *      `ApiDataRecommendations::close_granted_cluster` (replacing the domain's unbounded
      *      `ResolveRecommendationCluster`): only live ones the caller may see, made on or before the new award's date, behind the
      *      private-kingdom gate, each re-read just before it is closed. It never undoes a grant: a failure (`failed`), or recommendations
      *      the caller may see still open afterwards (`remaining`, e.g. made after the court's date) is a `cluster_warnings` entry.
@@ -1355,7 +1355,7 @@ class ApiDataCourts extends Ork3
             return self::fail(3, 'The court must be published before it is finalized.');
         }
         $date = trim((string)$court['court_date']);
-        // Today on the database clock, the one clock for award dates (ApiDataAwards::db_today, CL-P3C).
+        // Today on the database clock, the one clock for award dates (ApiDataAwards::db_today).
         if ($date !== '' && self::valid_date($date) && $date > (new ApiDataAwards())->db_today()) {
             return self::fail(3, 'This court is dated after today. Finalize it on or after its date, so no award carries a future date.');
         }
@@ -1401,10 +1401,10 @@ class ApiDataCourts extends Ork3
     }
 
     /**
-     * Step 4 for one staged line (review I-1). The line is read, its honour locks are taken, and it is read AGAIN under the locks: the
+     * Step 4 for one staged line. The line is read, its honour locks are taken, and it is read AGAIN under the locks: the
      * honour (recipient, award, rank, recommendation) is what the locks were taken for, so if a co-manager restaged it at another rank
      * meanwhile, the locks are released and taken again for the new honour, once; a line that keeps changing is `error`/`busy`. A line
-     * no longer staged is `noop` (given by someone else) or `skipped` (`unstaged`, or `cancelled`) (M-2). Everything after (the duplicate
+     * no longer staged is `noop` (given by someone else) or `skipped` (`unstaged`, or `cancelled`). Everything after (the duplicate
      * key, the commit, the result's rank and the cluster close) uses the line as read under the locks. `commitStagedAward` re-reads the
      * rank itself with no version guard, so if the rank it granted still differs from the locked one (a restage in that last instant),
      * the line is `error`/`needs_review` with the award id and its own detail, and no cluster is closed for it. Returns null for a line that was removed.
@@ -1446,7 +1446,7 @@ class ApiDataCourts extends Ork3
                 return self::line_result($base, 'duplicate', null, 'same_court', $committedHonours[$honour]);
             }
             if ($this->line_rec_closed($line)) {
-                // The recipient may not learn that a hidden recommendation backs their own line (M-3).
+                // The recipient may not learn that a hidden recommendation backs their own line.
                 return self::line_result($base, 'error', null, $this->rec_hidden_from($line, $actor_id) ? 'not_committable' : 'recommendation_closed');
             }
             // Re-review R-1: committing a line closes its recommendation as granted, so the line must fit it (its kingdom award,
@@ -1511,7 +1511,7 @@ class ApiDataCourts extends Ork3
         return ['line_id' => $line['court_award_id'], 'recipient_id' => $line['mundane_id'], 'kingdom_award_id' => $line['kingdomaward_id'], 'rank' => $line['rank']];
     }
 
-    /** A line that left `staged` under finalize (M-2): given meanwhile is `noop`; unstaged or skipped meanwhile is `skipped`. */
+    /** A line that left `staged` under finalize: given meanwhile is `noop`; unstaged or skipped meanwhile is `skipped`. */
     private static function moved_result(array $line): array
     {
         if ($line['status'] === 'given') {
@@ -1521,7 +1521,7 @@ class ApiDataCourts extends Ork3
     }
 
     /**
-     * Takes the honour locks a W-03 grant of this line's honour would take: the line's rank and, for a recommendation-backed line, the
+     * Takes the honour locks an award grant of this line's honour would take: the line's rank and, for a recommendation-backed line, the
      * recommendation's own rank, in sorted order. Returns the names held, or null (nothing held) when one is not granted in time.
      *
      * @return list<string>|null
@@ -1564,7 +1564,7 @@ class ApiDataCourts extends Ork3
         return (int)$rs->rec_rank;
     }
 
-    /** Lines of the court left `given` with no award linked (P3-40a), in running order. @return list<array<string,int>> */
+    /** Lines of the court left `given` with no award linked, in running order. @return list<array<string,int>> */
     private function unlinked_given_lines(int $court_id): array
     {
         $this->db->Clear();
@@ -1665,7 +1665,7 @@ class ApiDataCourts extends Ork3
         return ['Status' => $status, 'Error' => $error, 'Detail' => null];
     }
 
-    /** The one refusal of a write to a finalized court (P3-39a). */
+    /** The one refusal of a write to a finalized court. */
     protected static function complete(): array
     {
         return self::fail(3, 'This court is complete, so it can no longer be changed.');

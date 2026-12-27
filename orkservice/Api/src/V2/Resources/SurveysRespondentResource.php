@@ -14,15 +14,15 @@ use Ork\Api\V2\Support\SurveyMapping;
 use Ork\Api\V2\Support\Values;
 
 /**
- * Surveys family, read side part 2 (catalog section 16, R-17.2): the public link preview, the respondent definition,
+ * Surveys family, read side part 2 (catalog section 16): the public link preview, the respondent definition,
  * eligibility, the caller's available surveys, and the bonus-credit panel.
  *
- * P2-25: `GET /surveys/{survey_id}/definition` never calls SurveyResponse::definitionForRespondent, which writes the
- * start marker (a survey_start row); recording a start is `POST /surveys/{survey_id}/starts` (W-19). The
+ * `GET /surveys/{survey_id}/definition` never calls SurveyResponse::definitionForRespondent, which writes the
+ * start marker (a survey_start row); recording a start is `POST /surveys/{survey_id}/starts`. The
  * definition is composed from Survey::getRow, SurveyResponse::eligibility and the ApiDataSurveys page, question,
  * option, image and draft readers. SurveyResponse::eligibility and ::availableFor may run SurveyResponse::sweepEditKeys,
  * which wipes the edit links of responses to surveys that are no longer open: lazy, idempotent expiry housekeeping
- * accepted on read paths (P2-25). Nothing here selects `edit_key` or `edit_answers_json`.
+ * accepted on read paths. Nothing here selects `edit_key` or `edit_answers_json`.
  *
  * A draft survey is 404 for anyone who does not manage it, on every route here (the website shows a draft's title to
  * any signed-in visitor of its take link; P2-25 hides it on the public preview, and these routes follow).
@@ -289,7 +289,7 @@ final class SurveysRespondentResource
         return $name !== '' ? $name : ucfirst($type);
     }
 
-    /** The answerable content, composed from pure readers (P2-25). */
+    /** The answerable content, composed from pure readers. */
     private static function runner(Context $ctx, \Survey $survey, array $row, int $actor, bool $preview, bool $editing): array
     {
         $surveyId = (int) $row['survey_id'];
@@ -305,8 +305,8 @@ final class SurveysRespondentResource
         $credit = new \SurveyCredit();
         $creditAvailable = $editing ? false : ($preview ? $credit->hasConfigs($surveyId) : $credit->creditAvailableFor($row, $actor));
         $draft = null;
-        // W-19 fix round 1 (I-1): a draft is the player's own unsent (or edited) answers; a key acting as its owner may
-        // not answer (W-19 ruling), so it never reads one back either. Only a Bearer session gets the draft.
+        // A draft is the player's own unsent (or edited) answers; a key acting as its owner may
+        // not answer, so it never reads one back either. Only a Bearer session gets the draft.
         if (!$preview && !empty($row['allow_resume']) && $ctx->principal->actorVia === 'session') {
             $d = $data->survey_draft($surveyId, $actor);
             if ($d !== null) {

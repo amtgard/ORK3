@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Ork\Api\RateLimit\Limits;
 use PHPUnit\Framework\TestCase;
 
-/** Limits constants added for Phase 3 (W-00.2, P3-08). */
+/** Limits constants added for Phase 3. */
 final class LimitsTest extends TestCase
 {
     public function testGeocodeHasAPerActorDailyCap(): void

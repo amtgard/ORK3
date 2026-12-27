@@ -11,7 +11,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\RateLimit\Limits;
 
 /**
- * Shared plumbing of the R-13 report routes (P2-21, P2-35): scope validation, the guarded and cached run, and the
+ * Shared plumbing of the report routes: scope validation, the guarded and cached run, and the
  * row mappers. Reports are shared by every caller, so nothing here reads the viewer: the policy runs first (in the
  * route or `$ctx->authorize`), then `run()` serves the server cache or computes under the report semaphore.
  */
@@ -194,7 +194,7 @@ final class ReportSupport
     /**
      * The rows of a legacy `['Status' => ..., '<Key>' => [...]]` report. The legacy methods answer an invalid-parameter
      * status for an empty result (and for a failed query, which they cannot tell apart), so a missing key is an empty
-     * list here, never an error and never the legacy text (P2-21). That empty answer is ambiguous, so it is returned
+     * list here, never an error and never the legacy text. That empty answer is ambiguous, so it is returned
      * but never cached: this throws NotCacheable, which run() turns into an empty, uncached page.
      *
      * @throws NotCacheable when the key is missing

@@ -10,7 +10,7 @@ use OpenApi\Attributes as OA;
  * One event (GET /v2/events/{event_id}). Attributes only. The website's event page (Event/index, Eventnew_index.tpl)
  * shows a logged-out visitor the name, host kingdom, park and unit, and the heraldry; the creator's player id is
  * not shown there and is `officer` (catalog section 7: "Creator id is O", decided against Subject::event).
- * There is no draft flag (P2-28): a draft simply answers 404 to a caller who may not see it.
+ * There is no draft flag: a draft simply answers 404 to a caller who may not see it.
  */
 #[OA\Schema(
     schema: 'Event',

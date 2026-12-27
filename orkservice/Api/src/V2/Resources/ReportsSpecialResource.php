@@ -15,8 +15,8 @@ use Ork\Api\RateLimit\Limits;
 use Ork\Api\V2\Support\ReportSupport as RS;
 
 /**
- * Reports family, aggregate reports B, part 3 (catalog section 13, R-13.3): the beltline explorer data, tournaments and
- * the park distance matrix. All three are signed-in reports (U-P2-1); the policy runs before the cache (P2-35).
+ * Reports family, aggregate reports B, part 3 (catalog section 13): the beltline explorer data, tournaments and
+ * the park distance matrix. All three are signed-in reports; the policy runs before the cache.
  */
 final class ReportsSpecialResource
 {
@@ -168,7 +168,7 @@ final class ReportsSpecialResource
         if ($ctx->domain(\ApiFacts::class)->kingdom_scope($k) === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
         }
-        // The per-actor daily allowance (P2-01d): one unit a call, 50 a day. Charged on every call, cached or not.
+        // The per-actor daily allowance: one unit a call, 50 a day. Charged on every call, cached or not.
         $day = $ctx->limiter()->hitDay('distance_matrix', (string) $ctx->actorId(), Limits::DISTANCE_MATRIX_PER_ACTOR_DAY);
         if (!$day['allowed']) {
             throw new Problem(429, ErrorCodes::RATE_LIMITED, 'Daily distance matrix allowance spent', 'You have used today\'s allowance of distance matrix reports; try again tomorrow.', [], ['Retry-After' => (string) max(1, (int) $day['reset'])]);

@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** R-13 report schema. Attributes only. */
+/** Report schema. Attributes only. */
 #[OA\Schema(
     schema: 'ReportPlayerAward',
     description: 'One award record in the Player Awards report: a knighthood, masterhood, ladder award or title held by an active player.',

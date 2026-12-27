@@ -6,7 +6,7 @@ use Ork\Api\V2\Support\AdminReleaseMapping;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Wave 3D review T-1: the release-utilization tree is cut to its schema's maxItems, so a tile that lists more than 500
+ * The release-utilization tree is cut to its schema's maxItems, so a tile that lists more than 500
  * links (or any other list past its cap) still answers on-spec.
  */
 final class AdminReleaseMappingTest extends TestCase

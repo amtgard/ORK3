@@ -88,7 +88,7 @@ final class ApiIdempotencyTest extends TestCase
 
     /**
      * Scoped to this test's rows: `purge_expired` is global, and parallel suites on the shared database run it too, so
-     * another run may already have removed the aged row (wave 3D review T-1). What is asserted is that the aged row is
+     * another run may already have removed the aged row. What is asserted is that the aged row is
      * gone and the fresh one is kept; the exact count is asserted through `purge_operation` on a unique operation, which
      * no other run can touch.
      */
@@ -195,7 +195,7 @@ final class ApiIdempotencyTest extends TestCase
         $this->assertSame('true', $replay->headers['Idempotent-Replayed']);
     }
 
-    /** CL-IDEM: through the middleware into the real table, no stored column holds a credential or an unkeyed hash of one. */
+    /** Through the middleware into the real table, no stored column holds a credential or an unkeyed hash of one. */
     public function testSensitiveFieldNeverReachesTheTable(): void
     {
         $password = 'clidem-PLAINTEXT-' . bin2hex(random_bytes(4));

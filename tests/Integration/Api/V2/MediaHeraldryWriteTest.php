@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W14MediaTestCase.php';
 
 /**
- * W-14.1: PUT and DELETE /{players,parks,kingdoms,units,events}/{id}/heraldry (ten operations, two shared handlers).
+ * PUT and DELETE /{players,parks,kingdoms,units,events}/{id}/heraldry (ten operations, two shared handlers).
  * Every upload test removes its files (fixture cleanup); counts are scoped to fixture ids.
  */
 final class MediaHeraldryWriteTest extends W14MediaTestCase
@@ -179,7 +179,7 @@ final class MediaHeraldryWriteTest extends W14MediaTestCase
 
     public function testAnEventStaffManagerMayNotUploadHeraldryButTheCatalogsEventEditGrantMay(): void
     {
-        // heraldry follows the catalog's event(edit); the staff-manage widening belongs to banners (P3-37d)
+        // heraldry follows the catalog's event(edit); the staff-manage widening belongs to banners
         $this->assertProblem($this->put('event', $this->w->event, self::png(), $this->w->eventStaff), 403, 'forbidden');
         $this->assertSame(200, $this->put('event', $this->w->event, self::png(), $this->w->eventEdit)->status);
     }

@@ -7,7 +7,7 @@ namespace Ork\Api\V2\Schemas;
 use OpenApi\Attributes as OA;
 
 /**
- * Body of POST /v2/courts (W-16.1, P3-39). Attributes only. A request schema: `additionalProperties: false`, an example,
+ * Body of POST /v2/courts. Attributes only. A request schema: `additionalProperties: false`, an example,
  * validator keywords only. Exactly one of `park_id` and `kingdom_id` names the scope (the validator has no `oneOf`; the handler
  * enforces it). Who created the court is the actor, never a body value; a court starts as a draft, never `complete`.
  */

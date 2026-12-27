@@ -6,7 +6,7 @@ namespace Ork\Api\V2\Schemas;
 
 use OpenApi\Attributes as OA;
 
-/** The answer of POST /v2/courts/{court_id}/staging/bulk (W-17.2). Attributes only. Every property is `authenticated`: the route's policy (court.manage) is the gate. */
+/** The answer of POST /v2/courts/{court_id}/staging/bulk. Attributes only. Every property is `authenticated`: the route's policy (court.manage) is the gate. */
 #[OA\Schema(
     schema: 'CourtBulkStaging',
     description: 'The outcome of staging every planned line of a court at once, with every line of the court as it now stands.',
