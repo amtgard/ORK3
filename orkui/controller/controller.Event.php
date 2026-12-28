@@ -604,6 +604,9 @@ class Controller_Event extends Controller
             $this->data['DraftBlocked'] = true;
         }
 
+        $this->load_model('Court');
+        $this->data['EventCourts']   = $this->Court->get_manageable_courts_for_event($detail_id, $uid);
+
         $this->data['RsvpCount']     = $this->Event->get_rsvp_count($detail_id);
         $this->data['UserAttending'] = $uid > 0 ? $this->Event->get_rsvp($detail_id, $uid) : false;
         $this->data['RsvpList']      = $this->data['CanManageAttendance'] ? $this->Event->get_rsvp_list($detail_id) : [];

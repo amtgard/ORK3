@@ -51,6 +51,11 @@ class Model_Court extends Model
         return $this->_court()->getCourtList($kingdom_id, $park_id, $include_park_courts);
     }
 
+    public function get_manageable_courts_for_event($event_calendardetail_id, $uid)
+    {
+        return $this->_court()->getManageableCourtsForEvent($event_calendardetail_id, $uid);
+    }
+
     public function get_court_detail($court_id)
     {
         return $this->_court()->getCourtDetail($court_id);
