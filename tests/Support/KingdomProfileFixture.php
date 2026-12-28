@@ -202,6 +202,24 @@ final class KingdomProfileFixture
         $this->authIds[] = (int) $this->pdo->lastInsertId();
     }
 
+    /**
+     * Same controls as ParkProfileFixture::setNameVisibility().
+     */
+    public function setNameVisibility(int $mundaneId, string $given, string $surname, bool $restricted, bool $showFirst, bool $showLast): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE ' . DB_PREFIX . 'mundane SET given_name = ?, surname = ?, restricted = ? WHERE mundane_id = ?'
+        );
+        $stmt->execute([$given, $surname, $restricted ? 1 : 0, $mundaneId]);
+
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'mundane_design WHERE mundane_id = ' . (int) $mundaneId);
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'mundane_design (mundane_id, show_mundane_first, show_mundane_last)
+             VALUES (?, ?, ?)'
+        );
+        $stmt->execute([$mundaneId, $showFirst ? 1 : 0, $showLast ? 1 : 0]);
+    }
+
     public function setAwardRecsPublic(int $kingdomId, bool $public): void
     {
         $value = json_encode($public ? '1' : '0');
@@ -276,6 +294,7 @@ final class KingdomProfileFixture
         foreach ($this->mundaneIds as $id) {
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . (int) $id);
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'mundane_design WHERE mundane_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . (int) $id);
         }
     }

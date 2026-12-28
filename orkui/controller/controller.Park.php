@@ -294,7 +294,7 @@ class Controller_Park extends Controller
         $this->data['event_summary']        = $eventBundle['event_summary'];
         $this->data['pkEventMapLocations']  = $eventBundle['pkEventMapLocations'];
         $this->data['pkEventMapNoLocCount'] = $eventBundle['pkEventMapNoLocCount'];
-        $this->data['park_players']         = $this->ParkProfile->players_roster($pid);
+        $this->data['park_players']         = $this->ParkProfile->players_roster($pid, $pk_uid);
 
         $averages = $this->ParkProfile->attendance_averages($pid);
         $this->data['MonthlyAvg'] = $averages['MonthlyAvg'];

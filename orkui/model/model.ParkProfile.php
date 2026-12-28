@@ -7,9 +7,9 @@ class Model_ParkProfile extends Model
         return $this->_profile()->buildProfileEventBundle($parkId, $kingdomId, $mundaneId, $isAdmin);
     }
 
-    public function players_roster(int $parkId): array
+    public function players_roster(int $parkId, int $viewerId = 0): array
     {
-        return $this->_profile()->GetParkPlayersRoster($parkId);
+        return $this->_profile()->GetParkPlayersRosterFor($parkId, $viewerId);
     }
 
     public function attendance_averages(int $parkId, string $type = 'all'): array
