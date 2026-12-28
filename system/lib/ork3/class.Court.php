@@ -217,6 +217,46 @@ class Court
     }
 
     /**
+     * The courts linked to one event occurrence that $uid may manage, in court order.
+     * Checked per court, not per event: a kingdom and a park can each link their own
+     * court to the same event, and running the event grants neither.
+     */
+    public function getManageableCourtsForEvent($event_calendardetail_id, $uid)
+    {
+        $event_calendardetail_id = (int)$event_calendardetail_id;
+        if ($event_calendardetail_id <= 0 || (int)$uid <= 0) {
+            return [];
+        }
+
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT court_id, name, court_date, kingdom_id, park_id
+             FROM ' . DB_PREFIX . 'court
+             WHERE event_calendardetail_id = ' . $event_calendardetail_id . '
+             ORDER BY court_date, court_id'
+        );
+
+        // Read every row before canManage() runs its own queries on this connection.
+        $rows = [];
+        if ($rs) {
+            while ($rs->Next()) {
+                $rows[] = [
+                    'CourtId'   => (int)$rs->court_id,
+                    'Name'      => (string)$rs->name,
+                    'CourtDate' => $rs->court_date,
+                    'KingdomId' => (int)$rs->kingdom_id,
+                    'ParkId'    => (int)$rs->park_id,
+                ];
+            }
+        }
+
+        return array_values(array_filter(
+            $rows,
+            fn ($c) => $this->canManage($uid, $c['KingdomId'], $c['ParkId'])
+        ));
+    }
+
+    /**
      * Whether a court's awards are given from the kingdom: its own court, or one it
      * holds at a park event. The second keeps its park_id (the place), so anything
      * that means "who is giving this" reads this instead of testing park_id.

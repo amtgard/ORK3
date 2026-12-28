@@ -291,6 +291,8 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    margin-left:auto so the destructive button stays away from Save under a
    thumb. */
 .cp-expand-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+/* A link among buttons: spell out what Save and Remove get as buttons, so all three match. */
+.cp-expand-actions .cp-goto-player { box-sizing: border-box; padding: 5px 10px; font: 600 12px/normal Arial, sans-serif; text-decoration: none; }
 /* Pass-to-Local: the LABEL carries the hit area (see the coarse-pointer block). */
 .cp-ptl-label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .cp-ptl-check { width: auto; }
@@ -1575,7 +1577,7 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     .cp-expand-grid { grid-template-columns: 1fr; }
     .cp-expand-grid > * { min-width: 0; }
     .cp-expand-actions { gap: 12px 24px; }
-    .cp-expand-actions button { min-height: 44px; }
+    .cp-expand-actions button, .cp-expand-actions .cp-goto-player { min-height: 44px; }
     /* Push destructive Remove away from Save (mis-tap deletes an award) */
     .cp-expand-actions .cp-btn-danger-inline { margin-left: auto; }
 
@@ -2681,7 +2683,13 @@ $_stat_html = function ($type) use ($_track_counts) {
                     </button>
                 </div>
 
+                <?php // Same buttons as cpAppendAwardRow() in the script below — keep the two in step. ?>
                 <div class="cp-expand-actions">
+                    <a class="cp-btn-sm cp-btn-outline cp-goto-player" target="_blank" rel="noopener"
+                       href="<?= UIR ?>Player/profile/<?= (int)$aw['MundaneId'] ?>"
+                       data-tip="Open this player's profile in a new tab">
+                        <i class="fas fa-external-link-alt"></i> Go to Player
+                    </a>
                     <button class="cp-btn-primary cp-btn-sm cp-row-save is-saved" onclick="cpSaveAward(<?= (int)$aw['CourtAwardId'] ?>)">
                         <i class="fas fa-check"></i> Saved
                     </button>
@@ -6232,6 +6240,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             '<div style="margin-bottom:10px"><div class="cp-expand-label" style="margin-bottom:6px">Contributing Artisans</div><div id="cp-artisans-' + aw.CourtAwardId + '">' + (Array.isArray(aw.Artisans) ? aw.Artisans.map(cpArtisanRowHtml).join('') : '') + '</div>' +
             '<button class="cp-btn-sm cp-btn-outline" style="margin-top:6px" onclick="cpOpenArtisanModal(' + aw.CourtAwardId + ')"><i class="fas fa-plus"></i> Add Artisan</button></div>' +
             '<div class="cp-expand-actions">' +
+            '<a class="cp-btn-sm cp-btn-outline cp-goto-player" target="_blank" rel="noopener" href="' + uir + 'Player/profile/' + (parseInt(aw.MundaneId, 10) || 0) + '" data-tip="Open this player\'s profile in a new tab"><i class="fas fa-external-link-alt"></i> Go to Player</a>' +
             '<button class="cp-btn-primary cp-btn-sm cp-row-save is-saved" onclick="cpSaveAward(' + aw.CourtAwardId + ')"><i class="fas fa-check"></i> Saved</button>' +
             '<button class="cp-btn-sm cp-btn-danger-inline" data-cp-guarded="given" data-cp-tip-open="Remove this award line from the court" data-tip="Remove this award line from the court" onclick="cpRemoveAward(' + aw.CourtAwardId + ')"><i class="fas fa-trash"></i> Remove</button>' +
             '</div></div></div>';

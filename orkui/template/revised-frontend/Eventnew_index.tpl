@@ -217,6 +217,10 @@
 	$mealCount      = count($mealList);
 	$dietarySummary = $DietarySummary ?? null;
 	$canManage           = $CanManageEvent ?? false;
+	// A court's officers may not run the event it is linked to, so linked courts open
+	// the Admin Tasks tab on their own.
+	$eventCourts         = $EventCourts ?? [];
+	$showAdminTab        = $canManage || !empty($eventCourts);
 	$canManageAttendance = $CanManageAttendance ?? false;
 	$canManageSchedule   = $CanManageSchedule ?? false;
 	$canManageFeast      = $CanManageFeast ?? false;
@@ -1085,7 +1089,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<i class="fas fa-map-marked-alt"></i><span class="ev-tab-label"> Map</span>
 				</li>
 				<?php endif; ?>
-				<?php if ($canManage): ?>
+				<?php if ($showAdminTab): ?>
 				<li data-tab="ev-tab-admin" onclick="evShowTab(this,'ev-tab-admin')">
 					<i class="fas fa-cog"></i><span class="ev-tab-label"> Admin Tasks</span>
 				</li>
@@ -1879,17 +1883,26 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 			</div><!-- /.ev-tab-panel -->
 			<?php endif; ?>
 
-			<?php if ($canManage): ?>
+			<?php if ($showAdminTab): ?>
 			<div class="ev-tab-panel" id="ev-tab-admin">
-				<?php if (!$checkinOpen): ?>
+				<?php if ($canManage && !$checkinOpen): ?>
 				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
 				<?php endif; ?>
 				<ul style="margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px">
+					<?php if ($canManage): ?>
 					<li>
 						<a href="<?= UIR ?>Admin/permissions/Event/<?= $eventId ?>/<?= $detailId ?>" class="ev-admin-link-btn">
 							<i class="fas fa-key"></i> Roles &amp; Permissions
 						</a>
 					</li>
+					<?php endif; ?>
+					<?php foreach ($eventCourts as $_court): ?>
+					<li>
+						<a href="<?= UIR ?>Court/detail/<?= (int)$_court['CourtId'] ?>" class="ev-admin-link-btn">
+							<i class="fas fa-gavel"></i> Court Planner: <?= htmlspecialchars($_court['Name']) ?><?= $_court['CourtDate'] ? ' (' . date('M j, Y', strtotime($_court['CourtDate'])) . ')' : '' ?>
+						</a>
+					</li>
+					<?php endforeach; ?>
 				</ul>
 			</div><!-- /.ev-tab-panel -->
 			<?php endif; ?>
