@@ -180,3 +180,16 @@ $WHATS_NEW_ITEMS = [
     ]]
     // Add future items above this line; bump WHATS_NEW_VERSION date to re-show for all users. Change ORK_VERSION when you want to update the version shown in the footer.
 ];
+
+// =============================================================================
+// PENDING — IMP (photo library + post studio): items for the release IMP ships in
+// =============================================================================
+// NOT RENDERED. IMP is off by default and its Amtgard Media Release is still a
+// draft awaiting legal review, so these items stay out of $WHATS_NEW_ITEMS until
+// the release that turns IMP on. At that release cut, paste the two lines below
+// into that release's block (the first with the What's New items, the second
+// with its notes_only items), remove the leading '// ', and delete this block.
+// See docs/imp-deploy.md for the legal gate.
+//
+// ['icon' => 'fas fa-bullhorn', 'title' => 'A Photo Library for Your Officers', 'body' => 'Kingdoms can now turn on a shared Amtgard photo library and post studio. Officers and the volunteers they add find it under the Marketing button on their kingdom or park page: pick a photo, add your title and heraldry, and download a post sized for Instagram, Facebook or a story, with the photographer\'s credit already on it.'],
+// ['icon' => 'fas fa-images', 'title' => 'Photos Released the Right Way', 'notes_only' => true, 'body' => 'Every photo is uploaded under the Amtgard Media Release, which lets Amtgard and its groups use it to promote the game and grants nothing to anyone else. Uploaders choose whether posts must credit the photographer, and the studio keeps that credit on the image. Photos may never show anyone under 18; a report of a minor, or of someone who did not consent, hides the photo everywhere at once. Photos share up from park to kingdom to Amtgard one approval at a time, and officers grant access from the Access page. The release is still a draft awaiting legal review.'],

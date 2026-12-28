@@ -71,6 +71,8 @@ define('DIR_KINGDOM_BANNER', DIR_HERALDRY . "kingdom-banner/");
 define('DIR_PLAYER_BANNER', DIR_HERALDRY . "player-banner/");
 define('DIR_UNIT_BANNER', DIR_HERALDRY . "unit-banner/");
 define('DIR_UNIT_HERALDRY', DIR_HERALDRY . "unit/");
+// IMP photo storage: a temp dir so tests never write into assets/imp/.
+define('DIR_IMP', sys_get_temp_dir() . '/ork-imp-test/');
 define('DIR_CACHE', DIR_BASENAME . 'cache/');
 
 // System
@@ -134,3 +136,6 @@ define('IDP_CLIENT_SECRET', 'test-secret');
 
 // Survey edit links (see config.dist.php). Test-only value.
 define('SURVEY_EDIT_SECRET', 'test-only-survey-edit-secret-0123456789abcdef');
+
+// Marketing connected channels (see config.dist.php). Test-only value.
+define('IMP_SECRET_KEY', '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff');

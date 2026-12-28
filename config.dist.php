@@ -60,6 +60,21 @@ define('DIR_KINGDOM_BANNER', DIR_HERALDRY . "kingdom-banner/");
 define('DIR_PLAYER_BANNER', DIR_HERALDRY . "player-banner/");
 define('DIR_UNIT_BANNER', DIR_HERALDRY . "unit-banner/");
 define('DIR_UNIT_HERALDRY', DIR_HERALDRY . "unit/");
+define('DIR_IMP', DIR_ASSETS . 'imp/');
+// Marketing (IMP). IMP_PUBLIC_URL is required in production: the base of every QR code,
+// shared and stored link (without it they follow the request's Host header).
+// IMP_TAKEDOWN_CONTACT is the role address for takedown requests (section 9 of
+// the Amtgard Media Release); public press pages show it in their footer.
+// define('IMP_PUBLIC_URL', 'https://ork.amtgard.com/orkui/');
+// define('IMP_TAKEDOWN_CONTACT', '');
+// IMP_SECRET_KEY turns on connected channels (Planner: Send to Discord, Zapier or Make). It
+// encrypts the stored webhook links and signs image links. Exactly 64 hex characters:
+//   php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
+// Unset (and no environment variable of the same name) = nothing can be connected or sent.
+// Changing it later disconnects every channel.
+// define('IMP_SECRET_KEY', '');
+// Webhook hosts accepted besides Zapier and Make: exact host names, comma separated.
+// define('IMP_WEBHOOK_HOSTS', '');
 define('DIR_CACHE', DIR_BASENAME . 'cache/');
 
 // System

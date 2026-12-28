@@ -1,0 +1,15 @@
+[
+  {"hex": "#c9a227", "text": "#111111", "contrast": 7.8, "metal": true, "hard": false},
+  {"hex": "#ecebe6", "text": "#111111", "contrast": 15.8, "metal": true, "hard": false},
+  {"hex": "#9e1b1e", "text": "#ffffff", "contrast": 8.0, "metal": false, "hard": false},
+  {"hex": "#1f3f7a", "text": "#ffffff", "contrast": 10.2, "metal": false, "hard": false},
+  {"hex": "#1e6b3a", "text": "#ffffff", "contrast": 6.5, "metal": false, "hard": false},
+  {"hex": "#5e2d79", "text": "#ffffff", "contrast": 9.9, "metal": false, "hard": false},
+  {"hex": "#1b1b1b", "text": "#ffffff", "contrast": 17.2, "metal": false, "hard": false},
+  {"hex": "#14285a", "text": "#ffffff", "contrast": 14.2, "metal": false, "hard": false},
+  {"hex": "#ffffff", "text": "#111111", "contrast": 18.9, "metal": true, "hard": false},
+  {"hex": "#000000", "text": "#ffffff", "contrast": 21.0, "metal": false, "hard": false},
+  {"hex": "#808080", "text": "#111111", "contrast": 4.8, "metal": false, "hard": false},
+  {"hex": "#777777", "text": "#ffffff", "contrast": 4.5, "metal": false, "hard": true},
+  {"hex": "#e8c547", "text": "#111111", "contrast": 11.2, "metal": true, "hard": false}
+]

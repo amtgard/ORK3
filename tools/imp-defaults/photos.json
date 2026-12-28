@@ -1,0 +1,56 @@
+{
+    "credit": "facebook.com/jennaslarpphotos",
+    "photographer_url": "https://www.facebook.com/jennaslarpphotos",
+    "credit_required": true,
+    "photos": [
+        {
+            "file": "field-battle.jpg",
+            "title": "Battle on the open field",
+            "description": "A crowd of fighters with foam swords, shields and arrows meets on a green field.",
+            "tags": ["melee", "battlegame", "swordfighting", "shield", "garb", "action-shot"],
+            "focal": [0.5, 0.55]
+        },
+        {
+            "file": "staff-and-throwing-axe.jpg",
+            "title": "Double-ended staff and throwing axe",
+            "description": "A fighter in a red headscarf carries a double-ended foam staff and a throwing axe past a flowering tree.",
+            "tags": ["polearm", "shield", "garb", "battlegame"],
+            "focal": [0.38, 0.3]
+        },
+        {
+            "file": "flame-armor-greatsword.jpg",
+            "title": "Greatsword and flame armor",
+            "description": "A fighter in flame-patterned leather armor walks with a foam greatsword, beside a player in a pointed hat with a round shield.",
+            "tags": ["armor", "leatherwork", "swordfighting", "shield", "spellball", "garb", "battlegame"],
+            "focal": [0.52, 0.32]
+        },
+        {
+            "file": "single-sword-duel.jpg",
+            "title": "Single sword duel",
+            "description": "Two fighters square off with one foam sword each while a third player watches.",
+            "tags": ["single-combat", "swordfighting", "garb", "action-shot"],
+            "focal": [0.3, 0.42]
+        },
+        {
+            "file": "kneeling-duel.jpg",
+            "title": "Sword and shield, on their knees",
+            "description": "Two kneeling fighters trade blows, one behind a pink and blue shield painted with a sunrise over mountains.",
+            "tags": ["single-combat", "swordfighting", "shield", "garb", "action-shot"],
+            "focal": [0.5, 0.38]
+        },
+        {
+            "file": "masked-archer.jpg",
+            "title": "Masked archer",
+            "description": "An archer in a leather mask holds a bow and foam-tipped arrows.",
+            "tags": ["archery", "garb", "leatherwork", "battlegame"],
+            "focal": [0.56, 0.3]
+        },
+        {
+            "file": "greatswords-advance.jpg",
+            "title": "Greatswords in the line",
+            "description": "Fighters in chainmail, leather and tunics cross the field with long foam swords.",
+            "tags": ["melee", "swordfighting", "armor", "leatherwork", "garb", "battlegame"],
+            "focal": [0.6, 0.3]
+        }
+    ]
+}
