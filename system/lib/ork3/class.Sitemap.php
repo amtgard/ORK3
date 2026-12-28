@@ -15,6 +15,13 @@ class Sitemap extends Ork3
     // pages of this size. 40k leaves growth headroom before a third page.
     public const PLAYERS_PER_PAGE = 40000;
 
+    // Every park and kingdom page changed on this day: the members tab stopped
+    // sending real names to anonymous visitors (issue #634). ork_park.modified
+    // and ork_kingdom.modified did not move, so without this floor the sitemap
+    // would tell Googlebot nothing changed and the old copies would linger for
+    // as long as its natural ~3 pages/week pace takes to cycle 369 pages.
+    public const ROSTER_PRIVACY_DATE = '2026-12-28';
+
     public function IndexXml()
     {
         $key = Ork3::$Lib->ghettocache->key(array('sitemap-index'));
@@ -40,7 +47,7 @@ class Sitemap extends Ork3
 
     public function CoreXml()
     {
-        $key = Ork3::$Lib->ghettocache->key(array('sitemap-core'));
+        $key = Ork3::$Lib->ghettocache->key(array('sitemap-core', self::ROSTER_PRIVACY_DATE));
         if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.core', $key, self::CACHE_TTL)) !== false) {
             return $cache;
         }
@@ -53,7 +60,7 @@ class Sitemap extends Ork3
         $rs = $this->db->DataSet("SELECT park_id, modified FROM " . DB_PREFIX . "park WHERE active = 'Active'");
         if ($rs && $rs->Size() > 0) {
             while ($rs->Next()) {
-                $urls[] = array('loc' => UIR . 'Park/profile/' . (int)$rs->park_id, 'lastmod' => $rs->modified);
+                $urls[] = array('loc' => UIR . 'Park/profile/' . (int)$rs->park_id, 'lastmod' => ork_sitemap_lastmod_floor($rs->modified, self::ROSTER_PRIVACY_DATE));
             }
         }
 
@@ -61,7 +68,7 @@ class Sitemap extends Ork3
         $rs = $this->db->DataSet("SELECT kingdom_id, modified FROM " . DB_PREFIX . "kingdom WHERE active = 'Active'");
         if ($rs && $rs->Size() > 0) {
             while ($rs->Next()) {
-                $urls[] = array('loc' => UIR . 'Kingdom/profile/' . (int)$rs->kingdom_id, 'lastmod' => $rs->modified);
+                $urls[] = array('loc' => UIR . 'Kingdom/profile/' . (int)$rs->kingdom_id, 'lastmod' => ork_sitemap_lastmod_floor($rs->modified, self::ROSTER_PRIVACY_DATE));
             }
         }
 

@@ -327,6 +327,25 @@ function ork_sitemap_xml($urls)
 }
 
 /**
+ * The later of a stored modified date and a floor date, for sitemap lastmod.
+ * Used when a page's content changed for every row at once (a template or
+ * visibility fix) without the row's own modified column moving: the floor is
+ * the day the pages really changed, so emitting it keeps lastmod truthful
+ * and tells Googlebot to revisit. Returns the floor when the stored value is
+ * blank or unparseable. Output is Y-m-d.
+ */
+function ork_sitemap_lastmod_floor($stored, $floor)
+{
+    $floorTs = strtotime((string)$floor);
+    $stored = trim((string)$stored);
+    $storedTs = ($stored === '') ? false : strtotime($stored);
+    if ($storedTs === false || $storedTs < $floorTs) {
+        return date('Y-m-d', $floorTs);
+    }
+    return date('Y-m-d', $storedTs);
+}
+
+/**
  * Render a sitemap index document pointing at the per-section sitemaps.
  */
 function ork_sitemap_index_xml($sitemaps)
