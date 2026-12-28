@@ -118,6 +118,49 @@ final class KingdomProfileTest extends TestCase
         $this->assertArrayHasKey('signinCount', $roster['players'][0]);
     }
 
+    /**
+     * Same rule as the park roster; the JSON feed behind the Kingdom Players tab.
+     */
+    public function testKingdomRosterRealNamesFollowViewerLevel(): void
+    {
+        $kid = $this->fixture->firstKingdomId();
+        $open    = $this->fixture->createPlayer('nv-open', $kid);
+        $quiet   = $this->fixture->createPlayer('nv-quiet', $kid);
+        $hidden  = $this->fixture->createPlayer('nv-hidden', $kid);
+        $member  = $this->fixture->createPlayer('nv-member', $kid);
+        $officer = $this->fixture->createPlayer('nv-officer', $kid);
+
+        $this->fixture->setNameVisibility($open['mundane_id'], 'Opal', 'Openly', false, false, true);
+        $this->fixture->setNameVisibility($quiet['mundane_id'], 'Quinn', 'Quietly', false, false, false);
+        $this->fixture->setNameVisibility($hidden['mundane_id'], 'Hale', 'Hiddenly', true, true, true);
+        $this->fixture->insertAuthorization($officer['mundane_id'], $kid, AUTH_EDIT);
+        (new Player())->bustRosterCachesForPlayer($open['mundane_id']);
+
+        $byId = function (array $payload): array {
+            $out = [];
+            foreach ($payload['players'] as $row) {
+                $out[(int) $row['id']] = $row;
+            }
+            return $out;
+        };
+
+        $anon = $byId($this->profileDomain->GetKingdomPlayersRosterFor($kid, 0));
+        foreach ([$open, $quiet, $hidden] as $p) {
+            $this->assertSame('', $anon[$p['mundane_id']]['mundaneName']);
+            $this->assertArrayNotHasKey('mundaneNameOptIn', $anon[$p['mundane_id']]);
+        }
+
+        $seen = $byId($this->profileDomain->GetKingdomPlayersRosterFor($kid, $member['mundane_id']));
+        $this->assertSame('Openly', $seen[$open['mundane_id']]['mundaneName'], 'last name only was opted in');
+        $this->assertSame('', $seen[$quiet['mundane_id']]['mundaneName']);
+        $this->assertSame('', $seen[$hidden['mundane_id']]['mundaneName']);
+
+        $off = $byId($this->profileDomain->GetKingdomPlayersRosterFor($kid, $officer['mundane_id']));
+        $this->assertSame('Opal Openly', $off[$open['mundane_id']]['mundaneName']);
+        $this->assertSame('Quinn Quietly', $off[$quiet['mundane_id']]['mundaneName']);
+        $this->assertSame('Hale Hiddenly', $off[$hidden['mundane_id']]['mundaneName']);
+    }
+
     public function testExportKingdomIcs(): void
     {
         $kid = $this->fixture->firstKingdomId();
