@@ -27,54 +27,7 @@ set_error_handler(static function (int $errno, string $errstr): bool {
 // Host-side PHPUnit runs without the memcached extension or daemon. Production
 // code constructs Ghettocache unconditionally during startup.
 if (!class_exists('Memcached', false)) {
-    class Memcached
-    {
-        public function addServer($host, $port): bool
-        {
-            return true;
-        }
-
-        public function get(string $key): mixed
-        {
-            return false;
-        }
-
-        public function set(string $key, mixed $value, int $expiration = 0): bool
-        {
-            return true;
-        }
-
-        public function delete(string $key): bool
-        {
-            return true;
-        }
-
-        // Mirrors the extension's result code for add() on an existing key.
-        public const RES_NOTSTORED = 14;
-
-        /** Nothing is ever stored here, so a key never exists already. */
-        public function add(string $key, mixed $value, int $expiration = 0): bool
-        {
-            return true;
-        }
-
-        /** No counters: false, as the extension answers for a missing key. */
-        public function increment(string $key, int $offset = 1): int|false
-        {
-            return false;
-        }
-
-        public function getResultCode(): int
-        {
-            return 0;
-        }
-
-        /** @return array<string, array<string, int>> */
-        public function getStats(): array
-        {
-            return ['localhost:11211' => ['time' => time()]];
-        }
-    }
+    require_once __DIR__ . '/Support/MemcachedShim.php';
 }
 
 require_once ORK3_ROOT . '/startup.php';
@@ -92,6 +45,7 @@ if (defined('DIR_SURVEY_IMAGE')) {
     }
 }
 
+require_once __DIR__ . '/Support/AuthorizedOfficerFixture.php';
 require_once __DIR__ . '/Support/EventRsvpFixture.php';
 require_once __DIR__ . '/Support/AuthorizationAddFixture.php';
 require_once __DIR__ . '/Support/BannerFixture.php';
@@ -107,11 +61,15 @@ require_once __DIR__ . '/Support/LegendFixture.php';
 require_once __DIR__ . '/Support/InfrastructureFixture.php';
 require_once __DIR__ . '/Support/SurveyOrgFixture.php';
 require_once __DIR__ . '/Support/CourtFixture.php';
+require_once __DIR__ . '/Support/RbacRoleFixture.php';
+require_once __DIR__ . '/Support/OfficerPositionSeeder.php';
+require_once __DIR__ . '/Support/ReadsSourceFiles.php';
 require_once DIR_UI . 'model/model.Event.php';
 require_once DIR_UI . 'model/model.Attendance.php';
 require_once DIR_UI . 'model/model.Player.php';
 require_once DIR_UI . 'model/model.Reports.php';
 require_once DIR_UI . 'model/model.Award.php';
+require_once DIR_UI . 'model/model.QualTest.php';
 require_once DIR_UI . 'model/model.Scrollery.php';
 require_once DIR_UI . 'controller/controller.PlayerAjax.php';
 require_once DIR_SERVICE . 'Common.definitions.php';
@@ -149,4 +107,17 @@ function ork3_test_db_available(): bool
 function ork3_sandbox_db_available(): bool
 {
     return ork3_test_db_available();
+}
+
+/**
+ * A new connection to the configured test database, throwing on error.
+ */
+function ork3_test_pdo(): PDO
+{
+    return new PDO(
+        sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
+        DB_USERNAME,
+        DB_PASSWORD,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    );
 }

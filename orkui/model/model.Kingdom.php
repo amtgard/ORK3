@@ -27,8 +27,7 @@ class Model_Kingdom extends Model
                     'ParkId' => $details['ParkId'],
                     'Name' => $details['ParkName'],
                     'Abbreviation' => $details['Abbreviation'],
-                    'ParkTitleId' => $details['ParkTitleId'],
-                    'Active' => $details['Active']
+                    'ParkTitleId' => $details['ParkTitleId']
                 ));
 
         }
@@ -165,6 +164,14 @@ class Model_Kingdom extends Model
         );
     }
 
+    /**
+     * Headline numbers + the admin work queue. See Kingdom::GetAdminDashboard().
+     */
+    public function get_admin_dashboard($kingdom_id)
+    {
+        return $this->Kingdom->GetAdminDashboard($kingdom_id);
+    }
+
     public function get_kingdom_details($kingdom_id)
     {
         $r = $this->Kingdom->GetKingdomDetails(array('KingdomId' => $kingdom_id));
@@ -212,5 +219,15 @@ class Model_Kingdom extends Model
     {
         return new Kingdom();
     }
+
+    public function get_officer_history($kingdom_id, $role = null)
+    {
+        $request = ['KingdomId' => $kingdom_id];
+        if ($role !== null && strlen(trim($role)) > 0) {
+            $request['Role'] = $role;
+        }
+        return $this->Kingdom->GetOfficerHistory($request);
+    }
+
 
 }

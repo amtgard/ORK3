@@ -80,6 +80,11 @@ class Model_Park extends Model
         return $this->Park->SetParkDetails($request);
     }
 
+    public function set_park_heraldry($request)
+    {
+        return $this->Heraldry->SetParkHeraldry($request);
+    }
+
     public function RemoveParkHeraldry($request)
     {
         return $this->Heraldry->RemoveParkHeraldry($request);
@@ -93,6 +98,14 @@ class Model_Park extends Model
     public function get_park_info($park_id)
     {
         return $this->Park->GetParkShortInfo(array('ParkId' => $park_id));
+    }
+
+    /**
+     * Headline numbers + the admin work queue. See Park::GetAdminDashboard().
+     */
+    public function get_admin_dashboard($park_id)
+    {
+        return $this->Park->GetAdminDashboard($park_id);
     }
 
     public function get_park_name($park_id)
@@ -111,5 +124,16 @@ class Model_Park extends Model
     {
         return $this->Park->GetParkDays(array('ParkId' => $park_id));
     }
+
+
+    public function get_officer_history($park_id, $role = null)
+    {
+        $request = ['ParkId' => $park_id];
+        if ($role !== null && strlen(trim($role)) > 0) {
+            $request['Role'] = $role;
+        }
+        return $this->Park->GetOfficerHistory($request);
+    }
+
 
 }

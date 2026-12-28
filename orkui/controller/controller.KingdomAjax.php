@@ -19,55 +19,9 @@ class Controller_KingdomAjax extends Controller
             exit;
         }
 
-        if ($action === 'setofficers') {
-            $this->load_model('Kingdom');
-
-            // Collect officer assignments: any POST key ending in "Id" with a valid int value
-            $officers = [];
-            foreach ($_POST as $key => $val) {
-                if (preg_match('/^(.+)Id$/', $key, $m) && valid_id((int)$val)) {
-                    $role = str_replace('_', ' ', $m[1]);
-                    $officers[$role] = ['MundaneId' => (int)$val, 'Role' => $role];
-                }
-            }
-
-            if (empty($officers)) {
-                echo json_encode(['status' => 1, 'error' => 'No officer assignments provided.']);
-                exit;
-            }
-
-            $results = $this->Kingdom->set_officers($this->session->token, $kingdom_id, $officers);
-            $errors  = [];
-            foreach ($results as $r) {
-                if (isset($r['Status']) && $r['Status'] != 0) {
-                    $errors[] = rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ');
-                }
-            }
-
-            if ($errors) {
-                echo json_encode(['status' => 1, 'error' => implode('; ', $errors)]);
-            } else {
-                echo json_encode(['status' => 0]);
-            }
-
-        } elseif ($action === 'vacateofficer') {
-            $this->load_model('Kingdom');
-            $role = trim($_POST['Role'] ?? '');
-
-            if (!strlen($role)) {
-                echo json_encode(['status' => 1, 'error' => 'Role is required.']);
-                exit;
-            }
-
-            $r = $this->Kingdom->vacate_officer($kingdom_id, $role, $this->session->token);
-            if (!isset($r['Status']) || $r['Status'] == 0) {
-                echo json_encode(['status' => 0]);
-            } else {
-                echo json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
-            }
-
-        } elseif ($action === 'setstatus') {
-            if (!$this->Authorization->has_authority((int)$this->session->user_id, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+        if ($action === 'setstatus') {
+            // Same key as Kingdom::RetireKingdom/RestoreKingdom, which this calls.
+            if (!$this->Authorization->has_permission_or_authority((int)$this->session->user_id, 'global.kingdom.manage', 'global', 0, AUTH_ADMIN)) {
                 echo json_encode(['status' => 5, 'error' => 'Unauthorized']);
                 exit;
             }
@@ -117,6 +71,23 @@ class Controller_KingdomAjax extends Controller
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
         } elseif ($action === 'setconfig') {
+            // THE single write path for kingdom configuration.
+            //
+            // The Configuration modal used to save twice from one button: setconfig,
+            // then setrecsvisibility. Both wrote AwardRecsPublic and the second always
+            // won, so the value the officer picked in the select was silently replaced
+            // by whatever the separate visibility control held. Everything now goes
+            // through here; setrecsvisibility survives only for its other caller.
+            //
+            // Permission: 'kingdom.config.edit'. Changing dues, attendance minimums or
+            // a feature flag is not the same act as renaming the kingdom, and this
+            // endpoint used to inherit whatever SetKingdomDetails happened to enforce.
+            $uid = (int)$this->session->user_id;
+            if (!$this->Authorization->has_permission_or_authority($uid, 'kingdom.config.edit', 'kingdom', $kingdom_id, AUTH_EDIT)) {
+                echo json_encode(['status' => 5, 'error' => 'You do not have permission to change this kingdom\'s configuration.']);
+                exit;
+            }
+
             $this->load_model('Kingdom');
             $configs = $_POST['Config'] ?? [];
 
@@ -125,22 +96,104 @@ class Controller_KingdomAjax extends Controller
                 exit;
             }
 
+            // Stored rows for this kingdom, keyed by config key. Two jobs: it supplies
+            // the ConfigurationId every edit needs (Common::update_config finds the row
+            // by primary key), and it lets an older caller that posts Config[<id>] be
+            // resolved back to a key so it can still be validated by name.
+            $storedConfigs = [];
+            $kingdomDetails = $this->Kingdom->get_kingdom_details($kingdom_id);
+            if (is_array($kingdomDetails['KingdomConfiguration'] ?? null)) {
+                $storedConfigs = $kingdomDetails['KingdomConfiguration'];
+            }
+            $configKeyById = [];
+            foreach ($storedConfigs as $storedKey => $storedRow) {
+                $storedId = (int)($storedRow['ConfigurationId'] ?? 0);
+                if ($storedId > 0) {
+                    $configKeyById[$storedId] = $storedKey;
+                }
+            }
+
+            // Validate EVERYTHING before writing ANYTHING. A key that is not in the
+            // registry is refused outright rather than skipped, and one bad value
+            // aborts the whole save -- a half-applied configuration is worse than a
+            // rejected one, because nothing on screen tells the officer which half won.
+            // The registry is reached through its model wrapper: orkui/model is the only
+            // membrane allowed to name a system/lib/ork3 domain class.
+            $this->load_model('ConfigRegistry');
             $configList = [];
-            foreach ($configs as $configId => $value) {
-                $configList[] = [
-                    'Action'          => CFG_EDIT,
-                    'ConfigurationId' => (int)$configId,
-                    'Key'             => null,
-                    'Value'           => (is_string($value) && trim($value) === '') ? null : $value,
-                ];
+            $configErrors = [];
+            foreach ($configs as $submittedKey => $value) {
+                $key = (string)$submittedKey;
+                if (ctype_digit($key)) {
+                    $key = $configKeyById[(int)$key] ?? '';
+                }
+
+                if ($key === '' || !$this->ConfigRegistry->exists($key)) {
+                    $configErrors[] = 'One of the submitted settings is not one this kingdom can change.';
+                    continue;
+                }
+
+                $check = $this->ConfigRegistry->validate($key, $value);
+                if (empty($check['valid'])) {
+                    $configErrors[] = $this->ka_plain_text($check['error'] ?? ($this->ConfigRegistry->label($key) . ' is not a valid value.'));
+                    continue;
+                }
+
+                $definition = $this->ConfigRegistry->get($key);
+                $existingId = (int)($storedConfigs[$key]['ConfigurationId'] ?? 0);
+
+                if ($existingId > 0) {
+                    $configList[] = [
+                        'Action'          => CFG_EDIT,
+                        'ConfigurationId' => $existingId,
+                        'Key'             => $key,
+                        // Store the normalized value, never the raw submission. The
+                        // registry returns '' rather than null for a cleared optional
+                        // value on purpose: yapo drops nulls from an UPDATE, so a null
+                        // would leave the previous value in place.
+                        'Value'           => $check['value'],
+                    ];
+                } else {
+                    // A registry key with no row yet (backfilled keys on an older
+                    // kingdom). Without this the edit finds nothing and saves nothing,
+                    // silently. var_type mirrors what Kingdom::CreateKingdom seeds.
+                    $varType = 'fixed';
+                    if (($definition['control'] ?? '') === Model_ConfigRegistry::CONTROL_NUMBER) {
+                        $varType = 'number';
+                    } elseif (($definition['control'] ?? '') === Model_ConfigRegistry::CONTROL_COLOR) {
+                        $varType = 'color';
+                    }
+                    $configList[] = [
+                        'Action'        => CFG_ADD,
+                        'Key'           => $key,
+                        'Type'          => $varType,
+                        'Value'         => $check['value'],
+                        'UserSetting'   => 1,
+                        'AllowedValues' => null,
+                    ];
+                }
+            }
+
+            if ($configErrors) {
+                echo json_encode(['status' => 1, 'error' => implode(' ', array_unique($configErrors))]);
+                exit;
+            }
+
+            if (empty($configList)) {
+                echo json_encode(['status' => 1, 'error' => 'No configuration data provided.']);
+                exit;
             }
 
             $r = $this->Kingdom->set_kingdom_details([
                 'Token'                => $this->session->token,
                 'KingdomId'            => $kingdom_id,
+                // Empty rather than absent: SetKingdomDetails reads both unconditionally
+                // and treats a zero-length value as "leave the stored one alone".
+                'Name'                 => '',
+                'Abbreviation'         => '',
                 'KingdomConfiguration' => $configList,
             ]);
-            if ($r['Status'] == 0) {
+            if (isset($r['Status']) && $r['Status'] == 0) {
                 // Kingdom config can change which kingdoms roll up into stats
                 // (IncludePrincipalityInStatistics) and a lot of other derived
                 // values across reports / averages / recap. Cheapest correct
@@ -148,9 +201,12 @@ class Controller_KingdomAjax extends Controller
                 // admin actions, not worth enumerating every dependent cache key.
                 $this->Kingdom->flush_all_caches();
             }
-            echo $r['Status'] == 0
-                ? json_encode(['status' => 0])
-                : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+            echo (isset($r['Status']) && $r['Status'] == 0)
+                ? json_encode(['status' => 0, 'saved' => count($configList)])
+                : json_encode([
+                    'status' => (int)($r['Status'] ?? 1),
+                    'error'  => $this->ka_status_message($r, 'The configuration could not be saved.'),
+                ]);
 
         } elseif ($action === 'setparktitles') {
             $this->load_model('Kingdom');
@@ -213,12 +269,27 @@ class Controller_KingdomAjax extends Controller
 
         } elseif ($action === 'setaward') {
             $this->load_model('Kingdom');
-            $kawId   = (int)($_POST['KingdomAwardId']  ?? 0);
-            $name    = trim($_POST['KingdomAwardName'] ?? '');
-            $reign   = (int)($_POST['ReignLimit']      ?? 0);
-            $month   = (int)($_POST['MonthLimit']      ?? 0);
-            $isTitle = (int)($_POST['IsTitle']         ?? 0);
-            $tClass  = (int)($_POST['TitleClass']      ?? 0);
+            $kawId    = (int)($_POST['KingdomAwardId']  ?? 0);
+            $name     = trim($_POST['KingdomAwardName'] ?? '');
+            $reign    = (int)($_POST['ReignLimit']      ?? 0);
+            $month    = (int)($_POST['MonthLimit']      ?? 0);
+            $isTitle  = (int)($_POST['IsTitle']         ?? 0);
+            $tClass   = (int)($_POST['TitleClass']      ?? 0);
+
+            // Ladder config is forwarded ONLY when the poster actually sent it.
+            // Two editors POST to this endpoint: the Manage Awards modal (sends both
+            // fields) and the older Kingdom profile > Admin > Awards panel (sends
+            // neither). Defaulting to 0 and forwarding unconditionally manufactured a
+            // "set is_ladder to 0" out of an omission, so a rename from the older
+            // panel demoted the kingdom's ladder. Kingdom::EditAward/CreateAward treat
+            // an absent key as "leave unchanged".
+            $ladderParams = [];
+            if (array_key_exists('IsLadder', $_POST)) {
+                $ladderParams['IsLadder'] = (int) $_POST['IsLadder'];
+            }
+            if (array_key_exists('MaxLevel', $_POST)) {
+                $ladderParams['MaxLevel'] = (int) $_POST['MaxLevel'];
+            }
 
             if (!strlen($name)) {
                 echo json_encode(['status' => 1, 'error' => 'Award name is required.']);
@@ -226,7 +297,7 @@ class Controller_KingdomAjax extends Controller
             }
 
             if ($kawId > 0) {
-                $r = $this->Kingdom->EditAward([
+                $r = $this->Kingdom->EditAward($ladderParams + [
                     'Token'          => $this->session->token,
                     'KingdomId'      => $kingdom_id,
                     'KingdomAwardId' => $kawId,
@@ -238,7 +309,7 @@ class Controller_KingdomAjax extends Controller
                 ]);
             } else {
                 $awardId = (int)($_POST['AwardId'] ?? 0);
-                $r = $this->Kingdom->CreateAward([
+                $r = $this->Kingdom->CreateAward($ladderParams + [
                     'Token'      => $this->session->token,
                     'KingdomId'  => $kingdom_id,
                     'AwardId'    => $awardId,
@@ -250,12 +321,30 @@ class Controller_KingdomAjax extends Controller
                 ]);
             }
 
-            echo (!isset($r['Status']) || $r['Status'] == 0)
+            // A response with no Status is a FAILURE, not a pass. CreateAward used to
+            // fall off the end and return null; the old `!isset($r['Status'])` clause
+            // read that as success, so a create that never ran still reported "Award
+            // saved." and the modal drew a row for an award that does not exist.
+            echo (isset($r['Status']) && $r['Status'] == 0)
                 ? json_encode(['status' => 0])
-                : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+                : json_encode([
+                    'status' => (int)($r['Status'] ?? 1),
+                    'error'  => $this->ka_status_message($r, 'The award could not be saved.'),
+                ]);
 
         } elseif ($action === 'updateparks') {
+            // Two different operations arrive in one POST from the Edit Parks grid:
+            //
+            //   name / abbreviation / title  -> SetParkDetails  ('park.details.edit')
+            //   the Active toggle            -> RetirePark / RestorePark
+            //                                   ('kingdom.park.retire', danger-audited)
+            //
+            // They are split here because they are not the same permission. Sending
+            // Active through SetParkDetails let anyone who could rename a park also
+            // retire one, through a plain LOG_EDIT and with no danger-audit row; the
+            // domain now ignores Active on a details edit for exactly that reason.
             $this->load_model('Kingdom');
+            $this->load_model('Park');
             $parks = json_decode($_POST['ParksJson'] ?? '[]', true);
 
             if (!is_array($parks) || empty($parks)) {
@@ -263,56 +352,175 @@ class Controller_KingdomAjax extends Controller
                 exit;
             }
 
-            $request = [];
+            // Stored state, read once. Whether the Active toggle changed is decided
+            // against the database, never against anything the browser posted, so an
+            // officer who may rename a park but not retire one is not denied for a
+            // checkbox they never touched.
+            $storedParks = [];
+            $rawParks = $this->Kingdom->get_parks($kingdom_id);
+            foreach (($rawParks['Parks'] ?? []) as $storedPark) {
+                $storedParks[(int)$storedPark['ParkId']] = [
+                    'Name'   => $this->ka_plain_text($storedPark['Name'] ?? ''),
+                    'Active' => (($storedPark['Active'] ?? '') === 'Active') ? 'Active' : 'Retired',
+                ];
+            }
+
+            $request      = [];   // rows for SetParkDetails, index-aligned with $order
+            $order        = [];   // park id for each $request row
+            $wantedActive = [];   // park id => requested Active state, only when submitted
+            $parkResults  = [];   // park id => per-park outcome
+            // Stays true only while every single failure is a NoAuthorization and
+            // nothing at all succeeded -- the shape an expired token makes.
+            $noAuthOnly   = true;
+
             foreach ($parks as $park) {
                 $park_id = (int)($park['ParkId'] ?? 0);
                 if (!valid_id($park_id)) {
                     continue;
                 }
+
+                $submittedName = $this->ka_plain_text($park['ParkName'] ?? '');
+
+                // This endpoint is scoped to one kingdom, and the grid is drawn from
+                // that kingdom's parks. A park id from anywhere else is refused by
+                // name here instead of being handed to a per-park permission check.
+                if (!isset($storedParks[$park_id])) {
+                    $noAuthOnly = false;
+                    $parkResults[$park_id] = [
+                        'parkId'   => $park_id,
+                        'name'     => $submittedName !== '' ? $submittedName : ('Park #' . $park_id),
+                        'ok'       => false,
+                        'messages' => ['That park is not one of this kingdom\'s parks.'],
+                    ];
+                    continue;
+                }
+
+                $order[]   = $park_id;
                 $request[] = [
-                    'ParkId'      => $park_id,
-                    'ParkName'    => trim($park['ParkName']    ?? ''),
-                    'ParkTitleId' => (int)($park['ParkTitle']  ?? 0),
+                    'ParkId'       => $park_id,
+                    'ParkName'     => trim($park['ParkName'] ?? ''),
+                    'ParkTitleId'  => (int)($park['ParkTitle'] ?? 0),
                     'Abbreviation' => strtoupper(trim($park['Abbreviation'] ?? '')),
-                    'Active'      => !empty($park['Active']) ? 'Active' : 'Retired',
+                ];
+
+                // Only treat Active as a requested change when the caller actually
+                // sent the field. An absent key must never read as "retire this park".
+                if (array_key_exists('Active', $park)) {
+                    $wantedActive[$park_id] = !empty($park['Active']) ? 'Active' : 'Retired';
+                }
+
+                $parkResults[$park_id] = [
+                    'parkId'   => $park_id,
+                    'name'     => $submittedName !== '' ? $submittedName : $storedParks[$park_id]['Name'],
+                    'ok'       => true,
+                    'messages' => [],
+                    'active'   => $storedParks[$park_id]['Active'],
                 ];
             }
 
-            if (empty($request)) {
+            if (empty($request) && empty($parkResults)) {
                 echo json_encode(['status' => 1, 'error' => 'No valid parks to update.']);
                 exit;
             }
 
-            $results = $this->Kingdom->update_parks($this->session->token, $request);
-            $errors  = [];
-            foreach ((array)$results as $r) {
-                if (isset($r['Status']) && $r['Status'] == 5) {
-                    echo json_encode(['status' => 5, 'error' => 'Session expired.']);
-                    exit;
-                }
-                if (isset($r['Status']) && $r['Status'] != 0) {
-                    $errors[] = rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ');
+            // ---- name / abbreviation / title -----------------------------------
+            if ($request) {
+                $saveResults = (array)$this->Kingdom->update_parks($this->session->token, $request);
+                foreach ($order as $i => $park_id) {
+                    $r = $saveResults[$i] ?? null;
+                    if (isset($r['Status']) && $r['Status'] == 0) {
+                        $noAuthOnly = false;
+                        continue;
+                    }
+                    if ((int)($r['Status'] ?? 1) !== 5) {
+                        $noAuthOnly = false;
+                    }
+                    $parkResults[$park_id]['ok'] = false;
+                    $parkResults[$park_id]['messages'][] = $this->ka_status_message($r, 'This park could not be saved.');
                 }
             }
 
-            if ($errors) {
-                echo json_encode(['status' => 1, 'error' => implode('; ', $errors)]);
+            // ---- the Active toggle ---------------------------------------------
+            foreach ($wantedActive as $park_id => $active) {
+                if ($active === $storedParks[$park_id]['Active']) {
+                    continue;
+                }
+                $sr = ($active === 'Active')
+                    ? $this->Park->RestorePark(['Token' => $this->session->token, 'ParkId' => $park_id])
+                    : $this->Park->RetirePark(['Token' => $this->session->token, 'ParkId' => $park_id]);
+
+                if (isset($sr['Status']) && $sr['Status'] == 0) {
+                    $noAuthOnly = false;
+                    $parkResults[$park_id]['active'] = $active;
+                    // RetirePark/RestorePark name the park in Detail, so this reads
+                    // as "Dragonspine (DSP) has been retired." on the row itself.
+                    $parkResults[$park_id]['messages'][] = $this->ka_status_message($sr, 'Status updated.');
+                    continue;
+                }
+                if ((int)($sr['Status'] ?? 1) !== 5) {
+                    $noAuthOnly = false;
+                }
+                $parkResults[$park_id]['ok'] = false;
+                $parkResults[$park_id]['messages'][] = $this->ka_status_message($sr, 'The status of this park could not be changed.');
+            }
+
+            // ---- per-park result -------------------------------------------------
+            // The whole batch used to collapse into one implode('; ') string with no
+            // park named in it, so an officer saving twelve parks was told "Error"
+            // and could not tell which row failed while the other eleven saved.
+            $results = [];
+            $failed  = [];
+            foreach ($parkResults as $row) {
+                $row['message'] = $row['messages']
+                    ? implode(' ', $row['messages'])
+                    : ($row['ok'] ? 'Saved.' : 'This park could not be saved.');
+                unset($row['messages']);
+                $results[] = $row;
+                if (!$row['ok']) {
+                    $failed[] = $row['name'] . ': ' . $row['message'];
+                }
+            }
+
+            if (!$failed) {
+                echo json_encode(['status' => 0, 'results' => $results]);
+            } elseif ($noAuthOnly) {
+                // Every attempt came back NoAuthorization and nothing landed -- that
+                // is the shape an expired session makes, so keep the old signal the
+                // modal uses to send the officer back to a login.
+                echo json_encode(['status' => 5, 'error' => 'Your session has expired, or you are not authorized to edit these parks.', 'results' => $results]);
             } else {
-                echo json_encode(['status' => 0]);
+                echo json_encode(['status' => 1, 'error' => implode(' ', $failed), 'results' => $results]);
             }
 
         } elseif ($action === 'resetwaivers') {
+            $this->load_model('Kingdom');
             $this->load_model('Player');
+
+            // How many players are about to be cleared, read BEFORE the reset runs --
+            // afterwards the answer is always zero. 'WaiveredMembers' is scoped to
+            // exactly what the UPDATE touches (kingdom_id, Legends skipped, no active
+            // filter), so it is the true count and not an approximation.
+            $dash = $this->Kingdom->get_admin_dashboard($kingdom_id);
+            $waiverCount = (int)($dash['Queue']['WaiveredMembers'] ?? 0);
+
             $r = $this->Player->reset_waivers([
                 'Token'     => $this->session->token,
                 'KingdomId' => $kingdom_id,
             ]);
-            if ($r['Status'] == 5) {
-                echo json_encode(['status' => 5, 'error' => 'Not authorized.']);
+            if (!isset($r['Status'])) {
+                echo json_encode(['status' => 1, 'error' => $this->ka_status_message($r, 'Waivers could not be reset.')]);
+            } elseif ($r['Status'] == 5) {
+                echo json_encode(['status' => 5, 'error' => 'You do not have permission to reset waivers for this kingdom.']);
             } elseif ($r['Status'] != 0) {
-                echo json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+                echo json_encode(['status' => (int)$r['Status'], 'error' => $this->ka_status_message($r, 'Waivers could not be reset.')]);
             } else {
-                echo json_encode(['status' => 0, 'message' => $r['Detail'] ?? 'Waivers reset.']);
+                echo json_encode([
+                    'status'  => 0,
+                    'count'   => $waiverCount,
+                    'message' => $waiverCount === 1
+                        ? 'Waiver reset for 1 player.'
+                        : 'Waivers reset for ' . number_format($waiverCount) . ' players.',
+                ]);
             }
 
         } elseif ($action === 'deleteaward') {
@@ -334,9 +542,41 @@ class Controller_KingdomAjax extends Controller
                 'KingdomId'      => $kingdom_id,
                 'KingdomAwardId' => $kawId,
             ]);
-            echo (!isset($r['Status']) || $r['Status'] == 0)
-                ? json_encode(['status' => 0])
-                : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+            // Same truthiness rule as setaward: no Status means the call failed.
+            // RemoveAward is a soft delete and reports 'AwardingCount' -- how many
+            // grants still reference the definition -- so the modal can say what the
+            // retire actually affected instead of just vanishing the row.
+            echo (isset($r['Status']) && $r['Status'] == 0)
+                ? json_encode(['status' => 0, 'awardingCount' => (int)($r['AwardingCount'] ?? 0)])
+                : json_encode([
+                    'status' => (int)($r['Status'] ?? 1),
+                    'error'  => $this->ka_status_message($r, 'The award could not be retired.'),
+                ]);
+
+        } elseif ($action === 'restoreaward') {
+            // Counterpart to deleteaward. RemoveAward is a soft delete (it sets
+            // ork_kingdomaward.disabled), so the retire has to be reversible from
+            // the same modal -- otherwise the soft delete is just a delete with
+            // extra steps. Same shape, same ownership rule, same truthiness test.
+            $this->load_model('Kingdom');
+            $kawId = (int)($_POST['KingdomAwardId'] ?? 0);
+
+            if (!valid_id($kawId)) {
+                echo json_encode(['status' => 1, 'error' => 'Invalid award ID.']);
+                exit;
+            }
+
+            $r = $this->Kingdom->RestoreAward([
+                'Token'          => $this->session->token,
+                'KingdomId'      => $kingdom_id,
+                'KingdomAwardId' => $kawId,
+            ]);
+            echo (isset($r['Status']) && $r['Status'] == 0)
+                ? json_encode(['status' => 0, 'awardingCount' => (int)($r['AwardingCount'] ?? 0)])
+                : json_encode([
+                    'status' => (int)($r['Status'] ?? 1),
+                    'error'  => $this->ka_status_message($r, 'The award could not be re-enabled.'),
+                ]);
 
         } elseif ($action === 'setheraldry') {
             $this->load_model('Kingdom');
@@ -449,11 +689,12 @@ class Controller_KingdomAjax extends Controller
                 exit;
             }
             $this->load_model('Player');
-            $mundane_id = (int)($_POST['MundaneId']       ?? 0);
-            $award_id   = (int)($_POST['KingdomAwardId']  ?? 0);
-            $rank       = (int)($_POST['Rank']            ?? 0);
-            $reason     = trim($_POST['Reason']           ?? '');
-            $anonymous  = !empty($_POST['Anonymous']) ? 1 : 0;
+            $mundane_id   = (int)($_POST['MundaneId']       ?? 0);
+            $award_id     = (int)($_POST['KingdomAwardId']  ?? 0);
+            $rank         = (int)($_POST['Rank']            ?? 0);
+            $zodiacMonth  = (int)($_POST['ZodiacMonth']     ?? 0);
+            $reason       = trim($_POST['Reason']           ?? '');
+            $anonymous    = !empty($_POST['Anonymous']) ? 1 : 0;
             if (!valid_id($mundane_id)) {
                 echo json_encode(['status' => 1, 'error' => 'Please select a player.']);
                 exit;
@@ -471,6 +712,7 @@ class Controller_KingdomAjax extends Controller
                 'MundaneId'      => $mundane_id,
                 'KingdomAwardId' => $award_id,
                 'Rank'           => $rank > 0 ? $rank : null,
+                'ZodiacMonth'    => $zodiacMonth,
                 'GivenById'      => $this->session->user_id,
                 'Reason'         => $reason,
                 'Anonymous'      => $anonymous,
@@ -499,8 +741,10 @@ class Controller_KingdomAjax extends Controller
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
         } elseif ($action === 'deletedrecommendations') {
+            // Same permission as the delete action a few branches up: reviewing and
+            // restoring what was deleted is the same capability as deleting it.
             $uid = (int)$this->session->user_id;
-            if (!$this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_CREATE)) {
+            if (!$this->Authorization->has_permission_or_authority($uid, 'player.recommendation.manage', 'kingdom', $kingdom_id, AUTH_CREATE)) {
                 echo json_encode(['status' => 5, 'error' => 'Not authorized.']);
                 exit;
             }
@@ -541,8 +785,9 @@ class Controller_KingdomAjax extends Controller
                 : json_encode(['status' => $r['Status'], 'error' => ($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? '')]);
 
         } elseif ($action === 'resolverecommendationcluster') {
+            // Same key as the per-rec dismiss the lib runs for each line of the cluster.
             $uid = (int)$this->session->user_id;
-            if (!$this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_CREATE)) {
+            if (!$this->Authorization->has_permission_or_authority($uid, 'player.recommendation.manage', 'kingdom', $kingdom_id, AUTH_CREATE)) {
                 echo json_encode(['status' => 5, 'error' => 'Not authorized.']);
                 exit;
             }
@@ -560,7 +805,7 @@ class Controller_KingdomAjax extends Controller
 
         } elseif ($action === 'restorerecommendation') {
             $uid = (int)$this->session->user_id;
-            if (!$this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_CREATE)) {
+            if (!$this->Authorization->has_permission_or_authority($uid, 'player.recommendation.manage', 'kingdom', $kingdom_id, AUTH_CREATE)) {
                 echo json_encode(['status' => 5, 'error' => 'Not authorized.']);
                 exit;
             }
@@ -644,9 +889,16 @@ class Controller_KingdomAjax extends Controller
                 'ParkId'                => $pid,
                 'EventCalendarDetailId' => $ecd_id,
             ]);
-            echo (!isset($r['Status']) || $r['Status'] == 0)
+            // Tournament::CreateTournament returns a status array on every path, and the
+            // new tournament id rides in Detail. Treating a missing Status as success
+            // handed the JS `tournamentId: 0` and it redirected to a tournament that
+            // was never created.
+            echo (isset($r['Status']) && $r['Status'] == 0)
                 ? json_encode(['status' => 0, 'tournamentId' => (int)($r['Detail'] ?? 0)])
-                : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+                : json_encode([
+                    'status' => (int)($r['Status'] ?? 1),
+                    'error'  => $this->ka_status_message($r, 'The tournament could not be created.'),
+                ]);
 
         } elseif ($action === 'deletetournament') {
             $this->load_model('Tournament');
@@ -665,18 +917,22 @@ class Controller_KingdomAjax extends Controller
 
         } elseif ($action === 'setrecsvisibility') {
             $uid = (int)$this->session->user_id;
-            if (!$this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_EDIT)) {
+            if (!$this->Authorization->has_permission_or_authority($uid, 'kingdom.config.edit', 'kingdom', $kingdom_id, AUTH_EDIT)) {
                 echo json_encode(['status' => 5, 'error' => 'Not authorized.']);
                 exit;
             }
             $value = (int)($_POST['Value'] ?? 1) ? true : false;
             $this->load_model('KingdomProfile');
+            // set_award_recs_public returns void: the domain writer either updates the
+            // existing configuration row or inserts one, and exposes no failure result to
+            // check here. Status 0 reports that the write was issued, not that a row
+            // changed -- if the writer ever gains a return value, gate this echo on it.
             $this->KingdomProfile->set_award_recs_public((int)$kingdom_id, $value);
             echo json_encode(['status' => 0]);
 
         } elseif ($action === 'addauth') {
             $uid = (int)$this->session->user_id;
-            if (!$this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_CREATE)) {
+            if (!$this->Authorization->has_permission_or_authority($uid, 'kingdom.auth.manage', 'kingdom', $kingdom_id, AUTH_CREATE)) {
                 echo json_encode(['status' => 5, 'error' => 'Not authorized.']);
                 exit;
             }
@@ -717,7 +973,7 @@ class Controller_KingdomAjax extends Controller
 
         } elseif ($action === 'removeauth') {
             $uid = (int)$this->session->user_id;
-            if (!$this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_CREATE)) {
+            if (!$this->Authorization->has_permission_or_authority($uid, 'kingdom.auth.manage', 'kingdom', $kingdom_id, AUTH_CREATE)) {
                 echo json_encode(['status' => 5, 'error' => 'Not authorized.']);
                 exit;
             }
@@ -727,7 +983,7 @@ class Controller_KingdomAjax extends Controller
                 'AuthorizationId' => (int)($_POST['AuthorizationId'] ?? 0),
             ]);
             echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0])
+                ? json_encode(['status' => 0, 'notice' => (string)($r['Detail'] ?? '')])
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
         } elseif ($action === 'getparks') {
@@ -754,7 +1010,8 @@ class Controller_KingdomAjax extends Controller
 
         } elseif ($action === 'setparent') {
             $uid = (int)($this->session->user_id ?? 0);
-            if (!$uid || !$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            // Same key as Kingdom::SetKingdomParent, which this calls.
+            if (!$uid || !$this->Authorization->has_permission_or_authority($uid, 'global.kingdom.manage', 'global', 0, AUTH_ADMIN)) {
                 echo json_encode(['status' => 5, 'error' => 'Unauthorized']);
                 exit;
             }
@@ -782,10 +1039,275 @@ class Controller_KingdomAjax extends Controller
                 ? json_encode(['status' => 0, 'taken' => true, 'name' => $conflictName])
                 : json_encode(['status' => 0, 'taken' => false]);
 
+        } elseif ($action === 'officerhistory') {
+            $this->load_model('Kingdom');
+            $role = trim($_GET['Role'] ?? '');
+            $r = $this->Kingdom->get_officer_history($kingdom_id, strlen($role) > 0 ? $role : null);
+            echo json_encode([
+                'status'  => 0,
+                'history' => $r['History'] ?? [],
+            ]);
+
         } else {
             echo json_encode(['status' => 1, 'error' => 'Unknown action']);
         }
         exit;
+    }
+
+    public function rbac($p = null)
+    {
+        header('Content-Type: application/json');
+        $parts      = explode('/', $p ?? '');
+        $kingdom_id = (int)preg_replace('/[^0-9]/', '', $parts[0] ?? '');
+        $action     = $parts[1] ?? '';
+
+        if (!isset($this->session->user_id)) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+
+        $uid = (int)$this->session->user_id;
+
+        if (!valid_id($kingdom_id)) {
+            echo json_encode(['status' => 1, 'error' => 'Invalid kingdom ID']);
+            exit;
+        }
+
+        // Each action is gated on the key the RBACService method behind it actually
+        // demands, so a role built with the split keys is not refused at the door and a
+        // holder of only one of them cannot reach the other half:
+        //
+        //   defining what a role MEANS  -> 'kingdom.role.manage'  (Create/Edit/DeleteRole)
+        //   handing a role to a person  -> 'kingdom.role.grant'   (Grant/RevokeRole)
+        //
+        // The role list serves both consoles, so it takes either. An unrecognised action
+        // needs one of the two before it is told it is unrecognised, hence the union default.
+        $rbac_action_keys = [
+            'getroles'                => ['kingdom.role.grant', 'kingdom.role.manage'],
+            'getassignments'          => ['kingdom.role.grant'],
+            'grantrole'               => ['kingdom.role.grant'],
+            'revokerole'              => ['kingdom.role.grant'],
+            'removeaccess'            => ['kingdom.role.grant'],
+            'createrole'              => ['kingdom.role.manage'],
+            'editrole'                => ['kingdom.role.manage'],
+            'deleterole'              => ['kingdom.role.manage'],
+        ];
+
+        // TRANSITION: 'kingdom.auth.manage' is still accepted alongside the split keys
+        // because the coverage-expansion migration back-grants both new keys to every
+        // role that held it, and no live role expresses the split yet. Removing it is a
+        // policy decision, not a mechanical one -- it revokes role administration from
+        // whatever authority rows currently confer it.
+        $required_keys = $rbac_action_keys[$action] ?? ['kingdom.role.grant', 'kingdom.role.manage'];
+        $required_keys[] = 'kingdom.auth.manage';
+
+        $rbac_authorized = false;
+        foreach ($required_keys as $required_key) {
+            if ($this->Authorization->has_permission_or_authority($uid, $required_key, 'kingdom', $kingdom_id, AUTH_CREATE)) {
+                $rbac_authorized = true;
+                break;
+            }
+        }
+        // Whoever manages a park's access may hand out and remove roles at that park.
+        // RBACService checks that the park is really in this kingdom.
+        if (!$rbac_authorized && in_array($action, ['grantrole', 'removeaccess'], true) && ($_POST['ScopeType'] ?? '') === 'park') {
+            $rbac_authorized = $this->Authorization->has_permission_or_authority($uid, 'park.auth.manage', 'park', (int)($_POST['ScopeId'] ?? 0), AUTH_CREATE);
+        }
+        if (!$rbac_authorized && !$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            echo json_encode(['status' => 5, 'error' => 'Unauthorized']);
+            exit;
+        }
+
+        $this->load_model('RBACService');
+
+        if ($action === 'getroles') {
+            $roles = $this->RBACService->GetAvailableRoles($kingdom_id);
+            echo json_encode(['status' => 0, 'roles' => $roles]);
+
+        } elseif ($action === 'getassignments') {
+            $assignments = $this->RBACService->GetKingdomRoleAssignments($kingdom_id);
+            echo json_encode(['status' => 0, 'assignments' => $assignments]);
+
+        } elseif ($action === 'grantrole') {
+            $target_id  = (int)($_POST['MundaneId'] ?? 0);
+            $role_id    = (int)($_POST['RoleId'] ?? 0);
+            $scope_type = trim($_POST['ScopeType'] ?? 'kingdom');
+            $scope_id   = (int)($_POST['ScopeId'] ?? $kingdom_id);
+            // A kingdom-scoped grant may only target the kingdom this request was authorized
+            // for. GrantRole's escalation check already blocks granting permissions you lack
+            // at the target scope, but that is the last line, not the first -- pin the scope
+            // here so a POSTed ScopeId cannot aim the grant at another kingdom at all.
+            if ($scope_type === 'kingdom') {
+                $scope_id = $kingdom_id;
+            }
+            // Every other scope is left to RBACService::GrantRole, which runs the same
+            // belong-to-kingdom test for all four scope types (and resolves it through
+            // the kingdom ancestry) before it writes. Repeating it here would only be
+            // narrower: it would refuse the event and unit scopes the service accepts.
+
+            if (!valid_id($target_id) || !valid_id($role_id)) {
+                echo json_encode(['status' => 1, 'error' => 'Invalid player or role.']);
+                exit;
+            }
+
+            // An office's role seats the person. Ask before unseating whoever is there now.
+            $replace_id = (int)($_POST['ReplaceMundaneId'] ?? 0);
+            $office = $this->RBACService->office_of_role($role_id);
+            if ($office !== null && in_array($scope_type, ['kingdom', 'park'], true)) {
+                $holder = $this->RBACService->office_holder($office['PositionId'], $scope_type, $scope_id);
+                if ($holder !== null && !in_array($holder['MundaneId'], [$target_id, $replace_id], true)) {
+                    echo json_encode([
+                        'status'    => 0,
+                        'confirm'   => $holder['Persona'] . ' is the current ' . $office['Title'] . '. Replace them? Their term ends today.',
+                        'replaceId' => $holder['MundaneId'],
+                    ]);
+                    exit;
+                }
+                // One person in two Crown offices is allowed, and usually a slip.
+                $also = $office['Crown'] ? $this->RBACService->other_crown_offices($target_id, $office['PositionId'], $scope_type, $scope_id) : [];
+                if ($also && empty($_POST['AlsoHolds'])) {
+                    echo json_encode([
+                        'status'    => 0,
+                        'confirm'   => 'This person already holds another office here. Give them this one too?',
+                        'second'    => implode(' and ', $also),
+                        'replaceId' => $replace_id,
+                    ]);
+                    exit;
+                }
+            }
+
+            $r = $this->RBACService->GrantRole([
+                'Token'      => $this->session->token,
+                'KingdomId'  => $kingdom_id,
+                'MundaneId'  => $target_id,
+                'RoleId'     => $role_id,
+                'ScopeType'  => $scope_type,
+                'ScopeId'    => $scope_id,
+                'ReplaceMundaneId' => $replace_id,
+            ]);
+            if (isset($r['Status']) && $r['Status'] == 0) {
+                echo json_encode(['status' => 0]);
+            } else {
+                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
+            }
+
+        } elseif ($action === 'revokerole') {
+            $user_role_id = (int)($_POST['UserRoleId'] ?? 0);
+
+            if (!valid_id($user_role_id)) {
+                echo json_encode(['status' => 1, 'error' => 'Invalid assignment.']);
+                exit;
+            }
+
+            $r = $this->RBACService->RevokeRole([
+                'Token'       => $this->session->token,
+                'KingdomId'   => $kingdom_id,
+                'UserRoleId'  => $user_role_id,
+            ]);
+            if (isset($r['Status']) && $r['Status'] == 0) {
+                echo json_encode(['status' => 0, 'notice' => (string)($r['Detail'] ?? '')]);
+            } else {
+                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
+            }
+
+        } elseif ($action === 'removeaccess') {
+            $r = $this->RBACService->RemoveAccess([
+                'Token'      => $this->session->token,
+                'MundaneId'  => (int)($_POST['MundaneId'] ?? 0),
+                'ScopeType'  => trim($_POST['ScopeType'] ?? ''),
+                'ScopeId'    => (int)($_POST['ScopeId'] ?? 0),
+                'PositionId' => (int)($_POST['PositionId'] ?? 0),
+            ]);
+            echo ((int)($r['Status'] ?? 1) === 0)
+                ? json_encode(['status' => 0, 'notice' => (string)($r['Detail'] ?? '')])
+                : json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
+
+        } elseif ($action === 'createrole') {
+            $name         = trim($_POST['Name'] ?? '');
+            $display_name = trim($_POST['DisplayName'] ?? '');
+            $description  = trim($_POST['Description'] ?? '');
+            $scope_type   = trim($_POST['ScopeType'] ?? 'kingdom');
+            $perm_keys    = isset($_POST['Permissions']) ? (is_array($_POST['Permissions']) ? $_POST['Permissions'] : json_decode($_POST['Permissions'], true)) : [];
+
+            if (!strlen($display_name)) {
+                echo json_encode(['status' => 1, 'error' => 'Give the role a name.']);
+                exit;
+            }
+
+            $r = $this->RBACService->CreateRole([
+                'Token'        => $this->session->token,
+                'KingdomId'    => $kingdom_id,
+                'Name'         => $name,
+                'DisplayName'  => $display_name,
+                'Description'  => $description,
+                'ScopeType'    => $scope_type,
+                'Permissions'  => $perm_keys ?: [],
+            ]);
+            if (isset($r['Status']) && $r['Status'] == 0) {
+                echo json_encode(['status' => 0, 'role_id' => $r['Detail'] ?? 0]);
+            } else {
+                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
+            }
+
+        } elseif ($action === 'editrole') {
+            $role_id      = (int)($_POST['RoleId'] ?? 0);
+            $display_name = isset($_POST['DisplayName']) ? trim($_POST['DisplayName']) : null;
+            $description  = isset($_POST['Description']) ? trim($_POST['Description']) : null;
+            $perm_keys    = isset($_POST['Permissions']) ? (is_array($_POST['Permissions']) ? $_POST['Permissions'] : json_decode($_POST['Permissions'], true)) : null;
+
+            if (!valid_id($role_id)) {
+                echo json_encode(['status' => 1, 'error' => 'Invalid role.']);
+                exit;
+            }
+            if (isset($_POST['Permissions']) && !is_array($perm_keys)) {
+                echo json_encode(['status' => 1, 'error' => 'The permission list could not be read. Nothing was changed.']);
+                exit;
+            }
+
+            $r = $this->RBACService->EditRole([
+                'Token'        => $this->session->token,
+                'KingdomId'    => $kingdom_id,
+                'RoleId'       => $role_id,
+                'Permissions'  => $perm_keys, // null = leave them alone
+                'DisplayName'  => $display_name,
+                'Description'  => $description,
+            ]);
+            if (isset($r['Status']) && $r['Status'] == 0) {
+                echo json_encode(['status' => 0]);
+            } else {
+                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
+            }
+
+        } elseif ($action === 'deleterole') {
+            $role_id = (int)($_POST['RoleId'] ?? 0);
+
+            if (!valid_id($role_id)) {
+                echo json_encode(['status' => 1, 'error' => 'Invalid role.']);
+                exit;
+            }
+
+            $r = $this->RBACService->DeleteRole([
+                'Token'      => $this->session->token,
+                'KingdomId'  => $kingdom_id,
+                'RoleId'     => $role_id,
+            ]);
+            if (isset($r['Status']) && $r['Status'] == 0) {
+                echo json_encode(['status' => 0]);
+            } else {
+                echo json_encode(['status' => $r['Status'] ?? 1, 'error' => $this->rbac_refusal($r)]);
+            }
+
+        } else {
+            echo json_encode(['status' => 1, 'error' => 'Unknown action: ' . $action]);
+        }
+        exit;
+    }
+
+    /** The service's own reason for a refusal, or its general message when it gave none. */
+    private function rbac_refusal($r): string
+    {
+        $detail = is_string($r['Detail'] ?? null) ? trim($r['Detail']) : '';
+        return $detail !== '' ? $detail : (string)($r['Error'] ?? 'That could not be done.');
     }
 
     public function calendar($p = null)
@@ -917,7 +1439,7 @@ class Controller_KingdomAjax extends Controller
 
         $isAdmin = $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
         $isKingdomEditor = valid_id($player_kingdom_id)
-            && $this->Authorization->has_authority($uid, AUTH_KINGDOM, $player_kingdom_id, AUTH_EDIT);
+            && $this->Authorization->has_permission_or_authority($uid, 'player.edit', 'kingdom', $player_kingdom_id, AUTH_EDIT);
         if (!$isAdmin && !$isKingdomEditor) {
             echo json_encode(['status' => 5, 'error' => 'Unauthorized']);
             exit;
@@ -975,6 +1497,57 @@ class Controller_KingdomAjax extends Controller
             $_POST,
             $_FILES,
         );
+    }
+
+    /**
+     * Turn a service status array into a message an officer can act on.
+     *
+     * Two hazards this exists for:
+     *
+     *  - Several domain paths call NoAuthorization(null, $mundane_id), which puts a
+     *    bare database id in 'Error'. Shown to a user that is noise at best and a
+     *    leaked internal identifier at worst, so any purely numeric part is dropped.
+     *  - A response can carry neither Error nor Detail (or no response at all), and
+     *    the caller still has to say something truthful. That is what $fallback is.
+     *
+     * @param  mixed  $r         Status array from a domain call, or anything else.
+     * @param  string $fallback  Used when nothing printable survives.
+     * @return string
+     */
+    private function ka_status_message($r, $fallback = 'The change could not be saved.')
+    {
+        $parts = [];
+        if (is_array($r)) {
+            foreach (['Error', 'Detail'] as $field) {
+                if (!isset($r[$field]) || !is_scalar($r[$field])) {
+                    continue;
+                }
+                $piece = $this->ka_plain_text($r[$field]);
+                // A numeric-only Error/Detail is an id, not a message.
+                if ($piece === '' || preg_match('/^[0-9]+$/', $piece)) {
+                    continue;
+                }
+                $parts[] = $piece;
+            }
+        }
+        return $parts ? implode(': ', $parts) : $fallback;
+    }
+
+    /**
+     * Flatten officer-entered text (park names, award names, domain details) that is
+     * about to be returned as JSON.
+     *
+     * The kingdom admin modal renders these through innerHTML, and park names are
+     * free text an officer typed. Angle brackets are removed rather than escaped:
+     * this text is never markup, and stripping keeps it readable whether the
+     * consumer uses innerHTML or textContent, where entities would show verbatim.
+     *
+     * @param  mixed $value
+     * @return string
+     */
+    private function ka_plain_text($value)
+    {
+        return trim(str_replace(['<', '>'], '', strip_tags((string)$value)));
     }
 
 }

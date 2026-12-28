@@ -524,9 +524,9 @@ class KingdomProfile extends Ork3
         // pre-check exists only to return a friendlier error, so it must not be
         // looser than the library or it waves through moves that then fail.
         $canSource = $playerKingdomId > 0
-            && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $playerKingdomId, AUTH_CREATE);
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'player.move', 'kingdom', $playerKingdomId, AUTH_CREATE);
         $canDest = $destKingdomId > 0
-            && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $destKingdomId, AUTH_CREATE);
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'player.move', 'kingdom', $destKingdomId, AUTH_CREATE);
 
         return $canSource || $canDest;
     }
@@ -620,7 +620,7 @@ class KingdomProfile extends Ork3
             if (!isset($familyRoyals[$rk])) {
                 $familyRoyals[$rk] = ['monarch' => 0, 'regent' => 0];
             }
-            $familyRoyals[$rk][$royRes->role === 'Monarch' ? 'monarch' : 'regent'] = $rid;
+            $familyRoyals[$rk][PermissionRegistry::CanonicalOfficerRole($royRes->role) === 'monarch' ? 'monarch' : 'regent'] = $rid;
             if ($rid > 0) {
                 $allRoyalIds[$rid] = true;
             }
@@ -658,7 +658,10 @@ class KingdomProfile extends Ork3
         while ($evtResult && $evtResult->Next()) {
             $evStatus = (string) ($evtResult->status ?? 'published');
             if ($evStatus !== 'published' && !$isAdmin && (int) $evtResult->event_creator !== $mundaneId) {
-                $canEditRow = ($mundaneId > 0) && Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, (int) $evtResult->event_id, AUTH_EDIT);
+                // Draft rows are visible to whoever may edit the event. Left on the legacy
+                // event grant, an Event Coordinator holding event.edit through a role could
+                // edit a draft they were never shown.
+                $canEditRow = ($mundaneId > 0) && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', (int) $evtResult->event_id, AUTH_EDIT);
                 if (!$canEditRow) {
                     continue;
                 }
@@ -746,7 +749,8 @@ class KingdomProfile extends Ork3
         if ($rowStatus === 'published' || $isAdmin || $creatorId === $mundaneId) {
             return true;
         }
-        $canEditRow = $mundaneId > 0 && Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT);
+        // Same rule as the calendar feed above: visibility follows the edit permission.
+        $canEditRow = $mundaneId > 0 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', $eventId, AUTH_EDIT);
         if (!$canEditRow && $mundaneId > 0) {
             $this->db->Clear();
             $_staffRow = $this->db->DataSet(

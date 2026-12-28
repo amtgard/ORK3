@@ -364,7 +364,9 @@ html[data-theme="dark"] #theme_container .sv-list-section-title {
 			</div>
 		</div>
 		<div class="rp-header-actions">
+			<?php if (!empty($Scopes)): /* a results-only viewer may create nowhere */ ?>
 			<button type="button" class="rp-btn-ghost" id="sv-new-btn"><i class="fas fa-plus"></i> New Survey</button>
+			<?php endif; ?>
 		</div>
 	</div>
 
@@ -439,7 +441,9 @@ html[data-theme="dark"] #theme_container .sv-list-section-title {
 			<div class="sv-empty-state">
 				<i class="fas fa-poll"></i>
 				No surveys yet for this scope.<br>
+<?php if (!empty($Scopes)): ?>
 				<button type="button" class="sv-row-btn" id="sv-empty-new-btn" style="margin-top:14px;"><i class="fas fa-plus"></i> Create your first survey</button>
+<?php endif; ?>
 			</div>
 <?php else:
 	$_sec_icon  = ['ork' => 'fa-globe', 'kingdom' => 'fa-crown', 'park' => 'fa-campground'];

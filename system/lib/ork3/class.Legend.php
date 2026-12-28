@@ -58,6 +58,7 @@ class Legend
         'schedule_lead'        => ['event_schedule_lead', 'event_schedule_lead_id'],
         'qual_manager'         => ['qual_manager', 'qual_manager_id'],
         'bonus_credit_granter' => ['bonus_credit_granter', 'granter_id'],
+        'role'                 => ['user_role', 'user_role_id'],
     ];
 
     /** When an occurrence (`cd`) ends. A zero or backwards event_end falls back to its start. */
@@ -118,10 +119,11 @@ class Legend
     }
 
     /**
-     * May $uid manage this player's Legend status (and edit a Legend)? EDIT on
-     * the player's kingdom, which a parent kingdom's officer holds for a
-     * principality, or an ORK admin; as in Player::SetPlayerSuspension. A park
-     * officer does not qualify unless also a kingdom officer.
+     * May $uid manage this player's Legend status (and edit a Legend)?
+     * kingdom.legend.manage, or legacy EDIT, on the player's kingdom, which a
+     * parent kingdom's officer holds for a principality, or an ORK admin; as in
+     * Player::SetPlayerSuspension. A park officer does not qualify unless also a
+     * kingdom officer.
      */
     public static function mayManage(int $uid, int $mundaneId): bool
     {
@@ -139,7 +141,7 @@ class Legend
         }
         $kingdomId = (int) $rs->kingdom_id;
         return valid_id($kingdomId)
-            && (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $kingdomId, AUTH_EDIT);
+            && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'kingdom.legend.manage', 'kingdom', $kingdomId, AUTH_EDIT);
     }
 
     /** Must a guard refuse $uid's edit of this player? True for a Legend unless $uid may manage them. */
@@ -158,7 +160,7 @@ class Legend
     public static function canEditAdmin(int $uid, int $mundaneId, int $parkId): bool
     {
         return $uid > 0
-            && (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_PARK, $parkId, AUTH_EDIT)
+            && (bool) Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'player.edit', 'park', $parkId, AUTH_EDIT)
             && !self::blocksEdit($uid, $mundaneId);
     }
 
@@ -176,10 +178,10 @@ class Legend
      */
     public static function profileView(int $uid, int $mundaneId, int $parkId): array
     {
-        $auth         = Ork3::$Lib->authorization;
+        $gate         = Ork3::$Lib->authorizationgate;
         $blocked      = self::blocksEdit($uid, $mundaneId);
-        $viewAdmin    = $uid > 0 && (bool) $auth->HasAuthority($uid, AUTH_PARK, $parkId, AUTH_EDIT);
-        $manageAwards = $uid > 0 && (bool) $auth->HasAuthority($uid, AUTH_PARK, $parkId, AUTH_CREATE);
+        $viewAdmin    = $uid > 0 && (bool) $gate->checkPermissionOrAuthority($uid, 'player.edit', 'park', $parkId, AUTH_EDIT);
+        $manageAwards = $uid > 0 && (bool) $gate->checkPermissionOrAuthority($uid, 'player.award.manage', 'park', $parkId, AUTH_CREATE);
         // refuseConversion's fixed refusals: nobody marks themselves, and player 1 never. A role
         // outside the officer's authority is not one of them: it is refused when the modal opens.
         $canManage    = $mundaneId !== 1 && $uid !== $mundaneId && self::mayManage($uid, $mundaneId);
@@ -312,6 +314,9 @@ class Legend
             self::vacateSeats($uid, $mundaneId);
             self::deleteItems($items, ...array_keys(self::DELETED_BY_ID));
             self::write('DELETE FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = ' . $mundaneId);
+            // The seats' own roles went with them; this makes sure nothing is left either way.
+            self::write('DELETE FROM ' . DB_PREFIX . 'user_role WHERE mundane_id = ' . $mundaneId);
+            Ork3::$Lib->rbacservice->InvalidateUserCache($mundaneId);
             self::clearCourtRoles($items);
 
             self::write('UPDATE ' . DB_PREFIX . 'mundane SET is_legend = 1, legend_year = ' . $year . ', legend_wall = ' . $wall . ', active = 0 WHERE mundane_id = ' . $mundaneId);
@@ -929,22 +934,68 @@ class Legend
      * Move Player can bring anyone into a kingdom first. Unit and event rows don't
      * count: a unit has no kingdom, so they would stop an officer converting any
      * unit captain.
+     *
+     * Authority over a seat or role is legacy EDIT at its scope, or both keys that let
+     * someone take it away by hand (*.officer.set and *.auth.manage).
      */
-    private static function holdsRoleBeyond(int $uid, int $mundaneId): bool
+    public static function holdsRoleBeyond(int $uid, int $mundaneId, string $tier = AUTH_EDIT): bool
     {
         if (self::isOrkAdmin($mundaneId)) {
             return true;
         }
-        $auth   = Ork3::$Lib->authorization;
+        $gate   = Ork3::$Lib->authorizationgate;
         $scoped = self::rows(
             'SELECT kingdom_id, park_id FROM ' . DB_PREFIX . 'authorization
-             WHERE mundane_id = ' . $mundaneId . ' AND event_id = 0 AND unit_id = 0 AND (kingdom_id > 0 OR park_id > 0)'
+             WHERE mundane_id = ' . $mundaneId . ' AND event_id = 0 AND unit_id = 0 AND (kingdom_id > 0 OR park_id > 0)
+             UNION
+             SELECT kingdom_id, park_id FROM ' . DB_PREFIX . 'user_role
+             WHERE mundane_id = ' . $mundaneId . ' AND event_id = 0 AND unit_id = 0 AND (expires_at IS NULL OR expires_at > NOW())'
         );
         foreach (array_merge(self::seats($mundaneId), $scoped) as $held) {
-            $allowed = (int) $held['park_id'] > 0
-                ? $auth->HasAuthority($uid, AUTH_PARK, (int) $held['park_id'], AUTH_EDIT)
-                : $auth->HasAuthority($uid, AUTH_KINGDOM, (int) $held['kingdom_id'], AUTH_EDIT);
-            if (!$allowed) {
+            // A role assigned with no scope at all is ORK-wide.
+            if ((int) $held['park_id'] === 0 && (int) $held['kingdom_id'] === 0) {
+                if (!self::isOrkAdmin($uid)) {
+                    return true;
+                }
+                continue;
+            }
+            $type = (int) $held['park_id'] > 0 ? 'park' : 'kingdom';
+            $id   = (int) $held[$type . '_id'];
+            if (!$gate->checkPermissionOrAuthority($uid, $type . '.officer.set', $type, $id, $tier)
+                || !$gate->checkPermissionOrAuthority($uid, $type . '.auth.manage', $type, $id, $tier)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Would taking over this player's account give $uid something they could not hand out
+     * themselves? For AccountRecovery::mayControlSignIn() and Player::MergePlayer(), which pass on
+     * everything the player holds: editing at the scope is not enough, and events (run by a
+     * grant or as the event's owner) and units count too.
+     */
+    public static function holdsMoreThan(int $uid, int $mundaneId): bool
+    {
+        if (self::holdsRoleBeyond($uid, $mundaneId, AUTH_CREATE)) {
+            return true;
+        }
+        // Joined to the event or unit, so a grant on a deleted one blocks nobody.
+        $held = self::rows(
+            "SELECT 'event' AS type, e.event_id AS id FROM " . DB_PREFIX . 'authorization a JOIN ' . DB_PREFIX . 'event e ON e.event_id = a.event_id
+              WHERE a.mundane_id = ' . $mundaneId . "
+             UNION SELECT 'event', event_id FROM " . DB_PREFIX . 'event WHERE mundane_id = ' . $mundaneId . "
+             UNION SELECT 'event', e.event_id FROM " . DB_PREFIX . 'user_role r JOIN ' . DB_PREFIX . 'event e ON e.event_id = r.event_id
+              WHERE r.mundane_id = ' . $mundaneId . " AND (r.expires_at IS NULL OR r.expires_at > NOW())
+             UNION SELECT 'unit', u.unit_id FROM " . DB_PREFIX . 'authorization a JOIN ' . DB_PREFIX . 'unit u ON u.unit_id = a.unit_id
+              WHERE a.mundane_id = ' . $mundaneId . "
+             UNION SELECT 'unit', u.unit_id FROM " . DB_PREFIX . 'user_role r JOIN ' . DB_PREFIX . 'unit u ON u.unit_id = r.unit_id
+              WHERE r.mundane_id = ' . $mundaneId . ' AND (r.expires_at IS NULL OR r.expires_at > NOW())'
+        );
+        foreach ($held as $row) {
+            // An officer over a unit's members may name its managers (AddAuthorization).
+            if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, $row['type'] . '.auth.manage', $row['type'], (int) $row['id'], AUTH_CREATE)
+                && !($row['type'] === 'unit' && Ork3::$Lib->authorization->HasUnitOfficerAuthority($uid, (int) $row['id']))) {
                 return true;
             }
         }
@@ -1104,6 +1155,25 @@ class Legend
         ) as $r) {
             $add('authorization', self::authorizationLabel($r), $r['authorization_id']);
         }
+        // RBAC roles. One that comes with a seat they hold isn't listed: it goes with the seat.
+        foreach (self::rows(
+            "SELECT ur.user_role_id, ro.display_name AS role, ur.park_id, ur.kingdom_id, ur.event_id, ur.unit_id,
+                    k.name AS kingdom_name, pk.name AS park_name, e.name AS event_name, u.name AS unit_name
+             FROM {$p}user_role ur
+             LEFT JOIN {$p}role ro ON ro.role_id = ur.role_id
+             LEFT JOIN {$p}kingdom k ON k.kingdom_id = ur.kingdom_id
+             LEFT JOIN {$p}park pk ON pk.park_id = ur.park_id
+             LEFT JOIN {$p}event e ON e.event_id = ur.event_id
+             LEFT JOIN {$p}unit u ON u.unit_id = ur.unit_id
+             WHERE ur.mundane_id = {$mundaneId} AND NOT EXISTS (
+                   SELECT 1 FROM {$p}officer o
+                   JOIN {$p}officer_position op ON op.position_id = o.position_id
+                   WHERE o.mundane_id = ur.mundane_id AND op.rbac_role_id = ur.role_id
+                     AND o.kingdom_id = ur.kingdom_id AND o.park_id = ur.park_id)
+             ORDER BY ur.user_role_id"
+        ) as $r) {
+            $add('role', self::authorizationLabel($r), $r['user_role_id']);
+        }
         foreach (self::rows(
             "SELECT pm.participant_mundane_id, t.name, t.date_time
              FROM {$p}participant_mundane pm
@@ -1191,8 +1261,11 @@ class Legend
     {
         $p = DB_PREFIX;
         return self::rows(
-            "SELECT o.officer_id, o.kingdom_id, o.park_id, o.role, o.system, k.name AS kingdom_name, pk.name AS park_name
+            "SELECT o.officer_id, o.kingdom_id, o.park_id, o.role, o.system, o.position_id, k.name AS kingdom_name, pk.name AS park_name,
+                    " . OfficerPosition::display_title_sql('op', 'oa') . " AS title
              FROM {$p}officer o
+             LEFT JOIN {$p}officer_position op ON op.position_id = o.position_id
+             LEFT JOIN {$p}officer_position_alias oa ON oa.kingdom_id = o.kingdom_id AND oa.canonical_key = op.canonical_key
              LEFT JOIN {$p}kingdom k ON k.kingdom_id = o.kingdom_id
              LEFT JOIN {$p}park pk ON pk.park_id = o.park_id
              WHERE o.mundane_id = {$mundaneId}
@@ -1203,13 +1276,16 @@ class Legend
     /** @param array<string, mixed> $seat a row from seats() */
     private static function seatLabel(array $seat): string
     {
-        return $seat['role'] . ' of ' . ((int) $seat['park_id'] > 0 ? $seat['park_name'] : $seat['kingdom_name']);
+        // ork_officer.role holds a canonical key ('prime_minister') since the position registry.
+        $title = trim((string) ($seat['title'] ?? '')) ?: PermissionRegistry::OfficerRoleLabel((string) $seat['role']);
+        return $title . ' of ' . ((int) $seat['park_id'] > 0 ? $seat['park_name'] : $seat['kingdom_name']);
     }
 
     /**
      * Vacate the player's seats as Kingdom and Park::VacateOfficer do. set_officer
      * skips a seat without a live authorization row and says nothing, so the
-     * direct write after it makes sure the seat is empty either way.
+     * direct writes after it make sure the seat is empty and the term is closed
+     * either way.
      */
     private static function vacateSeats(int $uid, int $mundaneId): void
     {
@@ -1218,7 +1294,14 @@ class Legend
             $kingdomId = (int) $seat['kingdom_id'];
             $parkId    = (int) $seat['park_id'];
             $role      = (string) $seat['role'];
-            $common->set_officer($kingdomId, $parkId, 0, $role, (int) $seat['system']);
+            $positionId = (int) $seat['position_id'];
+            if ($positionId > 0) {
+                // By position and person: an office can have several holders, and
+                // set_officer() by role would empty whichever row it finds first.
+                Ork3::$Lib->officerposition->vacate_seat_of($kingdomId, $parkId, $positionId, $mundaneId, $uid);
+            } else {
+                $common->set_officer($kingdomId, $parkId, 0, $role, (int) $seat['system'], $uid);
+            }
             self::write('UPDATE ' . DB_PREFIX . 'officer SET mundane_id = 0 WHERE officer_id = ' . (int) $seat['officer_id'] . ' AND mundane_id = ' . $mundaneId);
             Ork3::$Lib->dangeraudit->audit(
                 __CLASS__ . '::convert',
@@ -1229,6 +1312,7 @@ class Legend
                 ['KingdomId' => $kingdomId, 'ParkId' => $parkId, 'Role' => $role]
             );
         }
+        self::write('UPDATE ' . DB_PREFIX . 'officer_history SET is_current = 0, end_date = COALESCE(end_date, CURDATE()) WHERE mundane_id = ' . $mundaneId . ' AND is_current = 1');
     }
 
     /** Clear the recorder and giver seats named in $items. The award lines themselves stay. */

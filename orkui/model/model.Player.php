@@ -232,6 +232,11 @@ class Model_Player extends Model
         return $r;
     }
 
+    public function may_reset_waivers(int $uid, string $scope, int $scopeId): bool
+    {
+        return $this->_player()->may_reset_waivers($uid, $scope, $scopeId);
+    }
+
     public function reset_waivers($request)
     {
         return $this->Player->ResetWaivers($request);
@@ -659,6 +664,11 @@ class Model_Player extends Model
     public function get_award_max_ranks($mundane_id)
     {
         return $this->_player()->GetAwardMaxRanks($mundane_id);
+    }
+
+    public function get_zodiac_held_months($mundane_id)
+    {
+        return $this->_player()->GetZodiacHeldMonths($mundane_id);
     }
 
     public function save_own_email($email)

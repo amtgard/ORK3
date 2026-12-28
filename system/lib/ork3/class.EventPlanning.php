@@ -198,24 +198,27 @@ class EventPlanning extends Ork3
             return false;
         }
 
+        // Each capability resolves to the permission that governs the same act elsewhere,
+        // with the legacy event grant as the fallback arm and the event_staff row as the
+        // narrower per-detail delegation.
         switch ($capability) {
             case 'edit':
-                if (Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+                if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', $eventId, AUTH_EDIT)) {
                     return true;
                 }
                 return $this->staffHasFlag($mundaneId, $eventId, $detailId, 'can_manage');
             case 'create':
-                if (Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_CREATE)) {
+                if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', $eventId, AUTH_CREATE)) {
                     return true;
                 }
                 return $this->staffHasFlag($mundaneId, $eventId, $detailId, 'can_manage');
             case 'manage':
-                if (Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+                if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', $eventId, AUTH_EDIT)) {
                     return true;
                 }
                 return $this->staffHasFlag($mundaneId, $eventId, $detailId, 'can_manage');
             case 'attendance':
-                if (Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_CREATE)) {
+                if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.attendance.manage', 'event', $eventId, AUTH_CREATE)) {
                     return true;
                 }
                 if ($detailId > 0) {
@@ -253,8 +256,8 @@ class EventPlanning extends Ork3
         if (!valid_id($eventId) || !in_array($status, ['published', 'draft'], true)) {
             return InvalidParameter('Invalid parameters');
         }
-        if (!$this->CanManageEventDetail($mundaneId, $eventId, 0, 'manage')
-            && !Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', $eventId, AUTH_EDIT)
+            && !$this->staffHasFlag($mundaneId, $eventId, 0, 'can_manage')) {
             return NoAuthorization();
         }
 
@@ -292,7 +295,7 @@ class EventPlanning extends Ork3
         }
 
         $eventStatus = (string) ($ev->status ?? 'published');
-        $canEdit = $uid > 0 && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_EVENT, $eventId, AUTH_EDIT);
+        $canEdit = $uid > 0 && Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($uid, 'event.edit', 'event', $eventId, AUTH_EDIT);
         if ($eventStatus !== 'published' && !$canEdit && !$isAdmin && (int) $ev->creator !== $uid) {
             return NoAuthorization();
         }
@@ -516,8 +519,8 @@ class EventPlanning extends Ork3
         if (!$this->detailBelongsToEvent($detailId, $eventId)) {
             return InvalidParameter('Detail does not belong to event');
         }
-        if (!$this->CanManageEventDetail($mundaneId, $eventId, $detailId, 'manage')
-            && !Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.edit', 'event', $eventId, AUTH_EDIT)
+            && !$this->staffHasFlag($mundaneId, $eventId, $detailId, 'can_manage')) {
             return NoAuthorization();
         }
 
@@ -551,8 +554,7 @@ class EventPlanning extends Ork3
         if (!$this->detailBelongsToEvent($detailId, $eventId)) {
             return InvalidParameter('Detail does not belong to event');
         }
-        if (!$this->CanManageEventDetail($mundaneId, $eventId, $detailId, 'manage')
-            && !Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+        if (!$this->CanManageEventDetail($mundaneId, $eventId, $detailId, 'manage')) {
             return NoAuthorization();
         }
         if ($eventType !== '' && !in_array($eventType, self::CALENDAR_DETAIL_EVENT_TYPES, true)) {
@@ -587,7 +589,7 @@ class EventPlanning extends Ork3
         if (!$this->detailBelongsToEvent($detailId, $eventId)) {
             return InvalidParameter('Detail does not belong to event');
         }
-        if (!Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_CREATE)) {
+        if (!Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.attendance.manage', 'event', $eventId, AUTH_CREATE)) {
             return NoAuthorization();
         }
 
@@ -674,11 +676,22 @@ class EventPlanning extends Ork3
             'UPDATE ' . DB_PREFIX . 'attendance SET event_calendardetail_id = ' . $newDetailId
             . ' WHERE event_calendardetail_id = ' . $detailId . " AND date < '" . $today . "'"
         );
+        // ork_attendance_myisam is a PROD-SIDE backup twin of ork_attendance that feeds the
+        // nightly dump (see db-migrations/2026-08-21-innodb-merge-tables.sql). It exists only
+        // on the production mirror -- a repo-built database (the ork-db sandbox, a fresh
+        // deploy) does not have it, so this UPDATE errored there on every reconcile while the
+        // ork_attendance UPDATE above succeeded, leaving the two halves inconsistent wherever
+        // the table DOES exist later. Execute() reports nothing, so it failed silently.
+        // Guarded rather than removed: where the twin exists it must stay in step.
         $this->db->Clear();
-        $this->db->Execute(
-            'UPDATE ' . DB_PREFIX . 'attendance_myisam SET event_calendardetail_id = ' . $newDetailId
-            . ' WHERE event_calendardetail_id = ' . $detailId . " AND date < '" . $today . "'"
-        );
+        $myisamTable = $this->db->DataSet("SHOW TABLES LIKE '" . DB_PREFIX . "attendance_myisam'");
+        if ($myisamTable !== false && $myisamTable->Size() > 0) {
+            $this->db->Clear();
+            $this->db->Execute(
+                'UPDATE ' . DB_PREFIX . 'attendance_myisam SET event_calendardetail_id = ' . $newDetailId
+                . ' WHERE event_calendardetail_id = ' . $detailId . " AND date < '" . $today . "'"
+            );
+        }
 
         $oldKey = Ork3::$Lib->ghettocache->key([$detailId]);
         $newKey = Ork3::$Lib->ghettocache->key([$newDetailId]);
@@ -1233,7 +1246,8 @@ class EventPlanning extends Ork3
 
     public function CanRemoveRsvp(int $mundaneId, int $eventId, int $detailId): bool
     {
-        if (Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+        // Matches the EventAjax delete_rsvp endpoint, which already checked this key.
+        if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.attendance.manage', 'event', $eventId, AUTH_EDIT)) {
             return true;
         }
         if ($detailId <= 0) {
@@ -3761,7 +3775,9 @@ class EventPlanning extends Ork3
     /** @return array{can_schedule: bool, can_feast: bool} */
     private function staffScheduleCaps(int $mundaneId, int $eventId, int $detailId): array
     {
-        if (Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+        // Whoever may build the schedule may do all of it; the event_staff row below is
+        // the narrower, per-slot delegation.
+        if (Ork3::$Lib->authorizationgate->checkPermissionOrAuthority($mundaneId, 'event.schedule.manage', 'event', $eventId, AUTH_EDIT)) {
             return ['can_schedule' => true, 'can_feast' => true];
         }
 

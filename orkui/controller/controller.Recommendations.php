@@ -154,6 +154,9 @@ class Controller_Recommendations extends Controller
         // Parks in the kingdom (kingdom-scope park filter + abbrev lookup); DB in lib.
         $this->data['Parks']    = $this->rmParkMap($kingdom_id);
 
+        // Which row/bulk actions this viewer may run (see rmCapabilities()).
+        $this->data['RmCan'] = $this->rmCapabilities($uid, $kingdom_id, $park_id);
+
         $this->data['KingdomId']    = $kingdom_id;
         $this->data['ParkId']       = $park_id;
         $this->data['Context']      = $context;
@@ -164,7 +167,7 @@ class Controller_Recommendations extends Controller
         // rec only with CREATE on the recipient's park (Monarch, Regent, Prime
         // Minister), so an Edit-only officer must see those buttons as locked
         // rather than click them and be refused per row.
-        $this->data['CanCloseRecs'] = $this->rmCanCloseRecs($uid, $kingdom_id, $park_id);
+        $this->data['CanCloseRecs'] = $this->data['RmCan']['Dismiss'];
         // Granting officer's persona — the default "Given By" in the Grant Award modal.
         $me = $uid > 0 ? $this->Player->player_info($uid) : false;
         $this->data['UserName'] = is_array($me) ? ($me['Persona'] ?? '') : '';
@@ -258,9 +261,8 @@ class Controller_Recommendations extends Controller
         $CourtMap = $this->rmCourtMap($kingdom_id, $park_id);
         $Parks    = $this->rmParkMap($kingdom_id);
         $Context  = $context;
-        // The partial locks Grant/Dismiss/Restore for viewers who cannot close
-        // recs here; same flag manage() hands the first batch.
-        $CanCloseRecs = $this->rmCanCloseRecs($uid, $kingdom_id, $park_id);
+        // Re-rendered rows must offer exactly the actions manage() offered.
+        $RmCan    = $this->rmCapabilities($uid, $kingdom_id, $park_id);
         $Uid          = $uid;
         // Granted rows offer View/Print scroll only where this viewer may print it.
         $GrantedPrintable = $this->rmGrantedPrintable($page['Groups'], $uid);
@@ -656,23 +658,52 @@ class Controller_Recommendations extends Controller
     }
 
     /**
-     * May $uid close (grant, dismiss, restore) recommendations in this scope?
-     * Mirrors the lib's rule for every close path (Player::load_rec_for_close,
-     * RestoreAwardRecommendation, AddAward): CREATE on the recipient's park.
-     * Park scope asks for CREATE on that park, which HasAuthority satisfies
-     * from the park's own kingdom too; kingdom scope asks for CREATE on the
-     * kingdom, which covers every park listed. A giver dismissing their own
-     * filing is the one exception, and the partial handles that per row.
+     * One flag per Manager action, each the SAME key/scope/legacy role as the gate
+     * the action's endpoint or lib method enforces, so the page never offers a
+     * button the server will refuse. Computed at the page's scope: the lib checks
+     * the recipient's park, and a kingdom-scope grant satisfies every park in the
+     * kingdom (RBAC CheckPermissionCascade and legacy HasAuthority both walk
+     * park -> kingdom with the same key/role).
+     *
+     * Admission (Court::canManage) already IS the Add-to-Court gate (CourtAjax
+     * create_court/add_award re-check can_manage on the court's scope) and the
+     * Monarchy Only gate (RecommendationVisibility::officerLevel is built on
+     * canManage), so those two read the lib rather than re-spelling a check.
      */
-    private function rmCanCloseRecs(int $uid, int $kingdom_id, int $park_id): bool
+    private function rmCapabilities($uid, $kingdom_id, $park_id)
     {
-        if ($uid <= 0) {
-            return false;
-        }
-        $this->load_model('Authorization');
-        return $park_id > 0
-            ? $this->Authorization->has_authority($uid, AUTH_PARK, $park_id, AUTH_CREATE)
-            : $this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_CREATE);
+        $scope   = $park_id > 0 ? 'park' : 'kingdom';
+        $scopeId = $park_id > 0 ? (int)$park_id : (int)$kingdom_id;
+        $auth    = $this->Authorization;
+        $uid     = (int)$uid;
+
+        // Dismiss / Restore (Player::DeleteAwardRecommendation / RestoreAwardRecommendation)
+        // and the post-grant resolverecommendationcluster (Kingdom/ParkAjax): AUTH_CREATE.
+        $recManage = $auth->has_permission_or_authority($uid, 'player.recommendation.manage', $scope, $scopeId, AUTH_CREATE);
+        // Snooze / Unsnooze (Player::Snooze/UnsnoozeAwardRecommendation): AUTH_EDIT.
+        $snooze = $recManage
+            || $auth->has_permission_or_authority($uid, 'player.recommendation.manage', $scope, $scopeId, AUTH_EDIT);
+        // Grant writes through Player::AddAward (player.award.manage, AUTH_CREATE) and
+        // then resolves the cluster; without both the grant lands but the rec stays open.
+        $grant = $recManage
+            && $auth->has_permission_or_authority($uid, 'player.award.manage', $scope, $scopeId, AUTH_CREATE);
+
+        $moLevel = (int)$this->Player->monarchy_only_level($uid, $kingdom_id, $park_id);
+
+        return [
+            'Grant'        => $grant,
+            'Court'        => $this->Court->can_manage($uid, $kingdom_id, $park_id),
+            'Snooze'       => $snooze,
+            // Player::SetRecommendationPassedToLocal: kingdom AUTH_CREATE. Kingdom
+            // context only (the park Manager has nothing to pass down to).
+            'PassLocal'    => $park_id === 0 && $recManage,
+            'MonarchyOnly' => $moLevel > 0,
+            // Unhiding needs this level to reach the rec's STORED level
+            // (RecommendationVisibility::canManageHidden; ORK admins always pass).
+            'MonarchyOnlyViewerLevel' => $auth->has_authority($uid, AUTH_ADMIN, 0, AUTH_EDIT) ? 2 : $moLevel,
+            'Dismiss'      => $recManage,
+            'Restore'      => $recManage,
+        ];
     }
 
     // Court-membership map for the scope. DB lives in the lib

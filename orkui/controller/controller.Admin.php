@@ -21,10 +21,17 @@ class Controller_Admin extends Controller
     public function index($duh = null)
     {
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        if (!$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+        // A true admin, or a holder of any delegated global.* capability: the ork_admin
+        // role exists so the ORK team can hand out one capability at a time, and this
+        // dashboard is where those capabilities live. Each tile is then shown only to
+        // holders of the key its destination's lib gate checks.
+        $_caps = $this->global_capabilities($_uid);
+        if (!in_array(true, $_caps, true)) {
             header('Location: ' . UIR);
             exit;
         }
+        $this->data['IsOrkAdmin'] = $this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+        $this->data['GlobalCaps'] = $_caps;
         unset($this->session->kingdom_id);
         unset($this->session->kingdom_name);
         unset($this->session->park_name);
@@ -387,8 +394,7 @@ class Controller_Admin extends Controller
                             'ParkId' => $park_id,
                             'ParkName' => trim($this->request->Admin_editparks->ParkName[$park_id]),
                             'ParkTitleId' => $title_id,
-                            'Abbreviation' => trim($this->request->Admin_editparks->Abbreviation[$park_id]),
-                            'Active' => trimlen($this->request->Admin_editparks->Active[$park_id]) > 0 ? 'Active' : 'Retired'
+                            'Abbreviation' => trim($this->request->Admin_editparks->Abbreviation[$park_id])
                         );
                 }
                 $r = $this->Kingdom->update_parks($this->session->token, $request);
@@ -413,169 +419,6 @@ class Controller_Admin extends Controller
         $this->data['KingdomId']   = $kingdom_id;
         $this->data['KingdomName'] = $this->Kingdom->get_kingdom_name($kingdom_id);
         $this->data['ParkInfo']    = $this->Kingdom->get_park_info($kingdom_id);
-    }
-
-    public function setkingdomofficers($post = null)
-    {
-        $this->load_model('Kingdom');
-        if (strlen($post) > 0) {
-            $this->request->save('Admin_setofficers', true);
-            if (!isset($this->session->user_id)) {
-                header('Location: '.UIR.'Login/login/Admin/setkingdomofficers');
-                exit;
-            } else {
-                $officers = array();
-                if (valid_id($this->request->Admin_setofficers->MonarchId)) {
-                    $officers['Monarch'] = array( 'MundaneId' => $this->request->Admin_setofficers->MonarchId, 'Role' => 'Monarch' );
-                }
-                if (valid_id($this->request->Admin_setofficers->Prime_MinisterId)) {
-                    $officers['Prime_Minister'] = array( 'MundaneId' => $this->request->Admin_setofficers->Prime_MinisterId, 'Role' => 'Prime Minister' );
-                }
-                if (valid_id($this->request->Admin_setofficers->RegentId)) {
-                    $officers['Regent'] = array( 'MundaneId' => $this->request->Admin_setofficers->RegentId, 'Role' => 'Regent' );
-                }
-                if (valid_id($this->request->Admin_setofficers->ChampionId)) {
-                    $officers['Champion'] = array( 'MundaneId' => $this->request->Admin_setofficers->ChampionId, 'Role' => 'Champion' );
-                }
-                if (valid_id($this->request->Admin_setofficers->GMRId)) {
-                    $officers['GMR'] = array( 'MundaneId' => $this->request->Admin_setofficers->GMRId, 'Role' => 'GMR' );
-                }
-                $r = $this->Kingdom->set_officers($this->session->token, $this->session->kingdom_id, $officers);
-                $error = false;
-                foreach ($r as $k => $Status) {
-                    if ($Status['Status'] != 0) {
-                        $this->data['Error'] .= '<b>'.$r['Error'].'</b>:<br />'.$r['Detail'].'<p />';
-                        $error = true;
-                    } elseif ($r['Status'] == 5) {
-                        $this->no_authorization('Admin/setkingdomofficers');
-                    }
-                }
-                if (!$error) {
-                    $this->data['Message'] = "The Kingdom Officers have been updated.";
-                    $this->request->clear('Admin_setofficers');
-                }
-            }
-        }
-        $this->template = 'Admin_setofficers.tpl';
-        if (($officers = $this->Kingdom->get_officers($this->request->KingdomId, $this->session->token))) {
-            $this->data['Officers'] = $officers;
-        } else {
-            $this->data['Officers'] = array();
-        }
-        $this->data['Type'] = 'KingdomId';
-        $this->data['Id'] = $this->request->KingdomId;
-        if ($this->request->exists('Admin_setofficers')) {
-            $this->data['Admin_setofficers'] = $this->request->Admin_setofficers->Request;
-        }
-    }
-
-    public function setparkofficers($post = null)
-    {
-        $this->load_model('Park');
-        $this->session->park_id = $this->request->ParkId;
-        if (strlen($post) > 0) {
-            $this->request->save('Admin_setofficers', true);
-            if (!isset($this->session->user_id)) {
-                header('Location: '.UIR.'Login/login/Admin/setparkofficers');
-                exit;
-            } else {
-                $officers = array();
-                if (valid_id($this->request->Admin_setofficers->MonarchId)) {
-                    $officers['Monarch'] = array( 'MundaneId' => $this->request->Admin_setofficers->MonarchId, 'Role' => 'Monarch' );
-                }
-                if (valid_id($this->request->Admin_setofficers->Prime_MinisterId)) {
-                    $officers['Prime_Minister'] = array( 'MundaneId' => $this->request->Admin_setofficers->Prime_MinisterId, 'Role' => 'Prime Minister' );
-                }
-                if (valid_id($this->request->Admin_setofficers->RegentId)) {
-                    $officers['Regent'] = array( 'MundaneId' => $this->request->Admin_setofficers->RegentId, 'Role' => 'Regent' );
-                }
-                if (valid_id($this->request->Admin_setofficers->ChampionId)) {
-                    $officers['Champion'] = array( 'MundaneId' => $this->request->Admin_setofficers->ChampionId, 'Role' => 'Champion' );
-                }
-                if (valid_id($this->request->Admin_setofficers->GMRId)) {
-                    $officers['GMR'] = array( 'MundaneId' => $this->request->Admin_setofficers->GMRId, 'Role' => 'GMR' );
-                }
-                $r = $this->Park->set_officers($this->session->token, $this->session->park_id, $officers);
-                $error = false;
-                foreach ($r as $k => $Status) {
-                    if ($Status['Status'] != 0) {
-                        $this->data['Error'] .= '<b>'.$r['Error'].'</b>:<br />'.$r['Detail'].'<p />';
-                        $error = true;
-                    } elseif ($r['Status'] == 5) {
-                        $this->no_authorization('Admin/setparkofficers');
-                    }
-                }
-                if (!$error) {
-                    $this->data['Message'] = "The Park Officers have been updated.";
-                    $this->request->clear('Admin_setofficers');
-                }
-            }
-        }
-        $this->template = 'Admin_setofficers.tpl';
-        if (($officers = $this->Park->get_officers($this->request->ParkId, $this->session->token))) {
-            $this->data['Officers'] = $officers;
-        } else {
-            $this->data['Officers'] = array();
-        }
-        $this->data['Type'] = 'ParkId';
-        $this->data['Id'] = $this->session->park_id;
-        if ($this->request->exists('Admin_setofficers')) {
-            $this->data['Admin_setofficers'] = $this->request->Admin_setofficers->Request;
-        }
-    }
-
-    public function vacatekingdomofficer()
-    {
-        $this->load_model('Kingdom');
-        $kingdom_id = $this->request->KingdomId;
-        if (!isset($this->session->user_id)) {
-            header('Location: ' . UIR . 'Login/login/Admin/setkingdomofficers');
-            exit;
-        } else {
-            $role = $this->request->Role;
-            $r = $this->Kingdom->vacate_officer($kingdom_id, $role, $this->session->token);
-            if (isset($r['Status']) && $r['Status'] != 0) {
-                $this->data['Error'] = 'Could not vacate officer: ' . $r['Detail'];
-            } else {
-                $this->data['Message'] = "The $role position has been vacated.";
-            }
-        }
-        $this->template = 'Admin_setofficers.tpl';
-        if (($officers = $this->Kingdom->get_officers($kingdom_id, $this->session->token))) {
-            $this->data['Officers'] = $officers;
-        } else {
-            $this->data['Officers'] = array();
-        }
-        $this->data['Type'] = 'KingdomId';
-        $this->data['Id'] = $kingdom_id;
-        $this->data['Call'] = 'setkingdomofficers';
-    }
-
-    public function vacateparkofficer()
-    {
-        $this->load_model('Park');
-        $park_id = $this->request->ParkId;
-        if (!isset($this->session->user_id)) {
-            header('Location: ' . UIR . 'Login/login/Admin/setparkofficers');
-            exit;
-        } else {
-            $role = $this->request->Role;
-            $r = $this->Park->vacate_officer($park_id, $role, $this->session->token);
-            if (isset($r['Status']) && $r['Status'] != 0) {
-                $this->data['Error'] = 'Could not vacate officer: ' . $r['Detail'];
-            } else {
-                $this->data['Message'] = "The $role position has been vacated.";
-            }
-        }
-        $this->template = 'Admin_setofficers.tpl';
-        if (($officers = $this->Park->get_officers($park_id, $this->session->token))) {
-            $this->data['Officers'] = $officers;
-        } else {
-            $this->data['Officers'] = array();
-        }
-        $this->data['Type'] = 'ParkId';
-        $this->data['Id'] = $park_id;
-        $this->data['Call'] = 'setparkofficers';
     }
 
     public function event($p)
@@ -826,102 +669,242 @@ class Controller_Admin extends Controller
 
         // Global ORK view — no type/id provided
         if (!$type || !$id) {
-            if (!$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            // global.admin.grant is the key GetGlobalAdminGrants() checks, so its holders
+            // may see who holds installation admin. Granting and revoking stay with true
+            // all-zero admins (PermCanGrantAdmin): AuthorizationGate refuses anyone else.
+            if (!$this->Authorization->has_permission_or_authority($uid, 'global.admin.grant', 'global', 0, AUTH_ADMIN)) {
                 header('Location: ' . UIR . 'Admin');
                 exit;
             }
+            $this->data['PermCanGrantAdmin'] = $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
             $this->load_model('AdminDashboard');
             $this->data['AdminAuths'] = $this->AdminDashboard->global_admin_grants((string) ($this->session->token ?? ''));
             $this->data['Kingdoms'] = $this->AdminDashboard->active_kingdoms_for_permissions();
             $this->template = 'Admin_permissions_global.tpl';
             return;
         }
-        $authTypeMap = ['Kingdom' => AUTH_KINGDOM, 'Park' => AUTH_PARK, 'Event' => AUTH_EVENT];
-        $authType = $authTypeMap[$type];
-        if (!$this->Authorization->has_authority($uid, $authType, $id, AUTH_CREATE)) {
-            $backUrl = $type === 'Event'
-                ? UIR . 'Event/detail/' . $id . ($detailId ? '/' . $detailId : '')
-                : UIR . ($type === 'Kingdom' ? 'Kingdom/profile/' : 'Park/profile/') . $id;
-            header('Location: ' . $backUrl);
+        // Kingdoms and parks have one page for all of it: offices, roles and direct access.
+        if ($type !== 'Event') {
+            header('Location: ' . UIR . 'Admin/roles/' . $type . '/' . $id);
             exit;
         }
 
-        $this->load_model('Reports');
-        $this->template = 'Admin_permissions.tpl';
-
-        if ($type === 'Kingdom') {
-            $this->load_model('Kingdom');
-            $info = $this->Kingdom->get_kingdom_shortinfo($id);
-            $name = $info['Info']['KingdomInfo']['KingdomName'] ?? 'Kingdom ' . $id;
-            $url  = UIR . 'Kingdom/profile/' . $id;
-        } elseif ($type === 'Park') {
-            $this->load_model('Park');
-            $info = $this->Park->get_park_details($id);
-            $name = $info['ParkInfo']['ParkName'] ?? 'Park ' . $id;
-            $url  = UIR . 'Park/profile/' . $id;
-        } else { // Event
-            $this->load_model('Event');
-            $info = $this->Event->get_event_details($id);
-            $name = $info['Name'] ?? 'Event ' . $id;
-            $url  = UIR . 'Event/detail/' . $id . ($detailId ? '/' . $detailId : '');
+        // RBAC permission key first, legacy authority row as the fallback
+        // (has_permission_or_authority() runs that fallback itself), the same
+        // key/scope/tier as the EventAjax endpoints this page posts to.
+        $url = UIR . 'Event/detail/' . $id . ($detailId ? '/' . $detailId : '');
+        if (!$this->Authorization->has_permission_or_authority($uid, 'event.auth.manage', 'event', $id, AUTH_CREATE)) {
+            header('Location: ' . $url);
+            exit;
         }
 
-        // All grants at this type+id level (officers + non-officers), including modified timestamp
+        $this->template = 'Admin_permissions.tpl';
+        $this->load_model('Event');
+        $info = $this->Event->get_event_details($id);
+        $name = $info['Name'] ?? 'Event ' . $id;
+
         $this->load_model('AdminDashboard');
         $sessionToken = (string) ($this->session->token ?? '');
-        $auths = $this->AdminDashboard->scoped_auths($type, $id, $sessionToken);
-
-        // For kingdom pages: all park-level grants for every park in the kingdom
-        $parkAuths = [];
-        if ($type === 'Kingdom') {
-            $parkAuths = $this->AdminDashboard->kingdom_park_auths($id, $sessionToken);
-        }
-
-        // For event pages: show inherited access (creator + park/kingdom grant holders)
-        $eventCreator      = null;
-        $inheritedParkAuths     = [];
-        $inheritedKingdomAuths  = [];
-        $inheritedParkName      = '';
-        $inheritedKingdomName   = '';
-        if ($type === 'Event') {
-            $inherited = $this->AdminDashboard->event_inherited_permissions($id, $sessionToken);
-            $eventCreator = $inherited['creator'];
-            $inheritedParkAuths = $inherited['parkAuths'];
-            $inheritedKingdomAuths = $inherited['kingdomAuths'];
-            $inheritedParkName = $inherited['parkName'];
-            $inheritedKingdomName = $inherited['kingdomName'];
-            $evParkId = (int) ($inherited['parkId'] ?? 0);
-            $evKingdomId = (int) ($inherited['kingdomId'] ?? 0);
-        }
+        $inherited = $this->AdminDashboard->event_inherited_permissions($id, $sessionToken);
+        $evParkId = (int) ($inherited['parkId'] ?? 0);
+        $evKingdomId = (int) ($inherited['kingdomId'] ?? 0);
 
         // Set breadcrumbs from the actual entity, not the logged-in user's session kingdom/park
         unset($this->data['menu']['kingdom'], $this->data['menu']['park']);
-        if ($type === 'Kingdom') {
-            $this->data['menu']['kingdom'] = ['url' => $url, 'display' => $name];
-        } elseif ($type === 'Park') {
-            $this->data['menu']['park'] = ['url' => $url, 'display' => $name];
-        } elseif ($type === 'Event') {
-            if (!empty($evKingdomId)) {
-                $this->data['menu']['kingdom'] = ['url' => UIR . 'Kingdom/profile/' . $evKingdomId, 'display' => $inheritedKingdomName];
-            }
-            if (!empty($evParkId)) {
-                $this->data['menu']['park'] = ['url' => UIR . 'Park/profile/' . $evParkId, 'display' => $inheritedParkName];
-            }
-            $this->data['menu']['event'] = ['url' => $url, 'display' => $name];
+        if ($evKingdomId > 0) {
+            $this->data['menu']['kingdom'] = ['url' => UIR . 'Kingdom/profile/' . $evKingdomId, 'display' => $inherited['kingdomName']];
+        }
+        if ($evParkId > 0) {
+            $this->data['menu']['park'] = ['url' => UIR . 'Park/profile/' . $evParkId, 'display' => $inherited['parkName']];
+        }
+        $this->data['menu']['event'] = ['url' => $url, 'display' => $name];
+
+        $this->data['PermId']                    = $id;
+        $this->data['PermName']                  = $name;
+        $this->data['PermUrl']                   = $url;
+        $this->data['PermAuths']                 = $this->AdminDashboard->scoped_auths($type, $id, $sessionToken);
+        $this->data['PermEventCreator']          = $inherited['creator'];
+        $this->data['PermInheritedParkAuths']    = $inherited['parkAuths'];
+        $this->data['PermInheritedKingdomAuths'] = $inherited['kingdomAuths'];
+        $this->data['PermInheritedParkName']     = $inherited['parkName'];
+        $this->data['PermInheritedKingdomName']  = $inherited['kingdomName'];
+    }
+
+    /**
+     * What Admin::roles() and Admin::permissionsgrid() share: where the page is about, who
+     * may see it, and the roles that can be used there. Sends everyone else away.
+     *
+     * The page that hands roles out opens for whoever may hand roles out here, so nobody
+     * gets a page of buttons that refuse them. Reading what a role can do ($readOnly) also
+     * accepts legacy AUTH_EDIT and whoever may make roles.
+     */
+    private function load_access_page($path, $readOnly = false): void
+    {
+        if (empty($this->session->user_id)) {
+            header('Location: ' . UIR . 'Login');
+            exit;
+        }
+        $parts = explode('/', $path ?? '');
+        $type  = in_array($parts[0] ?? '', ['Kingdom', 'Park'], true) ? strtolower($parts[0]) : null;
+        $id    = (int)preg_replace('/[^0-9]/', '', $parts[1] ?? '');
+        $uid   = (int)$this->session->user_id;
+        if ($type === null || !valid_id($id)) {
+            header('Location: ' . UIR . 'Admin');
+            exit;
         }
 
-        $this->data['PermType']         = $type;
-        $this->data['PermId']           = $id;
-        $this->data['PermName']         = $name;
-        $this->data['PermUrl']          = $url;
-        $this->data['PermAuths']        = $auths;
-        $this->data['PermParkAuths']    = $parkAuths;
-        $this->data['PermCanGrantAdmin']      = $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
-        $this->data['PermEventCreator']       = $eventCreator;
-        $this->data['PermInheritedParkAuths']    = $inheritedParkAuths;
-        $this->data['PermInheritedKingdomAuths'] = $inheritedKingdomAuths;
-        $this->data['PermInheritedParkName']     = $inheritedParkName;
-        $this->data['PermInheritedKingdomName']  = $inheritedKingdomName;
+        // Roles belong to a kingdom, so a park visit uses its kingdom's.
+        $kingdomId = $id;
+        $this->load_model('Kingdom');
+        if ($type === 'park') {
+            $this->load_model('Park');
+            $park = $this->Park->get_park_info($id)['ParkInfo'] ?? [];
+            $kingdomId = (int)($park['KingdomId'] ?? 0);
+        }
+        // Someone who manages the whole kingdom's access manages each park's too.
+        $can = fn ($key, $scope, $scopeId, $tier): bool => $this->Authorization->has_permission_or_authority($uid, $key, $scope, $scopeId, $tier);
+        $this->load_model('RBACService');
+        $canManage = $kingdomId > 0 && $this->RBACService->may_assign_roles($uid, $type, $id, $kingdomId);
+        $canManageRoles = $kingdomId > 0 && $this->RBACService->may_manage_roles($uid, $kingdomId);
+        $canRead = $readOnly && $kingdomId > 0 && ($canManageRoles
+            || $can('kingdom.auth.manage', 'kingdom', $kingdomId, AUTH_EDIT)
+            || ($type === 'park' && $can('park.auth.manage', 'park', $id, AUTH_EDIT)));
+        if (!$canManage && !$canRead) {
+            header('Location: ' . UIR . 'Admin/' . $type . '/' . $id);
+            exit;
+        }
+
+        // The route helpers only refill a cached name when the session has none, so clear
+        // it first or the page is titled after whichever kingdom was visited last.
+        unset($this->session->kingdom_name);
+        if ($type === 'park') {
+            unset($this->session->kingdom_id, $this->session->park_name);
+            $this->park_route($id);
+        } else {
+            $this->kingdom_route($id);
+        }
+        $kingdom = $this->Kingdom->get_kingdom_details($kingdomId);
+
+        $this->load_model('OfficerPosition');
+        $matrix = $this->RBACService->GetPermissionMatrix($kingdomId);
+        $positions = $this->OfficerPosition->GetPositions($kingdomId);
+        $parkId = $type === 'park' ? $id : 0;
+        $canSet = $can($this->OfficerPosition->permission_key_for('set', $parkId), $type, $id, AUTH_EDIT);
+        $legacyOfficer = $canSet && $this->Authorization->has_authority($uid, $type === 'park' ? AUTH_PARK : AUTH_KINGDOM, $id, AUTH_CREATE);
+        $holds = array_flip($this->RBACService->grantable_keys($uid, $type, $id));
+
+        // Crown offices in the officer list's order, then the rest by name.
+        $crownOrder = [];
+        foreach ($positions as $position) {
+            if ($position['Classification'] === 'crown' && $position['RbacRoleId'] > 0) {
+                $crownOrder[$position['RbacRoleId']] = count($crownOrder);
+            }
+        }
+        $roles = [];
+        foreach ($matrix['Roles'] as $role) {
+            $roleId = (int)$role['RoleId'];
+            if ($role['ScopeType'] === 'global') {
+                continue;
+            }
+            $beyond = array_filter($matrix['Granted'], static fn ($set, $key) => isset($set[$roleId]) && !isset($holds[$key]), ARRAY_FILTER_USE_BOTH);
+            $role['IsCrown'] = $role['IsOffice'] && isset($crownOrder[$roleId]);
+            // The same bars GrantRole() applies, so nothing is offered that it would refuse.
+            $role['Grantable'] = $role['IsOffice'] ? ($canSet && ($legacyOfficer || !$beyond)) : !$beyond;
+            $roles[$roleId] = $role;
+        }
+        uasort($roles, static fn ($a, $b) => [!$a['IsCrown'], $a['IsCrown'] ? $crownOrder[(int)$a['RoleId']] : 0, strtolower($a['DisplayName'])]
+            <=> [!$b['IsCrown'], $b['IsCrown'] ? $crownOrder[(int)$b['RoleId']] : 0, strtolower($b['DisplayName'])]);
+
+        $this->data['AcScopeType']      = $type;
+        $this->data['AcScopeId']        = $id;
+        $this->data['AcKingdomId']      = $kingdomId;
+        $this->data['AcName']           = $type === 'park' ? ($park['ParkName'] ?? '') : ($kingdom['KingdomInfo']['KingdomName'] ?? '');
+        $this->data['AcEntityLabel']    = !empty($kingdom['KingdomInfo']['IsPrincipality']) ? 'Principality' : 'Kingdom';
+        $this->data['AcRoles']          = $roles;
+        $this->data['AcGranted']        = $matrix['Granted'];
+        $this->data['AcPermissions']    = $this->RBACService->GetAllPermissions();
+        $this->data['AcPermWords']      = $this->RBACService->permission_words();
+        $this->data['AcViewerId']       = $uid;
+        $this->data['AcCanManage']      = $canManage;
+        // The form for making a role is on the page that hands them out.
+        $this->data['AcCanManageRoles'] = $canManageRoles && $canManage;
+        $this->data['AcCanSetOfficers'] = $canSet;
+        $this->data['AcCanVacate']      = $this->RBACService->removable_kinds($uid, $type, $id, $kingdomId)['office'];
+        $roster = $canManage ? $this->RBACService->access_roster($type, $id) : null;
+        // Remove takes away everything a person has at that place, so it is offered only to
+        // someone who may take away every part of it.
+        $kinds = [];
+        foreach ($roster['People'] ?? [] as $i => $person) {
+            $where = $person['ScopeType'] . $person['ScopeId'];
+            $kinds[$where] ??= $this->RBACService->removable_kinds($uid, $person['ScopeType'], $person['ScopeId'], $kingdomId);
+            $roster['People'][$i]['Removable'] = !array_filter($person['Items'], static fn ($item) => !$kinds[$where][$item['Kind']]);
+        }
+        $this->data['AcRoster']         = $roster;
+    }
+
+    /** What each role can do, one role at a time: Admin/permissionsgrid/{Kingdom|Park}/{id}/{role}. */
+    public function permissionsgrid($path = null)
+    {
+        $this->load_access_page($path, true);
+        $this->data['page_title'] = 'What each role can do: ' . $this->data['AcName'];
+
+        $roles = $this->data['AcRoles'];
+        $roleId = (int)(explode('/', $path ?? '')[2] ?? 0);
+        $role = $roles[$roleId] ?? reset($roles) ?: null;
+        $this->data['AcRole'] = $role;
+
+        $holders = [];
+        $atParks = 0;
+        if ($role !== null && $this->data['AcRoster'] !== null) {
+            $roleId = (int)$role['RoleId'];
+            foreach ($this->data['AcRoster']['Crown'] as $seat) {
+                if ($seat['RoleId'] === $roleId && $seat['MundaneId'] > 0) {
+                    $holders[] = $seat['Persona'];
+                }
+            }
+            foreach ($this->data['AcRoster']['People'] as $person) {
+                if (in_array($roleId, array_column($person['Items'], 'RoleId'), true)) {
+                    $holders[] = $person['Persona'] . ($this->data['AcScopeType'] === 'kingdom' && $person['Place'] !== '' ? ' (' . $person['Place'] . ')' : '');
+                }
+            }
+            $atParks = count(array_filter($this->data['AcRoster']['ParkOfficers'], static fn ($seat) => $seat['RoleId'] === $roleId));
+        }
+        if ($atParks > 0) {
+            $holders[] = $atParks . ($atParks === 1 ? ' park officer' : ' park officers');
+        }
+        $this->data['AcHolders'] = $holders;
+
+        $this->template = '../revised-frontend/Admin_role_guide.tpl';
+    }
+
+    /**
+     * Is this player-action request an AJAX call that wants a JSON verdict?
+     *
+     * Two conditions, both required, both impossible for a browser navigation:
+     * a POST, and an explicit Ajax=1 field in the POST BODY (not $_REQUEST --
+     * $_GET must never be able to turn a page load into a JSON response, and
+     * $_REQUEST merges the two). Request::restore(), the only code path that
+     * could ever refill $_POST from a previous request, has no callers.
+     *
+     * Deliberately not X-Requested-With: jQuery sets that header automatically on
+     * every $.ajax()/$.post(), so keying on it would silently convert callers
+     * that still expect HTML.
+     *
+     * @return bool
+     */
+    private function is_ajax_player_action()
+    {
+        return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+            && isset($_POST['Ajax'])
+            && (string) $_POST['Ajax'] === '1';
+    }
+
+    /** An AJAX dues post from someone who may manage dues at the player's park. */
+    private function is_dues_keeper_post(int $uid, string $action, int $parkId): bool
+    {
+        return in_array($action, ['adddues', 'revokedues'], true)
+            && $this->is_ajax_player_action()
+            && $this->daily_capabilities($uid, 'park', $parkId)['CanManageDues'];
     }
 
     public function player($id)
@@ -958,11 +941,20 @@ class Controller_Admin extends Controller
         // it; curl gets everything.
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         if ($_uid <= 0) {
+            // An AJAX save must be told WHY. fetch() follows the 302 below to a 200
+            // HTML login page, which is indistinguishable from a successful save to
+            // anything reading resp.ok.
+            if ($this->is_ajax_player_action()) {
+                header('Content-Type: application/json');
+                echo json_encode(['status' => 5, 'error' => 'Your session has expired. Log in again and retry.']);
+                exit;
+            }
             header('Location: ' . UIR . "Login/login/Admin/player/$id");
             exit;
         }
         $_target = $this->Player->fetch_player($id);
         $_target_park = (int)($_target['ParkId'] ?? 0);
+        $_target_kingdom = (int)($_target['KingdomId'] ?? 0);
         // Self-service exception: the Player-profile modal posts both photo/
         // heraldry changes (Update='Update Media') and account-detail edits —
         // persona, username, email, password, pronoun, name-visibility —
@@ -986,9 +978,30 @@ class Controller_Admin extends Controller
             header('Location: ' . UIR . 'Player/profile/' . $id);
             exit;
         }
+        // A Treasurer keeps dues without player.edit. Only the dues modal's own AJAX posts
+        // pass, which answer JSON and never render this page; add_dues / revoke_dues make
+        // the same check again.
+        $_is_dues_post = $this->is_dues_keeper_post($_uid, (string)($action ?? ''), $_target_park);
+        // The capability is player.edit, gated the same way KingdomAjax::suspendplayer
+        // gates it: the RBAC key first, the legacy authority row as the fallback. Without
+        // the key an officer whose only standing is an RBAC grant of player.edit was
+        // redirected off the whole page despite holding exactly the capability it needs.
+        // The global-admin arm is AUTH_ADMIN against AUTH_ADMIN, matching every other
+        // global-admin check in this file -- at AUTH_EDIT an EDIT-tier admin row opened
+        // any player's admin console.
         if (!$_is_self_post
-            && !$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_EDIT)
-            && !(valid_id($_target_park) && $this->Authorization->has_authority($_uid, AUTH_PARK, $_target_park, AUTH_EDIT))) {
+            && !$_is_dues_post
+            && !$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)
+            && !(valid_id($_target_park) && $this->Authorization->has_permission_or_authority($_uid, 'player.edit', 'park', $_target_park, AUTH_EDIT))
+            && !(valid_id($_target_kingdom) && $this->Authorization->has_permission_or_authority($_uid, 'player.edit', 'kingdom', $_target_kingdom, AUTH_EDIT))) {
+            // Same reason as the logged-out gate: without this an unauthorised
+            // officer's Add Award fetch() follows this redirect to the player
+            // profile, gets a 200, and the modal reports "Award added!".
+            if ($this->is_ajax_player_action()) {
+                header('Content-Type: application/json');
+                echo json_encode(['status' => 5, 'error' => 'You do not have permission to change this player\'s record.']);
+                exit;
+            }
             header('Location: ' . UIR . 'Player/profile/' . $id);
             exit;
         }
@@ -1014,7 +1027,11 @@ class Controller_Admin extends Controller
                         }
                         break;
                     case 'update':
-                        if ($this->request->RemoveDues == 'Revoke Dues') {
+                        // RemoveDues is officer-only. The self-service carve-out above lets a
+                        // player POST their own photo/heraldry with no officer authority; this
+                        // branch is not scoped to Update='Update Details', so without the
+                        // guard the same request could also revoke the player's own dues.
+                        if (!$_is_self_post && $this->request->RemoveDues == 'Revoke Dues') {
                             $this->load_model('Treasury');
                             $this->Treasury->RemoveLastDuesPaid(array(
                                     'MundaneId' => $id,
@@ -1022,8 +1039,14 @@ class Controller_Admin extends Controller
                                 ));
                         }
                         if ($this->request->Update == 'Update Media') {
-                            if ($_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                                if ((int) $_FILES['Heraldry']['size'] / 1.333 > 465000) {
+                            // Each upload's result is kept, so that a refusal is reported even
+                            // when a later file in the same request succeeds. An unsupported file
+                            // type is refused by name rather than skipped in silence.
+                            $mediaResults = [];
+                            if ($_FILES['Heraldry']['size'] > 0 && !Common::supported_mime_types($_FILES['Heraldry']['type'])) {
+                                $this->data['Error'] = 'Upload Error: that file type is not supported for the heraldry.';
+                            } elseif ($_FILES['Heraldry']['size'] > 0) {
+                                if ((int) $_FILES['Heraldry']['size'] * 1.333 > Common::MAX_IMAGE_BASE64_LENGTH) {
                                     $this->data['Error'] = 'Image Error: File size is too large.';
                                     $r['Status'] = null;
                                 } else {
@@ -1031,7 +1054,7 @@ class Controller_Admin extends Controller
                                         if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("h_%06d", $id))) {
                                             $h_im = file_get_contents(DIR_TMP . sprintf("h_%06d", $id));
                                             $h_imdata = base64_encode($h_im);
-                                            $this->Player->SetHeraldry(array(
+                                            $mediaResults[] = $this->Player->SetHeraldry(array(
                                                 'MundaneId' => $id,
                                                 'Heraldry' => strlen($h_imdata) > 0 ? $h_imdata : null,
                                                 'HeraldryMimeType' => strlen($h_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
@@ -1043,13 +1066,14 @@ class Controller_Admin extends Controller
                                     }
                                 }
                             }
-                            if ($_FILES['Waiver']['size'] > 0 && Common::supported_mime_types($_FILES['Waiver']['type'])) {
+                            if ($_FILES['Waiver']['size'] > 0 && !Common::supported_mime_types($_FILES['Waiver']['type'])) {
+                                $this->data['Error'] = 'Upload Error: that file type is not supported for the waiver.';
+                            } elseif ($_FILES['Waiver']['size'] > 0) {
                                 if (move_uploaded_file($_FILES['Waiver']['tmp_name'], DIR_TMP . sprintf("w_%06d", $id))) {
                                     $w_im = file_get_contents(DIR_TMP . sprintf("w_%06d", $id));
                                     $w_imdata = base64_encode($w_im);
-                                    $this->Player->SetWaiver(array(
+                                    $mediaResults[] = $this->Player->SetWaiver(array(
                                         'MundaneId' => $id,
-                                        'HasImage' => strlen($pi_imdata),
                                         'Waivered' => strlen($w_imdata),
                                         'Waiver' => strlen($w_imdata) > 0 ? $w_imdata : null,
                                         'WaiverMimeType' => strlen($w_imdata) > 0 ? $_FILES['Waiver']['type'] : '',
@@ -1057,15 +1081,17 @@ class Controller_Admin extends Controller
                                     ));
                                 }
                             }
-                            if ($_FILES['PlayerImage']['size'] > 0 && Common::supported_mime_types($_FILES['PlayerImage']['type'])) {
-                                if ((int) $_FILES['PlayerImage']['size'] * 1.333 > 465000) {
+                            if ($_FILES['PlayerImage']['size'] > 0 && !Common::supported_mime_types($_FILES['PlayerImage']['type'])) {
+                                $this->data['Error'] = 'Upload Error: that file type is not supported for the player photo.';
+                            } elseif ($_FILES['PlayerImage']['size'] > 0) {
+                                if ((int) $_FILES['PlayerImage']['size'] * 1.333 > Common::MAX_IMAGE_BASE64_LENGTH) {
                                     $this->data['Error'] = 'Image Error: File size is too large.';
                                     $r['Status'] = null;
                                 } else {
                                     if (move_uploaded_file($_FILES['PlayerImage']['tmp_name'], DIR_TMP . sprintf("pi_%06d", $id))) {
                                         $pi_im = file_get_contents(DIR_TMP . sprintf("pi_%06d", $id));
                                         $pi_imdata = base64_encode($pi_im);
-                                        $this->Player->SetImage(array(
+                                        $mediaResults[] = $this->Player->SetImage(array(
                                             'MundaneId' => $id,
                                             'HasImage' => strlen($pi_imdata),
                                             'Image' => strlen($pi_imdata) > 0 ? $pi_imdata : null,
@@ -1075,16 +1101,26 @@ class Controller_Admin extends Controller
                                     }
                                 }
                             }
-                            if ($_FILES['PlayerFace']['size'] > 0 && Common::supported_mime_types($_FILES['PlayerFace']['type'])) {
+                            if ($_FILES['PlayerFace']['size'] > 0 && !Common::supported_mime_types($_FILES['PlayerFace']['type'])) {
+                                $this->data['Error'] = 'Upload Error: that file type is not supported for the profile face image.';
+                            } elseif ($_FILES['PlayerFace']['size'] > 0) {
                                 if (move_uploaded_file($_FILES['PlayerFace']['tmp_name'], DIR_TMP . sprintf("fi_%06d", $id))) {
                                     $face_im = file_get_contents(DIR_TMP . sprintf("fi_%06d", $id));
                                     $face_imdata = base64_encode($face_im);
-                                    $one = $this->Player->one_shot([
+                                    $mediaResults[] = $this->Player->one_shot([
                                         'Token' => $this->session->token,
                                         'MundaneId' => $id,
                                         'Base64FaceImage' => $face_imdata
                                         ]);
                                     unlink(DIR_TMP . sprintf("fi_%06d", $id));
+                                }
+                            }
+                            foreach ($mediaResults as $mediaResult) {
+                                if (is_array($mediaResult) && (int) ($mediaResult['Status'] ?? 0) !== 0) {
+                                    // The shared post-switch block turns a non-zero $r['Status'] into
+                                    // data['Error'], which is what the Ajax envelope reports.
+                                    $r = $mediaResult;
+                                    break;
                                 }
                             }
                         }
@@ -1186,6 +1222,7 @@ class Controller_Admin extends Controller
                                 'CustomName' => $this->request->Admin_player->AwardName,
                                 'AliasAwardId' => $this->request->Admin_player->AliasAwardId ?? 0,
                                 'Rank' => $this->request->Admin_player->Rank,
+                                'ZodiacMonth' => (int) ($this->request->Admin_player->ZodiacMonth ?? 0),
                                 'Date' => $this->request->Admin_player->Date,
                                 'GivenById' => $this->request->Admin_player->GivenById,
                                 'Note' => $awardNote,
@@ -1254,6 +1291,7 @@ class Controller_Admin extends Controller
                                 'CustomName' => $this->request->Admin_player->AwardName ?? '',
                                 'AliasAwardId' => $this->request->Admin_player->AliasAwardId ?? 0,
                                 'Rank' => $this->request->Admin_player->Rank,
+                                'ZodiacMonth' => (int) ($this->request->Admin_player->ZodiacMonth ?? 0),
                                 'Date' => $this->request->Admin_player->Date,
                                 'GivenById' => $this->request->Admin_player->GivenById,
                                 'Note' => $this->request->Admin_player->Note,
@@ -1277,6 +1315,7 @@ class Controller_Admin extends Controller
                                 'AwardsId' => $roastbeef,
                                 'KingdomAwardId' => $this->request->Admin_player->KingdomAwardId,
                                 'Rank' => $this->request->Admin_player->Rank,
+                                'ZodiacMonth' => (int) ($this->request->Admin_player->ZodiacMonth ?? 0),
                                 'Date' => $this->request->Admin_player->Date,
                                 'GivenById' => $this->request->Admin_player->GivenById,
                                 'Note' => $this->request->Admin_player->Note,
@@ -1330,6 +1369,63 @@ class Controller_Admin extends Controller
                         $this->data['Error'] = trim($r['Detail']) === '' ? $r['Error'] : ($r['Error'].':<p>'.$r['Detail']);
                     }
                 }
+
+                // AJAX callers get the verdict, not a 200-with-an-HTML-page.
+                //
+                // Everything above reports failure by setting $this->data['Error']
+                // and falling through to render the full admin page -- with HTTP
+                // 200. no_authorization() does the same for a logged-in caller
+                // without rights. Four fetch()es in revised.js (the Kingdom, Player
+                // and Park Add Award modals and the Player edit-award modal) used to
+                // branch on resp.ok alone, so an unauthorised officer, a Rule-1
+                // ladder rejection and an invalid-month rejection all rendered
+                // "Award added!" with nothing written to the database.
+                //
+                // DETECTION IS DELIBERATELY NARROW. This method also serves real page
+                // loads and half a dozen plain <form method=post> submits from
+                // Admin_player.tpl, and a controller that stops rendering its page is
+                // far worse than a modal that over-reports success. So the branch
+                // requires an explicit Ajax=1 field in $_POST, which only those four
+                // fetch bodies send. A browser navigation (GET, no body) can never
+                // satisfy it, nor can any existing form or link on the page. It is
+                // NOT keyed on X-Requested-With: jQuery sets that header on every
+                // $.ajax call, which would flip other callers to JSON without their
+                // knowing.
+                //
+                // Shape matches the *Ajax controllers ({status, error}, status 0 =
+                // success, 5 = no authorization) so the two conventions in this
+                // codebase converge instead of diverging further.
+                if ($this->is_ajax_player_action()) {
+                    header('Content-Type: application/json');
+                    // data['Error'] is the single source of truth for "did this fail",
+                    // because the validation arms above set it and break without ever
+                    // touching $r.
+                    if (trim((string) ($this->data['Error'] ?? '')) !== '') {
+                        $ajax_status = (int) ($r['Status'] ?? 1);
+                        $ajax_detail = trim((string) ($r['Detail'] ?? ''));
+                        // Prefer Detail: that is the specific sentence a domain
+                        // rejection wrote ("... is a ranked award — choose a rank").
+                        // data['Error'] glues the generic Error onto it with ':<p>'
+                        // for the page render, which flattens into a run-on line in a
+                        // modal. Only trust Detail when $r actually reported a
+                        // failure -- a validation arm leaves $r at Status 0 and any
+                        // Detail there belongs to an unrelated earlier call.
+                        $ajax_error = ($ajax_status !== 0 && $ajax_detail !== '')
+                            ? $ajax_detail
+                            : trim(strip_tags((string) $this->data['Error']));
+                        // Never report an error under a success status.
+                        echo json_encode([
+                            'status' => $ajax_status === 0 ? 1 : $ajax_status,
+                            'error' => $ajax_error,
+                        ]);
+                    } else {
+                        echo json_encode([
+                            'status' => 0,
+                            'message' => trim(strip_tags((string) ($this->data['Message'] ?? ''))),
+                        ]);
+                    }
+                    exit;
+                }
             }
         } else {
             $this->request->clear('Admin_player');
@@ -1351,7 +1447,7 @@ class Controller_Admin extends Controller
         $kingdomOfficers = $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token);
         if (is_array($kingdomOfficers)) {
             foreach ($kingdomOfficers as $officer) {
-                if (in_array($officer['OfficerRole'], array('Monarch', 'Regent')) && $officer['MundaneId'] > 0) {
+                if (in_array($officer['OfficerRoleKey'] ?? '', array('monarch', 'regent'), true) && $officer['MundaneId'] > 0) {
                     $preloadOfficers[] = array('MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Kingdom ' . $officer['OfficerRole']);
                 }
             }
@@ -1361,7 +1457,7 @@ class Controller_Admin extends Controller
             $parkOfficers = $this->Park->get_officers($parkId, $this->session->token);
             if (is_array($parkOfficers)) {
                 foreach ($parkOfficers as $officer) {
-                    if (in_array($officer['OfficerRole'], array('Monarch', 'Regent')) && $officer['MundaneId'] > 0) {
+                    if (in_array($officer['OfficerRoleKey'] ?? '', array('monarch', 'regent'), true) && $officer['MundaneId'] > 0) {
                         $preloadOfficers[] = array('MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Park ' . $officer['OfficerRole']);
                     }
                 }
@@ -1381,9 +1477,11 @@ class Controller_Admin extends Controller
         $this->data[ 'page_title' ] = "Admin: " . $this->data['Player']['Persona'];
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         $_parkId = (int)($this->data['Player']['ParkId'] ?? 0);
+        $this->load_model('AccountRecovery');
+        $this->data['SignInLock'] = $this->AccountRecovery->sign_in_lock($_uid, (int)$id);
         $this->data['CanEditPlayerMedia'] = $_uid > 0 && (
             $_uid === (int)$id
-            || $this->Authorization->has_authority($_uid, AUTH_PARK, $_parkId, AUTH_EDIT)
+            || $this->Authorization->has_permission_or_authority($_uid, 'player.heraldry.manage', 'park', $_parkId, AUTH_EDIT)
         );
     }
 
@@ -1426,7 +1524,7 @@ class Controller_Admin extends Controller
                 if ($r['Status'] == 0) {
                     $this->data['Message'] = "Player created. <a href='".UIR."Player/profile/{$this->request->Admin_mergeplayer->ToMundaneId}'>View your abomination here.</a>";
                     $this->request->clear('Admin_mergeplayer');
-                } elseif ($r['Status'] == 5) {
+                } elseif ($r['Status'] == 5 && empty($r['Detail']) && $r['Error'] === ServiceErrorMessages::NoAuthorization) {
                     header('Location: '.UIR.'Login');
                     exit;
                 } else {
@@ -1936,7 +2034,19 @@ class Controller_Admin extends Controller
         }
     }
 
-    public function kingdom($id = null)
+    /** Deputies and Other Officers: who has access here, and the forms that change it. */
+    public function roles($path = null)
+    {
+        $this->load_access_page($path);
+        $this->data['page_title'] = 'Deputies and Other Officers: ' . $this->data['AcName'];
+        $parks = $this->data['AcScopeType'] === 'kingdom' ? ($this->Kingdom->get_park_info($this->data['AcScopeId'])['Parks'] ?? []) : [];
+        $this->data['AcParks'] = array_filter($parks, static fn ($park) => $park['Active'] === 'Active');
+        $this->data['AcGrantableKeys'] = $this->RBACService->grantable_keys((int)$this->session->user_id, 'kingdom', $this->data['AcKingdomId']);
+
+        $this->template = '../revised-frontend/Admin_roles.tpl';
+    }
+
+    private function load_kingdom_admin_data($id = null)
     {
         if (empty($this->session->user_id)) {
             header('Location: ' . UIR . 'Login/login/Admin/kingdom/' . (int)$id);
@@ -1946,17 +2056,264 @@ class Controller_Admin extends Controller
             header('Location: ' . UIR);
             exit;
         }
+
+        // Front-door gate, BEFORE any data loading: the individual cards are each
+        // capability-gated, but the page itself (kingdom details, park summary, the
+        // Reports link list) should not render for someone with no administrative
+        // standing here. Placed above get_kingdom_details()/get_park_summary() -- the
+        // latter is a 26-week attendance aggregate -- so a rejected request does not
+        // pay for a page it will never see.
+        if (!$this->has_kingdom_admin_standing((int)($this->session->user_id ?? 0), (int)$id)) {
+            header('Location: ' . UIR);
+            exit;
+        }
+
         $this->kingdom_route($id);
-        $r = $this->Kingdom->get_kingdom_details($id);
-        foreach ($r as $key => $detail) {
+        $kd = $this->Kingdom->get_kingdom_details($id);
+        foreach ($kd as $key => $detail) {
             $this->data[$key] = $detail;
         }
-        $this->data[ 'page_title' ] = "Admin: " . $this->data['KingdomInfo']['KingdomName'];
+        $this->data['page_title'] = "Admin: " . $this->data['KingdomInfo']['KingdomName'];
         $this->data['IsPrinz'] = $this->data['KingdomInfo']['IsPrincipality'];
         $r = $this->Kingdom->get_park_summary($id);
         $this->data['park_summary'] = $r;
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         $this->set_admin_kingdom_auth_flags($_uid, (int)$id);
+
+        // Auth flags for revised admin template
+        $uid = $_uid;
+        $this->data['CanEditKingdom']   = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'kingdom', (int)$id, AUTH_EDIT);
+        $this->data['CanManageKingdom'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.officer.set', 'kingdom', (int)$id, AUTH_CREATE);
+        // Park creation is global-admin only. Passing a kingdom id as the AUTH_ADMIN scope
+        // is meaningless (HasAuthority() has no scoped-admin case and falls to `return
+        // false`), so spell it the way the server gate in ParkAjax::park() does.
+        $this->data['CanAddPark']       = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_CREATE);
+        // Claim Park is TransferPark, which is global-admin only for exactly the same
+        // reason as CreatePark -- it moves a park (and every player and officer in it)
+        // between kingdoms. The tile rendered unconditionally before, so a monarch could
+        // open it, name a park, submit, and only then be refused. Same flag shape as
+        // CanAddPark so the two stay in step if the policy ever changes.
+        $this->data['CanClaimPark']     = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_CREATE);
+        $this->data['IsOrkAdmin']       = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+        // Active status and sponsor kingdom: KingdomAjax setstatus/setparent ask this too.
+        $this->data['CanManageLifecycle'] = $this->can_manage_kingdom_lifecycle($uid);
+        $this->data['can_manage_officer_positions'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.officer.position.manage', 'kingdom', (int)$id, AUTH_EDIT);
+        // Manage Officers' Correct the Rolls tab and its "Start date unknown" nudge:
+        // the history-write gate itself (key, scope and legacy role), via the model,
+        // so the console never offers an edit the ledger refuses.
+        $this->load_model('OfficerPosition');
+        $this->data['CanEditOfficerHistory'] = $this->OfficerPosition->can_edit_history_for($uid, (int)$id, 0);
+        // Schedule an Event. The console's tile opens the shared create-event modal,
+        // which posts EventAjax/create with ParkId 0 -- and Event::CreateEvent()
+        // authorizes that kingdom-scoped branch on 'park.event.create' at KINGDOM scope
+        // with AUTH_CREATE. Gate the tile on that exact check, the same discipline
+        // Admin::park() applies to Reset Waivers: a tile promising an action its own
+        // endpoint will refuse is worse than no tile. The nearest existing flag,
+        // CanManageKingdom, is a different capability (kingdom.officer.set) that merely
+        // happens to travel with this one on all three seeded kingdom roles.
+        $this->data['CanCreateEvent']   = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'park.event.create', 'kingdom', (int)$id, AUTH_CREATE);
+
+        // Each remaining tile asks what its own save asks, so nobody is handed a form they
+        // cannot submit, and the data block below fills every form that is offered.
+        $daily = $this->daily_capabilities($uid, 'kingdom', (int)$id);
+        $this->data['CanEnterAttendance']  = $daily['CanEnterAttendance'];
+        $this->data['CanManageHeraldry']   = $daily['CanManageHeraldry'];
+        $this->data['CanManageDues']       = $daily['CanManageDues'];
+        $this->data['CanEditConfig']       = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.config.edit', 'kingdom', (int)$id, AUTH_EDIT);
+        $this->data['CanManageParkTitles'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.config.edit', 'kingdom', (int)$id, AUTH_EDIT);
+        $this->data['CanManageAwards']     = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'kingdom.award.manage', 'kingdom', (int)$id, AUTH_CREATE);
+
+        // The front door now admits people whose only standing is the Court Planner or
+        // Bonus Credits, so the tiles that used to ride on "you got in, so you are an
+        // officer" need a flag of their own. This is the officer half of the front door,
+        // unchanged; the tiles built on the kingdom-details modals keep it.
+        $this->data['HasOfficerStanding'] = $this->has_kingdom_officer_standing($uid, (int)$id);
+        // The Officers & Access links land on pages with gates of their own:
+        // Admin::roles() opens for whoever may hand roles out here and
+        // Admin::permissionsgrid() accepts @AUTH_EDIT or an ORK admin. Same checks here,
+        // so a link is never a silent bounce home.
+        $this->load_model('RBACService');
+        $this->data['CanManageKingdomAuth'] = $uid > 0 && $this->RBACService->may_assign_roles($uid, 'kingdom', (int)$id, (int)$id);
+        $this->data['CanViewKingdomAuth']   = $uid > 0 && (
+            $this->Authorization->has_permission_or_authority($uid, 'kingdom.auth.manage', 'kingdom', (int)$id, AUTH_EDIT)
+            || $this->data['IsOrkAdmin']
+        );
+
+        // Bonus Credits, the same modal the kingdom profile hosts. BonusCreditAjax::options()
+        // opens it at kingdom scope for a definer OR a granter, so the tile asks the same two
+        // model questions -- never a re-derived permission check.
+        $this->data['CanBonusCredits'] = $uid > 0 && $this->can_open_kingdom_bonus_credits($uid, (int)$id);
+        // Court Planner and the Recommendations Manager. Both destinations (the profile's
+        // Admin Tasks tab and Recommendations::manage()) gate on Court::can_manage().
+        $this->load_model('Court');
+        $this->data['CanManageCourt'] = $uid > 0 && $this->Court->can_manage($uid, (int)$id, 0);
+        $this->load_model('Survey');
+        $this->data['CanViewSurveys'] = $uid > 0 && $this->Survey->can_view_results($uid, 'kingdom', (int)$id);
+        // The officer wizard needs to know which holder is the viewer, so Vacate, Retire
+        // and Transition can warn before someone ends their own office.
+        $this->data['CurrentUserId'] = $uid;
+
+        // Qualification tests (Walker) moved here from the Kingdom profile's Admin
+        // Tasks tab. The four capabilities are separate on purpose: a subject-matter
+        // expert on the test-manager list may write questions without being able to
+        // change pass criteria or push a draft live.
+        $this->load_model('QualTest');
+        $qtCaps = $this->QualTest->capabilities($uid, (int)$id);
+        $this->data['CanManageTests']       = $uid > 0 && in_array(true, $qtCaps, true);
+        $this->data['CanConfigTests']       = $uid > 0 && $qtCaps['Config'];
+        $this->data['CanEditTestQuestions'] = $uid > 0 && $qtCaps['Questions'];
+        $this->data['CanPublishTests']      = $uid > 0 && $qtCaps['Publish'];
+        $this->data['CanViewTestResults']   = $uid > 0 && $qtCaps['Results'];
+
+        // One config read serves the qual-test toggles and AwardRecsPublic below.
+        $knConfigs = Common::get_configs($id, CFG_KINGDOM);
+        $this->data['QualTestReeveEnabled'] = isset($knConfigs['QualTestReeveEnabled'])
+            ? (bool)(int)$knConfigs['QualTestReeveEnabled']['Value']
+            : false;
+        $this->data['QualTestCorporaEnabled'] = isset($knConfigs['QualTestCorporaEnabled'])
+            ? (bool)(int)$knConfigs['QualTestCorporaEnabled']['Value']
+            : false;
+        $this->data['AwardRecsPublic'] = isset($knConfigs['AwardRecsPublic'])
+            ? (bool)(int)$knConfigs['AwardRecsPublic']['Value'] : true;
+
+        // Admin data for the revised template
+        $this->data['AdminInfo']       = [];
+        $this->data['AdminConfig']     = [];
+        $this->data['AdminParkTitles'] = [];
+        $this->data['AdminAwards']     = [];
+        if ($this->data['CanEditKingdom'] || $this->data['CanManageLifecycle']) {
+            $parentKingdomId   = (int)($kd['KingdomInfo']['ParentKingdomId'] ?? 0);
+            $parentKingdomName = '';
+            if ($parentKingdomId > 0) {
+                $parentKingdomName = $this->Kingdom->get_kingdom_name($parentKingdomId);
+            }
+            $this->data['AdminInfo'] = [
+                'Name'             => $kd['KingdomInfo']['KingdomName']  ?? '',
+                'Abbreviation'     => $kd['KingdomInfo']['Abbreviation'] ?? '',
+                'Description'      => $kd['KingdomInfo']['Description']  ?? '',
+                'Url'              => $kd['KingdomInfo']['Url']          ?? '',
+                'IsPrincipality'   => !empty($kd['KingdomInfo']['IsPrincipality']),
+                'ParentKingdomId'  => $parentKingdomId,
+                'ParentKingdomName' => $parentKingdomName,
+                'Active'           => $kd['KingdomInfo']['Active'] ?? 'Active',
+            ];
+        }
+        if ($this->data['CanEditConfig']) {
+            // ConfigRegistry is the allow-list AND the presentation contract: a key it does
+            // not know is not emitted at all (ork_configuration also holds stale keys and
+            // internal pointers such as ledger account ids), and every key it does know
+            // arrives with a label, help text, a control type, its allowed values and a
+            // group, so no label map belongs in the template.
+            //
+            // Emitted as a list rather than a key => row map because the modal iterates it
+            // with forEach(); FilterKnown() returns the keys in registry group order and
+            // array_values() preserves that order.
+            $this->load_model('ConfigRegistry');
+            $settings = $this->ConfigRegistry->filter_known($kd['KingdomConfiguration'] ?? []);
+            // It only affects Voting Eligibility, so it is hidden where there are no voting rules.
+            $this->load_model('Reports');
+            if (!in_array((int)$id, $this->Reports->supported_voting_kingdom_ids(), true)) {
+                unset($settings['CountOnlineAttendance']);
+            }
+            $this->data['AdminConfig']     = array_values($settings);
+        }
+        if ($this->data['CanManageParkTitles']) {
+            $this->data['AdminParkTitles'] = array_values($kd['ParkTitles'] ?? []);
+        }
+        if ($this->data['CanManageAwards']) {
+            // Retired awards included: the modal shows them struck through, with the button
+            // that brings them back. GetKingdomDetails lists only the active ones.
+            $allAwards   = $this->Kingdom->GetAwardList(['IsLadder' => 'Both', 'IsTitle' => 'Both', 'KingdomId' => (int)$id, 'IncludeDisabled' => true]);
+            $rawAwards   = $allAwards['Awards'] ?? [];
+            $adminAwards = [];
+            foreach ($rawAwards as $kawId => $aw) {
+                $adminAwards[] = [
+                    'KingdomAwardId'   => (int)$kawId,
+                    'KingdomAwardName' => $aw['KingdomAwardName']  ?? '',
+                    'AwardId'          => (int)($aw['AwardId']     ?? 0),
+                    'AwardName'        => $aw['AwardName']         ?? '',
+                    'IsLadder'         => (int)($aw['IsLadder']    ?? 0),
+                    // OfficialIsLadder is deliberately distinct from IsLadder above:
+                    // IsLadder is the EFFECTIVE flag (1 for a kingdom's own
+                    // ladder-ified awards too), while this is 1 only for the 16
+                    // standard Amtgard orders. The Manage Awards modal locks the
+                    // Ladder/Max Rank controls on this flag, never on IsLadder --
+                    // locking a kingdom's own ladder would be wrong.
+                    // Fails CLOSED (locked), not open: an absent key here (never
+                    // observed against real GetAwardList output, which always
+                    // supplies this key) must never be misread as "not official."
+                    'OfficialIsLadder' => (int)($aw['OfficialIsLadder'] ?? 1),
+                    'MaxLevel'         => (int)($aw['MaxLevel']    ?? 0),
+                    'ReignLimit'       => (int)($aw['ReignLimit']  ?? 0),
+                    'MonthLimit'       => (int)($aw['MonthLimit']  ?? 0),
+                    'IsTitle'          => (int)($aw['IsTitle']     ?? 0),
+                    'TitleClass'       => (int)($aw['TitleClass']  ?? 0),
+                    // classifyAward() in _kingdom_admin_modals.tpl buckets every row by
+                    // Peerage first. Omitting it here made that test read undefined on
+                    // every award, so Knighthoods and Associate Titles fell through to
+                    // "Offices & Other" and each Paragon was filed -- and labelled to a
+                    // Monarch -- as a Masterhood. Kingdom::GetAwardList() has always
+                    // returned it; it just was not being carried across.
+                    'Peerage'          => (string)($aw['Peerage']  ?? ''),
+                    // Soft delete: kingdomaward.disabled. A retired award still exists and
+                    // still has grants hanging off it, so the modal has to be able to show
+                    // it struck through rather than pretend it was never there.
+                    'Disabled'         => (int)($aw['Disabled']    ?? 0),
+                ];
+            }
+            $this->data['AdminAwards'] = $adminAwards;
+
+            $this->load_model('Award');
+            $sysAwardResult = $this->Award->GetAwardList(['IsLadder' => null, 'IsTitle' => null, 'OfficerRole' => 'Awards']);
+            $sysAwards = [];
+            if (($sysAwardResult['Status']['Status'] ?? 1) == 0) {
+                foreach ($sysAwardResult['Awards'] as $sa) {
+                    $sysAwards[] = ['AwardId' => (int)$sa['AwardId'], 'Name' => $sa['AwardName'] ?? $sa['KingdomAwardName']];
+                }
+                usort($sysAwards, function ($a, $b) {
+                    return strcasecmp($a['Name'], $b['Name']);
+                });
+            }
+            $this->data['SystemAwards'] = $sysAwards;
+        }
+
+        // The template reads these; before this they were never assigned on the
+        // Admin route, so the hero art fell back to the placeholder, both hero
+        // counters and all four trend cards rendered 0, and the Parks admin table
+        // and every park-title select built from KaConfig came up empty.
+        $this->data['kingdom_info'] = $this->Kingdom->get_kingdom_shortinfo($id);
+
+        $dash = $this->Kingdom->get_admin_dashboard((int)$id);
+        $this->data['AdminDashboard'] = $dash;
+        $this->data['ActiveParkCount'] = $dash['Standing']['Parks'];
+        $this->data['ActivePlayers']   = $dash['Standing']['ActivePlayers'];
+        $this->data['TotalAttendance'] = $dash['Standing']['AttendanceYtd'];
+
+        $this->data['ParkTitleId_options'] = [];
+        foreach ($kd['ParkTitles'] ?? [] as $pt) {
+            $this->data['ParkTitleId_options'][$pt['ParkTitleId']] = $pt['Title'];
+        }
+
+        $this->data['park_edit_lookup'] = [];
+        $rawParks = $this->Kingdom->get_parks($id);
+        foreach (($rawParks['Parks'] ?? []) as $p) {
+            $this->data['park_edit_lookup'][(int)$p['ParkId']] = [
+                'ParkId'       => (int)$p['ParkId'],
+                'Name'         => $p['Name'],
+                'Abbreviation' => $p['Abbreviation'] ?? '',
+                'ParkTitleId'  => (int)($p['ParkTitleId'] ?? 0),
+                'Active'       => $p['Active'],
+            ];
+        }
+    }
+
+    /**
+     * Kingdom admin console.
+     */
+    public function kingdom($id = null)
+    {
+        $this->load_kingdom_admin_data($id);
+        $this->template = '../revised-frontend/Admin_kingdom.tpl';
     }
 
     public function park($id = null)
@@ -1976,8 +2333,94 @@ class Controller_Admin extends Controller
         }
         $this->data[ 'page_title' ] = "Admin: " . $this->data['ParkInfo']['ParkName'];
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        $this->data['CanResetWaivers'] = $this->admin_can_reset_waivers($_uid);
+
+        // Front door for Admin_park.tpl, the same one Admin::kingdom() and
+        // Admin::resetwaivers() apply to the kingdom console: without it the whole park
+        // admin page was served to ANY logged-in player for ANY park id. Park standing is
+        // accepted alongside kingdom standing because this console is the park officers'
+        // own page, not just the kingdom's view of it.
+        //
+        // Court Planner and Bonus Credits holders are admitted too: each has a tile here and
+        // nowhere else to reach it from the console. Kingdom standing is the OFFICER half
+        // (has_kingdom_officer_standing) rather than the whole kingdom front door,
+        // because the rest of that door -- qualification tests, kingdom court, kingdom bonus
+        // credits -- has no tile on a park's console.
+        $_standingKingdomId = (int)($this->data['ParkInfo']['KingdomId'] ?? 0);
+        // has_park_admin_standing() (base Controller, shared with the nav) is
+        // park.details.edit OR park court OR park bonus credits.
+        if (!$this->can_open_park_console($_uid, (int)$id, $_standingKingdomId)) {
+            header('Location: ' . UIR);
+            exit;
+        }
+        $_officerStanding = $this->Authorization->has_permission_or_authority($_uid, 'park.details.edit', 'park', (int)$id, AUTH_EDIT)
+            || $this->has_kingdom_officer_standing($_uid, $_standingKingdomId);
+        $this->load_model('Court');
+        $this->load_model('BonusCredit');
+        $_canCourt = $_uid > 0 && valid_id($_standingKingdomId) && $this->Court->can_manage($_uid, $_standingKingdomId, (int)$id);
+        $_canBonus = $_uid > 0 && $this->BonusCredit->can_grant($_uid, (int)$id);
+        $this->data['HasOfficerStanding'] = $_officerStanding;
+        $this->data['CanManageCourt']     = $_canCourt;
+        // Same model check the park profile's Bonus Credits button and
+        // BonusCreditAjax::options() at park scope both use.
+        $this->data['CanBonusCredits']    = $_canBonus;
+        $this->load_model('Survey');
+        $this->data['CanViewSurveys']     = $_uid > 0 && $this->Survey->can_view_results($_uid, 'park', (int)$id);
+        // Manage Officers used to be implied by the front door. The wizard's first call
+        // (OfficerAdminAjax 'list') is the 'set' family at park scope @AUTH_EDIT, so the
+        // tile asks exactly that.
+        $this->load_model('OfficerPosition');
+        $this->data['CanManageParkOfficers'] = $_uid > 0 && $this->Authorization->has_permission_or_authority(
+            $_uid,
+            $this->OfficerPosition->permission_key_for('set', (int)$id),
+            'park',
+            (int)$id,
+            AUTH_EDIT
+        );
+        // The history-write gate itself, for Manage Officers' Correct the Rolls tab
+        // and its "Start date unknown" nudge (see load_kingdom_admin_data()).
+        $this->data['CanEditOfficerHistory'] = $this->OfficerPosition->can_edit_history_for($_uid, $_standingKingdomId, (int)$id);
+        // Admin::roles() opens for whoever may hand roles out here; permissionsgrid()
+        // accepts @AUTH_EDIT or an ORK admin.
+        $this->load_model('RBACService');
+        $this->data['CanManageParkAuth'] = $_uid > 0 && $this->RBACService->may_assign_roles($_uid, 'park', (int)$id, $_standingKingdomId);
+        $this->data['CanViewParkAuth']   = $_uid > 0 && (
+            $this->Authorization->has_permission_or_authority($_uid, 'park.auth.manage', 'park', (int)$id, AUTH_EDIT)
+            || $this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)
+        );
+        $this->data['CurrentUserId'] = $_uid;
+        foreach ($this->daily_capabilities($_uid, 'park', (int)$id) as $_flag => $_can) {
+            $this->data[$_flag] = $_can;
+        }
+
+        // Park standing + work queue, the park mirror of the kingdom console's
+        // AdminDashboard. Loaded AFTER the front door above on purpose: these are
+        // membership and waiver counts for a specific park, so nothing should
+        // compute them for a visitor who is about to be redirected home.
+        $this->data['ParkAdminDashboard'] = $this->Park->get_admin_dashboard((int)$id);
+
+        // What the console's Edit Park Details / Heraldry / Park Days modals render
+        // from. get_park_info() above is GetParkShortInfo -- name, abbreviation,
+        // kingdom and the heraldry FLAG, nothing else -- so without this the detail
+        // fields would open blank, the heraldry preview would have no URL, and the
+        // park-day panel would have nothing to list. Same call Park::profile() makes
+        // for the same three field sets, so the console and the profile cannot drift.
+        $_parkDetails = $this->Park->get_park_details((int)$id);
+        $this->data['ParkDetails']  = $_parkDetails['ParkInfo'] ?? [];
+        $this->data['ParkDays']     = $_parkDetails['ParkDays']['ParkDays'] ?? [];
+        $this->data['ParkHeraldry'] = $_parkDetails['Heraldry'] ?? [];
+
+        // Gate the tile on exactly what the tile's OWN endpoint checks, and nothing
+        // more. The console's Reset Waivers modal posts to ParkAjax .../resetwaivers,
+        // which calls Player::ResetWaivers -- and that accepts a park officer outright
+        // (park.details.edit, or a legacy park EDIT row). admin_can_reset_waivers() asks
+        // the domain that same question, so it is the correct and complete gate.
+        //
+        // Do not also require has_kingdom_admin_standing(): that is Admin::resetwaivers()'s
+        // rule, not this modal's, and it would hide the tile from park-only officers whom
+        // the endpoint accepts.
+        $this->data['CanResetWaivers'] = $this->admin_can_reset_waivers($_uid, 'park', (int)$id);
         $this->data['CanPrintScrolls'] = $this->admin_can_print_scrolls($_uid, AUTH_PARK, (int) $id);
+        $this->template = '../revised-frontend/Admin_park.tpl';
     }
 
     public function new_player_attendance()
@@ -2012,7 +2455,10 @@ class Controller_Admin extends Controller
         $this->template = 'Admin_inactivekingdoms.tpl';
         $this->load_model('Admin');
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        if (!$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+        // RBAC key first, legacy admin row as the fallback -- has_permission_or_authority()
+        // at global scope resolves to exactly the old HasAuthority(uid, AUTH_ADMIN, 0,
+        // AUTH_ADMIN) call when the key is absent, so no existing admin loses access.
+        if (!$this->Authorization->has_permission_or_authority($_uid, 'global.kingdom.manage', 'global', 0, AUTH_ADMIN)) {
             header('Location: ' . UIR . 'Admin');
             exit;
         }
@@ -2027,7 +2473,7 @@ class Controller_Admin extends Controller
         $this->template = 'Admin_inactiveparks.tpl';
         $this->load_model('Admin');
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        if (!$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+        if (!$this->Authorization->has_permission_or_authority($_uid, 'global.kingdom.manage', 'global', 0, AUTH_ADMIN)) {
             header('Location: ' . UIR . 'Admin');
             exit;
         }
@@ -2212,6 +2658,23 @@ class Controller_Admin extends Controller
             exit;
         }
 
+        // This route renders Admin_kingdom.tpl / the park equivalent below, so it needs the
+        // same front-door check Admin::kingdom() applies -- without it the whole admin page
+        // (kingdom details, park summary, Reports list) was served to any logged-in player
+        // at a second URL, even though reset_waivers itself correctly refused.
+        $_uid = (int)($this->session->user_id ?? 0);
+        if ($type === 'kingdom') {
+            $_standingKingdomId = (int)$id;
+        } else {
+            $this->load_model('Park');
+            $_pi = $this->Park->get_park_info($id);
+            $_standingKingdomId = (int)($_pi['ParkInfo']['KingdomId'] ?? 0);
+        }
+        if (!$this->has_kingdom_admin_standing($_uid, $_standingKingdomId)) {
+            header('Location: ' . UIR);
+            exit;
+        }
+
         $request = array('Token' => $this->session->token);
         if ($type == 'kingdom') {
             $request['KingdomId'] = $id;
@@ -2235,30 +2698,32 @@ class Controller_Admin extends Controller
             $this->data['Error'] = $r['Error'] . ':<p>' . $r['Detail'];
         }
 
+        // Re-render the console by DELEGATING to the method that owns it, rather than
+        // re-assembling a subset of its data here.
+        //
+        // Delegating leaves exactly ONE place that assembles each console, so the next
+        // key added to either one cannot be missed here. Both delegates re-run their own
+        // front door, which is strictly narrower than or equal to the kingdom-standing
+        // check above, and both are idempotent reads.
+        //
+        // Message/Error are captured and re-applied AFTER the delegate: the outcome of
+        // the reset is the whole point of this route, and the delegates splat
+        // get_kingdom_details()/get_park_info() straight into $this->data, so a future
+        // key of either name in those payloads would silently eat the notice.
+        $_notice      = $this->data['Message'] ?? null;
+        $_noticeError = $this->data['Error']   ?? null;
+
         if ($type == 'kingdom') {
-            $this->kingdom_route($id);
-            $r = $this->Kingdom->get_kingdom_details($id);
-            foreach ($r as $key => $detail) {
-                $this->data[$key] = $detail;
-            }
-            $this->data['page_title'] = "Admin: " . $this->data['KingdomInfo']['KingdomName'];
-            $this->data['IsPrinz'] = $this->data['KingdomInfo']['IsPrincipality'];
-            $r = $this->Kingdom->get_park_summary($id);
-            $this->data['park_summary'] = $r;
-            $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-            $this->set_admin_kingdom_auth_flags($_uid, (int)$id);
-            $this->template = 'Admin_kingdom.tpl';
+            $this->kingdom($id);
         } elseif ($type == 'park') {
-            $this->park_route($id);
-            $r = $this->Park->get_park_info($id);
-            foreach ($r as $key => $detail) {
-                $this->data[$key] = $detail;
-            }
-            $this->data['page_title'] = "Admin: " . $this->data['ParkInfo']['ParkName'];
-            $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-            $this->data['CanResetWaivers'] = $this->admin_can_reset_waivers($_uid);
-            $this->data['CanPrintScrolls'] = $this->admin_can_print_scrolls($_uid, AUTH_PARK, (int) $id);
-            $this->template = 'Admin_park.tpl';
+            $this->park($id);
+        }
+
+        if ($_notice !== null) {
+            $this->data['Message'] = $_notice;
+        }
+        if ($_noticeError !== null) {
+            $this->data['Error'] = $_noticeError;
         }
     }
 
@@ -2266,7 +2731,7 @@ class Controller_Admin extends Controller
     {
         $this->template = 'Admin_serverhealth.tpl';
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        if (!$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+        if (!$this->Authorization->has_permission_or_authority($_uid, 'global.health.view', 'global', 0, AUTH_ADMIN)) {
             header('Location: ' . UIR . 'Admin');
             exit;
         }
@@ -2300,7 +2765,7 @@ class Controller_Admin extends Controller
         }
         if (!$loginOnly) {
             $uid = (int)($this->session->user_id ?? 0);
-            if (!$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            if (!$this->Authorization->has_permission_or_authority($uid, 'global.health.view', 'global', 0, AUTH_ADMIN)) {
                 echo json_encode(['status' => 5, 'error' => 'Unauthorized']);
                 exit;
             }
@@ -2319,7 +2784,28 @@ class Controller_Admin extends Controller
             exit;
         }
         $uid = (int)($this->session->user_id ?? 0);
-        if (!$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+        // Per-arm RBAC key, legacy admin row as the fallback. One blanket AUTH_ADMIN gate
+        // made every global.* key the domain already honours unreachable from the console;
+        // keying the gate by action keeps the grants separate, so a holder of
+        // global.health.view reaches the diagnostics arms without also reaching the player
+        // and kingdom arms. An arm with no registry key of its own stays admin-only.
+        $ajaxPermKeys = [
+            'banplayer'                     => 'global.player.ban',
+            'createkingdom'                 => 'global.kingdom.manage',
+            // Create Kingdom's abbreviation pre-check: a read-only helper for createkingdom.
+            'checkabbr'                     => 'global.kingdom.manage',
+            'serverhealth_stats'            => 'global.health.view',
+            'serverhealth_fs_check'         => 'global.health.view',
+            'serverhealth_memcache_check'   => 'global.health.view',
+            'serverhealth_opcache_check'    => 'global.health.view',
+            'serverhealth_weather_refresh'  => 'global.health.view',
+            'serverhealth_weather_stats'    => 'global.health.view',
+        ];
+        $ajaxPermKey = $ajaxPermKeys[(string)$action] ?? null;
+        $allowed = $ajaxPermKey !== null
+            ? $this->Authorization->has_permission_or_authority($uid, $ajaxPermKey, 'global', 0, AUTH_ADMIN)
+            : $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+        if (!$allowed) {
             echo json_encode(['status' => 5, 'error' => 'Unauthorized']);
             exit;
         }
@@ -2713,19 +3199,26 @@ class Controller_Admin extends Controller
         $this->template = '../revised-frontend/StateOfAmtgard_index.tpl';
     }
 
-    private function admin_can_reset_waivers(int $uid): bool
+    /**
+     * Player::ResetWaivers' own check, asked through the model so tile and endpoint agree.
+     *
+     * $scope must be the scope the reset will actually be submitted under: a park reset is
+     * authorized against the park, never against its kingdom.
+     */
+    private function admin_can_reset_waivers(int $uid, string $scope, int $scopeId): bool
     {
-        return $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+        $this->load_model('Player');
+        return $this->Player->may_reset_waivers($uid, $scope, $scopeId);
     }
 
     private function admin_can_edit_kingdom_reports(int $uid, int $kingdomId): bool
     {
-        return $uid > 0 && $this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdomId, AUTH_EDIT);
+        return $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'kingdom', $kingdomId, AUTH_EDIT);
     }
 
     private function set_admin_kingdom_auth_flags(int $uid, int $kingdomId): void
     {
-        $this->data['CanResetWaivers'] = $this->admin_can_reset_waivers($uid);
+        $this->data['CanResetWaivers'] = $this->admin_can_reset_waivers($uid, 'kingdom', $kingdomId);
         $this->data['CanEditKingdomReports'] = $this->admin_can_edit_kingdom_reports($uid, $kingdomId);
         $this->data['CanPrintScrolls'] = $this->admin_can_print_scrolls($uid, AUTH_KINGDOM, $kingdomId);
     }
@@ -2818,5 +3311,4 @@ class Controller_Admin extends Controller
             header('X-Ork-Court-Lines: ' . $courtLines);
         }
     }
-
 }

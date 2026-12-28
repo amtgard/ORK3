@@ -22,6 +22,11 @@ class Model_Survey extends Model
         return $this->_survey()->canCreate($uid, $scopeType, $scopeId);
     }
 
+    public function can_view_results(int $uid, string $scopeType, int $scopeId): bool
+    {
+        return $this->_survey()->canViewResults($uid, $scopeType, $scopeId);
+    }
+
     public function can_manage(int $uid, array $surveyRow): bool
     {
         return $this->_survey()->canManage($uid, $surveyRow);

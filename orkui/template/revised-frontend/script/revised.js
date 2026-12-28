@@ -39,7 +39,270 @@ function tnRankPaint(wrap, prefix, held, selected) {
 function tnRankPillInner(prefix, r) {
     return '<span class="' + prefix + '-rank-num">' + r + '</span>';
 }
-if (typeof window !== 'undefined') { window.tnRankPaint = tnRankPaint; window.tnRankPillInner = tnRankPillInner; }
+/* An award's ladder height, from the server. Never guess it from the award's
+   NAME: 82 kingdom awards contain the word "zodiac" (case-insensitively), and
+   a kingdom's own 5-rank ladder whose name happens to contain it is not a
+   twelve-month order. */
+function tnRankMaxFor(optEl) {
+    var m = optEl ? parseInt(optEl.dataset.maxRank, 10) : 0;
+    return (m > 0 && m <= 12) ? m : 10;
+}
+/* Recognition past the top of a ladder. Appended only when the player is already
+   at or above max, and it submits rank 0 — never max + 1, so no grant ever
+   carries a rank above the award's max. Safe to call on every rebuild: any
+   existing star is removed first, so switching the selected award back and
+   forth never leaves two behind. Pass onSelect only where the wrap has no
+   delegated pill click of its own. */
+function tnRankStar(wrap, prefix, maxRank, currentRank, onSelect) {
+    if (!wrap) return;
+    var old = wrap.querySelector('.' + prefix + '-rank-star');
+    if (old) old.parentNode.removeChild(old);
+    if (!(currentRank >= maxRank)) return;
+
+    var star = document.createElement('div');
+    star.className = prefix + '-rank-pill ' + prefix + '-rank-star';
+    star.dataset.rank = '0';
+    star.setAttribute('data-tip', 'The standard cap for this award is ' + maxRank + ' — but don\'t let that stop you from recognizing someone!');
+    star.innerHTML = '<span class="' + prefix + '-rank-num">&#10033;</span>';
+    if (onSelect) star.addEventListener('click', onSelect);
+    wrap.appendChild(star);
+}
+/* Order of the Zodiac (award_id 30) is the one monthly-ladder award --
+   Award::IsMonthlyLadder() server-side defines it as this exact id, never a
+   name guess (a name guess is exactly the bug tnRankMaxFor's own comment
+   above retired for max rank: 82 kingdom awards contain the word "zodiac").
+   Accepts EITHER an <option>/element or a bare award id. This is the ONE place
+   the rule is spelled client-side. */
+var ZODIAC_AWARD_ID = 30;
+function tnIsMonthly(awardIdOrEl) {
+    if (awardIdOrEl && typeof awardIdOrEl === 'object' && typeof awardIdOrEl.getAttribute === 'function') {
+        return parseInt(awardIdOrEl.getAttribute('data-award-id'), 10) === ZODIAC_AWARD_ID;
+    }
+    return parseInt(awardIdOrEl, 10) === ZODIAC_AWARD_ID;
+}
+/* Whether a ladder <option> should show the "Ladder Award" badge.
+   Keyed off award IDENTITY, never the display string: the old
+   name-substring test ('mask', 'zodiac', 'walker', ...) matched any
+   kingdom-raised ladder whose NAME merely contains one of those words and
+   silently stripped its badge -- the same name-guessing anti-pattern
+   tnRankMaxFor's comment above retired for max rank. */
+var TN_NO_BADGE_AWARD_IDS = [28, 29, 30, 31, 32, 33]; // Jovius, Mask, Zodiac, Walker, Hydra, Griffin
+function tnShowLadderBadge(optEl) {
+    if (!optEl) return false;
+    if (optEl.getAttribute('data-is-ladder') !== '1') return false;
+    var awardId = parseInt(optEl.getAttribute('data-award-id'), 10) || 0;
+    return TN_NO_BADGE_AWARD_IDS.indexOf(awardId) === -1;
+}
+/* The real system award id of a <select>'s currently chosen <option> --
+   reads .selectedIndex directly rather than re-querying by value/award-id,
+   so it is never subject to the data-award-id="0" trap every Kingdom
+   Ladder Award option shares (see tnRankMaxFor's callers). */
+function tnRealAwardId(selectEl) {
+    var opt = selectEl ? selectEl.options[selectEl.selectedIndex] : null;
+    return opt ? (parseInt(opt.getAttribute('data-award-id'), 10) || 0) : 0;
+}
+/* Held rank for the selected award. Kingdom ladders all carry data-award-id="0",
+   so they must be looked up by kingdomaward id -- the <option>'s own value.
+   Player::GetAwardMaxRanks() returns ONE flat map with two key spaces:
+     int award_id          -- present only when award_id > 0, still MAX()ed
+                              across kingdomawards so a kingdom transfer keeps
+                              the rank
+     'k' . kingdomaward_id -- present for EVERY row
+   There is no key 0 any more: it used to collapse all 17 award_id = 0 kingdom
+   ladders into one bucket, so a player at Owl rank 4 opening the Fox picker
+   saw ranks 1-4 painted green and was hard-blocked for an award they had
+   never held.
+
+   Pass the ALREADY-SELECTED <option>. Never re-look the option up by
+   data-award-id: every kingdom ladder shares "0", so a re-query resolves to
+   the FIRST kingdom ladder in the list rather than the one actually chosen --
+   the same trap tnRankMaxFor's callers document. */
+function tnRankHeldFor(optEl, ranksMap) {
+    if (!optEl || !ranksMap) return 0;
+    var awardId        = parseInt(optEl.getAttribute('data-award-id'), 10) || 0;
+    var kingdomAwardId = parseInt(optEl.value, 10) || 0;
+    // award_id 0 or absent -> the kingdomaward key is the only one that exists.
+    if (awardId <= 0) return parseInt(ranksMap['k' + kingdomAwardId], 10) || 0;
+    return parseInt(ranksMap[awardId], 10) || 0;
+}
+/* ============================================================
+   Month pills -- the shared renderer for a monthly ladder (Zodiac only,
+   see tnIsMonthly above). Order of the Zodiac is granted once per calendar
+   month, so its twelve positions are months, not ranks: this builds
+   J F M A M J J A S O N D into `wrap` (full month name in data-tip) and
+   wires each pill's click to `onSelect(month)`, then returns true.
+   Returns false -- and leaves `wrap` untouched -- for any other award, so
+   every builder uses this as a one-line guard in front of its normal
+   numbered-pill loop:
+       if (tnRankMonths(wrap, prefix, awardIdOrOpt, verb, onSelect)) return;
+       ...existing numbered-pill loop + tnRankStar call...
+   That early return is what suppresses the star pill for Zodiac: a
+   monthly award has no top, so "recognition past the top" is meaningless
+   and the caller's own tnRankStar call is simply never reached.
+
+   A held month stays selectable -- a second December is a legitimate
+   grant (35 players already hold duplicates), so this only ever
+   INDICATES a held month (green pill, repeat-confirmation tip), never
+   disables it. Which months are held is read from `wrap`'s own
+   data-held-months attribute ("3,12,12" -> months 3 and 12, 12 twice).
+   The four Player-profile wraps (grant / recommend / edit / reconcile)
+   are server-stamped with that attribute in Playernew_index.tpl, so they
+   need nothing at runtime. The four Kingdom and Park pickers choose their
+   player at runtime and so fetch the months, then write them through the
+   shared tnRankSetHeldMonths() rather than hand-writing setAttribute.
+   ============================================================ */
+/* Stamp a player's held Zodiac months onto a pill wrap. The ONE place the
+   attribute tnRankMonths reads is written at runtime.
+   null/undefined means the caller has nothing to say, so a server-stamped
+   value (the Playernew_index.tpl wraps) is left alone. An empty ARRAY is a
+   real answer -- the chosen player holds no months -- and MUST be written,
+   because the Kingdom and Park wraps are reused singletons: skipping the
+   write there would leave the previously chosen player's months on screen. */
+function tnRankSetHeldMonths(wrap, months) {
+    if (!wrap) return;
+    if (!Array.isArray(months)) return;
+    wrap.setAttribute('data-held-months', months.join(','));
+}
+/* `awardIdOrOpt` is the selected <option> or the bare award id -- tnIsMonthly
+   accepts either. */
+function tnRankMonths(wrap, prefix, awardIdOrOpt, verb, onSelect) {
+    if (!wrap) return false;
+    // Every surface's markup is `<label>Rank <span>…hint…</span></label>`
+    // immediately followed by the pill wrap -- and a monthly award counts
+    // months, not ranks. The label lives in a template (Playernew_index.tpl /
+    // Kingdomnew_index.tpl / Parknew_index.tpl), not owned here, so this
+    // flips only the DOM text node at runtime rather than editing markup.
+    // Guarded to the literal words "Rank"/"Month" so an unexpected
+    // structure is never silently overwritten.
+    var label = wrap.previousElementSibling;
+    var labelText = (label && label.tagName === 'LABEL') ? label.firstChild : null;
+    var monthly = tnIsMonthly(awardIdOrOpt);
+    if (labelText && labelText.nodeType === 3 && /^(Rank|Month)\s*$/.test(labelText.nodeValue)) {
+        labelText.nodeValue = monthly ? 'Month ' : 'Rank ';
+    }
+    // Twelve pills must fit one row (see revised.css for the sizing note);
+    // that layout is scoped to this modifier class so numbered rank-pill
+    // strips elsewhere are never affected.
+    wrap.classList.toggle(prefix + '-rank-pills-monthly', monthly);
+    if (!monthly) return false;
+    var initials = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    var names = ['January', 'February', 'March', 'April', 'May', 'June',
+                 'July', 'August', 'September', 'October', 'November', 'December'];
+    var heldMonths = {};
+    (wrap.getAttribute('data-held-months') || '').split(',').forEach(function(s) {
+        var n = parseInt(s, 10);
+        if (n >= 1 && n <= 12) heldMonths[n] = (heldMonths[n] || 0) + 1;
+    });
+    verb = verb || wrap.getAttribute('data-verb') || 'Award';
+
+    wrap.innerHTML = '';
+    for (var m = 1; m <= 12; m++) {
+        (function(month) {
+            var pill = document.createElement('div');
+            pill.className = prefix + '-rank-pill ' + prefix + '-month-pill';
+            pill.dataset.zodiacMonth = String(month);
+            pill.textContent = initials[month - 1];
+            if (heldMonths[month]) {
+                pill.classList.add('-held');
+                pill.setAttribute('data-tip',
+                    'Player already has a Zodiac for ' + names[month - 1] + '. ' + verb + ' another?');
+            } else {
+                pill.setAttribute('data-tip', names[month - 1]);
+            }
+            if (typeof onSelect === 'function') {
+                pill.addEventListener('click', function(e) {
+                    // Two builders (pn grant/recommend) also have a delegated
+                    // click listener on an ancestor of `wrap` that reads
+                    // dataset.rank and repaints via tnRankPaint; a month pill
+                    // has no dataset.rank, but tnRankPaint would still strip
+                    // the -rank-selected class just set below on bubble.
+                    // Stop it here so month selection owns its own state.
+                    if (e && e.stopPropagation) e.stopPropagation();
+                    wrap.querySelectorAll('.' + prefix + '-month-pill').forEach(function(p) {
+                        p.classList.remove(prefix + '-rank-selected');
+                    });
+                    pill.classList.add(prefix + '-rank-selected');
+                    onSelect(month);
+                });
+            }
+            wrap.appendChild(pill);
+        })(m);
+    }
+    return true;
+}
+/* ------------------------------------------------------------------
+   Award-save response reader.
+
+   Admin/player/{id}/{addaward,updateaward,reconcileaward} renders the full
+   admin HTML page with HTTP 200 on FAILURE -- an unauthorised officer, a Rule-1
+   rankless-ladder rejection and an invalid-month rejection all came back 200,
+   so every caller that branched on resp.ok alone reported "Award added!" with
+   nothing written to the database.
+
+   Those handlers now send Ajax=1 (see tnAwardSavePayload) and the controller
+   answers with the same {status, error} envelope the *Ajax controllers use --
+   status 0 means the row landed. This reads that envelope defensively: a
+   response that is somehow still HTML (an upstream redirect to the login page,
+   a fatal, a stale cached script) is treated as a FAILURE, never as success.
+
+   Resolves to { ok: bool, error: string, data: object (success only) };
+   never rejects.
+------------------------------------------------------------------ */
+function tnAwardSavePayload(fd) {
+    /* The controller's AJAX branch fires on this field and nothing else -- a
+       browser navigation cannot send it. Kept in one function so all four
+       modals stay in step with the server-side check. */
+    fd.append('Ajax', '1');
+    return fd;
+}
+function tnReadAwardSaveResponse(resp, fallbackError) {
+    /* fallbackError is optional and only used when the server reported a
+       failure without a message. It exists because this reader is no longer
+       award-only -- the image-upload, account, dues and qualifications modals
+       route through it too, and "The award could not be saved." is wrong in
+       those. Omitting it keeps the original wording for the four award
+       callers, so their behaviour is unchanged. */
+    var noMessage = (typeof fallbackError === 'string' && fallbackError !== '')
+        ? fallbackError
+        : 'The award could not be saved.';
+    return resp.text().then(function(body) {
+        var d = null;
+        try { d = JSON.parse(body); } catch (e) { d = null; }
+        if (!d || typeof d !== 'object') {
+            return {
+                ok: false,
+                error: resp.ok
+                    ? 'The server did not confirm the save. Reload the page and check before trying again.'
+                    : ('Server returned ' + resp.status + '.')
+            };
+        }
+        if (parseInt(d.status, 10) === 0) {
+            return { ok: true, error: '', data: d };
+        }
+        return {
+            ok: false,
+            error: (typeof d.error === 'string' && d.error.trim() !== '')
+                ? d.error.trim()
+                : noMessage
+        };
+    }).catch(function() {
+        return { ok: false, error: 'The server response could not be read.' };
+    });
+}
+if (typeof window !== 'undefined') {
+    window.tnAwardSavePayload = tnAwardSavePayload;
+    window.tnReadAwardSaveResponse = tnReadAwardSaveResponse;
+    window.tnRankPaint = tnRankPaint;
+    window.tnRankPillInner = tnRankPillInner;
+    window.tnRankMaxFor = tnRankMaxFor;
+    window.tnRankHeldFor = tnRankHeldFor;
+    window.tnRankStar = tnRankStar;
+    window.tnIsMonthly = tnIsMonthly;
+    window.tnRealAwardId = tnRealAwardId;
+    window.tnRankMonths = tnRankMonths;
+    window.tnRankSetHeldMonths = tnRankSetHeldMonths;
+    window.tnShowLadderBadge = tnShowLadderBadge;
+}
 
 /* Highest rank this player already holds of the award behind `opt`.
    Kingdom-original ladders (Order of the Hunter and friends) all carry
@@ -1363,8 +1626,7 @@ if (PnConfig.recError) {
     function pnRecHeldRankForSelected() {
         var opt = pnRecSelectedOpt();
         if (!opt) return 0;
-        var baseAwardId = parseInt(opt.getAttribute('data-award-id'), 10) || 0;
-        return tnHeldRank(PnConfig.awardRanks, opt, baseAwardId);
+        return tnRankHeldFor(opt, PnConfig.awardRanks || {});
     }
     function pnRecWarnEl() { return document.getElementById('pn-rec-warn'); }
     function pnRecShowWarn(msg) {
@@ -1380,7 +1642,14 @@ if (PnConfig.recError) {
     function pnRecRefreshWarn() {
         var opt = pnRecSelectedOpt();
         var cat = pnRecAwardCategory(opt);
-        if (cat === 'ladder') {
+        var baseAwardId = opt ? (parseInt(opt.getAttribute('data-award-id'), 10) || 0) : 0;
+        // Zodiac has no top -- the "already at or above this rank" guard below
+        // compares against a rank, which a calendar month is not, and a held
+        // month is legitimate to recommend again (see tnRankMonths). Its own
+        // pill already indicates a repeat; this banner would be noise.
+        if (cat === 'ladder' && tnIsMonthly(baseAwardId)) {
+            pnRecHideWarn();
+        } else if (cat === 'ladder') {
             var held = pnRecHeldRankForSelected();
             var chosen = parseInt(($('#pn-rec-rank-val').val() || '0'), 10);
             if (held > 0 && chosen > 0 && chosen <= held) {
@@ -1412,9 +1681,14 @@ if (PnConfig.recError) {
         }
         $('#pn-rec-error').hide();
 
-        // Block ladder submissions where rank is at or below current rank held.
         var opt = pnRecSelectedOpt();
-        if (pnRecAwardCategory(opt) === 'ladder') {
+        var baseAwardId = opt ? (parseInt(opt.getAttribute('data-award-id'), 10) || 0) : 0;
+        var monthly = tnIsMonthly(baseAwardId);
+
+        // Block ladder submissions where rank is at or below current rank held.
+        // Does not apply to Zodiac: it has no top, and a repeat month is a
+        // legitimate recommendation, not a mistake to block.
+        if (pnRecAwardCategory(opt) === 'ladder' && !monthly) {
             var held = pnRecHeldRankForSelected();
             var chosen = parseInt(($('#pn-rec-rank-val').val() || '0'), 10);
             if (held > 0 && chosen > 0 && chosen <= held) {
@@ -1424,6 +1698,28 @@ if (PnConfig.recError) {
             }
         }
         // Title duplicates: warning is informational, submission proceeds.
+
+        // pn-recommend-form is a real <form> (native submit, not FormData) --
+        // its Rank field is name="Rank" in the markup, so a Zodiac month must
+        // travel through a separate ZodiacMonth field instead, created once
+        // here and toggled by award type on every submit.
+        var form = document.getElementById('pn-recommend-form');
+        var rankInput = document.getElementById('pn-rec-rank-val');
+        var monthInput = document.getElementById('pn-rec-zodiac-month-val');
+        if (!monthInput && form) {
+            monthInput = document.createElement('input');
+            monthInput.type = 'hidden';
+            monthInput.name = 'ZodiacMonth';
+            monthInput.id = 'pn-rec-zodiac-month-val';
+            form.appendChild(monthInput);
+        }
+        if (monthly) {
+            if (monthInput) monthInput.value = rankInput.value || '';
+            rankInput.removeAttribute('name'); // submit ZodiacMonth, not Rank
+        } else {
+            if (monthInput) monthInput.value = '';
+            rankInput.setAttribute('name', 'Rank'); // restore for a later non-monthly submit
+        }
 
         $('#pn-rec-submit').prop('disabled', true).text('Submitting…');
         $('#pn-recommend-form').submit();
@@ -1451,11 +1747,14 @@ if (PnConfig.recError) {
         var opt = document.querySelector('#pn-rec-award option[value="' + awardId + '"]');
         if (!opt || opt.getAttribute('data-is-ladder') !== '1') return;
         row.style.display = '';
-        var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = document.getElementById('pn-rec-rank-hint');
+        if (tnRankMonths(wrap, 'pn', opt, 'Recommend', function(month) { input.value = month; })) {
+            if (hint) hint.textContent = '— Select the calendar month being recognized. A month the player already holds is highlighted green; recommending it again is fine.';
+            return;
+        }
         if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
-        var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
-        var held      = tnHeldRank(pnAwardRanks, opt, baseAwardId);
+        var maxRank   = tnRankMaxFor(opt);
+        var held      = tnRankHeldFor(opt, pnAwardRanks);
         var suggested = Math.min(held + 1, maxRank);
         // Informational only: never changes the suggested rank above.
         tnSiblingLadderNote(wrap, pnAwardRanks, opt.value, 'pn-rec');
@@ -1477,6 +1776,7 @@ if (PnConfig.recError) {
         }
         tnRankPaint(wrap, 'pn', held, suggested);
         input.value = suggested;
+        tnRankStar(wrap, 'pn', maxRank, held); // pn recommend picker (delegated click below handles it)
     }
     var pnRecRankPillsEl = document.getElementById('pn-rec-rank-pills');
     if (pnRecRankPillsEl) pnRecRankPillsEl.addEventListener('click', function(e) {
@@ -1534,7 +1834,7 @@ if (PnConfig.recError) {
         var info = map[baseAwardId];
         if (!info) return;
 
-        var maxRank  = parseInt(info.MaxRank) || (/zodiac/i.test(opt.textContent) ? 12 : 10);
+        var maxRank  = tnRankMaxFor(opt);
         var rankHeld = (PnConfig.awardRanks || {})[baseAwardId] || 0;
 
         // Branch 1 — player already holds the Master peerage
@@ -1675,7 +1975,11 @@ if (PnConfig.recError) {
         function showError(msg) {
             var el = gid('pn-img-error');
             el.textContent = msg;
-            el.style.display = '';
+            // 'block', not '': .pn-form-error is display:none in revised.css, so
+            // clearing the inline value just falls back to the stylesheet and the
+            // box stays hidden. This modal's error affordance was never visible.
+            // The other three modals on this page already use 'block'.
+            el.style.display = 'block';
         }
 
         window.pnOpenImgModal = function(type) {
@@ -1935,15 +2239,31 @@ if (PnConfig.recError) {
             fd.append('Update', 'Update Media');
             var outName = origImgIsPng ? 'image.png' : 'image.jpg';
             fd.append(imgType === 'photo' ? 'PlayerImage' : 'Heraldry', blob, outName);
-            fetch(UPLOAD_URL, { method: 'POST', body: fd })
+            // Admin/player/{id}/update renders the admin HTML page with HTTP 200
+            // on failure, so resp.ok alone said "uploaded" for a rejected file,
+            // an expired session and a permission failure alike -- and then
+            // reloaded the page back onto the old image. Ask for the {status,
+            // error} envelope instead and only claim success on status 0.
+            fetch(UPLOAD_URL, { method: 'POST', body: tnAwardSavePayload(fd) })
                 .then(function(resp) {
-                    if (!resp.ok) throw new Error('Server returned ' + resp.status);
+                    return tnReadAwardSaveResponse(resp, 'The image could not be uploaded.');
+                })
+                .then(function(res) {
+                    if (!res.ok) {
+                        showStep('pn-img-step-select');
+                        showError('Upload failed: ' + res.error);
+                        return;
+                    }
                     showStep('pn-img-step-success');
                     setTimeout(function() { window.location.reload(); }, 1400);
                 })
                 .catch(function(err) {
+                    // tnReadAwardSaveResponse never rejects, so an HTTP-level
+                    // failure can no longer land here -- this is now only the
+                    // transport dying (offline, DNS, connection reset), which
+                    // has no response and therefore no server message.
                     showStep('pn-img-step-select');
-                    showError('Upload failed: ' + err.message);
+                    showError('Upload failed: ' + ((err && err.message) || 'the server could not be reached.'));
                 });
         }
 
@@ -2085,28 +2405,32 @@ if (PnConfig.recError) {
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving\u2026';
 
-            fetch(SAVE_URL, { method: 'POST', body: fd })
+            function failed(msg) {
+                errEl.textContent = msg;
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+            }
+
+            // Admin/player/{id}/update answers 200-with-the-admin-page on failure.
+            // This used to scrape .error-message out of that HTML, which missed
+            // any failure the page renders differently (and read a login-page
+            // redirect as a clean save). Ask for the {status, error} envelope.
+            fetch(SAVE_URL, { method: 'POST', body: tnAwardSavePayload(fd) })
                 .then(function(resp) {
-                    if (!resp.ok) throw new Error('Server returned ' + resp.status);
-                    return resp.text();
+                    return tnReadAwardSaveResponse(resp, 'The account could not be saved.');
                 })
-                .then(function(html) {
-                    var m = html.match(/<div class=['"]error-message['"][^>]*>([\s\S]*?)<\/div>/i);
-                    if (m) {
-                        var msg = m[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-                        errEl.textContent = msg || 'Save failed.';
-                        errEl.style.display = 'block';
-                        btn.disabled = false;
-                        btn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+                .then(function(res) {
+                    if (!res.ok) {
+                        failed(res.error);
                         return;
                     }
                     window.location.reload();
                 })
                 .catch(function(err) {
-                    errEl.textContent = 'Save failed: ' + err.message;
-                    errEl.style.display = 'block';
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+                    // Only reachable now if fetch() itself rejects: the reader
+                    // resolves on every HTTP outcome, including non-2xx.
+                    failed('Save failed: ' + ((err && err.message) || 'the server could not be reached.'));
                 });
         });
 
@@ -2225,7 +2549,7 @@ if (PnConfig.recError) {
 
     // ---- Add Dues Modal ----
     (function() {
-        if (!PnConfig.canEditAdmin) return;
+        if (!PnConfig.canManageDues) return;
         var DUES_URL = PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/adddues';
 
         function gid(id) { return document.getElementById(id); }
@@ -2343,16 +2667,30 @@ if (PnConfig.recError) {
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving\u2026';
 
-            fetch(DUES_URL, { method: 'POST', body: fd })
+            function failed(msg) {
+                errEl.textContent = msg;
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save"></i> Add Dues';
+            }
+
+            // adddues rejects an invalid player or Kingdom, and add_dues can
+            // reject on its own -- both render the admin page with HTTP 200, so
+            // resp.ok alone reloaded the profile as though the dues had landed.
+            fetch(DUES_URL, { method: 'POST', body: tnAwardSavePayload(fd) })
                 .then(function(resp) {
-                    if (!resp.ok) throw new Error('Server returned ' + resp.status);
+                    return tnReadAwardSaveResponse(resp, 'The dues could not be added.');
+                })
+                .then(function(res) {
+                    if (!res.ok) {
+                        failed(res.error);
+                        return;
+                    }
                     window.location.reload();
                 })
                 .catch(function(err) {
-                    errEl.textContent = 'Save failed: ' + err.message;
-                    errEl.style.display = 'block';
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-save"></i> Add Dues';
+                    // Reader never rejects; this is a dead transport only.
+                    failed('Save failed: ' + ((err && err.message) || 'the server could not be reached.'));
                 });
         });
     })();
@@ -2450,28 +2788,29 @@ if (PnConfig.recError) {
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving\u2026';
 
-            fetch(SAVE_URL, { method: 'POST', body: fd })
+            function failed(msg) {
+                errEl.textContent = msg;
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+            }
+
+            // Same 200-on-failure page as the account modal, and the same
+            // reason the .error-message scrape was not good enough.
+            fetch(SAVE_URL, { method: 'POST', body: tnAwardSavePayload(fd) })
                 .then(function(resp) {
-                    if (!resp.ok) throw new Error('Server returned ' + resp.status);
-                    return resp.text();
+                    return tnReadAwardSaveResponse(resp, 'The qualifications could not be saved.');
                 })
-                .then(function(html) {
-                    var m = html.match(/<div class=['"]error-message['"][^>]*>([\s\S]*?)<\/div>/i);
-                    if (m) {
-                        var msg = m[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-                        errEl.textContent = msg || 'Save failed.';
-                        errEl.style.display = 'block';
-                        btn.disabled = false;
-                        btn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+                .then(function(res) {
+                    if (!res.ok) {
+                        failed(res.error);
                         return;
                     }
                     window.location.reload();
                 })
                 .catch(function(err) {
-                    errEl.textContent = 'Save failed: ' + err.message;
-                    errEl.style.display = 'block';
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+                    // Reader never rejects; this is a dead transport only.
+                    failed('Save failed: ' + ((err && err.message) || 'the server could not be reached.'));
                 });
         });
     })();
@@ -2583,10 +2922,6 @@ if (PnConfig.recError) {
         if (gid('pn-award-select')) awInitPicker(gid('pn-award-select'));
 
         // ---- Award Select Change ----
-        // Ladders that get no "Ladder Award" badge, by award id (not by name, which
-        // kingdoms rename): Jovius 28, Mask 29, Zodiac 30, Walker of the Middle 31,
-        // Hydra 32, Griffin 33.
-        var pnNoBadgeAwardIds = [28, 29, 30, 31, 32, 33];
         gid('pn-award-select').addEventListener('change', function() {
             var opt      = this.options[this.selectedIndex];
             var isLadder = (opt.getAttribute('data-is-ladder') == '1');
@@ -2594,7 +2929,8 @@ if (PnConfig.recError) {
             var isCustomAward = opt.getAttribute('data-custom-award') === '1' || opt.text === 'Custom Award';
             var isCustomTitle = opt.getAttribute('data-custom-title') === '1' || opt.text === 'Custom Title';
             var needsCustomName = isCustomAward || isCustomTitle;
-            var showBadge = isLadder && pnNoBadgeAwardIds.indexOf(awardId) === -1;
+            // Identity, not the display string -- see tnShowLadderBadge.
+            var showBadge = tnShowLadderBadge(opt);
 
             gid('pn-award-custom-row').style.display  = needsCustomName ? '' : 'none';
             var labelEl = gid('pn-award-custom-label');
@@ -2613,7 +2949,7 @@ if (PnConfig.recError) {
 
             if (isLadder && this.value) {
                 gid('pn-award-rank-row').style.display = '';
-                buildRankPills(opt);
+                buildRankPills(awardId, opt);
             } else {
                 gid('pn-award-rank-row').style.display = 'none';
                 gid('pn-award-rank-val').value = '';
@@ -2622,24 +2958,35 @@ if (PnConfig.recError) {
         });
 
         // ---- Rank Pills ----
-        /* Takes the selected <option> itself. It used to take the AwardId and
-           re-find the option by [data-award-id], which is ambiguous: every
-           kingdom-original ladder carries data-award-id="0", so that lookup
-           returned whichever such option came first in the list -- the wrong
-           award's name (hence max rank) and the wrong held-rank key. */
-        function buildRankPills(opt) {
-            var awardId  = parseInt(opt ? opt.getAttribute('data-award-id') : 0, 10) || 0;
-            var maxRank  = /zodiac/i.test(opt ? opt.textContent : '') ? 12 : 10;
-            var held      = tnHeldRank(playerRanks, opt, awardId);
+        // `opt` is the already-selected <option> from the change handler. Do NOT
+        // re-look it up by data-award-id: every Kingdom Ladder Award shares
+        // data-award-id="0" (no official award backs the rung), so a re-query
+        // would silently resolve to the FIRST kingdom ladder in the list rather
+        // than the one actually chosen.
+        function buildRankPills(awardId, opt) {
+            var pills = gid('pn-rank-pills');
+            // Informational only: never changes the suggested rank below.
+            tnSiblingLadderNote(pills, playerRanks, opt ? opt.value : 0, 'pn-add');
+            var hint = gid('pn-rank-hint');
+            // Clear the previously chosen rank BEFORE the monthly early return.
+            // Switching Order of the Dragon (auto-selects rank 1) -> Order of the
+            // Zodiac renders the month strip with nothing selected, but a stale
+            // "1" left here is submitted as ZodiacMonth=1 and permanently records
+            // a January nobody chose. The kn and pk builders already clear first;
+            // this matches them.
+            gid('pn-award-rank-val').value = '';
+            if (tnRankMonths(pills, 'pn', opt, 'Award', function(month) { gid('pn-award-rank-val').value = month; })) {
+                if (hint) hint.textContent = '— Select the calendar month being recognized. A month the player already holds is highlighted green; granting it again is fine.';
+                return;
+            }
+            var maxRank  = tnRankMaxFor(opt);
+            var held      = tnRankHeldFor(opt, playerRanks);
             var suggested = Math.min(held + 1, maxRank);
             // Opened from a rec: the rec's rank is what is being granted, not the
             // player's next rank.
             if (pnGrantRank && opt && String(pnGrantRank.awardId) === String(opt.value)) {
                 suggested = Math.min(pnGrantRank.rank, maxRank);
             }
-            // Informational only: never changes the suggested rank above.
-            tnSiblingLadderNote(gid('pn-rank-pills'), playerRanks, opt ? opt.value : 0, 'pn-add');
-            var hint = gid('pn-rank-hint');
             if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
             var html = '';
             for (var i = 1; i <= maxRank; i++) {
@@ -2647,10 +2994,10 @@ if (PnConfig.recError) {
                 html += '<button type="button" class="pn-rank-pill" data-rank="' + i + '">'
                      + tnRankPillInner('pn', i) + '</button>';
             }
-            var pills = gid('pn-rank-pills');
             pills.dataset.rankHeld = held;
             tnTopRankHint(hint, held, maxRank, 'grant');
             pills.innerHTML = html;
+            tnRankStar(pills, 'pn', maxRank, held); // pn grant picker (delegated click below handles it)
             selectRankPill(suggested, pills);
         }
         function selectRankPill(rank, container) {
@@ -2976,7 +3323,10 @@ if (PnConfig.recError) {
             fd.append('Note',           gid('pn-award-note').value       || '');
             if (pnActiveRecId) fd.append('RecommendationsId', String(pnActiveRecId));
             var rank = gid('pn-award-rank-val').value;
-            if (rank) fd.append('Rank', rank);
+            if (rank) {
+                if (tnIsMonthly(tnRealAwardId(gid('pn-award-select')))) fd.append('ZodiacMonth', rank);
+                else fd.append('Rank', rank);
+            }
             var customName = gid('pn-award-custom-name').value.trim();
             if (customName) fd.append('AwardName', customName);
             var aliasSel = gid('pn-award-alias');
@@ -2987,16 +3337,18 @@ if (PnConfig.recError) {
             btnSame.disabled = true;
             btnSame.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
-            fetch(AWARD_URL, { method: 'POST', body: fd })
+            fetch(AWARD_URL, { method: 'POST', body: tnAwardSavePayload(fd) })
                 .then(function(resp) {
-                    if (!resp.ok) throw new Error('Server returned ' + resp.status);
                     if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
-                    return resp.json();
+                    return tnReadAwardSaveResponse(resp);
                 })
-                .then(function(data) {
-                    if (!data || data.status !== 0) {
-                        throw new Error((data && data.error) || 'Save failed.');
+                .then(function(res) {
+                    if (!res.ok) {
+                        errEl.textContent = res.error;
+                        errEl.style.display = 'block';
+                        return;
                     }
+                    var data = res.data;
                     pnActiveRecId = null;
                     pnGrantRank = null;
                     onSuccess(data);
@@ -3347,6 +3699,54 @@ function knAvatarFallback(img, initial) {
 }
 
 // ---- Activate a tab by name (used by buttons + links) ----
+// ---- Sub-tabs (.ork-subtabs) ----
+// A [data-subtab-group] root holds .ork-subtab[data-subtab] buttons and any number
+// of [data-subtab-pane="<name>"] elements -- the panes and the header tools that
+// belong to them. Activating a name shows exactly its elements; the root then
+// fires 'ork:subtab' so a pane can re-measure (FullCalendar, DataTables) once it
+// is visible. Shared by the Kingdom and Park Events tabs (Calendar | Courts).
+function orkActivateSubtab(root, name) {
+    if (!root || !name) return false;
+    var btns = root.querySelectorAll('.ork-subtab[data-subtab]');
+    var known = false;
+    btns.forEach(function(b) { if (b.getAttribute('data-subtab') === name) known = true; });
+    if (!known) return false;
+    btns.forEach(function(b) {
+        var on = b.getAttribute('data-subtab') === name;
+        b.classList.toggle('ork-subtab-active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+        b.tabIndex = on ? 0 : -1;
+    });
+    root.querySelectorAll('[data-subtab-pane]').forEach(function(p) {
+        p.classList.toggle('ork-subtab-hidden', p.getAttribute('data-subtab-pane') !== name);
+    });
+    root.dispatchEvent(new CustomEvent('ork:subtab', { bubbles: true, detail: { name: name } }));
+    return true;
+}
+document.addEventListener('click', function(e) {
+    var b = e.target.closest && e.target.closest('.ork-subtab[data-subtab]');
+    if (!b) return;
+    orkActivateSubtab(b.closest('[data-subtab-group]'), b.getAttribute('data-subtab'));
+});
+// Arrow keys move between sub-tabs, as in any tablist.
+document.addEventListener('keydown', function(e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var b = e.target.closest && e.target.closest('.ork-subtab[data-subtab]');
+    if (!b) return;
+    var all = Array.prototype.slice.call(b.parentNode.querySelectorAll('.ork-subtab[data-subtab]'));
+    var next = all[(all.indexOf(b) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+    if (!next) return;
+    e.preventDefault();
+    orkActivateSubtab(next.closest('[data-subtab-group]'), next.getAttribute('data-subtab'));
+    next.focus();
+});
+// The Events calendar is laid out while hidden; size it when Calendar comes back.
+document.addEventListener('ork:subtab', function(e) {
+    if (e.detail.name !== 'calendar') return;
+    if (e.target.id === 'kn-tab-events' && typeof knCalendar !== 'undefined' && knCalendar) knCalendar.updateSize();
+    if (e.target.id === 'pk-tab-events' && typeof pkCalendar !== 'undefined' && pkCalendar) pkCalendar.updateSize();
+});
+
 function knActivateTab(tab) {
     $('.kn-tab-nav li').removeClass('kn-tab-active');
     var $activeTab = $('.kn-tab-nav li[data-kntab="' + tab + '"]');
@@ -3708,7 +4108,15 @@ $(document).ready(function() {
     // ---- Auto-activate tab from URL ?tab= param ----
     (function() {
         var urlTab = new URLSearchParams(window.location.search).get('tab');
-        if (urlTab && $('.kn-tab-nav li[data-kntab="' + urlTab + '"]').length) {
+        // ?tab=courts opens Events on its Courts sub-tab. ?tab=admin is the old
+        // address of the Court Planner (the retired Admin Tasks tab); keep it working.
+        if (urlTab === 'courts' || urlTab === 'admin') {
+            var evRoot = document.getElementById('kn-tab-events');
+            if (evRoot && evRoot.querySelector('.ork-subtab[data-subtab="courts"]')) {
+                knActivateTab('events');
+                orkActivateSubtab(evRoot, 'courts');
+            }
+        } else if (urlTab && $('.kn-tab-nav li[data-kntab="' + urlTab + '"]').length) {
             knActivateTab(urlTab);
         }
     })();
@@ -3941,6 +4349,7 @@ $(document).ready(function() {
     var currentType = 'awards';
     var givenByTimer, givenAtTimer, playerTimer;
     var knPlayerRanks = {};
+    var knPlayerMonths = []; // distinct Zodiac months held, from awardranks' ZodiacMonths key
     var knGrantRank = null; // { awardId, rank } while the modal was opened from a rec
 
     function gid(id) { return document.getElementById(id); }
@@ -4018,11 +4427,15 @@ $(document).ready(function() {
         var opt = gid('kn-award-select').querySelector('option[value="' + awardId + '"]');
         if (!opt || opt.getAttribute('data-is-ladder') !== '1') return;
         row.style.display = '';
-        var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('kn-rank-hint');
+        tnRankSetHeldMonths(wrap, knPlayerMonths);
+        if (tnRankMonths(wrap, 'kn', opt, 'Award', function(month) { input.value = month; })) {
+            if (hint) hint.textContent = '— Select the calendar month being recognized. A month the player already holds is highlighted green; granting it again is fine.';
+            return;
+        }
         if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
-        var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
-        var held      = tnHeldRank(knPlayerRanks, opt, baseAwardId);
+        var maxRank   = tnRankMaxFor(opt);
+        var held      = tnRankHeldFor(opt, knPlayerRanks);
         // Informational only: never changes the suggested rank above.
         tnSiblingLadderNote(wrap, knPlayerRanks, opt.value, 'kn-add');
         var suggested = Math.min(held + 1, maxRank);
@@ -4050,6 +4463,10 @@ $(document).ready(function() {
         }
         tnRankPaint(wrap, 'kn', held, suggested);
         input.value = suggested;
+        tnRankStar(wrap, 'kn', maxRank, held, function() {
+            input.value = 0;
+            tnRankPaint(wrap, 'kn', held, 0);
+        });
     }
 
     if (gid('kn-award-select')) awInitPicker(gid('kn-award-select'));
@@ -4107,11 +4524,13 @@ $(document).ready(function() {
         this.classList.remove('kn-ac-open');
         checkRequired();
         knPlayerRanks = {};
+        knPlayerMonths = [];
         var pid = item.dataset.id;
         fetch(UIR_JS + 'PlayerAjax/player/' + pid + '/awardranks')
             .then(function(r) { return r.json(); })
             .then(function(ranks) {
                 knPlayerRanks = ranks || {};
+                knPlayerMonths = (ranks && ranks.ZodiacMonths) || [];
                 var curAward = gid('kn-award-select').value;
                 if (curAward) buildRankPills(curAward);
             }).catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] fetch failed:', err); });
@@ -4229,6 +4648,7 @@ $(document).ready(function() {
     window.knOpenAwardModal = function() {
         var today = new Date();
         knPlayerRanks = {};
+        knPlayerMonths = [];
         knGrantRank = null;
         gid('kn-award-error').style.display      = 'none';
         gid('kn-award-error').textContent        = '';
@@ -4351,6 +4771,7 @@ $(document).ready(function() {
                 .then(function(r) { return r.json(); })
                 .then(function(ranks) {
                     knPlayerRanks = ranks || {};
+                    knPlayerMonths = (ranks && ranks.ZodiacMonths) || [];
                     var curAward = gid('kn-award-select').value;
                     if (curAward) buildRankPills(curAward);
                 }).catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] fetch failed:', err); });
@@ -4816,7 +5237,10 @@ $(document).ready(function() {
         fd.append('Note',           gid('kn-award-note').value       || '');
         if (knActiveRecId) fd.append('RecommendationsId', String(knActiveRecId));
         var rank = gid('kn-award-rank-val').value;
-        if (rank) fd.append('Rank', rank);
+        if (rank) {
+            if (tnIsMonthly(tnRealAwardId(gid('kn-award-select')))) fd.append('ZodiacMonth', rank);
+            else fd.append('Rank', rank);
+        }
         var customName = gid('kn-award-custom-name') ? gid('kn-award-custom-name').value.trim() : '';
         if (customName) fd.append('AwardName', customName);
         var aliasSel = gid('kn-award-alias');
@@ -4832,23 +5256,27 @@ $(document).ready(function() {
         btnNext.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
         var who = gid('kn-award-player-text').value.trim();
+        // Read off the response headers, before the body is parsed.
+        var info = null, recClosed = null, recError = '';
         orkSetAwardCourtNote(gid('kn-award-court-note'), '', 0);
 
         var saveUrl = UIR_JS + 'Admin/player/' + playerId + '/addaward';
-        fetch(saveUrl, { method: 'POST', body: fd })
+        fetch(saveUrl, { method: 'POST', body: tnAwardSavePayload(fd) })
             .then(function(resp) {
-                if (!resp.ok) throw new Error('Server returned ' + resp.status);
                 if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
-                // Admin/player answers with a whole rendered admin page, so there is no
-                // body worth parsing -- a server-side refusal used to be reported here as
-                // a successful grant. Controller_Admin::reject_award_grant() echoes the
-                // message in a header for exactly this.
-                var refused = resp.headers.get('X-Award-Error');
-                if (refused) throw new Error(refused);
-                var recClosed = resp.headers.get('X-Ork-Rec-Closed');
+                info = orkAwardGrantHeaders(resp);
+                recClosed = resp.headers.get('X-Ork-Rec-Closed');
+                recError  = resp.headers.get('X-Ork-Rec-Error') || '';
+                return tnReadAwardSaveResponse(resp);
+            })
+            .then(function(res) {
+                if (!res.ok) {
+                    errEl.textContent = res.error;
+                    errEl.style.display = 'block';
+                    return;
+                }
                 knLastRecResult = recClosed === null ? null
-                    : { closed: recClosed === '1', error: resp.headers.get('X-Ork-Rec-Error') || '' };
-                var info = orkAwardGrantHeaders(resp);
+                    : { closed: recClosed === '1', error: recError };
                 knNotePrintable(info);
                 onSuccess();
                 // Set after the callback: an Add and Next advance re-opens the modal for
@@ -4885,10 +5313,12 @@ $(document).ready(function() {
             var pid = gid('kn-award-player-id').value;
             if (pid) {
                 knPlayerRanks = {};
+                knPlayerMonths = [];
                 fetch(UIR_JS + 'PlayerAjax/player/' + pid + '/awardranks')
                     .then(function(r) { return r.json(); })
                     .then(function(ranks) {
                         knPlayerRanks = ranks || {};
+                        knPlayerMonths = (ranks && ranks.ZodiacMonths) || [];
                         var curAward = gid('kn-award-select').value;
                         if (curAward) buildRankPills(curAward);
                     }).catch(function() {});
@@ -4978,6 +5408,7 @@ $(document).ready(function() {
     var KINGDOM_ID = KnConfig.kingdomId;
     var playerTimer;
     var knRecRanks = {};
+    var knRecMonths = []; // distinct Zodiac months held, from awardranks' ZodiacMonths key
 
     function gid(id) { return document.getElementById(id); }
 
@@ -4999,11 +5430,15 @@ $(document).ready(function() {
         var opt = gid('kn-rec-award-select').querySelector('option[value="' + awardId + '"]');
         if (!opt || opt.getAttribute('data-is-ladder') !== '1') return;
         row.style.display = '';
-        var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('kn-rec-rank-hint');
+        tnRankSetHeldMonths(wrap, knRecMonths);
+        if (tnRankMonths(wrap, 'kn', opt, 'Recommend', function(month) { input.value = month; })) {
+            if (hint) hint.textContent = '— Select the calendar month being recognized. A month the player already holds is highlighted green; recommending it again is fine.';
+            return;
+        }
         if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
-        var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
-        var held      = tnHeldRank(knRecRanks, opt, baseAwardId);
+        var maxRank   = tnRankMaxFor(opt);
+        var held      = tnRankHeldFor(opt, knRecRanks);
         // Informational only: never changes the suggested rank above.
         tnSiblingLadderNote(wrap, knRecRanks, opt.value, 'kn-rec');
         var suggested = Math.min(held + 1, maxRank);
@@ -5025,6 +5460,10 @@ $(document).ready(function() {
         }
         tnRankPaint(wrap, 'kn', held, suggested);
         input.value = suggested;
+        tnRankStar(wrap, 'kn', maxRank, held, function() {
+            input.value = 0;
+            tnRankPaint(wrap, 'kn', held, 0);
+        });
     }
 
     if (gid('kn-rec-award-select')) {
@@ -5076,10 +5515,12 @@ $(document).ready(function() {
         this.classList.remove('pk-ac-open');
         knMoRecheck(item.dataset.id);
         knRecRanks = {};
+        knRecMonths = [];
         fetch(UIR_JS + 'PlayerAjax/player/' + item.dataset.id + '/awardranks')
             .then(function(r) { return r.json(); })
             .then(function(ranks) {
                 knRecRanks = ranks || {};
+                knRecMonths = (ranks && ranks.ZodiacMonths) || [];
                 var cur = gid('kn-rec-award-select').value;
                 if (cur) buildRecRankPills(cur);
             }).catch(function() {});
@@ -5109,6 +5550,7 @@ $(document).ready(function() {
         var knMoEl = gid('kn-rec-monarchy'); if (knMoEl) knMoEl.checked = false;
         knMoRecheck(0);
         knRecRanks = {};
+        knRecMonths = [];
         checkRequired();
         gid('kn-rec-overlay').classList.add('kn-open');
         document.body.style.overflow = 'hidden';
@@ -5132,7 +5574,10 @@ $(document).ready(function() {
         fd.append('KingdomAwardId', gid('kn-rec-award-select').value);
         fd.append('Reason',         gid('kn-rec-reason').value.trim());
         var rank = gid('kn-rec-rank-val').value;
-        if (rank) fd.append('Rank', rank);
+        if (rank) {
+            if (tnIsMonthly(tnRealAwardId(gid('kn-rec-award-select')))) fd.append('ZodiacMonth', rank);
+            else fd.append('Rank', rank);
+        }
         var anonEl = gid('kn-rec-anon');
         if (anonEl && anonEl.checked) fd.append('Anonymous', 1);
         var moEl = gid('kn-rec-monarchy'); if (moEl && moEl.checked) fd.append('MonarchyOnly', '1');
@@ -5155,6 +5600,7 @@ $(document).ready(function() {
                     var knMoElS = gid('kn-rec-monarchy'); if (knMoElS) knMoElS.checked = false;
                     knMoRecheck(0);
                     knRecRanks = {};
+                    knRecMonths = [];
                     setTimeout(function() { gid('kn-rec-success').style.display = 'none'; }, 3000);
                 } else {
                     errEl.textContent = data.error || 'Save failed.';
@@ -5880,1592 +6326,6 @@ $(document).ready(function() {
     });
 })();
 
-// ---- Edit Officers Modal ----
-(function() {
-    if (typeof KnConfig === 'undefined' || !KnConfig.canManage) return;
-
-    var OFFICER_ROLES = ['Monarch', 'Regent', 'Prime Minister', 'Champion', 'GMR'];
-    var SET_URL    = KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/setofficers';
-    var VACATE_URL = KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/vacateofficer';
-    var SEARCH_URL = KnConfig.httpService + 'Search/SearchService.php';
-
-    function gid(id) { return document.getElementById(id); }
-    function roleSlug(role) { return role.replace(/ /g, '_'); }
-
-    function buildOfficerMap() {
-        var map = {};
-        (KnConfig.officerList || []).forEach(function(o) { map[o.OfficerRole] = o; });
-        return map;
-    }
-
-    function showFeedback(msg, ok) {
-        var el = gid('kn-editoff-feedback');
-        if (!el) return;
-        el.textContent = msg;
-        el.className = 'kn-editoff-feedback ' + (ok ? 'kn-editoff-ok' : 'kn-editoff-err');
-        el.style.display = '';
-    }
-    function hideFeedback() {
-        var el = gid('kn-editoff-feedback');
-        if (el) { el.style.display = 'none'; el.textContent = ''; }
-    }
-
-    // --- Open / Close ---
-    window.knOpenEditOfficersModal = function() {
-        var overlay = gid('kn-editoff-overlay');
-        if (!overlay) return;
-        buildRows();
-        hideFeedback();
-        overlay.classList.add('kn-open');
-        document.body.style.overflow = 'hidden';
-    };
-
-    function knCloseEditOfficersModal() {
-        var overlay = gid('kn-editoff-overlay');
-        if (!overlay) return;
-        overlay.classList.remove('kn-open');
-        document.body.style.overflow = '';
-    }
-
-    // --- Build rows (once; refresh values on re-open) ---
-    var rowsBuilt = false;
-    function buildRows() {
-        var officerMap = buildOfficerMap();
-        if (rowsBuilt) {
-            // Refresh current holder values without rebuilding DOM
-            OFFICER_ROLES.forEach(function(role) {
-                var slug    = roleSlug(role);
-                var o       = officerMap[role];
-                var nameEl  = gid('kn-editoff-name-' + slug);
-                var idEl    = gid('kn-editoff-id-'   + slug);
-                var vacBtn  = gid('kn-editoff-vacate-' + slug);
-                if (nameEl && idEl) {
-                    nameEl.value = (o && o.MundaneId > 0) ? o.Persona   : '';
-                    idEl.value   = (o && o.MundaneId > 0) ? o.MundaneId : '';
-                }
-                if (vacBtn) vacBtn.style.display = (o && o.MundaneId > 0) ? '' : 'none';
-            });
-            return;
-        }
-        rowsBuilt = true;
-        var container = gid('kn-editoff-rows');
-        if (!container) return;
-        container.innerHTML = '';
-
-        OFFICER_ROLES.forEach(function(role) {
-            var slug     = roleSlug(role);
-            var o        = officerMap[role];
-            var occupied = o && o.MundaneId > 0;
-
-            var row = document.createElement('div');
-            row.className = 'kn-editoff-row';
-
-            // Role label
-            var label = document.createElement('div');
-            label.className = 'kn-editoff-role-label';
-            label.textContent = role;
-            row.appendChild(label);
-
-            // Player wrap (autocomplete input + hidden id)
-            var wrap = document.createElement('div');
-            wrap.className = 'kn-editoff-player-wrap';
-
-            var nameInput = document.createElement('input');
-            nameInput.type          = 'text';
-            nameInput.id            = 'kn-editoff-name-' + slug;
-            nameInput.className     = 'kn-editoff-name-input';
-            nameInput.autocomplete  = 'off';
-            nameInput.placeholder   = 'Search players\u2026';
-            if (occupied) nameInput.value = o.Persona;
-            wrap.appendChild(nameInput);
-
-            var hiddenInput = document.createElement('input');
-            hiddenInput.type  = 'hidden';
-            hiddenInput.id    = 'kn-editoff-id-' + slug;
-            if (occupied) hiddenInput.value = o.MundaneId;
-            wrap.appendChild(hiddenInput);
-            row.appendChild(wrap);
-
-            // Vacate button
-            var vacateBtn = document.createElement('button');
-            vacateBtn.type      = 'button';
-            vacateBtn.id        = 'kn-editoff-vacate-' + slug;
-            vacateBtn.className = 'kn-editoff-vacate-btn';
-            vacateBtn.textContent       = 'Vacate';
-            vacateBtn.style.display     = occupied ? '' : 'none';
-            (function(r, btn, ni, hi) {
-                btn.addEventListener('click', function() {
-                    var holder  = buildOfficerMap()[r] || {};
-                    var isSelf  = holder.MundaneId > 0 && holder.MundaneId === KnConfig.viewerId;
-                    var who     = holder.Persona ? holder.Persona : 'the current ' + r;
-                    var msg = isSelf
-                        ? 'You are the current ' + r + '. Vacating takes effect the moment you confirm: the office becomes empty and you lose the access it gives you right away, including this screen.\n\nTo hand the office to someone else, close this instead and search for their name. You do not need to vacate first.'
-                        : 'This removes ' + who + ' as ' + r + ' immediately and leaves the office empty. Any access they have through this office ends right away.\n\nTo hand the office to someone else, just pick the new person and save. You do not need to vacate first.';
-                    pnConfirm({
-                        title: isSelf ? 'Vacate Your Own Position?' : 'Vacate Position?',
-                        message: msg,
-                        confirmText: isSelf ? 'Vacate my position' : 'Vacate',
-                        danger: true
-                    }, function() {
-                        btn.disabled    = true;
-                        btn.textContent = '\u2026';
-                        $.post(VACATE_URL, { Role: r }, function(result) {
-                            if (result && result.status === 0) {
-                                ni.value = '';
-                                hi.value = '';
-                                btn.style.display = 'none';
-                                btn.disabled      = false;
-                                btn.textContent   = 'Vacate';
-                                (KnConfig.officerList || []).forEach(function(off) {
-                                    if (off.OfficerRole === r) { off.MundaneId = 0; off.Persona = ''; }
-                                });
-                                if (isSelf) {
-                                    showFeedback('You have vacated ' + r + '. Your access has ended; reloading\u2026', true);
-                                    setTimeout(function() { location.reload(); }, 1800);
-                                    return;
-                                }
-                                showFeedback(r + ' vacated.', true);
-                            } else {
-                                btn.disabled    = false;
-                                btn.textContent = 'Vacate';
-                                showFeedback((result && result.error) ? result.error : 'Vacate failed.', false);
-                            }
-                        }, 'json').fail(function() {
-                            btn.disabled    = false;
-                            btn.textContent = 'Vacate';
-                            showFeedback('Request failed.', false);
-                        });
-                    });
-                });
-            })(role, vacateBtn, nameInput, hiddenInput);
-            row.appendChild(vacateBtn);
-
-            container.appendChild(row);
-
-            // Autocomplete: the kingdom AND its principalities (scope=own walks the
-            // family), matching what Kingdom::SetOfficer accepts. The legacy
-            // Search/Player service filtered on the player's own kingdom only, so a
-            // principality member could never be found here.
-            (function(ni, hi, vb) {
-                $(ni).autocomplete({
-                    source: function(req, res) {
-                        $.getJSON(KnConfig.uir + 'KingdomAjax/playersearch/' + KnConfig.kingdomId, { scope: 'own', q: req.term },
-                            function(data) {
-                                res($.map(data || [], function(v) {
-                                    var where = (v.KAbbr || v.PAbbr) ? ' (' + (v.KAbbr || '') + ':' + (v.PAbbr || '') + ')' : '';
-                                    return { label: v.Persona + where, value: v.MundaneId, persona: v.Persona };
-                                }));
-                            }
-                        );
-                    },
-                    focus:  function(e, ui) { $(ni).val(ui.item.persona); return false; },
-                    select: function(e, ui) {
-                        $(ni).val(ui.item.persona);
-                        hi.value          = ui.item.value;
-                        vb.style.display  = '';
-                        return false;
-                    },
-                    change: function(e, ui) { if (!ui.item) hi.value = ''; return false; },
-                    delay: 250, minLength: 2,
-                });
-            })(nameInput, hiddenInput, vacateBtn);
-        });
-    }
-
-    // --- Event listeners (in ready() to guard against null elements) ---
-    $(document).ready(function() {
-        var submitBtn = gid('kn-editoff-submit');
-        if (submitBtn) {
-            submitBtn.addEventListener('click', function() {
-                var data   = {};
-                var hasAny = false;
-                OFFICER_ROLES.forEach(function(role) {
-                    var idEl = gid('kn-editoff-id-' + roleSlug(role));
-                    var mid  = idEl ? parseInt(idEl.value, 10) : 0;
-                    if (mid > 0) { data[roleSlug(role) + 'Id'] = mid; hasAny = true; }
-                });
-                if (!hasAny) { showFeedback('No officers selected. Use Vacate to remove officers.', false); return; }
-                submitBtn.disabled = true;
-                $.post(SET_URL, data, function(result) {
-                    submitBtn.disabled = false;
-                    if (result && result.status === 0) {
-                        showFeedback('Officers saved!', true);
-                        setTimeout(function() { location.reload(); }, 900);
-                    } else {
-                        showFeedback((result && result.error) ? result.error : 'Save failed.', false);
-                    }
-                }, 'json').fail(function() {
-                    submitBtn.disabled = false;
-                    showFeedback('Request failed.', false);
-                });
-            });
-        }
-
-        var cancelBtn = gid('kn-editoff-cancel');
-        if (cancelBtn) cancelBtn.addEventListener('click', knCloseEditOfficersModal);
-
-        var closeBtn = gid('kn-editoff-close-btn');
-        if (closeBtn) closeBtn.addEventListener('click', knCloseEditOfficersModal);
-
-        var overlay = gid('kn-editoff-overlay');
-        if (overlay) {
-            overlay.addEventListener('click', function(e) {
-                if (e.target === this) knCloseEditOfficersModal();
-            });
-        }
-
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' && gid('kn-editoff-overlay') && gid('kn-editoff-overlay').classList.contains('kn-open'))
-                knCloseEditOfficersModal();
-        });
-    });
-})();
-
-// ---- Kingdom Admin Overlay ----
-(function() {
-    if (typeof KnConfig === 'undefined' || !KnConfig.canManage) return;
-
-    var BASE_URL = KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/';
-
-    function gid(id) { return document.getElementById(id); }
-
-    // ── Feedback helpers ──────────────────────────────────────
-    function feedback(elId, msg, ok) {
-        var el = gid(elId);
-        if (!el) return;
-        el.textContent = msg;
-        el.className = 'kn-admin-feedback ' + (ok ? 'kn-admin-ok' : 'kn-admin-err');
-        el.style.display = '';
-        if (ok) {
-            clearTimeout(el._hideTimer);
-            el._hideTimer = setTimeout(function() { el.style.display = 'none'; }, 5000);
-        }
-    }
-    function clearFeedback(elId) {
-        var el = gid(elId);
-        if (el) { el.style.display = 'none'; el.textContent = ''; }
-    }
-
-    // ── Open / Close ──────────────────────────────────────────
-    var _knDirty = false;
-    var _knPending = new Set();
-
-    var _knPanelNames = {
-        'kn-admin-body-details': 'Kingdom Details',
-        'kn-admin-body-config':  'Configuration',
-        'kn-admin-body-titles':  'Park Titles',
-        'kn-admin-body-awards':  'Awards',
-        'kn-admin-body-parks':   'Parks',
-    };
-
-    var _knPanelSaveBtn = {
-        'kn-admin-body-details': 'kn-admin-details-save',
-        'kn-admin-body-config':  'kn-admin-config-save',
-        'kn-admin-body-titles':  'kn-admin-titles-save',
-        'kn-admin-body-parks':   'kn-admin-parks-save',
-    };
-
-    function knMarkPending(panelId) {
-        _knPending.add(panelId);
-        var btnId = _knPanelSaveBtn[panelId];
-        var btn = btnId && gid(btnId);
-        if (btn) btn.classList.add('kn-save-dirty');
-    }
-    function knClearPending(panelId) {
-        _knPending.delete(panelId);
-        var btnId = _knPanelSaveBtn[panelId];
-        var btn = btnId && gid(btnId);
-        if (btn) btn.classList.remove('kn-save-dirty');
-    }
-
-    function knWirePendingPanel(panelId) {
-        var panel = gid(panelId);
-        if (!panel) return;
-        panel.addEventListener('input',  function() { knMarkPending(panelId); });
-        panel.addEventListener('change', function() { knMarkPending(panelId); });
-    }
-
-    window.knOpenAdminModal = function() {
-        var overlay = gid('kn-admin-overlay');
-        if (!overlay) return;
-        _knDirty = false;
-        _knPending.clear();
-        Object.values(_knPanelSaveBtn).forEach(function(btnId) {
-            var btn = gid(btnId);
-            if (btn) btn.classList.remove('kn-save-dirty');
-        });
-        // Restore details fields to their last-saved server values
-        gid('kn-admin-body-details').querySelectorAll('[data-original]').forEach(function(el) {
-            if (el.tagName === 'TEXTAREA') el.value = el.dataset.original;
-            else el.value = el.dataset.original;
-        });
-        buildConfig();
-        buildTitles();
-        buildAwards();
-        buildParks();
-        overlay.classList.add('kn-open');
-        document.body.style.overflow = 'hidden';
-        // Drop any stale "no active links" cache so reopening the Admin modal
-        // (which hosts the Sign-in Link tab) always shows the current state.
-        if (typeof window.knResetSigninLinksCache === 'function') window.knResetSigninLinksCache();
-    };
-    function knCloseAdminModal() {
-        var overlay = gid('kn-admin-overlay');
-        if (!overlay) return;
-        if (_knPending.size > 0) {
-            var names = Array.from(_knPending).map(function(id) { return _knPanelNames[id] || id; });
-            knConfirm('You have unsaved changes in: ' + names.join(', ') + '.\nClose anyway?', function() {
-                _knPending.clear();
-                knCloseAdminModal();
-            }, 'Unsaved Changes');
-            return;
-        }
-        overlay.classList.remove('kn-open');
-        document.body.style.overflow = '';
-        if (_knDirty) { _knDirty = false; setTimeout(function() { location.reload(); }, 0); }
-    }
-
-    // ── Panel toggle ─────────────────────────────────────────
-    function wireToggle(hdrId, bodyId, chevId) {
-        var hdr  = gid(hdrId);
-        var body = gid(bodyId);
-        var chev = gid(chevId);
-        if (!hdr || !body) return;
-        hdr.addEventListener('click', function() {
-            var open = body.style.display !== 'none';
-            body.style.display = open ? 'none' : '';
-            if (chev) chev.classList.toggle('kn-admin-chevron-open', !open);
-            hdr.setAttribute('aria-expanded', String(!open));
-        });
-    }
-
-    // ── Section: Details ─────────────────────────────────────
-    function wireDetails() {
-        var btn = gid('kn-admin-details-save');
-        if (!btn) return;
-
-        function checkDetailsReady() {
-            var name = (gid('kn-admin-name').value || '').trim();
-            var abbr = (gid('kn-admin-abbr').value || '').replace(/[^A-Za-z0-9]/g, '');
-            btn.disabled = !(name && abbr);
-        }
-        gid('kn-admin-name').addEventListener('input', checkDetailsReady);
-        gid('kn-admin-abbr').addEventListener('input', checkDetailsReady);
-
-        var abbrWarnTimer = null;
-        var abbrInput = gid('kn-admin-abbr');
-        if (abbrInput) {
-            abbrInput.addEventListener('input', function() {
-                var warn = gid('kn-admin-abbr-warn');
-                clearTimeout(abbrWarnTimer);
-                var abbr = this.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-                if (!abbr) { if (warn) warn.style.display = 'none'; return; }
-                abbrWarnTimer = setTimeout(function() {
-                    var fd = new FormData();
-                    fd.append('Abbreviation', abbr);
-                    fd.append('ExcludeKingdomId', KnConfig.kingdomId);
-                    fetch(KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/checkabbr', { method: 'POST', body: fd })
-                        .then(function(r) { return r.json(); })
-                        .then(function(r) {
-                            if (!warn) return;
-                            if (r.taken) {
-                                warn.textContent = '\u26a0\ufe0f "' + abbr + '" is already used by ' + r.name + '.';
-                                warn.style.display = '';
-                            } else {
-                                warn.style.display = 'none';
-                            }
-                        });
-                }, 400);
-            });
-        }
-
-        btn.addEventListener('click', function() {
-            clearFeedback('kn-admin-details-feedback');
-            var name = (gid('kn-admin-name').value || '').trim();
-            var abbr = (gid('kn-admin-abbr').value || '').replace(/[^A-Za-z0-9]/g, '');
-            if (!name) { feedback('kn-admin-details-feedback', 'Kingdom name is required.', false); return; }
-            if (!abbr) { feedback('kn-admin-details-feedback', 'Abbreviation is required.', false); return; }
-
-            var description = (gid('kn-admin-description').value || '').trim();
-
-            var fd = new FormData();
-            var url = (gid('kn-admin-url').value || '').trim();
-
-            fd.append('Name',         name);
-            fd.append('Abbreviation', abbr);
-            fd.append('Description',  description);
-            fd.append('Url',          url);
-
-            btn.disabled = true;
-            $.ajax({
-                url: BASE_URL + 'setdetails',
-                type: 'POST',
-                data: fd,
-                processData: false,
-                contentType: false,
-                dataType: 'json',
-                success: function(r) {
-                    btn.disabled = false;
-                    if (r && r.status === 0) {
-                        feedback('kn-admin-details-feedback', 'Details saved!', true);
-                        knClearPending('kn-admin-body-details');
-                        gid('kn-admin-body-details').querySelectorAll('[data-original]').forEach(function(el) {
-                            el.dataset.original = el.value;
-                        });
-                        _knDirty = true;
-                    } else {
-                        feedback('kn-admin-details-feedback', (r && r.error) ? r.error : 'Save failed.', false);
-                    }
-                },
-                error: function() { btn.disabled = false; feedback('kn-admin-details-feedback', 'Request failed.', false); }
-            });
-        });
-    }
-
-    // ── Section: Configuration ───────────────────────────────
-    var configBuilt = false;
-    function buildConfig() {
-        if (configBuilt) return;
-        configBuilt = true;
-        var container = gid('kn-admin-config-rows');
-        if (!container) return;
-        container.innerHTML = '';
-        (KnConfig.adminConfig || []).forEach(function(cfg) {
-            var row = document.createElement('div');
-            row.className = 'kn-admin-config-row';
-
-            var lbl = document.createElement('div');
-            lbl.className   = 'kn-admin-config-label';
-            var keyLabels = {
-                'AwardRecsPublic': 'Award Recommendations Visibility',
-                'IncludePrincipalityInStatistics': 'Include Principality in Statistics',
-                'CountOnlineAttendance': 'Count Online Attendance',
-                'QualTestReeveEnabled': "Reeve's Test",
-                'QualTestCorporaEnabled': 'Corpora Test'
-            };
-            lbl.textContent = keyLabels[cfg.Key] || cfg.Key;
-            var keyHints = {
-                'AttendanceWeeklyMinimum': 'Minimum distinct weeks with at least one sign-in in the last 6 months. Leave blank to not require this.',
-                'AttendanceDailyMinimum':  'Minimum distinct days with at least one sign-in in the last 6 months. Leave blank to not require this.',
-                'AttendanceCreditMinimum': 'Minimum total credits earned in the last 6 months. Leave blank to not require this.',
-                'MonthlyCreditMaximum':    'Cap on credits counted per calendar month (excess is discarded). Leave blank for no cap.',
-                'IncludePrincipalityInStatistics': 'When looking at statistics, graphs, and reports, include relevant metrics from Principality(ies) such as attendance and player counts.',
-                'CountOnlineAttendance': 'When off, sign-ins marked Online are not counted toward Voting Eligibility for this Kingdom. Class credits, active status, player records, other reports and attendance history are not affected.',
-            };
-            if (keyHints[cfg.Key]) {
-                var hint = document.createElement('span');
-                hint.className = 'kn-cfg-hint';
-                hint.setAttribute('data-hint', keyHints[cfg.Key]);
-                hint.textContent = '?';
-                lbl.appendChild(hint);
-            }
-            row.appendChild(lbl);
-
-            var inputs = document.createElement('div');
-            inputs.className = 'kn-admin-config-inputs';
-
-            var val = cfg.Value;
-            if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
-                // Object config (e.g. AveragePeriod: {Type, Period})
-                Object.keys(val).forEach(function(subKey) {
-                    var sub = document.createElement('span');
-                    sub.className   = 'kn-admin-config-sublabel';
-                    sub.textContent = subKey + ':';
-                    inputs.appendChild(sub);
-
-                    var inp;
-                    var allowed = cfg.AllowedValues && cfg.AllowedValues[subKey];
-                    if (allowed && Array.isArray(allowed)) {
-                        inp = document.createElement('select');
-                        inp.className = 'kn-admin-config-input kn-admin-tselect';
-                        allowed.forEach(function(opt) {
-                            var o = document.createElement('option');
-                            o.value = opt; o.textContent = opt;
-                            if (opt == val[subKey]) o.selected = true;
-                            inp.appendChild(o);
-                        });
-                    } else {
-                        inp = document.createElement('input');
-                        inp.type      = (typeof val[subKey] === 'number') ? 'number' : 'text';
-                        inp.className = 'kn-admin-config-input';
-                        inp.value     = val[subKey];
-                        inp.style.width = '70px';
-                    }
-                    inp.dataset.configId  = cfg.ConfigurationId;
-                    inp.dataset.configSub = subKey;
-                    inputs.appendChild(inp);
-                });
-            } else {
-                var inp;
-                if (cfg.Key === 'AwardRecsPublic') {
-                    inp = document.createElement('select');
-                    inp.className = 'kn-admin-config-input kn-admin-tselect';
-                    var optPublic  = document.createElement('option');
-                    optPublic.value = '1'; optPublic.textContent = 'Public (anyone can see)';
-                    var optPrivate = document.createElement('option');
-                    optPrivate.value = '0'; optPrivate.textContent = 'Officers only';
-                    if (String(val) === '1') optPublic.selected = true;
-                    else optPrivate.selected = true;
-                    inp.appendChild(optPublic);
-                    inp.appendChild(optPrivate);
-                } else if (cfg.Key === 'IncludePrincipalityInStatistics' || cfg.Key === 'CountOnlineAttendance') {
-                    inp = document.createElement('input');
-                    inp.type = 'checkbox';
-                    inp.className = 'kn-admin-config-input';
-                    inp.checked = (String(val) === '1');
-                    // Make `.value` resolve to '1'/'0' from checked state so the existing
-                    // wireConfig collector + setconfig POST persist it unchanged.
-                    Object.defineProperty(inp, 'value', {
-                        get: function() { return this.checked ? '1' : '0'; }
-                    });
-                } else if (cfg.Key === 'QualTestReeveEnabled' || cfg.Key === 'QualTestCorporaEnabled') {
-                    // Yes/No toggle button
-                    inp = document.createElement('input');
-                    inp.type = 'hidden';
-                    inp.value = String(val) === '1' ? '1' : '0';
-                    inp.className = 'kn-admin-config-input';
-                    inp.dataset.configId = cfg.ConfigurationId;
-                    inputs.appendChild(inp);
-
-                    var wrap = document.createElement('span');
-                    wrap.className = 'kn-toggle-wrap';
-                    var btnYes = document.createElement('button');
-                    btnYes.type = 'button'; btnYes.textContent = 'Yes';
-                    btnYes.className = 'kn-toggle-btn kn-toggle-btn-yes' + (inp.value === '1' ? ' kn-toggle-active' : '');
-                    var btnNo = document.createElement('button');
-                    btnNo.type = 'button'; btnNo.textContent = 'No';
-                    btnNo.className = 'kn-toggle-btn kn-toggle-btn-no' + (inp.value === '0' ? ' kn-toggle-active' : '');
-                    // The value lives on a hidden input, and assigning `.value` in JS fires
-                    // no event — so the panel's dirty-tracker (knWirePendingPanel, which
-                    // listens for bubbling input/change) never saw these toggles and the
-                    // page could be closed on unsaved changes. Emit a real event.
-                    var setToggle = function(on) {
-                        if (inp.value === (on ? '1' : '0')) return;   // no-op re-click isn't a change
-                        inp.value = on ? '1' : '0';
-                        btnYes.classList.toggle('kn-toggle-active', on);
-                        btnNo.classList.toggle('kn-toggle-active', !on);
-                        inp.dispatchEvent(new Event('change', { bubbles: true }));
-                    };
-                    btnYes.addEventListener('click', function() { setToggle(true); });
-                    btnNo.addEventListener('click', function() { setToggle(false); });
-                    wrap.appendChild(btnYes);
-                    wrap.appendChild(btnNo);
-                    inputs.appendChild(wrap);
-                    // skip the default inp append below
-                    row.appendChild(inputs);
-                    container.appendChild(row);
-                    return;
-                } else {
-                    inp = document.createElement('input');
-                    inp.type  = (cfg.Type === 'color')  ? 'color'
-                              : (cfg.Type === 'number') ? 'number' : 'text';
-                    inp.value = (val !== null && val !== undefined) ? val : '';
-                    if (cfg.Type === 'number') inp.style.width = '80px';
-                }
-                inp.className        = 'kn-admin-config-input';
-                inp.dataset.configId = cfg.ConfigurationId;
-                inputs.appendChild(inp);
-            }
-            row.appendChild(inputs);
-            container.appendChild(row);
-        });
-    }
-
-    function wireConfig() {
-        var btn = gid('kn-admin-config-save');
-        if (!btn) return;
-        btn.addEventListener('click', function() {
-            clearFeedback('kn-admin-config-feedback');
-            var data = {};
-            document.querySelectorAll('#kn-admin-config-rows .kn-admin-config-input').forEach(function(inp) {
-                var cid = inp.dataset.configId;
-                var sub = inp.dataset.configSub;
-                if (!cid) return;
-                var key = sub ? ('Config[' + cid + '][' + sub + ']') : ('Config[' + cid + ']');
-                data[key] = inp.value;
-            });
-            var recsEl = gid('kn-admin-recs-public');
-            var recsVal = recsEl ? recsEl.value : null;
-            if (!Object.keys(data).length && recsVal === null) { feedback('kn-admin-config-feedback', 'No configuration fields found.', false); return; }
-            btn.disabled = true;
-            function saveRecs(cb) {
-                if (recsVal === null) { cb(true, null); return; }
-                $.post(BASE_URL + 'setrecsvisibility', { Value: recsVal }, function(r2) {
-                    cb(r2 && r2.status === 0, (r2 && r2.error) ? r2.error : 'Visibility save failed.');
-                }, 'json').fail(function() { cb(false, 'Visibility request failed.'); });
-            }
-            if (Object.keys(data).length) {
-                $.post(BASE_URL + 'setconfig', data, function(r) {
-                    if (r && r.status === 0) {
-                        saveRecs(function(ok, err) {
-                            btn.disabled = false;
-                            if (ok) { knClearPending('kn-admin-body-config'); feedback('kn-admin-config-feedback', 'Configuration saved!', true); }
-                            else feedback('kn-admin-config-feedback', err, false);
-                        });
-                    } else {
-                        btn.disabled = false;
-                        feedback('kn-admin-config-feedback', (r && r.error) ? r.error : 'Save failed.', false);
-                    }
-                }, 'json').fail(function() { btn.disabled = false; feedback('kn-admin-config-feedback', 'Request failed.', false); });
-            } else {
-                saveRecs(function(ok, err) {
-                    btn.disabled = false;
-                    if (ok) { knClearPending('kn-admin-body-config'); feedback('kn-admin-config-feedback', 'Configuration saved!', true); }
-                    else feedback('kn-admin-config-feedback', err, false);
-                });
-            }
-        });
-    }
-
-    // ── Section: Park Titles ─────────────────────────────────
-    var titlesBuilt = false;
-    function buildTitles() {
-        if (titlesBuilt) return;
-        titlesBuilt = true;
-        var tbody = gid('kn-admin-titles-tbody');
-        if (!tbody) return;
-        tbody.innerHTML = '';
-        (KnConfig.adminParkTitles || []).forEach(function(pt) {
-            tbody.appendChild(makeTitleRow(pt));
-        });
-    }
-
-    function makeTitleRow(pt) {
-        var tr = document.createElement('tr');
-        tr.dataset.titleId = pt.ParkTitleId;
-
-        function makeCell(type, field, val) {
-            var td  = document.createElement('td');
-            var inp = document.createElement('input');
-            inp.type      = type;
-            inp.className = (type === 'number') ? 'kn-admin-tnumeric' : 'kn-admin-tinput';
-            inp.value     = val;
-            if (type === 'number') inp.min = '0';
-            inp.dataset.field = field;
-            td.appendChild(inp);
-            return td;
-        }
-
-        var periodTd = document.createElement('td');
-        var sel = document.createElement('select');
-        sel.className = 'kn-admin-tselect';
-        sel.dataset.field = 'Period';
-        ['month','week'].forEach(function(v) {
-            var o = document.createElement('option');
-            o.value = v; o.textContent = v.charAt(0).toUpperCase() + v.slice(1);
-            if (v === pt.Period) o.selected = true;
-            sel.appendChild(o);
-        });
-        periodTd.appendChild(sel);
-
-        var delTd  = document.createElement('td');
-        var delBtn = document.createElement('button');
-        delBtn.className   = 'kn-admin-tdel';
-        delBtn.innerHTML   = '<i class="fas fa-trash"></i>';
-        delBtn.title       = 'Delete';
-        (function(row, titleName, titleId) {
-            delBtn.addEventListener('click', function() {
-                if (!confirm('Delete "' + titleName + '"? Parks using this title must be reassigned first.')) return;
-                delBtn.disabled = true;
-                $.post(BASE_URL + 'deletetitle', { ParkTitleId: titleId }, function(r) {
-                    if (r && r.status === 0) {
-                        row.parentNode && row.parentNode.removeChild(row);
-                        feedback('kn-admin-titles-feedback', 'Title deleted.', true);
-                    } else {
-                        delBtn.disabled = false;
-                        feedback('kn-admin-titles-feedback', (r && r.error) ? r.error : 'Delete failed.', false);
-                    }
-                }, 'json').fail(function() { delBtn.disabled = false; feedback('kn-admin-titles-feedback', 'Request failed.', false); });
-            });
-        })(tr, pt.Title, pt.ParkTitleId);
-        delTd.appendChild(delBtn);
-
-        tr.appendChild(makeCell('text',   'Title',             pt.Title));
-        tr.appendChild(makeCell('number', 'Class',             pt.Class));
-        tr.appendChild(makeCell('number', 'MinimumAttendance', pt.MinimumAttendance));
-        tr.appendChild(makeCell('number', 'MinimumCutoff',     pt.MinimumCutoff));
-        tr.appendChild(periodTd);
-        tr.appendChild(makeCell('number', 'Length',            pt.Length));
-        tr.appendChild(delTd);
-        return tr;
-    }
-
-    function wireTitles() {
-        var btn = gid('kn-admin-titles-save');
-        if (!btn) return;
-        btn.addEventListener('click', function() {
-            clearFeedback('kn-admin-titles-feedback');
-            var data = {};
-
-            document.querySelectorAll('#kn-admin-titles-tbody tr').forEach(function(row) {
-                var id = row.dataset.titleId;
-                row.querySelectorAll('[data-field]').forEach(function(inp) {
-                    data[inp.dataset.field + '[' + id + ']'] = inp.value;
-                });
-            });
-
-            var newTitle = document.querySelector('#kn-admin-titles-table tfoot [data-field="Title"]');
-            if (newTitle && newTitle.value.trim()) {
-                document.querySelectorAll('#kn-admin-titles-table tfoot [data-field]').forEach(function(inp) {
-                    data[inp.dataset.field + '[New]'] = inp.value;
-                });
-            }
-
-            if (!Object.keys(data).length) { feedback('kn-admin-titles-feedback', 'No data to save.', false); return; }
-            btn.disabled = true;
-            $.post(BASE_URL + 'setparktitles', data, function(r) {
-                btn.disabled = false;
-                if (r && r.status === 0) {
-                    knClearPending('kn-admin-body-titles');
-                    feedback('kn-admin-titles-feedback', 'Park titles saved!', true);
-                    _knDirty = true;
-                    document.querySelectorAll('#kn-admin-titles-table tfoot [data-field]').forEach(function(inp) {
-                        inp.value = (inp.dataset.field === 'Length') ? '1' : (inp.type === 'number' ? '0' : '');
-                    });
-                } else {
-                    feedback('kn-admin-titles-feedback', (r && r.error) ? r.error : 'Save failed.', false);
-                }
-            }, 'json').fail(function() { btn.disabled = false; feedback('kn-admin-titles-feedback', 'Request failed.', false); });
-        });
-    }
-
-    // ── Section: Awards ──────────────────────────────────────
-    // Filters the rendered admin-awards table based on the search input's value.
-    // O(rows) per keystroke — fine up to a few hundred. Each row carries the
-    // pre-lowered haystack on its dataset, set in makeAwardRow().
-    // Duplicate-name guard: soft, override-able warning before saving an award whose
-    // name collides with an existing one (normalized: case- and whitespace-insensitive).
-    function knNormalizeAwardName(s) {
-        return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    }
-    function knFindAwardNameCollision(name, excludeKawId) {
-        var norm = knNormalizeAwardName(name);
-        if (!norm) return null;
-        var list = (window.KnConfig && KnConfig.adminAwards) || [];
-        var ex = parseInt(excludeKawId || 0, 10);
-        for (var i = 0; i < list.length; i++) {
-            if (ex && parseInt(list[i].KingdomAwardId, 10) === ex) continue;
-            if (knNormalizeAwardName(list[i].KingdomAwardName) === norm) return list[i].KingdomAwardName;
-        }
-        return null;
-    }
-    function knGuardDuplicateName(name, excludeKawId, proceed) {
-        var existing = knFindAwardNameCollision(name, excludeKawId);
-        if (!existing) { proceed(); return; }
-        knConfirm(
-            'It looks like you already have an award called "' + existing + '" in your awards list. ' +
-            'Did you mean to set an alias of it, or create a different award? Duplicate awards can cause ' +
-            'data-integrity issues, so we don\'t recommend saving this. Continue anyway?',
-            proceed,
-            'Possible Duplicate Award'
-        );
-    }
-
-    function applyAdminAwardFilter() {
-        var inp = gid('kn-admin-award-search');
-        if (!inp) return;
-        var q     = inp.value.trim().toLowerCase();
-        var tbody = gid('kn-admin-awards-tbody');
-        var clear = gid('kn-admin-award-search-clear');
-        var empty = gid('kn-admin-award-search-empty');
-        if (clear) clear.style.display = q ? '' : 'none';
-        if (!tbody) return;
-        var rows = tbody.querySelectorAll('tr');
-        var visible = 0;
-        var groupVisible = {};
-        rows.forEach(function(tr) {
-            if (tr.dataset.groupHeader) return;
-            var hay  = tr.dataset.searchHaystack || '';
-            var show = !q || hay.indexOf(q) !== -1;
-            tr.style.display = show ? '' : 'none';
-            if (show) {
-                visible++;
-                var g = tr.dataset.group || '';
-                groupVisible[g] = (groupVisible[g] || 0) + 1;
-            }
-        });
-        rows.forEach(function(tr) {
-            if (!tr.dataset.groupHeader) return;
-            tr.style.display = (groupVisible[tr.dataset.group] > 0) ? '' : 'none';
-        });
-        if (empty) empty.style.display = (q && visible === 0) ? '' : 'none';
-    }
-
-    var awardSearchWired = false;
-    function wireAwardSearch() {
-        if (awardSearchWired) return;
-        var inp   = gid('kn-admin-award-search');
-        var clear = gid('kn-admin-award-search-clear');
-        if (!inp) return;
-        awardSearchWired = true;
-        inp.addEventListener('input', applyAdminAwardFilter);
-        if (clear) clear.addEventListener('click', function() {
-            inp.value = '';
-            inp.focus();
-            applyAdminAwardFilter();
-        });
-    }
-
-    function classifyAdminAward(aw) {
-        var awardId = parseInt(aw.AwardId || 0, 10);
-        var sysName = String(aw.AwardName || '').trim();
-        var knName  = String(aw.KingdomAwardName || '').trim();
-        if (awardId === 94) return 'specific';
-        if (sysName === '')  return 'specific';
-        if (sysName === knName) return 'standard';
-        return 'alias';
-    }
-
-    function makeAwardGroupHeader(label, count, key) {
-        var tr = document.createElement('tr');
-        tr.className = 'kn-admin-award-group';
-        tr.dataset.groupHeader = '1';
-        tr.dataset.group = key;
-        var td = document.createElement('td');
-        td.colSpan = 6;
-        td.textContent = label + ' (' + count + ')';
-        tr.appendChild(td);
-        return tr;
-    }
-
-    var awardsBuilt = false;
-    function buildAwards() {
-        if (awardsBuilt) return;
-        awardsBuilt = true;
-        var tbody = gid('kn-admin-awards-tbody');
-        if (!tbody) return;
-        tbody.innerHTML = '';
-        var groups = { standard: [], alias: [], specific: [] };
-        (KnConfig.adminAwards || []).forEach(function(aw) {
-            groups[classifyAdminAward(aw)].push(aw);
-        });
-        var orgName = String(KnConfig.kingdomName || 'Kingdom');
-        [
-            { key: 'standard', label: 'System Standard Awards' },
-            { key: 'alias',    label: 'Aliases of System Awards' },
-            { key: 'specific', label: orgName + ' \u2014 Specific Awards' }
-        ].forEach(function(sec) {
-            var list = groups[sec.key];
-            if (!list.length) return;
-            list.sort(function(a, b) {
-                return String(a.KingdomAwardName || '').localeCompare(String(b.KingdomAwardName || ''));
-            });
-            tbody.appendChild(makeAwardGroupHeader(sec.label, list.length, sec.key));
-            list.forEach(function(aw) {
-                var tr = makeAwardRow(aw);
-                tr.dataset.group = sec.key;
-                tbody.appendChild(tr);
-            });
-        });
-        wireAwardSearch();
-    }
-
-    function makeAwardRow(aw) {
-        var tr = document.createElement('tr');
-        // Cached searchable haystack for the filter input above the table —
-        // built once at render time, lower-cased, and re-read on each keystroke
-        // instead of walking the DOM for every cell.
-        tr.dataset.searchHaystack = (
-            (aw.KingdomAwardName || '') + ' ' +
-            (aw.AwardName        || '') + ' ' +
-            (aw.TitleClass       || '')
-        ).toLowerCase();
-
-        function ntd(isText, val) {
-            var td  = document.createElement('td');
-            var inp = document.createElement('input');
-            inp.type      = isText ? 'text' : 'number';
-            inp.className = isText ? 'kn-admin-tinput' : 'kn-admin-tnumeric';
-            inp.value     = val;
-            if (!isText) inp.min = '0';
-            td.appendChild(inp);
-            return { td: td, inp: inp };
-        }
-
-        var nameCell  = ntd(true,  aw.KingdomAwardName);
-
-        // If kingdom name differs from system name, show (?) hint
-        var sysName = aw.AwardName || '';
-        if (sysName && sysName !== aw.KingdomAwardName) {
-            var hint = document.createElement('span');
-            hint.className = 'kn-admin-alias-hint';
-            hint.innerHTML = '<i class="fas fa-question-circle"></i>';
-            hint.setAttribute('data-tip', 'Alias for system award ' + sysName);
-            nameCell.td.appendChild(hint);
-        }
-
-        var reignCell = ntd(false, aw.ReignLimit);
-        var monthCell = ntd(false, aw.MonthLimit);
-
-        var titleTd = document.createElement('td');
-        titleTd.style.textAlign = 'center';
-        var titleCb = document.createElement('input');
-        titleCb.type    = 'checkbox';
-        titleCb.checked = (aw.IsTitle === 1);
-        titleTd.appendChild(titleCb);
-
-        var classCell = ntd(false, aw.TitleClass);
-        classCell.inp.disabled = !titleCb.checked;
-        titleCb.addEventListener('change', function() { classCell.inp.disabled = !this.checked; });
-
-        var actionsTd = document.createElement('td');
-        actionsTd.style.whiteSpace = 'nowrap';
-
-        var saveBtn = document.createElement('button');
-        saveBtn.className   = 'kn-admin-tsave';
-        saveBtn.innerHTML   = '<i class="fas fa-save"></i>';
-        saveBtn.title       = 'No changes to save';
-        saveBtn.disabled    = true;                  // clean rows start "nothing to save"
-        saveBtn.style.marginRight = '4px';
-        // Flip the save button live when any field in this row gets edited.
-        // Click on the save button itself doesn't bubble through these listeners.
-        function markDirty() {
-            saveBtn.disabled = false;
-            saveBtn.title    = 'Save';
-        }
-        [nameCell.inp, reignCell.inp, monthCell.inp, classCell.inp].forEach(function(inp) {
-            inp.addEventListener('input', markDirty);
-        });
-        titleCb.addEventListener('change', markDirty);
-        (function(btn, nc, rc, mc, cb, cc, kawId) {
-            btn.addEventListener('click', function() {
-                clearFeedback('kn-admin-awards-feedback');
-                knGuardDuplicateName(nc.value.trim(), kawId, function() {
-                    btn.disabled = true;
-                $.post(BASE_URL + 'setaward', {
-                    KingdomAwardId:   kawId,
-                    KingdomAwardName: nc.value.trim(),
-                    ReignLimit:       rc.value,
-                    MonthLimit:       mc.value,
-                    IsTitle:          cb.checked ? 1 : 0,
-                    TitleClass:       cc.value,
-                }, function(r) {
-                    if (r && r.status === 0) {
-                        // Save succeeded — row is "clean" again, leave disabled.
-                        btn.title = 'No changes to save';
-                        knClearPending('kn-admin-body-awards');
-                        feedback('kn-admin-awards-feedback', 'Award saved!', true);
-                    } else {
-                        // Save failed — re-enable so they can retry.
-                        btn.disabled = false;
-                        feedback('kn-admin-awards-feedback', (r && r.error) ? r.error : 'Save failed.', false);
-                    }
-                }, 'json').fail(function() { btn.disabled = false; feedback('kn-admin-awards-feedback', 'Request failed.', false); });
-                    });
-            });
-        })(saveBtn, nameCell.inp, reignCell.inp, monthCell.inp, titleCb, classCell.inp, aw.KingdomAwardId);
-
-        var delBtn = document.createElement('button');
-        delBtn.className   = 'kn-admin-tdel';
-        delBtn.innerHTML   = '<i class="fas fa-trash"></i>';
-        delBtn.title       = 'Delete';
-        (function(btn, row, kawId, awName) {
-            btn.addEventListener('click', function() {
-                knConfirm('Delete award "' + awName + '"? This cannot be undone.', function() {
-                    btn.disabled = true;
-                    $.post(BASE_URL + 'deleteaward', { KingdomAwardId: kawId }, function(r) {
-                        if (r && r.status === 0) {
-                            row.parentNode && row.parentNode.removeChild(row);
-                            knClearPending('kn-admin-body-awards'); feedback('kn-admin-awards-feedback', 'Award deleted.', true);
-                        } else {
-                            btn.disabled = false;
-                            feedback('kn-admin-awards-feedback', (r && r.error) ? r.error : 'Delete failed.', false);
-                        }
-                    }, 'json').fail(function() { btn.disabled = false; feedback('kn-admin-awards-feedback', 'Request failed.', false); });
-                }, 'Delete Award');
-            });
-        })(delBtn, tr, aw.KingdomAwardId, aw.KingdomAwardName);
-
-        actionsTd.appendChild(saveBtn);
-        actionsTd.appendChild(delBtn);
-
-        tr.appendChild(nameCell.td);
-        tr.appendChild(reignCell.td);
-        tr.appendChild(monthCell.td);
-        tr.appendChild(titleTd);
-        tr.appendChild(classCell.td);
-        tr.appendChild(actionsTd);
-        return tr;
-    }
-
-    function wireAwards() {
-        var addBtn    = gid('kn-admin-awards-add-btn');
-        var addWrap   = gid('kn-admin-add-award-wrap');
-        var cancelBtn = gid('kn-admin-new-award-cancel');
-
-        var customAddBtn  = gid('kn-admin-custom-add-btn');
-        var customWrap    = gid('kn-admin-add-custom-wrap');
-        var customCancel  = gid('kn-admin-custom-cancel');
-        var btnRow        = addBtn ? addBtn.parentNode : null;
-
-        function showAliasForm() {
-            if (addWrap) addWrap.style.display = '';
-            if (customWrap) customWrap.style.display = 'none';
-            if (btnRow) btnRow.style.display = 'none';
-        }
-        function showCustomForm() {
-            if (customWrap) customWrap.style.display = '';
-            if (addWrap) addWrap.style.display = 'none';
-            if (btnRow) btnRow.style.display = 'none';
-        }
-        function showButtons() {
-            if (addWrap) addWrap.style.display = 'none';
-            if (customWrap) customWrap.style.display = 'none';
-            if (btnRow) btnRow.style.display = '';
-        }
-
-        if (addBtn) addBtn.addEventListener('click', showAliasForm);
-        if (customAddBtn) customAddBtn.addEventListener('click', showCustomForm);
-        if (cancelBtn) {
-            cancelBtn.addEventListener('click', function() {
-                showButtons();
-                resetAliasForm();
-            });
-        }
-        if (customCancel) {
-            customCancel.addEventListener('click', function() {
-                showButtons();
-                resetCustomForm();
-            });
-        }
-
-        var newIsTitleCb = gid('kn-admin-new-istitle');
-        var newTClassInp = gid('kn-admin-new-tclass');
-        if (newIsTitleCb && newTClassInp) {
-            newIsTitleCb.addEventListener('change', function() {
-                newTClassInp.disabled = !this.checked;
-            });
-        }
-
-        // ── Searchable system award dropdown ──
-        var trigger   = gid('kn-admin-alias-trigger');
-        var dropdown  = gid('kn-admin-alias-dropdown');
-        var searchInp = gid('kn-admin-alias-search');
-        var listEl    = gid('kn-admin-alias-list');
-        var hiddenInp = gid('kn-admin-new-award-id');
-        var nameInp   = gid('kn-admin-new-award-name');
-        var labelSpan = trigger ? trigger.querySelector('.kn-admin-alias-label') : null;
-        var sysAwards = KnConfig.systemAwards || [];
-        var aliasOpen = false;
-
-        function buildAliasList(filter) {
-            if (!listEl) return;
-            listEl.innerHTML = '';
-            var lc = (filter || '').toLowerCase();
-            var count = 0;
-            sysAwards.forEach(function(sa) {
-                if (lc && sa.Name.toLowerCase().indexOf(lc) === -1) return;
-                var div = document.createElement('div');
-                div.className = 'kn-admin-alias-item';
-                div.textContent = sa.Name;
-                div.setAttribute('data-id', sa.AwardId);
-                div.addEventListener('click', function() {
-                    selectAlias(sa.AwardId, sa.Name);
-                });
-                listEl.appendChild(div);
-                count++;
-            });
-            if (count === 0) {
-                var empty = document.createElement('div');
-                empty.className = 'kn-admin-alias-empty';
-                empty.textContent = 'No matching awards';
-                listEl.appendChild(empty);
-            }
-        }
-
-        function selectAlias(id, name) {
-            if (hiddenInp) hiddenInp.value = id;
-            if (labelSpan) { labelSpan.textContent = name; labelSpan.style.color = ''; }
-            if (nameInp && !nameInp.value.trim()) nameInp.value = name;
-            closeAlias();
-        }
-
-        function openAlias() {
-            if (!dropdown || aliasOpen) return;
-            aliasOpen = true;
-            dropdown.style.display = '';
-            buildAliasList('');
-            if (searchInp) { searchInp.value = ''; searchInp.focus(); }
-        }
-
-        function closeAlias() {
-            if (!dropdown) return;
-            aliasOpen = false;
-            dropdown.style.display = 'none';
-        }
-
-        function resetAliasForm() {
-            if (hiddenInp) hiddenInp.value = '';
-            if (labelSpan) { labelSpan.textContent = 'Select a system award…'; labelSpan.style.color = ''; }
-            if (nameInp) nameInp.value = '';
-            gid('kn-admin-new-reign')   && (gid('kn-admin-new-reign').value = '0');
-            gid('kn-admin-new-month')   && (gid('kn-admin-new-month').value = '0');
-            gid('kn-admin-new-istitle') && (gid('kn-admin-new-istitle').checked = false);
-            gid('kn-admin-new-tclass')  && (gid('kn-admin-new-tclass').value = '0');
-            gid('kn-admin-new-tclass')  && (gid('kn-admin-new-tclass').disabled = true);
-            closeAlias();
-        }
-
-        if (trigger) {
-            trigger.addEventListener('click', function(e) {
-                e.preventDefault();
-                aliasOpen ? closeAlias() : openAlias();
-            });
-        }
-
-        if (searchInp) {
-            searchInp.addEventListener('input', function() {
-                buildAliasList(this.value);
-            });
-            searchInp.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape') closeAlias();
-            });
-        }
-
-        // Close dropdown on outside click
-        document.addEventListener('click', function(e) {
-            if (aliasOpen && trigger && dropdown && !trigger.contains(e.target) && !dropdown.contains(e.target)) {
-                closeAlias();
-            }
-        });
-
-        // ── Save new award alias ──
-        var saveNewBtn = gid('kn-admin-new-award-save');
-        if (saveNewBtn) {
-            saveNewBtn.addEventListener('click', function() {
-                clearFeedback('kn-admin-awards-feedback');
-                var awardId = parseInt((hiddenInp ? hiddenInp.value : '0') || '0', 10);
-                var name    = (nameInp ? nameInp.value : '').trim();
-                var reign   = gid('kn-admin-new-reign').value;
-                var month   = gid('kn-admin-new-month').value;
-                var isTitle = gid('kn-admin-new-istitle').checked ? 1 : 0;
-                var tClass  = gid('kn-admin-new-tclass').value;
-
-                if (!awardId) { feedback('kn-admin-awards-feedback', 'Please select a system award.', false); return; }
-                if (!name)    { feedback('kn-admin-awards-feedback', 'Award name is required.', false); return; }
-
-                knGuardDuplicateName(name, 0, function() {
-                saveNewBtn.disabled = true;
-                $.post(BASE_URL + 'setaward', {
-                    KingdomAwardId:   0,
-                    AwardId:          awardId,
-                    KingdomAwardName: name,
-                    ReignLimit:       reign,
-                    MonthLimit:       month,
-                    IsTitle:          isTitle,
-                    TitleClass:       tClass,
-                }, function(r) {
-                    saveNewBtn.disabled = false;
-                    if (r && r.status === 0) {
-                        feedback('kn-admin-awards-feedback', 'Award alias created!', true);
-                        setTimeout(function() { location.reload(); }, 900);
-                    } else {
-                        feedback('kn-admin-awards-feedback', (r && r.error) ? r.error : 'Create failed.', false);
-                    }
-                }, 'json').fail(function() { saveNewBtn.disabled = false; feedback('kn-admin-awards-feedback', 'Request failed.', false); });
-                });
-            });
-        }
-
-        // ── Custom (kingdom-specific) award ──
-        var customIsTitleCb = gid('kn-admin-custom-istitle');
-        var customTClassInp = gid('kn-admin-custom-tclass');
-        if (customIsTitleCb && customTClassInp) {
-            customIsTitleCb.addEventListener('change', function() {
-                customTClassInp.disabled = !this.checked;
-            });
-        }
-
-        function resetCustomForm() {
-            gid('kn-admin-custom-name')    && (gid('kn-admin-custom-name').value = '');
-            gid('kn-admin-custom-reign')   && (gid('kn-admin-custom-reign').value = '0');
-            gid('kn-admin-custom-month')   && (gid('kn-admin-custom-month').value = '0');
-            gid('kn-admin-custom-istitle') && (gid('kn-admin-custom-istitle').checked = false);
-            gid('kn-admin-custom-tclass')  && (gid('kn-admin-custom-tclass').value = '0');
-            gid('kn-admin-custom-tclass')  && (gid('kn-admin-custom-tclass').disabled = true);
-        }
-
-        var saveCustomBtn = gid('kn-admin-custom-save');
-        if (saveCustomBtn) {
-            saveCustomBtn.addEventListener('click', function() {
-                clearFeedback('kn-admin-awards-feedback');
-                var name    = (gid('kn-admin-custom-name').value || '').trim();
-                var reign   = gid('kn-admin-custom-reign').value;
-                var month   = gid('kn-admin-custom-month').value;
-                var isTitle = gid('kn-admin-custom-istitle').checked ? 1 : 0;
-                var tClass  = gid('kn-admin-custom-tclass').value;
-
-                if (!name) { feedback('kn-admin-awards-feedback', 'Award name is required.', false); return; }
-
-                knGuardDuplicateName(name, 0, function() {
-                saveCustomBtn.disabled = true;
-                $.post(BASE_URL + 'setaward', {
-                    KingdomAwardId:   0,
-                    AwardId:          0,
-                    KingdomAwardName: name,
-                    ReignLimit:       reign,
-                    MonthLimit:       month,
-                    IsTitle:          isTitle,
-                    TitleClass:       tClass,
-                }, function(r) {
-                    saveCustomBtn.disabled = false;
-                    if (r && r.status === 0) {
-                        feedback('kn-admin-awards-feedback', 'Kingdom-specific award created!', true);
-                        setTimeout(function() { location.reload(); }, 900);
-                    } else {
-                        feedback('kn-admin-awards-feedback', (r && r.error) ? r.error : 'Create failed.', false);
-                    }
-                }, 'json').fail(function() { saveCustomBtn.disabled = false; feedback('kn-admin-awards-feedback', 'Request failed.', false); });
-                });
-            });
-        }
-    }
-
-    // ── Section: Operations ──────────────────────────────────
-    function wireOps() {
-        var btn = gid('kn-admin-reset-waivers-btn');
-        if (!btn) return;
-        btn.addEventListener('click', function() {
-            knConfirm(
-                'This will reset all waivers for this kingdom. This action cannot be undone.',
-                function() {
-                    btn.disabled = true;
-                    $.post(BASE_URL + 'resetwaivers', {}, function(r) {
-                        btn.disabled = false;
-                        if (r && r.status === 0) {
-                            feedback('kn-admin-ops-feedback', r.message || 'Waivers reset.', true);
-                        } else {
-                            feedback('kn-admin-ops-feedback', (r && r.error) ? r.error : 'Reset failed.', false);
-                        }
-                    }, 'json').fail(function() {
-                        btn.disabled = false;
-                        feedback('kn-admin-ops-feedback', 'Request failed.', false);
-                    });
-                },
-                'Reset Waivers'
-            );
-        });
-    }
-
-    // ── Section: Edit Parks ──────────────────────────────────
-    var parksBuilt = false;
-    function buildParks() {
-        if (parksBuilt) return;
-        parksBuilt = true;
-        var tbody = gid('kn-admin-parks-tbody');
-        if (!tbody) return;
-        tbody.innerHTML = '';
-        var parks = Object.values(KnConfig.parkEditLookup || {});
-        parks.sort(function(a, b) { return (a.Name || '').localeCompare(b.Name || ''); });
-        parks.forEach(function(park) {
-            tbody.appendChild(makeParkRow(park));
-        });
-    }
-
-    function makeParkRow(park) {
-        var tr = document.createElement('tr');
-        tr.dataset.parkId = park.ParkId;
-        if (park.Active !== 'Active') tr.classList.add('kn-admin-park-retired');
-
-        // Name
-        var nameTd  = document.createElement('td');
-        var nameInp = document.createElement('input');
-        nameInp.type      = 'text';
-        nameInp.className = 'kn-admin-tinput kn-admin-park-name';
-        nameInp.value     = park.Name || '';
-        nameInp.dataset.field = 'ParkName';
-        nameTd.appendChild(nameInp);
-
-        // Title select
-        var titleTd = document.createElement('td');
-        var sel     = document.createElement('select');
-        sel.className       = 'kn-admin-tselect';
-        sel.dataset.field   = 'ParkTitle';
-        var opts = KnConfig.parkTitleOptions || {};
-        Object.keys(opts).forEach(function(tid) {
-            var o = document.createElement('option');
-            o.value = tid; o.textContent = opts[tid];
-            if (parseInt(tid) === park.ParkTitleId) o.selected = true;
-            sel.appendChild(o);
-        });
-        titleTd.appendChild(sel);
-
-        // Abbreviation
-        var abbrTd  = document.createElement('td');
-        var abbrInp = document.createElement('input');
-        abbrInp.type      = 'text';
-        abbrInp.className = 'kn-admin-tinput kn-admin-park-abbr';
-        abbrInp.value     = park.Abbreviation || '';
-        abbrInp.maxLength = 3;
-        abbrInp.dataset.field = 'Abbreviation';
-        var abbrWarn = document.createElement('span');
-        abbrWarn.textContent = '\u26a0\ufe0f';
-        abbrWarn.style.cssText = 'visibility:hidden;color:#c05621;margin-left:4px;cursor:default';
-        abbrWarn.title = '';
-        abbrTd.appendChild(abbrInp);
-        abbrTd.appendChild(abbrWarn);
-        (function(inp, warn, pid) {
-            var t = null;
-            inp.addEventListener('input', function() {
-                clearTimeout(t);
-                var abbr = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-                if (!abbr) { warn.style.visibility = 'hidden'; return; }
-                t = setTimeout(function() {
-                    $.post(KnConfig.uir + 'ParkAjax/kingdom/' + KnConfig.kingdomId + '/checkabbr',
-                        { Abbreviation: abbr, ExcludeParkId: pid },
-                        function(r) {
-                            warn.style.visibility = r.taken ? 'visible' : 'hidden';
-                            warn.title = r.taken ? '"' + abbr + '" is already used by another park in this kingdom.' : '';
-                        }, 'json');
-                }, 400);
-            });
-        })(abbrInp, abbrWarn, park.ParkId);
-
-        // Active toggle
-        var activeTd  = document.createElement('td');
-        activeTd.style.textAlign = 'center';
-        var label   = document.createElement('label');
-        label.className = 'kn-admin-toggle';
-        var chk     = document.createElement('input');
-        chk.type    = 'checkbox';
-        chk.checked = (park.Active === 'Active');
-        chk.dataset.field = 'Active';
-        chk.addEventListener('change', function() {
-            tr.classList.toggle('kn-admin-park-retired', !chk.checked);
-        });
-        var track   = document.createElement('span');
-        track.className = 'kn-admin-toggle-track';
-        label.appendChild(chk);
-        label.appendChild(track);
-        activeTd.appendChild(label);
-
-        // View link
-        var viewTd  = document.createElement('td');
-        var viewA   = document.createElement('a');
-        viewA.href  = KnConfig.uir + 'Park/profile/' + park.ParkId;
-        viewA.target = '_blank';
-        viewA.className = 'kn-admin-park-view';
-        viewA.title = 'View ' + (park.Name || '');
-        viewA.innerHTML = '<i class="fas fa-external-link-alt"></i>';
-        viewTd.appendChild(viewA);
-
-        tr.appendChild(nameTd);
-        tr.appendChild(titleTd);
-        tr.appendChild(abbrTd);
-        tr.appendChild(activeTd);
-        tr.appendChild(viewTd);
-        return tr;
-    }
-
-    function wireParks() {
-        var btn = gid('kn-admin-parks-save');
-        if (!btn) return;
-        btn.addEventListener('click', function() {
-            clearFeedback('kn-admin-parks-feedback');
-            var parks = [];
-            document.querySelectorAll('#kn-admin-parks-tbody tr').forEach(function(row) {
-                var pid = parseInt(row.dataset.parkId, 10);
-                if (!pid) return;
-                var p = { ParkId: pid };
-                row.querySelectorAll('[data-field]').forEach(function(inp) {
-                    p[inp.dataset.field] = (inp.type === 'checkbox') ? (inp.checked ? 'YES' : '') : inp.value;
-                });
-                parks.push(p);
-            });
-            if (!parks.length) { feedback('kn-admin-parks-feedback', 'No data to save.', false); return; }
-            btn.disabled = true;
-            $.ajax({
-                url: BASE_URL + 'updateparks',
-                type: 'POST',
-                data: { ParksJson: JSON.stringify(parks) },
-                dataType: 'json',
-                success: function(r) {
-                    btn.disabled = false;
-                    if (r && r.status === 0) {
-                        knClearPending('kn-admin-body-parks');
-                        feedback('kn-admin-parks-feedback', 'Parks saved!', true);
-                        _knDirty = true;
-                    } else {
-                        feedback('kn-admin-parks-feedback', (r && r.error) ? r.error : 'Save failed.', false);
-                    }
-                },
-                error: function() { btn.disabled = false; feedback('kn-admin-parks-feedback', 'Request failed.', false); }
-            });
-        });
-    }
-
-    // ── Section: Principality (ORK Admins only) ──────────────
-    function wirePrinz() {
-        if (!KnConfig.isOrkAdmin) return;
-        wireToggle('kn-admin-hdr-prinz', 'kn-admin-body-prinz', 'kn-admin-chev-prinz');
-
-        // Autocomplete for parent kingdom search
-        var parentId = KnConfig.adminInfo.ParentKingdomId || 0;
-        var nameInput = gid('kn-admin-prinz-parent-name');
-        var hiddenInput = gid('kn-admin-prinz-parent-id');
-        if (nameInput) {
-            $(nameInput).autocomplete({
-                source: function(req, res) {
-                    $.getJSON(KnConfig.httpService + 'Search/SearchService.php',
-                        { Action: 'Search/Kingdom', name: req.term },
-                        function(data) {
-                            res($.map(data || [], function(k) {
-                                return { label: k.Name + (k.Abbreviation ? ' (' + k.Abbreviation + ')' : ''), value: k.KingdomId };
-                            }));
-                        }
-                    );
-                },
-                focus: function(e, ui) { $(nameInput).val(ui.item.label); return false; },
-                select: function(e, ui) {
-                    $(nameInput).val(ui.item.label);
-                    parentId = ui.item.value;
-                    if (hiddenInput) hiddenInput.value = parentId;
-                    var demoteBtn = gid('kn-admin-prinz-demote');
-                    if (demoteBtn) demoteBtn.disabled = false;
-                    return false;
-                },
-                change: function(e, ui) {
-                    if (!ui.item) {
-                        parentId = 0;
-                        if (hiddenInput) hiddenInput.value = 0;
-                        var demoteBtn = gid('kn-admin-prinz-demote');
-                        if (demoteBtn) demoteBtn.disabled = true;
-                    }
-                    return false;
-                },
-                delay: 250, minLength: 2
-            });
-        }
-
-        function doSetParent(newParentId, successMsg) {
-            var fd = new FormData();
-            fd.append('ParentKingdomId', newParentId);
-            fetch(BASE_URL + 'setparent', { method: 'POST', body: fd })
-                .then(function(r) { return r.json(); })
-                .then(function(r) {
-                    if (r && r.status === 0) {
-                        feedback('kn-admin-prinz-feedback', successMsg, true);
-                        _knDirty = true;
-                    } else {
-                        feedback('kn-admin-prinz-feedback', (r && r.error) ? r.error : 'Save failed.', false);
-                    }
-                })
-                .catch(function() { feedback('kn-admin-prinz-feedback', 'Request failed.', false); });
-        }
-
-        // Change sponsor (principality mode)
-        var sponsorSaveBtn = gid('kn-admin-prinz-sponsor-save');
-        if (sponsorSaveBtn) {
-            sponsorSaveBtn.addEventListener('click', function() {
-                clearFeedback('kn-admin-prinz-feedback');
-                var newParentId = parseInt(gid('kn-admin-prinz-parent-id').value || '0', 10);
-                if (!newParentId) { feedback('kn-admin-prinz-feedback', 'Please select a sponsor kingdom.', false); return; }
-                doSetParent(newParentId, 'Sponsor kingdom updated.');
-            });
-        }
-
-        // Convert to kingdom
-        var promoteBtn = gid('kn-admin-prinz-promote');
-        if (promoteBtn) {
-            promoteBtn.addEventListener('click', function() {
-                knConfirm('Remove this principality\'s sponsor and make it a full kingdom?', function() {
-                    clearFeedback('kn-admin-prinz-feedback');
-                    doSetParent(0, 'Converted to kingdom. Reload to see updated status.');
-                }, 'Convert to Kingdom');
-            });
-        }
-
-    }
-
-    // ── Section: Active Status (ORK Admins only) ──────────────
-    function wireStatus() {
-        var btn = gid('kn-admin-status-toggle');
-        if (!btn) return;
-        btn.addEventListener('click', function() {
-            var isActive = btn.dataset.active === '1';
-            var newActive = isActive ? 'Retired' : 'Active';
-            var label = isActive ? 'mark this as inactive' : 'restore this to active';
-            knConfirm('Are you sure you want to ' + label + '?', function() {
-                clearFeedback('kn-admin-ops-feedback');
-                var fd = new FormData();
-                fd.append('Active', newActive);
-                fetch(BASE_URL + 'setstatus', { method: 'POST', body: fd })
-                    .then(function(r) { return r.json(); })
-                    .then(function(r) {
-                        if (r && r.status === 0) {
-                            btn.dataset.active = newActive === 'Active' ? '1' : '0';
-                            gid('kn-admin-status-label').textContent = newActive === 'Active' ? 'Active' : 'Inactive';
-                            if (newActive === 'Active') {
-                                btn.innerHTML = '<i class="fas fa-ban"></i> Mark Inactive';
-                                btn.classList.add('kn-admin-ops-btn-danger');
-                            } else {
-                                btn.innerHTML = '<i class="fas fa-check-circle"></i> Restore to Active';
-                                btn.classList.remove('kn-admin-ops-btn-danger');
-                            }
-                            feedback('kn-admin-ops-feedback', newActive === 'Active' ? 'Restored to active.' : 'Marked inactive.', true);
-                            _knDirty = true;
-                        } else {
-                            feedback('kn-admin-ops-feedback', (r && r.error) ? r.error : 'Request failed.', false);
-                        }
-                    })
-                    .catch(function() { feedback('kn-admin-ops-feedback', 'Request failed.', false); });
-            }, newActive === 'Active' ? 'Restore' : 'Mark Inactive');
-        });
-    }
-
-    // ── Wire everything in ready() ────────────────────────────
-    $(document).ready(function() {
-        wireToggle('kn-admin-hdr-details', 'kn-admin-body-details', 'kn-admin-chev-details');
-        wireToggle('kn-admin-hdr-config',  'kn-admin-body-config',  'kn-admin-chev-config');
-        wireToggle('kn-admin-hdr-titles',  'kn-admin-body-titles',  'kn-admin-chev-titles');
-        wireToggle('kn-admin-hdr-awards',  'kn-admin-body-awards',  'kn-admin-chev-awards');
-        wireToggle('kn-admin-hdr-parks',      'kn-admin-body-parks',      'kn-admin-chev-parks');
-        wireToggle('kn-admin-hdr-signinlink', 'kn-admin-body-signinlink', 'kn-admin-chev-signinlink');
-        wireToggle('kn-admin-hdr-ops',        'kn-admin-body-ops',        'kn-admin-chev-ops');
-
-        // Arm the unsaved-changes tracking. These listeners sit on the panel itself and
-        // catch edits by bubbling, so they survive the buildConfig/buildTitles/... rebuilds
-        // that replace the panel's children. Only panels listed in _knPanelNames are wired;
-        // Sign-in Link and Operations are excluded on purpose (their inputs are searches and
-        // one-shot actions, not pending edits, and would raise false "unsaved" prompts).
-        Object.keys(_knPanelNames).forEach(knWirePendingPanel);
-
-        wireDetails();
-        wirePrinz();
-        wireStatus();
-        wireConfig();
-        wireTitles();
-        wireAwards();
-        wireOps();
-        wireParks();
-
-        var closeBtn = gid('kn-admin-close-btn');
-        if (closeBtn) closeBtn.addEventListener('click', knCloseAdminModal);
-
-        var doneBtn = gid('kn-admin-done-btn');
-        if (doneBtn) doneBtn.addEventListener('click', knCloseAdminModal);
-
-        // Wire unsaved-change tracking on all editable panels
-        Object.keys(_knPanelNames).forEach(knWirePendingPanel);
-
-        var overlay = gid('kn-admin-overlay');
-        if (overlay) {
-            // Only close on a click that BOTH started and ended on the overlay.
-            // Without the mousedown gate, drag-selecting text in an input and
-            // releasing outside the input fires a click on the overlay and closes it.
-            var knDownOnSelf = false;
-            overlay.addEventListener('mousedown', function(e) { knDownOnSelf = (e.target === this); });
-            overlay.addEventListener('click', function(e) { if (knDownOnSelf && e.target === this) knCloseAdminModal(); });
-        }
-
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' && gid('kn-admin-overlay') && gid('kn-admin-overlay').classList.contains('kn-open')) {
-                knCloseAdminModal();
-            }
-        });
-    });
-})();
-
 // ── Shared: Styled confirmation modal (used by Kingdom + Park admin dialogs) ──
 (function() {
     var _confirmCallback = null;
@@ -8062,7 +6922,15 @@ $(document).ready(function() {
     // ---- Auto-activate tab from URL ?tab= param ----
     (function() {
         var urlTab = new URLSearchParams(window.location.search).get('tab');
-        if (urlTab && $('.pk-tab-nav li[data-pktab="' + urlTab + '"]').length) {
+        // ?tab=courts opens Events on its Courts sub-tab. ?tab=admin is the old
+        // address of the Court Planner (the retired Admin Tasks tab); keep it working.
+        if (urlTab === 'courts' || urlTab === 'admin') {
+            var evRoot = document.getElementById('pk-tab-events');
+            if (evRoot && evRoot.querySelector('.ork-subtab[data-subtab="courts"]')) {
+                pkActivateTab('events');
+                orkActivateSubtab(evRoot, 'courts');
+            }
+        } else if (urlTab && $('.pk-tab-nav li[data-pktab="' + urlTab + '"]').length) {
             pkActivateTab(urlTab);
         }
     })();
@@ -8257,6 +7125,7 @@ $(document).ready(function() {
     var currentType = 'awards';
     var givenByTimer, givenAtTimer, playerTimer;
     var pkPlayerRanks = {};
+    var pkPlayerMonths = []; // distinct Zodiac months held, from awardranks' ZodiacMonths key
     var pkGrantRank = null; // { awardId, rank } while the modal was opened from a rec
 
     function gid(id) { return document.getElementById(id); }
@@ -8335,11 +7204,15 @@ $(document).ready(function() {
         var opt = gid('pk-award-select').querySelector('option[value="' + awardId + '"]');
         if (!opt || opt.getAttribute('data-is-ladder') !== '1') return;
         row.style.display = '';
-        var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('pk-rank-hint');
+        tnRankSetHeldMonths(wrap, pkPlayerMonths);
+        if (tnRankMonths(wrap, 'pk', opt, 'Award', function(month) { input.value = month; })) {
+            if (hint) hint.textContent = '— Select the calendar month being recognized. A month the player already holds is highlighted green; granting it again is fine.';
+            return;
+        }
         if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
-        var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
-        var held      = tnHeldRank(pkPlayerRanks, opt, baseAwardId);
+        var maxRank   = tnRankMaxFor(opt);
+        var held      = tnRankHeldFor(opt, pkPlayerRanks);
         // Informational only: never changes the suggested rank above.
         tnSiblingLadderNote(wrap, pkPlayerRanks, opt.value, 'pk-add');
         var suggested = Math.min(held + 1, maxRank);
@@ -8368,6 +7241,10 @@ $(document).ready(function() {
         // Auto-select suggested rank
         tnRankPaint(wrap, 'pk', held, suggested);
         input.value = suggested;
+        tnRankStar(wrap, 'pk', maxRank, held, function() {
+            input.value = 0;
+            tnRankPaint(wrap, 'pk', held, 0);
+        });
     }
 
     if (gid('pk-award-select')) awInitPicker(gid('pk-award-select'));
@@ -8427,11 +7304,13 @@ $(document).ready(function() {
         checkRequired();
         // Fetch this player's held ladder award ranks, then rebuild pills if an award is selected
         pkPlayerRanks = {};
+        pkPlayerMonths = [];
         var pid = item.dataset.id;
         fetch(UIR_JS + 'PlayerAjax/player/' + pid + '/awardranks')
             .then(function(r) { return r.json(); })
             .then(function(ranks) {
                 pkPlayerRanks = ranks || {};
+                pkPlayerMonths = (ranks && ranks.ZodiacMonths) || [];
                 var curAward = gid('pk-award-select').value;
                 if (curAward) buildRankPills(curAward);
             }).catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] fetch failed:', err); });
@@ -8548,6 +7427,7 @@ $(document).ready(function() {
     window.pkOpenAwardModal = function() {
         var today = new Date();
         pkPlayerRanks = {};
+        pkPlayerMonths = [];
         pkGrantRank = null;
         gid('pk-award-error').style.display      = 'none';
         gid('pk-award-error').textContent        = '';
@@ -8623,6 +7503,7 @@ $(document).ready(function() {
                 .then(function(r) { return r.json(); })
                 .then(function(ranks) {
                     pkPlayerRanks = ranks || {};
+                    pkPlayerMonths = (ranks && ranks.ZodiacMonths) || [];
                     var curAward = gid('pk-award-select').value;
                     if (curAward) buildRankPills(curAward);
                 }).catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] fetch failed:', err); });
@@ -8812,7 +7693,10 @@ $(document).ready(function() {
         fd.append('Note',           gid('pk-award-note').value       || '');
         if (pkActiveRecId) fd.append('RecommendationsId', String(pkActiveRecId));
         var rank = gid('pk-award-rank-val').value;
-        if (rank) fd.append('Rank', rank);
+        if (rank) {
+            if (tnIsMonthly(tnRealAwardId(gid('pk-award-select')))) fd.append('ZodiacMonth', rank);
+            else fd.append('Rank', rank);
+        }
         var customName = gid('pk-award-custom-name') ? gid('pk-award-custom-name').value.trim() : '';
         if (customName) fd.append('AwardName', customName);
         var aliasSel = gid('pk-award-alias');
@@ -8826,23 +7710,27 @@ $(document).ready(function() {
         btnSame.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
         var who = gid('pk-award-player-text').value.trim();
+        // Read off the response headers, before the body is parsed.
+        var info = null, recClosed = null, recError = '';
         orkSetAwardCourtNote(gid('pk-award-court-note'), '', 0);
 
         var saveUrl = UIR_JS + 'Admin/player/' + playerId + '/addaward';
-        fetch(saveUrl, { method: 'POST', body: fd })
+        fetch(saveUrl, { method: 'POST', body: tnAwardSavePayload(fd) })
             .then(function(resp) {
-                if (!resp.ok) throw new Error('Server returned ' + resp.status);
                 if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
-                // Admin/player answers with a whole rendered admin page, so there is no
-                // body worth parsing -- a server-side refusal used to be reported here as
-                // a successful grant. Controller_Admin::reject_award_grant() echoes the
-                // message in a header for exactly this.
-                var refused = resp.headers.get('X-Award-Error');
-                if (refused) throw new Error(refused);
-                var recClosed = resp.headers.get('X-Ork-Rec-Closed');
+                info = orkAwardGrantHeaders(resp);
+                recClosed = resp.headers.get('X-Ork-Rec-Closed');
+                recError  = resp.headers.get('X-Ork-Rec-Error') || '';
+                return tnReadAwardSaveResponse(resp);
+            })
+            .then(function(res) {
+                if (!res.ok) {
+                    errEl.textContent = res.error;
+                    errEl.style.display = 'block';
+                    return;
+                }
                 pkLastRecResult = recClosed === null ? null
-                    : { closed: recClosed === '1', error: resp.headers.get('X-Ork-Rec-Error') || '' };
-                var info = orkAwardGrantHeaders(resp);
+                    : { closed: recClosed === '1', error: recError };
                 pkNotePrintable(info);
                 onSuccess();
                 // Named: "Add + New Player" has already cleared the player by now.
@@ -8870,10 +7758,12 @@ $(document).ready(function() {
             var pid = gid('pk-award-player-id').value;
             if (pid) {
                 pkPlayerRanks = {};
+                pkPlayerMonths = [];
                 fetch(UIR_JS + 'PlayerAjax/player/' + pid + '/awardranks')
                     .then(function(r) { return r.json(); })
                     .then(function(ranks) {
                         pkPlayerRanks = ranks || {};
+                        pkPlayerMonths = (ranks && ranks.ZodiacMonths) || [];
                         var curAward = gid('pk-award-select').value;
                         if (curAward) buildRankPills(curAward);
                     }).catch(function() {});
@@ -8909,6 +7799,7 @@ $(document).ready(function() {
     var SEARCH_URL  = PkConfig.httpService + 'Search/SearchService.php';
     var playerTimer;
     var pkRecRanks  = {};
+    var pkRecMonths = []; // distinct Zodiac months held, from awardranks' ZodiacMonths key
 
     function gid(id) { return document.getElementById(id); }
 
@@ -8930,11 +7821,15 @@ $(document).ready(function() {
         var opt = gid('pk-rec-award-select').querySelector('option[value="' + awardId + '"]');
         if (!opt || opt.getAttribute('data-is-ladder') !== '1') return;
         row.style.display = '';
-        var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('pk-rec-rank-hint');
+        tnRankSetHeldMonths(wrap, pkRecMonths);
+        if (tnRankMonths(wrap, 'pk', opt, 'Recommend', function(month) { input.value = month; })) {
+            if (hint) hint.textContent = '— Select the calendar month being recognized. A month the player already holds is highlighted green; recommending it again is fine.';
+            return;
+        }
         if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
-        var maxRank  = /zodiac/i.test(opt.textContent) ? 12 : 10;
-        var held     = tnHeldRank(pkRecRanks, opt, baseAwardId);
+        var maxRank   = tnRankMaxFor(opt);
+        var held      = tnRankHeldFor(opt, pkRecRanks);
         // Informational only: never changes the suggested rank above.
         tnSiblingLadderNote(wrap, pkRecRanks, opt.value, 'pk-rec');
         var suggested = Math.min(held + 1, maxRank);
@@ -8956,6 +7851,10 @@ $(document).ready(function() {
         }
         tnRankPaint(wrap, 'pk', held, suggested);
         input.value = suggested;
+        tnRankStar(wrap, 'pk', maxRank, held, function() {
+            input.value = 0;
+            tnRankPaint(wrap, 'pk', held, 0);
+        });
     }
 
     if (gid('pk-rec-award-select')) {
@@ -9009,10 +7908,12 @@ $(document).ready(function() {
         this.classList.remove('pk-ac-open');
         pkMoRecheck(item.dataset.id);
         pkRecRanks = {};
+        pkRecMonths = [];
         fetch(UIR_JS + 'PlayerAjax/player/' + item.dataset.id + '/awardranks')
             .then(function(r) { return r.json(); })
             .then(function(ranks) {
                 pkRecRanks = ranks || {};
+                pkRecMonths = (ranks && ranks.ZodiacMonths) || [];
                 var cur = gid('pk-rec-award-select').value;
                 if (cur) buildRecRankPills(cur);
             }).catch(function() {});
@@ -9042,6 +7943,7 @@ $(document).ready(function() {
         var pkMoEl = gid('pk-rec-monarchy'); if (pkMoEl) pkMoEl.checked = false;
         pkMoRecheck(0);
         pkRecRanks = {};
+        pkRecMonths = [];
         checkRequired();
         gid('pk-rec-overlay').classList.add('pk-open');
         document.body.style.overflow = 'hidden';
@@ -9069,13 +7971,18 @@ $(document).ready(function() {
         var mundaneId = gid('pk-rec-player-id').value;
         var awardId   = gid('pk-rec-award-select').value;
         var rank      = gid('pk-rec-rank-val').value;
+        // Order of the Zodiac's picker value is a calendar month, not a rank.
+        var isMonthly = tnIsMonthly(tnRealAwardId(gid('pk-rec-award-select')));
 
         var doSubmit = function() {
             var fd = new FormData();
             fd.append('MundaneId',      mundaneId);
             fd.append('KingdomAwardId', awardId);
             fd.append('Reason',         gid('pk-rec-reason').value.trim());
-            if (rank) fd.append('Rank', rank);
+            if (rank) {
+                if (isMonthly) fd.append('ZodiacMonth', rank);
+                else fd.append('Rank', rank);
+            }
             var anonEl = gid('pk-rec-anon');
             if (anonEl && anonEl.checked) fd.append('Anonymous', 1);
             var moEl = gid('pk-rec-monarchy'); if (moEl && moEl.checked) fd.append('MonarchyOnly', '1');
@@ -9100,6 +8007,7 @@ $(document).ready(function() {
                         var pkMoElS = gid('pk-rec-monarchy'); if (pkMoElS) pkMoElS.checked = false;
                         pkMoRecheck(0);
                         pkRecRanks = {};
+                        pkRecMonths = [];
                         setTimeout(function() { gid('pk-rec-success').style.display = 'none'; }, 3000);
                     } else {
                         errEl.textContent = data.error || 'Save failed.';
@@ -9125,7 +8033,9 @@ $(document).ready(function() {
         var chkFd = new FormData();
         chkFd.append('MundaneId',      mundaneId);
         chkFd.append('KingdomAwardId', awardId);
-        if (rank) chkFd.append('Rank', rank);
+        // A month is not a rank: the duplicate pre-check matches on Rank, so a monthly
+        // award is checked by award alone.
+        if (rank && !isMonthly) chkFd.append('Rank', rank);
         fetch(UIR_JS + 'ParkAjax/park/' + PARK_ID + '/checkrecommendation', { method: 'POST', body: chkFd })
             .then(function(r) { return r.json(); })
             .then(function(data) {
@@ -9150,456 +8060,7 @@ $(document).ready(function() {
             .catch(function() { doSubmit(); });
     });
 })();
-(function() {
-    if (typeof PkConfig === 'undefined') return;
-
-    var CREATE_URL    = PkConfig.uir + 'EventAjax/create';
-    var CI_CREATE_URL = PkConfig.uir + 'CalendarItemAjax/create';
-    var CI_UPDATE_URL = PkConfig.uir + 'CalendarItemAjax/update';
-    var CI_DELETE_URL = PkConfig.uir + 'CalendarItemAjax/delete';
-    var CI_GET_URL    = PkConfig.uir + 'CalendarItemAjax/get/';
-
-    var pkCiEditingId = 0;
-    var pkCiFlatStart = null, pkCiFlatEnd = null;
-    var pkCiCurrent   = null;
-
-    function pkEvFeedback(msg) {
-        var el = document.getElementById('pk-emod-feedback');
-        el.textContent = msg; el.style.display = '';
-    }
-
-    function pkCiRebuildPickers(startVal, endVal, allDay) {
-        if (pkCiFlatStart) { pkCiFlatStart.destroy(); pkCiFlatStart = null; }
-        if (pkCiFlatEnd)   { pkCiFlatEnd.destroy();   pkCiFlatEnd   = null; }
-        var fmt  = allDay ? 'Y-m-d' : 'Y-m-d H:i';
-        var opts = { enableTime: !allDay, dateFormat: fmt, altInput: true, altFormat: allDay ? 'F j, Y' : 'F j, Y h:i K', minuteIncrement: 15, time_24hr: false };
-        var _prevStart = null;
-        pkCiFlatStart = flatpickr('#pk-ci-start', Object.assign({}, opts, {
-            onReady: function(sel) { _prevStart = sel[0] || null; },
-            onChange: function(sel) {
-                if (!sel[0] || !pkCiFlatEnd) return;
-                var endDate = pkCiFlatEnd.selectedDates[0];
-                if (endDate && _prevStart) {
-                    var offset = endDate.getTime() - _prevStart.getTime();
-                    pkCiFlatEnd.setDate(new Date(sel[0].getTime() + offset), true);
-                } else if (!endDate) {
-                    pkCiFlatEnd.setDate(new Date(sel[0].getTime() + (allDay ? 0 : 60 * 60 * 1000)), true);
-                }
-                _prevStart = sel[0];
-            }
-        }));
-        pkCiFlatEnd = flatpickr('#pk-ci-end', opts);
-        if (startVal) pkCiFlatStart.setDate(startVal, true);
-        if (endVal)   pkCiFlatEnd.setDate(endVal, true);
-        _prevStart = pkCiFlatStart.selectedDates[0] || null;
-    }
-
-    function pkCiResetForm(presetDate) {
-        document.getElementById('pk-ci-description').value = '';
-        document.getElementById('pk-ci-allday').checked = false;
-        var off = document.getElementById('pk-ci-officer-only'); if (off) off.checked = false;
-        var loc = document.getElementById('pk-ci-locals-only');  if (loc) loc.checked = false;
-        pkCiSetColor('#64748b');
-        pkCiRebuildPickers(presetDate || '', '', false);
-    }
-
-    // Select a palette swatch and stash the chosen hex in the hidden input.
-    function pkCiSetColor(color) {
-        var input = document.getElementById('pk-ci-color');
-        if (input) input.value = color || '#64748b';
-        var box = document.getElementById('pk-ci-swatches');
-        if (!box) return;
-        box.querySelectorAll('.ci-swatch').forEach(function(b) {
-            b.classList.toggle('selected', b.getAttribute('data-color') === (color || '#64748b'));
-        });
-    }
-
-    function pkGetModalType() {
-        var r = document.querySelector('input[name="pk-emod-type"]:checked');
-        return r ? r.value : 'event';
-    }
-
-    function pkApplyModalType() {
-        var t = pkGetModalType();
-        var isCi = (t === 'calendar-item');
-        document.querySelectorAll('.pk-emod-event-only').forEach(function(el) { el.style.display = isCi ? 'none' : ''; });
-        document.querySelectorAll('.pk-emod-ci-only').forEach(function(el) { el.style.display = isCi ? '' : 'none'; });
-        var dbtn = document.getElementById('pk-emod-draft-btn');
-        if (dbtn) dbtn.style.display = isCi ? 'none' : '';
-        document.getElementById('pk-emod-go-label').textContent = isCi ? (pkCiEditingId > 0 ? 'Save Calendar Item' : 'Create Calendar Item') : 'Create Event';
-        var title = document.getElementById('pk-emod-title');
-        title.innerHTML = isCi
-            ? '<i class="fas fa-calendar-day" style="margin-right:8px;color:#64748b"></i>' + (pkCiEditingId > 0 ? 'Edit Calendar Item' : 'New Calendar Item')
-            : '<i class="fas fa-calendar-plus" style="margin-right:8px;color:#276749"></i>Create New Event';
-        pkUpdateGoBtn();
-    }
-
-    function pkUpdateGoBtn() {
-        var t = pkGetModalType();
-        var ok;
-        if (t === 'calendar-item') {
-            ok = !!document.getElementById('pk-event-name').value.trim()
-              && !!document.getElementById('pk-ci-start').value
-              && !!document.getElementById('pk-ci-end').value;
-        } else {
-            ok = !!document.getElementById('pk-event-name').value.trim();
-        }
-        document.getElementById('pk-emod-go-btn').disabled = !ok;
-        var dbtn = document.getElementById('pk-emod-draft-btn');
-        if (dbtn) dbtn.disabled = !ok;
-    }
-
-    window.pkOpenEventModal = function(dateStr) {
-        var modal = document.getElementById('pk-event-modal');
-        modal.dataset.presetDate = dateStr || '';
-        pkCiEditingId = 0;
-        document.querySelectorAll('input[name="pk-emod-type"]').forEach(function(r) { r.disabled = false; r.checked = (r.value === 'event'); });
-        document.getElementById('pk-event-name').value = '';
-        document.getElementById('pk-emod-feedback').style.display = 'none';
-        var dateRow  = document.getElementById('pk-emod-date-row');
-        var dateText = document.getElementById('pk-emod-date-text');
-        if (dateRow && dateText) {
-            if (dateStr) {
-                var d = new Date(dateStr + 'T00:00:00');
-                dateText.textContent = d.toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'long', day: 'numeric' });
-                dateRow.style.display = '';
-            } else {
-                dateRow.style.display = 'none';
-            }
-        }
-        pkCiResetForm(dateStr || '');
-        pkApplyModalType();
-        modal.classList.add('pk-emod-open');
-        document.body.style.overflow = 'hidden';
-        setTimeout(function() { document.getElementById('pk-event-name').focus(); }, 50);
-    };
-
-    window.pkCloseEventModal = function() {
-        document.getElementById('pk-event-modal').classList.remove('pk-emod-open');
-        document.body.style.overflow = '';
-    };
-
-    window.pkCreateEvent = function(statusOverride) {
-        if (pkGetModalType() === 'calendar-item') return pkSubmitCalendarItem();
-        var name = document.getElementById('pk-event-name').value.trim();
-        if (!name) return;
-        var btn = document.getElementById('pk-emod-go-btn');
-        var dbtn = document.getElementById('pk-emod-draft-btn');
-        btn.disabled = true; if (dbtn) dbtn.disabled = true;
-        var status = (statusOverride === 'draft') ? 'draft' : 'published';
-        $.post(CREATE_URL, { Name: name, KingdomId: PkConfig.kingdomId, ParkId: PkConfig.parkId, Status: status },
-            function(r) {
-                if (r && r.status === 0) {
-                    var presetDate = document.getElementById('pk-event-modal').dataset.presetDate || '';
-                    var url = PkConfig.uir + 'Event/create/' + r.eventId + '/' + PkConfig.parkId;
-                    if (presetDate) url += '&date=' + encodeURIComponent(presetDate);
-                    window.location.href = url;
-                } else {
-                    pkEvFeedback((r && r.error) ? r.error : 'Failed to create event.');
-                    btn.disabled = false; if (dbtn) dbtn.disabled = false;
-                }
-            }, 'json'
-        ).fail(function() { pkEvFeedback('Request failed. Please try again.'); btn.disabled = false; if (dbtn) dbtn.disabled = false; });
-    };
-
-    // Reload while preserving the Events tab (reuses the ?tab= auto-activation on load).
-    function pkReloadToEventsTab() {
-        try {
-            var u = new URL(window.location.href);
-            u.searchParams.set('tab', 'events');
-            window.location.href = u.toString();
-        } catch (e) {
-            window.location.reload();
-        }
-    }
-
-    function pkCiEsc(s) {
-        return String(s == null ? '' : s)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    function pkBumpEventsTabCount(delta) {
-        var cnt = document.querySelector('.pk-tab-nav li[data-pktab="events"] .pk-tab-count');
-        if (!cnt) return;
-        var m = cnt.textContent.match(/\d+/);
-        var n = (m ? parseInt(m[0], 10) : 0) + delta;
-        cnt.textContent = '(' + (n < 0 ? 0 : n) + ')';
-    }
-
-    function pkPad2(n) { return String(n).length < 2 ? '0' + n : String(n); }
-
-    // Keep the static calendar-grid array in sync (the Park grid reads pkCalEvents directly,
-    // so unlike the Kingdom page there is no server re-fetch to lean on).
-    function pkGridAddCalendarItem(id, name, startVal, endVal, allDay, color) {
-        if (typeof pkCalEvents === 'undefined' || !pkCalEvents) return;
-        color = color || '#64748b';
-        var sIso = allDay ? String(startVal).substring(0, 10) : String(startVal).replace(' ', 'T');
-        var eIso;
-        if (allDay) {
-            var ed = new Date(String(endVal).substring(0, 10) + 'T00:00:00');
-            if (!isNaN(ed.getTime())) { ed.setDate(ed.getDate() + 1); eIso = ed.getFullYear() + '-' + pkPad2(ed.getMonth() + 1) + '-' + pkPad2(ed.getDate()); }
-        } else {
-            eIso = String(endVal).replace(' ', 'T');
-        }
-        var ev = { title: name, start: sIso, color: color, textColor: orkCiTextColor(color), type: 'calendar-item', allDay: !!allDay, extendedProps: { calendarItemId: id } };
-        if (eIso) ev.end = eIso;
-        pkCalEvents.push(ev);
-        if (pkCalendar) pkCalendar.refetchEvents();
-    }
-
-    function pkGridRemoveCalendarItem(id) {
-        if (typeof pkCalEvents === 'undefined' || !pkCalEvents) return;
-        for (var i = pkCalEvents.length - 1; i >= 0; i--) {
-            var xp = pkCalEvents[i] && pkCalEvents[i].extendedProps;
-            if (xp && String(xp.calendarItemId) === String(id)) pkCalEvents.splice(i, 1);
-        }
-        if (pkCalendar) pkCalendar.refetchEvents();
-    }
-
-    // Insert a new calendar item into the Park events list in place (no reload). Returns false
-    // if the list is currently empty (no table rendered) so the caller can fall back to a reload.
-    function pkCiClassName(officerOnly, localsOnly) {
-        var cls = [];
-        if (officerOnly) cls.push('pk-officer-only');
-        if (localsOnly)  cls.push('pk-locals-only');
-        return cls.join(' ');
-    }
-
-    // Build the cells for a park calendar-item row (shared by insert + edit).
-    function pkCiRowCellsHtml(name, startVal, officerOnly, localsOnly, color) {
-        var sd = String(startVal || '').substring(0, 10);
-        var dateTxt = '';
-        if (sd && sd !== '0000-00-00') {
-            var d = new Date(sd + 'T00:00:00');
-            if (!isNaN(d.getTime())) dateTxt = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-        }
-        var offPill = officerOnly ? ' <span class="pk-officer-pill" data-tip="Officer-only — hidden from non-officers"><i class="fas fa-shield-alt"></i></span>' : '';
-        var locPill = localsOnly ? ' <span class="pk-locals-pill" data-tip="Locals-only — hidden from out-of-area players"><i class="fas fa-map-marker-alt"></i></span>' : '';
-        color = color || '#64748b';
-        var pillStyle = ' style="background:' + color + ';border-color:' + color + ';color:' + orkCiTextColor(color) + '"';
-        return '<td><span class="pk-ci-pill"' + pillStyle + '><i class="fas fa-calendar-day"></i> Calendar Item</span>' + offPill + locPill + ' ' + pkCiEsc(name) + '</td>' +
-            '<td class="pk-date-col" data-sortval="' + pkCiEsc(sd) + '">' + dateTxt + '</td>' +
-            '<td class="pk-date-col" colspan="2" style="text-align:right;color:#a0aec0;padding-right:8px;">—</td>';
-    }
-
-    function pkInsertCalendarItemRow(id, name, startVal, officerOnly, localsOnly, color) {
-        var table = document.getElementById('pk-events-table');
-        if (!table) return false;
-        var tbody = table.querySelector('tbody');
-        if (!tbody) return false;
-
-        var tr = document.createElement('tr');
-        tr.className = pkCiClassName(officerOnly, localsOnly);
-        tr.setAttribute('data-type', 'calendar-item');
-        tr.setAttribute('onclick', 'pkShowCalendarItemOverlay(' + id + ')');
-        tr.innerHTML = pkCiRowCellsHtml(name, startVal, officerOnly, localsOnly, color);
-
-        if (typeof pkFilters !== 'undefined' && pkFilters['calendar-item'] === false) tr.style.display = 'none';
-
-        tbody.insertBefore(tr, tbody.firstChild);
-        pkBumpEventsTabCount(1);
-        if (window.jQuery) pkPaginate(jQuery('#pk-events-table'), 1);
-        return true;
-    }
-
-    // Update an existing park calendar-item row in place. Returns false if not found.
-    function pkUpdateCalendarItemRow(id, name, startVal, officerOnly, localsOnly, color) {
-        var row = document.querySelector('#pk-events-table tr[onclick="pkShowCalendarItemOverlay(' + id + ')"]');
-        if (!row) return false;
-        row.className = pkCiClassName(officerOnly, localsOnly);
-        row.innerHTML = pkCiRowCellsHtml(name, startVal, officerOnly, localsOnly, color);
-        if (typeof pkFilters !== 'undefined' && pkFilters['calendar-item'] === false) row.style.display = 'none';
-        // Replacing className dropped the paging class, so put the current page back.
-        if (window.jQuery) pkPaginate(jQuery('#pk-events-table'), jQuery('#pk-events-table').data('pk-page') || 1);
-        return true;
-    }
-
-    function pkSubmitCalendarItem() {
-        var name   = document.getElementById('pk-event-name').value.trim();
-        var allDay = document.getElementById('pk-ci-allday').checked ? 1 : 0;
-        var start  = document.getElementById('pk-ci-start').value;
-        var end    = document.getElementById('pk-ci-end').value;
-        var desc   = document.getElementById('pk-ci-description').value;
-        if (!name || !start || !end) return;
-
-        var btn = document.getElementById('pk-emod-go-btn');
-        btn.disabled = true;
-
-        var officerOnly = document.getElementById('pk-ci-officer-only');
-        var localsOnly  = document.getElementById('pk-ci-locals-only');
-        var colorEl     = document.getElementById('pk-ci-color');
-        var color       = (colorEl && colorEl.value) || '#64748b';
-        var payload = {
-            Name: name, Description: desc, AllDay: allDay,
-            EventStart: start, EventEnd: end,
-            KingdomId: PkConfig.kingdomId, ParkId: PkConfig.parkId,
-            IsOfficerOnly: (officerOnly && officerOnly.checked) ? 1 : 0,
-            IsLocalsOnly:  (localsOnly  && localsOnly.checked)  ? 1 : 0,
-            Color: color
-        };
-        var url = CI_CREATE_URL;
-        var wasEditing = (pkCiEditingId > 0);
-        if (wasEditing) { payload.CalendarItemId = pkCiEditingId; url = CI_UPDATE_URL; }
-
-        $.post(url, payload, function(r) {
-            if (r && r.status === 0) {
-                pkCloseEventModal();
-                if (wasEditing) {
-                    // Replace the grid entry (remove old, add updated) and update the list row
-                    // in place. Reload only if the row isn't present in the DOM.
-                    pkGridRemoveCalendarItem(payload.CalendarItemId);
-                    pkGridAddCalendarItem(payload.CalendarItemId, name, start, end, allDay == 1, color);
-                    if (!pkUpdateCalendarItemRow(payload.CalendarItemId, name, start, payload.IsOfficerOnly == 1, payload.IsLocalsOnly == 1, color)) {
-                        pkReloadToEventsTab();
-                    }
-                } else {
-                    // New item: update the grid array + list row in place so repeated entry
-                    // never reloads. If the list was empty (no table yet), fall back to reload.
-                    pkGridAddCalendarItem(parseInt(r.id) || 0, name, start, end, allDay == 1, color);
-                    if (!pkInsertCalendarItemRow(parseInt(r.id) || 0, name, start, payload.IsOfficerOnly == 1, payload.IsLocalsOnly == 1, color)) {
-                        pkReloadToEventsTab();
-                    }
-                }
-            } else {
-                pkEvFeedback((r && r.error) ? r.error : 'Failed to save calendar item.');
-                btn.disabled = false;
-            }
-        }, 'json').fail(function() { pkEvFeedback('Request failed. Please try again.'); btn.disabled = false; });
-    }
-
-    // ---- View / edit / delete overlay ----
-    window.pkShowCalendarItemOverlay = function(id) {
-        $.getJSON(CI_GET_URL + id, function(r) {
-            if (!r || r.status !== 0) { alert((r && r.error) || 'Calendar item not found.'); return; }
-            pkCiCurrent = r;
-            document.getElementById('pk-ci-view-name').textContent = r.Name || '';
-            document.getElementById('pk-ci-view-when').textContent = pkCiFormatWhen(r);
-            document.getElementById('pk-ci-view-scope').innerHTML = (r.ParkId > 0 ? 'Park-level calendar item' : 'Kingdom-level calendar item')
-                + (r.IsOfficerOnly == 1 ? ' &middot; <span style="color:#805ad5"><i class="fas fa-shield-alt"></i> Officer-only</span>' : '')
-                + (r.IsLocalsOnly  == 1 ? ' &middot; <span style="color:#0d9488"><i class="fas fa-map-marker-alt"></i> Locals-only</span>' : '');
-            var descEl = document.getElementById('pk-ci-view-desc');
-            descEl.textContent = r.Description || '';
-            descEl.style.display = r.Description ? '' : 'none';
-            document.getElementById('pk-ci-edit-btn').style.display   = r.CanEdit ? '' : 'none';
-            document.getElementById('pk-ci-delete-btn').style.display = r.CanEdit ? '' : 'none';
-            document.getElementById('pk-ci-overlay').classList.add('pk-ci-open');
-            document.body.style.overflow = 'hidden';
-        }).fail(function() { alert('Failed to load calendar item.'); });
-    };
-
-    window.pkCloseCalendarItemOverlay = function() {
-        document.getElementById('pk-ci-overlay').classList.remove('pk-ci-open');
-        document.body.style.overflow = '';
-    };
-
-    function pkCiFormatWhen(r) {
-        var s = r.EventStart || '';
-        var e = r.EventEnd   || s;
-        var sd = s.substring(0, 10), ed = e.substring(0, 10);
-        var sdObj = new Date(sd + 'T00:00:00');
-        var edObj = new Date(ed + 'T00:00:00');
-        var fmt = { weekday: 'short', year: 'numeric', month: 'long', day: 'numeric' };
-        if (r.AllDay == 1 || r.AllDay === true) {
-            return (sd === ed)
-                ? 'All day · ' + sdObj.toLocaleDateString(undefined, fmt)
-                : 'All day · ' + sdObj.toLocaleDateString(undefined, fmt) + ' → ' + edObj.toLocaleDateString(undefined, fmt);
-        }
-        var tfmt = { hour: 'numeric', minute: '2-digit' };
-        var startStr = new Date(s.replace(' ', 'T')).toLocaleString(undefined, Object.assign({}, fmt, tfmt));
-        var endStr   = new Date(e.replace(' ', 'T')).toLocaleString(undefined, Object.assign({}, fmt, tfmt));
-        return (sd === ed)
-            ? startStr + ' → ' + new Date(e.replace(' ', 'T')).toLocaleTimeString(undefined, tfmt)
-            : startStr + ' → ' + endStr;
-    }
-
-    window.pkEditCalendarItem = function() {
-        if (!pkCiCurrent) return;
-        pkCloseCalendarItemOverlay();
-        var modal = document.getElementById('pk-event-modal');
-        if (!modal) { alert('You do not have permission to edit this item.'); return; }
-        modal.dataset.presetDate = '';
-        pkCiEditingId = pkCiCurrent.CalendarItemId;
-        document.querySelectorAll('input[name="pk-emod-type"]').forEach(function(r) {
-            r.checked = (r.value === 'calendar-item');
-            r.disabled = true;
-        });
-        document.getElementById('pk-event-name').value = pkCiCurrent.Name || '';
-        document.getElementById('pk-ci-description').value = pkCiCurrent.Description || '';
-        document.getElementById('pk-ci-allday').checked = (pkCiCurrent.AllDay == 1);
-        var off = document.getElementById('pk-ci-officer-only'); if (off) off.checked = (pkCiCurrent.IsOfficerOnly == 1);
-        var loc = document.getElementById('pk-ci-locals-only');  if (loc) loc.checked = (pkCiCurrent.IsLocalsOnly  == 1);
-        document.getElementById('pk-emod-feedback').style.display = 'none';
-        document.getElementById('pk-emod-date-row').style.display = 'none';
-        var sVal = (pkCiCurrent.AllDay == 1) ? pkCiCurrent.EventStart.substring(0, 10) : pkCiCurrent.EventStart.substring(0, 16).replace('T', ' ');
-        var eVal = (pkCiCurrent.AllDay == 1) ? pkCiCurrent.EventEnd.substring(0, 10)   : pkCiCurrent.EventEnd.substring(0, 16).replace('T', ' ');
-        pkCiSetColor(pkCiCurrent.Color || '#64748b');
-        pkCiRebuildPickers(sVal, eVal, (pkCiCurrent.AllDay == 1));
-        pkApplyModalType();
-        modal.classList.add('pk-emod-open');
-        document.body.style.overflow = 'hidden';
-    };
-
-    window.pkDeleteCalendarItem = function() {
-        if (!pkCiCurrent) return;
-        var delId = pkCiCurrent.CalendarItemId;
-        orkConfirm('Delete this calendar item? This cannot be undone.', function() {
-            $.post(CI_DELETE_URL, { CalendarItemId: delId }, function(r) {
-                if (r && r.status === 0) {
-                    pkCloseCalendarItemOverlay();
-                    pkGridRemoveCalendarItem(delId);
-                    // Remove the list row in place; fall back to a tab-preserving reload if not found.
-                    var row = document.querySelector('#pk-events-table tr[onclick="pkShowCalendarItemOverlay(' + delId + ')"]');
-                    if (row) {
-                        var tbody = row.parentNode;
-                        tbody.removeChild(row);
-                        pkBumpEventsTabCount(-1);
-                        if (tbody.children.length === 0) {
-                            pkReloadToEventsTab(); // list now empty — reload to render the empty state
-                            return;
-                        }
-                        if (window.jQuery) pkPaginate(jQuery('#pk-events-table'), 1);
-                    } else {
-                        pkReloadToEventsTab();
-                    }
-                } else {
-                    alert((r && r.error) || 'Failed to delete calendar item.');
-                }
-            }, 'json').fail(function() { alert('Request failed.'); });
-        }, { title: 'Delete calendar item', okLabel: 'Delete', danger: true });
-    };
-
-    $(document).ready(function() {
-        $('#pk-event-name, #pk-ci-start, #pk-ci-end').on('input change', function() { pkUpdateGoBtn(); });
-        $('#pk-ci-swatches').on('click', '.ci-swatch', function() { pkCiSetColor(this.getAttribute('data-color')); });
-        $('#pk-event-name').on('keydown', function(e) {
-            if (e.key === 'Enter' && !document.getElementById('pk-emod-go-btn').disabled) pkCreateEvent();
-        });
-        $(document).on('change', 'input[name="pk-emod-type"]', pkApplyModalType);
-        $('#pk-ci-allday').on('change', function() {
-            var allDay = this.checked;
-            var curS = document.getElementById('pk-ci-start').value;
-            var curE = document.getElementById('pk-ci-end').value;
-            pkCiRebuildPickers(curS ? curS.substring(0, 10) : '', curE ? curE.substring(0, 10) : '', allDay);
-            pkUpdateGoBtn();
-        });
-
-        var pkEvtOverlay = document.getElementById('pk-event-modal');
-        if (pkEvtOverlay) {
-            pkEvtOverlay.addEventListener('click', function(e) { if (e.target === this) pkCloseEventModal(); });
-        }
-        var pkCiOverlayEl = document.getElementById('pk-ci-overlay');
-        if (pkCiOverlayEl) {
-            pkCiOverlayEl.addEventListener('click', function(e) { if (e.target === this) pkCloseCalendarItemOverlay(); });
-        }
-        document.addEventListener('keydown', function(e) {
-            if (e.key !== 'Escape') return;
-            var m = document.getElementById('pk-event-modal');
-            if (m && m.classList.contains('pk-emod-open')) { pkCloseEventModal(); return; }
-            var o = document.getElementById('pk-ci-overlay');
-            if (o && o.classList.contains('pk-ci-open')) { pkCloseCalendarItemOverlay(); }
-        });
-    });
-})();
+/* Park create-event modal: see partials/_event_create_modal.tpl. */
 
 /* ===========================
    Event Detail (EvConfig)
@@ -13376,10 +11837,6 @@ $(document).ready(function() {
     if (knQrBtn) {
         knQrBtn.addEventListener('click', function() {
             if (!knCurrentToken) return;
-            // Dismiss the Admin modal (which hosts the Sign-in Link tab) before
-            // showing the QR. See the pk-att-link-qr-btn equivalent.
-            var adm = document.getElementById('kn-admin-overlay');
-            if (adm) adm.classList.remove('kn-open');
             orkOpenQrModal('kn-qr-overlay', 'kn-qr-img', 'kn-qr-download', 'kn-qr-expires',
                 knCurrentToken, knCurrentExpires, KnConfig.uir, KnConfig.kingdomName || 'Kingdom Sign-In');
         });
@@ -13434,8 +11891,6 @@ $(document).ready(function() {
                     var token   = this.dataset.token;
                     var expires = this.dataset.expires;
                     if (!token) return;
-                    var adm = document.getElementById('kn-admin-overlay');
-                    if (adm) adm.classList.remove('kn-open');
                     orkOpenQrModal('kn-qr-overlay', 'kn-qr-img', 'kn-qr-download', 'kn-qr-expires',
                         token, 'Expires ' + expires, KnConfig.uir, KnConfig.kingdomName || 'Kingdom Sign-In');
                 });
@@ -13971,8 +12426,23 @@ function setupPronounPicker(cfg) {
 
     var currentAwardsId = 0;
     var currentAwardIsHistorical = false;
+    // The system award id of the record currently open in the modal -- set
+    // in pnOpenAwardEditModal from data.AwardId (already present on every
+    // row) and read by the save handler to decide Rank vs ZodiacMonth,
+    // since this modal has no live <option> to re-derive it from at save time.
+    var currentEditAwardId = 0;
 
-    function buildEditRankPills(isLadder, currentRank, awardName) {
+    // maxRankIn is server-supplied (Award::MaxRankFor, threaded through the row's
+    // data-award JSON as MaxRank) -- this modal has no <option> element to read
+    // data-max-rank from, so the caller passes the resolved number directly.
+    // Never guess it from the award's NAME.
+    // zodiacMonthIn is the record's own recorded month (ork_awards.zodiac_month,
+    // threaded through the row's data-award JSON as ZodiacMonth). The monthly
+    // branch below MUST set pn-edit-rank-val from it: leaving whatever the last
+    // edited record put there rewrites an untouched Zodiac's month (edit a
+    // rank-7 Dragon, then a Zodiac, save -> ZodiacMonth=7), and leaving it blank
+    // when the record has no month is the wipe case.
+    function buildEditRankPills(isLadder, currentRank, maxRankIn, awardId, zodiacMonthIn) {
         var wrap    = gid('pn-edit-rank-pills');
         var rankRow = gid('pn-edit-rank-row');
         if (!wrap) return;
@@ -13982,8 +12452,21 @@ function setupPronounPicker(cfg) {
             gid('pn-edit-rank-val') && (gid('pn-edit-rank-val').value = '');
             return;
         }
-        var maxRank = /zodiac/i.test(awardName || '') ? 12 : 10;
         if (rankRow) rankRow.style.display = '';
+        if (tnRankMonths(wrap, 'pn', awardId, 'Award', function(month) { gid('pn-edit-rank-val').value = month; })) {
+            var curMonth = parseInt(zodiacMonthIn, 10) || 0;
+            var rankValEl = gid('pn-edit-rank-val');
+            // 0 (no month recorded) submits '' -- Player::UpdateAward() only
+            // writes zodiac_month when the caller actually supplies one.
+            if (rankValEl) rankValEl.value = (curMonth >= 1 && curMonth <= 12) ? curMonth : '';
+            var curPill = (curMonth >= 1 && curMonth <= 12)
+                ? wrap.querySelector('.pn-month-pill[data-zodiac-month="' + curMonth + '"]')
+                : null;
+            if (curPill) curPill.classList.add('pn-rank-selected');
+            return;
+        }
+        var maxRank = parseInt(maxRankIn, 10);
+        if (!(maxRank > 0 && maxRank <= 12)) maxRank = 10;
         for (var i = 1; i <= maxRank; i++) {
             var pill = document.createElement('button');
             pill.type        = 'button';
@@ -14001,6 +12484,10 @@ function setupPronounPicker(cfg) {
         var _curRank = parseInt(currentRank, 10) || 0;
         tnRankPaint(wrap, 'pn', _curRank, _curRank);
         gid('pn-edit-rank-val') && (gid('pn-edit-rank-val').value = currentRank || '');
+        tnRankStar(wrap, 'pn', maxRank, _curRank, function() {
+            gid('pn-edit-rank-val').value = 0;
+            tnRankPaint(wrap, 'pn', 0, 0);
+        });
     }
 
     /* Match by identity, never by a substring of the name ("Rose" is also in
@@ -14074,7 +12561,8 @@ function setupPronounPicker(cfg) {
 
         var nameEl = gid('pn-edit-award-name');
         if (nameEl) nameEl.textContent = data.displayName || data.Name || '';
-        buildEditRankPills(data.IsLadder == 1, data.Rank, data.displayName || data.Name || '');
+        currentEditAwardId = parseInt(data.AwardId || 0, 10);
+        buildEditRankPills(data.IsLadder == 1, data.Rank, data.MaxRank, currentEditAwardId, data.ZodiacMonth);
         var dateEl = gid('pn-edit-award-date');
         if (dateEl) dateEl.value = data.Date || '';
         var gbText = gid('pn-edit-givenby-text');
@@ -14319,17 +12807,26 @@ function setupPronounPicker(cfg) {
                 if (!rcRankRow || !rcRankPills || !rcRankVal) return;
                 var opt = this.options[this.selectedIndex];
                 var isLadder = opt && opt.getAttribute('data-is-ladder') === '1';
-                var awardId  = opt ? (parseInt(opt.getAttribute('data-award-id')) || 0) : 0;
-                var awardName = opt ? (opt.textContent || '') : '';
                 rcRankRow.style.display = isLadder ? '' : 'none';
                 rcRankPills.innerHTML   = '';
                 rcRankVal.value         = '';
                 if (!isLadder) return;
+                if (tnRankMonths(rcRankPills, 'pn', opt, 'Award', function(month) { rcRankVal.value = month; })) return;
 
                 /* suggest next rank = max held rank + 1, capped at maxRank */
-                var heldMax    = (PnConfig.awardRanks && awardId) ? (PnConfig.awardRanks[awardId] || 0) : 0;
+                /* The fifth picker. PnConfig.awardRanks has no numeric key 0 any more,
+                   and every kingdom ladder <option> carries data-award-id="0" -- so
+                   a bare data-award-id lookup read 0 for all of them: no green held pills, a
+                   "suggest next rank" that always proposed 1, and no star even for a
+                   player already at the top of that ladder. tnRankHeldFor() takes the
+                   ALREADY-SELECTED option and falls back to its 'k' + kingdomaward_id
+                   key, which is exactly what the other four pickers do. `opt` is the
+                   selected option read from this.selectedIndex just above; never
+                   re-look it up by data-award-id, which resolves to the FIRST kingdom
+                   ladder in the list rather than the chosen one. */
+                var heldMax    = tnRankHeldFor(opt, PnConfig.awardRanks || {});
                 var suggested  = heldMax + 1;
-                var maxRank    = /zodiac/i.test(awardName) ? 12 : 10;
+                var maxRank    = tnRankMaxFor(opt);
                 if (suggested > maxRank) suggested = 0;
 
                 for (var i = 1; i <= maxRank; i++) {
@@ -14349,6 +12846,10 @@ function setupPronounPicker(cfg) {
                 rcRankPills.dataset.rankHeld = heldMax;
                 tnRankPaint(rcRankPills, 'pn', heldMax, suggested);
                 if (suggested > 0) { rcRankVal.value = suggested; }
+                tnRankStar(rcRankPills, 'pn', maxRank, heldMax, function() {
+                    rcRankVal.value = 0;
+                    tnRankPaint(rcRankPills, 'pn', heldMax, 0);
+                });
             });
         }
 
@@ -14419,10 +12920,23 @@ function setupPronounPicker(cfg) {
                 var endpoint;
                 if (doReconcile) {
                     fd.append('KingdomAwardId', kingdomAwardId);
-                    fd.append('Rank', gid('pn-edit-reconcile-rank-val') ? (gid('pn-edit-reconcile-rank-val').value || 0) : 0);
+                    var rcRankVal = gid('pn-edit-reconcile-rank-val') ? (gid('pn-edit-reconcile-rank-val').value || 0) : 0;
+                    if (tnIsMonthly(tnRealAwardId(gid('pn-edit-reconcile-award')))) {
+                        // The standalone reconcile page (Playernew_reconcile.tpl) refuses
+                        // a monthly reconcile with no month picked; this copy used to post
+                        // ZodiacMonth=0 instead. Same rule, same message.
+                        if (!(parseInt(rcRankVal, 10) >= 1 && parseInt(rcRankVal, 10) <= 12)) {
+                            saveBtn.disabled = false;
+                            showFb('Please select a month.', 'pn-form-error');
+                            return;
+                        }
+                        fd.append('ZodiacMonth', rcRankVal);
+                    } else fd.append('Rank', rcRankVal);
                     endpoint = PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/reconcileaward/' + currentAwardsId;
                 } else {
-                    fd.append('Rank', gid('pn-edit-rank-val') ? gid('pn-edit-rank-val').value : '');
+                    var editRankVal = gid('pn-edit-rank-val') ? gid('pn-edit-rank-val').value : '';
+                    if (tnIsMonthly(currentEditAwardId)) fd.append('ZodiacMonth', editRankVal);
+                    else fd.append('Rank', editRankVal);
                     // Custom Award/Title reclassification payload
                     var editRadioA = gid('pn-edit-type-award');
                     var editRadioT = gid('pn-edit-type-title');
@@ -14439,27 +12953,21 @@ function setupPronounPicker(cfg) {
                     endpoint = PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/updateaward/' + currentAwardsId;
                 }
 
-                console.log('[EditAward] POST to endpoint:', endpoint);
                 fetch(endpoint, {
-                    method: 'POST', body: fd
-                }).then(function(r) {
-                    console.log('[EditAward] Response — status:', r.status, 'ok:', r.ok, 'url:', r.url);
-                    return r.clone().text().then(function(body) {
-                        console.log('[EditAward] Response body (first 500 chars):', body.substring(0, 500));
-                        pnEditSyncSave();
-                        // The route renders a whole page and answers 200 even when it
-                        // refuses; a refusal comes back in this header.
-                        var refused = r.headers.get('X-Award-Error');
-                        if (refused) {
-                            showFb(refused, 'pn-form-error');
-                        } else if (r.ok) {
-                            var msg = doReconcile ? 'Award reconciled!' : 'Award updated!';
-                            showFb(msg, 'pn-award-edit-success');
-                            setTimeout(function() { location.reload(); }, 1500);
-                        } else {
-                            showFb('Save failed (server error ' + r.status + ').', 'pn-form-error');
-                        }
-                    });
+                    method: 'POST', body: tnAwardSavePayload(fd)
+                }).then(tnReadAwardSaveResponse).then(function(res) {
+                    pnEditSyncSave();
+                    if (!res.ok) {
+                        // A rejected edit used to report "Award updated!" and reload
+                        // the page, so the officer saw their change vanish with no
+                        // explanation. Say what the server actually said, and do not
+                        // reload -- the form still holds what they typed.
+                        showFb(res.error, 'pn-form-error');
+                        return;
+                    }
+                    var msg = doReconcile ? 'Award reconciled!' : 'Award updated!';
+                    showFb(msg, 'pn-award-edit-success');
+                    setTimeout(function() { location.reload(); }, 1500);
                 }).catch(function() {
                     pnEditSyncSave();
                     showFb('Request failed.', 'pn-form-error');
@@ -14531,7 +13039,7 @@ function setupPronounPicker(cfg) {
 
 // ---- Playernew: Dues Revoke ----
 (function() {
-    if (typeof PnConfig === 'undefined' || !PnConfig.canEditAdmin) return;
+    if (typeof PnConfig === 'undefined' || !PnConfig.canManageDues) return;
 
     $(document).ready(function() {
         $(document).on('click', '.pn-dues-revoke-btn', function() {
@@ -14540,233 +13048,36 @@ function setupPronounPicker(cfg) {
             if (!duesId) return;
             pnConfirm({ title: 'Revoke Dues', message: 'Revoke this dues record? This cannot be undone.', confirmText: 'Revoke', danger: true }, function() {
                 btn.disabled = true;
-                fetch(PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/revokedues/' + duesId, {
-                    method: 'POST'
-                }).then(function(r) {
-                    if (!r.ok) throw new Error('Server returned ' + r.status);
-                    window.location.reload();
-                }).catch(function() {
+                // Same 200-on-failure surface as the other Admin/player POSTs on
+                // this page: revoke_dues can reject, and no_authorization() answers
+                // 200 with the admin page, so r.ok alone reloaded the profile as
+                // though the record had been revoked. This POST carried no body at
+                // all, so it needs one purely to carry the Ajax=1 marker.
+                function revokeFailed(msg) {
                     btn.disabled = false;
-                    alert('Request failed.');
-                });
-            });
-        });
-    });
-})();
-
-// ---- Parknew: Edit Officers ----
-(function() {
-    if (typeof PkConfig === 'undefined' || !PkConfig.canAdmin) return;
-
-    var OFFICER_ROLES = ['Monarch', 'Regent', 'Prime Minister', 'Champion', 'GMR'];
-    var SET_URL    = PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/setofficers';
-    var VACATE_URL = PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/vacateofficer';
-    var SEARCH_URL = PkConfig.httpService + 'Search/SearchService.php';
-
-    function gid(id) { return document.getElementById(id); }
-    function roleSlug(role) { return role.replace(/ /g, '_'); }
-
-    function buildOfficerMap() {
-        var map = {};
-        (PkConfig.officerList || []).forEach(function(o) { map[o.OfficerRole] = o; });
-        return map;
-    }
-
-    function showFeedback(msg, ok) {
-        var el = gid('pk-editoff-feedback');
-        if (!el) return;
-        el.textContent = msg;
-        el.className = 'pk-editoff-feedback ' + (ok ? 'pk-editoff-ok' : 'pk-editoff-err');
-        el.style.display = '';
-    }
-    function hideFeedback() {
-        var el = gid('pk-editoff-feedback');
-        if (el) { el.style.display = 'none'; el.textContent = ''; }
-    }
-
-    window.pkOpenEditOfficersModal = function() {
-        var overlay = gid('pk-editoff-overlay');
-        if (!overlay) return;
-        buildRows();
-        hideFeedback();
-        overlay.classList.add('pk-open');
-        document.body.style.overflow = 'hidden';
-    };
-
-    function pkCloseEditOfficersModal() {
-        var overlay = gid('pk-editoff-overlay');
-        if (!overlay) return;
-        overlay.classList.remove('pk-open');
-        document.body.style.overflow = '';
-    }
-
-    var rowsBuilt = false;
-    function buildRows() {
-        var officerMap = buildOfficerMap();
-        if (rowsBuilt) {
-            OFFICER_ROLES.forEach(function(role) {
-                var slug   = roleSlug(role);
-                var o      = officerMap[role];
-                var nameEl = gid('pk-editoff-name-' + slug);
-                var idEl   = gid('pk-editoff-id-'   + slug);
-                var vacBtn = gid('pk-editoff-vacate-' + slug);
-                if (nameEl && idEl) {
-                    nameEl.value = (o && o.MundaneId > 0) ? o.Persona   : '';
-                    idEl.value   = (o && o.MundaneId > 0) ? o.MundaneId : '';
+                    // orkAlert is the house one-button dialog (the alertMode shell
+                    // above) and replaces the native window dialog this used to
+                    // raise -- a native one blocks the page and freezes the
+                    // automation harness. This row lives in the dues-history modal,
+                    // which has no inline error box of its own.
+                    orkAlert(msg, { title: 'Revoke Failed' });
                 }
-                if (vacBtn) vacBtn.style.display = (o && o.MundaneId > 0) ? '' : 'none';
-            });
-            return;
-        }
-        rowsBuilt = true;
-        var container = gid('pk-editoff-rows');
-        if (!container) return;
-        container.innerHTML = '';
-
-        OFFICER_ROLES.forEach(function(role) {
-            var slug     = roleSlug(role);
-            var o        = officerMap[role];
-            var occupied = o && o.MundaneId > 0;
-
-            var row = document.createElement('div');
-            row.className = 'pk-editoff-row';
-
-            var label = document.createElement('div');
-            label.className   = 'pk-editoff-role-label';
-            label.textContent = role;
-            row.appendChild(label);
-
-            var wrap = document.createElement('div');
-            wrap.className = 'pk-editoff-player-wrap';
-
-            var nameInput = document.createElement('input');
-            nameInput.type         = 'text';
-            nameInput.id           = 'pk-editoff-name-' + slug;
-            nameInput.className    = 'pk-editoff-name-input';
-            nameInput.autocomplete = 'off';
-            nameInput.placeholder  = 'Search players\u2026';
-            if (occupied) nameInput.value = o.Persona;
-            wrap.appendChild(nameInput);
-
-            var hiddenInput = document.createElement('input');
-            hiddenInput.type = 'hidden';
-            hiddenInput.id   = 'pk-editoff-id-' + slug;
-            if (occupied) hiddenInput.value = o.MundaneId;
-            wrap.appendChild(hiddenInput);
-            row.appendChild(wrap);
-
-            var vacateBtn = document.createElement('button');
-            vacateBtn.type          = 'button';
-            vacateBtn.id            = 'pk-editoff-vacate-' + slug;
-            vacateBtn.className     = 'pk-editoff-vacate-btn';
-            vacateBtn.textContent   = 'Vacate';
-            vacateBtn.style.display = occupied ? '' : 'none';
-            (function(r, btn, ni, hi) {
-                btn.addEventListener('click', function() {
-                    var holder  = buildOfficerMap()[r] || {};
-                    var isSelf  = holder.MundaneId > 0 && holder.MundaneId === PkConfig.viewerId;
-                    var who     = holder.Persona ? holder.Persona : 'the current ' + r;
-                    var msg = isSelf
-                        ? 'You are the current ' + r + '. Vacating takes effect the moment you confirm: the office becomes empty and you lose the access it gives you right away, including this screen.\n\nTo hand the office to someone else, close this instead and search for their name. You do not need to vacate first.'
-                        : 'This removes ' + who + ' as ' + r + ' immediately and leaves the office empty. Any access they have through this office ends right away.\n\nTo hand the office to someone else, just pick the new person and save. You do not need to vacate first.';
-                    pnConfirm({
-                        title: isSelf ? 'Vacate Your Own Position?' : 'Vacate Position?',
-                        message: msg,
-                        confirmText: isSelf ? 'Vacate my position' : 'Vacate',
-                        danger: true
-                    }, function() {
-                        btn.disabled    = true;
-                        btn.textContent = '\u2026';
-                        $.post(VACATE_URL, { Role: r }, function(result) {
-                            if (result && result.status === 0) {
-                                ni.value = ''; hi.value = '';
-                                btn.style.display = 'none';
-                                btn.disabled      = false;
-                                btn.textContent   = 'Vacate';
-                                (PkConfig.officerList || []).forEach(function(off) {
-                                    if (off.OfficerRole === r) { off.MundaneId = 0; off.Persona = ''; }
-                                });
-                                if (isSelf) {
-                                    showFeedback('You have vacated ' + r + '. Your access has ended; reloading\u2026', true);
-                                    setTimeout(function() { location.reload(); }, 1800);
-                                    return;
-                                }
-                                showFeedback(r + ' vacated.', true);
-                            } else {
-                                btn.disabled    = false;
-                                btn.textContent = 'Vacate';
-                                showFeedback((result && result.error) ? result.error : 'Vacate failed.', false);
-                            }
-                        }, 'json').fail(function() {
-                            btn.disabled    = false;
-                            btn.textContent = 'Vacate';
-                            showFeedback('Request failed.', false);
-                        });
-                    });
-                });
-            })(role, vacateBtn, nameInput, hiddenInput);
-            row.appendChild(vacateBtn);
-
-            container.appendChild(row);
-
-            (function(ni, hi, vb) {
-                $(ni).autocomplete({
-                    source: function(req, res) {
-                        // Search all players in the kingdom — do NOT filter by park_id.
-                        // Park officers don't have to already be at this park (the
-                        // Edit Officers flow is the way they get assigned here in
-                        // the first place), and on a freshly-created park with zero
-                        // members, the park-scoped search returns empty for everyone.
-                        $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: req.term, kingdom_id: PkConfig.kingdomId, limit: 12 }, function(data) {
-                            res($.map(data || [], function(v) { return { label: v.Persona, value: v.MundaneId }; }));
-                        });
-                    },
-                    focus:  function(e, ui) { $(ni).val(ui.item.label); return false; },
-                    select: function(e, ui) { $(ni).val(ui.item.label); hi.value = ui.item.value; vb.style.display = ''; return false; },
-                    change: function(e, ui) { if (!ui.item) hi.value = ''; return false; },
-                    delay: 250, minLength: 2,
-                });
-            })(nameInput, hiddenInput, vacateBtn);
-        });
-    }
-
-    $(document).ready(function() {
-        var submitBtn = gid('pk-editoff-submit');
-        if (submitBtn) {
-            submitBtn.addEventListener('click', function() {
-                var data   = {};
-                var hasAny = false;
-                OFFICER_ROLES.forEach(function(role) {
-                    var idEl = gid('pk-editoff-id-' + roleSlug(role));
-                    var mid  = idEl ? parseInt(idEl.value, 10) : 0;
-                    if (mid > 0) { data[roleSlug(role) + 'Id'] = mid; hasAny = true; }
-                });
-                if (!hasAny) { showFeedback('No officers selected. Use Vacate to remove officers.', false); return; }
-                submitBtn.disabled = true;
-                $.post(SET_URL, data, function(result) {
-                    submitBtn.disabled = false;
-                    if (result && result.status === 0) {
-                        showFeedback('Officers saved!', true);
-                        setTimeout(function() { location.reload(); }, 900);
-                    } else {
-                        showFeedback((result && result.error) ? result.error : 'Save failed.', false);
+                fetch(PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/revokedues/' + duesId, {
+                    method: 'POST',
+                    body: tnAwardSavePayload(new FormData())
+                }).then(function(resp) {
+                    return tnReadAwardSaveResponse(resp, 'The dues record could not be revoked.');
+                }).then(function(res) {
+                    if (!res.ok) {
+                        revokeFailed(res.error);
+                        return;
                     }
-                }, 'json').fail(function() {
-                    submitBtn.disabled = false;
-                    showFeedback('Request failed.', false);
+                    window.location.reload();
+                }).catch(function(err) {
+                    // Reader never rejects; only a dead transport reaches here.
+                    revokeFailed((err && err.message) || 'The server could not be reached.');
                 });
             });
-        }
-
-        var cancelBtn = gid('pk-editoff-cancel');
-        if (cancelBtn) cancelBtn.addEventListener('click', pkCloseEditOfficersModal);
-        var closeBtn  = gid('pk-editoff-close-btn');
-        if (closeBtn)  closeBtn.addEventListener('click', pkCloseEditOfficersModal);
-        var overlay = gid('pk-editoff-overlay');
-        if (overlay) overlay.addEventListener('click', function(e) { if (e.target === this) pkCloseEditOfficersModal(); });
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' && gid('pk-editoff-overlay') && gid('pk-editoff-overlay').classList.contains('pk-open'))
-                pkCloseEditOfficersModal();
         });
     });
 })();
@@ -15481,185 +13792,6 @@ function setupPronounPicker(cfg) {
     });
 })();
 
-// ---- Parknew: Park Administration ----
-(function() {
-    if (typeof PkConfig === 'undefined' || !PkConfig.canAdmin) return;
-
-    function gid(id) { return document.getElementById(id); }
-    var AJAX_BASE = PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/';
-
-    function pkFeedback(id, msg, ok) {
-        var el = gid(id);
-        if (!el) return;
-        el.textContent = msg;
-        el.className = 'kn-admin-feedback ' + (ok ? 'kn-admin-ok' : 'kn-admin-err');
-        el.style.display = '';
-        if (ok) {
-            clearTimeout(el._hideTimer);
-            el._hideTimer = setTimeout(function() { el.style.display = 'none'; }, 5000);
-        }
-    }
-    function pkClearFeedback(id) {
-        var el = gid(id); if (el) { el.style.display = 'none'; el.textContent = ''; }
-    }
-
-    function wireToggle(hdrId, bodyId, chevId) {
-        var hdr  = gid(hdrId), body = gid(bodyId), chev = gid(chevId);
-        if (!hdr || !body) return;
-        hdr.addEventListener('click', function() {
-            var open = body.style.display !== 'none';
-            body.style.display = open ? 'none' : '';
-            if (chev) chev.classList.toggle('kn-admin-chevron-open', !open);
-            hdr.setAttribute('aria-expanded', String(!open));
-        });
-    }
-
-    var _pkDirty = false;
-    var _pkDetailsPending = false;
-
-    function pkMarkDetailsDirty() {
-        _pkDetailsPending = true;
-        var btn = gid('pk-admin-details-save');
-        if (btn) btn.classList.add('kn-save-dirty');
-    }
-
-    function pkClearDetailsDirty() {
-        _pkDetailsPending = false;
-        var btn = gid('pk-admin-details-save');
-        if (btn) btn.classList.remove('kn-save-dirty');
-    }
-
-    window.pkOpenAdminModal = function() {
-        var d = PkConfig.parkDetails || {};
-        var fields = {
-            'pk-editdetails-url':         d.url         || '',
-            'pk-editdetails-address':     d.address     || '',
-            'pk-editdetails-city':        d.city        || '',
-            'pk-editdetails-province':    d.province    || '',
-            'pk-editdetails-postalcode':  d.postalCode  || '',
-            'pk-editdetails-mapurl':      d.mapUrl      || '',
-            'pk-editdetails-description': d.description || '',
-            'pk-editdetails-directions':  d.directions  || '',
-        };
-        Object.keys(fields).forEach(function(id) {
-            var el = gid(id); if (el) el.value = fields[id];
-        });
-        pkClearDetailsDirty();
-        pkClearFeedback('pk-admin-details-feedback');
-        pkClearFeedback('pk-admin-ops-feedback');
-        var overlay = gid('pk-admin-overlay');
-        _pkDirty = false;
-        if (overlay) { overlay.classList.add('pk-admin-open'); document.body.style.overflow = 'hidden'; }
-    };
-
-    function pkActuallyClose() {
-        var overlay = gid('pk-admin-overlay');
-        if (overlay) { overlay.classList.remove('pk-admin-open'); document.body.style.overflow = ''; }
-        if (_pkDirty) { _pkDirty = false; setTimeout(function() { location.reload(); }, 0); }
-    }
-
-    function pkCloseAdminModal() {
-        if (_pkDetailsPending) {
-            knConfirm('You have unsaved changes in Details. Close anyway?', function() {
-                pkClearDetailsDirty();
-                pkActuallyClose();
-            }, 'Unsaved Changes');
-            return;
-        }
-        pkActuallyClose();
-    }
-
-    $(document).ready(function() {
-        wireToggle('pk-admin-hdr-details', 'pk-admin-body-details', 'pk-admin-chev-details');
-        wireToggle('pk-admin-hdr-ops',     'pk-admin-body-ops',     'pk-admin-chev-ops');
-
-        // Close buttons
-        var overlay = gid('pk-admin-overlay');
-        ['pk-admin-close-btn', 'pk-admin-done-btn'].forEach(function(id) {
-            var el = gid(id); if (el) el.addEventListener('click', pkCloseAdminModal);
-        });
-        if (overlay) overlay.addEventListener('click', function(e) { if (e.target === this) pkCloseAdminModal(); });
-        document.addEventListener('keydown', function(e) {
-            var ov = gid('pk-admin-overlay');
-            if (e.key === 'Escape' && ov && ov.classList.contains('pk-admin-open')) {
-                pkCloseAdminModal();
-            }
-        });
-
-        // Dirty tracking on Details fields
-        ['pk-editdetails-url', 'pk-editdetails-address', 'pk-editdetails-city',
-         'pk-editdetails-province', 'pk-editdetails-postalcode', 'pk-editdetails-mapurl',
-         'pk-editdetails-description', 'pk-editdetails-directions'].forEach(function(id) {
-            var el = gid(id); if (el) el.addEventListener('input', pkMarkDetailsDirty);
-        });
-
-        // Save Details
-        var saveBtn = gid('pk-admin-details-save');
-        if (saveBtn) {
-            saveBtn.addEventListener('click', function() {
-                pkClearFeedback('pk-admin-details-feedback');
-                saveBtn.disabled = true;
-                var body = 'Url='         + encodeURIComponent((gid('pk-editdetails-url')         || {}).value || '')
-                    + '&Address='     + encodeURIComponent((gid('pk-editdetails-address')     || {}).value || '')
-                    + '&City='        + encodeURIComponent((gid('pk-editdetails-city')        || {}).value || '')
-                    + '&Province='    + encodeURIComponent((gid('pk-editdetails-province')    || {}).value || '')
-                    + '&PostalCode='  + encodeURIComponent((gid('pk-editdetails-postalcode')  || {}).value || '')
-                    + '&MapUrl='      + encodeURIComponent((gid('pk-editdetails-mapurl')      || {}).value || '')
-                    + '&Description=' + encodeURIComponent((gid('pk-editdetails-description') || {}).value || '')
-                    + '&Directions='  + encodeURIComponent((gid('pk-editdetails-directions')  || {}).value || '');
-                fetch(AJAX_BASE + 'setdetails', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: body,
-                })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    saveBtn.disabled = false;
-                    if (data.status === 0) {
-                        pkFeedback('pk-admin-details-feedback', 'Details saved!', true);
-                        pkClearDetailsDirty();
-                        _pkDirty = true;
-                    } else {
-                        pkFeedback('pk-admin-details-feedback', data.error || 'Error saving details.', false);
-                    }
-                })
-                .catch(function() {
-                    saveBtn.disabled = false;
-                    pkFeedback('pk-admin-details-feedback', 'Request failed.', false);
-                });
-            });
-        }
-
-        // Reset Waivers
-        var resetBtn = gid('pk-admin-reset-waivers-btn');
-        if (resetBtn) {
-            resetBtn.addEventListener('click', function() {
-                knConfirm(
-                    'This will reset all waivers for this park. This action cannot be undone.',
-                    function() {
-                        resetBtn.disabled = true;
-                        fetch(AJAX_BASE + 'resetwaivers', { method: 'POST' })
-                        .then(function(r) { return r.json(); })
-                        .then(function(data) {
-                            resetBtn.disabled = false;
-                            if (data.status === 0) {
-                                pkFeedback('pk-admin-ops-feedback', data.message || 'Waivers reset.', true);
-                            } else {
-                                pkFeedback('pk-admin-ops-feedback', data.error || 'Reset failed.', false);
-                            }
-                        })
-                        .catch(function() {
-                            resetBtn.disabled = false;
-                            pkFeedback('pk-admin-ops-feedback', 'Request failed.', false);
-                        });
-                    },
-                    'Reset Waivers'
-                );
-            });
-        }
-    });
-})();
-
 // ---- Shared: autocomplete keyboard navigation ----
 // Adds ArrowUp/Down/Enter key nav to an input+results dropdown pair.
 // selectFn(item) is called when Enter is pressed on a focused item.
@@ -16152,7 +14284,7 @@ window.pnCloseUnitCreateModal = function() {
     function showFb(msg, ok) {
         var el = gid('kn-moveplayer-feedback');
         el.textContent = msg;
-        el.className = ok ? 'kn-editoff-feedback kn-editoff-ok' : 'kn-editoff-feedback kn-editoff-err';
+        el.className = ok ? 'kn-admin-feedback kn-admin-ok' : 'kn-admin-feedback kn-admin-err';
         el.style.display = '';
     }
 
@@ -16334,20 +14466,6 @@ window.pnCloseUnitCreateModal = function() {
         });
     });
 })();
-// ---- Claim Park Modal (Kingdomnew) ----
-(function() {
-    if (typeof KnConfig === 'undefined' || !KnConfig.canManage) return;
-    var ov = document.getElementById('kn-claimpark-overlay');
-    if (!ov) return;
-    function closeClaimPark() { ov.classList.remove('kn-open'); document.body.style.overflow = ''; }
-    document.getElementById('kn-claimpark-close-btn').addEventListener('click', closeClaimPark);
-    document.getElementById('kn-claimpark-cancel').addEventListener('click', closeClaimPark);
-    ov.addEventListener('click', function(e) { if (e.target === ov) closeClaimPark(); });
-    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && ov.classList.contains('kn-open')) closeClaimPark(); });
-    window.knOpenClaimParkModal = function() { ov.classList.add('kn-open'); document.body.style.overflow = 'hidden'; };
-})();
-
-
 // ---- Merge Players Modal (Kingdomnew) ----
 (function() {
     if (typeof KnConfig === 'undefined' || !KnConfig.canManage) return;
@@ -16360,7 +14478,7 @@ window.pnCloseUnitCreateModal = function() {
     function showFb(msg, ok) {
         var el = gid('kn-mergeplayer-feedback');
         el.textContent = msg;
-        el.className = ok ? 'kn-editoff-feedback kn-editoff-ok' : 'kn-editoff-feedback kn-editoff-err';
+        el.className = ok ? 'kn-admin-feedback kn-admin-ok' : 'kn-admin-feedback kn-admin-err';
         el.style.display = '';
     }
 
@@ -16524,7 +14642,7 @@ window.pnCloseUnitCreateModal = function() {
         var el = gid('pk-heraldry-feedback');
         if (!el) return;
         el.style.display = 'block';
-        el.className = ok ? 'pk-editoff-feedback pk-editoff-ok' : 'pk-editoff-feedback pk-editoff-err';
+        el.className = ok ? 'pk-addday-feedback pk-addday-ok' : 'pk-addday-feedback pk-addday-err';
         el.textContent = msg;
     }
 
@@ -16666,7 +14784,7 @@ window.pnCloseUnitCreateModal = function() {
         var el = gid('pk-moveplayer-feedback');
         if (!el) return;
         el.style.display = 'block';
-        el.className = ok ? 'pk-editoff-feedback pk-editoff-ok' : 'pk-editoff-feedback pk-editoff-err';
+        el.className = ok ? 'pk-addday-feedback pk-addday-ok' : 'pk-addday-feedback pk-addday-err';
         el.textContent = msg;
     }
 
@@ -16965,7 +15083,7 @@ window.pnCloseUnitCreateModal = function() {
     function showFb(msg, ok) {
         var el = gid('pk-mergeplayer-feedback');
         el.textContent = msg;
-        el.className = ok ? 'kn-editoff-feedback kn-editoff-ok' : 'kn-editoff-feedback kn-editoff-err';
+        el.className = ok ? 'pk-addday-feedback pk-addday-ok' : 'pk-addday-feedback pk-addday-err';
         el.style.display = '';
     }
 
@@ -21995,263 +20113,6 @@ window.orkEnsureGoogleMaps = (function() {
     document.addEventListener('mousedown', function(e) {
         if (pickerStart && pickerStart.isOpen && !knCfeIsInsidePicker(pickerStart, e.target)) pickerStart.close();
         if (pickerEnd   && pickerEnd.isOpen   && !knCfeIsInsidePicker(pickerEnd,   e.target)) pickerEnd.close();
-    }, true);
-})();
-
-/* ============================================================================
-   Parknew — Copy From Past Event (pk-cfe-*)
-   Park-scope mirror of the Kingdom block above. Sources are scoped to
-   PkConfig.parkId; the request omits KingdomId so the backend uses pure
-   park scope.
-   ============================================================================ */
-(function() {
-    if (typeof PkConfig === 'undefined' || !PkConfig.parkId) return;
-
-    var SRC_URL = PkConfig.uir + 'EventAjax/copy_source_list';
-    var GO_URL  = PkConfig.uir + 'EventAjax/create_with_copy';
-    var CFE_DEBOUNCE_MS = 200;
-    var DELTA_MS_DEFAULT = 0;
-    var pickerStart = null;
-    var pickerEnd   = null;
-    var debounceTimer = null;
-    var lastQuery = null;
-
-    function gid(id) { return document.getElementById(id); }
-    function fireInput(el) {
-        if (!el) return;
-        try { el.dispatchEvent(new Event('input',  { bubbles: true })); } catch(e) {}
-        try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch(e) {}
-    }
-
-    var _pkCfeReposBound = false;
-    function pkCfePositionResults() {
-        var input = gid('pk-cfe-search');
-        var box   = gid('pk-cfe-results');
-        if (!input || !box) return;
-        box.style.position = 'fixed';
-        box.style.zIndex   = '10000';
-        tnPositionAcFixed(input, box);
-    }
-    function pkCfeBindReposition() {
-        if (_pkCfeReposBound) return;
-        _pkCfeReposBound = true;
-        var handler = function() {
-            var box = gid('pk-cfe-results');
-            if (box && box.classList.contains('kn-ac-open')) pkCfePositionResults();
-        };
-        window.addEventListener('scroll', handler, true);
-        window.addEventListener('resize', handler);
-    }
-
-    window.pkCfeToggleExpander = function() {
-        var body = gid('pk-cfe-body');
-        var btn  = gid('pk-cfe-toggle');
-        if (!body || !btn) return;
-        var open = body.style.display !== 'none';
-        body.style.display = open ? 'none' : '';
-        btn.setAttribute('aria-expanded', open ? 'false' : 'true');
-        if (!open) {
-            setTimeout(function() { var s = gid('pk-cfe-search'); if (s) s.focus(); }, 50);
-        }
-    };
-
-    function fmtDate(s) {
-        if (!s) return '';
-        var d = new Date(s.replace(' ', 'T'));
-        if (isNaN(d.getTime())) return s;
-        return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-    }
-
-    function renderResults(rows) {
-        var box = gid('pk-cfe-results');
-        var input = gid('pk-cfe-search');
-        if (!box || !input) return;
-        box.innerHTML = '';
-        if (!rows || rows.length === 0) {
-            box.innerHTML = '<div class="kn-ac-empty">No matching past events</div>';
-            pkCfePositionResults();
-            pkCfeBindReposition();
-            box.classList.add('kn-ac-open');
-            return;
-        }
-        rows.forEach(function(r) {
-            var row = document.createElement('div');
-            row.className = 'kn-ac-row';
-            var occ = r.occurrenceCount > 1 ? (' · ' + r.occurrenceCount + ' occurrences') : '';
-            row.innerHTML = '<div class="kn-ac-row-title"></div><div class="kn-ac-row-meta"></div>';
-            row.querySelector('.kn-ac-row-title').textContent = r.name;
-            row.querySelector('.kn-ac-row-meta').textContent  = fmtDate(r.lastStart) + occ;
-            row.addEventListener('mousedown', function(e) { e.preventDefault(); pkCfePick(r); });
-            box.appendChild(row);
-        });
-        pkCfePositionResults();
-        pkCfeBindReposition();
-        box.classList.add('kn-ac-open');
-    }
-
-    function runSearch(q) {
-        var params = '&ParkId=' + encodeURIComponent(PkConfig.parkId) + '&Query=' + encodeURIComponent(q);
-        fetch(SRC_URL + params, { credentials: 'same-origin' })
-            .then(function(r) { return r.ok ? r.json() : null; })
-            .then(function(d) {
-                if (!d || d.status !== 0) { renderResults([]); return; }
-                var rows = d.results || [];
-                if (q === '') rows = rows.slice(0, 3);
-                renderResults(rows);
-            })
-            .catch(function() { renderResults([]); });
-    }
-
-    function onSearchInput() {
-        var input = gid('pk-cfe-search');
-        var q = input ? input.value.trim() : '';
-        if (debounceTimer) clearTimeout(debounceTimer);
-        if (q === lastQuery) return;
-        lastQuery = q;
-        debounceTimer = setTimeout(function() { runSearch(q); }, CFE_DEBOUNCE_MS);
-    }
-
-    window.pkCfePick = function(srcRow) {
-        gid('pk-cfe-source-id').value    = srcRow.eventId;
-        gid('pk-cfe-source-start').value = srcRow.lastStart || '';
-        gid('pk-cfe-source-end').value   = srcRow.lastEnd   || '';
-        gid('pk-cfe-chip-label').textContent = srcRow.name + ' · ' + fmtDate(srcRow.lastStart);
-        gid('pk-cfe-chip').style.display = '';
-        gid('pk-cfe-picker-wrap').style.display = 'none';
-        gid('pk-cfe-detail').style.display = '';
-        gid('pk-cfe-results').classList.remove('kn-ac-open');
-
-        var nameEl = gid('pk-event-name');
-        if (nameEl && nameEl.value.trim() === '') {
-            var yr = new Date().getFullYear();
-            nameEl.value = srcRow.name + ' ' + yr;
-            fireInput(nameEl);
-        }
-
-        var sStart = srcRow.lastStart ? new Date(srcRow.lastStart.replace(' ', 'T')) : null;
-        var sEnd   = srcRow.lastEnd   ? new Date(srcRow.lastEnd.replace(' ', 'T'))   : null;
-        DELTA_MS_DEFAULT = (sStart && sEnd && !isNaN(sStart) && !isNaN(sEnd)) ? (sEnd.getTime() - sStart.getTime()) : 0;
-        initPickers();
-    };
-
-    window.pkCfeClear = function() {
-        gid('pk-cfe-source-id').value    = '';
-        gid('pk-cfe-source-start').value = '';
-        gid('pk-cfe-source-end').value   = '';
-        gid('pk-cfe-chip').style.display = 'none';
-        gid('pk-cfe-picker-wrap').style.display = '';
-        gid('pk-cfe-detail').style.display = 'none';
-        var s = gid('pk-cfe-search'); if (s) { s.value = ''; lastQuery = null; }
-    };
-
-    function initPickers() {
-        if (typeof flatpickr !== 'function') return;
-        var startEl = gid('pk-cfe-start');
-        var endEl   = gid('pk-cfe-end');
-        if (!startEl || !endEl) return;
-        if (startEl._flatpickr) startEl._flatpickr.destroy();
-        if (endEl._flatpickr)   endEl._flatpickr.destroy();
-        var opts = {
-            enableTime: true, dateFormat: 'Y-m-d H:i',
-            altInput: true,  altFormat: 'F j, Y  h:i K',
-            minuteIncrement: 5, time_24hr: false, allowInput: false
-        };
-        pickerEnd = flatpickr(endEl, opts);
-        pickerStart = flatpickr(startEl, Object.assign({}, opts, {
-            onChange: function(selDates) {
-                if (!selDates[0]) return;
-                var d = new Date(selDates[0].getTime() + DELTA_MS_DEFAULT);
-                pickerEnd.setDate(d, true);
-            }
-        }));
-    }
-
-    window.pkCfeToggleAll = function(masterCb) {
-        document.querySelectorAll('.pk-cfe-mod').forEach(function(cb) { cb.checked = masterCb.checked; });
-    };
-    window.pkCfeSyncAll = function() {
-        var all = gid('pk-cfe-mod-all');
-        if (!all) return;
-        var boxes = Array.from(document.querySelectorAll('.pk-cfe-mod'));
-        var checked = boxes.filter(function(cb) { return cb.checked; }).length;
-        all.checked = (checked === boxes.length);
-        all.indeterminate = (checked > 0 && checked < boxes.length);
-    };
-
-    function pkCfeFeedback(msg) {
-        var el = document.getElementById('pk-emod-feedback');
-        if (el) { el.textContent = msg; el.style.display = ''; }
-        try { console.log('[pkCfe]', msg); } catch(e) {}
-    }
-
-    var _origPkCreateEvent = window.pkCreateEvent;
-    window.pkCreateEvent = function(statusOverride) {
-        var srcEl = gid('pk-cfe-source-id');
-        var srcId = srcEl ? parseInt(srcEl.value || '0', 10) : 0;
-        try { console.log('[pkCfe] create click — srcId:', srcId, 'statusOverride:', statusOverride); } catch(e) {}
-        if (!srcId) { if (_origPkCreateEvent) return _origPkCreateEvent(statusOverride); return; }
-
-        var name  = ((gid('pk-event-name') || {}).value || '').trim();
-        var start = (gid('pk-cfe-start') || {}).value || '';
-        var end   = (gid('pk-cfe-end')   || {}).value || '';
-        try { console.log('[pkCfe] fields — name:', name, 'start:', start, 'end:', end); } catch(e) {}
-        if (!name)  { pkCfeFeedback('Event name is required.'); return; }
-        if (!start || !end) { pkCfeFeedback('Start and end times are required.'); return; }
-
-        var btn  = gid('pk-emod-go-btn');
-        var dbtn = gid('pk-emod-draft-btn');
-        if (btn)  btn.disabled  = true;
-        if (dbtn) dbtn.disabled = true;
-
-        var status = (statusOverride === 'draft') ? 'draft' : 'published';
-        var modules = {
-            details:  gid('pk-cfe-mod-details').checked,
-            schedule: gid('pk-cfe-mod-schedule').checked,
-            staff:    gid('pk-cfe-mod-staff').checked,
-            feast:    gid('pk-cfe-mod-feast').checked,
-            banner:   gid('pk-cfe-mod-banner').checked
-        };
-
-        $.post(GO_URL, {
-            Name: name, KingdomId: PkConfig.kingdomId, ParkId: PkConfig.parkId,
-            SourceEventId: srcId, NewStart: start, NewEnd: end,
-            Modules: JSON.stringify(modules), Status: status
-        }, function(r) {
-            if (r && r.status === 0) {
-                if (r.warnings && r.warnings.length) { try { console.log('Copy completed with warnings:', r.warnings); } catch(e) {} }
-                window.location.href = r.url;
-            } else {
-                pkCfeFeedback((r && r.error) ? r.error : 'Failed to copy event.');
-                if (btn)  btn.disabled  = false;
-                if (dbtn) dbtn.disabled = false;
-            }
-        }, 'json').fail(function(xhr) {
-            try { console.error('[pkCfe] POST failed:', xhr && xhr.status, xhr && xhr.responseText); } catch(e) {}
-            pkCfeFeedback('Request failed. Please try again.');
-            if (btn)  btn.disabled  = false;
-            if (dbtn) dbtn.disabled = false;
-        });
-    };
-
-    document.addEventListener('DOMContentLoaded', function() {
-        var s = gid('pk-cfe-search');
-        if (s) {
-            s.addEventListener('input', onSearchInput);
-            s.addEventListener('focus', function() { if (lastQuery === null) runSearch(''); });
-            s.addEventListener('blur',  function() { setTimeout(function() { var b = gid('pk-cfe-results'); if (b) b.classList.remove('kn-ac-open'); }, 150); });
-        }
-    });
-
-    function pkCfeIsInsidePicker(picker, target) {
-        if (!picker) return false;
-        if (picker.altInput && picker.altInput.contains(target)) return true;
-        if (picker.input    && picker.input.contains(target))    return true;
-        if (picker.calendarContainer && picker.calendarContainer.contains(target)) return true;
-        return false;
-    }
-    document.addEventListener('mousedown', function(e) {
-        if (pickerStart && pickerStart.isOpen && !pkCfeIsInsidePicker(pickerStart, e.target)) pickerStart.close();
-        if (pickerEnd   && pickerEnd.isOpen   && !pkCfeIsInsidePicker(pickerEnd,   e.target)) pickerEnd.close();
     }, true);
 })();
 

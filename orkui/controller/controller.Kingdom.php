@@ -43,7 +43,7 @@ class Controller_Kingdom extends Controller
         unset($this->session->park_id);
         unset($this->session->park_name);
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        if ($_uid > 0 && $this->Authorization->has_authority($_uid, AUTH_KINGDOM, (int)$id, AUTH_EDIT)) {
+        if ($_uid > 0 && $this->Authorization->has_permission_or_authority($_uid, 'park.details.edit', 'kingdom', (int)$id, AUTH_EDIT)) {
             $this->data['menu']['admin'] = array( 'url' => UIR.'Admin/kingdom/'.$this->session->kingdom_id, 'display' => 'Admin Panel <i class="fas fa-cog"></i>', 'no-crumb' => 'no-crumb' );
             $this->data['menulist']['admin'] = array(
                     array( 'url' => UIR.'Admin/kingdom/'.$this->session->kingdom_id, 'display' => 'Kingdom' )
@@ -86,7 +86,7 @@ class Controller_Kingdom extends Controller
         $kingdom_id = preg_replace('/[^0-9]/', '', $kingdom_id);
         $kid     = (int)$kingdom_id;
         $uid     = (int)($this->session->user_id ?? 0);
-        $isAdmin = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_KINGDOM, $kid, AUTH_EDIT);
+        $isAdmin = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'kingdom', $kid, AUTH_EDIT);
         // In-Person / Online / All (default All): informational only, never the kingdom setting.
         $type    = isset($_GET['AttendanceType']) && is_string($_GET['AttendanceType']) ? $_GET['AttendanceType'] : 'all';
         $this->load_model('KingdomProfile');
@@ -124,8 +124,10 @@ class Controller_Kingdom extends Controller
 
         $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         $isOrkAdmin = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+        // CanManageKingdom here unlocks private recs plus the dismiss / withdraw-second
+        // controls, so it asks the key those KingdomAjax actions check.
         $canManageKingdom = $isOrkAdmin
-            || ($uid > 0 && $this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_CREATE));
+            || ($uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'player.recommendation.manage', 'kingdom', $kingdom_id, AUTH_CREATE));
 
         $knConfigs  = Common::get_configs($kingdom_id, CFG_KINGDOM);
         $recsPublic = isset($knConfigs['AwardRecsPublic'])
@@ -271,7 +273,7 @@ class Controller_Kingdom extends Controller
         $this->data['CustomTitleAliasOptions'] = $this->Award->fetch_custom_title_alias_options();
         $preloadOfficers = [];
         foreach ($this->data['kingdom_officers']['Officers'] ?? [] as $o) {
-            if (in_array($o['OfficerRole'], ['Monarch', 'Regent']) && (int)$o['MundaneId'] > 0) {
+            if (in_array($o['OfficerRoleKey'] ?? '', ['monarch', 'regent'], true) && (int)$o['MundaneId'] > 0) {
                 $preloadOfficers[] = ['MundaneId' => $o['MundaneId'], 'Persona' => $o['Persona'], 'Role' => $o['OfficerRole']];
             }
         }
@@ -368,7 +370,6 @@ class Controller_Kingdom extends Controller
         }
 
         $this->load_model('KingdomProfile');
-        $this->load_model('QualTest');
         $kid = (int)$kingdom_id;
         $kn_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         $kn_isAdmin = ($kn_uid > 0) ? $this->Authorization->has_authority($kn_uid, AUTH_ADMIN, 0, AUTH_CREATE) : false;
@@ -386,10 +387,16 @@ class Controller_Kingdom extends Controller
         // Pin the logged-in user's home park to the first slot in the parks list
         $this->data['UserParkId'] = $uid > 0 ? $this->KingdomProfile->user_home_park_id($uid) : 0;
         $this->data['CanEditKingdom']   = $uid > 0
-            && $this->Authorization->has_authority($uid, AUTH_KINGDOM, (int)$kingdom_id, AUTH_EDIT);
+            && $this->Authorization->has_permission_or_authority($uid, 'park.details.edit', 'kingdom', (int)$kingdom_id, AUTH_EDIT);
         $this->data['knCanManageBanner'] = $this->data['CanEditKingdom'];
         $this->data['CanManageKingdom'] = $uid > 0
-            && $this->Authorization->has_authority($uid, AUTH_KINGDOM, (int)$kingdom_id, AUTH_CREATE);
+            && $this->Authorization->has_permission_or_authority($uid, 'kingdom.officer.set', 'kingdom', (int)$kingdom_id, AUTH_CREATE);
+        // The Admin button asks the console's own front door, so a test manager, Court
+        // Planner holder or Bonus Credits holder sees it and nobody is shown a door
+        // that refuses them.
+        $this->data['CanOpenKingdomConsole'] = $uid > 0 && $this->has_kingdom_admin_standing($uid, (int)$kingdom_id);
+        $this->data['can_manage_officer_positions'] = $uid > 0
+            && $this->Authorization->has_permission_or_authority($uid, 'kingdom.officer.position.manage', 'kingdom', (int)$kingdom_id, AUTH_EDIT);
         // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
         // Scrollery/create and /bulk enforce, not CanManageKingdom's AUTH_CREATE.
         $this->load_model('Scrollery');
@@ -397,7 +404,8 @@ class Controller_Kingdom extends Controller
         // Bonus Credits button + modal: kingdom EDIT hands credits out, CREATE
         // also defines them, and a named manager does both with no kingdom row.
         $this->load_model('BonusCredit');
-        $this->data['CanBonusCredits'] = $uid > 0 && $this->BonusCredit->can_grant_in_kingdom($uid, (int)$kingdom_id);
+        // Definers open it too (BonusCreditAjax::options accepts either), as on the console.
+        $this->data['CanBonusCredits'] = $this->can_open_kingdom_bonus_credits($uid, (int)$kingdom_id);
         // Park creation is GLOBAL ADMIN ONLY, by design -- see Park::CreatePark,
         // which checks HasAuthority(AUTH_ADMIN, 0, AUTH_CREATE). This affordance
         // must mirror that check exactly; gating it on kingdom authority showed
@@ -417,23 +425,20 @@ class Controller_Kingdom extends Controller
             $this->data['CanManageAnyParkInKingdom'] = $this->KingdomProfile->has_park_create_auth($uid, (int)$kingdom_id);
         }
 
-        // Qualification Tests module: gate the Tests management UI.
-        $this->data['CanManageTests'] = $uid > 0 && $this->QualTest->can_manage($uid, (int)$kingdom_id);
+        // Qualification-test flags used to be shaped here for the profile's "Admin Tasks"
+        // tab. That tab is retired and the whole test workspace lives on the kingdom
+        // Admin page, which computes its own per-capability flags -- so nothing on this
+        // page reads them any more.
+        // Officer-history role options come from the position REGISTRY (all positions,
+        // including vacant and retired ones) -- history records who HELD an office, so a
+        // currently-empty seat must still be selectable.
+        $this->load_model('OfficerPosition');
+        $this->data['OfficerHistoryRoleOptions'] = $this->OfficerPosition->history_role_options((int)$kingdom_id);
+        // The Details modal's "Edit the rolls" link: the history-write gate itself
+        // (OfficerPosition::can_edit_history_for, the one the writes enforce).
+        $this->data['CanEditOfficerHistory'] = $this->OfficerPosition->can_edit_history_for($uid, (int)$kingdom_id, 0);
 
-        // Kingdom-level configs are read in two places below (QualTest toggles
-        // and AwardRecsPublic). Fetch once here — before the qual-tests branch
-        // was merged with master this was assigned lower down, which left the
-        // QualTest reads reaching for an undefined variable and always
-        // resolving to false.
         $knConfigs  = Common::get_configs($kingdom_id, CFG_KINGDOM);
-
-        // Qualification Tests config toggles (per-kingdom enable of reeve/corpora tests).
-        $this->data['QualTestReeveEnabled'] = isset($knConfigs['QualTestReeveEnabled'])
-            ? (bool)(int)$knConfigs['QualTestReeveEnabled']['Value']
-            : false;
-        $this->data['QualTestCorporaEnabled'] = isset($knConfigs['QualTestCorporaEnabled'])
-            ? (bool)(int)$knConfigs['QualTestCorporaEnabled']['Value']
-            : false;
 
         // Gate the "Voting Eligible" Players-nav link by whether this kingdom has
         // voting rules defined. Single source of truth lives in
@@ -458,7 +463,12 @@ class Controller_Kingdom extends Controller
         $this->data['AwardRecommendations'] = [];
         $this->data['AwardRecommendationsCount'] = 0;
         $this->data['ShowRecsTab'] = true;
-        $canManageKingdom = (bool)($this->data['CanManageKingdom'] ?? false);
+        // Same gate recommendations_panel() uses to return every rec, so the tab's
+        // count and the rows it then loads agree.
+        $canManageKingdom = $uid > 0 && (
+            $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)
+            || $this->Authorization->has_permission_or_authority($uid, 'player.recommendation.manage', 'kingdom', (int)$kingdom_id, AUTH_CREATE)
+        );
         $access = RecommendationVisibility::listAccess($uid, $recsPublic, $canManageKingdom);
         if ($access === 'all') {
             $this->data['AwardRecommendationsCount'] = $this->Reports->recommended_awards_count(['KingdomId' => $kingdom_id, 'Token' => $this->session->token]);
@@ -474,80 +484,11 @@ class Controller_Kingdom extends Controller
         $this->data['PlayerCount'] = $this->KingdomProfile->player_count((int)$kingdom_id);
 
         $this->data['ParkTitleId_options'] = [];
-        $this->data['AdminInfo']           = [];
-        $this->data['AdminConfig']         = [];
-        $this->data['AdminParkTitles']     = [];
-        $this->data['AdminAwards']         = [];
         if ($this->data['CanManageKingdom']) {
             $kd = $this->Kingdom->get_kingdom_details($kingdom_id);
             foreach ($kd['ParkTitles'] ?? [] as $pt) {
                 $this->data['ParkTitleId_options'][$pt['ParkTitleId']] = $pt['Title'];
             }
-
-            $parentKingdomId   = (int)($kd['KingdomInfo']['ParentKingdomId'] ?? 0);
-            $parentKingdomName = '';
-            if ($parentKingdomId > 0) {
-                $parentKingdomName = $this->Kingdom->get_kingdom_name($parentKingdomId);
-            }
-            $this->data['AdminInfo'] = [
-                'Name'             => $kd['KingdomInfo']['KingdomName']  ?? '',
-                'Abbreviation'     => $kd['KingdomInfo']['Abbreviation'] ?? '',
-                'Description'      => $kd['KingdomInfo']['Description']  ?? '',
-                'Url'              => $kd['KingdomInfo']['Url']          ?? '',
-                'IsPrincipality'   => !empty($kd['KingdomInfo']['IsPrincipality']),
-                'ParentKingdomId'  => $parentKingdomId,
-                'ParentKingdomName' => $parentKingdomName,
-                'Active'           => $kd['KingdomInfo']['Active'] ?? 'Active',
-            ];
-
-            $adminConfig = [];
-            $hasChildPrinz = !empty($this->data['HasChildPrincipalities']);
-            foreach ($kd['KingdomConfiguration'] ?? [] as $cfg) {
-                if (empty($cfg['UserSetting'])) {
-                    continue;
-                }
-                // Only surface the principality-stats toggle for kingdoms that have principalities.
-                if (($cfg['Key'] ?? '') === 'IncludePrincipalityInStatistics' && !$hasChildPrinz) {
-                    continue;
-                }
-                // CountOnlineAttendance only affects Voting Eligibility — hide it where there are no voting rules.
-                if (($cfg['Key'] ?? '') === 'CountOnlineAttendance' && empty($this->data['ShowVotingEligibleLink'])) {
-                    continue;
-                }
-                $adminConfig[] = $cfg;
-            }
-            $this->data['AdminConfig']     = $adminConfig;
-            $this->data['AdminParkTitles'] = array_values($kd['ParkTitles'] ?? []);
-
-            $rawAwards   = $kd['Awards']['Awards'] ?? [];
-            $adminAwards = [];
-            foreach ($rawAwards as $kawId => $aw) {
-                $adminAwards[] = [
-                    'KingdomAwardId'   => (int)$kawId,
-                    'KingdomAwardName' => $aw['KingdomAwardName']  ?? '',
-                    'AwardId'          => (int)($aw['AwardId']     ?? 0),
-                    'AwardName'        => $aw['AwardName']         ?? '',
-                    'IsLadder'         => (int)($aw['IsLadder']    ?? 0),
-                    'ReignLimit'       => (int)($aw['ReignLimit']  ?? 0),
-                    'MonthLimit'       => (int)($aw['MonthLimit']  ?? 0),
-                    'IsTitle'          => (int)($aw['IsTitle']     ?? 0),
-                    'TitleClass'       => (int)($aw['TitleClass']  ?? 0),
-                ];
-            }
-            $this->data['AdminAwards'] = $adminAwards;
-
-            // System awards list for Add Award Alias dropdown
-            $sysAwardResult = $this->Award->GetAwardList(['IsLadder' => null, 'IsTitle' => null, 'OfficerRole' => 'Awards']);
-            $sysAwards = [];
-            if (($sysAwardResult['Status']['Status'] ?? 1) == 0) {
-                foreach ($sysAwardResult['Awards'] as $sa) {
-                    $sysAwards[] = ['AwardId' => (int)$sa['AwardId'], 'Name' => $sa['AwardName'] ?? $sa['KingdomAwardName']];
-                }
-                usort($sysAwards, function ($a, $b) {
-                    return strcasecmp($a['Name'], $b['Name']);
-                });
-            }
-            $this->data['SystemAwards'] = $sysAwards;
         }
 
         $this->load_model('Authorization');

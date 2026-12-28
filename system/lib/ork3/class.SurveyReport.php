@@ -340,7 +340,8 @@ class SurveyReport
      *
      * An 'ongoing' share reads a snapshot (sharedWatermark()) that advances
      * only in steps of MIN_CELL responses, so reloading after one new
-     * (publicly credited) response cannot diff out that player's answers. A
+     * (publicly credited) response cannot diff out that player's answers. So does
+     * a `live` lens: a results-permission holder, who doesn't wait for the close. A
      * single-kingdom pick is refused (no rows) unless sharedKingdomChoices()
      * allows it. Verbatim text never leaves (stripVerbatim()).
      */
@@ -348,7 +349,8 @@ class SurveyReport
     {
         $f = self::applyLens($filters, $lens);
         $row = $this->surveyRow($surveyId);
-        $ongoing = $row !== null && (string)($row['results_share_timing'] ?? 'after_close') === 'ongoing';
+        $ongoing = !empty($lens['live'])
+            || ($row !== null && (string)($row['results_share_timing'] ?? 'after_close') === 'ongoing');
         $matched = 0;
         if ($ongoing) {
             $f['max_response_id'] = $this->sharedWatermark($surveyId, $f, $matched);
@@ -467,7 +469,8 @@ class SurveyReport
             return [];
         }
         $row = $this->surveyRow($surveyId);
-        $ongoing = $row !== null && (string)($row['results_share_timing'] ?? 'after_close') === 'ongoing';
+        $ongoing = !empty($lens['live'])
+            || ($row !== null && (string)($row['results_share_timing'] ?? 'after_close') === 'ongoing');
         $served = function (array $v) use ($surveyId, $ongoing): int {
             if ($ongoing) {
                 $v['max_response_id'] = $this->sharedWatermark($surveyId, $v);

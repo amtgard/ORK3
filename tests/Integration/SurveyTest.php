@@ -769,14 +769,14 @@ final class SurveyTest extends TestCase
 
         $this->assertSame(
             'The ' . $names['park' . $park] . ' officers, the ' . $names['kingdom' . $child]
-            . ' officers, the ' . $names['kingdom' . $this->kingdomId] . ' officers, and ORK administrators',
+            . ' officers, the ' . $names['kingdom' . $this->kingdomId] . ' officers, and ORK administrators (or people they appoint)',
             $this->response->managerLabel('park', $park)
         );
         $this->assertSame(
-            'The ' . $names['kingdom' . $this->kingdomId] . ' officers and ORK administrators',
+            'The ' . $names['kingdom' . $this->kingdomId] . ' officers and ORK administrators (or people they appoint)',
             $this->response->managerLabel('kingdom', $this->kingdomId)
         );
-        $this->assertSame('The ORK administrators', $this->response->managerLabel('ork', 0));
+        $this->assertSame('The ORK administrators (or people they appoint)', $this->response->managerLabel('ork', 0));
     }
 
     // ------------------------------------------------------------------

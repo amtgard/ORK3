@@ -196,7 +196,12 @@ $server->wsdl->addComplexType(
                 'AwardsId' => array('name' => 'AwardsId','type' => 'xsd:int'),
                 'AwardId' => array('name' => 'AwardId','type' => 'xsd:int'),
                 'MundaneId' => array('name' => 'MundaneId','type' => 'xsd:int'),
+                // Rank is the raw ork_awards.rank column, unchanged in meaning for
+                // every award including Zodiac -- it is never reinterpreted as a
+                // month. ZodiacMonth/ZodiacMonthName carry the month (0/'' when none).
                 'Rank' => array('name' => 'Rank','type' => 'xsd:int'),
+                'ZodiacMonth' => array('name' => 'ZodiacMonth','type' => 'xsd:int'),
+                'ZodiacMonthName' => array('name' => 'ZodiacMonthName','type' => 'xsd:string'),
                 'Date' => array('name' => 'Date','type' => 'xsd:dateTime'),
                 'GivenById' => array('name' => 'GivenById','type' => 'xsd:int'),
                 'Note' => array('name' => 'Note','type' => 'xsd:string'),
@@ -206,7 +211,14 @@ $server->wsdl->addComplexType(
                 'Name' => array('name' => 'Name','type' => 'xsd:string'),
                 'KingdomAwardName' => array('name' => 'KingdomAwardName','type' => 'xsd:string'),
                 'CustomAwardName' => array('name' => 'CustomName','type' => 'xsd:string'),
+                // IsLadder is the effective ladder (kingdom ladders included).
+                // OfficialIsLadder keeps the pre-2026-08 official-only meaning for
+                // consumers that need to compare across kingdoms. MaxRank is the
+                // ladder's real height (Award::MaxRankFor), so a consumer never has
+                // to guess it from the award's name.
                 'IsLadder' => array('name' => 'IsLadder','type' => 'xsd:int'),
+                'OfficialIsLadder' => array('name' => 'OfficialIsLadder','type' => 'xsd:int'),
+                'MaxRank' => array('name' => 'MaxRank','type' => 'xsd:int'),
                 'IsTitle' => array('name' => 'IsTitle','type' => 'xsd:int'),
                 'TitleClass' => array('name' => 'TitleClass','type' => 'xsd:int'),
                 'ParkName' => array('name' => 'ParkName','type' => 'xsd:string'),
@@ -272,7 +284,6 @@ $server->wsdl->addComplexType(
                 'BonusCredits' => array('name' => 'BonusCredits','type' => 'xsd:float')
             )
 );
-
 $server->wsdl->addComplexType(
     'PlayerClassList',
     'complexType',
@@ -459,6 +470,10 @@ $server->wsdl->addComplexType(
                 'KingdomAwardId' => array('name' => 'KingdomAwardId','type' => 'xsd:int'),
                 'CustomName' => array('name' => 'CustomName','type' => 'xsd:string'),
                 'Rank' => array('name' => 'Rank','type' => 'xsd:int'),
+                // Optional. Forward path for a Zodiac grant made through the API:
+                // omit it and Rank is stored as-is (the backwards-compatible carve-
+                // out); supply it and the month is recorded instead.
+                'ZodiacMonth' => array('name' => 'ZodiacMonth','type' => 'xsd:int'),
                 'Date' => array('name' => 'Date','type' => 'xsd:dateTime'),
                 'GivenById' => array('name' => 'GivenById','type' => 'xsd:int'),
                 'Note' => array('name' => 'Note','type' => 'xsd:string')
@@ -481,6 +496,8 @@ $server->wsdl->addComplexType(
                 'EventId' => array('name' => 'EventId','type' => 'xsd:int'),
                 'KingdomAwardId' => array('name' => 'KingdomAwardId','type' => 'xsd:int'),
                 'Rank' => array('name' => 'Rank','type' => 'xsd:int'),
+                // Optional; see AddAwardRequest.ZodiacMonth above.
+                'ZodiacMonth' => array('name' => 'ZodiacMonth','type' => 'xsd:int'),
                 'Date' => array('name' => 'Date','type' => 'xsd:dateTime'),
                 'GivenById' => array('name' => 'GivenById','type' => 'xsd:int'),
                 'Note' => array('name' => 'Note','type' => 'xsd:string')
@@ -534,6 +551,8 @@ $server->wsdl->addComplexType(
                 'KingdomId' => array('name' => 'KingdomId','type' => 'xsd:int'),
                 'EventId' => array('name' => 'EventId','type' => 'xsd:int'),
                 'Rank' => array('name' => 'Rank','type' => 'xsd:int'),
+                // Optional; see AddAwardRequest.ZodiacMonth above.
+                'ZodiacMonth' => array('name' => 'ZodiacMonth','type' => 'xsd:int'),
                 'Date' => array('name' => 'Date','type' => 'xsd:dateTime'),
                 'GivenById' => array('name' => 'GivenById','type' => 'xsd:int'),
                 'Note' => array('name' => 'Note','type' => 'xsd:string')

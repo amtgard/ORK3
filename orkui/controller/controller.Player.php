@@ -23,7 +23,7 @@ class Controller_Player extends Controller
             $this->session->kingdom_name = $park_info['KingdomInfo']['KingdomName'];
         }
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        if ($_uid > 0 && $this->Authorization->has_authority($_uid, AUTH_PARK, (int)$this->session->park_id, AUTH_EDIT)) {
+        if ($_uid > 0 && $this->Authorization->has_permission_or_authority($_uid, 'player.edit', 'park', (int)$this->session->park_id, AUTH_EDIT)) {
             $this->data['menu']['admin'] = array( 'url' => UIR.'Admin/player/'.$id, 'display' => 'Admin Panel <i class="fas fa-cog"></i>', 'no-crumb' => 'no-crumb' );
         }
         $this->data['menulist']['admin'] = array(
@@ -142,6 +142,7 @@ class Controller_Player extends Controller
                                 'CustomName' => $this->request->Player_index->CustomName ?? '',
                                 'AliasAwardId' => $this->request->Player_index->AliasAwardId ?? 0,
                                 'Rank' => $this->request->Player_index->Rank,
+                                'ZodiacMonth' => (int) ($this->request->Player_index->ZodiacMonth ?? 0),
                                 'Date' => $this->request->Player_index->Date,
                                 'GivenById' => $this->request->Player_index->MundaneId,
                                 'Note' => $this->request->Player_index->Note,
@@ -166,6 +167,7 @@ class Controller_Player extends Controller
                                 'CustomName' => $this->request->Player_index->CustomName ?? '',
                                 'AliasAwardId' => $this->request->Player_index->AliasAwardId ?? 0,
                                 'Rank' => $this->request->Player_index->Rank,
+                                'ZodiacMonth' => (int) ($this->request->Player_index->ZodiacMonth ?? 0),
                                 'Date' => $this->request->Player_index->Date,
                                 'GivenById' => $this->request->Player_index->MundaneId,
                                 'Note' => $this->request->Player_index->Note,
@@ -180,6 +182,7 @@ class Controller_Player extends Controller
                                 'MundaneId' => $id,
                                 'KingdomAwardId' => $this->request->Player_index->KingdomAwardId,
                                 'Rank' => $this->request->Player_index->Rank,
+                                'ZodiacMonth' => (int) ($this->request->Player_index->ZodiacMonth ?? 0),
                                 'GivenById' => $this->request->Player_index->MundaneId,
                                 'Reason' => $this->request->Player_index->Reason,
                                 'MonarchyOnly' => !empty($this->request->Player_index->MonarchyOnly) ? 1 : 0,
@@ -245,9 +248,9 @@ class Controller_Player extends Controller
         $this->data['menu']['player'] = array( 'url' => UIR."Player/profile/$id", 'display' => htmlspecialchars((string)($this->data['Player']['Persona'] ?? ''), ENT_QUOTES) );
         // A Legend is editable by kingdom officers and ORK admins only (Legend::blocksEdit).
         $this->load_model('Legend');
-        $canEdit    = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_PARK, (int)($this->data['Player']['ParkId'] ?? 0), AUTH_EDIT)
+        $canEdit    = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'player.edit', 'park', (int)($this->data['Player']['ParkId'] ?? 0), AUTH_EDIT)
             && !$this->Legend->blocks_edit($uid, (int)$id);
-        $this->data['canDeleteRecommendation'] = $this->award_rec_can_delete($uid, AUTH_EDIT);
+        $this->data['canDeleteRecommendation'] = $this->award_rec_can_delete($uid, (int)($this->data['Player']['ParkId'] ?? 0));
         if ($canEdit) {
             $this->data['menu']['admin'] = array( 'url' => UIR."Admin/player/$id", 'display' => 'Admin Panel <i class="fas fa-cog"></i>', 'no-crumb' => 'no-crumb' );
         }
@@ -262,27 +265,7 @@ class Controller_Player extends Controller
 
         // Preload Kingdom and Park Monarch/Regent for GivenBy autocomplete
         $this->load_model('Kingdom');
-        $preloadOfficers = array();
-        $kingdomOfficers = $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token);
-        if (is_array($kingdomOfficers)) {
-            foreach ($kingdomOfficers as $officer) {
-                if (in_array($officer['OfficerRole'], array('Monarch', 'Regent')) && $officer['MundaneId'] > 0) {
-                    $preloadOfficers[] = array('MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Kingdom ' . $officer['OfficerRole']);
-                }
-            }
-        }
-        $parkId = $this->data['Player']['ParkId'];
-        if (valid_id($parkId)) {
-            $parkOfficers = $this->Park->get_officers($parkId, $this->session->token);
-            if (is_array($parkOfficers)) {
-                foreach ($parkOfficers as $officer) {
-                    if (in_array($officer['OfficerRole'], array('Monarch', 'Regent')) && $officer['MundaneId'] > 0) {
-                        $preloadOfficers[] = array('MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Park ' . $officer['OfficerRole']);
-                    }
-                }
-            }
-        }
-        $this->data['PreloadOfficers'] = $preloadOfficers;
+        $this->data['PreloadOfficers'] = $this->preloadOfficers($this->data['Player']['ParkId']);
 
         $this->data['UpcomingRsvps'] = $this->Event->get_upcoming_rsvps((int)$id);
         $this->data['IsOwnProfile'] = $uid === (int)$id;
@@ -389,6 +372,7 @@ class Controller_Player extends Controller
                             'MundaneId'      => $id,
                             'KingdomAwardId' => $this->request->Player_profile->KingdomAwardId,
                             'Rank'           => $this->request->Player_profile->Rank,
+                            'ZodiacMonth'    => (int) ($this->request->Player_profile->ZodiacMonth ?? 0),
                             'Reason'         => $this->request->Player_profile->Reason,
                             'Anonymous'      => !empty($this->request->Player_profile->Anonymous) ? 1 : 0,
                             'MonarchyOnly'   => !empty($this->request->Player_profile->MonarchyOnly) ? 1 : 0,
@@ -480,9 +464,13 @@ class Controller_Player extends Controller
         }
         $this->data['canEditAdmin']    = $canEdit;
         $this->data['canViewAdmin']    = $canView;
+        // Dues have a permission of their own (Player::AddDues / RevokeDues).
+        $this->data['CanManageDues']   = (!$legendView['IsLegend'] || $canEdit)
+            && $this->daily_capabilities((int)$uid, 'park', $playerParkId)['CanManageDues'];
         // In-person account recovery (QR). The domain refuses own profile, Legends and unauthorised viewers.
         $this->load_model('AccountRecovery');
         $this->data['canIssueRecovery'] = $uid > 0 && $canEdit && $this->AccountRecovery->may_issue($uid, (int)$id);
+        $this->data['SignInLock']      = $canEdit ? $this->AccountRecovery->sign_in_lock((int)$uid, (int)$id) : '';
         $this->data['canEditAwards']   = $legendView['CanEditAwards'];
         $this->data['IsLegend']        = $legendView['IsLegend'];
         $this->data['LegendYear']      = (int)($this->data['Player']['LegendYear'] ?? 0);
@@ -497,12 +485,21 @@ class Controller_Player extends Controller
         $this->data['LegendMaxMemoryChars'] = $legendView['MaxMemoryChars'];
         // Who a memory will be credited to, shown on the Share a Memory form.
         $this->data['ViewerPersona']   = ($legendView['IsLegend'] && $uid > 0) ? (string)($this->Player->fetch_player($uid)['Persona'] ?? '') : '';
-        $this->data['canDeleteRecommendation'] = $this->award_rec_can_delete($uid, AUTH_CREATE);
+        $this->data['canDeleteRecommendation'] = $this->award_rec_can_delete($uid, $playerParkId);
+        // Mirrors Banner::canEditBanner('Player'): someone else's banner is the same
+        // act as their heraldry, so the hero affordance asks player.heraldry.manage,
+        // not player.edit -- otherwise a role holder could see a control the save refuses.
         $this->data['pnCanManageBanner'] = !$this->Legend->blocks_edit($uid, (int)$id) && (($uid === (int)$id)
-            || $canEdit
-            || ($playerKingdomId > 0 && $uid > 0 && $this->Authorization->has_authority($uid, AUTH_KINGDOM, $playerKingdomId, AUTH_EDIT))
+            || ($playerParkId > 0 && $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'player.heraldry.manage', 'park', $playerParkId, AUTH_EDIT))
+            || ($playerKingdomId > 0 && $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'player.heraldry.manage', 'kingdom', $playerKingdomId, AUTH_EDIT))
             || ($uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)));
-        $this->data['canManageAwards'] = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_PARK, $playerParkId, AUTH_CREATE);
+        // Moving a player is a park CREATE power, not EDIT. Same key, scope and legacy
+        // role as Player::MovePlayer's source-park arm, so the Move Player button only
+        // shows for someone the move will admit.
+        $this->data['canMovePlayer'] = $uid > 0 && $playerParkId > 0
+            && $this->Authorization->has_permission_or_authority($uid, 'player.move', 'park', $playerParkId, AUTH_CREATE)
+            && $this->Legend->may_move($uid, (int)$id);
+        $this->data['canManageAwards'] = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'player.award.manage', 'park', $playerParkId, AUTH_CREATE);
         // CanPrintScroll arrives from Model_Player knowing only the row (art, not
         // revoked). The profile's View/Print buttons show on that flag alone, for any
         // viewer, so narrow it to the render route's own gate (Scroll::PrintPermission:
@@ -535,6 +532,10 @@ class Controller_Player extends Controller
         $displayGrants = $this->Player->get_display_grants($id);
         $this->data['IsOrkAdmin']       = $displayGrants['IsOrkAdmin'];
         $this->data['ViewerIsOrkAdmin'] = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, null, null);
+        // Account-security details (username, password expiry): the template's
+        // canEditAdmin is park-scoped and fails for a player with no park, so the
+        // installation admin needs its own flag. Computed here, not in the template.
+        $this->data['ViewerCanSeeAccountAsAdmin'] = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
         $this->data['AdminGrants'] = $displayGrants['AdminGrants'];
 
         // Attendance loaded async — counts start at 0 and are updated via AJAX
@@ -555,27 +556,7 @@ class Controller_Player extends Controller
             }
         }
 
-        $preloadOfficers = [];
-        $kingdomOfficers = $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token);
-        if (is_array($kingdomOfficers)) {
-            foreach ($kingdomOfficers as $officer) {
-                if (in_array($officer['OfficerRole'], ['Monarch', 'Regent']) && $officer['MundaneId'] > 0) {
-                    $preloadOfficers[] = ['MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Kingdom ' . $officer['OfficerRole']];
-                }
-            }
-        }
-        $parkId = $this->data['Player']['ParkId'];
-        if (valid_id($parkId)) {
-            $parkOfficers = $this->Park->get_officers($parkId, $this->session->token);
-            if (is_array($parkOfficers)) {
-                foreach ($parkOfficers as $officer) {
-                    if (in_array($officer['OfficerRole'], ['Monarch', 'Regent']) && $officer['MundaneId'] > 0) {
-                        $preloadOfficers[] = ['MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Park ' . $officer['OfficerRole']];
-                    }
-                }
-            }
-        }
-        $this->data['PreloadOfficers'] = $preloadOfficers;
+        $this->data['PreloadOfficers'] = $this->preloadOfficers($this->data['Player']['ParkId']);
 
         $this->data['UpcomingRsvps']   = $this->Event->get_upcoming_rsvps((int)$id);
         $this->data['KingdomEvents']   = ($uid === (int)$id) ? $this->Event->get_kingdom_upcoming_events((int)$this->session->kingdom_id, (int)$id) : [];
@@ -734,43 +715,20 @@ class Controller_Player extends Controller
         $this->data['AwardOptions'] = $this->Award->fetch_award_option_list($this->session->kingdom_id, 'Awards');
 
         $playerParkId = (int)($this->data['Player']['ParkId'] ?? 0);
+        // Reconciling is its own key, so it is asked here rather than through
+        // Legend::canEditAdmin (player.edit); a Legend's gate still applies.
         $this->load_model('Legend');
-        $canEditAdmin = $this->Legend->can_edit_admin($uid, (int)$id, $playerParkId);
+        $canEditAdmin = $uid > 0 && $this->Authorization->has_permission_or_authority($uid, 'park.reconcile_credits', 'park', $playerParkId, AUTH_EDIT)
+            && !$this->Legend->blocks_edit($uid, (int)$id);
         $isOwnProfile = $uid === $id;
         if (!$canEditAdmin && !$isOwnProfile) {
             header('Location: ' . UIR . "Player/profile/$id");
             exit;
         }
         $this->data['canEditAdmin'] = $canEditAdmin;
-        // Moving a player is a park CREATE power, not EDIT -- see the park
-        // permission help (Admin_permissions.tpl) and Player::MovePlayer, which
-        // checks AUTH_CREATE over either end. canEditAdmin is AUTH_EDIT and is
-        // too loose to gate the Move Player modal with.
-        $this->data['canMovePlayer'] = $uid > 0
-            && $this->Authorization->has_authority($uid, AUTH_PARK, $playerParkId, AUTH_CREATE)
-            && $this->Legend->may_move($uid, (int)$id);
 
         $this->load_model('Kingdom');
-        $preloadOfficers = [];
-        $kingdomOfficers = $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token);
-        if (is_array($kingdomOfficers)) {
-            foreach ($kingdomOfficers as $officer) {
-                if (in_array($officer['OfficerRole'], ['Monarch', 'Regent', 'Prime Minister']) && $officer['MundaneId'] > 0) {
-                    $preloadOfficers[] = ['MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Kingdom ' . $officer['OfficerRole']];
-                }
-            }
-        }
-        if ($playerParkId > 0) {
-            $parkOfficers = $this->Park->get_officers($playerParkId, $this->session->token);
-            if (is_array($parkOfficers)) {
-                foreach ($parkOfficers as $officer) {
-                    if (in_array($officer['OfficerRole'], ['Monarch', 'Regent', 'Prime Minister']) && $officer['MundaneId'] > 0) {
-                        $preloadOfficers[] = ['MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => 'Park ' . $officer['OfficerRole']];
-                    }
-                }
-            }
-        }
-        $this->data['PreloadOfficers'] = $preloadOfficers;
+        $this->data['PreloadOfficers'] = $this->preloadOfficers($playerParkId, ['monarch', 'regent', 'prime_minister']);
 
         $awards = is_array($this->data['Details']['Awards'] ?? null) ? $this->data['Details']['Awards'] : [];
         $reconcilePage = $this->Player->get_reconcile_page_data([
@@ -787,19 +745,40 @@ class Controller_Player extends Controller
         $this->data['HasHistoricalLadder'] = !empty($reconcilePage['HasHistoricalLadder']);
     }
 
-    private function award_rec_can_delete(int $uid, string $role): bool
+    /**
+     * The Dismiss flag asks exactly what Player::DeleteAwardRecommendation asks for an
+     * officer: player.recommendation.manage at CREATE on the recipient's home park --
+     * and every rec on a profile is about that profile's player.
+     */
+    private function award_rec_can_delete(int $uid, int $recipientParkId): bool
     {
-        if ($uid <= 0) {
-            return false;
-        }
-        if (isset($this->session->park_id) && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$this->session->park_id, $role)) {
-            return true;
-        }
-        if (isset($this->session->kingdom_id) && $this->Authorization->has_authority($uid, AUTH_KINGDOM, (int)$this->session->kingdom_id, $role)) {
-            return true;
-        }
-
-        return false;
+        return $uid > 0 && $recipientParkId > 0
+            && $this->Authorization->has_permission_or_authority($uid, 'player.recommendation.manage', 'park', $recipientParkId, AUTH_CREATE);
     }
 
+    /**
+     * Quick picks for "Given By" fields: the seated crown officers of the viewer's kingdom,
+     * then those of $parkId.
+     *
+     * @param list<string> $roleKeys  Canonical office keys, never display names: stored roles
+     *                                hold either form.
+     */
+    private function preloadOfficers($parkId, array $roleKeys = ['monarch', 'regent']): array
+    {
+        $rolls = ['Kingdom ' => $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token)];
+        if (valid_id($parkId)) {
+            $rolls['Park '] = $this->Park->get_officers($parkId, $this->session->token);
+        }
+
+        $picks = [];
+        foreach ($rolls as $prefix => $officers) {
+            foreach (is_array($officers) ? $officers : [] as $officer) {
+                if (in_array($officer['OfficerRoleKey'] ?? '', $roleKeys, true) && $officer['MundaneId'] > 0) {
+                    $picks[] = ['MundaneId' => $officer['MundaneId'], 'Persona' => $officer['Persona'], 'Role' => $prefix . $officer['OfficerRole']];
+                }
+            }
+        }
+
+        return $picks;
+    }
 }

@@ -40,12 +40,7 @@ final class PlayerAjaxAddAwardTest extends TestCase
 
         $this->authFixture = AuthorizationAddFixture::create();
         $this->playerFixture = PlayerProfileFixture::create();
-        $this->pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
-            DB_USERNAME,
-            DB_PASSWORD,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
+        $this->pdo = ork3_test_pdo();
     }
 
     protected function tearDown(): void
@@ -97,7 +92,7 @@ final class PlayerAjaxAddAwardTest extends TestCase
             'KingdomAwardId' => $kingdomAwardId,
             'CustomName'     => '',
             'AliasAwardId'   => 0,
-            'Rank'           => '',
+            'Rank'           => 1, // a ladder grant below max must carry a rank
             'Date'           => date('Y-m-d'),
             'GivenById'      => $grantor['mundane_id'],
             'Note'           => 'PlayerAjaxAddAwardTest fixture grant',
@@ -144,7 +139,7 @@ final class PlayerAjaxAddAwardTest extends TestCase
             'KingdomAwardId' => $kingdomAwardId,
             'CustomName'     => '',
             'AliasAwardId'   => 0,
-            'Rank'           => '',
+            'Rank'           => 1, // a ladder grant below max must carry a rank
             'Date'           => date('Y-m-d'),
             'GivenById'      => $grantor['mundane_id'],
             'Note'           => 'PlayerAjaxAddAwardTest printable fixture grant',

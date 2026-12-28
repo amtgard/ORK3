@@ -227,8 +227,8 @@ class Model_Scrollery extends Model
     /**
      * Whether a run is a player reprinting their OWN scrolls with no officer standing
      * behind any of them: every certificate on the page is the viewer's, and the viewer
-     * is not a print admin and holds no park or kingdom edit authority over any of the
-     * awards. The render page then offers the reduced "Personalize This Scroll" sheet
+     * is not a print admin and may not issue scrolls for the park or kingdom of any of
+     * the awards. The render page then offers the reduced "Personalize This Scroll" sheet
      * (hand, heraldry, version) instead of the officer's full options.
      *
      * Asked here rather than read off Scroll::PrintAuthBasis(), which answers
@@ -242,7 +242,6 @@ class Model_Scrollery extends Model
         if ($allowed === [] || $viewerId <= 0 || $isAdmin) {
             return false;
         }
-        $auth = Ork3::$Lib->authorization;
         // Asked once per park and per kingdom, not per certificate: a player's own run
         // of many scrolls mostly shares a handful of each.
         $asked = [];
@@ -250,12 +249,12 @@ class Model_Scrollery extends Model
             if ((int) ($row['MundaneId'] ?? 0) !== $viewerId) {
                 return false;
             }
-            foreach ([[AUTH_PARK, (int) ($row['ParkId'] ?? 0)], [AUTH_KINGDOM, (int) ($row['KingdomId'] ?? 0)]] as [$type, $id]) {
+            foreach ([['park', (int) ($row['ParkId'] ?? 0)], ['kingdom', (int) ($row['KingdomId'] ?? 0)]] as [$type, $id]) {
                 if ($id <= 0 || isset($asked[$type . ':' . $id])) {
                     continue;
                 }
                 $asked[$type . ':' . $id] = true;
-                if ((bool) $auth->HasAuthority($viewerId, $type, $id, AUTH_EDIT)) {
+                if ($this->may_issue_for($viewerId, $type, $id)) {
                     return false;
                 }
             }
