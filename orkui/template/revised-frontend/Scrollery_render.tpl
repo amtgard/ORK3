@@ -692,6 +692,9 @@ foreach ($Scrolls as $scrollery_scan) {
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-autofit.js?v=<?= filemtime($scrollery_fit) ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-hand.js?v=<?= filemtime($scrollery_hand) ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-sig-upload.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-sig-upload.js') ?>"></script>
+<?php /* After the autofit, whose first pass it waits for: draws each certificate's artwork
+         once as a small picture, so a long run prints light. */ ?>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-print-art.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-print-art.js') ?>"></script>
 <script>
 /*
  * The hand picker's behaviour, on the surface that OWNS the choice.
@@ -1012,8 +1015,14 @@ foreach ($Scrolls as $scrollery_scan) {
  * scPrintWhenReady — the one gated print, for the toolbar's Print and the options
  * sheet's. It waits on what ?print=1 waits on (minus `load`, which a person who can
  * see the preview has already had): the fonts and autofit pass, and any hand or
- * signature-face refit still in flight. A failsafe ends at the dialog regardless,
- * so a hanging font can never leave Print doing nothing.
+ * signature-face refit still in flight. A failsafe ends that wait regardless, so a
+ * hanging font can never leave Print doing nothing.
+ *
+ * Then the artwork is flattened (scrollery-print-art.js), which usually finished while
+ * the officer was looking at the preview. That is outside the failsafe, because cutting
+ * it short sends a long run's remaining pages to the printer at full weight. But it is
+ * the officer's call: after SKIP_MS the button turns into "Print now", and past CAP_MS
+ * the dialog opens regardless. Pages not ready yet print from their original artwork.
  *
  * While it waits the toolbar's Print reads "Preparing…", is aria-disabled and carries
  * aria-busy, so a second click cannot queue a second dialog and a screen reader
@@ -1021,8 +1030,11 @@ foreach ($Scrolls as $scrollery_scan) {
  */
 (function () {
     var FAILSAFE_MS = 10000;
+    var SKIP_MS = 5000;
+    var CAP_MS = 240000;
     var btn = document.getElementById('sc-print');
     var pending = false;
+    var skip = null;        // prints at once; set while that is on offer
 
     function settled(p) {
         return (p && typeof p.then === 'function')
@@ -1047,17 +1059,46 @@ foreach ($Scrolls as $scrollery_scan) {
     }
 
     window.scPrintWhenReady = function () {
-        if (pending) { return; }
+        if (pending) { if (skip) { skip(); } return; }
         pending = true;
         busy(true);
         var fired = false;
-        function go() {
-            if (fired) { return; }
-            fired = true;
+        function print() {
             busy(false);
             pending = false;
             if (window.scLogPrint) { window.scLogPrint(); }
             window.print();
+        }
+        function go() {
+            if (fired) { return; }
+            fired = true;
+            var Art = window.ScrolleryPrintArt;
+            if (!Art) { print(); return; }
+
+            var over = false, count = '';
+            function label() {
+                if (!btn || over) { return; }
+                btn.textContent = skip ? 'Print now' + (count ? ' (' + count + ' ready)' : '')
+                    : 'Preparing' + (count ? ' ' + count : '') + '…';
+            }
+            function finish() {
+                if (over) { return; }
+                over = true;
+                skip = null;
+                window.clearTimeout(offer);
+                window.clearTimeout(cap);
+                print();
+            }
+            var offer = window.setTimeout(function () {
+                skip = finish;
+                if (btn) { btn.removeAttribute('aria-disabled'); btn.style.cursor = ''; }
+                label();
+            }, SKIP_MS);
+            var cap = window.setTimeout(finish, CAP_MS);
+            Art.prepare(function (done, total) {
+                if (total > 1) { count = done + ' of ' + total; }
+                label();
+            }).then(finish, finish);
         }
         var A = window.ScrolleryAutofit, Hand = window.ScrolleryHand, Sig = Hand && Hand.sig;
         Promise.all([
