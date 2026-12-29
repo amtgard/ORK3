@@ -377,15 +377,17 @@
         var sel = $('svx-question');
         /* Opened bare, start with a table worth looking at. */
         var asked = (x && Array.isArray(x.splits) ? x.splits : (CFG.initial ? [CFG.initial] : [])).slice(0, 2);
-        var splits = asked.filter(by1.offers);
         if (x && all('#svx-question option').some(function (o) { return o.value === String(x.question_id); })) {
             sel.value = String(x.question_id);
         } else {
             /* No question asked for: the first that is not itself a split. */
-            var by = splits.map(function (s) { return String(s.question_id); });
+            var by = asked.map(function (s) { return String(s && s.question_id); });
             var first = all('#svx-question option').filter(function (o) { return by.indexOf(o.value) === -1; })[0];
             if (first) { sel.value = first.value; }
         }
+        /* Offer the splits this question allows, not the ones the last question did. */
+        syncControls();
+        var splits = asked.filter(by1.offers);
         writeFilters(x && x.filters);
         setShow(x && x.show);
         writeSplits(splits);
