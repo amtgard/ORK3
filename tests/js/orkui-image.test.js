@@ -43,7 +43,7 @@ function load({ bytesPerPixel = {}, alpha = 255, nullBlob = false } = {}) {
   return { lib: sandbox, encodes, draws };
 }
 
-const LIMIT = 950 * 1024;
+const LIMIT = 2097152 - 65536;
 const picture = (w, h) => ({ naturalWidth: w, naturalHeight: h });
 const file = (type, size) => ({ type, size, name: 'arms' });
 
@@ -89,7 +89,7 @@ test('a file within the limit and not cropped is left alone', () => {
 });
 
 test('a JPEG gives up quality in steps, then size', () => {
-  const env = load({ bytesPerPixel: { 'image/jpeg': 0.7 } });
+  const env = load({ bytesPerPixel: { 'image/jpeg': 1.5 } });
   const out = prepare(env, file('image/jpeg', 5e6), { source: picture(4000, 3000) });
   assert.deepEqual(env.encodes.map(e => [e.quality, e.w > 1500]), [[0.95, true], [0.9, true], [0.85, true], [0.85, false]]);
   assert.ok(out.ok[0].blob.size <= LIMIT);
@@ -108,7 +108,7 @@ test('a transparent PNG over the limit lands close under it, redrawn from the or
 test('an opaque PNG stays PNG while small and becomes JPEG otherwise', () => {
   const small = load({ bytesPerPixel: { 'image/png': 0.1 } });
   assert.equal(prepare(small, file('image/png', 5e6), { source: picture(3000, 3000) }).ok[0].blob.type, 'image/png');
-  const large = load({ bytesPerPixel: { 'image/png': 0.6 } });
+  const large = load({ bytesPerPixel: { 'image/png': 0.9 } });
   assert.equal(prepare(large, file('image/png', 5e6), { source: picture(3000, 3000) }).ok[0].blob.type, 'image/jpeg');
 });
 
@@ -131,12 +131,4 @@ test('an image that never fits gives up with one error', () => {
   const out = prepare(env, file('image/png', 5e6), { source: picture(2000, 2000) });
   assert.equal(out.err.length, 1);
   assert.equal(out.ok.length, 0);
-});
-
-test('maxBytes lowers the limit, for forms that send several images at once', () => {
-  const env = load({ bytesPerPixel: { 'image/jpeg': 0.4 } });
-  const half = Math.floor(LIMIT / 2);
-  const out = prepare(env, file('image/jpeg', LIMIT), { source: picture(4000, 3000), maxBytes: half });
-  assert.equal(out.ok[0].changed, true);
-  assert.ok(out.ok[0].blob.size <= half);
 });

@@ -29,6 +29,19 @@ flip-flops depending on which colour happens to be live.
 Edit the colour files, never `sites-enabled/default`, and keep shared config in
 a snippet included from both.
 
+## Upload size
+
+Image uploads may be up to 2 MB. nginx refuses anything over 1 MB unless told
+otherwise, and an upload passes through two of them: the container's
+(`nginx.ork3.config`, which sets `client_max_body_size 8m`) and the host's. Both
+colour files need the same line in their `server` block:
+
+```nginx
+client_max_body_size 8m;
+```
+
+Without it on either one, images between 1 and 2 MB fail with a 413.
+
 ## snippets/dev-downloads.conf
 
 Serves the redacted developer database and assets archive at
