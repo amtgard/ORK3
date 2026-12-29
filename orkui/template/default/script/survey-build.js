@@ -4599,38 +4599,52 @@
         } else {
             row.show_if_option_id = parseInt(node.value, 10) || null;
         }
-        saveRule(prefix, row, key, node);
+        saveRule(prefix, row, node);
     }
 
-    function saveRule(prefix, row, key, node) {
+    var ruleWant = {};   // save key -> the rule last sent, until a reply confirms it
+
+    function saveRule(prefix, row, node) {
         var isQ = prefix === 'q', id = parseInt(isQ ? row.question_id : row.page_id, 10);
         var bucket = prefix + ':' + id + ':ShowIf';
         var fields = { ShowIfQuestionId: row.show_if_question_id || 0, ShowIfOptionId: row.show_if_option_id || 0 };
+        ruleWant[bucket] = { q: fields.ShowIfQuestionId, o: fields.ShowIfOptionId };
         fields[isQ ? 'QuestionId' : 'PageId'] = id;
         save(bucket, isQ ? 'question_update' : 'page_update', fields, function (data) {
             var fresh = isQ ? data.question : data.page, cur = isQ ? questionById(id) : pageById(id);
             if (!fresh || !cur || pending[bucket]) { return; }
             cur.show_if_question_id = fresh.show_if_question_id;
             cur.show_if_option_id   = fresh.show_if_option_id;
-            if (!key) { return; }
-            // The chip on the card or page changed; put the menu back where it was.
-            if (isQ) {
-                refreshCard(id);
-                wireOptionSortables();
-                openMore(id, '[data-q-field="' + key + '"]');
-            } else {
-                renderCanvas();
-                openPageMore(id, '[data-p-field="' + key + '"]');
-            }
+            delete ruleWant[bucket];
+            // Never the menus: the author may be in one. An open card has no chip.
+            if (!isQ) { refreshPageChip(cur); }
         }, { node: node });
     }
 
-    /** Picking the rule already shown fires no event, so a failed one is sent again from here. */
+    function refreshPageChip(page) {
+        var title = el('.svb-page[data-page="' + parseInt(page.page_id, 10) + '"] .svb-page-head [data-p-field="Title"]');
+        var old   = title ? el('.svb-chip-showif', title.closest('.svb-page-head')) : null;
+        if (old) { old.remove(); }
+        if (title) { title.insertAdjacentHTML('afterend', showIfChip(page)); }
+    }
+
+    /**
+     * Picking the rule already shown fires no event, so a failed one is sent
+     * again from here: the rule that was picked, even if a refresh has put the
+     * stored one back since, unless the answer it reads is gone.
+     */
     function resendRules() {
         Object.keys(failed).forEach(function (key) {
             var m = /^([qp]):(\d+):ShowIf$/.exec(key);
             var row = m && !pending[key] ? (m[1] === 'q' ? questionById(m[2]) : pageById(m[2])) : null;
-            if (row) { saveRule(m[1], row, '', locate(failed[key].loc)); }
+            var want = ruleWant[key];
+            if (!row) { return; }
+            if (want && (!want.q || optionsOf(questionById(want.q) || {}, 'choice').some(function (o) { return parseInt(o.option_id, 10) === want.o; }))) {
+                row.show_if_question_id = want.q || null;
+                row.show_if_option_id   = want.o || null;
+                if (m[1] === 'q') { refreshCard(m[2]); wireOptionSortables(); } else { refreshPageHead(m[2]); }
+            }
+            saveRule(m[1], row, locate(failed[key].loc));
         });
     }
 

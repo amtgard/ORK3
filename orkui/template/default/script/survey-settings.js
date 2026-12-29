@@ -1129,9 +1129,9 @@
         // A context menu or a dropdown's own popup can swallow the pointerup, so
         // anything that shows the press is over counts. A text box's change and
         // blur do not: they fire in the middle of the press that leaves it.
-        ['pointerup', 'pointercancel', 'click', 'contextmenu', 'change', 'blur'].forEach(function (type) {
+        ['pointerup', 'pointercancel', 'click', 'contextmenu', 'keydown', 'change', 'blur'].forEach(function (type) {
             window.addEventListener(type, function (e) {
-                if (!pressed || (type === 'change' && e.target.tagName !== 'SELECT') || (type === 'blur' && e.target !== window)) { return; }
+                if (!pressed || (type === 'keydown' && /^(Shift|Control|Alt|Meta)$/.test(e.key)) || (type === 'change' && e.target.tagName !== 'SELECT') || (type === 'blur' && e.target !== window)) { return; }
                 pressed = false;
                 window.setTimeout(repaintStale, 50);   // after the click this press makes
             }, true);
