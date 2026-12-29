@@ -341,12 +341,14 @@
         // The credit panel says whether the privacy question is on.
         if (key === 'DataGateEnabled') { paint('credit'); }
         if (key === 'Scope') {
-            /* Nearly every section reads the scope: the kingdom list, the
-               consent wording, the share options, the event list, credit. */
-            scopes = events = creditOn = null;
-            eventsFailed = scopesFailed = false;
+            /* These sections read the scope: the kingdom list, the event list,
+               the consent wording, the share options, credit. The first two are
+               redrawn once nothing in them is being typed or is unsaved. */
+            events = creditOn = null;
+            eventsFailed = false;
             managerLabel = '';
-            paintAll();
+            stale.audience = stale.privacy = true;
+            paint('credit');
             loadLazies();
         }
         if (ASK_FIRST[key] === 'audience' || key === 'Scope') { loadPreflight(); }
@@ -636,6 +638,11 @@
         if (!box || !window.SvCredit) { return; }
         window.SvCredit.mount(box, {
             surveyId: host.surveyId, grantor: grantor(), title: S.title,
+            // A switch on its way counts as a save, so closing waits for it.
+            onBusy: function (on) {
+                inflight = Math.max(0, inflight + (on ? 1 : -1));
+                if (on) { setState(); } else { drain(); }
+            },
             onChange: function (on) {
                 creditOn = !!on;
                 changed = true;

@@ -1404,6 +1404,7 @@
         summaryMode   : false,    /* Summary for sharing (#5) */
         pageRows      : [],       /* rows of the current table page, for the response panel (#36) */
         pageTotal     : 0,
+        rowsStale     : false,    /* the filters changed while the rows were hidden */
         rowsDraw      : 0,        /* draw number of the newest rows request */
         panelIdx      : -1,
         panelReturn   : null,
@@ -2043,7 +2044,14 @@
         });
         /* The rows are fetched when they are first looked at: the server logs
            a rows_view, and it should mean somebody saw them. */
-        if (rows && !state.table) { initRows(); }
+        if (rows && !state.table) {
+            initRows();
+        } else if (rows && state.rowsStale) {
+            state.table.ajax.reload(null, true);
+        } else {
+            return;
+        }
+        state.rowsStale = false;
     }
 
     function setView(view) {
@@ -2580,7 +2588,8 @@
         syncFilterToggle();
         closePanel(false);
         load();
-        if (state.table) { state.table.ajax.reload(null, true); }
+        state.rowsStale = true;
+        applyView();
         /* On a phone the open filter card sits between the stats and the
            charts; fold it away once applied and keep focus on its toggle. */
         if (isNarrow()) {
@@ -3012,13 +3021,11 @@
 
         /* A pasted link in the same tab only changes the hash. */
         window.addEventListener('hashchange', function () {
-            var hadTable = !!state.table;
             restoreFromUrl();
             closePanel(false);
             load();
-            /* Summary mode shows no rows, so it fetches none. */
+            state.rowsStale = true;
             applyView();
-            if (hadTable && !state.summaryMode) { state.table.ajax.reload(null, true); }
         });
 
         /* Redraw on a theme change — the toggle stamps html[data-theme], and the

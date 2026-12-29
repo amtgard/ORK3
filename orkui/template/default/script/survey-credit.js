@@ -9,7 +9,8 @@
   surveyId, grantor) reads the state quietly for a host page's label.
   SvCredit.mount(host, opts) draws the same panel inside another dialog (the
   survey settings modal) instead of its own overlay; SvCredit.unmount() lets go
-  of it. One panel is live at a time. No native dialogs; focus is trapped while
+  of it. opts.onBusy(on) brackets each switch request, so the host can hold its
+  close until the answer is in. One panel is live at a time. No native dialogs; focus is trapped while
   the overlay is open and restored on close.
 */
 (function () {
@@ -190,10 +191,14 @@
         });
     }
 
+    /** Tell the host a switch is on its way (true) or answered (false). */
+    function busy(opts, on) { if (opts.onBusy) { opts.onBusy(on); } }
+
     function enable() {
         var cur = current;
         enableBtn.disabled = true;
         enableBtn.classList.add('sv-is-busy');
+        busy(cur, true);
         post('credit_enable', { SurveyId: cur.surveyId, Grantor: cur.grantor || '' }).then(function (j) {
             enableBtn.classList.remove('sv-is-busy');
             if (!j || j.status !== 0) {
@@ -209,13 +214,15 @@
             msg += moreText(j.remaining);
             if (current === cur) { load('<div class="sv-notice" role="status">' + esc(msg) + '</div>'); }
             if (cur.onChange) { cur.onChange(true); }
-        });
+        }).then(null, function (e) { if (window.console) { window.console.error(e); } })
+            .then(function () { busy(cur, false); });
     }
 
     function disable() {
         var cur = current;
         disableBtn.disabled = true;
         disableBtn.classList.add('sv-is-busy');
+        busy(cur, true);
         post('credit_disable', { SurveyId: cur.surveyId, Grantor: cur.grantor || '' }).then(function (j) {
             disableBtn.classList.remove('sv-is-busy');
             if (!j || j.status !== 0) {
@@ -227,7 +234,8 @@
             }
             if (current === cur) { load('<div class="sv-notice" role="status">Credit is off. Credits already given stay.</div>'); }
             if (cur.onChange) { cur.onChange(false); }
-        });
+        }).then(null, function (e) { if (window.console) { window.console.error(e); } })
+            .then(function () { busy(cur, false); });
     }
 
     function focusables() {
