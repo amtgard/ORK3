@@ -127,14 +127,16 @@
     {
       "id": "legend-award",
       "group": "Awards and ranks",
-      "name": "Legend status",
+      "name": "Legend status and Memories",
       "meaning": "Gold treatment reserved for Legends.",
       "files": [
         "revised-frontend/style/revised.css"
       ],
       "selectors": [
         "\\.pn-legend-(card|rule)\\b",
-        "\\.pn-lg-(btn|login|form|memory|by|removed)\\b"
+        "\\.pn-lg-(btn|login|form|memory|by|removed)\\b",
+        "data-tab=\"memories\"",
+        "\\.pn-lg-remove-reason\\b"
       ]
     },
     {
@@ -147,6 +149,42 @@
       ],
       "selectors": [
         "\\.kn-crown-(km|kr|pm|pr)\\b"
+      ]
+    },
+    {
+      "id": "calendar-types",
+      "group": "Categories and types",
+      "name": "Calendar item types",
+      "meaning": "Filter buttons coloured by what they show: park events purple, calendar items slate, park days gold.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.(kn|pk)-filter-toggle\\[data-filter="
+      ]
+    },
+    {
+      "id": "map-pins",
+      "group": "Categories and types",
+      "name": "Kingdom map details",
+      "meaning": "Dark red for kingdom parks and steel blue for principality parks, matching the map pins.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.kn-map-popover-(prinz .*)?meta i$"
+      ]
+    },
+    {
+      "id": "park-day-online",
+      "group": "Categories and types",
+      "name": "Online park day badge",
+      "meaning": "Marks a park day that is held online.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.pk-schedule-online-badge\\b"
       ]
     },
     {
@@ -170,7 +208,7 @@
         "revised-frontend/style/revised.css"
       ],
       "selectors": [
-        "\\.(kn|pk)-officer-pill\\b"
+        "(?<!:not\\()\\.(kn|pk)-officer-pill\\b"
       ],
       "later": "The same class is also styled gold earlier in revised.css, from an older use. One of the two rules is probably left over."
     },
@@ -406,7 +444,34 @@
       ],
       "selectors": [
         "\\.ev-rsvp-(rsvp|count|mi)-(going|interested|interest)\\b",
-        "\\.se-rsvp-(badge|interested)\\b"
+        "\\.se-rsvp-(badge|interested)\\b",
+        "#ev-tab-rsvp p i\\[style"
+      ]
+    },
+    {
+      "id": "event-draft",
+      "group": "Workflow and status",
+      "name": "Draft events",
+      "meaning": "Orange for an event that is not published yet.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.ev-draft-(banner|pill)\\b",
+        "(?<!:not\\()\\.(kn|pk)-draft-pill\\b",
+        "\\.ev-map-popover-isdraft\\b"
+      ]
+    },
+    {
+      "id": "yes-no",
+      "group": "Workflow and status",
+      "name": "Yes and no switches",
+      "meaning": "Yes green, no red.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.kn-toggle-btn-(yes|no)\\b"
       ]
     },
     {

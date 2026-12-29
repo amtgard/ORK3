@@ -54,13 +54,16 @@ Plain success and error messages are not listed. They should use the alert and s
 | State of Amtgard peerages | Knight red, paragon purple, master teal. | `StateOfAmtgard_index.tpl` | See Court award types. |
 | Beltline roles | Squire, man-at-arms, woman-at-arms, page, lord's page. | `Reports_beltlineexplorer.tpl`, `reports.css` |  |
 | Top placings | Gold, silver and bronze for first to third. | `Admin_topparks.tpl`, `reports.css`, `StateOfAmtgard_index.tpl` | Two different sets of gold, silver and bronze. |
-| Legend status | Gold treatment reserved for Legends. | `revised.css` |  |
+| Legend status and Memories | Gold treatment reserved for Legends. | `revised.css` |  |
 
 ### Categories and types
 
 | Feature | What the colours mean | Where | To standardize later |
 |---|---|---|---|
 | Calendar crowns | Kingdom monarch gold, kingdom regent silver, principality monarch steel blue (matching the map pins), principality regent light steel. | `Kingdomnew_index.tpl` |  |
+| Calendar item types | Filter buttons coloured by what they show: park events purple, calendar items slate, park days gold. | `revised.css` |  |
+| Kingdom map details | Dark red for kingdom parks and steel blue for principality parks, matching the map pins. | `revised.css` |  |
+| Online park day badge | Marks a park day that is held online. | `revised.css` |  |
 | In-person and online attendance | Indigo in person, sky blue online. | `Reports_attendance.tpl` |  |
 | Officer pills | Purple marks officer-only calendar items. | `revised.css` | The same class is also styled gold earlier in revised.css, from an older use. One of the two rules is probably left over. |
 | Event schedule categories | One bold colour per category with white text in both themes. | `event-board.css` | The colours themselves come from the event data and script, so only the white text shows up here. |
@@ -85,6 +88,8 @@ Plain success and error messages are not listed. They should use the alert and s
 | Question set versions | Live green, draft purple, needs attention orange. | `QualTest_questions.tpl` |  |
 | Survey status | Draft, open, closed. | `Survey_index.tpl` |  |
 | RSVP | Going green, interested gold. | `revised.css`, `Search_event.tpl` |  |
+| Draft events | Orange for an event that is not published yet. | `revised.css` |  |
+| Yes and no switches | Yes green, no red. | `revised.css` |  |
 | Member report rows | Suspended red, dues for life green, no waiver orange. | `reports.css` |  |
 | Voting eligibility | Eligible rows green, active members blue, with check, cross and warning marks. | `Reports_voting_eligible.tpl` |  |
 | Park activity | Overdue gold, never red. | `Admin_parkactivity.tpl` |  |
