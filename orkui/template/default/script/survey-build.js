@@ -104,6 +104,7 @@
     var held      = {};     // save key -> { msg, loc }: a value deliberately NOT sent (blank)
     var pwBase    = {};     // question_id -> pairwise options before the save waiting in its debounce
     var reloadingOnPurpose = false; // the author followed a notice's own "Reload the page" link
+    var postSeq   = {};     // save key -> number of its latest request
     var failed    = {};     // save key -> { msg, loc }: a change the server refused / never got
     var idleWaiters = [];   // run once nothing is on the wire (see whenIdle)
     var fileJob   = null;   // what the file input is for
@@ -594,12 +595,13 @@
      * with a Reload link and re-syncs nothing (nothing else would save either).
      */
     function post(action, fields, onOk, onFail, opts) {
-        var body, key, node, keepalive, write, done = false, init;
+        var body, key, node, keepalive, write, turn, done = false, init;
         opts      = opts || {};
         key       = opts.key || '';
         node      = opts.node || null;
         keepalive = !!opts.keepalive;
         write     = !READ_ACTIONS[action];
+        if (key) { turn = postSeq[key] = (postSeq[key] || 0) + 1; }
 
         if (fields instanceof window.FormData) {
             body = fields;
@@ -636,7 +638,9 @@
             var msg;
             finish();
             if (data && parseInt(data.status, 10) === 0) {
-                if (key) {
+                if (key && turn !== postSeq[key]) {
+                    // A newer save of this field is out, or has failed: its mark is not ours to clear.
+                } else if (key) {
                     delete failed[key];
                     if (node && !held[key]) { fieldError(node, ''); }
                 } else if (!READ_ACTIONS[action] || action === 'get') {
