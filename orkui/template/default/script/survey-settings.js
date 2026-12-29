@@ -173,6 +173,8 @@
     var waiters  = [];
     var cleared  = {};      // section -> true once its open-survey question was answered
     var ask      = null;    // {yes, no}
+    var paneOfKey = {};     // field -> the section it was last edited in
+    var pressed  = false;   // a pointer is down on the panel
     var stale    = {};      // section -> true: repaint it once nothing in it is unsaved
     var fps      = [];
     var errSeq   = 0;
@@ -247,6 +249,11 @@
         list.forEach(function (fn) { fn(); });
     }
 
+    /** Does a section hold a refused value, which a redraw would lose? */
+    function hasUnsaved(id) {
+        return (id === 'basics' && hasKeys(held)) || Object.keys(failed).some(function (key) { return paneOfKey[key] === id; });
+    }
+
     /** Redraw a section from the saved row, but never over a choice still on its way there. */
     function repaint(id) {
         stale[id] = true;
@@ -254,8 +261,11 @@
     }
 
     function repaintStale() {
-        if (!host || ask || dirty()) { return; }
-        Object.keys(stale).forEach(function (id) { if (paint(id)) { delete stale[id]; } });
+        // Not under a press either: the control would be gone before its click lands.
+        if (!host || ask || pressed || hasKeys(pending) || inflight) { return; }
+        Object.keys(stale).forEach(function (id) {
+            if (!hasUnsaved(id) && paint(id)) { delete stale[id]; }
+        });
     }
 
     function whenIdle(fn) {
@@ -350,6 +360,7 @@
         Object.keys(fields).forEach(function (k) { p.fields[k] = fields[k]; });
         p.node = node;
         p.pane = node.closest('.svs-pane') ? node.closest('.svs-pane').getAttribute('data-svs-pane') : p.pane;
+        paneOfKey[key] = p.pane;
         p.timer = window.setTimeout(function () { send(key); }, SAVE_MS);
         setState();
     }
@@ -1113,7 +1124,14 @@
         $('svb-settings').addEventListener('input', onEdit, false);
         $('svb-settings').addEventListener('change', onEdit, false);
         // A section waiting for a box to be left is redrawn once it has been.
-        $('svb-settings').addEventListener('focusout', function () { window.setTimeout(repaintStale, 0); }, false);
+        $('svb-settings').addEventListener('focusout', function () { window.setTimeout(repaintStale, 50); }, false);
+        m.addEventListener('pointerdown', function () { pressed = true; }, true);
+        ['pointerup', 'pointercancel'].forEach(function (type) {
+            window.addEventListener(type, function () {
+                pressed = false;
+                window.setTimeout(repaintStale, 50);   // after the click this press makes
+            }, true);
+        });
         document.addEventListener('keydown', onKey, true);
         window.addEventListener('beforeunload', function (e) {
             var bad = dirty();

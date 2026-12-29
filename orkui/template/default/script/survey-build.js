@@ -648,7 +648,7 @@
                 return data;
             }
             msg = (data && data.error) || 'That change could not be saved.';
-            if (!opts.noLoss) { markFailed(key, node ? locOf(node) : null, action, msg); }
+            if (!opts.noLoss) { markFailed(key, opts.loc || (node ? locOf(node) : null), action, msg); }
             refreshPill();
             if (data && data.csrf) {
                 csrfNotice();
@@ -672,7 +672,7 @@
                 return null;
             }
             finish();
-            if (!opts.noLoss) { markFailed(key, node ? locOf(node) : null, action, 'The ORK could not be reached.'); }
+            if (!opts.noLoss) { markFailed(key, opts.loc || (node ? locOf(node) : null), action, 'The ORK could not be reached.'); }
             refreshPill();
             // A read that fails loses no edit, so it does not claim one.
             notice(write ? 'The ORK could not be reached. Your last change was not saved.'
@@ -704,6 +704,8 @@
         p.action = action;
         p.onOk   = onOk;
         p.node   = (opts && opts.node) || p.node || null;
+        // Taken now: the card may be redrawn before a refusal comes back.
+        p.loc    = locOf(p.node) || p.loc || optsLoc(key);
         p.onFailExtra = (opts && opts.onFail) || p.onFailExtra || null;
         p.onSent = (opts && opts.onSent) || p.onSent || null;
         p.onFail = function (data) {
@@ -716,10 +718,16 @@
         p.timer = window.setTimeout(function () {
             var req;
             delete pending[key];
-            req = post(p.action, p.fields, p.onOk, p.onFail, { key: key, node: p.node });
+            req = post(p.action, p.fields, p.onOk, p.onFail, { key: key, node: p.node, loc: p.loc });
             if (p.onSent) { p.onSent(req); }
         }, SAVE_MS);
         refreshPill();
+    }
+
+    /** Where a question's option list is ('opts:12:choice'), for an edit whose own row has no id yet. */
+    function optsLoc(key) {
+        var m = /^opts:(\d+):(\w+)$/.exec(key);
+        return m ? { qid: parseInt(m[1], 10), pid: 0, selector: '.svb-opts[data-role="' + m[2] + '"]' } : null;
     }
 
     /**
@@ -732,7 +740,7 @@
             var req;
             if (p.timer) { window.clearTimeout(p.timer); }
             delete pending[key];
-            req = post(p.action, p.fields, p.onOk, p.onFail, { key: key, node: p.node, keepalive: !!keepalive });
+            req = post(p.action, p.fields, p.onOk, p.onFail, { key: key, node: p.node, loc: p.loc, keepalive: !!keepalive });
             if (p.onSent) { p.onSent(req); }
         });
     }
@@ -4703,7 +4711,7 @@
 
     /** Bring the first unsaved field into view, or refresh when what failed has none. */
     function showUnsaved() {
-        var keys = Object.keys(held).concat(Object.keys(failed)), i, loc, node = null;
+        var keys = Object.keys(held).concat(Object.keys(failed)), i, loc, more, node = null;
         for (i = 0; i < keys.length && !node; i++) {
             loc = (held[keys[i]] || failed[keys[i]]).loc;
             node = locate(loc);
@@ -4715,14 +4723,20 @@
             });
         }
         if (node) {
+            more = node.closest('.svb-more, .svb-page-more');
+            if (more && more.hidden) {
+                if (more.classList.contains('svb-more')) { openMore(sel); } else { openPageMore(more.getAttribute('data-page')); }
+            }
             node.scrollIntoView({ block: 'center' });
-            node.focus({ preventScroll: true });
+            (isControl(node) ? node : el('input, textarea, select', node) || node).focus({ preventScroll: true });
             notice('Something on this page is not saved yet. Fix the field marked in red, then open the survey.', 'error');
             return;
         }
         // A move, an added card or an image: nothing to retype, so show what is stored.
-        failed = {};
+        // The mark stays until the stored survey is on screen.
         reload(function () {
+            failed = {};
+            refreshPill();
             notice('An earlier change was not saved, and the page now shows what is stored. Check it, then press Open survey again.', 'warn');
         });
     }
