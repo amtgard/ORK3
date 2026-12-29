@@ -219,7 +219,7 @@ window.ORKDOC_DATA = {
 		        '<li>Use the <strong>Forgot your password?</strong> link on the login page to receive a temporary password by email, then log in and set a new one</li>' +
 		        '</ul>' +
 		        '<p>If you have been away for years, assume your old password has expired. An expired password can only be replaced through the reset email or the officer&rsquo;s QR code. If the email on your record is dead or you have forgotten your username, skip the email and go straight to the officer&rsquo;s QR code (see <a href="#help/forgot-password" class="orkdoc-xref" data-doc="forgot-password">Forgot Your Password</a>). A new password set that way is good for another 2 years.</p>' +
-		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Your profile page shows when your password expires under the <strong>Player Details</strong> card. If it is within two weeks, you will see a yellow warning.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Your profile page shows when your password expires: click <strong>See more</strong> on the <strong>Player Details</strong> card. If it is within two weeks, you will see a yellow warning.</blockquote>' +
 		        '<h3>Can\'t Get Into Your Account?</h3>' +
 		        '<p>If there is no email on your account, or you cannot remember your username, the <strong>Forgot your password?</strong> email cannot help you. Instead, ask an officer at your park to reset your account in person. They can show you a QR code from your player profile; scanning it with your phone lets you set a new password, change your username, and add an email address. See <a href="#help/forgot-password" class="orkdoc-xref" data-doc="forgot-password">Forgot Your Password</a> for the full steps.</p>' +
 		        '<h3>Don\'t Have an Account?</h3>' +
@@ -470,7 +470,7 @@ window.ORKDOC_DATA = {
 		      id: 'viewing-profile',
 		      title: 'Viewing Your Profile',
 		      audience: 'player',
-		      related: ['profile-sections', 'editing-profile', 'design-my-profile', 'waivers-dues'],
+		      related: ['profile-sections', 'editing-profile', 'design-my-profile', 'regalia-preferences', 'waivers-dues'],
 		      body: '<h2>Viewing Your Profile</h2>' +
 		        '<p>Your player profile is the central hub for your Amtgard record. To get there, click your persona name in the top-right corner of the nav bar and choose <strong>View Profile</strong>.</p>' +
 		        '<h3>My Amtgard Dashboard</h3>' +
@@ -484,7 +484,8 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Recent Awards</strong> and <strong>Recent Titles</strong> &mdash; Awards and titles from roughly the last 100 days, with a link to the full tab</li>' +
 		        '<li><strong>Current Offices</strong> &mdash; Any current officer roles you hold at your park or kingdom</li>' +
 		        '<li><strong>Upcoming Events</strong> &mdash; Events you have RSVP\'d to</li>' +
-		        '<li><strong>Associates</strong> and <strong>Feast Preferences</strong> &mdash; Your beltline connections, and the diet and allergen details you chose to share</li>' +
+		        '<li><strong>Associates</strong> &mdash; Your beltline connections</li>' +
+		        '<li><strong>Amtgard Preferences</strong> &mdash; <strong>Feast Preferences</strong> (your diet and allergens) and <strong>Regalia Preferences</strong> (your sizes and style for regalia makers; see <a href="#help/regalia-preferences" class="orkdoc-xref" data-doc="regalia-preferences">Regalia Preferences</a>)</li>' +
 		        '<li><strong>Amtgard Tenure</strong> &mdash; How many years you have been playing, counted from your earliest attendance record on the ORK</li>' +
 		        '</ul>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Tenure and the other numbers are only as old as the ORK\'s data. If you played for years on paper sign-in sheets or an older system before your first ORK attendance, that time will not be counted. If something looks off, talk to your Prime Minister or park officers.</blockquote>' +
@@ -495,7 +496,7 @@ window.ORKDOC_DATA = {
 		        '<ul>' +
 		        '<li><strong>Waiver badge</strong> &mdash; In the header, under your persona name, there is a row of small badges. One reads <strong>Waivered</strong> (blue) or <strong>Needs Waiver</strong> (yellow). Next to it is your dues badge: <strong>Dues Paid</strong>, <strong>Dues Expired</strong> or <strong>No Dues on File</strong>. An <strong>Active</strong> or <strong>Inactive</strong> badge and, for newer players, a <strong>New Player</strong> badge sit in the same row. See <a href="#help/waivers-dues" class="orkdoc-xref" data-doc="waivers-dues">Waivers &amp; Dues</a> for what each one means.</li>' +
 		        '<li><strong>Dues card</strong> &mdash; In the sidebar, listing each park where your dues are still running and the date they are paid through.</li>' +
-		        '<li><strong>Player Details card</strong> &mdash; At the top of the sidebar: persona, pronouns, the dates you joined, your last sign-in and, for you only, your username and password expiry.</li>' +
+		        '<li><strong>Player Details card</strong> &mdash; At the top of the sidebar. It starts condensed, with the dates you joined and your name if it may be shown. Click <strong>See more</strong> for persona, email, last sign-in, username and password expiry (the last two only for you and your officers), and <strong>See less</strong> to fold it again.</li>' +
 		        '<li><strong>Class Levels tab</strong> &mdash; The last tab in the row. It lists <em>every</em> class you have credits in, with credits and level for each. The My Amtgard dashboard only shows progress bars for your three most recently played classes, so use this tab (or click the <strong>Last Played</strong> stat card) to see the rest. Classes where you hold the Paragon award carry a <strong>Paragon</strong> badge.</li>' +
 		        '<li><strong>Awards and Titles tabs</strong> &mdash; See <a href="#help/viewing-awards" class="orkdoc-xref" data-doc="viewing-awards">Viewing Your Awards</a>.</li>' +
 		        '</ul>' +
@@ -514,6 +515,7 @@ window.ORKDOC_DATA = {
 		        '<tr><td>Given Name, Surname, Email</td><td>Never</td><td>Only if the player ticked the matching box in Design My Profile <em>and</em> Restrict Mundane Name Visibility is off</td><td>Always</td></tr>' +
 		        '<tr><td>Username and password expiry</td><td>No</td><td>No</td><td>Yes</td></tr>' +
 		        '<tr><td>A waiver scan (see the note below)</td><td>No</td><td>No</td><td>Not on the profile page</td></tr>' +
+		        '<tr><td>Regalia sizes (the <strong>View sizes</strong> link in Player Details)</td><td>No</td><td>No, except regalia coordinators, makers the player picked and makers with a job for them (see <a href="#help/regalia-preferences" class="orkdoc-xref" data-doc="regalia-preferences">Regalia Preferences</a>)</td><td>Yes</td></tr>' +
 		        '<tr><td>Recommendations tab</td><td>No (a log-in prompt)</td><td>Yes, unless the kingdom keeps recommendations private; you can always see your own</td><td>Yes</td></tr>' +
 		        '<tr><td>Notes tab (officer notes)</td><td>No</td><td>No</td><td>Officers yes; the player only sees it if old imported notes exist</td></tr>' +
 		        '<tr><td>Associates and Feast Preferences</td><td>Associates: shown unless the player turned them off. Feast Preferences: off unless the player turned them on</td><td>Same</td><td>Same</td></tr>' +
@@ -767,6 +769,94 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Level 6</strong> &mdash; You have reached the highest level in that class</li>' +
 		        '</ul>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Every tab\'s table can be sorted, searched, paged, and exported to CSV. See <a href="#help/working-with-tables" class="orkdoc-xref" data-doc="working-with-tables">Working with Tables</a> in Getting Started.</blockquote>'
+		    },
+		    {
+		      id: 'regalia-preferences',
+		      title: 'Regalia Preferences',
+		      audience: 'player',
+		      since: '3.5.9',
+		      related: ['making-regalia', 'viewing-profile', 'profile-sections'],
+		      body: '<h2>Regalia Preferences</h2>' +
+		        '<p>Record your measurements and style once, and the people who make your belts, hoods, sashes and other regalia can get the fit right. Only you can add or change them. Nothing here is required.</p>' +
+		        '<h3>Where to Find It</h3>' +
+		        '<p>Open your own profile. On the <strong>My Amtgard</strong> tab, find the <strong>Amtgard Preferences</strong> card. It has two sections:</p>' +
+		        '<ul>' +
+		        '<li><strong>Feast Preferences</strong> &mdash; your diet and allergens. Click <strong>Edit Preferences</strong> to change them.</li>' +
+		        '<li><strong>Regalia Preferences</strong> &mdash; shows where your sizes stand, with a button to <strong>Add my sizes</strong>, <strong>Finish</strong>, <strong>Check them</strong> or <strong>Edit sizes and style</strong>. It opens the <strong>My Regalia Sizes</strong> page.</li>' +
+		        '</ul>' +
+		        '<h3>Your First Visit</h3>' +
+		        '<p>Until you have a size on file, the page opens with a short introduction and a sharing notice. Read the notice: <strong>by entering measurements you let officers of your park and kingdom see them, and let those officers share them with a crafter who needs them</strong>. Then choose inches or centimetres and one of these:</p>' +
+		        '<ul>' +
+		        '<li><strong>Start measuring</strong> &mdash; walks you through three starter sizes: around your head, shoulder to shoulder over your head, and a sash loop. Those three are enough for a circlet, a hood and a sash.</li>' +
+		        '<li><strong>Show me the full list</strong> &mdash; goes straight to all 22 measurements.</li>' +
+		        '<li><strong>Not now</strong> &mdash; closes the introduction and saves nothing.</li>' +
+		        '</ul>' +
+		        '<h3>Adding a Measurement</h3>' +
+		        '<ol>' +
+		        '<li>Pick a measurement from the list, or its number on the drawing. The page explains how to take it and says when a helper is useful.</li>' +
+		        '<li>Type the number, such as <strong>22 1/2</strong> or <strong>22.5</strong>, and click <strong>Save</strong>.</li>' +
+		        '<li>If the number looks unusual, the page asks you to check it. You can keep it if it is right.</li>' +
+		        '</ol>' +
+		        '<p><strong>What a maker could make now</strong> shows which pieces are ready and how many sizes the others still need. Click a piece to see only the measurements it uses. It is about sizes only: it does not mean an award is planned for you. <strong>Print</strong> gives you a card with instructions, to fill in while you measure.</p>' +
+		        '<h3>Style</h3>' +
+		        '<p>Choose up to five colors you like and five to avoid, tick any materials to avoid (you do not need to say why), and leave <strong>Notes for makers</strong> of up to 500 characters. Some pieces also ask for a choice such as belt width or metal color.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Do not put private health information in the notes. Everyone who can see your sizes, even for a single piece, can read them.</blockquote>' +
+		        '<h3>Who Can See Your Sizes</h3>' +
+		        '<table><thead><tr><th>Who</th><th>What they see</th><th>For how long</th></tr></thead><tbody>' +
+		        '<tr><td>Officers with access to your park or kingdom: the Monarch, Regent and Prime Minister, and anyone they gave Edit or Create access. ORK Administrators too</td><td>Everything on the page</td><td>While they hold that access</td></tr>' +
+		        '<tr><td>Regalia coordinators your kingdom has appointed</td><td>Everything on the page</td><td>While they are a coordinator</td></tr>' +
+		        '<tr><td>Makers you picked yourself</td><td>Everything on the page</td><td>Until you remove them</td></tr>' +
+		        '<tr><td>A maker an officer or coordinator gave a job for you</td><td>Only the sizes and choices that piece uses, plus your colors, materials and notes</td><td>Until the job ends, or six months after it was sent or last renewed</td></tr>' +
+		        '<tr><td>Anyone else</td><td>Nothing</td><td>&nbsp;</td></tr>' +
+		        '</tbody></table>' +
+		        '<ul>' +
+		        '<li>Your <em>current</em> park and kingdom count. If you move, your new officers can see your sizes and the old ones no longer can.</li>' +
+		        '<li>In a principality, the parent kingdom&rsquo;s officers and regalia coordinators are included.</li>' +
+		        '<li>You are not told when a maker is given a job, and the page does not list them, so a surprise can stay a surprise.</li>' +
+		        '<li>There is no switch to hide sizes from your officers. If you do not want them seen, do not enter them, or remove them.</li>' +
+		        '</ul>' +
+		        '<h3>Picking Your Own Maker</h3>' +
+		        '<p>Under <strong>Who can see this</strong>, search for a player in <strong>Add a maker</strong> and click <strong>Add maker</strong>. They can be from any park or kingdom, and they see everything on the page. Click <strong>Remove</strong> beside their name to end it. The ORK does not send them a notice, so tell them to look at their <a href="#help/making-regalia" class="orkdoc-xref" data-doc="making-regalia">Regalia work</a> page.</p>' +
+		        '<h3>Keeping It Up to Date</h3>' +
+		        '<p>When a size is over a year old, the page asks <strong>Still right?</strong> Click <strong>Yes, all still right</strong>, or <strong>Check them</strong> one at a time. Your park or kingdom may also send a group reminder to players whose starter sizes are missing; tick <strong>Do not send me reminders about sizes</strong> to opt out.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> <strong>Remove all my sizes</strong> deletes every size, color and note, and cannot be undone. Makers you picked stay on your list, so remove them separately.</blockquote>'
+		    },
+		    {
+		      id: 'making-regalia',
+		      title: 'Making Regalia for Others',
+		      audience: 'player',
+		      since: '3.5.9',
+		      related: ['regalia-preferences', 'managing-regalia'],
+		      body: '<h2>Making Regalia for Others</h2>' +
+		        '<p>If an officer or regalia coordinator asks you to make a piece, the ORK gives you a job with the sizes, the award and the court date. You do not need to be an officer. Your jobs are on the <strong>Regalia work</strong> page.</p>' +
+		        '<h3>Getting a Job</h3>' +
+		        '<p>You get a notice in the <strong>Notifications</strong> card on your My Amtgard tab when a piece is sent to you. While you have a job open, the <strong>Amtgard Preferences</strong> card there also shows a <strong>Regalia work</strong> link with the number of open jobs.</p>' +
+		        '<p>Being named as the maker on a court does not let you see any sizes. That starts only when the job is <em>sent</em>. If you agreed to make something and see no job, ask the officer to send it.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Court pieces are usually a surprise. The player is not told about your job, so please do not ask them for sizes in a way that gives it away.</blockquote>' +
+		        '<h3>Your Jobs</h3>' +
+		        '<p>Dated courts come first. Each job shows the piece, who it is for, the award and court, when it is <strong>Needed by</strong>, and whether the sizes are <strong>Ready</strong> or some are missing. <strong>Changed</strong> means the player updated a size since you last opened the sheet. The buttons are:</p>' +
+		        '<ul>' +
+		        '<li><strong>Open sheet</strong> &mdash; the sizes to read or print.</li>' +
+		        '<li><strong>Started</strong> &mdash; for a court piece, marks it In Progress in the Court Planner.</li>' +
+		        '<li><strong>Done</strong> &mdash; finishes the job. A court piece becomes Complete.</li>' +
+		        '<li><strong>Ask the officer</strong> &mdash; shown when sizes are missing. It tells the officer who sent the job which ones you need. You can ask once per job. You are told if the player completes the sizes for that piece.</li>' +
+		        '<li><strong>I cannot make this</strong> &mdash; hands the job back. The officer is told, and a court piece goes back to needing a maker.</li>' +
+		        '</ul>' +
+		        '<p><strong>Done</strong> and <strong>I cannot make this</strong> end your access to those sizes, unless you can see them for another reason, such as the player having picked you.</p>' +
+		        '<h3>The Size Sheet</h3>' +
+		        '<p>The sheet is made to print. It lists what you are making and any note from the officer, materials and colors to avoid, the measurements in inches and centimetres with the date each was last checked, and a numbered drawing with the player&rsquo;s style choices.</p>' +
+		        '<ul>' +
+		        '<li>For a job, you see only what that piece uses, plus the player&rsquo;s colors, materials and notes.</li>' +
+		        '<li>The numbers are body measurements. No ease or seam allowance is added.</li>' +
+		        '<li>Missing sizes are listed first. Sizes over two years old are marked.</li>' +
+		        '</ul>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> These are someone&rsquo;s private measurements. Do not pass the sheet on, and destroy the printed copy when you finish.</blockquote>' +
+		        '<h3>When Access Ends</h3>' +
+		        '<p>Access lasts six months from the day the job was sent. In the last two weeks the job shows <strong>Access ends</strong> and the date; ask an officer to renew it if you need longer. It ends sooner if the piece is finished, marked Not Needed or given to another maker, if the award is skipped or removed, or if an officer stops sharing. You also cannot see jobs while you are suspended or in the penalty box.</p>' +
+		        '<h3>Players Who Picked You</h3>' +
+		        '<p>Players can choose you as one of their makers on their own <a href="#help/regalia-preferences" class="orkdoc-xref" data-doc="regalia-preferences">Regalia Preferences</a> page. They are listed under <strong>Players who picked you</strong>, and you can open all of their sizes and style until they take you off their list. The ORK does not notify you when this happens. With no open jobs, reach the page from your own <strong>My Regalia Sizes</strong> page, using the <strong>Regalia work</strong> button at the top.</p>' +
+		        '<h3>Finding Sizes From a Profile</h3>' +
+		        '<p>If you can see a player&rsquo;s sizes and they have entered at least one, the <strong>Player Details</strong> card on their profile has a <strong>Regalia Sizes</strong> row with a <strong>View sizes</strong> link. Click <strong>See more</strong> on the card if you do not see it.</p>'
 		    },
 		    {
 		      id: 'heraldry',
@@ -1168,7 +1258,7 @@ window.ORKDOC_DATA = {
 		        '</ol>' +
 		        '<p>For brand-new players who are standing right there, the <strong>Self Registration</strong> button in the same window\'s footer is usually faster. It shows a QR code the player scans on their own phone to create their own account; see <a href="#help/park-attendance" class="orkdoc-xref" data-doc="park-attendance">Recording Park Attendance</a> for how it works.</p>' +
 		        '<h3>Admin Tasks Tab</h3>' +
-		        '<p>Officers will see an <strong>Admin Tasks</strong> tab. For park admins it groups links for <strong>Players</strong> (Create, Move and Merge Players, plus the Suspensions list), <strong>Park</strong> (Roles &amp; Permissions), <strong>Surveys</strong> (Manage Surveys), and, when you can issue them, <strong>Scrolls</strong>. It also holds the Court Planner for officers who can run courts (see <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a>).</p>'
+		        '<p>Officers will see an <strong>Admin Tasks</strong> tab. For park admins it groups links for <strong>Players</strong> (Create, Move and Merge Players, plus the Suspensions list), <strong>Park</strong> (Roles &amp; Permissions), <strong>Surveys</strong> (Manage Surveys), <strong>Regalia</strong> (the <a href="#help/managing-regalia" class="orkdoc-xref" data-doc="managing-regalia">Regalia Desk</a>) and, when you can issue them, <strong>Scrolls</strong>. It also holds the Court Planner for officers who can run courts (see <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a>).</p>'
 		    },
 		    {
 		      id: 'park-attendance',
@@ -1500,6 +1590,7 @@ window.ORKDOC_DATA = {
 		          '<li><strong>Park Titles</strong> — the park titles your kingdom uses and the minimum attendance for each</li>' +
 		          '<li><strong>Awards</strong> — your kingdom\'s award list</li>' +
 		          '<li><strong>Edit Parks</strong> — each park\'s name, title, abbreviation and Active setting; press <strong>Save Parks</strong> when done</li>' +
+		          '<li><strong>Regalia Coordinators</strong> — appoint people to see every player\'s regalia sizes and send jobs to makers; see <a href="#help/managing-regalia" class="orkdoc-xref" data-doc="managing-regalia">Managing Regalia as an Officer</a></li>' +
 		          '<li><strong>Operations</strong> — <strong>Reset Waivers</strong> (anyone with Edit access or higher at the kingdom, or an ORK administrator) and the kingdom\'s <strong>Active Status</strong> (ORK administrators only)</li>' +
 		        '</ul>' +
 		        '<h3>What Each Panel Changes</h3>' +
@@ -1586,7 +1677,7 @@ window.ORKDOC_DATA = {
 		            '</ul>' +
 		          '</li>' +
 		        '</ul>' +
-		        '<p>Depending on your permissions, the tab can also include <strong>Surveys</strong>, <strong>Scrolls</strong>, and <strong>Tests</strong> groups and a collapsible <strong>Court Planner</strong> section. Kingdom details, configuration, awards, and park titles are edited from the <strong>Admin</strong> button&rsquo;s Kingdom Administration modal.</p>' +
+		        '<p>Depending on your permissions, the tab can also include <strong>Surveys</strong>, <strong>Scrolls</strong>, <strong>Regalia</strong> (the <a href="#help/managing-regalia" class="orkdoc-xref" data-doc="managing-regalia">Regalia Desk</a>), and <strong>Tests</strong> groups and a collapsible <strong>Court Planner</strong> section. Kingdom details, configuration, awards, and park titles are edited from the <strong>Admin</strong> button&rsquo;s Kingdom Administration modal.</p>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Reset Waivers is not on this tab.</strong> It lives only in the <strong>Operations</strong> panel of the Admin modal, behind a confirmation. The controls here that change many records are <strong>Merge Players</strong> (combines two player records, see <a href="#help/player-merge" class="orkdoc-xref" data-doc="player-merge">Merging Duplicate Players</a>) and <strong>Move Player</strong> (changes a player&rsquo;s home park; it is recorded in the Audit Log). Nothing on this tab marks a whole kingdom or park Retired.</blockquote>' +
 		        '<h3>Who Can Move Players</h3>' +
 		        '<p>Moving a player is a <strong>Create</strong>-level power. You can move a player if you hold Create authority over either the park they are leaving or the park they are joining &mdash; directly, or through Create authority over that park\'s kingdom. The move carries the player\'s kingdom with it, so a receiving park\'s Prime Minister can transfer in a player from another kingdom. Edit-level authority is not enough, and the <strong>Move Player</strong> button on a player\'s profile only appears for officers who can actually make the move. Every move is recorded in the <a href="#help/audit-log" class="orkdoc-xref" data-doc="audit-log">Audit Log</a>.</p>' +
@@ -1629,7 +1720,7 @@ window.ORKDOC_DATA = {
 		        '<thead><tr><th>When</th><th>Do this</th><th>Read</th></tr></thead>' +
 		        '<tbody>' +
 		        '<tr><td>3 weeks out</td><td>Fix the date and event. Decide who your herald and <strong>recorder</strong> are (the Prime Minister by default). Skim open recommendations. Ask your Prime Minister which awards the kingdom reserves for kingdom court.</td><td><a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a></td></tr>' +
-		        '<tr><td>2 weeks out</td><td>Open the <strong>Ladder Award Grid</strong> and look for players who are overdue. In the Court Planner, plan the court, use <strong>Add from Recs</strong>, and write a Public Comment for each line. Assign scroll and regalia makers on the Resource Planning tab.</td><td><a href="#help/smart-court" class="orkdoc-xref" data-doc="smart-court">Smart Court</a></td></tr>' +
+		        '<tr><td>2 weeks out</td><td>Open the <strong>Ladder Award Grid</strong> and look for players who are overdue. In the Court Planner, plan the court, use <strong>Add from Recs</strong>, and write a Public Comment for each line. Assign scroll and regalia makers on the Resource Planning tab, then send each regalia maker their job (see <a href="#help/managing-regalia" class="orkdoc-xref" data-doc="managing-regalia">Managing Regalia</a>).</td><td><a href="#help/smart-court" class="orkdoc-xref" data-doc="smart-court">Smart Court</a></td></tr>' +
 		        '<tr><td>1 week out</td><td>Check the list for duplicates and wrong ranks. Print the court packet and any scrolls. Publish the court and choose Run at Court or Lock as Plan. Publish only when the order is final: reordering is off once published, and Return to Planning reopens it.</td><td><a href="#help/officer-scroll-printing" class="orkdoc-xref" data-doc="officer-scroll-printing">Printing Scrolls as an Officer</a></td></tr>' +
 		        '<tr><td>Court day</td><td>Grant or Skip each line as the herald calls it (or record afterwards from the printed Court Record).</td><td><a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a></td></tr>' +
 		        '<tr><td>After court</td><td>Run the checklist, press <strong>Complete Court</strong>, then open two or three recipients&rsquo; profiles to confirm. Fix mistakes with <strong>Edit award</strong> or revoke.</td><td><a href="#help/giving-awards" class="orkdoc-xref" data-doc="giving-awards">Giving Awards</a></td></tr>' +
@@ -1834,7 +1925,7 @@ window.ORKDOC_DATA = {
 		        '</ol>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> An award that was given in error is revoked rather than erased, and shows up in the <strong>Revoked Awards</strong> or <strong>Revoked Titles</strong> section of the profile.</blockquote>' +
 		        '<h3>Award Details</h3>' +
-		        '<p>Click the info button (<strong>Award details</strong>) on any award to see more about it: the court it was given at, who conferred it, who made its scroll and regalia, whether its scroll has been printed with the Scrollery, and the recommendations behind it that you are allowed to see.</p>' +
+		        '<p>Click the info button (<strong>Award details</strong>) on any award to see more about it: the court it was given at, who conferred it, who made its scroll and each piece of regalia, whether its scroll has been printed with the Scrollery, and the recommendations behind it that you are allowed to see.</p>' +
 		        '<p>&ldquo;Allowed to see&rdquo; follows the same rules as the Recommendations tab. Your kingdom decides whether recommendations are visible to every logged-in player or only to the monarchy and the person who submitted them, and a <em>Monarchy Only</em> recommendation is never shown to the player it is about. A recommendation made anonymously never shows who made it. So you will not learn who recommended you unless the recommender chose to be named and your kingdom shows recommendations. The full table is in <a href="#help/award-recommendations" class="orkdoc-xref" data-doc="award-recommendations">Award Recommendations</a>.</p>' +
 		        '<h3>Printing Your Scrolls</h3>' +
 		        '<p>On your own profile, the Awards tab has a <strong>Print My Scrolls</strong> button for printing certificates of the awards on your record. See <a href="#help/print-my-scrolls" class="orkdoc-xref" data-doc="print-my-scrolls">Print My Scrolls</a>.</p>' +
@@ -2082,7 +2173,7 @@ window.ORKDOC_DATA = {
 		      officer: true,
 		      audience: 'officer',
 		      since: '3.5.6',
-		      related: ['smart-court', 'recommendations-manager', 'officer-scroll-printing', 'giving-awards'],
+		      related: ['smart-court', 'managing-regalia', 'recommendations-manager', 'officer-scroll-printing', 'giving-awards'],
 		      title: 'Court Planner',
 		      body: '<h2>Court Planner</h2>' +
 		        '<p>The <strong>Court Planner</strong> lets Monarchs, Regents, Prime Ministers and kingdom or park editors plan a court before it is held, run it live or from paper, and then write every grant to players\' records in one step. A court moves through three stages: <strong>Draft</strong>, <strong>Published</strong> and <strong>Complete</strong>.</p>' +
@@ -2122,12 +2213,13 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Public Comment</strong> &mdash; the citation for the award. It is published on the public Court Report and carried onto a Scrollery scroll. You can start from the recommendation\'s wording, rewrite it, or clear it. Public text boxes are tinted green with a megaphone icon.</li>' +
 		        '<li><strong>Internal Notes</strong> &mdash; private notes for the monarchy, never published. Internal text boxes are tinted yellow with an eye-slash icon. After the court is complete, officers who could manage the court still see the note in the award\'s details on the player\'s profile, under <strong>Officer Only</strong>; the recipient never does.</li>' +
 		        '<li><strong>Pass to Local</strong> &mdash; hand the award down to the recipient\'s home park to grant at their court.</li>' +
-		        '<li><strong>Artisans</strong> &mdash; name who made the scroll and regalia so the herald can thank them and the Court Report can credit them.</li>' +
+		        '<li><strong>Scroll Maker</strong>, <strong>Regalia</strong> and <strong>Contributing Artisans</strong> &mdash; name who made the scroll, each piece of regalia, and anything else, so the herald can thank them and the Court Report can credit them.</li>' +
 		        '</ul>' +
 		        '<p>On a court held at a park, <strong>Edit Details</strong> sets the <strong>Court Type</strong>. A <strong>Kingdom Court</strong> stays at its park and event, but its awards are given by the kingdom and it appears on the kingdom\'s court list. Only kingdom officers can change it or record its grants &mdash; the host park\'s officers can still plan the court, but cannot grant or complete it.</p>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Who can plan a court:</strong> kingdom or park editors, and the Monarch, Regent or Prime Minister of the kingdom (or of the park, for a park court). <strong>Yes, a park Monarch can use the Court Planner</strong> for their own park: it appears in the <strong>Admin Tasks</strong> tab of your park page and plans park (Local) courts. A park Monarch cannot plan courts for the kingdom or for another park, and only kingdom officers can change a court&rsquo;s type or record a Kingdom Court&rsquo;s grants. Other officers (Champion, GMR) will not see the planner.</blockquote>' +
 		        '<h3>Scrolls &amp; Regalia</h3>' +
 		        '<p>Each row has two status chips, one for its scroll and one for its regalia. Click a chip to set its state. The <strong>Resource Planning</strong> tab lists every scroll and piece of regalia the court needs, with status bars and a place to assign who makes each one.</p>' +
+		        '<p>An award can have several pieces of regalia, each with its own maker, status and note. Regalia starts as <strong>Not chosen</strong>: open the row to choose a piece or mark it <strong>Not needed</strong>. When a row has more than one piece, its regalia chip opens the list instead of a menu. Naming a maker does not share the recipient&rsquo;s sizes; an officer or regalia coordinator over the recipient sends the piece to the maker for that. See <a href="#help/managing-regalia" class="orkdoc-xref" data-doc="managing-regalia">Managing Regalia as an Officer</a>.</p>' +
 		        '<h3>Run at Court or Lock as Plan?</h3>' +
 		        '<p>You are asked twice, and the second answer wins. When you click <strong>Plan a Court</strong> (or <strong>Save to Court</strong> in <a href="#help/smart-court" class="orkdoc-xref" data-doc="smart-court">Smart Court</a>) the form asks <em>How will this court be handled?</em>, with Run at Court preselected. That is only your starting intention. A Draft court has not been run either way yet. When you click <strong>Publish</strong>, a <strong>Publish Court</strong> window asks <em>How will this court be run?</em> again, and the button you press there sets the mode. It does not remember your planning choice, so pick deliberately.</p>' +
 		        '<h3>Publishing &amp; Running Court</h3>' +
@@ -2198,6 +2290,52 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Wrong award or wrong player</strong> &mdash; click the revoke button on the mistaken row, then enter the right award with <strong>Enter Awards</strong>. The revoked row stays on the profile, marked revoked, and can be reactivated.</li>' +
 		        '</ul>' +
 		        '<p>Example: you completed the court and then noticed Lord Aldric was given Order of the Rose 3 instead of 4. Open his profile, edit the award and change the rank to 4. If it should have been a different award entirely, revoke the line and add the correct one.</p>'
+		    },
+		    {
+		      id: 'managing-regalia',
+		      officer: true,
+		      title: 'Managing Regalia as an Officer',
+		      audience: 'officer',
+		      since: '3.5.9',
+		      related: ['court-planner', 'making-regalia', 'regalia-preferences', 'permissions'],
+		      body: '<h2>Managing Regalia as an Officer</h2>' +
+		        '<p>List the pieces each award needs, name who makes them, and send the maker the sizes. You can do this in the <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a> or from the <strong>Regalia Desk</strong>.</p>' +
+		        '<h3>Who Can Do What</h3>' +
+		        '<table><thead><tr><th>Action</th><th>Who</th></tr></thead><tbody>' +
+		        '<tr><td>Add pieces to a court, name makers, set status</td><td>Anyone who can plan that court</td></tr>' +
+		        '<tr><td>See a player&rsquo;s sizes, send a piece to its maker, stop sharing</td><td>People with Edit or Create access at the <em>player&rsquo;s</em> home park or kingdom, and the kingdom&rsquo;s regalia coordinators. Never for your own regalia</td></tr>' +
+		        '<tr><td>Appoint regalia coordinators</td><td>People with Edit or Create access at the kingdom</td></tr>' +
+		        '</tbody></table>' +
+		        '<p>For a principality, the parent kingdom&rsquo;s officers and coordinators count too, and ORK Administrators can do all of this. If a recipient is from somewhere else, you can still plan their piece, but one of their own officers or coordinators has to send it.</p>' +
+		        '<h3>Adding Pieces to an Award</h3>' +
+		        '<p>Open an award on the <strong>Order of Court</strong> tab. Its regalia starts as <strong>Not chosen</strong>. Click the suggested piece if there is one, click <strong>Choose a piece</strong>, or click <strong>Not needed</strong>. Use <strong>Add regalia</strong> for more, up to 12 on one award.</p>' +
+		        '<p>Each piece has its own <strong>Maker</strong>, <strong>Status</strong> and <strong>Note for the maker</strong>. Naming a maker moves a Pending piece to Assigned. If you may see the sizes, the piece also says <strong>Sizes ready</strong>, <strong>No sizes needed</strong>, or which are missing.</p>' +
+		        '<p>To settle many awards at once, open <strong>Resource Planning</strong> and choose the <strong>Regalia not chosen</strong> filter. <strong>Add suggested pieces</strong> fills in the awards that have a usual piece, and <strong>Mark the rest not needed</strong> settles the others.</p>' +
+		        '<p>Once the court is complete, the maker of each piece is credited by name on the public Court Report and in the award&rsquo;s details. Your notes to makers and the sizes are not.</p>' +
+		        '<h3>Sending a Piece to Its Maker</h3>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> <strong>Naming a maker shares nothing.</strong> The maker sees the sizes, and hears about the job, only after you send it.</blockquote>' +
+		        '<ol>' +
+		        '<li>Name the maker, then click <strong>Send to</strong> and their name.</li>' +
+		        '<li>Read what they will see: the sizes that piece uses, the player&rsquo;s colors, materials and notes, the award, the court date and your note.</li>' +
+		        '<li>Click <strong>Send job and share sizes</strong> (or <strong>Send job</strong> when the piece needs no sizes). You can send while sizes are still missing.</li>' +
+		        '</ol>' +
+		        '<p>The maker gets a notice and a job on their <a href="#help/making-regalia" class="orkdoc-xref" data-doc="making-regalia">Regalia work</a> page. The recipient is not told. If you are the maker, click <strong>Add to my work list</strong> instead.</p>' +
+		        '<p>Access lasts six months. After that the piece says it ran out and offers <strong>Send again</strong>. To extend it before then, use <strong>Renew</strong> on the player&rsquo;s sizes page (see <em>A Job Without a Court</em> below). It ends early when you click <strong>Stop sharing</strong>, change the maker or the piece, mark the piece Complete or Not Needed, or skip or remove the award. Putting a skipped award back does not restore access; send the piece again.</p>' +
+		        '<h3>A Job Without a Court</h3>' +
+		        '<p>On a player&rsquo;s profile, click <strong>See more</strong> on the <strong>Player Details</strong> card, then <strong>View sizes</strong>. The link appears once they have entered a size. Under <strong>Jobs for makers</strong>, pick a maker and a piece, add a note if you like, and click <strong>Give a maker a job</strong>. The same table lists all of the player&rsquo;s unfinished jobs, court pieces included, with <strong>Renew</strong> for six more months from today and <strong>Remove</strong> to end access. You cannot give yourself a job here.</p>' +
+		        '<h3>The Regalia Desk</h3>' +
+		        '<p>On your park or kingdom page, open <strong>Admin Tasks</strong> and click <strong>Regalia Desk</strong> under <strong>Regalia</strong>. It lists unfinished pieces from your upcoming, undated and recent courts (up to six months past), and counts how many need a maker, are not sent, are waiting on sizes, or are in progress. You can send pieces and stop sharing from here. Only recipients you may send for are listed, and never your own awards.</p>' +
+		        '<p>Regalia coordinators can open the kingdom desk, but not a park&rsquo;s desk unless they also have officer access there.</p>' +
+		        '<h3>Reminding Players</h3>' +
+		        '<p>The desk shows how many active players have given the three starter sizes, without names. <strong>Remind</strong> sends one standard message to those who have not and who have not opted out. It needs at least five people, so nobody is singled out, and can go once every 60 days for each park or kingdom.</p>' +
+		        '<h3>Regalia Coordinators</h3>' +
+		        '<p>A coordinator can see the sizes and style of <strong>every player in the kingdom and its principalities</strong>, and can send jobs to makers. The role does not let them plan courts. Appoint only people you would trust with that.</p>' +
+		        '<ol>' +
+		        '<li>On the kingdom page, click <strong>Admin</strong> and open the <strong>Regalia Coordinators</strong> panel. With Edit access only, use the <strong>Regalia Coordinators</strong> button in the page header.</li>' +
+		        '<li>Search under <strong>Add a coordinator</strong>, pick the player and click <strong>Add</strong>. They must be a player of the kingdom or one of its principalities.</li>' +
+		        '<li>Click <strong>Remove</strong> to end it.</li>' +
+		        '</ol>' +
+		        '<p>A principality&rsquo;s own coordinators cover only the principality. <strong>Inactive</strong> beside a name means the role gives nothing for now, because the person moved to another kingdom, is suspended or in the penalty box, or is now a Legend.</p>'
 		    },
 		    {
 		      id: 'smart-court',
@@ -2636,7 +2774,7 @@ window.ORKDOC_DATA = {
 		        '<h3>Dietary Summary</h3>' +
 		        '<p><strong>Who is counted:</strong> everyone who RSVP&rsquo;d <strong>Going</strong> plus everyone who has been signed in to that date. <strong>Interested</strong> RSVPs are not counted. People in the list who have never filled in their dietary profile are included, in the count of players with no preferences set.</p>' +
 		        '<p>People who can manage the feast see a <strong>Dietary Summary</strong> card on the Feast tab. It totals the dietary preferences that checked-in and RSVP\'d players have set on their profiles &mdash; <strong>Diet</strong> (such as Vegetarian, Vegan, Halal, or Kosher), <strong>Won\'t Eat</strong> (such as No Pork or No Shellfish), and <strong>Allergens</strong> split into Severe and Mild &mdash; and shows how many players have no restrictions or have not set preferences. Players who opted in to sharing their name are listed under <strong>Named Attendees (opted in)</strong>. Print the summary or download it as CSV for the kitchen.</p>' +
-		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Encourage attendees to fill in the Dietary Preferences card on their profile before the event. Their answers carry to every feast they RSVP to or sign in at.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Encourage attendees to fill in <strong>Feast Preferences</strong>, in the <strong>Amtgard Preferences</strong> card on their My Amtgard tab, before the event. Their answers carry to every feast they RSVP to or sign in at.</blockquote>'
 		    },
 		    {
 		      id: 'event-schedule-board',
@@ -4351,6 +4489,7 @@ window.ORKDOC_DATA = {
 		        '<tr><td>Seat or vacate a park or kingdom officer (the pencil button on the <strong>Officers</strong> card; the ORK itself accepts Edit, but the pencil only shows on the page for Create holders)</td><td>Pencil not shown</td><td>Yes</td></tr>' +
 		        '<tr><td>Merge two players (the <strong>Merge Players</strong> link on the Admin Tasks tab only shows for Create; the ORK itself accepts Edit for the same park or, across parks, at the kingdom)</td><td>Link not shown</td><td>Yes</td></tr>' +
 		        '<tr><td>Plan a court or print scrolls</td><td>Yes</td><td>Yes</td></tr>' +
+		        '<tr><td>See players&rsquo; regalia sizes and send them to a maker (see <a href="#help/managing-regalia" class="orkdoc-xref" data-doc="managing-regalia">Managing Regalia as an Officer</a>)</td><td>Yes</td><td>Yes</td></tr>' +
 		        '<tr><td>Enter Attendance button on the park page</td><td>Yes</td><td>Yes</td></tr>' +
 		        '<tr><td><strong>Enter Awards</strong> button on the park page</td><td>No</td><td>Yes</td></tr>' +
 		        '<tr><td>Move a player (access to either park involved)</td><td>No</td><td>Yes</td></tr>' +
@@ -4374,7 +4513,7 @@ window.ORKDOC_DATA = {
 		        '<h3>How Do I Know Which Access I Have?</h3>' +
 		        '<p>Look at your park or kingdom page while signed in:</p>' +
 		        '<ul>' +
-		        '<li><strong>Enter Attendance</strong> button in the page header, but no <strong>Admin Tasks</strong> tab (or a tab with only Scrolls or Court Planner): you have <strong>Edit</strong>.</li>' +
+		        '<li><strong>Enter Attendance</strong> button in the page header, but no <strong>Admin Tasks</strong> tab (or a tab with only Scrolls, Regalia or Court Planner): you have <strong>Edit</strong>.</li>' +
 		        '<li><strong>Enter Awards</strong> button, plus an <strong>Admin Tasks</strong> tab with the Players group (Create Player, Move Player) and a Park or Kingdom group holding <strong>Roles &amp; Permissions</strong>: you have <strong>Create</strong>.</li>' +
 		        '<li>Neither: you have no access there. Remember that Champion and GMR seats carry none.</li>' +
 		        '</ul>' +
@@ -4503,7 +4642,7 @@ window.ORKDOC_DATA = {
 		        '<li>Read the &ldquo;What will happen&rdquo; list, check both names once more, then click <strong>Merge Players</strong>.</li>' +
 		        '</ol>' +
 		        '<h3>What Moves and What Is Lost</h3>' +
-		        '<p>These move from the removed player to the kept player: attendance, awards and award history, officer roles, authorizations, unit memberships, dues, notes, award recommendations, and event RSVPs. Attendance on a date the kept player already has is dropped rather than duplicated.</p>' +
+		        '<p>These move from the removed player to the kept player: attendance, awards and award history, officer roles, authorizations, unit memberships, dues, notes, award recommendations, event RSVPs, and regalia sizes, makers and jobs. Where both have the same regalia size, the kept player\'s is used. Attendance on a date the kept player already has is dropped rather than duplicated.</p>' +
 		        '<p>These are <em>not</em> carried over, and are deleted with the removed account: its login details, its linked Amtgard sign-in, and its profile design (colors, About text, and similar). The kept player keeps their own login and profile exactly as they were. If the removed profile held something the player wants, copy it across before you merge.</p>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Merging is permanent and cannot be reversed. There is no un-merge. Verify both accounts carefully before proceeding &mdash; confirm with the player or their park that they are genuinely the same person, and that you have <strong>Player to Keep</strong> and <strong>Player to Remove</strong> the right way around.</blockquote>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If two <em>different</em> people were merged by mistake, stop and contact an ORK Administrator immediately without making further changes. Do not try to repair it by editing records &mdash; the Audit Log keeps a snapshot of both players from before the merge to work from.</blockquote>' +
@@ -4639,6 +4778,9 @@ window.ORKDOC_TASKS = [
 	{label: 'Upload my photo or heraldry', article: 'heraldry', audience: 'player'},
 	{label: 'Check my class levels', article: 'amtgard-classes', audience: 'player'},
 	{label: 'Recommend someone for an award', article: 'award-recommendations', audience: 'player'},
+	{label: 'Add my sizes for regalia', article: 'regalia-preferences', audience: 'player'},
+	{label: 'See who can view my regalia sizes', article: 'regalia-preferences', audience: 'player'},
+	{label: 'Make regalia for someone', article: 'making-regalia', audience: 'player'},
 	{label: 'Print my scrolls', article: 'print-my-scrolls', audience: 'player'},
 	{label: 'RSVP to an event', article: 'rsvp-attendance', audience: 'player'},
 	{label: 'Take a survey', article: 'surveys-answering', audience: 'player'},
@@ -4666,6 +4808,8 @@ window.ORKDOC_TASKS = [
 	{label: 'Make a sign-in QR code', article: 'event-signin-links', audience: 'officer'},
 	{label: 'Give an award', article: 'giving-awards', audience: 'officer'},
 	{label: 'Run a court', article: 'court-planner', audience: 'officer'},
+	{label: 'Send sizes to a regalia maker', article: 'managing-regalia', audience: 'officer'},
+	{label: 'Appoint a regalia coordinator', article: 'managing-regalia', audience: 'officer'},
 	{label: 'Work the recommendations queue', article: 'recommendations-manager', audience: 'officer'},
 	{label: 'Print scrolls for a court or event', article: 'officer-scroll-printing', audience: 'officer'},
 	{label: 'Create an event', article: 'creating-events', audience: 'officer'},

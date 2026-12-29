@@ -121,6 +121,12 @@ class Model_Court extends Model
         return $this->_court()->getCourtGiverOptions($court_id);
     }
 
+    // A grantor choice as a giver entry, [] for the automatic one, null when refused.
+    public function resolve_grantor($court_id, $choice)
+    {
+        return $this->_court()->resolveGrantor($court_id, $choice);
+    }
+
     public function snapshot_court_givers($court_id)
     {
         return $this->_court()->snapshotCourtGivers($court_id);
@@ -147,6 +153,11 @@ class Model_Court extends Model
         return $this->_court()->addAward($court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich, $caller_uid);
     }
 
+    public function carry_award($from_court_award_id, $court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich = true, $caller_uid = 0)
+    {
+        return $this->_court()->carryAward($from_court_award_id, $court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich, $caller_uid);
+    }
+
     public function can_use_rec_for_line($rec_id, $mundane_id, $caller_uid)
     {
         return $this->_court()->canUseRecForLine($rec_id, $mundane_id, $caller_uid);
@@ -157,8 +168,13 @@ class Model_Court extends Model
         return $this->_court()->updateAward($court_award_id, $fields, $expectedRowVersion);
     }
 
-    // update_award plus the maker-to-status rule: ['ok' => bool, 'tracking' => ?array].
-    public function update_award_tracked($court_award_id, array $fields, $expectedRowVersion = null)
+    public function get_court_award_regalia_maker($court_award_id): int
+    {
+        return $this->_court()->getCourtAwardRegaliaMaker($court_award_id);
+    }
+
+    // One award save: the fields and the maker-to-status rule.
+    public function update_award_with_maker_rule($court_award_id, array $fields, $expectedRowVersion = null)
     {
         return $this->_court()->updateAwardWithMakerRule($court_award_id, $fields, $expectedRowVersion);
     }
@@ -166,6 +182,11 @@ class Model_Court extends Model
     public function remove_award($court_award_id)
     {
         return $this->_court()->removeAward($court_award_id);
+    }
+
+    public function move_award($court_award_id, $target_court_id)
+    {
+        return $this->_court()->moveAward($court_award_id, $target_court_id);
     }
 
     public function reorder_awards($court_id, $order)
@@ -223,9 +244,49 @@ class Model_Court extends Model
         return $this->_court()->skipAward($court_award_id, $expectedRowVersion);
     }
 
-    public function set_award_tracking_status($courtAwardId, $type, $status, $rowVersion)
+    public function set_award_tracking_status($courtAwardId, $type, $status, $rowVersion, $uid = 0)
     {
-        return $this->_court()->setAwardTrackingStatus($courtAwardId, $type, $status, $rowVersion);
+        return $this->_court()->setAwardTrackingStatus($courtAwardId, $type, $status, $rowVersion, $uid);
+    }
+
+    // Pieces of regalia (RegaliaCourt). Each item write answers the line's whole
+    // regalia state. None checks authority over the court: the controller does.
+
+    public function add_regalia_item(int $uid, int $courtAwardId, array $item, int $rowVersion): array
+    {
+        return RegaliaCourt::addItem($uid, $courtAwardId, $item, $rowVersion);
+    }
+
+    public function update_regalia_item(int $uid, int $itemId, array $changes, ?int $rowVersion): array
+    {
+        return RegaliaCourt::updateItem($uid, $itemId, $changes, $rowVersion);
+    }
+
+    public function remove_regalia_item(int $uid, int $itemId, int $rowVersion): array
+    {
+        return RegaliaCourt::removeItem($uid, $itemId, $rowVersion);
+    }
+
+    public function bulk_regalia(int $uid, int $courtId, string $action): array
+    {
+        return RegaliaCourt::bulk($uid, $courtId, $action);
+    }
+
+    /** Every piece, for the planner's drop-downs and its "+ Hood" buttons. */
+    public function regalia_piece_list(): array
+    {
+        return RegaliaCatalog::pieceList();
+    }
+
+    public function regalia_piece_options(int $viewer, int $courtAwardId): array
+    {
+        return RegaliaCourt::pieceOptions($viewer, $courtAwardId);
+    }
+
+    /** The court an item is on, or 0. */
+    public function regalia_item_court_id(int $itemId): int
+    {
+        return RegaliaCourt::courtIdOfItem($itemId);
     }
 
     public function complete_printed_scrolls($courtId, array $lines, string $runStart = '', bool $dryRun = false)

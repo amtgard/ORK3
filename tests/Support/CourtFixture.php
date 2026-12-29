@@ -464,6 +464,14 @@ final class CourtFixture
                   WHERE n.court_id IN (' . implode(',', array_map('intval', $this->courtIds)) . ')'
             );
         }
+        if ($this->courtIds) {
+            $this->pdo->exec(
+                'DELETE i FROM ' . DB_PREFIX . 'court_regalia_item i
+                   JOIN ' . DB_PREFIX . 'court_award ca ON ca.court_award_id = i.court_award_id
+                  WHERE ca.court_id IN (' . implode(',', array_map('intval', $this->courtIds)) . ')'
+            );
+        }
+        $this->deleteIn('court_regalia_item', 'court_award_id', $this->awardIds);
         $this->deleteIn('court_note', 'court_id', $this->courtIds);
         $this->deleteIn('court_award', 'court_id', $this->courtIds);
         $this->deleteIn('court_award', 'court_award_id', $this->awardIds);
@@ -478,7 +486,8 @@ final class CourtFixture
         $restore = $this->pdo->prepare(
             'UPDATE ' . DB_PREFIX . 'officer SET mundane_id = ? WHERE officer_id = ?'
         );
-        foreach ($this->officerSeats as $seat) {
+        // Newest first: a seat borrowed twice ends with the holder it started with.
+        foreach (array_reverse($this->officerSeats) as $seat) {
             $restore->execute([$seat['mundane_id'], $seat['officer_id']]);
         }
         $this->officerSeats = [];

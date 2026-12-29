@@ -2701,7 +2701,7 @@ class Player extends Ork3
                 'to'   => $to_player['Player'],
             ];
 
-            // Memories and audit rows follow the survivor. Done first, and checked: if
+            // Memories, audit rows and court records follow the survivor. Done first, and checked: if
             // one write fails, stop before anything else changes or the source row goes.
             $_lf = (int)$fromMundane['id'];
             $_lt = (int)$toMundane['id'];
@@ -2715,11 +2715,57 @@ class Player extends Ork3
                 'UPDATE ' . DB_PREFIX . 'legend_memory SET mundane_id = ' . $_lt . ' WHERE mundane_id = ' . $_lf,
                 'UPDATE ' . DB_PREFIX . 'legend_log SET mundane_id = ' . $_lt . ", cleared_json = CONCAT('{\"mergedFrom\":" . $_lf . ",\"cleared\":', cleared_json, '}') WHERE mundane_id = " . $_lf,
             ];
-            foreach ($_rehome as $_q) {
+            // Court records: every role the merged-away player holds on a court, a line or a
+            // note. Lines and notes that change, or whose artisan or person does, get a new
+            // row_version once, so they are found through those rows before the rows move.
+            // court.giver_snapshot is a record of the day and stays.
+            $_p    = DB_PREFIX;
+            $_swap = static fn (string ...$_columns): string => implode(', ', array_map(
+                static fn (string $_c): string => "{$_c} = IF({$_c} = {$_lf}, {$_lt}, {$_c})",
+                $_columns
+            ));
+            array_push(
+                $_rehome,
+                "UPDATE {$_p}court_award SET " . $_swap('mundane_id', 'given_by_mundane_id', 'grantor_mundane_id', 'scroll_maker_id') . ", row_version = row_version + 1
+                  WHERE {$_lf} IN (mundane_id, given_by_mundane_id, grantor_mundane_id, scroll_maker_id)
+                     OR court_award_id IN (SELECT court_award_id FROM {$_p}court_award_artisan WHERE mundane_id = {$_lf})",
+                "UPDATE {$_p}court_award_artisan SET mundane_id = {$_lt} WHERE mundane_id = {$_lf}",
+                "UPDATE {$_p}court SET " . $_swap('grantor_mundane_id', 'recorder_mundane_id', 'created_by', 'finalized_by') . "
+                  WHERE {$_lf} IN (grantor_mundane_id, recorder_mundane_id, created_by, finalized_by)",
+                "UPDATE {$_p}court_note SET " . $_swap('created_by') . ", row_version = row_version + 1
+                  WHERE created_by = {$_lf} OR court_note_id IN (SELECT court_note_id FROM {$_p}court_note_person WHERE mundane_id = {$_lf})",
+                // A note that already lists the survivor keeps that row; the other goes.
+                "UPDATE IGNORE {$_p}court_note_person SET mundane_id = {$_lt} WHERE mundane_id = {$_lf}",
+                "DELETE FROM {$_p}court_note_person WHERE mundane_id = {$_lf}"
+            );
+            // One transaction with the regalia move, holding the survivor's row,
+            // so a failure in either moves nothing.
+            $_stopped = 'the surviving player could not be locked.';
+            $this->db->BeginTrans();
+            try {
                 $this->db->Clear();
-                if (!$this->db->ExecuteChecked($_q)) {
-                    return ProcessingError('The merge was stopped before the player was removed: memories could not be moved.');
+                $_lock = $this->db->DataSet('SELECT mundane_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $_lt . ' FOR UPDATE');
+                if (!$_lock || !$_lock->Next()) {
+                    throw new RuntimeException($_stopped);
                 }
+                $_stopped = 'memories and court records could not be moved.';
+                foreach ($_rehome as $_q) {
+                    $this->db->Clear();
+                    if (!$this->db->ExecuteChecked($_q)) {
+                        throw new RuntimeException($_stopped);
+                    }
+                }
+                $_stopped = 'regalia data could not be moved.';
+                if (!Regalia::mergePlayers($_lf, $_lt)) {
+                    throw new RuntimeException($_stopped);
+                }
+                $_stopped = 'memories, court records and regalia data could not be saved.';
+                if (!$this->db->CommitTrans()) {
+                    throw new RuntimeException($_stopped);
+                }
+            } catch (Throwable $e) {
+                $this->db->RollbackTrans();
+                return ProcessingError('The merge was stopped before the player was removed: ' . $_stopped);
             }
 
             $sql = "DELETE FROM

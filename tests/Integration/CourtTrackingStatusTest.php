@@ -119,13 +119,32 @@ final class CourtTrackingStatusTest extends TestCase
     public function testSetsEachAllowedRegaliaStatus(): void
     {
         $id = $this->award();
+        $this->fixture->pdo()->exec('INSERT INTO ' . DB_PREFIX . "court_regalia_item (court_award_id, piece) VALUES ({$id}, 'hood')");
         $rv = (int)$this->row($id)['row_version'];
-        foreach ([0, 1, 2, 4, 5] as $status) {
+        foreach ([1, 2, 4, 5, 0] as $status) {
             $r = $this->court->setAwardTrackingStatus($id, 'regalia', $status, $rv);
             $this->assertSame(0, $r['status']);
+            $this->assertSame($status, $r['Regalia']['Items'][0]['Status']);
             $rv = $r['RowVersion'];
             $this->assertSame($status, (int)$this->row($id)['regalia_status']);
         }
+    }
+
+    /** With no piece chosen there is nothing to be assigned, made or complete. */
+    public function testALineWithNoPiecesTakesOnlyNotChosenAndNotNeeded(): void
+    {
+        $id = $this->award();
+        $before = $this->row($id);
+        foreach ([1, 2, 4] as $status) {
+            $r = $this->court->setAwardTrackingStatus($id, 'regalia', $status, 0);
+            $this->assertSame(['status' => 1, 'error' => 'Choose which piece first.'], $r);
+        }
+        $this->assertSame($before, $this->row($id));
+        $this->assertSame(1, $this->court->setAwardTrackingStatus($id, 'regalia', 5, 0)['RowVersion']);
+        $this->assertSame(5, (int)$this->row($id)['regalia_status']);
+        $this->assertSame(['status' => 9, 'stale' => true], $this->court->setAwardTrackingStatus($id, 'regalia', 0, 0));
+        $this->assertSame(0, $this->court->setAwardTrackingStatus($id, 'regalia', 0, 1)['status']);
+        $this->assertSame(0, (int)$this->row($id)['regalia_status']);
     }
 
     public function testRejectsUnknownStatus(): void

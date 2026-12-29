@@ -169,7 +169,10 @@ final class ReleaseUtilizationCrownTest extends TestCase
         $maker = $this->fixture->createPlayer('maker', $this->kingdomId)['mundane_id'];
         $court = $this->fixture->createCourt(['kingdom_id' => $this->kingdomId, 'status' => 'draft']);
         $line  = $this->fixture->createAward($court, $this->playerId, ['rank' => 1, 'scroll_maker_id' => $maker]);
-        $this->fixture->createAward($court, $this->playerId, ['rank' => 2, 'regalia_maker_id' => $maker]);
+        $made  = $this->fixture->createAward($court, $this->playerId, ['rank' => 2, 'regalia_maker_id' => $maker]);
+        $this->fixture->pdo()->exec(
+            'INSERT INTO ' . DB_PREFIX . "court_regalia_item (court_award_id, piece, maker_id, status, sort_order) VALUES ({$made}, 'other', {$maker}, 1, 1)"
+        );
         $this->fixture->pdo()->exec(
             'UPDATE ' . DB_PREFIX . 'court_award SET scroll_status = 1 WHERE court_award_id = ' . $line
         );
@@ -177,6 +180,58 @@ final class ReleaseUtilizationCrownTest extends TestCase
         $this->assertSame($scrollTracked + 1, $this->kpi('court_artisans', 'Awards with scroll tracking'));
         $this->assertSame($scrollMakers + 1, $this->kpi('court_artisans', 'Awards with a scroll maker credited'));
         $this->assertSame($regaliaMakers + 1, $this->kpi('court_artisans', 'Awards with a regalia maker credited'));
+    }
+
+    /** Makers are read from items now: a released court must count as it did from the columns. */
+    public function testABackfilledCourtCountsAsItDidBeforeItems(): void
+    {
+        $labels = ['Awards with a regalia maker credited', 'Awards with regalia tracking', 'Artisans credited'];
+        $read = fn (): array => array_map(fn (string $label): float => $this->kpi('court_artisans', $label), $labels);
+        $this->backfill();
+        $before = $read();
+
+        $maker = $this->fixture->createPlayer('maker', $this->kingdomId)['mundane_id'];
+        $court = $this->fixture->createCourt(['kingdom_id' => $this->kingdomId, 'status' => 'complete']);
+        $one = $this->fixture->createAward($court, $this->playerId, ['rank' => 1, 'regalia_maker_id' => $maker]);
+        $two = $this->fixture->createAward($court, $this->playerId, ['rank' => 2, 'regalia_maker_id' => $maker]);
+        $this->fixture->createAward($court, $this->playerId, ['rank' => 3]);
+        $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . "court_award SET regalia_status = 2 WHERE court_award_id IN ({$one}, {$two})");
+        $this->backfill();
+
+        $this->assertSame([$before[0] + 2, $before[1] + 2, $before[2] + 1], $read());
+    }
+
+    public function testPiecesPlannedAndPiecesSentAreCounted(): void
+    {
+        $planned = $this->kpi('court_artisans', 'Regalia pieces planned');
+        $sent = $this->kpi('court_artisans', 'Regalia pieces sent to makers');
+        $maker = $this->fixture->createPlayer('maker', $this->kingdomId)['mundane_id'];
+        $court = $this->fixture->createCourt(['kingdom_id' => $this->kingdomId, 'status' => 'draft']);
+        $line = $this->fixture->createAward($court, $this->playerId, ['rank' => 1]);
+        $this->fixture->pdo()->exec(
+            'INSERT INTO ' . DB_PREFIX . "court_regalia_item (court_award_id, piece, maker_id, status, sort_order) VALUES ({$line}, 'sash', {$maker}, 1, 1), ({$line}, 'hood', {$maker}, 1, 2)"
+        );
+        $item = (int) $this->fixture->pdo()->query('SELECT MIN(item_id) FROM ' . DB_PREFIX . "court_regalia_item WHERE court_award_id = {$line}")->fetchColumn();
+        $job = 'INSERT INTO ' . DB_PREFIX . "regalia_assignment (mundane_id, maker_id, piece, court_award_id, item_id, created_by, created_at, expires_at)
+             VALUES ({$this->playerId}, {$maker}, 'sash', {$line}, {$item}, %d, NOW(), NOW())";
+        try {
+            $this->fixture->pdo()->exec(sprintf($job, $this->playerId));
+            $this->fixture->pdo()->exec(sprintf($job, $this->playerId));
+            $this->fixture->pdo()->exec(sprintf($job, $maker));
+
+            $this->assertSame($planned + 2, $this->kpi('court_artisans', 'Regalia pieces planned'));
+            $this->assertSame($sent + 1, $this->kpi('court_artisans', 'Regalia pieces sent to makers'), 'one piece, however often it is sent, and never a self job');
+        } finally {
+            $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "regalia_assignment WHERE court_award_id = {$line}");
+        }
+    }
+
+    private function backfill(): void
+    {
+        $sql = (string) file_get_contents(__DIR__ . '/../../db-migrations/2026-12-22b-court-regalia-items-backfill.sql');
+        foreach (array_filter(array_map('trim', explode(';', (string) preg_replace('/^--.*$/m', '', $sql)))) as $statement) {
+            $this->fixture->pdo()->exec($statement);
+        }
     }
 
     public function testNotNeededTrackingIsNotInProgress(): void

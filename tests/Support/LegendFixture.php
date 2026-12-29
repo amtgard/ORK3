@@ -14,7 +14,8 @@ final class LegendFixture
     private const WRITTEN_TABLES = [
         'mundane', 'legend_log', 'event_rsvp', 'event_staff', 'event_schedule_lead', 'officer', 'authorization',
         'participant_mundane', 'court', 'court_award', 'qual_manager', 'bonus_credit_granter', 'session',
-        'application_auth', 'danger_audit',
+        'application_auth', 'danger_audit', 'regalia_assignment',
+        'court_regalia_item',
     ];
 
     /** @var list<int> */
@@ -464,7 +465,9 @@ final class LegendFixture
             }
         }
         foreach ($this->courtIds as $id) {
-            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'court_award_artisan WHERE court_award_id IN (SELECT court_award_id FROM ' . DB_PREFIX . 'court_award WHERE court_id = ' . (int) $id . ')');
+            foreach (['court_award_artisan', 'court_regalia_item'] as $table) {
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . $table . ' WHERE court_award_id IN (SELECT court_award_id FROM ' . DB_PREFIX . 'court_award WHERE court_id = ' . (int) $id . ')');
+            }
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'court_award WHERE court_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'court WHERE court_id = ' . (int) $id);
         }

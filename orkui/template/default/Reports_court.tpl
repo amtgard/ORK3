@@ -105,9 +105,9 @@ html[data-theme="dark"] .cr-head h1 { background: none; border: none; padding: 0
 							if (!empty($a['ScrollMakerPersona'])): $has = true; ?>
 							<span class="cr-maker">Scroll: <?= htmlspecialchars($a['ScrollMakerPersona']) ?></span>
 						<?php endif; ?>
-						<?php if (!empty($a['RegaliaMakerPersona'])): $has = true; ?>
-							<span class="cr-maker">Regalia: <?= htmlspecialchars($a['RegaliaMakerPersona']) ?></span>
-						<?php endif; ?>
+						<?php foreach ($a['RegaliaCredits'] ?? [] as $credit): $has = true; ?>
+							<span class="cr-maker"><?= htmlspecialchars($credit['Name']) ?>: <?= htmlspecialchars($credit['Maker']) ?></span>
+						<?php endforeach; ?>
 						<?php foreach ($a['Artisans'] as $ar): $has = true; ?>
 							<span class="cr-artisan"><?= htmlspecialchars($ar['Persona']) ?><?php if (!empty($ar['Contribution'])): ?><span class="cr-artisan-role"> — <?= htmlspecialchars($ar['Contribution']) ?></span><?php endif; ?></span>
 						<?php endforeach; ?>

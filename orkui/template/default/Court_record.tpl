@@ -220,7 +220,7 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    planning and is already correct) that expands to a textarea on one click, saves
    on blur via CourtAjax/update_award — a PARTIAL write (spec 0.6: CourtAwardId,
    PublicComment, RowVersion only) so this can never clobber Notes/PassToLocal/
-   ScrollMakerId/RegaliaMakerId, none of which this view even shows. Deliberately
+   ScrollMakerId, none of which this view even shows. Deliberately
    NOT locked by row mark state the way the giver/rank chips are (Task 8's fix
    round): update_award's WHERE clause has no status condition (unlike
    grant_award/skip_award/unstage_award), so editing a citation after marking a
@@ -564,7 +564,7 @@ html[data-theme="dark"] .cp-rec-cite-status.cp-rec-cite-status-error { color: #f
                 <div class="rp-filter-card-body">
                     <div class="rp-col-guide-item">
                         <span class="rp-col-guide-name">Mark all remaining Given</span>
-                        <span class="rp-col-guide-desc">Stages every still-planned award as Given, under the court's default giver.</span>
+                        <span class="rp-col-guide-desc">Stages every still-planned award as Given, under its planned grantor.</span>
                     </div>
                     <div class="rp-col-guide-item">
                         <span class="rp-col-guide-name">Handle exceptions first</span>
@@ -612,7 +612,7 @@ html[data-theme="dark"] .cp-rec-cite-status.cp-rec-cite-status-error { color: #f
             }
             ?>
             <button type="button" class="cp-btn-primary" id="cp-rec-bulk-btn" onclick="cpRecMarkAllGiven()"
-                    data-tip="Stages every still-planned award as Given under the court's default giver — see About This Tool"
+                    data-tip="Stages every still-planned award as Given under its planned grantor — see About This Tool"
                     <?= ($courtSt !== 'published' || $plannedNow === 0) ? 'disabled' : '' ?>>
                 <i class="fas fa-check-double"></i> <span class="cp-rec-bulk-label"><?= $plannedNow === 0 ? 'Nothing left to mark' : 'Mark ' . $plannedNow . ' remaining Given' ?></span>
             </button>
@@ -683,16 +683,19 @@ html[data-theme="dark"] .cp-rec-cite-status.cp-rec-cite-status-error { color: #f
                 <span class="cp-rec-c cp-rec-c-giver">
                     <span class="cp-rec-c-label">Given by</span>
                     <?php
-                    $rowGiverId = (int)($aw['GivenByMundaneId'] ?? 0);
-                    $rowGiverPersona = $rowGiverId > 0 ? $aw['GivenByPersona'] : ($giverOptions['default']['persona'] ?? '');
-                    $rowGiverId = $rowGiverId > 0 ? $rowGiverId : (int)($giverOptions['default']['mundane_id'] ?? 0);
+                    // cpRecGiverChipHtml() is the script's copy of this chip's contents.
+                    $rowGiver        = Court::lineGrantor($aw, $giverOptions);
+                    $rowGiverId      = (int)($rowGiver['mundane_id'] ?? 0);
+                    $rowGiverPersona = $rowGiver['persona'] ?? '';
+                    $rowGiverIcon    = ['kingdom' => 'fa-crown', 'park' => 'fa-tree'][$rowGiver['scope'] ?? ''] ?? '';
+                    $rowGiverCustom  = $rowGiverId !== (int)($giverOptions['default']['mundane_id'] ?? 0);
                     ?>
                     <?php $giverLocked = !$canMark || $mark !== 'none'; ?>
-                    <button type="button" class="cp-rec-giver-chip" id="cp-rec-giver-chip-<?= $caid ?>"
+                    <button type="button" class="cp-rec-giver-chip<?= $rowGiverCustom ? ' cp-rec-chip-custom' : '' ?>" id="cp-rec-giver-chip-<?= $caid ?>"
                             data-mundane-id="<?= $rowGiverId ?>" data-persona="<?= htmlspecialchars($rowGiverPersona) ?>"
                             onclick="cpRecOpenGiverPop(<?= $caid ?>, this)"
                             data-tip="<?= $mark !== 'none' ? 'Clear this row&#39;s mark (&mdash;) to change the giver' : 'Change who gave this award' ?>"
-                            <?= $giverLocked ? 'disabled' : '' ?>><?= htmlspecialchars($rowGiverPersona !== '' ? $rowGiverPersona : '—') ?></button>
+                            <?= $giverLocked ? 'disabled' : '' ?>><?php if ($rowGiverIcon !== ''): ?><i class="fas <?= $rowGiverIcon ?>" aria-label="<?= htmlspecialchars($rowGiver['role']) ?>"></i> <?php endif; ?><?= htmlspecialchars($rowGiverPersona !== '' ? $rowGiverPersona : '—') ?></button>
                 </span>
                 <span class="cp-rec-c cp-rec-c-ptl">
                     <span class="cp-rec-c-label">To Local</span>
@@ -1184,7 +1187,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             opts.innerHTML =
                 '<div class="cp-complete-opt cp-co-primary" onclick="cpCloseCompleteModal(); cpRecMarkAllGiven()"><i class="fas fa-check-double"></i><div>' +
                     '<div class="cp-co-title">Mark all ' + unresolved + ' Given</div>' +
-                    '<div class="cp-co-desc">Stage every planned award as Given under the court\u2019s default giver. You can still adjust lines before finalizing.</div></div></div>' +
+                    '<div class="cp-co-desc">Stage every planned award as Given under its planned grantor. You can still adjust lines before finalizing.</div></div></div>' +
                 '<div class="cp-complete-opt cp-co-danger" onclick="cpDoFinalize(1)"><i class="fas fa-forward"></i><div>' +
                     '<div class="cp-co-title">Skip All and Close</div>' +
                     '<div class="cp-co-desc">Mark all ' + unresolved + ' as skipped and complete. Nothing is granted.</div></div></div>' +
@@ -1436,7 +1439,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
 
     // Saves on blur — PARTIAL write, exactly the three keys spec 0.6 allows
     // (CourtAwardId, PublicComment, RowVersion). Omitting Notes/PassToLocal/
-    // ScrollMakerId/RegaliaMakerId is what makes this safe: update_award (unlike
+    // ScrollMakerId is what makes this safe: update_award (unlike
     // grant_award/skip_award/unstage_award) carries no status condition in its
     // WHERE clause, so this write lands regardless of whether the row is still
     // planned or already given/skipped — see the CSS comment above the .cp-rec-cite
@@ -1492,20 +1495,22 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
     };
 
     // ---- Given-by chip + "apply to the rest below" (spec §5, Task 8) ----
-    // caid (string, matches data-caid) -> {id, persona}. Seeded from the row's own
-    // persisted GivenByMundaneId/GivenByPersona (Task 8 added these to getCourtAwards())
-    // when the row was already staged/given by someone other than the default — e.g. a
-    // page reload after a partial pass must not silently repaint every row back to the
-    // default giver. Everything else seeds from the court's default giver, exactly like
-    // the printed sheet pre-prints it.
+    // caid (string, matches data-caid) -> {id, persona, scope, role}. Seeded from
+    // cpLineGrantor(): the giver captured when the row was staged/given (a page reload
+    // after a partial pass must not silently repaint every row back to the default),
+    // else the grantor planned for the row, else the court's, exactly like the printed
+    // sheet pre-prints it.
+    function cpRecGiverSeed(line) {
+        var g = cpLineGrantor(line, cpGiverOptions);
+        return { id: g ? g.mundane_id : 0, persona: g ? g.persona : '', scope: g ? g.scope : '', role: g ? g.role : '' };
+    }
+    // The chip's contents: crown or tree when they give from an office, then who.
+    function cpRecGiverChipHtml(g) {
+        var icon = g.scope === 'kingdom' ? 'fa-crown' : (g.scope === 'park' ? 'fa-tree' : '');
+        return (icon ? '<i class="fas ' + icon + '" aria-label="' + esc(g.role) + '"></i> ' : '') + esc(g.persona || '\u2014');
+    }
     var cpRecGivers = {};
-    courtAwards.forEach(function(a) {
-        var hasOwn = a.GivenByMundaneId && a.GivenByMundaneId > 0;
-        cpRecGivers[a.CourtAwardId] = {
-            id: hasOwn ? a.GivenByMundaneId : ((cpGiverOptions && cpGiverOptions.default) ? cpGiverOptions.default.mundane_id : 0),
-            persona: hasOwn ? a.GivenByPersona : ((cpGiverOptions && cpGiverOptions.default) ? cpGiverOptions.default.persona : '')
-        };
-    });
+    courtAwards.forEach(function(a) { cpRecGivers[a.CourtAwardId] = cpRecGiverSeed(a); });
     window.cpRecGiverFor = function(caid) {
         var g = cpRecGivers[caid];
         return g ? (g.id || 0) : 0;
@@ -1528,11 +1533,11 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
 
     // Updates the map AND the visible chip together — every write path (pill pick,
     // search pick, apply-to-rest) funnels through this so the two can't drift.
-    function cpRecSetGiverChip(caid, mundaneId, persona) {
-        cpRecGivers[caid] = { id: mundaneId, persona: persona };
+    function cpRecSetGiverChip(caid, mundaneId, persona, scope, role) {
+        var giver = cpRecGivers[caid] = { id: mundaneId, persona: persona, scope: scope || '', role: role || '' };
         var chip = gid('cp-rec-giver-chip-' + caid);
         if (!chip) return;
-        chip.textContent = persona || '—';
+        chip.innerHTML = cpRecGiverChipHtml(giver);
         chip.dataset.mundaneId = mundaneId;
         chip.dataset.persona = persona;
         // Faint-default vs write-in, same idea as the printed sheet: a chip that still
@@ -1603,14 +1608,14 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'cp-giver-pill' + (String(g.mundane_id) === String(activeId) ? ' active' : '');
-            btn.innerHTML = esc(g.persona) + ' <span class="cp-giver-role">' + esc(g.role || '') + '</span>';
-            btn.onclick = function() { cpRecGiverPopPick(g.mundane_id, g.persona); };
+            btn.innerHTML = esc(g.persona) + ' <span class="cp-giver-role">' + cpGrantorSeatHtml(g) + '</span>';
+            btn.onclick = function() { cpRecGiverPopPick(g.mundane_id, g.persona, g.scope, g.role); };
             wrap.appendChild(btn);
         });
     }
-    function cpRecGiverPopPick(mundaneId, persona) {
+    function cpRecGiverPopPick(mundaneId, persona, scope, role) {
         if (!cpRecGiverPopCaid) return;
-        cpRecSetGiverChip(cpRecGiverPopCaid, mundaneId, persona);
+        cpRecSetGiverChip(cpRecGiverPopCaid, mundaneId, persona, scope, role);
         cpRecBuildGiverPopPills(mundaneId);
         var acDrop = gid('cp-rec-giver-pop-ac');
         if (acDrop) { acDrop.style.display = 'none'; acDrop.innerHTML = ''; }
@@ -1660,7 +1665,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
         if (!row) return;
         var below = cpRecRowsBelow(row);
         below.forEach(function(r) {
-            cpRecSetGiverChip(r.getAttribute('data-caid'), cur.id, cur.persona);
+            cpRecSetGiverChip(r.getAttribute('data-caid'), cur.id, cur.persona, cur.scope, cur.role);
         });
         cpNotice('Applied "' + cur.persona + '" as the giver for ' + below.length +
             ' row' + (below.length === 1 ? '' : 's') + ' below. Nothing was marked.');
@@ -2043,13 +2048,12 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
         }
         html += '</span>';
 
-        var giverId = (cpGiverOptions && cpGiverOptions.default) ? cpGiverOptions.default.mundane_id : 0;
-        var giverPersona = (cpGiverOptions && cpGiverOptions.default) ? cpGiverOptions.default.persona : '';
+        var giver = cpRecGiverSeed(aw);
         html += '<span class="cp-rec-c cp-rec-c-giver"><span class="cp-rec-c-label">Given by</span>' +
             '<button type="button" class="cp-rec-giver-chip" id="cp-rec-giver-chip-' + caid + '" ' +
-            'data-mundane-id="' + giverId + '" data-persona="' + esc(giverPersona) + '" ' +
+            'data-mundane-id="' + giver.id + '" data-persona="' + esc(giver.persona) + '" ' +
             'onclick="cpRecOpenGiverPop(' + caid + ', this)" data-tip="Change who gave this award">' +
-            esc(giverPersona !== '' ? giverPersona : '—') + '</button></span>';
+            cpRecGiverChipHtml(giver) + '</button></span>';
 
         html += '<span class="cp-rec-c cp-rec-c-ptl"><span class="cp-rec-c-label">To Local</span>' +
             (aw.PassToLocal ? '<i class="fas fa-arrow-down" data-tip="Pass to Local" aria-label="Pass to Local"></i>' : '&mdash;') + '</span>';
@@ -2097,7 +2101,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             Rank: aw.Rank || 0,
             RecommendationsId: aw.RecommendationsId || null,
             SortOrder: aw.SortOrder,
-            RowVersion: 0,
+            RowVersion: aw.RowVersion || 0,
             GivenByMundaneId: 0,
             GivenByPersona: '',
             PassToLocal: !!aw.PassToLocal,
@@ -2108,8 +2112,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             RegaliaStatus: aw.RegaliaStatus || 0,
             ScrollMakerId: null,
             ScrollMakerPersona: '',
-            RegaliaMakerId: null,
-            RegaliaMakerPersona: '',
+            Regalia: aw.Regalia || { Status: 0, Items: [] },
             RecReason: aw.RecReason || '',
             RecByPersona: null,
             Artisans: aw.Artisans || []
@@ -2127,10 +2130,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
         // Seed the giver/rank maps exactly like the initial page-load loops do
         // (above), so cpRecGiverFor/cpRecRankFor and the popovers behave
         // identically for a walk-on-added row as for a planned one.
-        cpRecGivers[full.CourtAwardId] = {
-            id: (cpGiverOptions && cpGiverOptions.default) ? cpGiverOptions.default.mundane_id : 0,
-            persona: (cpGiverOptions && cpGiverOptions.default) ? cpGiverOptions.default.persona : ''
-        };
+        cpRecGivers[full.CourtAwardId] = cpRecGiverSeed(full);
         if (full.IsLadder) cpRecRanks[full.CourtAwardId] = full.Rank > 0 ? full.Rank : 1;
     }
 
@@ -2217,8 +2217,15 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
     function cpRecPlannedCount() {
         return document.querySelectorAll('#cp-rec-rows .cp-rec-row[data-mark="none"]').length;
     }
-    function cpRecDefaultGiverName() {
-        return (cpGiverOptions && cpGiverOptions.default && cpGiverOptions.default.persona) || '';
+    // Who the bulk button records: the court's grantor, unless some award the server
+    // will stage has a grantor of its own (Court::bulkStagePlanned).
+    function cpRecBulkGiverText() {
+        var own = courtAwards.some(function(a) {
+            var row = document.querySelector('.cp-rec-row[data-caid="' + a.CourtAwardId + '"]');
+            return parseInt(a.GrantorMundaneId, 10) > 0 && row && row.getAttribute('data-mark') === 'none';
+        });
+        if (own) return 'the grantor planned for each';
+        return (cpGiverOptions && cpGiverOptions.default && cpGiverOptions.default.persona) || 'the court\u2019s grantor';
     }
     // The bulk button names what it is about to do: how many rows, under whom — and
     // says "Nothing left to mark" (disabled) instead of confirming a no-op.
@@ -2226,19 +2233,19 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
         var btn = gid('cp-rec-bulk-btn');
         if (!btn || courtStatus !== 'published') return;
         var n     = cpRecPlannedCount();
-        var giver = cpRecDefaultGiverName();
+        var giver = cpRecBulkGiverText();
         var lbl   = btn.querySelector('.cp-rec-bulk-label');
         btn.disabled = (n === 0);
         if (lbl) lbl.textContent = n === 0 ? 'Nothing left to mark' : ('Mark ' + n + ' remaining Given');
         btn.setAttribute('data-tip', n === 0
             ? 'Every award on this court is already marked Given or Skipped.'
             : 'Stages the ' + n + ' still-planned award' + (n === 1 ? '' : 's') + ' as Given under ' +
-              (giver || 'the court\u2019s default giver') + ' \u2014 see About This Tool');
+              giver + ' \u2014 see About This Tool');
     };
 
     window.cpRecMarkAllGiven = function() {
         var n     = cpRecPlannedCount();
-        var giver = cpRecDefaultGiverName();
+        var giver = cpRecBulkGiverText();
         if (n === 0) { cpAlert('Every award on this court is already marked Given or Skipped.', 'Nothing left to mark'); return; }
         cpConfirm({
             title: 'Mark all remaining Given',
@@ -2246,7 +2253,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             // so the real total can differ from this page's view if another officer has
             // been marking or adding rows — say so rather than implying an exact promise.
             body: 'Stage ' + n + ' still-planned award' + (n === 1 ? '' : 's') + ' as Given, under ' +
-                  (giver || 'the court\u2019s default giver') + '? Rows you already marked Given or Skipped are ' +
+                  giver + '? Rows you already marked Given or Skipped are ' +
                   'left alone, and anything another officer has added since this page loaded is included too. ' +
                   'You can still undo individual grants before finalizing.',
             confirmLabel: n === 1 ? 'Mark 1 Given' : ('Mark ' + n + ' Given'),

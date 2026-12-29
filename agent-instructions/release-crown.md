@@ -173,6 +173,19 @@ column end-to-end:
   `1` Assigned, `4` In Progress, `3` Scrollery Print (setting it clears the
   scroll maker), `2` Complete, `5` Not Needed. Regalia has five (no
   Scrollery Print). The definitions live in `Court::trackingStatusDefinitions()`.
+  For regalia this is `RegaliaCourt::setLineStatus()`: with no pieces listed
+  only `0` and `5` are allowed, otherwise the status is set on every piece.
+
+**`system/lib/ork3/class.RegaliaCourt.php`** holds regalia piece by piece. A
+court line lists 0 to 12 pieces (`ork_court_regalia_item`), each with a maker,
+status and officer's note. `court_award.regalia_maker_id` and
+`regalia_status` are a mirror of them. A line with no pieces and status `0`
+reads "Not chosen". Naming a maker is a credit and a plan: **Send to maker**
+creates the job (`ork_regalia_assignment`) that puts the piece on the maker's
+work list (`Regalia/work`) and lets them see the sizes it needs, on one
+printable sheet (`Regalia/profile/{id}`). The recipient is never told. Public
+reports and award details credit makers through `RegaliaCourt::credits()`,
+which carries no notes or status.
 
 `class.Player.php` is extended with:
 - Snooze set/clear methods writing the 3 columns.
@@ -194,7 +207,9 @@ column end-to-end:
   `create_court`, `update_court_status`, `add_award`,
   `remove_award`, `update_award`, `reorder_awards`, `add_artisan`,
   `remove_artisan`, `grant_award`, `skip_award`,
-  `set_award_tracking_status`.
+  `set_award_tracking_status`, `regalia_item_add`,
+  `regalia_item_update`, `regalia_item_remove`, `regalia_bulk`,
+  `regalia_piece_options`.
 
 ### Templates / frontend
 - `Court_list.tpl`, `Court_detail.tpl` — legacy-default templates
@@ -219,8 +234,9 @@ column end-to-end:
    recommendation context follows the row) or free-form (pick
    `kingdomaward_id` + recipient).
 4. Reorder via drag, set rank, add notes, mark `pass_to_local`
-   for park-given awards, assign scroll / regalia makers and
-   additional artisans.
+   for park-given awards, assign a scroll maker and additional
+   artisans, list each piece of regalia with its maker, and Send it
+   to that maker when ready.
 5. Move court status to **published** to share with park officers.
 
 ### During court
