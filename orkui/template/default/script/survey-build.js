@@ -1173,11 +1173,8 @@
     function showIfEditor(item, beforeIndex, prefix) {
         var sources = showIfSources(beforeIndex);
         var srcId   = parseInt(item.show_if_question_id, 10) || 0;
-        var optId   = parseInt(item.show_if_option_id, 10) || 0;
-        var src     = srcId ? questionById(srcId) : null;
         var html    = '<div class="svb-showif">';
         var qOpts   = [['0', '— Always shown —']];
-        var oOpts   = [];
 
         sources.forEach(function (q) {
             qOpts.push([String(q.question_id), (q.prompt || 'Untitled question').slice(0, 60)]);
@@ -1189,15 +1186,16 @@
         html += selectRow('Show only when', qOpts, srcId,
             'data-' + prefix + '-field="ShowIfQuestionId"', S.locked || !sources.length);
 
-        if (srcId && src) {
-            optionsOf(src, 'choice').forEach(function (o) {
-                oOpts.push([String(o.option_id), o.label]);
-            });
-            html += selectRow('…is answered', oOpts, optId,
-                'data-' + prefix + '-field="ShowIfOptionId"', S.locked);
-        }
-        html += '</div>';
-        return html;
+        return html + ruleAnswerHtml(item, prefix) + '</div>';
+    }
+
+    /** The "…is answered" menu: the answers of the question the rule reads. */
+    function ruleAnswerHtml(item, prefix) {
+        var src = questionById(parseInt(item.show_if_question_id, 10) || 0);
+        if (!src) { return ''; }
+        return selectRow('…is answered', optionsOf(src, 'choice').map(function (o) {
+            return [String(o.option_id), o.label];
+        }), parseInt(item.show_if_option_id, 10) || 0, 'data-' + prefix + '-field="ShowIfOptionId"', S.locked);
     }
 
     /* --------------------------------------------------------------- canvas */
@@ -4579,31 +4577,71 @@
     var FIELD_COLUMNS = {
         Prompt:           ['prompt'],
         HelpMd:           ['help_md'],
-        Required:         ['required'],
-        ShowIfQuestionId: ['show_if_question_id', 'show_if_option_id'],
-        ShowIfOptionId:   ['show_if_question_id', 'show_if_option_id']
+        Required:         ['required']
     };
 
-    /** Hold a newly picked skip rule, so a redraw before its save is answered still shows it. */
-    function keepRule(row, fields) {
-        if (fields.ShowIfQuestionId === undefined) { return; }
-        row.show_if_question_id = parseInt(fields.ShowIfQuestionId, 10) || null;
-        row.show_if_option_id   = parseInt(fields.ShowIfOptionId, 10) || null;
+    /**
+     * A card's or page's skip rule. Its two menus are one rule, saved whole
+     * under one key ('q:12:ShowIf'), and S takes the pick at once so a redraw
+     * before the reply still shows it.
+     */
+    function pickRule(prefix, row, key, node) {
+        var more = node.closest('.svb-showif'), old, tmp;
+        if (key === 'ShowIfQuestionId') {
+            row.show_if_question_id = parseInt(node.value, 10) || null;
+            row.show_if_option_id   = firstOptionOf(node.value) || null;
+            // The answers on offer are the new question's from now on.
+            old = more ? el('[data-' + prefix + '-field="ShowIfOptionId"]', more) : null;
+            if (old) { old.closest('.svb-field').remove(); }
+            tmp = document.createElement('div');
+            tmp.innerHTML = ruleAnswerHtml(row, prefix);
+            if (more && tmp.firstChild) { more.appendChild(tmp.firstChild); }
+        } else {
+            row.show_if_option_id = parseInt(node.value, 10) || null;
+        }
+        saveRule(prefix, row, key, node);
+    }
+
+    function saveRule(prefix, row, key, node) {
+        var isQ = prefix === 'q', id = parseInt(isQ ? row.question_id : row.page_id, 10);
+        var bucket = prefix + ':' + id + ':ShowIf';
+        var fields = { ShowIfQuestionId: row.show_if_question_id || 0, ShowIfOptionId: row.show_if_option_id || 0 };
+        fields[isQ ? 'QuestionId' : 'PageId'] = id;
+        save(bucket, isQ ? 'question_update' : 'page_update', fields, function (data) {
+            var fresh = isQ ? data.question : data.page, cur = isQ ? questionById(id) : pageById(id);
+            if (!fresh || !cur || pending[bucket]) { return; }
+            cur.show_if_question_id = fresh.show_if_question_id;
+            cur.show_if_option_id   = fresh.show_if_option_id;
+            if (!key) { return; }
+            // The chip on the card or page changed; put the menu back where it was.
+            if (isQ) {
+                refreshCard(id);
+                wireOptionSortables();
+                openMore(id, '[data-q-field="' + key + '"]');
+            } else {
+                renderCanvas();
+                openPageMore(id, '[data-p-field="' + key + '"]');
+            }
+        }, { node: node });
+    }
+
+    /** Picking the rule already shown fires no event, so a failed one is sent again from here. */
+    function resendRules() {
+        Object.keys(failed).forEach(function (key) {
+            var m = /^([qp]):(\d+):ShowIf$/.exec(key);
+            var row = m && !pending[key] ? (m[1] === 'q' ? questionById(m[2]) : pageById(m[2])) : null;
+            if (row) { saveRule(m[1], row, '', locate(failed[key].loc)); }
+        });
     }
 
     function saveQuestionField(q, key, node) {
+        if (key === 'ShowIfQuestionId' || key === 'ShowIfOptionId') { pickRule('q', q, key, node); return; }
         var fields = { QuestionId: q.question_id };
         var bucket = 'q:' + q.question_id + ':' + key;
         var qid    = parseInt(q.question_id, 10);
         if (node.type === 'checkbox') {
             fields[key] = node.checked ? 1 : 0;
             if (key === 'Required') { q.required = node.checked ? 1 : 0; }
-        } else if (key === 'ShowIfQuestionId') {
-            fields.ShowIfQuestionId = node.value;
-            fields.ShowIfOptionId   = firstOptionOf(node.value);
-        } else if (key === 'ShowIfOptionId') {
-            fields.ShowIfQuestionId = q.show_if_question_id || 0;
-            fields.ShowIfOptionId   = node.value;
         } else {
             // A blank prompt is refused by the domain, so it is never sent:
             // hold it with an inline hint until the next real character, and
@@ -4620,7 +4658,6 @@
             if (key === 'HelpMd') { q.help_md = node.value; }
         }
 
-        keepRule(q, fields);
         save(bucket, 'question_update', fields, function (data) {
             var fresh = data.question, cur = questionById(qid);
             // Take back only the columns this save wrote. Replacing the whole
@@ -4630,44 +4667,24 @@
             if (fresh && cur && !pending[bucket] && !held[bucket]) {
                 (FIELD_COLUMNS[key] || []).forEach(function (c) { cur[c] = fresh[c]; });
             }
-            if (key === 'ShowIfQuestionId' || key === 'ShowIfOptionId') {
-                // The condition changed which controls the menu needs, and the
-                // card's chip; redraw, then put the menu back where it was.
-                refreshCard(qid);
-                wireOptionSortables();
-                openMore(qid, '[data-q-field="' + key + '"]');
-            }
         }, { node: node });
     }
 
     function savePageField(page, key, node) {
+        if (key === 'ShowIfQuestionId' || key === 'ShowIfOptionId') { pickRule('p', page, key, node); return; }
         var fields = { PageId: page.page_id };
-        if (key === 'ShowIfQuestionId') {
-            fields.ShowIfQuestionId = node.value;
-            fields.ShowIfOptionId   = firstOptionOf(node.value);
-        } else if (key === 'ShowIfOptionId') {
-            fields.ShowIfQuestionId = page.show_if_question_id || 0;
-            fields.ShowIfOptionId   = node.value;
-        } else {
-            fields[key] = node.value;
-            if (key === 'Title') { page.title = node.value; }
-            if (key === 'DescriptionMd') { page.description_md = node.value; }
-        }
+        fields[key] = node.value;
+        if (key === 'Title') { page.title = node.value; }
+        if (key === 'DescriptionMd') { page.description_md = node.value; }
 
         var bucket = 'p:' + page.page_id + ':' + key;
-        var cols   = key === 'Title' ? ['title'] : (key === 'DescriptionMd' ? ['description_md']
-                   : ['show_if_question_id', 'show_if_option_id']);
-        keepRule(page, fields);
+        var cols   = key === 'Title' ? ['title'] : ['description_md'];
         save(bucket, 'page_update', fields, function (data) {
             var fresh = data.page, cur = fresh ? pageById(fresh.page_id) : null;
             // Only the columns this save wrote, and not while a newer
             // keystroke for the same field is still queued.
             if (fresh && cur && !pending[bucket]) {
                 cols.forEach(function (c) { cur[c] = fresh[c]; });
-            }
-            if (key === 'ShowIfQuestionId' || key === 'ShowIfOptionId') {
-                renderCanvas();
-                openPageMore(page.page_id, '[data-p-field="' + key + '"]');
             }
         }, { node: node });
     }
@@ -4710,6 +4727,7 @@
      * right now (preflight), so the question names real numbers.
      */
     function requestStatus(target) {
+        if (target === 'open') { resendRules(); }
         flush();
         whenIdle(function () {
             if (target === 'open' && (hasKeys(held) || hasKeys(failed))) { showUnsaved(); return; }
