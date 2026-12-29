@@ -640,6 +640,9 @@ class SurveyResponse
             "INSERT IGNORE INTO {$p}survey_participation (survey_id, mundane_id)
              SELECT survey_id, {$toId} FROM {$p}survey_participation WHERE mundane_id = {$fromId}",
             "DELETE FROM {$p}survey_participation WHERE mundane_id = {$fromId}",
+            // Saved crosstab group sets; one whose name the survivor already uses is dropped.
+            "UPDATE IGNORE {$p}survey_group_set SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
+            "DELETE FROM {$p}survey_group_set WHERE mundane_id = {$fromId}",
         ] as $sql) {
             $this->db->Clear();
             $this->exec($sql);

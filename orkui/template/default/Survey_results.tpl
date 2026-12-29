@@ -181,6 +181,9 @@ foreach (($_svr_xt_targets >= 1 ? ($SplitAwards ?? []) : []) as $_a) {
 			<div class="svr-actions-links">
 				<a class="svr-hdr-link" href="<?=UIR?>Survey/build/<?=$_svr_id?>"><i class="fas fa-pen-to-square" aria-hidden="true"></i> Builder</a>
 				<a class="svr-hdr-link" href="<?=UIR?>Survey/take/<?=$_svr_id?>/preview"><i class="fas fa-eye" aria-hidden="true"></i> Preview</a>
+<?php if (array_intersect(array_column($_svr_js_qs, 'type'), $CrosstabTypes ?? [])) : ?>
+				<a class="svr-hdr-link" id="svr-crosstabs" href="<?=UIR?>Survey/crosstabs/<?=$_svr_id?>"><i class="fas fa-table-cells" aria-hidden="true"></i> Crosstabs</a>
+<?php endif; ?>
 			</div>
 <?php endif; ?>
 			<div class="svr-actions-main">
@@ -352,56 +355,18 @@ foreach (($_svr_xt_targets >= 1 ? ($SplitAwards ?? []) : []) as $_a) {
 <?php endif; ?>
 
 <?php if (!$_svr_shared && ($_svr_show_crosstab || $_svr_split_awards)) : /* No cross-tab for a shared viewer: group g across two views isolates the remainder respondents in g (the server drops it too). */ ?>
-					<div class="svr-field">
-						<label class="svr-field-label" for="svr-crosstab">Split results by</label>
-						<select class="sv-select" id="svr-crosstab" aria-describedby="svr-crosstab-hint">
-							<option value="">Don&rsquo;t split</option>
-<?php if ($_svr_split_awards) : ?>
-							<optgroup label="About the player">
-								<option value="p:tenure">Years played</option>
-								<option value="p:kingdom">Kingdom</option>
-								<option value="p:knighthood">Knighthood</option>
-								<option value="p:award">An award&hellip;</option>
-							</optgroup>
-<?php endif; ?>
-<?php if ($_svr_show_crosstab) : ?>
-							<optgroup label="A question in this survey">
-<?php foreach ($_svr_crosstab as $_c) : ?>
-							<option value="<?=(int) $_c['question_id']?>">Q<?=(int) $_c['num']?> &middot; <?=htmlspecialchars($_c['prompt'] !== '' ? $_c['prompt'] : ('Question ' . $_c['question_id']))?></option>
-<?php endforeach; ?>
-							</optgroup>
-<?php endif; ?>
-						</select>
-						<p class="svr-field-hint" id="svr-crosstab-hint">Breaks the choice, rating and recommendation (NPS) charts down by group.</p>
-<?php if ($_svr_split_awards) : ?>
-						<div class="svr-split-opts" id="svr-split-award-wrap" hidden>
-							<label class="svr-field-label" for="svr-split-award">Award</label>
-							<select class="sv-select" id="svr-split-award" data-aw-placeholder="Choose an award&hellip;">
-								<option value="">Choose an award&hellip;</option>
-<?php foreach ($_svr_split_awards as $_g => $_list) : ?>
-								<optgroup label="<?=htmlspecialchars($_g)?>">
-<?php 	foreach ($_list as $_a) : ?>
-									<option value="<?=htmlspecialchars($_a['key'])?>"<?=$_a['key'][0] === 'a' ? ' data-award-id="' . (int) substr($_a['key'], 1) . '"' : ''?><?=$_a['ladder'] ? ' data-is-ladder="1"' : ''?><?=$_g === 'Knighthoods' ? ' data-knight="1"' : ''?>><?=htmlspecialchars($_a['name'])?></option>
-<?php 	endforeach; ?>
-								</optgroup>
-<?php endforeach; ?>
-							</select>
-						</div>
-						<div class="svr-split-opts" id="svr-split-cuts-wrap" hidden>
-							<label class="svr-field-label" for="svr-split-cuts">Start a new group at rank</label>
-							<input type="text" class="sv-input" id="svr-split-cuts" value="4, 8" autocomplete="off" aria-describedby="svr-split-cuts-hint">
-							<p class="svr-field-hint" id="svr-split-cuts-hint" aria-live="polite"></p>
-						</div>
-						<div class="svr-split-opts" id="svr-split-knights-wrap" hidden>
-							<label class="svr-field-label" for="svr-split-knights">Knights</label>
-							<select class="sv-select" id="svr-split-knights">
-								<option value="none">Not separated</option>
-								<option value="any">One knights group</option>
-								<option value="each">A group per knighthood</option>
-							</select>
-						</div>
-<?php endif; ?>
-					</div>
+<?php
+	$_sp = [
+		'id'        => 'svr-crosstab',
+		'prefix'    => 'svr-split',
+		'label'     => 'Split results by',
+		'none'      => 'Don&rsquo;t split',
+		'hint'      => 'Breaks the choice, rating and recommendation (NPS) charts down by group. For two splits at once, or a table, use Crosstabs at the top of the page.',
+		'awards'    => $_svr_split_awards,
+		'questions' => $_svr_show_crosstab ? $_svr_crosstab : [],
+	];
+	include __DIR__ . '/_survey_split_field.tpl';
+?>
 <?php endif; ?>
 
 <?php if (!$_svr_shared) : ?>
@@ -565,6 +530,7 @@ try { delete window.__svPrevHighcharts; } catch (e) { window.__svPrevHighcharts 
 <?php if ($_svr_split_awards) : /* awInitPicker(); every page section in revised.js guards on its own config */ ?>
 <script src="<?=HTTP_TEMPLATE?>revised-frontend/script/revised.js?v=<?=filemtime(DIR_TEMPLATE . 'revised-frontend/script/revised.js')?>"></script>
 <?php endif; ?>
+<script src="<?=HTTP_TEMPLATE?>default/script/survey-split.js?v=<?=filemtime(__DIR__ . '/script/survey-split.js')?>"></script>
 <script src="<?=HTTP_TEMPLATE?>default/script/survey-results.js?v=<?=filemtime(__DIR__ . '/script/survey-results.js')?>"></script>
 
 <?php endif; ?>

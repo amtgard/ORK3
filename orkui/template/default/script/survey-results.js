@@ -1546,68 +1546,8 @@
 
     /* ---- Player splits (SurveyPlayerSplit on the server) ---- */
 
-    /* "4, 8" => [4, 8]: the ranks that start a new group, as the server
-       normalizes them. Five knighthoods beside the ranks leave room for three
-       rank groups (the charts draw MAX_SERIES). */
-    function parseCuts(text, knights) {
-        var cuts = [];
-        (String(text).match(/\d+/g) || []).forEach(function (t) {
-            var v = parseInt(t, 10);
-            if (v >= 1 && v <= 99 && cuts.indexOf(v) === -1) { cuts.push(v); }
-        });
-        cuts.sort(function (a, b) { return a - b; });
-        return (cuts.length ? cuts : [4, 8]).slice(0, knights === 'each' ? 2 : 7);
-    }
-
-    function cutsPreview(cuts) {
-        return [0].concat(cuts).map(function (min, i, all) {
-            if (i === all.length - 1) { return min + ' or more'; }
-            var max = all[i + 1] - 1;
-            return max === min ? String(min) : min + '–' + max;
-        }).join(', ');
-    }
-
-    function readSplit() {
-        var by = String(($('svr-crosstab') || {}).value || '');
-        if (by.slice(0, 2) !== 'p:' || !$('svr-split-award')) { return null; }
-        var split = { by: by.slice(2) };
-        var knights = $('svr-split-knights').value;
-        if (split.by === 'knighthood') { split.knights = knights === 'each' ? 'each' : 'any'; }
-        if (split.by === 'award') {
-            split.award = $('svr-split-award').value;
-            split.knights = $('svr-split-knights-wrap').hidden ? 'none' : knights;
-            split.cuts = parseCuts($('svr-split-cuts').value, split.knights);
-        }
-        return split;
-    }
-
-    /* Show only the options the picked split uses. */
-    function syncSplit() {
-        if (!$('svr-split-award')) { return; }
-        var by = $('svr-crosstab').value;
-        var opt = $('svr-split-award').selectedOptions[0];
-        var award = by === 'p:award';
-        var kn = $('svr-split-knights');
-        $('svr-split-award-wrap').hidden = !award;
-        $('svr-split-cuts-wrap').hidden = !(award && opt && opt.hasAttribute('data-is-ladder'));
-        $('svr-split-knights-wrap').hidden = !(by === 'p:knighthood' ||
-            (award && opt && opt.value && !opt.hasAttribute('data-knight')));
-        /* A knighthood split always has a "No knighthood" group beside it. */
-        kn.options[0].hidden = kn.options[0].disabled = by === 'p:knighthood';
-        if (by === 'p:knighthood' && kn.value === 'none') { kn.value = 'any'; }
-        $('svr-split-cuts-hint').textContent = 'Groups: ' + cutsPreview(parseCuts($('svr-split-cuts').value, kn.value));
-    }
-
-    function writeSplit(split) {
-        if (!$('svr-split-award')) { return; }
-        split = split || {};
-        var award = $('svr-split-award');
-        var known = Array.prototype.some.call(award.options, function (o) { return o.value === split.award; });
-        award.value = known ? split.award : '';
-        $('svr-split-cuts').value = (Array.isArray(split.cuts) && split.cuts.length ? split.cuts : [4, 8]).join(', ');
-        $('svr-split-knights').value = ['any', 'each'].indexOf(split.knights) !== -1 ? split.knights : 'none';
-        syncSplit();
-    }
+    /* The "Split results by" control (survey-split.js); null when the page has none. */
+    var SPLIT = window.SvSplit ? window.SvSplit.control('svr-crosstab', 'svr-split') : null;
 
     /* Who the groups leave out, with the reason they cannot be placed. */
     function splitNoteText() {
@@ -1636,15 +1576,15 @@
             var v = parseInt(cb.value, 10);
             if (v > 0) { kingdoms.push(v); }
         });
-        var xt = $('svr-crosstab');
-        var split = readSplit();
+        var split = SPLIT ? SPLIT.read() : null;
+        var byQuestion = split && split.by === 'question';
         return {
             kingdom_ids         : kingdoms,
             consent             : ($('svr-consent') || {}).value || 'any',
             date_from           : ($('svr-date-from') || {}).value || null,
             date_to             : ($('svr-date-to') || {}).value || null,
-            crosstab_question_id: xt && xt.value && !split ? parseInt(xt.value, 10) : null,
-            player_split        : split,
+            crosstab_question_id: byQuestion ? split.question_id : null,
+            player_split        : byQuestion ? null : split,
             include_test        : !!($('svr-include-test') || {}).checked
         };
     }
@@ -1674,15 +1614,9 @@
         }
         setDate('svr-date-from', f.date_from || '');
         setDate('svr-date-to', f.date_to || '');
-        var xt = $('svr-crosstab');
-        if (xt) {
-            /* An id the <select> does not offer leaves it on "None" (assigning
-               an unmatched value would blank the select instead). */
-            var want = f.player_split ? 'p:' + f.player_split.by
-                : (f.crosstab_question_id ? String(f.crosstab_question_id) : '');
-            var offered = Array.prototype.some.call(xt.options, function (o) { return o.value === want; });
-            xt.value = offered ? want : '';
-            writeSplit(f.player_split);
+        if (SPLIT) {
+            SPLIT.write(f.player_split ||
+                (f.crosstab_question_id ? { by: 'question', question_id: f.crosstab_question_id } : null));
         }
         if ($('svr-include-test')) { $('svr-include-test').checked = !!f.include_test; }
     }
@@ -1755,6 +1689,14 @@
         if (!a) { return; }
         a.setAttribute('href', UIR + 'Survey/export/' + SURVEY_ID +
             '&filters=' + encodeURIComponent(JSON.stringify(filters)));
+        /* The explorer opens on the same responses and the same split. */
+        var xt = $('svr-crosstabs');
+        if (xt) {
+            var by = filters.player_split ||
+                (filters.crosstab_question_id ? { by: 'question', question_id: filters.crosstab_question_id } : null);
+            xt.setAttribute('href', UIR + 'Survey/crosstabs/' + SURVEY_ID + '#x=' +
+                encodeURIComponent(JSON.stringify({ splits: by ? [by] : [], filters: filters })));
+        }
         var an = $('svr-export-analysis');
         if (an) {
             an.setAttribute('href', UIR + 'Survey/export/' + SURVEY_ID + '&format=analysis' +
@@ -2588,11 +2530,7 @@
 
     function onApply() {
         /* "An award…" with none chosen would silently apply no split. */
-        var aw = $('svr-split-award');
-        if (aw && !$('svr-split-award-wrap').hidden && !aw.value) {
-            (aw._awTrigger || aw).click();
-            return;
-        }
+        if (SPLIT && SPLIT.incomplete()) { SPLIT.openPicker(); return; }
         state.appliedFilters = readFilters();
         syncFilterToggle();
         closePanel(false);
@@ -2936,14 +2874,6 @@
 
     function boot() {
         initDatePickers();
-        if ($('svr-split-award')) {
-            /* The searchable award picker; the plain grouped select still works without it. */
-            if (typeof window.awInitPicker === 'function') { window.awInitPicker($('svr-split-award')); }
-            ['svr-crosstab', 'svr-split-award', 'svr-split-knights'].forEach(function (id) {
-                $(id).addEventListener('change', syncSplit);
-            });
-            $('svr-split-cuts').addEventListener('input', syncSplit);
-        }
         restoreFromUrl();
         initClear();
         initExportMenu();

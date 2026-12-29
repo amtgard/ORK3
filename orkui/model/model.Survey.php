@@ -358,6 +358,39 @@ class Model_Survey extends Model
         return (new SurveyPlayerSplit())->awardChoices($scopeType, $scopeId);
     }
 
+    /** @return string[] Question types the crosstabs explorer tabulates. */
+    public function crosstab_types(): array
+    {
+        return SurveyCrosstab::TYPES;
+    }
+
+    /** The crosstabs explorer's table. */
+    public function crosstab(int $surveyId, $spec): array
+    {
+        return $this->_report()->crosstab($surveyId, $spec);
+    }
+
+    public function crosstab_csv(int $surveyId, $spec): string
+    {
+        return $this->_report()->crosstabCsv($surveyId, $spec);
+    }
+
+    /** @return list<array{id:int,name:string,splits:list<array>}> The player's saved group sets. */
+    public function group_sets(int $uid): array
+    {
+        return (new SurveyCrosstab())->sets($uid);
+    }
+
+    public function save_group_set(int $uid, string $name, $splits): string
+    {
+        return (new SurveyCrosstab())->saveSet($uid, $name, $splits);
+    }
+
+    public function delete_group_set(int $uid, int $setId): void
+    {
+        (new SurveyCrosstab())->deleteSet($uid, $setId);
+    }
+
     public function summary(int $surveyId, array $filters): array
     {
         return $this->_report()->summary($surveyId, $filters);

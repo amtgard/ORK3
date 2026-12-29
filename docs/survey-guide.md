@@ -399,6 +399,28 @@ knows about the people who answered:
 - "Custom Award" and "Custom Title" aren't offered, because each covers thousands of unrelated awards.
 - Only survey managers can split results. A survey with the data gate off has only the question splits.
 
+### Crosstabs: a table, and two splits at once
+
+**Crosstabs** at the top of the results page opens one question as a table: its answers down the
+side, your groups across the top. It opens on the filters and split you had applied. Only survey
+managers can use it.
+
+- **Groups across the top** takes any split from the table above. **Then split each group by** adds a
+  second one, such as years played within each rank of an award. Each group keeps an *All* column
+  beside its breakdown, and *Everyone* is always first.
+- It works for every question except written answers: choices, ratings, NPS, matrix, ranking,
+  pairwise, number and date. Ratings, matrix rows and numbers also show averages.
+- Show **% of group**, **Count** or **Both**. Percentages are of the people in that column who
+  answered the question. A darker cell is a higher percentage.
+- The table redraws as you change things. The page address keeps up, so you can send a table to a
+  co-officer. **Download CSV** gives you the table on screen, with its filters and notes.
+- **Save these groups** keeps your groups under a name, to use on any survey you manage. Saved sets
+  are yours alone. Splits by a question aren't saved, because the question belongs to one survey.
+- A column marked *Hidden* has fewer than 5 answers, or would let someone work out a column that
+  does. Two splits make small groups quickly, so expect more of these on small surveys.
+- Many groups in both splits can make a table too wide to show (the limit is 120 columns). Use fewer
+  groups, or tick only the kingdoms you want to compare.
+
 ### Why a number shows "—"
 
 Completion and response rate show **—** when they can't be measured honestly:

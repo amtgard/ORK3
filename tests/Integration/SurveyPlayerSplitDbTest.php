@@ -128,6 +128,60 @@ final class SurveyPlayerSplitDbTest extends TestCase
         $this->assertSame([], $this->split($sid, ['by' => 'award', 'award' => 'k' . $this->kaIds[1]]));
     }
 
+    public function testExplorerNestsTwoSplits(): void
+    {
+        $kid = $this->kingdom('xt');
+        $pid = $this->park($kid, 'xt');
+        [$sid, $u] = $this->answeredSurvey($kid, $pid, 20);
+        foreach (array_slice($u, 0, 10) as $i => $uid) {
+            $this->award($uid, 21, ['rank' => 5]);
+            if ($i < 5) {
+                $this->award($uid, 17);
+            }
+        }
+        $p = DB_PREFIX;
+        $qid = (int) $this->scalar("SELECT question_id FROM {$p}survey_question WHERE survey_id = {$sid}");
+        $rose = ['by' => 'award', 'award' => 'a21', 'cuts' => [4]];
+        $spec = ['question_id' => $qid, 'splits' => [$rose, ['by' => 'knighthood']]];
+        $t = (new SurveyReport())->crosstab($sid, $spec);
+        $this->assertArrayNotHasKey('error', $t);
+        $this->assertSame(20, $t['responses']);
+        $this->assertSame(['0–3', '4 or more'], array_column($t['groups'], 'label'));
+        $this->assertSame(['Everyone', 'All', 'Knights', 'No knighthood', 'All', 'Knights', 'No knighthood'], array_column($t['columns'], 'label'));
+        $this->assertSame([20, 10, 0, 10, 10, 5, 5], array_column($t['columns'], 'n'));
+        $this->assertStringContainsString('"4 or more / Knights (count)"', (new SurveyReport())->crosstabCsv($sid, $spec));
+
+        $bad = (new SurveyReport())->crosstab($sid, ['question_id' => $qid, 'splits' => [['by' => 'award', 'award' => 'a999999']]]);
+        $this->assertArrayHasKey('error', $bad);
+        $few = (new SurveyReport())->crosstab($sid, ['question_id' => $qid, 'filters' => ['consent' => 'partial']]);
+        $this->assertArrayHasKey('error', $few, 'too few responses under a filter');
+    }
+
+    public function testGroupSetsBelongToOnePlayer(): void
+    {
+        $kid = $this->kingdom('sets');
+        $pid = $this->park($kid, 'sets');
+        [$me, $other] = [$this->player('me', $pid, $kid), $this->player('other', $pid, $kid)];
+        $x = new SurveyCrosstab();
+        $tenure = [['by' => 'tenure']];
+        $this->assertNotSame('', $x->saveSet($me, '  ', $tenure));
+        $this->assertNotSame('', $x->saveSet($me, 'Q', [['by' => 'question', 'question_id' => 1]]), 'question splits do not travel');
+        $this->assertSame('', $x->saveSet($me, "Bob's \\ set", $tenure));
+        $this->assertSame('', $x->saveSet($me, "Bob's \\ set", [['by' => 'kingdom'], ['by' => 'tenure']]), 'same name replaces');
+        $mine = $x->sets($me);
+        $this->assertSame(["Bob's \\ set"], array_column($mine, 'name'));
+        $this->assertCount(2, $mine[0]['splits']);
+
+        $x->deleteSet($other, $mine[0]['id']);
+        $this->assertCount(1, $x->sets($me), 'not theirs to delete');
+        (new SurveyResponse())->mergePlayer($me, $other);
+        $this->assertSame([], $x->sets($me));
+        $moved = $x->sets($other);
+        $this->assertCount(1, $moved);
+        $x->deleteSet($other, $moved[0]['id']);
+        $this->assertSame([], $x->sets($other));
+    }
+
     public function testMergeMovesLinkedResponsesToTheSurvivor(): void
     {
         $kid = $this->kingdom('merge');

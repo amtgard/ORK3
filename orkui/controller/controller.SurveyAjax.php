@@ -790,6 +790,38 @@ class Controller_SurveyAjax extends Controller
         ]);
     }
 
+    /** The crosstabs explorer's table (Survey/crosstabs/{id}), managers only. */
+    public function crosstab($p = null)
+    {
+        $uid      = $this->requireLogin();
+        $surveyId = (int) ($_POST['SurveyId'] ?? 0);
+        $this->requireManage($uid, $surveyId);
+        session_write_close();
+        $table = $this->Survey->crosstab($surveyId, $this->jsonField('Spec', []));
+        if (isset($table['error'])) {
+            $this->jsonOut(['status' => 1, 'error' => $table['error']]);
+        }
+        $this->jsonOut(['status' => 0, 'table' => $table]);
+    }
+
+    /** Saved group sets belong to the player, not to a survey. */
+    public function group_set_save($p = null)
+    {
+        $uid   = $this->requireLogin();
+        $error = $this->Survey->save_group_set($uid, (string) ($_POST['Name'] ?? ''), $this->jsonField('Splits', []));
+        if ($error !== '') {
+            $this->jsonOut(['status' => 1, 'error' => $error]);
+        }
+        $this->jsonOut(['status' => 0, 'sets' => $this->Survey->group_sets($uid)]);
+    }
+
+    public function group_set_delete($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->Survey->delete_group_set($uid, (int) ($_POST['GroupSetId'] ?? 0));
+        $this->jsonOut(['status' => 0, 'sets' => $this->Survey->group_sets($uid)]);
+    }
+
     public function rows($p = null)
     {
         $uid      = $this->requireLogin();

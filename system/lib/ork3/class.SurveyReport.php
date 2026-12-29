@@ -1261,6 +1261,127 @@ class SurveyReport
     }
 
     /**
+     * The crosstabs explorer's table (SurveyCrosstab), managers only. Reads the
+     * same response set, groups and small-group rule as aggregate().
+     *
+     * @param array|string $spec SurveyCrosstab::normalize() input
+     * @return array the table, or {error}
+     */
+    public function crosstab(int $surveyId, $spec): array
+    {
+        $surveyId = (int)$surveyId;
+        $spec = SurveyCrosstab::normalize($spec);
+        return $this->cached('crosstab', $surveyId, $spec, function () use ($surveyId, $spec): array {
+            return $this->buildCrosstab($surveyId, $spec);
+        });
+    }
+
+    private function buildCrosstab(int $surveyId, array $spec): array
+    {
+        $questions = $this->questions($surveyId);
+        $q = $questions[$spec['question_id']] ?? null;
+        if ($q === null || !in_array($q['type'], SurveyCrosstab::TYPES, true)) {
+            return ['error' => 'Choose a question to tabulate.'];
+        }
+        $f = $spec['filters'];
+        $where = $this->reportWhere($surveyId, $f);
+        $ids = [];
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT r.response_id FROM ' . DB_PREFIX . 'survey_response r WHERE ' . $where);
+        while ($rs && $rs->Next()) {
+            $ids[(int)$rs->response_id] = true;
+        }
+        if (self::isSuppressed(self::isNarrowing($f), count($ids))) {
+            return ['error' => 'Too few responses match these filters to show (fewer than ' . self::MIN_CELL . ').'];
+        }
+
+        $options = $this->options($surveyId);
+        $answers = $this->answerRows($surveyId, $f);
+        $survey = $this->surveyRow($surveyId);
+        $partitions = [];
+        foreach ($spec['splits'] as $s) {
+            $p = null;
+            if ($s['by'] === 'question') {
+                $by = $questions[$s['question_id']] ?? null;
+                if ($by !== null && in_array($by['type'], self::CROSSTAB_SOURCES, true)) {
+                    $p = $this->crosstabPartitions($by, $options, $answers);
+                    $grouped = [];
+                    foreach ($p['groups'] as $g) {
+                        $grouped += $g['response_ids'];
+                    }
+                    $p['excluded'] = count(array_diff_key($ids, $grouped));
+                    $p['prompt'] = "\u{201C}" . $p['prompt'] . "\u{201D}";
+                }
+            } elseif ($survey !== null) {
+                $p = (new SurveyPlayerSplit())->partition($s, $where, (string)$survey['scope_type'], (int)$survey['scope_id']);
+            }
+            if ($p === null) {
+                return ['error' => $s['by'] === 'award'
+                    ? 'That award is not one this survey can be split by.'
+                    : 'This survey can no longer be split that way.'];
+            }
+            $partitions[] = $p;
+        }
+
+        $width = 1;
+        if ($partitions) {
+            $width += count($partitions[0]['groups']) * (isset($partitions[1]) ? 1 + count($partitions[1]['groups']) : 1);
+        }
+        if ($width > SurveyCrosstab::MAX_COLUMNS) {
+            return ['error' => 'That makes ' . $width . ' columns, too many to read. Use fewer groups, or tick just the kingdoms you want to compare.'];
+        }
+
+        $table = SurveyCrosstab::build($q, $answers[$q['question_id']] ?? [], $options[$q['question_id']] ?? [], $partitions);
+        return $table + [
+            'question'  => ['question_id' => $q['question_id'], 'type' => $q['type'], 'prompt' => $q['prompt']],
+            'responses' => count($ids),
+            'splits'    => array_column($partitions, 'prompt'),
+            'filters'   => $this->filterLabels($f),
+            'notes'     => SurveyCrosstab::notes($q['type'], $spec['splits'], $partitions, in_array(true, array_column($table['columns'], 'hidden'), true)),
+        ];
+    }
+
+    /** @return list<string> the applied filters in words, for the crosstab's caption and CSV */
+    private function filterLabels(array $f): array
+    {
+        $out = [];
+        if ($f['kingdom_ids']) {
+            $names = [];
+            $this->db->Clear();
+            $rs = $this->db->DataSet(
+                'SELECT name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id IN (' . implode(',', array_map('intval', $f['kingdom_ids'])) . ') ORDER BY name'
+            );
+            while ($rs && $rs->Next()) {
+                $names[] = (string)$rs->name;
+            }
+            $out[] = 'Kingdom: ' . implode(', ', $names);
+        }
+        if ($f['consent'] !== 'any') {
+            $out[] = 'Privacy choice: ' . $f['consent'];
+        }
+        foreach (['date_from' => 'Submitted from', 'date_to' => 'Submitted to'] as $k => $label) {
+            if ($f[$k] !== null) {
+                $out[] = $label . ' ' . date('F j, Y', strtotime($f[$k]));
+            }
+        }
+        if ($f['include_test']) {
+            $out[] = 'Test responses included';
+        }
+        return $out;
+    }
+
+    /** The crosstab as a CSV file. */
+    public function crosstabCsv(int $surveyId, $spec): string
+    {
+        $table = $this->crosstab($surveyId, $spec);
+        $survey = $this->surveyRow($surveyId);
+        $rows = isset($table['error'])
+            ? [[$table['error']]]
+            : SurveyCrosstab::csvRows($table, (string)($survey['title'] ?? ''));
+        return "\xEF\xBB\xBF" . implode('', array_map([self::class, 'csvLine'], $rows));
+    }
+
+    /**
      * PURE. One cross-tab group. A group of 1..MIN_CELL-1 answers would show a
      * handful of identifiable people's answers, so it is returned with no
      * aggregate at all (review #4). An empty group is safe and stays n=0.
