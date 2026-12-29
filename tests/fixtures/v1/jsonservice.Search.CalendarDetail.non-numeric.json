@@ -1,0 +1,27 @@
+{
+    "request": {
+        "Action": "Search/CalendarDetail",
+        "event_calendardetail_id": "{id:detail}abc"
+    },
+    "problems": [],
+    "payload": {
+        "EventId": "{int:event}",
+        "AtParkId": "{int:park}",
+        "Current": 1,
+        "Price": 5,
+        "EventStart": "2025-03-15 10:00:00",
+        "EventEnd": "2025-03-15 18:00:00",
+        "Description": "{TAG}%20description",
+        "Url": "",
+        "UrlName": "",
+        "Address": "",
+        "Province": "Testshire",
+        "PostalCode": "",
+        "City": "Fixtureville",
+        "Country": "US",
+        "MapUrl": "",
+        "MapUrlName": "",
+        "Location": "",
+        "EventType": null
+    }
+}

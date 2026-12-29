@@ -1,0 +1,13 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "V1EnvelopeProbe/Scalar"
+        }
+    },
+    "response": {
+        "Result": "plain",
+        "Status": true,
+        "Code": 0
+    }
+}

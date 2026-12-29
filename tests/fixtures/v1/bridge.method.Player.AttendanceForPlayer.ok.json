@@ -1,0 +1,72 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Player/AttendanceForPlayer",
+            "request": {
+                "MundaneId": "{int:member}"
+            }
+        }
+    },
+    "response": {
+        "Attendance": [
+            {
+                "AttendanceId": "{int:eventAttendance}",
+                "EnteredById": "{int:officer}",
+                "EnteredBy": "{TAG} Officer",
+                "EnteredAt": "{volatile}",
+                "EntryMethod": "manual",
+                "MundaneId": "{int:member}",
+                "ClassId": 5,
+                "Date": "2025-03-16",
+                "ParkId": "{int:park}",
+                "KingdomId": "{int:kingdom}",
+                "EventId": "{int:event}",
+                "EventCalendarDetailId": "{int:detail}",
+                "EventParkId": "{int:park}",
+                "EventKingdomId": "{int:kingdom}",
+                "EventParkName": "{TAG} Park",
+                "EventKingdomName": "{TAG} Kingdom",
+                "Credits": 1,
+                "Flavor": "",
+                "ClassName": "Bard",
+                "ParkName": "{TAG} Park",
+                "KingdomName": "{TAG} Kingdom",
+                "EventName": "{TAG} Event",
+                "Online": 0
+            },
+            {
+                "AttendanceId": "{int:attendance}",
+                "EnteredById": "{int:officer}",
+                "EnteredBy": "{TAG} Officer",
+                "EnteredAt": "{volatile}",
+                "EntryMethod": "manual",
+                "MundaneId": "{int:member}",
+                "ClassId": 1,
+                "Date": "2025-03-15",
+                "ParkId": "{int:park}",
+                "KingdomId": "{int:kingdom}",
+                "EventId": 0,
+                "EventCalendarDetailId": 0,
+                "EventParkId": null,
+                "EventKingdomId": null,
+                "EventParkName": null,
+                "EventKingdomName": null,
+                "Credits": 1,
+                "Flavor": "",
+                "ClassName": "Anti-Paladin",
+                "ParkName": "{TAG} Park",
+                "KingdomName": "{TAG} Kingdom",
+                "EventName": null,
+                "Online": 0
+            }
+        ],
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

@@ -1,0 +1,43 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Park/GetParkDetails",
+            "request": {
+                "ParkId": "{int:park}"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "KingdomId": "{int:kingdom}",
+        "ParkId": "{int:park}",
+        "ParkName": "{TAG} Park",
+        "Abbreviation": "VP",
+        "HasHeraldry": 0,
+        "HasBanner": 0,
+        "BannerShowLogo": 1,
+        "BannerVignette": 1,
+        "BannerOffsetX": 50,
+        "BannerOffsetY": 50,
+        "ParkTitleId": 1,
+        "ParkTitle": "Outpost",
+        "Active": "Active",
+        "Address": "",
+        "City": "Fixtureville",
+        "Province": "Testshire",
+        "PostalCode": "",
+        "Url": "",
+        "MapUrl": "",
+        "Directions": "",
+        "Description": "",
+        "GoogleGeocode": "",
+        "Location": "",
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

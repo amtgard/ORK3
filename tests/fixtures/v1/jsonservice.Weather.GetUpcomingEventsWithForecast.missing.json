@@ -1,0 +1,19 @@
+{
+    "request": {
+        "Action": "Weather/GetUpcomingEventsWithForecast"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. Token"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. Token:string"
+        }
+    ],
+    "payload": {
+        "raw": "<string>"
+    },
+    "threw": "TypeError: WeatherService::GetUpcomingEventsWithForecast(): Argument #2 ($days) must be of type int, null given,"
+}

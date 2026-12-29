@@ -1,0 +1,21 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "Weather/GetForecastForPark"
+    },
+    "problems": [],
+    "payload": [
+        [
+            "Token",
+            "string"
+        ],
+        [
+            "parkId",
+            "numeric"
+        ],
+        [
+            "date",
+            "string"
+        ]
+    ]
+}

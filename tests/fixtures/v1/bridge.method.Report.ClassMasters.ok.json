@@ -1,0 +1,37 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Report/ClassMasters",
+            "request": {
+                "KingdomId": "{int:kingdom}"
+            }
+        }
+    },
+    "response": {
+        "Awards": [
+            {
+                "MundaneId": "{int:member}",
+                "Persona": "{TAG} Member",
+                "Date": "2025-03-15",
+                "ParkId": "{int:park}",
+                "KingdomId": "{int:kingdom}",
+                "ParentKingdomId": null,
+                "ParkName": "{TAG} Park",
+                "KingdomName": "{TAG} Kingdom",
+                "Rank": 1,
+                "AwardName": "{TAG} Paragon",
+                "LastAttended": "2025-03-16",
+                "Suspended": 0,
+                "IsLegend": 0
+            }
+        ],
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

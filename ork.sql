@@ -533,7 +533,7 @@ CREATE TABLE IF NOT EXISTS `ork_mundane` (
   `email` varchar(165) NOT NULL,
   `park_id` int(11) NOT NULL,
   `kingdom_id` int(11) NOT NULL,
-  `token` varchar(35) NOT NULL,
+  `token` varchar(64) NOT NULL,
   `modified` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `restricted` tinyint(1) NOT NULL DEFAULT '0',
   `waivered` tinyint(1) NOT NULL DEFAULT '0',
@@ -571,7 +571,7 @@ DROP TABLE IF EXISTS `ork_session`;
 CREATE TABLE IF NOT EXISTS `ork_session` (
   `session_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `mundane_id` INT UNSIGNED NOT NULL,
-  `token`      VARCHAR(35)  NOT NULL,
+  `token`      VARCHAR(64)  NOT NULL,
   `created`    DATETIME     NOT NULL,
   `last_seen`  DATETIME     NOT NULL,
   `expires`    DATETIME     NOT NULL,

@@ -1,0 +1,53 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Park/PlayAmtgard",
+            "request": {
+                "latitude": -54.28,
+                "longitude": -36.5,
+                "start": "2025-03-10",
+                "end": "2025-03-17",
+                "distance": 5
+            }
+        }
+    },
+    "response": {
+        "ParkDays": [
+            {
+                "ParkdayId": "{int:parkday}",
+                "KingdomId": "{int:kingdom}",
+                "ParkId": "{int:park}",
+                "ParkName": "{TAG} Park",
+                "KingdomName": "{TAG} Kingdom",
+                "Recurrence": "weekly",
+                "WeekOfMonth": 0,
+                "WeekDay": "Saturday",
+                "MonthDay": 0,
+                "Time": "11:00:00",
+                "Purpose": "park-day",
+                "Description": "{TAG} day",
+                "AlternateLocation": 0,
+                "Address": "",
+                "City": "",
+                "Province": "",
+                "PostalCode": "",
+                "GoogleGeocode": "",
+                "Latitude": -54.28,
+                "Longitude": -36.5,
+                "Location": "",
+                "MapUrl": "",
+                "LocationUrl": "",
+                "Distance": 0,
+                "NextDay": "2025-03-15"
+            }
+        ],
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

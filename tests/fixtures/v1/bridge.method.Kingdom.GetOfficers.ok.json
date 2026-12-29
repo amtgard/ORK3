@@ -1,0 +1,43 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Kingdom/GetOfficers",
+            "request": {
+                "KingdomId": "{int:kingdom}",
+                "Token": "{token:officer}"
+            }
+        }
+    },
+    "response": {
+        "Officers": [
+            {
+                "AuthorizationId": "{int:authorization}",
+                "MundaneId": "{int:officer}",
+                "ParkId": 0,
+                "KingdomId": "{int:kingdom}",
+                "EventId": 0,
+                "UnitId": 0,
+                "Role": "create",
+                "ParkName": null,
+                "KingdomName": "{TAG} Kingdom",
+                "EventName": null,
+                "UnitName": null,
+                "Restricted": 0,
+                "UserName": "{tag}officer",
+                "GivenName": "Fixture",
+                "Surname": "Officer",
+                "Persona": "{TAG} Officer",
+                "OfficerId": "{int:kingdomOfficer}",
+                "OfficerRole": "Monarch"
+            }
+        ],
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

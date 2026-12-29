@@ -1,0 +1,29 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Report/RecentParkAttendees",
+            "request": {
+                "ParkId": "{int:park}"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Attendees": [
+            {
+                "MundaneId": "{int:officer}",
+                "Persona": "{TAG} Officer",
+                "ClassId": 4,
+                "ClassName": "Barbarian",
+                "LastSignIn": "{volatile}"
+            }
+        ],
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

@@ -1,0 +1,13 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "EraPhoenice/GetDate"
+    },
+    "problems": [],
+    "payload": [
+        [
+            "date",
+            "string"
+        ]
+    ]
+}

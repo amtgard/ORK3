@@ -1,0 +1,14 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "SearchService/Event",
+            "name": "{TAG}nothing"
+        }
+    },
+    "response": {
+        "Result": [],
+        "Status": true,
+        "Code": 0
+    }
+}

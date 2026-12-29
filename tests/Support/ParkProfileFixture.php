@@ -241,7 +241,7 @@ final class ParkProfileFixture
             $username . '@example.test',
             $parkId,
             $kingdomId,
-            $token,
+            SessionTokenDigest::digest_token($token),
             $templateId,
         ]);
 
@@ -264,6 +264,6 @@ final class ParkProfileFixture
         $this->pdo->prepare(
             'INSERT IGNORE INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)
              VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 72 HOUR))'
-        )->execute([$mundaneId, $token]);
+        )->execute([$mundaneId, SessionTokenDigest::digest_token($token)]);
     }
 }

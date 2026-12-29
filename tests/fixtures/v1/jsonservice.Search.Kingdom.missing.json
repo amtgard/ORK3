@@ -1,0 +1,16 @@
+{
+    "request": {
+        "Action": "Search/Kingdom"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. name"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. name:string"
+        }
+    ],
+    "payload": "<list>"
+}

@@ -1,0 +1,38 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "SearchService/Event",
+            "name": "{TAG}"
+        }
+    },
+    "response": {
+        "Result": [
+            {
+                "EventId": "{int:event}",
+                "Name": "{TAG} Event",
+                "KingdomId": "{int:kingdom}",
+                "KingdomName": "{TAG} Kingdom",
+                "ParkId": "{int:park}",
+                "ParkName": "{TAG} Park",
+                "Persona": null,
+                "UnitName": null,
+                "NextDate": "2025-03-15 10:00:00",
+                "NextDetailId": "{int:detail}",
+                "ShortDescription": "{TAG} description",
+                "HasHeraldry": 0,
+                "HasBanner": 0,
+                "BannerShowLogo": 1,
+                "BannerVignette": 1,
+                "BannerOffsetX": 50,
+                "BannerOffsetY": 50,
+                "RsvpGoing": 0,
+                "RsvpInterested": 0,
+                "RsvpTotal": 0,
+                "EventType": ""
+            }
+        ],
+        "Status": true,
+        "Code": 0
+    }
+}

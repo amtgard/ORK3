@@ -7,8 +7,6 @@
             "orkservice"
         ],
         "excludes": [
-            "AuthorizationService.testrig.php",
-            "AuthorizationService.testrig.sql",
             "*.test.php",
             "*.testrig.php"
         ]

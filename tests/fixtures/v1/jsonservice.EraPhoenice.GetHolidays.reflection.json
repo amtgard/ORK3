@@ -1,0 +1,8 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "EraPhoenice/GetHolidays"
+    },
+    "problems": [],
+    "payload": []
+}

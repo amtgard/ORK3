@@ -1,0 +1,20 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Player/SetImage",
+            "request": {
+                "MundaneId": "{int:subject}",
+                "Token": "{token:clerk}"
+            }
+        }
+    },
+    "response": {
+        "Status": 0,
+        "Error": "Success",
+        "Detail": null,
+        "Code": 1,
+        "Details": "The status indicated failure but no code was returned.",
+        "Trace": ""
+    }
+}

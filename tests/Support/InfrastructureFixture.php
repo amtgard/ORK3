@@ -83,7 +83,7 @@ final class InfrastructureFixture
     public function rotateToken(int $mundaneId, string $newToken): void
     {
         $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET token = ? WHERE mundane_id = ?')
-            ->execute([$newToken, $mundaneId]);
+            ->execute([SessionTokenDigest::digest_token($newToken), $mundaneId]);
         // Keep the authoritative session store in step with the rotated token.
         $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = ?')
             ->execute([$mundaneId]);
@@ -208,7 +208,7 @@ final class InfrastructureFixture
             $username . '@example.test',
             $parkId,
             $kingdomId,
-            $token,
+            SessionTokenDigest::digest_token($token),
             $templateId,
         ]);
 
@@ -232,6 +232,6 @@ final class InfrastructureFixture
         $this->pdo->prepare(
             'INSERT IGNORE INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)
              VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 72 HOUR))'
-        )->execute([$mundaneId, $token]);
+        )->execute([$mundaneId, SessionTokenDigest::digest_token($token)]);
     }
 }

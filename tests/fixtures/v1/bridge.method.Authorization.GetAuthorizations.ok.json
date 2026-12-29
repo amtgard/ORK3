@@ -1,0 +1,29 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Authorization/GetAuthorizations",
+            "request": {
+                "MundaneId": "{int:officer}"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Authorizations": [
+            {
+                "AuthorizationId": "{int:authorization}",
+                "Type": "Kingdom",
+                "Id": "{int:kingdom}",
+                "Role": "create",
+                "Detail": null
+            }
+        ],
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

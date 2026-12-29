@@ -27,54 +27,8 @@ set_error_handler(static function (int $errno, string $errstr): bool {
 // Host-side PHPUnit runs without the memcached extension or daemon. Production
 // code constructs Ghettocache unconditionally during startup.
 if (!class_exists('Memcached', false)) {
-    class Memcached
-    {
-        public function addServer($host, $port): bool
-        {
-            return true;
-        }
-
-        public function get(string $key): mixed
-        {
-            return false;
-        }
-
-        public function set(string $key, mixed $value, int $expiration = 0): bool
-        {
-            return true;
-        }
-
-        public function delete(string $key): bool
-        {
-            return true;
-        }
-
-        // Mirrors the extension's result code for add() on an existing key.
-        public const RES_NOTSTORED = 14;
-
-        /** Nothing is ever stored here, so a key never exists already. */
-        public function add(string $key, mixed $value, int $expiration = 0): bool
-        {
-            return true;
-        }
-
-        /** No counters: false, as the extension answers for a missing key. */
-        public function increment(string $key, int $offset = 1): int|false
-        {
-            return false;
-        }
-
-        public function getResultCode(): int
-        {
-            return 0;
-        }
-
-        /** @return array<string, array<string, int>> */
-        public function getStats(): array
-        {
-            return ['localhost:11211' => ['time' => time()]];
-        }
-    }
+    require_once __DIR__ . '/Support/MemcachedStub.php';
+    class_alias(MemcachedStub::class, 'Memcached');
 }
 
 require_once ORK3_ROOT . '/startup.php';
@@ -115,6 +69,14 @@ require_once DIR_UI . 'model/model.Award.php';
 require_once DIR_UI . 'model/model.Scrollery.php';
 require_once DIR_UI . 'controller/controller.PlayerAjax.php';
 require_once DIR_SERVICE . 'Common.definitions.php';
+
+// v2 API: autoloader only (startup.php is already loaded above, and
+// orkservice/Api/bootstrap.php must not replace this suite's handler).
+require_once ORK3_ROOT . '/orkservice/Api/autoload.php';
+// API fixtures and ApiTestCase added by later tasks register themselves here.
+foreach (glob(__DIR__ . '/Support/Api*.php') ?: [] as $f) {
+    require_once $f;
+}
 
 /**
  * Whether the configured test database (sandbox) accepts connections.

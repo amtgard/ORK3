@@ -16,11 +16,14 @@ class Dangeraudit extends Ork3
     // can get it wrong.
     // Listed in normalized form: lower-cased with underscores and dashes removed,
     // which is how scrub() compares them.
-    private static $REDACTED_KEYS = [
+    // Also read by ApiAudit::write_event (API v2), so there is one list. Constants
+    // are not callable through the JSON bridge, so this exposes nothing on v1.
+    public const REDACTED_KEYS = [
         'token', 'password', 'passwordconfirm', 'confirmpassword', 'newpassword',
         'oldpassword', 'currentpassword', 'appsecret', 'apikey', 'secret',
         'sessionid', 'csrf', 'csrftoken', 'applicationauthorizationkey',
         'appauthkey', 'passwordsalt',
+        'authorization', 'xorkkey', 'secrethash', 'idempotencykey',
     ];
 
     // Recursively drop credential-bearing keys. Matching is case-insensitive and
@@ -41,7 +44,7 @@ class Dangeraudit extends Ork3
         $clean = array();
         foreach ($value as $k => $v) {
             $needle = strtolower(str_replace(array('_', '-'), '', (string)$k));
-            if (in_array($needle, self::$REDACTED_KEYS, true)) {
+            if (in_array($needle, self::REDACTED_KEYS, true)) {
                 $clean[$k] = '[redacted]';
                 continue;
             }

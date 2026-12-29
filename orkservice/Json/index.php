@@ -12,8 +12,6 @@ if (!defined('CONFIG')) {
     $DONOTWEBSERVICE = true;
 }
 
-require_once(DIR_SERVICE . 'Common.SOAP.php');
-
 require_once(DIR_SERVICE.'Common.definitions.php');
 
 $J = new JsonServer(array(

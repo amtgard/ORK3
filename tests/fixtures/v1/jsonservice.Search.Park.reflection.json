@@ -1,0 +1,25 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "Search/Park"
+    },
+    "problems": [],
+    "payload": [
+        [
+            "name",
+            "string"
+        ],
+        [
+            "kingdom_id",
+            "int"
+        ],
+        [
+            "limit",
+            "int"
+        ],
+        [
+            "exclude_kingdom_id",
+            "int"
+        ]
+    ]
+}

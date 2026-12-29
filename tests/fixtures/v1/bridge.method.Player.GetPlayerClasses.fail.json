@@ -1,0 +1,182 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Player/GetPlayerClasses",
+            "request": {
+                "MundaneId": 0
+            }
+        }
+    },
+    "response": {
+        "Classes": {
+            "1": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 1,
+                "ClassName": "Anti-Paladin",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "2": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 2,
+                "ClassName": "Archer",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "3": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 3,
+                "ClassName": "Assassin",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "4": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 4,
+                "ClassName": "Barbarian",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "5": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 5,
+                "ClassName": "Bard",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "6": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 6,
+                "ClassName": "Color",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "7": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 7,
+                "ClassName": "Druid",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "8": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 8,
+                "ClassName": "Healer",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "9": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 9,
+                "ClassName": "Monk",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "10": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 10,
+                "ClassName": "Monster",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "11": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 11,
+                "ClassName": "Paladin",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "12": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 12,
+                "ClassName": "Peasant",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "14": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 14,
+                "ClassName": "Reeve",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "15": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 15,
+                "ClassName": "Scout",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "16": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 16,
+                "ClassName": "Warrior",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            },
+            "17": {
+                "ClassReconciliationId": null,
+                "Reconciled": null,
+                "ClassId": 17,
+                "ClassName": "Wizard",
+                "Weeks": 0,
+                "Attendances": null,
+                "Credits": 0,
+                "BonusCredits": 0
+            }
+        },
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

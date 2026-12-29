@@ -1,0 +1,19 @@
+{
+    "request": {
+        "Action": "EraPhoenice/GetDate"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. date"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. date:string"
+        }
+    ],
+    "payload": {
+        "raw": "<string>"
+    },
+    "threw": "TypeError: EraPhoeniceService::GetDate(): Argument #1 ($date) must be of type string, null given,"
+}

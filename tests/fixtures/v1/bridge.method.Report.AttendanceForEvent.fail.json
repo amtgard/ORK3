@@ -1,0 +1,42 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Report/AttendanceForEvent",
+            "request": []
+        }
+    },
+    "response": {
+        "Attendance": {
+            "<list of rows with keys>": [
+                "AttendanceId",
+                "EnteredAt",
+                "EnteredById",
+                "MundaneId",
+                "ClassId",
+                "Date",
+                "ParkId",
+                "KingdomId",
+                "ParentKingdomId",
+                "EventId",
+                "EventCalendarDetailId",
+                "Credits",
+                "KingdomName",
+                "ParkName",
+                "KAbbr",
+                "PAbbr",
+                "UnitName",
+                "Persona",
+                "ClassName",
+                "Online"
+            ]
+        },
+        "Status": {
+            "Status": "<int>",
+            "Error": "<string>",
+            "Detail": "<null>"
+        },
+        "Code": "<int>",
+        "Details": "<string>"
+    }
+}

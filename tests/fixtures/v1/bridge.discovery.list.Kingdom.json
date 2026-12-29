@@ -1,0 +1,33 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "list": "Kingdom"
+        }
+    },
+    "response": [
+        "GetKingdomByAbbreviation",
+        "GetKingdomShortInfo",
+        "GetAwardList",
+        "CreateAward",
+        "EditAward",
+        "RemoveAward",
+        "GetKingdomParkTitles",
+        "GetKingdomDetails",
+        "GetKingdomAuthorizations",
+        "CreateKingdom",
+        "GetPrincipalities",
+        "GetParks",
+        "SetKingdomParkTitles",
+        "SetKingdomDetails",
+        "SetKingdomParent",
+        "GetFamilyKingdomIds",
+        "GetOfficers",
+        "SetOfficer",
+        "VacateOfficer",
+        "RetireKingdom",
+        "RestoreKingdom",
+        "WaffleKingdom",
+        "GetKingdoms"
+    ]
+}

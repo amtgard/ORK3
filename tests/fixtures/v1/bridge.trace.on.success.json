@@ -1,0 +1,19 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "V1EnvelopeProbe/DomainStatus"
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Thing": 1,
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned.",
+        "Trace": ""
+    }
+}

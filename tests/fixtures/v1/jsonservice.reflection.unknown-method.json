@@ -1,0 +1,15 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "Live/GetStats"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Method does not exist or no method was specified: Live/GetStats"
+        }
+    ],
+    "payload": {
+        "raw": ""
+    }
+}

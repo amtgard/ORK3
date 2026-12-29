@@ -1,0 +1,14 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Player/GetPlayer",
+            "request": {
+                "MundaneId": "{int:numeric.player}"
+            }
+        }
+    },
+    "response": {
+        "Persona": 7
+    }
+}

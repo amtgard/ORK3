@@ -1,0 +1,14 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "describe": "NoSuchClass/Foo"
+        }
+    },
+    "response": {
+        "Result": null,
+        "Status": false,
+        "Code": 1,
+        "Details": "A general error occured on line No parameters were specified"
+    }
+}

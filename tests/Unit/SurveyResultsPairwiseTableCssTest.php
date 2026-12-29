@@ -72,7 +72,7 @@ final class SurveyResultsPairwiseTableCssTest extends TestCase
         $this->rule(self::HEAD);   // loads the stylesheet
         $this->assertSame(
             1,
-            preg_match('/@media \(max-width: 600px\)\s*\{((?:[^{}]*\{[^}]*\})+)\s*\}/', (string) self::$css, $m),
+            preg_match('/@media \(max-width: 600px\)\s*\{((?:[^{}]*\{[^}]*\})*[^{}]*svr-pw-table(?:[^{}]*\{[^}]*\})+)\s*\}/', (string) self::$css, $m),
             'no phone block for the pairwise table'
         );
         $block = $m[1];

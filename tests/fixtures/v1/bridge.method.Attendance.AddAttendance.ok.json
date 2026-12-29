@@ -1,0 +1,25 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Attendance/AddAttendance",
+            "request": {
+                "Token": "{token:clerk}",
+                "MundaneId": "{int:subject}",
+                "ClassId": 2,
+                "Date": "2025-03-22",
+                "Credits": 1,
+                "ParkId": "{int:writePark}"
+            }
+        }
+    },
+    "response": {
+        "Status": 0,
+        "Error": "Success",
+        "Detail": "{int:created.attendance}",
+        "Reactivated": 0,
+        "Code": 1,
+        "Details": "The status indicated failure but no code was returned.",
+        "Trace": ""
+    }
+}

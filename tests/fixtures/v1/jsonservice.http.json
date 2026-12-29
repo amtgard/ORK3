@@ -1,0 +1,42 @@
+{
+    "search": {
+        "status": 200,
+        "headers": {
+            "content-type": "text/html; charset=UTF-8"
+        },
+        "body": [
+            {
+                "KingdomId": "{int:kingdom}",
+                "Name": "{TAG} Kingdom"
+            }
+        ]
+    },
+    "unknown-action": {
+        "status": 200,
+        "headers": {
+            "content-type": "text/html; charset=UTF-8"
+        },
+        "body": "{\"Success\":false,\"Detail\":\"Action does not exist. Search\\/Nope\"}"
+    },
+    "eraphoenice-missing-date": {
+        "status": 500,
+        "headers": {
+            "content-type": "text/html; charset=UTF-8"
+        },
+        "body": "{\"Success\":false,\"Detail\":\"Could not find required parameter. date\"}{\"Success\":false,\"Detail\":\"Paramater could not be validated. date:string\"}"
+    },
+    "live-no-action": {
+        "status": 200,
+        "headers": {
+            "content-type": "text/html; charset=UTF-8"
+        },
+        "body": "{\"Success\":false,\"Detail\":\"Action does not exist. \"}"
+    },
+    "weather-reflection": {
+        "status": 200,
+        "headers": {
+            "content-type": "text/html; charset=UTF-8"
+        },
+        "body": "[[\"Token\",\"string\"],[\"parkId\",\"numeric\"],[\"date\",\"string\"]]"
+    }
+}

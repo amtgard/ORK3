@@ -1,0 +1,14 @@
+{
+    "request": {
+        "Action": "Search/Nope"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Action does not exist. Search/Nope"
+        }
+    ],
+    "payload": {
+        "raw": ""
+    }
+}

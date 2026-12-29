@@ -1,0 +1,16 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Attendance/RemoveAttendance",
+            "request": {
+                "Token": "{token:clerk}",
+                "AttendanceId": 0
+            }
+        }
+    },
+    "response": {
+        "raw": ""
+    },
+    "threw": "ArgumentCountError: Too few arguments to function logtrace(), 1 passed and exactly 2 expected"
+}

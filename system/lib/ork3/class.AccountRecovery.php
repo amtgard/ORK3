@@ -292,11 +292,11 @@ class AccountRecovery
         try {
             Legend::purgeSessions($mundaneId);
             if (!$restricted) {
-                // As SelfRegister: a device session, and the vestigial mundane.token pointer.
+                // As SelfRegister: a device session, and its digest in the vestigial mundane.token pointer.
                 $sessionToken = (string) Ork3::$Lib->authorization->CreateSession($mundaneId);
                 if ($sessionToken !== '') {
                     $DB->Clear();
-                    $DB->token = $sessionToken;
+                    $DB->token = SessionTokenDigest::digest_token($sessionToken);
                     $DB->token_expires = date('Y-m-d H:i:s', time() + LOGIN_TIMEOUT);
                     $DB->Execute('UPDATE ' . DB_PREFIX . 'mundane SET token = :token, token_expires = :token_expires'
                         . ' WHERE mundane_id = ' . $mundaneId);

@@ -1,0 +1,45 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Park/GetParkDays",
+            "request": {
+                "ParkId": "{int:park}"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "ParkDays": [
+            {
+                "ParkDayId": "{int:parkday}",
+                "ParkId": "{int:park}",
+                "Recurrence": "weekly",
+                "WeekOfMonth": 0,
+                "WeekDay": "Saturday",
+                "MonthDay": 0,
+                "StartDate": "1000-01-01",
+                "WeekInterval": 0,
+                "Time": "11:00:00",
+                "Purpose": "park-day",
+                "Description": "{TAG} day",
+                "AlternateLocation": 0,
+                "Address": "",
+                "City": "",
+                "Province": "",
+                "PostalCode": "",
+                "GoogleGeocode": "",
+                "Location": "",
+                "MapUrl": "",
+                "LocationUrl": "",
+                "Online": 0
+            }
+        ],
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

@@ -1,0 +1,16 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Kingdom/Get_Kingdoms"
+        }
+    },
+    "response": {
+        "Result": null,
+        "Status": false,
+        "Code": 2,
+        "ClassCode": 3,
+        "ErrorMessage": "Class Kingdom or method Get_Kingdoms does not exist; ",
+        "Trace": null
+    }
+}

@@ -904,7 +904,7 @@ class Event extends Ork3
                 // twice or surface a stale occurrence. SetCurrent already used a
                 // set-based UPDATE for exactly this reason; match it.
                 $this->db->Clear();
-                $this->db->Execute('UPDATE ' . DB_PREFIX . 'event_calendardetail SET current = 0 WHERE event_id = ' . (int)$request['EventId']);
+                $this->db->Execute('UPDATE ' . DB_PREFIX . 'event_calendardetail SET current = 0, modified = \'' . date('Y-m-d H:i:s') . '\' WHERE current <> 0 AND event_id = ' . (int)$request['EventId']);
             }
 
             // BR-054: no "Held At" park and no address/city/province given -> default to

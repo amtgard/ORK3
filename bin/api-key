@@ -1,0 +1,295 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Operator tool for ORK API v2 keys (overview 5.1, 5.2). CLI only; the key
+ * lifecycle is never exposed through the API.
+ *
+ *   bin/api-key issue --name "dev" --type secret --owner 123 --scopes account [options]
+ *   bin/api-key request-acting --name "bot" --owner 123 --scopes account --ips 203.0.113.0/24 --expires 2027-01-01
+ *   bin/api-key list [--status active] [--owner 123] [--type secret] [--env live] [--limit 50]
+ *   bin/api-key rotate <id> [--grace-days 7]
+ *   bin/api-key revoke <id> [--reason "text"]
+ *
+ * Shared key options: --env live|test (default live), --description, --contact-email,
+ * --origins a,b, --ips a,b, --rate N, --quota N, --expires <date>.
+ *
+ * A new key is printed once, on stdout, and never logged. An acting
+ * ("acts as owner") key can only be requested here; the owner confirms it in
+ * the app, and this tool never shows its secret.
+ */
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit(1);
+}
+
+$_SERVER['HTTP_HOST'] ??= 'localhost'; // the config files build URLs from it
+require_once dirname(__DIR__) . '/startup.php';
+require_once dirname(__DIR__) . '/orkservice/Api/autoload.php';
+
+/** Exit codes: 0 ok, 2 usage, then one per ApiKey error code. */
+const API_KEY_CLI_EXIT = [
+    'usage' => 2,
+    'validation_failed' => 3,
+    'not_found' => 4,
+    'forbidden' => 5,
+    'conflict' => 6,
+    'owner_restricted' => 7,
+    'pepper_unavailable' => 8,
+];
+
+/** @return array{opts:array<string,string|bool>,args:list<string>} or ['error'=>string] */
+function api_key_cli_parse(array $argv, array $valued, array $flags): array
+{
+    $opts = [];
+    $args = [];
+    for ($i = 0; $i < count($argv); $i++) {
+        $a = $argv[$i];
+        if (strncmp($a, '--', 2) !== 0) {
+            $args[] = $a;
+            continue;
+        }
+        $name = substr($a, 2);
+        $val = null;
+        if (($eq = strpos($name, '=')) !== false) {
+            $val = substr($name, $eq + 1);
+            $name = substr($name, 0, $eq);
+        }
+        if (in_array($name, $flags, true)) {
+            if ($val !== null) {
+                return ['error' => "Option --$name takes no value"];
+            }
+            $opts[$name] = true;
+        } elseif (in_array($name, $valued, true)) {
+            if ($val === null) {
+                if (!isset($argv[$i + 1]) || strncmp($argv[$i + 1], '--', 2) === 0) {
+                    return ['error' => "Option --$name needs a value"];
+                }
+                $val = $argv[++$i];
+            }
+            $opts[$name] = $val;
+        } else {
+            return ['error' => "Unknown option --$name"];
+        }
+    }
+    return ['opts' => $opts, 'args' => $args];
+}
+
+function api_key_cli_csv(string $v): array
+{
+    return array_values(array_filter(array_map('trim', explode(',', $v)), fn ($s) => $s !== ''));
+}
+
+function api_key_cli_usage($err): void
+{
+    fwrite($err, "Usage:\n"
+        . "  api-key issue --name <n> --type secret|publishable --owner <id> --scopes <a,b> [--env live|test]\n"
+        . "                [--description <t>] [--contact-email <e>] [--origins <a,b>] [--ips <a,b>]\n"
+        . "                [--rate <n>] [--quota <n>] [--expires <date>]\n"
+        . "  api-key request-acting <same options; --type secret, --ips and --expires required>\n"
+        . "  api-key list [--status <s>] [--owner <id>] [--type <t>] [--env <e>] [--limit <n>]\n"
+        . "  api-key rotate <id> [--grace-days 0-30]\n"
+        . "  api-key revoke <id> [--reason <text>]\n");
+}
+
+/** Prints an ApiKey error without ever echoing key material; returns the exit code. */
+function api_key_cli_fail(array $r, $err): int
+{
+    $code = (string)($r['error'] ?? 'internal_error');
+    $field = isset($r['field']) && $r['field'] !== '' ? ' (' . $r['field'] . ')' : '';
+    $detail = (string)($r['detail'] ?? '');
+    $messages = [
+        'validation_failed' => 'Invalid input' . $field . ': ' . $detail,
+        'not_found' => 'Not found: ' . $detail,
+        'forbidden' => 'Not permitted: ' . $detail,
+        'conflict' => 'Conflict: ' . $detail,
+        'owner_restricted' => 'The owner account is restricted and cannot hold a key' . $field . ': ' . $detail,
+        'pepper_unavailable' => 'The API key pepper is not configured. Set ORK_API_KEY_PEPPER (32+ bytes, not the dev default).',
+    ];
+    fwrite($err, ($messages[$code] ?? 'Failed (' . $code . '): ' . $detail) . "\n");
+    return API_KEY_CLI_EXIT[$code] ?? 1;
+}
+
+function api_key_cli_describe(array $rec, $out): void
+{
+    $kv = [
+        'id' => $rec['api_key_id'], 'prefix' => $rec['key_prefix'], 'name' => $rec['name'],
+        'type' => $rec['key_type'] . '/' . $rec['environment'], 'owner' => $rec['owner_mundane_id'],
+        'status' => $rec['status'], 'scopes' => implode(',', $rec['scopes']),
+        'expires' => $rec['expires_at'] ?? 'never',
+    ];
+    foreach ($kv as $k => $v) {
+        fwrite($out, sprintf("  %-8s %s\n", $k, $v));
+    }
+}
+
+function api_key_cli_spec(array $o): array
+{
+    $spec = [
+        'name' => (string)($o['name'] ?? ''),
+        'key_type' => (string)($o['type'] ?? ''),
+        'environment' => (string)($o['env'] ?? 'live'),
+        'owner_mundane_id' => (int)($o['owner'] ?? 0),
+        'scopes' => api_key_cli_csv((string)($o['scopes'] ?? '')),
+        'description' => (string)($o['description'] ?? ''),
+        'contact_email' => (string)($o['contact-email'] ?? ''),
+        'allowed_origins' => api_key_cli_csv((string)($o['origins'] ?? '')),
+        'allowed_ips' => api_key_cli_csv((string)($o['ips'] ?? '')),
+        'rate_per_minute' => $o['rate'] ?? 0,
+        'quota_per_day' => $o['quota'] ?? 0,
+        'expires_at' => isset($o['expires']) && $o['expires'] !== '' ? $o['expires'] : null,
+    ];
+    return $spec;
+}
+
+/**
+ * Runs one command. $argv excludes the script name. Returns the exit code.
+ *
+ * @param resource $out
+ * @param resource $err
+ */
+function api_key_cli_run(array $argv, $out, $err, ?ApiKey $api = null): int
+{
+    if (!ApiKey::pepper_ok()) {
+        return api_key_cli_fail(['error' => 'pepper_unavailable'], $err);
+    }
+    $cmd = array_shift($argv);
+    $create = ['name', 'type', 'env', 'owner', 'scopes', 'description', 'contact-email', 'origins', 'ips', 'rate', 'quota', 'expires'];
+    $defs = [
+        'issue' => [$create, ['acts-as-owner']],
+        'request-acting' => [$create, []],
+        'list' => [['status', 'owner', 'type', 'env', 'limit'], []],
+        'rotate' => [['grace-days'], []],
+        'revoke' => [['reason'], []],
+    ];
+    if ($cmd === null || !isset($defs[$cmd])) {
+        api_key_cli_usage($err);
+        return API_KEY_CLI_EXIT['usage'];
+    }
+    $p = api_key_cli_parse($argv, $defs[$cmd][0], $defs[$cmd][1]);
+    if (isset($p['error'])) {
+        fwrite($err, $p['error'] . "\n");
+        return API_KEY_CLI_EXIT['usage'];
+    }
+    $o = $p['opts'];
+    $args = $p['args'];
+    $api = $api ?? new ApiKey();
+    $usage = function (string $m) use ($err): int {
+        fwrite($err, $m . "\n");
+        return API_KEY_CLI_EXIT['usage'];
+    };
+
+    if ($cmd === 'issue' || $cmd === 'request-acting') {
+        if ($args) {
+            return $usage('Unexpected argument: ' . $args[0]);
+        }
+        if (!empty($o['acts-as-owner'])) {
+            return $usage('issue cannot create an acting key. Use request-acting; the owner confirms it in the app.');
+        }
+        foreach (['name', 'type', 'owner', 'scopes'] as $req) {
+            if (!isset($o[$req]) || $o[$req] === '') {
+                return $usage("Missing required option --$req");
+            }
+        }
+        if (!ctype_digit((string)$o['owner'])) {
+            return $usage('--owner must be a player id');
+        }
+        $spec = api_key_cli_spec($o);
+        if ($cmd === 'issue') {
+            $r = $api->issue_key($spec, 0);
+            if (!$r['ok']) {
+                return api_key_cli_fail($r, $err);
+            }
+            fwrite($out, "Key issued. This is the only time the key is shown; store it now.\n");
+            api_key_cli_describe($r['record'], $out);
+            fwrite($out, 'KEY ' . $r['key'] . "\n");
+            return 0;
+        }
+        $r = $api->request_owner_key($spec, 0);
+        if (!$r['ok']) {
+            return api_key_cli_fail($r, $err);
+        }
+        fwrite($out, "Acting key request created. It stays pending until the owner confirms it in the app.\n");
+        fwrite($out, 'request_id ' . $r['record']['api_key_id'] . "\nprefix " . $r['record']['key_prefix'] . "\nstatus " . $r['record']['status'] . "\n");
+        return 0;
+    }
+
+    if ($cmd === 'list') {
+        if ($args) {
+            return $usage('Unexpected argument: ' . $args[0]);
+        }
+        $filters = [];
+        foreach (['status' => 'status', 'owner' => 'owner_id', 'type' => 'key_type', 'env' => 'environment'] as $opt => $f) {
+            if (isset($o[$opt])) {
+                $filters[$f] = $o[$opt];
+            }
+        }
+        if (isset($o['owner']) && !ctype_digit((string)$o['owner'])) {
+            return $usage('--owner must be a player id');
+        }
+        $limit = isset($o['limit']) ? (int)$o['limit'] : 100;
+        $after = 0;
+        $n = 0;
+        fwrite($out, sprintf("%-6s %-12s %-24s %-16s %-10s %-6s %s\n", 'id', 'prefix', 'name', 'type', 'status', 'owner', 'acting'));
+        do {
+            $page = $api->list_keys($filters, min(500, $limit - $n), $after);
+            foreach ($page as $k) {
+                fwrite($out, sprintf(
+                    "%-6d %-12s %-24s %-16s %-10s %-6d %s\n",
+                    $k['api_key_id'],
+                    $k['key_prefix'],
+                    mb_substr($k['name'], 0, 24),
+                    $k['key_type'] . '/' . $k['environment'],
+                    $k['state'] ?? $k['status'],
+                    $k['owner_mundane_id'],
+                    $k['acts_as_owner'] ? 'yes' : 'no'
+                ));
+                $after = $k['api_key_id'];
+                $n++;
+            }
+        } while ($page && $n < $limit);
+        return 0;
+    }
+
+    // rotate / revoke: one key id.
+    if (count($args) !== 1 || !ctype_digit($args[0]) || (int)$args[0] < 1) {
+        return $usage("$cmd needs one numeric key id");
+    }
+    $id = (int)$args[0];
+    if ($cmd === 'revoke') {
+        $reason = (string)($o['reason'] ?? 'revoked via bin/api-key');
+        $r = $api->set_status($id, 'revoked', $reason, 0);
+        if (!$r['ok']) {
+            return api_key_cli_fail($r, $err);
+        }
+        fwrite($out, "Key $id revoked.\n");
+        return 0;
+    }
+    $grace = 7;
+    if (isset($o['grace-days'])) {
+        if (!ctype_digit((string)$o['grace-days']) || (int)$o['grace-days'] > 30) {
+            return $usage('--grace-days is a whole number from 0 to 30');
+        }
+        $grace = (int)$o['grace-days'];
+    }
+    $r = $api->rotate_key($id, $grace, 0);
+    if (!$r['ok']) {
+        return api_key_cli_fail($r, $err);
+    }
+    $rec = $r['record'];
+    if ($rec['acts_as_owner']) {
+        // Never reveal acting-key material: the owner confirms the successor in the app.
+        fwrite($out, "Rotation requested. The successor stays pending until the owner confirms it in the app.\n");
+        fwrite($out, 'request_id ' . $rec['api_key_id'] . "\nprefix " . $rec['key_prefix'] . "\nstatus " . $rec['status'] . "\n");
+        return 0;
+    }
+    fwrite($out, "Key $id rotated; the old key keeps working for $grace day(s). This is the only time the new key is shown.\n");
+    api_key_cli_describe($rec, $out);
+    fwrite($out, 'KEY ' . $r['key'] . "\n");
+    return 0;
+}
+
+if (isset($argv[0]) && realpath($argv[0]) === __FILE__) {
+    exit(api_key_cli_run(array_slice($argv, 1), STDOUT, STDERR));
+}

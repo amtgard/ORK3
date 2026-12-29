@@ -1,0 +1,13 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "Live/GetRecent"
+    },
+    "problems": [],
+    "payload": [
+        [
+            "Token",
+            "string"
+        ]
+    ]
+}

@@ -1,0 +1,21 @@
+{
+    "request": {
+        "Action": "Live/GetStats"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. Token"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. Token:string"
+        }
+    ],
+    "payload": {
+        "now": "{volatile}",
+        "active_3h": "<int>",
+        "parks": "<list>",
+        "events": "<list>"
+    }
+}

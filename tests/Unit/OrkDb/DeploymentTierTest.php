@@ -31,7 +31,7 @@ final class DeploymentTierTest extends TestCase
             rmdir($this->tempRoot);
         }
 
-        putenv('ENVIRONMENT');
+        putenv('ENVIRONMENT=TEST'); // restore the suite's value (unsetting it broke later TEST-only seams)
     }
 
     public function testClassifiesLocalWhenPortsReachableAndEnvironmentDev(): void

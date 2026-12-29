@@ -1,0 +1,22 @@
+{
+    "request": {
+        "Action": "Search/Location",
+        "name": "{TAG} Kingdom",
+        "date": "2025-03-15"
+    },
+    "problems": [],
+    "payload": [
+        {
+            "KingdomId": "{int:kingdom}",
+            "KingdomName": "{TAG} Kingdom",
+            "ParkId": 0,
+            "ParkName": "",
+            "EventId": 0,
+            "EventName": "",
+            "EventCalendarDetailId": 0,
+            "LocationName": "{TAG} Kingdom",
+            "ShortName": "{TAG} Kingdom",
+            "Type": "Kingdom"
+        }
+    ]
+}

@@ -1,0 +1,19 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "SearchService/Kingdom",
+            "name": "{TAG} Kingdom"
+        }
+    },
+    "response": {
+        "Result": [
+            {
+                "KingdomId": "{int:kingdom}",
+                "Name": "{TAG} Kingdom"
+            }
+        ],
+        "Status": true,
+        "Code": 0
+    }
+}

@@ -1,0 +1,22 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "SearchService/Park",
+            "name": "{TAG} Park"
+        }
+    },
+    "response": {
+        "Result": [
+            {
+                "ParkId": "{int:park}",
+                "KingdomId": "{int:kingdom}",
+                "Name": "{TAG} Park",
+                "KingdomName": "{TAG} Kingdom",
+                "Active": "Active"
+            }
+        ],
+        "Status": true,
+        "Code": 0
+    }
+}

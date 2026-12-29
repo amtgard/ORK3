@@ -451,7 +451,7 @@ final class AccountRecoveryTest extends TestCase
         $this->assertSame(1, $this->sessionCount($this->player));
         $stmt = $this->pdo->prepare('SELECT token FROM ' . DB_PREFIX . 'session WHERE mundane_id = ?');
         $stmt->execute([$this->player]);
-        $this->assertSame($r['SessionToken'], $stmt->fetchColumn());
+        $this->assertSame(SessionTokenDigest::digest_token($r['SessionToken']), $stmt->fetchColumn());
     }
 
     public function testSessionUidResolvesOnlyLiveSessionTokens(): void
@@ -488,7 +488,7 @@ final class AccountRecoveryTest extends TestCase
         $this->assertTrue($r['LoggedIn']);
         $this->assertNotSame('', $r['SessionToken']);
         $this->assertSame('', $r['Notice']);
-        $this->assertSame($r['SessionToken'], $this->mundane($this->player)['token']);
+        $this->assertSame(SessionTokenDigest::digest_token($r['SessionToken']), $this->mundane($this->player)['token']);
         $this->assertSame($this->park, $r['ParkId']);
         $this->assertNotSame('', $r['ParkName']);
         $this->assertSame($this->fixture->kingdomIdForPark($this->park), $r['KingdomId']);

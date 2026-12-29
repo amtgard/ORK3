@@ -1,0 +1,35 @@
+{
+    "request": {
+        "Action": "Weather/GetForecastForPark"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. Token"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. Token:string"
+        },
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. parkId"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. parkId:numeric"
+        },
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. date"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. date:string"
+        }
+    ],
+    "payload": {
+        "raw": "<string>"
+    },
+    "threw": "TypeError: WeatherService::GetForecastForPark(): Argument #2 ($parkId) must be of type int, null given,"
+}
