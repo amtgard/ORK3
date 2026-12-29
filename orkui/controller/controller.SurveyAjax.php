@@ -372,6 +372,8 @@ class Controller_SurveyAjax extends Controller
         $uid      = $this->requireLogin();
         $surveyId = (int) ($_POST['SurveyId'] ?? 0);
         $this->requireManage($uid, $surveyId);
+        // The audience count can be slow; saves must not queue behind it.
+        session_write_close();
 
         $r = $this->Survey->preflight($surveyId);
         if ((int) $r['Status'] !== 0) {
@@ -767,6 +769,8 @@ class Controller_SurveyAjax extends Controller
         $this->jsonOut([
             'status'      => 0,
             'thanks_html' => $r['ThanksHtml'],
+            // As stored, which is not always as chosen (a test, a gate switched off meanwhile).
+            'consent'     => $r['Consent'] ?? 'anonymous',
             'credit'      => $r['Credit'] ?? 'none',
             'edited'      => !empty($r['Edited']),
             'edit_url'    => !empty($r['Editable']) ? $this->editUrl($surveyId) : null,

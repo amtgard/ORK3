@@ -1056,9 +1056,15 @@ class SurveyReport
         return max(1, $n);
     }
 
+    /** Every ork_survey column SurveyResponse::audienceCount() reads. */
+    private const AUDIENCE_COLUMNS = [
+        'scope_type', 'scope_id', 'audience_kingdom_ids', 'audience_active_only', 'audience_recent_months',
+        'audience_min_tenure_months', 'audience_event_calendardetail_id',
+    ];
+
     /**
-     * SurveyResponse::audienceCount() through GhettoCache, keyed on the survey,
-     * its updated_at (audience rules only change through an edit) and today's
+     * SurveyResponse::audienceCount() through GhettoCache, keyed on the rules
+     * it counts by (not updated_at: two edits can share a second) and today's
      * date (the recent-attendance and tenure windows roll daily) — not on
      * responses or starts, which do not move the audience.
      *
@@ -1072,7 +1078,10 @@ class SurveyReport
         }
         $key = implode('.', [
             (int)($surveyRow['survey_id'] ?? 0),
-            md5((string)($surveyRow['updated_at'] ?? '')),
+            md5((string)json_encode(array_map(
+                static fn (string $c): string => (string)($surveyRow[$c] ?? ''),
+                self::AUDIENCE_COLUMNS
+            ))),
             date('Ymd'),
         ]);
         $call = __CLASS__ . '.audience';

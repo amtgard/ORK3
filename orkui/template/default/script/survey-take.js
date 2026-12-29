@@ -166,7 +166,8 @@
     var CHOICE_DONE = {
         full: 'Your answers were recorded with your name.',
         partial: 'Your answers were recorded with your kingdom and years played, not your name.',
-        anonymous: 'Your answers were recorded anonymously.'
+        anonymous: 'Your answers were recorded anonymously.',
+        test: 'Your test response was saved with your name. Reports leave it out unless you include test responses.'
     };
 
     var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
@@ -1519,9 +1520,9 @@
                 // The site banner promoting this survey is stale once it is answered.
                 var banner = document.getElementById('ork-survey-banner');
                 if (banner && +banner.getAttribute('data-survey-id') === +SURVEY_ID) { banner.remove(); }
-                var choice = editing || r.edited ? '' : (gate ? (consent || 'anonymous') : 'anonymous');
+                var choice = editing || r.edited ? '' : (isTest ? 'test' : r.consent);
                 renderThanks(r.thanks_html || s.thanks_html || '', r.credit || 'none',
-                    r.edited ? EDIT_DONE : (choice ? 'Thank you. ' + CHOICE_DONE[choice] : ''),
+                    r.edited ? EDIT_DONE : (CHOICE_DONE[choice] ? 'Thank you. ' + CHOICE_DONE[choice] : ''),
                     { edited: !!r.edited, editUrl: r.edit_url || '', choice: choice });
                 return;
             }

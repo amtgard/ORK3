@@ -4950,7 +4950,8 @@
             setOverflow(false, true);
             if (what === 'copy') { copyLink(item.getAttribute('data-link') || ''); }
             if (what === 'copypreview') {
-                window.SvSettings.copyPreviewLink(SURVEY_ID, S.survey, function (msg, ok) { notice(msg, ok ? 'ok' : 'warn'); }, adoptSurvey);
+                window.SvSettings.copyPreviewLink(SURVEY_ID, function (msg, ok) { notice(msg, ok ? 'ok' : 'warn'); },
+                    function (row) { S.survey.preview_token = row.preview_token; });
             }
             if (what === 'help') { openHelp(); }
         });

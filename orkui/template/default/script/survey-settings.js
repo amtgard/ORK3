@@ -119,6 +119,26 @@
         }
     }
 
+    /**
+     * copyText() for a link still being fetched. The clipboard is claimed at
+     * once: some browsers refuse a write that starts after the click is over.
+     */
+    function copyLater(promise, say, done) {
+        var clip = window.navigator.clipboard, claimed;
+        function quiet() { /* whoever made the promise reports its failure */ }
+        try {
+            claimed = clip.write([new window.ClipboardItem({
+                'text/plain': promise.then(function (text) { return new window.Blob([text], { type: 'text/plain' }); })
+            })]);
+        } catch (e) {
+            claimed = window.Promise.reject(e);   // no such API here: copy once the link is known
+        }
+        claimed['catch'](quiet);
+        promise.then(function (text) {
+            claimed.then(function () { say(done, true); }, function () { copyText(text, say, done); });
+        })['catch'](quiet);
+    }
+
     window.SvFields = {
         LOCK_TIP: LOCK_TIP, fieldRow: fieldRow, textInput: textInput, checkRow: checkRow,
         selectRow: selectRow, radioRow: radioRow, copyText: copyText
@@ -152,6 +172,7 @@
     var waiters  = [];
     var cleared  = {};      // section -> true once its open-survey question was answered
     var ask      = null;    // {yes, no}
+    var stale    = {};      // section -> true: repaint it once nothing in it is unsaved
     var fps      = [];
     var errSeq   = 0;
 
@@ -219,9 +240,24 @@
         var list;
         setState();
         if (inflight || hasKeys(pending)) { return; }
+        repaintStale();
         list = waiters;
         waiters = [];
         list.forEach(function (fn) { fn(); });
+    }
+
+    /** Redraw a section from the saved row, but never over a choice still on its way there. */
+    function repaint(id) {
+        stale[id] = true;
+        repaintStale();
+    }
+
+    function repaintStale() {
+        var ids;
+        if (!host || ask || dirty()) { return; }
+        ids = Object.keys(stale);
+        stale = {};
+        ids.forEach(paint);
     }
 
     function whenIdle(fn) {
@@ -289,9 +325,13 @@
         changed = true;
         delete failed[key];
         if (p.node && !pending[key]) { fieldError(p.node, ''); }
+        // Redrawn since: what is on screen may be the value before this one.
+        if (p.pane && !document.contains(p.node)) { stale[p.pane] = true; }
         S = row || S;
         if (host.onSurvey) { host.onSurvey(S); }
         if (key === 'OpenAt' || key === 'CloseAt') { clearSync(p.node); }
+        // The credit panel says whether the privacy question is on.
+        if (key === 'DataGateEnabled') { paint('credit'); }
         if (key === 'Scope') {
             /* Nearly every section reads the scope: the kingdom list, the
                consent wording, the share options, the event list, credit. */
@@ -311,6 +351,7 @@
         if (p) { window.clearTimeout(p.timer); } else { p = pending[key] = { fields: { SurveyId: host.surveyId } }; }
         Object.keys(fields).forEach(function (k) { p.fields[k] = fields[k]; });
         p.node = node;
+        p.pane = node.closest('.svs-pane') ? node.closest('.svs-pane').getAttribute('data-svs-pane') : p.pane;
         p.timer = window.setTimeout(function () { send(key); }, SAVE_MS);
         setState();
     }
@@ -331,8 +372,8 @@
             if (mine !== visit || !d || parseInt(d.status, 10) !== 0) { return; }
             scopes = d.scopes || [];
             managerLabel = String(d.manager_label || '').trim();
-            paint('audience');
-            paint('privacy');
+            repaint('audience');
+            repaint('privacy');
         })['catch'](function () { /* the type word stands in for the name */ });
         post('event_options', { SurveyId: sid }).then(function (d) {
             if (mine !== visit) { return; }
@@ -591,21 +632,24 @@
     }
 
     /**
-     * Copy the survey's preview link, turning it on first when `row` has none.
-     * say(message, ok, link); onRow(row) when the survey row changed.
+     * Copy the survey's preview link, turning it on first if it is off. The
+     * server is always asked: another manager may have replaced the link since
+     * this page loaded. say(message, ok, link); onRow(row) with the survey row.
      */
-    function copyPreviewLink(surveyId, row, say, onRow) {
-        var done = 'Preview link copied. Anyone logged in to the ORK can open it.';
-        function copy(link) { copyText(link, function (msg, ok) { say(msg, ok, link); }, done); }
-        if (previewLink(row)) { copy(previewLink(row)); return; }
-        post('preview_link', { SurveyId: surveyId, Action: 'on' }).then(function (d) {
+    function copyPreviewLink(surveyId, say, onRow) {
+        var link = '';
+        var asked = post('preview_link', { SurveyId: surveyId, Action: 'on' }).then(function (d) {
             if (!d || parseInt(d.status, 10) !== 0 || !previewLink(d.survey)) {
-                say((d && d.error) || 'The preview link could not be made.', false, '');
-                return;
+                throw { said: (d && d.error) || 'The preview link could not be made.' };
             }
             if (onRow) { onRow(d.survey); }
-            copy(previewLink(d.survey));
-        })['catch'](function () { say('The ORK could not be reached, so there is no preview link yet.', false, ''); });
+            link = previewLink(d.survey);
+            return link;
+        });
+        asked['catch'](function (e) {
+            say((e && e.said) || 'The ORK could not be reached, so the link was not copied.', false, '');
+        });
+        copyLater(asked, function (msg, ok) { say(msg, ok, link); }, 'Preview link copied. Anyone logged in to the ORK can open it.');
     }
 
     function previewLinkHtml() {
@@ -622,6 +666,22 @@
             (link ? '<div class="svs-previewlink-more"><button type="button" class="sv-btn" id="svs-preview-replace" data-svs-preview="replace" data-tip="Makes a new link; the old one stops working">Replace link</button>' +
                     '<button type="button" class="sv-btn" id="svs-preview-off" data-svs-preview="off" data-tip="The link stops working for everyone who has it">Turn off</button></div>' : '') +
             '<p class="svb-hint" id="svs-preview-said" role="status"></p></div>';
+    }
+
+    /** The Copy button beside the link, which follows if another manager replaced it. */
+    function copyShownPreviewLink() {
+        var mine = visit;
+        copyPreviewLink(host.surveyId, function (msg, ok, link) {
+            if (mine !== visit) { return; }
+            $('svs-preview-said').textContent = ok || !link ? msg : 'Press Ctrl+C to copy the link.';
+            if (!ok && link) { $('svb-f-preview').focus(); $('svb-f-preview').select(); }
+        }, function (row) {
+            var moved = mine === visit && previewLink(row) !== previewLink(S);
+            if (mine !== visit) { return; }
+            S.preview_token = row.preview_token;
+            if (host.onSurvey) { host.onSurvey(S); }
+            if (moved) { paint('promotion'); }
+        });
     }
 
     /** Create, replace or turn off the preview link from the Promotion section. */
@@ -808,6 +868,8 @@
     function askFirst(text, yesLabel, yes, no) {
         var bar = $('svs-ask');
         ask = { yes: yes, no: no, from: document.activeElement };
+        // One question at a time: nothing else can be changed until it is answered.
+        el('.svs-body', $('svs-panel')).inert = true;
         $('svs-ask-text').textContent = text;
         $('svs-ask-yes').textContent = yesLabel;
         bar.hidden = false;
@@ -817,10 +879,16 @@
     function answer(ok) {
         var a = ask;
         if (!a) { return; }
-        ask = null;
-        $('svs-ask').hidden = true;
+        endAsk();
         if (a.from && document.contains(a.from)) { a.from.focus(); }
         if (ok) { a.yes(); } else if (a.no) { a.no(); }
+        repaintStale();
+    }
+
+    function endAsk() {
+        ask = null;
+        $('svs-ask').hidden = true;
+        el('.svs-body', $('svs-panel')).inert = false;
     }
 
     function onEdit(e) {
@@ -906,10 +974,7 @@
             });
         }
         else if (b.getAttribute('data-svs-preview') === 'copy') {
-            copyText(previewLink(S), function (msg, ok) {
-                $('svs-preview-said').textContent = ok ? msg : 'Press Ctrl+C to copy the link.';
-                if (!ok) { $('svb-f-preview').focus(); $('svb-f-preview').select(); }
-            }, 'Preview link copied.');
+            copyShownPreviewLink();
         }
         else if (b.hasAttribute('data-svs-preview')) { setPreviewLink(b.getAttribute('data-svs-preview')); }
         else if (b.hasAttribute('data-svs-accent')) {
@@ -948,7 +1013,11 @@
 
     /** Close once everything has landed; ask first if something was refused. */
     function tryClose() {
+        var at = document.activeElement;
         if (!host || ask) { return; }
+        // A number still being typed is an edit too: leaving its box asks about it.
+        if (at && at.blur && $('svb-settings').contains(at)) { at.blur(); }
+        if (ask) { return; }
         whenIdle(function () {
             var bad = Object.keys(held).concat(Object.keys(failed));
             if (!host) { return; }
@@ -1001,8 +1070,8 @@
         eventsFailed = changed = false;
         managerLabel = '';
         cleared = {};
-        ask = null;
-        $('svs-ask').hidden = true;
+        stale = {};
+        endAsk();
         note('');
         $('svs-sub').textContent = opts.title || '';
         $('svs-nav').innerHTML = '';

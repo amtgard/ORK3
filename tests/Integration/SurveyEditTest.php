@@ -445,6 +445,22 @@ final class SurveyEditTest extends TestCase
     }
 
     // ------------------------------------------------------------------
+    // Audience count
+    // ------------------------------------------------------------------
+
+    /** Two audience edits can share one updated_at second; the count must follow the rules, not the stamp. */
+    public function testAudienceCountFollowsTheRulesWithinOneSecond(): void
+    {
+        $uid = $this->player('aud', $this->park, $this->k);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'mundane SET player_since_override = CURDATE() - INTERVAL 5 YEAR WHERE mundane_id = ' . $uid);
+        [$sid] = $this->editSurvey(false);
+        $row = $this->row($sid);
+        $report = new SurveyReport();
+        $this->assertSame(1, $report->audience(['audience_min_tenure_months' => 12] + $row));
+        $this->assertSame(0, $report->audience(['audience_min_tenure_months' => 120] + $row));
+    }
+
+    // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
 

@@ -122,7 +122,7 @@
 /* The primary action, solid against the navy. */
 .svb-root .rp-header-actions .svb-primary { background: #fff; border-color: #fff; color: #1a365d; }
 .svb-root .rp-header-actions .svb-primary:hover { background: #ebf4ff; color: #1a365d; }
-.svb-root .rp-header-actions [hidden], .svb-strip-hint[hidden] { display: none; }
+.svb-root .rp-header-actions [hidden], .svb-strip-hint[hidden], .svb-lockbar [hidden] { display: none; }
 
 /* ── What the settings are ────────────────────────────────────────────── */
 

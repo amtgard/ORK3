@@ -636,6 +636,7 @@
                     return {
                         x     : i,
                         y     : Math.round((Number(m) - lo) / (hi - lo) * 1000) / 10,
+                        svrMean: Number(m),
                         svrAvg: text
                     };
                 })
@@ -1460,7 +1461,7 @@
                 p = null;
                 for (x = 0; x < s.data.length; x++) { if (s.data[x] && s.data[x].x === i) { p = s.data[x]; } }
             }
-            if (p && typeof p === 'object') { p = p.y; }
+            if (p && typeof p === 'object') { p = p.svrMean !== undefined ? p.svrMean : p.y; }   // the dot's y is its place on the bar
             return p === null || p === undefined ? '—' : num(p, 2);
         }
         return '<p class="svr-field-hint">The chart could not be drawn, so here are its numbers.</p>' +

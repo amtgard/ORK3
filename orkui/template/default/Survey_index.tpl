@@ -1044,7 +1044,7 @@ html[data-theme="dark"] #theme_container .sv-list-section-title {
 	});
 
 	delegate('.sv-copypreview-btn', function(btn) {
-		window.SvSettings.copyPreviewLink(btn.getAttribute('data-sid'), null, function(msg, ok, link) {
+		window.SvSettings.copyPreviewLink(btn.getAttribute('data-sid'), function(msg, ok, link) {
 			if (!ok && link) { showLink(link); } else { notice(msg); }
 		});
 	});
