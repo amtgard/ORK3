@@ -130,6 +130,51 @@ class ParkProfile extends Ork3
     }
 
     /**
+     * The roster as this viewer may see it: real names reduced per
+     * ork_roster_name_visibility(). This is the only roster read controllers
+     * should use.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function GetParkPlayersRosterFor(int $parkId, int $viewerId): array
+    {
+        $isOfficer = $viewerId > 0
+            && (bool) Ork3::$Lib->authorization->HasAuthority($viewerId, AUTH_PARK, (int) $parkId, AUTH_EDIT);
+        $level = ork_roster_name_visibility($viewerId, $isOfficer);
+
+        return ork_roster_apply_name_visibility(
+            $this->GetParkPlayersRoster($parkId),
+            $level,
+            'MundaneName',
+            'MundaneNameOptIn'
+        );
+    }
+
+    /**
+     * Full and opted-in real names for one roster row. Restricted (set by an
+     * officer) blanks the opt-in name; the full name is for officers only.
+     *
+     * @return array{full: string, optin: string}
+     */
+    public static function rosterNames(object $row): array
+    {
+        $given = trim((string) ($row->given_name ?? ''));
+        $sur   = trim((string) ($row->surname ?? ''));
+        $full  = trim($given . ' ' . $sur);
+        if ((int) ($row->restricted ?? 0) === 1) {
+            return ['full' => $full, 'optin' => ''];
+        }
+        $optin = trim(
+            ((int) ($row->show_mundane_first ?? 0) === 1 ? $given : '') . ' ' .
+            ((int) ($row->show_mundane_last ?? 0) === 1 ? $sur : '')
+        );
+        return ['full' => $full, 'optin' => $optin];
+    }
+
+    /**
+     * Raw, viewer-independent roster (cached 20 minutes). Carries both name
+     * columns; use GetParkPlayersRosterFor() for anything that reaches a page.
+     *
      * @return list<array<string, mixed>>
      */
     public function GetParkPlayersRoster(int $parkId): array
@@ -150,6 +195,8 @@ class ParkProfile extends Ork3
                 m.restricted,
                 COALESCE(m.given_name, '') AS given_name,
                 COALESCE(m.surname, '')    AS surname,
+                COALESCE(d.show_mundane_first, 0) AS show_mundane_first,
+                COALESCE(d.show_mundane_last, 0)  AS show_mundane_last,
                 COALESCE(sub.last_signin, '1970-01-01')         AS last_signin,
                 COALESCE(sub.last_signin_at_park, '1970-01-01') AS last_signin_at_park,
                 COUNT(DISTINCT a6.date) AS signin_count,
@@ -173,7 +220,8 @@ class ParkProfile extends Ork3
                 AND la.park_id = ' . $pid . '
                 AND la.date    = sub.last_signin_at_park
             LEFT JOIN ' . DB_PREFIX . 'class c ON la.class_id = c.class_id
-            LEFT JOIN ' . DB_PREFIX . 'officer o ON o.mundane_id = m.mundane_id AND o.park_id = ' . $pid . "
+            LEFT JOIN ' . DB_PREFIX . 'officer o ON o.mundane_id = m.mundane_id AND o.park_id = ' . $pid . '
+            LEFT JOIN ' . DB_PREFIX . "mundane_design d ON d.mundane_id = m.mundane_id
             WHERE m.park_id = {$pid}
               AND m.suspended = 0
               AND m.active = 1
@@ -188,11 +236,16 @@ class ParkProfile extends Ork3
             if ($mid <= 0) {
                 continue;
             }
-            $mn = ((int) $rosterResult->restricted === 0) ? trim($rosterResult->given_name . ' ' . $rosterResult->surname) : '';
+            $names = self::rosterNames($rosterResult);
             $players[] = [
                 'MundaneId' => $mid,
                 'Persona' => $rosterResult->persona,
-                'MundaneName' => $mn,
+                // Full name for officers; the opted-in parts for members. The
+                // viewer's level is applied after the cache, in
+                // GetParkPlayersRosterFor(), so never hand this raw payload to
+                // a template.
+                'MundaneName' => $names['full'],
+                'MundaneNameOptIn' => $names['optin'],
                 'HasImage' => (int) $rosterResult->has_image > 0,
                 'HasHeraldry' => (int) $rosterResult->has_heraldry > 0,
                 'SigninCount' => (int) $rosterResult->signin_count,

@@ -107,6 +107,36 @@ final class ParkProfileFixture
         return $id;
     }
 
+    /**
+     * Give a fixture player a real name and the three visibility controls the
+     * rosters consult: the officer-set Restricted flag on ork_mundane and the
+     * player's own Show Mundane First/Last Name opt-ins on ork_mundane_design.
+     */
+    public function setNameVisibility(int $mundaneId, string $given, string $surname, bool $restricted, bool $showFirst, bool $showLast): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE ' . DB_PREFIX . 'mundane SET given_name = ?, surname = ?, restricted = ? WHERE mundane_id = ?'
+        );
+        $stmt->execute([$given, $surname, $restricted ? 1 : 0, $mundaneId]);
+
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'mundane_design WHERE mundane_id = ' . (int) $mundaneId);
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'mundane_design (mundane_id, show_mundane_first, show_mundane_last)
+             VALUES (?, ?, ?)'
+        );
+        $stmt->execute([$mundaneId, $showFirst ? 1 : 0, $showLast ? 1 : 0]);
+    }
+
+    public function insertParkAuthorization(int $mundaneId, int $parkId, string $role): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'authorization
+             (mundane_id, park_id, kingdom_id, event_id, unit_id, role)
+             VALUES (?, ?, 0, 0, 0, ?)'
+        );
+        $stmt->execute([$mundaneId, $parkId, $role]);
+    }
+
     public function fetchParkAbbreviation(int $parkId): string
     {
         $stmt = $this->pdo->prepare('SELECT abbreviation FROM ' . DB_PREFIX . 'park WHERE park_id = ?');
@@ -134,6 +164,7 @@ final class ParkProfileFixture
         foreach ($this->mundaneIds as $id) {
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . (int) $id);
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'mundane_design WHERE mundane_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . (int) $id);
         }
     }

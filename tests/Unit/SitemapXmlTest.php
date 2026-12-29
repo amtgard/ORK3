@@ -53,4 +53,21 @@ final class SitemapXmlTest extends TestCase
         $this->assertSame(2, substr_count($xml, '<sitemap>'));
         $this->assertNotFalse(simplexml_load_string($xml));
     }
+
+    public function testLastmodFloorTakesTheLaterDate(): void
+    {
+        // Row last touched before the roster privacy fix: floor wins.
+        $this->assertSame('2026-12-28', ork_sitemap_lastmod_floor('2026-08-21 02:28:54', '2026-12-28'));
+        // Row touched after the fix: its own date wins.
+        $this->assertSame('2027-01-03', ork_sitemap_lastmod_floor('2027-01-03 18:00:00', '2026-12-28'));
+        // Same day either way.
+        $this->assertSame('2026-12-28', ork_sitemap_lastmod_floor('2026-12-28 23:59:59', '2026-12-28'));
+    }
+
+    public function testLastmodFloorCoversBlankAndBadStoredDates(): void
+    {
+        $this->assertSame('2026-12-28', ork_sitemap_lastmod_floor(null, '2026-12-28'));
+        $this->assertSame('2026-12-28', ork_sitemap_lastmod_floor('', '2026-12-28'));
+        $this->assertSame('2026-12-28', ork_sitemap_lastmod_floor('0000-00-00 00:00:00', '2026-12-28'));
+    }
 }
