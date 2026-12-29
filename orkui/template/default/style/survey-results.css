@@ -726,6 +726,12 @@
 .svr-hdr-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .svr-hdr-link:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 
+/* The way back to the surveys list, only where the top bar hides its
+   breadcrumb (#navmenu in orkui.css). */
+@media (min-width: 769px) {
+    .svr-actions .svr-phone-only { display: none; }
+}
+
 /* Clear Results sits apart, behind a divider. */
 .svr-actions-danger {
     padding-left: 14px;
@@ -922,12 +928,12 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 @media (max-width: 600px) {
     .svr-actions { justify-content: flex-start; gap: 8px; }
     .svr-actions-main { order: 1; flex: 1 1 100%; flex-wrap: wrap; }
-    .svr-actions-links { order: 2; flex: 1 1 auto; }
+    .svr-actions-links { order: 2; flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; }
     .svr-actions-danger { order: 3; padding-left: 0; border-left: 0; margin-left: auto; }
     .svr-root .rp-header-actions .svr-actions-main .rp-btn-ghost { flex: 1 1 auto; justify-content: center; }
     .svr-actions-main .svr-export-menu { flex: 1 1 auto; display: flex; }
     .svr-root .rp-header-actions .svr-export-menu .rp-btn-ghost { width: 100%; }
-    .svr-hdr-link { min-height: 44px; padding: 4px 10px; }
+    .svr-hdr-link { min-height: 44px; padding: 4px 6px; }
     .svr-root .rp-header-creator .rp-scope-chip { min-height: 44px; box-sizing: border-box; }
 
     /* The title, its status pill and the scope / creator chips wrap rather

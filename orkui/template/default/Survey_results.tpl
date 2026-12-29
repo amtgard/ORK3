@@ -133,6 +133,13 @@ foreach (($_svr_xt_targets >= 1 ? ($SplitAwards ?? []) : []) as $_a) {
 				<h1 class="rp-header-title">Survey Results</h1>
 			</div>
 		</div>
+<?php if ($_svr_pending !== '') : ?>
+		<div class="rp-header-actions svr-actions">
+			<div class="svr-actions-links svr-phone-only">
+				<a class="svr-hdr-link svr-phone-only" href="<?=htmlspecialchars((string)($SurveysUrl ?? UIR . 'Survey/index'))?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Surveys</a>
+			</div>
+		</div>
+<?php endif; ?>
 	</div>
 	<div class="rp-context">
 <?php if ($_svr_pending !== '') : ?>
@@ -177,15 +184,16 @@ foreach (($_svr_xt_targets >= 1 ? ($SplitAwards ?? []) : []) as $_a) {
 		     screens, the view actions (Summary, Print, the Export menu), and Clear
 		     Results on its own behind a divider. -->
 		<div class="rp-header-actions svr-actions">
+			<div class="svr-actions-links<?=$_svr_shared ? ' svr-phone-only' : ''?>">
+				<a class="svr-hdr-link svr-phone-only" href="<?=htmlspecialchars((string)($SurveysUrl ?? UIR . 'Survey/index'))?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Surveys</a>
 <?php if (!$_svr_shared) : ?>
-			<div class="svr-actions-links">
 				<a class="svr-hdr-link" href="<?=UIR?>Survey/build/<?=$_svr_id?>"><i class="fas fa-pen-to-square" aria-hidden="true"></i> Builder</a>
 				<a class="svr-hdr-link" href="<?=UIR?>Survey/take/<?=$_svr_id?>/preview"><i class="fas fa-eye" aria-hidden="true"></i> Preview</a>
 <?php if (array_intersect(array_column($_svr_js_qs, 'type'), $CrosstabTypes ?? [])) : ?>
 				<a class="svr-hdr-link" id="svr-crosstabs" href="<?=UIR?>Survey/crosstabs/<?=$_svr_id?>"><i class="fas fa-table-cells" aria-hidden="true"></i> Crosstabs</a>
 <?php endif; ?>
-			</div>
 <?php endif; ?>
+			</div>
 			<div class="svr-actions-main">
 				<button type="button" class="rp-btn-ghost" id="svr-summary-toggle" aria-pressed="false" data-tip="Charts only, with the filters and response count in a caption: no row-level data and no written comments. Safe to print for court."><i class="fas fa-file-lines" aria-hidden="true"></i> Summary for sharing</button>
 <?php if (!$_svr_shared) : ?>

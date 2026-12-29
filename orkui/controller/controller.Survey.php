@@ -55,7 +55,10 @@ class Controller_Survey extends Controller
                 $trail[UIR . ucfirst($type) . '/profile/' . $id] = $name;
             }
         }
-        $trail[UIR . 'Survey/index' . ($isOrg ? '/' . ucfirst($scopeType) . '/' . $scopeId : '')] = $isOrg ? 'Surveys' : 'Amtgard Surveys';
+        // Phones hide the breadcrumb, so the results header links here too.
+        $list = UIR . 'Survey/index' . ($isOrg ? '/' . ucfirst($scopeType) . '/' . $scopeId : '');
+        $this->data['SurveysUrl'] = $list;
+        $trail[$list] = $isOrg ? 'Surveys' : 'Amtgard Surveys';
         $n = 0;
         foreach ($trail + $crumbs as $url => $label) {
             // The theme echoes these as they are, and survey titles are user input.
