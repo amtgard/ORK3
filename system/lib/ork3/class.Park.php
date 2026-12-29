@@ -792,32 +792,57 @@ class Park extends Ork3
         $distance = min(12500.0, max(1.0, (float) ($request['distance'] ?? 25)));
         $limit = min(100, max(1, (int) ($request['limit'] ?? 12)));
 
-        $sql = "select * 
-              from (
-                SELECT 
-                  d.*, p.kingdom_id, p.name park_name, k.name kingdom_name,
-                  '$start' + interval mod(((c.day - weekday('$start')) + 7), 7) day next_day,
-                  ( 3959 * acos( cos( radians($latitude) ) * cos( radians( d.latitude_d ) ) * cos( radians( d.longitude_d ) - radians($longitude) ) + sin( radians($latitude) ) * sin(radians(d.latitude_d)) ) ) AS distance 
-                from 
-                  ( select 
+        // Which park days are close enough. A meeting date depends on the park's
+        // schedule (second Saturday, every other week, the 15th), so dates are
+        // worked out below, by the same helper the park pages use.
+        // least(1, ...): rounding can push the value just past 1 when someone searches
+        // a park's exact location, and acos() then gives NULL, which hid that park.
+        $sql = "select
+                  d.*,
+                  ( 3959 * acos( least( 1, cos( radians($latitude) ) * cos( radians( d.latitude_d ) ) * cos( radians( d.longitude_d ) - radians($longitude) ) + sin( radians($latitude) ) * sin(radians(d.latitude_d)) ) ) ) AS distance
+                from
+                  ( select
                       case sd.latitude when 0 then sp.latitude else sd.latitude end latitude_d,
                       case sd.longitude when 0 then sp.longitude else sd.longitude end longitude_d,
-                      sd.*
-                    from ork_parkday sd left join ork_park sp on sd.park_id = sp.park_id ) d
-                  left join ork_day_convert c on d.week_day = c.dayname 
-                  left join ork_park p on d.park_id = p.park_id
-                    left join ork_kingdom k on p.kingdom_id = k.kingdom_id
-                where
-                  p.active = 'Active'
-                having
-                  next_day < '$end' and distance < $distance
-                order by next_day asc, distance asc limit $limit) date_src";
+                      sd.parkday_id, sd.recurrence, sd.week_day, sd.week_of_month, sd.month_day, sd.start_date, sd.week_interval, sd.time
+                    from ork_parkday sd join ork_park sp on sd.park_id = sp.park_id
+                    where sp.active = 'Active' ) d
+                having distance < $distance";
 
+        // Ten weeks covers every schedule, including the 31st of the month.
+        $days = min(70, (int) round((strtotime($end) - strtotime($start)) / 86400));
+        $meetings = array();
         $r = $this->db->query($sql);
+        while ($r !== false && $r->next()) {
+            $next = ork_parkday_next_occurrences([
+                'Recurrence' => $r->recurrence,
+                'WeekDay' => $r->week_day,
+                'WeekOfMonth' => $r->week_of_month,
+                'MonthDay' => $r->month_day,
+                'StartDate' => $r->start_date,
+                'WeekInterval' => $r->week_interval,
+            ], $start, 1, $days);
+            if (isset($next[0])) {
+                $meetings[(int) $r->parkday_id] = array($next[0], (float) $r->distance, $r->time, $r->latitude_d, $r->longitude_d);
+            }
+        }
+        // Soonest day first, then closest, then earliest.
+        uasort($meetings, fn ($a, $b) => array_slice($a, 0, 3) <=> array_slice($b, 0, 3));
+        $meetings = array_slice($meetings, 0, $limit, true);
+
         $response = array();
-        if ($r !== false && $r->size() > 0) {
+        if (count($meetings) > 0) {
+            $r = $this->db->query(
+                "select d.*, p.kingdom_id, p.name park_name, p.has_heraldry, k.name kingdom_name
+                   from ork_parkday d
+                   join ork_park p on d.park_id = p.park_id
+                   left join ork_kingdom k on p.kingdom_id = k.kingdom_id
+                  where d.parkday_id in (" . implode(',', array_keys($meetings)) . ")
+                  order by field(d.parkday_id, " . implode(',', array_keys($meetings)) . ")"
+            );
             $response['ParkDays'] = array();
-            while ($r->next()) {
+            while ($r !== false && $r->next()) {
+                list($next_day, $miles, , $park_latitude, $park_longitude) = $meetings[(int) $r->parkday_id];
                 $response['ParkDays'][] = array(
                         'ParkdayId' => $r->parkday_id,
                         'KingdomId' => $r->kingdom_id,
@@ -837,13 +862,17 @@ class Park extends Ork3
                         'Province' => $r->province,
                         'PostalCode' => $r->postal_code,
                         'GoogleGeocode' => $r->google_geocode,
-                        'Latitude' => $r->latitude_d,
-                        'Longitude' => $r->longitude_d,
+                        'Latitude' => $park_latitude,
+                        'Longitude' => $park_longitude,
                         'Location' => $r->location,
                         'MapUrl' => $r->map_url,
                         'LocationUrl' => $r->location_url,
-                        'Distance' => $r->distance,
-                        'NextDay' => $r->next_day
+                        'Distance' => $miles,
+                        'NextDay' => $next_day,
+                        'Online' => (int)$r->online,
+                        'HeraldryUrl' => $r->has_heraldry
+                            ? Ork3::$Lib->heraldry->GetHeraldryUrl(['Type' => 'Park', 'Id' => $r->park_id])['Url']
+                            : ''
                     );
             }
             $response['Status'] = Success();

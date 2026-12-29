@@ -104,6 +104,11 @@ class Model_Reports extends Model
         return $this->Report->ReleaseFeatureUtilization();
     }
 
+    public function play_amtgard($days)
+    {
+        return (new PlayStats())->Summary($days);
+    }
+
     public function get_tournaments($limit = 10, $kingdom_id = null, $park_id = null, $event_id = null, $event_calendardetail_id = null)
     {
         return $this->Report->TournamentReport(array(

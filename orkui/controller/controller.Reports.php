@@ -1956,6 +1956,20 @@ class Controller_Reports extends Controller
         $this->template = 'Reports_release_utilization.tpl';
     }
 
+    public function play_amtgard($params = null)
+    {
+        $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        if ($_uid <= 0 || !$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            header('Location: ' . UIR);
+            exit;
+        }
+
+        $days = in_array((int)$params, array(7, 30, 90, 365), true) ? (int)$params : 30;
+        $this->data['Report'] = $this->Reports->play_amtgard($days);
+        $this->data['page_title'] = 'Park Search Activity';
+        $this->template = 'Reports_play_amtgard.tpl';
+    }
+
     private function award_rec_can_delete(int $uid): bool
     {
         if ($uid <= 0) {

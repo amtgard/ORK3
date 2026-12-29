@@ -35,6 +35,7 @@ $J = new JsonServer(array(
     'Map',
     'Park',
     'Player',
+    'PlayStats',
     'Principality',
     'Report',
     'SearchService',

@@ -100,7 +100,7 @@ final class JsonServerExposureTest extends TestCase
     private const GATEWAY_CLASSES = array(
         'Administration', 'Attendance', 'Authorization', 'AuthorizationGate', 'Banner', 'Award', 'Calendar',
         'DataSet', 'EraPhoeniceService', 'Event', 'Game', 'Heraldry', 'IdpIntegration', 'Kingdom', 'LiveService',
-        'Map', 'Park', 'Player', 'Principality', 'Report', 'SearchService', 'Tournament', 'Treasury', 'Unit',
+        'Map', 'Park', 'Player', 'PlayStats', 'Principality', 'Report', 'SearchService', 'Tournament', 'Treasury', 'Unit',
         'WeatherService',
     );
 
@@ -118,7 +118,7 @@ final class JsonServerExposureTest extends TestCase
             'Authorization/ListSessionsForToken', 'Authorization/HasAuthority', 'Authorization/HasUnitOfficerAuthority',
             'Authorization/IsAuthorized', 'Player/SaveDietaryPreferences', 'Player/GetDietaryPreferences',
             'Player/DismissWhatsNew', 'Player/CheckUsernameAvailable', 'Administration/PurgeLogs',
-            'Kingdom/FlushAllCaches',
+            'Kingdom/FlushAllCaches', 'PlayStats/Summary', 'PlayStats/PlaceFromGeocode',
         );
         foreach ($hidden as $call) {
             [$class, $method] = explode('/', $call);
