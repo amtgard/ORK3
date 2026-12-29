@@ -36,6 +36,7 @@ final class PlayerMergeReconciliationTest extends TestCase
         if (isset($this->pdo)) {
             foreach ($this->mundaneIds as $id) {
                 $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'class_reconciliation WHERE mundane_id = ' . (int) $id);
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'knight_candidate WHERE mundane_id = ' . (int) $id);
             }
         }
         if (isset($this->fixture)) {
@@ -99,6 +100,13 @@ final class PlayerMergeReconciliationTest extends TestCase
         $this->setReconciled($from['mundane_id'], $onlyFrom, 2);
         $this->setReconciled($to['mundane_id'], $onlyTo, 4);
 
+        $this->pdo->exec(sprintf(
+            "INSERT INTO %sknight_candidate (kingdom_id, mundane_id, award_id, stage_changed_at, created_at) VALUES (%d, %d, 17, NOW(), NOW())",
+            DB_PREFIX,
+            $kingdomId,
+            $from['mundane_id'],
+        ));
+
         $res = (new Player())->MergePlayer([
             'Token' => $admin['token'],
             'FromMundaneId' => $from['mundane_id'],
@@ -111,5 +119,8 @@ final class PlayerMergeReconciliationTest extends TestCase
             $this->sorted([$shared => 8, $onlyFrom => 2, $onlyTo => 4]),
             $this->rows($to['mundane_id']),
         );
+        $this->assertSame(1, (int) $this->pdo->query(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . 'knight_candidate WHERE mundane_id = ' . (int) $to['mundane_id']
+        )->fetchColumn(), 'the candidacy follows the survivor');
     }
 }

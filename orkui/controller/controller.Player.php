@@ -581,6 +581,12 @@ class Controller_Player extends Controller
         $this->data['KingdomEvents']   = ($uid === (int)$id) ? $this->Event->get_kingdom_upcoming_events((int)$this->session->kingdom_id, (int)$id) : [];
         // A Legend has no login, so there is no "own" view of the memorial (and no My Amtgard tab).
         $this->data['IsOwnProfile']    = $uid === (int)$id && !$legendView['IsLegend'];
+        // My Amtgard to-do: kingdoms this player leads that have no Guildmaster of Knights yet.
+        $this->data['GmokTodo'] = [];
+        if ($this->data['IsOwnProfile']) {
+            $this->load_model('KnightCircle');
+            $this->data['GmokTodo'] = $this->KnightCircle->kingdoms_without_gmok($uid);
+        }
         $this->data['Player']['ParkName'] = $this->session->park_name;
 
         // Awards planned on future courts: only for a logged-in viewer who is not looking at

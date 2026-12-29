@@ -550,6 +550,16 @@ class Player extends Ork3
         }
     }
 
+    /** The Circle of Knights rosters, after a change to the player's awards. Best effort: the change is already saved. */
+    private function bustKnightRosters(int $mundaneId): void
+    {
+        try {
+            Ork3::$Lib->knightcircle->bustRostersFor($mundaneId);
+        } catch (\Throwable $e) {
+            // The cached roster lapses on its own within minutes.
+        }
+    }
+
     public function bustPlayerProfileCaches(int $mundaneId): void
     {
         if ($mundaneId <= 0) {
@@ -2721,6 +2731,10 @@ class Player extends Ork3
                     return ProcessingError('The merge was stopped before the player was removed: memories could not be moved.');
                 }
             }
+            // Candidacies, votes, notes and Circle offices likewise.
+            if (!Ork3::$Lib->knightcandidate->mergePlayer($_lf, $_lt)) {
+                return ProcessingError('The merge was stopped before the player was removed: Circle of Knights records could not be moved.');
+            }
 
             $sql = "DELETE FROM
 						" . DB_PREFIX . "attendance
@@ -3971,6 +3985,14 @@ class Player extends Ork3
             // ork_awards row deterministically instead of guessing by date.
             $new_award_id = (int)$awards->awards_id;
 
+            // Circle of Knights: move matching candidates to Knighted / Masterhood.
+            // Best effort; never allowed to disturb the grant.
+            try {
+                Ork3::$Lib->knightcandidate->onAwardGranted((int)$request['RecipientId'], (int)$request['AwardId'], $new_award_id);
+            } catch (\Throwable $e) {
+                // The award is saved; the Circle's next board load catches up.
+            }
+
             // Best-effort audit: the ork_awards row is ALREADY committed above. If
             // auditing throws, it must NOT propagate — Court::commitStagedAward
             // treats a thrown AddAward as failure and reverts the court line to
@@ -4069,6 +4091,8 @@ class Player extends Ork3
                     }
                 }
 
+                $this->bustKnightRosters((int) $request['MundaneId']);
+
                 return Success(count($award_ids));
             } else {
                 return NoAuthorization();
@@ -4092,7 +4116,9 @@ class Player extends Ork3
             if (valid_id($mundane_id)
                 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $mundane['ParkId'], AUTH_CREATE)) {
 
+                $_recipient = (int) $awards->mundane_id;
                 $this->revoke_award($awards, $request["Revocation"], $mundane_id);
+                $this->bustKnightRosters($_recipient);
 
                 return Success($awards->awards_id);
             } else {
@@ -4125,6 +4151,7 @@ class Player extends Ork3
             Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $awards->stripped_from, $this->get_award($awards));
 
             $_awards_id            = (int)$awards->awards_id;
+            $_recipient            = (int)$awards->stripped_from;
             $awards->mundane_id    = $awards->stripped_from;
             $awards->stripped_from = 0;
             $awards->revoked       = 0;
@@ -4143,6 +4170,7 @@ class Player extends Ork3
             // with an explicit statement to get a true NULL.
             $this->db->Clear();
             $this->db->Execute('UPDATE ' . DB_PREFIX . 'awards SET revoked_at = NULL WHERE awards_id = ' . $_awards_id);
+            $this->bustKnightRosters($_recipient);
 
             return Success($awards->awards_id);
         } else {
@@ -4304,6 +4332,7 @@ class Player extends Ork3
                 Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $_audit_mundane, $_audit_prior, $_audit_after);
 
                 $this->bustPlayerProfileCaches((int) $_audit_mundane);
+                $this->bustKnightRosters((int) $_audit_mundane);
 
                 return Success($set_awards_id);
             } else {
@@ -4393,6 +4422,7 @@ class Player extends Ork3
                 Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $_audit_mundane, $_audit_prior, $_audit_after);
 
                 $this->bustPlayerProfileCaches((int) $_audit_mundane);
+                $this->bustKnightRosters((int) $_audit_mundane);
 
                 return Success($set_awards_id);
             } else {
@@ -4443,7 +4473,9 @@ class Player extends Ork3
 
                 Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $awards->mundane_id, $this->get_award($awards));
 
+                $_recipient = (int) $awards->mundane_id;
                 $awards->delete();
+                $this->bustKnightRosters($_recipient);
             } else {
                 return NoAuthorization();
             }

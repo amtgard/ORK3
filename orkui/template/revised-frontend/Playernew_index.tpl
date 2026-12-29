@@ -243,6 +243,10 @@
 			$_daysLeft = max(1, ceil($passwordSoonSecs / 86400));
 			$_maAlerts[] = ['type'=>'warning','icon'=>'fa-key','msg'=>"Your password expires in {$_daysLeft} day" . ($_daysLeft===1?'':'s') . ".",'actionLabel'=>'Update your password.','actionOnclick'=>'pnOpenAccountModal();return false;'];
 		}
+		foreach ($GmokTodo ?? [] as $_gk) {
+			$_maAlerts[] = ['type'=>'info','icon'=>'fa-clipboard-check','msg'=>'<strong>To do:</strong> Set your Guildmaster of Knights (GMoK) for ' . htmlspecialchars($_gk['KingdomName']) . ' so they can start using the new Circle of Knights Manager.',
+				'actionLabel'=>'Set your GMoK','actionHref'=>UIR . 'KnightCircle/index/' . (int)$_gk['KingdomId'] . '&tab=settings#kc-officers'];
+		}
 		if ($isOwnProfile && !empty($SurveyAvailable)) {
 			// Open surveys the player can answer; the card itself sits at the foot
 			// of the sidebar so it does not outrank their own data.
@@ -1801,7 +1805,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<div class="pna-alerts">
 					<?php foreach ($_maAlerts as $_al): ?>
 					<div class="pna-alert pna-alert-<?= $_al['type'] ?>">
-						<i class="fas <?= $_al['icon'] ?>"></i><span><?= $_al['msg'] ?><?php if (!empty($_al['actionLabel'])): ?> <a class="pna-alert-action" href="#" onclick="<?= htmlspecialchars($_al['actionOnclick']) ?>"><?= htmlspecialchars($_al['actionLabel']) ?></a><?= htmlspecialchars($_al['actionAfter'] ?? '') ?><?php endif; ?></span>
+						<i class="fas <?= $_al['icon'] ?>"></i><span><?= $_al['msg'] ?><?php if (!empty($_al['actionLabel'])): ?> <a class="pna-alert-action" href="<?= htmlspecialchars($_al['actionHref'] ?? '#') ?>"<?php if (!empty($_al['actionOnclick'])): ?> onclick="<?= htmlspecialchars($_al['actionOnclick']) ?>"<?php endif; ?>><?= htmlspecialchars($_al['actionLabel']) ?></a><?= htmlspecialchars($_al['actionAfter'] ?? '') ?><?php endif; ?></span>
 					</div>
 					<?php endforeach; ?>
 				</div>

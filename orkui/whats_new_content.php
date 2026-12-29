@@ -19,6 +19,8 @@ if (!defined('ORK_VERSION')) {
 // An array of releases, each with a version, date, and array of items. Each item has an icon (Font Awesome class), title, and body. Make sure the latest
 // version matches the ORK_VERSION above, and that the date is in YYYY-MM-DD format and matches the WHATS_NEW_VERSION above.
 $WHATS_NEW_ITEMS = [
+    // For the next release: move this item into its block when the version is chosen.
+    // ['icon' => 'fas fa-shield-alt', 'title' => 'Circle of Knights Manager', 'body' => 'Kingdoms can now track their knights and the road to knighthood in one place. A roster shows every knight of the Flame, Crown, Serpent, Sword and Battle with sign-ins, dues and eligibility, and a candidate pipeline carries a player from Watchlist through Masterhood, Discussion and Voting to Knight-Elect. Find it under Reports on your kingdom page if you are a knight or officer; the Guildmaster of Knights sets the rules.'],
     // The 3.5.8 date also lives in WHATS_NEW_VERSION above and in
     // Report::_rfuDragonIIRelease(); keep the three in step.
     ['version' => '3.5.8 Dragon II', 'date' => '2026-12-03', 'items' => [
