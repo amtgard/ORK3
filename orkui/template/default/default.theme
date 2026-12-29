@@ -73,7 +73,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 		}
 		</style>
 		<?php endif; ?>
-		<script type="text/javascript" src="<?=HTTP_TEMPLATE;?>default/script/orkui.js"></script>
+		<script type="text/javascript" src="<?=HTTP_TEMPLATE;?>default/script/orkui.js?v=<?=filemtime(DIR_TEMPLATE.'default/script/orkui.js')?>"></script>
 		<!-- Google tag (gtag.js) -->
 		<script async src="https://www.googletagmanager.com/gtag/js?id=G-PVQCKENY0M"></script>
 		<script>

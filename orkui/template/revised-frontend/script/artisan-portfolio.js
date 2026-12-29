@@ -135,7 +135,10 @@
         var id = +btn.getAttribute('data-id');
         var approve = btn.getAttribute('data-act') === 'approve';
         function post() {
-            send(pendingGrid, id, approve ? 'award_photo_approve_tag' : 'award_photo_untag_me', [['PhotoId', id]], function(at) {
+            var fields = [['PhotoId', id]];
+            // Which wording was on screen: the server refuses if it has changed since.
+            if (approve) fields.push(['Seen', (byId(pending, id) || {}).Seen || '']);
+            send(pendingGrid, id, approve ? 'award_photo_approve_tag' : 'award_photo_untag_me', fields, function(at) {
                 api.changed(approve ? 'approve' : 'untag', id, null, { mundaneId: owner });
                 say(approve ? 'Approved. It is now in the portfolio.' : 'Tag removed.');
                 var next = pendingGrid.children[Math.min(at, pendingGrid.children.length - 1)];
@@ -157,6 +160,7 @@
     // An approved item takes its place in the grid (newest first).
     function addApproved(it) {
         delete it.TaggedBy;
+        delete it.Seen;
         var mine = (it.PendingArtisans || []).filter(function(a) { return +a.MundaneId === owner; })[0];
         it.Artisans = (it.Artisans || []).concat({ MundaneId: owner, Persona: state.Persona, Note: it.Note || (mine && mine.Note) || '' });
         it.PendingArtisans = (it.PendingArtisans || []).filter(function(a) { return +a.MundaneId !== owner; });

@@ -375,6 +375,25 @@ final class AwardPhotoTest extends TestCase
 
     // ---- cascade ------------------------------------------------------------
 
+    /** store() is entered with a target that was there when it was looked up. */
+    public function testAnUploadWhoseTargetWentAwayMeanwhileIsNotStored(): void
+    {
+        $c      = $this->cast();
+        $award  = $this->award($c);
+        $rec    = $this->rec($c);
+        $viewer = $this->id($c['recipient']);
+        $this->fx->pdo()->exec('DELETE FROM ' . DB_PREFIX . 'awards WHERE awards_id = ' . $award);
+        $this->fx->pdo()->exec('UPDATE ' . DB_PREFIX . 'recommendations SET deleted_at = NOW(), deleted_by = ' . $viewer . ' WHERE recommendations_id = ' . $rec);
+        $store = new ReflectionMethod(AwardPhoto::class, 'store');
+        foreach ([AwardPhotoStore::KIND_AWARD => $award, AwardPhotoStore::KIND_REC => $rec] as $kind => $id) {
+            $target = ['Kind' => $kind, 'Id' => $id, 'RecipientId' => $viewer, 'ParkId' => $this->p];
+            $r = $store->invoke($this->svc, $viewer, $target, $this->image(), '', [], [], 0);
+            $this->assertSame(4, $r['Status'], $kind);
+            $this->assertStringContainsString('no longer there', $r['Error']);
+            $this->assertSame(0, Ork3::$Lib->awardphotostore->countFor($kind, $id));
+        }
+    }
+
     public function testRemoveAwardCascadesToPhotoRowsAndFiles(): void
     {
         $c     = $this->cast();

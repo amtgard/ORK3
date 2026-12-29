@@ -1910,7 +1910,7 @@ window.ORKDOC_DATA = {
 		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Artisan Portfolios are public. Anyone can open one, without logging in.</blockquote>' +
 		        '<h3>Approve or Remove a Tag</h3>' +
 		        '<p>When someone tags you on a photo in their portfolio, you get a notice in the <strong>Notifications</strong> card on your <strong>My Amtgard</strong> tab. Your portfolio lists the photo under <strong>Waiting for your approval</strong>; click <strong>Approve</strong> or <strong>Remove</strong>. Until you approve it, only you and the people who manage the photo can see your tag.</p>' +
-		        '<p>If they later change the caption, who it was made for or your note, you may be asked to approve it again.</p>' +
+		        '<p>If they later change the caption, who it was made for or your note, you may be asked to approve it again. If the wording changes while your page is open, <strong>Approve</strong> tells you so: reload the page and read it again.</p>' +
 		        '<p>Photos on awards and recommendations need no approval. To take your name off one, click <strong>Remove my tag</strong> under it. If you are able to edit the photo, you will not see that link: click the pencil and remove your name from <strong>Made by</strong> instead.</p>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Once you remove your tag, nobody else can tag you on that photo again. Only you can add it back, and only if you are allowed to edit the photo, so treat it as permanent.</blockquote>' +
 		        '<h3>Hide an Item or Remove Your Tag?</h3>' +

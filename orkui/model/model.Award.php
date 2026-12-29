@@ -258,12 +258,17 @@ class Model_Award extends Model
         return Ork3::$Lib->awardphoto->hide($viewer, (int) ($post['PhotoId'] ?? 0), $hide === '1', (int) ($post['MundaneId'] ?? 0));
     }
 
-    /** Approve a tag ($post: PhotoId, MundaneId 0 = the viewer). */
+    /** Approve a tag ($post: PhotoId, MundaneId 0 = the viewer, Seen = the item's key; without it nothing is approved). */
     public function award_photo_approve_tag(array $post, $token)
     {
         $viewer = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
 
-        return Ork3::$Lib->awardphoto->approveTag($viewer, (int) ($post['PhotoId'] ?? 0), (int) ($post['MundaneId'] ?? 0));
+        return Ork3::$Lib->awardphoto->approveTag(
+            $viewer,
+            (int) ($post['PhotoId'] ?? 0),
+            (int) ($post['MundaneId'] ?? 0),
+            is_string($post['Seen'] ?? null) ? $post['Seen'] : ''
+        );
     }
 
     /** Remove a tag ($post: PhotoId, MundaneId 0 = the viewer's own). */

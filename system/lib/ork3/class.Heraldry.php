@@ -143,9 +143,9 @@ class Heraldry extends Ork3
     private function fetch_url_heraldry($request)
     {
         $url = (string) ($request['HeraldryUrl'] ?? '');
-        if ($url !== '' && Common::url_exists($url)) {
-            // One byte over the limit is enough for ImageUpload to refuse it.
-            $request['Heraldry'] = base64_encode((string) file_get_contents($url, false, null, 0, ImageUpload::MAX_BYTES + 1));
+        $data = $url === '' ? null : RemoteFile::get($url, ImageUpload::MAX_BYTES);
+        if ($data !== null) {
+            $request['Heraldry'] = base64_encode($data);
         }
         return $request;
     }

@@ -14028,6 +14028,8 @@ function trimTransparentEdges(file, onDone, onError) {
 // (ImageUpload::MAX_BYTES, and PHP's upload_max_filesize). nginx.ork3.config
 // raises client_max_body_size to let it through.
 var ORK_IMAGE_LIMIT = 2097152 - 65536;
+// Most pixels the server will decode (ImageUpload::MAX_PIXELS), however small the file.
+var ORK_IMAGE_MAX_PIXELS = 40000000;
 var ORK_IMAGE_TRIES = 6;
 
 // w x h scaled to at most maxEdge on the longest side; never enlarged.
@@ -14096,10 +14098,10 @@ function orkImageHasAlpha(canvas) {
 
 /**
  * Make a chosen image uploadable, resampling it at most once from the original.
- * A file already within the limit and not cropped is returned untouched.
+ * A file already within the byte and pixel limits and not cropped is returned untouched.
  * opts: maxEdge (default 1600), crop {x,y,w,h} in natural pixels,
  * source (the file already loaded as an Image). Calls onOk(blob, width, height, changed)
- * (width/height are 0 when the file was never decoded) or onErr(message), once.
+ * (width/height are 0 when the browser could not read the file) or onErr(message), once.
  */
 function orkPrepareImage(file, opts, onOk, onErr) {
     opts = opts || {};
@@ -14117,7 +14119,7 @@ function orkPrepareImage(file, opts, onOk, onErr) {
             box.w = Math.max(1, Math.min(W - box.x, Math.round(opts.crop.w)));
             box.h = Math.max(1, Math.min(H - box.y, Math.round(opts.crop.h)));
         }
-        if (box.w === W && box.h === H && file.size <= ORK_IMAGE_LIMIT) {
+        if (box.w === W && box.h === H && file.size <= ORK_IMAGE_LIMIT && W * H <= ORK_IMAGE_MAX_PIXELS) {
             onOk(file, W, H, false);
             return;
         }
@@ -14145,7 +14147,6 @@ function orkPrepareImage(file, opts, onOk, onErr) {
     }
 
     if (opts.source) { run(opts.source); return; }
-    if (!opts.crop && file.size <= ORK_IMAGE_LIMIT) { onOk(file, 0, 0, false); return; }
     var img = new Image();
     var url = URL.createObjectURL(file);
     img.onload = function() {
@@ -14154,6 +14155,8 @@ function orkPrepareImage(file, opts, onOk, onErr) {
     };
     img.onerror = function() {
         URL.revokeObjectURL(url);
+        // Small enough to send: let the server say what is wrong with it.
+        if (!opts.crop && file.size <= ORK_IMAGE_LIMIT) { onOk(file, 0, 0, false); return; }
         onErr('Could not load that image. Please try a different file.');
     };
     img.src = url;
@@ -14179,12 +14182,13 @@ $(function() {
             return;
         }
         var file = this.files && this.files[0];
-        if (!file || file.size <= ORK_IMAGE_LIMIT) return;
+        if (!file) return;
         var originalKB = Math.round(file.size / 1024);
-        $input.after('<div class="image-resize-notice" style="font-size:10px;color:#888;">Resizing\u2026</div>');
+        $input.after('<div class="image-resize-notice" style="font-size:10px;color:#888;">' + (file.size > ORK_IMAGE_LIMIT ? 'Resizing\u2026' : '') + '</div>');
         orkPrepareImage(file, {},
-            function(blob, newW, newH) {
+            function(blob, newW, newH, changed) {
                 if ($input.data('resize-gen') !== generation) return;
+                if (!changed) { $input.siblings('.image-resize-notice').remove(); return; }
                 var resizedKB = Math.round(blob.size / 1024);
                 var dt = new DataTransfer();
                 dt.items.add(new File([blob], orkImageFileName(file.name, blob), {type: blob.type}));

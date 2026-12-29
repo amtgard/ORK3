@@ -993,23 +993,25 @@
         if (n < items.length) items[n].focus();
         return true;
     }
+    /* Esc is taken in the capture phase and stopped, so it never also closes the dialog
+       the library was opened from. */
+    document.addEventListener('keydown', function(ev) {
+        if (ev.key !== 'Escape' || !(S.isOpen || _ld.shown)) return;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        var t = ev.target;
+        if (!S.isOpen) cancelLoading(true);
+        else if ((t === _search || t === _msearch) && t.value) { t.value = ''; syncSearch(''); clearTimeout(_timer); setQuery(''); }
+        else if (drawerOpen()) closeDrawer(true);
+        else requestClose();
+    }, true);
     document.addEventListener('keydown', function(ev) {
         if (!S.isOpen) {
-            if (_ld.shown) {
-                if (ev.key === 'Escape') { ev.preventDefault(); cancelLoading(true); }
-                else if (ev.key === 'Tab') trap(ev);
-            }
+            if (_ld.shown && ev.key === 'Tab') trap(ev);
             return;
         }
-        var t = ev.target, isSearch = (t === _search || t === _msearch);
+        var t = ev.target;
         var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
-        if (ev.key === 'Escape') {
-            ev.preventDefault();
-            if (isSearch && t.value) { t.value = ''; syncSearch(''); clearTimeout(_timer); setQuery(''); return; }
-            if (drawerOpen()) { closeDrawer(true); return; }
-            requestClose();
-            return;
-        }
         if (ev.key === 'Tab') { trap(ev); return; }
         if (typing || ev.altKey || ev.ctrlKey || ev.metaKey) return;
         if (ev.key === '/') { ev.preventDefault(); var s = activeSearch(); s.focus(); s.select(); return; }

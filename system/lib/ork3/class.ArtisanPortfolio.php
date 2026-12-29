@@ -88,9 +88,13 @@ class ArtisanPortfolio extends Ork3
         $rows  = Ork3::$Lib->artisantagstore->pendingRows($mundaneId, self::PENDING_MAX);
         $items = $this->items($mundaneId, $viewer, $rows);
         foreach ($items as $i => &$item) {
+            $ownerId   = (int) $rows[$i]['portfolio_mundane_id'];
+            $ownerNote = (string) (array_column($item['Artisans'], 'Note', 'MundaneId')[$ownerId] ?? '');
             $item['Note']     = (string) $rows[$i]['own_note'];
+            // Sent back with Approve, so only the words shown here are approved.
+            $item['Seen']     = AwardPhoto::wordsKey($rows[$i], $item['Note'], $ownerNote);
             $item['TaggedBy'] = [
-                'MundaneId' => (int) $rows[$i]['portfolio_mundane_id'],
+                'MundaneId' => $ownerId,
                 'Persona'   => (string) ($rows[$i]['owner_persona'] ?? ''),
             ];
         }

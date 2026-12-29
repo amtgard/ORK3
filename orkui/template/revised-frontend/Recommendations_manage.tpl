@@ -297,9 +297,7 @@ function rmEsc(s) {
 // danger, onConfirm} shape this page and the Court templates were each
 // hand-rolling). Kept as a named function so every existing call site is
 // unchanged.
-// default.theme links orkui.js with no ?v=filemtime cache-bust (it busts
-// stylesheets only), so a client can hold a bundle predating orkConfirm. Without
-// a guard that is a TypeError inside the click handler and Dismiss/Grant-again
+// If orkui.js failed to load there is no orkConfirm. Without a guard that is a TypeError inside the click handler and Dismiss/Grant-again
 // become silently dead buttons — a failure mode the old self-contained rmConfirm
 // did not have. Guarded: never auto-confirm (these are destructive), say why, and
 // keep the same Promise<boolean> contract every call site awaits.

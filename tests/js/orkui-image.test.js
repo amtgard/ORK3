@@ -18,6 +18,15 @@ function load({ bytesPerPixel = {}, alpha = 255, nullBlob = false } = {}) {
   const encodes = [];
   const draws = [];
   const sandbox = {
+    URL: { createObjectURL: f => f, revokeObjectURL() {} },
+    // Loads at once; a file without a picture cannot be read.
+    Image: class {
+      set src(f) {
+        if (!f.picture) { this.onerror(); return; }
+        Object.assign(this, f.picture);
+        this.onload();
+      }
+    },
     document: {
       createElement: () => ({
         width: 0,
@@ -86,6 +95,26 @@ test('a file within the limit and not cropped is left alone', () => {
   const whole = prepare(env, f, { source: picture(5000, 5000), crop: { x: 0, y: 0, w: 5000, h: 5000 } });
   assert.equal(whole.ok[0].blob, f);
   assert.equal(env.encodes.length, 0);
+});
+
+test('a small file with too many pixels is resized', () => {
+  const env = load({ bytesPerPixel: { 'image/png': 0.1 } });
+  const f = { ...file('image/png', 600e3), picture: picture(8000, 6000) };
+  const [ok] = prepare(env, f, {}).ok;
+  assert.deepEqual([ok.w, ok.h, ok.changed], [1600, 1200, true]);
+  const within = { ...file('image/png', 600e3), picture: picture(8000, 5000) };
+  assert.equal(prepare(env, within, {}).ok[0].blob, within);
+});
+
+test('a small file the browser cannot read is left to the server', () => {
+  const env = load();
+  assert.equal(prepare(env, file('image/png', 1000), {}).ok[0].changed, false);
+  assert.equal(prepare(env, file('image/png', 5e6), {}).err.length, 1);
+});
+
+test('the pixel limit is the server\'s', () => {
+  const php = fs.readFileSync(path.join(__dirname, '../../system/lib/ork3/class.ImageUpload.php'), 'utf8');
+  assert.equal(load().lib.ORK_IMAGE_MAX_PIXELS, Number(/MAX_PIXELS\s*=\s*(\d+)/.exec(php)[1]));
 });
 
 test('a JPEG gives up quality in steps, then size', () => {

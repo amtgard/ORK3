@@ -1395,12 +1395,12 @@ class Controller_PlayerAjax extends Controller
         );
     }
 
-    /** Approve an artisan tag. POST PhotoId, optional MundaneId (a Legend's). Replies {status, error}. */
+    /** Approve an artisan tag. POST PhotoId, Seen (from the pending item), optional MundaneId (a Legend's). Replies {status, error}. */
     public function award_photo_approve_tag($p = null)
     {
         $this->awardPhotoGate();
         $this->load_model('Award');
-        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'MundaneId' => (int)($_POST['MundaneId'] ?? 0)];
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'MundaneId' => (int)($_POST['MundaneId'] ?? 0), 'Seen' => $_POST['Seen'] ?? null];
         $this->awardPhotoReply(
             $this->Award->award_photo_approve_tag($post, $this->session->token ?? '')
         );

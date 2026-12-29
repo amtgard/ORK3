@@ -565,6 +565,33 @@ final class ArtisanPortfolioTest extends TestCase
         $this->assertTrue($page['Items'][0]['ViewerIsArtisan']);
     }
 
+    public function testApproveRefusesWordsThatChangedSinceTheyWereShown(): void
+    {
+        $c   = $this->cast();
+        $h   = $this->id($c['helper']);
+        $me  = $this->id($c['maker']);
+        $pid = $this->direct($c['maker'], $this->csv($c['helper']))['PhotoId'];
+        $seen = fn () => $this->folio->page($h, $h)['Pending'][0]['Seen'];
+
+        $changes = [
+            [null, 'other words', null, null],
+            [null, null, $this->id($c['outsider']), null],
+            [null, null, null, json_encode([$h => 'the belt'])],
+            [null, null, null, json_encode([$me => 'the rest'])],
+        ];
+        foreach ($changes as $i => $change) {
+            $stale = $seen();
+            $this->ok($this->svc->edit($me, $pid, ...$change));
+            $r = $this->svc->approveTag($h, $pid, 0, $stale);
+            $this->assertSame(4, $r['Status'], "change $i");
+            $this->assertStringContainsString('changed since', $r['Error']);
+            $this->assertSame([$h], $this->pendingIn($pid));
+        }
+        $this->assertSame(4, $this->svc->approveTag($h, $pid, 0, '')['Status']);
+        $this->ok($this->svc->approveTag($h, $pid, 0, $seen()));
+        $this->assertSame([], $this->pendingIn($pid));
+    }
+
     public function testOnlyOthersOnDirectUploadsArePending(): void
     {
         $c = $this->cast();
@@ -1156,7 +1183,10 @@ final class ArtisanPortfolioTest extends TestCase
         $this->assertSame(5, $call('award_photo_approve_tag', ['PhotoId' => $pid], '')['Status']);
         $this->assertSame(5, $call('award_photo_untag_me', ['PhotoId' => $pid], '')['Status']);
         $this->assertSame(5, $call('award_photo_approve_tag', ['PhotoId' => $pid, 'MundaneId' => $this->id($c['helper'])], $mine)['Status']);
-        $this->assertSame(0, $call('award_photo_approve_tag', ['PhotoId' => $pid], $c['helper']['token'])['Status']);
+        // Approve needs the key of the words that were shown.
+        $this->assertSame(4, $call('award_photo_approve_tag', ['PhotoId' => $pid], $c['helper']['token'])['Status']);
+        $seen = $this->folio->page($this->id($c['helper']), $this->id($c['helper']))['Pending'][0]['Seen'];
+        $this->assertSame(0, $call('award_photo_approve_tag', ['PhotoId' => $pid, 'Seen' => $seen], $c['helper']['token'])['Status']);
         $this->assertSame(0, $call('award_photo_untag_me', ['PhotoId' => $pid], $c['helper']['token'])['Status']);
         $this->assertSame($this->ids($c['maker']), $this->tagged($pid));
     }

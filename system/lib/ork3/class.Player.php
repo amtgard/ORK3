@@ -3441,11 +3441,12 @@ class Player extends Ork3
         $url = $prefix . 'Url';
         $media = $prefix;
         $mime = $prefix . 'MimeType';
-        if (strlen($request[$url]) > 0 && Common::url_exists($request[$url])) {
-            $mime_type = Common::exif_to_mime(@exif_imagetype($request[$url]), $request[$url]);
+        $address = (string)($request[$url] ?? '');
+        $data = $address === '' ? null : RemoteFile::get($address, ImageUpload::MAX_BYTES);
+        if ($data !== null) {
+            $mime_type = Common::exif_to_mime(@getimagesizefromstring($data)[2] ?? 0, $address);
             if (Common::supported_mime_types($mime_type)) {
-                // One byte over the limit is enough for the size check to refuse it.
-                $request[$media] = base64_encode((string)file_get_contents($request[$url], false, null, 0, ImageUpload::MAX_BYTES + 1));
+                $request[$media] = base64_encode($data);
                 $request[$mime] = $mime_type;
             }
         }

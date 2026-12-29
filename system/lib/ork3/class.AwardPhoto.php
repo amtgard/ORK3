@@ -84,6 +84,9 @@ class AwardPhoto extends Ork3
     private const NOT_TAGGED = 'You are not tagged in this photo.';
     private const BAD_NOTES  = 'Those notes could not be read.';
     private const NOT_REMOVED = 'Could not remove the photo. Please try again.';
+    private const NOT_APPROVED = 'Could not approve the tag. Please try again.';
+    private const WORDS_CHANGED = 'This photo\'s wording changed since you opened the page. Reload the page and look again before you approve it.';
+    private const TARGET_GONE = 'What you were adding this photo to is no longer there.';
 
     public const STATUS_OK           = 0;
     public const STATUS_INVALID      = 4;
@@ -529,8 +532,11 @@ class AwardPhoto extends Ork3
     /**
      * Accept a tag: the viewer's own, or ($mundaneId) a Legend's the viewer may
      * manage. Approving an approved tag succeeds.
+     *
+     * @param ?string $seen the wordsKey() of what they were shown: refused when the
+     *                      words have changed since. Null skips the check.
      */
-    public function approveTag(int $viewer, int $photoId, int $mundaneId = 0): array
+    public function approveTag(int $viewer, int $photoId, int $mundaneId = 0, ?string $seen = null): array
     {
         $found = $this->actOnTag($viewer, $photoId, $mundaneId, 'approve');
         if (isset($found['Status'])) {
@@ -539,14 +545,50 @@ class AwardPhoto extends Ork3
         if ($found['Tag']['Declined']) {
             return $this->invalid(self::NOT_TAGGED);
         }
-        if ($found['Tag']['Pending']) {
-            if (!$this->tags()->approve($photoId, $found['ArtisanId'])) {
-                return $this->invalid('Could not approve the tag. Please try again.');
-            }
-            $this->bustCaches($found['BustFor']);
+        if (!$found['Tag']['Pending']) {
+            return $this->ok();
         }
+        // edit()'s lock: the words cannot change between the check and the approval.
+        if (!$this->photos()->lock(AwardPhotoStore::KIND_PORTFOLIO, $found['OwnerId'])) {
+            return $this->invalid(self::NOT_APPROVED);
+        }
+        try {
+            $row  = $this->photos()->find($photoId);
+            $tags = $this->tags()->rowsFor($photoId);
+            if ($row === null || !isset($tags[$found['ArtisanId']])) {
+                return $this->invalid(self::NOT_TAGGED);
+            }
+            if ($seen !== null && !hash_equals(self::wordsKey(
+                $row,
+                $tags[$found['ArtisanId']]['Note'],
+                $tags[$found['OwnerId']]['Note'] ?? ''
+            ), $seen)) {
+                return $this->invalid(self::WORDS_CHANGED);
+            }
+            if (!$this->tags()->approve($photoId, $found['ArtisanId'])) {
+                return $this->invalid(self::NOT_APPROVED);
+            }
+        } finally {
+            $this->photos()->unlock(AwardPhotoStore::KIND_PORTFOLIO, $found['OwnerId']);
+        }
+        $this->bustCaches($found['BustFor']);
 
         return $this->ok();
+    }
+
+    /**
+     * A key for the words an artisan is asked to approve on a portfolio upload: the
+     * caption, who it was made for, what they did and what the owner did. The same
+     * words that send an approved tag back to pending (writeEdit). PURE.
+     *
+     * @param array $row the photo's own columns
+     */
+    public static function wordsKey(array $row, string $note, string $ownerNote): string
+    {
+        return hash('sha256', (string) json_encode(
+            [(string) $row['caption'], (int) $row['made_for_id'], $note, $ownerNote],
+            JSON_INVALID_UTF8_SUBSTITUTE
+        ));
     }
 
     /**
@@ -903,6 +945,12 @@ class AwardPhoto extends Ork3
         $width  = imagesx($img);
         $height = imagesy($img);
         $store  = $this->photos();
+        // The target may have gone while the upload was being read. Its photos are
+        // cleared under this lock, so one inserted after that would never be.
+        if (!$this->targetExists($kind, $targetId)) {
+            imagedestroy($img);
+            return $this->invalid(self::TARGET_GONE);
+        }
         $cap    = $kind === AwardPhotoStore::KIND_PORTFOLIO ? self::MAX_PER_PORTFOLIO : self::MAX_PER_TARGET;
         if ($store->countFor($kind, $targetId) >= $cap) {
             imagedestroy($img);
@@ -948,6 +996,20 @@ class AwardPhoto extends Ork3
         return $this->ok(['Asked' => $asked, 'Row' => $saved ?? $row + [
             'width' => $width, 'height' => $height, 'caption' => self::cleanCaption($caption), 'created_by' => $viewer,
         ]]);
+    }
+
+    /** Is there still something to hang a photo on? */
+    private function targetExists(string $kind, int $id): bool
+    {
+        if ($kind === AwardPhotoStore::KIND_REC) {
+            $rec = Ork3::$Lib->recommendationvisibility->loadRec($id);
+
+            return $rec !== null && !$rec['Deleted'];
+        }
+
+        return $kind === AwardPhotoStore::KIND_AWARD
+            ? $this->photos()->awardTarget($id) !== null
+            : $this->photos()->portfolioTarget($id) !== null;
     }
 
     // -----------------------------------------------------------------------
