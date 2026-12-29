@@ -245,7 +245,7 @@ class Controller_SurveyAjax extends Controller
         $uid = $this->requireLogin();
         $out = ['status' => 0, 'scopes' => $this->Survey->manageable_scopes($uid)];
         // The builder's consent preview names who can manage its survey,
-        // worded exactly as the runner's Any ORK Data option.
+        // worded exactly as the runner's “With my name” option.
         $surveyId = (int) ($_POST['SurveyId'] ?? 0);
         if ($surveyId > 0) {
             $row = $this->requireManage($uid, $surveyId);
@@ -344,6 +344,33 @@ class Controller_SurveyAjax extends Controller
         // keep offering the survey as it was before this change.
         $this->bust_survey_banner_cache();
         $this->jsonOut(['status' => 0, 'survey' => $r['Survey']]);
+    }
+
+    /**
+     * Readiness, audience size and part-finished answers, for the builder's
+     * settings summary and its open / close dialogs. Changes nothing.
+     */
+    public function preflight($p = null)
+    {
+        $uid      = $this->requireLogin();
+        $surveyId = (int) ($_POST['SurveyId'] ?? 0);
+        $this->requireManage($uid, $surveyId);
+
+        $r = $this->Survey->preflight($surveyId);
+        if ((int) $r['Status'] !== 0) {
+            $this->envelopeFail($r);
+        }
+        $this->jsonOut([
+            'status'          => 0,
+            'problem'         => (string) $r['Problem'],
+            'errors'          => (object) $r['Errors'],
+            'close_passed'    => (bool) $r['ClosePassed'],
+            'audience'        => (int) $r['Audience'],
+            'audience_recent' => (bool) $r['AudienceRecent'],
+            'drafts'          => (int) $r['Drafts'],
+            'responses'       => (int) $r['Responses'],
+            'can_draft'       => (bool) $r['CanDraft'],
+        ]);
     }
 
     public function clone($p = null)

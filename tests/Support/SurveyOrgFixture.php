@@ -124,6 +124,12 @@ trait SurveyOrgFixture
         $this->fx['auth'][] = (int) $this->pdo->lastInsertId();
     }
 
+    /** Opening refuses the builder's own starter labels ("Option 1"), so give them real ones. */
+    private function nameOptions(int $questionId): void
+    {
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "survey_option SET label = CONCAT('Choice ', label) WHERE question_id = " . $questionId);
+    }
+
     /**
      * A survey with one optional single-choice question, opened. 'ork' surveys
      * are created as kingdom surveys and re-scoped with SQL (creating one for
@@ -141,6 +147,7 @@ trait SurveyOrgFixture
         $q = $s->questionAdd($sid, $page, 'single', null);
         $this->assertSame(0, $q['Status'], (string) ($q['Error'] ?? ''));
         $s->questionUpdate((int) $q['Question']['question_id'], ['Prompt' => 'T11SHARE pick one']);
+        $this->nameOptions((int) $q['Question']['question_id']);
         $this->assertSame(0, $s->setStatus($sid, 'open')['Status']);
         if ($scopeType === 'ork') {
             $sqlSet['scope_type'] = 'ork';

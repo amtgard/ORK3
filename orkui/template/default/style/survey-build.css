@@ -8,13 +8,17 @@
 
    The canvas is the editor (spec §7 "Builder"): one centred column of page
    cards, and the card you click swaps its SvRender preview for inline editors.
-   There is no palette and no content inspector; survey-level settings are the
-   page's LEFT SIDEBAR — a stack of collapsible reports.css .rp-filter-card
-   sections that survey-build.js paints into .rp-sidebar#svb-settings.
+   There is no palette and no content inspector. Survey-level settings open in
+   the shared settings modal (survey-settings.js / survey-settings.css, which
+   also holds the field rules both use); a one-line summary of them sits under
+   the header. The welcome and thank-you screens are the first and last cards.
 
    Structure:
-     .rp-body > .rp-sidebar.svb-settings   (Basics … About This Tool)
-              > .rp-main.svb-canvas > .svb-page > .svb-items > .svb-item
+     .svb-facts                →  one button per headline setting
+     .rp-body > .rp-main.svb-canvas > .svb-screen (welcome)
+                                    > .svb-page > .svb-items > .svb-item
+                                    > .svb-screen (thank-you)
+              > .svb-toc
      .svb-item                →  .svb-grip (⋮⋮ + keyboard reorder, 16px)
      .svb-item.svb-selected   →  .svb-edit
                                    .svb-card-top  (prompt, image, type picker)
@@ -27,13 +31,13 @@
    12px meta (--ork-font-size-sm), 11px uppercase section labels, 14px prompts
    and card titles, 20px survey title (.rp-header-title). Geometry: 32px option
    rows, a 36px card footer, a 34px type picker, 28px inline settings controls
-   and 30–32px sidebar/header controls. The `(pointer: coarse),
+   and 30–32px header controls. The `(pointer: coarse),
    (max-width: 900px)` block near the bottom puts every one of those controls
    back to a 44px tap target, so anything sized under 44px here has to be
    listed there too.
 
    Dark mode: html[data-theme="dark"] block at the bottom.
-   Breakpoints: 900px (single column chrome, drawer becomes a sheet) and 420px.
+   Breakpoints: 900px (single column chrome) and 600px (phones).
    ========================================================================== */
 
 /* ── Header pieces ────────────────────────────────────────────────────── */
@@ -52,6 +56,11 @@
     max-width: 100%;
     box-sizing: border-box;
     min-height: 32px;
+}
+
+/* As wide as the title where the browser can size a field to its text. */
+@supports (field-sizing: content) {
+    .svb-title-input { field-sizing: content; width: auto; min-width: 220px; max-width: min(560px, 60vw); }
 }
 
 .svb-title-input::placeholder { color: rgba(255, 255, 255, 0.6); }
@@ -110,6 +119,21 @@
     .svb-savestate-saving::before { animation: none; }
 }
 
+/* The primary action, solid against the navy. */
+.svb-root .rp-header-actions .svb-primary { background: #fff; border-color: #fff; color: #1a365d; }
+.svb-root .rp-header-actions .svb-primary:hover { background: #ebf4ff; color: #1a365d; }
+.svb-root .rp-header-actions [hidden], .svb-strip-hint[hidden] { display: none; }
+
+/* ── What the settings are ────────────────────────────────────────────── */
+
+.svb-strip { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 5px 16px 5px 8px; border: 1px solid var(--ork-border); border-top: 0; border-radius: 0 0 var(--ork-radius-lg) var(--ork-radius-lg); background: var(--ork-card-bg); }
+.svb-facts { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.svb-strip-hint { flex: 0 0 auto; font-size: var(--ork-font-size-sm); color: var(--sv-text-muted); }
+.svb-fact { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 10px; border: 0; border-radius: var(--ork-radius-md); background: transparent; color: var(--ork-text-secondary); font: inherit; font-size: var(--ork-font-size-base); cursor: pointer; }
+.svb-fact i { color: var(--sv-text-muted); font-size: 12px; }
+.svb-fact:hover { background: var(--ork-surface-hover); color: var(--ork-text); }
+.svb-fact:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: -2px; }
+
 /* ── Strips under the header ──────────────────────────────────────────── */
 
 /* :not([hidden]) is load-bearing: a bare `display:flex` on a class selector
@@ -142,7 +166,7 @@
     color: var(--ork-text);
 }
 
-.svb-confirm-text { flex: 1 1 260px; }
+.svb-confirm-text, .svb-lockbar-text { flex: 1 1 260px; }
 
 /* The confirm strip is a role="alertdialog" that has to stay in view wherever
    the author has scrolled (a Delete at the bottom of a long canvas used to
@@ -258,35 +282,7 @@
    the notice's own (already AA) colour, underlined by .sv-notice-link. */
 #theme_container .svb-notice-link { color: inherit; }
 
-/* ── Held / refused field marks ───────────────────────────────────────── */
-
-/* survey-build.js fieldError(): a value the builder is holding back (a blank
-   prompt, title or option label) or one the server refused gets a line of
-   text right beside it, and the control carries aria-invalid + an
-   aria-describedby that points at this line. .svb-field-note is the neutral
-   variant (no aria-invalid) — e.g. "Press Enter to switch to …". */
-.svb-field-err {
-    display: block;
-    margin: 3px 0 0;
-    font-size: var(--ork-font-size-sm);
-    font-weight: var(--ork-font-weight-semibold);
-    line-height: 1.4;
-    color: #c53030;   /* 5.9:1 on white; --sv-danger (#e53e3e) is 4.0:1, under AA at 12px */
-}
-
-.svb-field-err::before {
-    font-family: "Font Awesome 6 Free", "Font Awesome 5 Free";
-    font-weight: 900;
-    content: "\f06a";
-    margin-right: 5px;
-}
-
-.svb-field-note {
-    font-weight: normal;
-    color: var(--sv-text-muted, var(--ork-text-muted));
-}
-
-.svb-field-note::before { content: "\f05a"; }
+/* ── Held / refused field marks (survey-settings.css has the base rules) ── */
 
 /* An option row wraps so its hint sits on its own line under the label,
    indented past the 18px glyph + 4px gap. */
@@ -310,21 +306,11 @@
 
 .svb-title-input[aria-invalid="true"] { border-color: #feb2b2; }
 
-.svb-settings .sv-input[aria-invalid="true"],
-.svb-settings .sv-select[aria-invalid="true"],
-.svb-settings .sv-textarea[aria-invalid="true"],
-.svb-more .sv-input[aria-invalid="true"],
-.svb-more .sv-select[aria-invalid="true"] { border-color: #c53030; }
+/* ── Header "More" menu ───────────────────────────────────────────────── */
 
-/* ── Narrow-width chrome (#13) ────────────────────────────────────────── */
-
-/* Under 900px the canvas and the settings sidebar are two views behind a
-   Questions | Settings switch (survey-build.js setView writes
-   data-svb-view on .svb-root), and Results / Copy link / Help fold into one
-   "More" disclosure. Above 900px neither control exists. */
-.svb-viewseg,
-.svb-overflow { display: none; }
-
+/* The header keeps the two or three actions the survey's state calls for;
+   the rest live here at every width. `.svb-narrow-only` items are the ones
+   whose header button is `.svb-wide-only` (hidden under 900px). */
 .svb-overflow { position: relative; }
 
 .svb-overflow-menu:not([hidden]) {
@@ -373,6 +359,8 @@
 #theme_container .svb-overflow-item:hover,
 #theme_container .svb-overflow-item:focus-visible { background: var(--ork-surface-hover); }
 
+#theme_container .svb-overflow-item.svb-narrow-only { display: none; }
+
 .svb-overflow-item i { width: 16px; text-align: center; color: var(--ork-text-muted); }
 
 .svb-danger {
@@ -392,8 +380,7 @@
 .rp-root .rp-body,
 .svb-modal-panel { font-size: var(--ork-font-size-base); }
 
-/* reports.css owns .rp-body/.rp-sidebar; the canvas is the right-hand column,
-   which reports.css has no rule for, so its own flex sizing lives here. */
+/* The canvas column's own flex sizing. */
 .svb-canvas {
     flex: 1 1 auto;
     min-width: 0;
@@ -401,68 +388,8 @@
     padding-bottom: 48px;
 }
 
-/* ── Settings width and the splitter ──────────────────────────────────── */
-
-/* The Reports sidebar is 220px, sized for filter checkboxes. This one holds
-   markdown editors and their previews, and 220px wrapped "Welcome text
-   (markdown)" onto two lines with a toolbar jammed under it. 300px by default,
-   and the handle beside it drags between 240 and 520 (survey-build.js
-   wireSplitter writes --svb-side on .svb-root and remembers it). Only above
-   900px: below that reports.css stacks the sidebar full-width and the
-   Questions | Settings switch takes over. */
-@media (min-width: 901px) {
-    .svb-root .rp-sidebar.svb-settings { width: var(--svb-side, 300px); }
-}
-
-/* Zero-width flex item with -8px margins, so it sits INSIDE the .rp-body's
-   16px gap rather than adding to it; ::before is the 16px hit zone and the
-   2px line in its middle is the only thing drawn. The line is invisible at
-   rest (the gap already reads as a boundary) and shows on hover, focus or
-   drag, in the accent while dragging. */
-.svb-splitter {
-    flex: 0 0 0;
-    width: 0;
-    margin: 0 -8px;
-    position: relative;
-    align-self: stretch;
-    z-index: 1;
-    outline: none;
-}
-.svb-splitter::before {
-    content: '';
-    position: absolute;
-    top: 0; bottom: 0;
-    left: -8px; right: -8px;
-    cursor: col-resize;
-    touch-action: none;
-}
-.svb-splitter::after {
-    content: '';
-    position: absolute;
-    top: 0; bottom: 0;
-    left: -1px;
-    width: 2px;
-    border-radius: 1px;
-    background: transparent;
-    transition: background .15s;
-    pointer-events: none;
-}
-.svb-splitter:hover::after,
-.svb-splitter:focus-visible::after { background: var(--sv-line-1); }
-.svb-splitter:focus-visible::after,
-.svb-root.svb-resizing .svb-splitter::after { background: var(--sv-accent); }
-
-/* While dragging, nothing on the page may select or steal the pointer. */
-.svb-root.svb-resizing,
-.svb-root.svb-resizing * { cursor: col-resize !important; user-select: none !important; }
-.svb-root.svb-resizing iframe { pointer-events: none; }
-
-/* The outline rail (below) is only worth its 236px when the canvas still has
-   its full 860 beside a sidebar of whatever width the handle set.
-   survey-build.js measures that on load, resize and drag and writes
-   data-svb-toc-room; the media query is a floor for the moment before it runs. */
-.svb-root[data-svb-toc-room="no"] .svb-toc { display: none; }
-
+/* Centred, with the outline beside it when there is room. */
+.svb-root .rp-body { justify-content: center; }
 
 /* ── Outline (right rail) ─────────────────────────────────────────────── */
 
@@ -480,7 +407,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 /* A table of contents for the canvas: type icon + title, nothing else. It is
    the .rp-body's third column, so it only appears when there is room for the
-   canvas to keep its full 860px — see the 1449px rule below. Chrome is the
+   canvas to keep a comfortable width — see the 1159px rule below. Chrome is the
    Reports sidebar's: a card with an 11px uppercase header, 13px rows.
 
    #newmenu is a 48px fixed bar, so the rail pins 12px under it and caps its
@@ -488,7 +415,6 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-toc {
     flex: 0 0 220px;
     width: 220px;
-    margin-left: 16px;
     position: sticky;
     top: 60px;
     max-height: calc(100vh - 76px);
@@ -716,7 +642,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     font-size: 13px;
 }
 
-.svb-page-foot { padding: 0 10px 10px; }
+.svb-page-foot { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
 
 /* ── Add controls ─────────────────────────────────────────────────────── */
 
@@ -725,7 +651,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     align-items: center;
     justify-content: center;
     gap: 8px;
-    width: 100%;
+    flex: 1 1 auto;
     min-height: 32px;
     padding: 5px 14px;
     border: 1px dashed var(--ork-border-dark);
@@ -741,6 +667,32 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-addbtn:hover:not([disabled]) { background: var(--sv-accent-soft); border-style: solid; }
 .svb-addbtn:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
 .svb-addbtn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+/* Beside it: start the card as a chosen type instead of multiple choice. */
+.svb-addtype { flex: 0 0 auto; color: var(--ork-text-secondary); }
+.svb-typemenu { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; padding: 8px; border: 1px solid var(--sv-line-2); border-radius: var(--ork-radius-md); background: var(--sv-l2); }
+.svb-typetile { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 7px 10px; border: 1px solid transparent; border-radius: var(--ork-radius-sm); background: transparent; color: var(--ork-text); font: inherit; text-align: left; cursor: pointer; }
+.svb-typetile > i { flex: 0 0 16px; margin-top: 3px; text-align: center; color: var(--sv-accent); }
+.svb-typetile:hover { background: var(--sv-accent-soft); }
+.svb-typetile:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 0; }
+.svb-typetile-name, .svb-typetile-hint { display: block; line-height: 1.35; }
+.svb-typetile-name { font-weight: var(--ork-font-weight-semibold); }
+.svb-typetile-hint { font-size: var(--ork-font-size-sm); color: var(--sv-text-muted); }
+
+/* ── Welcome and thank-you cards ──────────────────────────────────────── */
+
+.svb-screen { margin-bottom: 18px; border: 1px solid var(--sv-line-1); border-radius: var(--sv-radius-l1); background: var(--sv-l1); }
+.svb-screen:not(.svb-screen-open) { cursor: pointer; }
+.svb-screen:not(.svb-screen-open):hover { border-color: var(--ork-border-dark); }
+.svb-screen-open { border-left: 3px solid var(--sv-accent); }
+.svb-screen-head { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 3px 10px 3px 14px; }
+.svb-screen-head > i { color: var(--sv-text-muted); font-size: 12px; }
+.svb-screen-head .svb-link { margin-left: auto; }
+.svb-screen-body { padding: 0 14px 12px; overflow-wrap: anywhere; }
+.svb-screen-text > :first-child { margin-top: 0; }
+.svb-screen-text > :last-child { margin-bottom: 0; }
+.svb-screen-text h1, .svb-screen-text h2, .svb-screen-text h3, .svb-screen-text h4 { margin: 10px 0 4px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-shadow: none; color: var(--ork-text); font-size: 14px; }
+.svb-screen-img, .svb-screen-text img { display: block; max-width: 100%; max-height: 180px; margin: 0 0 8px; border-radius: var(--ork-radius-sm); }
 
 /* The small "+" between cards: quiet until the row is hovered or focused. */
 .svb-addinline {
@@ -966,25 +918,6 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 /* ── Inline text links ────────────────────────────────────────────────── */
 
-.svb-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 28px;
-    padding: 3px 6px;
-    border: 0;
-    background: none;
-    color: var(--sv-accent);
-    font-family: inherit;
-    font-size: var(--ork-font-size-base);
-    font-weight: var(--ork-font-weight-semibold);
-    cursor: pointer;
-}
-
-.svb-link:hover:not([disabled]) { text-decoration: underline; }
-.svb-link:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
-.svb-link[disabled] { opacity: 0.45; cursor: not-allowed; text-decoration: none; }
-.svb-link-danger { color: var(--sv-danger); }
 
 /* ── The in-place editor ──────────────────────────────────────────────── */
 
@@ -1149,6 +1082,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-opt .svb-icon-btn:focus-visible { opacity: 1; }
 
 .svb-opt > .svb-icon-btn { width: 18px; height: 18px; font-size: 12px; }
+.svb-opt > .svb-opt-more { display: none; }
 
 .svb-glyph {
     width: 18px;
@@ -1179,14 +1113,15 @@ body:has(#svb-toc) { overflow-x: clip; }
        of the plain label spec §7 Density asks for. */
     background: transparent;
     border: 0;
-    border-bottom: 1px solid transparent;
+    border-bottom: 1px solid var(--ork-border);
     border-radius: 0;
     font-size: var(--ork-font-size-base);
     min-height: 26px;
     padding: 3px 4px;
 }
 
-.svb-optrow .svb-optlabel:hover { border-bottom-color: var(--ork-border); }
+/* A faint rule at rest, so the label reads as something to type in. */
+.svb-optrow .svb-optlabel:hover { border-bottom-color: var(--ork-border-dark); }
 
 .svb-optrow .svb-optlabel:focus {
     background: transparent;
@@ -1416,88 +1351,6 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-switch input[disabled] { cursor: not-allowed; }
 .svb-switch input[disabled] + .svb-switch-track { opacity: 0.5; }
 
-/* ── Generic fields (cards, ⋯ menu and sidebar share these) ──────────── */
-
-.svb-field { margin-bottom: 10px; }
-
-/* Sidebar and ⋯-menu controls: 32px at the 13px base (spec §7 Density). */
-.svb-more .sv-input,
-.svb-more .sv-select,
-.svb-more .sv-btn,
-.svb-settings .sv-input,
-.svb-settings .sv-select,
-.svb-settings .sv-btn {
-    min-height: 32px;
-    font-size: var(--ork-font-size-base);
-    padding: 5px 10px;
-}
-
-.svb-more .sv-select,
-.svb-settings .sv-select { padding-right: 32px; }
-
-.svb-more .sv-textarea,
-.svb-settings .sv-textarea { font-size: var(--ork-font-size-base); padding: 6px 10px; }
-
-.svb-label {
-    display: block;
-    font-family: var(--ork-font-heading);
-    font-size: 11px;
-    font-weight: var(--ork-font-weight-bold);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--sv-text-muted);
-    margin-bottom: 4px;
-}
-
-.svb-label-wrap > span {
-    display: block;
-    margin-bottom: 4px;
-}
-
-.svb-hint { margin: 3px 0 0; font-size: var(--ork-font-size-sm); line-height: 1.45; color: var(--sv-text-muted); }
-
-.svb-check {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 30px;
-    font-size: var(--ork-font-size-base);
-    color: var(--ork-text);
-    cursor: pointer;
-}
-
-.svb-check input[type="checkbox"],
-.svb-check input[type="radio"] { width: 16px; height: 16px; flex: 0 0 auto; accent-color: var(--sv-accent); }
-.svb-check input[disabled] { cursor: not-allowed; }
-
-/* A sidebar radio group (radioRow): one option per line, long labels wrap
-   beside the dot instead of being cut short like a closed select. */
-.svb-radios { border: 0; margin-inline: 0; padding: 0; min-width: 0; }
-.svb-radios > legend { padding: 0; }
-.svb-radio { display: flex; align-items: flex-start; }
-.svb-radio input[type="radio"] { margin: 2px 0 0; }
-.svb-radio > span { min-width: 0; line-height: 1.4; }
-/* A radio group that does not apply yet (sharing timing while nothing is
-   shared): muted label, no pointer. --ork-text-secondary swaps per theme. */
-.svb-radio:has(input:disabled) { cursor: not-allowed; }
-.svb-radio input:disabled + span { color: var(--ork-text-secondary); opacity: 0.55; }
-
-.svb-multi { min-height: 132px; padding: 6px; }
-
-.svb-color { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-.svb-color-input {
-    width: 48px;
-    height: 32px;
-    padding: 2px;
-    border: 1px solid var(--ork-input-border);
-    border-radius: var(--ork-radius-md);
-    background: var(--ork-input-bg);
-    cursor: pointer;
-}
-
-.svb-showif { margin-top: 4px; }
-
 /* ── Markdown editor ──────────────────────────────────────────────────── */
 
 .svb-md-tools { display: flex; gap: 2px; margin-bottom: 4px; flex-wrap: wrap; }
@@ -1565,127 +1418,16 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 .svb-imgpick-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 
-/* ── Settings sidebar ─────────────────────────────────────────────────── */
-
-/* The shell — .rp-sidebar, .rp-filter-card, .rp-filter-card-header and
-   .rp-filter-card-body — is reports.css's, and none of it is re-declared here.
-   What follows is only what a *collapsible* card needs: the header has to
-   become a real <button> without looking like one, and it grows a caret. */
-
-.svb-settings { padding-bottom: 48px; }
-
-.svb-sec-head {
-    width: 100%;
-    box-sizing: border-box;
-    /* .rp-filter-card-header is authored for a <div>; a <button> brings its own
-       font, border-radius and centring that would fight it. */
-    font-family: inherit;
-    text-align: left;
-    border-width: 0 0 1px 0;
-    border-style: solid;
-    border-radius: 0;
-    cursor: pointer;
-}
-
-.svb-sec-head:hover { background: var(--ork-surface-hover); }
-
-.svb-sec-head:focus-visible {
-    outline: 2px solid var(--sv-accent);
-    outline-offset: -2px;
-}
-
-.svb-sec-title { flex: 1 1 auto; min-width: 0; }
-
-.svb-sec-caret {
-    flex: 0 0 auto;
-    font-size: 10px;
-    transition: transform 0.15s ease;
-}
-
-.svb-sec-head[aria-expanded="false"] .svb-sec-caret { transform: rotate(-90deg); }
-
-/* A collapsed card is a lone header, so it must not keep a dangling border. */
-.svb-sec-head[aria-expanded="false"] { border-bottom-width: 0; }
-
-/* Separates the welcome screen from the thank-you screen inside one section. */
-.svb-sec-rule {
-    border: 0;
-    border-top: 1px solid var(--ork-border);
-    margin: 12px 0;
-}
-
-/* The sidebar's own scope chip. reports.css's .rp-scope-chip cannot be reused
-   here — it paints white-on-translucent for the navy header and disappears on
-   a light card. Same shape, page-surface colours. */
-.svb-scope-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin-top: 2px;
-    padding: 3px 8px;
-    border: 1px solid var(--ork-border);
-    border-radius: 999px;
-    background: var(--ork-surface-light);
-    color: var(--ork-text);
-    font-size: var(--ork-font-size-sm);
-    font-weight: var(--ork-font-weight-semibold);
-    line-height: 1.4;
-}
-
-.svb-scope-chip i { color: var(--sv-accent); font-size: 10px; }
-
-/* The fixed data-gate wording, quoted for reference — read-only, so it is set
-   at the 12px meta size rather than the 13px base of the live controls. */
-.svb-consent-quote {
-    margin: 0 0 10px;
-    padding: 8px 10px;
-    border-left: 2px solid var(--ork-border);
-    background: var(--ork-surface-light);
-    border-radius: 0 var(--ork-radius-sm) var(--ork-radius-sm) 0;
-    font-size: var(--ork-font-size-sm);
-    color: var(--sv-text-muted);
-}
-
-.svb-consent-quote p { margin: 0 0 6px; }
-.svb-consent-quote ul { margin: 0; padding-left: 16px; }
-.svb-consent-quote li { margin-bottom: 4px; }
-.svb-consent-quote li:last-child { margin-bottom: 0; }
-/* The conditional credit line sits after the option list: a rule and a gap
-   keep it from reading as part of the last option. Three classes (0,3,0) so
-   the dark-mode `.svb-label` pill-box reset below (0,2,1: border 0,
-   padding 0) cannot strip the rule in dark mode. */
-.svb-consent-quote .svb-label.svb-consent-credit-label {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px dashed var(--ork-border);
-}
-
-.svb-sharelink { display: flex; gap: 6px; align-items: stretch; }
-.svb-sharelink .sv-input { flex: 1 1 auto; min-width: 0; }
-.svb-sharelink .sv-btn { flex: 0 0 auto; }
-
-/* ── Schedule pickers ─────────────────────────────────────────────────── */
-
-/* The Opens/Closes fields are Flatpickr pickers with altInput on, so the real
-   input is hidden and the visible box is Flatpickr's readable twin (see
-   survey-build.js initSchedulePickers). Unlike the share-link row above, the
-   clear button sits on its own line underneath rather than beside the field:
-   "December 24, 2026  5:30 PM" needs the whole 220px sidebar column, and a
-   trailing button would truncate the date it is there to clear. */
-.svb-daterow { display: flex; flex-wrap: wrap; align-items: center; }
-.svb-daterow .sv-input {
-    flex: 1 1 100%;
-    min-width: 0;
-    /* The readable format is long ("December 24, 2026  5:30 PM") and the
-       Reports sidebar is 220px, so the field trades 6px of side padding for
-       6px of date. */
-    padding-left: 7px;
-    padding-right: 7px;
-    text-overflow: ellipsis;
-}
-
-.svb-date-clear { margin: 2px 0 0 -6px; font-size: var(--ork-font-size-sm); }
-.svb-date-clear .fa-xmark { font-size: 11px; }
+/* The check before opening: what respondents will get. */
+.svb-openfacts { list-style: none; margin: 0 0 14px; padding: 0; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); }
+.svb-openfacts li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+.svb-openfacts li + li { border-top: 1px solid var(--ork-border); }
+.svb-openfacts i { flex: 0 0 16px; text-align: center; color: var(--sv-text-muted); }
+.svb-openfacts li > span { flex: 1 1 auto; min-width: 0; line-height: 1.4; }
+.svb-openfacts strong { display: block; color: var(--ork-text); }
+.svb-openfacts strong + span { font-size: var(--ork-font-size-sm); color: var(--sv-text-muted); }
+.svb-modal-body > p { margin: 0 0 12px; }
+.svb-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* ── Help modal ───────────────────────────────────────────────────────── */
 
@@ -1856,18 +1598,10 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 /* ── Outline: only when the canvas can still have its full width ──────── */
 
-/* The rail may never cost the canvas a pixel — it exists to use space the
-   canvas was already leaving empty. The chrome around the canvas is 488px
-   (220 sidebar + 16 gap + 16 margin + 220 rail + 16 gap), so the canvas keeps
-   its full 860px only once #theme_container (95% of the viewport, less its
-   12px padding and the ~15px scrollbar) is 1348px wide — that is a 1450px
-   viewport. Measured, not derived: at 1450px the canvas is 860.0, at 1440px it
-   is 850.5. So the rail shows from 1450px up and steps out below, where the
-   canvas needs the whole row. It is an aid, not a control — nothing on the
-   page is reachable only through it. */
-/* 300 (sidebar) + 16 + 860 (canvas) + 16 + 220 (rail) + the page gutters.
-   wireSplitter() refines this against the live sidebar width. */
-@media (max-width: 1529px) {
+/* 860 (canvas) + 16 + 220 (rail) + the page gutters is a 1180px or so
+   viewport. It is an aid, not a control: nothing on the page is reachable only
+   through it, so below that it steps out. */
+@media (max-width: 1159px) {
     .svb-toc { display: none; }
 }
 
@@ -1877,6 +1611,7 @@ body:has(#svb-toc) { overflow-x: clip; }
    back to a 44px tap target here — this block is the accessibility contract,
    so anything sized under 44px above must appear in it. */
 @media (pointer: coarse), (max-width: 900px) {
+    .svb-fact { min-height: 44px; }
     .svb-delconfirm { height: 44px; padding: 0 14px; font-size: 14px; }
     .svb-icon-btn,
     .svb-card-foot .svb-icon-btn,
@@ -1917,7 +1652,6 @@ body:has(#svb-toc) { overflow-x: clip; }
     .svb-title-input { min-height: 44px; font-size: 20px; }
     .svb-page-title { min-height: 44px; font-size: 16px; }
     .svb-addbtn { min-height: 44px; font-size: var(--ork-font-size-base); }
-    .svb-link { min-height: 44px; padding: 8px 6px; }
     /* "Add option" / "add 'Other'" are the builder's most-used controls: give them a real tap target. */
     .svb-optadd-link { min-height: 44px; padding: 8px 6px; display: inline-flex; align-items: center; }
     .svb-help-add { min-height: 44px; font-size: var(--ork-font-size-base); }
@@ -1926,21 +1660,9 @@ body:has(#svb-toc) { overflow-x: clip; }
     .svb-switch-track::after { width: 20px; height: 20px; }
     .svb-switch input:checked + .svb-switch-track::after { transform: translateX(20px); }
     .svb-switchlabel { font-size: var(--ork-font-size-base); }
-    .svb-check { min-height: 44px; }
-    .svb-check input[type="checkbox"],
-    .svb-check input[type="radio"] { width: 20px; height: 20px; }
-    .svb-radio { align-items: center; }
-    .svb-radio input[type="radio"] { margin: 0; }
-    .svb-color-input { height: 44px; }
     .svb-settingline .sv-input,
     .svb-settingline .sv-select,
-    .svb-endlabel .sv-input,
-    .svb-more .sv-input,
-    .svb-more .sv-select,
-    .svb-more .sv-btn,
-    .svb-settings .sv-input,
-    .svb-settings .sv-select,
-    .svb-settings .sv-btn { min-height: 44px; font-size: 16px; }
+    .svb-endlabel .sv-input { min-height: 44px; font-size: 16px; }
 
     /* The confirm strip was the one card control still at 32px, and its pair
        wrapped with Delete leading — the destructive button first under the
@@ -1950,19 +1672,6 @@ body:has(#svb-toc) { overflow-x: clip; }
     /* Cancel leads by DOM order (Survey_build.tpl); `order` here would reorder
        the whole strip and float a button above the sentence it answers. */
 
-    /* Flatpickr's calendar hangs off <body>, so it is reached through the class
-       survey-build.js stamps on this module's own instances (initSchedulePickers)
-       — never through a bare .flatpickr-day that would resize every other ORK
-       date field on the site. */
-    .svb-fp .flatpickr-day { height: 44px; line-height: 44px; max-width: 44px; }
-    .svb-fp .flatpickr-prev-month,
-    .svb-fp .flatpickr-next-month { min-width: 44px; }
-    .svb-fp .numInputWrapper input { min-height: 44px; font-size: 16px; }
-
-    /* The share-link copy button is icon-only, so nothing else gives it width. */
-    .svb-sharelink .sv-btn { min-width: 44px; }
-
-    .svb-sec-head { min-height: 44px; }
     .svb-notice-close { width: 44px; height: 44px; margin: -12px -10px -12px 0; }
 
     .svb-addinline { height: 16px; }
@@ -1977,9 +1686,6 @@ body:has(#svb-toc) { overflow-x: clip; }
 /* ── Narrow ───────────────────────────────────────────────────────────── */
 
 @media (max-width: 900px) {
-    /* The sidebar is full-width and stacked here; there is nothing to drag. */
-    .svb-splitter { display: none; }
-
     /* reports.css stacks .rp-header with align-items:flex-start, so the header
        column is shrink-to-fit and the input's width:100% resolved against its
        own content — the title was cut mid-word with dead space beside it.
@@ -1998,77 +1704,20 @@ body:has(#svb-toc) { overflow-x: clip; }
     .svb-mx-colstrip { flex-wrap: wrap; overflow-x: visible; }
     .svb-mx-colstrip .svb-optrow-col { flex: 1 1 100%; }
 
-    /* Wrapped option rows put each row's own controls 4px under its label and
-       only 2px from the NEXT option's field, so proximity pointed at the wrong
-       owner. Space the units apart (the card treatment that binds each row's
-       two lines is in the 420px block, where the wrap happens). */
-    .svb-optlist { gap: 12px; }
-
-    /* The Questions | Settings switch: one of the two at a time, Questions
-       first, so the first question sits right under the header instead of
-       ~1,000px down behind seven settings sections. */
-    .svb-viewseg {
-        display: flex;
-        gap: 4px;
-        margin: 10px 0;
-        padding: 3px;
-        background: var(--sv-l1);
-        border: 1px solid var(--sv-line-1);
-        border-radius: var(--ork-radius-lg);
-        /* The canvas is thousands of pixels tall (one 9-option card is 828px at
-           320), and this switch was the only way back to Settings. It pins just
-           under #newmenu, the 48px site bar. Only the switch, not the whole
-           header row: that band would cost ~90px of a 568px viewport. Opaque
-           fill and one step below the confirm strip, which still stacks over
-           it. */
-        position: sticky;
-        top: 48px;
-        z-index: calc(var(--z-dropdown) - 2);
-    }
-
-    .svb-viewseg-btn {
-        flex: 1 1 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        min-height: 44px;
-        margin: 0;
-        padding: 0 12px;
-        border: 0;
-        border-radius: var(--ork-radius-md);
-        background: transparent;
-        color: var(--ork-text-secondary);
-        font: inherit;
-        font-size: var(--ork-font-size-base);
-        font-weight: var(--ork-font-weight-semibold);
-        cursor: pointer;
-    }
-
-    .svb-viewseg-btn:hover { background: var(--ork-surface-hover); }
-
-    .svb-viewseg-btn[aria-pressed="true"],
-    .svb-viewseg-btn[aria-pressed="true"]:hover {
-        background: var(--rp-accent-dark);
-        color: #fff;
-    }
-
-    .svb-root[data-svb-view="questions"] .svb-settings,
-    .svb-root[data-svb-view="settings"] .svb-canvas { display: none; }
-
-    /* Its guidance repeats in Settings → About This Tool; on a phone it was
-       one more strip between the header and the first question. */
-    .svb-root > .rp-context { display: none; }
-
-    /* Results / Copy link / Help live in the More menu at this width. */
+    /* Everything but Open and Settings folds into the More menu here. */
     .rp-root .rp-header-actions .svb-wide-only { display: none; }
-    .svb-overflow { display: block; }
+    #theme_container .svb-overflow-item.svb-narrow-only { display: flex; }
 
-    /* The settings are their own view now, so they no longer need the old
-       60vh cap that kept them from burying the canvas. */
-    .svb-settings { padding-bottom: 0; }
+    /* Facts swipe sideways instead of stacking three rows deep. */
+    .svb-strip { padding: 2px 4px; }
+    .svb-facts { flex-wrap: nowrap; overflow-x: auto; }
+    .svb-fact { flex: 0 0 auto; white-space: nowrap; }
 
-    /* reports.css gives the stacked .rp-sidebar width:100%; the canvas is this
+    /* A phone has no room to say what the page already shows. */
+    .svb-root .rp-header-scope,
+    .svb-strip-hint { display: none; }
+
+    /* The canvas is this
        file's own column, so it has to claim the row for itself or flex-start
        shrinks it to its widest card. */
     .svb-canvas { width: 100%; max-width: 100%; box-sizing: border-box; }
@@ -2077,7 +1726,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     .svb-addinline-btn { opacity: 1; }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 600px) {
     /* The title takes the rest of its own line (past the 18px icon and the
        10px gap) and the status pill drops below it, instead of the field being
        squeezed to 174px and cut mid-word. */
@@ -2085,31 +1734,34 @@ body:has(#svb-toc) { overflow-x: clip; }
 
     .svb-items { padding: 8px 8px 4px; }
     .svb-item-body { padding: 0 10px 10px; }
-    .svb-page-head { padding: 8px; }
-    .svb-page-num { flex: 1 1 100%; }
-    .svb-page-title { flex: 1 1 100%; }
+    /* Two lines: which page and its buttons, then the title. The arrows do
+       what the grip does. */
+    .svb-page-head { padding: 4px 8px; gap: 0; }
+    .svb-page-handle, .svb-page-count { display: none; }
+    .svb-page-num { flex: 1 1 auto; }
+    .svb-page-head .svb-move-btn, .svb-page-actions { order: 1; }
+    .svb-page-title { order: 2; flex: 1 1 100%; }
+    .svb-page-head > .svb-chip, .svb-page-head > .svb-field-err { order: 3; }
+
+    .svb-root .rp-header-icon { display: none; }
+    .svb-root .rp-header-actions { gap: 6px; }
+    .svb-savestate { flex: 1 1 100%; }
+    .svb-root .rp-header-actions .rp-btn-ghost { flex: 1 1 auto; padding-inline: 10px; }
+    .svb-overflow { display: flex; }
     .svb-card-top { flex-wrap: wrap; }
     .svb-typepick { flex: 1 1 calc(100% - 52px); width: auto; }
     .svb-settingline .svb-field { flex: 1 1 100%; }
-    /* Four 44px controls (grip, up, down, ×) leave a ~275px row about 60px of
-       label, and nothing at all beside an "Other" tag. The label keeps the
-       first line (the 18px glyph + 4px gap stay beside it); the controls drop
-       to a second line together, right-aligned under it. The basis leaves 8px
-       of slack past the glyph so sub-pixel rounding cannot bump the label off
-       its own glyph's line, yet far less than any 44px control needs. */
-    .svb-optrow:not(.svb-optrow-col) { flex-wrap: wrap; justify-content: flex-end; }
-    .svb-optrow:not(.svb-optrow-col) .svb-optlabel { flex-basis: calc(100% - 30px); }
-    /* Wrapped, the label and its control strip are two lines that have to read
-       as ONE option. A tinted panel spanning both says which controls belong to
-       which field; the 12px list gap above keeps the next option well clear. */
-    .svb-optlist .svb-optrow:not(.svb-optrow-col) {
-        /* L2, not L1: the selected card is already L1-lift, so an L1 panel
-           painted nothing at all. */
-        background: var(--sv-l2);
-        border: 1px solid var(--sv-line-2);
-        border-radius: var(--ork-radius-md);
-        padding: 2px 4px;
-    }
+    /* One line per option: the label, and one button for moving or removing
+       it. That button drops the three controls onto a line of their own. */
+    .svb-optrow:not(.svb-optrow-col) .svb-opthandle,
+    .svb-optrow:not(.svb-optrow-col):not(.svb-opt-open) .svb-move-btn,
+    .svb-optrow:not(.svb-optrow-col):not(.svb-opt-open) > .svb-icon-danger { display: none; }
+    .svb-optrow:not(.svb-optrow-col) > .svb-opt-more { display: inline-flex; order: 1; }
+    .svb-optrow.svb-opt-open:not(.svb-optrow-col) { flex-wrap: wrap; justify-content: flex-end; border-radius: var(--ork-radius-md); background: var(--sv-l2); }
+    .svb-optrow.svb-opt-open:not(.svb-optrow-col) .svb-optlabel { flex-basis: calc(100% - 80px); }
+    .svb-optrow.svb-opt-open:not(.svb-optrow-col) .svb-move-btn,
+    .svb-optrow.svb-opt-open:not(.svb-optrow-col) > .svb-icon-danger { order: 2; }
+    .svb-optlist { gap: 2px; }
     .svb-scale-ends { flex-direction: column; gap: 4px; }
     .svb-endlabel-max .sv-input { text-align: left; }
     .svb-modal-panel { width: 100%; margin: 0; max-height: 100vh; max-height: 100dvh; border-radius: 0; border: 0; }
@@ -2138,18 +1790,9 @@ html[data-theme="dark"] #theme_container .svb-notice-link { color: inherit; }
    thumbnails carry their own white backdrop the way a print proof would. */
 html[data-theme="dark"] :where(.svb-cardimg-thumb, .svb-imgpick-thumb) { background: #fff; }
 
-html[data-theme="dark"] .svb-field-err { color: #feb2b2; }
-html[data-theme="dark"] .svb-field-note { color: var(--ork-text-muted); }
-
 html[data-theme="dark"] .svb-prompt[aria-invalid="true"],
 html[data-theme="dark"] .svb-optrow .svb-optlabel[aria-invalid="true"],
 html[data-theme="dark"] .svb-page-title[aria-invalid="true"] { border-bottom-color: #fc8181; }
-
-html[data-theme="dark"] .svb-settings .sv-input[aria-invalid="true"],
-html[data-theme="dark"] .svb-settings .sv-select[aria-invalid="true"],
-html[data-theme="dark"] .svb-settings .sv-textarea[aria-invalid="true"],
-html[data-theme="dark"] .svb-more .sv-input[aria-invalid="true"],
-html[data-theme="dark"] .svb-more .sv-select[aria-invalid="true"] { border-color: #fc8181; }
 
 html[data-theme="dark"] .svb-overflow-menu {
     background: var(--ork-card-bg);
@@ -2160,20 +1803,6 @@ html[data-theme="dark"] #theme_container .svb-overflow-item { color: var(--ork-t
 
 html[data-theme="dark"] #theme_container .svb-overflow-item:hover,
 html[data-theme="dark"] #theme_container .svb-overflow-item:focus-visible { background: var(--ork-surface-hover); }
-
-html[data-theme="dark"] .svb-viewseg {
-    background: var(--sv-l1);
-    border-color: var(--sv-line-1);
-}
-
-html[data-theme="dark"] .svb-viewseg-btn { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .svb-viewseg-btn:hover { background: var(--ork-surface-hover); }
-
-html[data-theme="dark"] .svb-viewseg-btn[aria-pressed="true"],
-html[data-theme="dark"] .svb-viewseg-btn[aria-pressed="true"]:hover {
-    background: var(--rp-accent-dark);
-    color: #fff;
-}
 
 /* .svb-page, .svb-item and .svb-page-head used to be re-stated here; they now
    paint from the L1/L2 tokens in survey.css, which already carry their dark
@@ -2204,9 +1833,7 @@ html[data-theme="dark"] .svb-addbtn:hover:not([disabled]) { background: var(--or
 html[data-theme="dark"] .svb-item:hover { border-color: var(--ork-text-muted); }
 html[data-theme="dark"] .svb-item.svb-selected { border-left-color: var(--sv-accent); }
 
-html[data-theme="dark"] .svb-page-title:focus,
-html[data-theme="dark"] .svb-color-input,
-html[data-theme="dark"] .svb-multi { background: var(--ork-input-bg); border-color: var(--ork-border); }
+html[data-theme="dark"] .svb-page-title:focus { background: var(--ork-input-bg); border-color: var(--ork-border); }
 
 /* --ork-surface-light collapses onto --ork-card-bg in dark mode, so the
    filled prompt would vanish into the card. It gets its own fill and the
@@ -2236,7 +1863,6 @@ html[data-theme="dark"] .svb-foot-div { background: var(--ork-border); }
 html[data-theme="dark"] .svb-page-num,
 html[data-theme="dark"] .svb-sub,
 html[data-theme="dark"] .svb-mx-caption,
-html[data-theme="dark"] .svb-label,
 html[data-theme="dark"] .svb-modal-title,
 html[data-theme="dark"] .svb-modal-body h1,
 html[data-theme="dark"] .svb-modal-body h2,
@@ -2252,18 +1878,6 @@ html[data-theme="dark"] .svb-modal-body h1,
 html[data-theme="dark"] .svb-modal-body h2,
 html[data-theme="dark"] .svb-modal-body h3,
 html[data-theme="dark"] .svb-modal-body h4 { color: var(--ork-text); }
-
-/* Sidebar sections. reports.css already paints .rp-filter-card and its header
-   dark; only the pieces this file added need a dark rule of their own. */
-html[data-theme="dark"] .svb-sec-head:hover { background: var(--ork-border); }
-
-html[data-theme="dark"] .svb-scope-chip {
-    background: var(--ork-surface-hover);
-    border-color: var(--ork-border);
-    color: var(--ork-text);
-}
-
-html[data-theme="dark"] .svb-sec-rule { border-top-color: var(--ork-border); }
 
 /* Outline. --ork-card-bg and --ork-bg-secondary both collapse onto #2d3748 in
    dark mode, so the card header needs the one step lighter that still reads as
@@ -2301,16 +1915,6 @@ html[data-theme="dark"] #theme_container .svb-toc .svb-toc-item[aria-current="tr
 
 html[data-theme="dark"] #theme_container .svb-toc .svb-toc-item.svb-toc-near { color: var(--ork-text); }
 
-/* --ork-surface-light, --ork-bg-secondary and --ork-card-bg all collapse onto
-   #2d3748 in dark mode, so the quote would vanish into the card it sits on.
-   --ork-surface-hover (#374151) is the one step lighter that still reads as
-   inset — the same tone reports.css gives the filter-card header. Confirmed
-   against computed styles, not by eye. */
-html[data-theme="dark"] .svb-consent-quote {
-    background: var(--ork-surface-hover);
-    border-left-color: var(--ork-border);
-}
-
 /* ── Print ────────────────────────────────────────────────────────────── */
 
 @media print {
@@ -2323,10 +1927,8 @@ html[data-theme="dark"] .svb-consent-quote {
     .svb-pagediv,
     .svb-card-foot,
     .svb-more,
-    .svb-settings,
     .svb-toc,
     .svb-modal,
-    .svb-viewseg,
     .svb-overflow,
     .svb-notice-close,
     .svb-confirm { display: none !important; }

@@ -214,8 +214,8 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 	   does not read as a sharer ("Shared by All of Amtgard"), so name the ORK. */
 	$_owner = $_svr_scope_type === 'ork' ? 'the ORK' : htmlspecialchars((string) $OwnerName);
 	$_lens_text = [
-		'kingdom' => 'Showing responses from players of ' . $_org . ' who chose Any ORK Data or My Kingdom and How Long I’ve Been Playing. Anonymous responses can’t be attributed to a kingdom.',
-		'park'    => 'Showing responses from ' . $_org . ' players who chose Any ORK Data. Other responses can’t be attributed to a park.',
+		'kingdom' => 'Showing responses from players of ' . $_org . ' who chose “With my name” or “Kingdom and years played only”. Anonymous responses can’t be attributed to a kingdom.',
+		'park'    => 'Showing responses from ' . $_org . ' players who chose “With my name”. Other responses can’t be attributed to a park.',
 		'all'     => 'Shared by ' . $_owner . ': all respondents.',
 	][$_svr_lens] ?? '';
 ?>

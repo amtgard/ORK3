@@ -103,8 +103,8 @@
     }
 
     // Fixed consent copy — spec §2. Do not reword; it is not per-survey editable.
-    // The option names are the survey owner's; only the explanations name who
-    // will see the answers (review #3).
+    // The option names say what is attached, in the respondent's own terms; the
+    // explanations name who will see the answers (review #3).
     var CONSENT_HEADING = 'Help us understand these results';
     var CONSENT_INTRO = 'Your answers are recorded either way. Choose what the ORK may attach to them:';
     // Shown on the first screen whenever the survey has a data gate, so nobody
@@ -142,13 +142,13 @@
                 'will see my name beside my answers, including in exported spreadsheets.';
         }
         return [
-            { value: 'full', title: 'Any ORK Data', desc: 'Link my answers to my ORK profile. ' + who },
+            { value: 'full', title: 'With my name', desc: 'Link my answers to my ORK profile. ' + who },
             {
                 value: 'partial',
-                title: 'My Kingdom and How Long I\'ve Been Playing',
+                title: 'Kingdom and years played only',
                 desc: 'Record only my kingdom and a years-played range, such as 3–5 years. No name, no profile link.'
             },
-            { value: 'anonymous', title: 'Anonymous Only', desc: (s && s.allow_edit) ? ANON_DESC_EDIT : ANON_DESC }
+            { value: 'anonymous', title: 'Anonymous', desc: (s && s.allow_edit) ? ANON_DESC_EDIT : ANON_DESC }
         ];
     }
 
@@ -950,7 +950,7 @@
             // One <span> around the text: .sv-credit-note is a flex row, so bare
             // text and the <strong> would otherwise become separate flex items.
             html += '<p class="sv-credit-note"><i class="fas fa-award" aria-hidden="true"></i><span>' +
-                esc(s.credit_available ? CREDIT_NOTE : CREDIT_MAYBE) + '<strong>Any ORK Data</strong>.</span></p>';
+                esc(s.credit_available ? CREDIT_NOTE : CREDIT_MAYBE) + '<strong>“With my name”</strong>.</span></p>';
             creditNoticeShown = true;
         } else if (editing) {
             html += '<h2 class="sv-card-title">Ready to send</h2>';

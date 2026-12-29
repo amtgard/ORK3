@@ -333,6 +333,8 @@ final class SurveyPureTest extends TestCase
             ['open', true, 'archived'],
             ['closed', true, 'open'],
             ['closed', true, 'archived'],
+            ['open', true, 'draft'],      // nobody has answered yet
+            ['closed', true, 'draft'],
             ['archived', true, 'open'],   // the builder's "Reopen survey"
             ['archived', false, 'open'],
         ];
@@ -348,11 +350,8 @@ final class SurveyPureTest extends TestCase
     /** @return list<array{string, bool, string, string}> [from, opened?, to, error] */
     public static function refusedTransitions(): array
     {
-        $back = 'This survey has been opened, so it cannot go back to draft.';
         return [
-            ['open', true, 'draft', $back],
-            ['closed', true, 'draft', $back],
-            ['archived', true, 'draft', $back],
+            ['archived', true, 'draft', 'An archived survey cannot go back to draft. Reopen it first.'],
             ['archived', false, 'draft', 'A survey that is archived cannot be moved to draft.'],
             ['draft', false, 'draft', 'This survey is already draft.'],
             ['draft', false, 'closed', 'A survey that is draft cannot be moved to closed.'],
@@ -371,18 +370,35 @@ final class SurveyPureTest extends TestCase
         $this->assertSame($error, Survey::statusTransitionError($row, $to));
     }
 
-    public function testSetStatusRefusesDraftOnAnOpenedSurveyWithoutWriting(): void
+    public function testSetStatusRefusesDraftOnAnAnsweredSurveyWithoutWriting(): void
     {
         $db = new SurveyPureFakeDb();
         $db->routes['/FROM ' . DB_PREFIX . 'survey WHERE survey_id = 5/'] = [[
-            'survey_id' => 5, 'status' => 'closed', 'opened_at' => '2026-09-01 10:00:00', 'close_at' => null,
+            'survey_id' => 5, 'status' => 'closed', 'opened_at' => '2026-09-01 10:00:00', 'close_at' => null, 'response_count' => 1,
         ]];
 
         $r = $this->withFakes($db, null, fn () => (new Survey())->setStatus(5, 'draft'));
 
         $this->assertSame(1, $r['Status']);
-        $this->assertSame('This survey has been opened, so it cannot go back to draft.', $r['Error']);
+        $this->assertStringContainsString('has responses, so it cannot go back to draft', $r['Error']);
         $this->assertSame([], $db->writes);
+    }
+
+    // ------------------------------------------ starter text left in place
+
+    public function testStarterTextIsReportedOnlyWhenItIsExactlyTheBuildersOwn(): void
+    {
+        $q = fn (string $type, string $prompt, array $labels = []) => [
+            'type' => $type, 'prompt' => $prompt, 'Options' => array_map(fn ($l) => ['label' => $l], $labels),
+        ];
+
+        $this->assertStringContainsString('starter text', Survey::starterTextProblem($q('single', 'Untitled question', ['Yes', 'No'])));
+        $this->assertStringContainsString('starter heading', Survey::starterTextProblem($q('section', 'Section heading')));
+        $this->assertStringContainsString('“Option 2”', Survey::starterTextProblem($q('single', 'Which day?', ['Saturday', 'Option 2'])));
+        $this->assertStringContainsString('“Row 1”', Survey::starterTextProblem($q('matrix', 'Rate these', ['Row 1'])));
+
+        $this->assertSame('', Survey::starterTextProblem($q('single', 'Which option?', ['Option 1: more days', 'Option A'])));
+        $this->assertSame('', Survey::starterTextProblem($q('image', 'Image')), 'alt text is not a question');
     }
 
     // ------------------------------------------ event audience picker (#7)

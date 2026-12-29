@@ -108,6 +108,11 @@ class Model_Survey extends Model
         return $this->_survey()->setStatus($surveyId, $status);
     }
 
+    public function preflight(int $surveyId): array
+    {
+        return $this->_survey()->preflight($surveyId);
+    }
+
     public function clone_survey(int $surveyId, int $uid): array
     {
         return $this->_survey()->cloneSurvey($surveyId, $uid);

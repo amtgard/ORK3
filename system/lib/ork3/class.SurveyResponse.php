@@ -457,6 +457,14 @@ class SurveyResponse
         return sprintf('%04d-%02d-%02d', $y, $m, min($d, $dim));
     }
 
+    /** True when no rule narrows the audience, so audienceCount() counts the past year's sign-ins. PURE. */
+    public static function audienceCountsRecentOnly(array $surveyRow): bool
+    {
+        return (int) ($surveyRow['audience_recent_months'] ?? 0) <= 0
+            && (int) ($surveyRow['audience_event_calendardetail_id'] ?? 0) <= 0
+            && (int) ($surveyRow['audience_min_tenure_months'] ?? 0) <= 0;
+    }
+
     /**
      * How many players the survey's audience rules currently admit: the
      * set-based mirror of eligibility() without the schedule/status and "already
@@ -526,8 +534,7 @@ class SurveyResponse
         // anywhere for Amtgard-wide) in the past year: the same rule as a
         // 12-month recent-attendance audience. The count only — eligibility()
         // is unchanged, so anyone in scope can still answer.
-        if ($recentMonths <= 0 && $eventId <= 0
-                && (int) ($surveyRow['audience_min_tenure_months'] ?? 0) <= 0) {
+        if (self::audienceCountsRecentOnly($surveyRow)) {
             $recentMonths = 12;
         }
         if ($recentMonths > 0) {
@@ -1430,7 +1437,7 @@ class SurveyResponse
      *
      * $creditNotice: the runner showed a bonus-credit line on the data gate
      * before the respondent chose (sharing spec D1). It is stored only on a
-     * non-test Any ORK Data row, and only such a row is ever credited: a
+     * non-test “With my name” row, and only such a row is ever credited: a
      * respondent who was never told a dated credit goes on their record is
      * never given one, live or by a later backfill.
      *
@@ -1603,6 +1610,18 @@ class SurveyResponse
             )) {
                 return $this->rollback('Your answers could not be saved.', 'response_count', $surveyId, $uid);
             }
+
+            // The update above took the survey row's lock, so this reads its
+            // committed state: a survey returned to draft since eligibility()
+            // must not gain a response its owner can then edit out from under
+            // (Survey::returnToDraft).
+            $this->db->Clear();
+            $now = $this->db->DataSet('SELECT status FROM ' . DB_PREFIX . 'survey WHERE survey_id = ' . $surveyId);
+            if ($now && $now->Next() && (string) $now->status === 'draft') {
+                $closed = $this->rollback(self::reasonMessage('closed'), 'returned_to_draft', $surveyId, $uid);
+                $closed['Reason'] = 'closed';
+                return $closed;
+            }
         }
 
         if (!$isTest) {
@@ -1624,7 +1643,7 @@ class SurveyResponse
         }
 
         // Bonus credit (sharing spec §3.5): after the commit, so a credit
-        // problem can never cost the player their response. Only Any ORK Data
+        // problem can never cost the player their response. Only “With my name”
         // chosen after a credit line earns one (D1).
         $credit = 'none';
         if ($notice) {

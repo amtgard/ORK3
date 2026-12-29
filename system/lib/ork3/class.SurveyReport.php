@@ -43,7 +43,7 @@ class SurveyReport
         'date_to'              => null,
         'crosstab_question_id' => null,
         'include_test'         => false,
-        'park_id'              => null,   // lens only: Any ORK Data rows snapshotted at this park (sharing spec §2)
+        'park_id'              => null,   // lens only: “With my name” rows snapshotted at this park (sharing spec §2)
         'impossible'           => false,  // lens only: the viewer's picks and the lens do not overlap
         'shared'               => false,  // lens only: a shared viewer's view, always narrowing (MIN_CELL applies)
         'max_response_id'      => null,   // lens only: an ongoing share's snapshot (sharedWatermark())
@@ -1083,6 +1083,12 @@ class SurveyReport
         $n = (new SurveyResponse())->audienceCount($surveyRow);
         $lib->ghettocache->cache($call, $key, ['n' => $n]);
         return $n;
+    }
+
+    /** cachedAudience() for the builder's settings summary and pre-open check. */
+    public function audience(array $surveyRow): int
+    {
+        return $this->cachedAudience($surveyRow);
     }
 
     /** @return ?array<string,mixed> the raw ork_survey row, for SurveyResponse::audienceCount() */
