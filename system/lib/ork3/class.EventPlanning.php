@@ -482,6 +482,7 @@ class EventPlanning extends Ork3
             'StaffCaps' => $staffCaps,
             'StaffList' => $this->fetchStaffList($detailId),
             'ScheduleList' => $this->fetchScheduleList($detailId),
+            'SiteMap' => (new EventSiteMap())->forOccurrence($detailId),
             'EventFees' => $this->fetchFeeList($detailId),
             'ExternalLinks' => $this->fetchLinkList($detailId),
             'AtPark' => $atPark,
@@ -2624,6 +2625,7 @@ class EventPlanning extends Ork3
             'staff' => !empty($modules['staff']),
             'feast' => !empty($modules['feast']),
             'banner' => !empty($modules['banner']),
+            'sitemap' => !empty($modules['sitemap']),
         ];
 
         if ($name === '') {
@@ -2789,6 +2791,12 @@ class EventPlanning extends Ork3
             ]);
             if (($br['Status'] ?? 1) != 0) {
                 $warnings[] = 'Banner could not be copied.';
+            }
+        }
+        if ($mod['sitemap']) {
+            $actorId = (int) Ork3::$Lib->authorization->IsAuthorized($token);
+            if (!(new EventSiteMap())->copyToOccurrence($srcDetailId, $newDetailId, $actorId)) {
+                $warnings[] = 'Site map could not be copied.';
             }
         }
 
@@ -3225,6 +3233,46 @@ class EventPlanning extends Ork3
             'UPDATE ' . DB_PREFIX . 'event_schedule SET ' . $this->scheduleModifiedBump() . '
              WHERE event_schedule_id IN (' . implode(',', $scheduleIds) . ')'
         );
+    }
+
+    /**
+     * Rewrites the place text of the occurrence's schedule items that name $fromLabel (by place key)
+     * to $toLabel, advancing their `modified`. Runs in the caller's transaction and opens none.
+     * Items that name the place by an alias, or in another occurrence, are not touched.
+     * Returns the number of items rewritten, 0 when none match, or null when a query failed.
+     */
+    public function relabelScheduleLocation(int $detailId, string $fromLabel, string $toLabel): ?int
+    {
+        if ($detailId <= 0) {
+            return 0;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT event_schedule_id, location FROM ' . DB_PREFIX . 'event_schedule
+             WHERE event_calendardetail_id = ' . $detailId
+        );
+        if (!$rs || (isset($rs->__ERROR[0][1]) && $rs->__ERROR[0][1] !== '00000')) {
+            return null;
+        }
+        $fromKey = EventSiteMap::placeKey($fromLabel);
+        $ids = [];
+        while ($rs->Next()) {
+            $location = (string) $rs->location;
+            if ($location !== $toLabel && EventSiteMap::placeKey($location) === $fromKey) {
+                $ids[] = (int) $rs->event_schedule_id;
+            }
+        }
+        if ($ids === []) {
+            return 0;
+        }
+        $this->db->Clear();
+        $this->db->location = $toLabel;
+        $ok = $this->db->ExecuteChecked(
+            'UPDATE ' . DB_PREFIX . 'event_schedule SET location = :location, ' . $this->scheduleModifiedBump() . '
+             WHERE event_schedule_id IN (' . implode(',', $ids) . ') AND event_calendardetail_id = ' . $detailId
+        );
+
+        return $ok ? count($ids) : null;
     }
 
     private function deleteScheduleItem(int $scheduleId, int $detailId): ?array

@@ -96,7 +96,11 @@
 
     // One chip per understood part. A guessed part is dimmer; an x appears only
     // where dismissing would change the reading.
-    function chipsHtml(r, catDefs) {
+    function chipsHtml(r, catDefs, places) {
+        function placeByName(name) {
+            for (var i = 0; i < (places || []).length; i++) if (places[i].name === name) return places[i];
+            return null;
+        }
         var g = r.given || {};
         var vals = {
             day: dayText(r),
@@ -126,15 +130,24 @@
             var part = p[0], val = vals[part];
             if (!val) return;
             var guess = !typed[part];
+            var placeGuess = part === 'location' && !!r.locationGuess;
             var canDismiss = p[2] && (typed[part] || (part === 'category' && val !== 'Other'));
             var style = '';
             if (part === 'category' || part === 'secondary') {
                 var def = catDefs[val] || catDefs.Other;
                 if (def && def.bold) style = ' style="--evb-chip-fill:' + esc(def.bold) + '"';
             }
-            h += '<span class="evb-chip evb-chip-' + part + (guess ? ' evb-chip-guess' : '') + '" data-part="' + part + '"' + style +
-                (guess ? ' data-tip="' + esc(PART_NAMES[part]) + ' (a guess)"' : '') + '>' +
-                '<i class="fas ' + p[1] + '" aria-hidden="true"></i>' +
+            var icon = '<i class="fas ' + p[1] + '" aria-hidden="true"></i>';
+            var tip = guess ? PART_NAMES[part] + ' (a guess)' : '';
+            if (part === 'location' && r.place) {
+                var pl = placeByName(r.location);
+                var view = win.EvSiteMapView;
+                if (pl && view && typeof view.iconHtml === 'function') icon = view.iconHtml(pl.icon, pl.color);
+            }
+            if (placeGuess) tip = 'Matched to ' + r.location + ' on the site map';
+            h += '<span class="evb-chip evb-chip-' + part + (guess || placeGuess ? ' evb-chip-guess' : '') + '" data-part="' + part + '"' + style +
+                (tip ? ' data-tip="' + esc(tip) + '"' : '') + '>' +
+                icon +
                 '<span class="evb-sr">' + esc(PART_NAMES[part]) + ': </span>' +
                 '<span class="evb-chip-label">' + esc(val) + '</span>' +
                 (canDismiss ? '<button type="button" class="evb-chip-x" data-ignore="' + p[2] + '"' +
@@ -209,17 +222,55 @@
         });
     }
 
-    function locationOptions(query, locations) {
-        var q = squash(query);
+    // Map places first (the name or an alias begins or holds the typed words, by
+    // placeKey), each inserting the place's name; then schedule locations whose
+    // key is not a place's name or alias.
+    function locationOptions(query, locations, places) {
+        var q = squash(query), qk = C.placeKey(query);
+        var pStarts = [], pContains = [], taken = {};
+        (places || []).forEach(function (pl) {
+            var keys = [C.placeKey(pl.name)].concat((pl.aliases || []).map(C.placeKey)).filter(function (k) { return k; });
+            keys.forEach(function (k) { taken[k] = true; });
+            var rank = -1;
+            keys.forEach(function (k) {
+                if (!qk || k.indexOf(qk) === 0) rank = 0;
+                else if (k.indexOf(qk) > 0 && rank !== 0) rank = 1;
+            });
+            if (rank < 0) return;
+            var o = { label: pl.name, insert: pl.name, exact: C.placeKey(pl.name) === qk, icon: pl.icon, color: pl.color, place: true };
+            (rank === 0 ? pStarts : pContains).push(o);
+        });
         var starts = [], contains = [];
         (locations || []).forEach(function (loc) {
+            var lk = C.placeKey(loc);
+            if (lk && taken[lk]) return;
             var l = squash(loc);
             if (!q || l.indexOf(q) === 0) starts.push(loc);
             else if (l.indexOf(q) > 0) contains.push(loc);
         });
-        return starts.concat(contains).map(function (loc) {
+        return pStarts.concat(pContains, starts.concat(contains).map(function (loc) {
             return { label: loc, insert: loc, exact: squash(loc) === q };
-        });
+        }));
+    }
+
+    // What the schedule form saves: the place's own spelling when the text's key is a
+    // place's name key (a case or punctuation variant), else the text as typed. An alias
+    // stays as typed (spec 6.10.1); the list link still finds it by key.
+    function labelSpelling(text, places) {
+        var k = C.placeKey(text);
+        if (!k) return text;
+        for (var i = 0; i < (places || []).length; i++) {
+            if (C.placeKey(places[i].name) === k) return places[i].name;
+        }
+        return text;
+    }
+
+    // The map places whose name key begins with the '@' query's key.
+    function placeLeadOptions(query, places) {
+        var qk = C.placeKey(query);
+        if (!qk) return [];
+        return (places || []).filter(function (pl) { return C.placeKey(pl.name).indexOf(qk) === 0; })
+            .map(function (pl) { return { kind: 'place', place: pl }; });
     }
 
     function create(hostEl, opts) {
@@ -277,7 +328,8 @@
             var sug = leadQueryAt(input.value, caretPos());
             if (!sug || !/\s/.test(sug.query)) return sug;
             var q = squash(sug.query);
-            var names = staff().map(function (s) { return s.Persona; }).concat(seenPlayers);
+            var placeNames = ((opts.getContext ? opts.getContext() : {}).places || []).map(function (pl) { return pl.name; });
+            var names = staff().map(function (s) { return s.Persona; }).concat(seenPlayers, placeNames);
             return names.some(function (n) { return squash(n).indexOf(q) >= 0; }) ? sug : null;
         }
         function activeLead() {
@@ -337,7 +389,7 @@
                 result = text.trim() ? C.parseEntry(text, context()) : null;
             }
             computeLeads();
-            chipsEl.innerHTML = (result && !titleOnly ? chipsHtml(result, catDefs) : '') + leadChipsHtml(leadsNow.concat(leadsEarlier));
+            chipsEl.innerHTML = (result && !titleOnly ? chipsHtml(result, catDefs, (opts.getContext ? opts.getContext() : {}).places) : '') + leadChipsHtml(leadsNow.concat(leadsEarlier));
             el.classList.remove('evb-entry-invalid');
             if (opts.onParse) opts.onParse(result);
         }
@@ -421,7 +473,11 @@
 
         function leadOptionHtml(o, i) {
             var inner;
-            if (o.kind === 'staff') {
+            if (o.kind === 'place') {
+                var view = win.EvSiteMapView;
+                inner = (view && typeof view.iconHtml === 'function' ? view.iconHtml(o.place.icon, o.place.color) : '') +
+                    '<span class="evb-entry-option-name">' + esc(o.place.name) + '</span>';
+            } else if (o.kind === 'staff') {
                 var leads = o.staff.LeadCategories || [];
                 inner = '<span class="evb-entry-option-name">' + esc(o.person.Persona) + '</span>' +
                     (o.staff.RoleName ? '<span class="evb-entry-option-muted">' + esc(o.staff.RoleName) + '</span>' : '') +
@@ -439,10 +495,15 @@
 
         function showLeadMenu(sug) {
             var found = leadOptions(sug);
-            var options = found.staff.concat(found.players);
+            var placeOpts = placeLeadOptions(sug.query, (opts.getContext ? opts.getContext() : {}).places);
+            var options = placeOpts.concat(found.staff, found.players);
             var keep = menu && menu.sug.kind === 'lead' && menu.sug.from === sug.from ? menu.active : 0;
             menu = { sug: sug, options: options, active: 0 };
             var h = '', i = 0;
+            if (placeOpts.length) {
+                h += '<div class="evb-entry-menu-head" aria-hidden="true">Places</div>';
+                placeOpts.forEach(function (o) { h += leadOptionHtml(o, i++); });
+            }
             if (found.staff.length) {
                 h += '<div class="evb-entry-menu-head" aria-hidden="true">Event staff</div>';
                 found.staff.forEach(function (o) { h += leadOptionHtml(o, i++); });
@@ -452,7 +513,7 @@
                 found.players.forEach(function (o) { h += leadOptionHtml(o, i++); });
             }
             if (found.pending) h += '<div class="evb-entry-menu-note" role="status">Searching…</div>';
-            else if (!options.length) h += '<div class="evb-entry-menu-note" role="status">No one found</div>';
+            else if (!found.staff.length && !found.players.length) h += '<div class="evb-entry-menu-note" role="status">No one found</div>';
             menuEl.innerHTML = h;
             menuEl.classList.add('evb-entry-menu-fixed');
             menuEl.hidden = false;
@@ -479,6 +540,17 @@
         function pickLead(o) {
             var sug = menu.sug, v = input.value;
             var before = v.slice(0, sug.from), rest = v.slice(sug.from + 1 + sug.query.length);
+            if (o.kind === 'place') {
+                // '@Main' becomes 'at Main Fighting Field ': the place is a location, not a lead.
+                var head = before + 'at ' + o.place.name + ' ';
+                input.value = head + rest.replace(/^\s+/, '');
+                input.setSelectionRange(head.length, head.length);
+                cancelSearch();
+                closeMenu();
+                parse();
+                updateMenu();
+                return;
+            }
             if (!before || /\s$/.test(before)) rest = rest.replace(/^\s+/, '');
             input.value = before + rest;
             input.setSelectionRange(before.length, before.length);
@@ -509,13 +581,14 @@
             if (sug && sug.kind === 'lead') { showLeadMenu(sug); return; }
             cancelSearch();
             var options = !sug ? [] : sug.kind === 'category' ? categoryOptions(sug.query)
-                : locationOptions(sug.query, (opts.getContext ? opts.getContext() : {}).locations);
+                : locationOptions(sug.query, (opts.getContext ? opts.getContext() : {}).locations, (opts.getContext ? opts.getContext() : {}).places);
             options = options.slice(0, MAX_OPTIONS);
             // Nothing to pick when what is typed already is the only match.
             if (!options.length || (options.length === 1 && options[0].exact)) { closeMenu(); return; }
             closeMenu();
             menu = { sug: sug, options: options, active: 0 };
-            var head = sug.kind === 'category' ? 'Category' : 'Locations in this schedule';
+            var hasPlace = options.some(function (o) { return o.place; });
+            var head = sug.kind === 'category' ? 'Category' : hasPlace ? 'Places' : 'Locations in this schedule';
             menuEl.innerHTML = '<div class="evb-entry-menu-head" aria-hidden="true">' + head + '</div>' +
                 options.map(function (o, i) {
                     var swatch = '';
@@ -524,7 +597,7 @@
                         swatch = '<span class="evb-legend-swatch" style="background:' + esc(def.bold || '#616161') + '"></span>';
                     }
                     return '<div class="evb-entry-option" role="option" id="' + id + '-opt-' + i + '" data-index="' + i + '"' +
-                        ' aria-selected="false">' + swatch + '<span>' + esc(o.label) + '</span>' +
+                        ' aria-selected="false">' + swatch + (o.place && win.EvSiteMapView && typeof win.EvSiteMapView.iconHtml === 'function' ? win.EvSiteMapView.iconHtml(o.icon, o.color) : '') + '<span>' + esc(o.label) + '</span>' +
                         (sug.kind === 'category' ? '<span class="evb-entry-option-tag">' + esc(o.insert) + '</span>' : '') + '</div>';
                 }).join('');
             menuEl.hidden = false;
@@ -750,5 +823,5 @@
         };
     }
 
-    return { create: create, suggestionAt: suggestionAt, leadQueryAt: leadQueryAt };
+    return { create: create, suggestionAt: suggestionAt, leadQueryAt: leadQueryAt, locationOptions: locationOptions, placeLeadOptions: placeLeadOptions, labelSpelling: labelSpelling };
 });

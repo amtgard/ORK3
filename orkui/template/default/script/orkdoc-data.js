@@ -2476,7 +2476,7 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Attendance</strong> &mdash; who has signed in to the event</li>' +
 		        '<li><strong>RSVPs</strong> &mdash; how many players are Going or Interested</li>' +
 		        '<li><strong>Staff</strong> &mdash; the people running the event and their roles</li>' +
-		        '<li><strong>Map</strong> &mdash; an embedded map of the venue with an <strong>Open in Maps</strong> button (when the event has a location)</li>' +
+		        '<li><strong>Map</strong> &mdash; the organizers\' picture of the site with labeled places, when they have added one (see <a href="#help/event-site-map" class="orkdoc-xref" data-doc="event-site-map">The Event Site Map</a>), and an embedded map of the venue with an <strong>Open in Maps</strong> button (when the event has a location)</li>' +
 		        '<li><strong>Admin Tasks</strong> &mdash; only visible to people who can manage the event</li>' +
 		        '</ul>' +
 		        '<h3>At the Event</h3>' +
@@ -2572,7 +2572,7 @@ window.ORKDOC_DATA = {
 		        '<p>Running the same event again?</p>' +
 		        '<ol>' +
 		        '<li><strong>Copy from past event</strong> &mdash; open it and pick the source event.</li>' +
-		        '<li>Tick what to bring along: <strong>Event Details</strong> (description, address, fees, links), <strong>Schedule</strong>, <strong>Staff</strong>, <strong>Feast</strong>, and <strong>Banner</strong>. Use <strong>Select all</strong> to take everything.</li>' +
+		        '<li>Tick what to bring along: <strong>Event Details</strong> (description, address, fees, links), <strong>Schedule</strong>, <strong>Staff</strong>, <strong>Feast</strong>, <strong>Banner</strong>, and <strong>Site map</strong> (the picture and its marked places). Use <strong>Select all</strong> to take everything.</li>' +
 		        '</ol>' +
 		        '<p>Banned or deactivated staff are skipped.</p>' +
 		        '<h3>Filling In the Details</h3>' +
@@ -2650,14 +2650,14 @@ window.ORKDOC_DATA = {
 		      title: 'Event Planning: Schedule, Staff & Feast',
 		      audience: 'officer',
 		      since: '3.5.3',
-		      related: ['event-mode', 'event-schedule-board', 'creating-events', 'event-signin-links', 'profile-sections'],
+		      related: ['event-mode', 'event-schedule-board', 'event-site-map', 'creating-events', 'event-signin-links', 'profile-sections'],
 		      body:'<h2>Event Planning: Schedule, Staff &amp; Feast</h2>' +
 		        '<p>Every event page doubles as a planning workspace. Organizers can build the schedule, appoint staff with exactly the powers they need, and plan the feast, all on the event itself.</p>' +
 		        '<h3>Building the Schedule</h3>' +
 		        '<p>On the <strong>Schedule</strong> tab, click <strong>Add Schedule Item</strong>. Each item has:</p>' +
 		        '<ul>' +
 		        '<li><strong>Title</strong>, <strong>Start Time</strong>, and <strong>End Time</strong> &mdash; items can run past midnight or across several days, and the end time shows its weekday when it lands on a different day</li>' +
-		        '<li><strong>Location</strong> &mdash; where on site it happens (for example, "North Field")</li>' +
+		        '<li><strong>Location</strong> &mdash; where on site it happens (for example, "North Field"). Type anything, or pick from the suggestions: places <strong>On the site map</strong> first, then locations already <strong>Used in this schedule</strong>. See <a href="#help/event-site-map" class="orkdoc-xref" data-doc="event-site-map">The Event Site Map</a>.</li>' +
 		        '<li><strong>Primary Category</strong> and an optional <strong>Secondary Category</strong> &mdash; Administrative, Tournament, Battlegame, Arts and Sciences, Class, Feast and Food, Court, Meeting, Roleplay and Quests, or Other. Categories color-code the schedule and let visitors filter it.</li>' +
 		        '<li><strong>Item Lead(s)</strong> &mdash; the people running the activity, linked to their profiles</li>' +
 		        '<li><strong>Description</strong> &mdash; any extra details</li>' +
@@ -2673,7 +2673,7 @@ window.ORKDOC_DATA = {
 		        '<ul>' +
 		        '<li><strong>Can manage event details</strong> &mdash; edit the event\'s details, artwork, and settings, and <strong>Publish</strong> or unpublish the event (no other power controls Publish)</li>' +
 		        '<li><strong>Can manage attendance</strong> &mdash; sign players in, use the RSVP check-in buttons, and generate sign-in links</li>' +
-		        '<li><strong>Can manage schedule</strong> &mdash; add, edit, and remove schedule items</li>' +
+		        '<li><strong>Can manage schedule</strong> &mdash; add, edit, and remove schedule items, and add or change the event\'s site map</li>' +
 		        '<li><strong>Can manage feast</strong> &mdash; add, edit, and remove feast items and see the Dietary Summary</li>' +
 		        '</ul>' +
 		        '<p>Staff can be added while an event is still a draft, and staff with any of these powers can see the draft; members cannot until it is published.</p>' +
@@ -2711,7 +2711,7 @@ window.ORKDOC_DATA = {
 		      id: 'event-schedule-board',
 		      title: 'The Event Schedule Board',
 		      audience: 'player',
-		      related: ['event-mode', 'event-planning', 'events-overview', 'creating-events'],
+		      related: ['event-mode', 'event-site-map', 'event-planning', 'events-overview', 'creating-events'],
 		      body:'<h2>The Event Schedule Board</h2>' +
 		        '<p>The <strong>Schedule</strong> tab on every event page can be shown two ways. Use the <strong>Board</strong> and <strong>List</strong> buttons at the top to switch.</p>' +
 		        '<h3>Reading the Board</h3>' +
@@ -2719,7 +2719,7 @@ window.ORKDOC_DATA = {
 		        '<li>All of the event\'s days appear side by side, with each item color-coded by its category.</li>' +
 		        '<li>The category legend doubles as a filter &mdash; click a category to show or hide it.</li>' +
 		        '<li>During the event, a line marks the current time, and a <strong>Now</strong> / <strong>Next</strong> strip above both the board and the list shows what is happening and what is coming up.</li>' +
-		        '<li>Click any item to see its details in a popup, including its location and leads.</li>' +
+		        '<li>Click any item to see its details in a popup, including its location and leads. A location that is marked on the event\'s site map is a link: click it to see where that is.</li>' +
 		        '<li>Long administrative and feast items (six hours or more, such as troll, gate, or tavern) are drawn as narrow rails down the side of their day so they don\'t squeeze everything else.</li>' +
 		        '</ul>' +
 		        '<h3>Sharing the Schedule</h3>' +
@@ -2737,6 +2737,16 @@ window.ORKDOC_DATA = {
 		        '<p>A single typed line can carry the whole item. For example:</p>' +
 		        '<p><code>sat 10-11:30a Ditch #bg @Luna at North Field "Bring a shield"</code></p>' +
 		        '<p>That reads as Saturday, 10:00 to 11:30 AM, titled Ditch, in the Battlegame category, led by Luna, at North Field, with a description. Evening activities like <code>feast 7-9</code> are read as PM. You can also write things like <code>all day</code>, <code>all weekend</code>, <code>Sat 9a to Sun 2p</code>, <code>9a Troll until 5p</code>, <code>every day</code>, or several items in one line separated by semicolons. The <strong>Schedule entry help</strong> panel lists everything it understands, with examples.</p>' +
+		        '<h3>Locations in a Typed Line</h3>' +
+		        '<p>The surest way to give a location is <code>at</code> and then the place. As you type it, matching names are offered to pick from. Names already used in the schedule are recognized whether or not the event has a site map, and capitals, punctuation, and a leading &ldquo;the&rdquo; do not matter: <code>at the main field</code> becomes Main Field if you have used that before.</p>' +
+		        '<ul>' +
+		        '<li><strong>A new place</strong> &mdash; <code>at</code> also takes a name nobody has used yet, up to six words.</li>' +
+		        '<li><strong>In or on</strong> &mdash; only a known name is read. A one-word name needs &ldquo;the&rdquo;: <code>Bardic in the Pavilion</code> sets the location, <code>Bardic in Pavilion</code> stays a title.</li>' +
+		        '<li><strong>No at, in, or on</strong> &mdash; a known name of two or more words at the end of the line is read as the location: <code>4pm Ditch Upper Field</code>.</li>' +
+		        '<li><strong>Names with numbers</strong> &mdash; a known name such as 9 Acres is read as a place, not a time, in <code>Court at 9 Acres</code>.</li>' +
+		        '</ul>' +
+		        '<p>When the event has a site map, its marked places are known names from the start, and so are their <strong>Also called</strong> names. You can also type <code>@</code> and a place name, or just part of a name after <code>at</code>: <code>at main field</code> finds Main Fighting Field if only one place fits. That match shows as a dimmer chip, so check it. If more than one place fits, your words are kept as typed. See <a href="#help/event-site-map" class="orkdoc-xref" data-doc="event-site-map">The Event Site Map</a>.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> A known name ends the location. If a place is called Archery, then <code>Stage at Archery range</code> gives the location Archery and the title &ldquo;Stage range&rdquo;. Look at the chips under the line before you press Enter.</blockquote>' +
 		        '<p>On the board you can also drag items to move them, drag an edge to resize, select several at once, duplicate, and copy and paste.</p>' +
 		        '<h3>Starting Faster</h3>' +
 		        '<ul>' +
@@ -2750,6 +2760,58 @@ window.ORKDOC_DATA = {
 		        '<h3>Working Together</h3>' +
 		        '<p>Several organizers can edit at once. If someone else changed or deleted an item since you loaded it, the board tells you instead of overwriting their work. Overlapping items get conflict badges so clashes are easy to spot.</p>' +
 		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Category leads set on the Staff tab are filled in automatically when you add an item in that category. See <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning: Schedule, Staff &amp; Feast</a>.</blockquote>'
+		    },
+		    {
+		      id: 'event-site-map',
+		      title: 'The Event Site Map',
+		      audience: 'player',
+		      since: '3.5.9',
+		      related: ['event-schedule-board', 'event-planning', 'creating-events', 'events-overview'],
+		      body:'<h2>The Event Site Map</h2>' +
+		        '<p>Organizers can add a picture of the site to an event and mark the places people need to find: the main field, the feast hall, parking, restrooms. Marked places can then be used as locations on the schedule. Each date of an event has its own site map.</p>' +
+		        '<h3>Finding Your Way</h3>' +
+		        '<p>Open the <strong>Map</strong> tab on the event page. If the organizers have added a map, it is under <strong>Site map</strong>. The street map and directions are below it, under <strong>Getting there</strong>, when the event has a location.</p>' +
+		        '<ul>' +
+		        '<li><strong>Zoom</strong> &mdash; use the <strong>+</strong> and <strong>&minus;</strong> buttons, or double-click the picture, then scroll to move around. <strong>Fit</strong> shows the whole map again.</li>' +
+		        '<li><strong>Click a marker</strong> &mdash; lists what is <strong>On the schedule here</strong>. Click an item to go to the Schedule tab.</li>' +
+		        '<li><strong>Places on this map</strong> &mdash; the list under the picture shows every place and how many schedule items it has. Click one to highlight it on the map.</li>' +
+		        '<li><strong>From the schedule</strong> &mdash; in the List view and in an item\'s details, a location that is on the map is a link. Click it to jump to that place.</li>' +
+		        '</ul>' +
+		        '<h3>Who Can Add or Change a Map</h3>' +
+		        '<p>Officers who can edit the event, and event staff with <strong>Can manage schedule</strong> or <strong>Can manage event details</strong>. The feast power alone is not enough. See <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning: Schedule, Staff &amp; Feast</a>.</p>' +
+		        '<h3>Adding the Picture</h3>' +
+		        '<p>On the <strong>Map</strong> tab, the <strong>Add a site map</strong> panel gives you three ways to start:</p>' +
+		        '<ul>' +
+		        '<li><strong>Upload image</strong> &mdash; choose a JPEG, PNG, or WebP picture. PDFs do not work, so save the page as a picture first.</li>' +
+		        '<li><strong>Paste</strong> &mdash; copy an image or a screenshot, then press Ctrl+V (Cmd+V on a Mac) while the panel is showing.</li>' +
+		        '<li><strong>Use a past event\'s map</strong> &mdash; copies the picture and all its markers from an earlier event.</li>' +
+		        '</ul>' +
+		        '<p>Large pictures are shrunk for you before they are sent, to 2,400 pixels on the longest side at most. Files over 60 MB are refused. A wide picture with large lettering reads best on a phone.</p>' +
+		        '<p><strong>Which past events are listed:</strong> published events that have already started and have a site map, newest first, up to 50. A park event sees its own park\'s events and its kingdom\'s kingdom-level events. A kingdom event sees every event in the kingdom, park events included. The copy is separate, so changing it does not touch the old event.</p>' +
+		        '<h3>Marking Places</h3>' +
+		        '<p>The editor opens as soon as the picture is added. Later, click <strong>Edit site map</strong>.</p>' +
+		        '<ol>' +
+		        '<li><strong>Next marker</strong> &mdash; pick the icon. There are schedule categories, site icons such as Parking and First Aid, and plain shapes.</li>' +
+		        '<li>Click the picture where the place is, or click <strong>+ Add marker</strong> to drop one in the middle.</li>' +
+		        '<li><strong>Name</strong> &mdash; type what people call it, up to 60 characters. Site icons fill in a name you can change. A marker left without a name is not kept.</li>' +
+		        '<li><strong>Colour</strong> &mdash; optional.</li>' +
+		        '<li><strong>Also called</strong> &mdash; up to five other names, separated by commas, so the schedule recognizes them too.</li>' +
+		        '<li><strong>Done</strong> &mdash; closes the marker. Click <strong>Done</strong> in the bar at the top when you are finished editing.</li>' +
+		        '</ol>' +
+		        '<p>Drag a marker to move it, click it to change it, or double-click it to rename it. Changes save as you go, and the bar says <strong>All changes saved</strong>. The <strong>?</strong> button lists the keyboard controls. A map holds up to 150 markers. Markers with the same name count as one place, which is handy for several restrooms.</p>' +
+		        '<h3>Using Places on the Schedule</h3>' +
+		        '<p>In the schedule form, click <strong>Location</strong> and pick from <strong>On the site map</strong>. You can still type any other location. In Quick schedule mode, type the place in the line: <code>4pm Tournament at Main Fighting Field</code>. <a href="#help/event-schedule-board" class="orkdoc-xref" data-doc="event-schedule-board">The Event Schedule Board</a> explains how typed locations are read. A name made only of numbers will not link to the schedule, so use &ldquo;Field 6&rdquo; rather than &ldquo;6&rdquo;.</p>' +
+		        '<p><strong>Renaming a place</strong> updates the schedule items that use its name, and a message tells you how many changed. Items that use one of its <strong>Also called</strong> names keep their wording. If another marker still has the old name, the schedule is left alone.</p>' +
+		        '<h3>Replacing or Removing</h3>' +
+		        '<ul>' +
+		        '<li><strong>Replace image</strong> &mdash; swaps the picture. If the new one is the same shape, your markers are kept, so check they still line up. If it is a different shape, choose <strong>Keep markers</strong>, <strong>Remove all markers</strong>, or <strong>Cancel</strong>.</li>' +
+		        '<li><strong>Delete</strong> (on a marker) &mdash; asks first, and tells you if schedule items use that place.</li>' +
+		        '<li><strong>Remove map</strong> &mdash; deletes the picture and every marker.</li>' +
+		        '</ul>' +
+		        '<p>In every case schedule items keep their location text. Items whose place is no longer on the map just stop linking to it.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> There is no undo for deleting a marker, replacing the picture, or removing the map. Keep your own copy of the picture.</blockquote>' +
+		        '<h3>Copying the Map With an Event</h3>' +
+		        '<p>When you create an event with <strong>Copy from past event</strong>, tick <strong>Site map</strong> to bring the picture and its places along. It comes from that event\'s most recent date. See <a href="#help/creating-events" class="orkdoc-xref" data-doc="creating-events">Creating Events</a>.</p>'
 		    },
 		    {
 		      id: 'event-signin-links',
@@ -2833,7 +2895,7 @@ window.ORKDOC_DATA = {
 		        '<h3>4. Staff</h3>' +
 		        '<p>On the <strong>Staff</strong> tab add your helpers and tick only the powers they need (see <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning</a>). <strong>Do it yourself</strong> if you hold the staff powers; otherwise ask your officer.</p>' +
 		        '<h3>5. Schedule and Feast</h3>' +
-		        '<p>Build the day on the <strong>Schedule</strong> tab (the <a href="#help/event-schedule-board" class="orkdoc-xref" data-doc="event-schedule-board">Board</a> lets you type items quickly) and add meals on the <strong>Feast</strong> tab. <strong>Do it yourself</strong> with the schedule and feast powers. Attendees see all of this on their phones in <a href="#help/event-mode" class="orkdoc-xref" data-doc="event-mode">Event Mode</a> while the event is running, so fill in locations, leads, and menus (see <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning</a>).</p>' +
+		        '<p>Build the day on the <strong>Schedule</strong> tab (the <a href="#help/event-schedule-board" class="orkdoc-xref" data-doc="event-schedule-board">Board</a> lets you type items quickly) and add meals on the <strong>Feast</strong> tab. If you have a picture of the site, add it on the <strong>Map</strong> tab and mark the places first, so you can pick them as locations (see <a href="#help/event-site-map" class="orkdoc-xref" data-doc="event-site-map">The Event Site Map</a>). <strong>Do it yourself</strong> with the schedule and feast powers. Attendees see all of this on their phones in <a href="#help/event-mode" class="orkdoc-xref" data-doc="event-mode">Event Mode</a> while the event is running, so fill in locations, leads, and menus (see <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning</a>).</p>' +
 		        '<h3>6. RSVPs and Headcount</h3>' +
 		        '<p>Share the event link (<strong>Share</strong> button) and ask people to RSVP. Use the <strong>RSVPs</strong> tab and the feast <strong>Dietary Summary</strong> for numbers (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>).</p>' +
 		        '<h3>7. The Gate</h3>' +
@@ -2853,7 +2915,7 @@ window.ORKDOC_DATA = {
 		        '<li><strong>A tournament.</strong> The tournament tools are limited right now: there is no Tournaments button on event pages and the setup pages cannot yet run matches or record results. A tournament is not part of the event job in the ORK today; plan it on paper or in your own tools (see <a href="#help/creating-tournament" class="orkdoc-xref" data-doc="creating-tournament">Creating a Tournament</a>).</li>' +
 		        '<li><strong>Weather and lightning.</strong> Check the forecast for the event and agree who calls a hold before the first match (see <a href="#help/weather" class="orkdoc-xref" data-doc="weather">Weather Forecasts &amp; Safety</a>, including its lightning section).</li>' +
 		        '</ul>' +
-		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Running it again next year? Use <strong>Copy from past event</strong> when you create it to bring the schedule, staff, and feast along.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Running it again next year? Use <strong>Copy from past event</strong> when you create it to bring the schedule, staff, feast, and site map along.</blockquote>'
 		    }
 		  ]
 		},
@@ -4713,6 +4775,7 @@ window.ORKDOC_TASKS = [
 	{label: 'RSVP to an event', article: 'rsvp-attendance', audience: 'player'},
 	{label: 'See what is happening now at an event', article: 'event-mode', audience: 'player'},
 	{label: 'Clear event data from a shared phone', article: 'event-mode', audience: 'player'},
+	{label: 'Find a place on an event\'s site map', article: 'event-site-map', audience: 'player'},
 	{label: 'Take a survey', article: 'surveys-answering', audience: 'player'},
 	{label: 'Take the Reeve\'s or Corpora test', article: 'qualtests-taking', audience: 'player'},
 	{label: 'Check the park day weather', article: 'weather', audience: 'player'},
@@ -4743,6 +4806,7 @@ window.ORKDOC_TASKS = [
 	{label: 'Create an event', article: 'creating-events', audience: 'officer'},
 	{label: 'Build an event schedule', article: 'event-schedule-board', audience: 'officer'},
 	{label: 'Get an event ready for Event Mode', article: 'event-planning', audience: 'officer'},
+	{label: 'Add a site map to an event', article: 'event-site-map', audience: 'officer'},
 	{label: 'Run a tournament', article: 'creating-tournament', audience: 'officer'},
 	{label: 'Build a survey', article: 'surveys-building', audience: 'officer'},
 	{label: 'Set up qualification tests', article: 'qualtests-setup', audience: 'officer'},

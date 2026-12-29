@@ -884,3 +884,58 @@ html[data-theme="dark"] .evb-cat-toggle:focus-visible { outline-color: #e2e8f0; 
 @media (max-width: 700px) {
     .evb-cat-toggle { min-height: 36px; padding: 6px 12px; }
 }
+
+/* ---- Site map places in the schedule (form, list, popover, quick line) ---- */
+/* A place name that opens the Map tab: an inline text button, not a boxed one. */
+.esm-place-link {
+    display: inline; margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
+    font: inherit; color: var(--ork-link, #2b6cb0); text-align: left; cursor: pointer;
+    text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px;
+}
+.esm-place-link:hover { text-decoration-style: solid; }
+.esm-place-link:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: 2px; border-radius: 2px; }
+.esm-place-link > i { font-size: 0.9em; }
+html[data-theme="dark"] #theme_container .esm-place-link { background: none; border: 0; color: #90cdf4; }
+html[data-theme="dark"] #theme_container .esm-place-link:focus-visible { outline-color: var(--evb-ring); }
+
+/* The map pin drawn in a chip, a list row or the field's mark sits in the text line, not on the map. */
+.evb-chip .esm-pin, .evb-entry-option .esm-pin, .ev-sched-loc-ic .esm-pin, .ev-sched-loc-mark .esm-pin {
+    position: relative; left: auto; top: auto; transform: none; flex: none;
+}
+.evb-chip .esm-pin--badge, .evb-entry-option .esm-pin--badge, .ev-sched-loc-ic .esm-pin--badge, .ev-sched-loc-mark .esm-pin--badge {
+    width: 18px; height: 18px; font-size: 10px; border-width: 1px;
+}
+.evb-chip .esm-pin--glyph, .evb-entry-option .esm-pin--glyph, .ev-sched-loc-ic .esm-pin--glyph, .ev-sched-loc-mark .esm-pin--glyph {
+    width: 18px; height: 18px; font-size: 15px; text-shadow: none;
+}
+html[data-theme="dark"] .evb-chip .esm-pin--glyph, html[data-theme="dark"] .evb-entry-option .esm-pin--glyph,
+html[data-theme="dark"] .ev-sched-loc-ic .esm-pin--glyph, html[data-theme="dark"] .ev-sched-loc-mark .esm-pin--glyph {
+    text-shadow: -1px -1px 0 #e2e8f0, 1px -1px 0 #e2e8f0, -1px 1px 0 #e2e8f0, 1px 1px 0 #e2e8f0;
+}
+
+/* A location matched to a place by a near spelling: dashed, and its tip names the place. */
+.evb-chip-location.evb-chip-guess { border-style: dashed; opacity: 0.85; }
+html[data-theme="dark"] .evb-chip-location.evb-chip-guess { border-color: #a0aec0; }
+
+/* The schedule form's Location field: the wrapper, the mark and the suggestion list. */
+.ev-sched-loc-wrap { position: relative; }
+.ev-sched-loc-wrap.ev-sched-loc-has-place > input { padding-right: 36px; }
+.ev-sched-loc-mark {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+}
+.ev-sched-loc-mark[hidden] { display: none; }
+.ev-sched-loc-ac .ev-sched-loc-head {
+    padding: 6px 12px 3px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--ork-text-muted);
+}
+.ev-sched-loc-ac .ev-sched-loc-item { display: flex; align-items: center; gap: 8px; }
+.ev-sched-loc-ic { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; }
+.ev-sched-loc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-sched-loc-alias { font-size: 12px; color: var(--ork-text-muted); white-space: nowrap; }
+.ev-sched-loc-ac .ev-sched-loc-item:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: -2px; }
+html[data-theme="dark"] .ev-sched-loc-ac .ev-sched-loc-item { color: var(--ork-text); border-bottom-color: var(--ork-border); }
+html[data-theme="dark"] .ev-sched-loc-ac .ev-sched-loc-item:hover, html[data-theme="dark"] .ev-sched-loc-ac .ev-sched-loc-item:focus,
+html[data-theme="dark"] .ev-sched-loc-ac .ev-sched-loc-item.kn-ac-focused { background: #4a5568; color: var(--ork-text); }
+/* The site's dark input rule carries #theme_container, so the field's focus state needs it too. */
+html[data-theme="dark"] #theme_container .ev-sched-loc-wrap > input:focus { border-color: var(--evb-ring); }

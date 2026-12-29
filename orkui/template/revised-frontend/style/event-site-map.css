@@ -1,0 +1,384 @@
+/*
+ * Event site map: the viewer in the Event page's Map tab (esm-view.js).
+ * Everything is prefixed esm-. The picture, the markers and their labels are
+ * deliberately NOT themed for dark mode: a map is a drawing, and a marker's
+ * white label plate must stay legible on any picture (spec 6.6, 6.13).
+ * Rules start at #esm-root where orkui.css's global h3 / button rules would
+ * otherwise win over a plain class selector.
+ */
+.esm { position: relative; margin-bottom: 20px; --esm-frame: 16px; }
+#esm-root .esm-h {
+    margin: 0 0 8px; padding: 0; font-size: 16px; font-weight: 700;
+    color: var(--ork-text); background: none; border: 0; text-shadow: none;
+}
+.esm-h-gettingthere { margin: 18px 0 8px; font-size: 16px; font-weight: 700; color: var(--ork-text); }
+
+/* ---- Toolbar ---- */
+.esm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.esm-toolbar { display: inline-flex; gap: 4px; }
+#esm-root .esm-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-width: 36px; min-height: 36px; padding: 4px 10px; margin: 0;
+    font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; text-shadow: none;
+    color: var(--ork-text); background: var(--ork-card-bg);
+    border: 1px solid var(--ork-border); border-radius: 6px; cursor: pointer; box-shadow: none;
+}
+#esm-root .esm-btn:hover { background: var(--ork-bg-secondary); border-color: var(--ork-text-muted); }
+#esm-root .esm-btn:focus-visible,
+#esm-root .esm-place-row:focus-visible,
+#esm-root .esm-pop-item:focus-visible,
+#esm-root .esm-marker:focus-visible .esm-pin,
+.esm-viewport:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: 2px; }
+.esm-editbar { margin-bottom: 8px; }
+#esm-root [hidden], .esm [hidden] { display: none !important; }   /* class display rules (.esm-btn flex etc.) must not defeat the hidden attribute */
+
+/* ---- Viewport, stage, picture ---- */
+.esm-viewport {
+    isolation: isolate; overflow: auto; max-height: 75vh; border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-bg-secondary); -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+.esm-stage { position: relative; padding: var(--esm-frame); box-sizing: border-box; width: 100%; margin: 0 auto; }   /* auto margins centre a stage narrower than the viewport; a wider one just scrolls */
+.esm-img { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; }
+.esm-markers { position: absolute; inset: var(--esm-frame); margin: 0; padding: 0; list-style: none; }
+
+/* ---- Markers: li is a 0x0 point at the marker's percentage position ---- */
+.esm-poi { position: absolute; width: 0; height: 0; margin: 0; padding: 0; list-style: none; }
+#esm-root .esm-marker {
+    position: relative; display: block; width: 0; height: 0; margin: 0; padding: 0; border: 0;
+    background: none; box-shadow: none; overflow: visible; cursor: pointer; font: inherit; text-shadow: none;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.esm-pin {
+    position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box; color: #fff; transform: translate(-50%, -50%);
+}
+.esm-marker[data-anchor="bottom"] .esm-pin { transform: translate(-50%, -100%); }
+.esm-pin--badge {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--esm-fill, #c0392b);
+    border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .45); font-size: 14px;
+}
+.esm-pin--glyph {
+    width: 26px; height: 26px; font-size: 24px; line-height: 1; color: var(--esm-fill, #c0392b);
+    text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 1px 3px rgba(0, 0, 0, .45);
+}
+.esm-pin > i { display: block; line-height: 1; }
+/* Without JS the label is centred under the icon; esm-view.js then moves it with a transform. */
+.esm-label {
+    position: absolute; left: 0; top: 0; width: max-content;
+    max-width: min(140px, calc(var(--esm-w, 9999px) - 4px));
+    box-sizing: border-box; padding: 1px 4px; border-radius: 3px;
+    background: #fff; color: #1a202c; font-size: 12px; font-weight: 600; line-height: 1.25;
+    text-align: center; text-shadow: none; white-space: normal; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .35); pointer-events: none;
+    transform: translate(-50%, 17px);
+}
+.esm-marker[data-anchor="bottom"] .esm-label { transform: translate(-50%, 3px); }
+.esm-sr {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.esm-poi.esm-ring .esm-pin { animation: esm-ring 1s ease-out 3; }
+/* One-way pulse: the glow and a second ring radiate outward and fade, then start again at the icon. */
+@keyframes esm-ring {
+    0%   { box-shadow: 0 0 0 0 rgba(66, 153, 225, .9), 0 1px 3px rgba(0, 0, 0, .45); }
+    100% { box-shadow: 0 0 0 16px rgba(66, 153, 225, 0), 0 1px 3px rgba(0, 0, 0, .45); }
+}
+@keyframes esm-ring-out {
+    0%   { transform: scale(1); opacity: .9; }
+    100% { transform: scale(2.6); opacity: 0; }
+}
+.esm-poi.esm-ring .esm-pin::before {
+    content: ""; position: absolute; inset: -6px; border: 2px solid #4299e1; border-radius: 50%; pointer-events: none;
+    animation: esm-ring-out 1s ease-out 3;
+}
+.esm-poi.esm-ring { z-index: 100000 !important; }
+.esm-poi.esm-ring .esm-pin::after {
+    content: ""; position: absolute; inset: -6px; border: 3px solid #4299e1; border-radius: 50%; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .esm-poi.esm-ring .esm-pin { animation: none; }
+    .esm-poi.esm-ring .esm-pin::before { animation: none; display: none; }
+}
+
+/* ---- Places list (also the map's text alternative) ---- */
+.esm-places { margin-top: 10px; border: 1px solid var(--ork-border); border-radius: 8px; background: var(--ork-card-bg); }
+.esm-places > summary { padding: 8px 12px; font-size: 13px; font-weight: 700; color: var(--ork-text); cursor: pointer; }
+.esm-place-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px; padding: 4px 8px 10px; }
+#esm-root .esm-place-row {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; margin: 0; padding: 4px 8px;
+    font: inherit; font-size: 13px; text-align: left; text-shadow: none;
+    color: var(--ork-text); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer;
+}
+#esm-root .esm-place-row:hover { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
+.esm-place-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.esm-place-count { flex: none; min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; text-align: center; color: var(--ork-text-muted); background: var(--ork-bg-secondary); }
+.esm-pin--inline { position: static; transform: none; flex: none; width: 24px; height: 24px; font-size: 12px; }
+.esm-pin--glyph.esm-pin--inline { width: 24px; height: 24px; font-size: 20px; }
+
+/* ---- Popover ---- */
+.esm-popover {
+    position: absolute; z-index: var(--z-dropdown, 300); box-sizing: border-box; width: 260px; max-width: calc(100% - 8px);
+    padding: 10px 12px; border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-card-bg); color: var(--ork-text); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); font-size: 13px;
+}
+.esm-pop-title { margin: 0 0 6px; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.esm-pop-sub { margin: 0 0 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); }
+.esm-pop-list { margin: 0; padding: 0; list-style: none; }
+#esm-root .esm-pop-item {
+    display: block; width: 100%; margin: 0; padding: 4px 6px; font: inherit; font-size: 13px; text-align: left; text-shadow: none;
+    color: var(--ork-text); background: transparent; border: 0; border-radius: 4px; cursor: pointer;
+}
+#esm-root .esm-pop-item:hover { background: var(--ork-bg-secondary); }
+.esm-pop-time { display: block; font-size: 11px; font-weight: 700; color: var(--ork-text-muted); }
+.esm-pop-more, .esm-pop-none { margin: 4px 6px 0; font-size: 12px; color: var(--ork-text-muted); }
+
+/* ---- Dark theme: chrome only. Picture, markers and labels stay as drawn. ---- */
+html[data-theme="dark"] .esm-viewport { background: #1a202c; border-color: var(--ork-border); }
+html[data-theme="dark"] .esm-places,
+html[data-theme="dark"] .esm-popover { background: #2d3748; border-color: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .esm-popover { box-shadow: 0 6px 20px rgba(0, 0, 0, .6); }
+html[data-theme="dark"] .esm-places > summary,
+html[data-theme="dark"] #esm-root .esm-h,
+html[data-theme="dark"] .esm-h-gettingthere { color: #e2e8f0; }
+html[data-theme="dark"] #esm-root .esm-btn,
+html[data-theme="dark"] #esm-root .esm-place-row,
+html[data-theme="dark"] #esm-root .esm-pop-item { color: #e2e8f0; }
+html[data-theme="dark"] #esm-root .esm-btn { background: #2d3748; border-color: #4a5568; }
+html[data-theme="dark"] #esm-root .esm-btn:hover,
+html[data-theme="dark"] #esm-root .esm-place-row:hover,
+html[data-theme="dark"] #esm-root .esm-pop-item:hover { background: #3b475c; }
+html[data-theme="dark"] .esm-place-count { background: #1a202c; color: #a0aec0; }
+
+/* ---- Phones ---- */
+@media (max-width: 700px) {
+    .esm-viewport { max-height: 70vh; }
+    .esm-label { font-size: 11px; max-width: min(112px, calc(var(--esm-w, 9999px) - 4px)); }
+    .esm-place-list { grid-template-columns: 1fr; }
+    #esm-root .esm-btn { min-width: 44px; min-height: 44px; }
+    #esm-root .esm-place-row { min-height: 44px; }
+}
+
+/* ---- Print ---- */
+@media print {
+    .esm-toolbar, .esm-bar, .esm-editbar, .esm-popover { display: none !important; }
+    .esm-viewport { overflow: visible; max-height: none; border: 0; }
+    .esm-stage { width: 100% !important; }
+}
+
+/* ---- Edit mode ---- */
+/* Everything here belongs to esm-edit.js. The picture and markers are still not themed; only the chrome is. */
+.esm-editing .esm-img { cursor: crosshair; }
+.esm-editing .esm-markers { pointer-events: none; }                     /* clicks on empty space reach the picture */
+.esm-editing .esm-pin,
+.esm-editing .esm-label,
+.esm-editing .esm-label-input { pointer-events: auto; }
+.esm-editing .esm-label { cursor: text; }
+#esm-root.esm-editing .esm-marker { touch-action: none; cursor: grab; }
+#esm-root.esm-editing .esm-marker:active { cursor: grabbing; }
+.esm-editing .esm-poi.esm-inline-editing .esm-label { visibility: hidden; }
+.esm-editing .esm-viewport { outline: 2px dashed var(--evb-ring); outline-offset: -2px; }
+
+/* The bar */
+.esm-editbar { position: relative; padding: 8px 10px; border: 1px solid var(--ork-border); border-radius: 8px; background: var(--ork-card-bg); color: var(--ork-text); font-size: 13px; }
+.esm-editbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.esm-bar-status { display: inline; min-width: 0; }
+.esm-bar-status[data-kind="error"] .esm-bar-main { color: var(--ork-red-danger, #c53030); font-weight: 600; }
+.esm-bar-status[data-kind="ok"] .esm-bar-main { color: var(--ork-green, #2f855a); font-weight: 600; }
+.esm-bar-status[data-state="failed"] .esm-bar-main { color: var(--ork-red-danger, #c53030); font-weight: 600; }
+.esm-bar-note { font-weight: 400; color: var(--ork-text-muted); }
+#esm-root .esm-bar-retry {
+    margin: 0; padding: 0 2px; font: inherit; font-weight: 700; text-shadow: none; text-decoration: underline;
+    color: inherit; background: none; border: 0; cursor: pointer; box-shadow: none;
+}
+.esm-bar-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.esm-bar-label { color: var(--ork-text-muted); font-weight: 600; }
+#esm-root .esm-next-btn { gap: 8px; }
+.esm-next-pin { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; }
+.esm-next-pin .esm-pin, .esm-ed-icon .esm-pin, .esm-picker-btn .esm-pin { position: static; transform: none; width: 24px; height: 24px; font-size: 12px; }
+.esm-next-pin .esm-pin--glyph, .esm-ed-icon .esm-pin--glyph, .esm-picker-btn .esm-pin--glyph { font-size: 20px; }
+#esm-root .esm-btn-primary { background: var(--evb-ring); border-color: var(--evb-ring); color: #fff; }
+#esm-root .esm-btn-primary:hover { background: var(--evb-ring); filter: brightness(.92); border-color: var(--evb-ring); }
+#esm-root .esm-btn-primary:disabled { opacity: .6; cursor: default; }
+#esm-root .esm-btn-danger { color: var(--ork-red-danger, #c53030); border-color: var(--ork-red-danger, #c53030); }
+.esm-help {
+    position: absolute; right: 8px; top: calc(100% + 4px); z-index: var(--z-dropdown, 300); box-sizing: border-box; width: 280px; max-width: calc(100% - 16px);
+    padding: 10px 12px; border: 1px solid var(--ork-border); border-radius: 8px; background: var(--ork-card-bg); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+}
+.esm-help[hidden], .esm-picker-pop[hidden], .esm-poi-editor[hidden], .esm-ed-picker[hidden] { display: none; }
+.esm-help-h { margin: 0 0 6px; font-weight: 700; }
+.esm-help-row { margin: 0 0 4px; color: var(--ork-text); }
+.esm-help kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin-right: 4px; font: inherit; font-size: 12px; font-weight: 700; text-align: center; border: 1px solid var(--ork-border); border-radius: 4px; background: var(--ork-bg-secondary); }
+
+/* The icon picker (bar popover and inside the marker panel) */
+.esm-picker-pop {
+    position: absolute; z-index: var(--z-dropdown, 300); box-sizing: border-box; width: 300px; max-width: calc(100% - 8px); max-height: 60vh; overflow-y: auto;
+    padding: 8px; border: 1px solid var(--ork-border); border-radius: 8px; background: var(--ork-card-bg); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+}
+.esm-picker-h { margin: 6px 0 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); }
+.esm-picker-h:first-child { margin-top: 0; }
+.esm-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; }
+#esm-root .esm-picker-btn {
+    display: flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; margin: 0; padding: 2px;
+    background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; box-shadow: none; text-shadow: none;
+}
+#esm-root .esm-picker-btn:hover { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
+#esm-root .esm-picker-btn[aria-pressed="true"] { border-color: var(--evb-ring); background: var(--ork-bg-secondary); }
+#esm-root .esm-picker-btn:focus-visible, #esm-root .esm-swatch:focus-visible, #esm-root .esm-bar-retry:focus-visible,
+.esm-poi-editor .esm-ed-input:focus-visible, .esm-label-input:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: 2px; }
+.esm-picker-name {
+    position: sticky; bottom: -8px; margin: 6px -8px -8px; padding: 6px 8px; min-height: 1.4em; box-sizing: content-box;
+    font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--ork-text); background: var(--ork-card-bg); border-top: 1px solid var(--ork-border);
+}
+.esm-ed-picker .esm-picker-name { bottom: -6px; margin: 6px -6px -6px; background: var(--ork-bg-secondary); }
+.esm-ed-picker { margin: 0 0 8px; padding: 6px; max-height: 220px; overflow-y: auto; border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-bg-secondary); }
+
+/* The marker's panel: beside the marker on a desktop, a sheet at the bottom on a phone */
+.esm-poi-editor {
+    position: fixed; z-index: var(--z-modal, 1000); box-sizing: border-box; width: 300px; max-width: calc(100vw - 16px);
+    padding: 12px; border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-card-bg); color: var(--ork-text); box-shadow: 0 8px 28px rgba(0, 0, 0, .3); font-size: 13px;
+}
+.esm-ed-field { margin: 0 0 10px; }
+.esm-ed-lbl { display: block; margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--ork-text-muted); }
+.esm-ed-row { display: flex; gap: 6px; align-items: center; }
+#esm-root .esm-ed-icon { flex: none; width: 40px; min-width: 40px; padding: 2px; }
+#esm-root .esm-poi-editor .esm-ed-input {
+    flex: 1; width: 100%; min-width: 0; min-height: 36px; margin: 0; padding: 4px 8px; box-sizing: border-box;
+    font: inherit; font-size: 14px; color: var(--ork-text); background: var(--ork-card-bg);
+    border: 1px solid var(--ork-border); border-radius: 6px; box-shadow: none; text-shadow: none;
+}
+#esm-root .esm-poi-editor .esm-ed-input:focus { border-color: var(--evb-ring); box-shadow: 0 0 0 3px rgba(66, 153, 225, .2); }
+.esm-ed-hint { margin: 4px 0 0; font-size: 12px; color: var(--ork-text-muted); }
+.esm-ed-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+#esm-root .esm-swatch {
+    width: 28px; height: 28px; min-width: 28px; margin: 0; padding: 0; border: 2px solid #fff; border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--ork-border); cursor: pointer;
+}
+#esm-root .esm-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ork-text); }
+#esm-root .esm-swatch--default {
+    width: auto; min-width: 0; padding: 0 10px; border-radius: 14px; border: 1px solid var(--ork-border); box-shadow: none;
+    font: inherit; font-size: 12px; font-weight: 600; color: var(--ork-text); background: var(--ork-card-bg);
+}
+#esm-root .esm-swatch--default[aria-pressed="true"] { border-color: var(--ork-text); box-shadow: 0 0 0 1px var(--ork-text); }
+.esm-ed-pos { margin: 0 0 10px; font-size: 12px; color: var(--ork-text-muted); }
+.esm-ed-actions { display: flex; justify-content: space-between; gap: 8px; }
+
+/* Renaming in place */
+.esm-label-input {
+    position: absolute; z-index: 5; box-sizing: border-box; height: 26px; margin: 0; padding: 1px 6px;
+    font: inherit; font-size: 12px; font-weight: 600; color: #1a202c; background: #fff;
+    border: 2px solid var(--evb-ring); border-radius: 3px; box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+}
+
+/* Dark theme: chrome only. The label input stays a white plate, like every label. */
+html[data-theme="dark"] .esm-editbar,
+html[data-theme="dark"] .esm-help,
+html[data-theme="dark"] .esm-picker-pop,
+html[data-theme="dark"] .esm-poi-editor { background: #2d3748; border-color: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .esm-help,
+html[data-theme="dark"] .esm-picker-pop,
+html[data-theme="dark"] .esm-poi-editor { box-shadow: 0 8px 28px rgba(0, 0, 0, .6); }
+html[data-theme="dark"] .esm-ed-picker { background: #1a202c; border-color: #4a5568; }
+html[data-theme="dark"] .esm-picker-name { background: #2d3748; border-color: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .esm-ed-picker .esm-picker-name { background: #1a202c; }
+html[data-theme="dark"] .esm-bar-label,
+html[data-theme="dark"] .esm-bar-note,
+html[data-theme="dark"] .esm-picker-h,
+html[data-theme="dark"] .esm-ed-lbl,
+html[data-theme="dark"] .esm-ed-hint,
+html[data-theme="dark"] .esm-ed-pos { color: #a0aec0; }
+html[data-theme="dark"] .esm-help-row { color: #e2e8f0; }
+html[data-theme="dark"] .esm-help kbd { background: #1a202c; border-color: #4a5568; }
+html[data-theme="dark"] .esm-bar-status[data-kind="error"] .esm-bar-main,
+html[data-theme="dark"] .esm-bar-status[data-state="failed"] .esm-bar-main { color: #fc8181; }
+html[data-theme="dark"] .esm-bar-status[data-kind="ok"] .esm-bar-main { color: #68d391; }
+html[data-theme="dark"] #esm-root .esm-btn-danger { color: #fc8181; border-color: #fc8181; }
+html[data-theme="dark"] #esm-root .esm-btn-primary { background: var(--evb-ring); border-color: var(--evb-ring); color: #1a202c; }
+html[data-theme="dark"] #esm-root .esm-picker-btn:hover { background: #3b475c; border-color: #4a5568; }
+html[data-theme="dark"] #esm-root .esm-picker-btn[aria-pressed="true"] { background: #3b475c; border-color: var(--evb-ring); }
+html[data-theme="dark"] #esm-root .esm-swatch { border-color: #2d3748; box-shadow: 0 0 0 1px #4a5568; }
+html[data-theme="dark"] #esm-root .esm-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #e2e8f0; }
+html[data-theme="dark"] #esm-root .esm-swatch--default { color: #e2e8f0; background: #2d3748; border-color: #4a5568; box-shadow: none; }
+html[data-theme="dark"] #esm-root .esm-swatch--default[aria-pressed="true"] { border-color: #e2e8f0; box-shadow: 0 0 0 1px #e2e8f0; }
+/* The site's dark input rule carries #theme_container, so the panel's inputs need it too. */
+html[data-theme="dark"] #theme_container #esm-root .esm-poi-editor input { background-color: #1a202c; color: #e2e8f0; border-color: #4a5568; }
+html[data-theme="dark"] #theme_container #esm-root .esm-poi-editor input:focus { border-color: var(--evb-ring); background-color: #1a202c; }
+html[data-theme="dark"] #theme_container #esm-root .esm-poi-editor input::placeholder { color: #718096; }
+/* The in-place rename is a label plate: white with dark text in both themes. */
+html[data-theme="dark"] #theme_container #esm-root .esm-poi .esm-label-input { background-color: #fff; color: #1a202c; border-color: var(--evb-ring); }
+
+/* Phones: the panel is a sheet at the bottom of the screen; bigger touch targets */
+@media (max-width: 700px) {
+    .esm-poi-editor {
+        left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; max-height: 70vh; overflow-y: auto;
+        border-radius: 12px 12px 0 0; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    .esm-bar-group { margin-left: 0; width: 100%; }
+    .esm-picker-pop { width: auto; left: 8px !important; right: 8px; }
+    #esm-root .esm-picker-btn, #esm-root .esm-poi-editor .esm-ed-input { min-height: 44px; min-width: 44px; }
+    #esm-root .esm-swatch { width: 36px; height: 36px; min-width: 36px; }
+    #esm-root .esm-swatch--default { width: auto; padding: 0 12px; min-width: 0; }
+    .esm-label-input { font-size: 16px; height: 32px; }   /* 16px stops the iOS focus zoom */
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .esm-poi-editor, .esm-picker-pop, .esm-help { transition: none; animation: none; }
+}
+@media print {
+    .esm-poi-editor, .esm-picker-pop, .esm-help { display: none !important; }
+}
+
+/* ---- Upload ---- */
+/* The empty card, the busy state and the replace dialog (esm-edit.js). */
+.esm-empty { box-sizing: border-box; margin: 0 0 12px; padding: 22px 18px; text-align: center; border: 2px dashed var(--ork-border); border-radius: 10px; background: var(--ork-card-bg); color: var(--ork-text); }
+.esm-empty[hidden] { display: none; }
+#esm-root .esm-empty-h { margin: 0 0 6px; padding: 0; font-size: 16px; font-weight: 700; color: var(--ork-text); background: none; border: 0; text-shadow: none; }
+.esm-empty-p { margin: 0 auto 12px; max-width: 46em; color: var(--ork-text); }
+.esm-empty-hint { margin: 10px auto 0; max-width: 46em; font-size: 12px; color: var(--ork-text-muted); }
+.esm-empty-status { margin: 8px 0 0; min-height: 1.3em; font-size: 13px; color: var(--ork-text); }
+.esm-empty-status[data-kind="error"] { color: var(--ork-red-danger, #c53030); font-weight: 600; }
+.esm-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
+#esm-editbar-file { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.esm-uploading .esm-viewport { opacity: .6; pointer-events: none; }
+.esm-uploading .esm-btn:disabled { opacity: .55; cursor: default; }
+
+.esm-dlg-overlay { position: fixed; inset: 0; z-index: var(--z-modal, 1000); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .55); }
+.esm-dlg { box-sizing: border-box; width: 440px; max-width: 100%; max-height: 100%; overflow-y: auto; padding: 18px 20px; border: 1px solid var(--ork-border); border-radius: 10px; background: var(--ork-card-bg); color: var(--ork-text); box-shadow: 0 12px 40px rgba(0, 0, 0, .4); }
+.esm-dlg .esm-dlg-title { margin: 0 0 8px; padding: 0; font-size: 17px; font-weight: 700; color: var(--ork-text); background: none; border: 0; text-shadow: none; }
+.esm-dlg .esm-dlg-text { margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: var(--ork-text); }
+.esm-dlg .esm-dlg-detail { color: var(--ork-text-muted); font-size: 13px; }
+.esm-dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.esm-dlg .esm-dlg-btn {
+    box-sizing: border-box; min-height: 36px; margin: 0; padding: 6px 14px; font: inherit; font-size: 14px; font-weight: 600; text-shadow: none; line-height: 1.2;
+    color: var(--ork-text); background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 6px; cursor: pointer; box-shadow: none;
+}
+.esm-dlg .esm-dlg-btn:hover { background: var(--ork-bg-secondary); border-color: var(--ork-text-muted); }
+.esm-dlg .esm-dlg-btn:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: 2px; }
+.esm-dlg .esm-dlg-primary { background: var(--evb-ring); border-color: var(--evb-ring); color: #fff; }
+.esm-dlg .esm-dlg-primary:hover { background: var(--evb-ring); border-color: var(--evb-ring); filter: brightness(.92); }
+.esm-dlg .esm-dlg-danger { color: var(--ork-red-danger, #c53030); border-color: var(--ork-red-danger, #c53030); }
+
+html[data-theme="dark"] .esm-empty,
+html[data-theme="dark"] .esm-dlg { background: #2d3748; border-color: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .esm-empty-p,
+html[data-theme="dark"] .esm-empty-status,
+html[data-theme="dark"] #esm-root .esm-empty-h,
+html[data-theme="dark"] .esm-dlg .esm-dlg-title,
+html[data-theme="dark"] .esm-dlg .esm-dlg-text { color: #e2e8f0; }
+html[data-theme="dark"] .esm-empty-hint,
+html[data-theme="dark"] .esm-dlg .esm-dlg-detail { color: #a0aec0; }
+html[data-theme="dark"] .esm-empty-status[data-kind="error"] { color: #fc8181; }
+html[data-theme="dark"] .esm-dlg .esm-dlg-btn { background: #2d3748; border-color: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .esm-dlg .esm-dlg-btn:hover { background: #3b475c; }
+html[data-theme="dark"] .esm-dlg .esm-dlg-primary { background: var(--evb-ring); border-color: var(--evb-ring); color: #1a202c; }
+html[data-theme="dark"] .esm-dlg .esm-dlg-danger { color: #fc8181; border-color: #fc8181; }
+@media (max-width: 700px) {
+    .esm-dlg .esm-dlg-btn { min-height: 44px; }
+    .esm-dlg-actions { flex-direction: column-reverse; }
+    .esm-dlg-actions .esm-dlg-btn { width: 100%; }
+}
+@media print {
+    .esm-empty, .esm-dlg-overlay { display: none !important; }
+}
+.esm-dlg:focus { outline: none; }

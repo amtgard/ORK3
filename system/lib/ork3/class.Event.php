@@ -1108,6 +1108,13 @@ class Event extends Ork3
                     'current'     => (int)$this->detail->current,
                 ];
                 $this->detail->delete();
+                // Yapo's delete() returns nothing; read the row back so the site map's files go only with a real delete.
+                $this->detail->clear();
+                $this->detail->event_calendardetail_id = $_detail_id;
+                if ($this->detail->find()) {
+                    return ProcessingError('Event Calendar Detail could not be deleted.');
+                }
+                (new EventSiteMap())->unlinkFilesForDetails([$_detail_id]);
                 Ork3::$Lib->dangeraudit->audit(
                     __CLASS__ . '::' . __FUNCTION__,
                     $request,
