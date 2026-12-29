@@ -218,6 +218,28 @@ final class SurveyCrosstabTest extends TestCase
         $this->assertSame(['Jan 2026' => ['c' => 2, 'p' => 33.3], 'Mar 2026' => ['c' => 4, 'p' => 66.7]], self::column($t, 0));
     }
 
+    public function testARowFewPeopleFilledInIsHidden(): void
+    {
+        $grid = [self::option(1, 'Food', 'row'), self::option(2, 'Site', 'row'), self::option(3, 'Bad', 'column', 1.0), self::option(4, 'Good', 'column', 2.0)];
+        $answers = [self::answer(1, 3, null, 2)];
+        foreach (range(1, 6) as $r) {
+            $answers[] = self::answer($r, 4, null, 1);
+        }
+        $t = self::build('matrix', $answers, $grid);
+        $cells = self::column($t, 0);
+        $this->assertSame(['c' => 6, 'p' => 100.0], $cells['Food|Good']);
+        foreach (['Site|Bad', 'Site|Good', 'Site|Average'] as $k) {
+            $this->assertSame(['hidden' => true], $cells[$k]);
+        }
+        $this->assertTrue(SurveyCrosstab::anyHidden($t['columns']));
+
+        $two = [self::option(1, 'Red'), self::option(2, 'Blue')];
+        $ranked = array_map(static fn ($r) => self::answer($r, 1, 1.0), range(1, 6));
+        $t = self::build('ranking', [...$ranked, self::answer(1, 2, 2.0)], $two);
+        $this->assertSame(['hidden' => true], self::column($t, 0)['Average rank (1 is best)|Blue']);
+        $this->assertSame(['v' => 1.0], self::column($t, 0)['Average rank (1 is best)|Red']);
+    }
+
     /** A group's numbers fall in everyone's bins, not in bins of its own. */
     public function testNumberGroupsShareEveryonesBins(): void
     {

@@ -326,6 +326,8 @@ class SurveyCrosstab
 
     /**
      * PURE. One column's values by row key: {c,p} for a share, {v} for a stat.
+     * A matrix row or ranked item can be answered by fewer people than the
+     * question: one with 1..MIN_CELL-1 of them is {hidden} instead.
      *
      * @param array $agg this column's aggregate
      * @param list<array> $answers this column's answer rows
@@ -336,6 +338,7 @@ class SurveyCrosstab
     {
         $n = (int)($agg['n'] ?? 0);
         $share = static fn (int $c, int $of): array => ['c' => $c, 'p' => $of > 0 ? round($c / $of * 100, 1) : null];
+        $few = static fn ($of): bool => $of > 0 && $of < SurveyReport::MIN_CELL;
         $out = [];
         switch ($type) {
             case 'rating':
@@ -356,16 +359,16 @@ class SurveyCrosstab
             case 'matrix':
                 foreach ($agg['rows'] as $r) {
                     foreach ($r['counts'] as $c) {
-                        $out[$r['row_option_id'] . ':' . $c['option_id']] = $share($c['count'], $r['n']);
+                        $out[$r['row_option_id'] . ':' . $c['option_id']] = $few($r['n']) ? ['hidden' => true] : $share($c['count'], $r['n']);
                     }
-                    $out[$r['row_option_id'] . ':mean'] = ['v' => $r['weighted_mean']];
+                    $out[$r['row_option_id'] . ':mean'] = $few($r['mean_n']) ? ['hidden' => true] : ['v' => $r['weighted_mean']];
                 }
                 break;
 
             case 'ranking':
                 foreach ($agg['options'] as $o) {
                     $out['f' . $o['option_id']] = $share($o['first_count'], $n);
-                    $out['m' . $o['option_id']] = ['v' => $o['mean_rank']];
+                    $out['m' . $o['option_id']] = $few($o['n']) ? ['hidden' => true] : ['v' => $o['mean_rank']];
                 }
                 break;
 
@@ -433,6 +436,17 @@ class SurveyCrosstab
         return $out;
     }
 
+    /** PURE. Whether any column, or any cell of a shown one, is withheld. */
+    public static function anyHidden(array $columns): bool
+    {
+        foreach ($columns as $c) {
+            if ($c['hidden'] || array_filter($c['cells'], static fn ($v) => !empty($v['hidden']))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * PURE. What a reader has to know beside the table.
      *
@@ -468,8 +482,8 @@ class SurveyCrosstab
             $out[] = 'Someone with more than one knighthood is in each of those groups.';
         }
         if ($anyHidden) {
-            $out[] = '"Hidden" columns hold fewer than ' . SurveyReport::MIN_CELL
-                . ' answers, or would let someone work out a column that does.';
+            $out[] = '"Hidden" numbers come from fewer than ' . SurveyReport::MIN_CELL
+                . ' answers, or would let someone work out a group that small.';
         }
         return $out;
     }
@@ -500,6 +514,10 @@ class SurveyCrosstab
             $line = [$r['section'], $r['label']];
             foreach ($table['columns'] as $c) {
                 $v = $c['cells'][$i] ?? null;
+                if (!empty($v['hidden'])) {
+                    array_push($line, 'Hidden', '');
+                    continue;
+                }
                 $line[] = $v !== null && isset($v['c']) ? (string)$v['c'] : '';
                 $line[] = $v === null ? '' : (string)($v['p'] ?? $v['v'] ?? '');
             }

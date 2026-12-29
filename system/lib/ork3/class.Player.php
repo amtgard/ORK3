@@ -2701,7 +2701,13 @@ class Player extends Ork3
                 'to'   => $to_player['Player'],
             ];
 
-            // Memories and audit rows follow the survivor. Done first, and checked: if
+            // Survey answers linked to the source's profile follow the survivor. First, and
+            // all or nothing: on failure the merge stops with nothing changed.
+            if (!(new SurveyResponse())->mergePlayer((int)$fromMundane['id'], (int)$toMundane['id'])) {
+                return ProcessingError('The merge was stopped before anything changed: survey answers could not be moved.');
+            }
+
+            // Memories and audit rows follow the survivor. Also checked: if
             // one write fails, stop before anything else changes or the source row goes.
             $_lf = (int)$fromMundane['id'];
             $_lt = (int)$toMundane['id'];
@@ -2842,8 +2848,6 @@ class Player extends Ork3
             $this->db->query($sql);
             $sql = "UPDATE " . DB_PREFIX . "selfreg_link SET created_by = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE created_by = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
-            // Survey answers linked to the source's profile follow the survivor.
-            (new SurveyResponse())->mergePlayer((int)$fromMundane['id'], (int)$toMundane['id']);
             // Bust the merged-into player's class cache; the source row is gone.
             $_ck = Ork3::$Lib->ghettocache->key(['MundaneId' => (int)$toMundane['id']]);
             Ork3::$Lib->ghettocache->bust('Player.GetPlayerClasses', $_ck);

@@ -1337,7 +1337,7 @@ class SurveyReport
             'responses' => count($ids),
             'splits'    => array_column($partitions, 'prompt'),
             'filters'   => $this->filterLabels($f),
-            'notes'     => SurveyCrosstab::notes($q['type'], $spec['splits'], $partitions, in_array(true, array_column($table['columns'], 'hidden'), true)),
+            'notes'     => SurveyCrosstab::notes($q['type'], $spec['splits'], $partitions, SurveyCrosstab::anyHidden($table['columns'])),
         ];
     }
 

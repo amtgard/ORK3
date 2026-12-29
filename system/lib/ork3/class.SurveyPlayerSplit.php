@@ -266,14 +266,20 @@ class SurveyPlayerSplit
 
         if ($award !== null) {
             $id = (int)substr($award['key'], 1);
+            $best = [];
+            $count = [];
             $held = $this->held($where, $award['key'][0] === 'k'
                 ? 'w.kingdomaward_id = ' . $id
                 : self::EFFECTIVE_AWARD . ' = ' . $id);
             foreach ($held as $h) {
                 if (isset($people[$h['response_id']])) {
-                    $people[$h['response_id']]['has']  = true;
-                    $people[$h['response_id']]['rank'] = max($people[$h['response_id']]['rank'], $h['rank'], $h['n']);
+                    $people[$h['response_id']]['has'] = true;
+                    $best[$h['response_id']]  = max($best[$h['response_id']] ?? 0, $h['rank']);
+                    $count[$h['response_id']] = ($count[$h['response_id']] ?? 0) + $h['n'];
                 }
+            }
+            foreach ($best as $rid => $rank) {
+                $people[$rid]['rank'] = self::ladderRank($award['key'], $rank, $count[$rid]);
             }
         }
         if (($spec['knights'] ?? 'none') !== 'none') {
@@ -292,10 +298,21 @@ class SurveyPlayerSplit
     private const EFFECTIVE_AWARD = 'COALESCE(NULLIF(w.alias_award_id, 0), NULLIF(w.award_id, 0), ka.award_id)';
 
     /**
+     * PURE. A player's rank in a ladder, by the Ladder Award Grid's rule
+     * (Report::GetLadderAwardGrid()): the higher of the best recorded rank and
+     * the number of awards, since many rows carry no rank. A kingdom's own
+     * ladder ('k' keys) uses the number only when no rank was ever recorded,
+     * because duplicate entries inflate it.
+     */
+    public static function ladderRank(string $key, int $best, int $count): int
+    {
+        return $key[0] === 'k' && $best > 0 ? $best : max($best, $count);
+    }
+
+    /**
      * Matching awards each linked respondent held on the day they answered,
-     * one row per (response, effective award). A ladder's rank is the higher
-     * of the best recorded rank and the number of awards, the Ladder Award
-     * Grid's rule: many rows carry no rank. Revoked and stripped never count.
+     * one row per (response, effective award): the best recorded rank and the
+     * number of awards. Revoked and stripped never count.
      *
      * @return list<array{response_id:int,award_id:int,rank:int,n:int}>
      */
@@ -327,19 +344,23 @@ class SurveyPlayerSplit
     }
 
     /**
-     * Every award a survey can be split by: the whole ORK catalogue, grouped as
-     * the Add Award picker groups it, plus the awards only the survey's own
-     * kingdom gives (every kingdom's, for an ORK-wide survey). "Custom Award"
-     * and "Custom Title" are left out: each is thousands of unrelated awards.
+     * The awards a survey can be split by. An ORK-wide survey offers the ladder
+     * awards every kingdom gives: the catalogue's own. A kingdom or park survey
+     * offers the whole catalogue, grouped as the Add Award picker groups it,
+     * plus the awards only its kingdom gives. Those have no catalogue award
+     * (award_id 0) or point at "Custom Award" / "Custom Title" under a name of
+     * their own. The two generic rows themselves are left out: each is
+     * thousands of unrelated awards.
      *
      * @return list<array{key:string,name:string,group:string,ladder:bool}>
      */
     public function awardChoices(string $scopeType, int $scopeId): array
     {
+        $own = $scopeType === 'kingdom' || $scopeType === 'park';
         $byGroup = array_fill_keys(AwardExplorer::AWARD_GROUP_ORDER, []);
         unset($byGroup['Custom']);
         foreach ((new AwardExplorer())->LoadOptions()['award'] as $a) {
-            if (!isset($byGroup[$a['group']])) {
+            if (!isset($byGroup[$a['group']]) || (!$own && !$a['ladder'])) {
                 continue;
             }
             $byGroup[$a['group']][] = [
@@ -351,27 +372,26 @@ class SurveyPlayerSplit
             ];
         }
 
-        $p = DB_PREFIX;
-        $scope = '';
-        if ($scopeType === 'kingdom') {
-            $scope = ' AND ka.kingdom_id = ' . (int)$scopeId;
-        } elseif ($scopeType === 'park') {
-            $scope = " AND ka.kingdom_id = (SELECT kingdom_id FROM {$p}park WHERE park_id = " . (int)$scopeId . ')';
+        if (!$own) {
+            return array_merge(...array_values($byGroup));
         }
+
+        $p = DB_PREFIX;
+        $kingdom = $scopeType === 'kingdom' ? (string)(int)$scopeId
+            : "(SELECT kingdom_id FROM {$p}park WHERE park_id = " . (int)$scopeId . ')';
         $ladders = array_map('intval', Award::pseudoLadderKingdomAwardIds());
         $local = [];
         $this->db->Clear();
         $rs = $this->db->DataSet(
-            "SELECT ka.kingdomaward_id, ka.name, k.name AS kingdom_name
-               FROM {$p}kingdomaward ka JOIN {$p}kingdom k ON k.kingdom_id = ka.kingdom_id
-              WHERE ka.award_id = 0 AND ka.name <> ''{$scope}
-              ORDER BY k.name, ka.name, ka.kingdomaward_id"
+            "SELECT ka.kingdomaward_id, ka.name FROM {$p}kingdomaward ka
+              WHERE ka.kingdom_id = {$kingdom} AND ka.award_id IN (0, " . implode(', ', Scroll::CUSTOM_AWARD_IDS) . ")
+                AND TRIM(ka.name) NOT IN ('', 'Custom Award', 'Custom Title')
+              ORDER BY ka.name, ka.kingdomaward_id"
         );
         while ($rs && $rs->Next()) {
-            $name = stripslashes((string)$rs->name);
             $local[] = [
                 'key'    => 'k' . (int)$rs->kingdomaward_id,
-                'name'   => $scopeType === 'ork' ? $name . ' (' . $rs->kingdom_name . ')' : $name,
+                'name'   => stripslashes((string)$rs->name),
                 'group'  => 'Kingdom awards',
                 'ladder' => in_array((int)$rs->kingdomaward_id, $ladders, true),
             ];

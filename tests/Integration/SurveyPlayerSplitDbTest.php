@@ -116,9 +116,22 @@ final class SurveyPlayerSplitDbTest extends TestCase
             $this->kaIds[] = $id = 900001 + $i;
             $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "kingdomaward (kingdomaward_id, kingdom_id, award_id, name) VALUES ({$id}, {$k}, 0, 'T11 Local Honor')");
         }
+        // Stored under "Custom Award": offered when it has a name of its own.
+        foreach (['T11 Sharpshooter', 'Custom Award'] as $i => $name) {
+            $this->kaIds[] = $id = 900003 + $i;
+            $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "kingdomaward (kingdomaward_id, kingdom_id, award_id, name) VALUES ({$id}, {$kid}, 94, '{$name}')");
+        }
         $keys = array_column((new SurveyPlayerSplit())->awardChoices('park', $pid), 'key');
         $this->assertContains('k' . $this->kaIds[0], $keys);
         $this->assertNotContains('k' . $this->kaIds[1], $keys);
+        $this->assertContains('k' . $this->kaIds[2], $keys);
+        $this->assertNotContains('k' . $this->kaIds[3], $keys);
+        $this->assertContains('a17', $keys);
+
+        $orkWide = array_column((new SurveyPlayerSplit())->awardChoices('ork', 0), 'key');
+        $this->assertContains('a21', $orkWide);
+        $this->assertSame([], preg_grep('/^k/', $orkWide), 'an ORK-wide survey offers only the shared ladders');
+        $this->assertNotContains('a17', $orkWide);
 
         [$sid, $u] = $this->answeredSurvey($kid, $pid, 10);
         foreach (array_slice($u, 0, 5) as $uid) {
@@ -182,15 +195,69 @@ final class SurveyPlayerSplitDbTest extends TestCase
         $this->assertSame([], $x->sets($other));
     }
 
+    public function testAFailedMergeChangesNothing(): void
+    {
+        global $DB;
+        $kid = $this->kingdom('mfail');
+        $pid = $this->park($kid, 'mfail');
+        [$sid, $u] = $this->answeredSurvey($kid, $pid, 1);
+        $to = $this->player('survivor', $pid, $kid);
+        $p = DB_PREFIX;
+        (new SurveyCrosstab())->saveSet($u[0], 'Mine', [['by' => 'tenure']]);
+        // Another connection holds the saved set, so a late step of the merge times out.
+        $wait = (int) $this->scalar('SELECT @@innodb_lock_wait_timeout');
+        $DB->Execute('SET SESSION innodb_lock_wait_timeout = 1');
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->exec("UPDATE {$p}survey_group_set SET name = 'Locked' WHERE mundane_id = {$u[0]}");
+            $this->assertFalse((new SurveyResponse())->mergePlayer($u[0], $to));
+        } finally {
+            $this->pdo->rollBack();
+            $DB->Execute('SET SESSION innodb_lock_wait_timeout = ' . $wait);
+        }
+        foreach (['survey_response', 'survey_participation', 'survey_group_set'] as $t) {
+            $this->assertSame(1, (int) $this->scalar("SELECT COUNT(*) FROM {$p}{$t} WHERE mundane_id = {$u[0]}"), $t);
+            $this->assertSame(0, (int) $this->scalar("SELECT COUNT(*) FROM {$p}{$t} WHERE mundane_id = {$to}"), $t);
+        }
+        $this->pdo->exec("DELETE FROM {$p}survey_group_set WHERE mundane_id = {$u[0]}");
+    }
+
     public function testMergeMovesLinkedResponsesToTheSurvivor(): void
     {
         $kid = $this->kingdom('merge');
         $pid = $this->park($kid, 'merge');
         [$sid, $u] = $this->answeredSurvey($kid, $pid, 2);
         $to = $this->player('survivor', $pid, $kid);
-        (new SurveyResponse())->mergePlayer($u[0], $to);
-        (new SurveyResponse())->mergePlayer($u[1], $to);
         $p = DB_PREFIX;
+        // Both hold a credit in one category; the survey granted u0's.
+        $cat = 900001;
+        $credit = function (int $uid) use ($p, $cat): int {
+            $this->pdo->exec("INSERT INTO {$p}bonus_credit (mundane_id, class_id, credit_date, category_id, granted_by, granted_at)
+                              VALUES ({$uid}, 1, '2026-01-01', {$cat}, 0, NOW())");
+            return (int) $this->pdo->lastInsertId();
+        };
+        $c0 = $credit($u[0]);
+        $credit($u[1]);
+        $this->pdo->exec("INSERT INTO {$p}survey_credit_grant VALUES ({$sid}, {$u[0]}, 0, {$c0})");
+        $this->pdo->exec("UPDATE {$p}survey SET allow_edit = 1 WHERE survey_id = {$sid}");
+        foreach ([$u[0], $u[1]] as $uid) {
+            $this->pdo->exec("UPDATE {$p}survey_response SET edit_key = '" . SurveyResponse::editKey($sid, $uid) . "', edit_answers_json = '{}'
+                              WHERE survey_id = {$sid} AND mundane_id = {$uid}");
+        }
+        $first = (int) $this->scalar("SELECT response_id FROM {$p}survey_response WHERE survey_id = {$sid} AND mundane_id = {$u[0]}");
+        try {
+            $this->assertTrue((new SurveyResponse())->mergePlayer($u[0], $to));
+            $this->assertTrue((new SurveyResponse())->mergePlayer($u[1], $to));
+            $this->assertSame((string) $to, (string) $this->scalar("SELECT mundane_id FROM {$p}survey_credit_grant WHERE survey_id = {$sid}"));
+            $this->assertSame((string) $to, (string) $this->scalar("SELECT mundane_id FROM {$p}bonus_credit WHERE bonus_credit_id = {$c0}"));
+            $this->assertSame(1, (int) $this->scalar("SELECT COUNT(*) FROM {$p}bonus_credit WHERE mundane_id = {$to}"));
+        } finally {
+            $this->pdo->exec("DELETE FROM {$p}bonus_credit WHERE category_id = {$cat}");
+            $this->pdo->exec("DELETE FROM {$p}survey_credit_grant WHERE survey_id = {$sid}");
+        }
+        $row = $this->pdo->query("SELECT * FROM {$p}survey WHERE survey_id = {$sid}")->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame($first, (new SurveyResponse())->editableResponse($row, $to)['response_id'] ?? null);
+        $this->assertSame(1, (int) $this->scalar("SELECT COUNT(*) FROM {$p}survey_response WHERE survey_id = {$sid} AND edit_key IS NOT NULL"));
         $this->assertSame(2, (int) $this->scalar("SELECT COUNT(*) FROM {$p}survey_response WHERE survey_id = {$sid} AND mundane_id = {$to}"));
         $this->assertSame(1, (int) $this->scalar("SELECT COUNT(*) FROM {$p}survey_participation WHERE survey_id = {$sid}"));
     }

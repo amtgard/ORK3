@@ -74,13 +74,19 @@
             return split;
         }
 
-        /* A choice the control does not offer leaves it empty. */
+        /* Whether this control has the split, and the award it names. */
+        function offers(split) {
+            return !!split && has(by, split.by === 'question' ? String(split.question_id) : 'p:' + split.by) &&
+                (split.by !== 'award' || has(award, split.award));
+        }
+
+        /* A split the control does not offer leaves it empty. */
         function write(split) {
-            split = split || {};
+            split = offers(split) ? split : {};
             var want = split.by === 'question' ? String(split.question_id) : (split.by ? 'p:' + split.by : '');
-            by.value = has(by, want) ? want : '';
+            by.value = want;
             if (award) {
-                award.value = has(award, split.award) ? split.award : '';
+                award.value = split.award || '';
                 cuts.value = (Array.isArray(split.cuts) && split.cuts.length ? split.cuts : [4, 8]).join(', ');
                 kn.value = ['any', 'each'].indexOf(split.knights) !== -1 ? split.knights : 'none';
             }
@@ -98,11 +104,7 @@
             read : read,
             write: write,
             sync : sync,
-            /* Whether every award a saved split names is offered here. */
-            offers: function (split) {
-                return has(by, split.by === 'question' ? String(split.question_id) : 'p:' + split.by) &&
-                    (split.by !== 'award' || has(award, split.award));
-            },
+            offers: offers,
             /* "An award…" with none chosen yet. */
             incomplete: function () { return by.value === 'p:award' && !award.value; },
             openPicker: function () { (award._awTrigger || award).click(); }

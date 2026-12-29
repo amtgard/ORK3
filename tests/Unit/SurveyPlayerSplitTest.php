@@ -56,6 +56,13 @@ final class SurveyPlayerSplitTest extends TestCase
         $this->assertSame(['0', '1', '2 or more'], array_column(SurveyPlayerSplit::rankBands([1, 2]), 'label'));
     }
 
+    public function testLadderRankFollowsTheGrid(): void
+    {
+        $this->assertSame(5, SurveyPlayerSplit::ladderRank('a21', 3, 5));
+        $this->assertSame(3, SurveyPlayerSplit::ladderRank('k9', 3, 5), 'duplicate entries do not raise a kingdom ladder');
+        $this->assertSame(5, SurveyPlayerSplit::ladderRank('k9', 0, 5));
+    }
+
     public function testTenureUsesTheConsentBandsForLinkedAndPartialAlike(): void
     {
         $out = SurveyPlayerSplit::group(['by' => 'tenure'], [

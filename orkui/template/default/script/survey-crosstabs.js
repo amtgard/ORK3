@@ -87,9 +87,18 @@
         $('svx-filter-count').textContent = n ? '(' + n + ' on)' : '';
         if ($('svx-prev')) {
             var sel = $('svx-question');
-            $('svx-prev').disabled = sel.selectedIndex <= 0;
-            $('svx-next').disabled = sel.selectedIndex >= sel.options.length - 1;
+            $('svx-prev').disabled = stepTo(-1) < 0;
+            $('svx-next').disabled = stepTo(1) < 0;
         }
+    }
+
+    /* The next question in that direction that is not one of the splits, or -1. */
+    function stepTo(d) {
+        var sel = $('svx-question');
+        for (var i = sel.selectedIndex + d; i >= 0 && i < sel.options.length; i += d) {
+            if ([$('svx-by1').value, $('svx-by2').value].indexOf(sel.options[i].value) === -1) { return i; }
+        }
+        return -1;
     }
 
     function specFromHash() {
@@ -136,13 +145,19 @@
         $('svx-notice').textContent = msg || '';
     }
 
-    function load() {
+    /* `note` stays above the table once it has loaded. */
+    function load(note) {
         syncControls();
-        /* "An award…" with none chosen yet: keep the table until there is one. */
-        if (by1.incomplete() || by2.incomplete()) { return; }
-        var spec = readSpec();
         var seq = ++state.seq;
         if (state.abort) { state.abort.abort(); }
+        /* "An award…" with none chosen yet: keep the table until there is one. */
+        if (by1.incomplete() || by2.incomplete()) {
+            $('svx-card').setAttribute('aria-busy', 'false');
+            notice('Choose an award to update the table.');
+            if (!state.table) { render(); }
+            return;
+        }
+        var spec = readSpec();
         state.abort = window.AbortController ? new AbortController() : null;
         syncLinks(spec);
         $('svx-card').setAttribute('aria-busy', 'true');
@@ -150,7 +165,7 @@
             .then(function (r) {
                 if (seq !== state.seq) { return; }
                 state.table = r.status === 0 ? r.table : null;
-                notice(r.status === 0 ? '' : errorText(r));
+                notice(r.status === 0 ? note : errorText(r));
                 render();
             })
             .catch(function (e) {
@@ -177,6 +192,7 @@
         var cls = start ? ' svx-start' : '';
         if (col.hidden) { return '<td class="svx-hidden' + cls + '"><span class="sv-visually-hidden">Hidden</span></td>'; }
         var v = col.cells[i];
+        if (v && v.hidden) { return '<td class="svx-hidden' + cls + '"><span class="svx-tag">Hidden</span></td>'; }
         if (row.kind === 'stat') {
             var none = !v || v.v === null || v.v === undefined;
             return '<td class="svx-stat' + cls + '">' + (none ? '—' : v.v.toFixed(dp) + esc(row.unit)) + '</td>';
@@ -341,7 +357,9 @@
     }
 
     function step(d) {
-        $('svx-question').selectedIndex += d;
+        var i = stepTo(d);
+        if (i < 0) { return; }
+        $('svx-question').selectedIndex = i;
         load();
     }
 
@@ -350,14 +368,21 @@
 
     var x = specFromHash();
     var sel = $('svx-question');
+    /* Opened bare, start with a table worth looking at. */
+    var asked = (x && Array.isArray(x.splits) ? x.splits : (CFG.initial ? [CFG.initial] : [])).slice(0, 2);
+    var splits = asked.filter(by1.offers);
     if (x && all('#svx-question option').some(function (o) { return o.value === String(x.question_id); })) {
         sel.value = String(x.question_id);
+    } else {
+        /* No question asked for: the first that is not itself a split. */
+        var by = splits.map(function (s) { return String(s.question_id); });
+        var first = all('#svx-question option').filter(function (o) { return by.indexOf(o.value) === -1; })[0];
+        if (first) { sel.value = first.value; }
     }
     writeFilters(x && x.filters);
     setShow(x && x.show);
-    /* Opened bare, start with a table worth looking at. */
-    writeSplits(x && Array.isArray(x.splits) ? x.splits : (CFG.initial ? [CFG.initial] : []));
-    load();
+    writeSplits(splits);
+    load(splits.length < asked.length ? 'This link splits by something this survey doesn’t offer, so that split was left out.' : '');
 
     /* The rank box redraws when typing stops; everything else at once. */
     var typing = null;

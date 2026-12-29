@@ -388,15 +388,17 @@ knows about the people who answered:
 | **Years played** | Under 1 year, 1–2, 3–5, 6–10, Over 10 | Any ORK Data, and My Kingdom and How Long I've Been Playing |
 | **Kingdom** | Each kingdom, largest first. The charts draw eight; tick kingdoms in the Kingdom filter to compare particular ones | The same |
 | **Knighthood** | All knights together, or each of the five knighthoods. *No knighthood* is always a group beside them | Any ORK Data only |
-| **An award…** | Any award in the ORK, including your kingdom's own. An order with ranks is split at the ranks you type ("4, 8" gives 0–3, 4–7, 8 or more); anything else is split into *Has it* and *Does not have it*. Knights can be pulled out into their own group or groups | Any ORK Data only |
+| **An award…** | ORK-wide surveys offer the ladder awards every kingdom gives, such as Order of the Rose or Order of Battle. Kingdom and park surveys offer every award, including your kingdom's own. An order with ranks is split at the ranks you type ("4, 8" gives 0–3, 4–7, 8 or more); anything else is split into *Has it* and *Does not have it*. Knights can be pulled out into their own group or groups | Any ORK Data only |
 
 - Awards count as held **on the day the person answered**, so results don't shift as people earn
   more. Awards recorded with no date count as already held. Revoked awards never count.
-- A rank is the higher of the best rank on record and the number of that award they hold, as on the
-  Ladder Award Grid.
+- A rank is worked out as on the Ladder Award Grid: the higher of the best rank on record and the
+  number of that award they hold. For a kingdom's own ladder, the number only counts when no rank
+  was ever recorded.
 - When each knighthood is its own group, someone with two knighthoods is in both.
 - A note above the charts says how many responses fit in no group, and why.
-- "Custom Award" and "Custom Title" aren't offered, because each covers thousands of unrelated awards.
+- The generic "Custom Award" and "Custom Title" aren't offered, because each covers thousands of
+  unrelated awards. Kingdom awards with a name of their own are.
 - Only survey managers can split results. A survey with the data gate off has only the question splits.
 
 ### Crosstabs: a table, and two splits at once
@@ -416,8 +418,8 @@ managers can use it.
   co-officer. **Download CSV** gives you the table on screen, with its filters and notes.
 - **Save these groups** keeps your groups under a name, to use on any survey you manage. Saved sets
   are yours alone. Splits by a question aren't saved, because the question belongs to one survey.
-- A column marked *Hidden* has fewer than 5 answers, or would let someone work out a column that
-  does. Two splits make small groups quickly, so expect more of these on small surveys.
+- A column marked *Hidden* has fewer than 5 answers, or would let someone work out a group that
+  small. In a matrix or ranking, a single row can be hidden the same way when few people filled it in. Two splits make small groups quickly, so expect more of these on small surveys.
 - Many groups in both splits can make a table too wide to show (the limit is 120 columns). Use fewer
   groups, or tick only the kingdoms you want to compare.
 
@@ -452,6 +454,8 @@ of them said. So the results page won't show a group smaller than **5**:
   can't be worked out by elimination.
 - Filtering by kingdom leaves out that kingdom's *My Kingdom and How Long I've Been Playing*
   responses when there are fewer than 5 of them, so the filter can't reveal them either.
+- **Split results by** and **Crosstabs** are different: they count those responses in their real
+  kingdom and years-played group. Only the size of the whole group matters there.
 
 Filtering by kingdom always leaves out **Anonymous Only** responses, which carry no kingdom. The
 page tells you how many were left out, so the numbers don't look like they've simply gone missing.
