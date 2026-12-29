@@ -409,7 +409,7 @@ final class ArtisanPortfolioTest extends TestCase
             $item['Context']
         );
         $this->assertEqualsCanonicalizing(
-            ['PhotoId', 'Url', 'SmallUrl', 'Width', 'Height', 'Caption', 'Artisans', 'PendingArtisans', 'ViewerCanDelete',
+            ['PhotoId', 'Url', 'SmallUrl', 'MediumUrl', 'Width', 'Height', 'Caption', 'Artisans', 'PendingArtisans', 'ViewerCanDelete',
                 'ViewerCanEditCaption', 'ViewerIsArtisan', 'CreatedAt', 'Context', 'MadeFor', 'OwnerId', 'ViewerCanUntagLegend', 'ViewerCanHide'],
             array_keys($item)
         );

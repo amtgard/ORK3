@@ -926,7 +926,7 @@
 									<td>
 										<div class="pk-tiny-heraldry">
 											<?php if ($event['HasHeraldry'] == 1): ?>
-												<img src="<?= HTTP_EVENT_HERALDRY . Common::resolve_image_ext(DIR_EVENT_HERALDRY, sprintf('%05d', $event['EventId'])) ?>"
+												<img src="<?= HTTP_EVENT_HERALDRY . Common::resolve_small_image(DIR_EVENT_HERALDRY, sprintf('%05d', $event['EventId'])) ?>"
 												     loading="lazy"
 												     onerror="this.src='<?= HTTP_EVENT_HERALDRY ?>00000.jpg'">
 											<?php else: ?>
@@ -1054,10 +1054,10 @@
 						$pkRenderCard = function (array $p) {
 							$initial = htmlspecialchars(strtoupper(mb_substr($p['Persona'], 0, 1)));
 							$heraldryBgSrc = $p['HasHeraldry']
-								? HTTP_PLAYER_HERALDRY . Common::resolve_image_ext(DIR_PLAYER_HERALDRY, sprintf('%06d', $p['MundaneId']))
+								? HTTP_PLAYER_HERALDRY . Common::resolve_small_image(DIR_PLAYER_HERALDRY, sprintf('%06d', $p['MundaneId']))
 								: null;
 							if ($p['HasImage']) {
-								$avatarSrc = HTTP_PLAYER_IMAGE . Common::resolve_image_ext(DIR_PLAYER_IMAGE, sprintf('%06d', $p['MundaneId']));
+								$avatarSrc = HTTP_PLAYER_IMAGE . Common::resolve_small_image(DIR_PLAYER_IMAGE, sprintf('%06d', $p['MundaneId']));
 							} elseif ($p['HasHeraldry']) {
 								$avatarSrc = $heraldryBgSrc;
 							} else {
@@ -1217,7 +1217,7 @@
 					   data-name="<?= htmlspecialchars(strtolower($p['Persona'])) ?>"
 					   style="animation-delay:<?= min($_hoaIdx * 18, 600) ?>ms">
 						<img class="pk-hoa-img"
-						     src="<?= HTTP_PLAYER_HERALDRY . Common::resolve_image_ext(DIR_PLAYER_HERALDRY, sprintf('%06d', $p['MundaneId'])) ?>"
+						     src="<?= HTTP_PLAYER_HERALDRY . Common::resolve_small_image(DIR_PLAYER_HERALDRY, sprintf('%06d', $p['MundaneId'])) ?>"
 						     alt="<?= htmlspecialchars($p['Persona']) ?>"
 						     loading="lazy"
 						     onerror="this.closest('.pk-hoa-card').style.display='none'">

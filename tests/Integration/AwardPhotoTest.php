@@ -95,6 +95,9 @@ final class AwardPhotoTest extends TestCase
         $dim = getimagesize($small);
         $this->assertSame(320, $dim[0]);
         $this->assertSame(160, $dim[1]);
+        $medium = DIR_AWARD_PHOTO . AwardPhoto::mediumFileName($rows[0]);
+        $this->assertSame([640, 320], array_slice(getimagesize($medium), 0, 2));
+        $this->assertStringEndsWith('/' . AwardPhoto::mediumFileName($rows[0]), $photo['MediumUrl']);
     }
 
     public function testLargeImagesAreClampedTo1600(): void
@@ -398,9 +401,10 @@ final class AwardPhotoTest extends TestCase
     {
         $c     = $this->cast();
         $award = $this->award($c);
-        $this->assertSame(0, $this->statusOf($this->svc->addToAward($this->id($c['recipient']), $award, $this->image(500, 500), '')));
+        $this->assertSame(0, $this->statusOf($this->svc->addToAward($this->id($c['recipient']), $award, $this->image(800, 800), '')));
         $row = $this->photoRows('awards_id', $award)[0];
         $this->assertFileExists(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
+        $this->assertFileExists(DIR_AWARD_PHOTO . AwardPhoto::mediumFileName($row));
 
         unset($_SESSION['is_authorized_mundane_id']);
         Ork3::$Lib->player->RemoveAward(['Token' => $c['officer']['token'], 'AwardsId' => $award]);
@@ -408,6 +412,7 @@ final class AwardPhotoTest extends TestCase
         $this->assertCount(0, $this->photoRows('awards_id', $award));
         $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
         $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::smallFileName($row));
+        $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::mediumFileName($row));
     }
 
     public function testDeleteForRemovesOnlyThatTarget(): void
@@ -440,7 +445,7 @@ final class AwardPhotoTest extends TestCase
         $c     = $this->cast();
         $me    = $this->id($c['recipient']);
         $award = $this->award($c);
-        $pid   = $this->svc->addToAward($me, $award, $this->image(500, 500), '', (string) $me)['Photo']['PhotoId'];
+        $pid   = $this->svc->addToAward($me, $award, $this->image(800, 800), '', (string) $me)['Photo']['PhotoId'];
         $row   = $this->photoRows('awards_id', $award)[0];
         $real  = Ork3::$Lib->awardphotostore;
         Ork3::$Lib->awardphotostore = new class () extends AwardPhotoStore {
@@ -461,12 +466,14 @@ final class AwardPhotoTest extends TestCase
         $this->assertSame(1, $this->tagCount($pid));
         $this->assertFileExists(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
         $this->assertFileExists(DIR_AWARD_PHOTO . AwardPhoto::smallFileName($row));
+        $this->assertFileExists(DIR_AWARD_PHOTO . AwardPhoto::mediumFileName($row));
 
         $this->assertSame(0, $this->statusOf($this->svc->delete($me, $pid)));
         $this->assertCount(0, $this->photoRows('awards_id', $award));
         $this->assertSame(0, $this->tagCount($pid));
         $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::fileName($row));
         $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::smallFileName($row));
+        $this->assertFileDoesNotExist(DIR_AWARD_PHOTO . AwardPhoto::mediumFileName($row));
     }
 
     /** Slow on purpose: each refused write waits out the 5 s lock timeout. */

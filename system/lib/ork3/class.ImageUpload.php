@@ -10,17 +10,24 @@
  * down further if its file would pass MAX_BYTES); an opaque PNG or GIF stays
  * lossless PNG while that is small (flat art and lettering), else JPEG.
  *
+ * JPEGs are written progressive, PNGs non-interlaced.
+ *
  * Options: 'edge' longest stored edge (default MAX_EDGE), 'gif' accept GIF,
- * 'trim' crop fully transparent borders (heraldry).
+ * 'trim' crop fully transparent borders (heraldry), 'small' also keep a
+ * $base-s copy for lists (store() only).
  */
 class ImageUpload
 {
     public const MAX_BYTES      = 2097152;  // 2 MB, on the compressed upload
-    public const MAX_PIXELS     = 40000000; // 40 MP: GD needs ~4 bytes/pixel to decode
+    // GD's memory is outside PHP's memory_limit: about 120 MB at worst for this
+    // size. The browser shrinks anything larger first.
+    public const MAX_PIXELS     = 16000000;
     public const MAX_EDGE       = 1600;     // longest edge of a stored image
     public const BANNER_EDGE    = 2400;     // banners are full-bleed
     public const JPEG_QUALITY   = 90;
     public const PNG_KEEP_BYTES = 1048576;  // an opaque PNG/GIF this small stays lossless
+    public const SMALL_EDGE     = 320;      // longest edge of a list-sized copy
+    public const SMALL_QUALITY  = 82;       // JPEG quality of the smaller copies
 
     public const TOO_LARGE = 'That image is too large (max 2 MB).';
 
@@ -30,7 +37,8 @@ class ImageUpload
     /**
      * Check and decode an uploaded file.
      *
-     * @return array{Error:string}|array{Image:GdImage,Ext:string} Ext is 'jpg' or 'png'
+     * @return array{Error:string}|array{Image:GdImage,Ext:string,Bytes?:string} Ext is
+     *         'jpg' or 'png'; Bytes is the PNG already encoded, for write()/replace()
      */
     public static function fromFile(string $path, array $opts = []): array
     {
@@ -72,16 +80,56 @@ class ImageUpload
         if (isset($read['Error'])) {
             return InvalidParameter($read['Error']);
         }
-        if (!self::replace($read['Image'], $base, $read['Ext'])) {
+        if (!self::replace($read['Image'], $base, $read['Ext'], $read['Bytes'] ?? null)) {
             return ProcessingError('Image could not be written to storage.');
+        }
+        if (!empty($opts['small'])) {
+            self::storeSmall($read, $base);
         }
 
         return Success($read['Ext']);
     }
 
-    public static function write($img, string $path, string $ext, int $jpegQuality = self::JPEG_QUALITY): bool
+    /** Unlink a stored image: either extension, and its small copy. */
+    public static function removeStored(string $base): void
     {
-        $written = $ext === 'png' ? @imagepng($img, $path, 6) : @imagejpeg($img, $path, $jpegQuality);
+        foreach (['.jpg', '.png', '-s.jpg', '-s.png'] as $suffix) {
+            if (is_file($base . $suffix)) {
+                @unlink($base . $suffix);
+            }
+        }
+    }
+
+    /**
+     * The size of a copy of a $width x $height image with its longest edge at
+     * $edge, or null when the image is already that small. PURE.
+     *
+     * @return array{width:int,height:int}|null
+     */
+    public static function smallSize(int $width, int $height, int $edge): ?array
+    {
+        $longest = max($width, $height);
+        if ($width <= 0 || $height <= 0 || $longest <= $edge) {
+            return null;
+        }
+        $scale = $edge / $longest;
+
+        return [
+            'width'  => max(1, (int) round($width * $scale)),
+            'height' => max(1, (int) round($height * $scale)),
+        ];
+    }
+
+    /** $bytes, when given, is $img already encoded and is written as is. */
+    public static function write($img, string $path, string $ext, int $jpegQuality = self::JPEG_QUALITY, ?string $bytes = null): bool
+    {
+        if ($bytes !== null) {
+            $written = @file_put_contents($path, $bytes) === strlen($bytes);
+        } else {
+            // Progressive JPEG; a PNG is never left interlaced like its source.
+            imageinterlace($img, $ext === 'jpg');
+            $written = $ext === 'png' ? @imagepng($img, $path, 6) : @imagejpeg($img, $path, $jpegQuality);
+        }
         clearstatcache(true, $path);
 
         return $written && @filesize($path) > 0;
@@ -91,13 +139,13 @@ class ImageUpload
      * Write beside the target, rename into place, and only then remove the file
      * with the other extension: a failed write leaves the old image as it was.
      */
-    public static function replace($img, string $base, string $ext): bool
+    public static function replace($img, string $base, string $ext, ?string $bytes = null, int $jpegQuality = self::JPEG_QUALITY): bool
     {
         if (!is_dir(dirname($base))) {
             @mkdir(dirname($base), 0775, true);
         }
         $tmp = $base . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (!self::write($img, $tmp, $ext) || !@rename($tmp, $base . '.' . $ext)) {
+        if (!self::write($img, $tmp, $ext, $jpegQuality, $bytes) || !@rename($tmp, $base . '.' . $ext)) {
             @unlink($tmp);
             return false;
         }
@@ -107,6 +155,27 @@ class ImageUpload
         }
 
         return true;
+    }
+
+    /**
+     * $base-s.<ext> beside a stored image. Written even when the image is already
+     * small, so a list's address never goes missing. A failure is not one for
+     * the upload: with no small copy, lists use the image itself.
+     *
+     * @param array{Image:GdImage,Ext:string,Bytes?:string} $read
+     */
+    private static function storeSmall(array $read, string $base): void
+    {
+        $img   = $read['Image'];
+        $bytes = $read['Bytes'] ?? null;
+        $size  = self::smallSize(imagesx($img), imagesy($img), self::SMALL_EDGE);
+        if ($size !== null) {
+            $img   = self::resample($img, $size['width'], $size['height']);
+            $bytes = null;
+        }
+        if (!self::replace($img, $base . '-s', $read['Ext'], $bytes, self::SMALL_QUALITY)) {
+            self::removeStored($base . '-s');
+        }
     }
 
     /**
@@ -211,11 +280,15 @@ class ImageUpload
         }
         if (self::hasAlpha($img)) {
             imagesavealpha($img, true);
-            return ['Image' => self::fitPng($img), 'Ext' => 'png'];
+            [$img, $bytes] = self::fitPng($img);
+            return ['Image' => $img, 'Ext' => 'png', 'Bytes' => $bytes];
         }
         imagesavealpha($img, false);
+        $bytes = self::pngBytes($img);
 
-        return ['Image' => $img, 'Ext' => strlen(self::pngBytes($img)) <= self::PNG_KEEP_BYTES ? 'png' : 'jpg'];
+        return strlen($bytes) <= self::PNG_KEEP_BYTES
+            ? ['Image' => $img, 'Ext' => 'png', 'Bytes' => $bytes]
+            : ['Image' => $img, 'Ext' => 'jpg'];
     }
 
     /** A clear truecolor canvas that takes alpha as it is written. */
@@ -269,25 +342,30 @@ class ImageUpload
 
     private static function pngBytes($img): string
     {
+        imageinterlace($img, false);
         ob_start();
         imagepng($img, null, 6);
 
         return (string) ob_get_clean();
     }
 
-    /** A transparent PNG cannot become a JPEG, so shrink it until its file fits MAX_BYTES. */
-    private static function fitPng($img)
+    /**
+     * A transparent PNG cannot become a JPEG, so shrink it until its file fits MAX_BYTES.
+     *
+     * @return array{0:GdImage,1:string} the image and its PNG bytes
+     */
+    private static function fitPng($img): array
     {
-        $bytes = strlen(self::pngBytes($img));
+        $bytes = self::pngBytes($img);
         $out   = $img;
         $scale = 1.0;
-        while ($bytes > self::MAX_BYTES) {
+        while (strlen($bytes) > self::MAX_BYTES) {
             // File size follows area; the margin keeps this to a few encodes.
-            $scale *= sqrt(self::MAX_BYTES / $bytes) * 0.95;
+            $scale *= sqrt(self::MAX_BYTES / strlen($bytes)) * 0.95;
             $out    = self::resample($img, max(1, (int) round(imagesx($img) * $scale)), max(1, (int) round(imagesy($img) * $scale)));
-            $bytes  = strlen(self::pngBytes($out));
+            $bytes  = self::pngBytes($out);
         }
 
-        return $out;
+        return [$out, $bytes];
     }
 }

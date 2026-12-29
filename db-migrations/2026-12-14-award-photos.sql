@@ -2,8 +2,8 @@
 -- recommendation (added by its author) or on a granted award (added by the
 -- recipient or by officers of the recipient's park). Exactly one of
 -- recommendations_id / awards_id is non-zero. Files live in assets/award-photos/
--- (DIR_AWARD_PHOTO) under %06d-<token>.<ext> with a 320 px rendition beside it
--- (-s). An award's rows go with it (AwardPhoto::deleteFor, called by
+-- (DIR_AWARD_PHOTO) under %06d-<token>.<ext> with 320 px (-s) and 640 px (-m)
+-- renditions beside it. An award's rows go with it (AwardPhoto::deleteFor, called by
 -- Player::RemoveAward); a dismissed recommendation keeps its rows.
 -- Idempotent: CREATE TABLE IF NOT EXISTS; safe to re-run.
 -- After applying, run `docker restart ork3-php8-app` to clear the APCu schema

@@ -2613,7 +2613,7 @@ class Survey
         $this->ensureImageDir();
         $row  = ['image_id' => $imageId, 'ext' => $ext, 'token' => $token];
         $path = $this->imagePath($row);
-        $written = ImageUpload::write($img, $path, $ext);
+        $written = ImageUpload::write($img, $path, $ext, ImageUpload::JPEG_QUALITY, $upload['Bytes'] ?? null);
         // A phone paints this at ~800 CSS px at most on a DPR-2 screen, so write a
         // second, smaller raster beside the master (#11). Best effort: if it does
         // not get written the runner simply serves the master.
@@ -2843,15 +2843,7 @@ class Survey
      */
     public function imageSmallSize(int $width, int $height): ?array
     {
-        $longest = max($width, $height);
-        if ($longest <= 0 || $longest <= self::IMAGE_SMALL_EDGE) {
-            return null;
-        }
-        $scale = self::IMAGE_SMALL_EDGE / $longest;
-        return [
-            'width'  => max(1, (int) round($width * $scale)),
-            'height' => max(1, (int) round($height * $scale)),
-        ];
+        return ImageUpload::smallSize($width, $height, self::IMAGE_SMALL_EDGE);
     }
 
     /**
@@ -2890,7 +2882,7 @@ class Survey
             return;
         }
         $small = ImageUpload::resample($img, $size['width'], $size['height']);
-        ImageUpload::write($small, $this->imageSmallPath($imageRow), $this->imageExt($imageRow), 82);
+        ImageUpload::write($small, $this->imageSmallPath($imageRow), $this->imageExt($imageRow), ImageUpload::SMALL_QUALITY);
         imagedestroy($small);
     }
 

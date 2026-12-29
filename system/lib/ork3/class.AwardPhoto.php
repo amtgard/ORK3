@@ -10,7 +10,8 @@
  * Reachable as Ork3::$Lib->awardphoto. Deliberately NOT in the orkservice/Json
  * whitelist: every public method trusts a $viewer the caller validated from a
  * session Token (never RequestedBy). ImageUpload checks and re-encodes the
- * file (JPEG/PNG only); a small rendition is written beside the master.
+ * file (JPEG/PNG only); a 320 px (-s) and a 640 px (-m) rendition are written
+ * beside the master, each only when the master is larger.
  *
  * Envelope: ['Status' => 0|4|5, 'Error' => string, ...payload], the codes of
  * ServiceErrorIds (0 success, 4 invalid parameter, 5 no authorization).
@@ -74,7 +75,8 @@
  */
 class AwardPhoto extends Ork3
 {
-    public const SMALL_EDGE     = 320;      // longest edge of the thumbnail rendition
+    public const SMALL_EDGE     = ImageUpload::SMALL_EDGE; // longest edge of the thumbnail rendition
+    public const MEDIUM_EDGE    = 640;      // longest edge of the grid rendition
     public const MAX_PER_TARGET = 4;
     public const CAPTION_MAX    = 140;
     public const MAX_PER_PORTFOLIO = 200; // direct uploads per owner
@@ -119,27 +121,44 @@ class AwardPhoto extends Ork3
         return sprintf('%06d-%s-s.%s', (int) ($row['award_photo_id'] ?? 0), self::token($row), self::ext($row));
     }
 
+    /** Name of the grid rendition: '000123-<token>-m.jpg'. PURE. */
+    public static function mediumFileName(array $row): string
+    {
+        return sprintf('%06d-%s-m.%s', (int) ($row['award_photo_id'] ?? 0), self::token($row), self::ext($row));
+    }
+
+    /** Unlink a photo's master and renditions, whichever exist. */
+    private static function unlinkFiles(array $row): void
+    {
+        foreach ([self::fileName($row), self::smallFileName($row), self::mediumFileName($row)] as $name) {
+            @unlink(DIR_AWARD_PHOTO . $name);
+        }
+    }
+
     /**
-     * The shape handed to the UI for one photo row. SmallUrl falls back to the
-     * master URL when no thumbnail was written (a master already small enough).
-     * PURE (no disk access: smallFileName is always written when the master is
-     * larger than SMALL_EDGE, and the master URL is a valid thumbnail otherwise).
+     * The shape handed to the UI for one photo row. SmallUrl and MediumUrl fall
+     * back to the master URL when that rendition was not written (a master
+     * already small enough).
+     * PURE (no disk access: a rendition is always written when the master is
+     * larger than its edge, and the master URL serves in its place otherwise).
      *
      * Artisans (approved tags only) is empty here: withArtisans() fills it, for
      * many photos at once.
      *
-     * @return array{PhotoId:int,Url:string,SmallUrl:string,Width:int,Height:int,Caption:string,Artisans:list<array>}
+     * @return array{PhotoId:int,Url:string,SmallUrl:string,MediumUrl:string,Width:int,Height:int,Caption:string,Artisans:list<array>}
      */
     public static function payload(array $row): array
     {
-        $w     = (int) ($row['width'] ?? 0);
-        $h     = (int) ($row['height'] ?? 0);
-        $small = self::smallSize($w, $h) !== null;
+        $w      = (int) ($row['width'] ?? 0);
+        $h      = (int) ($row['height'] ?? 0);
+        $small  = self::smallSize($w, $h) !== null;
+        $medium = ImageUpload::smallSize($w, $h, self::MEDIUM_EDGE) !== null;
 
         return [
             'PhotoId'   => (int) ($row['award_photo_id'] ?? 0),
             'Url'       => HTTP_AWARD_PHOTO . self::fileName($row),
             'SmallUrl'  => HTTP_AWARD_PHOTO . ($small ? self::smallFileName($row) : self::fileName($row)),
+            'MediumUrl' => HTTP_AWARD_PHOTO . ($medium ? self::mediumFileName($row) : self::fileName($row)),
             'Width'     => $w,
             'Height'    => $h,
             'Caption'   => (string) ($row['caption'] ?? ''),
@@ -226,16 +245,7 @@ class AwardPhoto extends Ork3
      */
     public static function smallSize(int $width, int $height): ?array
     {
-        $longest = max($width, $height);
-        if ($width <= 0 || $height <= 0 || $longest <= self::SMALL_EDGE) {
-            return null;
-        }
-        $scale = self::SMALL_EDGE / $longest;
-
-        return [
-            'width'  => max(1, (int) round($width * $scale)),
-            'height' => max(1, (int) round($height * $scale)),
-        ];
+        return ImageUpload::smallSize($width, $height, self::SMALL_EDGE);
     }
 
     /** Mint the session's award-photo CSRF token once, then keep returning it. */
@@ -919,7 +929,7 @@ class AwardPhoto extends Ork3
             return $this->invalid('Could not save the photo. Please try again.');
         }
         try {
-            $result = $this->insertLocked($viewer, $target, $caption, $upload['Image'], $upload['Ext'], $artisans, $notes, $madeForId);
+            $result = $this->insertLocked($viewer, $target, $caption, $upload['Image'], $upload['Ext'], $upload['Bytes'] ?? null, $artisans, $notes, $madeForId);
             if ($result['Status'] === self::STATUS_OK) {
                 $asked  = $result['Asked'];
                 $result = $this->ok(['Photo' => $this->replyPayload($viewer, $result['Row'], $target)]);
@@ -939,7 +949,7 @@ class AwardPhoto extends Ork3
      * lock; consumes $img. Success carries the new row as 'Row' and the newly
      * pending artisans as 'Asked'.
      */
-    private function insertLocked(int $viewer, array $target, string $caption, $img, string $ext, array $artisans, array $notes, int $madeForId): array
+    private function insertLocked(int $viewer, array $target, string $caption, $img, string $ext, ?string $bytes, array $artisans, array $notes, int $madeForId): array
     {
         ['Kind' => $kind, 'Id' => $targetId] = $target;
         $width  = imagesx($img);
@@ -971,22 +981,22 @@ class AwardPhoto extends Ork3
 
         $this->ensureDir();
         $row   = ['award_photo_id' => $photoId, 'ext' => $ext, 'token' => $token];
-        $path  = DIR_AWARD_PHOTO . self::fileName($row);
-        $spath = DIR_AWARD_PHOTO . self::smallFileName($row);
-        $written = ImageUpload::write($img, $path, $ext);
-        $smallOk = true;
-        if ($written) {
-            $smallSize = self::smallSize($width, $height);
-            if ($smallSize !== null) {
-                $small   = ImageUpload::resample($img, $smallSize['width'], $smallSize['height']);
-                $smallOk = ImageUpload::write($small, $spath, $ext, 82);
-                imagedestroy($small);
+        $written = ImageUpload::write($img, DIR_AWARD_PHOTO . self::fileName($row), $ext, ImageUpload::JPEG_QUALITY, $bytes);
+        $renditions = [
+            self::SMALL_EDGE  => self::smallFileName($row),
+            self::MEDIUM_EDGE => self::mediumFileName($row),
+        ];
+        foreach ($renditions as $edge => $name) {
+            $size = ImageUpload::smallSize($width, $height, $edge);
+            if ($written && $size !== null) {
+                $copy    = ImageUpload::resample($img, $size['width'], $size['height']);
+                $written = ImageUpload::write($copy, DIR_AWARD_PHOTO . $name, $ext, ImageUpload::SMALL_QUALITY);
+                imagedestroy($copy);
             }
         }
         imagedestroy($img);
-        if (!$written || !$smallOk || !$store->commit()) {
-            @unlink($path);
-            @unlink($spath);
+        if (!$written || !$store->commit()) {
+            self::unlinkFiles($row);
             $store->rollback();
             return $this->invalid('Could not write the photo.');
         }
@@ -1295,8 +1305,7 @@ class AwardPhoto extends Ork3
                 $store->rollback();
                 continue;
             }
-            @unlink(DIR_AWARD_PHOTO . self::fileName($row));
-            @unlink(DIR_AWARD_PHOTO . self::smallFileName($row));
+            self::unlinkFiles($row);
             $n++;
         }
 

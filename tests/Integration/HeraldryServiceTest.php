@@ -124,9 +124,14 @@ final class HeraldryServiceTest extends TestCase
             $r = $this->heraldry->SetEventHeraldry($request + ['Heraldry' => $this->png(1572864)]);
             $this->assertSame(ServiceErrorIds::Success, $r['Status'], (string) ($r['Detail'] ?? ''));
             $this->assertFileExists($base . '.png');
+            $this->assertFileExists($base . '-s.png');
             $this->assertSame(1, $this->hasHeraldry((int) $request['EventId']));
+
+            unset($_SESSION['is_authorized_mundane_id']);
+            $this->assertSame(ServiceErrorIds::Success, $this->heraldry->RemoveEventHeraldry($request)['Status']);
+            $this->assertSame([], glob($base . '*'));
         } finally {
-            @unlink($base . '.png');
+            ImageUpload::removeStored($base);
         }
     }
 
@@ -155,13 +160,15 @@ final class HeraldryServiceTest extends TestCase
             $r = $this->heraldry->SetPlayerHeraldry($request + ['Heraldry' => $this->png()]);
             $this->assertSame(ServiceErrorIds::Success, $r['Status'], (string) ($r['Detail'] ?? ''));
             $this->assertFileExists($base . '.png');
+            $this->assertFileExists($base . '-s.png');
 
             unset($_SESSION['is_authorized_mundane_id']);
             $r = $this->heraldry->RemovePlayerHeraldry($request);
             $this->assertSame(ServiceErrorIds::Success, $r['Status']);
             $this->assertFileDoesNotExist($base . '.png');
+            $this->assertFileDoesNotExist($base . '-s.png');
         } finally {
-            @unlink($base . '.png');
+            ImageUpload::removeStored($base);
         }
     }
 
@@ -181,8 +188,14 @@ final class HeraldryServiceTest extends TestCase
             $r = $domain->SetImage($request + ['Image' => $this->png(1572864), 'ImageMimeType' => 'image/png']);
             $this->assertSame(ServiceErrorIds::Success, $r['Status'], (string) ($r['Detail'] ?? ''));
             $this->assertFileExists($base . '.png');
+            $this->assertFileExists($base . '-s.png');
+
+            unset($_SESSION['is_authorized_mundane_id']);
+            $r = $domain->RemoveImage($request);
+            $this->assertSame(ServiceErrorIds::Success, $r['Status']);
+            $this->assertSame([], glob($base . '*'));
         } finally {
-            @unlink($base . '.png');
+            ImageUpload::removeStored($base);
         }
     }
 }

@@ -14029,7 +14029,7 @@ function trimTransparentEdges(file, onDone, onError) {
 // raises client_max_body_size to let it through.
 var ORK_IMAGE_LIMIT = 2097152 - 65536;
 // Most pixels the server will decode (ImageUpload::MAX_PIXELS), however small the file.
-var ORK_IMAGE_MAX_PIXELS = 40000000;
+var ORK_IMAGE_MAX_PIXELS = 16000000;
 var ORK_IMAGE_TRIES = 6;
 
 // w x h scaled to at most maxEdge on the longest side; never enlarged.
@@ -14096,9 +14096,56 @@ function orkImageHasAlpha(canvas) {
     return false;
 }
 
+// length bytes from `at` as latin1 text, stopping at the end of bytes.
+function orkImageText(bytes, at, length) {
+    var out = '', end = Math.min(bytes.length, at + length);
+    for (var i = at; i < end; i++) out += String.fromCharCode(bytes[i]);
+    return out;
+}
+
+// True when the start of a JPEG or PNG (a Uint8Array) carries a colour profile
+// other than sRGB. The server drops profiles without converting, a canvas converts.
+function orkImageHasProfile(bytes) {
+    var n = bytes.length, i, size, type;
+    if (bytes[0] === 0xFF && bytes[1] === 0xD8) {
+        // Segment by segment: an EXIF thumbnail may hold a profile of its own.
+        for (i = 2; i + 4 <= n && bytes[i] === 0xFF; i += size) {
+            type = bytes[i + 1];
+            if (type === 0xDA || type === 0xD9) break;
+            if (type === 0xFF) { size = 1; continue; } // fill byte
+            if (type === 0x01 || (type >= 0xD0 && type <= 0xD8)) { size = 2; continue; } // no length
+            size = 2 + bytes[i + 2] * 256 + bytes[i + 3];
+            if (type === 0xE2 && orkImageText(bytes, i + 4, 12) === 'ICC_PROFILE\0') {
+                var profile = orkImageText(bytes, i + 4, size - 4);
+                // Its description is ASCII or UTF-16BE, by profile version.
+                return profile.indexOf('sRGB') === -1 && profile.indexOf('\0s\0R\0G\0B') === -1;
+            }
+        }
+    } else if (orkImageText(bytes, 0, 4) === '\x89PNG') {
+        for (i = 8; i + 8 <= n; i += 12 + size) {
+            size = bytes[i] * 16777216 + bytes[i + 1] * 65536 + bytes[i + 2] * 256 + bytes[i + 3];
+            type = orkImageText(bytes, i + 4, 4);
+            if (type === 'IDAT' || type === 'sRGB') break;
+            // The profile itself is compressed; only its name can be read.
+            if (type === 'iCCP') return !/srgb/i.test(orkImageText(bytes, i + 8, Math.min(size, 80)).split('\0')[0]);
+        }
+    }
+    return false;
+}
+
+// done(true) when the file has such a profile; false too when it cannot be read.
+function orkImageCheckProfile(file, done) {
+    if (!file.slice || typeof FileReader === 'undefined') { done(false); return; }
+    var reader = new FileReader();
+    reader.onload = function() { done(orkImageHasProfile(new Uint8Array(reader.result))); };
+    reader.onerror = function() { done(false); };
+    reader.readAsArrayBuffer(file.slice(0, 262144));
+}
+
 /**
  * Make a chosen image uploadable, resampling it at most once from the original.
- * A file already within the byte and pixel limits and not cropped is returned untouched.
+ * A file within the byte and pixel limits, not cropped and in ordinary colours is
+ * returned untouched.
  * opts: maxEdge (default 1600), crop {x,y,w,h} in natural pixels,
  * source (the file already loaded as an Image). Calls onOk(blob, width, height, changed)
  * (width/height are 0 when the browser could not read the file) or onErr(message), once.
@@ -14120,10 +14167,15 @@ function orkPrepareImage(file, opts, onOk, onErr) {
             box.h = Math.max(1, Math.min(H - box.y, Math.round(opts.crop.h)));
         }
         if (box.w === W && box.h === H && file.size <= ORK_IMAGE_LIMIT && W * H <= ORK_IMAGE_MAX_PIXELS) {
-            onOk(file, W, H, false);
+            orkImageCheckProfile(file, function(wide) {
+                if (wide) encode(img, box); else onOk(file, W, H, false);
+            });
             return;
         }
+        encode(img, box);
+    }
 
+    function encode(img, box) {
         var format = null, tries = 0;
         function attempt(edge, quality) {
             try {

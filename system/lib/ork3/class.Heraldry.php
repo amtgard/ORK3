@@ -74,12 +74,7 @@ class Heraldry extends Ork3
             $this->mundane->mundane_id = $request['MundaneId'];
             if ($this->mundane->find()) {
                 $base = DIR_PLAYER_HERALDRY . sprintf('%06d', $request['MundaneId']);
-                if (file_exists($base . '.jpg')) {
-                    unlink($base . '.jpg');
-                }
-                if (file_exists($base . '.png')) {
-                    unlink($base . '.png');
-                }
+                ImageUpload::removeStored($base);
                 $this->mundane->has_heraldry = 0;
                 $this->mundane->save();
                 return Success();
@@ -132,7 +127,7 @@ class Heraldry extends Ork3
             return InvalidParameter('Heraldry must be a JPEG, PNG or GIF image.');
         }
         $src_id = ucwords($table) . 'Id';
-        $stored = ImageUpload::store($data, $path . sprintf("%0" . $img_len . "d", $request[$src_id]), ['gif' => true, 'trim' => true]);
+        $stored = ImageUpload::store($data, $path . sprintf("%0" . $img_len . "d", $request[$src_id]), ['gif' => true, 'trim' => true, 'small' => true]);
         if ($stored['Status'] == ServiceErrorIds::Success) {
             $this->$table->has_heraldry = 1;
         }
@@ -183,12 +178,7 @@ class Heraldry extends Ork3
             $this->kingdom->kingdom_id = $request['KingdomId'];
             if ($this->kingdom->find()) {
                 $base = DIR_KINGDOM_HERALDRY . sprintf('%04d', $request['KingdomId']);
-                if (file_exists($base . '.jpg')) {
-                    unlink($base . '.jpg');
-                }
-                if (file_exists($base . '.png')) {
-                    unlink($base . '.png');
-                }
+                ImageUpload::removeStored($base);
                 $this->kingdom->has_heraldry = 0;
                 $this->kingdom->save();
                 // Removing heraldry unlinks a file from disk; it wrote no audit row.
@@ -237,12 +227,7 @@ class Heraldry extends Ork3
             $this->park->park_id = $request['ParkId'];
             if ($this->park->find()) {
                 $base = DIR_PARK_HERALDRY . sprintf('%05d', $request['ParkId']);
-                if (file_exists($base . '.jpg')) {
-                    unlink($base . '.jpg');
-                }
-                if (file_exists($base . '.png')) {
-                    unlink($base . '.png');
-                }
+                ImageUpload::removeStored($base);
                 $this->park->has_heraldry = 0;
                 $this->park->save();
                 // Removing heraldry unlinks a file from disk; it wrote no audit row.
@@ -291,12 +276,7 @@ class Heraldry extends Ork3
             $this->unit->unit_id = $request['UnitId'];
             if ($this->unit->find()) {
                 $base = DIR_UNIT_HERALDRY . sprintf('%05d', $request['UnitId']);
-                if (file_exists($base . '.jpg')) {
-                    unlink($base . '.jpg');
-                }
-                if (file_exists($base . '.png')) {
-                    unlink($base . '.png');
-                }
+                ImageUpload::removeStored($base);
                 $this->unit->has_heraldry = 0;
                 $this->unit->save();
                 // Removing heraldry unlinks a file from disk; it wrote no audit row.
@@ -341,12 +321,7 @@ class Heraldry extends Ork3
         }
 
         $base = DIR_EVENT_HERALDRY . sprintf('%05d', $eventId);
-        if (file_exists($base . '.jpg')) {
-            @unlink($base . '.jpg');
-        }
-        if (file_exists($base . '.png')) {
-            @unlink($base . '.png');
-        }
+        ImageUpload::removeStored($base);
         $this->event->has_heraldry = 0;
         $this->event->save();
         Ork3::$Lib->ghettocache->bust_event_search($eventId);

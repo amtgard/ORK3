@@ -55,7 +55,8 @@
     // One photo: thumbnail, controls, caption and credit. Every user string is esc()'d;
     // URLs come from the server payload but are still attribute-escaped. group ties
     // the thumbnails the lightbox steps through. opts: label (credit prefix),
-    // exclude (id left out of the credit), legend (id whose tag ViewerCanUntagLegend removes), plain (no controls).
+    // exclude (id left out of the credit), legend (id whose tag ViewerCanUntagLegend removes), plain (no controls),
+    // large (a big tile: the 640 px copy, or the full image for photos stored without one).
     function figure(p, i, n, group, opts) {
         opts = opts || {};
         var cap = p.Caption || '';
@@ -69,7 +70,8 @@
             + '<a class="pn-ai-photo-thumb" href="' + esc(p.Url) + '" data-full="' + esc(p.Url) + '" data-caption="' + esc(cap) + '" data-group="' + esc(group) + '"'
             + (tags.length ? ' data-artisans="' + esc(JSON.stringify(tags)) + '"' : '')
             + (cap ? '' : ' aria-label="' + name + '"') + ' target="_blank" rel="noopener">'
-            + '<img src="' + esc(p.SmallUrl || p.Url) + '" alt="' + esc(cap || name) + '" loading="lazy"></a>';
+            + '<img src="' + esc((opts.large && p.MediumUrl) || p.SmallUrl || p.Url) + '" alt="' + esc(cap || name) + '" loading="lazy"'
+            + (opts.large ? ' onerror="this.onerror=null;this.src=this.parentNode.href"' : '') + '></a>';
         if (controls && p.ViewerCanDelete) {
             // No Artisans key (an older cached row) means the set is unknown: saving
             // from it would wipe the tags, so no edit button.

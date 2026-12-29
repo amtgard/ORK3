@@ -14,10 +14,18 @@ const SOURCE = fs.readFileSync(path.join(__dirname, '../../orkui/template/defaul
 const BLOCK = SOURCE.slice(SOURCE.indexOf('// ---- Image preparation'), SOURCE.indexOf('// ---- end image preparation'));
 
 // bytesPerPixel: {'image/png': n, 'image/jpeg': n} (jpeg scales with quality)
-function load({ bytesPerPixel = {}, alpha = 255, nullBlob = false } = {}) {
+function load({ bytesPerPixel = {}, alpha = 255, nullBlob = false, readError = false } = {}) {
   const encodes = [];
   const draws = [];
   const sandbox = {
+    // Reads at once; a sliced file carries its fixture's bytes.
+    FileReader: class {
+      readAsArrayBuffer(part) {
+        if (readError) { this.onerror(); return; }
+        this.result = Uint8Array.from(part.bytes).buffer;
+        this.onload();
+      }
+    },
     URL: { createObjectURL: f => f, revokeObjectURL() {} },
     // Loads at once; a file without a picture cannot be read.
     Image: class {
@@ -54,7 +62,20 @@ function load({ bytesPerPixel = {}, alpha = 255, nullBlob = false } = {}) {
 
 const LIMIT = 2097152 - 65536;
 const picture = (w, h) => ({ naturalWidth: w, naturalHeight: h });
-const file = (type, size) => ({ type, size, name: 'arms' });
+const file = (type, size, bytes = []) => ({
+  type, size, name: 'arms', bytes,
+  slice(from, to) { return { bytes: this.bytes.slice(from, to) }; },
+});
+
+const latin1 = s => [...Buffer.from(s, 'latin1')];
+const segment = (marker, data) => [0xFF, marker, (data.length + 2) >> 8, (data.length + 2) & 255, ...data];
+const jpeg = (...segments) => [0xFF, 0xD8, ...segments.flat(), ...segment(0xDA, [0, 0]), 1, 2, 0xFF, 0xD9];
+const icc = description => segment(0xE2, latin1(`ICC_PROFILE\0\x01\x01....desc${description}`));
+const exif = thumbnail => segment(0xE1, [...latin1('Exif\0\0'), ...thumbnail]);
+const chunk = (type, data) => [0, 0, data.length >> 8, data.length & 255, ...latin1(type), ...data, 0, 0, 0, 0];
+const png = (...chunks) => [...latin1('\x89PNG\r\n\x1a\n'), ...chunk('IHDR', new Array(13).fill(0)), ...chunks.flat(), ...chunk('IDAT', [1])];
+const iccp = name => chunk('iCCP', latin1(`${name}\0\0zz`));
+const utf16 = s => [...s].map(c => `\0${c}`).join('');
 
 function prepare(env, f, opts) {
   const out = { ok: [], err: [] };
@@ -92,18 +113,20 @@ test('a file within the limit and not cropped is left alone', () => {
   const env = load();
   const f = file('image/png', LIMIT);
   assert.equal(prepare(env, f, {}).ok[0].blob, f);
-  const whole = prepare(env, f, { source: picture(5000, 5000), crop: { x: 0, y: 0, w: 5000, h: 5000 } });
+  const whole = prepare(env, f, { source: picture(4000, 4000), crop: { x: 0, y: 0, w: 4000, h: 4000 } });
   assert.equal(whole.ok[0].blob, f);
   assert.equal(env.encodes.length, 0);
 });
 
 test('a small file with too many pixels is resized', () => {
   const env = load({ bytesPerPixel: { 'image/png': 0.1 } });
-  const f = { ...file('image/png', 600e3), picture: picture(8000, 6000) };
+  const f = { ...file('image/png', 600e3), picture: picture(5000, 4000) };
   const [ok] = prepare(env, f, {}).ok;
-  assert.deepEqual([ok.w, ok.h, ok.changed], [1600, 1200, true]);
-  const within = { ...file('image/png', 600e3), picture: picture(8000, 5000) };
-  assert.equal(prepare(env, within, {}).ok[0].blob, within);
+  assert.deepEqual([ok.w, ok.h, ok.changed], [1600, 1280, true]);
+  for (const size of [picture(4000, 3000), picture(4000, 4000)]) {
+    const within = { ...file('image/png', 600e3), picture: size };
+    assert.equal(prepare(env, within, {}).ok[0].blob, within);
+  }
 });
 
 test('a small file the browser cannot read is left to the server', () => {
@@ -160,4 +183,56 @@ test('an image that never fits gives up with one error', () => {
   const out = prepare(env, file('image/png', 5e6), { source: picture(2000, 2000) });
   assert.equal(out.err.length, 1);
   assert.equal(out.ok.length, 0);
+});
+
+test('only a colour profile other than sRGB counts', () => {
+  const { lib } = load();
+  const has = bytes => lib.orkImageHasProfile(Uint8Array.from(bytes));
+  assert.equal(has(jpeg(icc('Display P3'))), true);
+  assert.equal(has(jpeg(exif([]), icc(utf16('Display P3')))), true);
+  assert.equal(has(jpeg(icc('sRGB IEC61966-2.1'))), false);
+  assert.equal(has(jpeg(icc(utf16('sRGB IEC61966-2.1')))), false);
+  assert.equal(has(jpeg(exif(jpeg(icc('Display P3'))))), false, 'the thumbnail\'s profile');
+  assert.equal(has(jpeg()), false);
+  assert.equal(has([...jpeg(), ...icc('Display P3')]), false, 'past the image data');
+  assert.equal(has(png(iccp('Display P3'))), true);
+  assert.equal(has(png(iccp('sRGB IEC61966-2.1'))), false);
+  assert.equal(has(png(iccp('SRGB built-in'))), false);
+  assert.equal(has(png(chunk('sRGB', [0]))), false);
+  assert.equal(has(png()), false);
+  assert.equal(has(latin1('GIF89a ICC_PROFILE')), false);
+});
+
+test('truncated or garbage bytes never throw', () => {
+  const { lib } = load();
+  for (const whole of [jpeg(exif([1, 2]), icc('Display P3')), png(iccp('Display P3'))]) {
+    for (let n = 0; n <= whole.length; n++) {
+      assert.equal(typeof lib.orkImageHasProfile(Uint8Array.from(whole.slice(0, n))), 'boolean');
+    }
+  }
+  for (const junk of [[0xFF, 0xD8, 0xFF, 0xE2, 0, 0, 0, 0], [0xFF, 0xD8, 0xFF, 0xFF, 0xFF, 0xFF], png().slice(0, 8).concat(new Array(20).fill(255))]) {
+    assert.equal(lib.orkImageHasProfile(Uint8Array.from(junk)), false);
+  }
+});
+
+test('a small wide-colour photo goes through the canvas, once', () => {
+  const env = load();
+  const f = { ...file('image/jpeg', 1000, jpeg(icc('Display P3'))), picture: picture(600, 200) };
+  const out = prepare(env, f, {});
+  assert.equal(out.ok.length, 1);
+  assert.equal(out.err.length, 0);
+  assert.deepEqual([out.ok[0].w, out.ok[0].h, out.ok[0].changed], [600, 200, true]);
+  assert.notEqual(out.ok[0].blob, f);
+  assert.equal(env.encodes[0].type, 'image/jpeg');
+});
+
+test('a small ordinary file, or one that cannot be read back, is handed over as it is', () => {
+  for (const [env, bytes] of [[load(), jpeg(icc('sRGB'))], [load({ readError: true }), jpeg(icc('Display P3'))]]) {
+    const f = { ...file('image/jpeg', 1000, bytes), picture: picture(600, 200) };
+    const out = prepare(env, f, {});
+    assert.equal(out.ok.length, 1);
+    assert.equal(out.ok[0].blob, f);
+    assert.equal(out.ok[0].changed, false);
+    assert.equal(env.encodes.length, 0);
+  }
 });

@@ -57,7 +57,7 @@
     }
     function workCard(it, i, total, group, plain, buttons) {
         return '<li class="pn-card pn-ai-work">'
-            + api.figure(it, i, total, group, { label: 'With', exclude: owner, legend: owner, plain: plain })
+            + api.figure(it, i, total, group, { label: 'With', exclude: owner, legend: owner, plain: plain, large: true })
             + ownNote(it) + meta(it)
             + (buttons ? '<div class="pn-ai-work-actions">' + buttons + '</div>' : '')
             + '</li>';

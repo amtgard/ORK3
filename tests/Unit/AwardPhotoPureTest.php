@@ -37,6 +37,7 @@ final class AwardPhotoPureTest extends TestCase
         $row = ['award_photo_id' => 123, 'token' => self::TOKEN, 'ext' => 'jpg'];
         $this->assertSame('000123-0123456789abcdef.jpg', AwardPhoto::fileName($row));
         $this->assertSame('000123-0123456789abcdef-s.jpg', AwardPhoto::smallFileName($row));
+        $this->assertSame('000123-0123456789abcdef-m.jpg', AwardPhoto::mediumFileName($row));
 
         $png = ['award_photo_id' => 7, 'token' => self::TOKEN, 'ext' => 'PNG'];
         $this->assertSame('000007-0123456789abcdef.png', AwardPhoto::fileName($png));
@@ -61,7 +62,7 @@ final class AwardPhotoPureTest extends TestCase
         $p = AwardPhoto::payload($row);
 
         $this->assertSame(
-            ['PhotoId', 'Url', 'SmallUrl', 'Width', 'Height', 'Caption', 'Artisans'],
+            ['PhotoId', 'Url', 'SmallUrl', 'MediumUrl', 'Width', 'Height', 'Caption', 'Artisans'],
             array_keys($p)
         );
         $this->assertSame(42, $p['PhotoId']);
@@ -72,6 +73,7 @@ final class AwardPhotoPureTest extends TestCase
         $this->assertStringNotContainsString('created_by', strtolower(json_encode($p)));
         $this->assertSame(HTTP_AWARD_PHOTO . '000042-' . self::TOKEN . '.jpg', $p['Url']);
         $this->assertSame(HTTP_AWARD_PHOTO . '000042-' . self::TOKEN . '-s.jpg', $p['SmallUrl']);
+        $this->assertSame(HTTP_AWARD_PHOTO . '000042-' . self::TOKEN . '-m.jpg', $p['MediumUrl']);
     }
 
     public function testPayloadSmallUrlFallsBackToMasterWhenMasterIsAlreadySmall(): void
@@ -82,6 +84,11 @@ final class AwardPhotoPureTest extends TestCase
         ];
         $p = AwardPhoto::payload($row);
         $this->assertSame($p['Url'], $p['SmallUrl']);
+        $this->assertSame($p['Url'], $p['MediumUrl']);
+
+        $mid = AwardPhoto::payload(['width' => 640, 'height' => 400] + $row);
+        $this->assertStringEndsWith('-s.png', $mid['SmallUrl']);
+        $this->assertSame($mid['Url'], $mid['MediumUrl']);
     }
 
     /** @return array<string, array{0:int,1:array{0:int,1:string}}> */

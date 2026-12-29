@@ -105,12 +105,81 @@ final class ImageUploadTest extends TestCase
         $this->assertSame('That image could not be read.', $this->read("\x89PNG\r\n\x1a\nnonsense")['Error']);
     }
 
-    public function testMoreThan40MegapixelsIsRefusedFromTheHeader(): void
+    /** A header-only PNG claiming $w x $h: nothing behind it to decode. */
+    private function header(int $w, int $h): string
     {
-        // A header-only PNG claiming 7000x7000: nothing behind it to decode.
-        $ihdr = pack('N', 7000) . pack('N', 7000) . "\x08\x02\x00\x00\x00";
-        $png  = "\x89PNG\r\n\x1a\n" . pack('N', 13) . 'IHDR' . $ihdr . pack('N', crc32('IHDR' . $ihdr));
-        $this->assertStringContainsString('too many pixels', $this->read($png)['Error']);
+        $ihdr = pack('N', $w) . pack('N', $h) . "\x08\x02\x00\x00\x00";
+
+        return "\x89PNG\r\n\x1a\n" . pack('N', 13) . 'IHDR' . $ihdr . pack('N', crc32('IHDR' . $ihdr));
+    }
+
+    public function testMoreThan16MegapixelsIsRefusedFromTheHeader(): void
+    {
+        $this->assertStringContainsString('too many pixels', $this->read($this->header(4001, 4000))['Error']);
+        // At the limit it gets as far as decoding, where there is nothing to read.
+        $this->assertSame('That image could not be read.', $this->read($this->header(4000, 4000))['Error']);
+    }
+
+    public function testJpegsAreStoredProgressiveAndPngBytesAsEncoded(): void
+    {
+        $this->assertSame(ServiceErrorIds::Success, ImageUpload::store(
+            base64_encode($this->encode($this->solid(40, 30), 'jpg')), $this->dir . '/j')['Status']);
+        $this->assertStringContainsString("\xFF\xC2", file_get_contents($this->dir . '/j.jpg'), 'SOF2 marker');
+
+        foreach ([0, 60] as $alpha) {
+            $source = $this->solid(40, 30, $alpha);
+            imageinterlace($source, true);
+            $r = $this->accepted($this->encode($source));
+            $this->assertTrue(ImageUpload::replace($r['Image'], $this->dir . '/p', 'png', $r['Bytes']));
+            $stored = file_get_contents($this->dir . '/p.png');
+            $this->assertSame($r['Bytes'], $stored);
+            $this->assertSame(0, ord($stored[28]), 'IHDR interlace method');
+        }
+        $this->assertArrayNotHasKey('Bytes', $this->accepted($this->encode($this->solid(40, 30), 'jpg')));
+    }
+
+    public function testStoreKeepsASmallCopyAndSwapsBothExtensions(): void
+    {
+        $base = $this->dir . '/h';
+        $put  = fn (string $type, int $w, int $h) => $this->assertSame(ServiceErrorIds::Success, ImageUpload::store(
+            base64_encode($this->encode($this->solid($w, $h), $type)), $base, ['small' => true])['Status']);
+        $size = fn (string $file) => array_slice(getimagesize($this->dir . '/' . $file), 0, 2);
+
+        $put('png', 1000, 500);
+        $this->assertSame([1000, 500], $size('h.png'));
+        $this->assertSame([320, 160], $size('h-s.png'));
+
+        $put('jpg', 40, 30); // small already: still written, not enlarged
+        $this->assertSame([40, 30], $size('h-s.jpg'));
+        $this->assertEqualsCanonicalizing([$base . '.jpg', $base . '-s.jpg'], glob($this->dir . '/*'));
+
+        ImageUpload::removeStored($base);
+        $this->assertSame([], glob($this->dir . '/*'));
+        ImageUpload::removeStored($base); // nothing there is fine
+    }
+
+    public function testAFailedSmallCopyLeavesTheUploadAndNoOldCopy(): void
+    {
+        $base = $this->dir . '/h';
+        mkdir($base . '-s.png'); // nothing can be renamed over a folder
+        file_put_contents($base . '-s.jpg', 'old');
+        $r = ImageUpload::store(base64_encode($this->encode($this->solid(10, 10))), $base, ['small' => true]);
+        $this->assertSame(ServiceErrorIds::Success, $r['Status']);
+        $this->assertFileExists($base . '.png');
+        $this->assertFileDoesNotExist($base . '-s.jpg');
+    }
+
+    public function testResolveSmallImageFallsBackToTheMaster(): void
+    {
+        $dir = $this->dir . '/';
+        $this->assertSame('h.jpg', Common::resolve_small_image($dir, 'h'), 'nothing stored');
+        touch($dir . 'h.png', 1000);
+        $this->assertSame('h.png', Common::resolve_small_image($dir, 'h'), 'no small copy');
+        touch($dir . 'h-s.png', 1000);
+        $this->assertSame('h-s.png', Common::resolve_small_image($dir, 'h'));
+        touch($dir . 'h.png', 2000);
+        clearstatcache();
+        $this->assertSame('h.png', Common::resolve_small_image($dir, 'h'), 'replaced since');
     }
 
     /** A JPEG with EXIF Orientation and a GPS block. */

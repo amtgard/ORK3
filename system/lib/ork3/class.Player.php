@@ -3460,7 +3460,7 @@ class Player extends Ork3
         if (Common::is_pdf_mime_type($mime)) {
             return InvalidParameter('Unsupported image type "' . $mime . '". Images must be jpeg, gif, or png.');
         }
-        return ImageUpload::store($data, DIR_PLAYER_IMAGE . sprintf('%06d', $mundane_id), ['gif' => true]);
+        return ImageUpload::store($data, DIR_PLAYER_IMAGE . sprintf('%06d', $mundane_id), ['gif' => true, 'small' => true]);
     }
 
     // Shared by set_waiver and CreatePlayer: a scan is stored like any image, a
@@ -3605,10 +3605,7 @@ class Player extends Ork3
             $this->mundane->clear();
             $this->mundane->mundane_id = $request['MundaneId'];
             if ($this->mundane->find()) {
-                $path = DIR_PLAYER_IMAGE . sprintf('%06d', $request['MundaneId']) . '.jpg';
-                if (file_exists($path)) {
-                    unlink($path);
-                }
+                ImageUpload::removeStored(DIR_PLAYER_IMAGE . sprintf('%06d', $request['MundaneId']));
                 $this->mundane->has_image = 0;
                 $this->mundane->save();
                 $this->reset_photo_focus($request['MundaneId']);

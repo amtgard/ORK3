@@ -929,6 +929,19 @@ class Common
         return $name . '.jpg';
     }
 
+    /**
+     * resolve_image_ext() for an image drawn small: the -s copy ImageUpload keeps
+     * beside it, unless there is none or the image has been replaced since.
+     */
+    public static function resolve_small_image(string $dir_base, string $name): string
+    {
+        $file  = self::resolve_image_ext($dir_base, $name);
+        $small = substr_replace($file, '-s', -4, 0);
+
+        return is_file($dir_base . $small) && is_file($dir_base . $file)
+            && filemtime($dir_base . $small) >= filemtime($dir_base . $file) ? $small : $file;
+    }
+
     public static function supported_mime_types($type)
     {
         switch (strtoupper($type)) {
