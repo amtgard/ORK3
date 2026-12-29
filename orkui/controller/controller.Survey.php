@@ -397,6 +397,50 @@ class Controller_Survey extends Controller
         $this->data['AnswerableTypes'] = $this->Survey->answerable_types();
         $this->data['CrosstabSources'] = $this->Survey->crosstab_sources();
         $this->data['CrosstabTargets'] = $this->Survey->crosstab_targets();
+        $this->data['CrosstabTypes']   = $this->Survey->crosstab_types();
+        // Managers only, as for a question split; with the data gate off every
+        // response is anonymous, so there is nothing to split by.
+        $this->data['SplitAwards'] = ($access['level'] ?? null) === 'manage' && !empty($row['data_gate_enabled'])
+            ? $this->Survey->split_awards((string) $row['scope_type'], (int) $row['scope_id'])
+            : [];
+    }
+
+    // -----------------------------------------------------------------------
+    // crosstabs — one question by one or two splits, as a table
+    // Route: Survey/crosstabs/{id} (managers only, like every split)
+    // -----------------------------------------------------------------------
+    public function crosstabs($id = null)
+    {
+        $this->setPageTitle('Survey Crosstabs');
+        $uid      = $this->uid();
+        $surveyId = (int) preg_replace('/[^0-9]/', '', (string) $id);
+
+        $row = $this->Survey->get_row($surveyId);
+        if ($row === null) {
+            $this->data['Error'] = 'Survey not found.';
+            return;
+        }
+        if (!$this->Survey->can_manage($uid, $row)) {
+            $this->no_authorization('', 'You do not have permission to split results for this survey.');
+            return;
+        }
+        if ((string) ($row['title'] ?? '') !== '') {
+            $this->setPageTitle('Survey Crosstabs: ' . $row['title']);
+            $this->data['page_title_verbatim'] = true;
+        }
+
+        $this->data['SurveyId']        = $surveyId;
+        $this->data['SurveyTitle']     = (string) ($row['title'] ?? '');
+        $this->data['Questions']       = $this->Survey->get($surveyId)['Questions'] ?? [];
+        $this->data['Kingdoms']        = $this->Survey->kingdoms_present($surveyId);
+        $this->data['AnswerableTypes'] = $this->Survey->answerable_types();
+        $this->data['CrosstabTypes']   = $this->Survey->crosstab_types();
+        $this->data['CrosstabSources'] = $this->Survey->crosstab_sources();
+        // With the data gate off every response is anonymous: question splits only.
+        $this->data['SplitAwards']     = !empty($row['data_gate_enabled'])
+            ? $this->Survey->split_awards((string) $row['scope_type'], (int) $row['scope_id'])
+            : [];
+        $this->data['GroupSets']       = $this->Survey->group_sets($uid);
     }
 
     // -----------------------------------------------------------------------
@@ -429,7 +473,8 @@ class Controller_Survey extends Controller
         }
         // The domain normalizes the filters and writes the export audit row.
         // format=analysis: coded wide CSV; format=codebook: its codebook (#36).
-        $format = isset($_GET['format']) && in_array($_GET['format'], ['analysis', 'codebook'], true) ? $_GET['format'] : '';
+        // format=crosstab: the crosstabs explorer's table, from ?spec=.
+        $format = isset($_GET['format']) && in_array($_GET['format'], ['analysis', 'codebook', 'crosstab'], true) ? $_GET['format'] : '';
 
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="survey-' . $surveyId . ($format !== '' ? '-' . $format : '') . '.csv"');
@@ -445,6 +490,10 @@ class Controller_Survey extends Controller
             ob_end_clean();
         }
         session_write_close();
+        if ($format === 'crosstab') {
+            echo $this->Survey->crosstab_csv($surveyId, isset($_GET['spec']) && is_string($_GET['spec']) ? $_GET['spec'] : '');
+            exit();
+        }
         if ($format === 'codebook') {
             echo $this->Survey->analysis_codebook($surveyId);
             exit();

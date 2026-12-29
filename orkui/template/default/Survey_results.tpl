@@ -108,7 +108,16 @@ $_svr_show_kingdoms = count($_svr_kingdoms) > 1;
    earns its field only with a source plus one other question to split (#9).
    A source is itself a target, hence two targets. */
 $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
+
+/* Player splits need only something to split. The awards arrive grouped. */
+$_svr_split_awards = [];
+foreach (($_svr_xt_targets >= 1 ? ($SplitAwards ?? []) : []) as $_a) {
+	$_svr_split_awards[$_a['group']][] = $_a;
+}
 ?>
+<?php if ($_svr_split_awards) : /* the searchable award picker's styles; before the page's own so those win */ ?>
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>revised-frontend/style/revised.css?v=<?=filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css')?>">
+<?php endif; ?>
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__ . '/style/reports.css')?>">
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/survey.css?v=<?=filemtime(__DIR__ . '/style/survey.css')?>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
@@ -172,6 +181,9 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 			<div class="svr-actions-links">
 				<a class="svr-hdr-link" href="<?=UIR?>Survey/build/<?=$_svr_id?>"><i class="fas fa-pen-to-square" aria-hidden="true"></i> Builder</a>
 				<a class="svr-hdr-link" href="<?=UIR?>Survey/take/<?=$_svr_id?>/preview"><i class="fas fa-eye" aria-hidden="true"></i> Preview</a>
+<?php if (array_intersect(array_column($_svr_js_qs, 'type'), $CrosstabTypes ?? [])) : ?>
+				<a class="svr-hdr-link" id="svr-crosstabs" href="<?=UIR?>Survey/crosstabs/<?=$_svr_id?>"><i class="fas fa-table-cells" aria-hidden="true"></i> Crosstabs</a>
+<?php endif; ?>
 			</div>
 <?php endif; ?>
 			<div class="svr-actions-main">
@@ -342,17 +354,19 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 					</div>
 <?php endif; ?>
 
-<?php if (!$_svr_shared && $_svr_show_crosstab) : /* No cross-tab for a shared viewer: group g across two views isolates the remainder respondents in g (the server drops it too). */ ?>
-					<div class="svr-field">
-						<label class="svr-field-label" for="svr-crosstab">Split results by</label>
-						<select class="sv-select" id="svr-crosstab" aria-describedby="svr-crosstab-hint">
-							<option value="">Don&rsquo;t split</option>
-<?php foreach ($_svr_crosstab as $_c) : ?>
-							<option value="<?=(int) $_c['question_id']?>">Q<?=(int) $_c['num']?> &middot; <?=htmlspecialchars($_c['prompt'] !== '' ? $_c['prompt'] : ('Question ' . $_c['question_id']))?></option>
-<?php endforeach; ?>
-						</select>
-						<p class="svr-field-hint" id="svr-crosstab-hint">Shows every other chart broken down by each answer to this question.</p>
-					</div>
+<?php if (!$_svr_shared && ($_svr_show_crosstab || $_svr_split_awards)) : /* No cross-tab for a shared viewer: group g across two views isolates the remainder respondents in g (the server drops it too). */ ?>
+<?php
+	$_sp = [
+		'id'        => 'svr-crosstab',
+		'prefix'    => 'svr-split',
+		'label'     => 'Split results by',
+		'none'      => 'Don&rsquo;t split',
+		'hint'      => 'Breaks the choice, rating and recommendation (NPS) charts down by group. For two splits at once, or a table, use Crosstabs at the top of the page.',
+		'awards'    => $_svr_split_awards,
+		'questions' => $_svr_show_crosstab ? $_svr_crosstab : [],
+	];
+	include __DIR__ . '/_survey_split_field.tpl';
+?>
 <?php endif; ?>
 
 <?php if (!$_svr_shared) : ?>
@@ -380,6 +394,8 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 			<!-- Page-level minimum-cell notice (#4). -->
 			<div class="sv-notice svr-suppressed-notice" id="svr-suppressed" role="status" hidden></div>
 			<p class="svr-field-hint svr-rule-note" id="svr-rule-note" hidden></p>
+			<!-- Who a player split leaves out, and why. -->
+			<p class="svr-field-hint svr-rule-note" id="svr-split-note" hidden></p>
 			<!-- Summary-for-sharing caption (#5): what the charts below describe. -->
 			<div class="svr-caption" id="svr-caption" hidden></div>
 			<!--
@@ -526,6 +542,10 @@ if (window.__svPrevHighcharts) { window.Highcharts = window.__svPrevHighcharts; 
 try { delete window.__svPrevHighcharts; } catch (e) { window.__svPrevHighcharts = undefined; }
 </script>
 <script src="<?=HTTP_TEMPLATE?>default/script/survey-tip.js?v=<?=filemtime(__DIR__ . '/script/survey-tip.js')?>"></script>
+<?php if ($_svr_split_awards) : /* awInitPicker(); every page section in revised.js guards on its own config */ ?>
+<script src="<?=HTTP_TEMPLATE?>revised-frontend/script/revised.js?v=<?=filemtime(DIR_TEMPLATE . 'revised-frontend/script/revised.js')?>"></script>
+<?php endif; ?>
+<script src="<?=HTTP_TEMPLATE?>default/script/survey-split.js?v=<?=filemtime(__DIR__ . '/script/survey-split.js')?>"></script>
 <script src="<?=HTTP_TEMPLATE?>default/script/survey-results.js?v=<?=filemtime(__DIR__ . '/script/survey-results.js')?>"></script>
 
 <?php endif; ?>

@@ -633,6 +633,83 @@ class SurveyResponse
         return false === $t ? null : $t;
     }
 
+    /**
+     * Player::MergePlayer: re-point the source's linked responses, and the
+     * record that they took part, at the surviving player. Without this the
+     * responses name a deleted profile and drop out of award splits, and the
+     * survivor could take the same survey again or be credited for it twice.
+     *
+     * All of it or none: false means nothing changed.
+     */
+    public function mergePlayer(int $fromId, int $toId): bool
+    {
+        $p = DB_PREFIX;
+        $sql = [];
+        // The edit link is keyed by player. The survivor's own response keeps its link.
+        if (self::editingConfigured()) {
+            $this->db->Clear();
+            $rs = $this->db->DataSet("SELECT survey_id FROM {$p}survey_participation WHERE mundane_id = {$fromId}");
+            if (!$rs) {
+                return false;
+            }
+            while ($rs->Next()) {
+                $sid = (int) $rs->survey_id;
+                $old = self::editKey($sid, $fromId);
+                $sql[] = "UPDATE IGNORE {$p}survey_response SET edit_key = '" . self::editKey($sid, $toId) . "' WHERE edit_key = '{$old}'";
+                $sql[] = "UPDATE {$p}survey_response SET edit_key = NULL, edit_answers_json = NULL WHERE edit_key = '{$old}'";
+            }
+        }
+        $held = "SELECT category_id, MIN(bonus_credit_id) AS bonus_credit_id, SUM(credits) AS credits
+                   FROM {$p}bonus_credit WHERE mundane_id = {$toId} AND revoked_at IS NULL GROUP BY category_id";
+        array_push(
+            $sql,
+            "UPDATE {$p}survey_response SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
+            "INSERT IGNORE INTO {$p}survey_participation (survey_id, mundane_id)
+             SELECT survey_id, {$toId} FROM {$p}survey_participation WHERE mundane_id = {$fromId}",
+            "DELETE FROM {$p}survey_participation WHERE mundane_id = {$fromId}",
+            // Saved crosstab group sets; one whose name the survivor already uses is dropped.
+            "UPDATE IGNORE {$p}survey_group_set SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
+            "DELETE FROM {$p}survey_group_set WHERE mundane_id = {$fromId}",
+            // Survey credits: the ledger row, then the credit it names. Where the survivor already
+            // holds all that the category gives a player, the ledger names their credit instead.
+            "UPDATE IGNORE {$p}survey_credit_grant SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
+            "DELETE FROM {$p}survey_credit_grant WHERE mundane_id = {$fromId}",
+            "UPDATE {$p}survey_credit_grant g
+               JOIN {$p}bonus_credit b ON b.bonus_credit_id = g.bonus_credit_id AND b.mundane_id = {$fromId}
+               JOIN ({$held}) h ON h.category_id = b.category_id
+               LEFT JOIN {$p}bonus_credit_category c ON c.category_id = b.category_id
+                SET g.bonus_credit_id = h.bonus_credit_id
+              WHERE g.mundane_id = {$toId} AND COALESCE(c.repeatable, 0) = 0
+                AND h.credits >= COALESCE(c.default_credits, 1) - 0.0001",
+            // A credit that moves only tops the survivor up to the category's allowance.
+            "UPDATE {$p}bonus_credit b
+               JOIN {$p}survey_credit_grant g ON g.bonus_credit_id = b.bonus_credit_id AND g.mundane_id = {$toId}
+               LEFT JOIN {$p}bonus_credit_category c ON c.category_id = b.category_id
+               LEFT JOIN ({$held}) h ON h.category_id = b.category_id
+                SET b.mundane_id = {$toId},
+                    b.credits = IF(h.credits IS NULL OR COALESCE(c.repeatable, 0) = 1 OR b.revoked_at IS NOT NULL,
+                                   b.credits, LEAST(b.credits, COALESCE(c.default_credits, 1) - h.credits))
+              WHERE b.mundane_id = {$fromId}"
+        );
+
+        $this->db->Clear();
+        if (!$this->exec('START TRANSACTION')) {
+            return false;
+        }
+        foreach ($sql as $q) {
+            $this->db->Clear();
+            if (!$this->exec($q)) {
+                $this->exec('ROLLBACK');
+                return false;
+            }
+        }
+        if (!$this->exec('COMMIT')) {
+            $this->exec('ROLLBACK');
+            return false;
+        }
+        return true;
+    }
+
     /** @return ?array<string, mixed> mundane row + the kingdom's parent_kingdom_id */
     private function player(int $uid): ?array
     {

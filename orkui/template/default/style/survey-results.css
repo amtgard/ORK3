@@ -102,6 +102,10 @@
 .svr-field { margin-bottom: 10px; }
 .svr-field:last-child { margin-bottom: 0; }
 
+/* The options of a player split, under the "Split results by" select. */
+.svr-split-opts { margin-top: 10px; }
+.svr-split-opts[hidden] { display: none; }
+
 /* The kingdom filter is a real <fieldset>/<legend> so the checkbox group is
    announced as a group; strip the UA chrome so it still looks like a field. */
 .svr-fieldset {

@@ -1579,8 +1579,33 @@
 
     var DEFAULT_FILTERS = {
         kingdom_ids: [], consent: 'any', date_from: null, date_to: null,
-        crosstab_question_id: null, include_test: false
+        crosstab_question_id: null, player_split: null, include_test: false
     };
+
+    /* ---- Player splits (SurveyPlayerSplit on the server) ---- */
+
+    /* The "Split results by" control (survey-split.js); null when the page has none. */
+    var SPLIT = window.SvSplit ? window.SvSplit.control('svr-crosstab', 'svr-split') : null;
+
+    /* Who the groups leave out, with the reason they cannot be placed. */
+    function splitNoteText() {
+        var ps = state.payload && state.payload.player_split;
+        var f = (state.appliedFilters || {}).player_split;
+        if (!ps || !f) { return ''; }
+        var linked = f.by === 'award' || f.by === 'knighthood';
+        var bits = [];
+        if (ps.excluded) {
+            bits.push(plural(ps.excluded, 'response is', 'responses are') + ' in no group: ' + (linked
+                ? 'only “With my name” responses are linked to a profile.'
+                : 'anonymous responses carry no kingdom or years played.'));
+        }
+        if (linked) { bits.push('Awards are counted as of the day each person answered.'); }
+        if (f.by === 'kingdom' && $('svr-kingdom-hint') && !state.appliedFilters.kingdom_ids.length) {
+            bits.push('To compare particular kingdoms, tick them in the Kingdom filter.');
+        }
+        if (f.knights === 'each') { bits.push('Someone with more than one knighthood is in each of those groups.'); }
+        return bits.join(' ');
+    }
 
     /* The controls as they stand now — read ONLY by Apply. */
     function readFilters() {
@@ -1589,13 +1614,15 @@
             var v = parseInt(cb.value, 10);
             if (v > 0) { kingdoms.push(v); }
         });
-        var xt = $('svr-crosstab');
+        var split = SPLIT ? SPLIT.read() : null;
+        var byQuestion = split && split.by === 'question';
         return {
             kingdom_ids         : kingdoms,
             consent             : ($('svr-consent') || {}).value || 'any',
             date_from           : ($('svr-date-from') || {}).value || null,
             date_to             : ($('svr-date-to') || {}).value || null,
-            crosstab_question_id: xt && xt.value ? parseInt(xt.value, 10) : null,
+            crosstab_question_id: byQuestion ? split.question_id : null,
+            player_split        : byQuestion ? null : split,
             include_test        : !!($('svr-include-test') || {}).checked
         };
     }
@@ -1625,13 +1652,9 @@
         }
         setDate('svr-date-from', f.date_from || '');
         setDate('svr-date-to', f.date_to || '');
-        var xt = $('svr-crosstab');
-        if (xt) {
-            /* An id the <select> does not offer leaves it on "None" (assigning
-               an unmatched value would blank the select instead). */
-            var want = f.crosstab_question_id ? String(f.crosstab_question_id) : '';
-            var offered = Array.prototype.some.call(xt.options, function (o) { return o.value === want; });
-            xt.value = offered ? want : '';
+        if (SPLIT) {
+            SPLIT.write(f.player_split ||
+                (f.crosstab_question_id ? { by: 'question', question_id: f.crosstab_question_id } : null));
         }
         if ($('svr-include-test')) { $('svr-include-test').checked = !!f.include_test; }
     }
@@ -1643,7 +1666,7 @@
         if (f.consent && f.consent !== 'any') { c++; }
         if (f.date_from) { c++; }
         if (f.date_to) { c++; }
-        if (f.crosstab_question_id) { c++; }
+        if (f.crosstab_question_id || f.player_split) { c++; }
         if (f.include_test) { c++; }
         return c;
     }
@@ -1704,6 +1727,14 @@
         if (!a) { return; }
         a.setAttribute('href', UIR + 'Survey/export/' + SURVEY_ID +
             '&filters=' + encodeURIComponent(JSON.stringify(filters)));
+        /* The explorer opens on the same responses and the same split. */
+        var xt = $('svr-crosstabs');
+        if (xt) {
+            var by = filters.player_split ||
+                (filters.crosstab_question_id ? { by: 'question', question_id: filters.crosstab_question_id } : null);
+            xt.setAttribute('href', UIR + 'Survey/crosstabs/' + SURVEY_ID + '#x=' +
+                encodeURIComponent(JSON.stringify({ splits: by ? [by] : [], filters: filters })));
+        }
         var an = $('svr-export-analysis');
         if (an) {
             an.setAttribute('href', UIR + 'Survey/export/' + SURVEY_ID + '&format=analysis' +
@@ -1965,6 +1996,11 @@
                 sup.innerHTML = '';
             }
         }
+        var splitNote = $('svr-split-note');
+        if (splitNote) {
+            splitNote.textContent = splitNoteText();
+            splitNote.hidden = !splitNote.textContent;
+        }
         var rule = $('svr-rule-note');
         if (rule) {
             rule.hidden = !s.partial_cell_rule;
@@ -2013,6 +2049,7 @@
             var xq = questionById(f.crosstab_question_id);
             bits.push('Split by: ' + (xq ? 'Q' + QNUM[xq.question_id] + ' ' + xq.prompt : 'question ' + f.crosstab_question_id));
         }
+        if (state.payload.player_split) { bits.push('Split by: ' + state.payload.player_split.prompt); }
         if (f.include_test) { bits.push('Test responses included'); }
 
         var c = s.consent_breakdown;
@@ -2513,7 +2550,7 @@
                     $('svr-cards').innerHTML = '';
                     return;
                 }
-                state.payload = { summary: r.summary || {}, questions: r.questions || [] };
+                state.payload = { summary: r.summary || {}, questions: r.questions || [], player_split: r.player_split || null };
                 syncExport(filters);
                 writeHash();
                 renderSummary(state.payload.summary, filters);
@@ -2584,6 +2621,8 @@
     }
 
     function onApply() {
+        /* "An award…" with none chosen would silently apply no split. */
+        if (SPLIT && SPLIT.incomplete()) { SPLIT.openPicker(); return; }
         state.appliedFilters = readFilters();
         syncFilterToggle();
         closePanel(false);

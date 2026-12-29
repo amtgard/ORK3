@@ -2701,8 +2701,17 @@ class Player extends Ork3
                 'to'   => $to_player['Player'],
             ];
 
-            // Memories and audit rows follow the survivor. Done first, and checked: if
-            // one write fails, stop before anything else changes or the source row goes.
+            // Survey data, memories and audit rows follow the survivor. Done first, checked,
+            // and in one transaction: if one write fails, the merge stops with nothing changed.
+            $this->db->Clear();
+            if (!$this->db->BeginTrans() || !$this->db->InTrans()) {
+                $this->db->RollbackTrans();
+                return ProcessingError('The merge was stopped before anything changed: the database is busy. Try again.');
+            }
+            if (!(new SurveyResponse())->mergePlayer((int)$fromMundane['id'], (int)$toMundane['id'])) {
+                $this->db->RollbackTrans();
+                return ProcessingError('The merge was stopped before anything changed: survey answers could not be moved.');
+            }
             $_lf = (int)$fromMundane['id'];
             $_lt = (int)$toMundane['id'];
             // Not only for a Legend: a player whose status was undone still has hidden memories
@@ -2718,8 +2727,12 @@ class Player extends Ork3
             foreach ($_rehome as $_q) {
                 $this->db->Clear();
                 if (!$this->db->ExecuteChecked($_q)) {
-                    return ProcessingError('The merge was stopped before the player was removed: memories could not be moved.');
+                    $this->db->RollbackTrans();
+                    return ProcessingError('The merge was stopped before anything changed: memories could not be moved.');
                 }
+            }
+            if (!$this->db->CommitTrans()) {
+                return ProcessingError('The merge was stopped before anything changed: survey answers and memories could not be moved.');
             }
 
             $sql = "DELETE FROM

@@ -406,8 +406,7 @@ responses*.
   questions. Percentages are of those who answered.
 - **Filters:** kingdom (only kingdoms that actually appear in the responses, with counts; the
   filter is hidden when there's only one), **Privacy choice** (the one the player made), date range, test
-  responses, and **Split results by**: one Multiple choice, Dropdown or Yes / No question that
-  splits every chart by that question's answer. Press **Apply** to use them. The filters you apply are kept in the page address, so a
+  responses, and **Split results by** (below). Press **Apply** to use them. The filters you apply are kept in the page address, so a
   reload keeps them and you can send the link to a co-officer. They still need survey-manager
   access to open it.
 - **Responses:** press **Responses** beside Charts for a table with one row per response, in a shuffled order rather than the order people
@@ -416,6 +415,52 @@ responses*.
   response as question-and-answer pairs, and step through with Prev/Next.
 - **Export → CSV** downloads exactly the rows your filters show, with the same protections.
 - **Export → Analysis CSV** and **Export → Codebook** are for statistics tools: the same rows, one coded column per answer (a 0/1 column per multi-select option, one per matrix row, ranking position, pairwise wins), `-99` where skip logic never showed the question and blank where it was skipped; the codebook explains every column code and option value.
+
+### Splitting results into groups
+
+**Split results by** breaks every choice, rating and NPS chart down by group. You can split by a
+Multiple choice, Dropdown or Yes / No question in the survey, or by something the ORK already
+knows about the people who answered:
+
+| Split | Groups | Who is included |
+|---|---|---|
+| **Years played** | Under 1 year, 1–2, 3–5, 6–10, Over 10 | With my name, and Kingdom and years played only |
+| **Kingdom** | Each kingdom, largest first. The charts draw eight; tick kingdoms in the Kingdom filter to compare particular ones | The same |
+| **Knighthood** | All knights together, or each of the five knighthoods. *No knighthood* is always a group beside them | With my name only |
+| **An award…** | ORK-wide surveys offer the ladder awards every kingdom gives, such as Order of the Rose or Order of Battle. Kingdom and park surveys offer every award, including your kingdom's own. An order with ranks is split at the ranks you type ("4, 8" gives 0–3, 4–7, 8 or more); anything else is split into *Has it* and *Does not have it*. Knights can be pulled out into their own group or groups | With my name only |
+
+- Awards count as held **on the day the person answered**, so results don't shift as people earn
+  more. Awards recorded with no date count as already held. Revoked awards never count.
+- A rank is worked out as on the Ladder Award Grid: the higher of the best rank on record and the
+  number of that award they hold. For a kingdom's own ladder, the number only counts when no rank
+  was ever recorded.
+- When each knighthood is its own group, someone with two knighthoods is in both.
+- A note above the charts says how many responses fit in no group, and why.
+- The generic "Custom Award" and "Custom Title" aren't offered, because each covers thousands of
+  unrelated awards. Kingdom awards with a name of their own are.
+- Only survey managers can split results. A survey with the privacy question off has only the question splits.
+
+### Crosstabs: a table, and two splits at once
+
+**Crosstabs** at the top of the results page opens one question as a table: its answers down the
+side, your groups across the top. It opens on the filters and split you had applied. Only survey
+managers can use it.
+
+- **Groups across the top** takes any split from the table above. **Then split each group by** adds a
+  second one, such as years played within each rank of an award. Each group keeps an *All* column
+  beside its breakdown, and *Everyone* is always first.
+- It works for every question except written answers: choices, ratings, NPS, matrix, ranking,
+  pairwise, number and date. Ratings, matrix rows and numbers also show averages.
+- Show **% of group**, **Count** or **Both**. Percentages are of the people in that column who
+  answered the question. A darker cell is a higher percentage.
+- The table redraws as you change things. The page address keeps up, so you can send a table to a
+  co-officer. **Download CSV** gives you the table on screen, with its filters and notes.
+- **Save these groups** keeps your groups under a name, to use on any survey you manage. Saved sets
+  are yours alone. Splits by a question aren't saved, because the question belongs to one survey.
+- A column marked *Hidden* has fewer than 5 answers, or would let someone work out a group that
+  small. In a matrix or ranking, a single row can be hidden the same way when few people filled it in. Two splits make small groups quickly, so expect more of these on small surveys.
+- Many groups in both splits can make a table too wide to show (the limit is 120 columns). Use fewer
+  groups, or tick only the kingdoms you want to compare.
 
 ### Why a number shows "—"
 
@@ -435,7 +480,7 @@ of them said. So the results page won't show a group smaller than **5**:
 
 - If your filters leave **fewer than 5 responses**, every chart says *Too few responses to show*.
   Widen the date range or remove a filter.
-- When you **split results by** a question, any group with 1–4 answers gets no bar, is marked "(fewer than 5)",
+- When you **split results by** anything, any group with 1–4 answers gets no bar, is marked "(fewer than 5)",
   and listed under *Too few responses to show* in the note below the chart. (A group nobody
   answered is marked "(no responses)" instead; that isn't hiding anything.) Because the
   question's overall chart sits right beside the groups, a hidden group could be worked out by
@@ -448,6 +493,8 @@ of them said. So the results page won't show a group smaller than **5**:
   can't be worked out by elimination.
 - Filtering by kingdom leaves out that kingdom's *Kingdom and years played only*
   responses when there are fewer than 5 of them, so the filter can't reveal them either.
+- **Split results by** and **Crosstabs** are different: they count those responses in their real
+  kingdom and years-played group. Only the size of the whole group matters there.
 
 Filtering by kingdom always leaves out **Anonymous** responses, which carry no kingdom. The
 page tells you how many were left out, so the numbers don't look like they've simply gone missing.
