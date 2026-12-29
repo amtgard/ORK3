@@ -108,7 +108,16 @@ $_svr_show_kingdoms = count($_svr_kingdoms) > 1;
    earns its field only with a source plus one other question to split (#9).
    A source is itself a target, hence two targets. */
 $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
+
+/* Player splits need only something to split. The awards arrive grouped. */
+$_svr_split_awards = [];
+foreach (($_svr_xt_targets >= 1 ? ($SplitAwards ?? []) : []) as $_a) {
+	$_svr_split_awards[$_a['group']][] = $_a;
+}
 ?>
+<?php if ($_svr_split_awards) : /* the searchable award picker's styles; before the page's own so those win */ ?>
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>revised-frontend/style/revised.css?v=<?=filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css')?>">
+<?php endif; ?>
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__ . '/style/reports.css')?>">
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/survey.css?v=<?=filemtime(__DIR__ . '/style/survey.css')?>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
@@ -342,16 +351,56 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 					</div>
 <?php endif; ?>
 
-<?php if (!$_svr_shared && $_svr_show_crosstab) : /* No cross-tab for a shared viewer: group g across two views isolates the remainder respondents in g (the server drops it too). */ ?>
+<?php if (!$_svr_shared && ($_svr_show_crosstab || $_svr_split_awards)) : /* No cross-tab for a shared viewer: group g across two views isolates the remainder respondents in g (the server drops it too). */ ?>
 					<div class="svr-field">
 						<label class="svr-field-label" for="svr-crosstab">Split results by</label>
 						<select class="sv-select" id="svr-crosstab" aria-describedby="svr-crosstab-hint">
 							<option value="">Don&rsquo;t split</option>
+<?php if ($_svr_split_awards) : ?>
+							<optgroup label="About the player">
+								<option value="p:tenure">Years played</option>
+								<option value="p:kingdom">Kingdom</option>
+								<option value="p:knighthood">Knighthood</option>
+								<option value="p:award">An award&hellip;</option>
+							</optgroup>
+<?php endif; ?>
+<?php if ($_svr_show_crosstab) : ?>
+							<optgroup label="A question in this survey">
 <?php foreach ($_svr_crosstab as $_c) : ?>
 							<option value="<?=(int) $_c['question_id']?>">Q<?=(int) $_c['num']?> &middot; <?=htmlspecialchars($_c['prompt'] !== '' ? $_c['prompt'] : ('Question ' . $_c['question_id']))?></option>
 <?php endforeach; ?>
+							</optgroup>
+<?php endif; ?>
 						</select>
-						<p class="svr-field-hint" id="svr-crosstab-hint">Shows every other chart broken down by each answer to this question.</p>
+						<p class="svr-field-hint" id="svr-crosstab-hint">Breaks the choice, rating and recommendation (NPS) charts down by group.</p>
+<?php if ($_svr_split_awards) : ?>
+						<div class="svr-split-opts" id="svr-split-award-wrap" hidden>
+							<label class="svr-field-label" for="svr-split-award">Award</label>
+							<select class="sv-select" id="svr-split-award" data-aw-placeholder="Choose an award&hellip;">
+								<option value="">Choose an award&hellip;</option>
+<?php foreach ($_svr_split_awards as $_g => $_list) : ?>
+								<optgroup label="<?=htmlspecialchars($_g)?>">
+<?php 	foreach ($_list as $_a) : ?>
+									<option value="<?=htmlspecialchars($_a['key'])?>"<?=$_a['key'][0] === 'a' ? ' data-award-id="' . (int) substr($_a['key'], 1) . '"' : ''?><?=$_a['ladder'] ? ' data-is-ladder="1"' : ''?><?=$_g === 'Knighthoods' ? ' data-knight="1"' : ''?>><?=htmlspecialchars($_a['name'])?></option>
+<?php 	endforeach; ?>
+								</optgroup>
+<?php endforeach; ?>
+							</select>
+						</div>
+						<div class="svr-split-opts" id="svr-split-cuts-wrap" hidden>
+							<label class="svr-field-label" for="svr-split-cuts">Start a new group at rank</label>
+							<input type="text" class="sv-input" id="svr-split-cuts" value="4, 8" autocomplete="off" aria-describedby="svr-split-cuts-hint">
+							<p class="svr-field-hint" id="svr-split-cuts-hint" aria-live="polite"></p>
+						</div>
+						<div class="svr-split-opts" id="svr-split-knights-wrap" hidden>
+							<label class="svr-field-label" for="svr-split-knights">Knights</label>
+							<select class="sv-select" id="svr-split-knights">
+								<option value="none">Not separated</option>
+								<option value="any">One knights group</option>
+								<option value="each">A group per knighthood</option>
+							</select>
+						</div>
+<?php endif; ?>
 					</div>
 <?php endif; ?>
 
@@ -380,6 +429,8 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 			<!-- Page-level minimum-cell notice (#4). -->
 			<div class="sv-notice svr-suppressed-notice" id="svr-suppressed" role="status" hidden></div>
 			<p class="svr-field-hint svr-rule-note" id="svr-rule-note" hidden></p>
+			<!-- Who a player split leaves out, and why. -->
+			<p class="svr-field-hint svr-rule-note" id="svr-split-note" hidden></p>
 			<!-- Summary-for-sharing caption (#5): what the charts below describe. -->
 			<div class="svr-caption" id="svr-caption" hidden></div>
 			<!--
@@ -511,6 +562,9 @@ if (window.__svPrevHighcharts) { window.Highcharts = window.__svPrevHighcharts; 
 try { delete window.__svPrevHighcharts; } catch (e) { window.__svPrevHighcharts = undefined; }
 </script>
 <script src="<?=HTTP_TEMPLATE?>default/script/survey-tip.js?v=<?=filemtime(__DIR__ . '/script/survey-tip.js')?>"></script>
+<?php if ($_svr_split_awards) : /* awInitPicker(); every page section in revised.js guards on its own config */ ?>
+<script src="<?=HTTP_TEMPLATE?>revised-frontend/script/revised.js?v=<?=filemtime(DIR_TEMPLATE . 'revised-frontend/script/revised.js')?>"></script>
+<?php endif; ?>
 <script src="<?=HTTP_TEMPLATE?>default/script/survey-results.js?v=<?=filemtime(__DIR__ . '/script/survey-results.js')?>"></script>
 
 <?php endif; ?>

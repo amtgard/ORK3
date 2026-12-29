@@ -346,6 +346,11 @@ class Controller_Survey extends Controller
         $this->data['AnswerableTypes'] = $this->Survey->answerable_types();
         $this->data['CrosstabSources'] = $this->Survey->crosstab_sources();
         $this->data['CrosstabTargets'] = $this->Survey->crosstab_targets();
+        // Managers only, as for a question split; with the data gate off every
+        // response is anonymous, so there is nothing to split by.
+        $this->data['SplitAwards'] = ($access['level'] ?? null) === 'manage' && !empty($row['data_gate_enabled'])
+            ? $this->Survey->split_awards((string) $row['scope_type'], (int) $row['scope_id'])
+            : [];
     }
 
     // -----------------------------------------------------------------------

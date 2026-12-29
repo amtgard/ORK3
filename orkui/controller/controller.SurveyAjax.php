@@ -782,10 +782,11 @@ class Controller_SurveyAjax extends Controller
         // summary.lens is {label} for a shared viewer (spec §5), null for a manager.
         $out = $this->Survey->results_for($surveyId, $filters, $access);
         $this->jsonOut([
-            'status'    => 0,
-            'summary'   => $out['summary'],
-            'questions' => $out['questions'],
-            'access'    => $access['level'],
+            'status'       => 0,
+            'summary'      => $out['summary'],
+            'questions'    => $out['questions'],
+            'player_split' => $out['player_split'] ?? null,
+            'access'       => $access['level'],
         ]);
     }
 

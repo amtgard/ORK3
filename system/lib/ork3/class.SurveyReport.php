@@ -42,6 +42,7 @@ class SurveyReport
         'date_from'            => null,
         'date_to'              => null,
         'crosstab_question_id' => null,
+        'player_split'         => null,   // SurveyPlayerSplit::normalize() shape; replaces the question cross-tab
         'include_test'         => false,
         'park_id'              => null,   // lens only: Any ORK Data rows snapshotted at this park (sharing spec §2)
         'impossible'           => false,  // lens only: the viewer's picks and the lens do not overlap
@@ -150,6 +151,12 @@ class SurveyReport
             $out['crosstab_question_id'] = $qid > 0 ? $qid : null;
         }
 
+        // One split at a time: a player split replaces a question split.
+        $out['player_split'] = SurveyPlayerSplit::normalize($filters['player_split'] ?? null);
+        if ($out['player_split'] !== null) {
+            $out['crosstab_question_id'] = null;
+        }
+
         if (isset($filters['include_test'])) {
             $v = $filters['include_test'];
             $out['include_test'] = ($v === true || $v === 1 || $v === '1' || $v === 'true');
@@ -233,6 +240,7 @@ class SurveyReport
             // last) is the few remainder respondents in g, with every target
             // answer. crosstabGroups() only suppresses within one view.
             $f['crosstab_question_id'] = null;
+            $f['player_split']         = null;
         }
 
         $allowed = [];
@@ -1112,7 +1120,10 @@ class SurveyReport
      * than MIN_CELL responses, every entry is {agg:{suppressed:true}, n:null,
      * reached:null} and no answer row is even loaded (review #4).
      *
-     * @return array{questions:list<array{question_id:int,type:string,prompt:string,n:?int,reached:?int,agg:array,crosstab?:array}>}
+     * Under a player split (SurveyPlayerSplit) the result also carries
+     * `player_split`: its label and how many responses fit in no group.
+     *
+     * @return array{questions:list<array{question_id:int,type:string,prompt:string,n:?int,reached:?int,agg:array,crosstab?:array}>,player_split?:array{prompt:string,excluded:int}}
      */
     public function aggregate(int $surveyId, array $filters): array
     {
@@ -1171,6 +1182,17 @@ class SurveyReport
             && in_array($questions[$crosstabQid]['type'], self::CROSSTAB_SOURCES, true)
         ) {
             $partitions = $this->crosstabPartitions($questions[$crosstabQid], $options, $answers);
+        } elseif ($f['player_split'] !== null && ($survey = $this->surveyRow($surveyId)) !== null) {
+            $partitions = (new SurveyPlayerSplit())->partition(
+                $f['player_split'],
+                $this->reportWhere($surveyId, $f),
+                (string)$survey['scope_type'],
+                (int)$survey['scope_id']
+            ) ?? [];
+        }
+        $grouped = [];
+        foreach ($partitions['groups'] ?? [] as $g) {
+            $grouped += $g['response_ids'];
         }
 
         $out = [];
@@ -1211,26 +1233,31 @@ class SurveyReport
                         'sub'       => self::aggregateType($q['type'], $subset, $qOpts, $q['settings']),
                     ];
                 }
-                // Respondents who answered this question but skipped the
-                // source question sit in no group, yet overall minus the
-                // visible groups gives their answers exactly. The source is
-                // single-select, so the groups are disjoint and this is the
-                // exact hidden residual.
-                $grouped = 0;
-                foreach ($parts as $p) {
-                    $grouped += (int)($p['sub']['n'] ?? 0);
-                }
+                // Respondents who answered this question but belong to no
+                // group (skipped the source question, or share too little for
+                // a player split) are the hidden residual: overall minus the
+                // visible groups gives their answers. Counted directly, not as
+                // n minus the group sizes, because knighthood groups overlap.
+                $ungrouped = array_values(array_filter(
+                    $qRows,
+                    static fn ($r) => !isset($grouped[$r['response_id']])
+                ));
+                $residual = (int)(self::aggregateType($q['type'], $ungrouped, $qOpts, $q['settings'])['n'] ?? 0);
                 $entry['crosstab'] = [
-                    'question_id' => $crosstabQid,
+                    'question_id' => $crosstabQid,   // null for a player split
                     'prompt'      => $partitions['prompt'],
-                    'groups'      => self::crosstabGroups($parts, max(0, $n - $grouped)),
+                    'groups'      => self::crosstabGroups($parts, $residual),
                 ];
             }
 
             $out[] = $entry;
         }
 
-        return ['questions' => $out];
+        $result = ['questions' => $out];
+        if (isset($partitions['excluded'])) {
+            $result['player_split'] = ['prompt' => $partitions['prompt'], 'excluded' => $partitions['excluded']];
+        }
+        return $result;
     }
 
     /**

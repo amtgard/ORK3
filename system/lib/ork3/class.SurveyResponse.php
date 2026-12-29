@@ -626,6 +626,26 @@ class SurveyResponse
         return false === $t ? null : $t;
     }
 
+    /**
+     * Player::MergePlayer: re-point the source's linked responses, and the
+     * record that they took part, at the surviving player. Without this the
+     * responses name a deleted profile and drop out of award splits, and the
+     * survivor could take the same survey again.
+     */
+    public function mergePlayer(int $fromId, int $toId): void
+    {
+        $p = DB_PREFIX;
+        foreach ([
+            "UPDATE {$p}survey_response SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
+            "INSERT IGNORE INTO {$p}survey_participation (survey_id, mundane_id)
+             SELECT survey_id, {$toId} FROM {$p}survey_participation WHERE mundane_id = {$fromId}",
+            "DELETE FROM {$p}survey_participation WHERE mundane_id = {$fromId}",
+        ] as $sql) {
+            $this->db->Clear();
+            $this->exec($sql);
+        }
+    }
+
     /** @return ?array<string, mixed> mundane row + the kingdom's parent_kingdom_id */
     private function player(int $uid): ?array
     {

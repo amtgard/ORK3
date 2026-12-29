@@ -352,6 +352,12 @@ class Model_Survey extends Model
         return SurveyReport::CROSSTAB_TARGETS;
     }
 
+    /** @return list<array{key:string,name:string,group:string,ladder:bool}> Awards results can be split by. */
+    public function split_awards(string $scopeType, int $scopeId): array
+    {
+        return (new SurveyPlayerSplit())->awardChoices($scopeType, $scopeId);
+    }
+
     public function summary(int $surveyId, array $filters): array
     {
         return $this->_report()->summary($surveyId, $filters);

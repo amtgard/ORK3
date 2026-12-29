@@ -367,8 +367,7 @@ responses*.
   questions. Percentages are of those who answered.
 - **Filters:** kingdom (only kingdoms that actually appear in the responses, with counts; the
   filter is hidden when there's only one), **Privacy choice** (the data gate choice), date range, test
-  responses, and **Split results by**: one Multiple choice, Dropdown or Yes / No question that
-  splits every chart by that question's answer. Press **Apply** to use them. The filters you apply are kept in the page address, so a
+  responses, and **Split results by** (below). Press **Apply** to use them. The filters you apply are kept in the page address, so a
   reload keeps them and you can send the link to a co-officer. They still need survey-manager
   access to open it.
 - **Responses table:** one row per response, in a shuffled order rather than the order people
@@ -377,6 +376,28 @@ responses*.
   response as question-and-answer pairs, and step through with Prev/Next.
 - **Export → CSV** downloads exactly the rows your filters show, with the same protections.
 - **Export → Analysis CSV** and **Export → Codebook** are for statistics tools: the same rows, one coded column per answer (a 0/1 column per multi-select option, one per matrix row, ranking position, pairwise wins), `-99` where skip logic never showed the question and blank where it was skipped; the codebook explains every column code and option value.
+
+### Splitting results into groups
+
+**Split results by** breaks every choice, rating and NPS chart down by group. You can split by a
+Multiple choice, Dropdown or Yes / No question in the survey, or by something the ORK already
+knows about the people who answered:
+
+| Split | Groups | Who is included |
+|---|---|---|
+| **Years played** | Under 1 year, 1–2, 3–5, 6–10, Over 10 | Any ORK Data, and My Kingdom and How Long I've Been Playing |
+| **Kingdom** | Each kingdom, largest first. The charts draw eight; tick kingdoms in the Kingdom filter to compare particular ones | The same |
+| **Knighthood** | All knights together, or each of the five knighthoods. *No knighthood* is always a group beside them | Any ORK Data only |
+| **An award…** | Any award in the ORK, including your kingdom's own. An order with ranks is split at the ranks you type ("4, 8" gives 0–3, 4–7, 8 or more); anything else is split into *Has it* and *Does not have it*. Knights can be pulled out into their own group or groups | Any ORK Data only |
+
+- Awards count as held **on the day the person answered**, so results don't shift as people earn
+  more. Awards recorded with no date count as already held. Revoked awards never count.
+- A rank is the higher of the best rank on record and the number of that award they hold, as on the
+  Ladder Award Grid.
+- When each knighthood is its own group, someone with two knighthoods is in both.
+- A note above the charts says how many responses fit in no group, and why.
+- "Custom Award" and "Custom Title" aren't offered, because each covers thousands of unrelated awards.
+- Only survey managers can split results. A survey with the data gate off has only the question splits.
 
 ### Why a number shows "—"
 
@@ -396,7 +417,7 @@ of them said. So the results page won't show a group smaller than **5**:
 
 - If your filters leave **fewer than 5 responses**, every chart says *Too few responses to show*.
   Widen the date range or remove a filter.
-- When you **split results by** a question, any group with 1–4 answers gets no bar, is marked "(fewer than 5)",
+- When you **split results by** anything, any group with 1–4 answers gets no bar, is marked "(fewer than 5)",
   and listed under *Too few responses to show* in the note below the chart. (A group nobody
   answered is marked "(no responses)" instead; that isn't hiding anything.) Because the
   question's overall chart sits right beside the groups, a hidden group could be worked out by
