@@ -271,8 +271,8 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 		<div class="rp-stat-card">
 			<div class="rp-stat-icon"><i class="fas fa-user-shield" aria-hidden="true"></i></div>
 			<div class="svr-consent-split" id="svr-stat-consent">
-				<span class="svr-consent-part"><b>&mdash;</b> full</span>
-				<span class="svr-consent-part"><b>&mdash;</b> partial</span>
+				<span class="svr-consent-part"><b>&mdash;</b> named</span>
+				<span class="svr-consent-part"><b>&mdash;</b> kingdom</span>
 				<span class="svr-consent-part"><b>&mdash;</b> anonymous</span>
 			</div>
 			<div class="rp-stat-label">Privacy choice</div>
@@ -317,8 +317,8 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 						<label class="svr-field-label" for="svr-consent">Privacy choice</label>
 						<select class="sv-select" id="svr-consent">
 							<option value="any">Any</option>
-							<option value="full">Full &mdash; name shared</option>
-							<option value="partial">Partial &mdash; kingdom and years played</option>
+							<option value="full">With my name</option>
+							<option value="partial">Kingdom and years played only</option>
 							<option value="anonymous">Anonymous</option>
 						</select>
 					</div>
@@ -388,7 +388,21 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 				around it would read every chart card end to end.
 			-->
 			<p class="sv-visually-hidden" id="svr-live" role="status" aria-live="polite"></p>
-			<h2 class="svr-section-title svr-results-title" id="svr-results-title"><i class="fas fa-chart-column" aria-hidden="true"></i> Results by question</h2>
+			<!-- Charts and the row table are two views of the same filtered
+			     responses. A shared viewer has no rows, so gets the jump list only. -->
+			<div class="svr-viewbar">
+				<h2 class="svr-section-title svr-results-title<?=$_svr_shared ? '' : ' sv-visually-hidden'?>" id="svr-results-title"><i class="fas fa-chart-column" aria-hidden="true"></i> Results by question</h2>
+<?php if (!$_svr_shared) : ?>
+				<div class="svr-xt-toggle svr-views" role="group" aria-label="View">
+					<button type="button" class="svr-xt-btn" data-svr-view="charts" aria-pressed="true"><i class="fas fa-chart-column" aria-hidden="true"></i> Charts</button>
+					<button type="button" class="svr-xt-btn" data-svr-view="responses" aria-pressed="false"><i class="fas fa-table" aria-hidden="true"></i> Responses</button>
+				</div>
+<?php endif; ?>
+				<label class="svr-jump" id="svr-jump-wrap" hidden>
+					<span class="sv-visually-hidden">Jump to question</span>
+					<select class="sv-select" id="svr-jump"></select>
+				</label>
+			</div>
 			<!-- Two placeholder cards hold the charts' place until the first
 			     results request lands (renderCards replaces them), so the
 			     responses table does not paint here and then jump down. -->
@@ -403,9 +417,9 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 			     horizontal scroller and cannot fit on paper, so it is dropped from
 			     the printout and the reader is sent to the exports. -->
 			<p class="svr-field-hint svr-print-note">Individual responses are not included in the printout. Use Export on the results page to download them as a CSV.</p>
-			<div class="rp-table-area svr-rows-area">
+			<div class="rp-table-area svr-rows-area" id="svr-rows-area" hidden>
 				<h2 class="svr-section-title"><i class="fas fa-table"></i> Responses</h2>
-				<p class="svr-field-hint" id="svr-rows-hint">One row per response that matches the filters. Long answers are cut short here: select a row to read the whole response. Persona links appear only for respondents who shared their name; Q1, Q2&hellip; match the chart cards above.</p>
+				<p class="svr-field-hint" id="svr-rows-hint">One row per response that matches the filters. Long answers are cut short here: select a row to read the whole response. Persona links appear only for respondents who shared their name; Q1, Q2&hellip; match the numbers on the charts.</p>
 				<div class="svr-table-scroll">
 					<table class="display" id="svr-rows" style="width:100%"></table>
 				</div>
@@ -467,6 +481,7 @@ window.SvConfig = {
 	uir      : <?=json_encode(UIR, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>,
 	surveyId : <?=$_svr_id?>,
 	csrf     : <?=json_encode($SurveyCsrf ?? '', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>,
+	kingdoms : <?=$_svr_show_kingdoms ? 'true' : 'false'?>, // false: every response is from one kingdom
 	questions: <?=json_encode($_svr_js_qs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>,
 	access   : <?=json_encode($_svr_shared ? 'shared' : 'manage', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>,
 	context  : <?=json_encode((string) ($ResultsContext ?? ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>,

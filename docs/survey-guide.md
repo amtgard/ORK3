@@ -24,20 +24,25 @@ authority reach the survey tool. There is no separate "survey manager" role.
 ## Building a survey
 
 Open **Surveys** from your kingdom or park's Admin Tasks tab (or the Admin panel, for an ORK-wide
-survey), then **+ New Survey**. The Surveys list is a searchable, sortable table. A new survey
+survey), then **+ New Survey**. The Surveys list has a search box
+and status buttons, and each survey has **Build**, **Results** and **Settings**, with Preview, Copy
+share link, Bonus credit, Clone, Archive and Delete under **⋯**. A new survey
 starts as a single-page **draft**, and players can't see it until you open it.
 
-The builder has two parts:
-
-- **The canvas** (centre) shows your pages as a player will see them. Click a question to edit it
-  in place: type the question, click an option to rename it, use **Add option** or
-  **add "Other"**, and use the card's toolbar to change its type, make it required, duplicate or
-  delete it. The **⋯** menu holds skip logic, shuffling and answer limits. **+ Add Element** adds a
-  question below the last one on a page.
-- **Survey settings** (left) are collapsible sections: Basics, Screens (welcome and thank-you),
-  Audience, Schedule, Privacy (the data gate), Promotion (site banner and share link) and
-  Experience (progress bar, resume, changing answers, accent colour). The site banner is **on** for every new survey;
-  untick it in Promotion if you'd rather reach players only by share link.
+- **The canvas** shows your pages as a player will see them, from the welcome screen to the
+  thank-you screen. Click a question to edit it in place: type the question, click an option to
+  rename it, use **Add option** or **add "Other"**, and use the card's toolbar to change its type,
+  make it required, duplicate or delete it. The **⋯** menu holds skip logic, shuffling and answer
+  limits. **+ Add Element** adds a multiple-choice question at the end of
+  that page, and **Choose a type** beside it adds any other kind.
+- **The strip under the title** shows who the survey reaches, when it closes, whether the privacy
+  question is on, and whether it has a bonus credit or a site banner. Press any of them to change it.
+- **Settings** opens every setting in one window: Basics, Audience, Schedule, Privacy, Bonus credit,
+  Promotion (site banner and share link) and Experience (progress bar, resume, changing answers,
+  accent colour). The same window opens from **Settings** beside each survey on the Surveys list, so
+  you can change a closing date without going into the builder. The site banner is **on** for every
+  new survey; untick it in Promotion if you'd rather reach players only by share link.
+- **More** holds the share link and this guide, and on a phone Preview and Results too.
 
 Everything saves as you go. The pill in the header says **Saved**, **Saving…** or **Not saved**
 (a field was left blank where it can't be, or the change was refused; fix the field and it saves). If
@@ -49,6 +54,19 @@ on the longest side. A survey can hold up to 40 images and 40 MB in total. When 
 limit, the ORK first clears out images that no question, screen or text uses any more (anything
 uploaded in the last hour is kept, in case you're still placing it). If the survey is still full,
 the upload is refused and the message says which limit you hit.
+
+### Opening, closing and returning to draft
+
+**Open survey** shows how many players it reaches, when it closes, the privacy question and the
+banner, each with a **Change** link, before anything goes out. It won't open while a question or
+option still has its starter text ("New question", "Option 1"): those are marked for you to fix.
+
+Opening locks the questions, options and pages. You can still fix wording and change settings; a
+settings change on an open survey that affects who can answer asks you to confirm it.
+
+If you spot a mistake straight away, **Return to draft** unlocks everything, as long as nobody has
+answered yet. After the first response, clone the survey instead. **Close survey** stops new
+responses, and you can reopen it later.
 
 ### Letting players change their answers
 
@@ -64,7 +82,7 @@ While it's on:
   can keep, for coming back later.
 - An update replaces their earlier answers. It's still one response, so it isn't counted twice
   and never earns a second bonus credit.
-- The data gate isn't asked again. The choice a player made the first time stays.
+- The privacy question isn't asked again. The choice a player made the first time stays.
 - Once the survey closes, the answers are final, and the link says the survey has closed.
 
 **Privacy.** To find a player's response again, the ORK keeps a private link from each response
@@ -234,11 +252,11 @@ viewer. Nobody's name ever appears to a shared viewer, no matter what a responde
 
 What counts toward a kingdom's or park's own view depends on what a respondent chose:
 
-- A **kingdom's** shared view counts respondents who chose **Any ORK Data** and are in that
-  kingdom, plus respondents who chose **My Kingdom and How Long I've Been Playing** and named that
+- A **kingdom's** shared view counts respondents who chose **With my name** and are in that
+  kingdom, plus respondents who chose **Kingdom and years played only** and named that
   kingdom. Anonymous responses can't be attributed to a kingdom, so they're left out.
-- A **park's** shared view counts respondents who chose **Any ORK Data** and whose home park at the
-  time was that park. Only Any ORK Data records a park, so that's the only choice a park's view
+- A **park's** shared view counts respondents who chose **With my name** and whose home park at the
+  time was that park. Only With my name records a park, so that's the only choice a park's view
   can count.
 
 The usual "fewer than 5 responses" protection still applies to a shared view — a chart, or a group
@@ -258,7 +276,7 @@ eligibility — and it never creates an event.
 reaches — for an Amtgard-wide survey, any kingdom in its audience (a park may follow once its
 kingdom has); for a kingdom survey, the kingdom, its principalities, or any park in them; for a park
 survey, that park only. Each org switches its own credit on from the **Credits** action on the
-survey list, or the survey's own officers from the **Bonus credit** card in the builder.
+survey list, or the survey's own officers from **Bonus credit** in the survey's Settings.
 
 **The category.** The first time any org switches credit on, the ORK creates a bonus-credit
 category for the survey, named **Survey Bonus – {survey title}**, worth 1 credit per player. A
@@ -273,8 +291,8 @@ and its principalities. The survey owner's switch covers everyone who answered, 
 a visitor's own kingdom decides whether another kingdom's credit may reach them (**Bonus Credits →
 Settings**, on by default).
 
-**Only Any ORK Data earns a credit.** A respondent who chooses My Kingdom and How Long I've Been
-Playing or Anonymous Only is never credited, because there's no profile to attach it to. The
+**Only With my name earns a credit.** A respondent who chooses Kingdom and years played only or
+Anonymous is never credited, because there's no profile to attach it to. The
 consent screen always tells them before they choose: *"This survey gives a bonus credit…"* when a
 credit covers them, or *"This survey may later give a bonus credit…"* when none does yet. A credit
 is dated and visible on the profile, so only respondents who were shown one of those lines are ever
@@ -289,16 +307,16 @@ Anyone who answered while it was on still gets theirs, even if it posts later. C
 stay; an officer can remove them one at a time under Bonus Credits.
 
 **Credits post automatically**, both for people who already answered when the switch goes on and
-for everyone who answers afterward. The one exception: someone who chose Any ORK Data before the
+for everyone who answers afterward. The one exception: someone who chose With my name before the
 consent screen said anything about credits never gets one, and the Credits panel tells you how
 many that is before you switch on. A banned or suspended player's credit waits until the sanction
 lifts.
 
 ---
 
-## The data gate: what players choose, and who sees what
+## The privacy question: what players choose, and who sees what
 
-Every survey ends with a **data gate** unless you turn it off under Privacy. Its wording is fixed.
+Every survey ends with a **privacy question** unless you turn it off under Privacy. Its wording is fixed.
 You can't edit it, so every player in every survey is promised the same thing.
 
 On the first screen, players are told the choice is coming:
@@ -311,13 +329,13 @@ On the last screen they choose:
 > **Help us understand these results**
 >
 > Your answers are recorded either way. Choose what the ORK may attach to them:
-> - **Any ORK Data** — Link my answers to my ORK profile. The *(every org that can manage the
+> - **With my name** — Link my answers to my ORK profile. The *(every org that can manage the
 >   survey: the park, its kingdom, and any parent kingdom)* officers and ORK administrators who run
 >   this survey, now and in future reigns, will see my name beside my answers, including in
 >   exported spreadsheets.
-> - **My Kingdom and How Long I've Been Playing** — Record only my kingdom and a years-played
+> - **Kingdom and years played only** — Record only my kingdom and a years-played
 >   range, such as 3–5 years. No name, no profile link.
-> - **Anonymous Only** — Record nothing about me.
+> - **Anonymous** — Record nothing about me.
 
 When the survey allows **Update my answers**, the last option instead reads *"Record nothing about
 me, apart from a private link kept only so I can change my answers; it is wiped when the survey
@@ -330,9 +348,12 @@ and a parent kingdom's officers can manage its principality's surveys, so the co
 On an ORK-wide survey the first option says *"The ORK administrators who run this survey, now and
 in future administrations, will see my name…"*.
 
+The thank-you screen then says which choice was recorded, for example *"Your answers were recorded
+anonymously."*
+
 ### What each choice stores
 
-| | Any ORK Data | My Kingdom and How Long I've Been Playing | Anonymous Only |
+| | With my name | Kingdom and years played only | Anonymous |
 |---|---|---|---|
 | Name and profile link | Yes | No | No |
 | Kingdom | Yes | Yes | No |
@@ -342,12 +363,12 @@ in future administrations, will see my name…"*.
 
 **Who sees it:** the survey's managers (see *Who can do what* above), now and in future reigns;
 for an ORK-wide survey, the ORK administrators. Nobody else, and never other players. The
-kingdom and years-played range of a *My Kingdom and How Long I've Been Playing* response are
-further protected by the small-group rule below. Answers linked with **Any ORK Data** show the player's name
+kingdom and years-played range of a *Kingdom and years played only* response are
+further protected by the small-group rule below. Answers linked with **With my name** show the player's name
 in the results table, the individual-response view and the exported spreadsheet, so treat those
 views as confidential.
 
-If you turn the data gate off, **every** response is stored as Anonymous Only; there is no
+If you turn the privacy question off, **every** response is stored as Anonymous; there is no
 "always link" setting. The one exception: **Submit as test** (your own trial run from the builder)
 is always stored linked, and test responses are left out of results unless you tick *Include test
 responses*.
@@ -360,20 +381,21 @@ responses*.
 
 - **Headline numbers.** Responses, **response rate** (how many of the players your audience
   settings let in *today* have answered), **completion** (how many of the players who opened the
-  survey finished it), the median time to finish (Any ORK Data responses only, since the other
-  choices don't keep it), and the split between the three data gate choices.
-- **One chart per question**, shaped to its type. Each card says how many answered out of how
+  survey finished it), the median time to finish (With my name responses only, since the other
+  choices don't keep it), and the split between the three privacy choices.
+- **One chart per question**, shaped to its type. **Jump to question** goes straight to one. If the
+  charts can't load, the same numbers appear as tables. Each card says how many answered out of how
   many were shown the question ("n = 42 of 60"), which matters for optional and skip-logic
   questions. Percentages are of those who answered.
 - **Filters:** kingdom (only kingdoms that actually appear in the responses, with counts; the
-  filter is hidden when there's only one), **Privacy choice** (the data gate choice), date range, test
+  filter is hidden when there's only one), **Privacy choice** (the one the player made), date range, test
   responses, and **Split results by**: one Multiple choice, Dropdown or Yes / No question that
   splits every chart by that question's answer. Press **Apply** to use them. The filters you apply are kept in the page address, so a
   reload keeps them and you can send the link to a co-officer. They still need survey-manager
   access to open it.
-- **Responses table:** one row per response, in a shuffled order rather than the order people
+- **Responses:** press **Responses** beside Charts for a table with one row per response, in a shuffled order rather than the order people
   answered, so nobody can work out who wrote what from where it sits. Responses that didn't choose
-  Any ORK Data show the day they were submitted but not the time. Click a row to read that whole
+  With my name show the day they were submitted but not the time. Click a row to read that whole
   response as question-and-answer pairs, and step through with Prev/Next.
 - **Export → CSV** downloads exactly the rows your filters show, with the same protections.
 - **Export → Analysis CSV** and **Export → Codebook** are for statistics tools: the same rows, one coded column per answer (a 0/1 column per multi-select option, one per matrix row, ranking position, pairwise wins), `-99` where skip logic never showed the question and blank where it was skipped; the codebook explains every column code and option value.
@@ -382,7 +404,7 @@ responses*.
 
 Completion and response rate show **—** when they can't be measured honestly:
 
-- **A kingdom, consent level or date filter is applied.** The ORK knows who *opened* a survey,
+- **A kingdom, privacy choice or date filter is applied.** The ORK knows who *opened* a survey,
   but not their kingdom, choice or date, so there's nothing to divide a filtered count by. (Test
   responses and Split results by don't count as filters here.)
 - **The survey collected responses before the ORK started counting openings.** Completion would
@@ -403,14 +425,14 @@ of them said. So the results page won't show a group smaller than **5**:
   subtracting the visible groups from it. So while the hidden groups add up to fewer than 5
   answers, the page **also hides the smallest remaining group**, and keeps going until they reach 5.
   A single small group therefore always takes at least one other group with it.
-- For **My Kingdom and How Long I've Been Playing** responses, the kingdom and years-played range
+- For **Kingdom and years played only** responses, the kingdom and years-played range
   only appear when at least 5 such responses share them. Otherwise they're withheld ("Withheld
   (small group)" in the spreadsheet). Sometimes a larger group is withheld too, so a hidden one
   can't be worked out by elimination.
-- Filtering by kingdom leaves out that kingdom's *My Kingdom and How Long I've Been Playing*
+- Filtering by kingdom leaves out that kingdom's *Kingdom and years played only*
   responses when there are fewer than 5 of them, so the filter can't reveal them either.
 
-Filtering by kingdom always leaves out **Anonymous Only** responses, which carry no kingdom. The
+Filtering by kingdom always leaves out **Anonymous** responses, which carry no kingdom. The
 page tells you how many were left out, so the numbers don't look like they've simply gone missing.
 
 ---
@@ -422,8 +444,8 @@ Press **Summary for sharing** at the top of the results page, then **Print**:
 - The page switches to a summary with the **charts only**. The responses table and the
   individual-response view are left off, and written comments are replaced by a count ("12
   written comments"; "3 “Other” answers written in"). Press the button again to go back.
-- A caption at the top states the filters in use, the total number of responses, the data gate
-  split and the date, so a filtered slice can't be passed off as the whole kingdom's view.
+- A caption at the top states the filters in use, the total number of responses, the privacy
+  choice split and the date, so a filtered slice can't be passed off as the whole kingdom's view.
 - The same *Too few responses to show* protection applies.
 - The page address changes to include the summary, so you can send that link to a co-officer and
   it opens straight into the summary view.
@@ -462,8 +484,8 @@ any answers still in progress. Everyone can then take the survey again.
 
 Each survey keeps an **activity log** of who did what: creating, editing (grouped, not one entry
 per keystroke), opening and closing, cloning, deleting, clearing results, viewing the responses table, and exporting
-the spreadsheet, along with the filters used. The responses table loads whenever you open the
-results page, so an ordinary visit is recorded; opening straight into Summary for sharing is not.
-Viewing only Anonymous Only responses isn't logged either, because that view carries no names.
+the spreadsheet, along with the filters used. The responses table loads when you press
+**Responses**, so that is when a view is recorded; looking only at the charts is not.
+Viewing only Anonymous responses isn't logged either, because that view carries no names.
 The log is kept even if the survey is deleted. There's no screen for it yet; an ORK administrator
 can read it for you.

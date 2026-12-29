@@ -564,6 +564,25 @@
 }
 
 
+/* ── Charts / Responses switch and the jump list ─────────── */
+
+.svr-viewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+.svr-root .svr-viewbar .svr-results-title { margin: 0; }
+.svr-views .svr-xt-btn { padding: 6px 14px; font-size: var(--ork-font-size-base); }
+.svr-jump { margin-left: auto; flex: 0 1 300px; min-width: 0; }
+.svr-jump .sv-select { width: 100%; }
+.svr-jump[hidden], .svr-cards[hidden], .svr-rows-area[hidden] { display: none; }
+.svr-summary-mode .svr-viewbar { display: none; }
+/* A jumped-to card stops below the fixed site header. */
+.svr-card { scroll-margin-top: 64px; }
+.svr-card-title:focus { outline: none; }
+
+/* The numbers in place of a chart that could not be drawn. */
+.svr-counts { width: 100%; border-collapse: collapse; font-size: var(--ork-font-size-base); color: var(--svr-text); }
+.svr-counts th, .svr-counts td { padding: 5px 8px; border-bottom: 1px solid var(--sv-line-1); text-align: right; font-variant-numeric: tabular-nums; }
+.svr-counts th:first-child { text-align: left; }
+.svr-counts tbody th { font-weight: 500; }
+
 /* ── Rows table ──────────────────────────────────────────── */
 
 .svr-rows-area { padding-top: 12px; }
@@ -1191,6 +1210,7 @@ html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light tspan 
     .svr-panel,
     .svr-csrf,
     .svr-xt-toggle,
+    .svr-jump,
     .svr-rows-area { display: none !important; }
 
     /* The responses table (one column per question, ~3000px for a long

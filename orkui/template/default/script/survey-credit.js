@@ -84,7 +84,7 @@
         var t = plural(p.eligible_now | 0, 'player who already chose “With my name” will', 'players who already chose “With my name” will') +
             ' get a credit now. ';
         if (data.survey_status === 'open' || data.survey_status === 'draft') {
-            t += 'While this survey is open, everyone who completes it with “With my name” and is covered by this credit gets one automatically. ';
+            t += 'While this survey is open, everyone covered by this credit who completes it and chooses “With my name” gets one automatically. ';
         }
         t += 'The credit counts toward class levels only, dated the day they answered. You can turn it off later; credits already given stay unless an officer removes them one at a time.';
         // Spec D1: a credit is dated and visible, so nobody gets one who chose

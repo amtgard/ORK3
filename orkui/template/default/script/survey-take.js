@@ -152,6 +152,13 @@
         ];
     }
 
+    // What the thank-you screen says was attached, for each privacy choice.
+    var CHOICE_DONE = {
+        full: 'Your answers were recorded with your name.',
+        partial: 'Your answers were recorded with your kingdom and years played, not your name.',
+        anonymous: 'Your answers were recorded anonymously.'
+    };
+
     var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
         'August', 'September', 'October', 'November', 'December'];
 
@@ -997,7 +1004,10 @@
         if (opts.edited) {
             out += '<p class="sv-intro sv-edit-done">' + esc(EDIT_DONE) + '</p>';
         }
-        out += '<div class="sv-intro">' + (html ? safe(html) : (opts.edited ? '' : '<p>Your response has been recorded.</p>')) + '</div>';
+        if (opts.choice && CHOICE_DONE[opts.choice]) {
+            out += '<p class="sv-intro sv-choice-done"><i class="fas fa-user-shield" aria-hidden="true"></i> ' + esc(CHOICE_DONE[opts.choice]) + '</p>';
+        }
+        out += '<div class="sv-intro">' + (html ? safe(html) : (opts.edited || opts.choice ? '' : '<p>Your response has been recorded.</p>')) + '</div>';
         if (opts.editUrl) {
             out += '<div class="sv-edit-link"><p class="sv-edit-link-lead">' + esc(EDIT_LINK_LEAD) + '</p>' +
                 '<div class="sv-edit-link-row"><a class="sv-edit-link-url" href="' + esc(opts.editUrl) + '">' + esc(opts.editUrl) + '</a>' +
@@ -1404,8 +1414,10 @@
                 // The site banner promoting this survey is stale once it is answered.
                 var banner = document.getElementById('ork-survey-banner');
                 if (banner && +banner.getAttribute('data-survey-id') === +SURVEY_ID) { banner.remove(); }
+                var choice = editing || r.edited ? '' : (gate ? (consent || 'anonymous') : 'anonymous');
                 renderThanks(r.thanks_html || s.thanks_html || '', r.credit || 'none',
-                    r.edited ? EDIT_DONE : '', { edited: !!r.edited, editUrl: r.edit_url || '' });
+                    r.edited ? EDIT_DONE : (choice ? 'Thank you. ' + CHOICE_DONE[choice] : ''),
+                    { edited: !!r.edited, editUrl: r.edit_url || '', choice: choice });
                 return;
             }
             if (r && r.status === 5) {

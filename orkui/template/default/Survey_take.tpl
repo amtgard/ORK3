@@ -50,7 +50,7 @@ $_svDefinition = isset($Definition) && is_array($Definition)
 		</div>
 	</div>
 <?php else : ?>
-	<div class="sv-root sv-scope" id="sv-root">
+	<div class="sv-root sv-scope" id="sv-root" lang="en">
 
 		<?php if ($_svIsPreview) : ?>
 			<div class="sv-preview-strip" role="note">
