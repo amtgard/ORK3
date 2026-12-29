@@ -4586,38 +4586,54 @@
      * before the reply still shows it.
      */
     function pickRule(prefix, row, key, node) {
-        var more = node.closest('.svb-showif'), old, tmp;
         if (key === 'ShowIfQuestionId') {
             row.show_if_question_id = parseInt(node.value, 10) || null;
             row.show_if_option_id   = firstOptionOf(node.value) || null;
-            // The answers on offer are the new question's from now on.
-            old = more ? el('[data-' + prefix + '-field="ShowIfOptionId"]', more) : null;
-            if (old) { old.closest('.svb-field').remove(); }
-            tmp = document.createElement('div');
-            tmp.innerHTML = ruleAnswerHtml(row, prefix);
-            if (more && tmp.firstChild) { more.appendChild(tmp.firstChild); }
+            syncRuleMenus(prefix, row, node.closest('.svb-showif'));
         } else {
             row.show_if_option_id = parseInt(node.value, 10) || null;
         }
         saveRule(prefix, row, node);
     }
 
-    var ruleWant = {};   // save key -> the rule last sent, until a reply confirms it
+    /** Make both menus show the rule S holds, touching only what differs: the author may be in one. */
+    function syncRuleMenus(prefix, row, box) {
+        var src = box ? el('[data-' + prefix + '-field="ShowIfQuestionId"]', box) : null;
+        var ans = box ? el('[data-' + prefix + '-field="ShowIfOptionId"]', box) : null;
+        var tmp = document.createElement('div'), want, had;
+        function shown(n) { return n ? n.value + '|' + els('option', n).map(function (o) { return o.value; }).join() : ''; }
+        if (!src) { return; }
+        if (src.value !== String(row.show_if_question_id || 0)) { src.value = String(row.show_if_question_id || 0); }
+        tmp.innerHTML = ruleAnswerHtml(row, prefix);
+        want = el('select', tmp);
+        if (shown(ans) === shown(want)) { return; }
+        had = ans && document.activeElement === ans;
+        if (ans) { ans.closest('.svb-field').remove(); }
+        if (tmp.firstChild) { box.appendChild(tmp.firstChild); }
+        if (had) { (want || src).focus({ preventScroll: true }); }
+    }
+
+    var ruleSeq = {};   // save key -> number of its latest save; an older reply is dropped
 
     function saveRule(prefix, row, node) {
         var isQ = prefix === 'q', id = parseInt(isQ ? row.question_id : row.page_id, 10);
         var bucket = prefix + ':' + id + ':ShowIf';
         var fields = { ShowIfQuestionId: row.show_if_question_id || 0, ShowIfOptionId: row.show_if_option_id || 0 };
-        ruleWant[bucket] = { q: fields.ShowIfQuestionId, o: fields.ShowIfOptionId };
+        var mine = ruleSeq[bucket] = (ruleSeq[bucket] || 0) + 1;
         fields[isQ ? 'QuestionId' : 'PageId'] = id;
         save(bucket, isQ ? 'question_update' : 'page_update', fields, function (data) {
             var fresh = isQ ? data.question : data.page, cur = isQ ? questionById(id) : pageById(id);
-            if (!fresh || !cur || pending[bucket]) { return; }
+            var box;
+            if (!fresh || !cur || mine !== ruleSeq[bucket]) { return; }
             cur.show_if_question_id = fresh.show_if_question_id;
             cur.show_if_option_id   = fresh.show_if_option_id;
-            delete ruleWant[bucket];
-            // Never the menus: the author may be in one. An open card has no chip.
-            if (!isQ) { refreshPageChip(cur); }
+            box = isQ ? el('.svb-showif', cardEl(id) || document.createElement('i'))
+                      : el('.svb-page-more[data-page="' + id + '"] .svb-showif');
+            if (box) {
+                els('select', box).forEach(function (n) { fieldError(n, ''); });
+                syncRuleMenus(prefix, cur, box);
+            }
+            if (!isQ) { refreshPageChip(cur); }   // an open question card has no chip
         }, { node: node });
     }
 
@@ -4626,26 +4642,6 @@
         var old   = title ? el('.svb-chip-showif', title.closest('.svb-page-head')) : null;
         if (old) { old.remove(); }
         if (title) { title.insertAdjacentHTML('afterend', showIfChip(page)); }
-    }
-
-    /**
-     * Picking the rule already shown fires no event, so a failed one is sent
-     * again from here: the rule that was picked, even if a refresh has put the
-     * stored one back since, unless the answer it reads is gone.
-     */
-    function resendRules() {
-        Object.keys(failed).forEach(function (key) {
-            var m = /^([qp]):(\d+):ShowIf$/.exec(key);
-            var row = m && !pending[key] ? (m[1] === 'q' ? questionById(m[2]) : pageById(m[2])) : null;
-            var want = ruleWant[key];
-            if (!row) { return; }
-            if (want && (!want.q || optionsOf(questionById(want.q) || {}, 'choice').some(function (o) { return parseInt(o.option_id, 10) === want.o; }))) {
-                row.show_if_question_id = want.q || null;
-                row.show_if_option_id   = want.o || null;
-                if (m[1] === 'q') { refreshCard(m[2]); wireOptionSortables(); } else { refreshPageHead(m[2]); }
-            }
-            saveRule(m[1], row, locate(failed[key].loc));
-        });
     }
 
     function saveQuestionField(q, key, node) {
@@ -4741,7 +4737,6 @@
      * right now (preflight), so the question names real numbers.
      */
     function requestStatus(target) {
-        if (target === 'open') { resendRules(); }
         flush();
         whenIdle(function () {
             if (target === 'open' && (hasKeys(held) || hasKeys(failed))) { showUnsaved(); return; }
@@ -4754,8 +4749,11 @@
 
     /** Bring the first unsaved field into view, or refresh when what failed has none. */
     function showUnsaved() {
-        var keys = Object.keys(held).concat(Object.keys(failed)), i, loc, more, old, node = null;
+        var keys = Object.keys(held).concat(Object.keys(failed)), i, loc, more, old, rule = false, node = null;
         for (i = 0; i < keys.length && !node; i++) {
+            // A menu showing the refused rule could not be picked again: it
+            // goes back to the stored one below instead.
+            if (/:ShowIf$/.test(keys[i])) { rule = true; continue; }
             loc = (held[keys[i]] || failed[keys[i]]).loc;
             node = locate(loc);
             if (!node && loc && loc.qid && questionById(loc.qid)) { select(loc.qid); node = locate(loc); }
@@ -4781,9 +4779,14 @@
         old = failed;
         failed = Object.assign({}, old);
         reload(function () {
-            Object.keys(old).forEach(function (key) { if (failed[key] === old[key]) { delete failed[key]; } });
+            Object.keys(old).forEach(function (key) {
+                if (failed[key] !== old[key]) { return; }
+                delete failed[key];
+                fieldError(locate(old[key].loc), '');
+            });
             refreshPill();
-            notice('An earlier change was not saved, and the page now shows what is stored. Check it, then press Open survey again.', 'warn');
+            notice((rule ? 'A skip rule was not saved' : 'An earlier change was not saved') + ', and the page now shows what is stored. ' +
+                   (rule ? 'Set the rule again' : 'Check it') + ', then press Open survey again.', 'warn');
         });
     }
 
