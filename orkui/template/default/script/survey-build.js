@@ -699,13 +699,15 @@
      * opts.node is the field the edit came from: a refusal is drawn beside it.
      */
     function save(key, action, fields, onOk, opts) {
-        var p = pending[key];
+        var p = pending[key], loc;
         if (!p) { p = pending[key] = { action: action, fields: {}, timer: null }; }
         p.action = action;
         p.onOk   = onOk;
         p.node   = (opts && opts.node) || p.node || null;
         // Taken now: the card may be redrawn before a refusal comes back.
-        p.loc    = locOf(p.node) || p.loc || optsLoc(key);
+        // An option list saved from a card already closed goes by its question.
+        loc      = locOf(p.node);
+        p.loc    = (loc && !loc.id ? loc : null) || p.loc || optsLoc(key) || loc;
         p.onFailExtra = (opts && opts.onFail) || p.onFailExtra || null;
         p.onSent = (opts && opts.onSent) || p.onSent || null;
         p.onFail = function (data) {
@@ -727,7 +729,7 @@
     /** Where a question's option list is ('opts:12:choice'), for an edit whose own row has no id yet. */
     function optsLoc(key) {
         var m = /^opts:(\d+):(\w+)$/.exec(key);
-        return m ? { qid: parseInt(m[1], 10), pid: 0, selector: '.svb-opts[data-role="' + m[2] + '"]' } : null;
+        return m ? { qid: parseInt(m[1], 10), pid: 0, selector: '.svb-pw-lines, .svb-opts[data-role="' + m[2] + '"]' } : null;
     }
 
     /**
@@ -4582,6 +4584,13 @@
         ShowIfOptionId:   ['show_if_question_id', 'show_if_option_id']
     };
 
+    /** Hold a newly picked skip rule, so a redraw before its save is answered still shows it. */
+    function keepRule(row, fields) {
+        if (fields.ShowIfQuestionId === undefined) { return; }
+        row.show_if_question_id = parseInt(fields.ShowIfQuestionId, 10) || null;
+        row.show_if_option_id   = parseInt(fields.ShowIfOptionId, 10) || null;
+    }
+
     function saveQuestionField(q, key, node) {
         var fields = { QuestionId: q.question_id };
         var bucket = 'q:' + q.question_id + ':' + key;
@@ -4611,6 +4620,7 @@
             if (key === 'HelpMd') { q.help_md = node.value; }
         }
 
+        keepRule(q, fields);
         save(bucket, 'question_update', fields, function (data) {
             var fresh = data.question, cur = questionById(qid);
             // Take back only the columns this save wrote. Replacing the whole
@@ -4647,6 +4657,7 @@
         var bucket = 'p:' + page.page_id + ':' + key;
         var cols   = key === 'Title' ? ['title'] : (key === 'DescriptionMd' ? ['description_md']
                    : ['show_if_question_id', 'show_if_option_id']);
+        keepRule(page, fields);
         save(bucket, 'page_update', fields, function (data) {
             var fresh = data.page, cur = fresh ? pageById(fresh.page_id) : null;
             // Only the columns this save wrote, and not while a newer
@@ -4711,7 +4722,7 @@
 
     /** Bring the first unsaved field into view, or refresh when what failed has none. */
     function showUnsaved() {
-        var keys = Object.keys(held).concat(Object.keys(failed)), i, loc, more, node = null;
+        var keys = Object.keys(held).concat(Object.keys(failed)), i, loc, more, old, node = null;
         for (i = 0; i < keys.length && !node; i++) {
             loc = (held[keys[i]] || failed[keys[i]]).loc;
             node = locate(loc);
@@ -4733,9 +4744,12 @@
             return;
         }
         // A move, an added card or an image: nothing to retype, so show what is stored.
-        // The mark stays until the stored survey is on screen.
+        // The mark stays until the stored survey is on screen, and a change
+        // that fails while it is being fetched keeps its own.
+        old = failed;
+        failed = Object.assign({}, old);
         reload(function () {
-            failed = {};
+            Object.keys(old).forEach(function (key) { if (failed[key] === old[key]) { delete failed[key]; } });
             refreshPill();
             notice('An earlier change was not saved, and the page now shows what is stored. Check it, then press Open survey again.', 'warn');
         });

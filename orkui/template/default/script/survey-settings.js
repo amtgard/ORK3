@@ -1089,7 +1089,7 @@
         section = SECTIONS.some(function (x) { return x.id === opts.section; }) ? opts.section : 'basics';
         pre = opts.pre || null;
         scopes = events = creditOn = null;
-        eventsFailed = scopesFailed = changed = false;
+        eventsFailed = scopesFailed = changed = pressed = false;
         managerLabel = '';
         cleared = {};
         stale = {};
@@ -1125,9 +1125,13 @@
         $('svb-settings').addEventListener('change', onEdit, false);
         // A section waiting for a box to be left is redrawn once it has been.
         $('svb-settings').addEventListener('focusout', function () { window.setTimeout(repaintStale, 50); }, false);
-        m.addEventListener('pointerdown', function () { pressed = true; }, true);
-        ['pointerup', 'pointercancel'].forEach(function (type) {
-            window.addEventListener(type, function () {
+        m.addEventListener('pointerdown', function (e) { pressed = e.button === 0; }, true);
+        // A context menu or a dropdown's own popup can swallow the pointerup, so
+        // anything that shows the press is over counts. A text box's change and
+        // blur do not: they fire in the middle of the press that leaves it.
+        ['pointerup', 'pointercancel', 'click', 'contextmenu', 'keydown', 'change', 'blur'].forEach(function (type) {
+            window.addEventListener(type, function (e) {
+                if (!pressed || (type === 'change' && e.target.tagName !== 'SELECT') || (type === 'blur' && e.target !== window)) { return; }
                 pressed = false;
                 window.setTimeout(repaintStale, 50);   // after the click this press makes
             }, true);
