@@ -24,7 +24,8 @@
 
     var by1 = window.SvSplit.control('svx-by1', 'svx-s1');
     var by2 = window.SvSplit.control('svx-by2', 'svx-s2');
-    var state = { show: 'pct', table: null, seq: 0, abort: null, pickers: {}, sets: CFG.sets || [] };
+    /* spec: the request last sent; tableSpec: the one behind the table on screen. */
+    var state = { show: 'pct', table: null, spec: null, tableSpec: null, seq: 0, abort: null, pickers: {}, sets: CFG.sets || [] };
 
     /* ---- Controls <-> request ---- */
 
@@ -154,10 +155,11 @@
         if (by1.incomplete() || by2.incomplete()) {
             $('svx-card').setAttribute('aria-busy', 'false');
             notice('Choose an award to update the table.');
-            if (!state.table) { render(); }
+            /* The links describe the table that stays, not a request just called off. */
+            if (state.table) { state.spec = state.tableSpec; syncLinks(state.spec); } else { render(); }
             return;
         }
-        var spec = readSpec();
+        var spec = state.spec = readSpec();
         state.abort = window.AbortController ? new AbortController() : null;
         syncLinks(spec);
         $('svx-card').setAttribute('aria-busy', 'true');
@@ -165,6 +167,7 @@
             .then(function (r) {
                 if (seq !== state.seq) { return; }
                 state.table = r.status === 0 ? r.table : null;
+                state.tableSpec = spec;
                 notice(r.status === 0 ? note : errorText(r));
                 render();
             })
@@ -206,8 +209,9 @@
 
     function render() {
         var t = state.table;
-        var sel = $('svx-question');
-        $('svx-title').textContent = sel.selectedOptions[0].text;
+        /* The table's own question: the control may already be on another one. */
+        var qid = String(t ? t.question.question_id : $('svx-question').value);
+        $('svx-title').textContent = all('#svx-question option').filter(function (o) { return o.value === qid; })[0].text;
         if (!t) {
             $('svx-scroll').innerHTML = '';
             $('svx-notes').innerHTML = '';
@@ -363,29 +367,35 @@
         load();
     }
 
+    var typing = null;
     initDates();
     initSets();
 
-    var x = specFromHash();
-    var sel = $('svx-question');
-    /* Opened bare, start with a table worth looking at. */
-    var asked = (x && Array.isArray(x.splits) ? x.splits : (CFG.initial ? [CFG.initial] : [])).slice(0, 2);
-    var splits = asked.filter(by1.offers);
-    if (x && all('#svx-question option').some(function (o) { return o.value === String(x.question_id); })) {
-        sel.value = String(x.question_id);
-    } else {
-        /* No question asked for: the first that is not itself a split. */
-        var by = splits.map(function (s) { return String(s.question_id); });
-        var first = all('#svx-question option').filter(function (o) { return by.indexOf(o.value) === -1; })[0];
-        if (first) { sel.value = first.value; }
+    /* Set the page up from its address and draw. */
+    function restore() {
+        var x = specFromHash();
+        var sel = $('svx-question');
+        /* Opened bare, start with a table worth looking at. */
+        var asked = (x && Array.isArray(x.splits) ? x.splits : (CFG.initial ? [CFG.initial] : [])).slice(0, 2);
+        var splits = asked.filter(by1.offers);
+        if (x && all('#svx-question option').some(function (o) { return o.value === String(x.question_id); })) {
+            sel.value = String(x.question_id);
+        } else {
+            /* No question asked for: the first that is not itself a split. */
+            var by = splits.map(function (s) { return String(s.question_id); });
+            var first = all('#svx-question option').filter(function (o) { return by.indexOf(o.value) === -1; })[0];
+            if (first) { sel.value = first.value; }
+        }
+        writeFilters(x && x.filters);
+        setShow(x && x.show);
+        writeSplits(splits);
+        load(splits.length < asked.length ? 'This link splits by something this survey doesn’t offer, so that split was left out.' : '');
     }
-    writeFilters(x && x.filters);
-    setShow(x && x.show);
-    writeSplits(splits);
-    load(splits.length < asked.length ? 'This link splits by something this survey doesn’t offer, so that split was left out.' : '');
+    restore();
+    /* A link pasted into this tab only changes the part after the #. */
+    window.addEventListener('hashchange', function () { clearTimeout(typing); restore(); });
 
     /* The rank box redraws when typing stops; everything else at once. */
-    var typing = null;
     document.querySelector('.svx-root .rp-filter-card').addEventListener('change', function (e) {
         if (e.target.id === 'svx-set-name') { return; }
         clearTimeout(typing);
@@ -405,7 +415,7 @@
     all('[data-show]').forEach(function (b) {
         b.addEventListener('click', function () {
             setShow(b.getAttribute('data-show'));
-            syncLinks(readSpec());
+            if (state.spec) { syncLinks(state.spec); }
             if (state.table) { render(); }
         });
     });

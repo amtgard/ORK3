@@ -222,6 +222,89 @@ final class SurveyPlayerSplitDbTest extends TestCase
         $this->pdo->exec("DELETE FROM {$p}survey_group_set WHERE mundane_id = {$u[0]}");
     }
 
+    public function testAMergeStoppedAtTheMemoriesKeepsTheSurveyData(): void
+    {
+        global $DB;
+        $kid = $this->kingdom('mlegend');
+        $pid = $this->park($kid, 'mlegend');
+        [$sid, $u] = $this->answeredSurvey($kid, $pid, 1);
+        $to = $this->player('survivor', $pid, $kid);
+        $admin = $this->player('merger', $pid, $kid);
+        $this->officer($admin, AUTH_KINGDOM, $kid);
+        $p = DB_PREFIX;
+        $token = bin2hex(random_bytes(16));
+        $this->pdo->exec("INSERT INTO {$p}session (mundane_id, token, expires, created, last_seen) VALUES ({$admin}, '{$token}', DATE_ADD(NOW(), INTERVAL 1 DAY), NOW(), NOW())");
+        $this->pdo->exec("INSERT INTO {$p}legend_memory (mundane_id, author_id, body, created) VALUES ({$to}, {$u[0]}, 'T11', NOW())");
+        $wait = (int) $this->scalar('SELECT @@innodb_lock_wait_timeout');
+        $DB->Execute('SET SESSION innodb_lock_wait_timeout = 1');
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->exec("UPDATE {$p}legend_memory SET body = 'locked' WHERE author_id = {$u[0]}");
+            $r = (new Player())->MergePlayer(['Token' => $token, 'FromMundaneId' => $u[0], 'ToMundaneId' => $to]);
+        } finally {
+            $this->pdo->rollBack();
+            $DB->Execute('SET SESSION innodb_lock_wait_timeout = ' . $wait);
+        }
+        try {
+            $this->assertStringContainsString('memories could not be moved', json_encode($r));
+            $this->assertFalse($DB->InTrans());
+            foreach (['mundane', 'survey_response', 'survey_participation'] as $t) {
+                $this->assertSame(1, (int) $this->scalar("SELECT COUNT(*) FROM {$p}{$t} WHERE mundane_id = {$u[0]}"), $t);
+            }
+            $r = (new Player())->MergePlayer(['Token' => $token, 'FromMundaneId' => $u[0], 'ToMundaneId' => $to]);
+            $this->assertSame(0, $r['Status'], 'and it works once the database is free: ' . json_encode($r));
+            $this->assertSame(1, (int) $this->scalar("SELECT COUNT(*) FROM {$p}survey_response WHERE survey_id = {$sid} AND mundane_id = {$to}"));
+        } finally {
+            $this->pdo->exec("DELETE FROM {$p}legend_memory WHERE mundane_id = {$to}");
+            $this->pdo->exec("DELETE FROM {$p}session WHERE mundane_id = {$admin}");
+        }
+    }
+
+    /** @return array<string,array{0:int,1:float,2:float,3:float}> repeatable, allowance, already held, total after */
+    public static function mergedCredits(): array
+    {
+        return [
+            'survivor holds nothing'      => [0, 1.0, 0.0, 1.0],
+            'survivor holds it all'       => [0, 1.0, 1.0, 1.0],
+            'survivor holds part'         => [0, 1.0, 0.5, 1.0],
+            'larger allowance has room'   => [0, 2.0, 1.0, 2.0],
+            'repeatable: both count'      => [1, 1.0, 1.0, 2.0],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('mergedCredits')]
+    public function testMergeKeepsEveryCreditTheCategoryAllows(int $repeatable, float $allowance, float $held, float $after): void
+    {
+        $kid = $this->kingdom('mcredit');
+        $pid = $this->park($kid, 'mcredit');
+        [$sid, $u] = $this->answeredSurvey($kid, $pid, 1);
+        $to = $this->player('survivor', $pid, $kid);
+        $p = DB_PREFIX;
+        $this->pdo->exec("INSERT INTO {$p}bonus_credit_category (scope_type, scope_id, name, description, default_credits, repeatable, created_by, created_at)
+                          VALUES ('kingdom', {$kid}, 'T11 merge', '', {$allowance}, {$repeatable}, 0, NOW())");
+        $cat = (int) $this->pdo->lastInsertId();
+        $credit = function (int $uid, float $c) use ($p, $cat): int {
+            $this->pdo->exec("INSERT INTO {$p}bonus_credit (mundane_id, class_id, credits, credit_date, category_id, granted_by, granted_at)
+                              VALUES ({$uid}, 1, {$c}, '2026-01-01', {$cat}, 0, NOW())");
+            return (int) $this->pdo->lastInsertId();
+        };
+        try {
+            $earned = $credit($u[0], 1.0);
+            if ($held > 0) {
+                $credit($to, $held);
+            }
+            $this->pdo->exec("INSERT INTO {$p}survey_credit_grant VALUES ({$sid}, {$u[0]}, 0, {$earned})");
+            $this->assertTrue((new SurveyResponse())->mergePlayer($u[0], $to));
+            $this->assertEqualsWithDelta($after, (float) $this->scalar("SELECT SUM(credits) FROM {$p}bonus_credit WHERE category_id = {$cat} AND mundane_id = {$to}"), 0.001);
+            $this->assertSame(1, (int) $this->scalar("SELECT COUNT(*) FROM {$p}survey_credit_grant g JOIN {$p}bonus_credit b USING (bonus_credit_id)
+                                                      WHERE g.survey_id = {$sid} AND g.mundane_id = {$to} AND b.mundane_id = {$to}"));
+        } finally {
+            $this->pdo->exec("DELETE FROM {$p}bonus_credit WHERE category_id = {$cat}");
+            $this->pdo->exec("DELETE FROM {$p}bonus_credit_category WHERE category_id = {$cat}");
+            $this->pdo->exec("DELETE FROM {$p}survey_credit_grant WHERE survey_id = {$sid}");
+        }
+    }
+
     public function testMergeMovesLinkedResponsesToTheSurvivor(): void
     {
         $kid = $this->kingdom('merge');

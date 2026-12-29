@@ -77,7 +77,7 @@
         /* Whether this control has the split, and the award it names. */
         function offers(split) {
             return !!split && has(by, split.by === 'question' ? String(split.question_id) : 'p:' + split.by) &&
-                (split.by !== 'award' || has(award, split.award));
+                (split.by !== 'award' || (!!split.award && has(award, split.award)));
         }
 
         /* A split the control does not offer leaves it empty. */

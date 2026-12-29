@@ -652,6 +652,8 @@ class SurveyResponse
                 $sql[] = "UPDATE {$p}survey_response SET edit_key = NULL, edit_answers_json = NULL WHERE edit_key = '{$old}'";
             }
         }
+        $held = "SELECT category_id, MIN(bonus_credit_id) AS bonus_credit_id, SUM(credits) AS credits
+                   FROM {$p}bonus_credit WHERE mundane_id = {$toId} AND revoked_at IS NULL GROUP BY category_id";
         array_push(
             $sql,
             "UPDATE {$p}survey_response SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
@@ -661,18 +663,25 @@ class SurveyResponse
             // Saved crosstab group sets; one whose name the survivor already uses is dropped.
             "UPDATE IGNORE {$p}survey_group_set SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
             "DELETE FROM {$p}survey_group_set WHERE mundane_id = {$fromId}",
-            // Survey credits: the ledger row, then the credit it names. A category gives one
-            // credit, so where the survivor already holds it the ledger names theirs.
+            // Survey credits: the ledger row, then the credit it names. Where the survivor already
+            // holds all that the category gives a player, the ledger names their credit instead.
             "UPDATE IGNORE {$p}survey_credit_grant SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
             "DELETE FROM {$p}survey_credit_grant WHERE mundane_id = {$fromId}",
             "UPDATE {$p}survey_credit_grant g
                JOIN {$p}bonus_credit b ON b.bonus_credit_id = g.bonus_credit_id AND b.mundane_id = {$fromId}
-               JOIN {$p}bonus_credit h ON h.mundane_id = {$toId} AND h.category_id = b.category_id AND h.revoked_at IS NULL
+               JOIN ({$held}) h ON h.category_id = b.category_id
+               LEFT JOIN {$p}bonus_credit_category c ON c.category_id = b.category_id
                 SET g.bonus_credit_id = h.bonus_credit_id
-              WHERE g.mundane_id = {$toId}",
+              WHERE g.mundane_id = {$toId} AND COALESCE(c.repeatable, 0) = 0
+                AND h.credits >= COALESCE(c.default_credits, 1) - 0.0001",
+            // A credit that moves only tops the survivor up to the category's allowance.
             "UPDATE {$p}bonus_credit b
                JOIN {$p}survey_credit_grant g ON g.bonus_credit_id = b.bonus_credit_id AND g.mundane_id = {$toId}
-                SET b.mundane_id = {$toId}
+               LEFT JOIN {$p}bonus_credit_category c ON c.category_id = b.category_id
+               LEFT JOIN ({$held}) h ON h.category_id = b.category_id
+                SET b.mundane_id = {$toId},
+                    b.credits = IF(h.credits IS NULL OR COALESCE(c.repeatable, 0) = 1 OR b.revoked_at IS NOT NULL,
+                                   b.credits, LEAST(b.credits, COALESCE(c.default_credits, 1) - h.credits))
               WHERE b.mundane_id = {$fromId}"
         );
 
