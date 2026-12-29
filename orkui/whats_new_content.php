@@ -28,6 +28,7 @@ $WHATS_NEW_ITEMS = [
         ['icon' => 'fas fa-eye-slash', 'title' => 'Public and Internal Court Text', 'body' => 'The Court Planner now marks which text is public and which is internal: Public Comment boxes are tinted green and Internal Notes yellow. Officers who manage a court can read its internal note from the info button on the award, and the recipient never sees it.'],
         ['icon' => 'fas fa-chart-column', 'title' => 'Clearer Survey Results', 'body' => 'Survey results have charts that are easier to read, including in dark mode, a more compact responses table and actions grouped together.'],
         ['icon' => 'fas fa-print', 'title' => 'Scrolls on Plain Paper', 'body' => 'Tick Plain paper (no parchment) when printing a scroll to use your own specialty paper or save ink. Designs with art painted into the background print as before.'],
+        ['icon' => 'fas fa-image', 'title' => 'Sharper Heraldry and Photos', 'body' => 'Heraldry, player photos, event logos and banners now stay much sharper. Choose a large picture and the ORK resizes it for you, keeping transparency and removing location data.'],
 
         // ----- Items flagged notes_only appear on the Release Notes page but NOT in the
         // What's New modal. Order here is the order both surfaces render in. -----

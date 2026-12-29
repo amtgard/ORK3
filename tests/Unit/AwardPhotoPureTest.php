@@ -85,36 +85,6 @@ final class AwardPhotoPureTest extends TestCase
     }
 
     /** @return array<string, array{0:int,1:array{0:int,1:string}}> */
-    public static function orientations(): array
-    {
-        return [
-            '1 normal'     => [1, [0, '']],
-            '2 mirror'     => [2, [0, 'h']],
-            '3 upside'     => [3, [180, '']],
-            '4 flip v'     => [4, [0, 'v']],
-            '5 transpose'  => [5, [90, 'v']],
-            '6 rotate cw'  => [6, [90, '']],
-            '7 transverse' => [7, [90, 'h']],
-            '8 rotate ccw' => [8, [270, '']],
-        ];
-    }
-
-    /**
-     * @dataProvider orientations
-     * @param array{0:int,1:string} $expected
-     */
-    public function testOrientationTransform(int $exif, array $expected): void
-    {
-        $this->assertSame($expected, AwardPhoto::orientationTransform($exif));
-    }
-
-    public function testUnknownOrientationLeavesTheImageAlone(): void
-    {
-        foreach ([0, 9, -1, 255] as $o) {
-            $this->assertSame([0, ''], AwardPhoto::orientationTransform($o));
-        }
-    }
-
     public function testSmallSize(): void
     {
         $this->assertNull(AwardPhoto::smallSize(320, 200));

@@ -433,14 +433,9 @@ class Unit extends Ork3
                 ]
             );
 
-            if (strlen($request['Heraldry']) > 0) {
-                logtrace("CreateUnit() :2", $request);
-                Ork3::$Lib->heraldry->SetUnitHeraldry($request);
-            }
-
             if ($request['Anonymous']
                     && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_CREATE)) {
-                return Success($request['UnitId']);
+                return $this->created_with_heraldry($request);
             }
             if ($this->unit->type == 'Company') {
                 $mundane = new yapo($this->db, DB_PREFIX . 'mundane');
@@ -467,11 +462,28 @@ class Unit extends Ork3
             $request['Active'] = 1;
             $this->add_member_h($request);
 
-            return Success($request['UnitId']);
+            return $this->created_with_heraldry($request);
 
         } else {
             return NoAuthorization();
         }
+    }
+
+    /**
+     * Store a new unit's heraldry (after the creator holds authority over it) and
+     * answer the create. A refused image is a Warning on a success: the unit
+     * exists, and an error would invite a second one.
+     */
+    private function created_with_heraldry($request)
+    {
+        $response = Success($request['UnitId']);
+        if (strlen((string)$request['Heraldry']) > 0) {
+            $stored = Ork3::$Lib->heraldry->SetUnitHeraldry($request);
+            if ($stored['Status'] != ServiceErrorIds::Success) {
+                $response['Warning'] = 'Heraldry: ' . ($stored['Detail'] ?: $stored['Error']);
+            }
+        }
+        return $response;
     }
 
     public function SetUnit($request)
@@ -493,7 +505,7 @@ class Unit extends Ork3
             $this->unit->save();
             if (strlen($request['Heraldry'])) {
                 logtrace("SetUnit() :SetUnitHeraldry()", null);
-                Ork3::$Lib->heraldry->SetUnitHeraldry($request);
+                return Ork3::$Lib->heraldry->SetUnitHeraldry($request);
             }
             return Success();
         }

@@ -452,7 +452,7 @@ var EvConfig = {
 			<label class="ev-upload-area" for="ev-img-file-input">
 				<i class="fas fa-cloud-upload-alt ev-upload-icon"></i>
 				Click to choose an image
-				<small>JPG, PNG &middot; Max 340&nbsp;KB (larger images auto-resized)</small>
+				<small>JPG, PNG &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="ev-img-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
 			<div id="ev-img-resize-notice" style="font-size:12px;color:#888;min-height:16px;margin-top:6px;"></div>

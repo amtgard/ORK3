@@ -674,9 +674,17 @@ class Event extends Ork3
             $this->event->save();
         }
 
-        Ork3::$Lib->heraldry->SetEventHeraldry($request);
+        $response = Success($this->event->event_id);
+        if (strlen((string)($request['Heraldry'] ?? '') . ($request['HeraldryUrl'] ?? '')) > 0) {
+            $request['EventId'] = $this->event->event_id;
+            $stored = Ork3::$Lib->heraldry->SetEventHeraldry($request);
+            // The event exists: an error here would invite a second one.
+            if ($stored['Status'] != ServiceErrorIds::Success) {
+                $response['Warning'] = 'Heraldry: ' . ($stored['Detail'] ?: $stored['Error']);
+            }
+        }
 
-        return Success($this->event->event_id);
+        return $response;
     }
 
     public function GetEvents($request)
@@ -1295,7 +1303,7 @@ class Event extends Ork3
         $this->detail->location = $details ? $details['Location'] : null;
         $this->detail->latitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lat : null;
         $this->detail->longitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lng : null;
-        Ork3::$Lib->heraldry->SetEventHeraldry($request);
+        $stored = Ork3::$Lib->heraldry->SetEventHeraldry($request);
         // The new dates and the schedule move land together or not at all.
         $this->db->BeginTrans();
         $this->detail->save();
@@ -1310,7 +1318,15 @@ class Event extends Ork3
         }
         logtrace('SetEventDetails', $request);
         Ork3::$Lib->ghettocache->bust_event_search($owning_event_id);
-        return Success();
+        return $this->_after_heraldry($request, $stored);
+    }
+
+    // An edit whose other changes are saved answers with the image failure, if
+    // it sent an image. Without one, the heraldry call's status says nothing.
+    private function _after_heraldry($request, array $stored): array
+    {
+        $sent = strlen((string)($request['Heraldry'] ?? '') . ($request['HeraldryUrl'] ?? '')) > 0;
+        return $sent && $stored['Status'] != ServiceErrorIds::Success ? $stored : Success();
     }
 
     /**
@@ -1426,10 +1442,10 @@ class Event extends Ork3
                     $this->event->name = $request['Name'];
                 }
                 $this->event->save();
-                Ork3::$Lib->heraldry->SetEventHeraldry($request);
+                $stored = Ork3::$Lib->heraldry->SetEventHeraldry($request);
                 logtrace("SetEvent", array($request, $this->event));
                 Ork3::$Lib->ghettocache->bust_event_search((int) $request['EventId']);
-                return Success();
+                return $this->_after_heraldry($request, $stored);
             } else {
                 return InvalidParameter('Event Id is not a valid id.');
             }

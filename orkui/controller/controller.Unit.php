@@ -57,12 +57,14 @@ class Controller_Unit extends Controller
                         'History'     => $this->request->History,
                         'Url'         => $this->request->Url,
                     );
-                    if (!empty($_FILES['Heraldry']['size']) && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                        $tmp = DIR_TMP . sprintf('uu_%05d', $unit_id_int);
-                        if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], $tmp)) {
-                            $req['Heraldry']         = base64_encode(file_get_contents($tmp));
-                            $req['HeraldryMimeType'] = $_FILES['Heraldry']['type'];
-                        }
+                    $upload = $this->uploaded_file('Heraldry');
+                    if (isset($upload['Error'])) {
+                        $r = InvalidParameter($upload['Error']);
+                        break;
+                    }
+                    if ($upload !== null) {
+                        $req['Heraldry']         = $upload['Data'];
+                        $req['HeraldryMimeType'] = $upload['Mime'];
                     }
                     $r = $this->Unit->set_unit_details($req);
                     break;
@@ -101,22 +103,19 @@ class Controller_Unit extends Controller
                     break;
                 case 'upload_heraldry':
                     header('Content-Type: application/json');
-                    if (!empty($_FILES['Heraldry']['size']) && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                        $tmp = DIR_TMP . sprintf('uu_%05d', $unit_id_int);
-                        if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], $tmp)) {
-                            $r2 = $this->Unit->upload_unit_heraldry(array(
-                                'Token'            => $this->session->token,
-                                'UnitId'           => $unit_id_int,
-                                'Heraldry'         => base64_encode(file_get_contents($tmp)),
-                                'HeraldryMimeType' => $_FILES['Heraldry']['type'],
-                            ));
-                            echo json_encode(array('ok' => $r2['Status'] == 0));
-                        } else {
-                            echo json_encode(array('ok' => false, 'error' => 'Upload failed'));
+                    $upload = $this->uploaded_file('Heraldry') ?? ['Error' => 'No image file received.'];
+                    if (!isset($upload['Error'])) {
+                        $r2 = $this->Unit->upload_unit_heraldry(array(
+                            'Token'            => $this->session->token,
+                            'UnitId'           => $unit_id_int,
+                            'Heraldry'         => $upload['Data'],
+                            'HeraldryMimeType' => $upload['Mime'],
+                        ));
+                        if ($r2['Status'] != 0) {
+                            $upload['Error'] = $r2['Detail'] ?: $r2['Error'];
                         }
-                    } else {
-                        echo json_encode(array('ok' => false, 'error' => 'Invalid file'));
                     }
+                    echo json_encode(isset($upload['Error']) ? array('ok' => false, 'error' => $upload['Error']) : array('ok' => true));
                     exit;
                 case 'remove_heraldry':
                     header('Content-Type: application/json');
@@ -362,24 +361,11 @@ class Controller_Unit extends Controller
                 header('Location: '.UIR.'Login/login/Unit/create/' . $mundane_id);
                 exit;
             } else {
-                $h_imdata = null;
-                $heraldry_mime = '';
-                if (isset($_FILES['Heraldry']) && $_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                    $heraldry_mime = $_FILES['Heraldry']['type'];
-                    if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("um_%05d", $mundane_id))) {
-                        $h_im = file_get_contents(DIR_TMP . sprintf("um_%05d", $mundane_id));
-                        $h_imdata = base64_encode($h_im);
-                    } else {
-                        $Status = array(
-                            'Status' => 1000,
-                            'Error' => 'File IO Error',
-                            'Detail' => 'File could not be moved to .../tmp',
-                        );
-                    }
-                }
-                $r = $this->Unit->create_unit(array(
-                        'Heraldry' => $h_imdata,
-                        'HeraldryMimeType' => $heraldry_mime,
+                $upload = $this->uploaded_file('Heraldry');
+                // A refused upload creates nothing, so the form can be sent again.
+                $r = isset($upload['Error']) ? InvalidParameter($upload['Error']) : $this->Unit->create_unit(array(
+                        'Heraldry' => $upload['Data'] ?? null,
+                        'HeraldryMimeType' => $upload['Mime'] ?? '',
                         'Name' => $this->request->Unit_create->Name,
                         'Type' => $this->request->Unit_create->Type,
                         'Description' => $this->request->Unit_create->Description,
@@ -390,8 +376,11 @@ class Controller_Unit extends Controller
                     ));
                 if ($r['Status'] == 0) {
                     $this->request->clear('Unit_create');
-                    header('Location: '.UIR.'Unit/index/' . $r['Detail']);
-                    exit;
+                    if (empty($r['Warning'])) {
+                        header('Location: '.UIR.'Unit/index/' . $r['Detail']);
+                        exit;
+                    }
+                    $this->data['Error'] = "Created. <a href='" . UIR . 'Unit/index/' . (int)$r['Detail'] . "'>View it here.</a><p>" . htmlspecialchars($r['Warning']);
                 } elseif ($r['Status'] == 5) {
                     $this->no_authorization('Unit/create/' . $mundane_id);
                 } else {

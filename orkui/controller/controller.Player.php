@@ -96,18 +96,11 @@ class Controller_Player extends Controller
                         }
                         break;
                     case 'update':
-                        $pi_imdata = '';
-                        if ($_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                            if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("h_%06d", $id))) {
-                                $h_im = file_get_contents(DIR_TMP . sprintf("h_%06d", $id));
-                                $h_imdata = base64_encode($h_im);
-                            }
-                        }
-                        if ($_FILES['Waiver']['size'] > 0 && Common::supported_mime_types($_FILES['Waiver']['type'])) {
-                            if (move_uploaded_file($_FILES['Waiver']['tmp_name'], DIR_TMP . sprintf("w_%06d", $id))) {
-                                $w_im = file_get_contents(DIR_TMP . sprintf("w_%06d", $id));
-                                $w_imdata = base64_encode($w_im);
-                            }
+                        $heraldry = $this->uploaded_file('Heraldry');
+                        $waiver = $this->uploaded_file('Waiver');
+                        if (isset($heraldry['Error']) || isset($waiver['Error'])) {
+                            $r = InvalidParameter($heraldry['Error'] ?? $waiver['Error']);
+                            break;
                         }
                         $r = $this->Player->update_player(array(
                                 'MundaneId' => $id,
@@ -120,14 +113,11 @@ class Controller_Player extends Controller
                                 'Email' =>  $this->request->Player_index->Email,
                                 'Restricted' =>  $this->request->Player_index->Restricted == 'Restricted' ? 1 : 0,
                                 'Active' =>  $this->request->Player_index->Active == 'Active' ? 1 : 0,
-                                'HasImage' => strlen($pi_imdata),
-                                'Image' => strlen($pi_imdata) > 0 ? $pi_imdata : null,
-                                'ImageMimeType' => strlen($pi_imdata) > 0 ? $_FILES['PlayerImage']['type'] : '',
-                                'Heraldry' => strlen($h_imdata) > 0 ? $h_imdata : null,
-                                'HeraldryMimeType' => strlen($h_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
-                                'Waivered' => strlen($w_imdata),
-                                'Waiver' => strlen($w_imdata) > 0 ? $w_imdata : null,
-                                'WaiverMimeType' => strlen($w_imdata) > 0 ? $_FILES['Waiver']['type'] : '',
+                                'Heraldry' => $heraldry['Data'] ?? null,
+                                'HeraldryMimeType' => $heraldry['Mime'] ?? '',
+                                'Waivered' => $waiver === null ? 0 : 1,
+                                'Waiver' => $waiver['Data'] ?? null,
+                                'WaiverMimeType' => $waiver['Mime'] ?? '',
                                 'Token' => $this->session->token
                             ));
                         if ($this->request->Player_index->Password != $this->request->Player_index->PasswordAgain) {

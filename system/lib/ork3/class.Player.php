@@ -2142,71 +2142,32 @@ class Player extends Ork3
 
                 Authorization::SaltPassword($this->mundane->password_salt, strtoupper(trim($this->mundane->username)) . trim($request['Password']), $this->mundane->password_expires);
 
-                if ($request['Waivered'] && strlen($request['Waiver']) > 0 && strlen($request['Waiver']) < 465000 && Common::supported_mime_types($request['WaiverMimeType']) && !Common::is_pdf_mime_type($request['WaiverMimeType'])) {
-                    $waiver = @imagecreatefromstring(base64_decode($request['Waiver']));
-                    if ($waiver !== false) {
-                        $base = DIR_WAIVERS . sprintf("%06d", $this->mundane->mundane_id);
-                        $use_png = Common::gd_has_transparency($waiver);
-
-                        if (file_exists($base . '.jpg')) {
-                            unlink($base . '.jpg');
-                        }
-                        if (file_exists($base . '.png')) {
-                            unlink($base . '.png');
-                        }
-
-                        if ($use_png) {
-                            imagealphablending($waiver, false);
-                            imagesavealpha($waiver, true);
-                            imagepng($waiver, $base . '.png');
-                            $this->mundane->waiver_ext = 'png';
-                        } else {
-                            imagejpeg($waiver, $base . '.jpg');
-                            $this->mundane->waiver_ext = 'jpg';
-                        }
-                        $this->mundane->waivered = 1;
+                $image_errors = [];
+                if ($request['Waivered'] && strlen((string)$request['Waiver']) > 0) {
+                    $stored = $this->store_waiver($new_mundane_id, (string)$request['Waiver'], (string)$request['WaiverMimeType']);
+                    if ($stored['Status'] == ServiceErrorIds::Success) {
+                        $this->mundane->waiver_ext = $stored['Detail'];
                     } else {
-                        $this->mundane->saivered = 0;
-                    }
-                } elseif ($request['Waivered'] && strlen($request['Waiver']) > 0 && strlen($request['Waiver']) < 465000 && Common::is_pdf_mime_type($request['WaiverMimeType'])) {
-                    $waiver = @base64_decode($request['Waiver']);
-                    if ($waiver !== false) {
-                        file_put_contents(DIR_WAIVERS.(sprintf("%06d", $this->mundane->mundane_id)).'.pdf', $waiver, LOCK_EX);
-                        $this->mundane->waivered = 1;
-                        $this->mundane->waiver_ext = 'pdf';
+                        $this->mundane->waivered = 0;
+                        $image_errors['Waiver'] = 'Waiver: ' . $stored['Detail'];
                     }
                 }
-                if ($request['HasImage'] && strlen($request['Image']) > 0 && strlen($request['Image']) < 1365334 && Common::supported_mime_types($request['ImageMimeType']) && !Common::is_pdf_mime_type($request['ImageMimeType'])) {
-                    $playerimage = @imagecreatefromstring(base64_decode($request['Image']));
-                    if ($playerimage !== false) {
-                        $base = DIR_PLAYER_IMAGE . sprintf("%06d", $this->mundane->mundane_id);
-                        $use_png = Common::gd_has_transparency($playerimage);
-
-                        if (file_exists($base . '.jpg')) {
-                            unlink($base . '.jpg');
-                        }
-                        if (file_exists($base . '.png')) {
-                            unlink($base . '.png');
-                        }
-
-                        if ($use_png) {
-                            imagealphablending($playerimage, false);
-                            imagesavealpha($playerimage, true);
-                            imagepng($playerimage, $base . '.png');
-                        } else {
-                            imagejpeg($playerimage, $base . '.jpg');
-                        }
+                $this->mundane->has_image = 0;
+                if ($request['HasImage'] && strlen((string)$request['Image']) > 0) {
+                    $stored = $this->store_player_image($new_mundane_id, (string)$request['Image'], (string)$request['ImageMimeType']);
+                    if ($stored['Status'] == ServiceErrorIds::Success) {
                         $this->mundane->has_image = 1;
                     } else {
-                        $this->mundane->has_image = 0;
+                        $image_errors['Image'] = 'Photo: ' . $stored['Detail'];
                     }
-                } else {
-                    $this->mundane->has_image = 0;
                 }
                 $this->mundane->save();
                 if (strlen($request['Heraldry'])) {
                     $request['MundaneId'] = $new_mundane_id;
-                    Ork3::$Lib->heraldry->SetPlayerHeraldry($request);
+                    $stored = Ork3::$Lib->heraldry->SetPlayerHeraldry($request);
+                    if ($stored['Status'] != ServiceErrorIds::Success) {
+                        $image_errors['Heraldry'] = 'Heraldry: ' . ($stored['Detail'] ?: $stored['Error']);
+                    }
                 }
 
                 // Audit: record who created which player. Captures officer/admin
@@ -2215,13 +2176,19 @@ class Player extends Ork3
                 $_audit_req = $request;
                 $_audit_req['PasswordChanged'] = trimlen($request['Password'] ?? '') > 0 ? 1 : 0;
                 unset($_audit_req['Password']);
+                $_audit_req = array_diff_key($_audit_req, $image_errors);
                 list($_audit_req, , $_audit_post) =
                     $this->audit_redact_profile($_audit_req, [], $post_player['Player'] ?? []);
                 $_audit_req['AdminEdit']   = Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_EDIT) ? 1 : 0;
                 $_audit_req['OfficerEdit'] = (!$_audit_req['AdminEdit'] && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $request['ParkId'], AUTH_EDIT)) ? 1 : 0;
                 Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $_audit_req, 'Player', $new_mundane_id, null, $_audit_post);
 
-                return Success($new_mundane_id);
+                // The player exists: an error here would invite a second one.
+                $response = Success($new_mundane_id);
+                if ($image_errors) {
+                    $response['Warning'] = implode(' ', $image_errors);
+                }
+                return $response;
             } else {
                 return InvalidParameter();
             }
@@ -3338,11 +3305,20 @@ class Player extends Ork3
                 }
 
                 $this->mundane->save();
+                // Image failures: everything else is still saved, then the first is returned.
+                $image_errors = [];
                 if (array_key_exists('Waivered', $request) && !is_null($request['Waivered'])) {
-                    $this->set_waiver($request);
+                    $stored = $this->set_waiver($request);
+                    // An ordinary self-edit may carry Waivered without the authority to set it.
+                    if (!in_array($stored['Status'], [ServiceErrorIds::Success, ServiceErrorIds::NoAuthorization])) {
+                        $image_errors['Waiver'] = $stored;
+                    }
                 }
                 $this->mundane->save();
-                $this->set_image($request);
+                $stored = $this->set_image($request);
+                if ($stored['Status'] != ServiceErrorIds::Success) {
+                    $image_errors['Image'] = $stored;
+                }
                 if ($design !== null) {
                     $design->save();
                 }
@@ -3372,7 +3348,10 @@ class Player extends Ork3
                     $this->mundane->park_member_since = is_null($pms) ? $this->mundane->park_member_since : (($pms === '' || $pms === '0000-00-00') ? null : $pms);
                 }
                 if (strlen($request['Heraldry'])) {
-                    Ork3::$Lib->heraldry->SetPlayerHeraldry($request);
+                    $stored = Ork3::$Lib->heraldry->SetPlayerHeraldry($request);
+                    if ($stored['Status'] != ServiceErrorIds::Success) {
+                        $image_errors['Heraldry'] = $stored;
+                    }
                 }
                 if ($request['DuesDate']) {
                     // Add dues to new system as well until mORK is updated
@@ -3395,6 +3374,7 @@ class Player extends Ork3
                 $_audit_req = $request;
                 $_audit_req['PasswordChanged'] = trimlen($request['Password'] ?? '') > 0 ? 1 : 0;
                 unset($_audit_req['Password']);
+                $_audit_req = array_diff_key($_audit_req, $image_errors);
                 if ($this->audit_should_log($_audit_req, $player['Player'], $post_player['Player'])) {
                     list($_audit_req, $_audit_prior, $_audit_post) =
                         $this->audit_redact_profile($_audit_req, $player['Player'], $post_player['Player']);
@@ -3403,7 +3383,7 @@ class Player extends Ork3
                     $_audit_req['OfficerEdit'] = (!$_audit_req['SelfEdit'] && !$_audit_req['AdminEdit'] && Ork3::$Lib->authorization->HasAuthority($requester_id, AUTH_PARK, $mundane['ParkId'], AUTH_EDIT)) ? 1 : 0;
                     Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $_audit_req, 'Player', $request['MundaneId'], $_audit_prior, $_audit_post);
                 }
-                return Success($notices);
+                return $image_errors ? reset($image_errors) : Success($notices);
             } else {
                 return InvalidParameter();
             }
@@ -3443,7 +3423,9 @@ class Player extends Ork3
             $this->mundane->mundane_id = $request['MundaneId'];
             if ($this->mundane->find()) {
                 $r = Ork3::$Lib->heraldry->SetPlayerHeraldry($request);
-                $this->audit_media_upload(__FUNCTION__, $request, 'Heraldry', $requester_id, $mundane);
+                if ($r['Status'] == ServiceErrorIds::Success) {
+                    $this->audit_media_upload(__FUNCTION__, $request, 'Heraldry', $requester_id, $mundane);
+                }
                 return $r;
             } else {
                 return InvalidParameter();
@@ -3461,12 +3443,44 @@ class Player extends Ork3
         $mime = $prefix . 'MimeType';
         if (strlen($request[$url]) > 0 && Common::url_exists($request[$url])) {
             $mime_type = Common::exif_to_mime(@exif_imagetype($request[$url]), $request[$url]);
-            if (Common::supported_mime_types($mime_type) && Ork3::$Lib->heraldry->url_file_size($request[$url]) < 1365334) {
-                $request[$media] = base64_encode(file_get_contents($request[$url]));
+            if (Common::supported_mime_types($mime_type)) {
+                // One byte over the limit is enough for the size check to refuse it.
+                $request[$media] = base64_encode((string)file_get_contents($request[$url], false, null, 0, ImageUpload::MAX_BYTES + 1));
                 $request[$mime] = $mime_type;
             }
         }
         return $request;
+    }
+
+    // Shared by set_image and CreatePlayer. The file's own bytes decide what it
+    // is (ImageUpload); only a declared PDF is refused on the mime alone.
+    private function store_player_image(int $mundane_id, string $data, string $mime): array
+    {
+        if (Common::is_pdf_mime_type($mime)) {
+            return InvalidParameter('Unsupported image type "' . $mime . '". Images must be jpeg, gif, or png.');
+        }
+        return ImageUpload::store($data, DIR_PLAYER_IMAGE . sprintf('%06d', $mundane_id), ['gif' => true]);
+    }
+
+    // Shared by set_waiver and CreatePlayer: a scan is stored like any image, a
+    // PDF as sent. Success's Detail is the extension written.
+    private function store_waiver(int $mundane_id, string $data, string $mime): array
+    {
+        $base = DIR_WAIVERS . sprintf('%06d', $mundane_id);
+        if (!Common::is_pdf_mime_type($mime)) {
+            return ImageUpload::store($data, $base, ['gif' => true]);
+        }
+        $pdf = (string)base64_decode($data);
+        if ($pdf === '') {
+            return InvalidParameter('There was an error decoding your waiver.');
+        }
+        if (strlen($pdf) > ImageUpload::MAX_BYTES) {
+            return InvalidParameter('That waiver is too large (max 2 MB).');
+        }
+        if (file_put_contents($base . '.pdf', $pdf, LOCK_EX) === false) {
+            return ProcessingError('The waiver could not be written to storage.');
+        }
+        return Success('pdf');
     }
 
     // Returns a REAL Status. This used to return Success() on every path --
@@ -3476,10 +3490,8 @@ class Player extends Ork3
     // F019/F023 "reported work it had not done" batch; set_image was missed.
     //
     // The detail strings are deliberately specific: they are the only signal a
-    // client gets, and distinguishing "wrong mime" from "bytes would not decode"
-    // is what identifies e.g. an iOS photo picker handing over HEIC labelled
-    // image/jpeg (GD cannot decode HEIC, so decode fails while the mime gate
-    // passes).
+    // client gets, e.g. an iOS photo picker handing over HEIC labelled
+    // image/jpeg is refused as "not a JPEG, PNG or GIF".
     public function set_image($request)
     {
         if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
@@ -3489,7 +3501,6 @@ class Player extends Ork3
         $request = $this->media_fetch('Image', $request);
 
         $payload = (string) ($request['Image'] ?? '');
-        $mime     = (string) ($request['ImageMimeType'] ?? '');
 
         // No image in this request at all. UpdatePlayer calls set_image() on
         // every profile save, image or not, so "nothing supplied" must stay a
@@ -3498,47 +3509,12 @@ class Player extends Ork3
             return Success();
         }
 
-        if (strlen($payload) >= 1365334) {
-            return InvalidParameter('Image is too large (limit is about 1MB; received ' . strlen($payload) . ' base64 characters).');
-        }
-
-        if (!Common::supported_mime_types($mime) || Common::is_pdf_mime_type($mime)) {
-            return InvalidParameter('Unsupported image type "' . $mime . '". Images must be jpeg, gif, or png.');
-        }
-
-        $playerimage = @imagecreatefromstring(base64_decode($payload));
-        if ($playerimage === false) {
-            return InvalidParameter('Image data could not be decoded (declared ' . $mime . ', ' . strlen($payload) . ' base64 characters). The file may not really be a jpeg/gif/png.');
-        }
-
-        $base    = DIR_PLAYER_IMAGE . sprintf("%06d", $this->mundane->mundane_id);
-        $use_png = Common::gd_has_transparency($playerimage);
-        $target  = $base . ($use_png ? '.png' : '.jpg');
-
-        if (file_exists($base . '.jpg')) {
-            unlink($base . '.jpg');
-        }
-        if (file_exists($base . '.png')) {
-            unlink($base . '.png');
-        }
-
-        if ($use_png) {
-            imagealphablending($playerimage, false);
-            imagesavealpha($playerimage, true);
-            $written = imagepng($playerimage, $target);
-        } else {
-            $written = imagejpeg($playerimage, $target);
-        }
-
-        // GD returns false on a failed write, but also check the file landed --
-        // both old files were just unlinked, so a silent write failure would
-        // leave the player with no image at all while reporting success.
-        if ($written === false || !file_exists($target) || filesize($target) === 0) {
-            return ProcessingError('Image could not be written to storage.');
+        $stored = $this->store_player_image((int)$this->mundane->mundane_id, $payload, (string)($request['ImageMimeType'] ?? ''));
+        if ($stored['Status'] != ServiceErrorIds::Success) {
+            return $stored;
         }
 
         $this->mundane->has_image = 1;
-        logtrace("set_image() complete", array('target' => $target, 'bytes' => filesize($target)));
         return Success();
     }
 
@@ -3567,52 +3543,18 @@ class Player extends Ork3
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
                 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $mundane['ParkId'], AUTH_EDIT)) {
             $request = $this->media_fetch('Waiver', $request);
-            if ($request['Waivered'] && strlen($request['Waiver']) > 0 && strlen($request['Waiver']) < 465000 && Common::supported_mime_types($request['WaiverMimeType']) && !Common::is_pdf_mime_type($request['WaiverMimeType'])) {
-                logtrace("set_waiver() - image", $request);
-                $waiver = @imagecreatefromstring(base64_decode($request['Waiver']));
-                if ($waiver !== false) {
-                    $base = DIR_WAIVERS . sprintf("%06d", $request['MundaneId']);
-                    $use_png = Common::gd_has_transparency($waiver);
-
-                    if (file_exists($base . '.jpg')) {
-                        unlink($base . '.jpg');
-                    }
-                    if (file_exists($base . '.png')) {
-                        unlink($base . '.png');
-                    }
-
-                    if ($use_png) {
-                        imagealphablending($waiver, false);
-                        imagesavealpha($waiver, true);
-                        imagepng($waiver, $base . '.png');
-                        $this->mundane->waiver_ext = 'png';
-                    } else {
-                        imagejpeg($waiver, $base . '.jpg');
-                        $this->mundane->waiver_ext = 'jpg';
-                    }
-                    $this->mundane->waivered = 1;
-                } else {
-                    $notices .= 'There was an error uploading or decoding your image.<br />';
-                    return InvalidParameter($notices);
+            if ($request['Waivered'] && strlen((string)$request['Waiver']) > 0) {
+                logtrace("set_waiver() - file", $request);
+                $stored = $this->store_waiver((int)$request['MundaneId'], (string)$request['Waiver'], (string)$request['WaiverMimeType']);
+                if ($stored['Status'] != ServiceErrorIds::Success) {
+                    return $stored;
                 }
-            } elseif ($request['Waivered'] && strlen($request['Waiver']) > 0 && strlen($request['Waiver']) < 465000 && Common::is_pdf_mime_type($request['WaiverMimeType'])) {
-                logtrace("set_waiver() - pdf", $request);
-                $waiver = @base64_decode($request['Waiver']);
-                if ($waiver !== false) {
-                    if (file_exists(DIR_WAIVERS.(sprintf("%06d", $request['MundaneId'])).'.pdf')) {
-                        unlink(DIR_WAIVERS.(sprintf("%06d", $request['MundaneId'])).'.pdf');
-                    }
-                    file_put_contents(DIR_WAIVERS.(sprintf("%06d", $this->mundane->mundane_id)).'.pdf', $waiver, LOCK_EX);
-                    $this->mundane->waivered = 1;
-                    $this->mundane->waiver_ext = 'pdf';
-                } else {
-                    $notices .= 'There was an error decoding your image.<br />';
-                    return InvalidParameter($notices);
-                }
+                $this->mundane->waiver_ext = $stored['Detail'];
+                $this->mundane->waivered = 1;
             } elseif ($request['Waivered']) {
                 logtrace("set_waiver() - force waivered", $request);
                 $this->mundane->waivered = 1;
-                $notices .= 'Waivers must be jpeg, gifs, pngs, or pdfs, and may be no larger than 340KB.<br />';
+                $notices .= 'Waivers must be jpeg, gifs, pngs, or pdfs, and may be no larger than 2 MB.<br />';
             } else {
                 logtrace("set_waiver() - force waivered (false)", $request);
                 $this->mundane->waivered = 0;
@@ -3696,8 +3638,10 @@ class Player extends Ork3
             if ($this->mundane->find()) {
                 $r = $this->set_image($request);
                 $this->mundane->save();
-                $this->reset_photo_focus($request['MundaneId']);
-                $this->audit_media_upload(__FUNCTION__, $request, 'Image', $requester_id, $mundane);
+                if ($r['Status'] == ServiceErrorIds::Success) {
+                    $this->reset_photo_focus($request['MundaneId']);
+                    $this->audit_media_upload(__FUNCTION__, $request, 'Image', $requester_id, $mundane);
+                }
                 return $r;
             } else {
                 return InvalidParameter();
@@ -3723,7 +3667,9 @@ class Player extends Ork3
             if ($this->mundane->find()) {
                 $r = $this->set_waiver($request);
                 $this->mundane->save();
-                $this->audit_media_upload(__FUNCTION__, $request, 'Waiver', $requester_id, $mundane);
+                if ($r['Status'] == ServiceErrorIds::Success) {
+                    $this->audit_media_upload(__FUNCTION__, $request, 'Waiver', $requester_id, $mundane);
+                }
                 return $r;
             } else {
                 return InvalidParameter();

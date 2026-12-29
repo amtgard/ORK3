@@ -2502,7 +2502,7 @@ var EvConfig = {
 			<label class="ev-upload-area" for="ev-img-file-input">
 				<i class="fas fa-cloud-upload-alt ev-upload-icon"></i>
 				Click to choose an image
-				<small>JPG, PNG &middot; Max 340&nbsp;KB (larger images auto-resized)</small>
+				<small>JPG, PNG &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="ev-img-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
 			<div id="ev-img-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>
@@ -2623,7 +2623,7 @@ var EvConfig = {
 			<label class="ev-upload-area" for="ev-banner-file-input" style="margin-top:14px">
 				<i class="fas fa-cloud-upload-alt ev-upload-icon"></i>
 				Click to choose a banner image
-				<small>JPG, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
+				<small>JPG, PNG &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="ev-banner-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
 			<div id="ev-banner-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>

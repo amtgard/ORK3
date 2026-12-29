@@ -297,10 +297,28 @@ class Controller
     {
     }
 
-    public function encode_image_file($tmpname)
+    /**
+     * The image (or waiver PDF) uploaded as $field, the way the services take it.
+     * The upload is read where PHP put it, so no copy of the original is kept.
+     *
+     * @return array{Data:string,Mime:string}|array{Error:string}|null null when no file was chosen
+     */
+    protected function uploaded_file(string $field): ?array
     {
-        $imgbinary = fread(fopen($tmpname, "r"), filesize($tmpname));
-        return base64_encode($imgbinary);
+        $file = $_FILES[$field] ?? null;
+        $code = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($code === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        if ($code === UPLOAD_ERR_INI_SIZE || $code === UPLOAD_ERR_FORM_SIZE
+            || ($code === UPLOAD_ERR_OK && $file['size'] > ImageUpload::MAX_BYTES)) {
+            return ['Error' => ImageUpload::TOO_LARGE];
+        }
+        if ($code !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size'] <= 0) {
+            return ['Error' => 'The upload did not finish. Please try again.'];
+        }
+
+        return ['Data' => base64_encode((string) file_get_contents($file['tmp_name'])), 'Mime' => (string) $file['type']];
     }
 
     public function index($action = null)

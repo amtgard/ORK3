@@ -103,12 +103,14 @@ class Controller_KingdomAjax extends Controller
                 'Url'          => trim($_POST['Url'] ?? ''),
             ];
 
-            if (!empty($_FILES['Heraldry']['tmp_name']) && is_uploaded_file($_FILES['Heraldry']['tmp_name'])) {
-                $allowed = ['image/png', 'image/jpeg', 'image/gif'];
-                if (in_array($_FILES['Heraldry']['type'], $allowed)) {
-                    $request['Heraldry']         = base64_encode(file_get_contents($_FILES['Heraldry']['tmp_name']));
-                    $request['HeraldryMimeType'] = $_FILES['Heraldry']['type'];
-                }
+            $upload = $this->uploaded_file('Heraldry');
+            if (isset($upload['Error'])) {
+                echo json_encode(['status' => 1, 'error' => $upload['Error']]);
+                exit;
+            }
+            if ($upload !== null) {
+                $request['Heraldry']         = $upload['Data'];
+                $request['HeraldryMimeType'] = $upload['Mime'];
             }
 
             $r = $this->Kingdom->set_kingdom_details($request);
@@ -340,20 +342,16 @@ class Controller_KingdomAjax extends Controller
 
         } elseif ($action === 'setheraldry') {
             $this->load_model('Kingdom');
-            if (empty($_FILES['Heraldry']['tmp_name']) || !is_uploaded_file($_FILES['Heraldry']['tmp_name'])) {
-                echo json_encode(['status' => 1, 'error' => 'No image file received.']);
-                exit;
-            }
-            $allowed = ['image/png', 'image/jpeg', 'image/gif'];
-            if (!in_array($_FILES['Heraldry']['type'], $allowed)) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid image type. Use PNG, JPG, or GIF.']);
+            $upload = $this->uploaded_file('Heraldry') ?? ['Error' => 'No image file received.'];
+            if (isset($upload['Error'])) {
+                echo json_encode(['status' => 1, 'error' => $upload['Error']]);
                 exit;
             }
             $r = $this->Kingdom->set_kingdom_heraldry([
                 'Token'            => $this->session->token,
                 'KingdomId'        => $kingdom_id,
-                'Heraldry'         => base64_encode(file_get_contents($_FILES['Heraldry']['tmp_name'])),
-                'HeraldryMimeType' => $_FILES['Heraldry']['type'],
+                'Heraldry'         => $upload['Data'],
+                'HeraldryMimeType' => $upload['Mime'],
             ]);
             echo ($r['Status'] == 0)
                 ? json_encode(['status' => 0])

@@ -234,7 +234,7 @@ final class BannerTest extends TestCase
     {
         $parkId = $this->fixture->firstParkId();
         $grantor = $this->fixture->createGrantorWithAuth(AUTH_PARK, $parkId, AUTH_EDIT, 'park-oversize');
-        $oversize = str_repeat('A', Banner::maxBannerBytes() + 1);
+        $oversize = str_repeat('A', ImageUpload::MAX_BYTES + 1);
 
         $r = $this->banner->SetBanner([
             'Token' => $grantor['token'],
@@ -248,7 +248,31 @@ final class BannerTest extends TestCase
             'OffsetY' => 50,
         ]);
         $this->assertSame(ServiceErrorIds::InvalidParameter, $r['Status']);
-        $this->assertSame('File too large (max 1 MB).', $r['Detail']);
+        $this->assertSame(ImageUpload::TOO_LARGE, $r['Detail']);
+    }
+
+    public function testSetBannerClampsAndReplacesAndKeepsTheOldOneOnRefusal(): void
+    {
+        $parkId = $this->fixture->firstParkId();
+        $grantor = $this->fixture->createGrantorWithAuth(AUTH_PARK, $parkId, AUTH_EDIT, 'park-wide');
+        $tmp = $this->fixture->createTempJpeg(3000, 500);
+        $this->uploadParkBanner($grantor['token'], $parkId, $tmp, 1, 1, 30, 40);
+
+        $path = DIR_PARK_BANNER . sprintf('%05d', $parkId) . '.jpg';
+        $this->fixture->trackBannerFile($path);
+        $this->assertSame([2400, 400], array_slice(getimagesize($path), 0, 2));
+        $before = md5_file($path);
+
+        $r = $this->banner->SetBanner([
+            'Token' => $grantor['token'],
+            'Type' => 'Park',
+            'Id' => $parkId,
+            'Banner' => base64_encode('not an image'),
+            'BannerMimeType' => 'image/png',
+        ]);
+        $this->assertSame(ServiceErrorIds::InvalidParameter, $r['Status']);
+        $this->assertSame($before, md5_file($path));
+        $this->assertSame(30, (int) $this->fixture->fetchParkBanner($parkId)['banner_offset_x']);
     }
 
     public function testSetEventBannerBustsSearchCache(): void

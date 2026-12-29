@@ -211,21 +211,16 @@ class Controller_ParkAjax extends Controller
             echo json_encode($results);
 
         } elseif ($action === 'setheraldry') {
-            if (empty($_FILES['Heraldry']['tmp_name']) || !is_uploaded_file($_FILES['Heraldry']['tmp_name'])) {
-                echo json_encode(['status' => 1, 'error' => 'No image file received.']);
+            $upload = $this->uploaded_file('Heraldry') ?? ['Error' => 'No image file received.'];
+            if (isset($upload['Error'])) {
+                echo json_encode(['status' => 1, 'error' => $upload['Error']]);
                 exit;
             }
-            $allowed = ['image/png', 'image/jpeg', 'image/gif'];
-            if (!in_array($_FILES['Heraldry']['type'], $allowed)) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid image type. Use PNG, JPG, or GIF.']);
-                exit;
-            }
-            $heraldryData = base64_encode(file_get_contents($_FILES['Heraldry']['tmp_name']));
             $r = $this->Park->SetParkDetails([
                 'Token'            => $this->session->token,
                 'ParkId'           => $park_id,
-                'Heraldry'         => $heraldryData,
-                'HeraldryMimeType' => $_FILES['Heraldry']['type'],
+                'Heraldry'         => $upload['Data'],
+                'HeraldryMimeType' => $upload['Mime'],
             ]);
             echo ($r['Status'] == 0)
                 ? json_encode(['status' => 0])

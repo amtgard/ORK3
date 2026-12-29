@@ -980,8 +980,13 @@ class Park extends Ork3
             // Auths for a pricipality's officers travel with the mundane record, so we have to handle that @ the SetOfficer level
             $c->create_officers($request[ 'KingdomId' ], $new_park_id, 0);
             $c->create_events($request[ 'KingdomId' ], $new_park_id);
+            $stored = null;
             if (strlen($request[ 'Heraldry' ])) {
-                Ork3::$Lib->heraldry->SetParkHeraldry($request);
+                $request[ 'ParkId' ] = $new_park_id;
+                $stored = Ork3::$Lib->heraldry->SetParkHeraldry($request);
+                if ($stored['Status'] != ServiceErrorIds::Success) {
+                    unset($request[ 'Heraldry' ]); // the audit row must not claim it
+                }
             }
             Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, $request, 'Park', $new_park_id, null, [
                 'park_id'      => $new_park_id,
@@ -992,6 +997,10 @@ class Park extends Ork3
             ]);
             Ork3::$Lib->report->bustKingdomParkAverageCaches((int) $request['KingdomId']);
             $response = Success($new_park_id);
+            // The park exists: an error here would invite a second one.
+            if ($stored !== null && $stored['Status'] != ServiceErrorIds::Success) {
+                $response['Warning'] = 'Heraldry: ' . ($stored['Detail'] ?: $stored['Error']);
+            }
         } else {
             $response = NoAuthorization();
         }
@@ -1087,8 +1096,13 @@ class Park extends Ork3
                         }
                     }
 
+                    $stored = null;
                     if (strlen($request[ 'Heraldry' ])) {
-                        Ork3::$Lib->heraldry->SetParkHeraldry($request);
+                        $stored = Ork3::$Lib->heraldry->SetParkHeraldry($request);
+                        if ($stored['Status'] != ServiceErrorIds::Success) {
+                            // The other changes are saved; only the image failed.
+                            unset($request[ 'Heraldry' ]);
+                        }
                     }
 
                     $this->park->save();
@@ -1131,7 +1145,9 @@ class Park extends Ork3
                     if ($_changed) {
                         Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, $_audit_req, 'Park', (int)$this->park->park_id, $_audit_prior, $_audit_post);
                     }
-                    $response = Success($this->park->park_id);
+                    $response = $stored !== null && $stored['Status'] != ServiceErrorIds::Success
+                        ? $stored
+                        : Success($this->park->park_id);
                 } else {
                     $response = InvalidParameter('ParkId could not be found.');
                 }

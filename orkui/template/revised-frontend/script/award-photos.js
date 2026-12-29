@@ -30,8 +30,6 @@
     var MAX_ARTISANS = parseInt(ov.getAttribute('data-max-artisans'), 10);
     var CAPTION_MAX = parseInt(ov.getAttribute('data-caption-max'), 10);
     var NOTE_MAX = parseInt(ov.getAttribute('data-note-max'), 10);
-    // nginx caps request bodies near 1 MB, so anything bigger is shrunk first.
-    var UPLOAD_LIMIT = 950 * 1024;
     var TYPES = ['image/jpeg', 'image/png'];
 
     function esc(s) {
@@ -127,9 +125,8 @@
     function prepare(file, ok, err) {
         var bad = typeError(file);
         if (bad) { err(bad); return; }
-        if (file.size <= UPLOAD_LIMIT) { ok(file); return; }
-        if (typeof window.resizeImageToLimit !== 'function') { err('That image is too large (limit about 1 MB).'); return; }
-        window.resizeImageToLimit(file, UPLOAD_LIMIT, ok, function(m) { err(m || 'Could not resize image.'); });
+        if (typeof window.orkPrepareImage !== 'function') { ok(file); return; }
+        window.orkPrepareImage(file, {}, function(blob) { ok(blob); }, err);
     }
 
     function post(action, fields, cb) {

@@ -555,7 +555,7 @@ window.ORKDOC_DATA = {
 		        '<p>Your player photo appears as the circular avatar on your profile. To update it:</p>' +
 		        '<ol>' +
 		        '<li>On a computer, hover over your photo and click the <strong>camera icon</strong> that appears. On a phone or tablet there is no hover: the camera icon is always showing on the photo, so just tap it.</li>' +
-		        '<li>Choose an image file (JPEG, PNG, or GIF, maximum 1 MB &mdash; larger images are automatically resized)</li>' +
+		        '<li>Choose an image file (JPEG, PNG or GIF). Large pictures are fine: see <a href="#help/heraldry" class="orkdoc-xref" data-doc="heraldry">Heraldry &amp; Images</a> for how they are resized</li>' +
 		        '<li>Use the crop tool to adjust the framing</li>' +
 		        '<li>Click <strong>Upload</strong> to save</li>' +
 		        '</ol>' +
@@ -787,7 +787,7 @@ window.ORKDOC_DATA = {
 		        '<ol>' +
 		        '<li>On a computer, hover over the image and click the <strong>camera icon</strong> that appears. On a phone or tablet the camera icon is always showing, so tap it.</li>' +
 		        '<li>Choose a file &mdash; accepted formats are <strong>JPEG</strong>, <strong>PNG</strong>, or <strong>GIF</strong></li>' +
-		        '<li>Maximum file size is <strong>1 MB</strong> (larger images are automatically resized to fit)</li>' +
+		        '<li>Pick any size: a large picture is resized to at most <strong>1600 pixels</strong> on the longest side. Transparency is kept and location data is removed. If a picture cannot be accepted, a message says why</li>' +
 		        '<li>Use the crop tool to frame the image, then click <strong>Upload</strong></li>' +
 		        '</ol>' +
 		        '<p>You can also remove an existing image by clicking the <strong>Remove Image</strong> button in the upload modal (it appears only when an image is already set) and confirming with <strong>Yes, Remove</strong>.</p>' +
@@ -797,9 +797,9 @@ window.ORKDOC_DATA = {
 		        '<h3>Parks, Kingdoms and Units</h3>' +
 		        '<p>Parks, kingdoms and units each have their own heraldry (the logo shown at the left of their page header) and can also have a banner. The steps are the same as above, except for who can do them and where the button is:</p>' +
 		        '<ul>' +
-		        '<li><strong>Park</strong> &mdash; On the park page, click the camera icon on the heraldry image in the header, choose a JPG, GIF or PNG (transparent images are accepted) and confirm. The button shows only to park officers with the higher &ldquo;create&rdquo; access (see <a href="#help/managing-park" class="orkdoc-xref" data-doc="managing-park">Managing Your Park</a>). There is no kingdom approval step: the image changes when you save. The park page header also has <strong>Add Banner Image</strong>.</li>' +
+		        '<li><strong>Park</strong> &mdash; On the park page, click the camera icon on the heraldry image in the header, choose a JPG, GIF or PNG (transparent images are accepted) and confirm. The button shows only to park officers with the higher &ldquo;create&rdquo; access (see <a href="#help/managing-park" class="orkdoc-xref" data-doc="managing-park">Managing Your Park</a>). Blank transparent edges on a PNG are trimmed, here and on the kingdom page. There is no kingdom approval step: the image changes when you save. The park page header also has <strong>Add Banner Image</strong>.</li>' +
 		        '<li><strong>Kingdom</strong> &mdash; Same pattern on the kingdom page: a camera button on the heraldry, and <strong>Add Banner Image</strong> in the header, for those who can edit the kingdom.</li>' +
-		        '<li><strong>Unit (company or household)</strong> &mdash; Open the unit page and click the camera button on the unit\'s logo to open <strong>Update Heraldry</strong>. Choose a JPG, GIF or PNG, then save, or use <strong>Remove Heraldry</strong> to take it off. Unit managers can do this (see <a href="#help/managing-units" class="orkdoc-xref" data-doc="managing-units">Managing Units</a>). On touch screens the camera button is always visible. <strong>Size:</strong> the unit window has no crop or resize step, and the server quietly ignores an image larger than roughly 340 KB (the page may still say &ldquo;Updated!&rdquo;). <strong>Units differ from your personal heraldry (1 MB, auto-resized, crop tool): keep a unit logo under 300 KB.</strong> Use a small, roughly square logo under about 300 KB, and if the old image is still showing after you save, shrink the file and try again. Transparent PNGs keep their transparency and have blank edges trimmed.</li>' +
+		        '<li><strong>Unit (company or household)</strong> &mdash; Open the unit page and click the camera button on the unit\'s logo to open <strong>Update Heraldry</strong>. Choose a JPG, GIF or PNG, then save, or use <strong>Remove Heraldry</strong> to take it off. Unit managers can do this (see <a href="#help/managing-units" class="orkdoc-xref" data-doc="managing-units">Managing Units</a>). On touch screens the camera button is always visible. The unit window has no crop step: the whole picture is used, resized the same way if it is large, with transparency kept.</li>' +
 		        '</ul>' +
 		        '<h4>Heraldry vs Banner (Park, Kingdom and Unit Pages)</h4>' +
 		        '<table><thead><tr><th></th><th>Heraldry (logo)</th><th>Banner</th></tr></thead><tbody>' +
@@ -815,7 +815,7 @@ window.ORKDOC_DATA = {
 		        '<ol>' +
 		        '<li>Read the sizing guide. The recommended size is <strong>1800 &times; 240 pixels</strong> (a 7.5:1 ratio). Click <strong>Download blank template</strong> to get a PNG at exactly that size to design on.</li>' +
 		        '<li>Choose your display settings (see below).</li>' +
-		        '<li>Click to choose a banner image &mdash; <strong>JPG</strong> or <strong>PNG</strong>, maximum <strong>1 MB</strong> (larger images are automatically resized).</li>' +
+		        '<li>Click to choose a banner image &mdash; <strong>JPG</strong> or <strong>PNG</strong>. A large picture is resized to at most <strong>2400 pixels</strong> on the longest side, transparency is kept and location data is removed. If it cannot be accepted, a message says why.</li>' +
 		        '<li>Drag the image to frame it. Translucent shapes show where the logo, name, badges, and breadcrumb will sit, and dashed lines mark the middle band that phones show.</li>' +
 		        '<li>Click <strong>Use This View</strong> to save, or <strong>Back</strong> to pick a different image.</li>' +
 		        '</ol>' +
@@ -3296,7 +3296,7 @@ window.ORKDOC_DATA = {
 		        '<li><strong>Description</strong> &mdash; A summary of the unit&rsquo;s purpose or theme.</li>' +
 		        '<li><strong>History</strong> &mdash; Background and lore for the unit.</li>' +
 		        '<li><strong>URL</strong> &mdash; An optional link to the unit&rsquo;s website or social media.</li>' +
-		        '<li><strong>Heraldry</strong> &mdash; An uploaded image representing the unit&rsquo;s arms or logo. See <a href="#help/heraldry" class="orkdoc-xref" data-doc="heraldry">Heraldry</a> for the upload steps and the unit image size limit.</li>' +
+		        '<li><strong>Heraldry</strong> &mdash; An uploaded image representing the unit&rsquo;s arms or logo. See <a href="#help/heraldry" class="orkdoc-xref" data-doc="heraldry">Heraldry</a> for the upload steps and how large pictures are resized.</li>' +
 		        '<li><strong>Banner</strong> &mdash; An optional wide picture across the top of the unit page.</li>' +
 		        '<li><strong>Members</strong> and <strong>Active (12 mo)</strong> &mdash; the number of people on the roster, and how many of them have signed in within the past year.</li>' +
 		        '</ul>' +

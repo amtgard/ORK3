@@ -3775,7 +3775,7 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 			<label class="pk-upload-area" for="pk-banner-file-input" style="margin-top:14px">
 				<i class="fas fa-cloud-upload-alt pk-upload-icon"></i>
 				Click to choose a banner image
-				<small>JPG, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
+				<small>JPG, PNG &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="pk-banner-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
 			<div id="pk-banner-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>

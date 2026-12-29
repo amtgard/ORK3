@@ -3064,7 +3064,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<label class="pn-upload-area" for="pn-img-file-input">
 				<i class="fas fa-cloud-upload-alt pn-upload-icon"></i>
 				Click to choose an image
-				<small>JPG, GIF, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
+				<small>JPG, GIF, PNG &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="pn-img-file-input" accept=".jpg,.jpeg,.gif,.png,image/jpeg,image/gif,image/png" style="display:none;" />
 			<div id="pn-img-resize-notice" style="font-size:12px;color:#888;min-height:16px;"></div>
@@ -4805,7 +4805,7 @@ var PnBannerConfig = {
 			<label class="pn-upload-area" for="pn-banner-file-input" style="margin-top:14px">
 				<i class="fas fa-cloud-upload-alt pn-upload-icon"></i>
 				Click to choose a banner image
-				<small>JPG, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
+				<small>JPG, PNG &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="pn-banner-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
 			<div id="pn-banner-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>

@@ -106,7 +106,7 @@ final class AwardPhotoTest extends TestCase
         $this->assertSame(800, $r['Photo']['Height']);
     }
 
-    public function testOpaquePngBecomesJpegAndTransparentPngStaysPng(): void
+    public function testSmallOpaqueAndTransparentPngsStayPng(): void
     {
         $c   = $this->cast();
         $rec = $this->rec($c);
@@ -114,14 +114,14 @@ final class AwardPhotoTest extends TestCase
         $b   = $this->svc->addToRecommendation($this->id($c['author']), $rec, $this->image(400, 400, 'png', true), '');
         $this->assertSame(0, $this->statusOf($a), $a['Error'] ?? '');
         $this->assertSame(0, $this->statusOf($b), $b['Error'] ?? '');
-        $this->assertStringEndsWith('.jpg', $a['Photo']['Url']);
+        $this->assertStringEndsWith('.png', $a['Photo']['Url']);
         $this->assertStringEndsWith('.png', $b['Photo']['Url']);
     }
 
     public function testRejectsOversizeUpload(): void
     {
         $c    = $this->cast();
-        $big  = $this->file("\xFF\xD8\xFF" . str_repeat('x', AwardPhoto::MAX_BYTES), 'jpg');
+        $big  = $this->file("\xFF\xD8\xFF" . str_repeat('x', ImageUpload::MAX_BYTES), 'jpg');
         $r    = $this->svc->addToRecommendation($this->id($c['author']), $this->rec($c), $big, '');
         $this->assertSame(4, $this->statusOf($r));
         $this->assertStringContainsString('too large', $r['Error']);

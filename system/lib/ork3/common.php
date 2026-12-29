@@ -795,26 +795,44 @@ class Common
         return false;
     }
 
-    public static function gd_has_transparency($gd)
+    /**
+     * The smallest rectangle holding every pixel that is not (nearly) fully
+     * transparent, or null when there is none. Scans inward from each edge, so
+     * the cost is the size of the empty border.
+     *
+     * $alpha_threshold: GD alpha is 0 (opaque) to 127 (transparent). A pixel
+     * counts as "content" if its alpha is LESS than this value. Default 120
+     * tolerates faint anti-alias fringe without eating real strokes.
+     *
+     * @return array{x:int,y:int,width:int,height:int}|null
+     */
+    public static function gd_opaque_bounds($gd, $alpha_threshold = 120): ?array
     {
-        // Check palette-based transparency (GIF)
-        if (imagecolortransparent($gd) >= 0) {
-            return true;
-        }
-        // Sample a grid of pixels for alpha channel transparency (PNG)
         $w = imagesx($gd);
         $h = imagesy($gd);
-        $step_x = max(1, (int)($w / 16));
-        $step_y = max(1, (int)($h / 16));
-        for ($x = 0; $x < $w; $x += $step_x) {
-            for ($y = 0; $y < $h; $y += $step_y) {
-                $rgba = imagecolorsforindex($gd, imagecolorat($gd, $x, $y));
-                if ($rgba['alpha'] > 0) {
-                    return true;
+        $truecolor = imageistruecolor($gd);
+        $solid = function (int $x0, int $x1, int $y0, int $y1) use ($gd, $truecolor, $alpha_threshold): bool {
+            for ($y = $y0; $y <= $y1; $y++) {
+                for ($x = $x0; $x <= $x1; $x++) {
+                    $color = imagecolorat($gd, $x, $y);
+                    $alpha = $truecolor ? ($color >> 24) & 0x7F : imagecolorsforindex($gd, $color)['alpha'];
+                    if ($alpha < $alpha_threshold) {
+                        return true;
+                    }
                 }
             }
+            return false;
+        };
+
+        for ($top = 0; $top < $h && !$solid(0, $w - 1, $top, $top); $top++);
+        if ($top === $h) {
+            return null;
         }
-        return false;
+        for ($bottom = $h - 1; !$solid(0, $w - 1, $bottom, $bottom); $bottom--);
+        for ($left = 0; !$solid($left, $left, $top, $bottom); $left++);
+        for ($right = $w - 1; !$solid($right, $right, $top, $bottom); $right--);
+
+        return ['x' => $left, 'y' => $top, 'width' => $right - $left + 1, 'height' => $bottom - $top + 1];
     }
 
     /**
@@ -823,61 +841,19 @@ class Common
      * distortion). Returns the original resource untouched if there is no
      * transparent border to trim, the image is fully transparent, or any
      * step fails. Alpha channel is preserved on the returned resource.
-     *
-     * $alpha_threshold: GD alpha is 0 (opaque) to 127 (transparent). A pixel
-     * counts as "content" if its alpha is LESS than this value. Default 120
-     * tolerates faint anti-alias fringe without eating real strokes.
+     * $alpha_threshold: see gd_opaque_bounds().
      */
     public static function gd_trim_transparent($gd, $alpha_threshold = 120)
     {
-        if (! $gd) {
+        if (! $gd || imagesx($gd) < 2 || imagesy($gd) < 2) {
             return $gd;
         }
-        $w = imagesx($gd);
-        $h = imagesy($gd);
-        if ($w < 2 || $h < 2) {
+        $rect = self::gd_opaque_bounds($gd, $alpha_threshold);
+
+        // Fully transparent, or already tight.
+        if ($rect === null || ($rect['width'] === imagesx($gd) && $rect['height'] === imagesy($gd))) {
             return $gd;
         }
-
-        $top = -1;
-        $bottom = -1;
-        $left = $w;
-        $right = -1;
-
-        for ($y = 0; $y < $h; $y++) {
-            for ($x = 0; $x < $w; $x++) {
-                $rgba = imagecolorsforindex($gd, imagecolorat($gd, $x, $y));
-                if ($rgba['alpha'] < $alpha_threshold) {
-                    if ($top === -1) {
-                        $top = $y;
-                    }
-                    $bottom = $y;
-                    if ($x < $left) {
-                        $left  = $x;
-                    }
-                    if ($x > $right) {
-                        $right = $x;
-                    }
-                }
-            }
-        }
-
-        // Fully transparent or nothing found — leave image alone.
-        if ($top === -1 || $right === -1) {
-            return $gd;
-        }
-
-        // Already tight — no trim needed.
-        if ($top === 0 && $left === 0 && $bottom === $h - 1 && $right === $w - 1) {
-            return $gd;
-        }
-
-        $rect = array(
-            'x'      => $left,
-            'y'      => $top,
-            'width'  => $right - $left + 1,
-            'height' => $bottom - $top + 1,
-        );
 
         $cropped = imagecrop($gd, $rect);
         if ($cropped === false) {

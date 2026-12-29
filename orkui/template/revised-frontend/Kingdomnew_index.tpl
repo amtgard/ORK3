@@ -3500,7 +3500,7 @@ function knEscapeAttr(s) {
 			<label class="kn-upload-area" for="kn-banner-file-input" style="margin-top:14px">
 				<i class="fas fa-cloud-upload-alt kn-upload-icon"></i>
 				Click to choose a banner image
-				<small>JPG, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
+				<small>JPG, PNG &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="kn-banner-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
 			<div id="kn-banner-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>

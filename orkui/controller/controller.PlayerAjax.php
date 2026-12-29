@@ -164,18 +164,20 @@ class Controller_PlayerAjax extends Controller
                 'PronounCustom' => strlen($pronounCustom) ? $pronounCustom : null,
             ];
 
-            if (!empty($_FILES['Waiver']['tmp_name']) && is_uploaded_file($_FILES['Waiver']['tmp_name'])) {
-                $allowed = ['image/png', 'image/jpeg', 'image/gif', 'application/pdf'];
-                if (in_array($_FILES['Waiver']['type'], $allowed)) {
-                    $ext = pathinfo($_FILES['Waiver']['name'], PATHINFO_EXTENSION);
-                    $request['Waiver']    = base64_encode(file_get_contents($_FILES['Waiver']['tmp_name']));
-                    $request['WaiverExt'] = strtolower($ext);
-                }
+            $waiver = $this->uploaded_file('Waiver');
+            if (isset($waiver['Error'])) {
+                echo json_encode(['status' => 1, 'error' => $waiver['Error']]);
+                exit;
+            }
+            if ($waiver !== null) {
+                $request['Waiver']         = $waiver['Data'];
+                $request['WaiverMimeType'] = $waiver['Mime'];
             }
 
             $r = $this->Player->create_player($request);
             if ($r['Status'] == 0) {
-                echo json_encode(['status' => 0, 'mundaneId' => (int)($r['Detail'] ?? 0)]);
+                echo json_encode(['status' => 0, 'mundaneId' => (int)($r['Detail'] ?? 0)]
+                    + (empty($r['Warning']) ? [] : ['warning' => $r['Warning']]));
             } else {
                 echo json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
             }
@@ -571,6 +573,26 @@ class Controller_PlayerAjax extends Controller
             echo ($r['Status'] == 0)
                 ? json_encode(['status' => 0])
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+
+        } elseif ($action === 'setimage' || $action === 'setheraldry') {
+            $field = $action === 'setimage' ? 'Image' : 'Heraldry';
+            $upload = $this->uploaded_file($field) ?? ['Error' => 'No image file received.'];
+            if (isset($upload['Error'])) {
+                echo json_encode(['status' => 1, 'error' => $upload['Error']]);
+                exit;
+            }
+            $request = [
+                'Token'             => $this->session->token,
+                'MundaneId'         => $player_id,
+                $field              => $upload['Data'],
+                $field . 'MimeType' => $upload['Mime'],
+            ];
+            $r = $action === 'setimage'
+                ? $this->Player->set_image($request)
+                : $this->Player->set_heraldry($request);
+            echo ($r['Status'] == 0)
+                ? json_encode(['status' => 0])
+                : json_encode(['status' => $r['Status'], 'error' => ($r['Detail'] ?? '') ?: ($r['Error'] ?? 'Upload failed.')]);
 
         } elseif ($action === 'removeimage') {
             $r = $this->Player->remove_image([

@@ -9,12 +9,8 @@
  *
  * Reachable as Ork3::$Lib->awardphoto. Deliberately NOT in the orkservice/Json
  * whitelist: every public method trusts a $viewer the caller validated from a
- * session Token (never RequestedBy). The upload pipeline mirrors
- * Survey::imageAdd: is_uploaded_file (CLI escape for tests), size cap,
- * exif_imagetype JPEG/PNG sniff, getimagesize pixel guard, GD re-encode. On top
- * of that, a JPEG's EXIF orientation is applied (so a phone photo is upright
- * once the metadata is stripped) and a small rendition is written beside the
- * master.
+ * session Token (never RequestedBy). ImageUpload checks and re-encodes the
+ * file (JPEG/PNG only); a small rendition is written beside the master.
  *
  * Envelope: ['Status' => 0|4|5, 'Error' => string, ...payload], the codes of
  * ServiceErrorIds (0 success, 4 invalid parameter, 5 no authorization).
@@ -78,9 +74,6 @@
  */
 class AwardPhoto extends Ork3
 {
-    public const MAX_BYTES      = 2097152;  // 2 MB, on the compressed upload
-    public const MAX_PIXELS     = 40000000; // 40 MP: GD needs ~4 bytes/pixel to decode
-    public const MAX_EDGE       = 1600;     // longest edge of the stored master
     public const SMALL_EDGE     = 320;      // longest edge of the thumbnail rendition
     public const MAX_PER_TARGET = 4;
     public const CAPTION_MAX    = 140;
@@ -172,36 +165,6 @@ class AwardPhoto extends Ork3
         }
 
         return array_values($ids);
-    }
-
-    /**
-     * EXIF Orientation (1-8) to the correction that makes the pixels upright:
-     * [clockwise rotation in degrees (0/90/180/270), flip ('' | 'h' | 'v')].
-     * Apply the flip first, then the rotation. Unknown values mean "leave it".
-     * PURE.
-     *
-     * @return array{0:int,1:string}
-     */
-    public static function orientationTransform(int $exif): array
-    {
-        switch ($exif) {
-            case 2:
-                return [0, 'h'];
-            case 3:
-                return [180, ''];
-            case 4:
-                return [0, 'v'];
-            case 5:
-                return [90, 'v'];   // transpose
-            case 6:
-                return [90, ''];
-            case 7:
-                return [90, 'h'];   // transverse
-            case 8:
-                return [270, ''];
-            default:
-                return [0, ''];
-        }
     }
 
     /** Trim, drop control characters, collapse to one line, cap at CAPTION_MAX characters. PURE. */
@@ -903,9 +866,9 @@ class AwardPhoto extends Ork3
      */
     private function store(int $viewer, array $target, string $tmpPath, string $caption, array $artisans, array $notes, int $madeForId): array
     {
-        $upload = $this->readUpload($tmpPath);
-        if (isset($upload['Status'])) {
-            return $upload;
+        $upload = ImageUpload::fromFile($tmpPath);
+        if (isset($upload['Error'])) {
+            return $this->invalid($upload['Error']);
         }
 
         // Serialize count+insert per target so concurrent uploads cannot exceed the cap.
@@ -927,59 +890,6 @@ class AwardPhoto extends Ork3
         }
 
         return $result;
-    }
-
-    /**
-     * Check one uploaded file and decode it, clamped, upright and (unless it
-     * stays a transparent PNG) flattened.
-     *
-     * @return array an error envelope, or {Image, Ext}
-     */
-    private function readUpload(string $tmpPath): array
-    {
-        // is_uploaded_file is the real guard; the CLI escape hatch exists only so
-        // the domain can be exercised from tests (no uploads there).
-        if ($tmpPath === '' || !is_readable($tmpPath) || (!is_uploaded_file($tmpPath) && PHP_SAPI !== 'cli')) {
-            return $this->invalid('No file was uploaded.');
-        }
-        $size = @filesize($tmpPath);
-        if ($size === false || $size <= 0) {
-            return $this->invalid('No file was uploaded.');
-        }
-        if ($size > self::MAX_BYTES) {
-            return $this->invalid('That image is too large (max 2 MB).');
-        }
-        $detected = @exif_imagetype($tmpPath);
-        if ($detected !== IMAGETYPE_JPEG && $detected !== IMAGETYPE_PNG) {
-            return $this->invalid('Only JPEG and PNG images are supported.');
-        }
-        $info = @getimagesize($tmpPath);
-        if (!is_array($info) || empty($info[0]) || empty($info[1])) {
-            return $this->invalid('That image could not be read.');
-        }
-        if (((int) $info[0] * (int) $info[1]) > self::MAX_PIXELS) {
-            return $this->invalid('That image has too many pixels (max '
-                . (int) (self::MAX_PIXELS / 1000000) . ' megapixels).');
-        }
-        $img = ($detected === IMAGETYPE_PNG) ? @imagecreatefrompng($tmpPath) : @imagecreatefromjpeg($tmpPath);
-        if (!$img) {
-            return $this->invalid('That image could not be read.');
-        }
-        // Clamp first so the rotate/flip works on at most MAX_EDGE pixels, not the
-        // full decoded master. Orientation never changes the longest edge.
-        $img = $this->clampEdge($img);
-        if ($detected === IMAGETYPE_JPEG) {
-            $img = $this->applyExifOrientation($img, $tmpPath);
-        }
-
-        // PNG is kept only when it really carries transparency; otherwise JPEG is
-        // a fraction of the size for a photograph.
-        $isPng = $detected === IMAGETYPE_PNG && $this->hasAlpha($img);
-        if (!$isPng) {
-            $img = $this->flattenOnWhite($img);
-        }
-
-        return ['Image' => $img, 'Ext' => $isPng ? 'png' : 'jpg'];
     }
 
     /**
@@ -1015,16 +925,14 @@ class AwardPhoto extends Ork3
         $row   = ['award_photo_id' => $photoId, 'ext' => $ext, 'token' => $token];
         $path  = DIR_AWARD_PHOTO . self::fileName($row);
         $spath = DIR_AWARD_PHOTO . self::smallFileName($row);
-        $written = $this->writeImage($img, $path, $ext, 85);
+        $written = ImageUpload::write($img, $path, $ext);
         $smallOk = true;
         if ($written) {
             $smallSize = self::smallSize($width, $height);
             if ($smallSize !== null) {
-                $small   = @imagescale($img, $smallSize['width'], $smallSize['height']);
-                $smallOk = $small ? $this->writeImage($small, $spath, $ext, 82) : false;
-                if ($small) {
-                    imagedestroy($small);
-                }
+                $small   = ImageUpload::resample($img, $smallSize['width'], $smallSize['height']);
+                $smallOk = ImageUpload::write($small, $spath, $ext, 82);
+                imagedestroy($small);
             }
         }
         imagedestroy($img);
@@ -1190,94 +1098,6 @@ class AwardPhoto extends Ork3
         } catch (\Throwable $e) {
             error_log('AwardPhoto artisan notice failed: ' . $e->getMessage());
         }
-    }
-
-    /** Rotate/flip a JPEG upright from its EXIF Orientation. Returns the (possibly new) image. */
-    private function applyExifOrientation($img, string $path)
-    {
-        $exif = @exif_read_data($path);
-        $o    = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
-        list($deg, $flip) = self::orientationTransform($o);
-        if ($flip === 'h') {
-            imageflip($img, IMG_FLIP_HORIZONTAL);
-        } elseif ($flip === 'v') {
-            imageflip($img, IMG_FLIP_VERTICAL);
-        }
-        if ($deg !== 0) {
-            // imagerotate turns counter-clockwise.
-            $rot = @imagerotate($img, 360 - $deg, 0);
-            if ($rot) {
-                imagedestroy($img);
-                $img = $rot;
-            }
-        }
-
-        return $img;
-    }
-
-    private function clampEdge($img)
-    {
-        $width   = imagesx($img);
-        $height  = imagesy($img);
-        $longest = max($width, $height);
-        if ($longest > self::MAX_EDGE) {
-            $scale  = self::MAX_EDGE / $longest;
-            $target = @imagescale($img, max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale)));
-            if ($target) {
-                imagedestroy($img);
-                return $target;
-            }
-        }
-
-        return $img;
-    }
-
-    /** True when any sampled pixel of a truecolor/palette image is not fully opaque. */
-    private function hasAlpha($img): bool
-    {
-        if (!imageistruecolor($img)) {
-            return imagecolortransparent($img) >= 0;
-        }
-        $w = imagesx($img);
-        $h = imagesy($img);
-        $stepX = max(1, (int) floor($w / 64));
-        $stepY = max(1, (int) floor($h / 64));
-        for ($y = 0; $y < $h; $y += $stepY) {
-            for ($x = 0; $x < $w; $x += $stepX) {
-                if (((imagecolorat($img, $x, $y) >> 24) & 0x7F) > 0) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /** Paint a (possibly transparent) image onto white so JPEG output has no black fringe. */
-    private function flattenOnWhite($img)
-    {
-        $w   = imagesx($img);
-        $h   = imagesy($img);
-        $out = imagecreatetruecolor($w, $h);
-        if (!$out) {
-            return $img;
-        }
-        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
-        imagecopy($out, $img, 0, 0, 0, 0, $w, $h);
-        imagedestroy($img);
-
-        return $out;
-    }
-
-    private function writeImage($img, string $path, string $ext, int $jpegQuality): bool
-    {
-        if ($ext === 'png') {
-            imagealphablending($img, false);
-            imagesavealpha($img, true);
-            return (bool) @imagepng($img, $path, 6);
-        }
-
-        return (bool) @imagejpeg($img, $path, $jpegQuality);
     }
 
     // -----------------------------------------------------------------------
