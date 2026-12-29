@@ -636,6 +636,7 @@
                     return {
                         x     : i,
                         y     : Math.round((Number(m) - lo) / (hi - lo) * 1000) / 10,
+                        svrMean: Number(m),
                         svrAvg: text
                     };
                 })
@@ -1403,9 +1404,11 @@
         summaryMode   : false,    /* Summary for sharing (#5) */
         pageRows      : [],       /* rows of the current table page, for the response panel (#36) */
         pageTotal     : 0,
+        rowsStale     : false,    /* the filters changed while the rows were hidden */
         rowsDraw      : 0,        /* draw number of the newest rows request */
         panelIdx      : -1,
         panelReturn   : null,
+        view          : 'charts', /* 'charts' | 'responses' */
         pickers       : {}
     };
 
@@ -1442,14 +1445,48 @@
         return null;
     }
 
+    /* A chart's own numbers as a table, for when it cannot be drawn. Built from
+       the chart's spec, so every type that has categories is covered. */
+    function chartTableHtml(q) {
+        var cfg = null, cats, series;
+        try { cfg = specFor(q, svChartTheme()); } catch (e) { /* the note below says so */ }
+        cats = (cfg && cfg.xAxis && cfg.xAxis.categories) || [];
+        series = ((cfg && cfg.series) || []).filter(function (s) { return s.data && s.data.length; });
+        if (!cats.length || !series.length) {
+            return '<div class="svr-empty">This chart could not be drawn. Reload the page to try again.</div>';
+        }
+        function cell(s, i) {
+            var p = s.data[i], x;
+            /* Points placed by x (the matrix's average dots) are not in row order. */
+            if (p && typeof p === 'object' && p.x !== undefined) {
+                p = null;
+                for (x = 0; x < s.data.length; x++) { if (s.data[x] && s.data[x].x === i) { p = s.data[x]; } }
+            }
+            if (p && typeof p === 'object') { p = p.svrMean !== undefined ? p.svrMean : p.y; }   // the dot's y is its place on the bar
+            return p === null || p === undefined ? '—' : num(p, 2);
+        }
+        return '<p class="svr-field-hint">The chart could not be drawn, so here are its numbers.</p>' +
+            '<div class="svr-table-scroll"><table class="svr-counts"><thead><tr><th scope="col">Answer</th>' +
+            series.map(function (s) { return '<th scope="col">' + esc(series.length > 1 && s.name ? s.name : 'Result') + '</th>'; }).join('') +
+            '</tr></thead><tbody>' +
+            cats.map(function (c, i) {
+                return '<tr><th scope="row">' + esc(c) + '</th>' + series.map(function (s) { return '<td>' + esc(cell(s, i)) + '</td>'; }).join('') + '</tr>';
+            }).join('') + '</tbody></table></div>';
+    }
+
     /* Build one card's chart. Returns true once the card needs no more work
        (built, or nothing to build) so the observer can stop watching it. */
     function buildOne(q) {
         var HC = window.SvHighcharts;
-        if (!q || !HC || !HC.Chart) { return true; }
-        if (state.charts[q.question_id]) { return true; }
+        if (!q || state.charts[q.question_id]) { return true; }
         var el = $('svr-chart-' + q.question_id);
         if (!el) { return true; }
+        if (!HC || !HC.Chart) {
+            /* The chart library did not load (blocked, or the CDN is down). */
+            el.innerHTML = chartTableHtml(q);
+            el.style.minHeight = '0';
+            return true;
+        }
         /* Highcharts #13 guard: never render into a collapsed box. Not done:
            the next resize or intersection retries. */
         if (el.offsetParent === null || el.clientWidth <= 0) { return false; }
@@ -1494,7 +1531,8 @@
                is also the height Highcharts reads on the next rebuild. */
             el.style.minHeight = cfg.chart.height ? cfg.chart.height + 'px' : '';
         } catch (e) {
-            el.innerHTML = '<div class="svr-empty">This chart could not be drawn.</div>';
+            el.innerHTML = chartTableHtml(q);
+            el.style.minHeight = '0';
         }
         return true;
     }
@@ -1541,8 +1579,33 @@
 
     var DEFAULT_FILTERS = {
         kingdom_ids: [], consent: 'any', date_from: null, date_to: null,
-        crosstab_question_id: null, include_test: false
+        crosstab_question_id: null, player_split: null, include_test: false
     };
+
+    /* ---- Player splits (SurveyPlayerSplit on the server) ---- */
+
+    /* The "Split results by" control (survey-split.js); null when the page has none. */
+    var SPLIT = window.SvSplit ? window.SvSplit.control('svr-crosstab', 'svr-split') : null;
+
+    /* Who the groups leave out, with the reason they cannot be placed. */
+    function splitNoteText() {
+        var ps = state.payload && state.payload.player_split;
+        var f = (state.appliedFilters || {}).player_split;
+        if (!ps || !f) { return ''; }
+        var linked = f.by === 'award' || f.by === 'knighthood';
+        var bits = [];
+        if (ps.excluded) {
+            bits.push(plural(ps.excluded, 'response is', 'responses are') + ' in no group: ' + (linked
+                ? 'only “With my name” responses are linked to a profile.'
+                : 'anonymous responses carry no kingdom or years played.'));
+        }
+        if (linked) { bits.push('Awards are counted as of the day each person answered.'); }
+        if (f.by === 'kingdom' && $('svr-kingdom-hint') && !state.appliedFilters.kingdom_ids.length) {
+            bits.push('To compare particular kingdoms, tick them in the Kingdom filter.');
+        }
+        if (f.knights === 'each') { bits.push('Someone with more than one knighthood is in each of those groups.'); }
+        return bits.join(' ');
+    }
 
     /* The controls as they stand now — read ONLY by Apply. */
     function readFilters() {
@@ -1551,13 +1614,15 @@
             var v = parseInt(cb.value, 10);
             if (v > 0) { kingdoms.push(v); }
         });
-        var xt = $('svr-crosstab');
+        var split = SPLIT ? SPLIT.read() : null;
+        var byQuestion = split && split.by === 'question';
         return {
             kingdom_ids         : kingdoms,
             consent             : ($('svr-consent') || {}).value || 'any',
             date_from           : ($('svr-date-from') || {}).value || null,
             date_to             : ($('svr-date-to') || {}).value || null,
-            crosstab_question_id: xt && xt.value ? parseInt(xt.value, 10) : null,
+            crosstab_question_id: byQuestion ? split.question_id : null,
+            player_split        : byQuestion ? null : split,
             include_test        : !!($('svr-include-test') || {}).checked
         };
     }
@@ -1587,13 +1652,9 @@
         }
         setDate('svr-date-from', f.date_from || '');
         setDate('svr-date-to', f.date_to || '');
-        var xt = $('svr-crosstab');
-        if (xt) {
-            /* An id the <select> does not offer leaves it on "None" (assigning
-               an unmatched value would blank the select instead). */
-            var want = f.crosstab_question_id ? String(f.crosstab_question_id) : '';
-            var offered = Array.prototype.some.call(xt.options, function (o) { return o.value === want; });
-            xt.value = offered ? want : '';
+        if (SPLIT) {
+            SPLIT.write(f.player_split ||
+                (f.crosstab_question_id ? { by: 'question', question_id: f.crosstab_question_id } : null));
         }
         if ($('svr-include-test')) { $('svr-include-test').checked = !!f.include_test; }
     }
@@ -1605,7 +1666,7 @@
         if (f.consent && f.consent !== 'any') { c++; }
         if (f.date_from) { c++; }
         if (f.date_to) { c++; }
-        if (f.crosstab_question_id) { c++; }
+        if (f.crosstab_question_id || f.player_split) { c++; }
         if (f.include_test) { c++; }
         return c;
     }
@@ -1666,6 +1727,14 @@
         if (!a) { return; }
         a.setAttribute('href', UIR + 'Survey/export/' + SURVEY_ID +
             '&filters=' + encodeURIComponent(JSON.stringify(filters)));
+        /* The explorer opens on the same responses and the same split. */
+        var xt = $('svr-crosstabs');
+        if (xt) {
+            var by = filters.player_split ||
+                (filters.crosstab_question_id ? { by: 'question', question_id: filters.crosstab_question_id } : null);
+            xt.setAttribute('href', UIR + 'Survey/crosstabs/' + SURVEY_ID + '#x=' +
+                encodeURIComponent(JSON.stringify({ splits: by ? [by] : [], filters: filters })));
+        }
         var an = $('svr-export-analysis');
         if (an) {
             an.setAttribute('href', UIR + 'Survey/export/' + SURVEY_ID + '&format=analysis' +
@@ -1706,6 +1775,7 @@
             parts.push('filters=' + encodeURIComponent(JSON.stringify(state.appliedFilters)));
         }
         if (state.summaryMode) { parts.push('summary=1'); }
+        if (state.view === 'responses' && !SHARED) { parts.push('view=responses'); }
         var next = parts.length ? '#' + parts.join('&') : '';
         /* ?summary=1 is an entry point only; from here on the hash carries it. */
         var search = location.search.replace(/([?&])summary=1(&|$)/, function (m, a, b) { return b ? a : ''; });
@@ -1850,7 +1920,7 @@
             rateEl.textContent = '—';
             rateHint.textContent = audience ? 'current audience ' + thousands(audience) : 'of the current audience';
             setStatTip(rateEl, s.narrowing
-                ? 'Not shown while a kingdom, consent or date filter is set: the eligible audience cannot be narrowed the same way.'
+                ? 'Not shown while a kingdom, privacy choice or date filter is set: the eligible audience cannot be narrowed the same way.'
                 : 'The size of this survey’s eligible audience is not known, so there is no rate to show.');
         }
 
@@ -1861,7 +1931,7 @@
         } else {
             compEl.textContent = '—';
             setStatTip(compEl, s.narrowing
-                ? 'Not shown while a kingdom, consent or date filter is set: starts carry no kingdom, consent or date.'
+                ? 'Not shown while a kingdom, privacy choice or date filter is set: starts carry none of them.'
                 : 'Not enough start data: responses from before starts were tracked cannot be compared.');
         }
 
@@ -1875,7 +1945,7 @@
         var part = function (v, label) {
             return '<span class="svr-consent-part"><b>' + (c ? (v || 0) : '—') + '</b> ' + label + '</span>';
         };
-        $('svr-stat-consent').innerHTML = part(c && c.full, 'full') + part(c && c.partial, 'partial') +
+        $('svr-stat-consent').innerHTML = part(c && c.full, 'named') + part(c && c.partial, 'kingdom') +
             part(c && c.anonymous, 'anonymous');
 
         renderSampleNote(s, responses, audience, filters);
@@ -1926,11 +1996,16 @@
                 sup.innerHTML = '';
             }
         }
+        var splitNote = $('svr-split-note');
+        if (splitNote) {
+            splitNote.textContent = splitNoteText();
+            splitNote.hidden = !splitNote.textContent;
+        }
         var rule = $('svr-rule-note');
         if (rule) {
             rule.hidden = !s.partial_cell_rule;
             rule.textContent = s.partial_cell_rule
-                ? 'With a kingdom filter set, partial-consent responses from any kingdom with fewer than ' + mc +
+                ? 'With a kingdom filter set, “Kingdom and years played only” responses from any kingdom with fewer than ' + mc +
                   ' of them are left out, so a small group cannot be singled out.'
                 : '';
         }
@@ -1964,7 +2039,7 @@
             bits.push('Kingdom: ' + names.join(', '));
         }
         if (f.consent && f.consent !== 'any') {
-            bits.push('Consent: ' + ({ full: 'Full', partial: 'Partial', anonymous: 'Anonymous' }[f.consent] || f.consent));
+            bits.push('Privacy choice: ' + consentLabel(f.consent));
         }
         if (f.date_from || f.date_to) {
             bits.push('Submitted ' + (f.date_from ? humanDate(f.date_from).date : 'any time') + ' – ' +
@@ -1974,6 +2049,7 @@
             var xq = questionById(f.crosstab_question_id);
             bits.push('Split by: ' + (xq ? 'Q' + QNUM[xq.question_id] + ' ' + xq.prompt : 'question ' + f.crosstab_question_id));
         }
+        if (state.payload.player_split) { bits.push('Split by: ' + state.payload.player_split.prompt); }
         if (f.include_test) { bits.push('Test responses included'); }
 
         var c = s.consent_breakdown;
@@ -1984,14 +2060,67 @@
             '<div class="svr-caption-title"><i class="fas fa-file-lines" aria-hidden="true"></i> Summary for sharing</div>' +
             '<p><strong>Filters:</strong> ' + (bits.length ? esc(bits.join(' · ')) : 'None — every response') + '</p>' +
             '<p><strong>' + esc(thousands(s.responses || 0)) + '</strong> ' + ((s.responses || 0) === 1 ? 'response' : 'responses') +
-            (c ? ' · Consent: ' + (c.full || 0) + ' full, ' + (c.partial || 0) + ' partial, ' + (c.anonymous || 0) + ' anonymous' : '') +
+            (c ? ' · Privacy choice: ' + (c.full || 0) + ' with name, ' + (c.partial || 0) + ' kingdom and years, ' + (c.anonymous || 0) + ' anonymous' : '') +
             ' · Prepared ' + esc(todayStr) + '</p>' +
             '<p class="svr-caption-foot">Written comments and individual responses are left out of this summary. ' +
             'Groups of fewer than ' + minCell() + ' responses are hidden.</p>';
     }
 
+    /* ---------------------------------------------------------
+       Charts / Responses view, and the jump list
+       --------------------------------------------------------- */
+
+    function applyView() {
+        var rows = !SHARED && !state.summaryMode && state.view === 'responses';
+        var area = $('svr-rows-area');
+        $('svr-cards').hidden = rows;
+        if (area) { area.hidden = !rows; }
+        $('svr-jump-wrap').hidden = rows || ((state.payload && state.payload.questions) || []).length < 4;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-svr-view]'), function (b) {
+            b.setAttribute('aria-pressed', (b.getAttribute('data-svr-view') === 'responses') === rows ? 'true' : 'false');
+        });
+        /* The rows are fetched when they are first looked at: the server logs
+           a rows_view, and it should mean somebody saw them. */
+        if (rows && !state.table) {
+            initRows();
+        } else if (rows && state.rowsStale) {
+            state.table.ajax.reload(null, true);
+        } else {
+            return;
+        }
+        state.rowsStale = false;
+    }
+
+    function setView(view) {
+        state.view = view;
+        closePanel(false);
+        applyView();
+        writeHash();
+        /* Charts skipped while their cards were hidden are drawn now. */
+        if (view === 'charts') { afterPaint(buildCharts); }
+    }
+
+    function renderJump(questions) {
+        $('svr-jump').innerHTML = '<option value="">Jump to question…</option>' + questions.map(function (q) {
+            var p = String(q.prompt || ('Question ' + q.question_id));
+            return '<option value="' + q.question_id + '">' + (QNUM[q.question_id] ? 'Q' + QNUM[q.question_id] + '. ' : '') +
+                esc(p.length > 70 ? p.slice(0, 69) + '…' : p) + '</option>';
+        }).join('');
+    }
+
+    function jumpTo(qid) {
+        var title = $('svr-title-' + qid);
+        var card = title && title.closest('.svr-card');
+        if (!card) { return; }
+        card.scrollIntoView({ block: 'start' });
+        title.setAttribute('tabindex', '-1');
+        title.focus({ preventScroll: true });
+    }
+
     function renderCards(questions) {
         var host = $('svr-cards');
+        renderJump(questions);
+        applyView();
         destroyPairwiseTables();
         if (!questions.length) {
             host.innerHTML = '<div class="rp-chart-card svr-card"><div class="svr-empty">' +
@@ -2028,10 +2157,10 @@
     function maskedCell(inPanel) {
         if (inPanel) {
             return '<span class="svr-cell-anon svr-masked">Hidden &mdash; fewer than ' + minCell() +
-                ' partial-consent respondents share it</span>';
+                ' respondents who shared only kingdom and years played have it</span>';
         }
         return '<span class="svr-cell-anon svr-masked" data-tip="Hidden: fewer than ' + minCell() +
-            ' partial-consent respondents share this value, so showing it could identify them.">Hidden</span>';
+            ' respondents who shared only kingdom and years played have this value, so showing it could identify them.">Hidden</span>';
     }
 
     function kingdomCell(row, inPanel) {
@@ -2067,7 +2196,7 @@
     }
 
     function consentLabel(c) {
-        return { full: 'Full', partial: 'Partial', anonymous: 'Anonymous' }[c] || c;
+        return { full: 'With name', partial: 'Kingdom and years', anonymous: 'Anonymous' }[c] || c;
     }
 
     /* A date answer reads "August 13, 1995" on screen, like every other date on
@@ -2088,6 +2217,8 @@
             submittedHtml(row),
             duration(row.duration_seconds)
         ];
+        /* One kingdom's survey: the column would say the same thing on every row. */
+        if (CFG.kingdoms === false) { out.splice(3, 1); }
         qids.forEach(function (qid) {
             var v = (row.answers || {})[qid];
             var q = questionById(qid) || {};
@@ -2144,7 +2275,7 @@
         if (!table || !window.jQuery || !window.jQuery.fn || !window.jQuery.fn.DataTable) { return; }
 
         var qids  = QUESTIONS.map(function (q) { return q.question_id; });
-        var heads = ['#', 'Consent', 'Persona', 'Kingdom', 'Years played', 'Submitted', 'Time'].map(function (h) {
+        var heads = ['#', 'Privacy choice', 'Persona'].concat(CFG.kingdoms === false ? [] : ['Kingdom'], ['Years played', 'Submitted', 'Time']).map(function (h) {
             return '<th>' + esc(h) + '</th>';
         }).concat(QUESTIONS.map(function (q) {
             /* Q-number plus the prompt clamped to two lines in a fixed-width
@@ -2265,7 +2396,7 @@
         title.textContent = 'Response ' + row.response_id + ' of ' + state.pageTotal;
 
         var html = '<dl class="svr-panel-meta">' +
-            metaRow('Consent', '<span class="svr-tag">' + esc(consentLabel(row.consent)) + '</span>' +
+            metaRow('Privacy choice', '<span class="svr-tag">' + esc(consentLabel(row.consent)) + '</span>' +
                 (row.is_test ? ' <span class="svr-tag">test</span>' : ''));
         if (row.consent === 'full') { html += metaRow('Persona', personaCell(row)); }
         if (row.consent !== 'anonymous') {
@@ -2357,9 +2488,7 @@
         if (state.summaryMode) { closePanel(false); }
         var supRows = document.querySelector('#svr-suppressed .svr-sup-rows');
         if (supRows) { supRows.hidden = state.summaryMode; }
-        /* The row table is not even fetched in summary mode (it would log a
-           rows_view for data nobody sees); build it on the way out. */
-        if (!state.summaryMode && !state.table) { initRows(); }
+        applyView();
         if (redraw && state.payload) {
             renderCards(state.payload.questions);
             buildCharts();
@@ -2421,7 +2550,7 @@
                     $('svr-cards').innerHTML = '';
                     return;
                 }
-                state.payload = { summary: r.summary || {}, questions: r.questions || [] };
+                state.payload = { summary: r.summary || {}, questions: r.questions || [], player_split: r.player_split || null };
                 syncExport(filters);
                 writeHash();
                 renderSummary(state.payload.summary, filters);
@@ -2492,11 +2621,14 @@
     }
 
     function onApply() {
+        /* "An award…" with none chosen would silently apply no split. */
+        if (SPLIT && SPLIT.incomplete()) { SPLIT.openPicker(); return; }
         state.appliedFilters = readFilters();
         syncFilterToggle();
         closePanel(false);
         load();
-        if (state.table) { state.table.ajax.reload(null, true); }
+        state.rowsStale = true;
+        applyView();
         /* On a phone the open filter card sits between the stats and the
            charts; fold it away once applied and keep focus on its toggle. */
         if (isNarrow()) {
@@ -2560,6 +2692,7 @@
         syncFilterToggle();
         syncExport(state.appliedFilters);
         state.summaryMode = summaryRequested();
+        state.view = hashParams().view === 'responses' ? 'responses' : 'charts';
         var root = $('svr-root');
         if (root) { root.classList.toggle('svr-summary-mode', state.summaryMode); }
         var btn = $('svr-summary-toggle');
@@ -2857,6 +2990,11 @@
         if ($('svr-summary-toggle')) {
             $('svr-summary-toggle').addEventListener('click', function () { setSummaryMode(!state.summaryMode, true); });
         }
+        $('svr-jump').addEventListener('change', function () {
+            var qid = this.value;
+            this.value = '';
+            if (qid) { jumpTo(qid); }
+        });
         if ($('svr-print')) {
             $('svr-print').addEventListener('click', function () { window.print(); });
         }
@@ -2883,7 +3021,7 @@
             }
 
             /* Cross-tab percent / count toggle. */
-            var xt = e.target.closest ? e.target.closest('.svr-xt-btn') : null;
+            var xt = e.target.closest ? e.target.closest('.svr-xt-btn[data-xt-qid]') : null;
             if (xt) {
                 var qid = parseInt(xt.getAttribute('data-xt-qid'), 10);
                 state.xtMode[qid] = xt.getAttribute('data-xt-mode');
@@ -2893,6 +3031,9 @@
                 rebuildOne(qid);
                 return;
             }
+
+            var vw = e.target.closest ? e.target.closest('[data-svr-view]') : null;
+            if (vw) { setView(vw.getAttribute('data-svr-view')); return; }
 
             var reload = e.target.closest ? e.target.closest('[data-svr-reload]') : null;
             if (reload) { e.preventDefault(); location.reload(); return; }
@@ -2919,14 +3060,11 @@
 
         /* A pasted link in the same tab only changes the hash. */
         window.addEventListener('hashchange', function () {
-            var hadTable = !!state.table;
             restoreFromUrl();
             closePanel(false);
             load();
-            /* Summary mode shows no rows, so it fetches none. */
-            if (!state.summaryMode) {
-                if (!hadTable) { initRows(); } else { state.table.ajax.reload(null, true); }
-            }
+            state.rowsStale = true;
+            applyView();
         });
 
         /* Redraw on a theme change — the toggle stamps html[data-theme], and the
@@ -2944,6 +3082,8 @@
 
         window.addEventListener('beforeprint', function () {
             state.printing = true;
+            /* Paper gets the charts whichever view is open. */
+            $('svr-cards').hidden = false;
             expandForPrint();
             if (svIsDark()) { printingLight = true; }
             buildAllCharts();
@@ -2951,6 +3091,7 @@
 
         window.addEventListener('afterprint', function () {
             state.printing = false;
+            applyView();
             restoreAfterPrint();
             if (printingLight) { printingLight = false; }
             buildCharts();
@@ -2967,8 +3108,8 @@
             rt = setTimeout(buildCharts, 250);
         });
 
+        applyView();
         load();
-        if (!state.summaryMode) { initRows(); }
     }
 
     if (document.readyState === 'loading') {

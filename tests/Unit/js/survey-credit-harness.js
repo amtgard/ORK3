@@ -29,7 +29,8 @@ function el(id) {
             contains: function (c) { return !!this.set[c]; }
         },
         focus: function () {}, setAttribute: function () {}, insertAdjacentHTML: function () {},
-        contains: function () { return true; },
+        /* As in a page: only the element itself and what is inside it. */
+        contains: function (n) { return !!n && (n === this || (!!n.closest && !!n.closest('#' + id))); },
         querySelector: function () { return null; },
         querySelectorAll: function () { return []; }
     };

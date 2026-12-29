@@ -245,7 +245,7 @@ class Controller_SurveyAjax extends Controller
         $uid = $this->requireLogin();
         $out = ['status' => 0, 'scopes' => $this->Survey->manageable_scopes($uid)];
         // The builder's consent preview names who can manage its survey,
-        // worded exactly as the runner's Any ORK Data option.
+        // worded exactly as the runner's “With my name” option.
         $surveyId = (int) ($_POST['SurveyId'] ?? 0);
         if ($surveyId > 0) {
             $row = $this->requireManage($uid, $surveyId);
@@ -344,6 +344,52 @@ class Controller_SurveyAjax extends Controller
         // keep offering the survey as it was before this change.
         $this->bust_survey_banner_cache();
         $this->jsonOut(['status' => 0, 'survey' => $r['Survey']]);
+    }
+
+    /**
+     * The survey's preview link: Action 'on' | 'off' | 'replace'. Answers with
+     * the survey row, whose preview_token is the link's (null when off).
+     */
+    public function preview_link($p = null)
+    {
+        $uid      = $this->requireLogin();
+        $surveyId = (int) ($_POST['SurveyId'] ?? 0);
+        $this->requireManage($uid, $surveyId);
+
+        $r = $this->Survey->set_preview_link($surveyId, (string) ($_POST['Action'] ?? ''));
+        if ((int) $r['Status'] !== 0) {
+            $this->envelopeFail($r);
+        }
+        $this->jsonOut(['status' => 0, 'survey' => $r['Survey']]);
+    }
+
+    /**
+     * Readiness, audience size and part-finished answers, for the builder's
+     * settings summary and its open / close dialogs. Changes nothing.
+     */
+    public function preflight($p = null)
+    {
+        $uid      = $this->requireLogin();
+        $surveyId = (int) ($_POST['SurveyId'] ?? 0);
+        $this->requireManage($uid, $surveyId);
+        // The audience count can be slow; saves must not queue behind it.
+        session_write_close();
+
+        $r = $this->Survey->preflight($surveyId);
+        if ((int) $r['Status'] !== 0) {
+            $this->envelopeFail($r);
+        }
+        $this->jsonOut([
+            'status'          => 0,
+            'problem'         => (string) $r['Problem'],
+            'errors'          => (object) $r['Errors'],
+            'close_passed'    => (bool) $r['ClosePassed'],
+            'audience'        => (int) $r['Audience'],
+            'audience_recent' => (bool) $r['AudienceRecent'],
+            'drafts'          => (int) $r['Drafts'],
+            'responses'       => (int) $r['Responses'],
+            'can_draft'       => (bool) $r['CanDraft'],
+        ]);
     }
 
     public function clone($p = null)
@@ -654,16 +700,21 @@ class Controller_SurveyAjax extends Controller
         $uid      = $this->requireLogin();
         $surveyId = (int) ($_POST['SurveyId'] ?? 0);
         $preview  = $this->truthy($_POST['Preview'] ?? 0);
+        // Held by someone who came through the survey's preview link.
+        $token    = is_string($_POST['PreviewToken'] ?? null) ? $_POST['PreviewToken'] : '';
 
         if ($preview) {
             // Early 'not found' / permission envelope; the domain re-checks
-            // canManage itself before bypassing the audience gate.
-            $this->requireManage($uid, $surveyId);
+            // the token and canManage itself before bypassing the audience gate.
+            $row = $this->Survey->get_row($surveyId);
+            if ($row === null || !$this->Survey->preview_token_matches($row, $token)) {
+                $this->requireManageRow($uid, $row);
+            }
         }
         // Nothing below writes the session: release its lock (as export() does).
         session_write_close();
 
-        $r = $this->Survey->definition_for_respondent($surveyId, $uid, $preview);
+        $r = $this->Survey->definition_for_respondent($surveyId, $uid, $preview, $token);
         if ((int) ($r['Status'] ?? 0) !== 0) {
             $this->envelopeFail($r);
         }
@@ -718,6 +769,8 @@ class Controller_SurveyAjax extends Controller
         $this->jsonOut([
             'status'      => 0,
             'thanks_html' => $r['ThanksHtml'],
+            // As stored, which is not always as chosen (a test, a gate switched off meanwhile).
+            'consent'     => $r['Consent'] ?? 'anonymous',
             'credit'      => $r['Credit'] ?? 'none',
             'edited'      => !empty($r['Edited']),
             'edit_url'    => !empty($r['Editable']) ? $this->editUrl($surveyId) : null,
@@ -782,11 +835,44 @@ class Controller_SurveyAjax extends Controller
         // summary.lens is {label} for a shared viewer (spec §5), null for a manager.
         $out = $this->Survey->results_for($surveyId, $filters, $access);
         $this->jsonOut([
-            'status'    => 0,
-            'summary'   => $out['summary'],
-            'questions' => $out['questions'],
-            'access'    => $access['level'],
+            'status'       => 0,
+            'summary'      => $out['summary'],
+            'questions'    => $out['questions'],
+            'player_split' => $out['player_split'] ?? null,
+            'access'       => $access['level'],
         ]);
+    }
+
+    /** The crosstabs explorer's table (Survey/crosstabs/{id}), managers only. */
+    public function crosstab($p = null)
+    {
+        $uid      = $this->requireLogin();
+        $surveyId = (int) ($_POST['SurveyId'] ?? 0);
+        $this->requireManage($uid, $surveyId);
+        session_write_close();
+        $table = $this->Survey->crosstab($surveyId, $this->jsonField('Spec', []));
+        if (isset($table['error'])) {
+            $this->jsonOut(['status' => 1, 'error' => $table['error']]);
+        }
+        $this->jsonOut(['status' => 0, 'table' => $table]);
+    }
+
+    /** Saved group sets belong to the player, not to a survey. */
+    public function group_set_save($p = null)
+    {
+        $uid   = $this->requireLogin();
+        $error = $this->Survey->save_group_set($uid, (string) ($_POST['Name'] ?? ''), $this->jsonField('Splits', []));
+        if ($error !== '') {
+            $this->jsonOut(['status' => 1, 'error' => $error]);
+        }
+        $this->jsonOut(['status' => 0, 'sets' => $this->Survey->group_sets($uid)]);
+    }
+
+    public function group_set_delete($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->Survey->delete_group_set($uid, (int) ($_POST['GroupSetId'] ?? 0));
+        $this->jsonOut(['status' => 0, 'sets' => $this->Survey->group_sets($uid)]);
     }
 
     public function rows($p = null)

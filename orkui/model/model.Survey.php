@@ -37,6 +37,11 @@ class Model_Survey extends Model
         return $this->_survey()->scopeName($scopeType, $scopeId);
     }
 
+    public function park_kingdom_id(int $parkId): int
+    {
+        return $this->_survey()->parkKingdomId($parkId);
+    }
+
     public function manager_label(string $scopeType, int $scopeId): string
     {
         return $this->_response()->managerLabel($scopeType, $scopeId);
@@ -50,6 +55,16 @@ class Model_Survey extends Model
     public function get_by_slug(string $slug): ?array
     {
         return $this->_survey()->getBySlug($slug);
+    }
+
+    public function get_by_preview_token(string $token): ?array
+    {
+        return $this->_survey()->getByPreviewToken($token);
+    }
+
+    public function set_preview_link(int $surveyId, string $action): array
+    {
+        return $this->_survey()->setPreviewLink($surveyId, $action);
     }
 
     public function survey_for_page(int $pageId): ?array
@@ -106,6 +121,11 @@ class Model_Survey extends Model
     public function set_status(int $surveyId, string $status): array
     {
         return $this->_survey()->setStatus($surveyId, $status);
+    }
+
+    public function preflight(int $surveyId): array
+    {
+        return $this->_survey()->preflight($surveyId);
     }
 
     public function clone_survey(int $surveyId, int $uid): array
@@ -248,9 +268,15 @@ class Model_Survey extends Model
         return $this->_response()->eligibility($surveyRow, $uid);
     }
 
-    public function definition_for_respondent(int $surveyId, int $uid, bool $preview): array
+    public function definition_for_respondent(int $surveyId, int $uid, bool $preview, string $previewToken = ''): array
     {
-        return $this->_response()->definitionForRespondent($surveyId, $uid, $preview);
+        return $this->_response()->definitionForRespondent($surveyId, $uid, $preview, $previewToken);
+    }
+
+    /** Does $token open this survey's preview (Survey/preview/{token})? */
+    public function preview_token_matches(array $surveyRow, string $token): bool
+    {
+        return SurveyResponse::previewTokenMatches($surveyRow, $token);
     }
 
     public function draft_save(int $surveyId, int $uid, array $answers, int $pageIndex, bool $editing = false): array
@@ -350,6 +376,45 @@ class Model_Survey extends Model
     public function crosstab_targets(): array
     {
         return SurveyReport::CROSSTAB_TARGETS;
+    }
+
+    /** @return list<array{key:string,name:string,group:string,ladder:bool}> Awards results can be split by. */
+    public function split_awards(string $scopeType, int $scopeId): array
+    {
+        return (new SurveyPlayerSplit())->awardChoices($scopeType, $scopeId);
+    }
+
+    /** @return string[] Question types the crosstabs explorer tabulates. */
+    public function crosstab_types(): array
+    {
+        return SurveyCrosstab::TYPES;
+    }
+
+    /** The crosstabs explorer's table. */
+    public function crosstab(int $surveyId, $spec): array
+    {
+        return $this->_report()->crosstab($surveyId, $spec);
+    }
+
+    public function crosstab_csv(int $surveyId, $spec): string
+    {
+        return $this->_report()->crosstabCsv($surveyId, $spec);
+    }
+
+    /** @return list<array{id:int,name:string,splits:list<array>}> The player's saved group sets. */
+    public function group_sets(int $uid): array
+    {
+        return (new SurveyCrosstab())->sets($uid);
+    }
+
+    public function save_group_set(int $uid, string $name, $splits): string
+    {
+        return (new SurveyCrosstab())->saveSet($uid, $name, $splits);
+    }
+
+    public function delete_group_set(int $uid, int $setId): void
+    {
+        (new SurveyCrosstab())->deleteSet($uid, $setId);
     }
 
     public function summary(int $surveyId, array $filters): array

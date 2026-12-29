@@ -688,7 +688,7 @@ class SurveyCredit
         if ($this->isGranted($surveyId, $uid)) {
             return 'granted';
         }
-        // Only a non-test Any ORK Data response whose data gate showed a credit
+        // Only a non-test “With my name” response whose data gate showed a credit
         // line is ever credited (D1), and never while the player is banned or
         // suspended: it stays owed, and a sweep posts it once the sanction lifts.
         $r = $this->fetchRow('SELECT r.response_id, r.mundane_id, ' . self::activeParkSql('r.park_id') . ' AS park_id, r.kingdom_id, r.submitted_at
@@ -709,7 +709,7 @@ class SurveyCredit
         return in_array($res, ['granted', 'already'], true) ? 'granted' : ($res === 'pending' ? 'pending' : 'none');
     }
 
-    /** Would this player be credited if they chose Any ORK Data? (the runner's credit line) */
+    /** Would this player be credited if they chose “With my name”? (the runner's credit line) */
     public function creditAvailableFor(array $surveyRow, int $uid): bool
     {
         return $this->creditAvailableMap([$surveyRow], $uid)[(int) $surveyRow['survey_id']] ?? false;
@@ -838,7 +838,7 @@ class SurveyCredit
             $sid,
             self::categoryName($title),
             self::categoryName($title, $sid),
-            'Bonus credit for completing the survey “' . $title . '”. Given automatically to respondents who chose Any ORK Data.'
+            'Bonus credit for completing the survey “' . $title . '”. Given automatically to respondents who chose “With my name”.'
         );
         if ((int) ($r['Status'] ?? 1) !== 0) {
             return $r;
@@ -909,7 +909,7 @@ class SurveyCredit
     private function enableProblem(array $survey, array $grantor): string
     {
         if (empty($survey['data_gate_enabled'])) {
-            return 'Turn on the data gate (Privacy) so respondents can choose Any ORK Data; credits are only given to them.';
+            return 'Turn on the privacy question (Settings, Privacy) so respondents can choose “With my name”; credits are only given to them.';
         }
         // §3.2: other grantors need an open or closed survey; the owner may
         // also set up a draft. Nobody backfills credits for an archived one.
@@ -988,7 +988,7 @@ class SurveyCredit
 
     /**
      * Dry run: how many owed responses a new config for $grantor would credit
-     * now, and how many of its players chose Any ORK Data without being shown
+     * now, and how many of its players chose “With my name” without being shown
      * a credit line, who therefore get none (no_notice, D1).
      */
     private function preview(array $survey, array $configs, array $grantor, array $parentOf, array $owed, array $unnoticed): array
@@ -1027,10 +1027,10 @@ class SurveyCredit
     }
 
     /**
-     * Non-test Any ORK Data responses whose player has no credit for this
+     * Non-test “With my name” responses whose player has no credit for this
      * survey yet (park_id: Active parks only). Only those whose data gate
      * showed a credit line are owed (D1): a backfill never puts a dated credit
-     * on someone who chose Any ORK Data without being told. $noticed = false
+     * on someone who chose “With my name” without being told. $noticed = false
      * lists the others instead (the panel's no_notice count). A banned or
      * currently suspended player's response is held, not owed (heldSql());
      * $held = true lists those instead (the panel's held count).

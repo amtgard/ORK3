@@ -18,7 +18,8 @@
  * definition payload, embedded below as SvConfig.definition (the runner POSTs
  * SurveyAjax/definition only when it is absent); the server renders the frame.
  *
- * Controller: Controller_Survey::take() / ::s() -> SurveyId, IsPreview, CanManage,
+ * Controller: Controller_Survey::take() / ::s() / ::preview() -> SurveyId, IsPreview,
+ * PreviewToken (only through a preview link), CanManage,
  * ViewerId, Definition (definition payload or null), SurveyCsrf (sent as X-CSRF-Token on every SurveyAjax POST mutation).
  */
 
@@ -29,6 +30,7 @@ $_svError      = isset($Error) ? trim((string) $Error) : '';
 $_svSurveyId   = isset($SurveyId) ? (int) $SurveyId : 0;
 $_svIsPreview  = !empty($IsPreview);
 $_svCanManage  = !empty($CanManage);
+$_svPreviewKey = isset($PreviewToken) ? (string) $PreviewToken : '';
 $_svCsrf       = isset($SurveyCsrf) ? (string) $SurveyCsrf : '';
 $_svViewerId   = isset($ViewerId) ? (int) $ViewerId : 0;
 // The definition payload, embedded so the runner skips its first POST (null ->
@@ -50,17 +52,25 @@ $_svDefinition = isset($Definition) && is_array($Definition)
 		</div>
 	</div>
 <?php else : ?>
-	<div class="sv-root sv-scope" id="sv-root">
+	<div class="sv-root sv-scope" id="sv-root" lang="en">
 
 		<?php if ($_svIsPreview) : ?>
 			<div class="sv-preview-strip" role="note">
 				<i class="fas fa-eye" aria-hidden="true"></i>
-				<span class="sv-preview-text">Preview — nothing will be saved<span class="sv-preview-text-more"> unless you submit a test response</span>.</span>
+				<span class="sv-preview-text">Preview — nothing will be saved<?php if ($_svCanManage) : ?><span class="sv-preview-text-more"> unless you submit a test response</span><?php endif; ?>.</span>
+				<!-- Enabled by survey-take.js once the survey has loaded. -->
+				<label class="sv-preview-view">
+					<input type="checkbox" class="sv-preview-view-input" id="sv-preview-all" role="switch" disabled>
+					<span class="sv-preview-view-track" aria-hidden="true"></span>
+					<span>Show all questions on one page</span>
+				</label>
+<?php if ($_svCanManage) : ?>
 				<a class="sv-preview-link" href="<?= UIR ?>Survey/build/<?= $_svSurveyId ?>" aria-label="Back to builder">
 					<i class="fas fa-arrow-left" aria-hidden="true"></i>
 					<span class="sv-preview-link-text">Back to builder</span>
 					<span class="sv-preview-link-abbr" aria-hidden="true">Builder</span>
 				</a>
+<?php endif; ?>
 			</div>
 		<?php endif; ?>
 
@@ -89,6 +99,7 @@ $_svDefinition = isset($Definition) && is_array($Definition)
 			uir: <?= json_encode(UIR, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
 			surveyId: <?= $_svSurveyId ?>,
 			preview: <?= $_svIsPreview ? 'true' : 'false' ?>,
+			previewToken: <?= json_encode($_svPreviewKey, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
 			canManage: <?= $_svCanManage ? 'true' : 'false' ?>,
 			viewer: <?= $_svViewerId ?>,
 			definition: <?= $_svDefinition !== false ? $_svDefinition : 'null' ?>,

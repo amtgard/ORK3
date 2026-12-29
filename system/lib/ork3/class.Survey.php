@@ -36,7 +36,7 @@ class Survey
     private const DRAFT_RETENTION_DAYS = 60;
 
     /** Actions the activity log records (ork_survey_activity.action). */
-    private const ACTIVITY_ACTIONS = ['create', 'update', 'structure', 'status', 'clone', 'delete', 'rows_view', 'export', 'credit', 'clear_results'];
+    private const ACTIVITY_ACTIONS = ['create', 'update', 'structure', 'status', 'clone', 'delete', 'rows_view', 'export', 'credit', 'clear_results', 'preview_link'];
 
     /**
      * Actions an autosaving builder or a scrolling results table repeats: an entry
@@ -521,6 +521,13 @@ class Survey
         return '';
     }
 
+    /** The kingdom a park belongs to, or 0. */
+    public function parkKingdomId(int $parkId): int
+    {
+        $r = valid_id($parkId) ? $this->fetchRow('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . (int) $parkId) : null;
+        return (int) ($r['kingdom_id'] ?? 0);
+    }
+
     // -----------------------------------------------------------------------
     // Reads
     // -----------------------------------------------------------------------
@@ -532,6 +539,49 @@ class Survey
             return null;
         }
         return $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'survey WHERE survey_id = ' . (int) $surveyId);
+    }
+
+    /**
+     * The survey a preview link opens, or null when the link was turned off,
+     * replaced or never existed. The slug never works here, nor this there: the
+     * slug is public, and this one shows a draft.
+     */
+    public function getByPreviewToken(string $token): ?array
+    {
+        if (!preg_match('/^[a-f0-9]{32}$/D', $token)) {
+            return null;
+        }
+        return $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'survey WHERE preview_token = \'' . $token . '\'');
+    }
+
+    /**
+     * Turn the survey's preview link 'on' (keeping the one it already has),
+     * 'off', or 'replace' it so the old one stops working. The caller has
+     * checked that the actor manages the survey.
+     */
+    public function setPreviewLink(int $surveyId, string $action): array
+    {
+        $survey = $this->getRow($surveyId);
+        if ($survey === null) {
+            return $this->fail('Survey not found.');
+        }
+        if (!in_array($action, ['on', 'off', 'replace'], true)) {
+            return $this->fail('Unknown preview link action.');
+        }
+        $had = (string) ($survey['preview_token'] ?? '') !== '';
+        if (($action === 'on' && !$had) || $action === 'replace' || ($action === 'off' && $had)) {
+            $value = $action === 'off' ? 'NULL' : '\'' . bin2hex(random_bytes(16)) . '\'';
+            // 'on' never overwrites a link a second manager just made.
+            $ok = $this->exec('UPDATE ' . DB_PREFIX . 'survey SET preview_token = ' . $value . '
+                               WHERE survey_id = ' . $surveyId . ($action === 'on' ? ' AND preview_token IS NULL' : ''));
+            if (!$ok) {
+                return $this->fail('Could not change the preview link.');
+            }
+            // The token itself stays out of the log.
+            $this->logActivity($surveyId, 'preview_link', ['action' => $action]);
+        }
+
+        return $this->ok(['Survey' => self::withInstants($this->getRow($surveyId))]);
     }
 
     /** Raw ork_survey row for a share slug, or null. */
@@ -933,7 +983,7 @@ class Survey
         // Data; without the gate nobody can (sharing spec §3.5).
         if (array_key_exists('DataGateEnabled', $fields) && !$this->truthy($fields['DataGateEnabled'])
             && (new SurveyCredit())->hasConfigs($surveyId)) {
-            return $this->fail('This survey gives bonus credits, which need respondents to be able to choose Any ORK Data.');
+            return $this->fail('This survey gives bonus credits, which need respondents to be able to choose “With my name”.');
         }
 
         // Edit links are keyed by a dedicated server secret; without it the
@@ -1190,16 +1240,21 @@ class Survey
         return null;
     }
 
+    private const HAS_RESPONSES = 'This survey has responses, so it cannot go back to draft. Clone it to change its questions.';
+
     /**
-     * Status moves setStatus() allows, keyed on the current status. Nothing goes
-     * back to draft: once opened_at is set the structure lock (keyed on it) would
-     * outlive the status, and the survey would vanish from respondents. The one
-     * way out of archived is the builder's deliberate "Reopen survey" (-> open).
+     * Status moves setStatus() allows, keyed on the current status. The one way
+     * out of archived is the builder's deliberate "Reopen survey" (-> open).
+     *
+     * -> draft is listed for open and closed, but only a survey nobody has
+     * answered may take it (statusTransitionError, and again under a row lock
+     * in returnToDraft): the structure lock exists to keep answers comparable,
+     * so with no answers there is nothing to protect.
      */
     private const STATUS_TRANSITIONS = [
         'draft'    => ['open', 'archived'],
-        'open'     => ['closed', 'archived'],
-        'closed'   => ['open', 'archived'],
+        'open'     => ['closed', 'archived', 'draft'],
+        'closed'   => ['open', 'archived', 'draft'],
         'archived' => ['open'],
     ];
 
@@ -1207,11 +1262,14 @@ class Survey
     public static function statusTransitionError(array $survey, string $to): ?string
     {
         $from = (string) ($survey['status'] ?? '');
+        if ($to === 'draft' && in_array($from, ['open', 'closed'], true) && (int) ($survey['response_count'] ?? 0) > 0) {
+            return self::HAS_RESPONSES;
+        }
         if (in_array($to, self::STATUS_TRANSITIONS[$from] ?? [], true)) {
             return null;
         }
         if ($to === 'draft' && !empty($survey['opened_at'])) {
-            return 'This survey has been opened, so it cannot go back to draft.';
+            return 'An archived survey cannot go back to draft. Reopen it first.';
         }
         if ($from === $to) {
             return 'This survey is already ' . $to . '.';
@@ -1238,6 +1296,9 @@ class Survey
         if ($refused !== null) {
             return $this->fail($refused);
         }
+        if ($status === 'draft') {
+            return $this->returnToDraft($survey);
+        }
 
         $sets = ['status = \'' . $status . '\''];
         // PHP's clock, never SQL NOW(): the DB server runs its own zone (UTC in
@@ -1253,7 +1314,7 @@ class Survey
             if (self::closeAtPassed($survey, time())) {
                 return $this->fail('The closing date has passed; change or clear it before opening.');
             }
-            $problems = $this->validateDefinition($surveyId);
+            $problems = $this->validateDefinition($surveyId, !$this->isStructureLocked($survey));
             if ($problems['Errors'] || $problems['Error'] !== '') {
                 return [
                     'Status' => 1,
@@ -1294,6 +1355,86 @@ class Survey
         }
 
         return $this->ok(['Survey' => self::withInstants($this->getRow($surveyId))]);
+    }
+
+    /**
+     * Take an opened survey nobody has answered back to a draft, so a mistake
+     * noticed right after opening does not need a clone. Clears opened_at (the
+     * structure lock), and drops part-finished answers and starts: both were
+     * made against questions that may now change.
+     *
+     * The answer count is taken under a lock on the survey row. A submit bumps
+     * response_count on that row before it commits, and re-reads the status
+     * once it holds it (SurveyResponse::submit), so a response either lands
+     * first and refuses this move, or finds a draft and is refused itself.
+     */
+    private function returnToDraft(array $survey): array
+    {
+        $surveyId = (int) $survey['survey_id'];
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not change the survey status.');
+        }
+        $row = $this->fetchRow('SELECT status, response_count FROM ' . DB_PREFIX . 'survey
+                                WHERE survey_id = ' . $surveyId . ' FOR UPDATE');
+        // Every row counts here, test responses included: their answers point
+        // at the options the draft would be free to delete.
+        $used = $this->fetchRow('SELECT (SELECT COUNT(*) FROM ' . DB_PREFIX . 'survey_response WHERE survey_id = ' . $surveyId . ')
+                                      + (SELECT COUNT(*) FROM ' . DB_PREFIX . 'survey_participation WHERE survey_id = ' . $surveyId . ') AS cnt');
+        $refused = $row === null || $used === null
+            ? 'Could not change the survey status.'
+            : ((int) $used['cnt'] > 0 ? self::HAS_RESPONSES : self::statusTransitionError($row, 'draft'));
+        if ($refused !== null) {
+            return $this->abort($refused);
+        }
+        $ok = $this->execAll([
+            'DELETE FROM ' . DB_PREFIX . 'survey_draft WHERE survey_id = ' . $surveyId,
+            'DELETE FROM ' . DB_PREFIX . 'survey_start WHERE survey_id = ' . $surveyId,
+            'UPDATE ' . DB_PREFIX . 'survey SET status = \'draft\', opened_at = NULL, closed_at = NULL, ' . $this->stampSql()
+                . ' WHERE survey_id = ' . $surveyId,
+            'COMMIT',
+        ]);
+        if (!$ok) {
+            return $this->abort('Could not change the survey status.');
+        }
+        $this->logActivity($surveyId, 'status', ['from' => (string) $row['status'], 'to' => 'draft']);
+
+        return $this->ok(['Survey' => self::withInstants($this->getRow($surveyId))]);
+    }
+
+    /**
+     * What the builder shows before a survey opens or closes: whether it is
+     * ready, how many players it reaches, and how many part-finished answers
+     * closing would delete. Reads only.
+     *
+     * @return array{Status:int,Error:string,Problem?:string,Errors?:array<int|string,string>,
+     *               Audience?:int,AudienceRecent?:bool,Drafts?:int,Responses?:int,CanDraft?:bool}
+     */
+    public function preflight(int $surveyId): array
+    {
+        $survey = $this->getRow($surveyId);
+        if ($survey === null) {
+            return $this->fail('Survey not found.');
+        }
+        $surveyId = (int) $survey['survey_id'];
+        $problems = $this->validateDefinition($surveyId, !$this->isStructureLocked($survey));
+        $problem  = $problems['Error'];
+        if ($problem === '' && $problems['Errors']) {
+            $problem = 'Fix the questions marked below before opening this survey.';
+        }
+        $drafts    = $this->fetchRow('SELECT COUNT(*) AS cnt FROM ' . DB_PREFIX . 'survey_draft WHERE survey_id = ' . $surveyId);
+        $responses = $this->fetchRow('SELECT COUNT(*) AS cnt FROM ' . DB_PREFIX . 'survey_response WHERE survey_id = ' . $surveyId);
+        $responses = $responses === null ? 0 : (int) $responses['cnt'];
+
+        return $this->ok([
+            'Problem'        => $problem,
+            'Errors'         => $problems['Errors'],
+            'ClosePassed'    => self::closeAtPassed($survey, time()),
+            'Audience'       => (new SurveyReport())->audience($survey),
+            'AudienceRecent' => SurveyResponse::audienceCountsRecentOnly($survey),
+            'Drafts'         => $drafts === null ? 0 : (int) $drafts['cnt'],
+            'Responses'      => $responses,
+            'CanDraft'       => $responses === 0 && in_array((string) $survey['status'], ['open', 'closed'], true),
+        ]);
     }
 
     /** Drop every in-progress answer set for a survey. */
@@ -1500,7 +1641,7 @@ class Survey
         return $this->ok(['SurveyId' => $newId]);
     }
 
-    /** Delete a draft survey that has never collected a response. */
+    /** Delete a draft survey that holds no responses and never gave a credit. */
     public function delete(int $surveyId): array
     {
         $survey = $this->getRow($surveyId);
@@ -1520,6 +1661,11 @@ class Survey
         if ($count !== null && (int) $count['cnt'] > 0) {
             return $this->fail('This survey has responses and cannot be deleted. Archive it instead.');
         }
+        // Cleared results leave the credits they earned, and this ledger is
+        // the only thing that says which survey those credits came from.
+        if ($this->fetchRow('SELECT mundane_id FROM ' . DB_PREFIX . 'survey_credit_grant WHERE survey_id = ' . $surveyId . ' LIMIT 1') !== null) {
+            return $this->fail('This survey gave bonus credits and cannot be deleted. Archive it instead.');
+        }
 
         $images = $this->fetchAll('SELECT * FROM ' . DB_PREFIX . 'survey_image WHERE survey_id = ' . $surveyId);
 
@@ -1529,9 +1675,7 @@ class Survey
             'START TRANSACTION',
             // The owner may switch credit on for a draft (sharing spec §3.2):
             // its switches go with it, or the sweep keeps the survey in its work
-            // list for ever. No grants can exist (no non-test responses), but
-            // never leave one pointing nowhere.
-            'DELETE FROM ' . DB_PREFIX . 'survey_credit_grant WHERE survey_id = ' . $surveyId,
+            // list for ever.
             'DELETE FROM ' . DB_PREFIX . 'survey_credit WHERE survey_id = ' . $surveyId,
             // Only test rows can be left (the guard above refused real ones); they
             // are full-consent and identified, so they must not outlive the survey.
@@ -1560,8 +1704,8 @@ class Survey
             return $this->abort('Could not delete the survey.');
         }
         // After the COMMIT: the survey's bonus-credit category, if the owner
-        // ever switched credit on. It never granted (no non-test responses), so
-        // it goes; a category that somehow did is archived instead.
+        // ever switched credit on. It never granted (checked above), so it
+        // goes; a category that somehow did is archived instead.
         (new SurveyCredit())->onDeleted($this->actor, $surveyId);
 
         // This survey's rows are gone now, so any markdown still naming one of
@@ -1863,7 +2007,7 @@ class Survey
         }
 
         $settings = json_encode(SurveyTypes::defaultSettings($type));
-        $prompt   = ($type === 'section') ? 'Section heading' : (($type === 'image') ? 'Image' : 'Untitled question');
+        $prompt   = self::starterPrompt($type);
 
         $ok = $this->execAll([
             'START TRANSACTION',
@@ -3186,10 +3330,13 @@ class Survey
     /**
      * Definition validation used by setStatus('open'): at least one answerable
      * question, valid settings, enough options, and legal show_if wiring.
+     * $firstOpen also refuses text the builder put there and nobody replaced
+     * ("Untitled question", "Option 2"): opening locks the structure, so an
+     * untouched starter card would otherwise go out as it is.
      *
      * @return array{Error: string, Errors: array<int|string, string>}
      */
-    private function validateDefinition(int $surveyId): array
+    private function validateDefinition(int $surveyId, bool $firstOpen = false): array
     {
         $errors    = [];
         $pages     = $this->fetchAll('SELECT * FROM ' . DB_PREFIX . 'survey_page
@@ -3222,6 +3369,11 @@ class Survey
 
             if (trim((string) $q['prompt']) === '') {
                 $errors[$qid] = 'This question needs a prompt.';
+                continue;
+            }
+            $starter = $firstOpen ? self::starterTextProblem($q) : '';
+            if ($starter !== '') {
+                $errors[$qid] = $starter;
                 continue;
             }
             if ($type === 'image' && (int) ($q['image_id'] ?? 0) <= 0) {
@@ -3282,6 +3434,35 @@ class Survey
         }
 
         return ['Error' => '', 'Errors' => $errors];
+    }
+
+    /** The prompt a new element of this type starts with. */
+    public static function starterPrompt(string $type): string
+    {
+        return $type === 'section' ? 'Section heading' : ($type === 'image' ? 'Image' : 'Untitled question');
+    }
+
+    /**
+     * Why a question still reads as an untouched starter, or ''. An image's
+     * prompt is its alt text, which the image-needs-a-picture check covers.
+     * Options count only when they are exactly a label the builder makes
+     * ("Option 2", "Row 1"). PURE.
+     */
+    public static function starterTextProblem(array $q): string
+    {
+        $type = (string) ($q['type'] ?? '');
+        if ($type !== 'image' && trim((string) ($q['prompt'] ?? '')) === self::starterPrompt($type)) {
+            return $type === 'section'
+                ? 'This section still has its starter heading. Type your own.'
+                : 'This question still has its starter text. Type your own question.';
+        }
+        foreach ($q['Options'] ?? [] as $o) {
+            $label = trim((string) ($o['label'] ?? ''));
+            if (preg_match('/^(Option|Row|Column) \d+$/', $label)) {
+                return '“' . $label . '” is a starter label. Type your own, or remove it.';
+            }
+        }
+        return '';
     }
 
     /**

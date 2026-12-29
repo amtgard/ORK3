@@ -457,6 +457,14 @@ class SurveyResponse
         return sprintf('%04d-%02d-%02d', $y, $m, min($d, $dim));
     }
 
+    /** True when no rule narrows the audience, so audienceCount() counts the past year's sign-ins. PURE. */
+    public static function audienceCountsRecentOnly(array $surveyRow): bool
+    {
+        return (int) ($surveyRow['audience_recent_months'] ?? 0) <= 0
+            && (int) ($surveyRow['audience_event_calendardetail_id'] ?? 0) <= 0
+            && (int) ($surveyRow['audience_min_tenure_months'] ?? 0) <= 0;
+    }
+
     /**
      * How many players the survey's audience rules currently admit: the
      * set-based mirror of eligibility() without the schedule/status and "already
@@ -526,8 +534,7 @@ class SurveyResponse
         // anywhere for Amtgard-wide) in the past year: the same rule as a
         // 12-month recent-attendance audience. The count only — eligibility()
         // is unchanged, so anyone in scope can still answer.
-        if ($recentMonths <= 0 && $eventId <= 0
-                && (int) ($surveyRow['audience_min_tenure_months'] ?? 0) <= 0) {
+        if (self::audienceCountsRecentOnly($surveyRow)) {
             $recentMonths = 12;
         }
         if ($recentMonths > 0) {
@@ -624,6 +631,83 @@ class SurveyResponse
         }
         $t = strtotime($s);
         return false === $t ? null : $t;
+    }
+
+    /**
+     * Player::MergePlayer: re-point the source's linked responses, and the
+     * record that they took part, at the surviving player. Without this the
+     * responses name a deleted profile and drop out of award splits, and the
+     * survivor could take the same survey again or be credited for it twice.
+     *
+     * All of it or none: false means nothing changed.
+     */
+    public function mergePlayer(int $fromId, int $toId): bool
+    {
+        $p = DB_PREFIX;
+        $sql = [];
+        // The edit link is keyed by player. The survivor's own response keeps its link.
+        if (self::editingConfigured()) {
+            $this->db->Clear();
+            $rs = $this->db->DataSet("SELECT survey_id FROM {$p}survey_participation WHERE mundane_id = {$fromId}");
+            if (!$rs) {
+                return false;
+            }
+            while ($rs->Next()) {
+                $sid = (int) $rs->survey_id;
+                $old = self::editKey($sid, $fromId);
+                $sql[] = "UPDATE IGNORE {$p}survey_response SET edit_key = '" . self::editKey($sid, $toId) . "' WHERE edit_key = '{$old}'";
+                $sql[] = "UPDATE {$p}survey_response SET edit_key = NULL, edit_answers_json = NULL WHERE edit_key = '{$old}'";
+            }
+        }
+        $held = "SELECT category_id, MIN(bonus_credit_id) AS bonus_credit_id, SUM(credits) AS credits
+                   FROM {$p}bonus_credit WHERE mundane_id = {$toId} AND revoked_at IS NULL GROUP BY category_id";
+        array_push(
+            $sql,
+            "UPDATE {$p}survey_response SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
+            "INSERT IGNORE INTO {$p}survey_participation (survey_id, mundane_id)
+             SELECT survey_id, {$toId} FROM {$p}survey_participation WHERE mundane_id = {$fromId}",
+            "DELETE FROM {$p}survey_participation WHERE mundane_id = {$fromId}",
+            // Saved crosstab group sets; one whose name the survivor already uses is dropped.
+            "UPDATE IGNORE {$p}survey_group_set SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
+            "DELETE FROM {$p}survey_group_set WHERE mundane_id = {$fromId}",
+            // Survey credits: the ledger row, then the credit it names. Where the survivor already
+            // holds all that the category gives a player, the ledger names their credit instead.
+            "UPDATE IGNORE {$p}survey_credit_grant SET mundane_id = {$toId} WHERE mundane_id = {$fromId}",
+            "DELETE FROM {$p}survey_credit_grant WHERE mundane_id = {$fromId}",
+            "UPDATE {$p}survey_credit_grant g
+               JOIN {$p}bonus_credit b ON b.bonus_credit_id = g.bonus_credit_id AND b.mundane_id = {$fromId}
+               JOIN ({$held}) h ON h.category_id = b.category_id
+               LEFT JOIN {$p}bonus_credit_category c ON c.category_id = b.category_id
+                SET g.bonus_credit_id = h.bonus_credit_id
+              WHERE g.mundane_id = {$toId} AND COALESCE(c.repeatable, 0) = 0
+                AND h.credits >= COALESCE(c.default_credits, 1) - 0.0001",
+            // A credit that moves only tops the survivor up to the category's allowance.
+            "UPDATE {$p}bonus_credit b
+               JOIN {$p}survey_credit_grant g ON g.bonus_credit_id = b.bonus_credit_id AND g.mundane_id = {$toId}
+               LEFT JOIN {$p}bonus_credit_category c ON c.category_id = b.category_id
+               LEFT JOIN ({$held}) h ON h.category_id = b.category_id
+                SET b.mundane_id = {$toId},
+                    b.credits = IF(h.credits IS NULL OR COALESCE(c.repeatable, 0) = 1 OR b.revoked_at IS NOT NULL,
+                                   b.credits, LEAST(b.credits, COALESCE(c.default_credits, 1) - h.credits))
+              WHERE b.mundane_id = {$fromId}"
+        );
+
+        $this->db->Clear();
+        if (!$this->exec('START TRANSACTION')) {
+            return false;
+        }
+        foreach ($sql as $q) {
+            $this->db->Clear();
+            if (!$this->exec($q)) {
+                $this->exec('ROLLBACK');
+                return false;
+            }
+        }
+        if (!$this->exec('COMMIT')) {
+            $this->exec('ROLLBACK');
+            return false;
+        }
+        return true;
     }
 
     /** @return ?array<string, mixed> mundane row + the kingdom's parent_kingdom_id */
@@ -834,13 +918,21 @@ class SurveyResponse
     // Respondent view of a definition
     // -----------------------------------------------------------------------
 
+    /** Does $token open this survey's preview? Never when its preview link is off. */
+    public static function previewTokenMatches(array $survey, string $token): bool
+    {
+        $stored = (string) ($survey['preview_token'] ?? '');
+        return $stored !== '' && hash_equals($stored, $token);
+    }
+
     /**
      * The survey as a respondent may see it (spec §6 `definition`): markdown
      * already rendered, builder-only columns stripped, `randomize` applied, the
      * player's saved draft attached.
      *
      * `$preview` bypasses the audience check for a manager previewing their own
-     * survey; a caller who may not manage it gets Status 3.
+     * survey, or for anyone holding its preview link (`$previewToken`); any
+     * other caller gets Status 3.
      *
      * When the player already answered and may change it (allow_edit, survey
      * still open), `Edit` carries the answers they submitted, for the runner
@@ -851,7 +943,7 @@ class SurveyResponse
      *
      * @return array<string, mixed> QualTest-style envelope + Survey, Pages, Draft, Edit, Eligible, Reason
      */
-    public function definitionForRespondent(int $surveyId, int $uid, bool $preview): array
+    public function definitionForRespondent(int $surveyId, int $uid, bool $preview, string $previewToken = ''): array
     {
         $surveyId = (int) $surveyId;
         $uid = (int) $uid;
@@ -861,7 +953,7 @@ class SurveyResponse
             return ['Status' => 1, 'Error' => 'Survey not found.'];
         }
 
-        if ($preview && !$this->canManageSurvey($uid, $survey)) {
+        if ($preview && !self::previewTokenMatches($survey, $previewToken) && !$this->canManageSurvey($uid, $survey)) {
             return ['Status' => 3, 'Error' => 'You do not have permission to preview this survey.'];
         }
 
@@ -1430,7 +1522,7 @@ class SurveyResponse
      *
      * $creditNotice: the runner showed a bonus-credit line on the data gate
      * before the respondent chose (sharing spec D1). It is stored only on a
-     * non-test Any ORK Data row, and only such a row is ever credited: a
+     * non-test “With my name” row, and only such a row is ever credited: a
      * respondent who was never told a dated credit goes on their record is
      * never given one, live or by a later backfill.
      *
@@ -1603,6 +1695,18 @@ class SurveyResponse
             )) {
                 return $this->rollback('Your answers could not be saved.', 'response_count', $surveyId, $uid);
             }
+
+            // The update above took the survey row's lock, so this reads its
+            // committed state: a survey returned to draft since eligibility()
+            // must not gain a response its owner can then edit out from under
+            // (Survey::returnToDraft).
+            $this->db->Clear();
+            $now = $this->db->DataSet('SELECT status FROM ' . DB_PREFIX . 'survey WHERE survey_id = ' . $surveyId);
+            if ($now && $now->Next() && (string) $now->status === 'draft') {
+                $closed = $this->rollback(self::reasonMessage('closed'), 'returned_to_draft', $surveyId, $uid);
+                $closed['Reason'] = 'closed';
+                return $closed;
+            }
         }
 
         if (!$isTest) {
@@ -1624,7 +1728,7 @@ class SurveyResponse
         }
 
         // Bonus credit (sharing spec §3.5): after the commit, so a credit
-        // problem can never cost the player their response. Only Any ORK Data
+        // problem can never cost the player their response. Only “With my name”
         // chosen after a credit line earns one (D1).
         $credit = 'none';
         if ($notice) {

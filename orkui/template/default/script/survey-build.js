@@ -22,7 +22,8 @@
      .svb-page        a page: inline title + description, then its items
        .svb-items     the sortable list
          .svb-item    one question / section / image
-       .svb-addbtn    "+ Add Element" under the last item of the page
+       .svb-addbtn    "+ Add Element" under the last item of the page, with
+                      a type menu beside it (.svb-typemenu)
      .svb-pagediv     "+ Add page" after the last page
 
    A card that is NOT selected draws itself with SvRender in 'preview' mode —
@@ -33,9 +34,11 @@
    type picker, Required, Duplicate, Delete and a ⋯ menu (show-if, randomize,
    select limits, require-all-rows, rank-all, image).
 
-   Survey-level settings (welcome/thanks copy, audience, schedule, data gate,
-   banner, accent…) live in the LEFT SIDEBAR (.rp-sidebar) as a stack of
-   collapsible .rp-filter-card sections, per spec §7 "Builder".
+   The welcome and thank-you screens are the first and last cards of the
+   canvas (.svb-screen). Every other survey-level setting (audience, schedule,
+   privacy, credit, banner, accent…) is in the settings modal this page shares
+   with the survey list (survey-settings.js); the strip under the header
+   (.svb-facts) says what the headline ones are set to and opens it.
 
    Everything a type can be configured with comes from FIELD_DEFS, which
    mirrors spec §4 key for key. `where` decides whether a key is edited on the
@@ -68,9 +71,14 @@
     var CSRF      = String(CFG.csrf || '');
     var SURVEY_ID = parseInt(CFG.surveyId, 10) || 0;
     var SAVE_MS   = 400;
-    var NARROW    = 900;
 
-    var LOCK_TIP = 'Locked: this survey has been opened. Wording stays editable; structure does not.';
+    /* Field markup shared with the settings modal (survey-settings.js, loaded first). */
+    var FIELDS    = window.SvFields;
+    var LOCK_TIP  = FIELDS.LOCK_TIP;
+    var fieldRow  = FIELDS.fieldRow;
+    var textInput = FIELDS.textInput;
+    var checkRow  = FIELDS.checkRow;
+    var selectRow = FIELDS.selectRow;
 
     /* ---------------------------------------------------------------- state */
 
@@ -83,9 +91,11 @@
     };
 
     var sel       = 0;      // selected question_id, 0 = nothing selected
-    var scopes    = null;   // SurveyAjax/scopes, lazy
-    var managerLabel = '';  // SurveyAjax/scopes manager_label: who manages this survey
-    var creditOn  = false;  // the owner's bonus credit is on (credit_status mine.enabled)
+    var creditOn  = null;   // the owner's bonus credit is on (credit_status mine.enabled); null until known
+    var pre       = null;   // SurveyAjax/preflight: audience size, what stops it opening, may it return to draft
+    var screenOpen = {};    // 'welcome' | 'thanks' -> its card shows the editor
+    var screenText = {};    // WelcomeMd | ThanksMd -> text typed here and not yet confirmed saved
+    var typeMenu   = 0;     // page_id whose type menu is open
     var pending   = {};     // debounce buckets, keyed
     var optBusy   = {};     // option_set key -> { again }: its save is on the wire
     var inflight  = 0;     // every request on the wire
@@ -94,35 +104,14 @@
     var held      = {};     // save key -> { msg, loc }: a value deliberately NOT sent (blank)
     var pwBase    = {};     // question_id -> pairwise options before the save waiting in its debounce
     var reloadingOnPurpose = false; // the author followed a notice's own "Reload the page" link
+    var postSeq   = {};     // save key -> number of its latest request
     var failed    = {};     // save key -> { msg, loc }: a change the server refused / never got
     var idleWaiters = [];   // run once nothing is on the wire (see whenIdle)
-    var events    = null;   // SurveyAjax/event_options, lazy; null = not loaded yet
-    var eventsFailed = false;
     var fileJob   = null;   // what the file input is for
     var sortables = [];     // page + item lists
     var optSorts  = [];     // option rows inside the selected card
     var helpOpen  = {};     // question_id -> the help editor is showing
     var modalOpener  = null; // what to hand focus back to when the modal closes
-
-    /* The data-gate wording the runner shows (survey-take.js CONSENT_*, spec
-       §2). Kept here read-only for the Privacy section so a builder can see
-       exactly what they are asking; the runner remains the single place it is
-       authored, so any change there is repeated here word for word. The "full"
-       option names who will see the respondent's name: every officer level that
-       manages a park or kingdom survey (the server's manager_label), the ORK
-       administrators for an ORK-wide one (consentOptions). */
-    var CONSENT_COPY = {
-        intro:   'Your answers are recorded either way. Choose what the ORK may attach to them:',
-        notice:  'At the end you\'ll choose whether your answers are linked to your profile, kept to your kingdom and years played, or fully anonymous.',
-        full:    'Link my answers to my ORK profile. The {scope} officers and ORK administrators who run this survey, now and in future reigns, will see my name beside my answers, including in exported spreadsheets.',
-        // {managers} is the server's manager_label, the whole management chain.
-        fullChain: 'Link my answers to my ORK profile. {managers} who run this survey, now and in future reigns, will see my name beside my answers, including in exported spreadsheets.',
-        fullOrk: 'Link my answers to my ORK profile. The ORK administrators who run this survey, now and in future administrations, will see my name beside my answers, including in exported spreadsheets.',
-        partial: 'Record only my kingdom and a years-played range, such as 3–5 years. No name, no profile link.',
-        anon:    'Record nothing about me.',
-        credit:  'This survey gives a bonus credit toward your class levels, which will appear on your ORK profile. It is only given when you choose Any ORK Data.',
-        creditMaybe: 'This survey may later give a bonus credit toward your class levels, which would appear on your ORK profile. It is only given when you choose Any ORK Data.'
-    };
 
     /* ------------------------------------------------------------- catalogue */
 
@@ -505,8 +494,6 @@
         return el('.svb-item[data-qid="' + parseInt(questionId, 10) + '"]');
     }
 
-    function narrow() { return window.innerWidth < NARROW; }
-
     /** The disabled attribute + a tip explaining the lock, for structural controls. */
     function lockAttr() {
         return S.locked ? ' disabled data-tip="' + esc(LOCK_TIP) + '"' : '';
@@ -570,7 +557,7 @@
     }
 
     /** SurveyAjax actions that change nothing (a failure loses no work). */
-    var READ_ACTIONS = { get: 1, types: 1, scopes: 1, help: 1, event_options: 1 };
+    var READ_ACTIONS = { get: 1, types: 1, scopes: 1, help: 1, preflight: 1 };
 
     /** Run fn once no request is on the wire (flush() first to include debounced edits). */
     function whenIdle(fn) {
@@ -608,12 +595,13 @@
      * with a Reload link and re-syncs nothing (nothing else would save either).
      */
     function post(action, fields, onOk, onFail, opts) {
-        var body, key, node, keepalive, write, done = false, init;
+        var body, key, node, keepalive, write, turn, done = false, init;
         opts      = opts || {};
         key       = opts.key || '';
         node      = opts.node || null;
         keepalive = !!opts.keepalive;
         write     = !READ_ACTIONS[action];
+        if (key) { turn = postSeq[key] = (postSeq[key] || 0) + 1; }
 
         if (fields instanceof window.FormData) {
             body = fields;
@@ -650,7 +638,9 @@
             var msg;
             finish();
             if (data && parseInt(data.status, 10) === 0) {
-                if (key) {
+                if (key && turn !== postSeq[key]) {
+                    // A newer save of this field is out, or has failed: its mark is not ours to clear.
+                } else if (key) {
                     delete failed[key];
                     if (node && !held[key]) { fieldError(node, ''); }
                 } else if (!READ_ACTIONS[action] || action === 'get') {
@@ -662,7 +652,7 @@
                 return data;
             }
             msg = (data && data.error) || 'That change could not be saved.';
-            if (!opts.noLoss) { markFailed(key, node ? locOf(node) : null, action, msg); }
+            if (!opts.noLoss) { markFailed(key, opts.loc || (node ? locOf(node) : null), action, msg); }
             refreshPill();
             if (data && data.csrf) {
                 csrfNotice();
@@ -686,7 +676,7 @@
                 return null;
             }
             finish();
-            if (!opts.noLoss) { markFailed(key, node ? locOf(node) : null, action, 'The ORK could not be reached.'); }
+            if (!opts.noLoss) { markFailed(key, opts.loc || (node ? locOf(node) : null), action, 'The ORK could not be reached.'); }
             refreshPill();
             // A read that fails loses no edit, so it does not claim one.
             notice(write ? 'The ORK could not be reached. Your last change was not saved.'
@@ -713,11 +703,15 @@
      * opts.node is the field the edit came from: a refusal is drawn beside it.
      */
     function save(key, action, fields, onOk, opts) {
-        var p = pending[key];
+        var p = pending[key], loc;
         if (!p) { p = pending[key] = { action: action, fields: {}, timer: null }; }
         p.action = action;
         p.onOk   = onOk;
         p.node   = (opts && opts.node) || p.node || null;
+        // Taken now: the card may be redrawn before a refusal comes back.
+        // An option list saved from a card already closed goes by its question.
+        loc      = locOf(p.node);
+        p.loc    = (loc && !loc.id ? loc : null) || p.loc || optsLoc(key) || loc;
         p.onFailExtra = (opts && opts.onFail) || p.onFailExtra || null;
         p.onSent = (opts && opts.onSent) || p.onSent || null;
         p.onFail = function (data) {
@@ -730,10 +724,16 @@
         p.timer = window.setTimeout(function () {
             var req;
             delete pending[key];
-            req = post(p.action, p.fields, p.onOk, p.onFail, { key: key, node: p.node });
+            req = post(p.action, p.fields, p.onOk, p.onFail, { key: key, node: p.node, loc: p.loc });
             if (p.onSent) { p.onSent(req); }
         }, SAVE_MS);
         refreshPill();
+    }
+
+    /** Where a question's option list is ('opts:12:choice'), for an edit whose own row has no id yet. */
+    function optsLoc(key) {
+        var m = /^opts:(\d+):(\w+)$/.exec(key);
+        return m ? { qid: parseInt(m[1], 10), pid: 0, selector: '.svb-pw-lines, .svb-opts[data-role="' + m[2] + '"]' } : null;
     }
 
     /**
@@ -746,7 +746,7 @@
             var req;
             if (p.timer) { window.clearTimeout(p.timer); }
             delete pending[key];
-            req = post(p.action, p.fields, p.onOk, p.onFail, { key: key, node: p.node, keepalive: !!keepalive });
+            req = post(p.action, p.fields, p.onOk, p.onFail, { key: key, node: p.node, loc: p.loc, keepalive: !!keepalive });
             if (p.onSent) { p.onSent(req); }
         });
     }
@@ -798,6 +798,14 @@
         S.images    = data.images || [];
         S.locked    = !!data.locked;
         S.editAvailable = data.edit_available !== false;
+        adoptSurvey(null);   // welcome or thank-you text not saved yet stays on screen
+    }
+
+    /** The survey row a save replied with. Text still being typed here is newer than it. */
+    function adoptSurvey(row) {
+        S.survey = row || S.survey;
+        if (screenText.WelcomeMd !== undefined) { S.survey.welcome_md = screenText.WelcomeMd; }
+        if (screenText.ThanksMd !== undefined) { S.survey.thanks_md = screenText.ThanksMd; }
     }
 
     /**
@@ -924,21 +932,20 @@
 
     /**
      * A stable address for a field that survives the canvas being rebuilt:
-     * the card or page it sits in plus a selector inside it. Header and
-     * sidebar fields are addressed by id / data-sv-field.
+     * the card or page it sits in plus a selector inside it. The header title
+     * goes by id, the welcome and thank-you text by data-sv-field.
      */
     function locOf(node) {
-        var canvas = $('svb-canvas'), settings = $('svb-settings');
+        var canvas = $('svb-canvas');
         var item, page, row, oid, sel2 = null, extra = '';
         if (!node || !node.getAttribute) { return null; }
         if (node.id === 'svb-title') { return { id: 'svb-title' }; }
-        if (settings && settings.contains(node)) {
-            if (node.hasAttribute('data-sv-field')) {
-                return { root: 'settings', selector: '[data-sv-field="' + node.getAttribute('data-sv-field') + '"]' };
-            }
-            return node.id ? { id: node.id } : null;
-        }
         if (!canvas || !canvas.contains(node)) { return node.id ? { id: node.id } : null; }
+
+        if (node.hasAttribute('data-sv-field')) {
+            return { root: 'canvas', selector: '[data-sv-field="' + node.getAttribute('data-sv-field') + '"]' };
+        }
+        if (node.closest('.svb-screen')) { return node.id ? { id: node.id } : null; }
 
         item = node.closest('.svb-item');
         page = node.closest('.svb-page');
@@ -982,7 +989,7 @@
         var root;
         if (!loc) { return null; }
         if (loc.id) { return $(loc.id); }
-        if (loc.root === 'settings') { return el(loc.selector, $('svb-settings')); }
+        if (loc.root === 'canvas') { return el(loc.selector, $('svb-canvas')); }
         root = loc.qid ? cardEl(loc.qid)
                        : (loc.pid ? el('.svb-page[data-page="' + loc.pid + '"]') : null);
         if (!root) { return null; }
@@ -1108,67 +1115,6 @@
                '" aria-hidden="true"></i></button>';
     }
 
-    /**
-     * One labelled control. With an id the label points at it; without one the
-     * label WRAPS the control, so nothing here is ever an unlabelled input.
-     */
-    function fieldRow(inner, label, hint, forId) {
-        var body;
-        if (!label) {
-            body = inner;
-        } else if (forId) {
-            body = '<label class="svb-label" for="' + forId + '">' + esc(label) + '</label>' + inner;
-        } else {
-            body = '<label class="svb-label svb-label-wrap"><span>' + esc(label) + '</span>' + inner + '</label>';
-        }
-        return '<div class="svb-field">' + body +
-               (hint ? '<p class="svb-hint">' + esc(hint) + '</p>' : '') + '</div>';
-    }
-
-    function textInput(attrs, value, extra) {
-        return '<input type="' + (attrs.type || 'text') + '" class="sv-input" ' + (extra || '') +
-               (attrs.id ? ' id="' + attrs.id + '"' : '') +
-               (attrs.max ? ' maxlength="' + attrs.max + '"' : '') +
-               (attrs.placeholder ? ' placeholder="' + esc(attrs.placeholder) + '"' : '') +
-               (attrs.min !== undefined && attrs.min !== null ? ' min="' + attrs.min + '"' : '') +
-               (attrs.hi !== undefined && attrs.hi !== null ? ' max="' + attrs.hi + '"' : '') +
-               (attrs.step ? ' step="' + attrs.step + '"' : '') +
-               (attrs.disabled ? ' disabled data-tip="' + esc(LOCK_TIP) + '"' : '') +
-               ' value="' + esc(value === null || value === undefined ? '' : value) + '">';
-    }
-
-    function checkRow(label, checked, extra, disabled, hint) {
-        return '<div class="svb-field svb-field-check">' +
-               '<label class="svb-check">' +
-               '<input type="checkbox" ' + extra + (checked ? ' checked' : '') +
-               (disabled ? ' disabled data-tip="' + esc(LOCK_TIP) + '"' : '') + '>' +
-               '<span>' + esc(label) + '</span></label>' +
-               (hint ? '<p class="svb-hint">' + esc(hint) + '</p>' : '') +
-               '</div>';
-    }
-
-    function selectRow(label, options, value, extra, disabled, hint) {
-        var html = '<select class="sv-select" ' + extra +
-                   (disabled ? ' disabled data-tip="' + esc(LOCK_TIP) + '"' : '') + '>';
-        options.forEach(function (o) {
-            html += '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(value) ? ' selected' : '') + '>' +
-                    esc(o[1]) + '</option>';
-        });
-        html += '</select>';
-        return fieldRow(html, label, hint);
-    }
-
-    /** A labelled radio group; every radio carries `extra` (its data-sv-field), and change saves the checked one. */
-    function radioRow(label, name, options, value, extra, hint) {
-        var html = '<fieldset class="svb-field svb-radios"><legend class="svb-label">' + esc(label) + '</legend>';
-        options.forEach(function (o) {
-            html += '<label class="svb-check svb-radio"><input type="radio" name="' + esc(name) + '" value="' + esc(o[0]) + '" ' + extra +
-                    (String(o[0]) === String(value) ? ' checked' : '') + '><span>' + esc(o[1]) + '</span></label>';
-        });
-        html += (hint ? '<p class="svb-hint">' + esc(hint) + '</p>' : '') + '</fieldset>';
-        return html;
-    }
-
     /** A markdown textarea with the B / I / • / link / image toolbar and a live preview. */
     function mdEditor(id, label, value, dataAttr, hint) {
         var html = '<div class="svb-field svb-md" data-md="' + id + '">';
@@ -1231,11 +1177,8 @@
     function showIfEditor(item, beforeIndex, prefix) {
         var sources = showIfSources(beforeIndex);
         var srcId   = parseInt(item.show_if_question_id, 10) || 0;
-        var optId   = parseInt(item.show_if_option_id, 10) || 0;
-        var src     = srcId ? questionById(srcId) : null;
         var html    = '<div class="svb-showif">';
         var qOpts   = [['0', '— Always shown —']];
-        var oOpts   = [];
 
         sources.forEach(function (q) {
             qOpts.push([String(q.question_id), (q.prompt || 'Untitled question').slice(0, 60)]);
@@ -1247,15 +1190,16 @@
         html += selectRow('Show only when', qOpts, srcId,
             'data-' + prefix + '-field="ShowIfQuestionId"', S.locked || !sources.length);
 
-        if (srcId && src) {
-            optionsOf(src, 'choice').forEach(function (o) {
-                oOpts.push([String(o.option_id), o.label]);
-            });
-            html += selectRow('…is answered', oOpts, optId,
-                'data-' + prefix + '-field="ShowIfOptionId"', S.locked);
-        }
-        html += '</div>';
-        return html;
+        return html + ruleAnswerHtml(item, prefix) + '</div>';
+    }
+
+    /** The "…is answered" menu: the answers of the question the rule reads. */
+    function ruleAnswerHtml(item, prefix) {
+        var src = questionById(parseInt(item.show_if_question_id, 10) || 0);
+        if (!src) { return ''; }
+        return selectRow('…is answered', optionsOf(src, 'choice').map(function (o) {
+            return [String(o.option_id), o.label];
+        }), parseInt(item.show_if_option_id, 10) || 0, 'data-' + prefix + '-field="ShowIfOptionId"', S.locked);
     }
 
     /* --------------------------------------------------------------- canvas */
@@ -1272,6 +1216,7 @@
         if (!canvas) { return; }
         snap = snapFocus();
 
+        html += screenCardHtml('welcome');
         for (i = 0; i < S.pages.length; i++) {
             page = S.pages[i];
             qs   = questionsOfPage(page.page_id);
@@ -1281,7 +1226,8 @@
             html += '<div class="svb-items" data-page="' + parseInt(page.page_id, 10) + '">';
             for (j = 0; j < qs.length; j++) {
                 html += cardHtml(qs[j]);
-                html += addInlineHtml(page.page_id, qs[j].question_id);
+                // The last card needs no "+": Add Element is right under it.
+                if (j < qs.length - 1) { html += addInlineHtml(page.page_id, qs[j].question_id); }
             }
             if (!qs.length) {
                 html += '<p class="svb-page-empty">Nothing on this page yet.</p>';
@@ -1290,13 +1236,18 @@
             html += '<div class="svb-page-foot">' +
                     '<button type="button" class="svb-addbtn" data-act="add-element" data-page="' +
                     parseInt(page.page_id, 10) + '"' + lockAttr() + '>' +
-                    '<i class="fas fa-plus" aria-hidden="true"></i> Add Element</button></div>';
+                    '<i class="fas fa-plus" aria-hidden="true"></i> Add Element</button>' +
+                    '<button type="button" class="svb-addbtn svb-addtype" data-act="add-menu" data-page="' +
+                    parseInt(page.page_id, 10) + '" aria-expanded="' + (typeMenu === parseInt(page.page_id, 10)) + '"' + lockAttr() + '>' +
+                    'Choose a type <i class="fas fa-caret-down" aria-hidden="true"></i></button>' +
+                    (typeMenu === parseInt(page.page_id, 10) && !S.locked ? typeMenuHtml(page.page_id) : '') + '</div>';
             html += '</section>';
         }
 
         html += '<div class="svb-pagediv">' +
                 '<button type="button" class="svb-link svb-addpage" data-act="page-add"' + lockAttr() + '>' +
                 '<i class="fas fa-file-circle-plus" aria-hidden="true"></i> Add page</button></div>';
+        html += screenCardHtml('thanks');
 
         canvas.innerHTML = html;
         els('.svb-autogrow', canvas).forEach(autoGrow);
@@ -1307,6 +1258,63 @@
         renderToc();
         restoreSnap(snap);
         syncMarks();
+    }
+
+    /* ----------------------------------------- welcome and thank-you cards */
+
+    var SCREENS = {
+        welcome: { field: 'WelcomeMd', col: 'welcome_md', img: 'welcome_image_id', imgField: 'WelcomeImageId', job: 'survey-welcome',
+                   icon: 'fa-door-open', title: 'Welcome screen', text: 'Welcome text (markdown)', image: 'Welcome image',
+                   blank: 'No welcome screen. Respondents start on page 1.', add: 'Add a welcome', hint: 'Leave the text and image empty to send respondents straight to page 1.' },
+        thanks:  { field: 'ThanksMd', col: 'thanks_md', img: 'thanks_image_id', imgField: 'ThanksImageId', job: 'survey-thanks',
+                   icon: 'fa-circle-check', title: 'Thank-you screen', text: 'Thank-you text (markdown)', image: 'Thank-you image',
+                   blank: 'Respondents see “Your response has been recorded.”', add: 'Write your own', hint: 'Leave the text empty for the default thank-you.' }
+    };
+
+    /** What respondents see before page 1 or after the last page; click it to edit in place. */
+    function screenCardHtml(key) {
+        var d = SCREENS[key], s = S.survey || {}, open = !!screenOpen[key];
+        var md = String(s[d.col] || ''), url = imageUrl(s[d.img]);
+        var html = '<section class="svb-screen' + (open ? ' svb-screen-open' : '') + '" id="svb-screen-' + key + '" data-screen="' + key + '">' +
+                   '<header class="svb-screen-head"><i class="fas ' + d.icon + '" aria-hidden="true"></i><span class="svb-page-num">' + d.title + '</span>' +
+                   '<button type="button" class="svb-link" id="svb-screenbtn-' + key + '" data-act="screen-toggle" data-screen="' + key + '" aria-expanded="' + open + '">' +
+                   (open ? 'Done' : (md || url ? 'Edit' : d.add)) + '</button></header><div class="svb-screen-body">';
+        if (open) {
+            html += mdEditor('svb-f-' + key, d.text, md, 'data-sv-field="' + d.field + '"', d.hint) + imagePicker(d.image, s[d.img], d.job);
+        } else {
+            if (url) { html += '<img class="svb-screen-img" src="' + esc(url) + '" alt="">'; }
+            html += md ? '<div class="svb-screen-text">' + mdPreviewHtml(md) + '</div>'
+                       : (url ? '' : '<p class="svb-hint">' + d.blank + '</p>');
+        }
+        return html + '</div></section>';
+    }
+
+    function toggleScreen(key, open) {
+        var btn;
+        screenOpen[key] = open;
+        if (!open) { flush(); }
+        renderCanvas();
+        btn = $(open ? 'svb-f-' + key : 'svb-screenbtn-' + key);
+        if (btn) { btn.focus({ preventScroll: true }); }
+    }
+
+    /** Every element type as a tile, so a new card can start as the right one. */
+    function typeMenuHtml(pageId) {
+        return '<div class="svb-typemenu" role="group" aria-label="Element types">' + TYPE_ORDER.map(function (t) {
+            var m = TYPE_META[t] || { label: t, icon: 'fa-question', hint: '' };
+            return '<button type="button" class="svb-typetile" data-act="add-type" data-type="' + esc(t) + '" data-page="' + parseInt(pageId, 10) + '">' +
+                   '<i class="fas ' + m.icon + '" aria-hidden="true"></i><span><span class="svb-typetile-name">' + esc(m.label) + '</span>' +
+                   '<span class="svb-typetile-hint">' + esc(m.hint) + '</span></span></button>';
+        }).join('') + '</div>';
+    }
+
+    function setTypeMenu(pageId) {
+        var was = typeMenu, btn;
+        typeMenu = pageId;
+        renderCanvas();
+        btn = pageId ? el('.svb-typetile', $('svb-canvas'))
+                     : el('[data-act="add-menu"][data-page="' + was + '"]', $('svb-canvas'));
+        if (btn) { btn.focus({ preventScroll: true }); }
     }
 
     /* ------------------------------------------------------------- outline */
@@ -1361,6 +1369,12 @@
                '<span class="svb-toc-text">' + esc(text) + '</span></a>';
     }
 
+    function tocScreenHtml(key) {
+        return '<a class="svb-toc-item" href="#svb-screen-' + key + '" data-screen="' + key + '">' +
+               '<i class="fas ' + SCREENS[key].icon + ' svb-toc-icon" aria-hidden="true"></i>' +
+               '<span class="svb-toc-text">' + SCREENS[key].title + '</span></a>';
+    }
+
     function renderToc() {
         var nav = $('svb-toc');
         var html = '', total = 0, label, page, qs, i, j;
@@ -1370,7 +1384,7 @@
 
         html += '<div class="svb-toc-card">';
         html += '<div class="svb-toc-head"><i class="fas fa-list-ul" aria-hidden="true"></i> Outline</div>';
-        html += '<div class="svb-toc-body">';
+        html += '<div class="svb-toc-body">' + tocScreenHtml('welcome');
 
         if (!total) {
             html += '<p class="svb-toc-empty">No questions yet</p>';
@@ -1389,7 +1403,7 @@
             }
         }
 
-        html += '</div></div>';
+        html += tocScreenHtml('thanks') + '</div></div>';
         nav.innerHTML = html;
 
         markToc();
@@ -1494,6 +1508,11 @@
         var qid, card;
         if (!a) { return; }
         e.preventDefault();
+        if (a.hasAttribute('data-screen')) {
+            card = $('svb-screen-' + a.getAttribute('data-screen'));
+            if (card && card.scrollIntoView) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+            return;
+        }
         qid  = parseInt(a.getAttribute('data-qid'), 10);
         card = cardEl(qid);
         if (card && card.scrollIntoView) { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
@@ -1741,6 +1760,11 @@
                             S.locked || index === 0, '');
             html += moveBtn('opt-down', 1, 'Move this ' + noun.toLowerCase() + ' down',
                             S.locked || index >= count - 1, '');
+        }
+        if (!spec.fixed) {
+            // Phones only (CSS): one button in place of the four controls above and below.
+            html += '<button type="button" class="svb-icon-btn svb-opt-more" data-act="opt-more" aria-expanded="false" aria-label="Move or remove this ' +
+                    noun.toLowerCase() + '"' + lockAttr() + '><i class="fas fa-ellipsis" aria-hidden="true"></i></button>';
         }
         html += iconBtn('opt-remove', 'fa-xmark',
                         spec.fixed ? 'A yes/no question keeps exactly two options' : ('Remove this ' + noun.toLowerCase()),
@@ -2397,13 +2421,20 @@
         node.setAttribute('data-tip', String(node.value || ''));
     }
 
+    /** Show the header's copy of an action, or only the More menu's. */
+    function headerAction(id, shown) {
+        var item = el('.svb-overflow-item[data-for="' + id + '"]');
+        $(id).hidden = !shown;
+        if (item) { item.classList.toggle('svb-narrow-only', shown); }
+    }
+
     function renderHeader() {
         var s       = S.survey || {};
         var status  = String(s.status || 'draft');
         var pill    = $('svb-statuspill');
         var title   = $('svb-title');
         var openBtn = $('svb-openclose');
-        var lockBar = $('svb-lockbar');
+        var icon    = 'fa-paper-plane', label = 'Open survey';
 
         // Never over the author's own text: not while they are in the box, not
         // while a newer title waits in its debounce, not while a blank is held.
@@ -2415,545 +2446,79 @@
             pill.className = 'svb-status-pill svb-status-' + status;
             pill.textContent = status.charAt(0).toUpperCase() + status.slice(1);
         }
-        if (openBtn) {
-            if (status === 'open') {
-                openBtn.innerHTML = '<i class="fas fa-lock" aria-hidden="true"></i> Close survey';
-                openBtn.setAttribute('data-target', 'closed');
-            } else if (status === 'closed' || status === 'archived') {
-                openBtn.innerHTML = '<i class="fas fa-lock-open" aria-hidden="true"></i> Reopen survey';
-                openBtn.setAttribute('data-target', 'open');
-            } else {
-                openBtn.innerHTML = '<i class="fas fa-paper-plane" aria-hidden="true"></i> Open survey';
-                openBtn.setAttribute('data-target', 'open');
-            }
-        }
-        if (lockBar) { lockBar.hidden = !S.locked; }
+        /* The button the survey's state calls for: Preview while it is being
+           written, Results once it has gone out. The other is in More. */
+        headerAction('svb-preview', status === 'draft');
+        headerAction('svb-results', status !== 'draft');
+        if (status === 'open') { icon = 'fa-lock'; label = 'Close survey'; }
+        if (status === 'closed' || status === 'archived') { icon = 'fa-lock-open'; label = 'Reopen survey'; }
+        openBtn.innerHTML = '<i class="fas ' + icon + '" aria-hidden="true"></i> ' + label;
+        openBtn.setAttribute('data-target', status === 'open' ? 'closed' : 'open');
+        openBtn.classList.toggle('svb-primary', status !== 'open');
+        $('svb-lockbar').hidden = !S.locked;
+        $('svb-todraft').hidden = !(pre && pre.can_draft);
+        $('svb-context').hidden = S.locked;
+        renderFacts();
+    }
+
+    /** The headline settings, one button each; every one opens the modal at its section. */
+    function renderFacts() {
+        var box = $('svb-facts'), at = document.activeElement, back;
+        back = box.contains(at) ? at.getAttribute('data-settings') : '';
+        box.innerHTML = window.SvSettings.facts(S.survey || {}, { pre: pre, creditOn: creditOn }).map(function (f) {
+            return '<button type="button" class="svb-fact" data-settings="' + f.section + '" data-tip="' + esc(f.tip) + '">' +
+                   '<i class="fas ' + f.icon + '" aria-hidden="true"></i> ' + esc(f.text) + '</button>';
+        }).join('');
+        if (back) { back = el('[data-settings="' + back + '"]', box); if (back) { back.focus({ preventScroll: true }); } }
     }
 
     function renderAll() {
         renderHeader();
         renderCanvas();
-        renderSettings();
     }
 
-    /* ----------------------------------------------------- settings sidebar */
+    var preSeq = 0;   // bumped by every newer preflight, so a slow old reply is dropped
 
-    /* The survey's settings are the page's left .rp-sidebar, not a drawer: a
-       stack of .rp-filter-card sections whose header is a button that folds the
-       body away. Which ones are open is remembered per survey, and under 900px
-       reports.css stacks the sidebar ABOVE the canvas, so everything starts
-       collapsed there to keep the questions reachable. */
-
-    var SECTION_KEY = 'sv-build-sections-' + SURVEY_ID;
-    var NARROW_MQ   = '(max-width: 900px)';
-
-    function isNarrow() {
-        return !!(window.matchMedia && window.matchMedia(NARROW_MQ).matches);
+    function adoptPreflight(data) {
+        preSeq++;
+        pre = data;
+        renderHeader();
     }
 
-    /* Desktop and narrow are different layouts with different right answers —
-       under 900px the sidebar sits ON TOP of the questions — so each keeps its
-       own record. Sharing one would let a desktop expansion bury the canvas on
-       a phone, which is exactly what the collapsed-by-default rule prevents. */
-    function stateKey(id) {
-        return (isNarrow() ? 'n:' : 'd:') + id;
+    /** Audience size, and whether an opened survey may still go back to draft. */
+    function loadPreflight() {
+        var mine = ++preSeq;
+        var body = new window.FormData();
+        body.append('SurveyId', SURVEY_ID);
+        // Not post(): counting a large audience is slow, and nothing may wait on it.
+        window.fetch(UIR + 'SurveyAjax/preflight', {
+            method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-CSRF-Token': CSRF }
+        }).then(function (r) { return r.json(); }).then(function (data) {
+            if (mine !== preSeq || !data || parseInt(data.status, 10) !== 0) { return; }
+            adoptPreflight(data);
+        })['catch'](function () { /* the strip goes without a number */ });
     }
 
-    /** { 'd:sectionId': true|false }. Absent = the section's default. */
-    function sectionState() {
-        var raw;
-        try {
-            raw = window.localStorage.getItem(SECTION_KEY);
-        } catch (e) {
-            return {};
-        }
-        if (!raw) { return {}; }
-        try {
-            raw = JSON.parse(raw);
-        } catch (e2) {
-            return {};
-        }
-        return (raw && typeof raw === 'object') ? raw : {};
-    }
-
-    function rememberSection(id, open) {
-        var st = sectionState();
-        st[stateKey(id)] = !!open;
-        try {
-            window.localStorage.setItem(SECTION_KEY, JSON.stringify(st));
-        } catch (e) { /* private browsing: the sidebar still works, it just forgets */ }
-    }
-
-    /** Basics and About on desktop, plus Promotion while the survey is still
-        a draft: the banner and share link are how anyone learns the survey
-        exists, so they stay in view until it is opened. Under 900px the
-        settings are their own view (the Questions | Settings switch), so they
-        no longer bury the canvas: Basics opens there too, the rest stay folded. */
-    function sectionOpen(id) {
-        var st  = sectionState();
-        var key = stateKey(id);
-        if (Object.prototype.hasOwnProperty.call(st, key)) { return !!st[key]; }
-        if (id === 'basics') { return true; }
-        if (isNarrow()) { return false; }
-        if (id === 'about') { return true; }
-        return id === 'promotion' && String((S.survey || {}).status || 'draft') === 'draft';
-    }
-
-    /** One collapsible .rp-filter-card. `icon` is a FontAwesome class;
-        `bodyClass` is an optional extra class for the body (rp-about-body). */
-    function section(id, title, icon, body, bodyClass) {
-        var open = sectionOpen(id);
-        return '<div class="rp-filter-card svb-sec" data-sec="' + id + '">' +
-               '<button type="button" class="rp-filter-card-header svb-sec-head" data-sec-toggle="' + id + '"' +
-               ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="svb-sec-' + id + '">' +
-               '<i class="fas ' + icon + '" aria-hidden="true"></i>' +
-               '<span class="svb-sec-title">' + esc(title) + '</span>' +
-               '<i class="fas fa-chevron-down svb-sec-caret" aria-hidden="true"></i>' +
-               '</button>' +
-               '<div class="rp-filter-card-body svb-sec-body' + (bodyClass ? ' ' + bodyClass : '') +
-               '" id="svb-sec-' + id + '"' +
-               (open ? '' : ' hidden') + '>' + body + '</div>' +
-               '</div>';
-    }
-
-    function toggleSection(id) {
-        var card = el('.svb-sec[data-sec="' + id + '"]');
-        var head = card ? el('.svb-sec-head', card) : null;
-        var body = card ? el('.svb-sec-body', card) : null;
-        var open;
-        if (!head || !body) { return; }
-        open = head.getAttribute('aria-expanded') !== 'true';
-        head.setAttribute('aria-expanded', open ? 'true' : 'false');
-        body.hidden = !open;
-        rememberSection(id, open);
-    }
-
-    function renderSettings() {
-        var box = $('svb-settings');
-        var s   = S.survey || {};
-        var html = '';
-        var body, kingdomList;
-        if (!box) { return; }
-
-        /* The sidebar is always on screen now, so a structural renderAll() can
-           land while someone is mid-word in the description or the welcome
-           markdown. Repainting would eat the caret and the un-flushed keystroke,
-           so leave the sidebar alone whenever it holds the focus — the next
-           render after they tab out picks the new state up. */
-        if (box.contains(document.activeElement)) { return; }
-
-        /* Basics — the title lives in the header, inline-editable, so the only
-           thing left here is the description every list and the banner reuse. */
-        html += section('basics', 'Basics', 'fa-circle-info',
-            fieldRow('<textarea class="sv-textarea" id="svb-f-desc" rows="3" maxlength="500" data-sv-field="Description">' +
-                     esc(s.description || '') + '</textarea>',
-                     'Short description',
-                     'Plain text. Shown in lists, the Available Surveys widget and the banner.',
-                     'svb-f-desc'));
-
-        /* Screens */
-        body  = mdEditor('svb-f-welcome', 'Welcome text (markdown)', s.welcome_md, 'data-sv-field="WelcomeMd"',
-                         'Leave blank to send respondents straight to page 1.');
-        body += imagePicker('Welcome image', s.welcome_image_id, 'survey-welcome');
-        body += '<hr class="svb-sec-rule">';
-        body += mdEditor('svb-f-thanks', 'Thank-you text (markdown)', s.thanks_md, 'data-sv-field="ThanksMd"',
-                         'Leave blank for the default thank-you.');
-        body += imagePicker('Thank-you image', s.thanks_image_id, 'survey-thanks');
-        html += section('screens', 'Screens', 'fa-window-maximize', body);
-
-        /* Audience */
-        /* NOT .rp-scope-chip: that chip is authored for the dark navy .rp-header
-           (translucent white on navy) and is unreadable on the light sidebar.
-           The sidebar gets its own chip on the page's own surface tokens. */
-        body  = scopeField(s);
-        if (String(s.scope_type) === 'ork') {
-            kingdomList = (scopes || []).filter(function (x) { return x.scope_type === 'kingdom'; });
-            body += fieldRow(kingdomPicker(s, kingdomList), 'Kingdoms', 'Select none to invite every kingdom.');
-        }
-        /* The account flag is "not retired", not "has played lately" — the
-           label says exactly that, and the attendance rule below is the one
-           that looks at sign-ins. */
-        body += checkRow('Exclude retired accounts', truthy(s.audience_active_only), 'data-sv-field="AudienceActiveOnly"', false,
-                         'Leaves out accounts marked retired. It does not look at attendance; use the rule below for that.');
-        body += fieldRow(textInput({ id: 'svb-f-recent', type: 'number', min: 0, hi: 120, step: 1 },
-                                   parseInt(s.audience_recent_months, 10) || 0,
-                                   'data-sv-field="AudienceRecentMonths" inputmode="numeric"'),
-                         'Attended in the last … months',
-                         '0 = any. Otherwise a player needs a sign-in ' +
-                         (String(s.scope_type) === 'ork' ? 'anywhere' : 'in this ' + (String(s.scope_type) === 'park' ? 'park' : 'kingdom')) +
-                         ' within that many months (up to 120).', 'svb-f-recent');
-        body += fieldRow(eventPickerHtml(s), 'Attended an event',
-                         String(s.scope_type) === 'ork'
-                             ? 'Only players signed in at this event can answer, wherever they play.'
-                             : 'Only players signed in at this event can answer — and that includes visitors from other parks and kingdoms, ' +
-                               'who are otherwise outside this survey\'s scope.', 'svb-f-event');
-        body += fieldRow(textInput({ id: 'svb-f-tenure', type: 'number', min: 0, hi: 1200, step: 1 },
-                                   s.audience_min_tenure_months, 'data-sv-field="AudienceMinTenureMonths" inputmode="numeric"'),
-                         'Minimum months played', '0 lets everyone in scope answer.', 'svb-f-tenure');
-        html += section('audience', 'Audience', 'fa-users', body);
-
-        /* Schedule. Both fields are Flatpickr pickers with altInput on, so the
-           box a builder reads says "September 12, 2026 at 06:00 PM" in the
-           viewer's own clock (seeded from open_ts / close_ts). A save sends
-           the picked instant, which the server stores as its wall time
-           (empty clears the date). initSchedulePickers() attaches them after
-           this HTML lands. */
-        body  = fieldRow(dateField('svb-f-openat', 'OpenAt', s.open_at, 'No opening date set.', s.open_ts),
-                         'Opens', 'A survey never opens by itself — this only stops it being taken early.', 'svb-f-openat');
-        body += fieldRow(dateField('svb-f-closeat', 'CloseAt', s.close_at, 'No closing date set.', s.close_ts),
-                         'Closes', null, 'svb-f-closeat');
-        html += section('schedule', 'Schedule', 'fa-calendar-days', body);
-
-        /* Privacy — the consent wording is fixed, and shown here so the builder
-           knows exactly what the respondent is agreeing to. */
-        body  = checkRow('Ask the data-gate consent question before submitting',
-                         truthy(s.data_gate_enabled), 'data-sv-field="DataGateEnabled"', false,
-                         'Turn this off and every response is stored anonymously.');
-        body += consentQuote(s);
-        if (s.scope_type === 'ork' || s.scope_type === 'kingdom') {
-            var down = s.scope_type === 'ork' ? 'kingdoms' : 'parks';
-            var each = s.scope_type === 'ork' ? 'Each kingdom sees its own players' : 'Each park sees its own players';
-            /* Radios, not a select: in the sidebar a closed select cut the
-               chosen option short ("Each park sees its own pl…"), so the saved
-               setting could not be read without opening it. */
-            body += radioRow('Share results with ' + down, 'svb-results-share',
-                [['none', 'Don’t share'], ['scoped', each], ['all', 'Every ' + down.replace(/s$/, '') + ' sees all results']],
-                s.results_share || 'none', 'data-sv-field="ResultsShare"',
-                'Shared ' + down + ' see charts and stats only — never names, individual responses or the spreadsheet.');
-            /* When the shared levels get them (sharing spec §2). Disabled while
-               nothing is shared; onSettingsInput re-enables it live. */
-            body += radioRow('When shared ' + down + ' see results', 'svb-results-timing',
-                [['ongoing', 'Ongoing — as results come in'], ['after_close', 'After close — 24 hours after the survey ends']],
-                s.results_share_timing || 'after_close',
-                'data-sv-field="ResultsShareTiming"' + ((s.results_share || 'none') === 'none' ? ' disabled' : ''),
-                'The survey ends when you close it or its closing date passes, whichever comes first. Ongoing shared results update in batches of at least 5 responses. Your own results are always live.');
-        }
-        html += section('privacy', 'Privacy', 'fa-user-shield', body);
-
-        /* Bonus credit (sharing-and-credits spec §3.6). The card only opens
-           the shared modal; the owner acts for its own org, and an ORK survey's
-           owner just reads what kingdoms and parks have turned on. */
-        body  = '<p class="svb-hint">Give respondents who choose Any ORK Data a bonus credit toward their class levels, dated the day they answer. It counts for levels only — not attendance or voting — and can be turned off later.</p>';
-        body += '<button type="button" class="sv-btn" id="svb-credit-open"><i class="fas fa-award" aria-hidden="true"></i> ' +
-                '<span id="svb-credit-label">' + esc(creditButtonLabel()) + '</span></button>';
-        html += section('credit', 'Bonus credit', 'fa-award', body);
-
-        /* Promotion */
-        body  = checkRow('Promote with a site banner', truthy(s.show_banner), 'data-sv-field="ShowBanner"', false,
-                         'Shows a dismissible strip at the top of every page for everyone in scope.');
-        body += fieldRow('<div class="svb-sharelink">' +
-                         '<input type="text" class="sv-input" id="svb-f-share" readonly value="' + esc(shareLink()) + '">' +
-                         '<button type="button" class="sv-btn" data-act="share-copy" data-tip="Copy the share link" aria-label="Copy the share link">' +
-                         '<i class="fas fa-link" aria-hidden="true"></i></button></div>',
-                         'Share link', null, 'svb-f-share');
-        html += section('promotion', 'Promotion', 'fa-bullhorn', body);
-
-        /* Experience */
-        body  = checkRow('Show a progress bar', truthy(s.show_progress), 'data-sv-field="ShowProgress"', false);
-        body += checkRow('Let respondents resume a part-finished survey', truthy(s.allow_resume), 'data-sv-field="AllowResume"', false);
-        body += S.editAvailable === false
-            ? checkRow('Allow respondents to change their answers before the survey closes', false, 'data-sv-field="AllowEdit" disabled', false,
-                       'Not available on this ORK yet: its administrators need to set a survey edit secret (SURVEY_EDIT_SECRET) in the server configuration.')
-            : checkRow('Allow respondents to change their answers before the survey closes', truthy(s.allow_edit), 'data-sv-field="AllowEdit"', false,
-                         'Responses can be reopened from the survey link until it closes. While open, the server keeps a private link from each response to its player, removed once the survey closes. If results are shared while the survey is open, an edit can change the shared totals by one person\'s answers. Responses sent before this was turned on can\'t be changed.');
-        body += fieldRow('<div class="svb-color"><input type="color" class="svb-color-input" id="svb-f-accent" data-sv-field="AccentColor" value="' +
-                         esc(s.accent_color || '#2c5282') + '">' +
-                         '<button type="button" class="sv-btn" data-act="accent-clear">Use the ORK default</button></div>',
-                         'Accent colour', null, 'svb-f-accent');
-        html += section('experience', 'Experience', 'fa-wand-magic-sparkles', body);
-
-        /* About This Tool — the standard sidebar closer on every rp-* page.
-           It folds like every section above it: under 900px the sidebar sits
-           ON TOP of the canvas, and ~250px of static prose between the
-           settings and the first question is 250px of scrolling before a
-           builder reaches their own survey. Open by default on desktop,
-           collapsed by default once it is in the way. */
-        body  = '<p>Click any card on the canvas to edit it where it sits. <strong>Add Element</strong> starts a new question; its Type menu turns it into any of the twelve question types, a section or an image.</p>' +
-                '<p>Every change saves itself — the pill beside the header actions says when.</p>' +
-                '<p>Opening a survey <strong>locks its structure</strong>: questions, options and pages stop moving so the answers stay comparable. Wording stays editable for good.</p>' +
-                '<p><button type="button" class="svb-link" data-act="help">Open the full guide</button></p>';
-        html += section('about', 'About This Tool', 'fa-book-open', body, 'rp-about-body');
-
-        destroySchedulePickers();
-        box.innerHTML = html;
-        initSchedulePickers();
-        initScopePicker();
-        if (eventsFailed) { fillEventPicker(); }
-        syncMarks();
-    }
-
-    /**
-     * The three consent options exactly as the runner words them for this
-     * survey. {scope} is the scope's name; a name that already starts with
-     * "The" ("The Kingdom of …") replaces the copy's own "The" instead of
-     * doubling it.
-     */
-    function consentOptions(s) {
-        // Until `scopes` lands there is no real name: read as the runner does
-        // with no label ("The survey's officers…"), not "The Kingdom officers…".
-        var name = scopes === null ? 'survey\'s' : scopeName(s);
-        var full = String(s.scope_type) === 'ork'
-            ? CONSENT_COPY.fullOrk
-            : managerLabel
-            ? CONSENT_COPY.fullChain.replace('{managers}', managerLabel)
-            : (/^the\s/i.test(name)
-                ? CONSENT_COPY.full.replace('The {scope}', name)
-                : CONSENT_COPY.full.replace('{scope}', name));
-        return [
-            ['Any ORK Data', full],
-            ['My Kingdom and How Long I\'ve Been Playing', CONSENT_COPY.partial],
-            ['Anonymous Only', CONSENT_COPY.anon]
-        ];
-    }
-
-    /* The consent wording is fixed in the runner (survey-take.js) and repeated
-       here read-only, so a builder can see exactly what they are asking. */
-    function consentQuote(s) {
-        var opts = consentOptions(s), i, html;
-        html = '<div class="svb-consent-quote"><span class="svb-label">Before the first question, respondents read</span>' +
-               '<p class="svb-consent-lead">“' + esc(CONSENT_COPY.notice) + '”</p>' +
-               '<span class="svb-label">At the end they are asked</span>' +
-               '<p class="svb-consent-lead">' + esc(CONSENT_COPY.intro) + '</p><ul>';
-        for (i = 0; i < opts.length; i++) {
-            html += '<li><strong>' + esc(opts[i][0]) + '</strong> — ' + esc(opts[i][1]) + '</li>';
-        }
-        /* The credit line is conditional, so it gets its own label like the two
-           parts above rather than sitting under the last option as if it were
-           part of it. */
-        return html + '</ul><span class="svb-label svb-consent-credit-label">Shown when this survey gives the respondent a credit</span>' +
-               '<p class="svb-consent-lead">' + esc(CONSENT_COPY.credit) + '</p>' +
-               '<span class="svb-label svb-consent-credit-label">Shown otherwise (only respondents told about credits are ever given one)</span>' +
-               '<p class="svb-consent-lead">' + esc(CONSENT_COPY.creditMaybe) + '</p></div>';
-    }
-
-    /* The scope is a select while the survey is a draft that has never opened
-       and the editor has somewhere else to put it; otherwise the chip. Moving
-       an opened survey would change who sees data players consented to under
-       the old org's name, so the server refuses it and the hint says to clone.
-       The options are the editor's own manageable scopes (SurveyAjax/scopes),
-       so nobody can aim a survey at an org they do not hold; the current scope
-       is kept in the list even when it is not among them (an admin moved it). */
-    function scopeField(s) {
-        var cur  = String(s.scope_type) + ':' + (parseInt(s.scope_id, 10) || 0);
-        var list = scopes || [];
-        var chip = '<span class="svb-scope-chip"><i class="fas ' + esc(scopeIcon(s.scope_type)) + '" aria-hidden="true"></i> ' +
-                   esc(scopeName(s)) + '</span>';
-        var opts;
-        if (S.locked || String(s.status) !== 'draft' || list.length < 2) {
-            return '<div class="svb-field"><span class="svb-label">Scope</span>' + chip +
-                   (S.locked ? '<p class="svb-hint">Scope is fixed once a survey has opened. Clone it to run it elsewhere.</p>' : '') +
-                   '</div>';
-        }
-        // A flat list here; initScopePicker() regroups it by kingdom and adds
-        // the filter box once the sidebar is in the page.
-        opts = list.map(function (sc) { return [sc.scope_type + ':' + (parseInt(sc.scope_id, 10) || 0), sc.name]; });
-        if (!opts.some(function (o) { return o[0] === cur; })) { opts.unshift([cur, scopeName(s)]); }
-        return selectRow('Scope', opts, cur, 'data-sv-field="Scope" id="svb-f-scope"', false,
-                         'Who this survey is for, and whose officers manage it. It can change until the survey opens.');
-    }
-
-    /** Group the scope select by kingdom and give a long list its filter box (survey-scope-picker.js). */
-    function initScopePicker() {
-        var sel = $('svb-f-scope');
-        if (sel && window.SvScopePicker && scopes && scopes.length) {
-            window.SvScopePicker.attach(sel, scopes);
-        }
-    }
-
-    function scopeIcon(type) {
-        if (String(type) === 'park') { return 'fa-campground'; }
-        if (String(type) === 'ork') { return 'fa-globe'; }
-        return 'fa-crown';
-    }
-
-    /** The scope's real name once `scopes` has landed, its type word until then. */
-    function scopeName(s) {
-        var i, sc;
-        for (i = 0; i < (scopes || []).length; i++) {
-            sc = scopes[i];
-            if (sc.scope_type === s.scope_type && parseInt(sc.scope_id, 10) === parseInt(s.scope_id, 10)) {
-                return sc.name;
-            }
-        }
-        if (String(s.scope_type) === 'park') { return 'Park'; }
-        if (String(s.scope_type) === 'ork') { return 'All of Amtgard'; }
-        return 'Kingdom';
-    }
-
-    function shareLink() {
-        var btn = $('svb-copylink');
-        return btn ? (btn.getAttribute('data-link') || '') : '';
-    }
-
-    function kingdomPicker(s, list) {
-        var chosen = {};
-        var raw = s.audience_kingdom_ids;
-        var html = '', i;
-        if (typeof raw === 'string' && raw !== '') {
-            try { raw = JSON.parse(raw); } catch (e) { raw = []; }
-        }
-        if (Array.isArray(raw)) { raw.forEach(function (id) { chosen[parseInt(id, 10)] = true; }); }
-
-        if (!list.length) { return '<p class="svb-hint">Loading kingdoms…</p>'; }
-        html += '<select class="sv-select svb-multi" id="svb-f-kingdoms" multiple size="8" data-sv-field="AudienceKingdomIds">';
-        for (i = 0; i < list.length; i++) {
-            html += '<option value="' + parseInt(list[i].scope_id, 10) + '"' +
-                    (chosen[parseInt(list[i].scope_id, 10)] ? ' selected' : '') + '>' + esc(list[i].name) + '</option>';
-        }
-        html += '</select>';
-        return html;
-    }
-
-    /**
-     * The "attended an event" audience picker. The empty option means no
-     * event rule (anyone in scope); the list is SurveyAjax/event_options,
-     * which always includes the saved occurrence even when it is old.
-     */
-    function eventPickerHtml(s) {
-        var cur  = parseInt(s.audience_event_calendardetail_id, 10) || 0;
-        var html = '<select class="sv-select" id="svb-f-event" data-sv-field="AudienceEventCalendardetailId"' +
-                   (events === null && !eventsFailed ? ' disabled' : '') + '>';
-        html += eventOptionsHtml(cur);
-        return html + '</select>';
-    }
-
-    function eventOptionsHtml(cur) {
-        var html = '<option value=""' + (cur ? '' : ' selected') + '>Any player in scope</option>';
-        var seen = false;
-        if (events === null) {
-            return html + (cur ? '<option value="' + cur + '" selected>' +
-                   (eventsFailed ? 'The saved event (the list could not load)' : 'Loading events…') + '</option>' : '');
-        }
-        events.forEach(function (ev) {
-            var id = parseInt(ev.event_calendardetail_id, 10) || 0;
-            if (!id) { return; }
-            if (id === cur) { seen = true; }
-            html += '<option value="' + id + '"' + (id === cur ? ' selected' : '') + '>' + esc(ev.label) + '</option>';
-        });
-        if (cur && !seen) { html += '<option value="' + cur + '" selected>The saved event</option>'; }
-        return html;
-    }
-
-    /** Fill the picker in place once the list lands — never a sidebar repaint. */
-    function fillEventPicker() {
-        var node = $('svb-f-event');
-        var cur  = parseInt((S.survey || {}).audience_event_calendardetail_id, 10) || 0;
-        if (!node) { return; }
-        if (document.activeElement === node) { return; }
-        node.innerHTML = eventOptionsHtml(cur);
-        node.disabled  = events === null && !eventsFailed;
-        fieldError(node, eventsFailed ? 'The event list could not load. Reload the page to choose an event.' : '', true);
-    }
-
-    function loadEvents() {
-        function failed() {
-            events = null;
-            eventsFailed = true;
-            fillEventPicker();
-        }
-        post('event_options', { SurveyId: SURVEY_ID }, function (data) {
-            events = data.events || [];
-            eventsFailed = false;
-            fillEventPicker();
-        }, failed).then(function () {
-            // A network error, an expired token or session resolve without
-            // reaching onFail — the picker must not sit on "Loading events…".
-            if (events === null && !eventsFailed) { failed(); }
-        });
-    }
-
-    /* --------------------------------------------------------- date helpers */
-
-    /* A raw <input type="datetime-local"> shows "2026-09-12T18:00", which is
-       not how this project writes a date to a human (see the Flatpickr
-       altInput/altFormat pairing every other date field in the app uses).
-       Flatpickr paints a readable twin over the real input; what is saved is
-       the picked instant (dateFieldValue), never the viewer-local string. */
-
-    var FP_SQL    = 'Y-m-d H:i:S';
-    var FP_PRETTY = 'F j, Y \\a\\t h:i K';
-    var schedFps  = [];
-
-    /** The real (Flatpickr-backed) datetime input for a schedule field, plus
-        the clear button that replaces the native datetime-local one. ts is the
-        stored wall time as an instant (open_ts / close_ts): the picker is
-        seeded from it so it shows the viewer's own clock, like the runner. */
-    function dateField(id, field, value, placeholder, ts) {
-        return '<div class="svb-daterow">' +
-               '<input type="text" class="sv-input svb-date" id="' + id + '"' +
-               ' data-sv-field="' + field + '" autocomplete="off"' +
-               (typeof ts === 'number' && isFinite(ts) ? ' data-ts="' + ts + '"' : '') +
-               ' placeholder="' + esc(placeholder) + '"' +
-               ' value="' + esc(value ? String(value) : '') + '">' +
-               '<button type="button" class="svb-link svb-date-clear" data-act="date-clear"' +
-               ' data-field="' + field + '"' +
-               (value ? '' : ' disabled') + '>' +
-               '<i class="fas fa-xmark" aria-hidden="true"></i> Clear</button>' +
-               '</div>';
-    }
-
-    /** Enable / disable the Clear button beside a schedule input. */
-    function dateClearSync(input, hasValue) {
-        var row = input && input.closest ? input.closest('.svb-daterow') : null;
-        var clr = row ? row.querySelector('.svb-date-clear') : null;
-        if (clr) { clr.disabled = !hasValue; }
-    }
-
-    /** What a schedule input sends: the picked instant (epoch seconds), '' when
-        empty; the raw string only without Flatpickr (the server takes both). */
-    function dateFieldValue(node) {
-        var fp = node._flatpickr, d;
-        if (!fp) { return node.value; }
-        d = fp.selectedDates && fp.selectedDates[0];
-        return d ? String(Math.floor(d.getTime() / 1000)) : '';
-    }
-
-    /* Flatpickr hangs its calendar off document.body, so a sidebar repaint
-       that only replaced innerHTML would leak one calendar per render. */
-    function destroySchedulePickers() {
-        var i;
-        for (i = 0; i < schedFps.length; i++) {
-            try { schedFps[i].destroy(); } catch (e) { /* already gone */ }
-        }
-        schedFps = [];
-    }
-
-    function initSchedulePickers() {
-        var ids = ['svb-f-openat', 'svb-f-closeat'], i, node, fp, ts;
-        if (typeof window.flatpickr !== 'function') { return; }
-        for (i = 0; i < ids.length; i++) {
-            node = $(ids[i]);
-            if (!node) { continue; }
-            ts = parseInt(node.getAttribute('data-ts') || '', 10);
-            fp = window.flatpickr(node, {
-                /* The instant, not the server's zone-less string: Flatpickr
-                   would read that as the viewer's local time. */
-                defaultDate:   isFinite(ts) ? new Date(ts * 1000) : null,
-                enableTime:    true,
-                dateFormat:    FP_SQL,
-                altInput:      true,
-                altFormat:     FP_PRETTY,
-                altInputClass: 'sv-input svb-date svb-date-alt',
-                time_24hr:     false,
-                allowInput:    false,
-                /* The calendar hangs off <body>, outside this module's markup.
-                   The class is how survey-build.css reaches it to give the day
-                   cells and the month arrows a 44px tap target on touch without
-                   resizing every other ORK date field on the site. */
-                onReady: function (dates, str, inst) {
-                    if (inst.calendarContainer) { inst.calendarContainer.classList.add('svb-fp'); }
+    function openSettings(section, fromStrip) {
+        // The strip is redrawn while the modal is up, so its button is found again on close.
+        var from = fromStrip ? section : '';
+        flush();
+        whenIdle(function () {
+            window.SvSettings.open({
+                surveyId: SURVEY_ID, section: section || 'basics', pre: pre,
+                opener: function () { return el('#svb-facts [data-settings="' + from + '"]') || $('svb-settingsbtn'); },
+                data: { survey: S.survey, locked: S.locked, edit_available: S.editAvailable },
+                onSurvey: function (row) {
+                    adoptSurvey(row);
+                    // A title typed in the modal settles a blank one held here.
+                    if (held['survey:Title'] && S.survey.title) { releaseHold('survey:Title', $('svb-title')); }
+                    renderHeader();
                 },
-                /* The Clear button follows the value as it changes, not on
-                   the next sidebar repaint. */
-                onChange: function (dates, str, inst) {
-                    dateClearSync(inst.input, !!dates.length);
-                }
+                onPreflight: adoptPreflight,
+                onCredit: function (on) { creditOn = on; renderFacts(); },
+                onClose: function (did) { loadScopes(); if (did) { loadPreflight(); } }
             });
-            /* Flatpickr copies the placeholder onto the alt input at build
-               time only, so restate it for the empty state. */
-            if (fp.altInput) { fp.altInput.placeholder = node.placeholder; }
-            schedFps.push(fp);
-        }
+        });
     }
 
     /* ------------------------------------------------------------- markdown */
@@ -3163,40 +2728,23 @@
                 refreshCard(q.question_id);
             });
         } else if (job === 'survey-welcome' || job === 'survey-thanks') {
-            post('update', job === 'survey-welcome'
-                ? { SurveyId: SURVEY_ID, WelcomeImageId: data.image_id }
-                : { SurveyId: SURVEY_ID, ThanksImageId: data.image_id }, function (r) {
-                S.survey = r.survey || S.survey;
-                renderSettings();
-                refreshImagePicker(job);
-            });
+            saveScreenImage(job, data.image_id);
         } else if (job.indexOf('md:') === 0) {
             area = $(job.slice(3));
             if (area) { insertAtCursor(area, '\n![](' + data.url + ')\n'); }
         }
     }
 
-    /* renderSettings() leaves the sidebar alone while it holds focus, and it
-       does right after Upload / Remove is clicked. Swap just this image slot
-       (thumbnail + Remove) so the change shows now; focus moves to the slot's
-       Upload / Replace button since the one clicked may be gone. */
-    function refreshImagePicker(job) {
-        var s = S.survey || {};
-        var btn = el('#svb-settings [data-upload="' + job + '"]');
-        var field = btn ? btn.closest('.svb-field') : null;
-        var hadFocus, wrap, next;
-        if (!field) { return; }
-        hadFocus = field.contains(document.activeElement);
-        wrap = document.createElement('div');
-        wrap.innerHTML = job === 'survey-welcome'
-            ? imagePicker('Welcome image', s.welcome_image_id, 'survey-welcome')
-            : imagePicker('Thank-you image', s.thanks_image_id, 'survey-thanks');
-        next = wrap.firstChild;
-        field.parentNode.replaceChild(next, field);
-        if (hadFocus) {
-            btn = next.querySelector('[data-upload]');
-            if (btn) { btn.focus(); }
-        }
+    function saveScreenImage(job, imageId) {
+        var key = job === 'survey-welcome' ? 'welcome' : 'thanks', fields = { SurveyId: SURVEY_ID };
+        fields[SCREENS[key].imgField] = imageId;
+        post('update', fields, function (r) {
+            var btn;
+            adoptSurvey(r.survey);
+            renderCanvas();
+            btn = el('[data-upload="' + job + '"]', $('svb-canvas'));
+            if (btn && document.activeElement === document.body) { btn.focus({ preventScroll: true }); }
+        });
     }
 
     function clearImage(job) {
@@ -3209,13 +2757,7 @@
                 refreshCard(q.question_id);
             });
         } else if (job === 'survey-welcome' || job === 'survey-thanks') {
-            post('update', job === 'survey-welcome'
-                ? { SurveyId: SURVEY_ID, WelcomeImageId: 0 }
-                : { SurveyId: SURVEY_ID, ThanksImageId: 0 }, function (r) {
-                S.survey = r.survey || S.survey;
-                renderSettings();
-                refreshImagePicker(job);
-            });
+            saveScreenImage(job, 0);
         }
     }
 
@@ -4172,18 +3714,20 @@
         });
     }
 
-    /** "+ Add Element" — a starter single-choice card, selected, prompt focused. */
-    function addElement(pageId, afterQuestionId) {
+    /** "+ Add Element" — a starter card (single choice unless a type was picked), selected, prompt focused. */
+    function addElement(pageId, afterQuestionId, type) {
         if (!pageId) { notice('This survey has no pages yet.', 'error'); return; }
         post('question_add', {
             SurveyId:        SURVEY_ID,
             PageId:          pageId,
-            Type:            STARTER_TYPE,
+            Type:            type || STARTER_TYPE,
             AfterQuestionId: afterQuestionId || ''
         }, function (data) {
             var fresh = data.question;
             if (!fresh) { reload(); return; }
             if (sel) { settleCard(sel); }
+            notice('');       // "not ready to open" is about the survey as it was
+            typeMenu = 0;
             placeQuestion(fresh, afterQuestionId || 0);
             sel = parseInt(fresh.question_id, 10);
             renderCanvas();
@@ -4538,6 +4082,8 @@
         }
         // A click inside the editor must not bounce the selection around.
         if (e.target.closest && e.target.closest('.svb-edit')) { return; }
+        item = e.target.closest ? e.target.closest('.svb-screen:not(.svb-screen-open)') : null;
+        if (item) { e.preventDefault(); toggleScreen(item.getAttribute('data-screen'), true); return; }
         item = e.target.closest ? e.target.closest('.svb-item') : null;
         if (item) {
             e.preventDefault();
@@ -4558,7 +4104,7 @@
     function handleAct(btn) {
         var act  = btn.getAttribute('data-act');
         var q    = questionById(sel);
-        var qid, pid, wrap, row, more, cmd, area, job, fields;
+        var qid, pid, wrap, row, more, cmd, area, job;
 
         if (btn.hasAttribute('data-md-cmd')) {
             cmd  = btn.getAttribute('data-md-cmd');
@@ -4579,6 +4125,30 @@
             case 'add-element':
                 addElement(parseInt(btn.getAttribute('data-page'), 10),
                            parseInt(btn.getAttribute('data-after'), 10) || 0);
+                break;
+
+            case 'add-menu':
+                pid = parseInt(btn.getAttribute('data-page'), 10);
+                setTypeMenu(typeMenu === pid ? 0 : pid);
+                break;
+
+            case 'add-type':
+                addElement(parseInt(btn.getAttribute('data-page'), 10), 0, btn.getAttribute('data-type'));
+                break;
+
+            case 'screen-toggle':
+                toggleScreen(btn.getAttribute('data-screen'), !screenOpen[btn.getAttribute('data-screen')]);
+                break;
+
+            case 'opt-more':
+                row = btn.closest('.svb-optrow');
+                more = !row.classList.contains('svb-opt-open');
+                els('.svb-opt-open', row.parentNode).forEach(function (n) {
+                    n.classList.remove('svb-opt-open');
+                    el('.svb-opt-more', n).setAttribute('aria-expanded', 'false');
+                });
+                row.classList.toggle('svb-opt-open', more);
+                btn.setAttribute('aria-expanded', more ? 'true' : 'false');
                 break;
 
             case 'help-add':
@@ -4724,46 +4294,6 @@
                 });
                 break;
 
-            case 'share-copy':
-                copyLink(shareLink());
-                break;
-
-            case 'help':
-                openHelp();
-                break;
-
-            case 'date-clear':
-                fields = {};
-                fields.SurveyId = SURVEY_ID;
-                fields[btn.getAttribute('data-field')] = '';
-                /* Empty the picker here: renderSettings() below skips the
-                   sidebar while it holds focus, and it does after this click.
-                   clear(false) skips onChange, so no second save goes out. */
-                (function (inp) {
-                    if (inp && inp._flatpickr) { inp._flatpickr.clear(false); } else if (inp) { inp.value = ''; }
-                }(el('.svb-date[data-sv-field="' + btn.getAttribute('data-field') + '"]')));
-                btn.disabled = true;
-                /* A pick still waiting in its debounce would land after this
-                   and put the date back. */
-                if (pending['survey:' + btn.getAttribute('data-field')]) {
-                    window.clearTimeout(pending['survey:' + btn.getAttribute('data-field')].timer);
-                    delete pending['survey:' + btn.getAttribute('data-field')];
-                    refreshPill();
-                }
-                post('update', fields, function (r) {
-                    S.survey = r.survey || S.survey;
-                    renderSettings();
-                });
-                break;
-
-            case 'accent-clear':
-                S.survey.accent_color = null;
-                post('update', { SurveyId: SURVEY_ID, AccentColor: '' }, function (r) {
-                    S.survey = r.survey || S.survey;
-                    renderSettings();
-                });
-                break;
-
             default:
                 break;
         }
@@ -4777,6 +4307,7 @@
         if (t.classList && t.classList.contains('svb-autogrow')) { autoGrow(t); }
         if (t.classList && t.classList.contains('svb-md-input')) { refreshMdPreview(t); }
 
+        if (t.hasAttribute('data-sv-field')) { saveScreenText(t); return; }
         if (t.hasAttribute('data-q-field') && q) {
             key = t.getAttribute('data-q-field');
             saveQuestionField(q, key, t);
@@ -4995,6 +4526,12 @@
             if (/^(Arrow|Page|Home|End)/.test(e.key) || e.key.length === 1) { typeKeyNav = true; }
         }
 
+        if (e.key === 'Escape' && !confirmOpen()) {
+            item = t.closest('.svb-screen-open');
+            if (item) { e.preventDefault(); toggleScreen(item.getAttribute('data-screen'), false); return; }
+            if (t.closest('.svb-typemenu')) { e.preventDefault(); setTypeMenu(0); return; }
+        }
+
         // Escape closes the open card and hands the keyboard to it (never to
         // <body>). While the confirm strip is asking, Escape belongs to it.
         if (e.key === 'Escape' && sel && !confirmOpen()) {
@@ -5044,24 +4581,81 @@
     var FIELD_COLUMNS = {
         Prompt:           ['prompt'],
         HelpMd:           ['help_md'],
-        Required:         ['required'],
-        ShowIfQuestionId: ['show_if_question_id', 'show_if_option_id'],
-        ShowIfOptionId:   ['show_if_question_id', 'show_if_option_id']
+        Required:         ['required']
     };
 
+    /**
+     * A card's or page's skip rule. Its two menus are one rule, saved whole
+     * under one key ('q:12:ShowIf'), and S takes the pick at once so a redraw
+     * before the reply still shows it.
+     */
+    function pickRule(prefix, row, key, node) {
+        if (key === 'ShowIfQuestionId') {
+            row.show_if_question_id = parseInt(node.value, 10) || null;
+            row.show_if_option_id   = firstOptionOf(node.value) || null;
+            syncRuleMenus(prefix, row, node.closest('.svb-showif'));
+        } else {
+            row.show_if_option_id = parseInt(node.value, 10) || null;
+        }
+        saveRule(prefix, row, node);
+    }
+
+    /** Make both menus show the rule S holds, touching only what differs: the author may be in one. */
+    function syncRuleMenus(prefix, row, box) {
+        var src = box ? el('[data-' + prefix + '-field="ShowIfQuestionId"]', box) : null;
+        var ans = box ? el('[data-' + prefix + '-field="ShowIfOptionId"]', box) : null;
+        var tmp = document.createElement('div'), want, had;
+        function shown(n) { return n ? n.value + '|' + els('option', n).map(function (o) { return o.value; }).join() : ''; }
+        if (!src) { return; }
+        if (src.value !== String(row.show_if_question_id || 0)) { src.value = String(row.show_if_question_id || 0); }
+        tmp.innerHTML = ruleAnswerHtml(row, prefix);
+        want = el('select', tmp);
+        if (shown(ans) === shown(want)) { return; }
+        had = ans && document.activeElement === ans;
+        if (ans) { ans.closest('.svb-field').remove(); }
+        if (tmp.firstChild) { box.appendChild(tmp.firstChild); }
+        if (had) { (want || src).focus({ preventScroll: true }); }
+    }
+
+    var ruleSeq = {};   // save key -> number of its latest save; an older reply is dropped
+
+    function saveRule(prefix, row, node) {
+        var isQ = prefix === 'q', id = parseInt(isQ ? row.question_id : row.page_id, 10);
+        var bucket = prefix + ':' + id + ':ShowIf';
+        var fields = { ShowIfQuestionId: row.show_if_question_id || 0, ShowIfOptionId: row.show_if_option_id || 0 };
+        var mine = ruleSeq[bucket] = (ruleSeq[bucket] || 0) + 1;
+        fields[isQ ? 'QuestionId' : 'PageId'] = id;
+        save(bucket, isQ ? 'question_update' : 'page_update', fields, function (data) {
+            var fresh = isQ ? data.question : data.page, cur = isQ ? questionById(id) : pageById(id);
+            var box;
+            if (!fresh || !cur || mine !== ruleSeq[bucket]) { return; }
+            cur.show_if_question_id = fresh.show_if_question_id;
+            cur.show_if_option_id   = fresh.show_if_option_id;
+            box = isQ ? el('.svb-showif', cardEl(id) || document.createElement('i'))
+                      : el('.svb-page-more[data-page="' + id + '"] .svb-showif');
+            if (box) {
+                els('select', box).forEach(function (n) { fieldError(n, ''); });
+                syncRuleMenus(prefix, cur, box);
+            }
+            if (!isQ) { refreshPageChip(cur); }   // an open question card has no chip
+        }, { node: node });
+    }
+
+    function refreshPageChip(page) {
+        var title = el('.svb-page[data-page="' + parseInt(page.page_id, 10) + '"] .svb-page-head [data-p-field="Title"]');
+        var old   = title ? el('.svb-chip-showif', title.closest('.svb-page-head')) : null;
+        if (old) { old.remove(); }
+        if (title) { title.insertAdjacentHTML('afterend', showIfChip(page)); }
+    }
+
     function saveQuestionField(q, key, node) {
+        if (key === 'ShowIfQuestionId' || key === 'ShowIfOptionId') { pickRule('q', q, key, node); return; }
         var fields = { QuestionId: q.question_id };
         var bucket = 'q:' + q.question_id + ':' + key;
         var qid    = parseInt(q.question_id, 10);
         if (node.type === 'checkbox') {
             fields[key] = node.checked ? 1 : 0;
             if (key === 'Required') { q.required = node.checked ? 1 : 0; }
-        } else if (key === 'ShowIfQuestionId') {
-            fields.ShowIfQuestionId = node.value;
-            fields.ShowIfOptionId   = firstOptionOf(node.value);
-        } else if (key === 'ShowIfOptionId') {
-            fields.ShowIfQuestionId = q.show_if_question_id || 0;
-            fields.ShowIfOptionId   = node.value;
         } else {
             // A blank prompt is refused by the domain, so it is never sent:
             // hold it with an inline hint until the next real character, and
@@ -5087,43 +4681,24 @@
             if (fresh && cur && !pending[bucket] && !held[bucket]) {
                 (FIELD_COLUMNS[key] || []).forEach(function (c) { cur[c] = fresh[c]; });
             }
-            if (key === 'ShowIfQuestionId' || key === 'ShowIfOptionId') {
-                // The condition changed which controls the menu needs, and the
-                // card's chip; redraw, then put the menu back where it was.
-                refreshCard(qid);
-                wireOptionSortables();
-                openMore(qid, '[data-q-field="' + key + '"]');
-            }
         }, { node: node });
     }
 
     function savePageField(page, key, node) {
+        if (key === 'ShowIfQuestionId' || key === 'ShowIfOptionId') { pickRule('p', page, key, node); return; }
         var fields = { PageId: page.page_id };
-        if (key === 'ShowIfQuestionId') {
-            fields.ShowIfQuestionId = node.value;
-            fields.ShowIfOptionId   = firstOptionOf(node.value);
-        } else if (key === 'ShowIfOptionId') {
-            fields.ShowIfQuestionId = page.show_if_question_id || 0;
-            fields.ShowIfOptionId   = node.value;
-        } else {
-            fields[key] = node.value;
-            if (key === 'Title') { page.title = node.value; }
-            if (key === 'DescriptionMd') { page.description_md = node.value; }
-        }
+        fields[key] = node.value;
+        if (key === 'Title') { page.title = node.value; }
+        if (key === 'DescriptionMd') { page.description_md = node.value; }
 
         var bucket = 'p:' + page.page_id + ':' + key;
-        var cols   = key === 'Title' ? ['title'] : (key === 'DescriptionMd' ? ['description_md']
-                   : ['show_if_question_id', 'show_if_option_id']);
+        var cols   = key === 'Title' ? ['title'] : ['description_md'];
         save(bucket, 'page_update', fields, function (data) {
             var fresh = data.page, cur = fresh ? pageById(fresh.page_id) : null;
             // Only the columns this save wrote, and not while a newer
             // keystroke for the same field is still queued.
             if (fresh && cur && !pending[bucket]) {
                 cols.forEach(function (c) { cur[c] = fresh[c]; });
-            }
-            if (key === 'ShowIfQuestionId' || key === 'ShowIfOptionId') {
-                renderCanvas();
-                openPageMore(page.page_id, '[data-p-field="' + key + '"]');
             }
         }, { node: node });
     }
@@ -5134,152 +4709,133 @@
         return opts.length ? parseInt(opts[0].option_id, 10) : 0;
     }
 
-    function saveSurveyField(key, node) {
-        var fields = { SurveyId: SURVEY_ID };
-        var value;
-
-        if (node.type === 'checkbox') {
-            value = node.checked ? 1 : 0;
-        } else if (key === 'OpenAt' || key === 'CloseAt') {
-            value = dateFieldValue(node);
-        } else if (key === 'AudienceKingdomIds') {
-            value = JSON.stringify(els('option', node).filter(function (o) { return o.selected; })
-                .map(function (o) { return parseInt(o.value, 10); }));
-        } else if (key === 'Scope') {
-            // "type:id" from scopeField(); the server takes the pair.
-            value = node.value;
-            fields.ScopeType = value.split(':')[0];
-            fields.ScopeId   = parseInt(value.split(':')[1], 10) || 0;
-        } else {
-            value = node.value;
-        }
-
-        if (key !== 'Scope') { fields[key] = value; }
-        if (key === 'Title') { S.survey.title = node.value; }
-
-        save('survey:' + key, 'update', fields, function (data) {
-            S.survey = data.survey || S.survey;
-            renderHeader();
-            if (key === 'OpenAt' || key === 'CloseAt') { dateClearSync(node, value !== ''); }
-            if (key === 'Scope') {
-                /* Nearly every card reads the scope: the chip and the kingdom
-                   list, the consent wording, the share radios, the event list,
-                   the credit card. Repaint the sidebar from the server's row
-                   (renderSettings skips while the sidebar holds focus, so
-                   drop it first) and refetch what the scope decides. */
-                node.blur();
-                loadScopes();
-                loadEvents();
-                loadCreditState();
-            }
-        }, { node: node, onFail: function () {
-            if (key === 'Scope') {
-                // Refused (opened meanwhile, no authority, a credit on it): show the scope it still has.
-                node.value = String(S.survey.scope_type) + ':' + (parseInt(S.survey.scope_id, 10) || 0);
-                return;
-            }
-            if (node.type !== 'checkbox') { return; }
-            /* A refused toggle (e.g. the data-gate lock while credits are on)
-               goes back to the server's value, so nothing is left unsaved:
-               keep the inline reason, but clear the "Not saved" pill and the
-               leave-page prompt that post() armed for this key. */
-            node.checked = !node.checked;
-            delete failed['survey:' + key];
-            refreshPill();
-        } });
+    /** The welcome or thank-you text. Kept in screenText until a save confirms it. */
+    function saveScreenText(node) {
+        var field = node.getAttribute('data-sv-field'), sent = { SurveyId: SURVEY_ID };
+        sent[field] = screenText[field] = node.value;
+        adoptSurvey(null);
+        save('survey:' + field, 'update', sent, function (data) {
+            // Typed again since this was sent: the box stays ahead of the reply.
+            if (screenText[field] === sent[field]) { delete screenText[field]; }
+            adoptSurvey(data.survey);
+        }, { node: node });
     }
 
-    function onSettingsInput(e) {
-        var t = e.target, key;
-        if (t.classList && t.classList.contains('svb-md-input')) { refreshMdPreview(t); }
-        if (!t.hasAttribute('data-sv-field')) { return; }
-        key = t.getAttribute('data-sv-field');
-        saveSurveyField(key, t);
-        if (key === 'ResultsShare') {
-            Array.prototype.forEach.call(document.querySelectorAll('input[name="svb-results-timing"]'), function (r) {
-                r.disabled = t.value === 'none';
-            });
-        }
-    }
-
-    /* ------------------------------------------------------ bonus credit card */
-
-    /** The survey's owner acts for its own org; an ORK survey's owner only reads. */
-    function creditGrantor() {
-        var s = S.survey || {};
-        return s.scope_type === 'ork' ? '' : (s.scope_type === 'kingdom' ? 'Kingdom/' : 'Park/') + s.scope_id;
-    }
-
-    /** The card button says whether the owner's credit is on (creditOn, from credit_status). */
-    function creditButtonLabel() {
-        if ((S.survey || {}).scope_type === 'ork') { return 'See credits'; }
-        return creditOn ? 'Bonus credit is on' : 'Set up bonus credit';
-    }
-
-    /** Ask the server once on load, and again whenever the modal changes something. */
+    /** Is the owner's bonus credit on? Asked once on load; the settings modal reports changes. */
     function loadCreditState() {
-        if (!window.SvCredit || !window.SvCredit.status || (S.survey || {}).scope_type === 'ork') { return; }
-        window.SvCredit.status(SURVEY_ID, creditGrantor()).then(function (c) {
-            var label;
+        var s = S.survey || {};
+        if (!window.SvCredit || s.scope_type === 'ork') { return; }
+        window.SvCredit.status(SURVEY_ID, (s.scope_type === 'kingdom' ? 'Kingdom/' : 'Park/') + s.scope_id).then(function (c) {
             if (!c) { return; }
             creditOn = !!(c.mine && c.mine.enabled);
-            label = $('svb-credit-label');
-            if (label) { label.textContent = creditButtonLabel(); }
+            renderFacts();
         });
-    }
-
-    function onSettingsClick(e) {
-        var head = e.target.closest ? e.target.closest('[data-sec-toggle]') : null;
-        var btn;
-        if (head) {
-            e.preventDefault();
-            toggleSection(head.getAttribute('data-sec-toggle'));
-            return;
-        }
-        if (e.target.closest('#svb-credit-open') && window.SvCredit) {
-            window.SvCredit.open({
-                surveyId: SURVEY_ID,
-                grantor: creditGrantor(),
-                title: S.survey.title,
-                // Called when this org's credit is switched on or off (survey-credit.js);
-                // the modal re-reads credit_status itself, so no second fetch here.
-                onChange: function (on) {
-                    var label = $('svb-credit-label');
-                    creditOn = !!on;
-                    if (label) { label.textContent = creditButtonLabel(); }
-                }
-            });
-            return;
-        }
-        btn = e.target.closest ? e.target.closest('[data-act], [data-upload], [data-imgclear], [data-md-cmd]') : null;
-        if (!btn || btn.disabled) { return; }
-        e.preventDefault();
-        handleAct(btn);
     }
 
     /* ------------------------------------------------------- status changes */
 
+    function plain(n, one, many) { return Number(n).toLocaleString() + ' ' + (n === 1 ? one : many); }
+
+    /**
+     * Opening and closing both start by asking the server what they would do
+     * right now (preflight), so the question names real numbers.
+     */
     function requestStatus(target) {
-        var s = S.survey || {};
         flush();
-        if (target === 'open' && !s.opened_at) {
-            askConfirm('Open this survey? Its questions, options and pages lock once it opens — wording stays editable.',
-                       'Open survey', false, function () { whenIdle(function () { setStatus('open'); }); });
-        } else if (target === 'open') {
-            askConfirm('Reopen this survey to respondents?', 'Reopen survey', false, function () { whenIdle(function () { setStatus('open'); }); });
-        } else {
-            askConfirm('Close this survey? Nobody will be able to answer it until you reopen it.',
-                       'Close survey', false, function () { whenIdle(function () { setStatus('closed'); }); });
+        whenIdle(function () {
+            if (target === 'open' && (hasKeys(held) || hasKeys(failed))) { showUnsaved(); return; }
+            post('preflight', { SurveyId: SURVEY_ID }, function (data) {
+                adoptPreflight(data);
+                if (target === 'open') { askOpen(); } else { askClose(); }
+            }, function (data) { notice((data && data.error) || 'The survey could not be checked. Try again.', 'error'); });
+        });
+    }
+
+    /** Bring the first unsaved field into view, or refresh when what failed has none. */
+    function showUnsaved() {
+        var keys = Object.keys(held).concat(Object.keys(failed)), i, loc, more, old, rule = false, node = null;
+        for (i = 0; i < keys.length && !node; i++) {
+            // A menu showing the refused rule could not be picked again: it
+            // goes back to the stored one below instead.
+            if (/:ShowIf$/.test(keys[i])) { rule = true; continue; }
+            loc = (held[keys[i]] || failed[keys[i]]).loc;
+            node = locate(loc);
+            if (!node && loc && loc.qid && questionById(loc.qid)) { select(loc.qid); node = locate(loc); }
+            Object.keys(SCREENS).forEach(function (s) {
+                if (node || keys[i] !== 'survey:' + SCREENS[s].field) { return; }
+                toggleScreen(s, true);
+                node = $('svb-f-' + s);
+            });
         }
+        if (node) {
+            more = node.closest('.svb-more, .svb-page-more');
+            if (more && more.hidden) {
+                if (more.classList.contains('svb-more')) { openMore(sel); } else { openPageMore(more.getAttribute('data-page')); }
+            }
+            node.scrollIntoView({ block: 'center' });
+            (isControl(node) ? node : el('input, textarea, select', node) || node).focus({ preventScroll: true });
+            notice('Something on this page is not saved yet. Fix the field marked in red, then open the survey.', 'error');
+            return;
+        }
+        // A move, an added card or an image: nothing to retype, so show what is stored.
+        // The mark stays until the stored survey is on screen, and a change
+        // that fails while it is being fetched keeps its own.
+        old = failed;
+        failed = Object.assign({}, old);
+        reload(function () {
+            Object.keys(old).forEach(function (key) {
+                if (failed[key] !== old[key]) { return; }
+                delete failed[key];
+                fieldError(locate(old[key].loc), '');
+            });
+            refreshPill();
+            notice((rule ? 'A skip rule was not saved' : 'An earlier change was not saved') + ', and the page now shows what is stored. ' +
+                   (rule ? 'Set the rule again' : 'Check it') + ', then press Open survey again.', 'warn');
+        });
+    }
+
+    function askOpen() {
+        var first = !S.locked, reqd = 0, asked = 0, html, facts;
+        if (pre.problem) { showOpenErrors({ error: pre.problem, errors: pre.errors }); return; }
+        if (pre.close_passed) {
+            openModal('The closing date has passed', '<p>This survey’s closing date is in the past, so it would be closed the moment it opened. Move or clear the date first.</p>' +
+                '<div class="svb-modal-actions"><button type="button" class="sv-btn sv-btn-primary" data-settings="schedule">Change the schedule</button></div>');
+            return;
+        }
+        S.questions.forEach(function (q) {
+            if (!SvRender.isAnswerable(q.type)) { return; }
+            asked++;
+            if (truthy(q.required)) { reqd++; }
+        });
+        facts = window.SvSettings.facts(S.survey, { pre: pre, creditOn: creditOn });
+        html = '<p>' + plain(asked, 'question', 'questions') + ' (' + reqd + ' required) on ' + plain(S.pages.length, 'page', 'pages') + '. Check who gets it and when:</p>' +
+               '<ul class="svb-openfacts">' + facts.map(function (f) {
+                   return '<li><i class="fas ' + f.icon + '" aria-hidden="true"></i><span><strong>' + esc(f.text) + '</strong><span>' + esc(f.tip) + '</span></span>' +
+                          '<button type="button" class="svb-link" data-settings="' + f.section + '" aria-label="Change: ' + esc(f.text) + '">Change</button></li>';
+               }).join('') + '</ul>' +
+               (first ? '<p>Opening locks the questions, options and pages. You can still fix wording, and until the first response comes in you can return it to draft.</p>' : '') +
+               '<div class="svb-modal-actions"><button type="button" class="sv-btn" data-modal-close>Not yet</button>' +
+               '<button type="button" class="sv-btn sv-btn-primary" id="svb-open-yes">' + (first ? 'Open survey' : 'Reopen survey') + '</button></div>';
+        openModal(first ? 'Open this survey?' : 'Reopen this survey?', html);
+        $('svb-open-yes').focus();
+    }
+
+    function askClose() {
+        var text = 'Close this survey? Nobody can answer it until you reopen it.';
+        if (pre.drafts > 0) { text += ' ' + plain(pre.drafts, 'part-finished answer', 'part-finished answers') + ' will be deleted.'; }
+        if (truthy(S.survey.allow_edit)) { text += ' Respondents’ private links for changing their answers stop working for good.'; }
+        askConfirm(text, 'Close survey', false, function () { setStatus('closed'); });
     }
 
     function setStatus(status) {
         hideConfirm();
         post('set_status', { SurveyId: SURVEY_ID, Status: status }, function (data) {
-            S.survey = data.survey || S.survey;
+            adoptSurvey(data.survey);
             S.locked = !!(S.survey.opened_at);
-            notice('');
+            if (pre) { pre.can_draft = false; }
+            notice(status === 'draft' ? 'Back to draft. Questions, options and pages can be changed again.' : '');
             renderAll();
+            loadPreflight();
         }, function (data) {
             showOpenErrors(data);
         }, { noLoss: true });
@@ -5289,11 +4845,9 @@
         var errors = (data && data.errors) || {};
         var ids = Object.keys(errors);
         var first;
-        // Errors are drawn onto the SvRender preview, so drop the open editor
-        // first — and under 900px make sure the canvas is the view on screen.
+        // Errors are drawn onto the SvRender preview, so drop the open editor first.
         if (sel) { settleCard(sel); }
         sel = 0;
-        setView('questions');
         renderCanvas();
         notice((data && data.error) || 'This survey is not ready to open yet.', 'error');
         ids.forEach(function (qid) {
@@ -5323,12 +4877,12 @@
                 releaseHold('survey:Title', title);
                 S.survey.title = title.value;
                 save('survey:Title', 'update', { SurveyId: SURVEY_ID, Title: title.value }, function (data) {
-                    S.survey = data.survey || S.survey;
+                    adoptSurvey(data.survey);
                 }, { node: title });
             });
         }
 
-        wireNarrowChrome();
+        wireOverflow();
 
         // Every notice carries its own Dismiss button.
         on($('svb-notice'), 'click', function (e) {
@@ -5352,14 +4906,15 @@
             requestStatus(this.getAttribute('data-target') || 'open');
         });
 
-        on($('svb-copylink'), 'click', function (e) {
-            e.preventDefault();
-            copyLink(this.getAttribute('data-link') || '');
+        on($('svb-settingsbtn'), 'click', function () { openSettings('basics'); });
+        on($('svb-facts'), 'click', function (e) {
+            var b = e.target.closest('[data-settings]');
+            if (b) { openSettings(b.getAttribute('data-settings'), true); }
         });
-
-        on($('svb-help'), 'click', function (e) {
-            e.preventDefault();
-            openHelp();
+        on($('svb-todraft'), 'click', function () {
+            askConfirm('Take this survey back to draft? Nobody can answer it until you open it again' +
+                       (pre && pre.drafts > 0 ? ', and ' + plain(pre.drafts, 'part-finished answer', 'part-finished answers') + ' will be deleted' : '') + '.',
+                       'Return to draft', false, function () { setStatus('draft'); });
         });
 
         on($('svb-confirm-yes'), 'click', function (e) {
@@ -5382,9 +4937,12 @@
 
         // Quick Questions tiles and the Paste List buttons live in the modal body.
         on($('svb-modal'), 'click', function (e) {
-            var t = e.target.closest ? e.target.closest('[data-qq], [data-paste]') : null;
+            var t = e.target.closest ? e.target.closest('[data-qq], [data-paste], [data-settings], [data-modal-close], #svb-open-yes') : null;
             if (!t) { return; }
             e.preventDefault();
+            if (t.id === 'svb-open-yes') { closeModal(); setStatus('open'); return; }
+            if (t.hasAttribute('data-modal-close')) { closeModal(); return; }
+            if (t.hasAttribute('data-settings')) { closeModal(); openSettings(t.getAttribute('data-settings')); return; }
             if (t.hasAttribute('data-qq')) { chooseQuickQuestion(t.getAttribute('data-qq')); return; }
             if (t.getAttribute('data-paste') === 'apply') { applyPasteList(); } else { closeModal(); }
         });
@@ -5404,6 +4962,7 @@
 
         document.addEventListener('keydown', function (e) {
             var panel;
+            if (window.SvSettings.isOpen()) { return; }   // it handles its own keys
             if (e.key === 'Tab') {
                 panel = openPanel();
                 if (panel) { trapTab(e, panel); }
@@ -5425,23 +4984,7 @@
         });
     }
 
-    /* ------------------------------------------------ narrow-width chrome (#13) */
-
-    /* Under 900px (survey-build.css) the canvas and the settings sidebar are
-       two views behind a Questions | Settings switch, so the first question
-       is not buried under seven settings sections; and Results, Copy link and
-       Help fold into one "More" disclosure. Above 900px both controls are
-       display:none and the page is unchanged. */
-
-    function setView(view) {
-        var root = $('svb-root');
-        view = view === 'settings' ? 'settings' : 'questions';
-        if (!root) { return; }
-        root.setAttribute('data-svb-view', view);
-        els('.svb-viewseg-btn').forEach(function (b) {
-            b.setAttribute('aria-pressed', b.getAttribute('data-view') === view ? 'true' : 'false');
-        });
-    }
+    /* --------------------------------------------------- header "More" menu */
 
     function overflowOpen() {
         var menu = $('svb-overflow-menu');
@@ -5481,19 +5024,12 @@
         if (r.left < gutter) { menu.setAttribute('data-align', 'start'); }
     }
 
-    function wireNarrowChrome() {
+    function wireOverflow() {
         var btn  = $('svb-overflow-btn');
         var menu = $('svb-overflow-menu');
 
         // A rotate or resize can move the button to the other end of its row.
         window.addEventListener('resize', alignOverflow, false);
-
-        els('.svb-viewseg-btn').forEach(function (b) {
-            b.addEventListener('click', function (e) {
-                e.preventDefault();
-                setView(b.getAttribute('data-view'));
-            });
-        });
 
         on(btn, 'click', function (e) {
             e.preventDefault();
@@ -5503,13 +5039,18 @@
         on(menu, 'click', function (e) {
             var item = e.target.closest ? e.target.closest('[data-overflow]') : null;
             var what;
-            if (!item) { return; }   // the Results link just navigates
+            if (e.target.closest('[data-for="svb-preview"]')) { flush(); }   // the preview reads what is saved
+            if (!item) { return; }   // Preview and Results are links
             e.preventDefault();
             what = item.getAttribute('data-overflow');
             // Close first and put the keyboard on the button, so the help
             // modal hands focus back to something that is still on screen.
             setOverflow(false, true);
-            if (what === 'copy') { copyLink(shareLink()); }
+            if (what === 'copy') { copyLink(item.getAttribute('data-link') || ''); }
+            if (what === 'copypreview') {
+                window.SvSettings.copyPreviewLink(SURVEY_ID, function (msg, ok) { notice(msg, ok ? 'ok' : 'warn'); },
+                    function (row) { S.survey.preview_token = row.preview_token; });
+            }
             if (what === 'help') { openHelp(); }
         });
 
@@ -5542,130 +5083,25 @@
 
     /* ----------------------------------------------------------------- init */
 
-    /* ── Settings panel width ───────────────────────────────────────────── */
-
-    /* The handle between the settings and the canvas. Drag it (pointer
-       capture, so a fast drag that leaves the 16px gap keeps resizing), or
-       focus it and use the arrow keys; double-click or Enter resets. The width
-       is one preference for every survey, not per survey like the sections,
-       because it is about the person's screen, not the survey. It also decides
-       whether the outline rail fits: the rail only shows while the canvas can
-       still have its full 860px beside the sidebar. */
-    var SIDE_KEY     = 'sv-build-side';
-    var SIDE_DEFAULT = 300, SIDE_MIN = 240, SIDE_MAX = 520, SIDE_STEP = 16;
-    var CANVAS_FULL  = 860, RAIL_WIDTH = 220, BODY_GAP = 16;
-
-    function sideWidth() {
-        var v;
-        try { v = parseInt(window.localStorage.getItem(SIDE_KEY), 10); } catch (e) { v = NaN; }
-        return isNaN(v) ? SIDE_DEFAULT : Math.min(SIDE_MAX, Math.max(SIDE_MIN, v));
-    }
-
-    function applySide(root, handle, w, remember) {
-        w = Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, w)));
-        root.style.setProperty('--svb-side', w + 'px');
-        handle.setAttribute('aria-valuenow', String(w));
-        if (remember) {
-            try { window.localStorage.setItem(SIDE_KEY, String(w)); } catch (e) { /* forgets, still works */ }
-        }
-        tocRoom(root, w);
-        return w;
-    }
-
-    /* Room for the rail = the row minus the sidebar, two gaps, the rail and
-       its own left margin, with the canvas's full width still left over. */
-    function tocRoom(root, side) {
-        var body = el('.rp-body', root);
-        if (!body) { return; }
-        var room = body.clientWidth - side - BODY_GAP - CANVAS_FULL - BODY_GAP - RAIL_WIDTH - BODY_GAP;
-        root.setAttribute('data-svb-toc-room', room >= 0 ? 'yes' : 'no');
-    }
-
-    function wireSplitter() {
-        var root   = $('svb-root');
-        var handle = $('svb-splitter');
-        var side   = $('svb-settings');
-        if (!root || !handle || !side) { return; }
-
-        var width = applySide(root, handle, sideWidth(), false);
-        var startX = 0, startW = 0, dragging = false;
-
-        handle.addEventListener('pointerdown', function (e) {
-            if (isNarrow() || (e.button !== undefined && e.button !== 0)) { return; }
-            dragging = true;
-            startX = e.clientX;
-            startW = side.getBoundingClientRect().width;
-            root.classList.add('svb-resizing');
-            if (handle.setPointerCapture) { try { handle.setPointerCapture(e.pointerId); } catch (err) { /* older WebKit */ } }
-            e.preventDefault();
-        }, false);
-
-        handle.addEventListener('pointermove', function (e) {
-            if (!dragging) { return; }
-            width = applySide(root, handle, startW + (e.clientX - startX), false);
-        }, false);
-
-        function stop(e) {
-            if (!dragging) { return; }
-            dragging = false;
-            root.classList.remove('svb-resizing');
-            if (handle.releasePointerCapture && e && e.pointerId !== undefined) {
-                try { handle.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
-            }
-            applySide(root, handle, width, true);
-        }
-        handle.addEventListener('pointerup', stop, false);
-        handle.addEventListener('pointercancel', stop, false);
-        handle.addEventListener('lostpointercapture', stop, false);
-
-        handle.addEventListener('dblclick', function () {
-            width = applySide(root, handle, SIDE_DEFAULT, true);
-        }, false);
-
-        handle.addEventListener('keydown', function (e) {
-            var next = null;
-            if (e.key === 'ArrowLeft')  { next = width - SIDE_STEP; }
-            if (e.key === 'ArrowRight') { next = width + SIDE_STEP; }
-            if (e.key === 'Home')       { next = SIDE_MIN; }
-            if (e.key === 'End')        { next = SIDE_MAX; }
-            if (e.key === 'Enter')      { next = SIDE_DEFAULT; }
-            if (next === null) { return; }
-            e.preventDefault();
-            width = applySide(root, handle, next, true);
-        }, false);
-
-        window.addEventListener('resize', function () { tocRoom(root, width); }, false);
-    }
-
-    /** The editor's manageable scopes and this survey's manager label (the
-        consent wording). Called on load and again after a scope change, when
-        the header chip, the Audience select and the consent quote all move. */
+    /** The scope's real name for the header chip. */
     function loadScopes() {
         post('scopes', { SurveyId: SURVEY_ID }, function (data) {
-            var chip = $('svb-scopename'), i, sc;
-            scopes = data.scopes || [];
-            managerLabel = String(data.manager_label || '').trim();
-            for (i = 0; i < scopes.length; i++) {
-                sc = scopes[i];
+            (data.scopes || []).forEach(function (sc) {
                 if (sc.scope_type === S.survey.scope_type && parseInt(sc.scope_id, 10) === parseInt(S.survey.scope_id, 10)) {
-                    if (chip) { chip.textContent = sc.name; }
-                    break;
+                    $('svb-scopename').textContent = sc.name;
                 }
-            }
-            renderSettings();
+            });
         });
     }
 
     function init() {
         var canvas   = $('svb-canvas');
-        var settings = $('svb-settings');
         var toc      = $('svb-toc');
 
         if (!canvas || !window.SvRender) { return; }
 
         adopt(CFG.survey || {});
         wireHeader();
-        wireSplitter();
 
         // The question catalogue is the server's (SurveyTypes), so nothing is
         // drawn until it lands — a card cannot offer a type list, an option
@@ -5687,19 +5123,9 @@
 
         if (toc) { toc.addEventListener('click', onTocClick, false); }
 
-        if (settings) {
-            settings.addEventListener('input', onSettingsInput, false);
-            settings.addEventListener('change', onSettingsInput, false);
-            settings.addEventListener('click', onSettingsClick, false);
-        }
-
-        // Scope name for the header chip, and the kingdom list for an ork-scoped audience.
         loadScopes();
+        loadPreflight();
 
-        // The "Attended an event" audience picker's list (#12).
-        loadEvents();
-
-        // Whether the Attendance credit card's button reads "Set up" or "View".
         loadCreditState();
 
         /* Leaving the page (#10). Debounced edits go out as keepalive requests,

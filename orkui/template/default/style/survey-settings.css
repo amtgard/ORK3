@@ -1,0 +1,403 @@
+/* ==========================================================================
+   ORK3 Surveys — settings modal (.svs-*) and the field rules it shares with
+   the builder's cards (.svb-field, .svb-label, .svb-check, …).
+
+   Loaded after survey.css by every page that includes
+   _survey_settings_modal.tpl. The builder also loads survey-build.css after
+   this file. Colours are the --sv-* and --ork-* tokens.
+   ========================================================================== */
+
+/* ── Shell ────────────────────────────────────────────────────────────── */
+
+/* The page behind keeps its width when its scrollbar goes. */
+html.svs-open { overflow: hidden; scrollbar-gutter: stable; }
+
+.svs-modal { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.5); }
+.svs-modal[hidden] { display: none; }
+
+.svs-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 840px;
+    /* A fixed height, so moving between sections never resizes the dialog. */
+    height: min(620px, calc(100vh - 32px));
+    height: min(620px, calc(100dvh - 32px));
+    overflow: hidden;
+    background: var(--ork-card-bg);
+    border: 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-lg);
+    box-shadow: var(--ork-shadow-dropdown);
+    color: var(--ork-text);
+    font-size: var(--ork-font-size-base);
+}
+
+.svs-head { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--ork-border); }
+.svs-heading { flex: 1 1 auto; min-width: 0; }
+.svs-title { font-family: var(--ork-font-heading); font-size: 16px; font-weight: var(--ork-font-weight-bold); line-height: 1.3; }
+.svs-sub { font-size: var(--ork-font-size-sm); color: var(--sv-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svs-state { flex: 0 0 auto; font-size: var(--ork-font-size-sm); font-weight: var(--ork-font-weight-semibold); color: var(--sv-text-muted); }
+.svs-state-error { color: #c53030; }
+
+.svs-close { flex: 0 0 auto; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--ork-radius-md); background: transparent; color: var(--ork-text-secondary); font-size: 16px; cursor: pointer; }
+.svs-close:hover { background: var(--ork-surface-hover); }
+.svs-close:focus-visible, .svs-nav-item:focus-visible, .svs-details summary:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: -2px; }
+
+.svs-note { flex: 0 0 auto; padding: 8px 18px; border-bottom: 1px solid var(--ork-border); background: var(--sv-accent-soft); line-height: 1.45; }
+.svs-note[hidden] { display: none; }
+.svs-note i { margin-right: 4px; color: var(--sv-accent); }
+.svs-note-error { background: var(--sv-danger-bg); }
+
+.svs-body { flex: 1 1 auto; min-height: 0; display: flex; }
+
+/* ── Section list ─────────────────────────────────────────────────────── */
+
+.svs-nav { flex: 0 0 216px; padding: 10px 8px; overflow-y: auto; border-right: 1px solid var(--ork-border); background: var(--ork-bg-secondary); }
+
+.svs-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 46px;
+    margin: 0 0 2px;
+    padding: 5px 10px;
+    border: 0;
+    border-radius: var(--ork-radius-md);
+    background: transparent;
+    color: var(--ork-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.svs-nav-item > i { flex: 0 0 16px; text-align: center; color: var(--sv-text-muted); }
+.svs-nav-item:hover { background: var(--ork-surface-hover); }
+.svs-nav-item[aria-current="true"] { background: var(--sv-accent-soft); }
+.svs-nav-item[aria-current="true"] > i, .svs-nav-item[aria-current="true"] .svs-nav-title { color: var(--sv-accent); }
+.svs-nav-text { min-width: 0; }
+.svs-nav-title, .svs-nav-value { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+.svs-nav-title { font-weight: var(--ork-font-weight-semibold); }
+.svs-nav-value { font-size: 11px; color: var(--sv-text-muted); }
+
+/* ── The section on show ──────────────────────────────────────────────── */
+
+.svs-panes { flex: 1 1 auto; min-width: 0; padding: 18px 22px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.svs-pane[hidden] { display: none; }
+.svs-pane-title { margin: 0 0 12px; font-family: var(--ork-font-heading); font-size: 15px; font-weight: var(--ork-font-weight-bold); }
+.svs-panes .svb-field { margin-bottom: 16px; }
+.svs-lead { margin: 0 0 14px; }
+.svs-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+/* The box sits under its label at the same height in both columns. */
+.svs-panes .svb-check { align-items: flex-start; min-height: 24px; }
+.svs-panes .svb-check input { margin: 1px 0 0; }
+.svs-panes .svb-check > span { line-height: 1.4; }
+.svs-panes .svb-field-check > .svb-hint { margin-left: 24px; }
+
+.svs-checklist { max-height: 220px; overflow-y: auto; padding: 4px 10px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); columns: 2; column-gap: 18px; }
+.svs-checklist .svb-check { display: flex; break-inside: avoid; }
+
+.svs-details { margin: 0 0 18px; }
+.svs-details summary { display: inline-block; padding: 4px 0; color: var(--sv-accent); font-weight: var(--ork-font-weight-semibold); cursor: pointer; }
+.svs-details summary::before { content: "\f054"; margin-right: 6px; font-family: "Font Awesome 6 Free", "Font Awesome 5 Free"; font-weight: 900; font-size: 10px; }
+.svs-details[open] summary::before { content: "\f078"; }
+.svs-details .svb-consent-quote { margin-top: 6px; }
+
+.sv-credit-inline-actions { display: flex; gap: 8px; margin-top: 12px; }
+.sv-credit-inline-actions [hidden] { display: none; }
+
+/* ── The question strip along the foot ────────────────────────────────── */
+
+.svs-ask { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--ork-alert-warning-border); background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); line-height: 1.45; }
+.svs-ask[hidden] { display: none; }
+.svs-ask-text { flex: 1 1 auto; min-width: 0; }
+.svs-ask .sv-btn { flex: 0 0 auto; }
+
+/* ── Generic fields (cards, ⋯ menu and settings share these) ──────────── */
+
+.svb-field { margin-bottom: 10px; }
+
+/* Settings and ⋯-menu controls: 32px at the 13px base (spec §7 Density). */
+.svb-more .sv-input,
+.svb-more .sv-select,
+.svb-more .sv-btn,
+.svb-settings .sv-input,
+.svb-settings .sv-select,
+.svb-settings .sv-btn {
+    min-height: 32px;
+    font-size: var(--ork-font-size-base);
+    padding: 5px 10px;
+}
+
+.svb-more .sv-select,
+.svb-settings .sv-select { padding-right: 32px; }
+
+.svb-more .sv-textarea,
+.svb-settings .sv-textarea { font-size: var(--ork-font-size-base); padding: 6px 10px; }
+
+.svb-label {
+    display: block;
+    font-family: var(--ork-font-heading);
+    font-size: 11px;
+    font-weight: var(--ork-font-weight-bold);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--sv-text-muted);
+    margin-bottom: 4px;
+}
+
+.svb-label-wrap > span {
+    display: block;
+    margin-bottom: 4px;
+}
+
+.svb-hint { margin: 3px 0 0; font-size: var(--ork-font-size-sm); line-height: 1.45; color: var(--sv-text-muted); }
+
+.svb-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    font-size: var(--ork-font-size-base);
+    color: var(--ork-text);
+    cursor: pointer;
+}
+
+.svb-check input[type="checkbox"],
+.svb-check input[type="radio"] { width: 16px; height: 16px; flex: 0 0 auto; accent-color: var(--sv-accent); }
+.svb-check input[disabled] { cursor: not-allowed; }
+
+/* A radio group (radioRow): one option per line, long labels wrap
+   beside the dot instead of being cut short like a closed select. */
+.svb-radios { border: 0; margin-inline: 0; padding: 0; min-width: 0; }
+.svb-radios > legend { padding: 0; }
+.svb-radio { display: flex; align-items: flex-start; }
+.svb-radio input[type="radio"] { margin: 2px 0 0; }
+.svb-radio > span { min-width: 0; line-height: 1.4; }
+/* A radio group that does not apply yet (sharing timing while nothing is
+   shared): muted label, no pointer. --ork-text-secondary swaps per theme. */
+.svb-radio:has(input:disabled) { cursor: not-allowed; }
+.svb-radio input:disabled + span { color: var(--ork-text-secondary); opacity: 0.55; }
+
+.svb-multi { min-height: 132px; padding: 6px; }
+
+.svb-color { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.svb-color-input {
+    width: 48px;
+    height: 32px;
+    padding: 2px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: var(--ork-radius-md);
+    background: var(--ork-input-bg);
+    cursor: pointer;
+}
+
+.svb-showif { margin-top: 4px; }
+
+/* A text-only button. */
+.svb-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 3px 6px;
+    border: 0;
+    background: none;
+    color: var(--sv-accent);
+    font-family: inherit;
+    font-size: var(--ork-font-size-base);
+    font-weight: var(--ork-font-weight-semibold);
+    cursor: pointer;
+}
+
+.svb-link:hover:not([disabled]) { text-decoration: underline; }
+.svb-link:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
+.svb-link[disabled] { opacity: 0.45; cursor: not-allowed; text-decoration: none; }
+.svb-link-danger { color: var(--sv-danger); }
+
+/* The settings' own scope chip. reports.css's .rp-scope-chip cannot be reused
+   here — it paints white-on-translucent for the navy header and disappears on
+   a light card. Same shape, page-surface colours. */
+.svb-scope-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 2px;
+    padding: 3px 8px;
+    border: 1px solid var(--ork-border);
+    border-radius: 999px;
+    background: var(--ork-surface-light);
+    color: var(--ork-text);
+    font-size: var(--ork-font-size-sm);
+    font-weight: var(--ork-font-weight-semibold);
+    line-height: 1.4;
+}
+
+.svb-scope-chip i { color: var(--sv-accent); font-size: 10px; }
+
+/* The fixed data-gate wording, quoted for reference — read-only, so it is set
+   at the 12px meta size rather than the 13px base of the live controls. */
+.svb-consent-quote {
+    margin: 0 0 10px;
+    padding: 8px 10px;
+    border-left: 2px solid var(--ork-border);
+    background: var(--ork-surface-light);
+    border-radius: 0 var(--ork-radius-sm) var(--ork-radius-sm) 0;
+    font-size: var(--ork-font-size-sm);
+    color: var(--sv-text-muted);
+}
+
+.svb-consent-quote p { margin: 0 0 6px; }
+.svb-consent-quote ul { margin: 0; padding-left: 16px; }
+.svb-consent-quote li { margin-bottom: 4px; }
+.svb-consent-quote li:last-child { margin-bottom: 0; }
+/* The conditional credit line sits after the option list: a rule and a gap
+   keep it from reading as part of the last option. Three classes (0,3,0) so
+   the dark-mode `.svb-label` pill-box reset below (0,2,1: border 0,
+   padding 0) cannot strip the rule in dark mode. */
+.svb-consent-quote .svb-label.svb-consent-credit-label {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--ork-border);
+}
+
+.svb-sharelink { display: flex; gap: 6px; align-items: stretch; }
+.svb-sharelink .sv-input { flex: 1 1 auto; min-width: 0; }
+.svb-sharelink .sv-btn { flex: 0 0 auto; }
+.svs-previewlink { margin-top: 18px; }
+.svs-previewlink-more { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+/* ── Schedule pickers ─────────────────────────────────────────────────── */
+
+/* The Opens/Closes fields are Flatpickr pickers with altInput on, so the real
+   input is hidden and the visible box is Flatpickr's readable twin (see
+   survey-settings.js initPickers). */
+.svb-daterow { display: flex; flex-wrap: wrap; align-items: center; }
+.svb-daterow .sv-input {
+    flex: 1 1 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+
+.svb-date-clear { margin: 2px 0 0 -6px; font-size: var(--ork-font-size-sm); }
+.svb-date-clear .fa-xmark { font-size: 11px; }
+
+/* ── Held / refused field marks ───────────────────────────────────────── */
+
+/* survey-build.js fieldError(): a value the builder is holding back (a blank
+   prompt, title or option label) or one the server refused gets a line of
+   text right beside it, and the control carries aria-invalid + an
+   aria-describedby that points at this line. .svb-field-note is the neutral
+   variant (no aria-invalid) — e.g. "Press Enter to switch to …". */
+.svb-field-err {
+    display: block;
+    margin: 3px 0 0;
+    font-size: var(--ork-font-size-sm);
+    font-weight: var(--ork-font-weight-semibold);
+    line-height: 1.4;
+    color: #c53030;   /* 5.9:1 on white; --sv-danger (#e53e3e) is 4.0:1, under AA at 12px */
+}
+
+.svb-field-err::before {
+    font-family: "Font Awesome 6 Free", "Font Awesome 5 Free";
+    font-weight: 900;
+    content: "\f06a";
+    margin-right: 5px;
+}
+
+.svb-field-note {
+    font-weight: normal;
+    color: var(--sv-text-muted, var(--ork-text-muted));
+}
+
+.svb-field-note::before { content: "\f05a"; }
+
+.svb-settings .sv-input[aria-invalid="true"],
+.svb-settings .sv-select[aria-invalid="true"],
+.svb-settings .sv-textarea[aria-invalid="true"],
+.svb-more .sv-input[aria-invalid="true"],
+.svb-more .sv-select[aria-invalid="true"] { border-color: #c53030; }
+
+/* ── Touch and phones ─────────────────────────────────────────────────── */
+
+@media (pointer: coarse), (max-width: 900px) {
+    .svs-close { width: 44px; height: 44px; }
+    .svs-details summary { min-height: 44px; padding: 12px 0; box-sizing: border-box; }
+    .svb-link { min-height: 44px; padding: 8px 6px; }
+    .svb-more .sv-input,
+    .svb-more .sv-select,
+    .svb-more .sv-btn,
+    .svb-settings .sv-input,
+    .svb-settings .sv-select,
+    .svb-settings .sv-btn,
+    .svs-ask .sv-btn { min-height: 44px; font-size: 16px; }
+    .svs-panes .svb-check { align-items: center; min-height: 44px; }
+    .svs-panes .svb-check input { margin: 0; }
+    .svs-panes .svb-field-check > .svb-hint { margin-left: 28px; }
+    .svb-check { min-height: 44px; }
+    .svb-check input[type="checkbox"],
+    .svb-check input[type="radio"] { width: 20px; height: 20px; }
+    .svb-radio { align-items: center; }
+    .svb-radio input[type="radio"] { margin: 0; }
+    .svb-color-input { height: 44px; }
+
+    /* Flatpickr's calendar hangs off <body>, so it is reached through the class
+       survey-build.js stamps on this module's own instances (initSchedulePickers)
+       — never through a bare .flatpickr-day that would resize every other ORK
+       date field on the site. */
+    .svb-fp .flatpickr-day { height: 44px; line-height: 44px; max-width: 44px; }
+    .svb-fp .flatpickr-prev-month,
+    .svb-fp .flatpickr-next-month { min-width: 44px; }
+    .svb-fp .numInputWrapper input { min-height: 44px; font-size: 16px; }
+
+    /* The share-link copy button is icon-only, so nothing else gives it width. */
+    .svb-sharelink .sv-btn { min-width: 44px; }
+}
+
+@media (max-width: 700px) {
+    .svs-modal { padding: 0; }
+    .svs-panel { max-width: none; height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
+    .svs-body { flex-direction: column; }
+    /* The section list becomes a row to swipe along. */
+    .svs-nav { flex: 0 0 auto; display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--ork-border); }
+    .svs-nav-item { flex: 0 0 auto; width: auto; min-height: 44px; margin: 0; padding: 0 14px; border: 1px solid var(--ork-border); border-radius: 999px; background: var(--ork-card-bg); }
+    .svs-nav-item[aria-current="true"] { border-color: var(--sv-accent); }
+    .svs-nav-value { display: none; }
+    .svs-panes { padding: 16px; }
+    .svs-pair { grid-template-columns: 1fr; }
+    .svs-checklist { columns: 1; }
+    .svs-ask { flex-wrap: wrap; }
+    .svs-ask-text { flex: 0 0 100%; }
+}
+
+/* ── Dark mode ────────────────────────────────────────────────────────── */
+
+html[data-theme="dark"] .svs-nav { background: rgba(0, 0, 0, 0.14); }
+html[data-theme="dark"] .svs-state-error { color: #feb2b2; }
+html[data-theme="dark"] .svs-ask { background: rgba(214, 158, 46, 0.16); color: var(--ork-text); }
+
+html[data-theme="dark"] .svb-color-input,
+html[data-theme="dark"] .svb-multi { background: var(--ork-input-bg); border-color: var(--ork-border); }
+
+html[data-theme="dark"] .svb-label { background: none; border: 0; padding: 0; }
+
+html[data-theme="dark"] .svb-scope-chip { background: var(--ork-surface-hover); border-color: var(--ork-border); color: var(--ork-text); }
+
+html[data-theme="dark"] .svb-field-err { color: #feb2b2; }
+html[data-theme="dark"] .svb-field-note { color: var(--ork-text-muted); }
+
+html[data-theme="dark"] .svb-settings .sv-input[aria-invalid="true"],
+html[data-theme="dark"] .svb-settings .sv-select[aria-invalid="true"],
+html[data-theme="dark"] .svb-settings .sv-textarea[aria-invalid="true"],
+html[data-theme="dark"] .svb-more .sv-input[aria-invalid="true"],
+html[data-theme="dark"] .svb-more .sv-select[aria-invalid="true"] { border-color: #fc8181; }
+
+/* --ork-surface-light, --ork-bg-secondary and --ork-card-bg all collapse onto
+   #2d3748 in dark mode, so the quote would vanish into the card it sits on.
+   --ork-surface-hover (#374151) is the one step lighter that still reads as
+   inset — the same tone reports.css gives the filter-card header. Confirmed
+   against computed styles, not by eye. */
+html[data-theme="dark"] .svb-consent-quote {
+    background: var(--ork-surface-hover);
+    border-left-color: var(--ork-border);
+}

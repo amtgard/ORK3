@@ -16,9 +16,9 @@ Surveys are visible only to the org that owns them. A kingdom cannot see the ORK
 
 | # | Question | Decision |
 |---|---|---|
-| D1 | How are credits dated, given the anonymity model? | Home-park credits are dated **the day the survey was taken**. **Only respondents who choose *Any ORK Data* earn a credit.** The data gate tells respondents so, and only a respondent it told is ever credited (`credit_notice`, §3.7; review fix 2026-09-11: a backfill had put public, dated credits on people who chose Any ORK Data before any credit line existed, and named them to a non-owner park). A partial response (day + kingdom + years-played band) next to a dated public credit would single most people out, so the middle tier earns no credit either. Event credits are dated the event's start date (forced by `AddAttendance`, see Constraints). |
+| D1 | How are credits dated, given the anonymity model? | Home-park credits are dated **the day the survey was taken**. **Only respondents who choose *With my name* earn a credit.** The data gate tells respondents so, and only a respondent it told is ever credited (`credit_notice`, §3.7; review fix 2026-09-11: a backfill had put public, dated credits on people who chose With my name before any credit line existed, and named them to a non-owner park). A partial response (day + kingdom + years-played band) next to a dated public credit would single most people out, so the middle tier earns no credit either. Event credits are dated the event's start date (forced by `AddAttendance`, see Constraints). |
 | D2 | What do rolled-down viewers see? | **Charts and stats only**: summary, charts, free-text lists, cross-tab, Summary for sharing. No rows table, names, individual-response panel or CSV. The consent copy stays as written. |
-| D3 | How is a respondent's park known for "Park only"? | A **home-park snapshot on the response, for *Any ORK Data* rows only**. A park view counts only those rows. |
+| D3 | How is a respondent's park known for "Park only"? | A **home-park snapshot on the response, for *With my name* rows only**. A park view counts only those rows. |
 | D4 | Who can turn on credits? | **Any org in the chain**: the owner, plus kingdoms and parks below it, for their own players. **One credit per player per survey**; the config switched on first wins. |
 | D5 | Which surveys appear in inherited sections? | **Open and closed** (live first). Other orgs' drafts never; archived hidden. Sections the viewer manages show every status. |
 | D6 | Grant pipeline | **Post-commit grant + idempotent reconcile sweep.** A credit failure never costs a response. |
@@ -70,7 +70,7 @@ Responses column on shared rows: the number when `results_share='all'`, otherwis
 
 ### 2. Results sharing (rolldown)
 
-**Setting.** `ork_survey.results_share ENUM('none','scoped','all') NOT NULL DEFAULT 'none'`. It is edited in the builder's **Privacy** sidebar card, on `ork` and `kingdom` surveys only; a park survey stores `none` and `update` refuses anything else. It can change at any time: shared viewers never see identity, so the consent copy is unaffected (D2).
+**Setting.** `ork_survey.results_share ENUM('none','scoped','all') NOT NULL DEFAULT 'none'`. It is edited in the **Privacy** section of Survey settings, on `ork` and `kingdom` surveys only; a park survey stores `none` and `update` refuses anything else. It can change at any time: shared viewers never see identity, so the consent copy is unaffected (D2).
 
 | Survey scope | Label | `none` | `scoped` | `all` |
 |---|---|---|---|---|
@@ -109,8 +109,8 @@ Rolldown is exactly one level. Park officers get no results for ORK surveys.
 - **No date filters and no per-day counts** (`summary.by_day` is null), for every shared viewer including an `all` share; `applyLens` drops `date_from`/`date_to` server-side. Home-park credits are public and dated the day taken (D1), so comparing two date windows (`[.., D]` and `[.., D-1]`, each over the minimum cell) would give the answers and free text of the one respondent on day D whom a credit names. Suppression is per view and cannot catch that. (Review fix, 2026-09-11.)
 - `park_id` and `impossible` are lens-only filter keys. `SurveyReport::clientFilters()` drops them from any client's Filters, so only `applyLens` sets them and no viewer can slice results to one park.
 - **Lens strip** under the header:
-  - Kingdom lens: *"Showing responses from players of {Kingdom} who chose Any ORK Data or My Kingdom and How Long I've Been Playing. Anonymous responses can't be attributed to a kingdom."*
-  - Park lens: *"Showing responses from {Park} players who chose Any ORK Data. Other responses can't be attributed to a park."*
+  - Kingdom lens: *"Showing responses from players of {Kingdom} who chose With my name or Kingdom and years played only. Anonymous responses can't be attributed to a kingdom."*
+  - Park lens: *"Showing responses from {Park} players who chose With my name. Other responses can't be attributed to a park."*
   - `all`: *"Shared by {owner}: all respondents."*
 
 **Server enforcement.** `SurveyAjax/results` accepts `Context` (`Kingdom/17`) and resolves access through `results_access`. A shared viewer's filters pass through `applyLens`, and `include_test` is forced false. `SurveyAjax/rows`, `Survey/export` and every builder action keep `requireManage`, so shared viewers get status 3. The UI hides these controls, but hiding is not the security boundary.
@@ -226,7 +226,7 @@ The only reader of bonus credits is `Player::GetPlayerClasses()`; nothing that c
   A banned or currently suspended player's credit is held (`held` in the panel) until the sanction
   lifts.
 - **Data gate lock:** `update` refuses `DataGateEnabled=0` while any switch is on (*"This survey
-  gives bonus credits, which need respondents to be able to choose Any ORK Data."*). Off switches
+  gives bonus credits, which need respondents to be able to choose With my name."*). Off switches
   do not lock it.
 - **Clone** copies neither switches nor the category.
 - **Activity log:** `action='credit'`, detail `{action: enable|disable, credit_id, grantor_type,
@@ -249,8 +249,7 @@ it.
 #### 3.6 Respondent side
 
 As before, with the wording changed: data-gate line *"This survey gives a bonus credit toward your
-class levels, which will appear on your ORK profile. It is only given when you choose **Any ORK
-Data**."* (or *"may later give"*); chip *Earns a bonus credit*; thank-you line *"Your bonus credit
+class levels, which will appear on your ORK profile. It is only given when you choose **With my name**."* (or *"may later give"*); chip *Earns a bonus credit*; thank-you line *"Your bonus credit
 has been added."* / *"… will be added shortly."* `credit_notice` is stored and honoured exactly as
 in D1.
 
@@ -272,7 +271,7 @@ ALTER TABLE ork_survey_response
   ADD COLUMN IF NOT EXISTS park_id INT NULL AFTER kingdom_id,
   ADD KEY IF NOT EXISTS idx_survey_park (survey_id, park_id);
 
--- D1 / §3.7: the data gate showed this Any ORK Data respondent a credit line.
+-- D1 / §3.7: the data gate showed this With my name respondent a credit line.
 -- No backfill: existing rows were never told.
 ALTER TABLE ork_survey_response
   ADD COLUMN IF NOT EXISTS credit_notice TINYINT(1) NOT NULL DEFAULT 0 AFTER park_id;
@@ -376,17 +375,17 @@ After applying: `docker restart ork3-php8-app` (APCu schema cache), then refresh
 ### 9. Acceptance criteria
 
 1. `Survey/index/Kingdom/K` shows Amtgard, Kingdom and Park sections per §1; `Survey/index/Park/P` shows the ORK, its own-kingdom and its own-park surveys, and nothing from other kingdoms or parks. Inherited sections list open and closed only.
-2. An ORK survey set to "Each kingdom sees its own players" gives a kingdom officer a results page filtered to that kingdom's full and partial respondents, with charts and stats only. "Every kingdom sees all results" is unfiltered but still charts-only. "Don't share" gives no results link and a 403 on the URL. The same holds for kingdom → park with "Each park sees its own players" counting Any ORK Data respondents from that park.
+2. An ORK survey set to "Each kingdom sees its own players" gives a kingdom officer a results page filtered to that kingdom's full and partial respondents, with charts and stats only. "Every kingdom sees all results" is unfiltered but still charts-only. "Don't share" gives no results link and a 403 on the URL. The same holds for kingdom → park with "Each park sees its own players" counting With my name respondents from that park.
 3. Shared viewers can never reach rows, the individual-response panel, CSV or any builder action (server-enforced). Lens views under 5 responses are suppressed.
-4. An authorized officer at any valid grantor level can turn on credits once, per survey, after an irreversible-action warning showing the live backfill count. On enable, every earlier Any ORK Data respondent the config covers, and whose data gate showed a credit line, gets exactly one credit; the warning counts the ones who were not told, who get none. While open, new Any ORK Data respondents get theirs on submit. Nobody gets two credits for one survey.
+4. An authorized officer at any valid grantor level can turn on credits once, per survey, after an irreversible-action warning showing the live backfill count. On enable, every earlier With my name respondent the config covers, and whose data gate showed a credit line, gets exactly one credit; the warning counts the ones who were not told, who get none. While open, new With my name respondents get theirs on submit. Nobody gets two credits for one survey.
 5. Home-park credits are 1.00 credit at the respondent's snapshotted home park, dated the day they took the survey, in their last class or Color. Event credits land on a single published one-day "Survey Credit - {title}" event dated the survey's start date. Both carry `entry_method='survey'`, and the player page labels them "Survey credit".
-6. Respondents covered by a credit see the fixed data-gate line saying credits need Any ORK Data; every other gate says a credit may come later. Only respondents shown one of those lines are ever credited. Partial and anonymous respondents are never credited.
+6. Respondents covered by a credit see the fixed data-gate line saying credits need With my name; every other gate says a credit may come later. Only respondents shown one of those lines are ever credited. Partial and anonymous respondents are never credited.
 7. A credit failure never loses a response; `reconcile` repairs it, and re-running it changes nothing.
 8. `php -l` clean; unit and integration suites green; the migration is classified and `drift-check --strict` passes; no `$DB`, `Ork3::$Lib` or `new SurveyCredit(` under `orkui/` outside `orkui/model/`; dark-mode checklist and 360 px pass on every touched surface.
 
 ### 10. Risks and gotchas
 
-- **Consent bias.** Rewarding only Any ORK Data will shift the consent mix toward `full`. This is an owner decision, recorded here so results readers know the consent split is not a neutral signal on credit-bearing surveys.
+- **Consent bias.** Rewarding only With my name will shift the consent mix toward `full`. This is an owner decision, recorded here so results readers know the consent split is not a neutral signal on credit-bearing surveys.
 - **Public record.** A bonus credit shows on the player's ORK profile under their class levels, revealing that they took the survey and on which day. The data-gate line says so (on every gated survey, as a "may later" line when no credit is on yet), and only `full` respondents who were shown it are credited.
 - **Re-enable reopens the window.** Switching an org's credit off and back on clears the `disabled_*` stamps, so responses submitted during the off window become eligible again. Deliberate; the unit tests pin it.
 - **Stale snapshots.** Backfilled `park_id` on pre-migration `full` rows uses the player's current park, not the park at submission.
@@ -398,7 +397,7 @@ After applying: `docker restart ork3-php8-app` (APCu schema cache), then refresh
 **Anonymous external participants via single-use codes.** Discussed 2026-11-12; parked until release feedback shows a need. Today every respondent is a signed-in player, and "anonymous" is a storage tier, not a way in. If people who have no ORK account (lapsed players, parents, event guests) need to answer, the preferred shape is the Qualtrics "personal link" model rather than the SurveyMonkey open link:
 
 - The builder generates a batch of single-use codes (or QR cards) for a survey and hands them out in person or by mail.
-- A code opens the runner without login and redeems exactly once. The response is stored exactly as Anonymous Only is today: no player, no kingdom, no park, submit time rounded to the day.
+- A code opens the runner without login and redeems exactly once. The response is stored exactly as Anonymous is today: no player, no kingdom, no park, submit time rounded to the day.
 - A code table records only that a code was used, never which response it produced (same separation as `ork_survey_participation`).
 - Code responses carry a marker so results can count and filter them apart from members; roster percentages, the kingdom and park lenses, and bonus credits never include them.
 - The data gate needs a variant for respondents with no profile to link, since two of its three options would be meaningless.

@@ -824,7 +824,10 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
    vertically, one character per line. */
 .sv-rank-label { flex: 1 1 auto; min-width: 0; font-size: var(--ork-font-size-base); line-height: 1.35; overflow-wrap: anywhere; }
 
+/* Beside the position, before the label: on a wide card the far edge is a long
+   way from the words the arrows move. */
 .sv-rank-btns { display: flex; gap: 4px; flex: 0 0 auto; }
+.sv-rank-label { order: 1; }
 
 .sv-rank-btn {
     width: 26px;
@@ -860,6 +863,9 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 .sv-rank:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
 
 .sv-rank-keep { margin-top: 8px; }
+
+.sv-choice-done { font-weight: var(--ork-font-weight-semibold); }
+.sv-choice-done i { margin-right: 4px; color: var(--sv-accent); }
 
 /* .sv-btn is inline-flex, which outranks the UA's [hidden] rule — without
    this, "Keep this order" would stay on screen after the list is touched. */
@@ -1063,41 +1069,61 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 /* ── Responsive ───────────────────────────────────────────────────────── */
 
 @media (max-width: 700px) {
-    /* The matrix stops being a table: every row becomes a stacked card and the
-       column label is repeated inside each cell (.sv-matrix-echo). */
+    /* The matrix stops being a table: every row becomes a card with its
+       statement on top and one row of buttons under it, the column label
+       repeated in each (.sv-matrix-echo). Five statements by five columns is
+       one screen this way, not three. */
     .sv-matrix-wrap { overflow-x: visible; }
 
     .sv-matrix,
-    .sv-matrix tbody,
-    .sv-matrix tr,
-    .sv-matrix td,
-    .sv-matrix th { display: block; width: auto; }
+    .sv-matrix tbody { display: block; }
 
     .sv-matrix thead { display: none; }
 
     .sv-matrix-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 3px;
         border: 1px solid var(--sv-line-3);
         border-radius: var(--sv-radius-l3);
-        padding: 8px;
-        margin-bottom: 10px;
+        padding: 8px 4px 4px;
+        margin-bottom: 8px;
     }
 
     .sv-matrix th,
-    .sv-matrix td { border-bottom: 0; padding: 0; text-align: left; }
+    .sv-matrix td { border-bottom: 0; padding: 0; }
 
-    .sv-matrix-rowlabel { margin-bottom: 6px; min-width: 0; }
+    .sv-matrix-rowlabel { flex: 1 1 100%; margin: 0 4px 3px; min-width: 0; text-align: left; }
 
-    .sv-matrix-cell + .sv-matrix-cell { border-top: 1px solid var(--sv-line-3); }
+    /* Each button starts at its longest word and shares what is left, so a word
+       is not cut while there is room, and a wide scale goes to a second line. */
+    .sv-matrix-cell { flex: 1 1 min-content; display: flex; }
+    .sv-matrix-opt {
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 4px;
+        padding: 6px 1px;
+        border: 1px solid var(--sv-line-3);
+        border-radius: var(--ork-radius-sm);
+    }
 
-    .sv-matrix-opt { justify-content: flex-start; gap: 12px; padding: 0 4px; }
+    .sv-matrix-opt:has(.sv-matrix-input:checked) { border-color: var(--sv-accent); background: var(--sv-accent-soft); }
 
     .sv-matrix-echo {
-        display: inline;
-        font-size: var(--ork-font-size-base);
+        display: block;
+        max-width: 100%;
+        font-size: 11px;
         color: var(--sv-text);
-        line-height: 1.35;
-        overflow-wrap: anywhere;
+        line-height: 1.25;
+        text-align: center;
     }
+}
+
+/* Below the width where five short words fit side by side, a long one breaks. */
+@media (max-width: 379px) {
+    .sv-matrix-echo { hyphens: auto; }
 }
 
 @media (max-width: 420px) {
@@ -1269,6 +1295,64 @@ html[data-theme="dark"] .sv-figure-empty { color: var(--ork-text-muted); }
     font-weight: var(--ork-font-weight-semibold);
     text-decoration: underline;
 }
+
+/* "Show all questions on one page": a real checkbox drawn as a switch. */
+.sv-preview-view {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    cursor: pointer;
+}
+.sv-preview-view-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sv-preview-view-track {
+    flex: 0 0 auto;
+    position: relative;
+    width: 34px;
+    height: 20px;
+    box-sizing: border-box;
+    border: 1px solid currentColor;
+    border-radius: 10px;
+    transition: background-color 0.15s;
+}
+.sv-preview-view-track::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: currentColor;
+    transition: transform 0.15s;
+}
+.sv-preview-view-input:checked + .sv-preview-view-track { background: var(--ork-alert-warning-border); }
+.sv-preview-view-input:checked + .sv-preview-view-track::after { transform: translateX(14px); }
+.sv-preview-view-input:focus-visible + .sv-preview-view-track { outline: 2px solid currentColor; outline-offset: 2px; }
+.sv-preview-view-input:disabled ~ span { opacity: 0.6; }
+
+/* One-page preview: where each page ends, and what only shows sometimes. */
+.sv-pagebreak {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+    color: var(--sv-text-muted);
+    font-size: var(--ork-font-size-sm);
+    font-weight: var(--ork-font-weight-semibold);
+}
+.sv-pagebreak::before,
+.sv-pagebreak::after { content: ''; flex: 1 1 0; border-top: 2px dashed var(--sv-line-1); }
+.sv-condition {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 6px;
+    color: var(--sv-text-muted);
+    font-size: var(--ork-font-size-sm);
+    line-height: 1.45;
+}
+.sv-condition i { margin-top: 3px; }
 
 /* The runner ground (L0). The take page is a standalone document with no
    .rp-* shell, so its ground is the page itself — scoped by :has() to the
@@ -1467,27 +1551,17 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-width: 44px;
+        min-width: 28px;
         min-height: 44px;
         margin: -6px 0;
         touch-action: none;
     }
     .sv-root .sv-rank-btn { width: 44px; height: 44px; font-size: var(--ork-font-size-base); }
-    /* The 44px grip, the badge and two 44px arrows are 158px of fixed chrome:
-       on a 320px phone that left the label 10px and set "Court and awards"
-       vertically. Give the label its own full-width line ABOVE the control
-       strip — drag (the grip) and the arrows are untouched. */
-    .sv-root .sv-rank-item { flex-wrap: wrap; }
-    /* 180px basis, not 100%: the label takes its own line only where it would
-       otherwise be squeezed (below ~450px). A 600-700px tablet or a coarse
-       laptop keeps the one-line row it always had. */
-    .sv-root .sv-rank-label {
-        flex: 1 1 180px;
-        min-width: 0;
-        order: -1;
-        font-size: var(--ork-font-size-base);
-    }
-    .sv-root .sv-rank-btns { margin-left: auto; }
+    /* One line on a phone: the grip keeps its height and gives up width, and the
+       label wraps beside the arrows. Only where it would be squeezed under 90px
+       (a 320px phone) does it take a line of its own. */
+    .sv-root .sv-rank-item { flex-wrap: wrap; gap: 6px 8px; }
+    .sv-root .sv-rank-label { flex: 1 1 90px; font-size: var(--ork-font-size-base); }
 
     .sv-root .sv-consent-opt { min-height: 44px; padding: 14px; gap: 12px; }
     .sv-root .sv-consent-input { width: 22px; height: 22px; min-width: 22px; }
@@ -1496,7 +1570,8 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
     .sv-root .sv-check { min-height: 44px; padding: 10px 0; }
     .sv-root .sv-check-input { width: 22px; height: 22px; min-width: 22px; }
 
-    .sv-root .sv-preview-link { min-height: 44px; }
+    .sv-root .sv-preview-link,
+    .sv-root .sv-preview-view { min-height: 44px; }
 }
 
 /* NPS 0-10 at phone widths. Eleven 44px faces need ~524px, so below this
@@ -1533,15 +1608,16 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
 
     /* Previewing is a step in the creation flow, and the notice plus its link
        were eating ~39% of a 568px screen before the survey even started. One
-       line: the caveat sentence drops to its short form and "Back to builder"
+       line, over the view switch: the caveat sentence drops to its short form and "Back to builder"
        folds into the same row as an icon + "Builder" (still 44px tall). */
     .sv-preview-strip {
-        flex-wrap: nowrap;
         gap: 8px;
         padding: 4px 10px;
         font-size: var(--ork-font-size-sm);
     }
-    .sv-preview-text { flex: 1 1 auto; min-width: 0; }
+    .sv-preview-text { flex: 1 1 0; min-width: 0; }
+    /* The view switch takes the second line, whole. */
+    .sv-preview-view { order: 1; flex: 1 0 100%; }
     .sv-preview-text-more { display: none; }
     .sv-preview-link { flex: 0 0 auto; padding: 0 8px; }
     .sv-preview-link-text { display: none; }

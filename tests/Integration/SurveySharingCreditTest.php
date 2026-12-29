@@ -100,6 +100,7 @@ final class SurveySharingCreditTest extends TestCase
         $page = (int) $this->pdo->query('SELECT page_id FROM ' . DB_PREFIX . 'survey_page WHERE survey_id = ' . $kid . ' LIMIT 1')->fetchColumn();
         $q = $ks->questionAdd($kid, $page, 'single', null);
         $ks->questionUpdate((int) $q['Question']['question_id'], ['Prompt' => 'T11SHARE pick one']);
+        $this->nameOptions((int) $q['Question']['question_id']);
         $this->assertSame(0, $ks->setStatus($kid, 'open')['Status']);
         $r = $ks->update($kid, ['ScopeType' => 'kingdom', 'ScopeId' => $this->k]);
         $this->assertSame(1, $r['Status']);
@@ -730,7 +731,7 @@ final class SurveySharingCreditTest extends TestCase
     /**
      * D1: a credit is dated and visible, so only a respondent whose data gate
      * showed a credit line is ever credited, by the backfill or live. Someone
-     * who chose Any ORK Data without being told (an older runner, another
+     * who chose “With my name” without being told (an older runner, another
      * client) gets nothing, and the panel counts them as no_notice. The flag
      * is never kept on a partial or anonymous row.
      */
@@ -1537,6 +1538,7 @@ final class SurveySharingCreditTest extends TestCase
             $page = (int) $this->scalar('SELECT page_id FROM ' . DB_PREFIX . 'survey_page WHERE survey_id = ' . $sid . ' LIMIT 1');
             $q = $s->questionAdd($sid, $page, 'single', null);
             $s->questionUpdate((int) $q['Question']['question_id'], ['Prompt' => 'T11SHARE q']);
+            $this->nameOptions((int) $q['Question']['question_id']);
 
             $this->assertSame(0, $s->setStatus($sid, 'open')['Status']);
             $row = $this->row($sid);

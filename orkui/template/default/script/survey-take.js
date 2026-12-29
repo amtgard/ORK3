@@ -3,7 +3,8 @@
 
    One IIFE, configured by window.SvConfig emitted by Survey_take.tpl:
 
-       { uir: 'index.php?Route=', surveyId: 123, preview: false, canManage: false,
+       { uir: 'index.php?Route=', surveyId: 123, preview: false,
+         previewToken: '' | '<token>' (opened through a preview link), canManage: false,
          viewer: 42, definition: {<definition payload>} | null,
          csrf: '<session token>' }
 
@@ -25,6 +26,11 @@
    preview mode (that is where "Submit as test" lives). Otherwise the last
    page's forward button says "Submit" and posts straight away.
 
+   A preview can also be read in one go ("Show all questions on one page"):
+   the list is then a single `all` screen holding the welcome, every page
+   (conditional ones included, each saying when it shows) with a page break
+   marked between them, and the final card. Answers carry across the switch.
+
    Show-if parity
    --------------
    svIsShown() / svSelects() below are a line-by-line port of
@@ -45,6 +51,9 @@
 
     var SURVEY_ID = parseInt(CFG.surveyId, 10) || 0;
     var IS_PREVIEW = CFG.preview === true;
+    // Someone sent a preview link looks, and never saves: no test response.
+    var CAN_TEST = IS_PREVIEW && CFG.canManage === true;
+    var PREVIEW_TOKEN = IS_PREVIEW ? String(CFG.previewToken || '') : '';
     var UIR = String(CFG.uir || 'index.php?Route=');
     var CSRF = String(CFG.csrf || '');
     // Preview keeps its own mirror: a manager's abandoned preview must never
@@ -55,6 +64,7 @@
     var SS_PREFIX = 'sv:answers:';
     var SS_OWN = SS_PREFIX + VIEWER + ':';
     var SS_KEY = SS_OWN + SURVEY_ID + (IS_PREVIEW ? ':preview' : '');
+    var VIEW_KEY = 'sv:preview-view';   // 'all' while the one-page preview is on, per tab
     var MIRROR_DELAY = 300;   // ms — sessionStorage write debounce (#25)
     var DRAFT_DELAY = 1500;   // ms — server draft autosave debounce (#26)
     // Pairwise picks land every 1.5-2.5s for 36-78 matchups, so the 1500ms
@@ -103,8 +113,8 @@
     }
 
     // Fixed consent copy — spec §2. Do not reword; it is not per-survey editable.
-    // The option names are the survey owner's; only the explanations name who
-    // will see the answers (review #3).
+    // The option names say what is attached, in the respondent's own terms; the
+    // explanations name who will see the answers (review #3).
     var CONSENT_HEADING = 'Help us understand these results';
     var CONSENT_INTRO = 'Your answers are recorded either way. Choose what the ORK may attach to them:';
     // Shown on the first screen whenever the survey has a data gate, so nobody
@@ -142,15 +152,23 @@
                 'will see my name beside my answers, including in exported spreadsheets.';
         }
         return [
-            { value: 'full', title: 'Any ORK Data', desc: 'Link my answers to my ORK profile. ' + who },
+            { value: 'full', title: 'With my name', desc: 'Link my answers to my ORK profile. ' + who },
             {
                 value: 'partial',
-                title: 'My Kingdom and How Long I\'ve Been Playing',
+                title: 'Kingdom and years played only',
                 desc: 'Record only my kingdom and a years-played range, such as 3–5 years. No name, no profile link.'
             },
-            { value: 'anonymous', title: 'Anonymous Only', desc: (s && s.allow_edit) ? ANON_DESC_EDIT : ANON_DESC }
+            { value: 'anonymous', title: 'Anonymous', desc: (s && s.allow_edit) ? ANON_DESC_EDIT : ANON_DESC }
         ];
     }
+
+    // What the thank-you screen says was attached, for each privacy choice.
+    var CHOICE_DONE = {
+        full: 'Your answers were recorded with your name.',
+        partial: 'Your answers were recorded with your kingdom and years played, not your name.',
+        anonymous: 'Your answers were recorded anonymously.',
+        test: 'Your test response was saved with your name. Reports leave it out unless you include test responses.'
+    };
 
     var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
         'August', 'September', 'October', 'November', 'December'];
@@ -169,6 +187,8 @@
     var cleared = {};
     var screens = [];        // see "Screen model" above
     var idx = 0;
+    var showAll = false;     // preview only: every page on one screen
+    var pagedIdx = 0;        // where the paged preview was when showAll went on
     var startedAt = Date.now();
     var consent = null;      // 'full' | 'partial' | 'anonymous'
     var creditNoticeShown = false;   // the data gate showed a credit line (sent as CreditNotice)
@@ -243,7 +263,8 @@
     /** Where "Log in again" goes: the login page, returning to this survey. */
     function loginUrl() {
         return UIR + 'Login/login&return=' +
-            encodeURIComponent('Survey/take/' + SURVEY_ID + (IS_PREVIEW ? '/preview' : ''));
+            encodeURIComponent(PREVIEW_TOKEN ? 'Survey/preview/' + PREVIEW_TOKEN
+                : 'Survey/take/' + SURVEY_ID + (IS_PREVIEW ? '/preview' : ''));
     }
 
     function loginLinkHtml() {
@@ -377,6 +398,26 @@
     // --------------------------------------------------------- screen model
 
     function buildScreens() {
+        return showAll ? [allScreen()] : pagedScreens();
+    }
+
+    /** Every page and question, asked or not; `asked` holds the ids show-if shows now. */
+    function allScreen() {
+        var model = visibleModel(), asked = {}, questions = [], i, j;
+        for (i = 0; i < model.length; i++) {
+            for (j = 0; j < model[i].questions.length; j++) { asked[toInt(model[i].questions[j].question_id)] = true; }
+        }
+        (def.pages || []).forEach(function (page) { questions = questions.concat(page.questions || []); });
+        return { kind: 'all', questions: questions, asked: asked };
+    }
+
+    /** A screen that holds question cards. */
+    function hasQuestions(scr) { return !!scr && (scr.kind === 'page' || scr.kind === 'all'); }
+
+    /** Off one page, everything on screen is asked; on it, only what show-if shows. */
+    function isAsked(scr, qid) { return scr.kind !== 'all' || !!scr.asked[toInt(qid)]; }
+
+    function pagedScreens() {
         var s = (def && def.survey) || {};
         var list = [];
         var model = visibleModel();
@@ -401,7 +442,7 @@
     function screenIndexOfQuestion(qid) {
         var i, j;
         for (i = 0; i < screens.length; i++) {
-            if (screens[i].kind !== 'page') { continue; }
+            if (!hasQuestions(screens[i])) { continue; }
             for (j = 0; j < screens[i].questions.length; j++) {
                 if (toInt(screens[i].questions[j].question_id) === toInt(qid)) { return i; }
             }
@@ -429,7 +470,7 @@
             window.sessionStorage.setItem(SS_KEY, JSON.stringify({
                 owner: VIEWER,
                 answers: answers,
-                idx: idx,
+                idx: showAll ? pagedIdx : idx,
                 startedAt: startedAt,
                 consent: consent,
                 edit: editing,
@@ -563,7 +604,7 @@
     function collect(only) {
         var scr = screens[idx];
         var i, root, q, v, qid;
-        if (!scr || scr.kind !== 'page') { return; }
+        if (!hasQuestions(scr)) { return; }
         for (i = 0; i < scr.questions.length; i++) {
             q = scr.questions[i];
             qid = toInt(q.question_id);
@@ -603,6 +644,7 @@
         pos = pagePosition();
         if (screens[idx].kind === 'page' && pos.pageScreens > 0) { return 'Page ' + pos.pageNo + ' of ' + pos.pageScreens; }
         if (screens[idx].kind === 'welcome') { return 'Welcome'; }
+        if (screens[idx].kind === 'all') { return 'All questions'; }
         return 'Almost done';
     }
 
@@ -687,7 +729,7 @@
             metaEl.hidden = false;
         }
 
-        if (!showProgress || !screens.length || !screens[idx]) {
+        if (!showProgress || !screens.length || !screens[idx] || showAll) {
             progressEl.hidden = true;
             progressTextEl.hidden = true;
             return;
@@ -817,8 +859,12 @@
     }
 
     function renderWelcome() {
+        return resumeNote() + welcomeCard() + actionsHtml('', 'Start');
+    }
+
+    function welcomeCard() {
         var s = def.survey;
-        var html = resumeNote() + '<section class="sv-card">';
+        var html = '<section class="sv-card">';
         var parts = metaParts();
         var i;
         if (s.welcome_image_url) {
@@ -832,9 +878,7 @@
         }
         html += '</ul>';
         if (gateOn()) { html += gateNoteHtml('sv-gate-note'); }
-        html += '</section>';
-        html += actionsHtml('', 'Start');
-        return html;
+        return html + '</section>';
     }
 
     function submitLabel() { return editing ? EDIT_SUBMIT : 'Submit'; }
@@ -848,33 +892,95 @@
      * scroll jump, no lost focus or caret (#16).
      */
     function renderPage(scr) {
-        var page = scr.page;
-        var all = page.questions || [];
         var shown = {};
         var html = resumeNote();
-        var i, qid;
+        var i;
 
         for (i = 0; i < scr.questions.length; i++) { shown[toInt(scr.questions[i].question_id)] = true; }
 
         // No welcome screen: the data-gate heads-up goes above the first page.
         if (gateOn() && idx === 0 && (!screens[0] || screens[0].kind === 'page')) {
-            html += '<div class="sv-notice sv-gate-notice">' + gateNoteHtml('sv-gate-note-inline') + '</div>';
+            html += gateNoticeHtml();
         }
+
+        html += pageSection(scr.page, shown, scr.questions.length > 0);
+        html += actionsHtml(idx > 0 ? 'Back' : '', nextLabelFor(idx));
+        return html;
+    }
+
+    function gateNoticeHtml() {
+        return '<div class="sv-notice sv-gate-notice">' + gateNoteHtml('sv-gate-note-inline') + '</div>';
+    }
+
+    /** One page's card. `shown` null (the one-page preview): every question, each conditional one labelled. */
+    function pageSection(page, shown, filled) {
+        var all = page.questions || [];
+        var html = '', i, card;
 
         html += '<section class="sv-page" data-page="' + toInt(page.page_id) + '">';
         if (page.title) { html += '<h2 class="sv-page-title">' + esc(page.title) + '</h2>'; }
         if (page.description_html) { html += '<div class="sv-intro sv-page-desc">' + safe(page.description_html) + '</div>'; }
 
-        html += '<div class="sv-notice sv-page-empty"' + (scr.questions.length ? ' hidden' : '') + '>' +
+        html += '<div class="sv-notice sv-page-empty"' + (filled ? ' hidden' : '') + '>' +
             'There is nothing to answer on this page.</div>';
         for (i = 0; i < all.length; i++) {
-            qid = toInt(all[i].question_id);
-            html += R.question(all[i], answers[qid], 'take')
-                .replace(/^<div class="sv-q /, shown[qid] ? '<div class="sv-q ' : '<div hidden class="sv-q ');
+            card = R.question(all[i], answers[toInt(all[i].question_id)], 'take');
+            html += shown
+                ? card.replace(/^<div class="sv-q /, shown[toInt(all[i].question_id)] ? '<div class="sv-q ' : '<div hidden class="sv-q ')
+                : conditionHtml(all[i], 'question') + card;
         }
-        html += '</section>';
-        html += actionsHtml(idx > 0 ? 'Back' : '', nextLabelFor(idx));
-        return html;
+        return html + '</section>';
+    }
+
+    /** "Only asked when “X” is answered “Y”.", or '' for something always shown. */
+    function conditionHtml(item, what) {
+        var qid = toInt(item.show_if_question_id), oid = toInt(item.show_if_option_id);
+        var src = null, opt = null;
+        if (qid <= 0 || oid <= 0) { return ''; }
+        (def.pages || []).forEach(function (p) {
+            (p.questions || []).forEach(function (q) { if (toInt(q.question_id) === qid) { src = q; } });
+        });
+        ((src && src.options) || []).forEach(function (o) { if (toInt(o.option_id) === oid) { opt = o; } });
+        return '<p class="sv-condition"><i class="fas fa-code-branch" aria-hidden="true"></i> <span>This ' + what +
+            (src && opt
+                ? ' only shows when “' + esc(src.prompt) + '” is answered “' + esc(opt.label) + '”.'
+                : ' only shows after a certain answer.') + '</span></p>';
+    }
+
+    function pageBreakHtml(label) {
+        return '<div class="sv-pagebreak"><span><i class="fas fa-scissors" aria-hidden="true"></i> Page break' +
+            (label ? ' · ' + esc(label) : '') + '</span></div>';
+    }
+
+    /** The one-page preview: the paged run's screens end to end, breaks marked. */
+    function renderAll() {
+        var s = def.survey, pages = def.pages || [], parts = [], html = resumeNote(), i, page, sec;
+        if (s.welcome_html || s.welcome_image_url) { parts.push(['', welcomeCard()]); }
+        for (i = 0; i < pages.length; i++) {
+            page = pages[i];
+            sec = conditionHtml(page, 'page') + pageSection(page, null, (page.questions || []).length > 0);
+            if (!parts.length && gateOn()) { sec = gateNoticeHtml() + sec; }
+            parts.push(['Page ' + (i + 1) + ' of ' + pages.length, sec]);
+        }
+        parts.push(['Last page', finalCard()]);
+        for (i = 0; i < parts.length; i++) {
+            html += (i ? pageBreakHtml(parts[i][0]) : '') + parts[i][1];
+        }
+        return html + actionsHtml('', submitLabel());
+    }
+
+    /** Swap between one page at a time (back where it was) and all of them, from the top. */
+    function setShowAll(on) {
+        if (!def || !def.eligible || on === showAll) { return; }
+        if (!finished) { collect(); }
+        if (on) { pagedIdx = finished ? 0 : idx; }
+        finished = false;
+        showAll = on;
+        try { window.sessionStorage.setItem(VIEW_KEY, on ? 'all' : 'paged'); } catch (e) { /* it just isn't remembered */ }
+        screens = buildScreens();
+        idx = on ? 0 : Math.min(pagedIdx, screens.length - 1);
+        render();
+        announcePolite(on ? 'All questions are on one page.' : 'One page at a time. ' + screenLabel() + '.');
     }
 
     /**
@@ -917,12 +1023,16 @@
     }
 
     function renderFinal() {
-        var s = def.survey;
-        var gate = parseInt(s.data_gate_enabled, 10) === 1;
         /* A draft can resume straight onto this screen (last page answered,
            Next pressed, then the tab closed), so the resume note belongs here
            too - not only on the welcome and page renderers. */
-        var html = resumeNote() + '<section class="sv-card sv-final">';
+        return resumeNote() + finalCard() + actionsHtml(idx > 0 ? 'Back' : '', submitLabel());
+    }
+
+    function finalCard() {
+        var s = def.survey;
+        var gate = parseInt(s.data_gate_enabled, 10) === 1;
+        var html = '<section class="sv-card sv-final">';
         var opts = consentOptions(s);
         var i, o;
 
@@ -950,7 +1060,7 @@
             // One <span> around the text: .sv-credit-note is a flex row, so bare
             // text and the <strong> would otherwise become separate flex items.
             html += '<p class="sv-credit-note"><i class="fas fa-award" aria-hidden="true"></i><span>' +
-                esc(s.credit_available ? CREDIT_NOTE : CREDIT_MAYBE) + '<strong>Any ORK Data</strong>.</span></p>';
+                esc(s.credit_available ? CREDIT_NOTE : CREDIT_MAYBE) + '<strong>“With my name”</strong>.</span></p>';
             creditNoticeShown = true;
         } else if (editing) {
             html += '<h2 class="sv-card-title">Ready to send</h2>';
@@ -960,16 +1070,16 @@
             html += '<p class="sv-intro">' + esc((s && s.allow_edit) ? ANON_INTRO_EDIT : ANON_INTRO) + '</p>';
         }
 
-        if (IS_PREVIEW) {
+        if (CAN_TEST) {
             html += '<label class="sv-check"><input type="checkbox" class="sv-check-input" id="sv-test">' +
                 '<span>Submit as a test response (saved, flagged as a test, excluded from reporting by default)</span></label>';
             html += '<div class="sv-notice sv-notice-warn">Preview: leave the box unchecked and nothing at all is saved.</div>';
+        } else if (IS_PREVIEW) {
+            html += '<div class="sv-notice sv-notice-warn">This is a preview: Submit ends it, and nothing you entered is saved or sent to anyone.</div>';
         }
 
         html += '<div class="sv-q-error" id="sv-final-error" role="alert" hidden></div>';
-        html += '</section>';
-        html += actionsHtml(idx > 0 ? 'Back' : '', submitLabel());
-        return html;
+        return html + '</section>';
     }
 
     /* The one way onward from a screen the runner cannot continue past — the
@@ -997,7 +1107,10 @@
         if (opts.edited) {
             out += '<p class="sv-intro sv-edit-done">' + esc(EDIT_DONE) + '</p>';
         }
-        out += '<div class="sv-intro">' + (html ? safe(html) : (opts.edited ? '' : '<p>Your response has been recorded.</p>')) + '</div>';
+        if (opts.choice && CHOICE_DONE[opts.choice]) {
+            out += '<p class="sv-intro sv-choice-done"><i class="fas fa-user-shield" aria-hidden="true"></i> ' + esc(CHOICE_DONE[opts.choice]) + '</p>';
+        }
+        out += '<div class="sv-intro">' + (html ? safe(html) : (opts.edited || opts.choice ? '' : '<p>Your response has been recorded.</p>')) + '</div>';
         if (opts.editUrl) {
             out += '<div class="sv-edit-link"><p class="sv-edit-link-lead">' + esc(EDIT_LINK_LEAD) + '</p>' +
                 '<div class="sv-edit-link-row"><a class="sv-edit-link-url" href="' + esc(opts.editUrl) + '">' + esc(opts.editUrl) + '</a>' +
@@ -1036,7 +1149,7 @@
         var scr = screens[idx];
         var first = null;
         var i, q, qid, root, msg;
-        if (!serverErrors || !scr || scr.kind !== 'page') { return; }
+        if (!serverErrors || !hasQuestions(scr)) { return; }
         for (i = 0; i < scr.questions.length; i++) {
             q = scr.questions[i];
             qid = toInt(q.question_id);
@@ -1062,6 +1175,8 @@
             stage.innerHTML = renderWelcome();
         } else if (scr.kind === 'page') {
             stage.innerHTML = renderPage(scr);
+        } else if (scr.kind === 'all') {
+            stage.innerHTML = renderAll();
         } else {
             stage.innerHTML = renderFinal();
         }
@@ -1251,14 +1366,14 @@
         var scr = screens[idx];
         var first = null;
         var i, q, qid, root, msg;
-        if (!scr || scr.kind !== 'page') { return true; }
+        if (!hasQuestions(scr)) { return true; }
 
         for (i = 0; i < scr.questions.length; i++) {
             q = scr.questions[i];
             qid = toInt(q.question_id);
             root = stage.querySelector('.sv-q[data-qid="' + qid + '"]');
             if (!root || root.hidden) { continue; }
-            msg = validateQuestion(q, answers[qid]);
+            msg = isAsked(scr, qid) ? validateQuestion(q, answers[qid]) : null;
             R.setError(root, msg);
             if (msg && !first) { first = root; }
         }
@@ -1276,7 +1391,7 @@
         var scr = screens[idx];
         var root = target && target.closest ? target.closest('.sv-q') : null;
         var qid, i;
-        if (!root || !root.classList.contains('sv-q-invalid') || !scr || scr.kind !== 'page') { return; }
+        if (!root || !root.classList.contains('sv-q-invalid') || !hasQuestions(scr)) { return; }
         qid = toInt(root.getAttribute('data-qid'));
         for (i = 0; i < scr.questions.length; i++) {
             if (toInt(scr.questions[i].question_id) === qid) {
@@ -1355,7 +1470,7 @@
 
         if (submitting) { return; }
 
-        if (gate && !editing && screens[idx] && screens[idx].kind === 'final') {
+        if (gate && !editing && screens[idx] && screens[idx].kind !== 'page') {
             if (!consent) {
                 if (errEl) {
                     errEl.textContent = 'Please choose what the ORK may record with your answers.';
@@ -1376,7 +1491,8 @@
 
         if (IS_PREVIEW && !isTest) {
             mirrorClear();
-            renderThanks('<p>Preview complete — nothing was saved.</p>' +
+            renderThanks('<p>Preview complete — nothing was saved.' +
+                (CAN_TEST ? '' : ' Tell whoever sent you the link what you thought of it.') + '</p>' +
                 (s.thanks_html || ''), 'none', 'Preview complete. Nothing was saved.');
             return;
         }
@@ -1404,8 +1520,10 @@
                 // The site banner promoting this survey is stale once it is answered.
                 var banner = document.getElementById('ork-survey-banner');
                 if (banner && +banner.getAttribute('data-survey-id') === +SURVEY_ID) { banner.remove(); }
+                var choice = editing || r.edited ? '' : (isTest ? 'test' : r.consent);
                 renderThanks(r.thanks_html || s.thanks_html || '', r.credit || 'none',
-                    r.edited ? EDIT_DONE : '', { edited: !!r.edited, editUrl: r.edit_url || '' });
+                    r.edited ? EDIT_DONE : (CHOICE_DONE[choice] ? 'Thank you. ' + CHOICE_DONE[choice] : ''),
+                    { edited: !!r.edited, editUrl: r.edit_url || '', choice: choice });
                 return;
             }
             if (r && r.status === 5) {
@@ -1527,10 +1645,18 @@
             mirrorSave();
             return;
         }
-        if (!scr || scr.kind !== 'page') { return; }
+        if (!hasQuestions(scr)) { return; }
 
-        pageId = scr.page.page_id;
         collect();
+        if (scr.kind === 'all') {
+            rebuildScreens();
+            unflagUnasked();
+            headerPaint();
+            clearFixedError(e.target);
+            mirrorSave();
+            return;
+        }
+        pageId = scr.page.page_id;
         rebuildScreens();
 
         scr = screens[idx];
@@ -1545,9 +1671,19 @@
         draftSaveSoon(qRoot && qRoot.getAttribute('data-type') === 'pairwise' ? DRAFT_DELAY_PAIRWISE : 0);
     }
 
+    /** One-page preview: a question that just stopped being asked cannot be missing an answer. */
+    function unflagUnasked() {
+        els('.sv-q-invalid').forEach(function (root) {
+            if (!isAsked(screens[idx], root.getAttribute('data-qid'))) { R.setError(root, null); }
+        });
+        clearStaleValidation();
+    }
+
+    function els(sel) { return Array.prototype.slice.call(stage.querySelectorAll(sel)); }
+
     function onStageInput(e) {
         var scr = screens[idx];
-        if (!scr || scr.kind !== 'page') { return; }
+        if (!hasQuestions(scr)) { return; }
         collect(qRootOf(e.target));
         clearFixedError(e.target);
         draftSaveSoon();
@@ -1637,6 +1773,17 @@
         }
     }
 
+    /** The preview strip's "Show all questions on one page", as this tab left it. */
+    function wireViewSwitch() {
+        var box = el('sv-preview-all');
+        if (!box) { return; }
+        try { showAll = window.sessionStorage.getItem(VIEW_KEY) === 'all'; } catch (e) { showAll = false; }
+        if (showAll) { pagedIdx = idx; idx = 0; }
+        box.checked = showAll;
+        box.disabled = false;
+        box.addEventListener('change', function () { setShowAll(box.checked); });
+    }
+
     function boot() {
         stage = el('sv-stage');
         titleEl = el('sv-title');
@@ -1674,7 +1821,7 @@
         var embedded = CFG.definition && typeof CFG.definition === 'object' ? CFG.definition : null;
         CFG.definition = null;
         (embedded ? Promise.resolve(embedded)
-            : post('definition', { SurveyId: SURVEY_ID, Preview: IS_PREVIEW ? 1 : 0 })).then(function (r) {
+            : post('definition', { SurveyId: SURVEY_ID, Preview: IS_PREVIEW ? 1 : 0, PreviewToken: PREVIEW_TOKEN })).then(function (r) {
             if (!r) {
                 renderNotice('This survey could not be loaded.', 'sv-notice-error');
                 return;
@@ -1706,6 +1853,7 @@
 
             editing = !IS_PREVIEW && !!(def.edit && typeof def.edit === 'object');
             applyDraft();
+            if (IS_PREVIEW) { wireViewSwitch(); }
             screens = buildScreens();
             if (idx > screens.length - 1) { idx = screens.length - 1; }
             if (idx < 0) { idx = 0; }

@@ -16,15 +16,12 @@
  * The page wears the standard Reports shell (spec §7 "Builder"):
  *
  *   .rp-root > .rp-header
- *            > .rp-body > .rp-sidebar  (survey settings, collapsible sections)
- *                       > .svb-splitter (drag handle: resizes the sidebar,
- *                                       width remembered across surveys)
- *                       > .rp-main     (the canvas column of page cards)
- *                       > .svb-toc     (sticky outline; only when the row is
- *                                       wide enough that the canvas keeps its 860px)
+ *            > .svb-facts (what the headline settings are; each opens them)
+ *            > .rp-body > .rp-main     (the canvas column: welcome, pages, thank-you)
+ *                       > .svb-toc     (sticky outline, on screens wide enough)
  *
- * The sidebar's sections are painted by survey-build.js (renderSettings), so
- * every field autosaves through the same `update` path the drawer used to.
+ * Settings open in the modal this page shares with the survey list
+ * (_survey_settings_modal.tpl).
  */
 
 if (!empty($Error)) {
@@ -57,6 +54,7 @@ $_svBoot = [
 	'questions' => $_svQuestions,
 	'images'    => $_svImages,
 	'locked'    => $_svLocked,
+	'edit_available' => (bool) ($Survey['EditAvailable'] ?? true),
 ];
 
 $_svScopeType = (string) ($_svSurvey['scope_type'] ?? 'kingdom');
@@ -68,6 +66,7 @@ $_svCreatorName = (string) ($_svSurvey['CreatorPersona'] ?? '');
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(__DIR__ . '/style/reports.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/survey.css?v=<?= filemtime(__DIR__ . '/style/survey.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/survey-settings.css?v=<?= filemtime(__DIR__ . '/style/survey-settings.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/survey-build.css?v=<?= filemtime(__DIR__ . '/style/survey-build.css') ?>">
 <!-- Flatpickr: the same build Survey_results.tpl uses. Every third-party file on
      this page comes from cdnjs at an exact version with an SRI hash, so the
@@ -76,9 +75,7 @@ $_svCreatorName = (string) ($_svSurvey['CreatorPersona'] ?? '');
 	integrity="sha512-MQXduO8IQnJVq1qmySpN87QQkiR1bZHtorbJBD0tzy7/0U9+YIC93QWHeGTEoojMVHWWNkoCp8V6OzVSYrX0oQ=="
 	crossorigin="anonymous" referrerpolicy="no-referrer">
 
-<!-- data-svb-view: under 900px the Questions | Settings switch shows one of
-     the canvas and the settings sidebar at a time (survey-build.js setView). -->
-<div class="rp-root svb-root" id="svb-root" data-svb-view="questions">
+<div class="rp-root svb-root" id="svb-root">
 
 	<!-- Header -->
 	<div class="rp-header">
@@ -108,38 +105,37 @@ $_svCreatorName = (string) ($_svSurvey['CreatorPersona'] ?? '');
 		</div>
 		<div class="rp-header-actions">
 			<span class="svb-savestate svb-savestate-saved" id="svb-savestate" role="status" aria-live="polite">Saved</span>
-			<a class="rp-btn-ghost" id="svb-preview" href="<?= UIR ?>Survey/take/<?= (int) $SurveyId ?>/preview" target="_blank" rel="noopener" data-tip="Take the survey without saving anything"><i class="fas fa-eye" aria-hidden="true"></i> Preview</a>
-			<button type="button" class="rp-btn-ghost" id="svb-openclose" data-target="open"><i class="fas fa-paper-plane" aria-hidden="true"></i> Open survey</button>
-			<a class="rp-btn-ghost svb-wide-only" href="<?= UIR ?>Survey/results/<?= (int) $SurveyId ?>"><i class="fas fa-chart-column" aria-hidden="true"></i> Results</a>
-			<button type="button" class="rp-btn-ghost svb-wide-only" id="svb-copylink" data-link="<?= htmlspecialchars($_svShareLink) ?>" data-tip="Copy the share link for this survey"><i class="fas fa-link" aria-hidden="true"></i> Copy link</button>
-			<button type="button" class="rp-btn-ghost svb-wide-only" id="svb-help"><i class="fas fa-circle-question" aria-hidden="true"></i> Help</button>
-			<!-- Under 900px the three buttons above fold into this one menu. -->
+			<!-- Preview while it is a draft, Results once it has opened
+			     (survey-build.js renderHeader); the other one is in More. -->
+			<a class="rp-btn-ghost svb-wide-only" id="svb-preview" href="<?= UIR ?>Survey/take/<?= (int) $SurveyId ?>/preview" target="_blank" rel="noopener" data-tip="Take the survey without saving anything"<?= $_svStatus === 'draft' ? '' : ' hidden' ?>><i class="fas fa-eye" aria-hidden="true"></i> Preview</a>
+			<a class="rp-btn-ghost svb-wide-only" id="svb-results" href="<?= UIR ?>Survey/results/<?= (int) $SurveyId ?>"<?= $_svStatus === 'draft' ? ' hidden' : '' ?>><i class="fas fa-chart-column" aria-hidden="true"></i> Results</a>
+			<button type="button" class="rp-btn-ghost" id="svb-settingsbtn"><i class="fas fa-sliders" aria-hidden="true"></i> Settings</button>
 			<div class="svb-overflow">
 				<button type="button" class="rp-btn-ghost svb-overflow-btn" id="svb-overflow-btn" aria-expanded="false" aria-controls="svb-overflow-menu"><i class="fas fa-ellipsis" aria-hidden="true"></i> More</button>
 				<div class="svb-overflow-menu" id="svb-overflow-menu" hidden>
-					<a class="svb-overflow-item" href="<?= UIR ?>Survey/results/<?= (int) $SurveyId ?>"><i class="fas fa-chart-column" aria-hidden="true"></i> Results</a>
-					<button type="button" class="svb-overflow-item" data-overflow="copy"><i class="fas fa-link" aria-hidden="true"></i> Copy link</button>
+					<a class="svb-overflow-item" data-for="svb-preview" href="<?= UIR ?>Survey/take/<?= (int) $SurveyId ?>/preview" target="_blank" rel="noopener"><i class="fas fa-eye" aria-hidden="true"></i> Preview</a>
+					<a class="svb-overflow-item" data-for="svb-results" href="<?= UIR ?>Survey/results/<?= (int) $SurveyId ?>"><i class="fas fa-chart-column" aria-hidden="true"></i> Results</a>
+					<button type="button" class="svb-overflow-item" data-overflow="copy" data-link="<?= htmlspecialchars($_svShareLink) ?>"><i class="fas fa-link" aria-hidden="true"></i> Copy share link</button>
+					<button type="button" class="svb-overflow-item" data-overflow="copypreview" data-tip="For feedback: anyone logged in who has it can look, but not answer or edit"><i class="fas fa-share-from-square" aria-hidden="true"></i> Copy preview link</button>
 					<button type="button" class="svb-overflow-item" data-overflow="help"><i class="fas fa-circle-question" aria-hidden="true"></i> Help</button>
 				</div>
 			</div>
+			<button type="button" class="rp-btn-ghost" id="svb-openclose" data-target="open"><i class="fas fa-paper-plane" aria-hidden="true"></i> Open survey</button>
 		</div>
 	</div>
 
-	<!-- Under 900px: one of the canvas and the settings at a time. -->
-	<div class="svb-viewseg" role="group" aria-label="Show">
-		<button type="button" class="svb-viewseg-btn" data-view="questions" aria-pressed="true" aria-controls="svb-canvas"><i class="fas fa-list-check" aria-hidden="true"></i> Questions</button>
-		<button type="button" class="svb-viewseg-btn" data-view="settings" aria-pressed="false" aria-controls="svb-settings"><i class="fas fa-sliders" aria-hidden="true"></i> Settings</button>
+	<!-- What the headline settings are; each opens the settings there. The
+	     hint is for the canvas, while there is structure to edit. -->
+	<div class="svb-strip sv-scope">
+		<div class="svb-facts" id="svb-facts" role="group" aria-label="Survey settings at a glance"></div>
+		<span class="svb-strip-hint" id="svb-context"<?= $_svLocked ? ' hidden' : '' ?>>Click any card to edit it. Every change saves itself.</span>
 	</div>
 
-	<!-- Context strip -->
-	<div class="rp-context">
-		<i class="fas fa-info-circle rp-context-icon" aria-hidden="true"></i>
-		<span>Click any card to edit it right where it sits. Add Element starts a new question; its Type menu turns it into anything. Every change saves itself.</span>
-	</div>
-
-	<div class="svb-lockbar" id="svb-lockbar"<?= $_svLocked ? '' : ' hidden' ?>>
+	<div class="svb-lockbar sv-scope" id="svb-lockbar"<?= $_svLocked ? '' : ' hidden' ?>>
 		<i class="fas fa-lock" aria-hidden="true"></i>
-		<span>This survey has been opened, so its questions, options and pages are locked. Wording, help text, option labels and every survey setting stay editable.</span>
+		<span class="svb-lockbar-text">This survey has been opened, so its questions, options and pages are locked. Wording and settings can still be changed.</span>
+		<!-- Shown while nobody has answered (SurveyAjax/preflight can_draft). -->
+		<button type="button" class="sv-btn" id="svb-todraft" hidden>Return to draft</button>
 	</div>
 
 	<!-- Sticky, so it stays in view however far down the canvas the author is. -->
@@ -155,27 +151,18 @@ $_svCreatorName = (string) ($_svSurvey['CreatorPersona'] ?? '');
 
 	<div class="rp-body sv-scope">
 
-		<!-- Survey settings. Sections are painted by survey-build.js. -->
-		<aside class="rp-sidebar svb-settings" id="svb-settings" aria-label="Survey settings"></aside>
-
-		<!-- Drag handle between the settings and the canvas (survey-build.js
-		     wireSplitter). Arrow keys resize it too; double-click resets. -->
-		<div class="svb-splitter" id="svb-splitter" role="separator" aria-orientation="vertical"
-		     aria-label="Resize the settings panel" aria-valuemin="240" aria-valuemax="520" aria-valuenow="300"
-		     tabindex="0" title="Drag to resize the settings panel. Double-click to reset."></div>
-
 		<main class="rp-main svb-canvas" id="svb-canvas" aria-label="Survey canvas"></main>
 
 		<!-- Outline: a sticky table of contents for the canvas, painted by
 		     survey-build.js (renderToc). It only appears once the row is wide
-		     enough that the canvas still gets its full 860px. -->
+		     enough for both. -->
 		<nav class="svb-toc" id="svb-toc" aria-label="Survey outline"></nav>
 
 	</div>
 
 	<input type="file" id="svb-file" accept="image/jpeg,image/png" hidden>
 
-	<!-- Help -->
+	<!-- Help, Quick Questions, and the check before opening -->
 	<div class="svb-modal" id="svb-modal" role="dialog" aria-modal="true" aria-labelledby="svb-modal-title" hidden>
 		<button type="button" class="svb-modal-backdrop" tabindex="-1" aria-label="Close"></button>
 		<div class="svb-modal-panel sv-scope">
@@ -217,4 +204,5 @@ window.SvConfig = {
 <script src="<?= HTTP_TEMPLATE ?>default/script/survey-scope-picker.js?v=<?= filemtime(__DIR__ . '/script/survey-scope-picker.js') ?>"></script>
 <script>window.SvCreditConfig = { uir: <?=json_encode(UIR, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>, csrf: <?=json_encode((string)($SurveyCsrf ?? ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?> };</script>
 <?php include __DIR__ . '/_survey_credit_modal.tpl'; ?>
+<?php include __DIR__ . '/_survey_settings_modal.tpl'; ?>
 <script src="<?= HTTP_TEMPLATE ?>default/script/survey-build.js?v=<?= filemtime(__DIR__ . '/script/survey-build.js') ?>"></script>

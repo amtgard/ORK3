@@ -108,7 +108,16 @@ $_svr_show_kingdoms = count($_svr_kingdoms) > 1;
    earns its field only with a source plus one other question to split (#9).
    A source is itself a target, hence two targets. */
 $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
+
+/* Player splits need only something to split. The awards arrive grouped. */
+$_svr_split_awards = [];
+foreach (($_svr_xt_targets >= 1 ? ($SplitAwards ?? []) : []) as $_a) {
+	$_svr_split_awards[$_a['group']][] = $_a;
+}
 ?>
+<?php if ($_svr_split_awards) : /* the searchable award picker's styles; before the page's own so those win */ ?>
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>revised-frontend/style/revised.css?v=<?=filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css')?>">
+<?php endif; ?>
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__ . '/style/reports.css')?>">
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/survey.css?v=<?=filemtime(__DIR__ . '/style/survey.css')?>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
@@ -124,6 +133,13 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 				<h1 class="rp-header-title">Survey Results</h1>
 			</div>
 		</div>
+<?php if ($_svr_pending !== '') : ?>
+		<div class="rp-header-actions svr-actions">
+			<div class="svr-actions-links svr-phone-only">
+				<a class="svr-hdr-link svr-phone-only" href="<?=htmlspecialchars((string)($SurveysUrl ?? UIR . 'Survey/index'))?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Surveys</a>
+			</div>
+		</div>
+<?php endif; ?>
 	</div>
 	<div class="rp-context">
 <?php if ($_svr_pending !== '') : ?>
@@ -168,12 +184,16 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 		     screens, the view actions (Summary, Print, the Export menu), and Clear
 		     Results on its own behind a divider. -->
 		<div class="rp-header-actions svr-actions">
+			<div class="svr-actions-links<?=$_svr_shared ? ' svr-phone-only' : ''?>">
+				<a class="svr-hdr-link svr-phone-only" href="<?=htmlspecialchars((string)($SurveysUrl ?? UIR . 'Survey/index'))?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Surveys</a>
 <?php if (!$_svr_shared) : ?>
-			<div class="svr-actions-links">
 				<a class="svr-hdr-link" href="<?=UIR?>Survey/build/<?=$_svr_id?>"><i class="fas fa-pen-to-square" aria-hidden="true"></i> Builder</a>
 				<a class="svr-hdr-link" href="<?=UIR?>Survey/take/<?=$_svr_id?>/preview"><i class="fas fa-eye" aria-hidden="true"></i> Preview</a>
-			</div>
+<?php if (array_intersect(array_column($_svr_js_qs, 'type'), $CrosstabTypes ?? [])) : ?>
+				<a class="svr-hdr-link" id="svr-crosstabs" href="<?=UIR?>Survey/crosstabs/<?=$_svr_id?>"><i class="fas fa-table-cells" aria-hidden="true"></i> Crosstabs</a>
 <?php endif; ?>
+<?php endif; ?>
+			</div>
 			<div class="svr-actions-main">
 				<button type="button" class="rp-btn-ghost" id="svr-summary-toggle" aria-pressed="false" data-tip="Charts only, with the filters and response count in a caption: no row-level data and no written comments. Safe to print for court."><i class="fas fa-file-lines" aria-hidden="true"></i> Summary for sharing</button>
 <?php if (!$_svr_shared) : ?>
@@ -214,8 +234,8 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 	   does not read as a sharer ("Shared by All of Amtgard"), so name the ORK. */
 	$_owner = $_svr_scope_type === 'ork' ? 'the ORK' : htmlspecialchars((string) $OwnerName);
 	$_lens_text = [
-		'kingdom' => 'Showing responses from players of ' . $_org . ' who chose Any ORK Data or My Kingdom and How Long I’ve Been Playing. Anonymous responses can’t be attributed to a kingdom.',
-		'park'    => 'Showing responses from ' . $_org . ' players who chose Any ORK Data. Other responses can’t be attributed to a park.',
+		'kingdom' => 'Showing responses from players of ' . $_org . ' who chose “With my name” or “Kingdom and years played only”. Anonymous responses can’t be attributed to a kingdom.',
+		'park'    => 'Showing responses from ' . $_org . ' players who chose “With my name”. Other responses can’t be attributed to a park.',
 		'all'     => 'Shared by ' . $_owner . ': all respondents.',
 	][$_svr_lens] ?? '';
 ?>
@@ -271,8 +291,8 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 		<div class="rp-stat-card">
 			<div class="rp-stat-icon"><i class="fas fa-user-shield" aria-hidden="true"></i></div>
 			<div class="svr-consent-split" id="svr-stat-consent">
-				<span class="svr-consent-part"><b>&mdash;</b> full</span>
-				<span class="svr-consent-part"><b>&mdash;</b> partial</span>
+				<span class="svr-consent-part"><b>&mdash;</b> named</span>
+				<span class="svr-consent-part"><b>&mdash;</b> kingdom</span>
 				<span class="svr-consent-part"><b>&mdash;</b> anonymous</span>
 			</div>
 			<div class="rp-stat-label">Privacy choice</div>
@@ -317,8 +337,8 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 						<label class="svr-field-label" for="svr-consent">Privacy choice</label>
 						<select class="sv-select" id="svr-consent">
 							<option value="any">Any</option>
-							<option value="full">Full &mdash; name shared</option>
-							<option value="partial">Partial &mdash; kingdom and years played</option>
+							<option value="full">With my name</option>
+							<option value="partial">Kingdom and years played only</option>
 							<option value="anonymous">Anonymous</option>
 						</select>
 					</div>
@@ -342,17 +362,19 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 					</div>
 <?php endif; ?>
 
-<?php if (!$_svr_shared && $_svr_show_crosstab) : /* No cross-tab for a shared viewer: group g across two views isolates the remainder respondents in g (the server drops it too). */ ?>
-					<div class="svr-field">
-						<label class="svr-field-label" for="svr-crosstab">Split results by</label>
-						<select class="sv-select" id="svr-crosstab" aria-describedby="svr-crosstab-hint">
-							<option value="">Don&rsquo;t split</option>
-<?php foreach ($_svr_crosstab as $_c) : ?>
-							<option value="<?=(int) $_c['question_id']?>">Q<?=(int) $_c['num']?> &middot; <?=htmlspecialchars($_c['prompt'] !== '' ? $_c['prompt'] : ('Question ' . $_c['question_id']))?></option>
-<?php endforeach; ?>
-						</select>
-						<p class="svr-field-hint" id="svr-crosstab-hint">Shows every other chart broken down by each answer to this question.</p>
-					</div>
+<?php if (!$_svr_shared && ($_svr_show_crosstab || $_svr_split_awards)) : /* No cross-tab for a shared viewer: group g across two views isolates the remainder respondents in g (the server drops it too). */ ?>
+<?php
+	$_sp = [
+		'id'        => 'svr-crosstab',
+		'prefix'    => 'svr-split',
+		'label'     => 'Split results by',
+		'none'      => 'Don&rsquo;t split',
+		'hint'      => 'Breaks the choice, rating and recommendation (NPS) charts down by group. For two splits at once, or a table, use Crosstabs at the top of the page.',
+		'awards'    => $_svr_split_awards,
+		'questions' => $_svr_show_crosstab ? $_svr_crosstab : [],
+	];
+	include __DIR__ . '/_survey_split_field.tpl';
+?>
 <?php endif; ?>
 
 <?php if (!$_svr_shared) : ?>
@@ -380,6 +402,8 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 			<!-- Page-level minimum-cell notice (#4). -->
 			<div class="sv-notice svr-suppressed-notice" id="svr-suppressed" role="status" hidden></div>
 			<p class="svr-field-hint svr-rule-note" id="svr-rule-note" hidden></p>
+			<!-- Who a player split leaves out, and why. -->
+			<p class="svr-field-hint svr-rule-note" id="svr-split-note" hidden></p>
 			<!-- Summary-for-sharing caption (#5): what the charts below describe. -->
 			<div class="svr-caption" id="svr-caption" hidden></div>
 			<!--
@@ -388,7 +412,21 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 				around it would read every chart card end to end.
 			-->
 			<p class="sv-visually-hidden" id="svr-live" role="status" aria-live="polite"></p>
-			<h2 class="svr-section-title svr-results-title" id="svr-results-title"><i class="fas fa-chart-column" aria-hidden="true"></i> Results by question</h2>
+			<!-- Charts and the row table are two views of the same filtered
+			     responses. A shared viewer has no rows, so gets the jump list only. -->
+			<div class="svr-viewbar">
+				<h2 class="svr-section-title svr-results-title<?=$_svr_shared ? '' : ' sv-visually-hidden'?>" id="svr-results-title"><i class="fas fa-chart-column" aria-hidden="true"></i> Results by question</h2>
+<?php if (!$_svr_shared) : ?>
+				<div class="svr-xt-toggle svr-views" role="group" aria-label="View">
+					<button type="button" class="svr-xt-btn" data-svr-view="charts" aria-pressed="true"><i class="fas fa-chart-column" aria-hidden="true"></i> Charts</button>
+					<button type="button" class="svr-xt-btn" data-svr-view="responses" aria-pressed="false"><i class="fas fa-table" aria-hidden="true"></i> Responses</button>
+				</div>
+<?php endif; ?>
+				<label class="svr-jump" id="svr-jump-wrap" hidden>
+					<span class="sv-visually-hidden">Jump to question</span>
+					<select class="sv-select" id="svr-jump"></select>
+				</label>
+			</div>
 			<!-- Two placeholder cards hold the charts' place until the first
 			     results request lands (renderCards replaces them), so the
 			     responses table does not paint here and then jump down. -->
@@ -403,9 +441,9 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 			     horizontal scroller and cannot fit on paper, so it is dropped from
 			     the printout and the reader is sent to the exports. -->
 			<p class="svr-field-hint svr-print-note">Individual responses are not included in the printout. Use Export on the results page to download them as a CSV.</p>
-			<div class="rp-table-area svr-rows-area">
+			<div class="rp-table-area svr-rows-area" id="svr-rows-area" hidden>
 				<h2 class="svr-section-title"><i class="fas fa-table"></i> Responses</h2>
-				<p class="svr-field-hint" id="svr-rows-hint">One row per response that matches the filters. Long answers are cut short here: select a row to read the whole response. Persona links appear only for respondents who shared their name; Q1, Q2&hellip; match the chart cards above.</p>
+				<p class="svr-field-hint" id="svr-rows-hint">One row per response that matches the filters. Long answers are cut short here: select a row to read the whole response. Persona links appear only for respondents who shared their name; Q1, Q2&hellip; match the numbers on the charts.</p>
 				<div class="svr-table-scroll">
 					<table class="display" id="svr-rows" style="width:100%"></table>
 				</div>
@@ -467,6 +505,7 @@ window.SvConfig = {
 	uir      : <?=json_encode(UIR, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>,
 	surveyId : <?=$_svr_id?>,
 	csrf     : <?=json_encode($SurveyCsrf ?? '', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>,
+	kingdoms : <?=$_svr_show_kingdoms ? 'true' : 'false'?>, // false: every response is from one kingdom
 	questions: <?=json_encode($_svr_js_qs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>,
 	access   : <?=json_encode($_svr_shared ? 'shared' : 'manage', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>,
 	context  : <?=json_encode((string) ($ResultsContext ?? ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>,
@@ -511,6 +550,10 @@ if (window.__svPrevHighcharts) { window.Highcharts = window.__svPrevHighcharts; 
 try { delete window.__svPrevHighcharts; } catch (e) { window.__svPrevHighcharts = undefined; }
 </script>
 <script src="<?=HTTP_TEMPLATE?>default/script/survey-tip.js?v=<?=filemtime(__DIR__ . '/script/survey-tip.js')?>"></script>
+<?php if ($_svr_split_awards) : /* awInitPicker(); every page section in revised.js guards on its own config */ ?>
+<script src="<?=HTTP_TEMPLATE?>revised-frontend/script/revised.js?v=<?=filemtime(DIR_TEMPLATE . 'revised-frontend/script/revised.js')?>"></script>
+<?php endif; ?>
+<script src="<?=HTTP_TEMPLATE?>default/script/survey-split.js?v=<?=filemtime(__DIR__ . '/script/survey-split.js')?>"></script>
 <script src="<?=HTTP_TEMPLATE?>default/script/survey-results.js?v=<?=filemtime(__DIR__ . '/script/survey-results.js')?>"></script>
 
 <?php endif; ?>

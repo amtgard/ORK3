@@ -6,8 +6,12 @@
   "Turn on credit" or "Turn off credit" succeeds for the grantor's own org
   (the panel's automatic reconcile posts credits owed under existing switches,
   possibly another org's, and changes no one's on/off state). SvCredit.status(
-  surveyId, grantor) reads the state quietly for a host page's label. No native
-  dialogs; focus is trapped while open and restored on close.
+  surveyId, grantor) reads the state quietly for a host page's label.
+  SvCredit.mount(host, opts) draws the same panel inside another dialog (the
+  survey settings modal) instead of its own overlay; SvCredit.unmount() lets go
+  of it. opts.onBusy(on) brackets each switch request, so the host can hold its
+  close until the answer is in. One panel is live at a time. No native dialogs; focus is trapped while
+  the overlay is open and restored on close.
 */
 (function () {
     'use strict';
@@ -22,6 +26,12 @@
     var data = null;         // last credit_status payload
     var lastFocus = null;
     var reconciled = false;  // one automatic reconcile per open
+    var inline = false;      // drawn inside a host's dialog by mount()
+
+    /** Is a panel on screen, in its own overlay or mounted? */
+    function live() {
+        return !!ov && (inline ? !!current && document.contains(ov) : ov.classList.contains('sv-open'));
+    }
 
     function $(id) { return document.getElementById(id); }
 
@@ -72,17 +82,17 @@
 
     function warningText() {
         var p = data.mine.preview || { eligible_now: 0, no_notice: 0 };
-        var t = plural(p.eligible_now | 0, 'player who already chose Any ORK Data will', 'players who already chose Any ORK Data will') +
+        var t = plural(p.eligible_now | 0, 'player who already chose “With my name” will', 'players who already chose “With my name” will') +
             ' get a credit now. ';
         if (data.survey_status === 'open' || data.survey_status === 'draft') {
-            t += 'While this survey is open, everyone who completes it with Any ORK Data and is covered by this credit gets one automatically. ';
+            t += 'While this survey is open, everyone covered by this credit who completes it and chooses “With my name” gets one automatically. ';
         }
         t += 'The credit counts toward class levels only, dated the day they answered. You can turn it off later; credits already given stay unless an officer removes them one at a time.';
         // Spec D1: a credit is dated and visible, so nobody gets one who chose
-        // Any ORK Data before the survey said anything about credits.
+        // “With my name” before the survey said anything about credits.
         if ((p.no_notice | 0) > 0) {
             t += ' ' + plural(p.no_notice | 0, 'player', 'players') +
-                ' chose Any ORK Data before this survey said anything about credits, so they won’t get one.';
+                ' chose “With my name” before this survey said anything about credits, so they won’t get one.';
         }
         return t;
     }
@@ -101,7 +111,7 @@
         var html = extraHtml || '';
         var mine = data.mine;
 
-        html += '<p class="sv-credit-lead"><strong>' + esc(current.title || data.survey_title) + '</strong></p>';
+        if (!inline) { html += '<p class="sv-credit-lead"><strong>' + esc(current.title || data.survey_title) + '</strong></p>'; }
         html += categoryLine();
         if (data.configs.length) {
             html += '<p class="sv-credit-sub">This survey’s credit switches</p><ul class="sv-credit-list">' +
@@ -145,8 +155,10 @@
        focus to <body> behind an aria-modal dialog. Put it back inside: on the
        new status message when there is one (so it is read out), else Close. */
     function keepFocusInside() {
-        if (!ov || !ov.classList.contains('sv-open') || ov.contains(document.activeElement)) { return; }
-        var note = body.querySelector('.sv-notice');
+        if (!live() || ov.contains(document.activeElement)) { return; }
+        // Mounted, focus may rightly be elsewhere in the host's dialog.
+        if (inline && document.activeElement && document.activeElement !== document.body) { return; }
+        var note = body.querySelector('.sv-notice') || (inline ? body : null);
         if (note) {
             note.setAttribute('tabindex', '-1');
             note.focus();
@@ -179,10 +191,14 @@
         });
     }
 
+    /** Tell the host a switch is on its way (true) or answered (false). */
+    function busy(opts, on) { if (opts.onBusy) { opts.onBusy(on); } }
+
     function enable() {
         var cur = current;
         enableBtn.disabled = true;
         enableBtn.classList.add('sv-is-busy');
+        busy(cur, true);
         post('credit_enable', { SurveyId: cur.surveyId, Grantor: cur.grantor || '' }).then(function (j) {
             enableBtn.classList.remove('sv-is-busy');
             if (!j || j.status !== 0) {
@@ -198,13 +214,15 @@
             msg += moreText(j.remaining);
             if (current === cur) { load('<div class="sv-notice" role="status">' + esc(msg) + '</div>'); }
             if (cur.onChange) { cur.onChange(true); }
-        });
+        }).then(null, function (e) { if (window.console) { window.console.error(e); } })
+            .then(function () { busy(cur, false); });
     }
 
     function disable() {
         var cur = current;
         disableBtn.disabled = true;
         disableBtn.classList.add('sv-is-busy');
+        busy(cur, true);
         post('credit_disable', { SurveyId: cur.surveyId, Grantor: cur.grantor || '' }).then(function (j) {
             disableBtn.classList.remove('sv-is-busy');
             if (!j || j.status !== 0) {
@@ -216,7 +234,8 @@
             }
             if (current === cur) { load('<div class="sv-notice" role="status">Credit is off. Credits already given stay.</div>'); }
             if (cur.onChange) { cur.onChange(false); }
-        });
+        }).then(null, function (e) { if (window.console) { window.console.error(e); } })
+            .then(function () { busy(cur, false); });
     }
 
     function focusables() {
@@ -266,6 +285,7 @@
         disableBtn = $('sv-credit-disable');
         closeBtn = $('sv-credit-close');
         if (!ov) { return; }
+        inline = false;
         current = opts;
         reconciled = false;
         lastFocus = document.activeElement;
@@ -278,14 +298,41 @@
         load('');
     }
 
+    function mount(host, opts) {
+        CFG = window.SvCreditConfig || CFG;
+        if (!host) { return; }
+        host.innerHTML = '<div class="sv-credit-inline-body" aria-live="polite">Loading…</div>' +
+            '<div class="sv-credit-inline-actions">' +
+            '<button type="button" class="sv-btn sv-credit-inline-off" hidden>Turn off credit</button>' +
+            '<button type="button" class="sv-btn sv-btn-primary sv-credit-inline-on" hidden disabled>Turn on credit</button></div>';
+        ov = host;
+        body = host.querySelector('.sv-credit-inline-body');
+        enableBtn = host.querySelector('.sv-credit-inline-on');
+        disableBtn = host.querySelector('.sv-credit-inline-off');
+        closeBtn = null;
+        inline = true;
+        current = opts;
+        data = null;
+        reconciled = false;
+        load('');
+    }
+
+    function unmount() {
+        if (!inline) { return; }
+        current = null;
+        data = null;
+        ov = null;
+        inline = false;
+    }
+
     // Capture phase, so the backdrop click reaches close() before a host page's
     // own generic `.sv-overlay` backdrop handler (Survey_index.tpl binds one to
     // every overlay) removes .sv-open and leaves this modal's key trap attached.
     document.addEventListener('click', function (e) {
-        if (!ov || !ov.classList.contains('sv-open')) { return; }
-        if (e.target === ov || e.target.closest('#sv-credit-close')) { close(); }
-        else if (e.target.closest('#sv-credit-enable')) { enable(); }
-        else if (e.target.closest('#sv-credit-disable')) { disable(); }
+        if (!live()) { return; }
+        if (!inline && (e.target === ov || closeBtn.contains(e.target))) { close(); }
+        else if (enableBtn.contains(e.target) && !enableBtn.disabled) { enable(); }
+        else if (disableBtn.contains(e.target) && !disableBtn.disabled) { disable(); }
         else if (e.target.closest('[data-sv-credit-reload]')) { e.preventDefault(); window.location.reload(); }
     }, true);
 
@@ -299,5 +346,5 @@
         });
     }
 
-    window.SvCredit = { open: open, status: status };
+    window.SvCredit = { open: open, status: status, mount: mount, unmount: unmount };
 }());

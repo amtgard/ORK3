@@ -1,0 +1,161 @@
+/* ============================================================
+   ORK3 Survey — Crosstabs explorer  (.svx-*)
+
+   On top of survey-results.css, whose .svr-root tokens and filter
+   controls this page reuses.
+   ============================================================ */
+
+.svx-card { padding: 16px; min-width: 0; }
+.svx-card[aria-busy="true"] .svx-scroll { opacity: 0.55; transition: opacity 0.15s; }
+
+.svx-head {
+    display        : flex;
+    flex-wrap      : wrap;
+    align-items    : flex-start;
+    justify-content: space-between;
+    gap            : 10px 16px;
+    margin-bottom  : 12px;
+}
+.svx-head > div:first-child { flex: 1 1 280px; min-width: 0; }
+.svx-tools { display: flex; align-items: center; gap: 10px; }
+.svx-step  { display: flex; gap: 4px; }
+
+.svx-sub {
+    margin   : 4px 0 0;
+    font-size: 12px;
+    color    : var(--svr-text-muted);
+}
+
+/* ── Table ───────────────────────────────────────────────── */
+
+.svx-scroll { overflow-x: auto; }
+.svx-scroll:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; }
+
+.svx-table {
+    border-collapse: separate;   /* sticky cells lose collapsed borders */
+    border-spacing : 0;
+    font-size      : 13px;
+    color          : var(--svr-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.svx-table th,
+.svx-table td {
+    padding      : 7px 10px;
+    border-bottom: 1px solid var(--svr-border);
+    text-align   : right;
+    background   : var(--svr-surface);
+    white-space  : nowrap;
+}
+
+.svx-table thead th {
+    font-size     : 12px;
+    font-weight   : 700;
+    color         : var(--svr-text-muted);
+    vertical-align: bottom;
+    white-space   : normal;
+    min-width     : 62px;
+    max-width     : 130px;
+}
+.svx-table thead th.svx-group { text-align: left; color: var(--svr-text); max-width: none; }
+/* A wide group keeps its name in view while its columns scroll. */
+.svx-table th.svx-group > span,
+.svx-table .svx-section th > span { position: sticky; left: 230px; }
+.svx-table .svx-section th > span { left: 10px; }
+
+.svx-table .svx-side {
+    position   : sticky;
+    left       : 0;
+    z-index    : 1;
+    text-align : left;
+    white-space: normal;
+    min-width  : 150px;
+    max-width  : 220px;
+    font-weight: 500;
+}
+.svx-table thead .svx-side { font-weight: 700; }
+
+.svx-table .svx-start { border-left: 1px solid var(--svr-border); }
+
+.svx-table .svx-section th {
+    text-align : left;
+    font-weight: 700;
+    padding-top: 14px;
+    white-space: normal;
+}
+
+.svx-base td { font-weight: 600; }
+.svx-base th.svx-side { color: var(--svr-text-muted); }
+
+/* Darker with the share, at one hue; the figure is always printed. */
+.svx-table .svx-share {
+    background: color-mix(in srgb, #2a78d6 calc(var(--p) * 0.45%), var(--svr-surface));
+}
+.svx-stat { font-weight: 700; }
+.svx-none, .svx-count { color: var(--svr-text-muted); }
+.svx-count { display: inline-block; min-width: 2.2em; font-size: 12px; }
+.svx-share .svx-count { color: inherit; }
+
+.svx-table .svx-hidden { background: var(--ork-surface-hover, #edf2f7); }
+.svx-tag { font-size: 12px; font-weight: 500; font-style: italic; color: var(--svr-text-muted); }
+
+.svx-notes {
+    margin     : 12px 0 0;
+    padding    : 0 0 0 18px;
+    font-size  : 12px;
+    line-height: 1.5;
+    color      : var(--svr-text-muted);
+}
+.svx-notes:empty { display: none; }
+
+/* ── Sidebar extras ──────────────────────────────────────── */
+
+.svx-sets, .svx-filters {
+    margin-top : 14px;
+    padding-top: 12px;
+    border-top : 1px solid var(--svr-border);
+}
+
+/* Fight the global orkui.css h1–h6 pill box. */
+.svx-root h2.svr-field-label { background: none; border: 0; padding: 0; margin: 0 0 5px; border-radius: 0; text-shadow: none; }
+
+.svx-set-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.svx-set-list:empty { display: none; }
+.svx-sets .svr-field-hint { margin: 0 0 8px; }
+.svx-set-list li { display: flex; align-items: stretch; margin: 0 0 4px; }
+.svx-set-use, .svx-set-del {
+    border       : 1px solid var(--svr-border);
+    background   : var(--svr-input-bg);
+    color        : var(--svr-text);
+    font         : inherit;
+    font-size    : 13px;
+    min-height   : 32px;
+    cursor       : pointer;
+}
+.svx-set-use { flex: 1; min-width: 0; padding: 5px 9px; text-align: left; border-radius: 6px 0 0 6px; overflow-wrap: anywhere; }
+.svx-set-use:disabled { cursor: not-allowed; color: var(--svr-text-muted); }
+.svx-set-del { padding: 0 9px; border-left: 0; border-radius: 0 6px 6px 0; color: var(--svr-text-muted); }
+.svx-set-del.svx-sure { color: #fff; background: #c53030; border-color: #c53030; font-weight: 600; }
+.svx-set-use:not(:disabled):hover, .svx-set-del:not(.svx-sure):hover { background: var(--ork-surface-hover, #edf2f7); }
+.svx-set-use:focus-visible, .svx-set-del:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 1px; }
+.svx-set-msg { margin: 6px 0 0; font-size: 12px; color: var(--svr-text); }
+
+.svx-filters > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--svr-text); min-height: 28px; }
+
+@media (pointer: coarse) {
+    .svx-set-use, .svx-set-del, .svx-filters > summary { min-height: 44px; }
+    .svx-set-del { min-width: 44px; }
+}
+
+@media (max-width: 600px) {
+    .svx-table .svx-side { min-width: 110px; max-width: 130px; }
+    .svx-table th.svx-group > span { left: 140px; }
+}
+
+@media print {
+    .svx-tools, .svx-notes:empty { display: none !important; }
+    .svx-scroll { overflow: visible; }
+    .svx-table { font-size: 10px; }
+    .svx-table th, .svx-table td { padding: 3px 5px; color: #000; background: #fff; }
+    .svx-table .svx-side { position: static; min-width: 0; }
+}

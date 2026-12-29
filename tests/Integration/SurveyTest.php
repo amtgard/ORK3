@@ -180,9 +180,48 @@ final class SurveyTest extends TestCase
         $this->assertSame('draft', (string) $this->survey->getRow($surveyId)['status']);
     }
 
+    /** Opened by mistake: with no answers in, the survey goes back to an editable draft and loses its part-finished answers. */
+    public function testAnOpenedSurveyNobodyAnsweredGoesBackToDraft(): void
+    {
+        $ctx = $this->buildSurvey();
+        $sid = $ctx['survey_id'];
+        $this->assertSame(0, $this->survey->setStatus($sid, 'open')['Status']);
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . 'survey_draft (survey_id, mundane_id, answers_json, page_index, started_at, updated_at)
+                        VALUES (' . $sid . ", 1, '{}', 0, NOW(), NOW())");
+
+        $pre = $this->survey->preflight($sid);
+        $this->assertSame(1, $pre['Drafts']);
+        $this->assertSame(0, $pre['Responses']);
+        $this->assertTrue($pre['CanDraft']);
+
+        $back = $this->survey->setStatus($sid, 'draft');
+        $this->assertSame(0, $back['Status'], (string) $back['Error']);
+        $row = $this->survey->getRow($sid);
+        $this->assertSame('draft', (string) $row['status']);
+        $this->assertFalse($this->survey->isStructureLocked($row));
+        $this->assertSame(0, $this->survey->preflight($sid)['Drafts']);
+        $this->assertFalse($this->survey->preflight($sid)['CanDraft'], 'already a draft');
+
+        $this->assertSame(0, $this->survey->setStatus($sid, 'open')['Status'], 'and it opens again');
+    }
+
+    /** An untouched starter card is refused at the first opening, by question. */
+    public function testOpeningRefusesStarterText(): void
+    {
+        $ctx  = $this->buildSurvey();
+        $sid  = $ctx['survey_id'];
+        $page = (int) $this->survey->get($sid)['Pages'][0]['page_id'];
+        $q    = $this->survey->questionAdd($sid, $page, 'single', null)['Question'];
+
+        $open = $this->survey->setStatus($sid, 'open');
+        $this->assertSame(1, $open['Status']);
+        $this->assertSame([(int) $q['question_id']], array_keys($open['Errors']));
+        $this->assertSame($open['Error'], $this->survey->preflight($sid)['Problem']);
+    }
+
     /**
      * setStatus() follows the transition map: nothing returns to draft once
-     * opened, and archived leaves only through the builder's Reopen (-> open).
+     * somebody has answered, and archived leaves only through the builder's Reopen (-> open).
      */
     public function testStatusTransitionsFollowTheLifecycle(): void
     {
@@ -197,7 +236,7 @@ final class SurveyTest extends TestCase
 
         $back = $this->survey->setStatus($sid, 'draft');
         $this->assertSame(1, $back['Status']);
-        $this->assertSame('This survey has been opened, so it cannot go back to draft.', $back['Error']);
+        $this->assertStringContainsString('has responses, so it cannot go back to draft', $back['Error']);
         $this->assertSame('open', $status());
         $this->assertSame($openedAt, (string) $this->survey->getRow($sid)['opened_at']);
 
@@ -661,6 +700,13 @@ final class SurveyTest extends TestCase
         // Everyone may take it again.
         $again = (new SurveyResponse())->eligibility($this->survey->getRow($sid), $this->players['p1']);
         $this->assertTrue($again['eligible']);
+
+        // Back to a draft it may go, but deleting it would lose where p1's credit came from.
+        $this->assertSame(0, $this->survey->setStatus($sid, 'draft')['Status']);
+        $gone = $this->survey->delete($sid);
+        $this->assertSame(1, $gone['Status']);
+        $this->assertStringContainsString('gave bonus credits', $gone['Error']);
+        $this->assertSame(1, $count('survey_credit_grant'));
     }
 
     public function testTestSubmitLeavesTheManagersRealDraftAlone(): void
@@ -1131,6 +1177,8 @@ final class SurveyTest extends TestCase
 
         $u = $this->survey->questionUpdate($questionId, ['Prompt' => self::MARKER . ' ' . $prompt]);
         $this->assertSame(0, $u['Status'], (string) ($u['Error'] ?? ''));
+        // Opening refuses the builder's own starter labels ("Option 1", "Row 2").
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "survey_option SET label = CONCAT('Choice ', label) WHERE question_id = " . $questionId);
 
         return $questionId;
     }

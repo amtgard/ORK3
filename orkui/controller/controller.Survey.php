@@ -6,6 +6,7 @@
  * Route=Survey/index[/Kingdom|Park/{id}]  survey list for a scope
  * Route=Survey/build/{id}                 builder
  * Route=Survey/take/{id}[/preview]        runner
+ * Route=Survey/preview/{token}            runner in preview, for anyone logged in with the link
  * Route=Survey/s/{slug}                   runner, resolved by share slug
  * Route=Survey/results/{id}               reporting
  * Route=Survey/export/{id}?filters=<json> CSV download
@@ -31,6 +32,48 @@ class Controller_Survey extends Controller
     private function setPageTitle(string $title): void
     {
         $this->data['page_title'] = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+    }
+
+    /**
+     * Top-bar breadcrumb: the org, its surveys list, then the page's own crumbs
+     * ([url => label]). It follows the survey's org, not the session's kingdom
+     * and park that the base Controller seeds. An Amtgard-wide survey has no
+     * org page, so its list is "Amtgard Surveys".
+     */
+    private function surveyBreadcrumb(string $scopeType, int $scopeId, array $crumbs = []): void
+    {
+        unset($this->data['menu']['kingdom'], $this->data['menu']['park']);
+        $isOrg = in_array($scopeType, ['kingdom', 'park'], true);
+        $orgs  = $isOrg ? [$scopeType => $scopeId] : [];
+        if ($scopeType === 'park') {
+            $orgs = ['kingdom' => $this->Survey->park_kingdom_id($scopeId)] + $orgs;
+        }
+        $trail = [];
+        foreach ($orgs as $type => $id) {
+            $name = $this->Survey->scope_name($type, $id);
+            if ($name !== '') {
+                $trail[UIR . ucfirst($type) . '/profile/' . $id] = $name;
+            }
+        }
+        // Phones hide the breadcrumb, so the results header links here too.
+        $list = UIR . 'Survey/index' . ($isOrg ? '/' . ucfirst($scopeType) . '/' . $scopeId : '');
+        $this->data['SurveysUrl'] = $list;
+        $trail[$list] = $isOrg ? 'Surveys' : 'Amtgard Surveys';
+        $n = 0;
+        foreach ($trail + $crumbs as $url => $label) {
+            // The theme echoes these as they are, and survey titles are user input.
+            $this->data['menu']['survey' . $n++] = [
+                'url'     => htmlspecialchars($url, ENT_QUOTES, 'UTF-8'),
+                'display' => htmlspecialchars(mb_strimwidth($label, 0, 70, '…', 'UTF-8'), ENT_QUOTES, 'UTF-8'),
+            ];
+        }
+    }
+
+    /** A survey's name followed by the page's, e.g. "Voice of the Kingdom Results". */
+    private static function crumbTitle(array $row, string $page): string
+    {
+        $title = trim((string) ($row['title'] ?? ''));
+        return $title === '' ? 'Survey ' . $page : mb_strimwidth($title, 0, 50, '…', 'UTF-8') . ' ' . $page;
     }
 
     private function uid(): int
@@ -59,9 +102,9 @@ class Controller_Survey extends Controller
      * as the definition action does. Null on any failure: the runner then falls
      * back to POSTing definition, which renders the proper error notice.
      */
-    private function embeddedDefinition(int $surveyId, int $uid, bool $preview): ?array
+    private function embeddedDefinition(int $surveyId, int $uid, bool $preview, string $previewToken = ''): ?array
     {
-        $r = $this->Survey->definition_for_respondent($surveyId, $uid, $preview);
+        $r = $this->Survey->definition_for_respondent($surveyId, $uid, $preview, $previewToken);
         if ((int) ($r['Status'] ?? 1) !== 0) {
             return null;
         }
@@ -133,6 +176,7 @@ class Controller_Survey extends Controller
             }
         }
 
+        $this->surveyBreadcrumb((string) $scopeType, (int) $scopeId);
         $buckets = $this->Survey->list_for_scope($uid, $scopeType, $scopeId);
         $this->data['Buckets']    = $buckets;
         $this->data['Surveys']    = array_merge($buckets['Rows']['ork'], $buckets['Rows']['kingdom'], $buckets['Rows']['park']);
@@ -165,6 +209,9 @@ class Controller_Survey extends Controller
         if ((string) ($row['title'] ?? '') !== '') {
             $this->setPageTitle('Survey Builder: ' . $row['title']);
         }
+        $this->surveyBreadcrumb((string) $row['scope_type'], (int) $row['scope_id'], [
+            UIR . 'Survey/build/' . $surveyId => self::crumbTitle($row, 'Builder'),
+        ]);
 
         $result = $this->Survey->get($surveyId);
         if ((int) ($result['Status'] ?? 1) !== 0) {
@@ -219,6 +266,56 @@ class Controller_Survey extends Controller
     }
 
     // -----------------------------------------------------------------------
+    // preview — the survey as a respondent sees it, for anyone logged in who
+    // was sent its preview link. Works on a draft; saves nothing.
+    // Route: Survey/preview/{token}
+    // -----------------------------------------------------------------------
+    public function preview($token = null)
+    {
+        $this->sendRunnerImageCsp();
+        if (!headers_sent()) {
+            // The address is the key: keep it out of the Referer other sites get.
+            header('Referrer-Policy: same-origin');
+        }
+        $this->setPageTitle('Survey preview');
+        $this->data['no_index'] = true;
+        $uid   = $this->uid();
+        $token = preg_replace('/[^a-f0-9]/', '', (string) $token);
+
+        // Logged out: say what the link is, but nothing about the survey (it
+        // may be a draft), nor whether the link still works.
+        if (!$this->require_login('Survey/preview/' . $token, [
+            'og' => [
+                'title'       => 'Survey preview',
+                'url'         => UIR . 'Survey/preview/' . $token,
+                'description' => 'Log in to the ORK to look through this survey. Nothing you enter is saved.',
+            ],
+            'kicker'  => 'Amtgard survey',
+            'heading' => 'Survey preview',
+            'lines'   => ['Someone would like your feedback on a survey.', 'Log in to the ORK to look through it. Nothing you enter is saved.'],
+            'button'  => 'Log in to see the preview',
+        ])) {
+            return;
+        }
+
+        $this->template = 'Survey_take.tpl';
+        $row = $this->Survey->get_by_preview_token($token);
+        if ($row === null) {
+            $this->data['Error'] = 'This preview link no longer works. Ask whoever sent it to you for a new one.';
+            return;
+        }
+
+        $surveyId = (int) $row['survey_id'];
+        $this->data['SurveyId']     = $surveyId;
+        $this->data['IsPreview']    = true;
+        $this->data['PreviewToken'] = $token;
+        $this->data['CanManage']    = $this->Survey->can_manage($uid, $row);
+        $this->data['ViewerId']     = $uid;
+        $this->data['Definition']   = $this->embeddedDefinition($surveyId, $uid, true, $token);
+        $this->setRunnerTitle($this->data['Definition'], $row);
+    }
+
+    // -----------------------------------------------------------------------
     // s — runner resolved by share slug
     // Route: Survey/s/{slug}
     // -----------------------------------------------------------------------
@@ -257,6 +354,18 @@ class Controller_Survey extends Controller
         $this->setRunnerTitle($this->data['Definition'], $this->data['CanManage'] ? $row : null);
     }
 
+    /** @param ?array{type:string,id:int} $context the org a shared viewer looks through */
+    private function resultsBreadcrumb(array $row, ?array $context, array $more = []): void
+    {
+        $url = UIR . 'Survey/results/' . (int) $row['survey_id']
+            . ($context !== null ? '/' . ucfirst($context['type']) . '/' . $context['id'] : '');
+        $this->surveyBreadcrumb(
+            (string) ($context['type'] ?? $row['scope_type']),
+            (int) ($context['id'] ?? $row['scope_id']),
+            [$url => self::crumbTitle($row, 'Results')] + $more
+        );
+    }
+
     // -----------------------------------------------------------------------
     // results — reporting
     // Route: Survey/results/{id}
@@ -285,6 +394,7 @@ class Controller_Survey extends Controller
             // Held by after-close timing: say when, rather than "no permission".
             $pending = $this->Survey->results_pending($uid, $row, $context);
             if ($pending !== null) {
+                $this->resultsBreadcrumb($row, $context);
                 if ((string) ($row['title'] ?? '') !== '') {
                     $this->setPageTitle('Survey Results: ' . $row['title']);
                     $this->data['page_title_verbatim'] = true;
@@ -298,6 +408,8 @@ class Controller_Survey extends Controller
             return;
         }
 
+        // A shared viewer goes back to their own org's list, not the owner's.
+        $this->resultsBreadcrumb($row, $access['level'] === 'shared' ? $context : null);
         $result = $this->Survey->get($surveyId);
         if ((string) ($row['title'] ?? '') !== '') {
             $this->setPageTitle('Survey Results: ' . $row['title']);
@@ -346,6 +458,51 @@ class Controller_Survey extends Controller
         $this->data['AnswerableTypes'] = $this->Survey->answerable_types();
         $this->data['CrosstabSources'] = $this->Survey->crosstab_sources();
         $this->data['CrosstabTargets'] = $this->Survey->crosstab_targets();
+        $this->data['CrosstabTypes']   = $this->Survey->crosstab_types();
+        // Managers only, as for a question split; with the data gate off every
+        // response is anonymous, so there is nothing to split by.
+        $this->data['SplitAwards'] = ($access['level'] ?? null) === 'manage' && !empty($row['data_gate_enabled'])
+            ? $this->Survey->split_awards((string) $row['scope_type'], (int) $row['scope_id'])
+            : [];
+    }
+
+    // -----------------------------------------------------------------------
+    // crosstabs — one question by one or two splits, as a table
+    // Route: Survey/crosstabs/{id} (managers only, like every split)
+    // -----------------------------------------------------------------------
+    public function crosstabs($id = null)
+    {
+        $this->setPageTitle('Survey Crosstabs');
+        $uid      = $this->uid();
+        $surveyId = (int) preg_replace('/[^0-9]/', '', (string) $id);
+
+        $row = $this->Survey->get_row($surveyId);
+        if ($row === null) {
+            $this->data['Error'] = 'Survey not found.';
+            return;
+        }
+        if (!$this->Survey->can_manage($uid, $row)) {
+            $this->no_authorization('', 'You do not have permission to split results for this survey.');
+            return;
+        }
+        if ((string) ($row['title'] ?? '') !== '') {
+            $this->setPageTitle('Survey Crosstabs: ' . $row['title']);
+            $this->data['page_title_verbatim'] = true;
+        }
+        $this->resultsBreadcrumb($row, null, [UIR . 'Survey/crosstabs/' . $surveyId => 'Crosstabs']);
+
+        $this->data['SurveyId']        = $surveyId;
+        $this->data['SurveyTitle']     = (string) ($row['title'] ?? '');
+        $this->data['Questions']       = $this->Survey->get($surveyId)['Questions'] ?? [];
+        $this->data['Kingdoms']        = $this->Survey->kingdoms_present($surveyId);
+        $this->data['AnswerableTypes'] = $this->Survey->answerable_types();
+        $this->data['CrosstabTypes']   = $this->Survey->crosstab_types();
+        $this->data['CrosstabSources'] = $this->Survey->crosstab_sources();
+        // With the data gate off every response is anonymous: question splits only.
+        $this->data['SplitAwards']     = !empty($row['data_gate_enabled'])
+            ? $this->Survey->split_awards((string) $row['scope_type'], (int) $row['scope_id'])
+            : [];
+        $this->data['GroupSets']       = $this->Survey->group_sets($uid);
     }
 
     // -----------------------------------------------------------------------
@@ -378,7 +535,8 @@ class Controller_Survey extends Controller
         }
         // The domain normalizes the filters and writes the export audit row.
         // format=analysis: coded wide CSV; format=codebook: its codebook (#36).
-        $format = isset($_GET['format']) && in_array($_GET['format'], ['analysis', 'codebook'], true) ? $_GET['format'] : '';
+        // format=crosstab: the crosstabs explorer's table, from ?spec=.
+        $format = isset($_GET['format']) && in_array($_GET['format'], ['analysis', 'codebook', 'crosstab'], true) ? $_GET['format'] : '';
 
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="survey-' . $surveyId . ($format !== '' ? '-' . $format : '') . '.csv"');
@@ -394,6 +552,10 @@ class Controller_Survey extends Controller
             ob_end_clean();
         }
         session_write_close();
+        if ($format === 'crosstab') {
+            echo $this->Survey->crosstab_csv($surveyId, isset($_GET['spec']) && is_string($_GET['spec']) ? $_GET['spec'] : '');
+            exit();
+        }
         if ($format === 'codebook') {
             echo $this->Survey->analysis_codebook($surveyId);
             exit();

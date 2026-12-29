@@ -66,6 +66,8 @@ async function shot(page: Page, name: string) {
 
 async function loginAs(browser: Browser, who: { u: string; id: number }, viewport = { width: 1280, height: 900 }) {
   const ctx = await browser.newContext({ viewport });
+  // Accounts with no recovery email get a dialog over every page; skip it.
+  await ctx.addInitScript(() => { try { sessionStorage.setItem('emp_skipped', '1'); } catch { /* about:blank */ } });
   const page = await ctx.newPage();
   await page.goto('./index.php?Route=Login');
   await page.fill('input[name="username"]', who.u);
@@ -113,27 +115,30 @@ async function buildAndOpen(page: Page, opts: { banner?: boolean; shotPrefix: st
   await expect(prompt).toBeVisible();
   await prompt.fill('Which best describes your last park day? (E2E)');
   await prompt.press('Tab');
+  // Starter labels ("Option 1") stop a survey from opening, so name them.
+  const labels = page.locator('.svb-optlabel');
+  for (let i = 0; i < await labels.count(); i++) {
+    await labels.nth(i).fill(['Great', 'Fine', 'Poor'][i] || `Answer ${i}`);
+    await labels.nth(i).press('Tab');
+  }
   await waitSaved(page);
   await shot(page, opts.shotPrefix + '-builder');
 
   if (opts.banner) {
-    const seg = page.locator('.svb-viewseg-btn[data-view="settings"]');
-    if (await seg.isVisible()) { await seg.click(); }
-    // Settings are collapsed sections; the banner switch lives under Promotion.
-    await page.locator('#svb-settings').getByText(/^\s*Promotion\s*$/i).first().click();
+    await page.click('#svb-settingsbtn');
+    await page.click('#svs-modal [data-svs-go="promotion"]');
     const cb = page.locator('#svb-settings [data-sv-field="ShowBanner"]');
     await expect(cb).toBeAttached({ timeout: 10_000 });
     await cb.check({ force: true });
     await expect(cb).toBeChecked();
-    await waitSaved(page);
+    await expect(page.locator('#svs-state')).not.toHaveText(/Saving/, { timeout: 10_000 });
     await shot(page, opts.shotPrefix + '-settings-banner');
-    const segQ = page.locator('.svb-viewseg-btn[data-view="questions"]');
-    if (await segQ.isVisible()) { await segQ.click(); }
+    await page.click('#svs-close');
+    await expect(page.locator('#svs-modal')).toBeHidden();
   }
 
   await page.click('#svb-openclose');
-  await expect(page.locator('#svb-confirm')).toBeVisible();
-  await page.click('#svb-confirm-yes');
+  await page.click('#svb-open-yes');
   await expect(page.locator('#svb-statuspill')).toContainText(/open/i, { timeout: 15_000 });
   await expect(page.locator('#svb-openclose')).toContainText(/Close survey/);
   await shot(page, opts.shotPrefix + '-opened');
@@ -151,7 +156,10 @@ async function slugFromList(page: Page, listRoute: string, sid: number): Promise
 
 async function enableCredit(page: Page, listRoute: string, sid: number, shotName: string) {
   await page.goto(listRoute);
+  // A managed survey keeps Bonus credit in its row menu; a shared one shows it.
   const btn = page.locator(`[data-sv-credit="${sid}"]`);
+  const row = page.locator('tr', { has: btn });
+  if (!(await btn.isVisible())) { await row.locator('.sv-menu-btn').click(); }
   await expect(btn).toBeVisible();
   await btn.click();
   await expect(page.locator('#sv-credit-overlay')).toBeVisible();
@@ -164,7 +172,7 @@ async function enableCredit(page: Page, listRoute: string, sid: number, shotName
   await shot(page, shotName + '-modal-on');
   await page.click('#sv-credit-close');
   await page.reload();
-  await expect(page.locator(`[data-sv-credit="${sid}"]`)).toHaveClass(/sv-row-btn-on/);
+  await expect(row.locator('.sv-credit-mark')).toBeVisible();
   return { bodyBefore, bodyAfter };
 }
 
