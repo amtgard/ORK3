@@ -47,6 +47,21 @@
     --ork-status-danger:  #c53030;
     --ork-status-info:    #2b6cb0;
 
+    /* ----- Averaged shades ---------------------------------------------- */
+    /* Each replaces a group of near-identical hardcoded colours (every channel
+       within 10%). The value is the average, weighted by how often each shade
+       was used across the site. */
+    --ork-line-info:        #bee0f8;  /* Edge of a pale blue box */
+    --ork-line-danger:      #feb1b0;  /* Edge of a pale red box */
+    --ork-line-danger-soft: #fed5d6;  /* Same, fainter */
+    --ork-line-success:     #c5f2d4;  /* Edge of a pale green box */
+    --ork-bg-navy:          #1a3357;  /* Deep blue fill, usually with white text */
+    --ork-bg-danger-soft:   var(--ork-alert-danger-bg);  /* Quiet red box */
+    --ork-bg-backdrop:      #1b202a;  /* Behind an image being positioned */
+    --ork-tip-bg:           #1b202a;  /* Tooltip: dark on light, light on dark */
+    --ork-tip-text:         #fff;
+    --ork-text-info:        #295283;  /* Text in a pale blue box, and hovered blue links */
+
     /* ----- Spacing ------------------------------------------------------ */
     --ork-space-card:     16px;     /* Card internal padding */
     --ork-space-section:  24px;     /* Hero/section padding */
@@ -112,6 +127,16 @@ html[data-theme="dark"] {
     --ork-status-warning: #f6e05e;
     --ork-status-danger:  #fc8181;
     --ork-status-info:    #90cdf4;
+    --ork-line-info:        #2c5282;
+    --ork-line-danger:      #762b2b;
+    --ork-line-danger-soft: #762b2b;
+    --ork-line-success:     #276749;
+    --ork-bg-navy:          #203b60;
+    --ork-bg-danger-soft:   #411f1f;
+    --ork-bg-backdrop:      #171d26;
+    --ork-tip-bg:           #ecf0f5;
+    --ork-tip-text:         #191f2b;
+    --ork-text-info:        #c1ddfa;
     --ork-shadow-card:   0 1px 3px rgba(0,0,0,0.05);  /* light-mode lift shadow is invisible on dark */
     --ork-shadow-dropdown: 0 8px 24px rgba(0,0,0,0.45);
 }

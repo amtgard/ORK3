@@ -17,7 +17,20 @@ All of them have light and dark values. They live in `orkui/template/default/sty
 | Buttons | `--ork-btn-primary-bg`, `--ork-btn-secondary-bg`, `--ork-btn-danger-bg`, each with a `-hover-bg` version |
 | Status words and icons on a normal surface | `--ork-status-success`, `-warning`, `-danger`, `-info` |
 | Message boxes | `--ork-alert-success-bg`, `-border`, `-text`, and the same for `warning`, `danger`, `info` |
+| Edges of pale coloured boxes | `--ork-line-info`, `--ork-line-success`, `--ork-line-danger`, `--ork-line-danger-soft` |
+| Text in a pale blue box, hovered blue links | `--ork-text-info` |
+| Quiet red box, deep blue fill, image backdrop | `--ork-bg-danger-soft`, `--ork-bg-navy`, `--ork-bg-backdrop` |
+| Tooltips | `--ork-tip-bg`, `--ork-tip-text` |
 | Small badges | `--ork-badge-green-bg`, `-text`, and the other badge colours |
+
+## Similar shades
+
+When several hardcoded colours are within 10% of each other in every channel, they become one:
+
+- If an existing variable is within that range, use it.
+- If not, add a variable set to their average, weighted by how often each is used.
+
+Keep two shades apart when the difference shows something, such as a button and its hover, and do not let text contrast drop below 4.5:1.
 
 ## The check
 
