@@ -34,6 +34,45 @@ class Controller_Survey extends Controller
         $this->data['page_title'] = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
     }
 
+    /**
+     * Top-bar breadcrumb: the org, its surveys list, then the page's own crumbs
+     * ([url => label]). It follows the survey's org, not the session's kingdom
+     * and park that the base Controller seeds. An Amtgard-wide survey has no
+     * org page, so its list is "Amtgard Surveys".
+     */
+    private function surveyBreadcrumb(string $scopeType, int $scopeId, array $crumbs = []): void
+    {
+        unset($this->data['menu']['kingdom'], $this->data['menu']['park']);
+        $isOrg = in_array($scopeType, ['kingdom', 'park'], true);
+        $orgs  = $isOrg ? [$scopeType => $scopeId] : [];
+        if ($scopeType === 'park') {
+            $orgs = ['kingdom' => $this->Survey->park_kingdom_id($scopeId)] + $orgs;
+        }
+        $trail = [];
+        foreach ($orgs as $type => $id) {
+            $name = $this->Survey->scope_name($type, $id);
+            if ($name !== '') {
+                $trail[UIR . ucfirst($type) . '/profile/' . $id] = $name;
+            }
+        }
+        $trail[UIR . 'Survey/index' . ($isOrg ? '/' . ucfirst($scopeType) . '/' . $scopeId : '')] = $isOrg ? 'Surveys' : 'Amtgard Surveys';
+        $n = 0;
+        foreach ($trail + $crumbs as $url => $label) {
+            // The theme echoes these as they are, and survey titles are user input.
+            $this->data['menu']['survey' . $n++] = [
+                'url'     => htmlspecialchars($url, ENT_QUOTES, 'UTF-8'),
+                'display' => htmlspecialchars(mb_strimwidth($label, 0, 70, '…', 'UTF-8'), ENT_QUOTES, 'UTF-8'),
+            ];
+        }
+    }
+
+    /** A survey's name followed by the page's, e.g. "Voice of the Kingdom Results". */
+    private static function crumbTitle(array $row, string $page): string
+    {
+        $title = trim((string) ($row['title'] ?? ''));
+        return $title === '' ? 'Survey ' . $page : mb_strimwidth($title, 0, 50, '…', 'UTF-8') . ' ' . $page;
+    }
+
     private function uid(): int
     {
         return isset($this->session->user_id) ? (int) $this->session->user_id : 0;
@@ -134,6 +173,7 @@ class Controller_Survey extends Controller
             }
         }
 
+        $this->surveyBreadcrumb((string) $scopeType, (int) $scopeId);
         $buckets = $this->Survey->list_for_scope($uid, $scopeType, $scopeId);
         $this->data['Buckets']    = $buckets;
         $this->data['Surveys']    = array_merge($buckets['Rows']['ork'], $buckets['Rows']['kingdom'], $buckets['Rows']['park']);
@@ -166,6 +206,9 @@ class Controller_Survey extends Controller
         if ((string) ($row['title'] ?? '') !== '') {
             $this->setPageTitle('Survey Builder: ' . $row['title']);
         }
+        $this->surveyBreadcrumb((string) $row['scope_type'], (int) $row['scope_id'], [
+            UIR . 'Survey/build/' . $surveyId => self::crumbTitle($row, 'Builder'),
+        ]);
 
         $result = $this->Survey->get($surveyId);
         if ((int) ($result['Status'] ?? 1) !== 0) {
@@ -308,6 +351,18 @@ class Controller_Survey extends Controller
         $this->setRunnerTitle($this->data['Definition'], $this->data['CanManage'] ? $row : null);
     }
 
+    /** @param ?array{type:string,id:int} $context the org a shared viewer looks through */
+    private function resultsBreadcrumb(array $row, ?array $context, array $more = []): void
+    {
+        $url = UIR . 'Survey/results/' . (int) $row['survey_id']
+            . ($context !== null ? '/' . ucfirst($context['type']) . '/' . $context['id'] : '');
+        $this->surveyBreadcrumb(
+            (string) ($context['type'] ?? $row['scope_type']),
+            (int) ($context['id'] ?? $row['scope_id']),
+            [$url => self::crumbTitle($row, 'Results')] + $more
+        );
+    }
+
     // -----------------------------------------------------------------------
     // results — reporting
     // Route: Survey/results/{id}
@@ -336,6 +391,7 @@ class Controller_Survey extends Controller
             // Held by after-close timing: say when, rather than "no permission".
             $pending = $this->Survey->results_pending($uid, $row, $context);
             if ($pending !== null) {
+                $this->resultsBreadcrumb($row, $context);
                 if ((string) ($row['title'] ?? '') !== '') {
                     $this->setPageTitle('Survey Results: ' . $row['title']);
                     $this->data['page_title_verbatim'] = true;
@@ -349,6 +405,8 @@ class Controller_Survey extends Controller
             return;
         }
 
+        // A shared viewer goes back to their own org's list, not the owner's.
+        $this->resultsBreadcrumb($row, $access['level'] === 'shared' ? $context : null);
         $result = $this->Survey->get($surveyId);
         if ((string) ($row['title'] ?? '') !== '') {
             $this->setPageTitle('Survey Results: ' . $row['title']);
@@ -428,6 +486,7 @@ class Controller_Survey extends Controller
             $this->setPageTitle('Survey Crosstabs: ' . $row['title']);
             $this->data['page_title_verbatim'] = true;
         }
+        $this->resultsBreadcrumb($row, null, [UIR . 'Survey/crosstabs/' . $surveyId => 'Crosstabs']);
 
         $this->data['SurveyId']        = $surveyId;
         $this->data['SurveyTitle']     = (string) ($row['title'] ?? '');

@@ -37,6 +37,11 @@ class Model_Survey extends Model
         return $this->_survey()->scopeName($scopeType, $scopeId);
     }
 
+    public function park_kingdom_id(int $parkId): int
+    {
+        return $this->_survey()->parkKingdomId($parkId);
+    }
+
     public function manager_label(string $scopeType, int $scopeId): string
     {
         return $this->_response()->managerLabel($scopeType, $scopeId);

@@ -521,6 +521,13 @@ class Survey
         return '';
     }
 
+    /** The kingdom a park belongs to, or 0. */
+    public function parkKingdomId(int $parkId): int
+    {
+        $r = valid_id($parkId) ? $this->fetchRow('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . (int) $parkId) : null;
+        return (int) ($r['kingdom_id'] ?? 0);
+    }
+
     // -----------------------------------------------------------------------
     // Reads
     // -----------------------------------------------------------------------
