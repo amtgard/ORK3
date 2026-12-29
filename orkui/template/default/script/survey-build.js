@@ -784,6 +784,7 @@
         S.images    = data.images || [];
         S.locked    = !!data.locked;
         S.editAvailable = data.edit_available !== false;
+        adoptSurvey(null);   // welcome or thank-you text not saved yet stays on screen
     }
 
     /** The survey row a save replied with. Text still being typed here is newer than it. */
@@ -2464,17 +2465,25 @@
         renderCanvas();
     }
 
+    var preSeq = 0;   // bumped by every newer preflight, so a slow old reply is dropped
+
+    function adoptPreflight(data) {
+        preSeq++;
+        pre = data;
+        renderHeader();
+    }
+
     /** Audience size, and whether an opened survey may still go back to draft. */
     function loadPreflight() {
+        var mine = ++preSeq;
         var body = new window.FormData();
         body.append('SurveyId', SURVEY_ID);
         // Not post(): counting a large audience is slow, and nothing may wait on it.
         window.fetch(UIR + 'SurveyAjax/preflight', {
             method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-CSRF-Token': CSRF }
         }).then(function (r) { return r.json(); }).then(function (data) {
-            if (!data || parseInt(data.status, 10) !== 0) { return; }
-            pre = data;
-            renderHeader();
+            if (mine !== preSeq || !data || parseInt(data.status, 10) !== 0) { return; }
+            adoptPreflight(data);
         })['catch'](function () { /* the strip goes without a number */ });
     }
 
@@ -2493,9 +2502,9 @@
                     if (held['survey:Title'] && S.survey.title) { releaseHold('survey:Title', $('svb-title')); }
                     renderHeader();
                 },
-                onPreflight: function (p) { pre = p; renderHeader(); },
+                onPreflight: adoptPreflight,
                 onCredit: function (on) { creditOn = on; renderFacts(); },
-                onClose: loadScopes
+                onClose: function (did) { loadScopes(); if (did) { loadPreflight(); } }
             });
         });
     }
@@ -4684,15 +4693,37 @@
     function requestStatus(target) {
         flush();
         whenIdle(function () {
-            if (target === 'open' && (hasKeys(held) || hasKeys(failed))) {
-                notice('Something on this page is not saved yet. Fix the field marked in red, then open the survey.', 'error');
-                return;
-            }
+            if (target === 'open' && (hasKeys(held) || hasKeys(failed))) { showUnsaved(); return; }
             post('preflight', { SurveyId: SURVEY_ID }, function (data) {
-                pre = data;
-                renderHeader();
+                adoptPreflight(data);
                 if (target === 'open') { askOpen(); } else { askClose(); }
             }, function (data) { notice((data && data.error) || 'The survey could not be checked. Try again.', 'error'); });
+        });
+    }
+
+    /** Bring the first unsaved field into view, or refresh when what failed has none. */
+    function showUnsaved() {
+        var keys = Object.keys(held).concat(Object.keys(failed)), i, loc, node = null;
+        for (i = 0; i < keys.length && !node; i++) {
+            loc = (held[keys[i]] || failed[keys[i]]).loc;
+            node = locate(loc);
+            if (!node && loc && loc.qid && questionById(loc.qid)) { select(loc.qid); node = locate(loc); }
+            Object.keys(SCREENS).forEach(function (s) {
+                if (node || keys[i] !== 'survey:' + SCREENS[s].field) { return; }
+                toggleScreen(s, true);
+                node = $('svb-f-' + s);
+            });
+        }
+        if (node) {
+            node.scrollIntoView({ block: 'center' });
+            node.focus({ preventScroll: true });
+            notice('Something on this page is not saved yet. Fix the field marked in red, then open the survey.', 'error');
+            return;
+        }
+        // A move, an added card or an image: nothing to retype, so show what is stored.
+        failed = {};
+        reload(function () {
+            notice('An earlier change was not saved, and the page now shows what is stored. Check it, then press Open survey again.', 'warn');
         });
     }
 

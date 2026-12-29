@@ -1634,7 +1634,7 @@ class Survey
         return $this->ok(['SurveyId' => $newId]);
     }
 
-    /** Delete a draft survey that has never collected a response. */
+    /** Delete a draft survey that holds no responses and never gave a credit. */
     public function delete(int $surveyId): array
     {
         $survey = $this->getRow($surveyId);
@@ -1654,6 +1654,11 @@ class Survey
         if ($count !== null && (int) $count['cnt'] > 0) {
             return $this->fail('This survey has responses and cannot be deleted. Archive it instead.');
         }
+        // Cleared results leave the credits they earned, and this ledger is
+        // the only thing that says which survey those credits came from.
+        if ($this->fetchRow('SELECT mundane_id FROM ' . DB_PREFIX . 'survey_credit_grant WHERE survey_id = ' . $surveyId . ' LIMIT 1') !== null) {
+            return $this->fail('This survey gave bonus credits and cannot be deleted. Archive it instead.');
+        }
 
         $images = $this->fetchAll('SELECT * FROM ' . DB_PREFIX . 'survey_image WHERE survey_id = ' . $surveyId);
 
@@ -1663,9 +1668,7 @@ class Survey
             'START TRANSACTION',
             // The owner may switch credit on for a draft (sharing spec §3.2):
             // its switches go with it, or the sweep keeps the survey in its work
-            // list for ever. No grants can exist (no non-test responses), but
-            // never leave one pointing nowhere.
-            'DELETE FROM ' . DB_PREFIX . 'survey_credit_grant WHERE survey_id = ' . $surveyId,
+            // list for ever.
             'DELETE FROM ' . DB_PREFIX . 'survey_credit WHERE survey_id = ' . $surveyId,
             // Only test rows can be left (the guard above refused real ones); they
             // are full-consent and identified, so they must not outlive the survey.
@@ -1694,8 +1697,8 @@ class Survey
             return $this->abort('Could not delete the survey.');
         }
         // After the COMMIT: the survey's bonus-credit category, if the owner
-        // ever switched credit on. It never granted (no non-test responses), so
-        // it goes; a category that somehow did is archived instead.
+        // ever switched credit on. It never granted (checked above), so it
+        // goes; a category that somehow did is archived instead.
         (new SurveyCredit())->onDeleted($this->actor, $surveyId);
 
         // This survey's rows are gone now, so any markdown still naming one of

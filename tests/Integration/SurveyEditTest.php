@@ -452,12 +452,21 @@ final class SurveyEditTest extends TestCase
     public function testAudienceCountFollowsTheRulesWithinOneSecond(): void
     {
         $uid = $this->player('aud', $this->park, $this->k);
-        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'mundane SET player_since_override = CURDATE() - INTERVAL 5 YEAR WHERE mundane_id = ' . $uid);
-        [$sid] = $this->editSurvey(false);
-        $row = $this->row($sid);
-        $report = new SurveyReport();
-        $this->assertSame(1, $report->audience(['audience_min_tenure_months' => 12] + $row));
-        $this->assertSame(0, $report->audience(['audience_min_tenure_months' => 120] + $row));
+        $p = DB_PREFIX;
+        $this->pdo->exec("INSERT INTO {$p}attendance
+            (mundane_id, class_id, date, date_year, date_month, date_week3, date_week6, park_id, kingdom_id,
+             event_id, event_calendardetail_id, credits, persona, flavor, note, by_whom_id, entry_method, entered_at)
+            VALUES ({$uid}, 6, CURDATE() - INTERVAL 5 MONTH, YEAR(CURDATE()), MONTH(CURDATE()), 1, 1, {$this->park}, {$this->k},
+                    0, 0, 1, '', '', '', {$uid}, 'manual', NOW())");
+        try {
+            [$sid] = $this->editSurvey(false);
+            $row = $this->row($sid);
+            $report = new SurveyReport();
+            $this->assertSame(1, $report->audience(['audience_recent_months' => 12] + $row));
+            $this->assertSame(0, $report->audience(['audience_recent_months' => 2] + $row));
+        } finally {
+            $this->pdo->exec("DELETE FROM {$p}attendance WHERE mundane_id = {$uid}");
+        }
     }
 
     // ------------------------------------------------------------------

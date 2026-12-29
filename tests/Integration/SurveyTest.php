@@ -700,6 +700,13 @@ final class SurveyTest extends TestCase
         // Everyone may take it again.
         $again = (new SurveyResponse())->eligibility($this->survey->getRow($sid), $this->players['p1']);
         $this->assertTrue($again['eligible']);
+
+        // Back to a draft it may go, but deleting it would lose where p1's credit came from.
+        $this->assertSame(0, $this->survey->setStatus($sid, 'draft')['Status']);
+        $gone = $this->survey->delete($sid);
+        $this->assertSame(1, $gone['Status']);
+        $this->assertStringContainsString('gave bonus credits', $gone['Error']);
+        $this->assertSame(1, $count('survey_credit_grant'));
     }
 
     public function testTestSubmitLeavesTheManagersRealDraftAlone(): void

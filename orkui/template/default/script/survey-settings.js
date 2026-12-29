@@ -159,6 +159,7 @@
     var managerLabel = '';
     var events  = null;     // SurveyAjax/event_options
     var eventsFailed = false;
+    var scopesFailed = false;
     var creditOn = null;    // null until credit_status answers
     var section = 'basics';
     var changed = false;
@@ -253,11 +254,8 @@
     }
 
     function repaintStale() {
-        var ids;
         if (!host || ask || dirty()) { return; }
-        ids = Object.keys(stale);
-        stale = {};
-        ids.forEach(paint);
+        Object.keys(stale).forEach(function (id) { if (paint(id)) { delete stale[id]; } });
     }
 
     function whenIdle(fn) {
@@ -336,7 +334,7 @@
             /* Nearly every section reads the scope: the kingdom list, the
                consent wording, the share options, the event list, credit. */
             scopes = events = creditOn = null;
-            eventsFailed = false;
+            eventsFailed = scopesFailed = false;
             managerLabel = '';
             paintAll();
             loadLazies();
@@ -356,25 +354,35 @@
         setState();
     }
 
+    var preSeq = 0;   // only the latest count may be shown
+
     function loadPreflight() {
-        var mine = visit;
+        var mine = visit, seq = ++preSeq;
         post('preflight', { SurveyId: host.surveyId }).then(function (d) {
-            if (mine !== visit || !d || parseInt(d.status, 10) !== 0) { return; }
+            if (mine !== visit || seq !== preSeq || !d || parseInt(d.status, 10) !== 0) { return; }
             pre = d;
             if (host.onPreflight) { host.onPreflight(d); }
             paintNav();
         })['catch'](function () { /* the summary just goes without a number */ });
     }
 
+    /** The type word stands in for the name; only the kingdom list has to say so. */
+    function noScopes() {
+        scopesFailed = true;
+        repaint('audience');
+    }
+
     function loadLazies() {
         var mine = visit, sid = host.surveyId;
         post('scopes', { SurveyId: sid }).then(function (d) {
-            if (mine !== visit || !d || parseInt(d.status, 10) !== 0) { return; }
+            if (mine !== visit) { return; }
+            if (!d || parseInt(d.status, 10) !== 0) { noScopes(); return; }
             scopes = d.scopes || [];
+            scopesFailed = false;
             managerLabel = String(d.manager_label || '').trim();
             repaint('audience');
             repaint('privacy');
-        })['catch'](function () { /* the type word stands in for the name */ });
+        })['catch'](function () { if (mine === visit) { noScopes(); } });
         post('event_options', { SurveyId: sid }).then(function (d) {
             if (mine !== visit) { return; }
             eventsFailed = !d || parseInt(d.status, 10) !== 0;
@@ -478,6 +486,7 @@
         var raw = S.audience_kingdom_ids, on = {}, html;
         if (typeof raw === 'string' && raw !== '') { try { raw = JSON.parse(raw); } catch (e) { raw = []; } }
         (Array.isArray(raw) ? raw : []).forEach(function (id) { on[parseInt(id, 10)] = true; });
+        if (scopes === null && scopesFailed) { return '<p class="svb-hint" role="alert">The kingdom list could not be loaded. Close this window and open it again to choose kingdoms.</p>'; }
         if (scopes === null) { return '<p class="svb-hint">Loading kingdoms…</p>'; }
         html = '<fieldset class="svb-field svb-radios" id="svs-kingdoms"><legend class="svb-label">Kingdoms</legend><div class="svs-checklist">';
         list.forEach(function (k) {
@@ -734,13 +743,14 @@
 
     function paneOf(id) { return el('.svs-pane[data-svs-pane="' + id + '"]', $('svb-settings')); }
 
+    /** Draw one section; false when it was left alone because someone is typing in it. */
     function paint(id) {
         var pane = paneOf(id), def, focusSel, a = document.activeElement;
-        if (!pane) { return; }
+        if (!pane) { return true; }
         def = SECTIONS.filter(function (x) { return x.id === id; })[0];
         if (a && pane.contains(a) && (a.id || a.getAttribute('data-sv-field'))) {
             // Never repaint over text someone is typing.
-            if (/^(TEXTAREA)$/.test(a.tagName) || (a.tagName === 'INPUT' && /^(text|number)$/.test(a.type) && !a.readOnly)) { return; }
+            if (/^(TEXTAREA)$/.test(a.tagName) || (a.tagName === 'INPUT' && /^(text|number)$/.test(a.type) && !a.readOnly)) { return false; }
             focusSel = a.id ? '#' + a.id : '[data-sv-field="' + a.getAttribute('data-sv-field') + '"]';
         }
         if (id === 'schedule') { destroyPickers(); }
@@ -752,6 +762,7 @@
         }
         if (id === 'credit') { mountCredit(); }
         if (focusSel && el(focusSel, pane)) { el(focusSel, pane).focus({ preventScroll: true }); }
+        return true;
     }
 
     function paintAll() {
@@ -1067,7 +1078,7 @@
         section = SECTIONS.some(function (x) { return x.id === opts.section; }) ? opts.section : 'basics';
         pre = opts.pre || null;
         scopes = events = creditOn = null;
-        eventsFailed = changed = false;
+        eventsFailed = scopesFailed = changed = false;
         managerLabel = '';
         cleared = {};
         stale = {};
@@ -1101,6 +1112,8 @@
         m.addEventListener('click', onClick, false);
         $('svb-settings').addEventListener('input', onEdit, false);
         $('svb-settings').addEventListener('change', onEdit, false);
+        // A section waiting for a box to be left is redrawn once it has been.
+        $('svb-settings').addEventListener('focusout', function () { window.setTimeout(repaintStale, 0); }, false);
         document.addEventListener('keydown', onKey, true);
         window.addEventListener('beforeunload', function (e) {
             var bad = dirty();
