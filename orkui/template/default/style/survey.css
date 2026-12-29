@@ -1296,6 +1296,64 @@ html[data-theme="dark"] .sv-figure-empty { color: var(--ork-text-muted); }
     text-decoration: underline;
 }
 
+/* "Show all questions on one page": a real checkbox drawn as a switch. */
+.sv-preview-view {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    cursor: pointer;
+}
+.sv-preview-view-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sv-preview-view-track {
+    flex: 0 0 auto;
+    position: relative;
+    width: 34px;
+    height: 20px;
+    box-sizing: border-box;
+    border: 1px solid currentColor;
+    border-radius: 10px;
+    transition: background-color 0.15s;
+}
+.sv-preview-view-track::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: currentColor;
+    transition: transform 0.15s;
+}
+.sv-preview-view-input:checked + .sv-preview-view-track { background: var(--ork-alert-warning-border); }
+.sv-preview-view-input:checked + .sv-preview-view-track::after { transform: translateX(14px); }
+.sv-preview-view-input:focus-visible + .sv-preview-view-track { outline: 2px solid currentColor; outline-offset: 2px; }
+.sv-preview-view-input:disabled ~ span { opacity: 0.6; }
+
+/* One-page preview: where each page ends, and what only shows sometimes. */
+.sv-pagebreak {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+    color: var(--sv-text-muted);
+    font-size: var(--ork-font-size-sm);
+    font-weight: var(--ork-font-weight-semibold);
+}
+.sv-pagebreak::before,
+.sv-pagebreak::after { content: ''; flex: 1 1 0; border-top: 2px dashed var(--sv-line-1); }
+.sv-condition {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 6px;
+    color: var(--sv-text-muted);
+    font-size: var(--ork-font-size-sm);
+    line-height: 1.45;
+}
+.sv-condition i { margin-top: 3px; }
+
 /* The runner ground (L0). The take page is a standalone document with no
    .rp-* shell, so its ground is the page itself — scoped by :has() to the
    runner's own root, which no other surface in the app has. */
@@ -1512,7 +1570,8 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
     .sv-root .sv-check { min-height: 44px; padding: 10px 0; }
     .sv-root .sv-check-input { width: 22px; height: 22px; min-width: 22px; }
 
-    .sv-root .sv-preview-link { min-height: 44px; }
+    .sv-root .sv-preview-link,
+    .sv-root .sv-preview-view { min-height: 44px; }
 }
 
 /* NPS 0-10 at phone widths. Eleven 44px faces need ~524px, so below this
@@ -1549,15 +1608,16 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
 
     /* Previewing is a step in the creation flow, and the notice plus its link
        were eating ~39% of a 568px screen before the survey even started. One
-       line: the caveat sentence drops to its short form and "Back to builder"
+       line, over the view switch: the caveat sentence drops to its short form and "Back to builder"
        folds into the same row as an icon + "Builder" (still 44px tall). */
     .sv-preview-strip {
-        flex-wrap: nowrap;
         gap: 8px;
         padding: 4px 10px;
         font-size: var(--ork-font-size-sm);
     }
-    .sv-preview-text { flex: 1 1 auto; min-width: 0; }
+    .sv-preview-text { flex: 1 1 0; min-width: 0; }
+    /* The view switch takes the second line, whole. */
+    .sv-preview-view { order: 1; flex: 1 0 100%; }
     .sv-preview-text-more { display: none; }
     .sv-preview-link { flex: 0 0 auto; padding: 0 8px; }
     .sv-preview-link-text { display: none; }

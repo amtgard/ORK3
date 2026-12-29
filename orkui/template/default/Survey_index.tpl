@@ -550,6 +550,7 @@ html[data-theme="dark"] #theme_container .sv-list-section-title {
 									<div class="sv-row-menu" id="sv-menu-<?=$_sid?>" hidden>
 										<a class="sv-menu-item" href="<?=UIR?>Survey/take/<?=$_sid?>/preview" target="_blank" rel="noopener"><i class="fas fa-eye" aria-hidden="true"></i> Preview</a>
 										<button type="button" class="sv-menu-item sv-copylink-btn" data-link="<?=htmlspecialchars(HTTP_UI_REMOTE . 'index.php?Route=Survey/s/' . rawurlencode((string)$_row['slug']))?>"><i class="fas fa-link" aria-hidden="true"></i> Copy share link</button>
+										<button type="button" class="sv-menu-item sv-copypreview-btn" data-sid="<?=$_sid?>" data-tip="For feedback: anyone logged in who has it can look, but not answer or edit"><i class="fas fa-share-from-square" aria-hidden="true"></i> Copy preview link</button>
 <?php if ($_credit): ?>
 										<button type="button" class="sv-menu-item" data-sv-credit="<?=$_sid?>" data-sv-grantor="<?=htmlspecialchars((string)$_row['CreditGrantor'])?>" data-sv-title="<?=$_title_attr?>"><i class="fas fa-award" aria-hidden="true"></i> Bonus credit</button>
 <?php endif; ?>
@@ -671,7 +672,7 @@ html[data-theme="dark"] #theme_container .sv-list-section-title {
      untargetable with a screen reader or a slow hand. -->
 <div class="sv-overlay" id="sv-link-overlay">
 	<div class="sv-modal sv-scope" role="dialog" aria-modal="true" aria-labelledby="sv-link-heading">
-		<h4 class="sv-modal-title" id="sv-link-heading">Share Link</h4>
+		<h4 class="sv-modal-title" id="sv-link-heading">Copy Link</h4>
 		<div class="sv-modal-body">
 			<div class="sv-field">
 				<label for="sv-link-input">Copy this link</label>
@@ -1040,6 +1041,12 @@ html[data-theme="dark"] #theme_container .sv-list-section-title {
 		} else {
 			showLink(url);
 		}
+	});
+
+	delegate('.sv-copypreview-btn', function(btn) {
+		window.SvSettings.copyPreviewLink(btn.getAttribute('data-sid'), null, function(msg, ok, link) {
+			if (!ok && link) { showLink(link); } else { notice(msg); }
+		});
 	});
 
 	// ----- Bonus credit -----

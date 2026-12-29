@@ -6,6 +6,7 @@
  * Route=Survey/index[/Kingdom|Park/{id}]  survey list for a scope
  * Route=Survey/build/{id}                 builder
  * Route=Survey/take/{id}[/preview]        runner
+ * Route=Survey/preview/{token}            runner in preview, for anyone logged in with the link
  * Route=Survey/s/{slug}                   runner, resolved by share slug
  * Route=Survey/results/{id}               reporting
  * Route=Survey/export/{id}?filters=<json> CSV download
@@ -59,9 +60,9 @@ class Controller_Survey extends Controller
      * as the definition action does. Null on any failure: the runner then falls
      * back to POSTing definition, which renders the proper error notice.
      */
-    private function embeddedDefinition(int $surveyId, int $uid, bool $preview): ?array
+    private function embeddedDefinition(int $surveyId, int $uid, bool $preview, string $previewToken = ''): ?array
     {
-        $r = $this->Survey->definition_for_respondent($surveyId, $uid, $preview);
+        $r = $this->Survey->definition_for_respondent($surveyId, $uid, $preview, $previewToken);
         if ((int) ($r['Status'] ?? 1) !== 0) {
             return null;
         }
@@ -216,6 +217,56 @@ class Controller_Survey extends Controller
         $this->data['ViewerId']   = $uid;
         $this->data['Definition'] = $this->embeddedDefinition($surveyId, $uid, $preview);
         $this->setRunnerTitle($this->data['Definition'], $canManage ? $row : null);
+    }
+
+    // -----------------------------------------------------------------------
+    // preview — the survey as a respondent sees it, for anyone logged in who
+    // was sent its preview link. Works on a draft; saves nothing.
+    // Route: Survey/preview/{token}
+    // -----------------------------------------------------------------------
+    public function preview($token = null)
+    {
+        $this->sendRunnerImageCsp();
+        if (!headers_sent()) {
+            // The address is the key: keep it out of the Referer other sites get.
+            header('Referrer-Policy: same-origin');
+        }
+        $this->setPageTitle('Survey preview');
+        $this->data['no_index'] = true;
+        $uid   = $this->uid();
+        $token = preg_replace('/[^a-f0-9]/', '', (string) $token);
+
+        // Logged out: say what the link is, but nothing about the survey (it
+        // may be a draft), nor whether the link still works.
+        if (!$this->require_login('Survey/preview/' . $token, [
+            'og' => [
+                'title'       => 'Survey preview',
+                'url'         => UIR . 'Survey/preview/' . $token,
+                'description' => 'Log in to the ORK to look through this survey. Nothing you enter is saved.',
+            ],
+            'kicker'  => 'Amtgard survey',
+            'heading' => 'Survey preview',
+            'lines'   => ['Someone would like your feedback on a survey.', 'Log in to the ORK to look through it. Nothing you enter is saved.'],
+            'button'  => 'Log in to see the preview',
+        ])) {
+            return;
+        }
+
+        $this->template = 'Survey_take.tpl';
+        $row = $this->Survey->get_by_preview_token($token);
+        if ($row === null) {
+            $this->data['Error'] = 'This preview link no longer works. Ask whoever sent it to you for a new one.';
+            return;
+        }
+
+        $surveyId = (int) $row['survey_id'];
+        $this->data['SurveyId']     = $surveyId;
+        $this->data['IsPreview']    = true;
+        $this->data['PreviewToken'] = $token;
+        $this->data['CanManage']    = $this->Survey->can_manage($uid, $row);
+        $this->data['ViewerId']     = $uid;
+        $this->data['Definition']   = $this->embeddedDefinition($surveyId, $uid, true, $token);
+        $this->setRunnerTitle($this->data['Definition'], $row);
     }
 
     // -----------------------------------------------------------------------

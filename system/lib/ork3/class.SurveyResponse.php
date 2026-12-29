@@ -841,13 +841,21 @@ class SurveyResponse
     // Respondent view of a definition
     // -----------------------------------------------------------------------
 
+    /** Does $token open this survey's preview? Never when its preview link is off. */
+    public static function previewTokenMatches(array $survey, string $token): bool
+    {
+        $stored = (string) ($survey['preview_token'] ?? '');
+        return $stored !== '' && hash_equals($stored, $token);
+    }
+
     /**
      * The survey as a respondent may see it (spec §6 `definition`): markdown
      * already rendered, builder-only columns stripped, `randomize` applied, the
      * player's saved draft attached.
      *
      * `$preview` bypasses the audience check for a manager previewing their own
-     * survey; a caller who may not manage it gets Status 3.
+     * survey, or for anyone holding its preview link (`$previewToken`); any
+     * other caller gets Status 3.
      *
      * When the player already answered and may change it (allow_edit, survey
      * still open), `Edit` carries the answers they submitted, for the runner
@@ -858,7 +866,7 @@ class SurveyResponse
      *
      * @return array<string, mixed> QualTest-style envelope + Survey, Pages, Draft, Edit, Eligible, Reason
      */
-    public function definitionForRespondent(int $surveyId, int $uid, bool $preview): array
+    public function definitionForRespondent(int $surveyId, int $uid, bool $preview, string $previewToken = ''): array
     {
         $surveyId = (int) $surveyId;
         $uid = (int) $uid;
@@ -868,7 +876,7 @@ class SurveyResponse
             return ['Status' => 1, 'Error' => 'Survey not found.'];
         }
 
-        if ($preview && !$this->canManageSurvey($uid, $survey)) {
+        if ($preview && !self::previewTokenMatches($survey, $previewToken) && !$this->canManageSurvey($uid, $survey)) {
             return ['Status' => 3, 'Error' => 'You do not have permission to preview this survey.'];
         }
 

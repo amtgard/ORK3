@@ -26,7 +26,7 @@ authority reach the survey tool. There is no separate "survey manager" role.
 Open **Surveys** from your kingdom or park's Admin Tasks tab (or the Admin panel, for an ORK-wide
 survey), then **+ New Survey**. The Surveys list has a search box
 and status buttons, and each survey has **Build**, **Results** and **Settings**, with Preview, Copy
-share link, Bonus credit, Clone, Archive and Delete under **⋯**. A new survey
+share link, Copy preview link, Bonus credit, Clone, Archive and Delete under **⋯**. A new survey
 starts as a single-page **draft**, and players can't see it until you open it.
 
 - **The canvas** shows your pages as a player will see them, from the welcome screen to the
@@ -38,11 +38,11 @@ starts as a single-page **draft**, and players can't see it until you open it.
 - **The strip under the title** shows who the survey reaches, when it closes, whether the privacy
   question is on, and whether it has a bonus credit or a site banner. Press any of them to change it.
 - **Settings** opens every setting in one window: Basics, Audience, Schedule, Privacy, Bonus credit,
-  Promotion (site banner and share link) and Experience (progress bar, resume, changing answers,
+  Promotion (site banner, share link and preview link) and Experience (progress bar, resume, changing answers,
   accent colour). The same window opens from **Settings** beside each survey on the Surveys list, so
   you can change a closing date without going into the builder. The site banner is **on** for every
   new survey; untick it in Promotion if you'd rather reach players only by share link.
-- **More** holds the share link and this guide, and on a phone Preview and Results too.
+- **More** holds the share link, the preview link and this guide, and on a phone Preview and Results too.
 
 Everything saves as you go. The pill in the header says **Saved**, **Saving…** or **Not saved**
 (a field was left blank where it can't be, or the change was refused; fix the field and it saves). If
@@ -54,6 +54,23 @@ on the longest side. A survey can hold up to 40 images and 40 MB in total. When 
 limit, the ORK first clears out images that no question, screen or text uses any more (anything
 uploaded in the last hour is kept, in case you're still placing it). If the survey is still full,
 the upload is refused and the message says which limit you hit.
+
+### Previewing, and asking others for feedback
+
+**Preview** runs the survey as a player will see it, without saving anything. Turn on **Show all
+questions on one page** at the top to read it straight through instead: every page follows the last
+with a marked page break, and a question or page that only shows after a certain answer is
+included and says so.
+
+To let someone else look, use **Copy preview link** (under **More** in the builder, or **⋯** on the
+Surveys list) and send it to them. They need to be logged in to the ORK, but they don't need any
+survey permissions or to be in the survey's audience, and it works while the survey is still a draft.
+They can try every question. Nothing they enter is saved or sent, so ask them to tell you what they
+think some other way, and they can't edit the survey or see its results.
+
+Anyone logged in who gets the link can use it, so in **Settings → Promotion** you can **Replace link**
+(the old one stops working) or **Turn off** the link altogether. This isn't the share link: that one is
+for players answering the survey, and only works while it is open.
 
 ### Opening, closing and returning to draft
 
@@ -483,7 +500,7 @@ any answers still in progress. Everyone can then take the survey again.
 ## What the ORK records about managing a survey
 
 Each survey keeps an **activity log** of who did what: creating, editing (grouped, not one entry
-per keystroke), opening and closing, cloning, deleting, clearing results, viewing the responses table, and exporting
+per keystroke), opening and closing, cloning, deleting, changing the preview link, clearing results, viewing the responses table, and exporting
 the spreadsheet, along with the filters used. The responses table loads when you press
 **Responses**, so that is when a view is recorded; looking only at the charts is not.
 Viewing only Anonymous responses isn't logged either, because that view carries no names.

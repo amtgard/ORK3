@@ -110,10 +110,10 @@
     }
 
     /** Clipboard, with `say(message, ok)` for the outcome; the link itself when it was refused. */
-    function copyText(text, say) {
+    function copyText(text, say, done) {
         function manual() { say('Copy this link: ' + text, false); }
         if (window.navigator.clipboard && window.navigator.clipboard.writeText) {
-            window.navigator.clipboard.writeText(text).then(function () { say('Share link copied.', true); }, manual);
+            window.navigator.clipboard.writeText(text).then(function () { say(done || 'Share link copied.', true); }, manual);
         } else {
             manual();
         }
@@ -586,13 +586,75 @@
 
     function shareLink() { return (CFG.shareBase || '') + encodeURIComponent(String(S.slug || '')); }
 
+    function previewLink(row) {
+        return row && row.preview_token ? (CFG.previewBase || '') + encodeURIComponent(String(row.preview_token)) : '';
+    }
+
+    /**
+     * Copy the survey's preview link, turning it on first when `row` has none.
+     * say(message, ok, link); onRow(row) when the survey row changed.
+     */
+    function copyPreviewLink(surveyId, row, say, onRow) {
+        var done = 'Preview link copied. Anyone logged in to the ORK can open it.';
+        function copy(link) { copyText(link, function (msg, ok) { say(msg, ok, link); }, done); }
+        if (previewLink(row)) { copy(previewLink(row)); return; }
+        post('preview_link', { SurveyId: surveyId, Action: 'on' }).then(function (d) {
+            if (!d || parseInt(d.status, 10) !== 0 || !previewLink(d.survey)) {
+                say((d && d.error) || 'The preview link could not be made.', false, '');
+                return;
+            }
+            if (onRow) { onRow(d.survey); }
+            copy(previewLink(d.survey));
+        })['catch'](function () { say('The ORK could not be reached, so there is no preview link yet.', false, ''); });
+    }
+
+    function previewLinkHtml() {
+        var link = previewLink(S);
+        return '<div class="svb-field svs-previewlink">' +
+            (link
+                ? '<label class="svb-label" for="svb-f-preview">Preview link</label>' +
+                  '<div class="svb-sharelink"><input type="text" class="sv-input" id="svb-f-preview" readonly value="' + esc(link) + '">' +
+                  '<button type="button" class="sv-btn" id="svs-preview-copy" data-svs-preview="copy"><i class="fas fa-link" aria-hidden="true"></i> Copy</button></div>'
+                : '<div class="svb-label">Preview link</div>' +
+                  '<button type="button" class="sv-btn" id="svs-preview-on" data-svs-preview="on"><i class="fas fa-eye" aria-hidden="true"></i> Create a preview link</button>') +
+            '<p class="svb-hint">For getting feedback, even on a draft. Anyone logged in to the ORK who has the link can look through the survey. ' +
+            'Nothing they enter is saved, and they can\'t edit it or see results.</p>' +
+            (link ? '<div class="svs-previewlink-more"><button type="button" class="sv-btn" id="svs-preview-replace" data-svs-preview="replace" data-tip="Makes a new link; the old one stops working">Replace link</button>' +
+                    '<button type="button" class="sv-btn" id="svs-preview-off" data-svs-preview="off" data-tip="The link stops working for everyone who has it">Turn off</button></div>' : '') +
+            '<p class="svb-hint" id="svs-preview-said" role="status"></p></div>';
+    }
+
+    /** Create, replace or turn off the preview link from the Promotion section. */
+    function setPreviewLink(action) {
+        var mine = visit;
+        function said(msg) { if ($('svs-preview-said')) { $('svs-preview-said').textContent = msg; } }
+        els('[data-svs-preview]', $('svb-settings')).forEach(function (b) { b.disabled = true; });
+        post('preview_link', { SurveyId: host.surveyId, Action: action }).then(function (d) {
+            var ok = d && parseInt(d.status, 10) === 0, next;
+            if (mine !== visit) { return; }
+            if (ok) {
+                S = d.survey || S;
+                if (host.onSurvey) { host.onSurvey(S); }
+            }
+            paint('promotion');
+            next = $(action === 'off' ? 'svs-preview-on' : 'svs-preview-copy') || $('svs-preview-on');
+            if (next) { next.focus({ preventScroll: true }); }
+            said(!ok ? ((d && d.error) || 'The preview link could not be changed.')
+                : { on: 'The link is ready to copy.', replace: 'New link made. The old one no longer works.', off: 'Turned off. The link no longer works.' }[action]);
+        })['catch'](function () {
+            if (mine !== visit) { return; }
+            paint('promotion');
+            said('The ORK could not be reached, so nothing changed.');
+        });
+    }
+
     function promotionHtml() {
         return checkRow('Promote with a site banner', truthy(S.show_banner), 'data-sv-field="ShowBanner"', false,
                         'Shows a dismissible strip at the top of every page for everyone in scope, while the survey is open.') +
             fieldRow('<div class="svb-sharelink"><input type="text" class="sv-input" id="svb-f-share" readonly value="' + esc(shareLink()) + '">' +
                      '<button type="button" class="sv-btn" data-svs-copy><i class="fas fa-link" aria-hidden="true"></i> Copy</button></div>',
                      'Share link', null, 'svb-f-share') +
-            '<p class="svb-hint" id="svs-copied" role="status"></p>';
+            '<p class="svb-hint" id="svs-copied" role="status"></p>' + previewLinkHtml();
     }
 
     function experienceHtml() {
@@ -843,6 +905,13 @@
                 if (!ok) { $('svb-f-share').focus(); $('svb-f-share').select(); }
             });
         }
+        else if (b.getAttribute('data-svs-preview') === 'copy') {
+            copyText(previewLink(S), function (msg, ok) {
+                $('svs-preview-said').textContent = ok ? msg : 'Press Ctrl+C to copy the link.';
+                if (!ok) { $('svb-f-preview').focus(); $('svb-f-preview').select(); }
+            }, 'Preview link copied.');
+        }
+        else if (b.hasAttribute('data-svs-preview')) { setPreviewLink(b.getAttribute('data-svs-preview')); }
         else if (b.hasAttribute('data-svs-accent')) {
             $('svb-f-accent').value = '#2c5282';
             save('AccentColor', { AccentColor: '' }, $('svb-f-accent'));
@@ -978,5 +1047,5 @@
     }
     wire();
 
-    window.SvSettings = { open: open, facts: facts, dirty: dirty, isOpen: function () { return !!host; } };
+    window.SvSettings = { open: open, facts: facts, dirty: dirty, copyPreviewLink: copyPreviewLink, isOpen: function () { return !!host; } };
 }(window, document));

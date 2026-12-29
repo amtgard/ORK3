@@ -39,7 +39,8 @@ $_svsFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 window.SvSettingsConfig = {
 	uir:       <?= json_encode(UIR, $_svsFlags) ?>,
 	csrf:      <?= json_encode((string) ($SurveyCsrf ?? ''), $_svsFlags) ?>,
-	shareBase: <?= json_encode(HTTP_UI_REMOTE . 'index.php?Route=Survey/s/', $_svsFlags) ?>
+	shareBase: <?= json_encode(HTTP_UI_REMOTE . 'index.php?Route=Survey/s/', $_svsFlags) ?>,
+	previewBase: <?= json_encode(HTTP_UI_REMOTE . 'index.php?Route=Survey/preview/', $_svsFlags) ?>
 };
 </script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/survey-settings.js?v=<?= filemtime(__DIR__ . '/script/survey-settings.js') ?>"></script>

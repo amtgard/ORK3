@@ -264,6 +264,8 @@ html.svs-open { overflow: hidden; scrollbar-gutter: stable; }
 .svb-sharelink { display: flex; gap: 6px; align-items: stretch; }
 .svb-sharelink .sv-input { flex: 1 1 auto; min-width: 0; }
 .svb-sharelink .sv-btn { flex: 0 0 auto; }
+.svs-previewlink { margin-top: 18px; }
+.svs-previewlink-more { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
 /* ── Schedule pickers ─────────────────────────────────────────────────── */
 

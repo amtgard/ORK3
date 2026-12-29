@@ -36,7 +36,7 @@ class Survey
     private const DRAFT_RETENTION_DAYS = 60;
 
     /** Actions the activity log records (ork_survey_activity.action). */
-    private const ACTIVITY_ACTIONS = ['create', 'update', 'structure', 'status', 'clone', 'delete', 'rows_view', 'export', 'credit', 'clear_results'];
+    private const ACTIVITY_ACTIONS = ['create', 'update', 'structure', 'status', 'clone', 'delete', 'rows_view', 'export', 'credit', 'clear_results', 'preview_link'];
 
     /**
      * Actions an autosaving builder or a scrolling results table repeats: an entry
@@ -532,6 +532,49 @@ class Survey
             return null;
         }
         return $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'survey WHERE survey_id = ' . (int) $surveyId);
+    }
+
+    /**
+     * The survey a preview link opens, or null when the link was turned off,
+     * replaced or never existed. The slug never works here, nor this there: the
+     * slug is public, and this one shows a draft.
+     */
+    public function getByPreviewToken(string $token): ?array
+    {
+        if (!preg_match('/^[a-f0-9]{32}$/D', $token)) {
+            return null;
+        }
+        return $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'survey WHERE preview_token = \'' . $token . '\'');
+    }
+
+    /**
+     * Turn the survey's preview link 'on' (keeping the one it already has),
+     * 'off', or 'replace' it so the old one stops working. The caller has
+     * checked that the actor manages the survey.
+     */
+    public function setPreviewLink(int $surveyId, string $action): array
+    {
+        $survey = $this->getRow($surveyId);
+        if ($survey === null) {
+            return $this->fail('Survey not found.');
+        }
+        if (!in_array($action, ['on', 'off', 'replace'], true)) {
+            return $this->fail('Unknown preview link action.');
+        }
+        $had = (string) ($survey['preview_token'] ?? '') !== '';
+        if (($action === 'on' && !$had) || $action === 'replace' || ($action === 'off' && $had)) {
+            $value = $action === 'off' ? 'NULL' : '\'' . bin2hex(random_bytes(16)) . '\'';
+            // 'on' never overwrites a link a second manager just made.
+            $ok = $this->exec('UPDATE ' . DB_PREFIX . 'survey SET preview_token = ' . $value . '
+                               WHERE survey_id = ' . $surveyId . ($action === 'on' ? ' AND preview_token IS NULL' : ''));
+            if (!$ok) {
+                return $this->fail('Could not change the preview link.');
+            }
+            // The token itself stays out of the log.
+            $this->logActivity($surveyId, 'preview_link', ['action' => $action]);
+        }
+
+        return $this->ok(['Survey' => self::withInstants($this->getRow($surveyId))]);
     }
 
     /** Raw ork_survey row for a share slug, or null. */

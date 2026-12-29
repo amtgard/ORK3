@@ -116,6 +116,7 @@ $_svCreatorName = (string) ($_svSurvey['CreatorPersona'] ?? '');
 					<a class="svb-overflow-item" data-for="svb-preview" href="<?= UIR ?>Survey/take/<?= (int) $SurveyId ?>/preview" target="_blank" rel="noopener"><i class="fas fa-eye" aria-hidden="true"></i> Preview</a>
 					<a class="svb-overflow-item" data-for="svb-results" href="<?= UIR ?>Survey/results/<?= (int) $SurveyId ?>"><i class="fas fa-chart-column" aria-hidden="true"></i> Results</a>
 					<button type="button" class="svb-overflow-item" data-overflow="copy" data-link="<?= htmlspecialchars($_svShareLink) ?>"><i class="fas fa-link" aria-hidden="true"></i> Copy share link</button>
+					<button type="button" class="svb-overflow-item" data-overflow="copypreview" data-tip="For feedback: anyone logged in who has it can look, but not answer or edit"><i class="fas fa-share-from-square" aria-hidden="true"></i> Copy preview link</button>
 					<button type="button" class="svb-overflow-item" data-overflow="help"><i class="fas fa-circle-question" aria-hidden="true"></i> Help</button>
 				</div>
 			</div>

@@ -347,6 +347,23 @@ class Controller_SurveyAjax extends Controller
     }
 
     /**
+     * The survey's preview link: Action 'on' | 'off' | 'replace'. Answers with
+     * the survey row, whose preview_token is the link's (null when off).
+     */
+    public function preview_link($p = null)
+    {
+        $uid      = $this->requireLogin();
+        $surveyId = (int) ($_POST['SurveyId'] ?? 0);
+        $this->requireManage($uid, $surveyId);
+
+        $r = $this->Survey->set_preview_link($surveyId, (string) ($_POST['Action'] ?? ''));
+        if ((int) $r['Status'] !== 0) {
+            $this->envelopeFail($r);
+        }
+        $this->jsonOut(['status' => 0, 'survey' => $r['Survey']]);
+    }
+
+    /**
      * Readiness, audience size and part-finished answers, for the builder's
      * settings summary and its open / close dialogs. Changes nothing.
      */
@@ -681,16 +698,21 @@ class Controller_SurveyAjax extends Controller
         $uid      = $this->requireLogin();
         $surveyId = (int) ($_POST['SurveyId'] ?? 0);
         $preview  = $this->truthy($_POST['Preview'] ?? 0);
+        // Held by someone who came through the survey's preview link.
+        $token    = is_string($_POST['PreviewToken'] ?? null) ? $_POST['PreviewToken'] : '';
 
         if ($preview) {
             // Early 'not found' / permission envelope; the domain re-checks
-            // canManage itself before bypassing the audience gate.
-            $this->requireManage($uid, $surveyId);
+            // the token and canManage itself before bypassing the audience gate.
+            $row = $this->Survey->get_row($surveyId);
+            if ($row === null || !$this->Survey->preview_token_matches($row, $token)) {
+                $this->requireManageRow($uid, $row);
+            }
         }
         // Nothing below writes the session: release its lock (as export() does).
         session_write_close();
 
-        $r = $this->Survey->definition_for_respondent($surveyId, $uid, $preview);
+        $r = $this->Survey->definition_for_respondent($surveyId, $uid, $preview, $token);
         if ((int) ($r['Status'] ?? 0) !== 0) {
             $this->envelopeFail($r);
         }

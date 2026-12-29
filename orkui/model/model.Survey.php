@@ -52,6 +52,16 @@ class Model_Survey extends Model
         return $this->_survey()->getBySlug($slug);
     }
 
+    public function get_by_preview_token(string $token): ?array
+    {
+        return $this->_survey()->getByPreviewToken($token);
+    }
+
+    public function set_preview_link(int $surveyId, string $action): array
+    {
+        return $this->_survey()->setPreviewLink($surveyId, $action);
+    }
+
     public function survey_for_page(int $pageId): ?array
     {
         return $this->_survey()->surveyForPage($pageId);
@@ -253,9 +263,15 @@ class Model_Survey extends Model
         return $this->_response()->eligibility($surveyRow, $uid);
     }
 
-    public function definition_for_respondent(int $surveyId, int $uid, bool $preview): array
+    public function definition_for_respondent(int $surveyId, int $uid, bool $preview, string $previewToken = ''): array
     {
-        return $this->_response()->definitionForRespondent($surveyId, $uid, $preview);
+        return $this->_response()->definitionForRespondent($surveyId, $uid, $preview, $previewToken);
+    }
+
+    /** Does $token open this survey's preview (Survey/preview/{token})? */
+    public function preview_token_matches(array $surveyRow, string $token): bool
+    {
+        return SurveyResponse::previewTokenMatches($surveyRow, $token);
     }
 
     public function draft_save(int $surveyId, int $uid, array $answers, int $pageIndex, bool $editing = false): array
