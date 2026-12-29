@@ -2,8 +2,6 @@
 
 class Banner extends Ork3
 {
-    private const MAX_BYTES = 1048576;
-
     public function SetBanner($request)
     {
         $type = (string)($request['Type'] ?? '');
@@ -28,45 +26,18 @@ class Banner extends Ork3
             return InvalidParameter('No file uploaded.');
         }
 
-        $raw = base64_decode($banner, true);
-        if ($raw === false || strlen($raw) === 0) {
-            return InvalidParameter('No file uploaded.');
-        }
-        if (strlen($raw) > self::MAX_BYTES) {
-            return InvalidParameter('File too large (max 1 MB).');
-        }
-
-        $mime = strtolower((string)($request['BannerMimeType'] ?? ''));
-        if (!Common::supported_mime_types($mime) || ($mime !== 'image/jpeg' && $mime !== 'image/png')) {
-            return InvalidParameter('Only JPEG and PNG images are supported.');
-        }
-
-        $tmp = tempnam(sys_get_temp_dir(), 'ork3banner');
-        if ($tmp === false) {
-            return ProcessingError('Could not save uploaded file.');
-        }
-        file_put_contents($tmp, $raw);
-        $detectedType = @exif_imagetype($tmp);
-        @unlink($tmp);
-        if ($detectedType !== IMAGETYPE_JPEG && $detectedType !== IMAGETYPE_PNG) {
-            return InvalidParameter('Only JPEG and PNG images are supported.');
-        }
-
         $meta = $this->entityMeta($type);
-        $ext = ($detectedType === IMAGETYPE_PNG) ? 'png' : 'jpg';
         $showLogo = !empty($request['ShowLogo']) ? 1 : 0;
         $vignette = !empty($request['Vignette']) ? 1 : 0;
         $offX = $this->clampOffset((int)($request['OffsetX'] ?? 50));
         $offY = $this->clampOffset((int)($request['OffsetY'] ?? 50));
 
-        if (!is_dir($meta['dir'])) {
-            @mkdir($meta['dir'], 0775, true);
-        }
         $base = $meta['dir'] . sprintf('%0' . $meta['pad'] . 'd', $id);
-        $this->deleteBannerFiles($base);
-        if (!@file_put_contents($base . '.' . $ext, $raw)) {
-            return ProcessingError('Could not save uploaded file.');
+        $stored = ImageUpload::store($banner, $base, ['edge' => ImageUpload::BANNER_EDGE]);
+        if ($stored['Status'] != ServiceErrorIds::Success) {
+            return $stored;
         }
+        $ext = $stored['Detail'];
 
         $table = DB_PREFIX . $meta['table'];
         $idCol = $meta['id'];
@@ -274,11 +245,6 @@ class Banner extends Ork3
     public static function clampOffset(int $value): int
     {
         return max(0, min(100, $value));
-    }
-
-    public static function maxBannerBytes(): int
-    {
-        return self::MAX_BYTES;
     }
 
     private function isValidEntity(string $type): bool

@@ -73,10 +73,8 @@ class Heraldry extends Ork3
             $this->mundane->clear();
             $this->mundane->mundane_id = $request['MundaneId'];
             if ($this->mundane->find()) {
-                $path = DIR_PLAYER_HERALDRY . sprintf('%06d', $request['MundaneId']) . '.jpg';
-                if (file_exists($path)) {
-                    unlink($path);
-                }
+                $base = DIR_PLAYER_HERALDRY . sprintf('%06d', $request['MundaneId']);
+                ImageUpload::removeStored($base);
                 $this->mundane->has_heraldry = 0;
                 $this->mundane->save();
                 return Success();
@@ -102,9 +100,9 @@ class Heraldry extends Ork3
             $this->mundane->mundane_id = $request['MundaneId'];
             if ($this->mundane->find()) {
                 $request = $this->fetch_url_heraldry($request);
-                $this->store_heraldry($request, DIR_PLAYER_HERALDRY, 6, 'mundane');
+                $stored = $this->store_heraldry($request, DIR_PLAYER_HERALDRY, 6, 'mundane');
                 $this->mundane->save();
-                return Success();
+                return $stored;
             } else {
                 return InvalidParameter();
             }
@@ -113,50 +111,36 @@ class Heraldry extends Ork3
         }
     }
 
+    /**
+     * Store the request's heraldry, if it carries one, and flag the record.
+     * No image is a success: profile saves come through here without one.
+     *
+     * @return array a service status
+     */
     private function store_heraldry($request, $path, $img_len, $table)
     {
-        if (strlen($request['Heraldry']) > 0 && strlen($request['Heraldry']) < 465000 && Common::supported_mime_types($request['HeraldryMimeType'])) {
-            $heraldry = @imagecreatefromstring(base64_decode($request['Heraldry']));
-            if ($heraldry !== false) {
-                $src_id = ucwords($table) . 'Id';
-                $base = $path . sprintf("%0" . $img_len . "d", $request[$src_id]);
-                // Trust the client-declared PNG mime: alpha may be sparse enough
-                // to evade gd_has_transparency's grid sampling. Falling through
-                // to JPEG would mask transparency with a black background.
-                $use_png = (strtolower($request['HeraldryMimeType']) === 'image/png')
-                    || Common::gd_has_transparency($heraldry);
-
-                if ($use_png) {
-                    $heraldry = Common::gd_trim_transparent($heraldry);
-                }
-
-                if (file_exists($base . '.jpg')) {
-                    unlink($base . '.jpg');
-                }
-                if (file_exists($base . '.png')) {
-                    unlink($base . '.png');
-                }
-
-                if ($use_png) {
-                    imagealphablending($heraldry, false);
-                    imagesavealpha($heraldry, true);
-                    imagepng($heraldry, $base . '.png');
-                } else {
-                    imagejpeg($heraldry, $base . '.jpg');
-                }
-
-                $this->$table->has_heraldry = 1;
-            }
+        $data = (string) ($request['Heraldry'] ?? '');
+        if ($data === '') {
+            return Success();
         }
+        if (Common::is_pdf_mime_type((string) ($request['HeraldryMimeType'] ?? ''))) {
+            return InvalidParameter('Heraldry must be a JPEG, PNG or GIF image.');
+        }
+        $src_id = ucwords($table) . 'Id';
+        $stored = ImageUpload::store($data, $path . sprintf("%0" . $img_len . "d", $request[$src_id]), ['gif' => true, 'trim' => true, 'small' => true]);
+        if ($stored['Status'] == ServiceErrorIds::Success) {
+            $this->$table->has_heraldry = 1;
+        }
+
+        return $stored;
     }
 
     private function fetch_url_heraldry($request)
     {
-        if (strlen($request['HeraldryUrl']) > 0 && Common::url_exists($request['HeraldryUrl'])) {
-            if ($this->url_file_size($request['HeraldryUrl']) < 465000) {
-                $request['Heraldry'] = base64_encode(file_get_contents($request['HeraldryUrl']));
-                $request['HeraldryMimeType'] = Common::exif_to_mime(@exif_imagetype($tmp_file), $request['HeraldryUrl']);
-            }
+        $url = (string) ($request['HeraldryUrl'] ?? '');
+        $data = $url === '' ? null : RemoteFile::get($url, ImageUpload::MAX_BYTES);
+        if ($data !== null) {
+            $request['Heraldry'] = base64_encode($data);
         }
         return $request;
     }
@@ -164,29 +148,7 @@ class Heraldry extends Ork3
     public function SetPrincipalityHeraldry($request)
     {
         $request['KingdomId'] = $request['PrincipalityId'];
-        $this->SetKingdomHeraldry($request);
-    }
-
-    public function url_file_size($remoteFile)
-    {
-        $ch = curl_init($remoteFile);
-        curl_setopt($ch, CURLOPT_NOBODY, true);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HEADER, true);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true); //not necessary unless the file redirects (like the PHP example we're using here)
-        $data = curl_exec($ch);
-        curl_close($ch);
-        if ($data === false) {
-            echo 'cURL failed';
-            exit;
-        }
-
-        $contentLength = 0;
-        if (preg_match('/Content-Length: (\d+)/', $data, $matches)) {
-            $contentLength = (int)$matches[1];
-        }
-
-        return $contentLength;
+        return $this->SetKingdomHeraldry($request);
     }
 
     public function SetKingdomHeraldry($request)
@@ -197,9 +159,9 @@ class Heraldry extends Ork3
             $this->kingdom->kingdom_id = $request['KingdomId'];
             if ($this->kingdom->find()) {
                 $request = $this->fetch_url_heraldry($request);
-                $this->store_heraldry($request, DIR_KINGDOM_HERALDRY, 4, 'kingdom');
+                $stored = $this->store_heraldry($request, DIR_KINGDOM_HERALDRY, 4, 'kingdom');
                 $this->kingdom->save();
-                return Success();
+                return $stored;
             } else {
                 return InvalidParameter();
             }
@@ -216,12 +178,7 @@ class Heraldry extends Ork3
             $this->kingdom->kingdom_id = $request['KingdomId'];
             if ($this->kingdom->find()) {
                 $base = DIR_KINGDOM_HERALDRY . sprintf('%04d', $request['KingdomId']);
-                if (file_exists($base . '.jpg')) {
-                    unlink($base . '.jpg');
-                }
-                if (file_exists($base . '.png')) {
-                    unlink($base . '.png');
-                }
+                ImageUpload::removeStored($base);
                 $this->kingdom->has_heraldry = 0;
                 $this->kingdom->save();
                 // Removing heraldry unlinks a file from disk; it wrote no audit row.
@@ -251,9 +208,9 @@ class Heraldry extends Ork3
             $this->park->park_id = $request['ParkId'];
             if ($this->park->find()) {
                 $request = $this->fetch_url_heraldry($request);
-                $this->store_heraldry($request, DIR_PARK_HERALDRY, 5, 'park');
+                $stored = $this->store_heraldry($request, DIR_PARK_HERALDRY, 5, 'park');
                 $this->park->save();
-                return Success();
+                return $stored;
             } else {
                 return InvalidParameter();
             }
@@ -270,12 +227,7 @@ class Heraldry extends Ork3
             $this->park->park_id = $request['ParkId'];
             if ($this->park->find()) {
                 $base = DIR_PARK_HERALDRY . sprintf('%05d', $request['ParkId']);
-                if (file_exists($base . '.jpg')) {
-                    unlink($base . '.jpg');
-                }
-                if (file_exists($base . '.png')) {
-                    unlink($base . '.png');
-                }
+                ImageUpload::removeStored($base);
                 $this->park->has_heraldry = 0;
                 $this->park->save();
                 // Removing heraldry unlinks a file from disk; it wrote no audit row.
@@ -305,9 +257,9 @@ class Heraldry extends Ork3
             $this->unit->unit_id = $request['UnitId'];
             if ($this->unit->find()) {
                 $request = $this->fetch_url_heraldry($request);
-                $this->store_heraldry($request, DIR_UNIT_HERALDRY, 5, 'unit');
+                $stored = $this->store_heraldry($request, DIR_UNIT_HERALDRY, 5, 'unit');
                 $this->unit->save();
-                return Success();
+                return $stored;
             } else {
                 return InvalidParameter();
             }
@@ -324,12 +276,7 @@ class Heraldry extends Ork3
             $this->unit->unit_id = $request['UnitId'];
             if ($this->unit->find()) {
                 $base = DIR_UNIT_HERALDRY . sprintf('%05d', $request['UnitId']);
-                if (file_exists($base . '.jpg')) {
-                    unlink($base . '.jpg');
-                }
-                if (file_exists($base . '.png')) {
-                    unlink($base . '.png');
-                }
+                ImageUpload::removeStored($base);
                 $this->unit->has_heraldry = 0;
                 $this->unit->save();
                 // Removing heraldry unlinks a file from disk; it wrote no audit row.
@@ -374,12 +321,7 @@ class Heraldry extends Ork3
         }
 
         $base = DIR_EVENT_HERALDRY . sprintf('%05d', $eventId);
-        if (file_exists($base . '.jpg')) {
-            @unlink($base . '.jpg');
-        }
-        if (file_exists($base . '.png')) {
-            @unlink($base . '.png');
-        }
+        ImageUpload::removeStored($base);
         $this->event->has_heraldry = 0;
         $this->event->save();
         Ork3::$Lib->ghettocache->bust_event_search($eventId);
@@ -403,10 +345,10 @@ class Heraldry extends Ork3
             $this->event->event_id = $request['EventId'];
             if ($this->event->find()) {
                 $request = $this->fetch_url_heraldry($request);
-                $this->store_heraldry($request, DIR_EVENT_HERALDRY, 5, 'event');
+                $stored = $this->store_heraldry($request, DIR_EVENT_HERALDRY, 5, 'event');
                 $this->event->save();
                 Ork3::$Lib->ghettocache->bust_event_search((int) $request['EventId']);
-                return Success();
+                return $stored;
             } else {
                 return InvalidParameter();
             }

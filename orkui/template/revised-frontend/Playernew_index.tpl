@@ -1365,6 +1365,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 <?php if (strlen($Message) > 0): ?>
 	<div class='success-message' style="margin-bottom: 14px;"><?= $Message ?></div>
 <?php endif; ?>
+<?php if (!empty($RecPhotoNotice)): ?>
+	<div class="pn-page-notice" role="alert">
+		<span><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?= htmlspecialchars($RecPhotoNotice) ?></span>
+		<button type="button" class="pn-modal-close-btn" aria-label="Dismiss notice" onclick="this.parentNode.remove()">&times;</button>
+	</div>
+<?php endif; ?>
 
 <?php if ($isLegend) include __DIR__ . '/_legend_memorial.tpl'; ?>
 
@@ -1488,6 +1494,24 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			</div>
 		</div>
 
+		<?php $_apTotal = (int)($PortfolioSummary['Total'] ?? 0); $_apPending = (int)($PortfolioSummary['PendingCount'] ?? 0); ?>
+		<?php if ($_apTotal > 0 || $_apPending > 0 || $isOwnProfile): ?>
+		<!-- Artisan Portfolio -->
+		<div class="pn-card pn-ai-portfolio-card">
+			<h4><i class="fas fa-paint-brush"></i> Artisan Portfolio <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Award Photos &amp; Artisan Portfolios in the ORK help library." aria-label="Learn more about Award Photos &amp; Artisan Portfolios in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('artisan-portfolio')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h4>
+			<?php if ($_apPending > 0): ?>
+			<p class="pn-ai-pending-link"><a class="pn-ai-link" href="<?= UIR ?>Player/portfolio/<?= (int)$Player['MundaneId'] ?>"><i class="fas fa-clock" aria-hidden="true"></i> <?= $_apPending ?> <?= $_apPending === 1 ? 'photo' : 'photos' ?> waiting for <?= $isOwnProfile ? 'your ' : '' ?>approval</a></p>
+			<?php endif; ?>
+			<?php if ($_apTotal > 0): ?>
+			<?php $rpPhotos = $PortfolioSummary['Latest'] ?? []; $rpGroup = 'portfolio-card'; include __DIR__ . '/_rec_photos.tpl'; ?>
+			<a class="pn-ai-link" href="<?= UIR ?>Player/portfolio/<?= (int)$Player['MundaneId'] ?>">View all <?= $_apTotal ?> <?= $_apTotal === 1 ? 'item' : 'items' ?></a>
+			<?php elseif (!$_apPending): ?>
+			<p class="pn-ai-empty">Nothing here yet. Add photos of things you have made.</p>
+			<a class="pn-ai-link" href="<?= UIR ?>Player/portfolio/<?= (int)$Player['MundaneId'] ?>">Open your portfolio</a>
+			<?php endif; ?>
+		</div>
+		<?php endif; ?>
+
 		<?php if (!$isLegend): // Tests and dues no longer apply to a Legend, for any viewer. ?>
 		<!-- Qualifications -->
 		<div class="pn-card">
@@ -1551,7 +1575,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 
 		<!-- Dues -->
 		<div class="pn-card">
-			<h4><i class="fas fa-receipt"></i> Dues<?php if ($canEditAdmin): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesModal()" title="Add dues entry"><i class="fas fa-pencil-alt"></i></button><?php elseif (isset($this->__session->user_id)): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesHistoryModal()" title="View dues history"><i class="fas fa-history"></i></button><?php endif; ?></h4>
+			<h4><i class="fas fa-receipt"></i> Dues <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Waivers &amp; Dues in the ORK help library." aria-label="Learn more about Waivers &amp; Dues in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('waivers-dues')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button><?php if ($canEditAdmin): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesModal()" title="Add dues entry"><i class="fas fa-pencil-alt"></i></button><?php elseif (isset($this->__session->user_id)): ?><button class="pn-card-edit-btn" onclick="pnOpenDuesHistoryModal()" title="View dues history"><i class="fas fa-history"></i></button><?php endif; ?></h4>
 			<?php if (is_array($Dues) && count($Dues) > 0): ?>
 				<table class="pn-mini-table">
 					<thead>
@@ -2513,6 +2537,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 								<td class="pn-col-nowrap">
 									<?php $displayName = trimlen($detail['CustomAwardName']) > 0 ? $detail['CustomAwardName'] : $detail['KingdomAwardName']; ?>
 									<?= htmlspecialchars($displayName) ?>
+									<?php include __DIR__ . '/_award_photo_btn.tpl'; ?>
 									<?php if (trimlen($detail['Name'] ?? '') > 0 && $displayName != $detail['Name']): ?><span class="pn-award-base">[<?= htmlspecialchars($detail['Name']) ?>]</span><?php endif; ?>
 									<?php if (!empty($detail['AliasAwardId']) && trimlen($detail['AliasAwardName'] ?? '') > 0): ?><span class="pn-award-alias-sub">aka <?= htmlspecialchars($detail['AliasAwardName']) ?></span><?php endif; ?>
 								</td>
@@ -2679,6 +2704,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 									<td class="pn-col-nowrap">
 										<?php $displayName = trimlen($detail['CustomAwardName']) > 0 ? $detail['CustomAwardName'] : $detail['KingdomAwardName']; ?>
 										<?= htmlspecialchars($displayName) ?>
+										<?php include __DIR__ . '/_award_photo_btn.tpl'; ?>
 										<?php
 											if (trimlen($detail['Name'] ?? '') > 0 && $displayName != $detail['Name']): ?>
 												<span class="pn-award-base">[<?= htmlspecialchars($detail['Name']) ?>]</span>
@@ -3038,7 +3064,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<label class="pn-upload-area" for="pn-img-file-input">
 				<i class="fas fa-cloud-upload-alt pn-upload-icon"></i>
 				Click to choose an image
-				<small>JPG, GIF, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
+				<small>JPG, GIF, PNG &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="pn-img-file-input" accept=".jpg,.jpeg,.gif,.png,image/jpeg,image/gif,image/png" style="display:none;" />
 			<div id="pn-img-resize-notice" style="font-size:12px;color:#888;min-height:16px;"></div>
@@ -3436,7 +3462,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 <div class="pn-overlay" id="pn-award-overlay">
 	<div class="pn-modal-box" style="width:540px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title" id="pn-award-modal-title"><i class="fas fa-trophy pn-modal-title-icon"></i>Add Award</h3>
+			<div style="display:flex;align-items:center;gap:6px;min-width:0"><h3 class="pn-modal-title" id="pn-award-modal-title"><i class="fas fa-trophy pn-modal-title-icon"></i>Add Award</h3><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Giving Awards in the ORK help library." aria-label="Learn more about Giving Awards in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('giving-awards')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></div>
 			<button class="pn-modal-close-btn" id="pn-award-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-acct-modal-body">
@@ -3744,7 +3770,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 <div class="pn-overlay" id="pn-design-overlay">
 	<div class="pn-modal-box" style="width:720px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-palette pn-modal-title-icon"></i>Design My Profile</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-palette pn-modal-title-icon"></i>Design My Profile <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Customizing Your Profile in the ORK help library." aria-label="Learn more about Customizing Your Profile in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('design-my-profile')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pn-modal-close-btn" id="pn-design-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-design-tabs-wrap">
@@ -4321,12 +4347,12 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 <div class="pn-overlay" id="pn-rec-overlay">
 	<div class="pn-modal-box">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-award pn-modal-title-icon"></i><?= $isLegend ? 'Recommend Posthumous Award' : 'Recommend an Award' ?></h3>
+			<h3 class="pn-modal-title"><i class="fas fa-award pn-modal-title-icon"></i><?= $isLegend ? 'Recommend Posthumous Award' : 'Recommend an Award' ?> <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Award Recommendations in the ORK help library." aria-label="Learn more about Award Recommendations in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('award-recommendations')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pn-modal-close-btn" id="pn-modal-close-btn" type="button">&times;</button>
 		</div>
 		<div class="pn-modal-body">
 			<div class="pn-form-error" id="pn-rec-error"><?= $recError ?></div>
-			<form id="pn-recommend-form" method="post" action="<?= UIR ?>Player/profile/<?= $Player['MundaneId'] ?>/addrecommendation">
+			<form id="pn-recommend-form" method="post" action="<?= UIR ?>Player/profile/<?= $Player['MundaneId'] ?>/addrecommendation" enctype="multipart/form-data">
 				<div class="pn-rec-field">
 					<label for="pn-rec-award">Award <span class="required-indicator">*</span></label>
 					<select name="KingdomAwardId" id="pn-rec-award">
@@ -4354,6 +4380,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					<input type="text" name="Reason" id="pn-rec-reason" maxlength="400" placeholder="Why should this player receive this award?" />
 					<span class="pn-char-count" id="pn-rec-char-count">400 characters remaining</span>
 				</div>
+				<?php $rpfPrefix = 'pn-rec'; $rpfFieldClass = 'pn-rec-field'; $rpfRecipient = ['MundaneId' => (int)$Player['MundaneId'], 'Persona' => $Player['Persona']]; include __DIR__ . '/_rec_photo_field.tpl'; ?>
 				<div style="margin-top:12px">
 					<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal">
 						<input type="checkbox" name="Anonymous" id="pn-rec-anon" value="1" style="width:16px;height:16px;cursor:pointer">
@@ -4778,7 +4805,7 @@ var PnBannerConfig = {
 			<label class="pn-upload-area" for="pn-banner-file-input" style="margin-top:14px">
 				<i class="fas fa-cloud-upload-alt pn-upload-icon"></i>
 				Click to choose a banner image
-				<small>JPG, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
+				<small>JPG, PNG &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="pn-banner-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
 			<div id="pn-banner-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>
@@ -6593,7 +6620,7 @@ html[data-theme="dark"] #pn-quiz-report-thanks { color: #68d391; }
 <div class="pn-overlay" id="pn-qt-chooser-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-qt-chooser-title" aria-hidden="true" inert>
 	<div class="pn-modal-box">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title" id="pn-qt-chooser-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i><?= $_qualOnlyOne ? 'Qualification Test' : 'Which test would you like to take?' ?></h3>
+			<h3 class="pn-modal-title" id="pn-qt-chooser-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i><?= $_qualOnlyOne ? 'Qualification Test' : 'Which test would you like to take?' ?> <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Taking a Qualification Test in the ORK help library." aria-label="Learn more about Taking a Qualification Test in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('qualtests-taking')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pn-modal-close-btn" id="pn-qt-chooser-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
@@ -6816,7 +6843,7 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-quiz-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-quiz-modal-title" aria-hidden="true" inert>
 	<div class="pn-modal-box">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title" id="pn-quiz-modal-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i>Take Test</h3>
+			<div style="display:flex;align-items:center;gap:6px;min-width:0"><h3 class="pn-modal-title" id="pn-quiz-modal-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i>Take Test</h3><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Taking a Qualification Test in the ORK help library." aria-label="Learn more about Taking a Qualification Test in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('qualtests-taking')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></div>
 			<button class="pn-modal-close-btn" id="pn-quiz-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body" id="pn-quiz-body">
@@ -7894,7 +7921,7 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-moveplayer-overlay">
 	<div class="pn-modal-box" style="width:500px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-arrows-alt pn-modal-title-icon"></i>Move Player</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-arrows-alt pn-modal-title-icon"></i>Move Player <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Player Administration in the ORK help library." aria-label="Learn more about Player Administration in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('player-admin')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pn-modal-close-btn" id="pn-moveplayer-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
@@ -8576,6 +8603,19 @@ $(function() {
 					reasonCell += '</div>';
 				}
 
+				// Award photos: thumbnails (SmallUrl) under the reason, "Add photo" when the
+				// server says this viewer may add one. Missing Photos (older cached rows) means none.
+				var photoApi = window.ornAwardPhotos;
+				if (photoApi) {
+					var recPhotos = Array.isArray(rec.Photos) ? rec.Photos : [];
+					var canAdd = !!rec.ViewerCanAddPhoto && photoApi.canWrite;
+					if (recPhotos.length || canAdd) {
+						reasonCell += '<div class="pn-rec-photos" data-suggest="' + attr(JSON.stringify([{ MundaneId: mid, Persona: rec.Persona, hint: 'recommended' }])) + '">'
+							+ photoApi.thumbs(recPhotos, 'prec-' + recId)
+							+ (canAdd ? '<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm pn-rec-photo-add" data-rec="' + recId + '" data-persona="' + attr(rec.Persona) + '"><i class="fas fa-camera"></i> Add photo</button>' : '')
+							+ '</div>';
+					}
+				}
 				html += '<tr data-rec-id="' + recId + '">'
 					+ '<td>' + esc(rec.AwardName) + plannedIcon(rec) + (window.orkMonarchyOnlyBadge ? orkMonarchyOnlyBadge(rec.MonarchyOnlyLevel) : '') + '</td>'
 					+ '<td class="pn-col-numeric">' + rank + '</td>'
@@ -8604,6 +8644,20 @@ $(function() {
 			pnInitDataTable('#pn-rec-table', { order: [[2, 'desc']], filename: 'Recommendations' });
 		}).fail(function() { body.innerHTML = '<div class="pn-empty">Unable to load recommendations.</div>'; });
 	}
+
+	// Recs-tab "Add photo" (server decides via ViewerCanAddPhoto; the service re-checks).
+	// Delete and tag buttons are award-photos.js; any photo change reloads the list.
+	document.addEventListener('click', function(e) {
+		var add = e.target.closest ? e.target.closest('.pn-rec-photo-add') : null;
+		if (!add || !window.ornAwardPhotos) return;
+		var recommended = { MundaneId: PnConfig.playerId, Persona: add.getAttribute('data-persona') };
+		add.focus();
+		window.ornAwardPhotos.dialog('rec', add.getAttribute('data-rec'), null,
+			{ defaults: [recommended], recipient: recommended, recipientNote: 'recommended' });
+	});
+	document.addEventListener('orn:photos-changed', function() {
+		if (pnRecsLoaded) window.pnReloadRecs();
+	});
 
 	// Allow OrkRsCfg.reload (set above) to force a recs reload after seconds actions.
 	window.pnReloadRecs = function() { pnRecsLoaded = false; pnLoadRecs(); };

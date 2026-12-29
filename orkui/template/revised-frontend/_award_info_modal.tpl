@@ -4,7 +4,8 @@
    Opened by any .pn-award-info-btn[data-awards-id]: the Awards/Titles rows on a
    player profile, and the granted rows of the closed-recs panels (player, Kingdom,
    Park) and the Recommendations Manager. Every viewer; filled lazily from
-   PlayerAjax/award_info by script/award-info-modal.js.
+   PlayerAjax/award_info by script/award-info-modal.js. The overlay's data attributes
+   also configure script/award-photos.js (window.ornAwardPhotos), loaded here.
 
    $aiShell = 'rm' renders it in the Recommendations Manager's own modal shell:
    that page runs under default.theme without revised.css, so .pn-overlay /
@@ -16,10 +17,16 @@ if (!empty($GLOBALS['ornAwardInfoModalRendered'])) {
 }
 $GLOBALS['ornAwardInfoModalRendered'] = true;
 $aiRm = ($aiShell ?? '') === 'rm';
+// Photo upload/delete controls render only for a logged-in viewer; anonymous gets an
+// empty token and the scripts draw no controls (the endpoints refuse them anyway).
+$aiCsrf = (int) ($this->__session->user_id ?? 0) > 0 ? (string) AwardPhoto::csrfToken($this->__session) : '';
+// Who is looking, where the tag search starts and the field limits, for award-photos.js.
+$aiPeople = ' data-viewer="' . (int) ($this->__session->user_id ?? 0) . '" data-kid="' . (int) ($this->__session->kingdom_id ?? 0) . '"'
+	. ' data-max-artisans="' . AwardPhoto::MAX_ARTISANS . '" data-caption-max="' . AwardPhoto::CAPTION_MAX . '" data-note-max="' . AwardPhoto::NOTE_MAX . '"';
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/award-info.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/award-info.css') ?>">
 <?php if ($aiRm) { ?>
-<div class="rm-modal-overlay rm-ai-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>" data-ai-toggle-hidden="1" hidden>
+<div class="rm-modal-overlay rm-ai-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>" data-csrf="<?= htmlspecialchars($aiCsrf, ENT_QUOTES) ?>"<?= $aiPeople ?> data-ai-toggle-hidden="1" hidden>
 	<div class="rm-modal pn-ai-box">
 		<div class="rm-ai-head">
 			<h2 class="rm-modal-title" id="pn-award-info-title"><span id="pn-award-info-name">Award Details</span></h2>
@@ -34,7 +41,7 @@ $aiRm = ($aiShell ?? '') === 'rm';
 	</div>
 </div>
 <?php } else { ?>
-<div class="pn-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>">
+<div class="pn-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>" data-csrf="<?= htmlspecialchars($aiCsrf, ENT_QUOTES) ?>"<?= $aiPeople ?>>
 	<div class="pn-modal-box pn-ai-box">
 		<div class="pn-modal-header">
 			<h3 class="pn-modal-title" id="pn-award-info-title"><i class="fas fa-info-circle pn-modal-title-icon"></i><span id="pn-award-info-name">Award Details</span></h3>
@@ -53,4 +60,6 @@ $aiRm = ($aiShell ?? '') === 'rm';
 	</div>
 </div>
 <?php } ?>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/award-photos.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/award-photos.js') ?>"></script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/award-photo-lightbox.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/award-photo-lightbox.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/award-info-modal.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/award-info-modal.js') ?>"></script>

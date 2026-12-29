@@ -533,6 +533,100 @@ function ork_session_client_label($ua)
 }
 
 /**
+ * Where each schedule day lands when an event's date window moves.
+ *
+ * Schedule items hang off the occurrence's calendar days, so editing the
+ * occurrence's start/end must carry them along. Rules, in order:
+ *   1. A day whose weekday also appears in the new window lands on that
+ *      weekday (Saturday stays Saturday). With several such days (windows
+ *      over a week long) the one closest to the plain start-date shift wins,
+ *      earlier on a tie.
+ *   2. A weekday the new window no longer covers (Thu-Sun became Fri-Sun)
+ *      moves to the nearest day that is in it, by weekday distance around the
+ *      week, later on a tie ("next nearest").
+ *
+ * Pure date math: takes and returns Y-m-d strings.
+ *
+ * @param list<string> $oldDays distinct Y-m-d days the items currently start on
+ * @return array<string,string>|null old day => new day; null when nothing
+ *         should move (window unchanged, or either window is unusable)
+ */
+function ork_schedule_day_map($oldStart, $oldEnd, $newStart, $newEnd, array $oldDays)
+{
+    $day = static function ($v) {
+        $ts = strtotime((string) $v);
+        return $ts ? new DateTimeImmutable(date('Y-m-d', $ts)) : null;
+    };
+    $os = $day($oldStart);
+    $oe = $day($oldEnd);
+    $ns = $day($newStart);
+    $ne = $day($newEnd);
+    if (!$os || !$ns || !$ne || $ne < $ns) {
+        return null;
+    }
+    $oe = ($oe && $oe >= $os) ? $oe : $os;
+    if ($os == $ns && $oe == $ne) {
+        return null;
+    }
+    $span = (int) $ns->diff($ne)->days;
+    $shift = (int) $os->diff($ns)->format('%r%a');
+
+    $newByDow = [];
+    for ($i = 0; $i <= $span; $i++) {
+        $d = $ns->modify('+' . $i . ' days');
+        $newByDow[(int) $d->format('w')][] = $d;
+    }
+
+    $map = [];
+    foreach ($oldDays as $oldDay) {
+        $od = $day($oldDay);
+        if (!$od) {
+            continue;
+        }
+        $dow = (int) $od->format('w');
+        $ideal = $od->modify(($shift >= 0 ? '+' : '') . $shift . ' days');
+        if (isset($newByDow[$dow])) {
+            $candidates = $newByDow[$dow];
+        } else {
+            $best = 8;
+            $candidates = [];
+            foreach ($newByDow as $w => $days) {
+                $fwd = ($w - $dow + 7) % 7;
+                $dist = min($fwd, 7 - $fwd);
+                if ($dist < $best) {
+                    $best = $dist;
+                    $candidates = [];
+                }
+                if ($dist === $best) {
+                    $candidates = array_merge($candidates, $days);
+                }
+            }
+            // Tie between a day before and a day after: prefer the later one.
+            $forward = [];
+            foreach ($candidates as $c) {
+                if ((((int) $c->format('w') - $dow + 7) % 7) <= 3) {
+                    $forward[] = $c;
+                }
+            }
+            if ($forward) {
+                $candidates = $forward;
+            }
+        }
+        $pick = null;
+        $pickDist = null;
+        foreach ($candidates as $c) {
+            $dist = abs((int) $ideal->diff($c)->format('%r%a'));
+            if ($pick === null || $dist < $pickDist) {
+                $pick = $c;
+                $pickDist = $dist;
+            }
+        }
+        $map[$od->format('Y-m-d')] = $pick->format('Y-m-d');
+    }
+    return $map;
+}
+
+/**
  * Which real-name column a Park or Kingdom roster may carry for this viewer.
  *
  *   'none'   anonymous: no mundane name at all, ever
@@ -722,23 +816,6 @@ class Common
 
     }
 
-    public static function url_exists($url)
-    {
-        // Version 4.x supported
-        $handle = curl_init($url);
-        if (false === $handle) {
-            return false;
-        }
-        curl_setopt($handle, CURLOPT_HEADER, false);
-        curl_setopt($handle, CURLOPT_FAILONERROR, true);  // this works
-        curl_setopt($handle, CURLOPT_HTTPHEADER, [ "User-Agent: Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.8.1.15) Gecko/20080623 Firefox/2.0.0.15" ]); // request as if Firefox
-        curl_setopt($handle, CURLOPT_NOBODY, true);
-        curl_setopt($handle, CURLOPT_RETURNTRANSFER, false);
-        $connectable = curl_exec($handle);
-        curl_close($handle);
-        return $connectable;
-    }
-
     public static function exif_to_mime($type, $filename = null)
     {
         switch ($type) {
@@ -774,26 +851,44 @@ class Common
         return false;
     }
 
-    public static function gd_has_transparency($gd)
+    /**
+     * The smallest rectangle holding every pixel that is not (nearly) fully
+     * transparent, or null when there is none. Scans inward from each edge, so
+     * the cost is the size of the empty border.
+     *
+     * $alpha_threshold: GD alpha is 0 (opaque) to 127 (transparent). A pixel
+     * counts as "content" if its alpha is LESS than this value. Default 120
+     * tolerates faint anti-alias fringe without eating real strokes.
+     *
+     * @return array{x:int,y:int,width:int,height:int}|null
+     */
+    public static function gd_opaque_bounds($gd, $alpha_threshold = 120): ?array
     {
-        // Check palette-based transparency (GIF)
-        if (imagecolortransparent($gd) >= 0) {
-            return true;
-        }
-        // Sample a grid of pixels for alpha channel transparency (PNG)
         $w = imagesx($gd);
         $h = imagesy($gd);
-        $step_x = max(1, (int)($w / 16));
-        $step_y = max(1, (int)($h / 16));
-        for ($x = 0; $x < $w; $x += $step_x) {
-            for ($y = 0; $y < $h; $y += $step_y) {
-                $rgba = imagecolorsforindex($gd, imagecolorat($gd, $x, $y));
-                if ($rgba['alpha'] > 0) {
-                    return true;
+        $truecolor = imageistruecolor($gd);
+        $solid = function (int $x0, int $x1, int $y0, int $y1) use ($gd, $truecolor, $alpha_threshold): bool {
+            for ($y = $y0; $y <= $y1; $y++) {
+                for ($x = $x0; $x <= $x1; $x++) {
+                    $color = imagecolorat($gd, $x, $y);
+                    $alpha = $truecolor ? ($color >> 24) & 0x7F : imagecolorsforindex($gd, $color)['alpha'];
+                    if ($alpha < $alpha_threshold) {
+                        return true;
+                    }
                 }
             }
+            return false;
+        };
+
+        for ($top = 0; $top < $h && !$solid(0, $w - 1, $top, $top); $top++);
+        if ($top === $h) {
+            return null;
         }
-        return false;
+        for ($bottom = $h - 1; !$solid(0, $w - 1, $bottom, $bottom); $bottom--);
+        for ($left = 0; !$solid($left, $left, $top, $bottom); $left++);
+        for ($right = $w - 1; !$solid($right, $right, $top, $bottom); $right--);
+
+        return ['x' => $left, 'y' => $top, 'width' => $right - $left + 1, 'height' => $bottom - $top + 1];
     }
 
     /**
@@ -802,61 +897,19 @@ class Common
      * distortion). Returns the original resource untouched if there is no
      * transparent border to trim, the image is fully transparent, or any
      * step fails. Alpha channel is preserved on the returned resource.
-     *
-     * $alpha_threshold: GD alpha is 0 (opaque) to 127 (transparent). A pixel
-     * counts as "content" if its alpha is LESS than this value. Default 120
-     * tolerates faint anti-alias fringe without eating real strokes.
+     * $alpha_threshold: see gd_opaque_bounds().
      */
     public static function gd_trim_transparent($gd, $alpha_threshold = 120)
     {
-        if (! $gd) {
+        if (! $gd || imagesx($gd) < 2 || imagesy($gd) < 2) {
             return $gd;
         }
-        $w = imagesx($gd);
-        $h = imagesy($gd);
-        if ($w < 2 || $h < 2) {
+        $rect = self::gd_opaque_bounds($gd, $alpha_threshold);
+
+        // Fully transparent, or already tight.
+        if ($rect === null || ($rect['width'] === imagesx($gd) && $rect['height'] === imagesy($gd))) {
             return $gd;
         }
-
-        $top = -1;
-        $bottom = -1;
-        $left = $w;
-        $right = -1;
-
-        for ($y = 0; $y < $h; $y++) {
-            for ($x = 0; $x < $w; $x++) {
-                $rgba = imagecolorsforindex($gd, imagecolorat($gd, $x, $y));
-                if ($rgba['alpha'] < $alpha_threshold) {
-                    if ($top === -1) {
-                        $top = $y;
-                    }
-                    $bottom = $y;
-                    if ($x < $left) {
-                        $left  = $x;
-                    }
-                    if ($x > $right) {
-                        $right = $x;
-                    }
-                }
-            }
-        }
-
-        // Fully transparent or nothing found — leave image alone.
-        if ($top === -1 || $right === -1) {
-            return $gd;
-        }
-
-        // Already tight — no trim needed.
-        if ($top === 0 && $left === 0 && $bottom === $h - 1 && $right === $w - 1) {
-            return $gd;
-        }
-
-        $rect = array(
-            'x'      => $left,
-            'y'      => $top,
-            'width'  => $right - $left + 1,
-            'height' => $bottom - $top + 1,
-        );
 
         $cropped = imagecrop($gd, $rect);
         if ($cropped === false) {
@@ -874,6 +927,19 @@ class Common
             return $name . '.png';
         }
         return $name . '.jpg';
+    }
+
+    /**
+     * resolve_image_ext() for an image drawn small: the -s copy ImageUpload keeps
+     * beside it, unless there is none or the image has been replaced since.
+     */
+    public static function resolve_small_image(string $dir_base, string $name): string
+    {
+        $file  = self::resolve_image_ext($dir_base, $name);
+        $small = substr_replace($file, '-s', -4, 0);
+
+        return is_file($dir_base . $small) && is_file($dir_base . $file)
+            && filemtime($dir_base . $small) >= filemtime($dir_base . $file) ? $small : $file;
     }
 
     public static function supported_mime_types($type)

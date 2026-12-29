@@ -205,8 +205,8 @@ class KingdomProfile extends Ork3
             $midPad = sprintf('%06d', $mid);
             $hasImg = (int) $r->has_image > 0;
             $hasHer = (int) $r->has_heraldry > 0;
-            $herUrl = $hasHer ? HTTP_PLAYER_HERALDRY . Common::resolve_image_ext(DIR_PLAYER_HERALDRY, $midPad) : null;
-            $imgUrl = $hasImg ? HTTP_PLAYER_IMAGE . Common::resolve_image_ext(DIR_PLAYER_IMAGE, $midPad) : ($hasHer ? $herUrl : null);
+            $herUrl = $hasHer ? HTTP_PLAYER_HERALDRY . Common::resolve_small_image(DIR_PLAYER_HERALDRY, $midPad) : null;
+            $imgUrl = $hasImg ? HTTP_PLAYER_IMAGE . Common::resolve_small_image(DIR_PLAYER_IMAGE, $midPad) : ($hasHer ? $herUrl : null);
             $names = ParkProfile::rosterNames($r);
             $players[] = [
                 'id' => $mid,
@@ -408,7 +408,7 @@ class KingdomProfile extends Ork3
                 'NextDetailId' => (int) $evtResult->next_detail_id,
                 'HasHeraldry' => (int) $evtResult->has_heraldry,
                 'HeraldryUrl' => ((int) $evtResult->has_heraldry === 1)
-                    ? HTTP_EVENT_HERALDRY . Common::resolve_image_ext(DIR_EVENT_HERALDRY, sprintf('%05d', $eid))
+                    ? HTTP_EVENT_HERALDRY . Common::resolve_small_image(DIR_EVENT_HERALDRY, sprintf('%05d', $eid))
                     : $fallbackHeraldry,
                 'ParkAbbr' => $evtResult->park_abbr,
                 'RsvpGoing' => (int) $evtResult->rsvp_going,

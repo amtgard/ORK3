@@ -92,6 +92,18 @@ if (defined('DIR_SURVEY_IMAGE')) {
     }
 }
 
+// Award photo files (config.test.php: assets/award-photos-test/) likewise never
+// share the dev site's assets/award-photos/ folder.
+if (defined('DIR_AWARD_PHOTO')) {
+    if (rtrim(DIR_AWARD_PHOTO, '/') === rtrim(DIR_ASSETS, '/') . '/award-photos') {
+        fwrite(STDERR, "config.test.php points DIR_AWARD_PHOTO at the dev assets/award-photos/ folder; use assets/award-photos-test/.\n");
+        exit(1);
+    }
+    if (!is_dir(DIR_AWARD_PHOTO)) {
+        mkdir(DIR_AWARD_PHOTO, 0775, true);
+    }
+}
+
 require_once __DIR__ . '/Support/EventRsvpFixture.php';
 require_once __DIR__ . '/Support/AuthorizationAddFixture.php';
 require_once __DIR__ . '/Support/BannerFixture.php';
@@ -107,6 +119,7 @@ require_once __DIR__ . '/Support/LegendFixture.php';
 require_once __DIR__ . '/Support/InfrastructureFixture.php';
 require_once __DIR__ . '/Support/SurveyOrgFixture.php';
 require_once __DIR__ . '/Support/CourtFixture.php';
+require_once __DIR__ . '/Support/AwardPhotoFixture.php';
 require_once DIR_UI . 'model/model.Event.php';
 require_once DIR_UI . 'model/model.Attendance.php';
 require_once DIR_UI . 'model/model.Player.php';

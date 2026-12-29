@@ -25,11 +25,10 @@
     var cache = {};
     var lastTrigger = null;
     var currentId = 0;
-    function esc(s) {
-        return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
-    }
+    var currentName = '';   // without the " · Rank N" suffix render() adds
+    var shown = null;       // the info the body was rendered from
+    var photos = window.ornAwardPhotos;
+    var esc = photos.esc;
     function fmtDate(s) {
         if (!s || /^0000/.test(s)) return '';
         var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
@@ -47,6 +46,30 @@
         return '<section class="pn-ai-section"><h4 class="pn-ai-h"><i class="fas ' + icon + '"></i> ' + title + '</h4>' + inner + '</section>';
     }
     function empty(text) { return '<p class="pn-ai-empty">' + text + '</p>'; }
+
+    // ---- Photos (scroll / award photos) -------------------------------------
+    // All photo behaviour is award-photos.js; this modal only places it.
+    var addBtnClass = toggleHidden ? 'rm-btn rm-btn-ghost' : 'pn-btn pn-btn-secondary pn-btn-sm';
+    function renderAwardPhotos(info) {
+        var list = info.Photos || [];
+        var canAdd = !!info.CanAddPhoto && photos.canWrite;
+        if (!list.length && !canAdd) return '';
+        return section('fa-camera', 'Photos',
+            photos.thumbs(list, 'award-' + (+info.AwardsId))
+            + (canAdd ? '<div class="pn-ai-photo-actions"><button type="button" class="pn-ai-photo-add ' + addBtnClass + '" data-id="' + (+info.AwardsId) + '"><i class="fas fa-camera"></i> Add photo</button></div>' : ''));
+    }
+    // The camera buttons on the profile's award rows follow what was just loaded.
+    function syncRowButtons(info) {
+        if (!info.Photos) return;
+        var n = info.Photos.length, label = n + (n === 1 ? ' photo' : ' photos');
+        var btns = document.querySelectorAll('.pn-award-photo-btn[data-awards-id="' + (+info.AwardsId) + '"]');
+        Array.prototype.forEach.call(btns, function(b) {
+            b.hidden = !n;
+            b.setAttribute('aria-label', label);
+            b.setAttribute('data-tip', label);
+            b.querySelector('.pn-award-photo-n').setAttribute('data-n', n);
+        });
+    }
 
     function renderRecs(info) {
         if (!info.RecsShown) {
@@ -66,6 +89,7 @@
                 + '<div class="pn-ai-rec-head"><span class="pn-ai-rec-who">' + who + '</span>'
                 + '<span class="pn-ai-rec-meta">' + fmtDate(r.DateRecommended) + seconds + '</span></div>'
                 + (r.Reason ? '<div class="pn-ai-rec-reason">' + esc(r.Reason) + '</div>' : '')
+                + photos.thumbs(r.Photos, 'rec-' + (+r.RecommendationsId))
                 + '</li>';
         });
         return section('fa-thumbs-up', 'Recommendations', html + '</ul>');
@@ -145,8 +169,11 @@
         if (info.IsLadder && info.Rank > 0) {
             gid('pn-award-info-name').textContent = (name || info.AwardName) + ' · Rank ' + info.Rank;
         }
-        gid('pn-award-info-body').innerHTML = renderRecs(info) + renderCourt(info) + renderInternalNote(info) + renderScroll(info);
+        var who = info.PhotoArtisans && info.PhotoArtisans.Recipient;
+        gid('pn-award-info-body').setAttribute('data-suggest', JSON.stringify(who ? [{ MundaneId: who.MundaneId, Persona: who.Persona, hint: 'recipient' }] : []));
+        gid('pn-award-info-body').innerHTML = renderRecs(info) + renderAwardPhotos(info) + renderCourt(info) + renderInternalNote(info) + renderScroll(info);
         setScrollLinks(info);
+        syncRowButtons(info);
     }
     function isOpen() { return ov.classList.contains('pn-open'); }
     function open(awardsId, name, trigger) {
@@ -162,7 +189,9 @@
         document.body.style.overflow = 'hidden';
         gid('pn-award-info-close-btn').focus();
         currentId = id;
-        if (cache[id]) { render(cache[id], name); return; }
+        currentName = name;
+        shown = null;
+        if (cache[id]) { shown = cache[id]; render(shown, name); return; }
         setScrollLinks(null);
         body.innerHTML = '<p class="pn-ai-empty"><i class="fas fa-spinner fa-spin"></i> Loading…</p>';
         fetch(uir + 'PlayerAjax/award_info/' + id, { credentials: 'same-origin' })
@@ -173,6 +202,7 @@
                 // A slow answer for a row the user has since moved off must not
                 // land in (and point the print links of) another award's modal.
                 if (currentId !== id) return;
+                shown = d.info;
                 if (isOpen()) render(d.info, name);
             })
             .catch(function(err) {
@@ -195,6 +225,24 @@
         e.preventDefault();
         open(btn.getAttribute('data-awards-id'), btn.getAttribute('data-award-name'), btn);
     });
+    // "Add photo", delegated on the body (it is re-rendered). Delete and tag edits
+    // are award-photos.js; after any change the cached answers are stale, so they are
+    // dropped and an open modal refetches.
+    gid('pn-award-info-body').addEventListener('click', function(e) {
+        var add = e.target.closest ? e.target.closest('.pn-ai-photo-add') : null;
+        if (!add) return;
+        var pa = (shown && shown.PhotoArtisans) || {};
+        add.focus();   // the dialog returns focus here (Safari does not focus on click)
+        photos.dialog('award', add.getAttribute('data-id'), null, {
+            defaults: pa.Defaults,
+            recipient: pa.Recipient,
+            recipientNote: 'recipient'
+        });
+    });
+    document.addEventListener('orn:photos-changed', function() {
+        cache = {};
+        if (isOpen()) open(currentId, currentName, lastTrigger);
+    });
     gid('pn-award-info-close-btn').addEventListener('click', close);
     gid('pn-award-info-done').addEventListener('click', close);
     // Printing logs the scroll, so the cached "Not printed yet" goes stale:
@@ -206,6 +254,8 @@
     ov.addEventListener('mousedown', function(e) { downOnSelf = (e.target === this); });
     ov.addEventListener('click', function(e) { if (downOnSelf && e.target === this) close(); });
     document.addEventListener('keydown', function(e) {
+        // Esc closes the help library first when it is open over this modal.
+        if (document.querySelector('#orkdoc-overlay.orkdoc-open')) return;
         if (e.key === 'Escape' || e.keyCode === 27) close();
     });
 

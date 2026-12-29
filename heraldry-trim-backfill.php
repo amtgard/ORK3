@@ -68,7 +68,8 @@ foreach ($targets as $label => $dir) {
 		continue;
 	}
 	echo "[$label] scanning $dir\n";
-	$files = glob($dir . '*.png') ?: array();
+	// Not the -s copies: once their image is trimmed they are older than it and unused.
+	$files = preg_grep('/-s\.png$/', glob($dir . '*.png') ?: array(), PREG_GREP_INVERT);
 	foreach ($files as $path) {
 		$totals['scanned']++;
 		$before_size = filesize($path);

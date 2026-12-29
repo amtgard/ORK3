@@ -65,7 +65,18 @@ class AwardProvenance extends Ork3
             ? $court['LastPrintedAt']
             : $this->lastPrintedAt($awardsId, $award['CourtAwardId']);
 
+        $courtArtisans = self::courtMakers($court);
+
         return [
+            // Who the photo upload offers as "Made by": the court record's
+            // artisans (the default) and the recipient (one tap).
+            'PhotoArtisans'   => [
+                'Defaults'  => array_slice($courtArtisans, 0, AwardPhoto::MAX_ARTISANS),
+                'Recipient' => [
+                    'MundaneId' => $award['MundaneId'],
+                    'Persona'   => Ork3::$Lib->artisantagstore->personas([$award['MundaneId']])[$award['MundaneId']] ?? '',
+                ],
+            ],
             'AwardsId'        => $awardsId,
             'AwardName'       => $award['AwardName'],
             'Rank'            => $award['IsLadder'] ? $award['Rank'] : 0,
@@ -73,11 +84,110 @@ class AwardProvenance extends Ork3
             'RecsShown'       => $recsShown,
             // Why recs are withheld, for the empty state: 'login' (anonymous) or 'private'.
             'RecsWithheld'    => $recsShown ? '' : ($viewer > 0 ? 'private' : 'login'),
-            'Recommendations' => $recsShown ? $this->grantedRecs($award, $viewer) : [],
+            'Recommendations' => $recsShown ? $this->withRecPhotos($this->grantedRecs($award, $viewer), $award, $viewer) : [],
             'Court'           => $court,
             'PrintedWithScrollery' => $lastPrinted !== '',
             'LastPrintedAt'   => $lastPrinted,
+        ] + $this->awardPhotoPayload($award, $viewer);
+    }
+
+    /**
+     * The artisans on the court line that conferred an award, by the same line
+     * lookup and rules as the info modal (finalized court, no Scrollery scroll
+     * maker). Empty when there is no such line.
+     *
+     * @return list<array{MundaneId:int,Persona:string,Note:string}>
+     */
+    public function courtArtisans(int $awardsId): array
+    {
+        $award = $awardsId > 0 ? $this->loadAward($awardsId) : null;
+
+        return $award === null ? [] : self::courtMakers($this->courtLine($award, 0));
+    }
+
+    /**
+     * Makers named on a shaped court line: scroll, regalia, then contributing
+     * artisans, each player once, with a note of what the record says they made
+     * ("Scroll", "Regalia", their contribution). Pure, for tests.
+     *
+     * @return list<array{MundaneId:int,Persona:string,Note:string}>
+     */
+    public static function courtMakers(?array $line): array
+    {
+        if ($line === null) {
+            return [];
+        }
+        $made = [];
+        foreach (['Scroll', 'Regalia'] as $kind) {
+            if (($line[$kind] ?? null) !== null) {
+                $made[] = [(int) $line[$kind]['MakerId'], (string) $line[$kind]['Maker'], $kind];
+            }
+        }
+        foreach ($line['Artisans'] ?? [] as $artisan) {
+            if ((int) $artisan['MundaneId'] > 0) {
+                $made[] = [(int) $artisan['MundaneId'], (string) $artisan['Persona'], (string) ($artisan['Contribution'] ?? '')];
+            }
+        }
+        $out   = [];
+        $notes = [];
+        foreach ($made as [$id, $persona, $note]) {
+            $out[$id] ??= ['MundaneId' => $id, 'Persona' => $persona];
+            if (trim($note) !== '') {
+                $notes[$id][] = trim($note);
+            }
+        }
+        foreach ($out as $id => &$maker) {
+            $maker['Note'] = AwardPhoto::cleanNote(implode(', ', $notes[$id] ?? []));
+        }
+        unset($maker);
+
+        return array_values($out);
+    }
+
+    /**
+     * Photos on the award itself, plus whether $viewer may add one. Award photos
+     * are as public as the profile's award list. The rules (and each photo's
+     * ViewerCanDelete) are AwardPhoto's; the service re-checks on every write.
+     */
+    private function awardPhotoPayload(array $award, int $viewer): array
+    {
+        $svc    = Ork3::$Lib->awardphoto;
+        $photos = $svc->forAward($award['AwardsId']);
+
+        return [
+            'Photos'      => $svc->withViewerFlags($viewer, AwardPhotoStore::KIND_AWARD, $award['MundaneId'], $award['ParkOfRecipient'], $photos),
+            'CanAddPhoto' => $svc->canAddToAward($viewer, $award['MundaneId'], $award['ParkOfRecipient'], count($photos)),
         ];
+    }
+
+    /**
+     * Attach Photos to each already-shaped (and already visibility-filtered) rec.
+     * shapeRec stays pure; this is a separate pass over its output.
+     */
+    private function withRecPhotos(array $recs, array $award, int $viewer): array
+    {
+        if (!$recs) {
+            return $recs;
+        }
+        $svc   = Ork3::$Lib->awardphoto;
+        $byRec = $svc->forRecommendations(array_map(function ($r) {
+            return (int) $r['RecommendationsId'];
+        }, $recs));
+        if ($byRec) {
+            $svc->primeUploads($viewer, array_column(array_merge(...array_values($byRec)), 'PhotoId'));
+        }
+        foreach ($recs as &$rec) {
+            $rec['Photos'] = $svc->withViewerFlags(
+                $viewer,
+                AwardPhotoStore::KIND_REC,
+                $award['MundaneId'],
+                $award['ParkOfRecipient'],
+                $byRec[(int) $rec['RecommendationsId']] ?? []
+            );
+        }
+        unset($rec);
+
+        return $recs;
     }
 
     /**

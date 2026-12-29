@@ -1124,6 +1124,14 @@ class Report extends Ork3
             }
             unset($rec);
 
+            // Photos ride in the cached rows, for every scope, in one query
+            // (visibility filtering still drops hidden rows after the cache read).
+            $photos_by_rec = Ork3::$Lib->awardphoto->forRecommendations($rec_ids);
+            foreach ($response['AwardRecommendations'] as &$rec) {
+                $rec['Photos'] = $photos_by_rec[(int)$rec['RecommendationsId']] ?? array();
+            }
+            unset($rec);
+
             $response['Status'] = Success();
         } else {
             $response['Status'] = InvalidParameter();
@@ -1562,10 +1570,21 @@ class Report extends Ork3
         $viewerIsAdmin = $viewer_id > 0
             && Ork3::$Lib->authorization->HasAuthority($viewer_id, AUTH_ADMIN, 0, AUTH_EDIT);
 
+        $photoSvc = Ork3::$Lib->awardphoto;
+
         // Logged-out / no viewer: skip the per-viewer lookups, but masking still has
         // to happen — a signed-out visitor is emphatically not an admin.
         if ($viewer_id <= 0) {
             foreach ($response['AwardRecommendations'] as &$anonRec) {
+                // `?? array()`: an entry cached before photos rode along has no key.
+                $anonRec['Photos'] = $photoSvc->withViewerFlags(
+                    0,
+                    AwardPhotoStore::KIND_REC,
+                    (int)$anonRec['MundaneId'],
+                    (int)($anonRec['ParkId'] ?? 0),
+                    $anonRec['Photos'] ?? array()
+                );
+                $anonRec['ViewerCanAddPhoto'] = false;
                 $this->maskAnonymousRecommender($anonRec, $viewerIsAdmin);
             }
             unset($anonRec);
@@ -1610,6 +1629,15 @@ class Report extends Ork3
             }
         }
 
+        // One ownership lookup for the whole list, not one per row with photos.
+        $photoIds = array();
+        foreach ($response['AwardRecommendations'] as $row) {
+            foreach ($row['Photos'] ?? array() as $p) {
+                $photoIds[] = (int)$p['PhotoId'];
+            }
+        }
+        $photoSvc->primeUploads($viewer_id, $photoIds);
+
         foreach ($response['AwardRecommendations'] as &$rec) {
             $rid    = (int)$rec['RecommendationsId'];
             $ownKey = $rec['MundaneId'] . '|' . $rec['KingdomAwardId'] . '|' . (int)($rec['Rank'] ?? 0);
@@ -1617,6 +1645,21 @@ class Report extends Ork3
             // anonymous recommendation is still its author and may edit their own
             // reason. Masking below then removes the id from what the viewer sees.
             $rec['ViewerCanEditReason'] = ($viewer_id === (int)$rec['RecommendedById']);
+            // Photo rules are AwardPhoto's (see its docblock); these rows are
+            // already visibility-filtered.
+            $rec['Photos'] = $photoSvc->withViewerFlags(
+                $viewer_id,
+                AwardPhotoStore::KIND_REC,
+                (int)$rec['MundaneId'],
+                (int)($rec['ParkId'] ?? 0),
+                $rec['Photos'] ?? array()
+            );
+            $rec['ViewerCanAddPhoto'] = $photoSvc->canAddToRecommendation(
+                $viewer_id,
+                (int)$rec['RecommendedById'],
+                !empty($rec['IsDismissed']),
+                count($rec['Photos'])
+            );
             $rec['ViewerCanSecond'] = (
                 $viewer_id !== (int)$rec['MundaneId']
                 && $viewer_id !== (int)$rec['RecommendedById']

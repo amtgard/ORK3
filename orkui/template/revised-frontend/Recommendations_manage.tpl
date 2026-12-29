@@ -26,7 +26,7 @@
     <div class="rp-header-left">
       <div class="rp-header-icon-title">
         <i class="fas fa-star rp-header-icon"></i>
-        <h1 class="rp-header-title">Recommendations Manager</h1>
+        <h1 class="rp-header-title">Recommendations Manager</h1><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Recommendations Manager in the ORK help library." aria-label="Learn more about Recommendations Manager in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('recommendations-manager')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
       </div>
       <div class="rp-header-scope">
         <a class="rp-scope-chip" href="<?= htmlspecialchars($backUrl) ?>">
@@ -297,9 +297,7 @@ function rmEsc(s) {
 // danger, onConfirm} shape this page and the Court templates were each
 // hand-rolling). Kept as a named function so every existing call site is
 // unchanged.
-// default.theme links orkui.js with no ?v=filemtime cache-bust (it busts
-// stylesheets only), so a client can hold a bundle predating orkConfirm. Without
-// a guard that is a TypeError inside the click handler and Dismiss/Grant-again
+// If orkui.js failed to load there is no orkConfirm. Without a guard that is a TypeError inside the click handler and Dismiss/Grant-again
 // become silently dead buttons — a failure mode the old self-contained rmConfirm
 // did not have. Guarded: never auto-confirm (these are destructive), say why, and
 // keep the same Promise<boolean> contract every call site awaits.
@@ -342,19 +340,19 @@ function rmInsertDetail(tr, html, cls) {
     tr.parentNode.insertBefore(dr, tr.nextSibling);
 }
 
-// Member expand: list every recommendation in the cluster (recommender + reason
-// + that member's seconds), built from data-membersfull. Reuses rmInsertDetail's
-// toggle-on/off behavior.
-document.getElementById('rm-tbody').addEventListener('click', function (e) {
-    var btn = e.target.closest('.rm-expand-members'); if (!btn) return;
-    var tr = btn.closest('tr');
-    var members = []; try { members = JSON.parse(tr.getAttribute('data-membersfull') || '[]'); } catch (x) {}
+function rmMembers(tr) {
+    try { return JSON.parse(tr.getAttribute('data-membersfull') || '[]'); } catch (x) { return []; }
+}
+function rmMembersHtml(members) {
     var html = '<ul class="rm-seclist">';
     members.forEach(function (m) {
         var who = (m.By ? rmEsc(m.By) : '(unknown)') + (window.orkMonarchyOnlyBadge ? orkMonarchyOnlyBadge(m.MonarchyOnlyLevel) : '');
         var when = m.Date ? ' <span class="rm-age">' + rmEsc(m.Date) + '</span>' : '';
         html += '<li><strong>' + who + '</strong>' + when +
                 (m.Reason ? '<div class="rm-reason-full">' + rmEsc(m.Reason) + '</div>' : '');
+        if (m.Photos && m.Photos.length && window.ornAwardPhotos) {
+            html += window.ornAwardPhotos.thumbs(m.Photos, 'rm-' + (+m.Photos[0].PhotoId));
+        }
         if (m.Seconds && m.Seconds.length) {
             html += '<ul class="rm-seclist">';
             m.Seconds.forEach(function (s) {
@@ -365,7 +363,50 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
         html += '</li>';
     });
     html += '</ul>';
-    rmInsertDetail(tr, html, 'rm-detail-members');
+    return html;
+}
+
+// Member expand: list every recommendation in the cluster (recommender + reason
+// + that member's seconds), built from data-membersfull. Reuses rmInsertDetail's
+// toggle-on/off behavior.
+document.getElementById('rm-tbody').addEventListener('click', function (e) {
+    var btn = e.target.closest('.rm-expand-members'); if (!btn) return;
+    var tr = btn.closest('tr');
+    rmInsertDetail(tr, rmMembersHtml(rmMembers(tr)), 'rm-detail-members');
+});
+
+// A photo was deleted or edited (the buttons are award-photos.js): write it back
+// to every row's data-membersfull, its camera chip and an open member expand.
+document.addEventListener('orn:photos-changed', function (e) {
+    var d = e.detail, viewer = window.ornAwardPhotos.viewer;
+    if (!d.photoId) return;
+    Array.prototype.forEach.call(document.querySelectorAll('#rm-tbody tr[data-membersfull]'), function (tr) {
+        var members = rmMembers(tr), found = false, total = 0;
+        members.forEach(function (m) {
+            m.Photos = (m.Photos || []).filter(function (p) {
+                if (+p.PhotoId !== d.photoId) return true;
+                found = true;
+                if (d.type === 'edit' && d.photo) Object.assign(p, d.photo);
+                if (d.type === 'untag') {
+                    p.Artisans = (p.Artisans || []).filter(function (a) { return +a.MundaneId !== viewer; });
+                    p.ViewerIsArtisan = false;
+                }
+                return d.type !== 'delete';
+            });
+            total += m.Photos.length;
+        });
+        if (!found) return;
+        tr.setAttribute('data-membersfull', JSON.stringify(members));
+        var next = tr.nextElementSibling;
+        if (next && next.classList.contains('rm-detail-members')) next.lastElementChild.innerHTML = rmMembersHtml(members);
+        var chip = tr.querySelector('.rm-photo-chip');
+        if (!chip) return;
+        if (!total) { chip.remove(); return; }
+        var label = total + (total === 1 ? ' photo' : ' photos');
+        chip.querySelector('.rm-photo-n').textContent = total;
+        chip.setAttribute('data-tip', label);
+        chip.setAttribute('aria-label', chip.getAttribute('aria-label').replace(/\d+ photos?/, label));
+    });
 });
 
 /* ---------- Server-side filter/sort + infinite-scroll lazy batches ---------- */

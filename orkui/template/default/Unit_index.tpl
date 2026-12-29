@@ -821,7 +821,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 			<label class="pn-upload-area" for="un-img-file-input" style="cursor:pointer">
 				<i class="fas fa-cloud-upload-alt pn-upload-icon"></i>
 				Click to choose an image
-				<small>JPG, GIF, PNG &middot; Accepts transparent images</small>
+				<small>JPG, GIF, PNG &middot; Keeps transparency &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="un-img-file-input" accept=".jpg,.jpeg,.gif,.png,image/jpeg,image/gif,image/png" style="display:none">
 <?php if (!empty($_unit['HasHeraldry'])): ?>
@@ -1256,7 +1256,7 @@ var UnBannerConfig = {
 			<label class="un-upload-area" for="un-banner-file-input" style="margin-top:14px">
 				<i class="fas fa-cloud-upload-alt un-upload-icon"></i>
 				Click to choose a banner image
-				<small>JPG, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
+				<small>JPG, PNG &middot; Large images are resized automatically</small>
 			</label>
 			<input type="file" id="un-banner-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
 			<div id="un-banner-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>
@@ -1517,24 +1517,35 @@ function unCloseHeraldryModal() {
 	document.getElementById('un-img-overlay').classList.remove('pn-open');
 	document.body.style.overflow = '';
 }
+// Post the upload or removal; "Updated!" only when the server says ok
+function unPostHeraldry(fd, failMsg) {
+	fetch('<?=htmlspecialchars($_base_url)?>', { method: 'POST', body: fd })
+		.then(function(r) { return r.json(); })
+		.then(function(res) {
+			if (!res || !res.ok) { unHeraldryError((res && res.error) || failMsg); return; }
+			document.getElementById('un-img-step-uploading').style.display = 'none';
+			document.getElementById('un-img-step-done').style.display = '';
+			setTimeout(function() { window.location.reload(); }, 1200);
+		})
+		.catch(function() { unHeraldryError(failMsg); });
+}
+function unHeraldryError(msg) {
+	document.getElementById('un-img-file-input').value = '';
+	document.getElementById('un-img-step-uploading').style.display = 'none';
+	document.getElementById('un-img-step-select').style.display = '';
+	orkAlert(msg);
+}
 document.getElementById('un-img-file-input').addEventListener('change', function() {
-	if (!this.files[0]) return;
-	var fd = new FormData();
-	fd.append('Action', 'upload_heraldry');
-	fd.append('Heraldry', this.files[0]);
+	var file = this.files[0];
+	if (!file) return;
 	document.getElementById('un-img-step-select').style.display    = 'none';
 	document.getElementById('un-img-step-uploading').style.display = '';
-	fetch('<?=htmlspecialchars($_base_url)?>', { method: 'POST', body: fd })
-		.then(function(r) {
-			document.getElementById('un-img-step-uploading').style.display = 'none';
-			if (r.ok) {
-				document.getElementById('un-img-step-done').style.display = '';
-				setTimeout(function() { window.location.reload(); }, 1200);
-			} else {
-				document.getElementById('un-img-step-select').style.display = '';
-				alert('Upload failed. Please try again.');
-			}
-		});
+	orkPrepareImage(file, {}, function(blob) {
+		var fd = new FormData();
+		fd.append('Action', 'upload_heraldry');
+		fd.append('Heraldry', blob, orkImageFileName(file.name, blob));
+		unPostHeraldry(fd, 'Upload failed. Please try again.');
+	}, unHeraldryError);
 });
 var _unRemoveBtn = document.getElementById('un-img-remove-btn');
 if (_unRemoveBtn) {
@@ -1548,8 +1559,7 @@ function unDoRemoveHeraldry() {
 	fd.append('Action', 'remove_heraldry');
 	document.getElementById('un-img-step-select').style.display    = 'none';
 	document.getElementById('un-img-step-uploading').style.display = '';
-	fetch('<?=htmlspecialchars($_base_url)?>', { method: 'POST', body: fd })
-		.then(function(r) { if (r.ok) window.location.reload(); });
+	unPostHeraldry(fd, 'Remove failed. Please try again.');
 }
 
 // ── Details modal dirty tracking ──

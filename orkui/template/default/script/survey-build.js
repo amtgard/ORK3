@@ -3114,13 +3114,9 @@
         input.click();
     }
 
-    /* The server takes 2 MB (Survey::IMAGE_MAX_BYTES, also PHP's
-       upload_max_filesize); aim a little under it. */
-    var IMAGE_UPLOAD_MAX = 2097152 - 65536;
-
     function onFileChosen() {
         var input = $('svb-file');
-        var file, isPng, job = fileJob;
+        var file, job = fileJob;
         if (!input || !input.files || !input.files.length || !job) { return; }
         file = input.files[0];
         fileJob = null;
@@ -3139,18 +3135,14 @@
 
         /* Too big to upload: shrink it first with the helper heraldry and
            player photos use (orkui.js), rather than refuse it. */
-        if (file.size > IMAGE_UPLOAD_MAX && typeof window.resizeImageToLimit === 'function') {
-            isPng = file.type === 'image/png';
-            notice('Resizing the image to fit\u2026');
-            window.resizeImageToLimit(file, IMAGE_UPLOAD_MAX, function (blob) {
-                notice('');
-                send(blob, String(file.name || 'image').replace(/\.[^.]*$/, '') + (isPng ? '.png' : '.jpg'));
-            }, function (msg) {
-                notice(msg || 'That image could not be resized.', 'error');
-            }, isPng);
-            return;
-        }
-        send(file);
+        if (typeof window.orkPrepareImage !== 'function') { send(file); return; }
+        notice('Preparing the image\u2026');
+        window.orkPrepareImage(file, {}, function (blob, w, h, changed) {
+            notice('');
+            if (changed) { send(blob, window.orkImageFileName(file.name, blob)); } else { send(blob); }
+        }, function (msg) {
+            notice(msg, 'error');
+        });
     }
 
     function applyUpload(job, data) {

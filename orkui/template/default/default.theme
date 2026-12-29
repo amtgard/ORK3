@@ -73,7 +73,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 		}
 		</style>
 		<?php endif; ?>
-		<script type="text/javascript" src="<?=HTTP_TEMPLATE;?>default/script/orkui.js"></script>
+		<script type="text/javascript" src="<?=HTTP_TEMPLATE;?>default/script/orkui.js?v=<?=filemtime(DIR_TEMPLATE.'default/script/orkui.js')?>"></script>
 		<!-- Google tag (gtag.js) -->
 		<script async src="https://www.googletagmanager.com/gtag/js?id=G-PVQCKENY0M"></script>
 		<script>
@@ -594,7 +594,7 @@ document.addEventListener('keydown', function (e) {
 					<?php endif; ?>
 					<a href='https://play.amtgard.com/' target='_blank'><i class='fas fa-map-marker-alt'></i> Find a Chapter</a>
 					<div class='nav-dropdown-divider'></div>
-					<a href='#' onclick="navInfoDialog('New Documentation Coming Soon!', '<?= UIR ?>ReleaseNotes', 'In the meantime, see the release notes');return false;"><i class='fas fa-book'></i> ORK Documentation</a>
+					<a href='#' onclick="orkDocOpen();return false;"><i class='fas fa-book'></i> ORK Documentation</a>
 				</div>
 			</div>
 
@@ -619,7 +619,7 @@ document.addEventListener('keydown', function (e) {
 					<span class='nav-avatar-img-wrap'>
 						<?php if ($__navHasPhoto): ?>
 						<img class='nav-avatar-img'
-							src='<?= HTTP_PLAYER_IMAGE . Common::resolve_image_ext(DIR_PLAYER_IMAGE, $__navImgName) ?>'
+							src='<?= HTTP_PLAYER_IMAGE . Common::resolve_small_image(DIR_PLAYER_IMAGE, $__navImgName) ?>'
 							onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';"
 							alt=''
 						/><i class='fas fa-user-circle nav-avatar-fallback-icon'></i>
@@ -1091,6 +1091,8 @@ endif;
 })();
 </script>
 <?php endif; ?>
+
+<?php require_once(DIR_TEMPLATE . 'default/docs_modal.tpl'); ?>
 
 <footer class="ork-site-footer" style="margin-top:40px;padding:18px 24px;border-top:1px solid var(--ork-border,#e2e8f0);font-size:11px;text-align:center;line-height:1.7;">
   Amtgard is a registered trademark of Amtgard International, Inc., a 501(c)(3) non-profit organization.

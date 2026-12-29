@@ -14023,47 +14023,197 @@ function trimTransparentEdges(file, onDone, onError) {
     img.src = url;
 }
 
-function resizeImageToLimit(file, maxBytes, onSuccess, onError, preservePng) {
-    var MAX_ITERATIONS = 5;
-    var targetBytes = maxBytes - 100;
-    var mimeType = preservePng ? 'image/png' : 'image/jpeg';
-    var quality  = preservePng ? undefined : 0.85;
+// ---- Image preparation (tests/js/orkui-image.test.js runs this block) ----
+// Largest file sent to the server: just under the 2 MB it accepts
+// (ImageUpload::MAX_BYTES, and PHP's upload_max_filesize). nginx.ork3.config
+// raises client_max_body_size to let it through.
+var ORK_IMAGE_LIMIT = 2097152 - 65536;
+// Most pixels the server will decode (ImageUpload::MAX_PIXELS), however small the file.
+var ORK_IMAGE_MAX_PIXELS = 16000000;
+var ORK_IMAGE_TRIES = 6;
 
-    function attempt(sourceBlob, remainingTries) {
-        var img = new Image();
-        var url = URL.createObjectURL(sourceBlob);
-        img.onload = function() {
-            URL.revokeObjectURL(url);
-            var scale = Math.sqrt(targetBytes / sourceBlob.size) * 0.9;
-            scale = Math.min(scale, 1);
-            var canvas = document.createElement('canvas');
-            canvas.width  = Math.max(1, Math.floor(img.width  * scale));
-            canvas.height = Math.max(1, Math.floor(img.height * scale));
-            var ctx = canvas.getContext('2d');
-            if (!preservePng) {
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
+// w x h scaled to at most maxEdge on the longest side; never enlarged.
+function orkImageFit(w, h, maxEdge) {
+    var scale = Math.min(1, maxEdge / Math.max(w, h));
+    return { w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) };
+}
+
+// Sizes to draw, in order: halve while more than 2x too big, then the target.
+// (A single big canvas shrink aliases in some browsers.)
+function orkImageSteps(sw, sh, dw, dh) {
+    var steps = [];
+    while (sw > dw * 2 && sh > dh * 2) {
+        sw = Math.ceil(sw / 2);
+        sh = Math.ceil(sh / 2);
+        steps.push({ w: sw, h: sh });
+    }
+    steps.push({ w: dw, h: dh });
+    return steps;
+}
+
+// 'png', 'jpeg', or 'png-if-fits' (PNG while it fits the limit, else JPEG).
+function orkImageFormat(srcType, transparent) {
+    if (transparent) return 'png';
+    return srcType === 'image/jpeg' ? 'jpeg' : 'png-if-fits';
+}
+
+// What to try after an encode at {edge, quality} came out `bytes` long, too big.
+function orkImageNext(format, edge, quality, bytes) {
+    if (format === 'jpeg' && quality > 0.85) return { edge: edge, quality: quality > 0.9 ? 0.9 : 0.85 };
+    var smaller = Math.floor(edge * Math.sqrt(ORK_IMAGE_LIMIT / bytes) * 0.97);
+    return { edge: Math.max(1, Math.min(edge - 1, smaller)), quality: quality };
+}
+
+// Upload name matching what the blob actually is.
+function orkImageFileName(name, blob) {
+    var ext = blob.type === 'image/png' ? '.png' : (blob.type === 'image/gif' ? '.gif' : '.jpg');
+    return (String(name || '').replace(/\.[^.]*$/, '') || 'image') + ext;
+}
+
+function orkImageDraw(img, box, size) {
+    var from = img, x = box.x, y = box.y, w = box.w, h = box.h;
+    orkImageSteps(w, h, size.w, size.h).forEach(function(step) {
+        var canvas = document.createElement('canvas');
+        canvas.width = step.w;
+        canvas.height = step.h;
+        var ctx = canvas.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(from, x, y, w, h, 0, 0, step.w, step.h);
+        if (from !== img) from.width = 0; // free the intermediate
+        from = canvas;
+        x = y = 0;
+        w = step.w;
+        h = step.h;
+    });
+    return from;
+}
+
+function orkImageHasAlpha(canvas) {
+    var data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    for (var i = 3; i < data.length; i += 4) {
+        if (data[i] < 255) return true;
+    }
+    return false;
+}
+
+// length bytes from `at` as latin1 text, stopping at the end of bytes.
+function orkImageText(bytes, at, length) {
+    var out = '', end = Math.min(bytes.length, at + length);
+    for (var i = at; i < end; i++) out += String.fromCharCode(bytes[i]);
+    return out;
+}
+
+// True when the start of a JPEG or PNG (a Uint8Array) carries a colour profile
+// other than sRGB. The server drops profiles without converting, a canvas converts.
+function orkImageHasProfile(bytes) {
+    var n = bytes.length, i, size, type;
+    if (bytes[0] === 0xFF && bytes[1] === 0xD8) {
+        // Segment by segment: an EXIF thumbnail may hold a profile of its own.
+        for (i = 2; i + 4 <= n && bytes[i] === 0xFF; i += size) {
+            type = bytes[i + 1];
+            if (type === 0xDA || type === 0xD9) break;
+            if (type === 0xFF) { size = 1; continue; } // fill byte
+            if (type === 0x01 || (type >= 0xD0 && type <= 0xD8)) { size = 2; continue; } // no length
+            size = 2 + bytes[i + 2] * 256 + bytes[i + 3];
+            if (type === 0xE2 && orkImageText(bytes, i + 4, 12) === 'ICC_PROFILE\0') {
+                var profile = orkImageText(bytes, i + 4, size - 4);
+                // Its description is ASCII or UTF-16BE, by profile version.
+                return profile.indexOf('sRGB') === -1 && profile.indexOf('\0s\0R\0G\0B') === -1;
             }
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            canvas.toBlob(function(blob) {
-                if (blob.size <= maxBytes) {
-                    onSuccess(blob, canvas.width, canvas.height);
-                } else if (remainingTries > 1) {
-                    attempt(blob, remainingTries - 1);
-                } else {
-                    onError('Could not resize image to fit within the size limit. Please choose a smaller image.');
-                }
-            }, mimeType, quality);
-        };
-        img.onerror = function() {
-            URL.revokeObjectURL(url);
-            onError('Could not load image for resizing.');
-        };
-        img.src = url;
+        }
+    } else if (orkImageText(bytes, 0, 4) === '\x89PNG') {
+        for (i = 8; i + 8 <= n; i += 12 + size) {
+            size = bytes[i] * 16777216 + bytes[i + 1] * 65536 + bytes[i + 2] * 256 + bytes[i + 3];
+            type = orkImageText(bytes, i + 4, 4);
+            if (type === 'IDAT' || type === 'sRGB') break;
+            // The profile itself is compressed; only its name can be read.
+            if (type === 'iCCP') return !/srgb/i.test(orkImageText(bytes, i + 8, Math.min(size, 80)).split('\0')[0]);
+        }
+    }
+    return false;
+}
+
+// done(true) when the file has such a profile; false too when it cannot be read.
+function orkImageCheckProfile(file, done) {
+    if (!file.slice || typeof FileReader === 'undefined') { done(false); return; }
+    var reader = new FileReader();
+    reader.onload = function() { done(orkImageHasProfile(new Uint8Array(reader.result))); };
+    reader.onerror = function() { done(false); };
+    reader.readAsArrayBuffer(file.slice(0, 262144));
+}
+
+/**
+ * Make a chosen image uploadable, resampling it at most once from the original.
+ * A file within the byte and pixel limits, not cropped and in ordinary colours is
+ * returned untouched.
+ * opts: maxEdge (default 1600), crop {x,y,w,h} in natural pixels,
+ * source (the file already loaded as an Image). Calls onOk(blob, width, height, changed)
+ * (width/height are 0 when the browser could not read the file) or onErr(message), once.
+ */
+function orkPrepareImage(file, opts, onOk, onErr) {
+    opts = opts || {};
+    var maxEdge = opts.maxEdge || 1600;
+    var type = /jpe?g$/i.test(file.type || file.name || '') ? 'image/jpeg' : file.type;
+
+    function fail() { onErr('Could not resize that image. Please try a smaller one.'); }
+
+    function run(img) {
+        var W = img.naturalWidth, H = img.naturalHeight;
+        var box = { x: 0, y: 0, w: W, h: H };
+        if (opts.crop) {
+            box.x = Math.max(0, Math.round(opts.crop.x));
+            box.y = Math.max(0, Math.round(opts.crop.y));
+            box.w = Math.max(1, Math.min(W - box.x, Math.round(opts.crop.w)));
+            box.h = Math.max(1, Math.min(H - box.y, Math.round(opts.crop.h)));
+        }
+        if (box.w === W && box.h === H && file.size <= ORK_IMAGE_LIMIT && W * H <= ORK_IMAGE_MAX_PIXELS) {
+            orkImageCheckProfile(file, function(wide) {
+                if (wide) encode(img, box); else onOk(file, W, H, false);
+            });
+            return;
+        }
+        encode(img, box);
     }
 
-    attempt(file, MAX_ITERATIONS);
+    function encode(img, box) {
+        var format = null, tries = 0;
+        function attempt(edge, quality) {
+            try {
+                var size = orkImageFit(box.w, box.h, edge);
+                var canvas = orkImageDraw(img, box, size);
+                if (!format) format = orkImageFormat(type, type !== 'image/jpeg' && orkImageHasAlpha(canvas));
+                canvas.toBlob(function(blob) {
+                    canvas.width = 0;
+                    if (!blob) { fail(); return; }
+                    if (blob.size <= ORK_IMAGE_LIMIT) { onOk(blob, size.w, size.h, true); return; }
+                    if (format === 'png-if-fits') { format = 'jpeg'; attempt(edge, quality); return; }
+                    if (++tries >= ORK_IMAGE_TRIES) { fail(); return; }
+                    var next = orkImageNext(format, Math.max(size.w, size.h), quality, blob.size);
+                    attempt(next.edge, next.quality);
+                }, format === 'jpeg' ? 'image/jpeg' : 'image/png', quality);
+            } catch (e) {
+                fail();
+            }
+        }
+        attempt(maxEdge, 0.95);
+    }
+
+    if (opts.source) { run(opts.source); return; }
+    var img = new Image();
+    var url = URL.createObjectURL(file);
+    img.onload = function() {
+        URL.revokeObjectURL(url);
+        run(img);
+    };
+    img.onerror = function() {
+        URL.revokeObjectURL(url);
+        // Small enough to send: let the server say what is wrong with it.
+        if (!opts.crop && file.size <= ORK_IMAGE_LIMIT) { onOk(file, 0, 0, false); return; }
+        onErr('Could not load that image. Please try a different file.');
+    };
+    img.src = url;
 }
+// ---- end image preparation ----
 
 $(function() {
     $('.info-container').each(function(k, container) {
@@ -14084,18 +14234,16 @@ $(function() {
             return;
         }
         var file = this.files && this.files[0];
-        if (!file || file.size <= 348836) return;
+        if (!file) return;
         var originalKB = Math.round(file.size / 1024);
-        var isPng = (file.type === 'image/png');
-        $input.after('<div class="image-resize-notice" style="font-size:10px;color:#888;">Resizing\u2026</div>');
-        resizeImageToLimit(file, 348836,
-            function(blob, newW, newH) {
+        $input.after('<div class="image-resize-notice" style="font-size:10px;color:#888;">' + (file.size > ORK_IMAGE_LIMIT ? 'Resizing\u2026' : '') + '</div>');
+        orkPrepareImage(file, {},
+            function(blob, newW, newH, changed) {
                 if ($input.data('resize-gen') !== generation) return;
+                if (!changed) { $input.siblings('.image-resize-notice').remove(); return; }
                 var resizedKB = Math.round(blob.size / 1024);
                 var dt = new DataTransfer();
-                var outName = isPng ? 'resized.png' : 'resized.jpg';
-                var outType = isPng ? 'image/png' : 'image/jpeg';
-                dt.items.add(new File([blob], outName, {type: outType}));
+                dt.items.add(new File([blob], orkImageFileName(file.name, blob), {type: blob.type}));
                 $input[0].files = dt.files;
                 $input.siblings('.image-resize-notice')
                     .css('color', '#555')
@@ -14105,8 +14253,7 @@ $(function() {
                 if ($input.data('resize-gen') !== generation) return;
                 $input.siblings('.image-resize-notice').css('color', 'red').text(errMsg);
                 $input.val('');
-            },
-            isPng
+            }
         );
     });
     $( '.restricted-document-type' ).change(function() {

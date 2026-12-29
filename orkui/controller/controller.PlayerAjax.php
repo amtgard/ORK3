@@ -164,18 +164,20 @@ class Controller_PlayerAjax extends Controller
                 'PronounCustom' => strlen($pronounCustom) ? $pronounCustom : null,
             ];
 
-            if (!empty($_FILES['Waiver']['tmp_name']) && is_uploaded_file($_FILES['Waiver']['tmp_name'])) {
-                $allowed = ['image/png', 'image/jpeg', 'image/gif', 'application/pdf'];
-                if (in_array($_FILES['Waiver']['type'], $allowed)) {
-                    $ext = pathinfo($_FILES['Waiver']['name'], PATHINFO_EXTENSION);
-                    $request['Waiver']    = base64_encode(file_get_contents($_FILES['Waiver']['tmp_name']));
-                    $request['WaiverExt'] = strtolower($ext);
-                }
+            $waiver = $this->uploaded_file('Waiver');
+            if (isset($waiver['Error'])) {
+                echo json_encode(['status' => 1, 'error' => $waiver['Error']]);
+                exit;
+            }
+            if ($waiver !== null) {
+                $request['Waiver']         = $waiver['Data'];
+                $request['WaiverMimeType'] = $waiver['Mime'];
             }
 
             $r = $this->Player->create_player($request);
             if ($r['Status'] == 0) {
-                echo json_encode(['status' => 0, 'mundaneId' => (int)($r['Detail'] ?? 0)]);
+                echo json_encode(['status' => 0, 'mundaneId' => (int)($r['Detail'] ?? 0)]
+                    + (empty($r['Warning']) ? [] : ['warning' => $r['Warning']]));
             } else {
                 echo json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
             }
@@ -571,6 +573,26 @@ class Controller_PlayerAjax extends Controller
             echo ($r['Status'] == 0)
                 ? json_encode(['status' => 0])
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+
+        } elseif ($action === 'setimage' || $action === 'setheraldry') {
+            $field = $action === 'setimage' ? 'Image' : 'Heraldry';
+            $upload = $this->uploaded_file($field) ?? ['Error' => 'No image file received.'];
+            if (isset($upload['Error'])) {
+                echo json_encode(['status' => 1, 'error' => $upload['Error']]);
+                exit;
+            }
+            $request = [
+                'Token'             => $this->session->token,
+                'MundaneId'         => $player_id,
+                $field              => $upload['Data'],
+                $field . 'MimeType' => $upload['Mime'],
+            ];
+            $r = $action === 'setimage'
+                ? $this->Player->set_image($request)
+                : $this->Player->set_heraldry($request);
+            echo ($r['Status'] == 0)
+                ? json_encode(['status' => 0])
+                : json_encode(['status' => $r['Status'], 'error' => ($r['Detail'] ?? '') ?: ($r['Error'] ?? 'Upload failed.')]);
 
         } elseif ($action === 'removeimage') {
             $r = $this->Player->remove_image([
@@ -1311,6 +1333,168 @@ class Controller_PlayerAjax extends Controller
         $this->load_model('Player');
         $this->Player->save_dietary_preferences($mundane_id, $data);
         echo json_encode(['status' => 0]);
+        exit;
+    }
+
+    /**
+     * Award photos: attach a photo to a recommendation, a granted award, or the
+     * viewer's own Artisan Portfolio. POST Kind (rec|award|portfolio), Id (unused
+     * for portfolio), Caption, file Photo, optional Artisans (comma list of ids;
+     * absent = defaults), ArtisanNotes (JSON object id => note), MadeForId
+     * (portfolio). Replies {status, error, photo}.
+     */
+    public function award_photo_upload($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = [
+            'Kind'    => strtolower(trim((string)($_POST['Kind'] ?? ''))),
+            'Id'      => (int)($_POST['Id'] ?? 0),
+            'MadeForId' => (int)($_POST['MadeForId'] ?? 0),
+        ];
+        // Raw, so the model can refuse an array.
+        foreach (['Caption', 'Artisans', 'ArtisanNotes'] as $field) {
+            if (isset($_POST[$field])) {
+                $post[$field] = $_POST[$field];
+            }
+        }
+        $file = (isset($_FILES['Photo']) && is_array($_FILES['Photo'])) ? $_FILES['Photo'] : [];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_upload($post, $file, $this->session->token ?? '')
+        );
+    }
+
+    /** Delete one award photo. POST PhotoId. Replies {status, error}. */
+    public function award_photo_delete($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0)];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_delete($post, $this->session->token ?? '')
+        );
+    }
+
+    /**
+     * Edit a photo. POST PhotoId and any of Artisans (comma list, the full set),
+     * ArtisanNotes, Caption, MadeForId (0 clears); an absent field is left alone. Replies
+     * {status, error, photo}.
+     */
+    public function award_photo_edit($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0)];
+        foreach (['Artisans', 'ArtisanNotes', 'Caption', 'MadeForId'] as $field) {
+            if (isset($_POST[$field])) {
+                $post[$field] = $_POST[$field];
+            }
+        }
+        $this->awardPhotoReply(
+            $this->Award->award_photo_edit($post, $this->session->token ?? '')
+        );
+    }
+
+    /** Approve an artisan tag. POST PhotoId, Seen (from the pending item), optional MundaneId (a Legend's). Replies {status, error}. */
+    public function award_photo_approve_tag($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'MundaneId' => (int)($_POST['MundaneId'] ?? 0), 'Seen' => $_POST['Seen'] ?? null];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_approve_tag($post, $this->session->token ?? '')
+        );
+    }
+
+    /** Remove the viewer's (or a Legend's) artisan tag. POST PhotoId, optional MundaneId. Replies {status, error}. */
+    public function award_photo_untag_me($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'MundaneId' => (int)($_POST['MundaneId'] ?? 0)];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_untag_me($post, $this->session->token ?? '')
+        );
+    }
+
+    /** Hide an item from (or show it in) the viewer's or a Legend's portfolio. POST PhotoId, Hide 1|0, optional MundaneId. Replies {status, error}. */
+    public function award_photo_hide($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0), 'MundaneId' => (int)($_POST['MundaneId'] ?? 0), 'Hide' => $_POST['Hide'] ?? null];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_hide($post, $this->session->token ?? '')
+        );
+    }
+
+    // GET PlayerAjax/portfolio_items/{id}&offset=N — "Show more" on the Artisan
+    // Portfolio. Public like the page itself; the viewer only sets the per-item flags.
+    public function portfolio_items($p = null)
+    {
+        header('Content-Type: application/json');
+        $mundane_id = (int)preg_replace('/[^0-9]/', '', (string)($p ?? ''));
+        $viewer = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        $this->load_model('Award');
+        $page = valid_id($mundane_id)
+            ? $this->Award->artisan_portfolio($mundane_id, $viewer, (int)($_GET['offset'] ?? 0))
+            : null;
+        if ($page === null) {
+            echo json_encode(['status' => 1, 'error' => 'Invalid player ID']);
+            exit;
+        }
+        echo json_encode([
+            'status'     => 0,
+            'items'      => $page['Items'],
+            'hasMore'    => $page['HasMore'],
+            'nextOffset' => $page['NextOffset'],
+        ]);
+        exit;
+    }
+
+    // JSON header, POST only, logged in (status 5), then CSRF. Exits on failure.
+    private function awardPhotoGate(): void
+    {
+        header('Content-Type: application/json');
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            echo json_encode(['status' => 1, 'error' => 'POST required.']);
+            exit;
+        }
+        if (!isset($this->session->user_id) || (int)$this->session->user_id <= 0) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        $this->requireAwardPhotoCsrf();
+    }
+
+    // Same contract as SurveyAjax::requireCsrf: X-CSRF-Token against the session token.
+    private function requireAwardPhotoCsrf(): void
+    {
+        $presented = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+        if (!AwardPhoto::csrfValid($this->session, $presented)) {
+            echo json_encode([
+                'status' => 3,
+                'csrf'   => true,
+                'error'  => 'Your security token expired. Reload the page and try again.',
+            ]);
+            exit;
+        }
+    }
+
+    // The service envelope {Status, Error, Photo} as this endpoint's {status, error, photo}.
+    private function awardPhotoReply(array $r): void
+    {
+        $status = $r['Status'];
+        // The service uses 5 for "no authorization"; on this endpoint 5 means "not
+        // logged in" (the gate handles that earlier), so keep the two distinct.
+        if ($status === 5) {
+            $status = 4;
+        }
+        $out = ['status' => $status, 'error' => $r['Error']];
+        if (isset($r['Photo'])) {
+            $out['photo'] = $r['Photo'];
+        }
+        echo json_encode($out);
         exit;
     }
 

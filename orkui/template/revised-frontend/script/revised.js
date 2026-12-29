@@ -1148,19 +1148,27 @@ function pnInitDataTable(selector, opts) {
     });
 }
 
-// data-tip inside a DataTables scrollX body: the scroll body clips the CSS ::after tip
-// (suppressed in revised.css), so show it in one position:fixed node on <body>, placed
-// above the trigger (below if there's no room) and clamped to the viewport. Global on
-// purpose — every scrollX DataTable has the same clip — and guarded against a double load.
-(function ornScrollTip() {
+// Global data-tip tooltip. CSS ::after tips are clipped by any overflow:hidden/auto ancestor
+// (modals, cards, DataTables bodies) and can run off the screen, so while this script is
+// loaded (html.orn-tip-js) the ::after tip is suppressed in revised.css and the text is shown
+// in ONE node on <body> instead: in the browser's top layer (Popover API) so it sits above
+// every modal and overlay, opened above the trigger (below if there's no room), wrapped to
+// the width available, and clamped inside the viewport. Guarded against a double load.
+(function ornTip() {
     if (window.ornScrollTipBound) return;
     window.ornScrollTipBound = true;
-    var node = null, current = null, GAP = 6, PAD = 8;
+    document.documentElement.classList.add('orn-tip-js');
+    var node = null, current = null, GAP = 8, PAD = 8, HAS_POPOVER = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
     function trigger(el) {
-        return el && el.closest ? el.closest('.dataTables_scrollBody [data-tip]') : null;
+        if (!el || !el.closest) return null;
+        var t = el.closest('[data-tip]');
+        return (t && !t.classList.contains('pn-acct-help-tip')) ? t : null;
     }
     function hide() {
-        if (node) node.classList.remove('is-visible');
+        if (node) {
+            node.classList.remove('is-visible');
+            if (HAS_POPOVER && node.matches(':popover-open')) { try { node.hidePopover(); } catch (e) {} }
+        }
         current = null;
     }
     function show(el) {
@@ -1170,14 +1178,22 @@ function pnInitDataTable(selector, opts) {
             node = document.createElement('div');
             node.className = 'orn-fixed-tip';
             node.setAttribute('role', 'tooltip');
+            if (HAS_POPOVER) node.setAttribute('popover', 'manual');
             document.body.appendChild(node);
         }
+        // Re-open each time so the tip lands above whatever modal opened last.
+        if (HAS_POPOVER) {
+            if (node.matches(':popover-open')) { try { node.hidePopover(); } catch (e) {} }
+            try { node.showPopover(); } catch (e) {}
+        }
+        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+        node.style.maxWidth = Math.min(240, vw - PAD * 2) + 'px';
         node.textContent = text;
         var r = el.getBoundingClientRect(), t = node.getBoundingClientRect();
         var top = r.top - t.height - GAP;
         if (top < PAD) top = r.bottom + GAP;
-        var maxLeft = document.documentElement.clientWidth - t.width - PAD;
-        var left = Math.max(PAD, Math.min(r.left + r.width / 2 - t.width / 2, maxLeft));
+        if (top + t.height > vh - PAD) top = Math.max(PAD, vh - t.height - PAD);
+        var left = Math.max(PAD, Math.min(r.left + r.width / 2 - t.width / 2, vw - t.width - PAD));
         node.style.top = top + 'px';
         node.style.left = left + 'px';
         node.classList.add('is-visible');
@@ -1191,8 +1207,17 @@ function pnInitDataTable(selector, opts) {
     document.addEventListener('mouseover', onEnter);
     document.addEventListener('focusin', onEnter);
     document.addEventListener('focusout', hide);
-    document.addEventListener('click', hide, true);
+    // A tap fires mouseover (which shows the tip) and then click. Hiding on that click
+    // would close the tip the same instant it opened, so on touch screens a tap on the
+    // trigger itself leaves it up; a tap anywhere else closes it.
+    var TOUCH = window.matchMedia ? window.matchMedia('(hover: none)') : null;
+    document.addEventListener('click', function(e) {
+        if (TOUCH && TOUCH.matches && current && trigger(e.target) === current) return;
+        hide();
+    }, true);
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') hide(); });
     window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
 })();
 
 function pnActivateTab(tab) {
@@ -1209,6 +1234,28 @@ function pnActivateTab(tab) {
     }
     var pnLabel = $pnTab.find('.pn-tab-label').text().trim();
     if (pnLabel) $('#pn-active-tab-label').text(pnLabel);
+}
+
+// ---- Recommend-modal photo (Kingdom + Park) ----
+// The recommendation is already saved when this runs: attach the chosen photo to it.
+// A failure says so in the modal's error box and leaves the success message up (the
+// form is already cleared, so the recommendation is not submitted twice). cb(ok).
+function ornAttachRecPhoto(prefix, photo, recId, cb) {
+    var api = window.ornAwardPhotos;
+    var fail = function(m) {
+        var el = document.getElementById(prefix + '-error');
+        el.textContent = 'Your recommendation was saved, but the photo could not be added: ' + m
+            + ' You can add it from the player\u2019s Recommendations tab.';
+        el.style.display = 'block';
+        el.scrollIntoView({ block: 'nearest' });
+        cb(false);
+    };
+    if (!recId) { fail('The server did not return the new recommendation.'); return; }
+    api.prepare(photo.file, function(blob) {
+        api.upload('rec', recId, blob, photo.caption, function(err) {
+            if (err) fail(err); else cb(true);
+        }, { artisans: photo.artisans, notes: photo.notes });
+    }, fail);
 }
 
 // ---- Custom Recommendation Modal (global — called from inline onclick) ----
@@ -1424,9 +1471,35 @@ if (PnConfig.recError) {
             }
         }
         // Title duplicates: warning is informational, submission proceeds.
+        if (window.ornAwardPhotos && !window.ornAwardPhotos.checkField('pn-rec')) return;
 
-        $('#pn-rec-submit').prop('disabled', true).text('Submitting…');
-        $('#pn-recommend-form').submit();
+        var $btn = $('#pn-rec-submit');
+        var finish = function() {
+            $btn.prop('disabled', true).text('Submitting…');
+            $('#pn-recommend-form').submit();
+        };
+        // A chosen photo is prepared first (award-photos.js shrinks it under the
+        // proxy's body limit) and swapped back into the file input before the plain POST.
+        var photoInput = document.getElementById('pn-rec-photo');
+        var photo = photoInput && photoInput.files && photoInput.files[0];
+        if (!photo) { finish(); return; }
+        var fail = function(m) {
+            $('#pn-rec-error').text(m || 'Could not process that image.').show();
+            $btn.prop('disabled', false).html('<i class="fas fa-paper-plane"></i> Submit Recommendation');
+        };
+        var attach = function(blob) {
+            try {
+                var dt = new DataTransfer();
+                dt.items.add(new File([blob], photo.name.replace(/\.[^.]*$/, '') + (blob.type === 'image/png' ? '.png' : '.jpg'), { type: blob.type || photo.type }));
+                photoInput.files = dt.files;
+            } catch (e) { fail('Your browser could not prepare that image.'); return; }
+            finish();
+        };
+        $btn.prop('disabled', true).text('Preparing photo…');
+        if (!window.ornAwardPhotos) { finish(); return; }
+        window.ornAwardPhotos.prepare(photo, function(blob) {
+            if (blob === photo) finish(); else attach(blob);
+        }, fail);
     });
 
     // Character counter
@@ -1656,10 +1729,11 @@ if (PnConfig.recError) {
     // ---- Image Upload Modal ----
     (function() {
         if (!PnConfig.canEditImages) return;
-        var UPLOAD_URL = PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/update';
+        var UPLOAD_URL = PnConfig.uir + 'PlayerAjax/player/' + PnConfig.playerId + '/';
         var imgType  = null;  // 'photo' | 'heraldry'
-        var origImg  = null;  // HTMLImageElement (resized if needed)
-        var origImgIsPng = false; // source was PNG — preserve alpha on output
+        var origFile = null;  // the chosen File, never resized before cropping
+        var origImg  = null;  // HTMLImageElement of origFile
+        var preview  = null;  // origImg at display size, so dragging stays quick
         var cropBox  = null;  // {x,y,w,h} in image pixels
         var dispScale = 1;    // display scale factor
         var cropBound = null; // bound event listener refs for cleanup
@@ -1675,7 +1749,7 @@ if (PnConfig.recError) {
         function showError(msg) {
             var el = gid('pn-img-error');
             el.textContent = msg;
-            el.style.display = '';
+            el.style.display = 'block';
         }
 
         window.pnOpenImgModal = function(type) {
@@ -1714,7 +1788,7 @@ if (PnConfig.recError) {
         });
         gid('pn-img-upload-btn').addEventListener('click', doUploadCropped);
 
-        // File input change — validate, auto-resize, then show cropper
+        // File input change — validate, then show cropper
         gid('pn-img-file-input').addEventListener('change', function() {
             var file = this.files && this.files[0];
             if (!file) return;
@@ -1724,36 +1798,22 @@ if (PnConfig.recError) {
                 this.value = '';
                 return;
             }
-            origImgIsPng = (imgType === 'heraldry') && (ext === 'png' || file.type === 'image/png');
             gid('pn-img-error').style.display = 'none';
 
-            function loadIntoModal(blob) {
-                var url = URL.createObjectURL(blob);
-                var img = new Image();
-                img.onload = function() {
-                    URL.revokeObjectURL(url);
-                    origImg = img;
-                    initCrop();
-                    showStep('pn-img-step-crop');
-                };
-                img.onerror = function() {
-                    URL.revokeObjectURL(url);
-                    showError('Could not load image. Please try a different file.');
-                };
-                img.src = url;
-            }
-
-            if (file.size > 348836) {
-                gid('pn-img-resize-notice').textContent = 'Resizing\u2026';
-                resizeImageToLimit(file, 348836, function(blob) {
-                    gid('pn-img-resize-notice').textContent = 'Auto-resized to ' + Math.round(blob.size / 1024) + '\u00a0KB';
-                    loadIntoModal(blob);
-                }, function(errMsg) {
-                    showError(errMsg);
-                }, origImgIsPng);
-            } else {
-                loadIntoModal(file);
-            }
+            var url = URL.createObjectURL(file);
+            var img = new Image();
+            img.onload = function() {
+                URL.revokeObjectURL(url);
+                origFile = file;
+                origImg = img;
+                initCrop();
+                showStep('pn-img-step-crop');
+            };
+            img.onerror = function() {
+                URL.revokeObjectURL(url);
+                showError('Could not load image. Please try a different file.');
+            };
+            img.src = url;
         });
 
         // ---- Crop tool ----
@@ -1766,15 +1826,18 @@ if (PnConfig.recError) {
             canvas.width  = Math.round(img.width  * scale);
             canvas.height = Math.round(img.height * scale);
             dispScale = scale;
+            preview = document.createElement('canvas');
+            preview.width = canvas.width;
+            preview.height = canvas.height;
+            preview.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
 
-            // Initial crop: ~98% of image so corner handles are visible at edges
+            // Initial crop: the whole image (square for a photo), so an untouched
+            // crop uploads the file as it is
             if (imgType === 'photo') {
-                var sz = Math.round(Math.min(img.width, img.height) * 0.98);
+                var sz = Math.min(img.width, img.height);
                 cropBox = { x: Math.round((img.width - sz) / 2), y: Math.round((img.height - sz) / 2), w: sz, h: sz };
             } else {
-                var inX = Math.round(img.width  * 0.01);
-                var inY = Math.round(img.height * 0.01);
-                cropBox = { x: inX, y: inY, w: img.width - inX * 2, h: img.height - inY * 2 };
+                cropBox = { x: 0, y: 0, w: img.width, h: img.height };
             }
             drawCrop();
             bindCropEvents(canvas);
@@ -1788,7 +1851,7 @@ if (PnConfig.recError) {
             var cw = Math.round(cb.w * sc), ch = Math.round(cb.h * sc);
 
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(origImg, 0, 0, canvas.width, canvas.height);
+            ctx.drawImage(preview, 0, 0);
 
             // Dim outside crop
             ctx.fillStyle = 'rgba(0,0,0,0.52)';
@@ -1818,8 +1881,11 @@ if (PnConfig.recError) {
             ctx.strokeStyle = 'rgba(0,0,0,0.25)';
             ctx.lineWidth = 1;
             [[cx, cy], [cx + cw, cy], [cx, cy + ch], [cx + cw, cy + ch]].forEach(function(pt) {
-                ctx.fillRect(pt[0] - hs/2, pt[1] - hs/2, hs, hs);
-                ctx.strokeRect(pt[0] - hs/2, pt[1] - hs/2, hs, hs);
+                // kept inside the canvas when the crop reaches its edge
+                var hx = Math.max(0, Math.min(canvas.width  - hs, pt[0] - hs/2));
+                var hy = Math.max(0, Math.min(canvas.height - hs, pt[1] - hs/2));
+                ctx.fillRect(hx, hy, hs, hs);
+                ctx.strokeRect(hx, hy, hs, hs);
             });
         }
 
@@ -1909,41 +1975,36 @@ if (PnConfig.recError) {
         }
 
         // ---- Upload ----
+        function failUpload(msg) {
+            gid('pn-img-file-input').value = '';
+            showStep('pn-img-step-select');
+            showError(msg);
+        }
+
         function doUploadCropped() {
-            var cb = cropBox;
-            var outCanvas = document.createElement('canvas');
-            outCanvas.width  = Math.round(cb.w);
-            outCanvas.height = Math.round(cb.h);
-            outCanvas.getContext('2d').drawImage(origImg, cb.x, cb.y, cb.w, cb.h, 0, 0, cb.w, cb.h);
-            var outMime    = origImgIsPng ? 'image/png'  : 'image/jpeg';
-            var outQuality = origImgIsPng ? undefined    : 0.88;
-            outCanvas.toBlob(function(blob) {
-                if (blob.size > 348836) {
-                    resizeImageToLimit(blob, 348836, doUpload, function(err) {
-                        showStep('pn-img-step-select');
-                        showError(err);
-                    }, origImgIsPng);
-                } else {
-                    doUpload(blob);
-                }
-            }, outMime, outQuality);
+            showStep('pn-img-step-uploading');
+            orkPrepareImage(origFile, { crop: cropBox, source: origImg }, doUpload, failUpload);
         }
 
         function doUpload(blob) {
-            showStep('pn-img-step-uploading');
+            var isPhoto = imgType === 'photo';
             var fd = new FormData();
-            fd.append('Update', 'Update Media');
-            var outName = origImgIsPng ? 'image.png' : 'image.jpg';
-            fd.append(imgType === 'photo' ? 'PlayerImage' : 'Heraldry', blob, outName);
-            fetch(UPLOAD_URL, { method: 'POST', body: fd })
+            fd.append(isPhoto ? 'Image' : 'Heraldry', blob, orkImageFileName(origFile.name, blob));
+            fetch(UPLOAD_URL + (isPhoto ? 'setimage' : 'setheraldry'), { method: 'POST', body: fd })
                 .then(function(resp) {
                     if (!resp.ok) throw new Error('Server returned ' + resp.status);
-                    showStep('pn-img-step-success');
-                    setTimeout(function() { window.location.reload(); }, 1400);
+                    return resp.json();
+                })
+                .then(function(result) {
+                    if (result && result.status === 0) {
+                        showStep('pn-img-step-success');
+                        setTimeout(function() { window.location.reload(); }, 1400);
+                    } else {
+                        failUpload((result && result.error) ? result.error : 'Upload failed.');
+                    }
                 })
                 .catch(function(err) {
-                    showStep('pn-img-step-select');
-                    showError('Upload failed: ' + err.message);
+                    failUpload('Upload failed: ' + err.message);
                 });
         }
 
@@ -4977,12 +5038,14 @@ $(document).ready(function() {
     var UIR_JS     = KnConfig.uir;
     var KINGDOM_ID = KnConfig.kingdomId;
     var playerTimer;
+    var knPhotoBusy = false;
     var knRecRanks = {};
 
     function gid(id) { return document.getElementById(id); }
 
     function checkRequired() {
-        var ok = !!gid('kn-rec-player-id').value
+        var ok = !knPhotoBusy
+              && !!gid('kn-rec-player-id').value
               && !!gid('kn-rec-award-select').value
               && !!gid('kn-rec-reason').value.trim();
         gid('kn-rec-submit').disabled = !ok;
@@ -5048,6 +5111,7 @@ $(document).ready(function() {
     }
     gid('kn-rec-player-text').addEventListener('input', function() {
         gid('kn-rec-player-id').value = '';
+        if (window.ornAwardPhotos) window.ornAwardPhotos.setRecipient('kn-rec', null);
         knMoRecheck(0);
         checkRequired();
         var term = this.value.trim();
@@ -5074,6 +5138,7 @@ $(document).ready(function() {
         gid('kn-rec-player-text').value = decodeURIComponent(item.dataset.name);
         gid('kn-rec-player-id').value   = item.dataset.id;
         this.classList.remove('pk-ac-open');
+        if (window.ornAwardPhotos) window.ornAwardPhotos.setRecipient('kn-rec', { MundaneId: item.dataset.id, Persona: decodeURIComponent(item.dataset.name) });
         knMoRecheck(item.dataset.id);
         knRecRanks = {};
         fetch(UIR_JS + 'PlayerAjax/player/' + item.dataset.id + '/awardranks')
@@ -5105,6 +5170,7 @@ $(document).ready(function() {
         gid('kn-rec-rank-pills').innerHTML  = '';
         gid('kn-rec-reason').value          = '';
         gid('kn-rec-char-count').textContent = '400 characters remaining';
+        if (window.ornAwardPhotos) window.ornAwardPhotos.resetField('kn-rec');
         var knAnonEl = gid('kn-rec-anon'); if (knAnonEl) knAnonEl.checked = false;
         var knMoEl = gid('kn-rec-monarchy'); if (knMoEl) knMoEl.checked = false;
         knMoRecheck(0);
@@ -5124,6 +5190,7 @@ $(document).ready(function() {
     gid('kn-rec-overlay').addEventListener('click', function(e) { if (e.target === this) knCloseRecModal(); });
 
     gid('kn-rec-submit').addEventListener('click', function() {
+        if (window.ornAwardPhotos && !window.ornAwardPhotos.checkField('kn-rec')) return;
         var errEl = gid('kn-rec-error');
         var btn   = this;
         errEl.style.display = 'none';
@@ -5136,6 +5203,7 @@ $(document).ready(function() {
         var anonEl = gid('kn-rec-anon');
         if (anonEl && anonEl.checked) fd.append('Anonymous', 1);
         var moEl = gid('kn-rec-monarchy'); if (moEl && moEl.checked) fd.append('MonarchyOnly', '1');
+        var photo = window.ornAwardPhotos ? window.ornAwardPhotos.field('kn-rec') : null;
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         fetch(UIR_JS + 'KingdomAjax/kingdom/' + KINGDOM_ID + '/addrecommendation', { method: 'POST', body: fd })
@@ -5155,7 +5223,19 @@ $(document).ready(function() {
                     var knMoElS = gid('kn-rec-monarchy'); if (knMoElS) knMoElS.checked = false;
                     knMoRecheck(0);
                     knRecRanks = {};
-                    setTimeout(function() { gid('kn-rec-success').style.display = 'none'; }, 3000);
+                    var done = function(ok) {
+                        knPhotoBusy = false;
+                        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
+                        checkRequired();
+                        if (ok) setTimeout(function() { gid('kn-rec-success').style.display = 'none'; }, 3000);
+                    };
+                    if (window.ornAwardPhotos) window.ornAwardPhotos.resetField('kn-rec');
+                    if (photo) {
+                        knPhotoBusy = true;
+                        ornAttachRecPhoto('kn-rec', photo, data.recId, done);
+                    } else {
+                        done(true);
+                    }
                 } else {
                     errEl.textContent = data.error || 'Save failed.';
                     errEl.style.display = 'block';
@@ -5166,6 +5246,10 @@ $(document).ready(function() {
                 errEl.style.display = 'block';
             })
             .finally(function() {
+                if (knPhotoBusy) {
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading photo…';
+                    return;
+                }
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
                 checkRequired();
@@ -7686,7 +7770,7 @@ window.bannerConfirm = (function() {
 
                 function doUpload(blob) {
                     var fd = new FormData();
-                    fd.append('Heraldry', blob, file.name);
+                    fd.append('Heraldry', blob, orkImageFileName(file.name, blob));
                     fetch(UPLOAD_URL, { method: 'POST', body: fd })
                         .then(function(r) { return r.json(); })
                         .then(function(r) {
@@ -7695,28 +7779,22 @@ window.bannerConfirm = (function() {
                                 setTimeout(function() { window.location.reload(); }, 1200);
                             } else {
                                 if (sel) sel.style.display = '';
-                                alert((r && r.error) ? r.error : 'Upload failed. Please try again.');
+                                orkAlert((r && r.error) ? r.error : 'Upload failed. Please try again.');
                             }
                         })
                         .catch(function() {
                             if (upl) upl.style.display = 'none';
                             if (sel) sel.style.display = '';
-                            alert('Request failed. Please try again.');
+                            orkAlert('Request failed. Please try again.');
                         });
                 }
 
                 trimTransparentEdges(file, function(trimmed) {
-                    file = trimmed;
-                    if (file.size > 348836) {
-                        var isPng = (file.type === 'image/png');
-                        resizeImageToLimit(file, 348836, doUpload, function(errMsg) {
-                            if (upl) upl.style.display = 'none';
-                            if (sel) sel.style.display = '';
-                            alert(errMsg || 'Could not resize image. Please choose a smaller file.');
-                        }, isPng);
-                    } else {
-                        doUpload(file);
-                    }
+                    orkPrepareImage(trimmed, {}, doUpload, function(errMsg) {
+                        if (upl) upl.style.display = 'none';
+                        if (sel) sel.style.display = '';
+                        orkAlert(errMsg);
+                    });
                 });
             });
         }
@@ -8908,12 +8986,14 @@ $(document).ready(function() {
     var PARK_ID     = PkConfig.parkId;
     var SEARCH_URL  = PkConfig.httpService + 'Search/SearchService.php';
     var playerTimer;
+    var pkPhotoBusy = false;
     var pkRecRanks  = {};
 
     function gid(id) { return document.getElementById(id); }
 
     function checkRequired() {
-        var ok = !!gid('pk-rec-player-id').value
+        var ok = !pkPhotoBusy
+              && !!gid('pk-rec-player-id').value
               && !!gid('pk-rec-award-select').value
               && !!gid('pk-rec-reason').value.trim();
         gid('pk-rec-submit').disabled = !ok;
@@ -8981,6 +9061,7 @@ $(document).ready(function() {
     }
     gid('pk-rec-player-text').addEventListener('input', function() {
         gid('pk-rec-player-id').value = '';
+        if (window.ornAwardPhotos) window.ornAwardPhotos.setRecipient('pk-rec', null);
         pkMoRecheck(0);
         checkRequired();
         var term = this.value.trim();
@@ -9007,6 +9088,7 @@ $(document).ready(function() {
         gid('pk-rec-player-text').value = decodeURIComponent(item.dataset.name);
         gid('pk-rec-player-id').value   = item.dataset.id;
         this.classList.remove('pk-ac-open');
+        if (window.ornAwardPhotos) window.ornAwardPhotos.setRecipient('pk-rec', { MundaneId: item.dataset.id, Persona: decodeURIComponent(item.dataset.name) });
         pkMoRecheck(item.dataset.id);
         pkRecRanks = {};
         fetch(UIR_JS + 'PlayerAjax/player/' + item.dataset.id + '/awardranks')
@@ -9038,6 +9120,7 @@ $(document).ready(function() {
         gid('pk-rec-rank-pills').innerHTML  = '';
         gid('pk-rec-reason').value          = '';
         gid('pk-rec-char-count').textContent = '400 characters remaining';
+        if (window.ornAwardPhotos) window.ornAwardPhotos.resetField('pk-rec');
         var pkAnonEl = gid('pk-rec-anon'); if (pkAnonEl) pkAnonEl.checked = false;
         var pkMoEl = gid('pk-rec-monarchy'); if (pkMoEl) pkMoEl.checked = false;
         pkMoRecheck(0);
@@ -9061,6 +9144,7 @@ $(document).ready(function() {
     gid('pk-rec-overlay').addEventListener('click', function(e) { if (e.target === this) pkCloseRecModal(); });
 
     gid('pk-rec-submit').addEventListener('click', function() {
+        if (window.ornAwardPhotos && !window.ornAwardPhotos.checkField('pk-rec')) return;
         var errEl   = gid('pk-rec-error');
         var warnEl  = gid('pk-rec-warn');
         var btn     = this;
@@ -9079,6 +9163,7 @@ $(document).ready(function() {
             var anonEl = gid('pk-rec-anon');
             if (anonEl && anonEl.checked) fd.append('Anonymous', 1);
             var moEl = gid('pk-rec-monarchy'); if (moEl && moEl.checked) fd.append('MonarchyOnly', '1');
+            var photo = window.ornAwardPhotos ? window.ornAwardPhotos.field('pk-rec') : null;
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
             if (warnEl) warnEl.style.display = 'none';
@@ -9100,7 +9185,19 @@ $(document).ready(function() {
                         var pkMoElS = gid('pk-rec-monarchy'); if (pkMoElS) pkMoElS.checked = false;
                         pkMoRecheck(0);
                         pkRecRanks = {};
-                        setTimeout(function() { gid('pk-rec-success').style.display = 'none'; }, 3000);
+                        var done = function(ok) {
+                            pkPhotoBusy = false;
+                            btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
+                            checkRequired();
+                            if (ok) setTimeout(function() { gid('pk-rec-success').style.display = 'none'; }, 3000);
+                        };
+                        if (window.ornAwardPhotos) window.ornAwardPhotos.resetField('pk-rec');
+                        if (photo) {
+                            pkPhotoBusy = true;
+                            ornAttachRecPhoto('pk-rec', photo, data.recId, done);
+                        } else {
+                            done(true);
+                        }
                     } else {
                         errEl.textContent = data.error || 'Save failed.';
                         errEl.style.display = '';
@@ -9111,6 +9208,10 @@ $(document).ready(function() {
                     errEl.style.display = '';
                 })
                 .finally(function() {
+                    if (pkPhotoBusy) {
+                        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading photo…';
+                        return;
+                    }
                     btn.disabled = false;
                     btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
                     checkRequired();
@@ -13680,7 +13781,11 @@ function setupPronounPicker(cfg) {
                 dataType:    'json',
                 success: function(r) {
                     if (r && r.status === 0 && r.mundaneId) {
-                        window.location.href = KnConfig.uir + 'Player/profile/' + r.mundaneId;
+                        var profile = KnConfig.uir + 'Player/profile/' + r.mundaneId;
+                        if (!r.warning) { window.location.href = profile; return; }
+                        orkConfirm('The player was created, but a file was not saved. ' + r.warning, function() {
+                            window.location.href = profile;
+                        }, { title: 'Player created', okLabel: 'View player', alertMode: true, danger: false });
                     } else {
                         btn.disabled = false;
                         showFeedback(feedback, (r && r.error) ? r.error : 'Create failed.', false);
@@ -13788,7 +13893,11 @@ function setupPronounPicker(cfg) {
                 dataType:    'json',
                 success: function(r) {
                     if (r && r.status === 0 && r.mundaneId) {
-                        window.location.href = PkConfig.uir + 'Player/profile/' + r.mundaneId;
+                        var profile = PkConfig.uir + 'Player/profile/' + r.mundaneId;
+                        if (!r.warning) { window.location.href = profile; return; }
+                        orkConfirm('The player was created, but a file was not saved. ' + r.warning, function() {
+                            window.location.href = profile;
+                        }, { title: 'Player created', okLabel: 'View player', alertMode: true, danger: false });
                     } else {
                         btn.disabled = false;
                         showFeedback(feedback, (r && r.error) ? r.error : 'Create failed.', false);
@@ -16579,7 +16688,7 @@ window.pnCloseUnitCreateModal = function() {
 
                 function doUpload(blob) {
                     var fd = new FormData();
-                    fd.append('Heraldry', blob, file.name);
+                    fd.append('Heraldry', blob, orkImageFileName(file.name, blob));
                     fetch(UPLOAD_URL, { method: 'POST', body: fd })
                         .then(function(r) { return r.json(); })
                         .then(function(r) {
@@ -16589,28 +16698,22 @@ window.pnCloseUnitCreateModal = function() {
                                 setTimeout(function() { window.location.reload(); }, 1200);
                             } else {
                                 if (sel) sel.style.display = '';
-                                alert((r && r.error) ? r.error : 'Upload failed. Please try again.');
+                                orkAlert((r && r.error) ? r.error : 'Upload failed. Please try again.');
                             }
                         })
                         .catch(function() {
                             if (upl) upl.style.display = 'none';
                             if (sel) sel.style.display = '';
-                            alert('Request failed. Please try again.');
+                            orkAlert('Request failed. Please try again.');
                         });
                 }
 
                 trimTransparentEdges(file, function(trimmed) {
-                    file = trimmed;
-                    if (file.size > 348836) {
-                        var isPng = (file.type === 'image/png');
-                        resizeImageToLimit(file, 348836, doUpload, function(errMsg) {
-                            if (upl) upl.style.display = 'none';
-                            if (sel) sel.style.display = '';
-                            alert(errMsg || 'Could not resize image. Please choose a smaller file.');
-                        }, isPng);
-                    } else {
-                        doUpload(file);
-                    }
+                    orkPrepareImage(trimmed, {}, doUpload, function(errMsg) {
+                        if (upl) upl.style.display = 'none';
+                        if (sel) sel.style.display = '';
+                        orkAlert(errMsg);
+                    });
                 });
             });
         }
@@ -17413,8 +17516,9 @@ window.pnCloseUnitCreateModal = function() {
     if (typeof EvConfig === 'undefined' || !EvConfig.canManage) return;
     var UPLOAD_URL = EvConfig.uir + 'EventAjax/heraldry/' + EvConfig.eventId + '/update';
     var REMOVE_URL = EvConfig.uir + 'EventAjax/heraldry/' + EvConfig.eventId + '/remove';
-    var origImg      = null;
-    var origImgIsPng = false;
+    var origFile = null; // the chosen File, never resized before cropping
+    var origImg  = null;
+    var preview  = null; // origImg at display size, so dragging stays quick
     var cropBox   = null;
     var dispScale = 1;
     var cropBound = null;
@@ -17473,36 +17577,22 @@ window.pnCloseUnitCreateModal = function() {
             this.value = '';
             return;
         }
-        origImgIsPng = (ext === 'png' || file.type === 'image/png');
         var er = gid('ev-img-error'); if (er) er.style.display = 'none';
 
-        function loadIntoModal(blob) {
-            var url = URL.createObjectURL(blob);
-            var img = new Image();
-            img.onload = function() {
-                URL.revokeObjectURL(url);
-                origImg = img;
-                initCrop();
-                showStep('ev-img-step-crop');
-            };
-            img.onerror = function() {
-                URL.revokeObjectURL(url);
-                showError('Could not load image. Please try a different file.');
-            };
-            img.src = url;
-        }
-
-        if (file.size > 348836) {
-            var isPng = (file.type === 'image/png');
-            var rn = gid('ev-img-resize-notice'); if (rn) rn.textContent = 'Resizing…';
-            resizeImageToLimit(file, 348836, function(blob) {
-                var rn2 = gid('ev-img-resize-notice');
-                if (rn2) rn2.textContent = 'Auto-resized to ' + Math.round(blob.size / 1024) + ' KB';
-                loadIntoModal(blob);
-            }, function(errMsg) { showError(errMsg); }, isPng);
-        } else {
-            loadIntoModal(file);
-        }
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function() {
+            URL.revokeObjectURL(url);
+            origFile = file;
+            origImg = img;
+            initCrop();
+            showStep('ev-img-step-crop');
+        };
+        img.onerror = function() {
+            URL.revokeObjectURL(url);
+            showError('Could not load image. Please try a different file.');
+        };
+        img.src = url;
     });
 
     function initCrop() {
@@ -17514,9 +17604,12 @@ window.pnCloseUnitCreateModal = function() {
         canvas.width  = Math.round(img.width  * scale);
         canvas.height = Math.round(img.height * scale);
         dispScale = scale;
-        var inX = Math.round(img.width  * 0.01);
-        var inY = Math.round(img.height * 0.01);
-        cropBox = { x: inX, y: inY, w: img.width - inX * 2, h: img.height - inY * 2 };
+        preview = document.createElement('canvas');
+        preview.width = canvas.width;
+        preview.height = canvas.height;
+        preview.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        // Whole image to start, so an untouched crop uploads the file as it is
+        cropBox = { x: 0, y: 0, w: img.width, h: img.height };
         drawCrop();
         bindCropEvents(canvas);
     }
@@ -17528,7 +17621,7 @@ window.pnCloseUnitCreateModal = function() {
         var cx = Math.round(cb.x * sc), cy = Math.round(cb.y * sc);
         var cw = Math.round(cb.w * sc), ch = Math.round(cb.h * sc);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(origImg, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(preview, 0, 0);
         ctx.fillStyle = 'rgba(0,0,0,0.52)';
         ctx.fillRect(0, 0, canvas.width, cy);
         ctx.fillRect(0, cy + ch, canvas.width, canvas.height - cy - ch);
@@ -17550,8 +17643,11 @@ window.pnCloseUnitCreateModal = function() {
         ctx.strokeStyle = 'rgba(0,0,0,0.25)';
         ctx.lineWidth = 1;
         [[cx, cy], [cx + cw, cy], [cx, cy + ch], [cx + cw, cy + ch]].forEach(function(pt) {
-            ctx.fillRect(pt[0] - hs/2, pt[1] - hs/2, hs, hs);
-            ctx.strokeRect(pt[0] - hs/2, pt[1] - hs/2, hs, hs);
+            // kept inside the canvas when the crop reaches its edge
+            var hx = Math.max(0, Math.min(canvas.width  - hs, pt[0] - hs/2));
+            var hy = Math.max(0, Math.min(canvas.height - hs, pt[1] - hs/2));
+            ctx.fillRect(hx, hy, hs, hs);
+            ctx.strokeRect(hx, hy, hs, hs);
         });
     }
 
@@ -17633,30 +17729,20 @@ window.pnCloseUnitCreateModal = function() {
         window.addEventListener('touchend',   onUp);
     }
 
+    function failUpload(msg) {
+        var fi = gid('ev-img-file-input'); if (fi) fi.value = '';
+        showStep('ev-img-step-select');
+        showError(msg);
+    }
+
     function doUploadCropped() {
-        var cb = cropBox;
-        var outCanvas = document.createElement('canvas');
-        outCanvas.width  = Math.round(cb.w);
-        outCanvas.height = Math.round(cb.h);
-        outCanvas.getContext('2d').drawImage(origImg, cb.x, cb.y, cb.w, cb.h, 0, 0, cb.w, cb.h);
-        var outMime = origImgIsPng ? 'image/png' : 'image/jpeg';
-        var outQuality = origImgIsPng ? 1 : 0.88;
-        outCanvas.toBlob(function(blob) {
-            if (blob.size > 348836) {
-                resizeImageToLimit(blob, 348836, doUpload, function(err) {
-                    showStep('ev-img-step-select');
-                    showError(err);
-                }, origImgIsPng);
-            } else {
-                doUpload(blob);
-            }
-        }, outMime, outQuality);
+        showStep('ev-img-step-uploading');
+        orkPrepareImage(origFile, { crop: cropBox, source: origImg }, doUpload, failUpload);
     }
 
     function doUpload(blob) {
-        showStep('ev-img-step-uploading');
         var fd = new FormData();
-        fd.append('Heraldry', blob, 'image.jpg');
+        fd.append('Heraldry', blob, orkImageFileName(origFile.name, blob));
         fetch(UPLOAD_URL, { method: 'POST', body: fd })
             .then(function(resp) {
                 if (!resp.ok) throw new Error('Server returned ' + resp.status);
@@ -17667,13 +17753,11 @@ window.pnCloseUnitCreateModal = function() {
                     showStep('ev-img-step-success');
                     setTimeout(function() { window.location.reload(); }, 1400);
                 } else {
-                    showStep('ev-img-step-select');
-                    showError((result && result.error) ? result.error : 'Upload failed.');
+                    failUpload((result && result.error) ? result.error : 'Upload failed.');
                 }
             })
             .catch(function(err) {
-                showStep('ev-img-step-select');
-                showError('Upload failed: ' + err.message);
+                failUpload('Upload failed: ' + err.message);
             });
     }
 
@@ -17707,7 +17791,7 @@ function recsCellText(td) {
     // the ellipsis "… […]" span — jQuery .text() still reads display:none text,
     // so the full pk-rec-notes-full content comes through automatically.
     var $c = $(td).clone();
-    $c.find('button, .pk-rec-notes-ellipsis').remove();
+    $c.find('button, .pk-rec-notes-ellipsis, .pn-rec-photos').remove();
     return $c.text().replace(/\s+/g, ' ').trim();
 }
 // ---- Shared DataTables helpers (ORK standard toolbar + CSV) ----
@@ -17879,12 +17963,29 @@ window.recsExportPrint = function(dt, title) {
             var pop = infoBtn.parentElement.querySelector('.kn-rec-filter-popover');
             var isOpen = pop.classList.contains('kn-pop-open');
             document.querySelectorAll('.kn-rec-filter-popover.kn-pop-open').forEach(function(p) { p.classList.remove('kn-pop-open'); });
-            if (!isOpen) pop.classList.add('kn-pop-open');
+            if (!isOpen) {
+                pop.classList.add('kn-pop-open');
+                // position:fixed so no overflow:hidden ancestor (cards, tab panels) can clip it;
+                // clamped to the viewport so it never runs off the right edge on narrow screens.
+                var vw = document.documentElement.clientWidth, w = Math.min(300, vw - 24);
+                var r = infoBtn.getBoundingClientRect();
+                pop.style.position = 'fixed';
+                pop.style.boxSizing = 'border-box';
+                pop.style.width = w + 'px';
+                pop.style.top = (r.bottom + 6) + 'px';
+                pop.style.left = Math.max(12, Math.min(r.left, vw - w - 12)) + 'px';
+            }
             return;
         }
         if (!e.target.closest('.kn-rec-filter-info')) {
             document.querySelectorAll('.kn-rec-filter-popover.kn-pop-open').forEach(function(p) { p.classList.remove('kn-pop-open'); });
         }
+    });
+    // Fixed-position popover would drift from its button on scroll/resize: close it.
+    ['scroll', 'resize'].forEach(function(ev) {
+        window.addEventListener(ev, function() {
+            document.querySelectorAll('.kn-rec-filter-popover.kn-pop-open').forEach(function(p) { p.classList.remove('kn-pop-open'); });
+        }, true);
     });
 })();
 
@@ -19120,10 +19221,9 @@ var EV_TICKET_ICON = 'fas fa-ticket-alt';
     };
 })();
 
-// ---- Event Banner upload + config (mirrors heraldry, resizes to 1MB) ----
+// ---- Event Banner upload + config (mirrors heraldry) ----
 (function() {
     if (typeof EvConfig === 'undefined' || !EvConfig.canManage) return;
-    var BANNER_BYTE_LIMIT = 1024 * 1024; // 1 MB
     var UPLOAD_URL = EvConfig.uir + 'EventAjax/banner/' + EvConfig.eventId + '/update';
     var REMOVE_URL = EvConfig.uir + 'EventAjax/banner/' + EvConfig.eventId + '/remove';
     var CONFIG_URL = EvConfig.uir + 'EventAjax/banner/' + EvConfig.eventId + '/config';
@@ -19478,21 +19578,16 @@ var EV_TICKET_ICON = 'fas fa-ticket-alt';
             });
             return;
         }
-        // Fresh upload path: send the source blob untouched along with the
-        // chosen offsets. Server stores the file as-is (no re-encode here);
-        // resizeImageToLimit will downscale only if it exceeds 1 MB.
+        // Fresh upload path: the file goes up with the chosen offsets, resized
+        // here only if it is over the upload limit.
         var blob = posState.sourceBlob;
-        var isPng = posState.isPng;
-        function send(b) { doUpload(b, isPng, offX, offY); }
-        if (blob.size > BANNER_BYTE_LIMIT) {
-            if (resizeNote) resizeNote.textContent = 'Resizing…';
-            resizeImageToLimit(blob, BANNER_BYTE_LIMIT, send, function(err) {
-                posConfirmBtn.disabled = false;
-                showPosError(err);
-            }, isPng);
-        } else {
-            send(blob);
-        }
+        if (resizeNote && blob.size > ORK_IMAGE_LIMIT) resizeNote.textContent = 'Resizing…';
+        orkPrepareImage(blob, { maxEdge: 2400 }, function(b) {
+            doUpload(b, b.type ? b.type === 'image/png' : posState.isPng, offX, offY);
+        }, function(err) {
+            posConfirmBtn.disabled = false;
+            showPosError(err);
+        });
     });
 
     fileInput.addEventListener('change', function() {
@@ -20134,7 +20229,6 @@ window.orkEnsureGoogleMaps = (function() {
         document.body.style.overflow = '';
     };
 
-    var BANNER_BYTE_LIMIT = 1024 * 1024; // 1 MB
     var UPLOAD_URL = PkBannerConfig.uir + 'ParkAjax/banner/' + PkBannerConfig.entityId + '/update';
     var REMOVE_URL = PkBannerConfig.uir + 'ParkAjax/banner/' + PkBannerConfig.entityId + '/remove';
     var CONFIG_URL = PkBannerConfig.uir + 'ParkAjax/banner/' + PkBannerConfig.entityId + '/config';
@@ -20474,21 +20568,16 @@ window.orkEnsureGoogleMaps = (function() {
             });
             return;
         }
-        // Fresh upload path: send the source blob untouched along with the
-        // chosen offsets. Server stores the file as-is (no re-encode here);
-        // resizeImageToLimit will downscale only if it exceeds 1 MB.
+        // Fresh upload path: the file goes up with the chosen offsets, resized
+        // here only if it is over the upload limit.
         var blob = posState.sourceBlob;
-        var isPng = posState.isPng;
-        function send(b) { doUpload(b, isPng, offX, offY); }
-        if (blob.size > BANNER_BYTE_LIMIT) {
-            if (resizeNote) resizeNote.textContent = 'Resizing…';
-            resizeImageToLimit(blob, BANNER_BYTE_LIMIT, send, function(err) {
-                posConfirmBtn.disabled = false;
-                showPosError(err);
-            }, isPng);
-        } else {
-            send(blob);
-        }
+        if (resizeNote && blob.size > ORK_IMAGE_LIMIT) resizeNote.textContent = 'Resizing…';
+        orkPrepareImage(blob, { maxEdge: 2400 }, function(b) {
+            doUpload(b, b.type ? b.type === 'image/png' : posState.isPng, offX, offY);
+        }, function(err) {
+            posConfirmBtn.disabled = false;
+            showPosError(err);
+        });
     });
 
     fileInput.addEventListener('change', function() {
@@ -20537,7 +20626,6 @@ window.orkEnsureGoogleMaps = (function() {
         document.body.style.overflow = '';
     };
 
-    var BANNER_BYTE_LIMIT = 1024 * 1024; // 1 MB
     var UPLOAD_URL = KnBannerConfig.uir + 'KingdomAjax/banner/' + KnBannerConfig.entityId + '/update';
     var REMOVE_URL = KnBannerConfig.uir + 'KingdomAjax/banner/' + KnBannerConfig.entityId + '/remove';
     var CONFIG_URL = KnBannerConfig.uir + 'KingdomAjax/banner/' + KnBannerConfig.entityId + '/config';
@@ -20877,21 +20965,16 @@ window.orkEnsureGoogleMaps = (function() {
             });
             return;
         }
-        // Fresh upload path: send the source blob untouched along with the
-        // chosen offsets. Server stores the file as-is (no re-encode here);
-        // resizeImageToLimit will downscale only if it exceeds 1 MB.
+        // Fresh upload path: the file goes up with the chosen offsets, resized
+        // here only if it is over the upload limit.
         var blob = posState.sourceBlob;
-        var isPng = posState.isPng;
-        function send(b) { doUpload(b, isPng, offX, offY); }
-        if (blob.size > BANNER_BYTE_LIMIT) {
-            if (resizeNote) resizeNote.textContent = 'Resizing…';
-            resizeImageToLimit(blob, BANNER_BYTE_LIMIT, send, function(err) {
-                posConfirmBtn.disabled = false;
-                showPosError(err);
-            }, isPng);
-        } else {
-            send(blob);
-        }
+        if (resizeNote && blob.size > ORK_IMAGE_LIMIT) resizeNote.textContent = 'Resizing…';
+        orkPrepareImage(blob, { maxEdge: 2400 }, function(b) {
+            doUpload(b, b.type ? b.type === 'image/png' : posState.isPng, offX, offY);
+        }, function(err) {
+            posConfirmBtn.disabled = false;
+            showPosError(err);
+        });
     });
 
     fileInput.addEventListener('change', function() {
@@ -20940,7 +21023,6 @@ window.orkEnsureGoogleMaps = (function() {
         document.body.style.overflow = '';
     };
 
-    var BANNER_BYTE_LIMIT = 1024 * 1024; // 1 MB
     var UPLOAD_URL = PnBannerConfig.uir + 'PlayerAjax/banner/' + PnBannerConfig.entityId + '/update';
     var REMOVE_URL = PnBannerConfig.uir + 'PlayerAjax/banner/' + PnBannerConfig.entityId + '/remove';
     var CONFIG_URL = PnBannerConfig.uir + 'PlayerAjax/banner/' + PnBannerConfig.entityId + '/config';
@@ -21286,21 +21368,16 @@ window.orkEnsureGoogleMaps = (function() {
             });
             return;
         }
-        // Fresh upload path: send the source blob untouched along with the
-        // chosen offsets. Server stores the file as-is (no re-encode here);
-        // resizeImageToLimit will downscale only if it exceeds 1 MB.
+        // Fresh upload path: the file goes up with the chosen offsets, resized
+        // here only if it is over the upload limit.
         var blob = posState.sourceBlob;
-        var isPng = posState.isPng;
-        function send(b) { doUpload(b, isPng, offX, offY); }
-        if (blob.size > BANNER_BYTE_LIMIT) {
-            if (resizeNote) resizeNote.textContent = 'Resizing…';
-            resizeImageToLimit(blob, BANNER_BYTE_LIMIT, send, function(err) {
-                posConfirmBtn.disabled = false;
-                showPosError(err);
-            }, isPng);
-        } else {
-            send(blob);
-        }
+        if (resizeNote && blob.size > ORK_IMAGE_LIMIT) resizeNote.textContent = 'Resizing…';
+        orkPrepareImage(blob, { maxEdge: 2400 }, function(b) {
+            doUpload(b, b.type ? b.type === 'image/png' : posState.isPng, offX, offY);
+        }, function(err) {
+            posConfirmBtn.disabled = false;
+            showPosError(err);
+        });
     });
 
     fileInput.addEventListener('change', function() {
@@ -21349,7 +21426,6 @@ window.orkEnsureGoogleMaps = (function() {
         document.body.style.overflow = '';
     };
 
-    var BANNER_BYTE_LIMIT = 1024 * 1024; // 1 MB
     var UPLOAD_URL = UnBannerConfig.uir + 'UnitAjax/banner/' + UnBannerConfig.entityId + '/update';
     var REMOVE_URL = UnBannerConfig.uir + 'UnitAjax/banner/' + UnBannerConfig.entityId + '/remove';
     var CONFIG_URL = UnBannerConfig.uir + 'UnitAjax/banner/' + UnBannerConfig.entityId + '/config';
@@ -21689,21 +21765,16 @@ window.orkEnsureGoogleMaps = (function() {
             });
             return;
         }
-        // Fresh upload path: send the source blob untouched along with the
-        // chosen offsets. Server stores the file as-is (no re-encode here);
-        // resizeImageToLimit will downscale only if it exceeds 1 MB.
+        // Fresh upload path: the file goes up with the chosen offsets, resized
+        // here only if it is over the upload limit.
         var blob = posState.sourceBlob;
-        var isPng = posState.isPng;
-        function send(b) { doUpload(b, isPng, offX, offY); }
-        if (blob.size > BANNER_BYTE_LIMIT) {
-            if (resizeNote) resizeNote.textContent = 'Resizing…';
-            resizeImageToLimit(blob, BANNER_BYTE_LIMIT, send, function(err) {
-                posConfirmBtn.disabled = false;
-                showPosError(err);
-            }, isPng);
-        } else {
-            send(blob);
-        }
+        if (resizeNote && blob.size > ORK_IMAGE_LIMIT) resizeNote.textContent = 'Resizing…';
+        orkPrepareImage(blob, { maxEdge: 2400 }, function(b) {
+            doUpload(b, b.type ? b.type === 'image/png' : posState.isPng, offX, offY);
+        }, function(err) {
+            posConfirmBtn.disabled = false;
+            showPosError(err);
+        });
     });
 
     fileInput.addEventListener('change', function() {

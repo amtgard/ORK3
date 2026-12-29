@@ -835,40 +835,21 @@ class Controller_EventAjax extends Controller
         }
 
         if ($action === 'update') {
-            if (empty($_FILES['Heraldry']['tmp_name'])) {
-                echo json_encode(['status' => 1, 'error' => 'No file uploaded.']);
+            $upload = $this->uploaded_file('Heraldry') ?? ['Error' => 'No file uploaded.'];
+            if (isset($upload['Error'])) {
+                echo json_encode(['status' => 1, 'error' => $upload['Error']]);
                 exit;
             }
-            // A7: validate the upload came via a real HTTP file upload (prevents spoofing).
-            if (!is_uploaded_file($_FILES['Heraldry']['tmp_name'])) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid upload.']);
-                exit;
-            }
-            // A7: server-side file size check (max 1 MB).
-            if (($_FILES['Heraldry']['size'] ?? 0) > 1024 * 1024) {
-                echo json_encode(['status' => 1, 'error' => 'File too large (max 1 MB).']);
-                exit;
-            }
-            $tmp  = $_FILES['Heraldry']['tmp_name'];
-            // A7: use exif_imagetype() (magic-byte check) instead of the
-            // browser-supplied MIME type, which is trivially spoofable. Only
-            // JPEG and PNG are supported downstream.
-            $detectedType = exif_imagetype($tmp);
-            if ($detectedType !== IMAGETYPE_JPEG && $detectedType !== IMAGETYPE_PNG) {
-                echo json_encode(['status' => 1, 'error' => 'Only JPEG and PNG images are supported.']);
-                exit;
-            }
-            $mime = ($detectedType === IMAGETYPE_PNG) ? 'image/png' : 'image/jpeg';
             $r = $this->EventPlanning->set_event_heraldry([
                 'Token'            => $this->session->token,
                 'EventId'          => $event_id,
-                'Heraldry'         => base64_encode(file_get_contents($tmp)),
-                'HeraldryMimeType' => $mime,
+                'Heraldry'         => $upload['Data'],
+                'HeraldryMimeType' => $upload['Mime'],
             ]);
             if (isset($r['Status']) && $r['Status'] == 0) {
                 echo json_encode(['status' => 0]);
             } else {
-                echo json_encode(['status' => 1, 'error' => $r['Error'] ?? 'Upload failed.']);
+                echo json_encode(['status' => 1, 'error' => ($r['Detail'] ?? '') ?: ($r['Error'] ?? 'Upload failed.')]);
             }
             exit;
         }

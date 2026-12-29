@@ -20,10 +20,7 @@ class Survey
     public const EDIT_UNAVAILABLE = 'Changing answers is not available on this ORK: its administrators have not set a survey edit secret (SURVEY_EDIT_SECRET).';
 
     /** Upload limits for survey illustrations (spec §3). */
-    private const IMAGE_MAX_BYTES = 2097152;   // 2 MB
-    private const IMAGE_MAX_EDGE  = 1600;      // longest edge after the GD re-encode
     private const IMAGE_SMALL_EDGE = 800;      // longest edge of the phone rendition written beside the master
-    private const IMAGE_MAX_PIXELS = 40000000; // 40 MP: GD needs ~4 bytes/pixel to decode
 
     /** Per-survey image budget; unreferenced images are swept before an upload is refused. */
     public const MAX_IMAGES_PER_SURVEY      = 40;
@@ -2567,8 +2564,8 @@ class Survey
     // -----------------------------------------------------------------------
 
     /**
-     * Store one uploaded illustration: JPEG/PNG only, 2 MB cap, re-encoded through
-     * GD with the longest edge clamped to 1600 px (spec §3, Banner precedent).
+     * Store one uploaded illustration: JPEG/PNG only, checked and re-encoded by
+     * ImageUpload.
      */
     public function imageAdd(int $surveyId, int $uid, string $tmpPath, string $clientName): array
     {
@@ -2579,66 +2576,27 @@ class Survey
         $surveyId = (int) $survey['survey_id'];
         unset($clientName); // the extension comes from the sniff, never the client name
 
-        // is_uploaded_file is the real guard; the CLI escape hatch exists only so the
-        // domain can be exercised from a smoke/integration script (no uploads there).
-        if ($tmpPath === '' || !is_readable($tmpPath) || (!is_uploaded_file($tmpPath) && PHP_SAPI !== 'cli')) {
-            return $this->fail('No file was uploaded.');
+        $upload = ImageUpload::fromFile($tmpPath);
+        if (isset($upload['Error'])) {
+            return $this->fail($upload['Error']);
         }
-        $size = @filesize($tmpPath);
-        if ($size === false || $size <= 0) {
-            return $this->fail('No file was uploaded.');
-        }
-        if ($size > self::IMAGE_MAX_BYTES) {
-            return $this->fail('That image is too large (max 2 MB).');
-        }
-        $detected = @exif_imagetype($tmpPath);
-        if ($detected !== IMAGETYPE_JPEG && $detected !== IMAGETYPE_PNG) {
-            return $this->fail('Only JPEG and PNG images are supported.');
-        }
+        $size   = (int) filesize($tmpPath);
+        $img    = $upload['Image'];
+        $ext    = $upload['Ext'];
+        $width  = imagesx($img);
+        $height = imagesy($img);
 
         // Per-survey budget (#46). Unreferenced images are swept first, so an
         // officer who replaced illustrations many times is not refused for
         // files nothing shows any more.
-        $budget = $this->imageBudgetProblem($surveyId, (int) $size);
+        $budget = $this->imageBudgetProblem($surveyId, $size);
         if ($budget !== '') {
             $this->sweepOrphanImages($surveyId);
-            $budget = $this->imageBudgetProblem($surveyId, (int) $size);
+            $budget = $this->imageBudgetProblem($surveyId, $size);
             if ($budget !== '') {
                 return $this->fail($budget);
             }
         }
-
-        // exif_imagetype sniffs the magic bytes, not the pixel dimensions, and the
-        // 2 MB cap is on the COMPRESSED file: a 40 KB single-colour 30000x30000
-        // PNG decodes to gigabytes and takes the worker with it. Read the header
-        // first and refuse anything GD would not fit in memory.
-        $info = @getimagesize($tmpPath);
-        if (!is_array($info) || empty($info[0]) || empty($info[1])) {
-            return $this->fail('That image could not be read.');
-        }
-        if (((int) $info[0] * (int) $info[1]) > self::IMAGE_MAX_PIXELS) {
-            return $this->fail('That image has too many pixels (max '
-                . (int) (self::IMAGE_MAX_PIXELS / 1000000) . ' megapixels).');
-        }
-
-        $img = ($detected === IMAGETYPE_PNG) ? @imagecreatefrompng($tmpPath) : @imagecreatefromjpeg($tmpPath);
-        if (!$img) {
-            return $this->fail('That image could not be read.');
-        }
-        $width  = imagesx($img);
-        $height = imagesy($img);
-        $longest = max($width, $height);
-        if ($longest > self::IMAGE_MAX_EDGE) {
-            $scale  = self::IMAGE_MAX_EDGE / $longest;
-            $target = imagescale($img, max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale)));
-            if ($target) {
-                imagedestroy($img);
-                $img    = $target;
-                $width  = imagesx($img);
-                $height = imagesy($img);
-            }
-        }
-        $ext = ($detected === IMAGETYPE_PNG) ? 'png' : 'jpg';
 
         $token = $this->newImageToken();
         $ok    = $this->exec('START TRANSACTION') && $this->exec(
@@ -2655,13 +2613,7 @@ class Survey
         $this->ensureImageDir();
         $row  = ['image_id' => $imageId, 'ext' => $ext, 'token' => $token];
         $path = $this->imagePath($row);
-        if ($ext === 'png') {
-            imagealphablending($img, false);
-            imagesavealpha($img, true);
-            $written = @imagepng($img, $path, 6);
-        } else {
-            $written = @imagejpeg($img, $path, 88);
-        }
+        $written = ImageUpload::write($img, $path, $ext, ImageUpload::JPEG_QUALITY, $upload['Bytes'] ?? null);
         // A phone paints this at ~800 CSS px at most on a DPR-2 screen, so write a
         // second, smaller raster beside the master (#11). Best effort: if it does
         // not get written the runner simply serves the master.
@@ -2891,15 +2843,7 @@ class Survey
      */
     public function imageSmallSize(int $width, int $height): ?array
     {
-        $longest = max($width, $height);
-        if ($longest <= 0 || $longest <= self::IMAGE_SMALL_EDGE) {
-            return null;
-        }
-        $scale = self::IMAGE_SMALL_EDGE / $longest;
-        return [
-            'width'  => max(1, (int) round($width * $scale)),
-            'height' => max(1, (int) round($height * $scale)),
-        ];
+        return ImageUpload::smallSize($width, $height, self::IMAGE_SMALL_EDGE);
     }
 
     /**
@@ -2937,18 +2881,8 @@ class Survey
         if ($size === null) {
             return;
         }
-        $small = @imagescale($img, $size['width'], $size['height']);
-        if (!$small) {
-            return;
-        }
-        $path = $this->imageSmallPath($imageRow);
-        if ($this->imageExt($imageRow) === 'png') {
-            imagealphablending($small, false);
-            imagesavealpha($small, true);
-            @imagepng($small, $path, 6);
-        } else {
-            @imagejpeg($small, $path, 82);
-        }
+        $small = ImageUpload::resample($img, $size['width'], $size['height']);
+        ImageUpload::write($small, $this->imageSmallPath($imageRow), $this->imageExt($imageRow), ImageUpload::SMALL_QUALITY);
         imagedestroy($small);
     }
 

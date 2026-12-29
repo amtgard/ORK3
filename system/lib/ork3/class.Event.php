@@ -674,9 +674,17 @@ class Event extends Ork3
             $this->event->save();
         }
 
-        Ork3::$Lib->heraldry->SetEventHeraldry($request);
+        $response = Success($this->event->event_id);
+        if (strlen((string)($request['Heraldry'] ?? '') . ($request['HeraldryUrl'] ?? '')) > 0) {
+            $request['EventId'] = $this->event->event_id;
+            $stored = Ork3::$Lib->heraldry->SetEventHeraldry($request);
+            // The event exists: an error here would invite a second one.
+            if ($stored['Status'] != ServiceErrorIds::Success) {
+                $response['Warning'] = 'Heraldry: ' . ($stored['Detail'] ?: $stored['Error']);
+            }
+        }
 
-        return Success($this->event->event_id);
+        return $response;
     }
 
     public function GetEvents($request)
@@ -1263,6 +1271,9 @@ class Event extends Ork3
         $details  = $hasAddress ? $this->_geocodeCached($request['Address'], $request['City'], $request['Province'], $request['PostalCode']) : false;
         $geocode  = ($details && !empty($details['Geocode'])) ? json_decode($details['Geocode']) : null;
 
+        $oldStart = (string)$this->detail->event_start;
+        $oldEnd = (string)$this->detail->event_end;
+
         // event_id is deliberately NOT reassigned from the request. Editing an
         // occurrence must never re-parent it onto a different event.
         $this->detail->price = $request['Price'];
@@ -1292,15 +1303,79 @@ class Event extends Ork3
         $this->detail->location = $details ? $details['Location'] : null;
         $this->detail->latitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lat : null;
         $this->detail->longitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lng : null;
-        Ork3::$Lib->heraldry->SetEventHeraldry($request);
+        $stored = Ork3::$Lib->heraldry->SetEventHeraldry($request);
+        // The new dates and the schedule move land together or not at all.
+        $this->db->BeginTrans();
         $this->detail->save();
+        if (!$this->_shiftScheduleWithDates((int)$request['EventCalendarDetailId'], $oldStart, $oldEnd, (string)$request['EventStart'], (string)$request['EventEnd'])) {
+            $this->db->RollbackTrans();
+            return InvalidParameter('Could not move the schedule items to the new dates. No changes were saved.');
+        }
+        $this->db->CommitTrans();
         if (valid_id($request['Current'])) {
             logtrace("SetEventDetails", array( 'Token' => $request['Token'], 'EventId' => $request['EventId'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
             $this->SetCurrent(array( 'Token' => $request['Token'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
         }
         logtrace('SetEventDetails', $request);
         Ork3::$Lib->ghettocache->bust_event_search($owning_event_id);
-        return Success();
+        return $this->_after_heraldry($request, $stored);
+    }
+
+    // An edit whose other changes are saved answers with the image failure, if
+    // it sent an image. Without one, the heraldry call's status says nothing.
+    private function _after_heraldry($request, array $stored): array
+    {
+        $sent = strlen((string)($request['Heraldry'] ?? '') . ($request['HeraldryUrl'] ?? '')) > 0;
+        return $sent && $stored['Status'] != ServiceErrorIds::Success ? $stored : Success();
+    }
+
+    /**
+     * Carry an occurrence's schedule items along when its dates move. Each item
+     * keeps its time of day and length; its day follows ork_schedule_day_map()
+     * (same weekday where the new window has one, else the nearest day).
+     * One UPDATE; the caller wraps it with the date save in a transaction.
+     *
+     * @return bool false when the UPDATE failed (caller rolls back)
+     */
+    private function _shiftScheduleWithDates(int $detailId, string $oldStart, string $oldEnd, string $newStart, string $newEnd): bool
+    {
+        $this->db->Clear();
+        $rows = $this->db->DataSet(
+            'SELECT DISTINCT DATE(start_time) AS d FROM ' . DB_PREFIX . 'event_schedule WHERE event_calendardetail_id = ' . $detailId
+        );
+        $days = [];
+        while ($rows && $rows->Next()) {
+            $days[] = (string)$rows->d;
+        }
+        if (!$days) {
+            return true;
+        }
+        $map = ork_schedule_day_map($oldStart, $oldEnd, $newStart, $newEnd, $days);
+        if (!$map) {
+            return true;
+        }
+        $cases = '';
+        $moving = [];
+        foreach ($map as $from => $to) {
+            $delta = (int)(new DateTimeImmutable($from))->diff(new DateTimeImmutable($to))->format('%r%a');
+            if ($delta !== 0) {
+                $cases .= " WHEN '" . $from . "' THEN " . $delta;
+                $moving[] = "'" . $from . "'";
+            }
+        }
+        if (!$moving) {
+            return true;
+        }
+        // MySQL applies SET left to right on the already-updated row, so end_time
+        // goes first: its CASE must still see the item's ORIGINAL start date.
+        $interval = 'INTERVAL CASE DATE(start_time)' . $cases . ' END DAY';
+        $this->db->Clear();
+        return (bool)$this->db->ExecuteChecked(
+            'UPDATE ' . DB_PREFIX . 'event_schedule
+             SET end_time = DATE_ADD(end_time, ' . $interval . '),
+                 start_time = DATE_ADD(start_time, ' . $interval . ')
+             WHERE event_calendardetail_id = ' . $detailId . ' AND DATE(start_time) IN (' . implode(',', $moving) . ')'
+        );
     }
 
     public function DeleteEvent($request)
@@ -1367,10 +1442,10 @@ class Event extends Ork3
                     $this->event->name = $request['Name'];
                 }
                 $this->event->save();
-                Ork3::$Lib->heraldry->SetEventHeraldry($request);
+                $stored = Ork3::$Lib->heraldry->SetEventHeraldry($request);
                 logtrace("SetEvent", array($request, $this->event));
                 Ork3::$Lib->ghettocache->bust_event_search((int) $request['EventId']);
-                return Success();
+                return $this->_after_heraldry($request, $stored);
             } else {
                 return InvalidParameter('Event Id is not a valid id.');
             }

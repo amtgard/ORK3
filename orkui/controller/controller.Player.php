@@ -96,18 +96,11 @@ class Controller_Player extends Controller
                         }
                         break;
                     case 'update':
-                        $pi_imdata = '';
-                        if ($_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                            if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("h_%06d", $id))) {
-                                $h_im = file_get_contents(DIR_TMP . sprintf("h_%06d", $id));
-                                $h_imdata = base64_encode($h_im);
-                            }
-                        }
-                        if ($_FILES['Waiver']['size'] > 0 && Common::supported_mime_types($_FILES['Waiver']['type'])) {
-                            if (move_uploaded_file($_FILES['Waiver']['tmp_name'], DIR_TMP . sprintf("w_%06d", $id))) {
-                                $w_im = file_get_contents(DIR_TMP . sprintf("w_%06d", $id));
-                                $w_imdata = base64_encode($w_im);
-                            }
+                        $heraldry = $this->uploaded_file('Heraldry');
+                        $waiver = $this->uploaded_file('Waiver');
+                        if (isset($heraldry['Error']) || isset($waiver['Error'])) {
+                            $r = InvalidParameter($heraldry['Error'] ?? $waiver['Error']);
+                            break;
                         }
                         $r = $this->Player->update_player(array(
                                 'MundaneId' => $id,
@@ -120,14 +113,11 @@ class Controller_Player extends Controller
                                 'Email' =>  $this->request->Player_index->Email,
                                 'Restricted' =>  $this->request->Player_index->Restricted == 'Restricted' ? 1 : 0,
                                 'Active' =>  $this->request->Player_index->Active == 'Active' ? 1 : 0,
-                                'HasImage' => strlen($pi_imdata),
-                                'Image' => strlen($pi_imdata) > 0 ? $pi_imdata : null,
-                                'ImageMimeType' => strlen($pi_imdata) > 0 ? $_FILES['PlayerImage']['type'] : '',
-                                'Heraldry' => strlen($h_imdata) > 0 ? $h_imdata : null,
-                                'HeraldryMimeType' => strlen($h_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
-                                'Waivered' => strlen($w_imdata),
-                                'Waiver' => strlen($w_imdata) > 0 ? $w_imdata : null,
-                                'WaiverMimeType' => strlen($w_imdata) > 0 ? $_FILES['Waiver']['type'] : '',
+                                'Heraldry' => $heraldry['Data'] ?? null,
+                                'HeraldryMimeType' => $heraldry['Mime'] ?? '',
+                                'Waivered' => $waiver === null ? 0 : 1,
+                                'Waiver' => $waiver['Data'] ?? null,
+                                'WaiverMimeType' => $waiver['Mime'] ?? '',
                                 'Token' => $this->session->token
                             ));
                         if ($this->request->Player_index->Password != $this->request->Player_index->PasswordAgain) {
@@ -396,6 +386,18 @@ class Controller_Player extends Controller
                         ]);
                         $this->request->clear('Player_profile');
                         if ($r['Status'] == 0) {
+                            // Optional photo. The recommendation is already saved, so a
+                            // photo failure is reported without undoing it.
+                            $photoErr = $this->attachRecommendationPhoto((int)($r['RecommendationsId'] ?? 0));
+                            if ($photoErr !== '') {
+                                // Not rec_error: that reopens the Recommend form and
+                                // invites a duplicate. One-shot, shown on the next render.
+                                $this->session->rec_photo_notice = [
+                                    'PlayerId' => (int)$id,
+                                    'Text'     => 'Your recommendation was saved, but the photo could not be added: '
+                                        . rtrim($photoErr, '. ') . '. You can add it from the Recommendations tab.',
+                                ];
+                            }
                             header('Location: ' . UIR . "Player/profile/{$id}");
                             exit;
                         } elseif ($r['Status'] == 5) {
@@ -445,6 +447,15 @@ class Controller_Player extends Controller
                 }
             }
         }
+
+        $this->data['RecPhotoNotice'] = '';
+        $_notice = $this->session->rec_photo_notice;
+        if (is_array($_notice) && ($_notice['PlayerId'] ?? 0) === (int)$id) {
+            $this->data['RecPhotoNotice'] = (string)$_notice['Text'];
+            unset($this->session->rec_photo_notice);
+        }
+
+        $this->data['PortfolioSummary'] = $this->Award->artisan_portfolio_summary((int)$id, $uid);
 
         $this->data['LoggedIn']      = isset($this->session->user_id);
         $this->data['KingdomId']     = $this->session->kingdom_id;
@@ -514,6 +525,12 @@ class Controller_Player extends Controller
             // The Customize link (Scrollery's composer, prefilled from the award) needs
             // issuing rights as well, so it is stamped separately and only where both hold.
             $this->data['Details']['Awards'] = $this->Scrollery->flag_viewer_customizable_awards($this->data['Details']['Awards'], $uid);
+            // Photo count per award row, for the camera button beside the (i).
+            $photoCounts = $this->Award->award_photo_counts(array_column($this->data['Details']['Awards'], 'AwardsId'));
+            foreach ($this->data['Details']['Awards'] as &$awardRow) {
+                $awardRow['PhotoCount'] = (int)($photoCounts[(int)($awardRow['AwardsId'] ?? 0)] ?? 0);
+            }
+            unset($awardRow);
         }
         $this->data['CanMonarchyOnlyRec'] = $uid > 0 && $this->Player->monarchy_only_level($uid, $playerKingdomId, $playerParkId) > 0;
         $this->data['ShowRecsTab']          = $this->Player->profile_recs_visible($uid, $playerKingdomId, $playerParkId);
@@ -716,6 +733,25 @@ class Controller_Player extends Controller
     }
 
 
+    /** Artisan Portfolio: what this player made. Public, no login needed. */
+    public function portfolio($id = null)
+    {
+        $this->template = '../revised-frontend/Playernew_portfolio.tpl';
+
+        $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        $id  = (int)$id;
+
+        $portfolio = $this->Award->artisan_portfolio($id, $uid);
+        if ($portfolio === null) {
+            header('Location: ' . UIR);
+            exit;
+        }
+        $this->data['Portfolio'] = $portfolio;
+        $this->data['LoggedIn']  = $uid > 0;
+        // The tag picker's player search is scoped to the viewer's session kingdom.
+        $this->data['KingdomId'] = $this->session->kingdom_id;
+    }
+
     public function reconcile($id = null)
     {
         $this->template = '../revised-frontend/Playernew_reconcile.tpl';
@@ -802,4 +838,36 @@ class Controller_Player extends Controller
         return false;
     }
 
+    /**
+     * The Recommend form's optional photo, attached to the recommendation just
+     * saved. '' when no file was chosen or it was attached, else why not. The
+     * viewer comes from the session token inside the service; authz (author
+     * only) is enforced there. Like the rest of that form, this plain POST
+     * carries no CSRF token (the AJAX photo endpoints do).
+     */
+    private function attachRecommendationPhoto(int $recId): string
+    {
+        $upload = (isset($_FILES['Photo']) && is_array($_FILES['Photo'])) ? $_FILES['Photo'] : null;
+        if ($upload === null || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return '';
+        }
+        if ($recId <= 0) {
+            return 'could not find the new recommendation';
+        }
+        $photoPost = [
+            'Kind'    => 'rec',
+            'Id'      => $recId,
+            'Caption' => $_POST['PhotoCaption'] ?? '',
+        ];
+        // Sent only when the picker was changed.
+        if (isset($_POST['PhotoArtisans'])) {
+            $photoPost['Artisans'] = $_POST['PhotoArtisans'];
+        }
+        if (isset($_POST['PhotoArtisanNotes'])) {
+            $photoPost['ArtisanNotes'] = $_POST['PhotoArtisanNotes'];
+        }
+        $pr = $this->Award->award_photo_upload($photoPost, $upload, $this->session->token ?? '');
+
+        return (int)($pr['Status'] ?? 1) !== 0 ? (string)($pr['Error'] ?? 'unknown error') : '';
+    }
 }

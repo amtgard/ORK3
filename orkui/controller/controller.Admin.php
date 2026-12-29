@@ -182,11 +182,10 @@ class Controller_Admin extends Controller
             } else {
                 switch ($this->request->Action) {
                     case 'details':
-                        if ($_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                            if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("u_%05d", $unit_id))) {
-                                $h_im = file_get_contents(DIR_TMP . sprintf("u_%05d", $unit_id));
-                                $h_imdata = base64_encode($h_im);
-                            }
+                        $upload = $this->uploaded_file('Heraldry');
+                        if (isset($upload['Error'])) {
+                            $r = InvalidParameter($upload['Error']);
+                            break;
                         }
                         $r = $this->Unit->set_unit_details(array(
                                 'Token' => $this->session->token,
@@ -195,8 +194,8 @@ class Controller_Admin extends Controller
                                 'Description' => $this->request->Admin_unit->Description,
                                 'History' => $this->request->Admin_unit->History,
                                 'Url' => $this->request->Admin_unit->Url,
-                                'Heraldry' => $h_imdata,
-                                'HeraldryMimeType' => $_FILES['Heraldry']['type']
+                                'Heraldry' => $upload['Data'] ?? '',
+                                'HeraldryMimeType' => $upload['Mime'] ?? ''
                             ));
                         break;
                     case 'giveup':
@@ -286,23 +285,16 @@ class Controller_Admin extends Controller
             } elseif (isset($this->request->Admin_editpark)) {
                 switch ($this->request->Action) {
                     case 'details':
-                        if ($_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                            if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("p_%05d", $park_id))) {
-                                $h_im = file_get_contents(DIR_TMP . sprintf("p_%05d", $park_id));
-                                $h_imdata = base64_encode($h_im);
-                            } else {
-                                $Status = array(
-                                    'Status' => 1000,
-                                    'Error' => 'File IO Error',
-                                    'Detail' => 'File could not be moved to .../tmp',
-                                );
-                            }
+                        $upload = $this->uploaded_file('Heraldry');
+                        if (isset($upload['Error'])) {
+                            $Status = InvalidParameter($upload['Error']);
+                            break;
                         }
                         $Status = $this->Park->SetParkDetails(array(
                                 'Token' => $this->session->token,
                                 'ParkId' => $park_id,
-                                'Heraldry' => strlen($h_imdata) ? $h_imdata : '',
-                                'HeraldryMimeType' => strlen($h_imdata) ? $_FILES['Heraldry']['type'] : '',
+                                'Heraldry' => $upload['Data'] ?? '',
+                                'HeraldryMimeType' => $upload['Mime'] ?? '',
                                 'Url' => $this->request->Admin_editpark->Url,
                                 'Address' => $this->request->Admin_editpark->Address,
                                 'City' => $this->request->Admin_editpark->City,
@@ -597,19 +589,7 @@ class Controller_Admin extends Controller
                 exit;
             } else {
                 logtrace("index($p)", $FILES);
-                if ($_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                    if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("e_%05d", $event_id))) {
-                        $h_im = file_get_contents(DIR_TMP . sprintf("e_%05d", $event_id));
-                        $h_imdata = base64_encode($h_im);
-                    } else {
-                        $Status = array(
-                            'Status' => 1000,
-                            'Error' => 'File IO Error',
-                            'Detail' => 'File could not be moved to .../tmp',
-                        );
-                    }
-                }
-                logtrace("index($p)", array($h_im, $h_imdata));
+                $upload = $this->uploaded_file('Heraldry');
                 $edit = array(
                             'Token' => $this->session->token,
                             'EventId' => $event_id,
@@ -619,8 +599,8 @@ class Controller_Admin extends Controller
                             'EventStart' => $this->request->Admin_event->StartDate,
                             'EventEnd' => $this->request->Admin_event->EndDate,
                             'Description' => $this->request->Admin_event->Description,
-                            'Heraldry' => strlen($h_imdata) ? $h_imdata : "",
-                            'HeraldryMimeType' => $_FILES['Heraldry']['type'],
+                            'Heraldry' => $upload['Data'] ?? '',
+                            'HeraldryMimeType' => $upload['Mime'] ?? '',
                             'Url' => $this->request->Admin_event->Url,
                             'UrlName' => $this->request->Admin_event->UrlName,
                             'Address' => $this->request->Admin_event->Address,
@@ -631,7 +611,11 @@ class Controller_Admin extends Controller
                             'MapUrl' => $this->request->Admin_event->MapUrl,
                             'MapUrlName' => $this->request->Admin_event->MapUrlName,
                         );
-                switch ($post) {
+                // A refused upload saves nothing, so the form can be sent again.
+                if (isset($upload['Error'])) {
+                    $r = InvalidParameter($upload['Error']);
+                }
+                switch (isset($upload['Error']) ? '' : $post) {
                     case 'update':
                         $r = $this->Event->update_event(
                             $this->session->token,
@@ -641,8 +625,8 @@ class Controller_Admin extends Controller
                             $this->request->Admin_event->MundaneId,
                             $this->request->Admin_event->UnitId,
                             $this->request->Admin_event->Name,
-                            strlen($h_imdata) ? $h_imdata : "",
-                            $_FILES['Heraldry']['type']
+                            $upload['Data'] ?? '',
+                            $upload['Mime'] ?? ''
                         );
                         break;
                     case 'edit':
@@ -1022,57 +1006,30 @@ class Controller_Admin extends Controller
                                 ));
                         }
                         if ($this->request->Update == 'Update Media') {
-                            if ($_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                                if ((int) $_FILES['Heraldry']['size'] / 1.333 > 465000) {
-                                    $this->data['Error'] = 'Image Error: File size is too large.';
-                                    $r['Status'] = null;
-                                } else {
-                                    if (is_dir(DIR_TMP) && is_writable(DIR_TMP)) {
-                                        if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("h_%06d", $id))) {
-                                            $h_im = file_get_contents(DIR_TMP . sprintf("h_%06d", $id));
-                                            $h_imdata = base64_encode($h_im);
-                                            $this->Player->SetHeraldry(array(
-                                                'MundaneId' => $id,
-                                                'Heraldry' => strlen($h_imdata) > 0 ? $h_imdata : null,
-                                                'HeraldryMimeType' => strlen($h_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
-                                                'Token' => $this->session->token
-                                            ));
-                                        }
-                                    } else {
-                                        die('TMP_DIR is not writable.');
-                                    }
+                            $media = [
+                                ['Heraldry', 'Heraldry', 'SetHeraldry', 'Heraldry'],
+                                ['Waiver', 'Waiver', 'SetWaiver', 'Waiver'],
+                                ['PlayerImage', 'Image', 'SetImage', 'Photo'],
+                            ];
+                            foreach ($media as [$field, $key, $method, $label]) {
+                                $upload = $this->uploaded_file($field);
+                                if ($upload === null) {
+                                    continue;
                                 }
-                            }
-                            if ($_FILES['Waiver']['size'] > 0 && Common::supported_mime_types($_FILES['Waiver']['type'])) {
-                                if (move_uploaded_file($_FILES['Waiver']['tmp_name'], DIR_TMP . sprintf("w_%06d", $id))) {
-                                    $w_im = file_get_contents(DIR_TMP . sprintf("w_%06d", $id));
-                                    $w_imdata = base64_encode($w_im);
-                                    $this->Player->SetWaiver(array(
+                                if (!isset($upload['Error'])) {
+                                    $saved = $this->Player->$method(array(
                                         'MundaneId' => $id,
-                                        'HasImage' => strlen($pi_imdata),
-                                        'Waivered' => strlen($w_imdata),
-                                        'Waiver' => strlen($w_imdata) > 0 ? $w_imdata : null,
-                                        'WaiverMimeType' => strlen($w_imdata) > 0 ? $_FILES['Waiver']['type'] : '',
+                                        'Waivered' => 1,
+                                        $key => $upload['Data'],
+                                        $key . 'MimeType' => $upload['Mime'],
                                         'Token' => $this->session->token
                                     ));
-                                }
-                            }
-                            if ($_FILES['PlayerImage']['size'] > 0 && Common::supported_mime_types($_FILES['PlayerImage']['type'])) {
-                                if ((int) $_FILES['PlayerImage']['size'] * 1.333 > 465000) {
-                                    $this->data['Error'] = 'Image Error: File size is too large.';
-                                    $r['Status'] = null;
-                                } else {
-                                    if (move_uploaded_file($_FILES['PlayerImage']['tmp_name'], DIR_TMP . sprintf("pi_%06d", $id))) {
-                                        $pi_im = file_get_contents(DIR_TMP . sprintf("pi_%06d", $id));
-                                        $pi_imdata = base64_encode($pi_im);
-                                        $this->Player->SetImage(array(
-                                            'MundaneId' => $id,
-                                            'HasImage' => strlen($pi_imdata),
-                                            'Image' => strlen($pi_imdata) > 0 ? $pi_imdata : null,
-                                            'ImageMimeType' => strlen($pi_imdata) > 0 ? $_FILES['PlayerImage']['type'] : '',
-                                            'Token' => $this->session->token
-                                        ));
+                                    if ($saved['Status'] != 0) {
+                                        $upload['Error'] = $saved['Detail'] ?: $saved['Error'];
                                     }
+                                }
+                                if (isset($upload['Error'])) {
+                                    $this->data['Error'] .= $label . ': ' . htmlspecialchars($upload['Error']) . '<br>';
                                 }
                             }
                             if ($_FILES['PlayerFace']['size'] > 0 && Common::supported_mime_types($_FILES['PlayerFace']['type'])) {
@@ -1116,14 +1073,7 @@ class Controller_Admin extends Controller
                                     'DyslexiaFonts' =>  $this->request->Admin_player->DyslexiaFonts == 'DyslexiaFonts' ? 1 : 0,
                                     'Active' =>  $this->request->Admin_player->Active == 'Active' ? 1 : 0,
                                     'ParkMemberSince' => $this->request->Admin_player->ParkMemberSince,
-                                    'HasImage' => strlen($pi_imdata),
-                                    'Image' => strlen($pi_imdata) > 0 ? $pi_imdata : null,
-                                    'ImageMimeType' => strlen($pi_imdata) > 0 ? $_FILES['PlayerImage']['type'] : '',
-                                    'Heraldry' => strlen($h_imdata) > 0 ? $h_imdata : null,
-                                    'HeraldryMimeType' => strlen($h_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
-                                    'Waivered' => $this->request->Admin_player->Waivered == 'Waivered' || strlen($w_imdata),
-                                    'Waiver' => strlen($w_imdata) > 0 ? $w_imdata : null,
-                                    'WaiverMimeType' => strlen($w_imdata) > 0 ? $_FILES['Waiver']['type'] : '',
+                                    'Waivered' => $this->request->Admin_player->Waivered == 'Waivered',
                                     'ReeveQualified' => array_key_exists('ReeveQualified', $_POST) ? (($this->request->Admin_player->ReeveQualified == 1) ? 1 : 0) : null,
                                     'ReeveQualifiedUntil' => array_key_exists('ReeveQualifiedUntil', $_POST) ? (($v = $this->request->Admin_player->ReeveQualifiedUntil) && strlen($v) > 0 && $v !== '0000-00-00' && ($ts = strtotime($v)) && $ts > 0 ? date('Y-m-d', $ts) : null) : null,
                                     'CorporaQualified' => array_key_exists('CorporaQualified', $_POST) ? (($this->request->Admin_player->CorporaQualified == 1) ? 1 : 0) : null,
@@ -1574,27 +1524,13 @@ class Controller_Admin extends Controller
             if (!isset($this->session->user_id)) {
                 header('Location: '.UIR.'Login/login/Admin/createplayer');
                 exit;
-            } elseif ($_FILES["Heraldry"]["size"] > 0 && $_FILES["Heraldry"]["error"] > 0) {
-                $this->data['Error'] = $_FILES["Heraldry"]["error"];
-            } elseif ($_FILES["Waiver"]["size"] > 0 && $_FILES["Waiver"]["error"] > 0) {
-                $this->data['Error'] = $_FILES["Waiver"]["error"];
             } else {
-                if ($_FILES["Heraldry"]["size"] > 0) {
-                    move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_ASSETS.'tmp/'.basename($_FILES['Heraldry']['tmp_name']));
-                    $heraldry = $this->encode_image_file(DIR_ASSETS.'tmp/'.basename($_FILES['Heraldry']['tmp_name']));
-                    unlink(DIR_ASSETS.'tmp/'.basename($_FILES['Heraldry']['tmp_name']));
-                }
-                if ($_FILES["Waiver"]["size"] > 0) {
-                    move_uploaded_file($_FILES['Waiver']['tmp_name'], DIR_ASSETS.'tmp/'.basename($_FILES['Waiver']['tmp_name']));
-                    $waiver = $this->encode_image_file(DIR_ASSETS.'tmp/'.basename($_FILES['Waiver']['tmp_name']));
-                    unlink(DIR_ASSETS.'tmp/'.basename($_FILES['Waiver']['tmp_name']));
-                }
-                if ($_FILES["PlayerImage"]["size"] > 0) {
-                    move_uploaded_file($_FILES['PlayerImage']['tmp_name'], DIR_ASSETS.'tmp/'.basename($_FILES['PlayerImage']['tmp_name']));
-                    $playerimage = $this->encode_image_file(DIR_ASSETS.'tmp/'.basename($_FILES['PlayerImage']['tmp_name']));
-                    unlink(DIR_ASSETS.'tmp/'.basename($_FILES['PlayerImage']['tmp_name']));
-                }
-                $r = $this->Player->CreatePlayer(array(
+                $heraldry = $this->uploaded_file('Heraldry');
+                $waiver = $this->uploaded_file('Waiver');
+                $photo = $this->uploaded_file('PlayerImage');
+                $upload_error = $heraldry['Error'] ?? $waiver['Error'] ?? $photo['Error'] ?? null;
+                // A refused upload creates nobody, so the form can be sent again.
+                $r = $upload_error !== null ? InvalidParameter($upload_error) : $this->Player->CreatePlayer(array(
                         'Token' => $this->session->token,
                         'ParkId' => $this->request->Admin_createplayer->ParkId,
                         'GivenName' => $this->request->Admin_createplayer->GivenName,
@@ -1602,19 +1538,24 @@ class Controller_Admin extends Controller
                         'OtherName' => '',
                         'UserName' => $this->request->Admin_createplayer->UserName,
                         'Persona' => $this->request->Admin_createplayer->Persona,
-                        'Heraldry' => $heraldry,
+                        'Heraldry' => $heraldry['Data'] ?? '',
+                        'HeraldryMimeType' => $heraldry['Mime'] ?? '',
                         'Email' => $this->request->Admin_createplayer->Email,
                         'Password' => $this->request->Admin_createplayer->Password,
                         'Restricted' => $this->request->Admin_createplayer->Restricted,
                         'Waivered' => $this->request->Admin_createplayer->Waivered,
-                        'Waiver' => $waiver,
-                        'HasImage' => strlen($playerimage),
-                        'Image' => strlen($playerimage) > 0 ? $playerimage : null,
-                        'ImageMimeType' => strlen($playerimage) > 0 ? $_FILES['PlayerImage']['type'] : '',
+                        'Waiver' => $waiver['Data'] ?? '',
+                        'WaiverMimeType' => $waiver['Mime'] ?? '',
+                        'HasImage' => $photo === null ? 0 : 1,
+                        'Image' => $photo['Data'] ?? null,
+                        'ImageMimeType' => $photo['Mime'] ?? '',
                         'IsActive' => 1,
                     ));
                 if ($r['Status'] == 0) {
                     $this->data['Message'] = "Player created. <a href='".UIR."Player/profile/$r[Detail]'>View your spawn here.</a>";
+                    if (!empty($r['Warning'])) {
+                        $this->data['Error'] = htmlspecialchars($r['Warning']);
+                    }
                     $this->request->clear('Admin_createplayer');
                 } elseif ($r['Status'] == 5) {
                     header('Location: '.UIR.'Login');
@@ -1669,19 +1610,14 @@ class Controller_Admin extends Controller
                 header('Location: '.UIR.'Login/login/Admin/createkingdom');
                 exit;
             } else {
-                if ($_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                    if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("k_%04d", $id))) {
-                        $k_im = file_get_contents(DIR_TMP . sprintf("k_%04d", $id));
-                        $k_imdata = base64_encode($k_im);
-                    }
-                }
-                $r = $this->Kingdom->create_kingdom(array(
+                $upload = $this->uploaded_file('Heraldry');
+                $r = isset($upload['Error']) ? InvalidParameter($upload['Error']) : $this->Kingdom->create_kingdom(array(
                         'Token' => $this->session->token,
                         'Name' => $this->request->Admin_createkingdom->Name,
                         'ParentKingdomId' => $this->request->Admin_createkingdom->ParentKingdomId,
                         'Abbreviation' => $this->request->Admin_createkingdom->Abbreviation,
-                        'Heraldry' => strlen($k_imdata) > 0 ? $k_imdata : null,
-                        'HeraldryMimeType' => strlen($k_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
+                        'Heraldry' => $upload['Data'] ?? null,
+                        'HeraldryMimeType' => $upload['Mime'] ?? '',
                         'AveragePeriod' => $this->request->Admin_createkingdom->AveragePeriod,
                         'AttendancePeriodType' => $this->request->Admin_createkingdom->AttendancePeriodType,
                         'AttendanceWeeklyMinimum' => $this->request->Admin_createkingdom->AttendanceWeeklyMinimum,
@@ -1693,8 +1629,11 @@ class Controller_Admin extends Controller
                     ));
                 if ($r['Status'] == 0) {
                     $this->request->clear('Admin_createkingdom');
-                    header('Location: '.UIR.'Kingdom/profile/'.$r['Detail']);
-                    exit;
+                    if (empty($r['Warning'])) {
+                        header('Location: '.UIR.'Kingdom/profile/'.$r['Detail']);
+                        exit;
+                    }
+                    $this->data['Error'] = "Kingdom created. <a href='" . UIR . 'Kingdom/profile/' . (int)$r['Detail'] . "'>View it here.</a><p>" . htmlspecialchars($r['Warning']);
                 } elseif ($r['Status'] == 5) {
                     header('Location: '.UIR.'Login');
                     exit;
@@ -1722,18 +1661,17 @@ class Controller_Admin extends Controller
             } else {
                 switch ($this->request->Action) {
                     case 'details':
-                        if ($_FILES['Heraldry']['size'] > 0 && Common::supported_mime_types($_FILES['Heraldry']['type'])) {
-                            if (move_uploaded_file($_FILES['Heraldry']['tmp_name'], DIR_TMP . sprintf("k_%04d", $id))) {
-                                $k_im = file_get_contents(DIR_TMP . sprintf("k_%04d", $id));
-                                $k_imdata = base64_encode($k_im);
-                            }
+                        $upload = $this->uploaded_file('Heraldry');
+                        if (isset($upload['Error'])) {
+                            $r = InvalidParameter($upload['Error']);
+                            break;
                         }
                         $r = $this->Kingdom->set_kingdom_details(array(
                                 'Token' => $this->session->token,
                                 'Name' => $this->request->Admin_editkingdom->Name,
                                 'Abbreviation' => $this->request->Admin_editkingdom->Abbreviation,
-                                'Heraldry' => strlen($k_imdata) > 0 ? $k_imdata : null,
-                                'HeraldryMimeType' => strlen($k_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
+                                'Heraldry' => $upload['Data'] ?? null,
+                                'HeraldryMimeType' => $upload['Mime'] ?? '',
                                 'KingdomId' => $id
                             ));
                         break;

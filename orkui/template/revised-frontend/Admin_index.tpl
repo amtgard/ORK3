@@ -42,7 +42,7 @@ function cpTrend(int $cur, ?int $prev): string {
 		</div>
 
 		<div class="cp-hero-info">
-			<h1 class="cp-hero-title">ORK Administration</h1>
+			<h1 class="cp-hero-title">ORK Administration <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Admin Dashboard in the ORK help library." aria-label="Learn more about Admin Dashboard in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('admin-dashboard')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h1>
 			<div class="cp-hero-sub">System control panel &mdash; global operations &amp; reporting</div>
 			<div class="cp-hero-badges">
 				<span class="cp-hero-badge"><i class="fas fa-circle" style="font-size:7px;color:#68d391"></i> System Online</span>
@@ -430,7 +430,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 <div class="cp-overlay" id="cp-createplayer-overlay">
 	<div class="cp-modal-box" style="width:560px">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-user-plus" style="margin-right:8px;color:#276749"></i>Create Player</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-user-plus" style="margin-right:8px;color:#276749"></i>Create Player <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Player Administration in the ORK help library." aria-label="Learn more about Player Administration in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('player-admin')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="cp-modal-close" onclick="cpCloseModal('cp-createplayer-overlay')">&times;</button>
 		</div>
 		<div class="cp-modal-body">
@@ -500,7 +500,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 <div class="cp-overlay" id="cp-moveplayer-overlay">
 	<div class="cp-modal-box">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-exchange-alt" style="margin-right:8px;color:#2b6cb0"></i>Move Player</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-exchange-alt" style="margin-right:8px;color:#2b6cb0"></i>Move Player <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Player Administration in the ORK help library." aria-label="Learn more about Player Administration in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('player-admin')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="cp-modal-close" onclick="cpCloseModal('cp-moveplayer-overlay')">&times;</button>
 		</div>
 		<div class="cp-modal-body">
@@ -535,7 +535,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 <div class="cp-overlay" id="cp-mergeplayer-overlay">
 	<div class="cp-modal-box" style="width:560px">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-compress-arrows-alt" style="margin-right:8px;color:#c53030"></i>Merge Players</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-compress-arrows-alt" style="margin-right:8px;color:#c53030"></i>Merge Players <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Merging Duplicate Players in the ORK help library." aria-label="Learn more about Merging Duplicate Players in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('player-merge')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="cp-modal-close" onclick="cpCloseModal('cp-mergeplayer-overlay')">&times;</button>
 		</div>
 		<div class="cp-modal-body">

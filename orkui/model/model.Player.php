@@ -347,6 +347,20 @@ class Model_Player extends Model
         return $this->Player->RestoreAwardRecommendation($request);
     }
 
+    public function set_image($request)
+    {
+        $r = $this->Player->SetImage($request);
+        $this->bust_player_details_cache($request);
+        return $r;
+    }
+
+    public function set_heraldry($request)
+    {
+        $r = $this->Player->SetHeraldry($request);
+        $this->bust_player_details_cache($request);
+        return $r;
+    }
+
     public function remove_heraldry($request)
     {
         return $this->Player->RemoveHeraldry($request);
