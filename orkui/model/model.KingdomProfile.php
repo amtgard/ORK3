@@ -22,9 +22,9 @@ class Model_KingdomProfile extends Model
         return $this->_profile()->GetPaginatedKingdomEvents($kingdomId, $window);
     }
 
-    public function players_roster(int $kingdomId): array
+    public function players_roster(int $kingdomId, int $viewerId = 0): array
     {
-        return $this->_profile()->GetKingdomPlayersRoster($kingdomId);
+        return $this->_profile()->GetKingdomPlayersRosterFor($kingdomId, $viewerId);
     }
 
     public function profile_event_bundle(int $kingdomId, int $mundaneId, bool $isAdmin): array

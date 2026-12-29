@@ -127,6 +127,30 @@ class KingdomProfile extends Ork3
     }
 
     /**
+     * The roster as this viewer may see it; see ParkProfile::GetParkPlayersRosterFor().
+     *
+     * @return array{players: list<array<string, mixed>>}
+     */
+    public function GetKingdomPlayersRosterFor(int $kingdomId, int $viewerId): array
+    {
+        $isOfficer = $viewerId > 0
+            && (bool) Ork3::$Lib->authorization->HasAuthority($viewerId, AUTH_KINGDOM, (int) $kingdomId, AUTH_EDIT);
+        $level = ork_roster_name_visibility($viewerId, $isOfficer);
+
+        $payload = $this->GetKingdomPlayersRoster($kingdomId);
+        $payload['players'] = ork_roster_apply_name_visibility(
+            $payload['players'] ?? [],
+            $level,
+            'mundaneName',
+            'mundaneNameOptIn'
+        );
+        return $payload;
+    }
+
+    /**
+     * Raw, viewer-independent roster (cached 20 minutes). Carries both name
+     * columns; use GetKingdomPlayersRosterFor() for anything that reaches a page.
+     *
      * @return array{players: list<array<string, mixed>>}
      */
     public function GetKingdomPlayersRoster(int $kingdomId): array
@@ -141,6 +165,8 @@ class KingdomProfile extends Ork3
         $kpSql = "SELECT m.mundane_id, m.persona, m.has_image, m.has_heraldry, m.restricted,
                 COALESCE(m.given_name, '')                          AS given_name,
                 COALESCE(m.surname, '')                             AS surname,
+                COALESCE(d.show_mundane_first, 0)                   AS show_mundane_first,
+                COALESCE(d.show_mundane_last, 0)                    AS show_mundane_last,
                 COALESCE(sub.last_signin, '1970-01-01')             AS last_signin,
                 COALESCE(sub.signin_count, 0)                       AS signin_count,
                 c.name                                              AS last_class,
@@ -166,6 +192,7 @@ class KingdomProfile extends Ork3
                AND la.kingdom_id = ' . $kid . '
             LEFT JOIN ' . DB_PREFIX . 'class c ON la.class_id = c.class_id
             LEFT JOIN ' . DB_PREFIX . 'officer o ON o.mundane_id = m.mundane_id AND o.park_id = m.park_id
+            LEFT JOIN ' . DB_PREFIX . 'mundane_design d ON d.mundane_id = m.mundane_id
             WHERE m.suspended = 0 AND m.active = 1
             GROUP BY m.mundane_id
             ORDER BY m.persona';
@@ -180,11 +207,14 @@ class KingdomProfile extends Ork3
             $hasHer = (int) $r->has_heraldry > 0;
             $herUrl = $hasHer ? HTTP_PLAYER_HERALDRY . Common::resolve_image_ext(DIR_PLAYER_HERALDRY, $midPad) : null;
             $imgUrl = $hasImg ? HTTP_PLAYER_IMAGE . Common::resolve_image_ext(DIR_PLAYER_IMAGE, $midPad) : ($hasHer ? $herUrl : null);
-            $mn = ((int) $r->restricted === 0) ? trim($r->given_name . ' ' . $r->surname) : '';
+            $names = ParkProfile::rosterNames($r);
             $players[] = [
                 'id' => $mid,
                 'persona' => $r->persona,
-                'mundaneName' => $mn,
+                // See ParkProfile: viewer level is applied after the cache in
+                // GetKingdomPlayersRosterFor(); never emit this raw payload.
+                'mundaneName' => $names['full'],
+                'mundaneNameOptIn' => $names['optin'],
                 'parkName' => $r->park_name,
                 'signinCount' => (int) $r->signin_count,
                 'lastSignin' => $r->last_signin,

@@ -327,6 +327,25 @@ function ork_sitemap_xml($urls)
 }
 
 /**
+ * The later of a stored modified date and a floor date, for sitemap lastmod.
+ * Used when a page's content changed for every row at once (a template or
+ * visibility fix) without the row's own modified column moving: the floor is
+ * the day the pages really changed, so emitting it keeps lastmod truthful
+ * and tells Googlebot to revisit. Returns the floor when the stored value is
+ * blank or unparseable. Output is Y-m-d.
+ */
+function ork_sitemap_lastmod_floor($stored, $floor)
+{
+    $floorTs = strtotime((string)$floor);
+    $stored = trim((string)$stored);
+    $storedTs = ($stored === '') ? false : strtotime($stored);
+    if ($storedTs === false || $storedTs < $floorTs) {
+        return date('Y-m-d', $floorTs);
+    }
+    return date('Y-m-d', $storedTs);
+}
+
+/**
  * Render a sitemap index document pointing at the per-section sitemaps.
  */
 function ork_sitemap_index_xml($sitemaps)
@@ -605,6 +624,60 @@ function ork_schedule_day_map($oldStart, $oldEnd, $newStart, $newEnd, array $old
         $map[$od->format('Y-m-d')] = $pick->format('Y-m-d');
     }
     return $map;
+}
+
+/**
+ * Which real-name column a Park or Kingdom roster may carry for this viewer.
+ *
+ *   'none'   anonymous: no mundane name at all, ever
+ *   'optin'  logged-in member: only the parts the player turned on in the
+ *            design modal (Show Mundane First/Last Name), and nothing while
+ *            the officer-set Restricted flag is on
+ *   'full'   officer with edit authority over the park or Kingdom, or an ORK
+ *            admin: the whole name, Restricted or not
+ *
+ * This is the rule the player profile already applies; rosters used to emit
+ * the full name to anyone whenever Restricted was off, which published ~62k
+ * real names next to personas on crawlable pages for eight months
+ * (reported 2026-12-27).
+ */
+function ork_roster_name_visibility($viewerId, $isOfficer)
+{
+    if ((int) $viewerId <= 0) {
+        return 'none';
+    }
+    return $isOfficer ? 'full' : 'optin';
+}
+
+/**
+ * Reduce a cached roster to the one name column templates read.
+ *
+ * The cached payload carries two names per player: $nameKey holds the full
+ * name and $optInKey the opted-in parts. Rosters are cached once for every
+ * viewer, so the choice has to happen after the cache, here. The opt-in key is
+ * always removed; a payload cached before this field existed just shows no
+ * name, which fails safe.
+ */
+function ork_roster_apply_name_visibility(array $players, $level, $nameKey, $optInKey)
+{
+    foreach ($players as &$p) {
+        if (!is_array($p)) {
+            continue;
+        }
+        switch ($level) {
+            case 'full':
+                $p[$nameKey] = (string) ($p[$nameKey] ?? '');
+                break;
+            case 'optin':
+                $p[$nameKey] = (string) ($p[$optInKey] ?? '');
+                break;
+            default:
+                $p[$nameKey] = '';
+        }
+        unset($p[$optInKey]);
+    }
+    unset($p);
+    return $players;
 }
 
 function signUrl($myUrlToSign, $privateKey)
