@@ -37,7 +37,7 @@ html[data-theme="dark"] .ul-badge-retired { background: var(--ork-bg-tertiary); 
 	font-size: 14px; color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box; font-family: inherit;
 	transition: border-color 0.15s;
 }
-.ul-search-input:focus { outline: none; background: var(--ork-card-bg); border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,0.12); }
+.ul-search-input:focus { background: var(--ork-card-bg); }
 .ul-search-clear {
 	background: none; border: none; color: #a0aec0; cursor: pointer; font-size: 18px;
 	padding: 0 6px; line-height: 1; display: none;
@@ -117,7 +117,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 	width: 100%; padding: 8px 10px; border: 1px solid var(--ork-input-border); border-radius: 6px;
 	font-size: 14px; color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box; font-family: inherit;
 }
-.uc-field input:focus, .uc-field select:focus { outline: none; background: var(--ork-card-bg); border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,0.12); }
+.uc-field input:focus, .uc-field select:focus { background: var(--ork-card-bg); }
 .uc-modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--ork-divider); }
 .uc-btn { border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; padding: 7px 16px; }
 .uc-btn-secondary { background: #edf2f7; color: #4a5568; }

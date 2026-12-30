@@ -57,10 +57,7 @@ if ($kingdom_id && !empty($knights)) {
 	color: #3a3f5c;
 }
 .be-selector-bar select:focus {
-	outline: none;
 	background: var(--ork-card-bg);
-	border-color: #7c8cf8;
-	box-shadow: 0 0 0 3px rgba(124,140,248,0.15);
 }
 .be-view-toggle {
 	display: flex;

@@ -1,0 +1,305 @@
+// Tournament page: Reeves, and award recommendations.
+// Loaded by Tournametnew_index.tpl, in the order listed there. TnConfig is set by that page.
+
+// ---- Reeves panel: add and remove ----
+(function() {
+	if (!TnConfig.canManageReeves) return;
+
+	var OVERLAY     = 'tn-addreeve-overlay';
+	var addBtn      = document.getElementById('tn-reeve-add-btn');
+	var listEl      = document.getElementById('tn-reeves-list');
+	var playerInput = document.getElementById('tn-addreeve-player-text');
+	var playerIdEl  = document.getElementById('tn-addreeve-player-id');
+	var roleSel     = document.getElementById('tn-addreeve-role');
+	var resultsEl   = document.getElementById('tn-addreeve-results');
+	var submitBtn   = document.getElementById('tn-addreeve-submit');
+
+	var ROLE_LABELS = { organizer: 'Organizer', bracket_runner: 'Bracket Runner' };
+
+	function syncSubmitState() {
+		if (submitBtn) submitBtn.disabled = !(parseInt(playerIdEl.value) > 0);
+	}
+
+	var playerSearch = tnPlayerSearch({
+		input: playerInput, list: resultsEl, idEl: playerIdEl, onEdit: syncSubmitState, pick: syncSubmitState
+	});
+
+	function resetForm() {
+		if (playerInput) playerInput.value = '';
+		if (playerIdEl)  playerIdEl.value = '0';
+		if (roleSel)     roleSel.value = 'bracket_runner';
+		tnHideFeedback('tn-addreeve-feedback');
+		playerSearch.close();
+		syncSubmitState();
+	}
+
+	if (addBtn) addBtn.addEventListener('click', function() {
+		resetForm();
+		tnOpenModal(OVERLAY);
+		setTimeout(function() { if (playerInput) playerInput.focus(); }, 60);
+	});
+	tnWireDialog(OVERLAY, 'tn-addreeve');
+
+	function renderReeveRow(mid, persona, role) {
+		var li = document.createElement('li');
+		li.className = 'tn-reeve-row';
+		li.dataset.mundaneId = mid;
+		var roleLabel = ROLE_LABELS[role] || role;
+		li.innerHTML =
+			'<span class="tn-reeve-persona"><a href="' + TnConfig.uir + 'Player/profile/' + mid + '">' + tnEsc(persona || ('#' + mid)) + '</a></span>'
+			+ '<span class="tn-reeve-badge tn-reeve-badge-' + role + '">' + tnEsc(roleLabel) + '</span>'
+			+ '<button type="button" class="tn-reeve-remove" data-mundane-id="' + mid + '" data-persona="' + tnEsc(persona || '') + '" data-tip="Remove reeve" aria-label="' + tnEsc('Remove reeve ' + (persona || ('#' + mid))) + '"><i class="fas fa-times"></i></button>';
+		return li;
+	}
+
+	function upsertReeve(mid, persona, role) {
+		var empty = document.getElementById('tn-reeves-empty');
+		if (empty) empty.remove();
+		var existing = listEl.querySelector('.tn-reeve-row[data-mundane-id="' + mid + '"]');
+		var row = renderReeveRow(mid, persona, role);
+		if (existing) existing.replaceWith(row);
+		else listEl.appendChild(row);
+	}
+
+	if (submitBtn) submitBtn.addEventListener('click', function() {
+		var mid  = parseInt(playerIdEl.value) || 0;
+		var role = roleSel ? roleSel.value : 'bracket_runner';
+		var persona = playerInput ? playerInput.value.trim() : '';
+		if (mid <= 0) { tnShowFeedback('tn-addreeve-feedback', 'Please select a player.', false); return; }
+		submitBtn.disabled = true;
+		tnPost('tournament/addreeve', { MundaneId: mid, Role: role })
+			.then(function(d) {
+				submitBtn.disabled = false;
+				if (d && d.status === 0) {
+					upsertReeve(mid, persona, d.role || role);
+					tnCloseModal(OVERLAY);
+				} else {
+					tnShowFeedback('tn-addreeve-feedback', (d && d.error) ? d.error : 'Could not add reeve.', false);
+				}
+			})
+			.catch(function() { submitBtn.disabled = false; tnShowFeedback('tn-addreeve-feedback', window.tnLostText('the reeve may or may not have been added', { reload: true }), false); window.tnResync({ reload: true }); });
+	});
+
+	function unconfirm(btn) {
+		btn.classList.remove('tn-reeve-confirm');
+		btn.innerHTML = '<i class="fas fa-times"></i>';
+	}
+	// Remove asks on the button itself: the first click turns it into "Remove?".
+	if (listEl) listEl.addEventListener('click', function(e) {
+		var btn = e.target.closest ? e.target.closest('.tn-reeve-remove') : null;
+		if (!btn) return;
+		var mid = parseInt(btn.dataset.mundaneId) || 0;
+		if (!btn.classList.contains('tn-reeve-confirm')) {
+			btn.classList.add('tn-reeve-confirm');
+			btn.innerHTML = 'Remove?';
+			btn._tnRevert = setTimeout(function() { unconfirm(btn); }, 3000);
+			return;
+		}
+		if (btn._tnRevert) clearTimeout(btn._tnRevert);
+		btn.disabled = true;
+		tnPost('tournament/removereeve', { MundaneId: mid })
+			.then(function(d) {
+				if (d && d.status === 0) {
+					// Removed yourself: your manage rights may be gone, so reload to
+					// drop the Edit / Add Bracket / Add Reeve controls.
+					var selfId = parseInt(TnConfig.currentUserId, 10) || 0;
+					if (selfId && mid === selfId) { window.location.reload(); return; }
+					var row = btn.closest('.tn-reeve-row');
+					if (row) row.remove();
+					if (listEl && !listEl.querySelector('.tn-reeve-row')) {
+						var li = document.createElement('li');
+						li.className = 'tn-reeves-empty';
+						li.id = 'tn-reeves-empty';
+						li.textContent = 'No reeves assigned yet.';
+						listEl.appendChild(li);
+					}
+				} else {
+					btn.disabled = false;
+					unconfirm(btn);
+					window.tnToast((d && d.error) ? d.error : 'Could not remove reeve.');
+				}
+			})
+			.catch(function() {
+				btn.disabled = false;
+				unconfirm(btn);
+				window.tnLost('the reeve may or may not have been removed', { reload: true });
+			});
+	});
+})();
+
+
+// ---- Standings: the "Recommend for…" dialog ----
+(function() {
+	if (!TnConfig.canRecommend) return;
+
+	var OVERLAY  = 'tn-rec-overlay';
+	var AWARD_NAMES = { 27: 'Order of the Warrior', 33: 'Order of the Griffin' };
+	var MAX_RANK = 10;
+	var form        = document.getElementById('tn-rec-form');
+	var personaEl   = document.getElementById('tn-rec-persona');
+	var awardNameEl = document.getElementById('tn-rec-award-name');
+	var awardIdEl   = document.getElementById('tn-rec-award-id');
+	var rankPills   = document.getElementById('tn-rec-rank-pills');
+	var rankVal     = document.getElementById('tn-rec-rank-val');
+	var reasonEl    = document.getElementById('tn-rec-reason');
+	var charCount   = document.getElementById('tn-rec-char-count');
+	var submitBtn   = document.getElementById('tn-rec-submit');
+	var standingEl  = document.getElementById('tn-rec-standing');
+	var recMundaneId = 0;
+	var recOpenSeq   = 0;
+	// Last ladder-standing lookup, so the helper text can follow the selected pill.
+	var recStanding  = null;
+
+	function standingText(rank) {
+		if (!recStanding) return '';
+		return recStanding.current > 0
+			? ('Currently rank ' + recStanding.current + ' of ' + recStanding.maxRank + ' \u2014 recommending for rank ' + rank + '.')
+			: ('No rank held yet \u2014 recommending for rank ' + rank + '.');
+	}
+
+	function buildRankPills(maxRank, selectRank) {
+		if (!rankPills) return;
+		maxRank = parseInt(maxRank) || MAX_RANK;
+		rankPills.innerHTML = '';
+		rankVal.value = '';
+		for (var r = 1; r <= maxRank; r++) {
+			// Real buttons: focusable, and Enter/Space fire the click handler natively.
+			var pill = document.createElement('button');
+			pill.type = 'button';
+			pill.className = 'tn-rank-pill';
+			pill.textContent = r;
+			pill.dataset.rank = r;
+			pill.setAttribute('aria-label', 'Rank ' + r);
+			pill.setAttribute('aria-pressed', 'false');
+			if (selectRank && r === selectRank) {
+				pill.classList.add('tn-rank-selected');
+				pill.setAttribute('aria-pressed', 'true');
+				rankVal.value = r;
+			}
+			rankPills.appendChild(pill);
+		}
+	}
+
+	if (rankPills) rankPills.addEventListener('click', function(e) {
+		var p = e.target.closest ? e.target.closest('.tn-rank-pill') : null;
+		if (!p) return;
+		rankPills.querySelectorAll('.tn-rank-pill').forEach(function(x) { x.classList.remove('tn-rank-selected'); x.setAttribute('aria-pressed', 'false'); });
+		p.classList.add('tn-rank-selected');
+		p.setAttribute('aria-pressed', 'true');
+		rankVal.value = p.dataset.rank;
+		if (standingEl && recStanding) standingEl.textContent = standingText(p.dataset.rank);
+	});
+
+	function showRemaining() {
+		if (!reasonEl || !charCount) return;
+		var remaining = reasonEl.maxLength - reasonEl.value.length;
+		charCount.textContent = remaining + ' character' + (remaining !== 1 ? 's' : '') + ' remaining';
+		charCount.classList.toggle('tn-char-warn', remaining < 50);
+	}
+	if (reasonEl) reasonEl.addEventListener('input', showRemaining);
+
+	// Global entry point used by server-rendered standings rows + delegated triggers.
+	window.tnOpenRecModal = function(mundaneId, persona, awardId) {
+		mundaneId = parseInt(mundaneId) || 0;
+		awardId   = parseInt(awardId) || 0;
+		if (mundaneId <= 0 || !awardId) return;
+		tnHideFeedback('tn-rec-feedback');
+		recMundaneId = mundaneId;
+		recStanding  = null;
+		recOpenSeq++;
+		if (awardIdEl)   awardIdEl.value = awardId;
+		if (personaEl)   personaEl.textContent = persona || ('Player #' + mundaneId);
+		if (awardNameEl) awardNameEl.textContent = AWARD_NAMES[awardId] || ('Award #' + awardId);
+		if (reasonEl)  reasonEl.value = '';
+		showRemaining();
+		resetSubmitBtn();
+		// Default pills until the standing lookup returns; none preselected yet.
+		buildRankPills(MAX_RANK, 0);
+		if (standingEl) { standingEl.textContent = 'Checking current standing\u2026'; standingEl.className = 'tn-rec-standing'; }
+		tnOpenModal(OVERLAY);
+		setTimeout(function() { if (reasonEl) reasonEl.focus(); }, 60);
+
+		// Look up the recipient's current ladder rank and pre-select the nearest one up.
+		var who = persona || ('Player #' + mundaneId);
+		var openSeq = recOpenSeq;
+		tnGet('PlayerAjax/ladderstanding&MundaneId=' + mundaneId + '&AwardId=' + awardId)
+			.then(function(d) {
+				if (openSeq !== recOpenSeq) return; // modal reopened for someone else
+				if (!d || d.status !== 0) { if (standingEl) standingEl.textContent = ''; return; }
+				var maxRank = parseInt(d.MaxRank) || MAX_RANK;
+				var current = parseInt(d.CurrentRank) || 0;
+				var next    = parseInt(d.NextRank) || 1;
+				if (d.ToppedOut) {
+					buildRankPills(maxRank, 0);
+					if (standingEl) {
+						standingEl.textContent = who + ' has already reached the top of ' + (d.LadderName || 'this ladder') + '.';
+						standingEl.className = 'tn-rec-standing tn-rec-standing-topped';
+					}
+					if (submitBtn) submitBtn.disabled = true;
+					return;
+				}
+				buildRankPills(maxRank, next);
+				recStanding = { current: current, maxRank: maxRank };
+				if (standingEl) {
+					standingEl.textContent = standingText(next);
+					standingEl.className = 'tn-rec-standing';
+				}
+			})
+			.catch(function() { if (openSeq === recOpenSeq && standingEl) standingEl.textContent = ''; });
+	};
+
+	tnWireDialog(OVERLAY, 'tn-rec');
+
+	function resetSubmitBtn() {
+		if (!submitBtn) return;
+		submitBtn.disabled = false;
+		submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
+	}
+
+	// POST to the shared AJAX add-recommendation action (same endpoint the Kingdom
+	// profile uses) so the organizer stays on Standings. The kingdom segment only
+	// scopes the route; the award resolves against the recipient's own kingdom.
+	function submitRec() {
+		if (!submitBtn || submitBtn.disabled) return;
+		var reason = reasonEl ? reasonEl.value.trim() : '';
+		if (!reason) { tnShowFeedback('tn-rec-feedback', 'Please provide a reason.', false); return; }
+		var kid = parseInt(TnConfig.searchKingdomId || TnConfig.kingdomId) || 0;
+		if (!recMundaneId || !kid) { tnShowFeedback('tn-rec-feedback', 'Could not determine the kingdom for this recommendation.', false); return; }
+		tnHideFeedback('tn-rec-feedback');
+		var fd = { MundaneId: recMundaneId, AwardId: awardIdEl ? awardIdEl.value : '', Reason: reason };
+		if (rankVal && rankVal.value) fd.Rank = rankVal.value;
+		var seq = recOpenSeq;
+		submitBtn.disabled = true;
+		submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting…';
+		tnPost('KingdomAjax/kingdom/' + kid + '/addrecommendation', fd)
+			.then(function(d) {
+				if (d && d.status === 0) {
+					tnShowFeedback('tn-rec-feedback', 'Recommendation submitted!', true);
+					setTimeout(function() {
+						if (seq !== recOpenSeq) return;
+						var ovNow = document.getElementById(OVERLAY);
+						if (ovNow && ovNow.classList.contains('tn-open')) tnCloseModal(OVERLAY);
+						resetSubmitBtn();
+					}, 1200);
+				} else {
+					tnShowFeedback('tn-rec-feedback', (d && d.error) ? d.error : 'Could not submit the recommendation.', false);
+					resetSubmitBtn();
+				}
+			})
+			.catch(function() {
+				tnShowFeedback('tn-rec-feedback', 'No reply from the server: the recommendation may or may not have been submitted. Check the player\u2019s recommendations before sending it again.', false);
+				resetSubmitBtn();
+			});
+	}
+
+	if (submitBtn) submitBtn.addEventListener('click', submitRec);
+	// Enter in the single Reason input would natively submit the form — route it through fetch.
+	if (form) form.addEventListener('submit', function(e) { e.preventDefault(); submitRec(); });
+
+	// Delegated trigger for JS-rendered leaderboard buttons.
+	document.addEventListener('click', function(e) {
+		var btn = e.target.closest ? e.target.closest('.tn-rec-trigger') : null;
+		if (!btn) return;
+		tnOpenRecModal(btn.dataset.mundaneId, btn.dataset.persona, btn.dataset.award);
+	});
+})();

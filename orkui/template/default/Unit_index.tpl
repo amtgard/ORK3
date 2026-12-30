@@ -273,12 +273,6 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 	font-family: inherit;
 	transition: border-color 0.15s;
 }
-.pn-modal-body .pn-acct-field input[type="url"]:focus,
-.pn-modal-body .pn-acct-field input[type="number"]:focus {
-	outline: none;
-	border-color: #3182ce;
-	box-shadow: 0 0 0 2px rgba(49,130,206,0.12);
-}
 .pn-modal-body .pn-acct-field input[type="file"] {
 	font-size: 13px;
 	color: var(--ork-text-secondary);

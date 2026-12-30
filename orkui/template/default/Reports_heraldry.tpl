@@ -145,7 +145,6 @@ $_hr_label = match($_hr_type) {
 	transition: border-color 0.15s;
 }
 #hw-search:focus {
-	border-color: var(--rp-accent-mid);
 	background: var(--ork-card-bg);
 }
 

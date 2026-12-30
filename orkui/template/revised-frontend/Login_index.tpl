@@ -89,9 +89,6 @@
 	box-sizing: border-box;
 }
 .lg-input:focus {
-	outline: none;
-	border-color: #4299e1;
-	box-shadow: 0 0 0 3px rgba(66,153,225,0.15);
 	background: var(--ork-card-bg);
 }
 .lg-btn-primary {
@@ -354,7 +351,7 @@ html[data-theme="dark"] .lg-heading { color: var(--ork-text) !important; }
 html[data-theme="dark"] .lg-subheading { color: var(--ork-text-muted); }
 html[data-theme="dark"] .lg-label { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .lg-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .lg-input:focus { background: var(--ork-input-bg); border-color: var(--ork-link); }
+html[data-theme="dark"] .lg-input:focus { background: var(--ork-input-bg); }
 html[data-theme="dark"] .lg-divider { color: var(--ork-text-muted); }
 html[data-theme="dark"] .lg-divider::before,
 html[data-theme="dark"] .lg-divider::after { background: var(--ork-border); }

@@ -102,10 +102,7 @@ $show_chart = $total > 0;
 	box-sizing: border-box;
 }
 .att-form-input:focus, .att-form-select:focus {
-	outline: none;
 	background: var(--ork-card-bg);
-	border-color: #6366f1;
-	box-shadow: 0 0 0 2px rgba(99,102,241,0.15);
 }
 .att-form-btn {
 	width: 100%;
@@ -187,9 +184,7 @@ $show_chart = $total > 0;
 	border-radius: 6px; font-size: 0.87rem; color: #111827;
 	background: var(--ork-input-bg); box-sizing: border-box;
 }
-.att-edit-input:focus, .att-edit-select:focus {
-	outline: none; background: var(--ork-card-bg); border-color: #6366f1;
-	box-shadow: 0 0 0 2px rgba(99,102,241,0.15);
+.att-edit-input:focus, .att-edit-select:focus { background: var(--ork-card-bg);
 }
 .att-edit-row { display: flex; gap: 12px; }
 .att-edit-row .att-edit-field { flex: 1; }

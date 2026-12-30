@@ -44,9 +44,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 	outline:none; box-sizing:border-box;
 	transition:border-color .15s, box-shadow .15s;
 }
-.sr-search-input:focus {
-	border-color:#3182ce; background:var(--ork-card-bg);
-	box-shadow:0 0 0 3px rgba(49,130,206,.15);
+.sr-search-input:focus { background:var(--ork-card-bg);
 }
 .sr-search-icon {
 	position:absolute; left:10px; top:50%; transform:translateY(-50%);
