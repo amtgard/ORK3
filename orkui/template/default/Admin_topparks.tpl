@@ -32,15 +32,15 @@ $_type_note = ork_attendance_type_note($AttendanceType ?? 'all');
 .rp-form-group { display: flex; flex-direction: column; gap: 3px; }
 .rp-form-group label { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
 .rp-form-input { width: 100%; border: 1px solid var(--rp-border); border-radius: var(--ork-radius-md); padding: 6px 8px; font-size: var(--ork-font-size-base); color: var(--rp-text); box-sizing: border-box; }
-.rp-form-input:focus { outline: none; border-color: #6366f1; }
+.rp-form-input:focus { outline: none; border-color: var(--ork-report-accent); }
 .rp-form-check { display: flex; align-items: center; gap: 7px; font-size: var(--ork-font-size-base); color: var(--rp-text-body); cursor: pointer; }
-.rp-btn-run { width: 100%; padding: 8px 0; background: #4338ca; color: #fff; border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; transition: background 0.15s; }
-.rp-btn-run:hover { background: #3730a3; }
-.rp-rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: var(--ork-font-size-xs); font-weight: 700; background: #e2e8f0; color: #4a5568; }
+.rp-btn-run { width: 100%; padding: 8px 0; background: var(--ork-report-fill); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; transition: background 0.15s; }
+.rp-btn-run:hover { background: var(--ork-report-fill-hover); }
+.rp-rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: var(--ork-font-size-xs); font-weight: 700; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
 .rp-rank-badge.rp-rank-1 { background: #fef3c7; color: #92400e; }
 .rp-rank-badge.rp-rank-2 { background: #f1f5f9; color: #475569; }
 .rp-rank-badge.rp-rank-3 { background: #fde8d8; color: #7c3d12; }
-.rp-filter-pill-active { display: inline-flex; align-items: center; gap: 4px; background: #ede9fe; color: #5b21b6; border-radius: var(--ork-radius-2xl); padding: 2px 8px; font-size: var(--ork-font-size-xs); font-weight: 600; margin: 2px; }
+.rp-filter-pill-active { display: inline-flex; align-items: center; gap: 4px; background: var(--ork-report-tint); color: var(--ork-report-text); border-radius: var(--ork-radius-2xl); padding: 2px 8px; font-size: var(--ork-font-size-xs); font-weight: 600; margin: 2px; }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 </style>

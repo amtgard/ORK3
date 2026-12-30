@@ -44,12 +44,12 @@
 .ap-field select { height:34px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); padding:0 10px; font-size:var(--ork-font-size-base); color:var(--rp-text); background:var(--ork-input-bg); width:100%; box-sizing:border-box; font-family:inherit; }
 .ap-field input:focus,
 .ap-field select:focus { outline:none; border-color:var(--rp-accent-mid); box-shadow:var(--ork-shadow-focus-green); background:var(--ork-card-bg); }
-.ap-btn { height:34px; padding:0 18px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; border:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; background:var(--rp-accent); color:#fff; font-family:inherit; }
+.ap-btn { height:34px; padding:0 18px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; border:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; background:var(--rp-accent); color:var(--ork-text-on-accent); font-family:inherit; }
 .ap-btn:hover { background:var(--rp-accent-dark); }
 .ap-btn:disabled { opacity:.5; cursor:not-allowed; }
 .ap-feedback { font-size:var(--ork-font-size-base); font-weight:600; margin-top:10px; display:none; }
 .ap-feedback.ok  { color:var(--rp-accent); }
-.ap-feedback.err { color:#e53e3e; }
+.ap-feedback.err { color:var(--ork-red-danger); }
 
 /* Section headers between tables */
 .ap-section { font-size:var(--ork-font-size-base); font-weight:700; color:var(--rp-text-body); margin:24px 0 10px; display:flex; align-items:center; gap:7px; padding-bottom:7px; border-bottom:1px solid var(--rp-border); }
@@ -59,7 +59,7 @@
 .ap-explainer { background:#f0faf4; border:1px solid #c6e8d4; border-radius:var(--ork-radius-lg); padding:14px 16px; margin-bottom:14px; font-size:var(--ork-font-size-base); color:var(--rp-text-body); }
 .ap-explainer-title { font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#276749; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
 .ap-roles { display:flex; gap:10px; flex-wrap:wrap; }
-.ap-role-block { flex:1; min-width:160px; background:var(--ork-card-bg); border:1px solid #c6e8d4; border-radius:var(--ork-radius-md); padding:10px 12px; }
+.ap-role-block { flex:1; min-width:160px; background:var(--ork-card-bg); border:1px solid var(--ork-line-success); border-radius:var(--ork-radius-md); padding:10px 12px; }
 .ap-role-block-title { display:flex; align-items:center; gap:7px; margin-bottom:6px; }
 .ap-role-block ul { margin:0; padding-left:16px; font-size:var(--ork-font-size-sm); color:var(--rp-text-muted); line-height:1.6; }
 .ap-role-block ul li { margin-bottom:1px; }
@@ -71,9 +71,9 @@
 .ap-table { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-base); }
 .ap-table th { background:var(--rp-bg-light); border-bottom:2px solid var(--rp-divider); padding:8px 10px; text-align:left; font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); white-space:nowrap; }
 .ap-table th:last-child { text-align:right; }
-.ap-table td { padding:10px 10px; border-bottom:1px solid #f0f4f8; vertical-align:middle; color:var(--rp-text); }
+.ap-table td { padding:10px 10px; border-bottom:1px solid var(--ork-divider); vertical-align:middle; color:var(--rp-text); }
 .ap-table tr:last-child td { border-bottom:none; }
-.ap-table tr:hover td { background:#fafbfc; }
+.ap-table tr:hover td { background:var(--ork-bg-secondary); }
 
 /* Role badges */
 .ap-role { display:inline-block; padding:2px 8px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-xs); font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
@@ -82,17 +82,17 @@
 .ap-role-admin  { background:#fff5f5; color:#c53030; }
 
 /* Officer role pill */
-.ap-officer { display:inline-block; padding:2px 7px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-2xs); font-weight:600; background:#fef3c7; color:#92400e; letter-spacing:.03em; margin-left:5px; }
+.ap-officer { display:inline-block; padding:2px 7px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-2xs); font-weight:600; background:var(--ork-badge-orange-bg); color:var(--ork-badge-yellow-text); letter-spacing:.03em; margin-left:5px; }
 /* Direct-grant pill: same geometry as ap-officer, muted palette */
-.ap-direct  { display:inline-block; padding:2px 7px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-2xs); font-weight:600; background:#edf2f7; color:#4a5568; letter-spacing:.03em; margin-left:5px; font-style:italic; }
+.ap-direct  { display:inline-block; padding:2px 7px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-2xs); font-weight:600; background:var(--ork-bg-tertiary); color:var(--ork-text-secondary); letter-spacing:.03em; margin-left:5px; font-style:italic; }
 /* Direct-grant pill when redundant (mundane also has an officer-derived grant in this scope) */
-.ap-direct.ap-direct-redundant { background:#fef5e7; color:#9a3412; }
-.ap-redundant-hint { display:block; margin-top:3px; font-size:var(--ork-font-size-xs); color:#9a3412; font-style:italic; }
+.ap-direct.ap-direct-redundant { background:var(--ork-alert-warning-bg); color:var(--ork-text-warn); }
+.ap-redundant-hint { display:block; margin-top:3px; font-size:var(--ork-font-size-xs); color:var(--ork-text-warn); font-style:italic; }
 
 /* Delete button */
-.ap-del { background:none; border:1px solid #fed7d7; color:#e53e3e; border-radius:var(--ork-radius-sm); padding:3px 10px; font-size:var(--ork-font-size-sm); cursor:pointer; font-family:inherit; }
-.ap-del:hover { background:#fff5f5; }
-.ap-del.ap-del-confirm { background:#e53e3e; color:#fff; border-color:#e53e3e; }
+.ap-del { background:none; border:1px solid var(--ork-line-danger-soft); color:var(--ork-red-danger); border-radius:var(--ork-radius-sm); padding:3px 10px; font-size:var(--ork-font-size-sm); cursor:pointer; font-family:inherit; }
+.ap-del:hover { background:var(--ork-alert-danger-bg); }
+.ap-del.ap-del-confirm { background:var(--ork-red-danger); color:var(--ork-text-on-accent); border-color:var(--ork-red-danger); }
 
 /* Empty states */
 .ap-empty { padding:28px; text-align:center; color:var(--rp-text-hint); font-size:var(--ork-font-size-base); }
@@ -100,9 +100,9 @@
 
 .kn-ac-results { position:absolute; top:100%; left:0; right:0; z-index:9999; margin-top:4px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-card-bg); box-shadow:var(--ork-shadow-dropdown); max-height:220px; overflow-y:auto; display:none; }
 .kn-ac-results.kn-ac-open { display:block; }
-.kn-ac-item { padding:8px 12px; font-size:var(--ork-font-size-base); cursor:pointer; color:#2d3748; border-bottom:1px solid #f7fafc; outline:none; }
+.kn-ac-item { padding:8px 12px; font-size:var(--ork-font-size-base); cursor:pointer; color:var(--ork-text); border-bottom:1px solid var(--ork-divider); outline:none; }
 .kn-ac-item:last-child { border-bottom:none; }
-.kn-ac-item:hover, .kn-ac-item:focus, .kn-ac-item.kn-ac-focused { background:#ebf4ff; color:#2c7a7b; outline:none; }
+.kn-ac-item:hover, .kn-ac-item:focus, .kn-ac-item.kn-ac-focused { background:var(--ork-alert-info-bg); color:var(--ork-text-info); outline:none; }
 
 html[data-theme="dark"] .kn-ac-results { background:var(--ork-card-bg); border-color:var(--ork-border); box-shadow:var(--ork-shadow-dropdown); }
 html[data-theme="dark"] .kn-ac-item { color:var(--ork-text); border-bottom-color:var(--ork-border); }
@@ -117,9 +117,9 @@ html[data-theme="dark"] .ap-table td { color:var(--ork-text-secondary); border-b
 html[data-theme="dark"] .ap-table tr:hover td { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .ap-role-block { background:var(--ork-bg-secondary); border-color:var(--ork-border); }
 html[data-theme="dark"] .ap-explainer { background:rgba(56,161,105,0.1); border-color:rgba(56,161,105,0.3); color:var(--ork-text-secondary); }
-html[data-theme="dark"] .ap-del { border-color:rgba(197,48,48,0.4); color:#fc8181; }
+html[data-theme="dark"] .ap-del { border-color:rgba(197,48,48,0.4); color:var(--ork-status-danger); }
 html[data-theme="dark"] .ap-del:hover { background:rgba(197,48,48,0.15); }
-html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-color:#c53030; color:#fff; }
+html[data-theme="dark"] .ap-del.ap-del-confirm { background:var(--ork-btn-danger-bg); border-color:var(--ork-btn-danger-bg); color:var(--ork-text-on-accent); }
 
 </style>
 
@@ -269,7 +269,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 							<span style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"> — <?= htmlspecialchars(trim($eventCreator['GivenName'] . ' ' . $eventCreator['Surname'])) ?></span>
 						<?php endif; ?>
 					</td>
-					<td style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"><i class="fas fa-star" style="color:#d4a017;margin-right:4px"></i>Event Creator</td>
+					<td style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"><i class="fas fa-star" style="color:var(--ork-star);margin-right:4px"></i>Event Creator</td>
 					<td><span class="ap-role ap-role-create">Full Access</span></td>
 					<td>—</td>
 				</tr>
@@ -555,7 +555,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 			return '<div class="kn-ac-item" tabindex="-1" data-id="' + p.MundaneId
 				+ '" data-name="' + encodeURIComponent(p.Persona) + '">'
 				+ apEsc(p.Persona)
-				+ ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">(' + apEsc((p.KAbbr||'') + ':' + (p.PAbbr||'')) + ')</span></div>';
+				+ ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">(' + apEsc((p.KAbbr||'') + ':' + (p.PAbbr||'')) + ')</span></div>';
 		}).join('');
 		apResults.classList.add('kn-ac-open');
 	}

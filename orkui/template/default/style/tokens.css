@@ -78,6 +78,15 @@
     --ork-btn-green-bg:       #38a169;  /* Bright green button with white text */
     --ork-btn-green-hover-bg: #2f855a;
     --ork-btn-danger-strong-hover-bg: #9b2c2c;  /* Hover for a red button resting on --ork-btn-danger-hover-bg */
+    /* Report pages: their own indigo look. A theme can change it here. */
+    --ork-report-header:     #1e1b4b;  /* Dark band at the top; white text */
+    --ork-report-accent:     #4338ca;  /* Numbers, links, focus, selected edge */
+    --ork-report-accent-mid: #6366f1;  /* Lighter second accent */
+    --ork-report-fill:       #4338ca;  /* Buttons and active pills; white text */
+    --ork-report-fill-hover: #3730a3;
+    --ork-report-tint:       #eef2ff;  /* Selected, hovered or info panel */
+    --ork-report-line:       #c7d2fe;  /* Edge of a tinted panel or pill */
+    --ork-report-text:       #312e81;  /* Text on the tint */
     --ork-btn-neutral-bg:       #e2e8f0;  /* Grey button: Cancel, Edit */
     --ork-btn-neutral-hover-bg: #cbd5e0;
     /* Soft coloured buttons rest on the matching --ork-badge-*-bg. */
@@ -201,6 +210,14 @@ html[data-theme="dark"] {
     --ork-text-warn:        #f6ad55;
     --ork-red-danger:       #fc8181;  /* Text, icons and borders; fills use --ork-btn-danger-bg */
     --ork-btn-danger-strong-hover-bg: #822727;
+    --ork-report-header:     #312e81;
+    --ork-report-accent:     #818cf8;
+    --ork-report-accent-mid: #a5b4fc;
+    --ork-report-fill:       #4f46e5;
+    --ork-report-fill-hover: #4338ca;
+    --ork-report-tint:       #2a2b5e;
+    --ork-report-line:       #4c51bf;
+    --ork-report-text:       #c7d2fe;
     --ork-btn-neutral-bg:       #4a5568;
     --ork-btn-neutral-hover-bg: #5a6578;
     --ork-btn-soft-red-hover-bg:    #9b2c2c;

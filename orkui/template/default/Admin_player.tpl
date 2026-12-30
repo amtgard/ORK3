@@ -1134,7 +1134,7 @@ html {
 	vertical-align: middle;
 }
 .popup_wrapper .popup {
-	background: #fff;
+	background: var(--ork-card-bg);
 	width: 400px;
 	border-radius: var(--ork-radius-xs);
 	box-shadow: var(--ork-shadow-panel);
@@ -1172,7 +1172,7 @@ _:-ms-lang(x),
 
 .popup_wrapper .popup .title {
 	font-size: var(--ork-font-size-2xl);
-	color: #444;
+	color: var(--ork-text-secondary);
 	line-height: 64px;
 	padding: 0 20px;
 	margin-bottom: 10px;
@@ -1182,7 +1182,7 @@ _:-ms-lang(x),
 }
 .popup_wrapper .popup p {
 	font-size: var(--ork-font-size-xl);
-	color: #777;
+	color: var(--ork-text-on-ground);
 	line-height: 32px;
 	padding: 0 20px;
 }
@@ -1190,7 +1190,7 @@ _:-ms-lang(x),
 	font-family: 'Roboto', sans-serif;
 	font-size: var(--ork-font-size-md);
 	font-weight: 700;
-	color: #777;
+	color: var(--ork-text-on-ground);
 	line-height: 36px;
 	padding: 0 10px;
 	margin: 20px 20px 20px 0;
@@ -1205,15 +1205,15 @@ _:-ms-lang(x),
 	float: left;
 }
 .popup_wrapper .popup .buttons button:hover {
-	background: #eee;
+	background: var(--ork-bg-tertiary);
 }
 .popup_wrapper .popup .buttons button:active {
-	background: #ddd;
+	background: var(--ork-border);
 }
 .popup_wrapper .popup .buttons button.ok {
-	color: #176299;
+	color: var(--ork-link);
 }
 .popup_wrapper .popup .buttons button.no {
-	color: #ff0000;
+	color: var(--ork-status-danger);
 }
 </style>

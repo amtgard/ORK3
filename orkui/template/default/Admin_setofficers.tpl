@@ -70,7 +70,7 @@
 	font-size: var(--ork-font-size-md); cursor: pointer; background: var(--ork-card-bg); color: var(--ork-text);
 }
 .vacate-confirm-actions button.vacate-ok {
-	background: #c53030; color: #fff; border-color: #c53030;
+	background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-danger-hover-bg);
 }
 </style>
 

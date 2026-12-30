@@ -65,6 +65,7 @@ Plain success and error messages are not listed. They should use the alert and s
 | Feature | What the colours mean | Where | To standardize later |
 |---|---|---|---|
 | Neighborhoods (ladder grid) | The five neighborhoods: battle blue, sword slate, crown gold, flame red, serpent green. Used on column groups, knighted cells, hovers and filter pills. | `Reports_laddergrid.tpl` | Each colour is repeated across headers, cells, hovers and pills. One small set per neighborhood would cover them all. |
+| Ladder grid court marks | Crown gold, added green, recommended amber and removed red while building a court from the ladder grid. Masters purple. | `reports.css`, `Reports_laddergrid.tpl` |  |
 | Ladder rank pill | Rank 1 to 10 as a teal to gold ramp, M inverted. Deliberately avoids true green and red so a rank never reads as approved or rejected. | `rank-pill.css` | Already one shared component. |
 | Rank picker circles | Held ranks green, ranks being given or recommended blue, already on this court orange. | `revised.css`, `court-planner.css`, `recs-manager.css`, `Scrollery_create.tpl` | Three separate versions with different greens and blues. |
 | Ladder maxed and master | Gold for a maxed ladder or a master. | `revised.css` |  |
@@ -121,6 +122,8 @@ Plain success and error messages are not listed. They should use the alert and s
 | Dues status | Current and dues for life. | `revised.css` |  |
 | Audit log actions | Colour per kind of action, and old, new and changed values. | `Admin_auditlog.tpl` |  |
 | Permission roles | Create green, edit blue, admin red. | `Admin_permissions.tpl`, `Admin_permissions_global.tpl` |  |
+| Permissions pages | Green instead of the report indigo, so these pages stand apart from ordinary reports. | `Admin_permissions.tpl`, `Admin_permissions_global.tpl` | One small set of variables, like the report indigo, would cover both pages. |
+| Server health | Busy workers indigo, idle workers and live status green. | `Admin_serverhealth.tpl` |  |
 | Schedule board save state | Saved, saving, offline. | `event-board.css`, `survey-build.css` |  |
 
 ### Ratings, levels and trends

@@ -40,8 +40,8 @@ foreach ($_od_rows as $_r) {
 .od-vacant-badge {
 	display: inline-block; padding: 1px 7px; border-radius: var(--ork-radius-pill);
 	font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase;
-	letter-spacing: 0.05em; background: #fff1f2; color: #be123c;
-	border: 1px solid #fecdd3;
+	letter-spacing: 0.05em; background: var(--ork-bg-danger-soft); color: var(--ork-status-danger);
+	border: 1px solid var(--ork-line-danger);
 }
 .od-real-name { display: block; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted); margin-top: 2px; }
 .od-email-link { display: block; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted); text-decoration: none; margin-top: 1px; }

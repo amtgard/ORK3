@@ -3081,13 +3081,13 @@ function evPrintSection(contentHtml, title) {
 	// The print window does not load the site's variables, so colours here are written out.
 	var w = window.open('', '_blank', 'width=800,height=600');
 	w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + title + '</title><style>' +
-		'body{font-family:Arial,sans-serif;font-size:13px;color:#1a202c;padding:20px}' + // color-ok: print window
+		'body{font-family:Arial,sans-serif;font-size:13px;color:#1a202c;padding:20px}' + /* color-ok: print window */
 		'h2{margin:0 0 4px;font-size:16px}' +
-		'.ev-print-sub{font-size:12px;color:#718096;margin:0 0 14px}' + // color-ok: print window
+		'.ev-print-sub{font-size:12px;color:#718096;margin:0 0 14px}' + /* color-ok: print window */
 		'table{border-collapse:collapse;width:100%}' +
-		'th,td{border:1px solid #cbd5e0;padding:6px 10px;text-align:left;font-size:12px}' + // color-ok: print window
-		'th{background:#f3f5f8;font-weight:700}' + // color-ok: print window
-		'tr:nth-child(even) td{background:#f3f5f8}' + // color-ok: print window
+		'th,td{border:1px solid #cbd5e0;padding:6px 10px;text-align:left;font-size:12px}' + /* color-ok: print window */
+		'th{background:#f3f5f8;font-weight:700}' + /* color-ok: print window */
+		'tr:nth-child(even) td{background:#f3f5f8}' + /* color-ok: print window */
 		'a{color:inherit;text-decoration:none}' +
 		'@media print{body{padding:0}}' +
 	'</style></head><body>' + contentHtml + '</body></html>');
@@ -3154,22 +3154,22 @@ function evPrintDietary() {
 	var meta = card.querySelector('.ev-ds-meta');
 	var sub  = (EvConfig.eventDate || '') + (meta ? '  ·  ' + meta.textContent.trim() : '');
 	var html = '<h2>' + (EvConfig.eventName || 'Event') + ' — Dietary Summary</h2>';
-	if (sub) html += '<p style="font-size:12px;color:#555;margin:0 0 16px">' + sub + '</p>'; // color-ok: print window
+	if (sub) html += '<p style="font-size:12px;color:#555;margin:0 0 16px">' + sub + '</p>'; /* color-ok: print window */
 	card.querySelectorAll('.ev-ds-section').forEach(function(sec) {
 		var hdr   = sec.querySelector('.ev-ds-section-hdr');
 		var pills = sec.querySelectorAll('.ev-ds-pill');
 		if (!hdr || !pills.length) return;
-		html += '<p style="font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.05em;color:#555;margin:12px 0 4px">' + hdr.textContent + '</p><p style="margin:0 0 8px">'; // color-ok: print window
+		html += '<p style="font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.05em;color:#555;margin:12px 0 4px">' + hdr.textContent + '</p><p style="margin:0 0 8px">'; /* color-ok: print window */
 		pills.forEach(function(p) {
-			var bg = p.classList.contains('ev-ds-pill-severe') ? '#fee2e2' : p.classList.contains('ev-ds-pill-mild') ? '#fef3c7' : '#c6f6d5'; // color-ok: print window
-			var fg = p.classList.contains('ev-ds-pill-severe') ? '#9b1c1c' : p.classList.contains('ev-ds-pill-mild') ? '#92400e' : '#276749'; // color-ok: print window
+			var bg = p.classList.contains('ev-ds-pill-severe') ? '#fee2e2' : p.classList.contains('ev-ds-pill-mild') ? '#fef3c7' : '#c6f6d5'; /* color-ok: print window */
+			var fg = p.classList.contains('ev-ds-pill-severe') ? '#9b1c1c' : p.classList.contains('ev-ds-pill-mild') ? '#92400e' : '#276749'; /* color-ok: print window */
 			html += '<span style="display:inline-block;margin:2px 3px;padding:2px 8px;border-radius:12px;background:' + bg + ';color:' + fg + ';font-size:11.5px">' + p.textContent + '</span>';
 		});
 		html += '</p>';
 	});
 	var namedRows = card.querySelectorAll('.ev-ds-named-row');
 	if (namedRows.length) {
-		html += '<hr style="margin:12px 0;border:none;border-top:1px solid #e2e8f0"><p style="font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.05em;color:#555;margin:0 0 6px">Named Attendees (Opted In)</p>'; // color-ok: print window
+		html += '<hr style="margin:12px 0;border:none;border-top:1px solid #e2e8f0"><p style="font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.05em;color:#555;margin:0 0 6px">Named Attendees (Opted In)</p>'; /* color-ok: print window */
 		html += '<table><thead><tr><th>Name</th><th>Dietary Notes</th></tr></thead><tbody>';
 		namedRows.forEach(function(row) {
 			var name    = (row.querySelector('.ev-ds-named-persona')?.textContent || '').trim();
@@ -3718,7 +3718,7 @@ var _fpEnd = flatpickr('#ev-fp-end', Object.assign({}, _fpOpts, {
 
 		var html = '';
 		html += '<div class="ev-meal-card-header">';
-		html += '<span class="ev-meal-title"><i class="fas fa-utensils" style="color:#e65100;margin-right:7px"></i>' + esc(s.Title) + '</span>'; // color-ok: feast orange
+		html += '<span class="ev-meal-title"><i class="fas fa-utensils" style="color:#e65100;margin-right:7px"></i>' + esc(s.Title) + '</span>'; /* color-ok: feast orange */
 		html += '<span style="display:flex;align-items:center;gap:10px">' + costHtml;
 		html += '<button class="ev-edit-btn" data-tip="Edit feast item"><i class="fas fa-pencil-alt"></i></button>';
 		html += '<button class="ev-del-link" data-tip="Remove feast item" style="background:none;border:none;cursor:pointer;color:var(--ork-red-danger);font-size:var(--ork-font-size-2xl);padding:0;line-height:1">&times;</button>';

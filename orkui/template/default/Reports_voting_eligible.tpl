@@ -110,7 +110,7 @@ if (!empty($Players)) {
 	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); box-shadow: var(--ork-shadow-card);
 	padding: 40px 32px; text-align: center; color: var(--ork-text-muted); margin: 24px 0;
 }
-.rp-not-supported i { font-size: var(--ork-font-size-6xl); margin-bottom: 12px; display: block; color: #a0aec0; }
+.rp-not-supported i { font-size: var(--ork-font-size-6xl); margin-bottom: 12px; display: block; color: var(--ork-text-hint); }
 .rp-not-supported h3 { margin: 0 0 8px; color: var(--ork-text-secondary); font-size: var(--ork-font-size-2xl); background: none; border: 0; padding: 0; text-shadow: none; }
 .rp-not-supported p  { margin: 0; font-size: var(--ork-font-size-md); }
 </style>
@@ -161,14 +161,14 @@ if (!empty($Players)) {
 				<strong>Kingdom:</strong> <?=$AttendanceRequired?>+ sign-ins anywhere in the Kingdom in the last <?=$WindowPhrase?><?=$KingdomEventBonus ? ' (attending a Kingdom-sponsored event counts as +1, once)' : ''?>.
 				<strong>Provincial:</strong> <?=$AttendanceRequired?>+ sign-ins at home park in the last <?=$WindowPhrase?>. Provincial eligibility implies Kingdom eligibility.
 			<?php elseif ($HomeParkOnly): ?>
-			Eligibility requires: signed waiver &bull; <?=$DuesPhrase?> &bull; <?=$AttendanceRequired?>+ sign-ins at home park in the last <?=$WindowPhrase?><?=$KingdomEventBonus ? ' (attending a Kingdom-sponsored event counts as +1, once)' : ''?><?=$MinMembershipMonths > 0 ? ' &bull; chapter membership for at least ' . $MinMembershipMonths . ' months' . ($MembershipMode === 'first_attendance' ? ' (using first attendance in Kingdom)' : '') : ''?>.<?php if ($MinAge > 0): ?> <em style="color:#c05621;">Players must also be <?=$MinAge?> or older &mdash; the ORK holds no birth dates, so this cannot be checked here; confirm it by hand.</em><?php endif; ?>
+			Eligibility requires: signed waiver &bull; <?=$DuesPhrase?> &bull; <?=$AttendanceRequired?>+ sign-ins at home park in the last <?=$WindowPhrase?><?=$KingdomEventBonus ? ' (attending a Kingdom-sponsored event counts as +1, once)' : ''?><?=$MinMembershipMonths > 0 ? ' &bull; chapter membership for at least ' . $MinMembershipMonths . ' months' . ($MembershipMode === 'first_attendance' ? ' (using first attendance in Kingdom)' : '') : ''?>.<?php if ($MinAge > 0): ?> <em style="color:var(--ork-text-warn);">Players must also be <?=$MinAge?> or older &mdash; the ORK holds no birth dates, so this cannot be checked here; confirm it by hand.</em><?php endif; ?>
 			<?php else: ?>
 			<?php if ($ActiveMemberThreshold > 0): ?>
 			Requires signed waiver &bull; current dues &bull; <?=$AttendanceRequired?>+ <?=$AttendanceMode === 'days' ? 'calendar days' : ($AttendanceMode === 'count' ? 'sign-ins' : $WeekPeriodLabel . ' attendance weeks')?> in the last <?=$WindowPhrase?> <?=$AllKingdoms ? 'at any Amtgard event' : 'anywhere in the Kingdom'?> = <strong>Contributing Member</strong>. <?=$ActiveMemberThreshold?>+ = <strong>Active Member</strong>.
 			<?php elseif ($MaxOutsideKingdomCredits > 0): ?>
 			Eligibility requires: signed waiver &bull; current dues &bull; <?=$AttendanceRequired?>+ attendance credits in the last <?=$WindowPhrase?> (at most <?=$MaxOutsideKingdomCredits?> credits from outside the Kingdom<?=$MaxCreditsPerEvent > 0 ? '; multi-credit events capped at ' . $MaxCreditsPerEvent . ' credits per event' : ''?>)<?=$MinMembershipMonths > 0 ? ' &bull; province membership for at least ' . $MinMembershipMonths . ' months' : ''?>.
 			<?php else: ?>
-			Eligibility requires: signed waiver<?php if ($WaiverAgeMonths > 0): ?> <em style="color:#c05621;">(must be on file for <?=$WaiverAgeMonths?>+ months — age cannot be verified automatically)</em><?php endif; ?> &bull; <?=$DuesPhrase?> &bull; <?=$AttendanceRequired?>+ distinct <?=$ExcludeEvents ? 'chapter (non-event) sign-ins' : ($AttendanceMode === 'days' ? 'calendar days' : ($AttendanceMode === 'count' ? 'sign-ins' : $WeekPeriodLabel . ' attendance weeks'))?> in the last <?=$WindowPhrase?> (anywhere in the Kingdom)<?=$MinDistinctMonths > 1 ? ', spread across at least ' . $MinDistinctMonths . ' different months' : ''?><?=$RequireKingdomEvent ? ' &bull; at least one of those sign-ins at a Kingdom-sponsored event' : ''?><?=$MinMembershipMonths > 0 ? ' &bull; chapter membership for at least ' . $MinMembershipMonths . ' months' . ($MembershipMode === 'first_attendance' ? ' (using first attendance in Kingdom)' : '') : ''?>.<?php if ($MinAge > 0): ?> <em style="color:#c05621;">Players must also be <?=$MinAge?> or older &mdash; the ORK holds no birth dates, so this cannot be checked here; confirm it by hand.</em><?php endif; ?><?php if ($ExcludeEvents): ?> Regular event sign-ins are not counted — only park-day sign-ins count toward the requirement.<?php endif; ?><?php if ($ShowEventCount): ?> The <strong>Event Sign-ins</strong> column shows how many of a player&rsquo;s sign-ins were at events (rather than regular park days) &mdash; for reference only, as physical vs. online attendance cannot currently be distinguished automatically.<?php endif; ?><?php if ($ActiveKnightThreshold > 0): ?> <strong>Active Knight</strong> additionally requires being a Knight with <?=$ActiveKnightThreshold?>+ total sign-ins in the same period.<?php endif; ?>			<?php endif; ?>
+			Eligibility requires: signed waiver<?php if ($WaiverAgeMonths > 0): ?> <em style="color:var(--ork-text-warn);">(must be on file for <?=$WaiverAgeMonths?>+ months — age cannot be verified automatically)</em><?php endif; ?> &bull; <?=$DuesPhrase?> &bull; <?=$AttendanceRequired?>+ distinct <?=$ExcludeEvents ? 'chapter (non-event) sign-ins' : ($AttendanceMode === 'days' ? 'calendar days' : ($AttendanceMode === 'count' ? 'sign-ins' : $WeekPeriodLabel . ' attendance weeks'))?> in the last <?=$WindowPhrase?> (anywhere in the Kingdom)<?=$MinDistinctMonths > 1 ? ', spread across at least ' . $MinDistinctMonths . ' different months' : ''?><?=$RequireKingdomEvent ? ' &bull; at least one of those sign-ins at a Kingdom-sponsored event' : ''?><?=$MinMembershipMonths > 0 ? ' &bull; chapter membership for at least ' . $MinMembershipMonths . ' months' . ($MembershipMode === 'first_attendance' ? ' (using first attendance in Kingdom)' : '') : ''?>.<?php if ($MinAge > 0): ?> <em style="color:var(--ork-text-warn);">Players must also be <?=$MinAge?> or older &mdash; the ORK holds no birth dates, so this cannot be checked here; confirm it by hand.</em><?php endif; ?><?php if ($ExcludeEvents): ?> Regular event sign-ins are not counted — only park-day sign-ins count toward the requirement.<?php endif; ?><?php if ($ShowEventCount): ?> The <strong>Event Sign-ins</strong> column shows how many of a player&rsquo;s sign-ins were at events (rather than regular park days) &mdash; for reference only, as physical vs. online attendance cannot currently be distinguished automatically.<?php endif; ?><?php if ($ActiveKnightThreshold > 0): ?> <strong>Active Knight</strong> additionally requires being a Knight with <?=$ActiveKnightThreshold?>+ total sign-ins in the same period.<?php endif; ?>			<?php endif; ?>
 			<?php endif; ?>
 			<?php if ($ExcludeOnline): ?> Online sign-ins are not counted (Kingdom setting).<?php endif; ?>
 		</span>
@@ -354,7 +354,7 @@ if (!empty($Players)) {
 		<!-- Table area -->
 		<div class="rp-table-area">
 			<div id="ve-loading" style="text-align:center;padding:40px 0;">
-				<i class="fas fa-spinner fa-spin fa-2x" style="color:#999;"></i>
+				<i class="fas fa-spinner fa-spin fa-2x" style="color:var(--ork-text-muted);"></i>
 			</div>
 			<div id="ve-table-wrap" style="opacity:0;">
 			<table id="ve-report-table" class="display" style="width:100%">
@@ -470,22 +470,22 @@ if (!empty($Players)) {
 	if ($ProvinceMode) {
 		$kingdomEligibleHtml  = !empty($p['KingdomEligible'])
 			? '<span class="rp-check"><i class="fas fa-check-circle"></i> Yes</span>'
-			: '<span style="color:#a0aec0;"><i class="fas fa-times-circle"></i> No</span>';
+			: '<span style="color:var(--ork-text-hint);"><i class="fas fa-times-circle"></i> No</span>';
 		$provinceEligibleHtml = !empty($p['ProvinceEligible'])
 			? '<span class="rp-check"><i class="fas fa-check-circle"></i> Yes</span>'
-			: '<span style="color:#a0aec0;"><i class="fas fa-times-circle"></i> No</span>';
+			: '<span style="color:var(--ork-text-hint);"><i class="fas fa-times-circle"></i> No</span>';
 	} elseif ($ActiveMemberThreshold > 0) {
 		if (!empty($p['ActiveMember'])) {
 			$eligibleHtml = '<span class="rp-check" style="color:#2b6cb0;"><i class="fas fa-star"></i> Active</span>';
 		} elseif (!empty($p['VotingEligible'])) {
 			$eligibleHtml = '<span class="rp-check"><i class="fas fa-check-circle"></i> Contributing</span>';
 		} else {
-			$eligibleHtml = '<span style="color:#a0aec0;"><i class="fas fa-times-circle"></i> —</span>';
+			$eligibleHtml = '<span style="color:var(--ork-text-hint);"><i class="fas fa-times-circle"></i> —</span>';
 		}
 	} else {
 		$eligibleHtml = !empty($p['VotingEligible'])
 			? '<span class="rp-check"><i class="fas fa-check-circle"></i> Yes</span>'
-			: '<span style="color:#a0aec0;"><i class="fas fa-times-circle"></i> No</span>';
+			: '<span style="color:var(--ork-text-hint);"><i class="fas fa-times-circle"></i> No</span>';
 	}
 
 	if ($ActiveKnightThreshold > 0) {
@@ -498,9 +498,9 @@ if (!empty($Players)) {
 			// Knight, voting eligible, but just short on raw sign-ins — show progress
 			$activeKnightHtml = '<span class="rp-warn"><i class="fas fa-chess-knight"></i> ' . $rawCount . '/' . $akReq . '</span>';
 		} elseif (!$isKnight) {
-			$activeKnightHtml = '<span style="color:#a0aec0;">—</span>';
+			$activeKnightHtml = '<span style="color:var(--ork-text-hint);">—</span>';
 		} else {
-			$activeKnightHtml = '<span style="color:#a0aec0;"><i class="fas fa-times-circle"></i> No</span>';
+			$activeKnightHtml = '<span style="color:var(--ork-text-hint);"><i class="fas fa-times-circle"></i> No</span>';
 		}
 	}
 ?>
@@ -521,7 +521,7 @@ if (!empty($Players)) {
 	$_until = $p['SuspendedUntil'] ?? '';
 	$_until_str = ($_until && $_until !== '0000-00-00') ? ' until ' . htmlspecialchars($_until) : '';
 ?>
-						<span style="font-size:var(--ork-font-size-xs);font-weight:600;color:#c53030;margin-left:6px;"><i class="fas fa-ban"></i> Suspended<?=$_until_str?></span>
+						<span style="font-size:var(--ork-font-size-xs);font-weight:600;color:var(--ork-status-danger);margin-left:6px;"><i class="fas fa-ban"></i> Suspended<?=$_until_str?></span>
 <?php endif; ?>
 					</td>
 <?php if ($ProvinceMode) : ?>

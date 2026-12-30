@@ -245,7 +245,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 .lg-table th.lg-col-player,
 .lg-table td.lg-col-player {
 	position: sticky; left: 0; z-index: 2;
-	background: #fff;
+	background: var(--ork-card-bg);
 	min-width: 160px; max-width: 220px;
 	text-align: left; padding: 7px 12px;
 	border-right: 2px solid var(--rp-divider);
@@ -264,8 +264,8 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	font-size: var(--ork-font-size-md);
 }
 .lg-table th.lg-col-park { background: var(--rp-bg-light); }
-.lg-table tbody tr:nth-child(even) td.lg-col-park { background: #f4f5f7; }
-.lg-table tbody tr:hover td.lg-col-park { background: #eef2ff !important; }
+.lg-table tbody tr:nth-child(even) td.lg-col-park { background: var(--ork-bg-secondary); }
+.lg-table tbody tr:hover td.lg-col-park { background: var(--ork-report-tint) !important; }
 
 /* Data cells */
 /* separate + zero spacing: collapsed borders do not travel with sticky cells */
@@ -273,9 +273,9 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 /* collapse merged the Last Sign-in right rule with the first award's left rule; keep one line */
 .lg-table td.lg-col-date + td.lg-col-award { border-left: 0; }
 
-.lg-table tbody tr:nth-child(even) td           { background: #f9fafb; }
-.lg-table tbody tr:nth-child(even) td.lg-col-player { background: #f4f5f7; }
-.lg-table tbody tr:hover td                     { background: #eef2ff !important; }
+.lg-table tbody tr:nth-child(even) td           { background: var(--ork-bg-secondary); }
+.lg-table tbody tr:nth-child(even) td.lg-col-player { background: var(--ork-bg-secondary); }
+.lg-table tbody tr:hover td                     { background: var(--ork-report-tint) !important; }
 
 /* Suspended players — tint the identity columns; award cells keep their group colors */
 .lg-table tbody tr.rp-row-suspended td.lg-col-player,
@@ -294,7 +294,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 
 .lg-table td.lg-col-award {
 	text-align: center; padding: 6px 4px;
-	border-left: 1px solid #f0f0f0;
+	border-left: 1px solid var(--ork-divider);
 	font-size: var(--ork-font-size-md);
 	min-width: 36px; max-width: 36px; width: 36px;
 }
@@ -315,11 +315,11 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 .lg-pill {
 	display: inline-flex; align-items: center; gap: 5px;
 	padding: 4px 12px; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-sm); font-weight: 500;
-	border: 1px solid var(--ork-input-border); background: #fff; color: var(--rp-text-muted);
+	border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); color: var(--rp-text-muted);
 	text-decoration: none; cursor: pointer; transition: all 0.15s;
 }
 .lg-pill:hover { border-color: var(--rp-accent-mid); color: var(--rp-accent); }
-.lg-pill.lg-pill-active { background: var(--rp-accent); border-color: var(--rp-accent); color: #fff; }
+.lg-pill.lg-pill-active { background: var(--rp-accent); border-color: var(--rp-accent); color: var(--ork-text-on-accent); }
 
 /* Search bar */
 .lg-search-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -348,7 +348,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	position: absolute;
 	top: 50%; transform: translateY(-50%);
 	height: 4px; left: 0; right: 0;
-	background: #e2e8f0; border-radius: var(--ork-radius-xs);
+	background: var(--ork-bg-tertiary); border-radius: var(--ork-radius-xs);
 }
 .lg-dual-range-fill {
 	position: absolute;
@@ -369,14 +369,14 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	-webkit-appearance: none; appearance: none;
 	width: 16px; height: 16px; border-radius: 50%;
 	background: var(--rp-accent);
-	border: 2px solid #fff;
+	border: 2px solid var(--ork-toggle-knob);
 	box-shadow: var(--ork-shadow-knob);
 	cursor: pointer; pointer-events: all;
 }
 .lg-dual-range input[type="range"]::-moz-range-thumb {
 	width: 16px; height: 16px; border-radius: 50%;
 	background: var(--rp-accent);
-	border: 2px solid #fff;
+	border: 2px solid var(--ork-toggle-knob);
 	box-shadow: var(--ork-shadow-knob);
 	cursor: pointer; pointer-events: all;
 }
@@ -395,11 +395,11 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 
 .lg-award-pill {
 	padding: 2px 9px; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-sm); font-weight: 500;
-	border: 1px solid var(--ork-input-border); background: #fff; color: var(--rp-text-muted);
+	border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); color: var(--rp-text-muted);
 	cursor: pointer; transition: all 0.12s; white-space: nowrap;
 }
 .lg-award-pill:hover { border-color: var(--rp-accent-mid); color: var(--rp-accent); }
-.lg-award-pill.lg-award-pill-active { color: #fff; border-color: transparent; }
+.lg-award-pill.lg-award-pill-active { color: var(--ork-text-on-accent); border-color: transparent; }
 
 /* Group tints on inactive pills */
 .lg-award-pill-battle  { border-color: #93c5fd; color: #1e40af; }
@@ -424,12 +424,12 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 .rp-stat-card-filter .rp-stat-label::after { content: ' \f0b0'; font-family: 'Font Awesome 7 Free'; font-weight: 900; font-size: var(--ork-font-size-2xs); color: var(--rp-text-hint); margin-left: 4px; }
 .rp-stat-card-filter.lg-stat-active {
 	background: var(--rp-accent);
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	box-shadow: 0 0 0 2px var(--rp-accent);
 }
 .rp-stat-card-filter.lg-stat-active .rp-stat-icon,
 .rp-stat-card-filter.lg-stat-active .rp-stat-number,
-.rp-stat-card-filter.lg-stat-active .rp-stat-label { color: #fff; }
+.rp-stat-card-filter.lg-stat-active .rp-stat-label { color: var(--ork-text-on-accent); }
 
 /* ── Inactive player indicator ───────────────────────────────── */
 .lg-showing-inactive tr[data-recent="0"] td { opacity: 0.55; }
@@ -443,9 +443,9 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	font-weight: 600;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
-	color: #9ca3af;
-	background: #f3f4f6;
-	border: 1px solid #d1d5db;
+	color: var(--ork-text-muted);
+	background: var(--ork-bg-secondary);
+	border: 1px solid var(--ork-border-dark);
 	border-radius: var(--ork-radius-xs);
 	padding: 1px 5px;
 	vertical-align: middle;
@@ -552,7 +552,7 @@ html[data-theme="dark"] .lg-award-pill-crown   { border-color: #975a16; color: #
 html[data-theme="dark"] .lg-award-pill-flame   { border-color: #9b2c2c; color: #fca5a5; }
 html[data-theme="dark"] .lg-award-pill-serpent { border-color: #276749; color: #9ae6b4; }
 /* Active state must out-rank the dark inactive tints above (same specificity, later wins) */
-html[data-theme="dark"] .lg-award-pill.lg-award-pill-active { color: #fff; border-color: transparent; }
+html[data-theme="dark"] .lg-award-pill.lg-award-pill-active { color: var(--ork-text-on-accent); border-color: transparent; }
 html[data-theme="dark"] .lg-award-pill-battle.lg-award-pill-active  { background: #3b82f6; }
 html[data-theme="dark"] .lg-award-pill-sword.lg-award-pill-active   { background: #64748b; }
 html[data-theme="dark"] .lg-award-pill-crown.lg-award-pill-active   { background: #d97706; }
@@ -622,11 +622,11 @@ html[data-theme="dark"] .lg-cell-master { color: #c4b5fd; }
 		<i class="fas fa-info-circle rp-context-icon"></i>
 		<span>Ladder award ranks for all active players. <strong>M</strong> = Master. Numbers indicate current rank. Players with no ladder awards are hidden.
 			Columns are grouped by Knighthood path with colour-coded headers
-			(<span style="display:inline-block;width:10px;height:10px;background:#dbeafe;border:1px solid #93c5fd;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Battle,
-			<span style="display:inline-block;width:10px;height:10px;background:#e2e8f0;border:1px solid #94a3b8;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Sword,
-			<span style="display:inline-block;width:10px;height:10px;background:#fef9c3;border:1px solid #fbbf24;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Crown,
-			<span style="display:inline-block;width:10px;height:10px;background:#fee2e2;border:1px solid #fca5a5;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Flame,
-			<span style="display:inline-block;width:10px;height:10px;background:#dcfce7;border:1px solid #86efac;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Serpent).
+			(<span style="display:inline-block;width:10px;height:10px;background:#dbeafe;border:1px solid #93c5fd;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Battle,<?php /* color-ok: neighborhood colours */ ?>
+			<span style="display:inline-block;width:10px;height:10px;background:#e2e8f0;border:1px solid #94a3b8;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Sword,<?php /* color-ok: neighborhood colours */ ?>
+			<span style="display:inline-block;width:10px;height:10px;background:#fef9c3;border:1px solid #fbbf24;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Crown,<?php /* color-ok: neighborhood colours */ ?>
+			<span style="display:inline-block;width:10px;height:10px;background:#fee2e2;border:1px solid #fca5a5;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Flame,<?php /* color-ok: neighborhood colours */ ?>
+			<span style="display:inline-block;width:10px;height:10px;background:#dcfce7;border:1px solid #86efac;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Serpent).<?php /* color-ok: neighborhood colours */ ?>
 			A player's cells are highlighted more strongly in any Knighthood group where they hold that Knighthood.
 			You can filter by Knights and Masters by selecting the stat cards. You can also choose a range of values to show overall by using the Rank slider.</span>
 	</div>

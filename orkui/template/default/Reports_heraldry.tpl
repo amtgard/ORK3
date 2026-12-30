@@ -96,7 +96,7 @@ $_hr_label = match($_hr_type) {
 }
 
 .hw-card-name {
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	font-size: var(--ork-font-size-xs);
 	font-weight: 700;
 	line-height: 1.3;

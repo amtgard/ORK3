@@ -15,6 +15,20 @@
       "later": "Each colour is repeated across headers, cells, hovers and pills. One small set per neighborhood would cover them all."
     },
     {
+      "id": "ladder-court-marks",
+      "group": "Awards and ranks",
+      "name": "Ladder grid court marks",
+      "meaning": "Crown gold, added green, recommended amber and removed red while building a court from the ladder grid. Masters purple.",
+      "files": [
+        "default/style/reports.css",
+        "default/Reports_laddergrid.tpl"
+      ],
+      "selectors": [
+        "\\.lg-sc-(crown|plus|glass)\\b",
+        "\\.lg-cell-master\\b"
+      ]
+    },
+    {
       "id": "ladder-rank-ramp",
       "group": "Awards and ranks",
       "name": "Ladder rank pill",
@@ -655,6 +669,34 @@
       ],
       "selectors": [
         "\\.ap-role-(create|edit|admin)\\b"
+      ]
+    },
+    {
+      "id": "permission-pages",
+      "group": "Workflow and status",
+      "name": "Permissions pages",
+      "meaning": "Green instead of the report indigo, so these pages stand apart from ordinary reports.",
+      "files": [
+        "default/Admin_permissions.tpl",
+        "default/Admin_permissions_global.tpl"
+      ],
+      "selectors": [
+        "^\\.rp-root$",
+        "\\.ap-guide-link\\b",
+        "\\.ap-explainer(-title)?$"
+      ],
+      "later": "One small set of variables, like the report indigo, would cover both pages."
+    },
+    {
+      "id": "server-status",
+      "group": "Workflow and status",
+      "name": "Server health",
+      "meaning": "Busy workers indigo, idle workers and live status green.",
+      "files": [
+        "default/Admin_serverhealth.tpl"
+      ],
+      "selectors": [
+        "\\.sh-(worker|legend-dot|status-dot)\\.(active|idle|live)\\b"
       ]
     },
     {

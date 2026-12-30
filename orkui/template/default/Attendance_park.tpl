@@ -65,7 +65,7 @@ $show_chart = $total > 0;
 	padding: 10px 16px;
 	font-size: var(--ork-font-size-base);
 	font-weight: 600;
-	color: #374151;
+	color: var(--ork-text);
 	border-bottom: 1px solid var(--ork-divider);
 	display: flex;
 	align-items: center;
@@ -86,7 +86,7 @@ $show_chart = $total > 0;
 	display: block;
 	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
-	color: #6b7280;
+	color: var(--ork-text-on-ground);
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 	margin-bottom: 3px;
@@ -97,21 +97,21 @@ $show_chart = $total > 0;
 	border: 1px solid var(--ork-input-border);
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
-	color: #111827;
+	color: var(--ork-text);
 	background: var(--ork-input-bg);
 	box-sizing: border-box;
 }
 .att-form-input:focus, .att-form-select:focus {
 	outline: none;
 	background: var(--ork-card-bg);
-	border-color: #6366f1;
+	border-color: var(--ork-report-accent);
 	box-shadow: var(--ork-shadow-focus-indigo);
 }
 .att-form-btn {
 	width: 100%;
 	padding: 8px;
-	background: #4338ca;
-	color: #fff;
+	background: var(--ork-report-fill);
+	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
@@ -119,7 +119,7 @@ $show_chart = $total > 0;
 	cursor: pointer;
 	margin-top: 6px;
 }
-.att-form-btn:hover:not(:disabled) { background: #3730a3; }
+.att-form-btn:hover:not(:disabled) { background: var(--ork-report-fill-hover); }
 .att-form-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .att-chart-card {
 	background: var(--ork-bg-inset);
@@ -132,7 +132,7 @@ $show_chart = $total > 0;
 	padding: 10px 16px;
 	font-size: var(--ork-font-size-base);
 	font-weight: 600;
-	color: #374151;
+	color: var(--ork-text);
 	background: transparent;
 	border-bottom: 1px solid var(--ork-divider);
 	display: flex;
@@ -142,17 +142,17 @@ $show_chart = $total > 0;
 	user-select: none;
 }
 .att-chart-title:hover { background: var(--ork-card-bg); }
-.att-chart-chevron { margin-left: auto; transition: transform 0.2s ease; color: #9ca3af; }
+.att-chart-chevron { margin-left: auto; transition: transform 0.2s ease; color: var(--ork-text-muted); }
 .att-chart-card.att-collapsed .att-chart-chevron { transform: rotate(-90deg); }
 .att-chart-card.att-collapsed .att-chart-body { display: none; }
 .att-chart-body { padding: 12px 8px; }
 .att-del-link {
-	color: #ef4444;
+	color: var(--ork-status-danger);
 	text-decoration: none;
 	font-size: var(--ork-font-size-xl);
 	font-weight: 700;
 }
-.att-del-link:hover { color: #b91c1c; }
+.att-del-link:hover { color: var(--ork-status-danger); }
 /* ── Edit Attendance Modal ───────────────────────── */
 .att-edit-overlay {
 	display: none; position: fixed; inset: 0;
@@ -166,7 +166,7 @@ $show_chart = $total > 0;
 	width: 360px; max-width: 96vw;
 }
 .att-edit-modal-header {
-	background: #1e1b4b; color: #fff;
+	background: var(--ork-report-header); color: var(--ork-text-on-accent);
 	padding: 14px 18px; border-radius: var(--ork-radius-xl) var(--ork-radius-xl) 0 0;
 	display: flex; align-items: center; justify-content: space-between;
 }
@@ -175,27 +175,27 @@ $show_chart = $total > 0;
 	background: none; border: none; color: rgba(255,255,255,0.7);
 	font-size: var(--ork-font-size-3xl); cursor: pointer; padding: 0 2px; line-height: 1;
 }
-.att-edit-modal-close:hover { color: #fff; }
+.att-edit-modal-close:hover { color: var(--ork-text-on-accent); }
 .att-edit-modal-body { padding: 18px 18px 10px; }
 .att-edit-field { margin-bottom: 14px; }
 .att-edit-label {
 	display: block; font-size: var(--ork-font-size-sm); font-weight: 600;
-	color: #6b7280; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;
+	color: var(--ork-text-on-ground); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;
 }
 .att-edit-input, .att-edit-select {
 	width: 100%; padding: 7px 10px; border: 1px solid var(--ork-input-border);
-	border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); color: #111827;
+	border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); color: var(--ork-text);
 	background: var(--ork-input-bg); box-sizing: border-box;
 }
 .att-edit-input:focus, .att-edit-select:focus {
-	outline: none; background: var(--ork-card-bg); border-color: #6366f1;
+	outline: none; background: var(--ork-card-bg); border-color: var(--ork-report-accent);
 	box-shadow: var(--ork-shadow-focus-indigo);
 }
 .att-edit-row { display: flex; gap: 12px; }
 .att-edit-row .att-edit-field { flex: 1; }
 .att-edit-row .att-edit-field.att-edit-field-sm { flex: 0 0 90px; }
 .att-edit-feedback {
-	background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
+	background: var(--ork-alert-danger-bg); border: 1px solid var(--ork-line-danger); color: var(--ork-badge-red-text);
 	border-radius: var(--ork-radius-md); padding: 8px 12px; font-size: var(--ork-font-size-base); margin-bottom: 12px; display: none;
 }
 .att-edit-modal-footer {
@@ -203,14 +203,14 @@ $show_chart = $total > 0;
 	display: flex; justify-content: flex-end; gap: 8px;
 }
 .att-edit-btn-cancel {
-	padding: 7px 16px; background: #f3f4f6; color: #374151;
-	border: 1px solid #d1d5db; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); cursor: pointer;
+	padding: 7px 16px; background: var(--ork-bg-secondary); color: var(--ork-text);
+	border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); cursor: pointer;
 }
 .att-edit-btn-save {
-	padding: 7px 16px; background: #4338ca; color: #fff;
+	padding: 7px 16px; background: var(--ork-report-fill); color: var(--ork-text-on-accent);
 	border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer;
 }
-.att-edit-btn-save:hover:not(:disabled) { background: #3730a3; }
+.att-edit-btn-save:hover:not(:disabled) { background: var(--ork-report-fill-hover); }
 .att-edit-btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Active-event banner: surfaced when an event is happening at this scope on
@@ -231,27 +231,27 @@ $show_chart = $total > 0;
 .att-event-nudge-btn {
 	display: inline-flex; align-items: center; gap: 6px;
 	padding: 6px 12px; border-radius: var(--ork-radius-md);
-	background: var(--ork-link, #2b6cb0); color: #fff;
+	background: var(--ork-link, #2b6cb0); color: var(--ork-text-on-accent);
 	font-size: var(--ork-font-size-sm); font-weight: 600; text-decoration: none;
 	transition: background 0.15s;
 }
-.att-event-nudge-btn:hover { background: var(--ork-link-bright, #3182ce); color: #fff; text-decoration: none; }
+.att-event-nudge-btn:hover { background: var(--ork-link-bright, #3182ce); color: var(--ork-text-on-accent); text-decoration: none; }
 .att-event-nudge-btn i { font-size: var(--ork-font-size-xs); }
 
 .ui-autocomplete-separator {
 	padding: 2px 12px;
 	cursor: default;
 	pointer-events: none;
-	color: #999;
+	color: var(--ork-text-hint);
 	font-size: var(--ork-font-size-xs);
 }
 /* ── Quick Add modal ──────────────────────────────── */
 .att-qa-open-btn {
 	width: 100%;
 	padding: 7px;
-	background: #fff;
-	color: #4338ca;
-	border: 1.5px solid #c7d2fe;
+	background: var(--ork-card-bg);
+	color: var(--ork-report-accent);
+	border: 1.5px solid var(--ork-report-line);
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	font-weight: 600;
@@ -262,7 +262,7 @@ $show_chart = $total > 0;
 	justify-content: center;
 	gap: 6px;
 }
-.att-qa-open-btn:hover { background: #eef2ff; border-color: #a5b4fc; }
+.att-qa-open-btn:hover { background: var(--ork-report-tint); border-color: var(--ork-report-line); }
 .att-qa-overlay {
 	display: none;
 	position: fixed;
@@ -286,8 +286,8 @@ $show_chart = $total > 0;
 	overflow: hidden;
 }
 .att-qa-modal-header {
-	background: #1e1b4b;
-	color: #fff;
+	background: var(--ork-report-header);
+	color: var(--ork-text-on-accent);
 	padding: 14px 20px;
 	display: flex;
 	align-items: center;
@@ -319,7 +319,7 @@ $show_chart = $total > 0;
 	border: 1px solid rgba(255,255,255,0.3);
 	border-radius: var(--ork-radius-md);
 	background: rgba(255,255,255,0.12);
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	font-size: var(--ork-font-size-base);
 	width: 120px;
 }
@@ -332,7 +332,7 @@ $show_chart = $total > 0;
 	line-height: 1;
 	padding: 0 2px;
 }
-.att-qa-close-btn:hover { color: #fff; }
+.att-qa-close-btn:hover { color: var(--ork-text-on-accent); }
 .att-qa-modal-body {
 	padding: 16px 20px;
 	overflow-y: auto;
@@ -349,13 +349,13 @@ $show_chart = $total > 0;
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
-	color: #6b7280;
+	color: var(--ork-text-on-ground);
 	border-bottom: 2px solid var(--ork-divider);
 	padding: 0 8px 8px;
 }
 .att-qa-table td {
 	padding: 6px 8px;
-	border-bottom: 1px solid #f3f4f6;
+	border-bottom: 1px solid var(--ork-divider);
 	vertical-align: middle;
 }
 .att-qa-table tr.att-qa-done td { opacity: 0.4; }
@@ -379,8 +379,8 @@ $show_chart = $total > 0;
 }
 .att-qa-add-btn {
 	padding: 5px 14px;
-	background: #4338ca;
-	color: #fff;
+	background: var(--ork-report-fill);
+	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
@@ -388,12 +388,12 @@ $show_chart = $total > 0;
 	cursor: pointer;
 	white-space: nowrap;
 }
-.att-qa-add-btn:hover:not(:disabled) { background: #3730a3; }
+.att-qa-add-btn:hover:not(:disabled) { background: var(--ork-report-fill-hover); }
 .att-qa-add-btn:disabled { opacity: 0.6; cursor: default; }
-.att-qa-done-mark { color: #16a34a; font-weight: 700; font-size: var(--ork-font-size-xl); }
+.att-qa-done-mark { color: var(--ork-status-success); font-weight: 700; font-size: var(--ork-font-size-xl); }
 .att-qa-empty {
 	text-align: center;
-	color: #9ca3af;
+	color: var(--ork-text-muted);
 	padding: 30px 0;
 	font-size: var(--ork-font-size-md);
 }
@@ -403,8 +403,8 @@ $show_chart = $total > 0;
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
 }
-.att-qa-feedback.att-qa-fb-err  { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-.att-qa-feedback.att-qa-fb-ok   { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+.att-qa-feedback.att-qa-fb-err  { background: var(--ork-alert-danger-bg); color: var(--ork-status-danger); border: 1px solid var(--ork-line-danger-soft); }
+.att-qa-feedback.att-qa-fb-ok   { background: var(--ork-alert-success-bg); color: var(--ork-status-success); border: 1px solid var(--ork-line-success); }
 /* =====================================================
    DARK MODE — Attendance form + edit modal (.att-*)
    ===================================================== */
@@ -418,12 +418,12 @@ html[data-theme="dark"] .att-chart-title:hover { background: var(--ork-bg-tertia
 html[data-theme="dark"] .att-edit-modal { background: var(--ork-card-bg); }
 html[data-theme="dark"] .att-edit-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .att-edit-input, html[data-theme="dark"] .att-edit-select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .att-edit-feedback { background: #742a2a; border-color: #9b2c2c; color: #feb2b2; }
+html[data-theme="dark"] .att-edit-feedback { background: var(--ork-alert-danger-bg); border-color: var(--ork-line-danger); color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .att-edit-modal-footer { border-top-color: var(--ork-border); }
 html[data-theme="dark"] .att-edit-btn-cancel { background: var(--ork-bg-secondary); color: var(--ork-text); border-color: var(--ork-border); }
 html[data-theme="dark"] .att-qa-open-btn { background: var(--ork-bg-secondary); color: var(--ork-link); border-color: var(--ork-border); }
-html[data-theme="dark"] .att-qa-feedback.att-qa-fb-err { background: #742a2a; color: #feb2b2; border-color: #9b2c2c; }
-html[data-theme="dark"] .att-qa-feedback.att-qa-fb-ok  { background: #1c4532; color: #9ae6b4; border-color: #276749; }
+html[data-theme="dark"] .att-qa-feedback.att-qa-fb-err { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
+html[data-theme="dark"] .att-qa-feedback.att-qa-fb-ok  { background: var(--ork-alert-success-bg); color: var(--ork-status-success); border-color: var(--ork-alert-success-border); }
 html[data-theme="dark"] .att-qa-modal { background: var(--ork-card-bg); }
 html[data-theme="dark"] .att-qa-table th { color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .att-qa-table td { border-bottom-color: var(--ork-border); }
@@ -589,7 +589,7 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 			</div>
 <?php endif; ?>
 <?php if ($total === 0) : ?>
-			<div style="padding:40px 0;text-align:center;color:#9ca3af;">
+			<div style="padding:40px 0;text-align:center;color:var(--ork-text-muted);">
 				<i class="fas fa-calendar-times" style="font-size:var(--ork-font-size-6xl);margin-bottom:8px;display:block;"></i>
 				No attendance records for this date.
 			</div>
@@ -632,7 +632,7 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 					<td><?=(int)($row['Online'] ?? 0) === 1 ? 'Yes' : ''?></td>
 <?php if ($CanAddAttendance) : ?>
 					<td style="text-align:center;white-space:nowrap;">
-						<button class="att-edit-btn" title="Edit class &amp; credits" style="background:none;border:none;cursor:pointer;color:#9ca3af;font-size:var(--ork-font-size-base);margin-right:4px;" onclick="attOpenEdit(this)"><i class="fas fa-pencil-alt"></i></button>
+						<button class="att-edit-btn" title="Edit class &amp; credits" style="background:none;border:none;cursor:pointer;color:var(--ork-text-muted);font-size:var(--ork-font-size-base);margin-right:4px;" onclick="attOpenEdit(this)"><i class="fas fa-pencil-alt"></i></button>
 						<a class="att-del-link" href="<?=UIR?>Attendance/park/<?=$Id?>/delete/<?=$row['AttendanceId']?>&AttendanceDate=<?=$AttendanceDate?>" title="Remove">&times;</a>
 					</td>
 <?php endif; ?>

@@ -115,7 +115,7 @@ $_canRemoveMap = is_array($RosterCanRemoveMap ?? null) ? $RosterCanRemoveMap : [
 		</div>
 		<div class="rp-header-actions">
 <?php if ($_canRemoveAny && $_scopeType === 'kingdom') : ?>
-			<button class="rp-btn-ghost" id="rp-suspend-player-btn" style="color:#fc8181;border-color:#fc8181"><i class="fas fa-ban"></i> Suspend Player</button>
+			<button class="rp-btn-ghost" id="rp-suspend-player-btn" style="color:#fc8181;border-color:#fc8181"><i class="fas fa-ban"></i> Suspend Player</button><?php /* color-ok: red on the dark report header */ ?>
 <?php endif; ?>
 			<button class="rp-btn-ghost rp-btn-export"><i class="fas fa-download"></i> Export CSV</button>
 			<button class="rp-btn-ghost rp-btn-print"><i class="fas fa-print"></i> Print</button>
@@ -167,7 +167,7 @@ $_canRemoveMap = is_array($RosterCanRemoveMap ?? null) ? $RosterCanRemoveMap : [
 				<div class="rp-filter-card-body">
 <?php if ($is_suspended) : ?>
 					<label style="display:flex;align-items:center;gap:8px;font-size:.9em;color:var(--ork-text-secondary,#4a5568);cursor:pointer;user-select:none;">
-						<input type="checkbox" id="rp-propagates-filter" style="width:14px;height:14px;accent-color:#c53030;cursor:pointer;">
+						<input type="checkbox" id="rp-propagates-filter" style="width:14px;height:14px;accent-color:var(--ork-btn-danger-bg);cursor:pointer;">
 						Propagating suspensions only
 					</label>
 <?php else : ?>
@@ -261,7 +261,7 @@ $_canRemoveMap = is_array($RosterCanRemoveMap ?? null) ? $RosterCanRemoveMap : [
 
 		<!-- Table area -->
 		<div class="rp-table-area">
-			<div id="rp-roster-loading" style="text-align:center;padding:48px 32px;color:#a0aec0">
+			<div id="rp-roster-loading" style="text-align:center;padding:48px 32px;color:var(--ork-text-hint)">
 				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
 				Loading report&hellip;
 			</div>
@@ -353,9 +353,9 @@ $_canRemoveMap = is_array($RosterCanRemoveMap ?? null) ? $RosterCanRemoveMap : [
 <?php 		if ($is_suspended) : ?>
 					<td><?php
 					$_prop = $player['SuspensionPropagates'] ?? null;
-					if ($_prop === null)  echo '<span style="color:#a0aec0">—</span>';
+					if ($_prop === null)  echo '<span style="color:var(--ork-text-hint)">—</span>';
 					elseif ($_prop)       echo '<span title="Propagates to all Kingdoms" style="color:var(--ork-text,#2d3748)">Yes</span>';
-					else                  echo '<span title="Local only" style="color:#a0aec0">No</span>';
+					else                  echo '<span title="Local only" style="color:var(--ork-text-hint)">No</span>';
 				?></td>
 					<td><?=htmlspecialchars($player['Suspendator'] ?? '')?></td>
 					<td><?=htmlspecialchars($player['Suspension']  ?? '')?></td>
@@ -457,11 +457,11 @@ $(function() {
 <!-- Remove suspension overlay -->
 <div id="rm-susp-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
 	<div id="rm-susp-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:440px;width:90%;padding:28px 28px 22px;">
-		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:10px"><i class="fas fa-ban" style="color:#e53e3e;margin-right:7px"></i>Remove Suspension</div>
+		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:10px"><i class="fas fa-ban" style="color:var(--ork-red-danger);margin-right:7px"></i>Remove Suspension</div>
 		<div id="rm-susp-body" style="color:var(--ork-text-secondary);font-size:.97em;margin-bottom:20px">You are about to remove a suspension, this cannot be undone. Are you sure you want to proceed?</div>
 		<div style="display:flex;justify-content:flex-end;gap:10px">
 			<button id="rm-susp-cancel" style="padding:7px 18px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-secondary);border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em">Cancel</button>
-			<button id="rm-susp-confirm" style="padding:7px 18px;background:#e53e3e;color:#fff;border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600">Remove Suspension</button>
+			<button id="rm-susp-confirm" style="padding:7px 18px;background:var(--ork-btn-danger-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600">Remove Suspension</button>
 		</div>
 	</div>
 </div>
@@ -532,7 +532,7 @@ $(function() {
 
 		<div style="display:flex;gap:14px;margin-bottom:14px">
 			<div style="flex:1">
-				<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Suspended From <span style="color:#e53e3e">*</span></label>
+				<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Suspended From <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="es-from" autocomplete="off" placeholder="Select date"
 					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em">
 			</div>
@@ -550,19 +550,19 @@ $(function() {
 			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Public comment</label>
 			<textarea id="es-comment" maxlength="100" rows="3" placeholder="Public comment (visible to everyone, max 100 characters)"
 				style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em;resize:vertical"></textarea>
-			<div id="es-char-count" style="text-align:right;font-size:.8em;color:#a0aec0;margin-top:2px">0 / 100</div>
+			<div id="es-char-count" style="text-align:right;font-size:.8em;color:var(--ork-text-hint);margin-top:2px">0 / 100</div>
 		</div>
 
 		<div style="margin-bottom:20px">
 			<label style="display:flex;align-items:center;gap:8px;font-size:.93em;color:var(--ork-text);cursor:pointer;user-select:none;">
-				<input type="checkbox" id="es-propagates" style="width:16px;height:16px;accent-color:#c53030;cursor:pointer;">
+				<input type="checkbox" id="es-propagates" style="width:16px;height:16px;accent-color:var(--ork-btn-danger-bg);cursor:pointer;">
 				Suspension propagates to all Kingdoms
 			</label>
 		</div>
 
 		<div style="display:flex;justify-content:flex-end;gap:10px">
 			<button id="es-cancel" style="padding:7px 18px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-secondary);border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em">Cancel</button>
-			<button id="es-submit" style="padding:7px 18px;background:#4a5568;color:#fff;border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600"><i class="fas fa-save"></i> Save Changes</button>
+			<button id="es-submit" style="padding:7px 18px;background:var(--ork-btn-primary-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>
@@ -750,7 +750,7 @@ $(function() {
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <div id="sp-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
 	<div id="sp-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:520px;width:95%;padding:28px 28px 22px;max-height:90vh;max-height:90dvh;overflow-y:auto;">
-		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:18px"><i class="fas fa-ban" style="color:#e53e3e;margin-right:7px"></i>Suspend Player</div>
+		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:18px"><i class="fas fa-ban" style="color:var(--ork-red-danger);margin-right:7px"></i>Suspend Player</div>
 
 		<div id="sp-error" style="display:none;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);color:var(--ork-alert-danger-text);border-radius:var(--ork-radius-md);padding:8px 12px;margin-bottom:14px;font-size:.93em"></div>
 
@@ -762,7 +762,7 @@ $(function() {
 		</div>
 
 		<div style="margin-bottom:14px">
-			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Player <span style="color:#e53e3e">*</span></label>
+			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Player <span style="color:var(--ork-red-danger)">*</span></label>
 			<div style="position:relative">
 				<input type="text" id="sp-player-text" autocomplete="off" placeholder="Search by persona or name…"
 					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em">
@@ -783,7 +783,7 @@ $(function() {
 
 		<div style="display:flex;gap:14px;margin-bottom:14px">
 			<div style="flex:1">
-				<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Suspended From <span style="color:#e53e3e">*</span></label>
+				<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Suspended From <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="sp-from" autocomplete="off" placeholder="Select date"
 					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em">
 			</div>
@@ -801,19 +801,19 @@ $(function() {
 			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Public comment</label>
 			<textarea id="sp-comment" maxlength="100" rows="3" placeholder="Public comment (visible to everyone, max 100 characters)"
 				style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em;resize:vertical"></textarea>
-			<div id="sp-char-count" style="text-align:right;font-size:.8em;color:#a0aec0;margin-top:2px">0 / 100</div>
+			<div id="sp-char-count" style="text-align:right;font-size:.8em;color:var(--ork-text-hint);margin-top:2px">0 / 100</div>
 		</div>
 
 		<div style="margin-bottom:20px">
 			<label style="display:flex;align-items:center;gap:8px;font-size:.93em;color:var(--ork-text);cursor:pointer;user-select:none;">
-				<input type="checkbox" id="sp-propagates" checked style="width:16px;height:16px;accent-color:#c53030;cursor:pointer;">
+				<input type="checkbox" id="sp-propagates" checked style="width:16px;height:16px;accent-color:var(--ork-btn-danger-bg);cursor:pointer;">
 				Suspension propagates to all Kingdoms
 			</label>
 		</div>
 
 		<div style="display:flex;justify-content:flex-end;gap:10px">
 			<button id="sp-cancel" style="padding:7px 18px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-secondary);border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em">Cancel</button>
-			<button id="sp-submit" style="padding:7px 18px;background:#c53030;color:#fff;border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600"><i class="fas fa-ban"></i> Suspend Player</button>
+			<button id="sp-submit" style="padding:7px 18px;background:var(--ork-btn-danger-hover-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600"><i class="fas fa-ban"></i> Suspend Player</button>
 		</div>
 	</div>
 </div>

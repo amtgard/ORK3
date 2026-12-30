@@ -10,26 +10,26 @@ $_pdm_count  = count($_pdm_parks);
 .pdm-wrap { overflow-x: auto; margin-top: 4px; }
 .pdm-table { width: 100%; }
 .pdm-table { border-collapse: collapse; white-space: nowrap; font-size: 0.8em; }
-.pdm-table th, .pdm-table td { border: 1px solid #e2e8f0; padding: 4px 6px; text-align: center; }
-.pdm-table td.pdm-rowhead { text-align: left; font-weight: 600; white-space: nowrap; background: #f7fafc; }
+.pdm-table th, .pdm-table td { border: 1px solid var(--ork-divider); padding: 4px 6px; text-align: center; }
+.pdm-table td.pdm-rowhead { text-align: left; font-weight: 600; white-space: nowrap; background: var(--ork-bg-secondary); }
 .pdm-table td.pdm-rowhead a { color: var(--rp-accent); text-decoration: none; }
 .pdm-table td.pdm-rowhead a:hover { text-decoration: underline; }
-.pdm-table td.pdm-location { text-align: left; white-space: nowrap; background: #f7fafc; color: #718096; font-size: 0.9em; }
-.pdm-table th.pdm-colhead { vertical-align: bottom; padding: 4px 2px; background: #f7fafc; }
+.pdm-table td.pdm-location { text-align: left; white-space: nowrap; background: var(--ork-bg-secondary); color: var(--ork-text-on-ground); font-size: 0.9em; }
+.pdm-table th.pdm-colhead { vertical-align: bottom; padding: 4px 2px; background: var(--ork-bg-secondary); }
 .pdm-table th.pdm-colhead > div {
 	writing-mode: vertical-rl; transform: rotate(180deg);
 	white-space: nowrap; max-height: 120px; overflow: hidden;
 	text-overflow: ellipsis; font-weight: 600; cursor: default;
 }
-.pdm-table td.pdm-self { background: #edf2f7; color: #a0aec0; }
-.pdm-table th.pdm-corner { background: #f7fafc; }
-html[data-theme="dark"] .pdm-table th, html[data-theme="dark"] .pdm-table td { border-color: #4a5568; }
-html[data-theme="dark"] .pdm-table td.pdm-rowhead { background: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .pdm-table td.pdm-rowhead a { color: #90cdf4; }
-html[data-theme="dark"] .pdm-table td.pdm-location { background: #2d3748; color: #718096; }
-html[data-theme="dark"] .pdm-table th.pdm-colhead { background: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .pdm-table th.pdm-corner { background: #2d3748; }
-html[data-theme="dark"] .pdm-table td.pdm-self { background: var(--ork-bg-tertiary); color: #718096; }
+.pdm-table td.pdm-self { background: var(--ork-bg-tertiary); color: var(--ork-text-hint); }
+.pdm-table th.pdm-corner { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .pdm-table th, html[data-theme="dark"] .pdm-table td { border-color: var(--ork-border); }
+html[data-theme="dark"] .pdm-table td.pdm-rowhead { background: var(--ork-card-bg); color: var(--ork-text-strong); }
+html[data-theme="dark"] .pdm-table td.pdm-rowhead a { color: var(--ork-link-bright); }
+html[data-theme="dark"] .pdm-table td.pdm-location { background: var(--ork-card-bg); color: var(--ork-text-lighter); }
+html[data-theme="dark"] .pdm-table th.pdm-colhead { background: var(--ork-card-bg); color: var(--ork-text-strong); }
+html[data-theme="dark"] .pdm-table th.pdm-corner { background: var(--ork-card-bg); }
+html[data-theme="dark"] .pdm-table td.pdm-self { background: var(--ork-bg-tertiary); color: var(--ork-text-lighter); }
 </style>
 
 <div class="rp-root">
@@ -48,7 +48,7 @@ html[data-theme="dark"] .pdm-table td.pdm-self { background: var(--ork-bg-tertia
 
 	<div class="rp-context">
 		<i class="fas fa-info-circle rp-context-icon"></i>
-		<span>Straight-line distance in miles between every pair of active parks with GPS coordinates on file. Color scale is relative to this kingdom's own min/max — <span style="background:hsl(120,70%,65%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:var(--ork-radius-xs);">green</span> = closest, <span style="background:hsl(55,95%,60%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:var(--ork-radius-xs);">yellow</span> = mid, <span style="background:hsl(25,90%,50%);color:#fff;padding:0 4px;border-radius:var(--ork-radius-xs);">orange</span> = farthest. Does not account for roads or terrain.</span>
+		<span>Straight-line distance in miles between every pair of active parks with GPS coordinates on file. Color scale is relative to this kingdom's own min/max — <span style="background:hsl(120,70%,65%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:var(--ork-radius-xs);">green</span> = closest, <span style="background:hsl(55,95%,60%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:var(--ork-radius-xs);">yellow</span> = mid, <span style="background:hsl(25,90%,50%);color:var(--ork-text-on-accent);padding:0 4px;border-radius:var(--ork-radius-xs);">orange</span> = farthest. Does not account for roads or terrain.</span>
 	</div>
 
 <?php if (!empty($error)): ?>

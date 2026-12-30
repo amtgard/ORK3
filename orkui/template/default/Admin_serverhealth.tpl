@@ -28,9 +28,9 @@
 .sh-worker {
 	width: 20px; height: 20px;
 	border-radius: var(--ork-radius-sm);
-	background: #e5e7eb;
+	background: var(--ork-bg-tertiary);
 	display: flex; align-items: center; justify-content: center;
-	font-size: var(--ork-font-size-2xs); font-weight: 700; color: #fff;
+	font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-on-accent);
 	transition: background 0.3s;
 }
 .sh-worker.active  { background: #4f46e5; }
@@ -41,8 +41,8 @@
 .sh-metric:last-child { border-bottom: none; }
 .sh-metric-label { color: var(--rp-text-muted, #6b7280); }
 .sh-metric-val { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rp-text, #111827); }
-.sh-metric-val.warn  { color: #d97706; }
-.sh-metric-val.alert { color: #dc2626; }
+.sh-metric-val.warn  { color: var(--ork-text-warn); }
+.sh-metric-val.alert { color: var(--ork-status-danger); }
 
 /* Process table */
 .sh-proc-table { width: 100%; border-collapse: collapse; font-size: var(--ork-font-size-sm); }
@@ -50,8 +50,8 @@
 .sh-proc-table td { padding: 4px 6px; border-bottom: 1px solid var(--rp-divider); vertical-align: top; }
 .sh-proc-table tr:last-child td { border-bottom: none; }
 .sh-proc-table td.sh-query { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace; font-size: var(--ork-font-size-sm); color: var(--rp-text-secondary, #374151); }
-.sh-proc-slow { color: #d97706; font-weight: 700; }
-.sh-proc-very-slow { color: #dc2626; font-weight: 700; }
+.sh-proc-slow { color: var(--ork-text-warn); font-weight: 700; }
+.sh-proc-very-slow { color: var(--ork-status-danger); font-weight: 700; }
 .sh-empty { color: var(--rp-text-muted, #9ca3af); font-size: var(--ork-font-size-base); text-align: center; padding: 16px 0; }
 
 /* Worker legend */
@@ -65,37 +65,36 @@
 .sh-status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
 .sh-status-dot.live { background: #16a34a; animation: sh-pulse 2s infinite; }
 @keyframes sh-pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
-.sh-last-updated { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #9ca3af); margin-left: auto; }
+.sh-last-updated { font-size: var(--ork-font-size-sm); color: var(--ork-text-on-accent); margin-left: auto; }
 
 /* Dark mode */
 html[data-theme="dark"] .sh-panel {
-	background: #2d3748;
-	border-color: #4a5568;
+	background: var(--ork-card-bg);
+	border-color: var(--ork-border);
 }
 html[data-theme="dark"] .sh-panel-hdr {
-	background: #374151;
-	border-color: #4a5568;
-	color: #e2e8f0;
+	background: var(--ork-bg-tertiary);
+	border-color: var(--ork-border);
+	color: var(--ork-text-strong);
 }
 html[data-theme="dark"] .sh-metric {
-	border-color: #4a5568;
+	border-color: var(--ork-border);
 }
-html[data-theme="dark"] .sh-metric-label { color: #a0aec0; }
-html[data-theme="dark"] .sh-metric-val   { color: #e2e8f0; }
+html[data-theme="dark"] .sh-metric-label { color: var(--ork-text-muted); }
+html[data-theme="dark"] .sh-metric-val   { color: var(--ork-text-strong); }
 html[data-theme="dark"] .sh-worker        { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .sh-worker.active { background: #4f46e5; }
 html[data-theme="dark"] .sh-worker.idle   { background: #16a34a; }
 html[data-theme="dark"] .sh-proc-table th {
-	color: #718096;
-	border-color: #4a5568;
+	color: var(--ork-text-lighter);
+	border-color: var(--ork-border);
 }
 html[data-theme="dark"] .sh-proc-table td {
-	border-color: #4a5568;
-	color: #cbd5e0;
+	border-color: var(--ork-border);
+	color: var(--ork-text-secondary);
 }
-html[data-theme="dark"] .sh-proc-table td.sh-query { color: #a0aec0; }
-html[data-theme="dark"] .sh-empty        { color: #718096; }
-html[data-theme="dark"] .sh-last-updated { color: #718096; }
+html[data-theme="dark"] .sh-proc-table td.sh-query { color: var(--ork-text-muted); }
+html[data-theme="dark"] .sh-empty        { color: var(--ork-text-lighter); }
 
 /* Alert log */
 .sh-al-subtitle { font-weight: 400; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted, #9ca3af); margin-left: 4px; }
@@ -105,7 +104,7 @@ html[data-theme="dark"] .sh-last-updated { color: #718096; }
 .sh-al-entry:last-child { border-bottom: none; }
 .sh-al-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .sh-al-time { font-size: var(--ork-font-size-sm); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rp-text, #111827); min-width: 70px; }
-.sh-al-tag { background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; font-size: var(--ork-font-size-xs); font-weight: 700; padding: 1px 7px; border-radius: var(--ork-radius-xl); }
+.sh-al-tag { background: var(--ork-badge-orange-bg); border: 1px solid var(--ork-alert-warning-border); color: var(--ork-badge-yellow-text); font-size: var(--ork-font-size-xs); font-weight: 700; padding: 1px 7px; border-radius: var(--ork-radius-xl); }
 .sh-al-ctx { margin-left: auto; font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #9ca3af); font-variant-numeric: tabular-nums; }
 .sh-al-rows { display: flex; flex-direction: column; gap: 3px; padding-left: 8px; border-left: 2px solid var(--rp-divider); }
 .sh-al-row { display: flex; gap: 8px; font-size: var(--ork-font-size-sm); align-items: baseline; }
@@ -115,17 +114,17 @@ html[data-theme="dark"] .sh-last-updated { color: #718096; }
 .sh-al-sql { font-family: monospace; font-size: var(--ork-font-size-sm); color: var(--rp-text-secondary, #374151); word-break: break-all; }
 .sh-al-none { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #9ca3af); font-style: italic; }
 
-html[data-theme="dark"] .sh-al-clear { border-color: #4a5568; color: #a0aec0; }
+html[data-theme="dark"] .sh-al-clear { border-color: var(--ork-border); color: var(--ork-text-muted); }
 html[data-theme="dark"] .sh-al-clear:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .sh-al-entry { border-color: #4a5568; }
-html[data-theme="dark"] .sh-al-time  { color: #e2e8f0; }
-html[data-theme="dark"] .sh-al-tag   { background: #422006; border-color: #78350f; color: #fcd34d; }
-html[data-theme="dark"] .sh-al-ctx   { color: #718096; }
-html[data-theme="dark"] .sh-al-rows  { border-color: #4a5568; }
-html[data-theme="dark"] .sh-al-state { color: #718096; }
-html[data-theme="dark"] .sh-al-user  { color: #718096; }
-html[data-theme="dark"] .sh-al-sql   { color: #a0aec0; }
-html[data-theme="dark"] .sh-al-none  { color: #718096; }
+html[data-theme="dark"] .sh-al-entry { border-color: var(--ork-border); }
+html[data-theme="dark"] .sh-al-time  { color: var(--ork-text-strong); }
+html[data-theme="dark"] .sh-al-tag   { background: var(--ork-badge-gold-bg); border-color: var(--ork-alert-warning-border); color: var(--ork-badge-gold-text); }
+html[data-theme="dark"] .sh-al-ctx   { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .sh-al-rows  { border-color: var(--ork-border); }
+html[data-theme="dark"] .sh-al-state { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .sh-al-user  { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .sh-al-sql   { color: var(--ork-text-muted); }
+html[data-theme="dark"] .sh-al-none  { color: var(--ork-text-lighter); }
 
 /* Optional filesystem check */
 .sh-fs-btn { font-size: var(--ork-font-size-sm); padding: 6px 14px; border: 1px solid var(--rp-border, #d1d5db); border-radius: var(--ork-radius-sm); background: var(--rp-bg-secondary, #f3f4f6); cursor: pointer; color: var(--rp-text, #111827); display: inline-flex; align-items: center; gap: 6px; }
@@ -133,14 +132,14 @@ html[data-theme="dark"] .sh-al-none  { color: #718096; }
 .sh-fs-btn:disabled { opacity: 0.6; cursor: wait; }
 .sh-fs-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--rp-divider); font-size: var(--ork-font-size-md); }
 .sh-fs-row:last-child { border-bottom: none; }
-.sh-fs-row.warn  > span:last-child { color: #b45309; font-weight: 600; }
-.sh-fs-row.alert > span:last-child { color: #b91c1c; font-weight: 700; }
+.sh-fs-row.warn  > span:last-child { color: var(--ork-text-warn); font-weight: 600; }
+.sh-fs-row.alert > span:last-child { color: var(--ork-status-danger); font-weight: 700; }
 .sh-fs-checked { font-size: var(--ork-font-size-xs); color: var(--rp-text-muted, #9ca3af); margin-top: 8px; font-style: italic; }
 #sh-fs-result { margin-top: 12px; }
-html[data-theme="dark"] .sh-fs-btn { background: var(--ork-bg-tertiary); border-color: #4a5568; color: #e2e8f0; }
-html[data-theme="dark"] .sh-fs-btn:hover:not(:disabled) { background: #4a5568; }
-html[data-theme="dark"] .sh-fs-row { border-color: #4a5568; }
-html[data-theme="dark"] .sh-fs-checked { color: #718096; }
+html[data-theme="dark"] .sh-fs-btn { background: var(--ork-bg-tertiary); border-color: var(--ork-border); color: var(--ork-text-strong); }
+html[data-theme="dark"] .sh-fs-btn:hover:not(:disabled) { background: var(--ork-surface-hover); }
+html[data-theme="dark"] .sh-fs-row { border-color: var(--ork-border); }
+html[data-theme="dark"] .sh-fs-checked { color: var(--ork-text-lighter); }
 
 <?php if (!empty($ShowLoadTest)): ?>
 /* Load test (dev only) */
@@ -152,19 +151,19 @@ html[data-theme="dark"] .sh-fs-checked { color: #718096; }
 .sh-lt-slider { width: 120px; }
 .sh-lt-slider-val { font-weight: 700; min-width: 2ch; font-variant-numeric: tabular-nums; }
 .sh-lt-btn { padding: 7px 20px; border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); font-weight: 700; cursor: pointer; }
-.sh-lt-btn-start { background: #4338ca; color: #fff; }
-.sh-lt-btn-start:hover { background: #3730a3; }
-.sh-lt-btn-stop  { background: #dc2626; color: #fff; }
-.sh-lt-btn-stop:hover { background: #b91c1c; }
+.sh-lt-btn-start { background: var(--ork-report-fill); color: var(--ork-text-on-accent); }
+.sh-lt-btn-start:hover { background: var(--ork-report-fill-hover); }
+.sh-lt-btn-stop  { background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); }
+.sh-lt-btn-stop:hover { background: var(--ork-btn-danger-hover-bg); }
 .sh-lt-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 .sh-lt-stat { background: var(--ork-bg-inset); border: 1px solid var(--rp-border, #e5e7eb); border-radius: var(--ork-radius-lg); padding: 10px 12px; text-align: center; }
 .sh-lt-stat-val { font-size: var(--ork-font-size-4xl); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rp-text, #111827); }
 .sh-lt-stat-label { font-size: var(--ork-font-size-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted, #9ca3af); margin-top: 2px; }
 .sh-lt-log { margin-top: 12px; max-height: 120px; overflow-y: auto; font-size: var(--ork-font-size-sm); font-family: monospace; color: var(--rp-text-secondary, #374151); background: var(--ork-bg-inset); border: 1px solid var(--rp-border, #e5e7eb); border-radius: var(--ork-radius-md); padding: 8px 10px; }
-html[data-theme="dark"] .sh-lt-select { background: var(--ork-bg-tertiary); border-color: #4a5568; color: #e2e8f0; }
-html[data-theme="dark"] .sh-lt-stat { background: var(--ork-bg-tertiary); border-color: #4a5568; }
-html[data-theme="dark"] .sh-lt-stat-val { color: #e2e8f0; }
-html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568; color: #a0aec0; }
+html[data-theme="dark"] .sh-lt-select { background: var(--ork-bg-tertiary); border-color: var(--ork-border); color: var(--ork-text-strong); }
+html[data-theme="dark"] .sh-lt-stat { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
+html[data-theme="dark"] .sh-lt-stat-val { color: var(--ork-text-strong); }
+html[data-theme="dark"] .sh-lt-log { background: var(--ork-bg); border-color: var(--ork-border); color: var(--ork-text-muted); }
 <?php endif; ?>
 </style>
 
@@ -179,7 +178,7 @@ html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568;
 		</div>
 		<div class="rp-header-actions" style="display:flex;align-items:center;gap:10px;">
 			<span class="sh-status-dot live" id="sh-dot"></span>
-			<span style="font-size:var(--ork-font-size-base);color:var(--rp-text-secondary,#374151)">Live</span>
+			<span style="font-size:var(--ork-font-size-base);color:var(--ork-text-on-accent)">Live</span>
 			<span class="sh-last-updated" id="sh-updated">—</span>
 		</div>
 	</div>
@@ -282,7 +281,7 @@ html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568;
 				<div class="sh-lt-stat"><div class="sh-lt-stat-val" id="sh-lt-avg">—</div><div class="sh-lt-stat-label">Avg ms</div></div>
 				<div class="sh-lt-stat"><div class="sh-lt-stat-val" id="sh-lt-p95">—</div><div class="sh-lt-stat-label">p95 ms</div></div>
 				<div class="sh-lt-stat"><div class="sh-lt-stat-val" id="sh-lt-total">0</div><div class="sh-lt-stat-label">Requests</div></div>
-				<div class="sh-lt-stat"><div class="sh-lt-stat-val" id="sh-lt-errors" style="color:#dc2626">0</div><div class="sh-lt-stat-label">Errors</div></div>
+				<div class="sh-lt-stat"><div class="sh-lt-stat-val" id="sh-lt-errors" style="color:var(--ork-status-danger)">0</div><div class="sh-lt-stat-label">Errors</div></div>
 			</div>
 			<div class="sh-lt-log" id="sh-lt-log" style="display:none"></div>
 		</div>
@@ -292,7 +291,7 @@ html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568;
 	<!-- Threshold Event Log -->
 	<div id="sh-alert-panel" class="sh-panel" style="display:none">
 		<div class="sh-panel-hdr">
-			<i class="fas fa-exclamation-triangle" style="color:#d97706"></i>
+			<i class="fas fa-exclamation-triangle" style="color:var(--ork-text-warn)"></i>
 			Threshold Events
 			<span class="sh-al-subtitle">captured while page is open</span>
 			<button class="sh-al-clear" id="sh-al-clear">Clear</button>
@@ -319,7 +318,7 @@ html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568;
 	/* ── Render FPM panel ───────────────────────────── */
 	function renderFpm(fpm) {
 		if (!fpm) {
-			document.getElementById('sh-workers').innerHTML = '<span style="color:#9ca3af;font-size:var(--ork-font-size-base)">FPM status unavailable</span>';
+			document.getElementById('sh-workers').innerHTML = '<span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-base)">FPM status unavailable</span>';
 			document.getElementById('sh-fpm-metrics').innerHTML = '';
 			return;
 		}
@@ -437,7 +436,7 @@ html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568;
 	/* ── Render process list ────────────────────────── */
 	function renderProcs(procs) {
 		if (!procs || !procs.length) {
-			document.getElementById('sh-procs').innerHTML = '<div class="sh-empty"><i class="fas fa-check-circle" style="font-size:var(--ork-font-size-4xl);color:#16a34a;margin-bottom:6px;display:block"></i>No active queries</div>';
+			document.getElementById('sh-procs').innerHTML = '<div class="sh-empty"><i class="fas fa-check-circle" style="font-size:var(--ork-font-size-4xl);color:var(--ork-status-success);margin-bottom:6px;display:block"></i>No active queries</div>';
 			return;
 		}
 		var html = '<table class="sh-proc-table"><thead><tr><th>Time</th><th>Cmd</th><th>User</th><th>State</th><th>Query</th></tr></thead><tbody>';
@@ -448,8 +447,8 @@ html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568;
 			html += '<tr>' +
 				'<td class="' + tc + '">' + p.time + 's</td>' +
 				'<td>' + esc(p.command) + '</td>' +
-				'<td style="color:#9ca3af;font-size:.85em">' + esc(userDisplay) + '</td>' +
-				'<td style="color:#9ca3af">' + esc(p.state || '') + '</td>' +
+				'<td style="color:var(--ork-text-muted);font-size:.85em">' + esc(userDisplay) + '</td>' +
+				'<td style="color:var(--ork-text-muted)">' + esc(p.state || '') + '</td>' +
 				'<td class="sh-query" title="' + esc(p.info || '') + '">' + esc(p.info || '—') + '</td>' +
 				'</tr>';
 		});
@@ -471,7 +470,7 @@ html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568;
 			var tc = ms >= 5000000 ? 'sh-proc-very-slow' : (ms >= 1000000 ? 'sh-proc-slow' : '');
 			html += '<tr>' +
 				'<td class="' + tc + '">' + sec + 's</td>' +
-				'<td style="color:#9ca3af">' + w.pid + '</td>' +
+				'<td style="color:var(--ork-text-muted)">' + w.pid + '</td>' +
 				'<td>' + esc(w.method || '') + '</td>' +
 				'<td class="sh-query" title="' + esc(w.uri || '') + '">' + esc(w.uri || '—') + '</td>' +
 				'</tr>';

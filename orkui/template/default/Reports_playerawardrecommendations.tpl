@@ -68,24 +68,24 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 .rp-rec-filter-list { display:flex; flex-direction:column; gap:6px; }
 .rp-rec-filter-btn {
 	display:block; width:100%; text-align:left; padding:8px 12px;
-	border:1px solid #d6dbe4; border-radius:var(--ork-radius-lg); background:#f7f9fc;
-	color:#2d3748; font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer;
+	border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg); background:var(--ork-bg-secondary);
+	color:var(--ork-text); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer;
 	transition:background .12s, border-color .12s, color .12s;
 }
-.rp-rec-filter-btn:hover { background:#eef2f8; border-color:#b9c2d0; }
-.rp-rec-filter-btn.rp-rec-filter-active { background:#1a365d; border-color:#1a365d; color:#fff; }
+.rp-rec-filter-btn:hover { background:var(--ork-surface-hover); border-color:var(--ork-input-border); }
+.rp-rec-filter-btn.rp-rec-filter-active { background:var(--ork-btn-primary-bg); border-color:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); }
 .rp-rec-filter-help { margin:14px 0 0; padding:12px 0 0; border-top:1px solid var(--ork-divider); }
-.rp-rec-filter-help dt { font-size:var(--ork-font-size-sm); font-weight:700; color:#2d3748; margin-top:8px; }
+.rp-rec-filter-help dt { font-size:var(--ork-font-size-sm); font-weight:700; color:var(--ork-text); margin-top:8px; }
 .rp-rec-filter-help dt:first-child { margin-top:0; }
-.rp-rec-filter-help dd { margin:2px 0 0; font-size:var(--ork-font-size-sm); line-height:1.45; color:#718096; }
-.rp-rec-filter-help-default { font-weight:400; color:#a0aec0; }
-html[data-theme="dark"] .rp-rec-filter-btn { background:#2a2f3a; border-color:#3a4150; color:#e2e8f0; }
-html[data-theme="dark"] .rp-rec-filter-btn:hover { background:#323844; border-color:#4a5262; }
-html[data-theme="dark"] .rp-rec-filter-btn.rp-rec-filter-active { background:#3b6db3; border-color:#3b6db3; color:#fff; }
-html[data-theme="dark"] .rp-rec-filter-help { border-top-color:#3a4150; }
-html[data-theme="dark"] .rp-rec-filter-help dt { color:#e2e8f0; }
-html[data-theme="dark"] .rp-rec-filter-help dd { color:#a0aec0; }
-html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
+.rp-rec-filter-help dd { margin:2px 0 0; font-size:var(--ork-font-size-sm); line-height:1.45; color:var(--ork-text-muted); }
+.rp-rec-filter-help-default { font-weight:400; color:var(--ork-text-hint); }
+html[data-theme="dark"] .rp-rec-filter-btn { background:var(--ork-card-bg); border-color:var(--ork-border); color:var(--ork-text-strong); }
+html[data-theme="dark"] .rp-rec-filter-btn:hover { background:var(--ork-surface-hover); border-color:var(--ork-border); }
+html[data-theme="dark"] .rp-rec-filter-btn.rp-rec-filter-active { background:var(--ork-btn-primary-bg); border-color:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); }
+html[data-theme="dark"] .rp-rec-filter-help { border-top-color:var(--ork-border-dark); }
+html[data-theme="dark"] .rp-rec-filter-help dt { color:var(--ork-text-strong); }
+html[data-theme="dark"] .rp-rec-filter-help dd { color:var(--ork-text-muted); }
+html[data-theme="dark"] .rp-rec-filter-help-default { color:var(--ork-text-lighter); }
 </style>
 
 <div class="rp-root">
@@ -227,7 +227,7 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 
 		<!-- Table area -->
 		<div class="rp-table-area">
-			<div id="rec-loading" style="text-align:center;padding:48px 32px;color:#a0aec0">
+			<div id="rec-loading" style="text-align:center;padding:48px 32px;color:var(--ork-text-hint)">
 				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
 				Loading report&hellip;
 			</div>
@@ -314,9 +314,9 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 }
 .del-rec-actions button:hover { background: var(--ork-badge-gray-bg); }
 .del-rec-actions button.del-rec-ok {
-	background: #c53030; color: #fff; border-color: #c53030;
+	background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-danger-hover-bg);
 }
-.del-rec-actions button.del-rec-ok:hover { background: #9b2c2c; border-color: #9b2c2c; }
+.del-rec-actions button.del-rec-ok:hover { background: var(--ork-btn-danger-strong-hover-bg); border-color: var(--ork-btn-danger-strong-hover-bg); }
 </style>
 <div id="del-rec-overlay">
 	<div id="del-rec-box">

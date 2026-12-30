@@ -112,7 +112,7 @@ function _auditIdLink($type, $id, $nameMap) {
 		case 'event':   $url = UIR . 'Event/view/'      . $id; break;
 		default:        return $name ? htmlspecialchars($name) . ' (#' . $id . ')' : '#' . $id;
 	}
-	$label = $name ? htmlspecialchars($name) . ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">#' . $id . '</span>' : '#' . $id;
+	$label = $name ? htmlspecialchars($name) . ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">#' . $id . '</span>' : '#' . $id;
 	return '<a href="' . $url . '" style="color:var(--rp-accent)">' . $label . '</a>';
 }
 
@@ -576,12 +576,12 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				       . '</tr>';
 			}
 			$truncatedNotice = !$hasPrior
-				? '<tr><td colspan="3" style="padding:8px;font-size:var(--ork-font-size-xs);color:#c05621;background:#fffaf0;border-radius:var(--ork-radius-sm)">'
+				? '<tr><td colspan="3" style="padding:8px;font-size:var(--ork-font-size-xs);color:var(--ork-badge-orange-text);background:var(--ork-badge-orange-bg);border-radius:var(--ork-radius-sm)">'
 				  . '<i class="fas fa-exclamation-triangle" style="margin-right:4px"></i>'
 				  . 'Prior state unavailable — this record predates the audit schema fix (2026-04-21). '
 				  . 'New values are shown but "Before" cannot be determined.</td></tr>'
 				: '';
-			if (!$rows && !$truncatedNotice) return '<em style="color:#a0aec0">No tracked fields changed.</em>';
+			if (!$rows && !$truncatedNotice) return '<em style="color:var(--ork-text-hint)">No tracked fields changed.</em>';
 			return '<table class="al-diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' . $truncatedNotice . $rows . '</tbody></table>';
 
 		case 'Player::UpdateAward':
@@ -636,7 +636,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				return (string)$v;
 			};
 			$_fmt = function($v, $kind) use ($mundaneMap, $parkMap, $kingdomMap, $eventMap, $kawardMap) {
-				if ($v === null || $v === '' || $v === 0 || $v === '0') return '<span style="color:#a0aec0">—</span>';
+				if ($v === null || $v === '' || $v === 0 || $v === '0') return '<span style="color:var(--ork-text-hint)">—</span>';
 				switch ($kind) {
 					case 'int':          return (int)$v;
 					case 'player':       return _auditIdLink('player', $v, $mundaneMap);
@@ -659,14 +659,14 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				       . '<td class="al-diff-new">' . $_fmt($_n, $_meta['fmt']) . '</td>'
 				       . '</tr>';
 			}
-			if (!$_rows) return '<em style="color:#a0aec0">No tracked fields changed.</em>';
+			if (!$_rows) return '<em style="color:var(--ork-text-hint)">No tracked fields changed.</em>';
 			// Header row: award name for context (drawn from prior state)
 			$_awardName = $b['KingdomAwardName'] ?? $a['KingdomAwardName'] ?? null;
 			if (!$_awardName && !empty($b['kingdomaward_id'])) {
 				$_awardName = $kawardMap[(int)$b['kingdomaward_id']] ?? null;
 			}
 			$_headRow = $_awardName ? '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>' : '';
-			$_legacyNote = $_isLegacy ? '<tr><td colspan="3"><em style="color:#a0aec0;font-size:var(--ork-font-size-xs)">Legacy entry &mdash; post-state was not recorded; the &ldquo;After&rdquo; column shows the values the user requested (intent), not necessarily what was written.</em></td></tr>' : '';
+			$_legacyNote = $_isLegacy ? '<tr><td colspan="3"><em style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">Legacy entry &mdash; post-state was not recorded; the &ldquo;After&rdquo; column shows the values the user requested (intent), not necessarily what was written.</em></td></tr>' : '';
 			return '<table class="al-diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' . $_headRow . $_legacyNote . $_rows . '</tbody></table>';
 
 		case 'Player::AddAward':
@@ -687,7 +687,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($_awardName)
 				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>';
 			elseif (!empty($state['kingdomaward_id']))
-				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:#a0aec0">Unknown award #' . (int)$state['kingdomaward_id'] . '</em></td></tr>';
+				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-hint)">Unknown award #' . (int)$state['kingdomaward_id'] . '</em></td></tr>';
 			$_rank = $state['Rank'] ?? $state['rank'] ?? null;
 			if ($_rank !== null && $_rank !== '')
 				$html .= '<tr><td class="al-diff-field">Rank</td><td colspan="2">' . (int)$_rank . '</td></tr>';
@@ -801,7 +801,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($_awardName)
 				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>';
 			elseif ($_kid)
-				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:#a0aec0">Unknown award #' . $_kid . '</em></td></tr>';
+				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-hint)">Unknown award #' . $_kid . '</em></td></tr>';
 			if (!empty($b['rank']) && $b['rank'] > 0)
 				$html .= '<tr><td class="al-diff-field">Rank</td><td colspan="2">' . (int)$b['rank'] . '</td></tr>';
 			if (!empty($b['mundane_id']))
@@ -822,7 +822,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($_awardName)
 				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>';
 			elseif ($_kid)
-				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:#a0aec0">Unknown award #' . $_kid . '</em></td></tr>';
+				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-hint)">Unknown award #' . $_kid . '</em></td></tr>';
 			if (!empty($b['rank']) && $b['rank'] > 0)
 				$html .= '<tr><td class="al-diff-field">Rank</td><td colspan="2">' . (int)$b['rank'] . '</td></tr>';
 			if (!empty($b['mundane_id']))
@@ -848,7 +848,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($_awardName)
 				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>';
 			elseif ($_kid)
-				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:#a0aec0">Unknown award #' . $_kid . '</em></td></tr>';
+				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-hint)">Unknown award #' . $_kid . '</em></td></tr>';
 			if (!empty($p['Rank']) && $p['Rank'] > 0)
 				$html .= '<tr><td class="al-diff-field">Rank</td><td colspan="2">' . (int)$p['Rank'] . '</td></tr>';
 			if (!empty($p['SupporterMundaneId']))
@@ -880,7 +880,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 
 		case 'Attendance::RemoveAttendance':
 		case 'Attendance::SetAttendance':
-			if (empty($b) && empty($p)) return '<em style="color:#a0aec0">No detail available.</em>';
+			if (empty($b) && empty($p)) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
 			$html = '<table class="al-diff-table">';
 			if ($method === 'Attendance::SetAttendance' && !empty($b) && !empty($p)) {
 				// Show before/after diff for edits
@@ -948,7 +948,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 
 		case 'Attendance::UpdateSelfSigninClass':
 			// Self-signin class edit. Prior/post use CamelCase keys (ClassId, Date, ParkId, etc.).
-			if (empty($b) && empty($p)) return '<em style="color:#a0aec0">No detail available.</em>';
+			if (empty($b) && empty($p)) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
 			$_priorCid = (int)($p['PriorClassId'] ?? $b['ClassId'] ?? 0);
 			$_newCid   = (int)($p['NewClassId']   ?? $a['ClassId'] ?? 0);
 			$_priorCls = $classMap[$_priorCid] ?? ('Class #' . $_priorCid);
@@ -1075,7 +1075,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 					: ($_bytes >= 1024 ? number_format($_bytes / 1024, 0) . ' KB' : $_bytes . ' B');
 				$_rows .= '<tr class="al-diff-changed"><td class="al-diff-field">Heraldry</td><td colspan="2">Uploaded (' . htmlspecialchars($_size) . ')</td></tr>';
 			}
-			if (!$_rows) return '<em style="color:#a0aec0">No tracked fields changed.</em>';
+			if (!$_rows) return '<em style="color:var(--ork-text-hint)">No tracked fields changed.</em>';
 			return '<table class="al-diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' . $_rows . '</tbody></table>';
 
 		case 'Park::SetOfficer':
@@ -1131,7 +1131,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			elseif ($_kid) $html .= '<tr><td class="al-diff-field">Kingdom Scope</td><td colspan="2">' . _auditIdLink('kingdom', $_kid, $kingdomMap) . '</td></tr>';
 			elseif ($_eid) $html .= '<tr><td class="al-diff-field">Event Scope</td><td colspan="2">'   . _auditIdLink('event',   $_eid, $eventMap)   . '</td></tr>';
 			elseif ($_uid) $html .= '<tr><td class="al-diff-field">Unit</td><td colspan="2">' . htmlspecialchars($unitMap[$_uid] ?? ('unit #' . $_uid)) . '</td></tr>';
-			else           $html .= '<tr><td class="al-diff-field">Scope</td><td colspan="2"><em style="color:#a0aec0">Global (unscoped)</em></td></tr>';
+			else           $html .= '<tr><td class="al-diff-field">Scope</td><td colspan="2"><em style="color:var(--ork-text-hint)">Global (unscoped)</em></td></tr>';
 			if (!empty($_state['authorization_id']))
 				$html .= '<tr><td class="al-diff-field">Authorization ID</td><td colspan="2">#' . (int)$_state['authorization_id'] . '</td></tr>';
 			$html .= '</tbody></table>';
@@ -1186,7 +1186,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($_pid)  $_head .= '<tr><td class="al-diff-field">Park</td><td colspan="2">' . _auditIdLink('park', $_pid, $parkMap) . '</td></tr>';
 			if ($_pdid) $_head .= '<tr><td class="al-diff-field">Park Day ID</td><td colspan="2">' . (int)$_pdid . '</td></tr>';
 			$_head .= '<tr><td class="al-diff-field">Action</td><td colspan="2">' . ($_isRemove ? 'Removed' : ($_isAdd ? 'Added' : 'Updated')) . '</td></tr>';
-			if (!$_rows && !$_head) return '<em style="color:#a0aec0">No detail available.</em>';
+			if (!$_rows && !$_head) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
 			$_thead = $_isDiff ? '<thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>' : '';
 			return '<table class="al-diff-table">' . $_thead . '<tbody>' . $_head . $_rows . '</tbody></table>';
 
@@ -1276,7 +1276,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				$_size = $_bytes >= 1024 * 1024
 					? number_format($_bytes / (1024 * 1024), 1) . ' MB'
 					: ($_bytes >= 1024 ? number_format($_bytes / 1024, 0) . ' KB' : $_bytes . ' B');
-				$html .= '<tr><td class="al-diff-field">Size</td><td colspan="2">' . htmlspecialchars($_size) . ($_bytes > 0 ? ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">(' . number_format($_bytes) . ' bytes)</span>' : '') . '</td></tr>';
+				$html .= '<tr><td class="al-diff-field">Size</td><td colspan="2">' . htmlspecialchars($_size) . ($_bytes > 0 ? ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">(' . number_format($_bytes) . ' bytes)</span>' : '') . '</td></tr>';
 				if ($_mime)
 					$html .= '<tr><td class="al-diff-field">MIME Type</td><td colspan="2">' . htmlspecialchars($_mime) . '</td></tr>';
 			}
@@ -1327,7 +1327,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			// Bonus credits: class credits that are not attendance (class.BonusCredit.php).
 			// Prior/post are the credit row with its names already resolved.
 			$_c = $a ?: $b;
-			if (empty($_c)) return '<em style="color:#a0aec0">No detail available.</em>';
+			if (empty($_c)) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
 			$_fmtCr = function ($v) { return rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'); };
 			$html = '<table class="al-diff-table"><tbody>';
 			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_c['CategoryName'] ?? '') . '</td></tr>';
@@ -1336,9 +1336,9 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if (!empty($_c['Date'])) $html .= '<tr><td class="al-diff-field">Date</td><td colspan="2">' . htmlspecialchars($_c['Date']) . '</td></tr>';
 			if (!empty($_c['Note'])) $html .= '<tr><td class="al-diff-field">Note</td><td colspan="2">' . htmlspecialchars($_c['Note']) . '</td></tr>';
 			$html .= '<tr><td class="al-diff-field">Player</td><td colspan="2">' . _auditIdLink('player', (int)($_c['MundaneId'] ?? 0), $mundaneMap + [(int)($_c['MundaneId'] ?? 0) => $_c['Persona'] ?? '']) . '</td></tr>';
-			if (!empty($_c['GrantedBy'])) $html .= '<tr><td class="al-diff-field">Granted By</td><td colspan="2">' . _auditIdLink('player', (int)$_c['GrantedBy'], $mundaneMap + [(int)$_c['GrantedBy'] => $_c['GrantedByPersona'] ?? '']) . ($_c['GrantedAt'] ?? '' ? ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">' . htmlspecialchars($_c['GrantedAt']) . '</span>' : '') . '</td></tr>';
+			if (!empty($_c['GrantedBy'])) $html .= '<tr><td class="al-diff-field">Granted By</td><td colspan="2">' . _auditIdLink('player', (int)$_c['GrantedBy'], $mundaneMap + [(int)$_c['GrantedBy'] => $_c['GrantedByPersona'] ?? '']) . ($_c['GrantedAt'] ?? '' ? ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">' . htmlspecialchars($_c['GrantedAt']) . '</span>' : '') . '</td></tr>';
 			if ($method === 'BonusCredit::revoke') {
-				$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Removed By</td><td colspan="2">' . _auditIdLink('player', (int)($_c['RevokedBy'] ?? 0), $mundaneMap + [(int)($_c['RevokedBy'] ?? 0) => $_c['RevokedByPersona'] ?? '']) . ($_c['RevokedAt'] ?? '' ? ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">' . htmlspecialchars($_c['RevokedAt']) . '</span>' : '') . '</td></tr>';
+				$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Removed By</td><td colspan="2">' . _auditIdLink('player', (int)($_c['RevokedBy'] ?? 0), $mundaneMap + [(int)($_c['RevokedBy'] ?? 0) => $_c['RevokedByPersona'] ?? '']) . ($_c['RevokedAt'] ?? '' ? ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">' . htmlspecialchars($_c['RevokedAt']) . '</span>' : '') . '</td></tr>';
 				if (!empty($_c['RevokeNote'])) $html .= '<tr><td class="al-diff-field">Why Removed</td><td colspan="2">' . htmlspecialchars($_c['RevokeNote']) . '</td></tr>';
 			}
 			if (!empty($_c['BonusCreditId'])) $html .= '<tr><td class="al-diff-field">Credit ID</td><td colspan="2">' . (int)$_c['BonusCreditId'] . '</td></tr>';
@@ -1347,7 +1347,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			return $html;
 
 		case 'BonusCredit::update':
-			if (empty($a) || empty($b)) return '<em style="color:#a0aec0">No detail available.</em>';
+			if (empty($a) || empty($b)) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
 			$_fmtCr = function ($v) { return rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'); };
 			$_clsChanged = (int)($a['ClassId'] ?? 0) !== (int)($b['ClassId'] ?? 0);
 			$_crChanged  = abs((float)($a['Credits'] ?? 0) - (float)($b['Credits'] ?? 0)) > 0.0001;
@@ -1366,9 +1366,9 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 		case 'BonusCredit::adopt':
 		case 'BonusCredit::withdraw':
 			$_n = (string)($a['CategoryName'] ?? $b['CategoryName'] ?? '');
-			if ($_n === '') return '<em style="color:#a0aec0">No detail available.</em>';
+			if ($_n === '') return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
 			$html = '<table class="al-diff-table"><tbody>';
-			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_n) . ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">Amtgard-wide</span></td></tr>';
+			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_n) . ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">Amtgard-wide</span></td></tr>';
 			if (!empty($p['KingdomId'])) $html .= '<tr><td class="al-diff-field">Kingdom</td><td colspan="2">' . _auditIdLink('kingdom', (int)$p['KingdomId'], $kingdomMap) . '</td></tr>';
 			$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Status</td><td colspan="2">' . ($method === 'BonusCredit::adopt' ? 'Adopted — may now be granted to this kingdom\'s players' : 'Withdrawn — no longer offered here; credits already granted stay') . '</td></tr>';
 			$html .= '<tr><td class="al-diff-field">Acting As</td><td colspan="2">' . (!empty($p['as_ork_admin']) ? 'ORK admin, on the kingdom\'s behalf' : 'Kingdom officer') . '</td></tr>';
@@ -1392,7 +1392,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 		case 'BonusCredit::addGranter':
 		case 'BonusCredit::removeGranter':
 			$_m = $a ?: $b;
-			if (empty($_m)) return '<em style="color:#a0aec0">No detail available.</em>';
+			if (empty($_m)) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
 			$html = '<table class="al-diff-table"><tbody>';
 			$html .= '<tr><td class="al-diff-field">Granter</td><td colspan="2">' . _auditIdLink('player', (int)($_m['MundaneId'] ?? 0), $mundaneMap + [(int)($_m['MundaneId'] ?? 0) => $_m['Persona'] ?? '']) . '</td></tr>';
 			$html .= '<tr><td class="al-diff-field">Can Grant</td><td colspan="2">' . (!empty($_m['AllCredits']) || empty($_m['CategoryName']) ? 'All of the kingdom\'s credit categories' : htmlspecialchars($_m['CategoryName']) . ' only') . '</td></tr>';
@@ -1406,7 +1406,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 		case 'BonusCredit::restoreCategory':
 			// A credit category (ork_bonus_credit_category). Post is the row after the change.
 			$_r = $a ?: $b;
-			if (empty($_r) || !is_array($_r) || empty($_r['Name'])) return '<em style="color:#a0aec0">No detail available.</em>';
+			if (empty($_r) || !is_array($_r) || empty($_r['Name'])) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
 			$_fmtCr = function ($v) { return rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'); };
 			$html = '<table class="al-diff-table"><tbody>';
 			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_r['Name']) . '</td></tr>';
@@ -1468,7 +1468,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			$html .= '<table class="al-diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' . $_rows . '</tbody></table>';
 			if (isset($a['ClearedCount'])) {
 				$_n = (int)$a['ClearedCount'];
-				$html .= '<div style="margin-top:6px;color:#718096;font-size:var(--ork-font-size-sm)">' . ($_n > 0 ? $_n . ($_n === 1 ? ' future role or seat was' : ' future roles or seats were') . ' cleared at conversion.' : 'Nothing needed to be cleared at conversion.') . '</div>';
+				$html .= '<div style="margin-top:6px;color:var(--ork-text-muted);font-size:var(--ork-font-size-sm)">' . ($_n > 0 ? $_n . ($_n === 1 ? ' future role or seat was' : ' future roles or seats were') . ' cleared at conversion.' : 'Nothing needed to be cleared at conversion.') . '</div>';
 			}
 			return $html;
 		case 'Legend::removeMemory':
@@ -1487,7 +1487,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($prior && $prior !== 'null') $out[] = '<strong>Prior state:</strong><pre class="al-raw-json">' . htmlspecialchars($prior) . '</pre>';
 			if ($post  && $post  !== 'null') $out[] = '<strong>Post state:</strong><pre class="al-raw-json">' . htmlspecialchars($post) . '</pre>';
 			if ($params && $params !== '[]')  $out[] = '<strong>Parameters:</strong><pre class="al-raw-json">' . htmlspecialchars($params) . '</pre>';
-			return $out ? implode('', $out) : '<em style="color:#a0aec0">No detail available.</em>';
+			return $out ? implode('', $out) : '<em style="color:var(--ork-text-hint)">No detail available.</em>';
 	}
 }
 
@@ -1525,10 +1525,10 @@ function _auditPageUrl($page, $start, $end, $method, $bywhom, $entity, $entityTy
 .al-form-group label { font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); }
 .al-form-input    { border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); padding:6px 8px; font-size:var(--ork-font-size-base);
                     color:var(--rp-text); background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
-.al-form-input:focus { outline:none; border-color:#6366f1; background:var(--ork-card-bg); }
-.al-btn-run       { width:100%; padding:8px 0; background:#4338ca; color:#fff; border:none; border-radius:var(--ork-radius-md);
+.al-form-input:focus { outline:none; border-color:var(--ork-report-accent); background:var(--ork-card-bg); }
+.al-btn-run       { width:100%; padding:8px 0; background:var(--ork-report-fill); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-md);
                     font-size:var(--ork-font-size-base); font-weight:700; cursor:pointer; margin-top:4px; }
-.al-btn-run:hover { background:#3730a3; }
+.al-btn-run:hover { background:var(--ork-report-fill-hover); }
 .al-btn-clear     { width:100%; padding:6px 0; background:transparent; color:var(--rp-text-muted);
                     border:1px solid var(--rp-border); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); cursor:pointer; margin-top:6px; }
 .al-table-wrap    { overflow-x:auto; }
@@ -1541,7 +1541,7 @@ html:not([data-theme="dark"]) .al-table-wrap { background:var(--ork-card-bg); bo
                     text-align:left; font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase;
                     letter-spacing:.04em; color:var(--rp-text-muted); white-space:nowrap; }
 .al-table td      { padding:8px 10px; border-bottom:1px solid var(--rp-divider); vertical-align:top; }
-.al-table tbody tr:hover { background:#fafafa; }
+.al-table tbody tr:hover { background:var(--ork-bg-secondary); }
 .al-action-badge  { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:var(--ork-radius-2xl);
                     font-size:var(--ork-font-size-xs); font-weight:600; white-space:nowrap; }
 .al-badge-update  { background:#ebf8ff; color:#2b6cb0; }
@@ -1562,25 +1562,25 @@ html[data-theme="dark"] .al-badge-attend  { background:#1a2f4a; color:#76c7f0; }
 html[data-theme="dark"] .al-badge-default { background:#2d3748; color:#a0aec0; }
 .al-expand-btn    { background:none; border:none; cursor:pointer; color:var(--rp-accent); font-size:var(--ork-font-size-md);
                     padding:2px 6px; border-radius:var(--ork-radius-sm); }
-.al-expand-btn:hover { background:#eef2ff; }
-.al-detail-row td { background:#f7fafc; border-bottom:1px solid var(--rp-border); padding:12px 16px; }
+.al-expand-btn:hover { background:var(--ork-report-tint); }
+.al-detail-row td { background:var(--ork-bg-secondary); border-bottom:1px solid var(--rp-border); padding:12px 16px; }
 .al-diff-table    { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-sm); }
-.al-diff-table th { background:#edf2f7; padding:5px 8px; text-align:left; font-weight:700; color:#4a5568; }
+.al-diff-table th { background:var(--ork-bg-tertiary); padding:5px 8px; text-align:left; font-weight:700; color:var(--ork-text-secondary); }
 .al-diff-table td { padding:5px 8px; border-top:1px solid var(--ork-divider); }
-.al-diff-field    { font-weight:600; color:#4a5568; width:130px; }
+.al-diff-field    { font-weight:600; color:var(--ork-text-secondary); width:130px; }
 .al-diff-old      { color:#c53030; text-decoration:line-through; max-width:220px; word-break:break-all; }
 .al-diff-new      { color:#276749; max-width:220px; word-break:break-all; }
-.al-diff-val      { color:#4a5568; max-width:220px; word-break:break-all; }
+.al-diff-val      { color:var(--ork-text-secondary); max-width:220px; word-break:break-all; }
 .al-diff-changed  { background:#fffbeb; }
-.al-raw-json      { font-size:var(--ork-font-size-xs); background:#2d3748; color:#e2e8f0; padding:8px; border-radius:var(--ork-radius-sm);
+.al-raw-json      { font-size:var(--ork-font-size-xs); background:var(--ork-bg-dark); color:var(--ork-text-light); padding:8px; border-radius:var(--ork-radius-sm);
                     overflow-x:auto; max-height:200px; white-space:pre-wrap; word-break:break-all; }
 .al-note-text     { font-size:var(--ork-font-size-base); line-height:1.6; color:var(--rp-text-body); padding:4px 0; }
 .al-pagination    { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:16px; font-size:var(--ork-font-size-base); }
 .al-page-link     { display:inline-flex; align-items:center; justify-content:center; min-width:32px; height:32px;
                     padding:0 8px; border:1px solid var(--rp-border); border-radius:var(--ork-radius-md); color:var(--rp-accent);
                     text-decoration:none; font-size:var(--ork-font-size-base); }
-.al-page-link:hover { background:#eef2ff; }
-.al-page-link.al-page-active { background:var(--rp-accent); color:#fff; border-color:var(--rp-accent); font-weight:700; }
+.al-page-link:hover { background:var(--ork-report-tint); }
+.al-page-link.al-page-active { background:var(--rp-accent); color:var(--ork-text-on-accent); border-color:var(--rp-accent); font-weight:700; }
 .al-page-link.al-page-disabled { color:var(--rp-text-muted); pointer-events:none; }
 .al-page-info     { color:var(--ork-text-on-ground); font-size:var(--ork-font-size-sm); margin-left:auto; }
 .al-empty         { padding:40px 20px; text-align:center; color:var(--ork-text-on-ground); font-size:var(--ork-font-size-md); }
@@ -1588,24 +1588,24 @@ html[data-theme="dark"] .al-badge-default { background:#2d3748; color:#a0aec0; }
 .al-entity-note   { font-size:var(--ork-font-size-2xs); color:var(--rp-text-hint); display:block; }
 
 /* dark mode */
-html[data-theme="dark"] .al-filter-card  { background:#2d3748; border-color:#4a5568; }
-html[data-theme="dark"] .al-filter-card h3 { color:#a0aec0; background:transparent; border:none; text-shadow:none; }
-html[data-theme="dark"] .al-form-group label { color:#a0aec0; }
-html[data-theme="dark"] .al-form-input   { background:#1a202c; border-color:#4a5568; color:#e2e8f0; }
+html[data-theme="dark"] .al-filter-card  { background:var(--ork-card-bg); border-color:var(--ork-border); }
+html[data-theme="dark"] .al-filter-card h3 { color:var(--ork-text-muted); background:transparent; border:none; text-shadow:none; }
+html[data-theme="dark"] .al-form-group label { color:var(--ork-text-muted); }
+html[data-theme="dark"] .al-form-input   { background:var(--ork-bg); border-color:var(--ork-border); color:var(--ork-text-strong); }
 html[data-theme="dark"] .al-table th     { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .al-table tbody tr:hover { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .al-detail-row td { background:var(--ork-bg-tertiary); }
-html[data-theme="dark"] .al-diff-table th { background:var(--ork-bg-tertiary); color:#e2e8f0; }
-html[data-theme="dark"] .al-diff-table td { border-color:#4a5568; color:#e2e8f0; }
-html[data-theme="dark"] .al-diff-field   { color:#a0aec0; }
-html[data-theme="dark"] .al-diff-val     { color:#e2e8f0; }
+html[data-theme="dark"] .al-diff-table th { background:var(--ork-bg-tertiary); color:var(--ork-text-strong); }
+html[data-theme="dark"] .al-diff-table td { border-color:var(--ork-border); color:var(--ork-text-strong); }
+html[data-theme="dark"] .al-diff-field   { color:var(--ork-text-muted); }
+html[data-theme="dark"] .al-diff-val     { color:var(--ork-text-strong); }
 html[data-theme="dark"] .al-diff-old     { color:#fc8181; }
 html[data-theme="dark"] .al-diff-new     { color:#68d391; }
 html[data-theme="dark"] .al-diff-changed  { background:rgba(255,237,153,0.08); }
-html[data-theme="dark"] .al-page-link     { border-color:#4a5568; color:#90cdf4; }
+html[data-theme="dark"] .al-page-link     { border-color:var(--ork-border); color:var(--ork-link-bright); }
 html[data-theme="dark"] .al-page-link:hover { background:var(--ork-bg-tertiary); }
-html[data-theme="dark"] .al-btn-clear     { border-color:#4a5568; color:#a0aec0; }
-html[data-theme="dark"] .al-table         { color:#e2e8f0; }
+html[data-theme="dark"] .al-btn-clear     { border-color:var(--ork-border); color:var(--ork-text-muted); }
+html[data-theme="dark"] .al-table         { color:var(--ork-text-strong); }
 
 @media (max-width:800px) {
 	.al-layout { flex-direction:column; }

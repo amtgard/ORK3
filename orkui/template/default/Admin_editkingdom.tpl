@@ -58,7 +58,7 @@
 	$_hint = $_cfg_hints[$config['Key']] ?? null;
 ?>
 				<tr>
-					<td><?=$config['Key'] ?><?php if ($_hint): ?> <span title="<?=htmlspecialchars($_hint)?>" style="display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:#718096;color:#fff;font-size:var(--ork-font-size-2xs);font-weight:700;cursor:help;margin-left:4px;">?</span><?php endif; ?></td>
+					<td><?=$config['Key'] ?><?php if ($_hint): ?> <span title="<?=htmlspecialchars($_hint)?>" style="display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:var(--ork-text-secondary);color:var(--ork-card-bg);font-size:var(--ork-font-size-2xs);font-weight:700;cursor:help;margin-left:4px;">?</span><?php endif; ?></td>
 					<td>
 <?php 		if (is_object($config['Value'])) : ?>
 <?php 			foreach (get_object_vars($config['Value']) as $v_key => $v_value) : ?>

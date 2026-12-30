@@ -232,7 +232,7 @@ if ($Type !== 'Event') {
 .rp-stat-tip-icon {
 	display: inline-flex; align-items: center; justify-content: center;
 	width: 15px; height: 15px; border-radius: 50%;
-	background: #e2e8f0; color: #718096;
+	background: var(--ork-bg-tertiary); color: var(--ork-text-muted);
 	font-size: var(--ork-font-size-3xs); font-weight: 700; cursor: default; user-select: none;
 }
 .rp-charts-row.rp-charts-visible { display: flex; flex-direction: column; }
@@ -240,10 +240,10 @@ if ($Type !== 'Event') {
 .rp-view-btn {
 	display: inline-block; width: auto; padding: 4px 14px;
 	font-size: var(--ork-font-size-sm); font-weight: 600; border: 1px solid var(--ork-input-border);
-	border-radius: var(--ork-radius-pill); background: var(--ork-card-bg); color: #4a5568;
+	border-radius: var(--ork-radius-pill); background: var(--ork-card-bg); color: var(--ork-text-secondary);
 	cursor: pointer; white-space: nowrap;
 }
-.rp-view-btn-active { background: #4338ca; color: #fff; border-color: #4338ca; }
+.rp-view-btn-active { background: var(--ork-report-fill); color: var(--ork-text-on-accent); border-color: var(--ork-report-accent); }
 .rp-col-tip { margin-left: 3px; vertical-align: 1px; }
 .rp-att-key-ip { color: #4338ca; }
 .rp-att-key-on { color: #0369a1; }
@@ -298,7 +298,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 	<!-- Context strip -->
 	<div class="rp-context">
 		<i class="fas fa-info-circle rp-context-icon"></i>
-		<span>Attendance over time<?php if ($scope_label && $scope_noun !== 'scope' && $scope_noun !== 'global'): ?> for this <?=$scope_noun?><?php endif; ?>. <?php if ($_att_records > 0): ?>Bars show distinct players per week, stacked in-person and online-only<?php $has_events = in_array(true, $chart_is_event); if ($has_events): ?> — <strong style="color:#d97706;">amber bars</strong> indicate weeks with events<?php endif; ?>. The line shows the 4-week rolling average.<?php endif; ?></span>
+		<span>Attendance over time<?php if ($scope_label && $scope_noun !== 'scope' && $scope_noun !== 'global'): ?> for this <?=$scope_noun?><?php endif; ?>. <?php if ($_att_records > 0): ?>Bars show distinct players per week, stacked in-person and online-only<?php $has_events = in_array(true, $chart_is_event); if ($has_events): ?> — <strong style="color:#d97706;">amber bars</strong> indicate weeks with events<?php endif; ?>. The line shows the 4-week rolling average.<?php endif; ?></span><?php /* color-ok: matches the chart */ ?>
 	</div>
 
 	<!-- Stats row -->
@@ -389,8 +389,8 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 				<div class="rp-filter-card-body" style="font-size:var(--ork-font-size-sm);line-height:1.55;color:var(--rp-text-body);">
 					<p style="margin:0 0 8px;">Each <strong class="rp-att-key-ip">indigo bar</strong> shows distinct players for one week who signed in at least once in person.</p>
 					<p style="margin:0 0 8px;">The <strong class="rp-att-key-on">sky-blue segment</strong> stacked on top adds players who signed in only online that week, so the full bar is every distinct player.</p>
-					<p style="margin:0 0 8px;"><strong style="color:#d97706;">Amber bars</strong> highlight weeks that include an event — useful for seeing how events impact turnout.</p>
-					<p style="margin:0;">The <strong style="color:#059669;">green line</strong> is a 4-week rolling average that smooths out week-to-week noise so you can spot the real trend.</p>
+					<p style="margin:0 0 8px;"><strong style="color:#d97706;">Amber bars</strong> highlight weeks that include an event — useful for seeing how events impact turnout.</p><?php /* color-ok: matches the chart */ ?>
+					<p style="margin:0;">The <strong style="color:#059669;">green line</strong> is a 4-week rolling average that smooths out week-to-week noise so you can spot the real trend.</p><?php /* color-ok: matches the chart */ ?>
 				</div>
 			</div>
 
@@ -712,7 +712,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 	   Online only segments, the Total (bar height), and, when it differs from the
 	   segment, how many players had any online sign-in (the tables' Online column). */
 	function attSplitTip(ip, on, onlineOnly, tot) {
-		var s = '<br/><span style="color:#4338ca">\u25A0</span> In-Person: <b>' + Highcharts.numberFormat(ip, 0) + '</b>'
+		var s = '<br/><span style="color:#4338ca">\u25A0</span> In-Person: <b>' + Highcharts.numberFormat(ip, 0) + '</b>' /* color-ok: matches the chart */
 			+ '<br/><span style="color:' + ATT_ONLINE_COLOR + '">\u25A0</span> Online only: <b>' + Highcharts.numberFormat(onlineOnly, 0) + '</b>'
 			+ '<br/>Total: <b>' + Highcharts.numberFormat(tot, 0) + '</b>';
 		if (on !== onlineOnly) {
@@ -764,7 +764,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 				var i = this.points[0].point.x;
 				var s = '<b>' + this.x + '</b>';
 				if (chartIsEvent[i]) {
-					s += ' <span style="color:#d97706;font-style:italic;">(event week)</span>';
+					s += ' <span style="color:#d97706;font-style:italic;">(event week)</span>'; /* color-ok: matches the chart */
 				}
 				s += attSplitTip(chartInPerson[i], chartOnline[i], chartOnlineOnly[i], chartCounts[i]);
 				this.points.forEach(function (pt) {
