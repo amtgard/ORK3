@@ -27,8 +27,8 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 .tn-hero-badges { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .tn-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:20px; font-size:12px; font-weight:600; }
 .tn-badge-style  { background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.25); }
+.tn-badge-live   { background:rgba(255,255,255,0.08); color:#fff; border:1px solid rgba(255,255,255,0.25); }
 .tn-badge-date   { background:rgba(39,103,73,0.6); color:#9ae6b4; border:1px solid rgba(39,103,73,0.5); }
-.tn-badge-event  { background:rgba(49,130,206,0.4); color:#bee3f8; border:1px solid rgba(49,130,206,0.4); }
 .tn-hero-right { flex-shrink:0; display:flex; align-items:flex-start; }
 .tn-hero-actions { display:flex; flex-direction:column; gap:8px; }
 
@@ -88,28 +88,14 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 .tn-char-count { display:block; margin-top:5px; font-size:12px; color:#5a6577; }
 .tn-char-count.tn-char-warn { color:#dd6b20; }
 
-/* Stats row */
-.tn-stats-row { display:flex; gap:12px; padding:14px 0; flex-wrap:wrap; }
 
-/* Layout */
-.tn-layout { display:flex; gap:18px; align-items:flex-start; }
-.tn-sidebar { width:264px; flex-shrink:0; display:flex; flex-direction:column; gap:12px; }
-.tn-main { flex:1; min-width:0; }
 
 /* Card */
-.tn-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,0.04); }
-.tn-card :is(h2,h4) { margin:0 0 10px; font-size:13px; line-height:1.3; letter-spacing:0; text-transform:none; font-family:inherit; font-weight:700; color:#4a5568; display:flex; align-items:center; gap:6px; background:transparent!important; border:none!important; padding:0!important; border-radius:0!important; text-shadow:none!important; }
-.tn-detail-row { display:flex; align-items:flex-start; gap:8px; padding:5px 0; font-size:13px; color:#4a5568; border-bottom:1px solid #f0f4f8; }
-.tn-detail-row:last-child { border-bottom:none; }
-.tn-detail-icon { width:16px; color:#5a6577; flex-shrink:0; margin-top:2px; text-align:center; }
-.tn-detail-text { flex:1; word-break:break-word; }
-.tn-detail-text a { color:#276749; text-decoration:none; }
-.tn-detail-text a:hover { text-decoration:underline; }
 
 /* Tabs */
 /* overflow:clip (hidden fallback) — clips like hidden but is not a scroll container, so a
    focus()/scrollIntoView() on wide Run-view content can't shift the tab strip sideways. */
-.tn-tabs { background:#fff; border:1px solid #e2e8f0; border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,0.05); overflow:hidden; overflow:clip; }
+.tn-tabs { margin-top:14px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,0.05); overflow:hidden; overflow:clip; }
 .tn-tab-nav { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; border-bottom:1px solid #e2e8f0; overflow:hidden; overflow:clip; }
 .tn-tab-nav::-webkit-scrollbar { display:none; }
 .tn-tab-nav li { padding:11px 16px; font-size:13px; font-weight:600; color:#5a6577; cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; display:flex; align-items:center; gap:5px; }
@@ -755,10 +741,7 @@ html[data-theme="dark"] #tn-root button.ork-dt-csv:hover { background:#374151; }
 /* Short tabs (empty roster, no brackets): keep the site footer at the bottom of
    the window instead of floating mid-page. Scoped to this page. */
 #tn-root { min-height:calc(100vh - 256px); }
-.tn-collab-chip { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:#2d3748; }
-html[data-theme="dark"] .tn-collab-chip { color:#e2e8f0; }
 .tn-collab-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
-.tn-collab-chip-float { position:fixed; left:12px; bottom:12px; z-index:1060; padding:5px 10px; border-radius:16px; background:#1f2937; color:#e5e7eb; }
 .tn-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .tn-rr-std-player { text-align:left !important; }
 .tn-rr-std-player-wrap { display:flex; align-items:center; gap:8px; }
@@ -943,10 +926,7 @@ html[data-theme="dark"] .tn-rr-progress-label { color:#e2e8f0; }
 
 /* Responsive */
 @media (max-width: 768px) {
-	.tn-layout { flex-direction:column; }
-	.tn-sidebar { width:100%; }
 	.tn-hero-content { flex-direction:column; gap:12px; }
-	.tn-stats-row { gap:8px; }
 	.tn-field-row { grid-template-columns:1fr; }
 	.tn-tab-nav { flex-wrap:wrap; overflow:hidden; overflow:clip; }
 	.tn-bv-round { min-width:150px; padding:0 8px; }
@@ -1034,9 +1014,6 @@ html[data-theme="dark"] .tn-status-btn:hover { background:#4a5568; }
 .tn-mobile .tn-participant-list li > .tn-participant-seed,
 .tn-mobile .tn-participant-list li > .tn-seed-enhanced { order:1; }
 .tn-mobile .tn-participant-list li > span[style*="flex:1"] { order:2; flex:1 1 auto; min-width:0; font-size:14px; }
-/* The bracket list beside the tabs shares the class but is not a roster: number first, no roster row height. */
-.tn-mobile .tn-sidebar .tn-participant-list li { min-height:44px; padding:6px 0; }
-.tn-mobile .tn-sidebar .tn-participant-list li > .tn-participant-seed { order:0; }
 .tn-mobile .tn-participant-list li > .tn-team-roster-btn { order:10; margin-left:28px; min-height:32px; }
 .tn-mobile .tn-participant-list li > .tn-status-wrap { order:8; margin-left:auto; }
 .tn-mobile .tn-participant-list li > .tn-remove-participant { order:9; }
@@ -1160,11 +1137,6 @@ html[data-theme="dark"] .tn-char-count { color:#cbd5e0; }
 html[data-theme="dark"] .tn-char-count.tn-char-warn { color:#f6ad55; }
 
 /* Card */
-html[data-theme="dark"] .tn-card { background:#2d3748; border-color:#4a5568; box-shadow:0 1px 3px rgba(0,0,0,0.3); }
-html[data-theme="dark"] .tn-card :is(h2,h4) { color:#cbd5e0; }
-html[data-theme="dark"] .tn-detail-row { color:#cbd5e0; border-bottom-color:#4a5568; }
-html[data-theme="dark"] .tn-detail-icon { color:#cbd5e0; }
-html[data-theme="dark"] .tn-detail-text a { color:#68d391; }
 
 /* Tabs */
 html[data-theme="dark"] .tn-tabs { background:#2d3748; border-color:#4a5568; box-shadow:0 1px 3px rgba(0,0,0,0.3); }
@@ -1553,9 +1525,7 @@ html[data-theme="dark"] .tn-bv-podium-4th { background:#2d3748; color:#cbd5e0; b
 .tn-focus-exit:hover { background:rgba(255,255,255,0.22); }
 #tn-root.tn-focus .tn-focus-toggle { display:none !important; }
 #tn-root.tn-focus .tn-hero,
-#tn-root.tn-focus .ork-playtest-note,
-#tn-root.tn-focus .tn-stats-row,
-#tn-root.tn-focus .tn-sidebar { display:none !important; }
+#tn-root.tn-focus .ork-playtest-note { display:none !important; }
 #tn-root.tn-focus .tn-focus-bar { display:flex; }
 #tn-root.tn-focus .tn-bv-viewport { min-height:calc(100vh - 230px); }
 /* Focus mode dark */
@@ -1887,13 +1857,9 @@ html[data-theme="dark"] .tn-mobile .tn-wiz-footer { background:#1a202c; border-t
    container is laid out by its consumer. >=44px tap targets via
    --tn-touch. Dark-mode variants at the bottom.
    ============================================================= */
-/* Mobile horizontal-overflow containment: the column layout used
-   align-items:flex-start, which sized .tn-main to its widest content and
-   leaked horizontal scroll to the whole page. Clamp main to the viewport,
-   let the deck header controls wrap, and break the Track Fights card meta
+/* Mobile horizontal-overflow containment: let the deck header controls wrap, and break the Track Fights card meta
    (NOW / ROUND Â· MATCH) onto its own line so fighter names keep full width
    instead of collapsing to a single-letter ellipsis. */
-.tn-mobile .tn-layout { align-items:stretch; }
 .tn-mobile .tn-nu-header { flex-wrap:wrap; }
 /* Track Fights card on a phone: NOW / round / More on line 1, the two fighters
    and their pips on line 2 (the ::before is the line break), End on its own line. */
@@ -2209,7 +2175,7 @@ html[data-theme="dark"] .tn-toast { background: #e5e7eb; color: #111827; border-
 
 /* ==== Page polish ==== */
 
-/* ---- Header: no clipping, quieter playtest note, compact stat line ---- */
+/* ---- Header: no clipping, quieter playtest note ---- */
 .tn-playtest-compact { align-items:center; gap:10px; margin:14px 0 0; padding:8px 12px; border-radius:8px; font-size:13px; }
 .tn-playtest-compact[hidden] { display:none !important; }
 .tn-playtest-compact .tn-playtest-warn-icon { margin-top:0; font-size:16px; flex-shrink:0; }
@@ -2218,16 +2184,6 @@ html[data-theme="dark"] .tn-toast { background: #e5e7eb; color: #111827; border-
 .tn-playtest-more[open] { display:block; margin-top:4px; }
 .tn-playtest-x { flex-shrink:0; background:transparent; border:1px solid currentColor; color:inherit; border-radius:6px; min-width:32px; min-height:32px; cursor:pointer; opacity:.8; }
 .tn-playtest-x:hover { opacity:1; }
-.tn-stats-row.tn-statline { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:10px 2px; font-size:13px; color:#4a5568; }
-.tn-statline-item { background:none; border:none; padding:4px 6px; border-radius:6px; font:inherit; color:inherit; }
-button.tn-statline-item { cursor:pointer; }
-button.tn-statline-item:hover { background:#edf2f7; color:#1a202c; }
-.tn-statline-item strong { color:#1a202c; font-weight:800; }
-.tn-stat-sep { color:#718096; }
-html[data-theme="dark"] .tn-stats-row.tn-statline { color:#cbd5e0; }
-html[data-theme="dark"] .tn-statline-item strong { color:#f7fafc; }
-html[data-theme="dark"] button.tn-statline-item:hover { background:#2d3748; color:#fff; }
-html[data-theme="dark"] .tn-stat-sep { color:#a0aec0; }
 
 /* Reeves heading: the global orkui h4 fill must not reach it. */
 #tn-root :is(h2,h4).tn-reeves-title, #tn-root .tn-reeves-card :is(h2,h4) { background:transparent !important; border:none !important; padding:0 !important; box-shadow:none !important; text-shadow:none !important; border-radius:0 !important; }
@@ -2465,7 +2421,7 @@ html[data-theme="dark"] .tn-rr-mx-key { color:#cbd5e0; }
 .tn-reg-chip:has(.tn-chip-team) { flex-wrap:wrap; }
 .tn-reg-chip .tn-chip-team { min-width:0; overflow-wrap:anywhere; }
 .tn-im-history-row > span:has(.tn-im-history-winner) { min-width:0; }
-.tn-sidebar, .tn-bv-section-hdr > span { overflow-wrap:anywhere; min-width:0; }
+.tn-bv-section-hdr > span { overflow-wrap:anywhere; min-width:0; }
 #tn-tab-brackets span:has(.tn-alias-text), #tn-tab-brackets li:has(> .tn-remove-participant) > span:not([class]), .tn-alias-text, .tn-im-king-badge-name, .tn-gf-confirm-text, .tn-roster-member { overflow-wrap:anywhere; min-width:0; }
 .tn-toast > span, .tn-bv-podium-card, .tn-bv-podium-card > :not(.tn-bv-podium-num) { min-width:0; overflow-wrap:anywhere; }
 .tn-rr-matrix td { font-size:12px; }
@@ -2678,3 +2634,27 @@ html[data-theme="dark"] .tn-gf-confirm-yes { background:#2b6cb0; }
 html[data-theme="dark"] .tn-focus-toggle, html[data-theme="dark"] .tn-focus-toggle:hover { color:#63b3ed !important; }
 .tn-mt-icon { color:#2c5282; }
 html[data-theme="dark"] .tn-mt-icon { color:#63b3ed; }
+
+/* ==== Run tab: slim header and the bracket's own heading ==== */
+.tn-badge-playtest { display:none; background:rgba(221,107,32,.22); color:#fbd38d; border:1px solid rgba(251,211,141,.5); font-family:inherit; line-height:inherit; cursor:pointer; }
+.tn-badge-playtest:hover { background:rgba(221,107,32,.4); }
+.tn-slim .tn-badge-playtest:not([hidden]) { display:inline-flex; }
+.tn-slim:not(.tn-playtest-open) .ork-playtest-note { display:none; }
+.tn-slim .tn-breadcrumb, .tn-slim .tn-badge-style { display:none; }
+.tn-slim .tn-hero, .tn-slim .tn-hero.tn-hero-heraldry { min-height:0; padding:9px 16px; }
+.tn-slim .tn-hero-content { gap:12px; }
+.tn-slim .tn-hero-icon { width:34px; height:34px; font-size:16px; border-width:1px; border-radius:7px; }
+.tn-slim .tn-hero-heraldry-img { height:38px; }
+@media (max-width: 768px) { .tn-slim :is(.tn-hero-icon, .tn-hero-heraldry-wrap) { display:none; } }
+.tn-slim .tn-hero-center { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
+.tn-slim .tn-hero-center h1 { margin:0; font-size:1.2rem; }
+.tn-slim .tn-hero-badges { margin:0; }
+.tn-slim .tn-hero-actions { flex-direction:row; }
+.tn-slim .tn-hero-actions .tn-btn { padding:5px 11px; font-size:12px; }
+
+#tn-root .tn-run-title { margin:0 0 12px; padding:0; border:none; border-radius:0; background:none; box-shadow:none; text-shadow:none; font-size:1.75rem; font-weight:800; line-height:1.15; color:#1a202c; overflow-wrap:anywhere; }
+.tn-run-method { margin-left:8px; font-size:1rem; font-weight:600; color:#5a6577; white-space:nowrap; }
+html[data-theme="dark"] #tn-root .tn-run-title { color:#f7fafc; }
+html[data-theme="dark"] .tn-run-method { color:#a0aec0; }
+.tn-mobile #tn-root .tn-run-title { font-size:1.5rem; }
+#tn-root.tn-focus .tn-tabs { margin-top:0; }

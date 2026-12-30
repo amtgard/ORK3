@@ -49,9 +49,6 @@ $tEventId     = (int)($tournament['EventId']               ?? 0);
 $tEventLabel  = $tournament_event_label ?? '';
 $standingsPoints = $standings_points ?? [5,4,3,2,1,0,0,0];
 
-$displayDate   = $tHasDate
-	? date('F j, Y', strtotime($tDate))
-	: 'Date TBD';
 $shortDate     = $tHasDate
 	? date('M j, Y', strtotime($tDate))
 	: '—';
@@ -221,7 +218,7 @@ foreach ($brackets as $b) {
 	$heroStyles[$b['Style']] = true;
 }
 $heroStyles = array_keys($heroStyles);
-// Hero counts: fighters and teams separately, matches by tnMatchCounts().
+// Any matches yet? Gates the standings export.
 $totalMatches = 0;
 foreach ($bracketData as $__bd) {
 	if (($__bd['Bracket']['Method'] ?? '') === 'ironman') {
@@ -230,7 +227,6 @@ foreach ($bracketData as $__bd) {
 		$totalMatches += tnMatchCounts($__bd['Matches'] ?? [])['total'];
 	}
 }
-$tnTeamCount = count($registered_teams ?? []);
 // The playtest warning is for tournaments being run now: not for old records (more
 // than two weeks past) or ones whose every bracket is already finished.
 $tnAllDone = !empty($brackets);
@@ -238,13 +234,12 @@ foreach ($brackets as $__b) { if (!in_array($__b['Status'] ?? '', ['complete', '
 $tnPastDate = ($tHasDate && strtotime($tDate) < strtotime('-14 days'));
 $tnShowPlaytest = !$tnAllDone && !$tnPastDate;
 
-// Refresh after a result (tnRefreshBracketCard): only the counts and the cards asked for,
-// not the whole page.
+// Refresh after a result (tnRefreshBracketCard): only the cards asked for, not the
+// whole page.
 if (isset($_GET['cards'])) {
 	$cardsOnly = array_map('intval', explode(',', (string)$_GET['cards']));
 	while (ob_get_level() > 0) ob_end_clean();
 	header('Cache-Control: no-store');
-	include __DIR__ . '/tournament/statline.tpl';
 	include __DIR__ . '/tournament/bracket_cards.tpl';
 	exit;
 }
@@ -317,17 +312,15 @@ if ($tnHeraldryUrl === '' && $tKingdomId > 0) {
 			<div class="tn-breadcrumb">
 				<?php if ($tKingdomId > 0): ?>
 					<a href="<?= UIR ?>Kingdom/index/<?= $tKingdomId ?>"><i class="fas fa-crown" style="font-size:12px"></i> <?= htmlspecialchars($tKingdomName) ?></a>
-					<span>/</span>
 				<?php endif; ?>
 				<?php if ($tParkId > 0): ?>
+					<?php if ($tKingdomId > 0): ?><span>/</span><?php endif; ?>
 					<a href="<?= UIR ?>Park/index/<?= $tParkId ?>"><?= htmlspecialchars($tParkName) ?></a>
-					<span>/</span>
 				<?php endif; ?>
 				<?php if (!empty($tEventName)): ?>
-					<span><?= htmlspecialchars($tEventName) ?></span>
-					<span>/</span>
+					<?php if ($tKingdomId > 0 || $tParkId > 0): ?><span>/</span><?php endif; ?>
+					<?php if ($tEventId > 0 && $tECDId > 0): ?><a href="<?= UIR ?>Event/detail/<?= $tEventId ?>/<?= $tECDId ?>"><?= htmlspecialchars($tEventName) ?></a><?php else: ?><?= htmlspecialchars($tEventName) ?><?php endif; ?>
 				<?php endif; ?>
-				<span style="color:rgba(255,255,255,0.5)">Tournament</span>
 			</div>
 
 			<h1><?= htmlspecialchars($tName) ?></h1>
@@ -339,8 +332,8 @@ if ($tnHeraldryUrl === '' && $tKingdomId > 0) {
 				<?php foreach ($heroStyles as $style): ?>
 					<span class="tn-badge tn-badge-style"><?= htmlspecialchars($styleLabelMap[$style] ?? $style) ?></span>
 				<?php endforeach; ?>
-				<?php if (!empty($tEventName)): ?>
-					<span class="tn-badge tn-badge-event"><i class="fas fa-flag"></i> <?= htmlspecialchars($tEventName) ?></span>
+				<?php if ($tnShowPlaytest): ?>
+					<button type="button" class="tn-badge tn-badge-playtest" id="tn-playtest-chip" aria-expanded="false" aria-controls="tn-playtest-compact" onclick="tnTogglePlaytestNote()"><i class="fas fa-flask" aria-hidden="true"></i> Playtest: keep a paper backup</button>
 				<?php endif; ?>
 			</div>
 		</div>
@@ -379,18 +372,23 @@ if ($tnHeraldryUrl === '' && $tKingdomId > 0) {
 	<button type="button" class="tn-playtest-x" aria-label="Hide for this session" data-tip="Hide for this session" data-tip-right onclick="tnHidePlaytestNote()"><i class="fas fa-times"></i></button>
 </div>
 <script>
-function tnHidePlaytestNote() { try { sessionStorage.setItem('tnPlaytestHidden', '1'); } catch (e) {} var el = document.getElementById('tn-playtest-compact'); if (el) el.hidden = true; }
-(function() { try { if (sessionStorage.getItem('tnPlaytestHidden') === '1') document.getElementById('tn-playtest-compact').hidden = true; } catch (e) {} })();
+// The slim header (Run tab) shows the note as a chip, which opens it.
+function tnPlaytestNoteOpen(open) {
+	document.getElementById('tn-root').classList.toggle('tn-playtest-open', open);
+	document.getElementById('tn-playtest-chip').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function tnTogglePlaytestNote() { tnPlaytestNoteOpen(!document.getElementById('tn-root').classList.contains('tn-playtest-open')); }
+function tnHidePlaytestNote() {
+	try { sessionStorage.setItem('tnPlaytestHidden', '1'); } catch (e) {}
+	tnPlaytestNoteOpen(false);
+	document.getElementById('tn-playtest-compact').hidden = document.getElementById('tn-playtest-chip').hidden = true;
+}
+(function() { try { if (sessionStorage.getItem('tnPlaytestHidden') === '1') tnHidePlaytestNote(); } catch (e) {} })();
 </script>
 <?php endif; ?>
 
 <!-- =============================================
-     ZONE 2: Stats Row
-     ============================================= -->
-<?php include __DIR__ . '/tournament/statline.tpl'; ?>
-
-<!-- =============================================
-     ZONE 3: Sidebar + Main
+     ZONE 2: Main
      ============================================= -->
 <?php
 // First-run checklist (add a bracket -> register fighters -> start), shown to
@@ -422,66 +420,7 @@ if (!function_exists('tnFirstRunHtml')) {
 	}
 }
 ?>
-<div class="tn-layout">
-
-	<!-- ---- Sidebar ---- -->
-	<aside class="tn-sidebar">
-
-		<!-- Tournament details -->
-		<div class="tn-card">
-			<h2><i class="fas fa-info-circle" aria-hidden="true"></i> Details</h2>
-			<div class="tn-detail-row">
-				<span class="tn-detail-icon"><i class="fas fa-calendar-alt"></i></span>
-				<span class="tn-detail-text"><?= htmlspecialchars($displayDate) ?></span>
-			</div>
-			<?php if ($tParkId > 0): ?>
-			<div class="tn-detail-row">
-				<span class="tn-detail-icon"><i class="fas fa-map-marker-alt"></i></span>
-				<span class="tn-detail-text"><a href="<?= UIR ?>Park/index/<?= $tParkId ?>"><?= htmlspecialchars($tParkName) ?></a></span>
-			</div>
-			<?php endif; ?>
-			<?php if ($tKingdomId > 0): ?>
-			<div class="tn-detail-row">
-				<span class="tn-detail-icon"><i class="fas fa-crown"></i></span>
-				<span class="tn-detail-text"><a href="<?= UIR ?>Kingdom/index/<?= $tKingdomId ?>"><?= htmlspecialchars($tKingdomName) ?></a></span>
-			</div>
-			<?php endif; ?>
-			<?php if (!empty($tEventName)): ?>
-			<div class="tn-detail-row">
-				<span class="tn-detail-icon"><i class="fas fa-flag"></i></span>
-				<span class="tn-detail-text"><?php if ($tEventId > 0 && $tECDId > 0): ?><a href="<?= UIR ?>Event/detail/<?= $tEventId ?>/<?= $tECDId ?>"><?= htmlspecialchars($tEventName) ?></a><?php else: ?><?= htmlspecialchars($tEventName) ?><?php endif; ?></span>
-			</div>
-			<?php endif; ?>
-			<?php if (!empty($tUrl)): ?>
-			<div class="tn-detail-row">
-				<span class="tn-detail-icon"><i class="fas fa-globe"></i></span>
-				<span class="tn-detail-text"><?php if ($tUrlIsLink): ?><a href="<?= htmlspecialchars($tUrl) ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($tUrl) ?></a><?php else: ?><?= htmlspecialchars($tUrl) ?><?php endif; ?></span>
-			</div>
-			<?php endif; ?>
-		</div>
-
-		<!-- Bracket summary -->
-		<?php if ($totalBrackets > 0): ?>
-		<div class="tn-card">
-			<h2><i class="fas fa-sitemap" aria-hidden="true"></i> Brackets</h2>
-			<ul class="tn-participant-list">
-				<?php foreach ($brackets as $i => $b): ?>
-				<li style="cursor:pointer" role="button" tabindex="0" data-tn-keyclick onclick="tnActivateTab('brackets');tnScrollToBracket(<?= (int)$b['BracketId'] ?>)">
-					<span class="tn-participant-seed"><?= $i + 1 ?></span>
-					<span>
-						<strong><?= htmlspecialchars(tnBracketLabel($b, $styleLabelMap)) ?></strong>
-						<span class="tn-sidebar-method"><?= htmlspecialchars($methodLabelMap[$b['Method']] ?? $b['Method']) ?></span><?= tnBracketMarkersHtml($b) ?>
-					</span>
-				</li>
-				<?php endforeach; ?>
-			</ul>
-		</div>
-		<?php endif; ?>
-
-	</aside>
-
-	<!-- ---- Main Tabbed Content ---- -->
-	<div class="tn-main">
+<!-- ---- Main Tabbed Content ---- -->
 		<div class="tn-tabs">
 
 			<ul class="tn-tab-nav" id="tn-tab-nav" role="tablist" aria-label="Tournament sections">
@@ -694,6 +633,9 @@ if (!function_exists('tnFirstRunHtml')) {
 					<?php $bvFirst = false; endforeach; ?>
 				</div>
 				<?php endif; ?>
+				<?php $bvFirst = true; foreach ($bracketData as $bvid => $bvd): $bvb = $bvd['Bracket']; ?>
+				<h2 class="tn-run-title" data-bid="<?= $bvid ?>"<?= $bvFirst ? '' : ' hidden' ?>><?= htmlspecialchars(tnBracketLabel($bvb, $styleLabelMap)) ?> <span class="tn-run-method"><?= htmlspecialchars($methodLabelMap[$bvb['Method']] ?? $bvb['Method']) ?></span></h2>
+				<?php $bvFirst = false; endforeach; ?>
 				<?php if ($canRecordResult): ?><div id="tn-nextup"></div><?php endif; ?>
 				<div id="tn-bv-container"></div>
 				<?php endif; ?>
@@ -794,9 +736,6 @@ if (!function_exists('tnFirstRunHtml')) {
 			</div>
 
 		</div><!-- /.tn-tabs -->
-	</div><!-- /.tn-main -->
-
-</div><!-- /.tn-layout -->
 
 </div><!-- /#tn-root -->
 

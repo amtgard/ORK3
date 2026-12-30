@@ -50,28 +50,15 @@ window.tnCollabNudge = window.tnCollabBumpSeq = function() {};
 	// phones); "Reconnecting…" after three failed polls in a row. Only shown while a bracket is
 	// running, or while the connection is down.
 	function liveChip() {
-		var chip = document.createElement('div'), sep = null, failures = 0;
-		chip.id = 'tn-collab-chip';
-		chip.className = 'tn-collab-chip';
+		var chip = document.createElement('span'), failures = 0;
+		chip.className = 'tn-badge tn-badge-live';
 		chip.setAttribute('role', 'status');
 		chip.setAttribute('aria-live', 'polite');
 		chip.setAttribute('data-tip', 'Results from other reeves appear here as they are recorded.');
 		chip.innerHTML = '<span class="tn-collab-dot"></span><span></span>';
-		var line = document.querySelector('.tn-statline');
-		if (line) {
-			sep = document.createElement('span');
-			sep.className = 'tn-stat-sep';
-			sep.setAttribute('aria-hidden', 'true');
-			sep.innerHTML = '&middot;';
-			line.appendChild(sep);
-			line.appendChild(chip);
-		} else {
-			chip.classList.add('tn-collab-chip-float');
-			document.body.appendChild(chip);
-		}
+		document.querySelector('.tn-badge-date').insertAdjacentElement('afterend', chip);
 		function show(live) {
 			chip.style.display = (anyActive() || !live) ? '' : 'none';
-			if (sep) sep.style.display = chip.style.display;
 			chip.firstChild.style.background = live ? '#38a169' : '#dd6b20';
 			if (chip.lastChild.textContent !== (live ? 'Live' : 'Reconnecting…')) chip.lastChild.textContent = live ? 'Live' : 'Reconnecting…';
 		}

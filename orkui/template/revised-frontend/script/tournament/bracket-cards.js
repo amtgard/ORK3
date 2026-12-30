@@ -1,13 +1,16 @@
 // Tournament page: Brackets tab: cards, seeding order, generating a draw. Also the bracket and standings pills.
 // Loaded by Tournametnew_index.tpl, in the order listed there. TnConfig is set by that page.
 
-// Make a bracket the one on the Run tab: its hidden select and its pill.
+// Make a bracket the one on the Run tab: its hidden select, its pill and its heading.
 window.tnSelectRunBracket = function(bracketId) {
 	var bid = parseInt(bracketId, 10) || 0;
 	var sel = document.getElementById('tn-bv-bracket-select');
 	if (sel) sel.value = bid;
 	document.querySelectorAll('#tn-tab-bracketviz .tn-bk-pill').forEach(function(b) {
 		b.classList.toggle('tn-bk-pill-active', parseInt(b.dataset.bid, 10) === bid);
+	});
+	document.querySelectorAll('#tn-tab-bracketviz .tn-run-title').forEach(function(h) {
+		h.hidden = parseInt(h.dataset.bid, 10) !== bid;
 	});
 };
 
@@ -24,7 +27,7 @@ window.tnGoToBracket = function(bracketId) {
 };
 
 // Re-render one Brackets-tab card (status badge, actions, participant list, match
-// table) and the header stats row in place from freshly server-rendered markup —
+// table) in place from freshly server-rendered markup:
 // the same PHP that builds them on page load — so in-place refreshes don't leave
 // the card saying 'Setup' / 'No matches generated yet' with a stale Generate button.
 // Accepts one bracket id or an array of them, fetched in one request (just those cards).
@@ -81,15 +84,6 @@ window.tnRefreshBracketCard = function(bracketIds) {
 					tnInitDataTable(t, { csvName: 'Match Results' });
 				});
 			});
-			var freshStats = doc.querySelector('.tn-stats-row');
-			var stats = document.querySelector('.tn-stats-row');
-			if (freshStats && stats) {
-				// Keep the live-sync chip (and its separator) that JS added to this line.
-				var chip = document.getElementById('tn-collab-chip');
-				var keep = chip && stats.contains(chip) ? [chip.previousElementSibling, chip] : [];
-				stats.innerHTML = freshStats.innerHTML;
-				keep.forEach(function(n) { if (n) stats.appendChild(n); });
-			}
 		})
 		.catch(function(err) { console.warn('[tn] bracket card refresh failed', err); });
 };

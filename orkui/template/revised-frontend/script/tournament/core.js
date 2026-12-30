@@ -131,6 +131,59 @@ function tnEnsureFlatpickr(cb) {
 	document.head.appendChild(scr);
 }
 
+// ---- Slim header on the Run tab ----
+// The CSS class holds both layouts. This measures the header before and after the switch and
+// plays the difference: the crest and title glide, the rest fades in, and the page below
+// follows. A switch mid-animation carries on from where things are on screen.
+var _tnHeaderAnims = [];
+function tnSetSlimHeader(slim) {
+	var root = document.getElementById('tn-root');
+	var hero = root && root.querySelector('.tn-hero');
+	if (!hero || root.classList.contains('tn-slim') === slim) return;
+	var below = root.querySelector('.tn-tabs');
+	var parts = hero.querySelectorAll('.tn-hero-icon, .tn-hero-heraldry-img, h1');
+	function measure() {
+		return {
+			hero: hero.getBoundingClientRect(),
+			below: below.getBoundingClientRect().top,
+			parts: Array.prototype.map.call(parts, function(el) {
+				var r = el.getBoundingClientRect();
+				// A heading's box can be any width, so its size is its font size.
+				var size = el.tagName === 'H1' ? parseFloat(getComputedStyle(el).fontSize) * (r.width / (el.offsetWidth || 1)) : r.height;
+				return { x: r.left, y: r.top, size: size };
+			})
+		};
+	}
+	var was = measure();
+	_tnHeaderAnims.forEach(function(a) { a.cancel(); });
+	_tnHeaderAnims = [];
+	root.classList.toggle('tn-slim', slim);
+	var now = measure();
+	if (!was.hero.height || !now.hero.height) return;   // Focus mode hides the header
+	if (was.hero.bottom <= 0) return;                   // scrolled past it
+	if (document.readyState !== 'complete' || !hero.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+	function play(el, frames) { _tnHeaderAnims.push(el.animate(frames, { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' })); }
+	// The margin stands in for the playtest note, which leaves (gap > 0) or returns (gap < 0) between
+	// the two. A positive margin merges with the next one's, so it has to include that one.
+	var next = now.below - now.hero.bottom, gap = (was.below - was.hero.bottom) - next;
+	play(hero, [
+		{ height: was.hero.height + 'px', minHeight: 0, boxSizing: 'border-box', marginBottom: (gap > 0 ? gap + next : gap) + 'px' },
+		{ height: now.hero.height + 'px', minHeight: 0, boxSizing: 'border-box', marginBottom: (gap > 0 ? next : 0) + 'px' }
+	]);
+	parts.forEach(function(el, i) {
+		var a = was.parts[i], b = now.parts[i];
+		if (!a.size || !b.size) return;   // a phone's slim header has no crest
+		play(el, [
+			{ transformOrigin: '0 0', transform: 'translate(' + (a.x - b.x) + 'px,' + (a.y - b.y) + 'px) scale(' + a.size / b.size + ')' },
+			{ transformOrigin: '0 0', transform: 'none' }
+		]);
+	});
+	root.querySelectorAll('.tn-breadcrumb, .tn-hero-badges, .tn-hero-actions, .ork-playtest-note').forEach(function(el) {
+		play(el, [{ opacity: 0 }, { opacity: 0, offset: .25 }, { opacity: 1 }]);
+	});
+}
+
 // ---- Tab switching ----
 var _tnTabNav = null, _tnTabPanels = null;
 function tnActivateTab(name) {
@@ -148,6 +201,7 @@ function tnActivateTab(name) {
 	_tnTabPanels.forEach(function(p) {
 		p.style.display = p.id === 'tn-tab-' + name ? '' : 'none';
 	});
+	tnSetSlimHeader(name === 'bracketviz');
 	// Keep the URL hash on the open tab so a reload / shared link returns here.
 	if (document.getElementById('tn-tab-' + name) && window.location.hash !== '#' + name) {
 		try { history.replaceState(history.state, '', '#' + name); } catch (e) {}
@@ -191,11 +245,6 @@ function tnActivateTab(name) {
 		}
 	});
 })();
-
-function tnScrollToBracket(bracketId) {
-	var el = document.getElementById('tn-bracket-' + bracketId);
-	if (el) { setTimeout(function() { el.scrollIntoView({behavior:'smooth',block:'start',inline:'nearest'}); }, 80); }
-}
 
 // ---- Modal helpers ----
 function tnEsc(s) {

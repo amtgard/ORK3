@@ -653,7 +653,7 @@ function tnRenderRoster() {
 	var regs = TnConfig.registrants || [];
 	var canManage = !!TnConfig.canManage;
 
-	// Keep the header stat and the Participants tab count in step with the roster.
+	// Keep the Participants tab count in step with the roster.
 	// Same rule as the controller's TotalParticipants: distinct people by MundaneId,
 	// falling back to the lower-cased alias for alias-only entries.
 	var seen = {}, regCount = 0;
@@ -662,10 +662,6 @@ function tnRenderRoster() {
 		var key = mid > 0 ? 'mid:' + mid : 'alias:' + String(r.Alias || '').trim().toLowerCase();
 		if (!seen[key]) { seen[key] = true; regCount++; }
 	});
-	var statEl = document.getElementById('tn-stat-participants');
-	if (statEl) statEl.textContent = regCount;
-	var statLbl = document.getElementById('tn-stat-participants-lbl');
-	if (statLbl) statLbl.textContent = regCount === 1 ? 'fighter' : 'fighters';
 	var tabCount = document.querySelector('#tn-tabhdr-participants .tn-tab-count');
 	if (tabCount) tabCount.textContent = '(' + regCount + ')';
 

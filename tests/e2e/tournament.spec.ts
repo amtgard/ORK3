@@ -195,7 +195,7 @@ test('single elimination: create, register, start, record results, champion and 
   await page.fill('#tn-bulkadd-text', 'Ash\nBirch\nCedar\nDogwood');
   await page.click('#tn-bulkadd-submit');
   await expect(page.locator('#tn-bulkadd-overlay.tn-open')).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.locator('.tn-statline-item', { hasText: '4 fighters' })).toBeVisible();
+  await expect(page.locator('#tn-tabhdr-participants .tn-tab-count')).toHaveText('(4)');
 
   // Start: generate the draw (in-page confirm).
   await page.locator('button:has-text("Generate draw")').first().click();
@@ -513,6 +513,33 @@ test('phone 320px: Undo is a button of its own, best of 5 fits, a lost session o
   await dismissWhatsNew(page);
   expect(await recorded()).toBe(0);
   ok(await deleteTournament(page, tid), 'delete');
+  await ctx.close();
+});
+
+test('Run tab: slim header, and a heading naming the weapon style of the open bracket', async ({ browser }, testInfo) => {
+  needSetup(testInfo);
+  const { ctx, page } = await signIn(browser, { width: 1280, height: 900 });
+  const tid = await apiTournament(page, `${PREFIX} heading`);
+  await apiBracket(page, tid, { Style: 'Florentine', Method: 'single' }, ['Ash', 'Birch', 'Cedar', 'Dogwood']);
+  await apiBracket(page, tid, { Style: 'Great Weapon', Method: 'round-robin' }, ['Ash', 'Birch', 'Cedar']);
+  await openTournament(page, tid, 'brackets');
+  const hero = page.locator('.tn-hero');
+  const height = async () => (await hero.boundingBox())!.height;
+  let tall = 0;   // once the header has settled
+  await expect.poll(async () => { const h = await height(); const still = h === tall; tall = h; return still; }).toBe(true);
+
+  await page.click('#tn-tabhdr-bracketviz');
+  await expect.poll(height).toBeLessThan(tall / 1.5);
+  const title = page.locator('.tn-run-title:visible');
+  await expect(title).toHaveText(/Florentine\s+Single Elimination/);
+  await page.locator('#tn-tab-bracketviz .tn-bk-pill', { hasText: 'Great Weapon' }).click();
+  await expect(title).toHaveText(/Great Weapon\s+Round Robin/);
+
+  // Back and forth faster than the animation still ends at full height.
+  for (const tab of ['about', 'bracketviz', 'about']) await page.click(`#tn-tabhdr-${tab}`);
+  await expect.poll(height).toBe(tall);
+
+  await deleteTournament(page, tid);
   await ctx.close();
 });
 
